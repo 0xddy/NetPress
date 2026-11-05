@@ -1,13 +1,39 @@
 /**
  * 列表的工具栏命令（第 7 周）：有序 / 无序切换、缩进 / 减少缩进（嵌套列表）。
  */
-import { NodeSelection, type Command } from "prosemirror-state";
+import type { NodeType } from "prosemirror-model";
+import { joinTextblockBackward } from "prosemirror-commands";
+import { NodeSelection, TextSelection, type Command } from "prosemirror-state";
 import { liftListItem, sinkListItem } from "prosemirror-schema-list";
 import { nodeName } from "../schema/schema";
 import type { Codec } from "../serialize/json";
 import { bindingsOf } from "../bindings/service";
 import { blockTarget, setBlockMarkup } from "./blocks";
 import { canChangeBlocks, canInsertChildren, canRemoveBlock } from "./locks";
+
+/** 文字项首退格先合并正文，避免通用连接命令把下一项包成新的子列表。 */
+export function joinListItemTextBackward(itemType: NodeType): Command {
+  return (state, dispatch, view) => {
+    const cursor = state.selection instanceof TextSelection ? state.selection.$cursor : null;
+    if (!cursor || cursor.parentOffset !== 0 || cursor.depth < 2) return false;
+    const depth = cursor.depth - 1;
+    const item = cursor.node(depth);
+    const index = cursor.index(depth - 1);
+    if (item.type !== itemType || cursor.index(depth) !== 0 || index === 0) return false;
+    const previous = cursor.node(depth - 1).child(index - 1);
+    if (
+      previous.type !== itemType ||
+      previous.childCount !== 1 ||
+      item.childCount !== 1 ||
+      !previous.firstChild?.isTextblock ||
+      !item.firstChild?.isTextblock ||
+      bindingsOf(previous).text ||
+      bindingsOf(item).text
+    )
+      return false;
+    return joinTextblockBackward(state, dispatch, view);
+  };
+}
 
 /** 当前列表切成有序 / 无序（同类型只改属性，内容不动）。 */
 export function setListOrdered(codec: Codec, ordered: boolean): Command {

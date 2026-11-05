@@ -189,6 +189,52 @@ it.each([false, true])(
 );
 
 describe("区块库", () => {
+  it("全局搜索非空 Escape 交给外层关闭，清空按钮与快速搜索的先清空行为保留", async () => {
+    const global = setup();
+    const quick = setup({ quick: true });
+    try {
+      const search = searchBox(global.ui);
+      const escaped = vi.fn();
+      global.ui.addEventListener("keydown", escaped);
+      search.focus();
+      type(search, "唯一无结果词");
+      await flush();
+      const escape = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      });
+      search.dispatchEvent(escape);
+      await flush();
+      expect(escaped).toHaveBeenCalledExactlyOnceWith(escape);
+      expect(escape.defaultPrevented).toBe(false);
+      expect(search.value).toBe("唯一无结果词");
+      global.ui.querySelector<HTMLButtonElement>(".npe-ins-search__reset")!.click();
+      await flush();
+      expect(search.value).toBe("");
+      expect(document.activeElement).toBe(search);
+
+      const quickSearch = searchBox(document.querySelector<HTMLElement>(".npe-quick")!);
+      quickSearch.focus();
+      type(quickSearch, "唯一无结果词");
+      await flush();
+      quickSearch.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+      await flush();
+      expect(quickSearch.value).toBe("");
+      expect(quick.closed()).toBe(0);
+      quickSearch.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+      await flush();
+      expect(quick.closed()).toBe(1);
+    } finally {
+      global.canvas.destroy();
+      quick.canvas.destroy();
+    }
+  });
+
   it("三个页签、搜索框自动聚焦、按分类分组；点一项插入、记最近使用，面板不关", async () => {
     const { ui, canvas, said, closed, inserted } = setup();
     expect([...ui.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual([

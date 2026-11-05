@@ -2331,6 +2331,11 @@ msgstr ""
 msgid "BlockToolbar.TransformTo"
 msgstr ""
 
+#: client/editor/src/list-view/ListView.tsx:687
+#: client/editor/src/toolbar/BlockTools.tsx:379
+msgid "BlockToolbar.Ungroup"
+msgstr ""
+
 #: client/editor/src/toolbar/BlockToolbar.tsx:355
 msgid "BlockToolbar.Width"
 msgstr ""
@@ -2439,6 +2444,11 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:798
 #: client/editor/src/toolbar/typeMenu.ts:39
 msgid "BlockTools.TransformedTo"
+msgstr ""
+
+#: client/editor/src/list-view/ListView.tsx:688
+#: client/editor/src/toolbar/BlockTools.tsx:380
+msgid "BlockTools.Ungrouped"
 msgstr ""
 
 #: client/editor/src/toolbar/BlockTools.tsx:811

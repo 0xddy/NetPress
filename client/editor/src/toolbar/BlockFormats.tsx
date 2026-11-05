@@ -8,7 +8,7 @@ import { useEffect, useState } from "preact/hooks";
 import { toggleMark } from "prosemirror-commands";
 import { NodeSelection, TextSelection, type EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { canFormat, clearFormats, linkAt, markActive } from "../canvas/marks";
+import { canFormat, canLink, clearFormats, linkAt, markActive } from "../canvas/marks";
 import type { MenuGroup } from "../app/components/DropdownMenu";
 import type { EditorStore } from "../ui/store";
 import { ToolbarButton, ToolbarGroup, ToolbarMenu } from "./ToolbarParts";
@@ -74,14 +74,15 @@ export function BlockFormats({
   );
   const link = linkAt(state);
   const hasLink = link !== null;
+  const linkable = view.editable && store.canvas.view.editable && canLink(state);
 
   // 选区挪到不能加格式、也不在链接里的地方：浮层跟着关
   useEffect(() => {
-    if (!formattable && !hasLink) {
+    if (!linkable && !hasLink) {
       setLinkOpen(false);
       if (linkRequested) onLinkClose?.();
     }
-  }, [formattable, hasLink, linkRequested, onLinkClose]);
+  }, [linkable, hasLink, linkRequested, onLinkClose]);
 
   const closeLink = () => {
     setLinkOpen(false);
@@ -220,7 +221,7 @@ export function BlockFormats({
             shortcut="Ctrl+K"
             icon="link"
             pressed={hasLink}
-            disabled={!formattable && !hasLink}
+            disabled={!linkable && !hasLink}
             aria-haspopup="dialog"
             aria-expanded={Boolean(showLink)}
             onMouseDown={(event) => event.preventDefault()}
@@ -232,7 +233,7 @@ export function BlockFormats({
               store={store}
               view={view}
               state={state}
-              insertAtCaret={allowCaret}
+              insertAtCaret
               class={popoverClass}
               anchor={linkButton?.querySelector("button") ?? null}
               announce={announce}

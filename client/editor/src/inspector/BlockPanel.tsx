@@ -259,7 +259,7 @@ export function BlockPanel({
     ...(["core/site-title", "core/site-tagline", "core/site-logo"].includes(definition.name)
       ? Object.keys(definition.attributes)
       : []),
-    ...(definition.name === "core/navigation-overlay-close" ? ["displayMode", "text"] : []),
+    ...(definition.name === "core/navigation-overlay-close" ? ["displayMode", "text", "elements"] : []),
     ...(["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
       definition.name,
     )
@@ -267,7 +267,7 @@ export function BlockPanel({
       : []),
     ...(dateVariation ? ["datetime", "format", "wpDateFormat", "displayType", "isLink"] : []),
     ...(definition.name === "core/cover" ? Object.keys(definition.attributes) : []),
-    ...(definition.name === "core/group" ? ["tagName", "position"] : []),
+    ...(definition.name === "core/group" ? ["tagName", "position", "elements"] : []),
     ...(definition.name === "core/gallery"
       ? [
           "linkTo",

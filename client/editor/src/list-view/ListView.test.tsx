@@ -1,7 +1,7 @@
 import { options, render } from "preact";
 import { act } from "preact/test-utils";
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import { undo } from "prosemirror-history";
+import { redo, undo } from "prosemirror-history";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ListViewPanel } from "../app/secondary/ListViewPanel";
 import { AppContext, type AppServices } from "../app/services";
@@ -479,7 +479,7 @@ describe("列表视图", () => {
     expect(selectedRow(h)).toBe("4");
   });
 
-  it("行上的 ⋮ 菜单删掉那一块", () => {
+  it("行菜单删除与解除组保留目标行、子块选区和历史，并遵守容器限制", () => {
     const h = mount();
     click(rows(h)[1]!.querySelector('[aria-label="选项"]')!);
     const labels = [...document.querySelectorAll('[role="menuitem"]')].map(
@@ -498,6 +498,54 @@ describe("列表视图", () => {
       undefined,
     ]);
     expect(h.said.at(-1)).toBe("已删除段落");
+
+    expect(undo(h.canvas.view.state, h.canvas.view.dispatch)).toBe(true);
+    const before = h.canvas.getTree();
+    // 菜单打开时画布仍选着另一行，执行必须作用于概览中的组。
+    const groupMenu = menuItems(rows(h)[3]!);
+    expect(selectedText(h)).toBe("第一段");
+    click(groupMenu.get("解除组合")!);
+    const after = h.canvas.getTree();
+    expect(after.blocks).toEqual([...before.blocks.slice(0, 3), ...before.blocks[3]!.children!]);
+    expect(h.canvas.view.state.selection).toBeInstanceOf(SiblingSelection);
+    expect(blockRange(h.canvas.view.state)?.count).toBe(2);
+    expect(h.said.at(-1)).toBe("已解除组合");
+    expect(undo(h.canvas.view.state, h.canvas.view.dispatch)).toBe(true);
+    expect(h.canvas.getTree()).toEqual(before);
+    expect(redo(h.canvas.view.state, h.canvas.view.dispatch)).toBe(true);
+    expect(h.canvas.getTree()).toEqual(after);
+    // 多选包含组时不解除其中某一组；非组也不显示入口。
+    h.canvas.setTree(before);
+    h.store.notify();
+    const view = h.canvas.view;
+    const group = findById(view.state.doc, SAMPLE.blocks[3]!.id)!;
+    view.dispatch(
+      view.state.tr.setSelection(SiblingSelection.betweenBlocks(view.state.doc, 0, group.pos)),
+    );
+    expect(menuItems(rows(h)[3]!).has("解除组合")).toBe(false);
+    toggleMenu(rows(h)[3]!);
+    expect(menuItems(rows(h)[0]!).has("解除组合")).toBe(false);
+    toggleMenu(rows(h)[0]!);
+    for (const attrs of [{ lock: { remove: true } }, { templateLock: "all" }]) {
+      h.canvas.setTree({ v: 1, blocks: [{ ...SAMPLE.blocks[3]!, attrs }] });
+      h.store.notify();
+      expect(menuItems(rows(h)[0]!).has("解除组合")).toBe(false);
+      toggleMenu(rows(h)[0]!);
+    }
+    h.canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "parent",
+          type: "core/quote",
+          attrs: { allowedBlocks: ["core/group"] },
+          children: [SAMPLE.blocks[3]!],
+        },
+      ],
+    });
+    const blocked = findById(view.state.doc, SAMPLE.blocks[3]!.id)!;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, blocked.pos)));
+    expect(menuItems(rows(h)[1]!).has("解除组合")).toBe(false);
   });
 
   it("单项锁显示原始小锁和说明，按能力隐藏菜单并通过稳定 ID 打开设置", () => {

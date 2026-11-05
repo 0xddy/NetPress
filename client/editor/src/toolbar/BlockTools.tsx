@@ -19,6 +19,7 @@ import {
   insertParagraph,
   removeBlocks,
   selectBlockAt,
+  ungroupBlocks,
   setBlockAttr,
   setBlockAttrs,
   transformBlock,
@@ -368,6 +369,15 @@ export function BlockTools(props: BlockToolsProps) {
                 id: "group",
                 label: __("BlockToolbar.Group"),
                 onSelect: () => run(wrapBlocks(codec, "core/group"), __("BlockTools.Grouped")),
+              },
+            ]
+          : []),
+        ...(target && definition?.name === "core/group" && can(ungroupBlocks)
+          ? [
+              {
+                id: "ungroup",
+                label: __("BlockToolbar.Ungroup"),
+                onSelect: () => run(ungroupBlocks, __("BlockTools.Ungrouped")),
               },
             ]
           : []),

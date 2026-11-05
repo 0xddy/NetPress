@@ -17,6 +17,7 @@ import {
   moveBlocks,
   removeBlocks,
   selectBlockAt,
+  ungroupBlocks,
 } from "../canvas/blocks";
 import { highlightBlock } from "../canvas/decorations";
 import { canRenameBlock } from "../canvas/names";
@@ -679,6 +680,15 @@ export function ListView(props: ListViewProps) {
       styleMenu(store, styleRows(row), notifyStyle),
       {
         items: [
+          ...(definition?.name === "core/group" && can(row, ungroupBlocks)
+            ? [
+                {
+                  id: "ungroup",
+                  label: __("BlockToolbar.Ungroup"),
+                  onSelect: () => act(row, ungroupBlocks, __("BlockTools.Ungrouped")),
+                },
+              ]
+            : []),
           ...(props.onLockBlock &&
           row.id &&
           definition &&

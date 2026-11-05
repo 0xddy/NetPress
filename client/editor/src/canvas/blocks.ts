@@ -3,6 +3,7 @@
  * 全是纯 ProseMirror 命令（state, dispatch），界面在 ui/ 与 toolbar/ 里；界面层只负责把这些命令挂到按钮和快捷键上。
  */
 import { Fragment, type Node, type NodeType } from "prosemirror-model";
+import { closeHistory } from "prosemirror-history";
 import {
   AllSelection,
   type Command,
@@ -385,6 +386,49 @@ export function wrapBlocks(
 }
 
 const definitionCache = new WeakMap<Codec, Map<string, BlockDefinition>>();
+
+/** 解除当前单个分组，原位保留子区块ID与顺序；不绕过父容器和子块的结构限制。 */
+export const ungroupBlocks: Command = (state, dispatch) => {
+  const target = blockTarget(state);
+  const span = blockSpan(state);
+  if (
+    !target ||
+    !span ||
+    span.count !== 1 ||
+    span.from !== target.pos ||
+    target.node.type.name !== "core_group"
+  )
+    return false;
+  const { node, pos } = target;
+  const $pos = state.doc.resolve(pos);
+  const children: Node[] = [];
+  node.forEach((child) => children.push(child));
+  if (
+    children.length === 0 ||
+    !canRemoveBlock(state.doc, pos) ||
+    !canInsertChildren(state.doc, $pos.depth > 0 ? $pos.before() : null) ||
+    !canInsertChildren(state.doc, pos) ||
+    !canChangeBlocks(state.doc, pos + 1, pos + node.nodeSize - 1, "move") ||
+    !canChangeBlocks(state.doc, pos + 1, pos + node.nodeSize - 1, "remove") ||
+    !allowsBlockNodes($pos.parent, children) ||
+    !$pos.parent.canReplace($pos.index(), $pos.index() + 1, node.content)
+  )
+    return false;
+  if (dispatch) {
+    const tr = closeHistory(state.tr).replaceWith(pos, pos + node.nodeSize, node.content);
+    tr.setSelection(
+      children.length > 1
+        ? SiblingSelection.betweenBlocks(
+            tr.doc,
+            pos,
+            pos + node.content.size - node.lastChild!.nodeSize,
+          )
+        : NodeSelection.create(tr.doc, pos),
+    );
+    dispatch(tr.scrollIntoView());
+  }
+  return true;
+};
 
 /** 节点类型对应的区块定义（未知节点与 text 给 undefined）。 */
 export function definitionOf(codec: Codec, type: NodeType): BlockDefinition | undefined {

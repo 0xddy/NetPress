@@ -376,6 +376,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
                 onChange={setQuery}
                 label={__("Common.Search")}
                 inputRef={search}
+                clearOnEscape={false}
               />
             </div>
           )}

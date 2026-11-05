@@ -3,12 +3,28 @@
 ## 最高优先约束
 
 - 持续完成总计划仓库内剩余项，自动下一项，不提醒/定时；npm对外发布暂缓。**整个块编辑器发现清单已冻结为45项，进入集中修复阶段**：按docs45及editor-discovery-freeze.json依赖顺序修产品，最后整批代码冻结后统一门禁。开发中只编译/类型与受影响定向验证；已有证据直接复用，避免重复成功保存链/全量测试。
-- 台账 docs/plan/45-editor-issue-audit.html：44核心、42原生候选、S01–S07。日志32-progress.html。产品基线249f8051；branch week4-editor，最新提交以git log为准（本批提交前fb87930a）。本批四份计划文件已同批提交（最新提交以git log为准）；**产品/client/src/tests无改动**。保留用户33-collaboration.html、未跟踪AGENTS.md/CLAUDE.md，不push。外部Git每命令代理http://127.0.0.1:10886。
-- agent.md：root架构/核心；Terra只读gpt-6.1-terra，Sol叶子gpt-6.1-sol/high，fork none显式model；同任务最多两轮返修后root接手。SDK/TimeProvider/DTOset/中文/Release零警告。不要宣称root已切Astra。当前agents全completed，按list_agents重核。
+- 台账docs/plan/45-editor-issue-audit.html，实施日志docs32，产品发现基线249f8051，冻结提交8a75107a；branch week4-editor，修复检查点最新提交以git log为准。当前已有实际产品/测试修复，见下方接续。保留用户docs33及未跟踪AGENTS.md/CLAUDE.md，不push；外部Git每命令代理http://127.0.0.1:10886。
+- agent.md：root架构/核心；Terra只读gpt-6.1-terra，Sol叶子gpt-6.1-sol/high，fork none显式model；同任务最多两轮返修后root接手。SDK/TimeProvider/DTOset/中文/Release零警告。不要宣称root已切Astra。四个修复叶子agent均已completed，状态以list_agents为准。
 - 用户例外：手机图片链接保留可用宽度；删当前导航覆盖层返回原文章并保留引用，不复刻WP错误页。
 - 没有主动压缩工具，不声称手动压缩；本文件是接续摘要。旧artifacts批量删除auto-review曾拒绝且已告用户，不绕过重试。共享wp-reference-wordpress-1/DB不动；私有QA精确归属清理。
 
-## 当前终态与下一入口
+## 集中修复接续（2026-11-05，当前 Git 工作区优先）
+
+- 发现已冻结；不要重启发现矩阵。当前11项已修待验：E003/009/016/018/021/024/028/030/033/034/035，其余34项尚未完成修复。完整门禁与宿主对照留整批修复代码冻结后，不为每项重跑全套。修复状态见docs45#repair-progress；freeze JSON原ledger SHA是提交8a75107a的CRLF检出快照，新增gitBlobSha256明确LF Git对象，statusAtFreeze是历史状态；13份artifact索引（含产品旧冻结）hash重核通过。
+- 根因/实现：create.ts最先同步原生Enter/Backspace/Delete文字选区，跳过导航NodeSelection/IME/嵌套编辑器；lists.ts普通单段相邻项用joinTextblockBackward。E018旧定向失败确为正文/-BODY，修后正确整段+空段。嵌套列表仍旧回退，不因此关闭E001。
+- navigation-menus.ts在规范化菜单正文未变时保留投影，避免内部首段重建ID令父属性历史映射失效。旧实现定向复现overlay仍never+ID变；修后never/always一次undo/redo/undo全PM恢复，另一画布子项同步及菜单/文章隔离成。
+- Canvas.tsx保留真实dialog.np-picker[open]来源工具栏。E030实际路径VideoControls.replace，不是VideoView.pick；旧集成夹具焦点移至宿主picker即卸载工具栏，修后取消/第二媒体ID和URL/说明海报保留/一次历史通过。VideoView守卫未改。
+- GalleryLinkControl父设置和子链接两次closeHistory；既有图库场景核完整PM中间态2undo/2redo。BlockFormats/canLink及WpLinkPopover支持折叠文字点链接、建议标题，现有范围链接保字。SearchControl新增clearOnEscape默认true，只有全局InserterLibrary主搜索false；SecondarySidebar返回顶部插入器按钮、其它搜索行为保持。mount场景桌面/390px核取消/回焦/快捷键/一次历史/Escape，无真实浏览器验收。
+- E003仅两CS：截图进程Guid+Interlocked序号+CreateNew；quote全流程catch采只读DOM形状/焦点/选区和唯一失败图，诊断及清理不覆盖原异常。Sol Release构建零警告错误和定向whitespace通过，未启动E2E浏览器。
+- E016 root新增ungroupBlocks:Command到canvas/blocks.ts：单个Group原位提取，保子ID/顺序、多选/历史，检查父allowed/schema、父和组templateLock、移除锁及直接孩子move/remove锁。Sol已完成BlockTools/ListView两菜单及既有测试、中英两键与POT和两生成文件；真实快速组合→解组测试暴露历史合并，root在解组事务closeHistory修复，不给测试加人工边界。UI两文件28测试成，已审diff。
+- E009只给group/overlay-close的专用属性排除列表加elements，不删正文/插件对象属性；没有为两行低影响改变新增碎片测试，现有BlockPanel47项成，宿主原始JSON入口及保存仍待统一验。
+- E024 root HtmlBlockConverter.cs为preformatted/verse使用完整pre，不把内嵌code当整段正文；字面BR→LF并保math源码，ProjectInline支持BR→LF。仅有实际标记才写formattedText，避免纯换行冗余属性在保存被清除造成往返不一致。扩原有TransferTests代码WXR大场景4输入到22块，旧实现复现“首行次粗体末行”，修后保LF/strong/em/内嵌code两侧正文、保存/导出/去本站meta再导入通过；引用投影场景亦成。E045专用作者类型仍未修，不把回退保真当原生语义已补。
+- 最新开发检查：17个受影响编辑器文件289测试、typecheck和所有变更TS ESLint通过；两个Transfer场景分别通过，Content项目定向format whitespace verify通过；E2E项目Release零警告/错误+定向格式通过。未完整前端/DebugRelease/Chromium/CLI门禁。没有build served editor包，不得拿旧freeze003哈希宣称修后宿主通过。
+- 修复开发检查点已提交（最新以git log为准），保留用户33/AGENTS/CLAUDE，不stage这些用户文件。当前无活跃QA宿主或测试会话。无主动压缩工具，不声称手动压缩。
+- 下一入口：继续已冻结的内容保留核心E043（more/nextpage边界）/E044（media-text图片），先核SDK及renderer契约由root实施，再独立叶子。其它E004/E006及专用原生能力继续按依赖处理；最后整批freeze后统一门禁。未解决清单不删除、不擅自例外；不重启任何已成的真实导入/成功发现链。
+- E044已定点读取未动代码：HtmlBlockConverter.MapFrame default约400在frame.Children非空时只生成Group，丢掉frame.Inner的静态figure图片；可从Inner中.wp-block-media-text__media提取img/video，复用Image/Video的RewriteUrl与MapMediaId。Frame.Children是注释子内容，Inner保留静态wrapper；不能把Inner或outer整段再解析而重复子块。优先结合E045的专用media-text模型一次落契约，避免先做临时组合后再重写；E043也需真实分段/摘要语义，不能只保存HTML注释假称已修。当前两项仍待修复。
+
+## 发现阶段终态与证据入口（历史）
 
 - **所有QA已终态，无活跃宿主**：WP055 session9403、WP05615716、NP04595653、NP04685270均exit0，旧全部terminal不再poll。下一未用NP047/WP057。NP045/046 frozen72稳定，WP055/056 source70稳定/cleanup true；父states6/0/6/0且0父errors，query独立guest亦0errors。0父states是专属guest截图，不是无执行。Docker仅共享wp-reference两容器，不触碰。
 - **发现已收口、开始修复**。45台账+新docs/plan/editor-discovery-freeze.json冻结44核心/42候选/7交叉/45问题定义及12索引SHA。产品代码尚未改（git diff249f8051 HEAD --src/client/tests空）。本批4份own计划文件已同批提交，保留用户33/AGENTS/CLAUDE，不push。

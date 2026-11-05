@@ -1,7 +1,7 @@
 /**
  * 插入器里的搜索框（照 WordPress 的 SearchControl）：40 高、1px 灰描边、圆角 2，左边一个放大镜（WP 把它水平翻过来画），
  * 输入了字右边出「重置搜索」×；聚焦时描边换主题色、外加半像素主题色环。
- * 有字时按 Esc 先清空（不往外冒，次栏 / 弹出层不跟着关）；空的再按 Esc 才交给外面关。
+ * 默认有字时按 Esc 先清空；全局插入器可把 Esc 直接交给外层关闭。
  */
 import type { Ref } from "preact";
 import { useId } from "preact/hooks";
@@ -15,6 +15,8 @@ export interface SearchControlProps {
   readonly label: string;
   readonly placeholder?: string | undefined;
   readonly inputRef?: Ref<HTMLInputElement> | undefined;
+  /** 非空搜索按 Escape 时先清空；全局插入器交由次栏关闭。 */
+  readonly clearOnEscape?: boolean | undefined;
   /** 方向键之类（↓ 进结果）。 */
   readonly onKeyDown?: ((event: KeyboardEvent) => void) | undefined;
   readonly class?: string | undefined;
@@ -27,6 +29,7 @@ export function SearchControl({
   label,
   placeholder,
   inputRef,
+  clearOnEscape = true,
   onKeyDown,
   class: className,
 }: SearchControlProps) {
@@ -55,7 +58,7 @@ export function SearchControl({
           value={value}
           onInput={(event) => onChange((event.target as HTMLInputElement).value)}
           onKeyDown={(event) => {
-            if (event.key === "Escape" && value !== "") {
+            if (clearOnEscape && event.key === "Escape" && value !== "") {
               event.preventDefault();
               event.stopPropagation();
               onChange("");

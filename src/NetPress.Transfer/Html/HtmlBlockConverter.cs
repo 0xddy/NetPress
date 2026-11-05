@@ -284,12 +284,18 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             }
 
             case "core/code":
-            case "core/preformatted":
-            case "core/verse":
             {
                 var pre = body.QuerySelector("pre");
                 var code = pre?.QuerySelector("code") ?? body.QuerySelector("code") ?? pre ?? body;
                 return [Make("core/code", ImportCode(attrs, pre ?? code, code, options))];
+            }
+
+            case "core/preformatted":
+            case "core/verse":
+            {
+                // 这两类的 pre 本身就是富文本；内嵌 code 只是格式，不能只取它而丢掉周围正文。
+                var pre = body.QuerySelector("pre") ?? body;
+                return [Make("core/code", ImportCode(attrs, pre, pre, options))];
             }
 
             case "core/image":
@@ -972,17 +978,22 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     private static JsonObject ImportCode(JsonObject? attrs, IElement pre, IElement code, HtmlConvertOptions options)
     {
         var literal = code.TextContent;
-        if (code.QuerySelector("math[data-latex]") is not null)
+        if (code.QuerySelector("math[data-latex], br") is not null)
         {
             var clone = (IElement)code.Clone();
             foreach (var math in clone.QuerySelectorAll("math[data-latex]"))
                 math.Parent!.ReplaceChild(code.Owner!.CreateTextNode(math.GetAttribute("data-latex")!), math);
+            foreach (var lineBreak in clone.QuerySelectorAll("br"))
+                lineBreak.Parent!.ReplaceChild(code.Owner!.CreateTextNode("\n"), lineBreak);
             literal = clone.TextContent;
         }
         var result = TextBlockTransfer.ImportCode(attrs, pre, code, literal);
-        if (pre.LocalName != "pre" || code.LocalName != "code" || code.ParentElement != pre || code.ChildElementCount == 0)
+        if (pre.LocalName != "pre" || code.ChildElementCount == 0 ||
+            code != pre && (code.LocalName != "code" || code.ParentElement != pre))
+        {
             return result;
-        if (ProjectInline(code, options) is { } formatted)
+        }
+        if (ProjectInline(code, options) is { } formatted && formatted.Contains('<'))
             result["formattedText"] = formatted;
         return result;
     }
@@ -1000,6 +1011,11 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 if (node is IText text)
                 {
                     html.Append(HtmlMarkupFormatter.Instance.Text(text));
+                    continue;
+                }
+                if (node is IElement { LocalName: "br" })
+                {
+                    html.Append('\n');
                     continue;
                 }
                 if (node is IElement { LocalName: "img" } image)

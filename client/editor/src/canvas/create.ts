@@ -21,6 +21,7 @@ import { keydownHandler, keymap } from "prosemirror-keymap";
 import type { Schema } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from "prosemirror-schema-list";
 import {
+  AllSelection,
   EditorState,
   Plugin,
   TextSelection,
@@ -44,6 +45,7 @@ import {
   removeBlocks,
 } from "./blocks";
 import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./commands";
+import { joinListItemTextBackward } from "./lists";
 import { clearFormats, removeLink } from "./marks";
 import { blockMarksPlugin, decorationsPlugin } from "./decorations";
 import { blockHtmlPlugin } from "./inline-html";
@@ -73,7 +75,12 @@ import {
 import { tableKeymap } from "./table";
 import { createNodeViews, type PluginSupport } from "./views";
 import { navigationMenus, isNavigationMenuOnly } from "../navigation-menus";
-import { BEFORE_BODY_HISTORY, FieldEdit, isFieldEditOnly, writeFieldEdits } from "../bindings/field-edits";
+import {
+  BEFORE_BODY_HISTORY,
+  FieldEdit,
+  isFieldEditOnly,
+  writeFieldEdits,
+} from "../bindings/field-edits";
 import { createPastePlugin } from "../paste";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
@@ -257,6 +264,12 @@ function buildKeymap(schema: Schema, announce: (text: string) => void) {
   }
   bindings["Shift-Mod-k"] = removeLink;
   if (listItem) {
+    bindings.Backspace = chainCommands(
+      removeSelectedBlock,
+      joinListItemTextBackward(listItem),
+      joinBackward,
+      selectNodeBackward,
+    );
     bindings.Enter = chainCommands(
       exitNavigationMode,
       exitCaption(schema),
@@ -280,6 +293,55 @@ function buildKeymap(schema: Schema, announce: (text: string) => void) {
       return true;
     });
   return keymap(bindings);
+}
+
+/** 原生定位可能先改 DOM、后交付 selectionchange；编辑命令须使用同一时刻的文字选区。 */
+function nativeSelectionPlugin(): Plugin {
+  return new Plugin({
+    props: {
+      handleKeyDown(view, event) {
+        if (
+          !view.editable ||
+          view.composing ||
+          event.isComposing ||
+          !["Enter", "Backspace", "Delete"].includes(event.key) ||
+          !view.hasFocus() ||
+          !(
+            view.state.selection instanceof TextSelection ||
+            view.state.selection instanceof AllSelection
+          )
+        )
+          return false;
+        const selection = view.dom.ownerDocument.getSelection();
+        if (!selection?.rangeCount || !selection.anchorNode || !selection.focusNode) return false;
+        const belongs = (node: globalThis.Node) =>
+          view.dom.contains(node) &&
+          (node.nodeType === 1 ? (node as Element) : node.parentElement)?.closest(
+            ".ProseMirror",
+          ) === view.dom;
+        if (!belongs(selection.anchorNode) || !belongs(selection.focusNode)) return false;
+        let anchor, head;
+        try {
+          anchor = view.state.doc.resolve(
+            view.posAtDOM(selection.anchorNode, selection.anchorOffset, 1),
+          );
+          head = view.state.doc.resolve(
+            view.posAtDOM(selection.focusNode, selection.focusOffset, 1),
+          );
+        } catch {
+          // 浏览器正在重排节点时不猜位置，仍交回原命令与正常 DOM observer 处理。
+          return false;
+        }
+        if (!anchor.parent.inlineContent || !head.parent.inlineContent) return false;
+        const next =
+          view.someProp("createSelectionBetween", (create) => create(view, anchor, head)) ??
+          TextSelection.between(anchor, head);
+        if (!next.eq(view.state.selection))
+          view.dispatch(view.state.tr.setSelection(next).setMeta("addToHistory", false));
+        return false;
+      },
+    },
+  });
 }
 
 /** 说明（图片 / 图集的 figcaption）里按回车：不拆成两张图，而是在这块后面起一个段落。 */
@@ -394,6 +456,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   const announce = options.announce ?? (() => {});
   const events = new EventTarget();
   const plugins = () => [
+    nativeSelectionPlugin(),
     // 斜杠菜单先于键位：开着菜单时回车 / 方向键归它
     slashPlugin(slash),
     // 导航模式先于通用键位：这时方向键在区块之间走、打字不替换整块
@@ -478,7 +541,9 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       if (options.bindingForm)
         writeFieldEdits(
           options.bindingForm,
-          (fields ?? transaction).steps.filter((step): step is FieldEdit => step instanceof FieldEdit),
+          (fields ?? transaction).steps.filter(
+            (step): step is FieldEdit => step instanceof FieldEdit,
+          ),
         );
       for (const step of transaction.steps) {
         if (!(step instanceof FieldEdit)) continue;

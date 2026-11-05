@@ -21,7 +21,7 @@ import { blockTarget, definitionOf } from "../../canvas/blocks";
 import { bindingsOf } from "../../bindings/service";
 import { bindingControl } from "../../bindings/control";
 import { findById } from "../../serialize/ids";
-import { canFormat, linkAt } from "../../canvas/marks";
+import { canLink, linkAt } from "../../canvas/marks";
 import { setVisibilityViewport } from "../../canvas/visibility";
 import { useApp } from "../services";
 import { useUi } from "../ui";
@@ -97,7 +97,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
     const update = () => {
       const focused = document.activeElement;
       // 模态框暂时接管焦点，保留其来源工具栏，关闭后可回到原菜单项。
-      if (focused?.closest(".npe-c-modal, .npe-image-editor")) return;
+      if (focused?.closest(".npe-c-modal, .npe-image-editor, dialog.np-picker[open]")) return;
       setTitleFocused(titleHost.contains(focused));
       if (focused === null || titleHost.contains(focused)) {
         setActive(false);
@@ -208,7 +208,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
           view.editable &&
           (button
             ? button.node.attrs.tagName !== "button" && editableUrl(button)
-            : canFormat(view.state) || linkAt(view.state))
+            : canLink(view.state) || linkAt(view.state))
         )
           setLinkRequested(true);
         return;

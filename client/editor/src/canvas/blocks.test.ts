@@ -50,6 +50,7 @@ import {
   transformBlock,
   transformOptions,
   wrapBlocks,
+  ungroupBlocks,
 } from "./blocks";
 
 const schema = buildSchema(CORE_BLOCKS);
@@ -2912,6 +2913,92 @@ describe("前后插入与包进", () => {
       "core/heading",
       "core/paragraph",
     ]);
+  });
+
+  it("解除组原位保留子块和多选历史，父限制与移动/移除锁均不能绕过", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const children = [
+      { id: "a", type: "core/paragraph", attrs: { text: "<strong>一</strong>" } },
+      { id: "b", type: "core/heading", attrs: { text: "二", level: 3 } },
+    ];
+    const group = { id: "group", type: "core/group", children };
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: {
+        v: 1,
+        blocks: [group, { id: "tail", type: "core/paragraph", attrs: { text: "尾" } }],
+      },
+    });
+    const { view } = canvas;
+    const select = () => {
+      const found = findById(view.state.doc, "group")!;
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, found.pos)));
+    };
+    try {
+      select();
+      const before = canvas.getTree();
+      expect(ungroupBlocks(view.state, view.dispatch)).toBe(true);
+      const after = canvas.getTree();
+      expect(after.blocks).toEqual([...children, before.blocks[1]]);
+      expect(view.state.selection).toBeInstanceOf(SiblingSelection);
+      expect(view.state.selection.from).toBe(0);
+      expect(view.state.selection.to).toBe(
+        view.state.doc.child(0).nodeSize + view.state.doc.child(1).nodeSize,
+      );
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(before);
+      expect(view.state.selection).toBeInstanceOf(NodeSelection);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(after);
+      canvas.setTree(after);
+      expect(canvas.getTree()).toEqual(after);
+      const locked = [
+        { ...group, attrs: { lock: { remove: true } } },
+        { ...group, attrs: { templateLock: "all" } },
+        {
+          ...group,
+          children: [
+            { ...children[0]!, attrs: { ...children[0]!.attrs, lock: { move: true } } },
+            children[1]!,
+          ],
+        },
+        {
+          ...group,
+          children: [
+            { ...children[0]!, attrs: { ...children[0]!.attrs, lock: { remove: true } } },
+            children[1]!,
+          ],
+        },
+      ];
+      for (const block of locked) {
+        canvas.setTree({ v: 1, blocks: [block] });
+        select();
+        const snapshot = view.state.doc;
+        expect(ungroupBlocks(view.state, view.dispatch)).toBe(false);
+        expect(view.state.doc).toBe(snapshot);
+      }
+      canvas.setTree({
+        v: 1,
+        blocks: [
+          {
+            id: "parent",
+            type: "core/quote",
+            attrs: { allowedBlocks: ["core/group"] },
+            children: [group],
+          },
+        ],
+      });
+      select();
+      expect(ungroupBlocks(view.state, view.dispatch)).toBe(false);
+      canvas.setTree({ v: 1, blocks: [{ id: "parent", type: "core/group", children: [group] }] });
+      select();
+      expect(ungroupBlocks(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree().blocks[0]!.children).toEqual(children);
+    } finally {
+      canvas.destroy();
+      host.remove();
+    }
   });
 
   it("包进多列：第一栏放选中的，再给一个空栏", () => {

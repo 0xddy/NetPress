@@ -2244,6 +2244,16 @@ msgstr "Post List: Featured Image and Title"
 msgid "BlockPatternRegistry.PostListTitleDateAndExcerpt"
 msgstr "Post List: Title, Date and Excerpt"
 
+#: client/editor/src/list-view/ListView.tsx:687
+#: client/editor/src/toolbar/BlockTools.tsx:379
+msgid "BlockToolbar.Ungroup"
+msgstr "Ungroup"
+
+#: client/editor/src/list-view/ListView.tsx:688
+#: client/editor/src/toolbar/BlockTools.tsx:380
+msgid "BlockTools.Ungrouped"
+msgstr "Ungrouped"
+
 #. 查询循环
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:178
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:195

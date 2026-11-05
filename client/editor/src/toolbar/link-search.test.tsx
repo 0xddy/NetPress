@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { TextSelection } from "prosemirror-state";
+import { redo, undo } from "prosemirror-history";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCanvas } from "../canvas/create";
 import type { MountContext } from "../context";
@@ -111,6 +112,26 @@ afterEach(() => {
 });
 
 describe("链接浮层的站内建议", () => {
+  it("折叠光标选择站内建议插入标题，保留前后正文和格式，一次历史恢复原文", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(response()));
+    const { canvas, view, onClose } = open({ insertAtCaret: true });
+    act(() => view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3))));
+    type("研究");
+    await search();
+    key("ArrowDown");
+    key("Enter");
+    expect(canvas.getTree().blocks[0]?.attrs?.text).toBe(
+      '一二<a href="/posts/study">研究文章</a>三四',
+    );
+    expect(view.state.selection.empty).toBe(true);
+    expect(view.state.selection.from).toBe(7);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(canvas.getTree().blocks[0]?.attrs?.text).toBe("一二三四");
+    expect(redo(view.state, view.dispatch)).toBe(true);
+    expect(canvas.getTree().blocks[0]?.attrs?.text).toContain("研究文章</a>");
+  });
+
   it("按宿主基址搜索，方向键选择标题和类型，回车写回原行内选区", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response());
     vi.stubGlobal("fetch", fetcher);

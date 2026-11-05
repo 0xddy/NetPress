@@ -1,13 +1,17 @@
 {
   "formatVersion": 1,
   "freezeId": "editor-discovery-001",
-  "phase": "discovery-frozen-repair-next",
+  "phase": "repair-in-progress",
   "productAcceptance": false,
   "productBaselineCommit": "249f8051",
   "repositoryHeadBeforeDocumentationCommit": "fb87930a",
   "ledger": {
     "path": "docs/plan/45-editor-issue-audit.html",
-    "sha256": "02014c6d257ca38c55670828f8e6b6d90955ece883062b19fb1f8199e5c702d2"
+    "sha256": "02014c6d257ca38c55670828f8e6b6d90955ece883062b19fb1f8199e5c702d2",
+    "snapshotCommit": "8a75107a",
+    "checkoutLineEndings": "CRLF",
+    "gitBlobSha256": "87dd3d0ff4f62dae2dcbbcdb8302ca9afabe092700a01ff7e88b62e9b0d3e30d",
+    "meaning": "immutable discovery snapshot; current repair status is in the live ledger repair-progress section"
   },
   "inventory": {
     "coreBlocks": 44,
@@ -28,9 +32,9 @@
       "anchors": [
         "issues"
       ],
-      "status": "待修复",
       "priority": "P1",
-      "definitionSha256": "8694365c48ceb43ac830330432d7e48d3f936e67a6529805689f58ba8489eeca"
+      "definitionSha256": "8694365c48ceb43ac830330432d7e48d3f936e67a6529805689f58ba8489eeca",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-002",
@@ -38,9 +42,9 @@
       "anchors": [
         "issues"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "734569de7e9cf814ecf72b6ded9eccfcdedd26cc2f6734c5967340bb7ebca769"
+      "definitionSha256": "734569de7e9cf814ecf72b6ded9eccfcdedd26cc2f6734c5967340bb7ebca769",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-003",
@@ -48,9 +52,9 @@
       "anchors": [
         "issues"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "327f493b8b03d59b3307aa6af882fc8a0169f8ecfde155f90b38fe9adef52f30"
+      "definitionSha256": "327f493b8b03d59b3307aa6af882fc8a0169f8ecfde155f90b38fe9adef52f30",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-004",
@@ -58,9 +62,9 @@
       "anchors": [
         "issues"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "e1ab457b80b4e6cdeba8f0810545b80385425bda96ded515f6937e7d46ca2844"
+      "definitionSha256": "e1ab457b80b4e6cdeba8f0810545b80385425bda96ded515f6937e7d46ca2844",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-005",
@@ -68,9 +72,9 @@
       "anchors": [
         "issues"
       ],
-      "status": "待修复",
       "priority": "按台账影响范围",
-      "definitionSha256": "b8b286f88af2d1ef70274060a2d1c9ad91f5b97571f7c00b2e6b4457defd9a9c"
+      "definitionSha256": "b8b286f88af2d1ef70274060a2d1c9ad91f5b97571f7c00b2e6b4457defd9a9c",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-006",
@@ -78,9 +82,9 @@
       "anchors": [
         "shortcut-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "4462721f6518acd62c3014163a1cddaa0d1f99959dde8435a14cc1f9fa76f991"
+      "definitionSha256": "4462721f6518acd62c3014163a1cddaa0d1f99959dde8435a14cc1f9fa76f991",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-007",
@@ -88,9 +92,9 @@
       "anchors": [
         "author-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "7068859cd4a662b793ac322b76c92ea5dd852742531d635257a1b00546c8d53c"
+      "definitionSha256": "7068859cd4a662b793ac322b76c92ea5dd852742531d635257a1b00546c8d53c",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-008",
@@ -98,9 +102,9 @@
       "anchors": [
         "pattern-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "c5ca74f307d0ffe13bcd647068d6292aa571afe4bc69b5c1bd98bf2bc9af46d9"
+      "definitionSha256": "c5ca74f307d0ffe13bcd647068d6292aa571afe4bc69b5c1bd98bf2bc9af46d9",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-009",
@@ -108,9 +112,9 @@
       "anchors": [
         "raw-elements-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "a142499fd0360bfaf1bb71688caca14963cf8bea113db7bbfa1ed41150ea4840"
+      "definitionSha256": "a142499fd0360bfaf1bb71688caca14963cf8bea113db7bbfa1ed41150ea4840",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-010",
@@ -118,9 +122,9 @@
       "anchors": [
         "overlay-default-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "331cdecfc9725e3bbf357c23f5d3316784bc3d420163064625ee7cac7e79658a"
+      "definitionSha256": "331cdecfc9725e3bbf357c23f5d3316784bc3d420163064625ee7cac7e79658a",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-011",
@@ -128,9 +132,9 @@
       "anchors": [
         "media-crop-ui-gap"
       ],
-      "status": "待修复",
       "priority": "P3",
-      "definitionSha256": "4e3d35330c5a32243c38164f8c305cd2ac705523cf783ee58fdfd7a32b6a1cf8"
+      "definitionSha256": "4e3d35330c5a32243c38164f8c305cd2ac705523cf783ee58fdfd7a32b6a1cf8",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-012",
@@ -138,9 +142,9 @@
       "anchors": [
         "table-controls-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "b53969b457fad8c3c4be3345f9dae24efca3b1422219996905357b0c5fb066db"
+      "definitionSha256": "b53969b457fad8c3c4be3345f9dae24efca3b1422219996905357b0c5fb066db",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-013",
@@ -148,9 +152,9 @@
       "anchors": [
         "html-edit-preview-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "47491534e6f2af22be8ada3238824ef81ec8dc20b8317269a439b1944e997b18"
+      "definitionSha256": "47491534e6f2af22be8ada3238824ef81ec8dc20b8317269a439b1944e997b18",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-014",
@@ -158,9 +162,9 @@
       "anchors": [
         "columns-settings-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "f009395717268dea3890295ea4065013864f93a9ea08832b053857a81e7cd2b9"
+      "definitionSha256": "f009395717268dea3890295ea4065013864f93a9ea08832b053857a81e7cd2b9",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-015",
@@ -168,9 +172,9 @@
       "anchors": [
         "buttons-layout-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "0bdc52c9fcaa229f3eb8a2fd0eb2c7922fc189072f1423be5f4d9cf14b2e6952"
+      "definitionSha256": "0bdc52c9fcaa229f3eb8a2fd0eb2c7922fc189072f1423be5f4d9cf14b2e6952",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-016",
@@ -178,9 +182,9 @@
       "anchors": [
         "ungroup-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "b129f62899d8d07c96e0373dc43c21ba0cce0e33ab51da895d7c3fc7894c7bf4"
+      "definitionSha256": "b129f62899d8d07c96e0373dc43c21ba0cce0e33ab51da895d7c3fc7894c7bf4",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-017",
@@ -188,9 +192,9 @@
       "anchors": [
         "shadow-control-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "615ee7d741d2bcb0d2919edfd3d0522704b04f22d6e9a99dde9375df2ba4de34"
+      "definitionSha256": "615ee7d741d2bcb0d2919edfd3d0522704b04f22d6e9a99dde9375df2ba4de34",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-018",
@@ -198,9 +202,9 @@
       "anchors": [
         "enter-position-gap"
       ],
-      "status": "待修复",
       "priority": "P1",
-      "definitionSha256": "06be89a68b730e1897bf9c90675bfca918fc70afe1967ff3399857a5a9c4ba2e"
+      "definitionSha256": "06be89a68b730e1897bf9c90675bfca918fc70afe1967ff3399857a5a9c4ba2e",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-019",
@@ -208,9 +212,9 @@
       "anchors": [
         "native-dedicated-entry-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "d7545c6f764ef3dac85e070c871c4e90baef6c5ea2b014d90a9fa34fe4eac3fb"
+      "definitionSha256": "d7545c6f764ef3dac85e070c871c4e90baef6c5ea2b014d90a9fa34fe4eac3fb",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-020",
@@ -218,9 +222,9 @@
       "anchors": [
         "password-empty-validation-gap"
       ],
-      "status": "待修复",
       "priority": "P3",
-      "definitionSha256": "5e34bda5337f389c8d0f1e1489d585a9a77a4ee24394a901443ecf66449ab096"
+      "definitionSha256": "5e34bda5337f389c8d0f1e1489d585a9a77a4ee24394a901443ecf66449ab096",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-021",
@@ -228,9 +232,9 @@
       "anchors": [
         "navigation-parent-undo-pending"
       ],
-      "status": "待修复",
       "priority": "P1",
-      "definitionSha256": "17cd2bf56feff4549e8b0a366ae6c6a6d0b6dba5a07f58f2aa4b2c8bd4fb6297"
+      "definitionSha256": "17cd2bf56feff4549e8b0a366ae6c6a6d0b6dba5a07f58f2aa4b2c8bd4fb6297",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-022",
@@ -238,9 +242,9 @@
       "anchors": [
         "navigation-parent-controls-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "5fc9bbc606d63f0324b3dd08ed5993f2f347898442b641e031712f66f25e5d53"
+      "definitionSha256": "5fc9bbc606d63f0324b3dd08ed5993f2f347898442b641e031712f66f25e5d53",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-023",
@@ -248,9 +252,9 @@
       "anchors": [
         "unknown-child-fallback-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "8c9dca7429240741c13e44f1edf02d2b1ba6f89c50a3d85b60326e0fbbe99297"
+      "definitionSha256": "8c9dca7429240741c13e44f1edf02d2b1ba6f89c50a3d85b60326e0fbbe99297",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-024",
@@ -259,9 +263,9 @@
         "pre-verse-import-pending",
         "native-pre-verse-import-loss"
       ],
-      "status": "待修复",
       "priority": "P1",
-      "definitionSha256": "420cb5e40e45e4a0b9a23a8aea798268e164f77f9ab3596fe5416fd1006ea616"
+      "definitionSha256": "420cb5e40e45e4a0b9a23a8aea798268e164f77f9ab3596fe5416fd1006ea616",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-025",
@@ -269,9 +273,9 @@
       "anchors": [
         "post-template-controls-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "3657728ac9787167faa05e2dd78bcdaa065229533033e7feae45215c12e5c5e9"
+      "definitionSha256": "3657728ac9787167faa05e2dd78bcdaa065229533033e7feae45215c12e5c5e9",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-026",
@@ -279,9 +283,9 @@
       "anchors": [
         "featured-image-controls-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "d32f73ca9b758c97478e3052bb80c833937696f0d0c70737a476f976f005a8e5"
+      "definitionSha256": "d32f73ca9b758c97478e3052bb80c833937696f0d0c70737a476f976f005a8e5",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-027",
@@ -289,9 +293,9 @@
       "anchors": [
         "plugin-callback-warning-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "1bf4cd5699f6a068223d22e42d96c93cb0f6bc9a7b0b44b7186b945259537bd7"
+      "definitionSha256": "1bf4cd5699f6a068223d22e42d96c93cb0f6bc9a7b0b44b7186b945259537bd7",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-028",
@@ -299,9 +303,9 @@
       "anchors": [
         "list-backspace-merge-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "debd90eb43adbbc045d30b5f42b1397838c7965ffaa0898a563391029a1a9376"
+      "definitionSha256": "debd90eb43adbbc045d30b5f42b1397838c7965ffaa0898a563391029a1a9376",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-029",
@@ -309,9 +313,9 @@
       "anchors": [
         "group-background-image-entry-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "925b714f9b61d4999dcf66d001e72014e6d03b663c97fba3aa0f76421b2396e3"
+      "definitionSha256": "925b714f9b61d4999dcf66d001e72014e6d03b663c97fba3aa0f76421b2396e3",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-030",
@@ -319,9 +323,9 @@
       "anchors": [
         "video-replace-confirmation-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "fff910204331c34108c48249a41b52bf0309010d62345687697a5439b4e61529"
+      "definitionSha256": "fff910204331c34108c48249a41b52bf0309010d62345687697a5439b4e61529",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-031",
@@ -329,9 +333,9 @@
       "anchors": [
         "post-title-link-settings-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "557924c9a0bb65f43d979f47fc6f454a8538b434404f683e31a35a41da025daf"
+      "definitionSha256": "557924c9a0bb65f43d979f47fc6f454a8538b434404f683e31a35a41da025daf",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-032",
@@ -339,9 +343,9 @@
       "anchors": [
         "excerpt-more-line-setting-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "c244b3ad53a9f843209b69f8731acea2822ddbcabde1f5a02f21120fc2a565cb"
+      "definitionSha256": "c244b3ad53a9f843209b69f8731acea2822ddbcabde1f5a02f21120fc2a565cb",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-033",
@@ -349,9 +353,9 @@
       "anchors": [
         "gallery-history-pending"
       ],
-      "status": "待修复",
       "priority": "P3",
-      "definitionSha256": "7e9ed9ff523f9ce47de0b9b9bae8d5174d441414c78861c2dc311bfad8a1769e"
+      "definitionSha256": "7e9ed9ff523f9ce47de0b9b9bae8d5174d441414c78861c2dc311bfad8a1769e",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-034",
@@ -359,9 +363,9 @@
       "anchors": [
         "caret-link-entry-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "41b84821f10478cb03612c6fc27584872e82561c4eab7fe93fa404cf0723300a"
+      "definitionSha256": "41b84821f10478cb03612c6fc27584872e82561c4eab7fe93fa404cf0723300a",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-035",
@@ -369,9 +373,9 @@
       "anchors": [
         "inserter-escape-focus-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "2a70cd71ec2a6b316842305d0d944065af2f1c4306c626dc708b8deb2d018241"
+      "definitionSha256": "2a70cd71ec2a6b316842305d0d944065af2f1c4306c626dc708b8deb2d018241",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-036",
@@ -379,9 +383,9 @@
       "anchors": [
         "query-enhanced-pagination-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "25b6f22ac183cf728c69d3544622f683b931ce3b6c180e6a657da0aa0702ccb8"
+      "definitionSha256": "25b6f22ac183cf728c69d3544622f683b931ce3b6c180e6a657da0aa0702ccb8",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-037",
@@ -389,9 +393,9 @@
       "anchors": [
         "typography-extra-controls-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "c6e1bd54293cd1c2721bc62838b304963c8055430115e60a13d50f5cbfa5c831"
+      "definitionSha256": "c6e1bd54293cd1c2721bc62838b304963c8055430115e60a13d50f5cbfa5c831",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-038",
@@ -399,9 +403,9 @@
       "anchors": [
         "pattern-edit-permission-entry-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "75bcc045bbbeaca022fe0503e9239623bf395b91d2f74af1fbd4dcdfb2688730"
+      "definitionSha256": "75bcc045bbbeaca022fe0503e9239623bf395b91d2f74af1fbd4dcdfb2688730",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-039",
@@ -409,9 +413,9 @@
       "anchors": [
         "shared-author-supports-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "84b4dd64728f1e3c0f3e630d5111912a96701ead577dbcde7d8f4708dcd345e4"
+      "definitionSha256": "84b4dd64728f1e3c0f3e630d5111912a96701ead577dbcde7d8f4708dcd345e4",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-040",
@@ -419,9 +423,9 @@
       "anchors": [
         "navigation-trigger-options-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "0581a7c3913813443241c8241138492b1a90394f60c5a6715c6e53657437b519"
+      "definitionSha256": "0581a7c3913813443241c8241138492b1a90394f60c5a6715c6e53657437b519",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-041",
@@ -429,9 +433,9 @@
       "anchors": [
         "embed-caption-own-preview-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "aa8b18326cb54cbff6ce33c892352d159eb989bb236cfe2cb766ffd2f40479fe"
+      "definitionSha256": "aa8b18326cb54cbff6ce33c892352d159eb989bb236cfe2cb766ffd2f40479fe",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-042",
@@ -439,9 +443,9 @@
       "anchors": [
         "gallery-dynamic-source-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "6e421b1dbb4e8e5c63120046e06abcd41c9714be57da730c609f36b54fe86852"
+      "definitionSha256": "6e421b1dbb4e8e5c63120046e06abcd41c9714be57da730c609f36b54fe86852",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-043",
@@ -449,9 +453,9 @@
       "anchors": [
         "transfer-delimiters-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "f4619ddca8468a489be90547ec4ae4764e503f5f01e0f4a0a5c3af9d15e461b6"
+      "definitionSha256": "f4619ddca8468a489be90547ec4ae4764e503f5f01e0f4a0a5c3af9d15e461b6",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-044",
@@ -459,9 +463,9 @@
       "anchors": [
         "transfer-media-text-image-gap"
       ],
-      "status": "待修复",
       "priority": "P1",
-      "definitionSha256": "e25a5ef6d387df98522db88d85fcc9d64bfe81aed66eb2a7e677baae9ef4756d"
+      "definitionSha256": "e25a5ef6d387df98522db88d85fcc9d64bfe81aed66eb2a7e677baae9ef4756d",
+      "statusAtFreeze": "待修复"
     },
     {
       "id": "E-045",
@@ -469,9 +473,9 @@
       "anchors": [
         "partial-native-author-gap"
       ],
-      "status": "待修复",
       "priority": "P2",
-      "definitionSha256": "90a189e3d8cf999458577efb1c67b8b54a5e77c54606dda16342475721e64c11"
+      "definitionSha256": "90a189e3d8cf999458577efb1c67b8b54a5e77c54606dda16342475721e64c11",
+      "statusAtFreeze": "待修复"
     }
   ],
   "evidenceIndices": [
@@ -541,12 +545,39 @@
     "第三方远端服务可用性及每个提供商条件组合",
     "所有任意嵌套/筛选/主题值全排列",
     "缺原生能力/入口后的内部流程，按各issue统一修复验收前置",
-    "当前整批产品验收未执行，代码未改；完整门禁留修复代码冻结后"
+    "Full product acceptance remains pending; targeted development checks do not replace the final unified gates."
   ],
   "rules": [
     "发现覆盖完成不保证没有任何潜在缺陷；新明确问题追加台账与受影响验收",
     "已有适用证据复用，不重演成功保存/导入/历史；仅设施误判严格离线恢复",
     "原始pending及证据保持，不以收口文档冒充已实测",
     "保持真实源码/原始索引，修复后在新work验证；npm对外发布继续暂缓"
-  ]
+  ],
+  "currentStatusLedger": "docs/plan/45-editor-issue-audit.html#repair-progress",
+  "repairCheckpoint": {
+    "date": "2026-11-05",
+    "fixedPendingUnifiedAcceptance": [
+      "E-003",
+      "E-009",
+      "E-016",
+      "E-018",
+      "E-021",
+      "E-024",
+      "E-028",
+      "E-030",
+      "E-033",
+      "E-034",
+      "E-035"
+    ],
+    "inProgress": [],
+    "fullProductAcceptance": false,
+    "servedAssetsRebuilt": false,
+    "targetedFrontend": {
+      "files": 17,
+      "passed": 289,
+      "typecheck": true,
+      "changedTsEslint": true
+    },
+    "targetedTransferScenariosPassed": 2
+  }
 }

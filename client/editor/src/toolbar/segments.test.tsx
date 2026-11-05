@@ -651,6 +651,24 @@ it("图库父链接四项批改真实图片，单图覆写、说明和导航外�
     ],
   });
   const attrs = (id: string) => findById(canvas.view.state.doc, id)!.node.attrs;
+  const initial = canvas.view.state.doc.toJSON();
+  const restoreGalleryLinks = async (mode: string) => {
+    const changed = canvas.view.state.doc.toJSON();
+    const parentOnly = structuredClone(initial);
+    parentOnly.content[0].attrs.linkTo = mode;
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(canvas.view.state.doc.toJSON()).toEqual(parentOnly);
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(canvas.view.state.doc.toJSON()).toEqual(initial);
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(canvas.view.state.doc.toJSON()).toEqual(parentOnly);
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(canvas.view.state.doc.toJSON()).toEqual(changed);
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    await flush();
+    expect(canvas.view.state.doc.toJSON()).toEqual(initial);
+  };
   const batch = async (label: string) => {
     await select("gallery");
     await press(ui, __("Common.Link"));
@@ -664,14 +682,14 @@ it("图库父链接四项批改真实图片，单图覆写、说明和导航外�
     await batch(__("GalleryLink.ToAttachment"));
     expect(attrs("a").link).toBe("/attachment/7");
     expect(attrs("a").linkDestination).toBe("attachment");
-    await restore(canvas);
+    await restoreGalleryLinks("attachment");
     await batch(__("GalleryLink.ToMedia"));
     expect(attrs("a").link).toBe("/original.png");
     expect(attrs("b").link).toBe("https://example.test/external.png");
     expect(attrs("b").isDecorative).toBe(true);
     expect(findById(canvas.view.state.doc, "a")!.node.textContent).toBe("单图说明");
     expect(canvas.view.state.doc.firstChild!.lastChild!.textContent).toBe("总说明");
-    await restore(canvas);
+    await restoreGalleryLinks("media");
     expect(attrs("gallery").linkTo).toBe("none");
     expect(attrs("a").link).toBe("");
     await batch(__("ImageLink.Enlarge"));

@@ -4,7 +4,7 @@
  * 代码区块允许显式格式，其他声明 spec.marks="" 的纯文本块仍不允许格式（canFormat）。
  */
 import type { Mark, MarkType, ResolvedPos } from "prosemirror-model";
-import type { Command, EditorState } from "prosemirror-state";
+import { TextSelection, type Command, type EditorState } from "prosemirror-state";
 import { linkRel } from "../schema/link-rel";
 import { safeAddress } from "./figure-html";
 
@@ -109,9 +109,14 @@ function linkTarget(state: EditorState): { from: number; to: number } | null {
 
 /**
  * 设链接：先去掉范围里的旧链接再加新的。
- * 引文字段还允许在空光标处插入以地址本身为文字的链接。
+ * 允许空光标插入时，使用站内建议标题或地址本身作为文字。
  */
-export function setLink(href: string, newTab: boolean, insertAtCaret = false): Command {
+export function setLink(
+  href: string,
+  newTab: boolean,
+  insertAtCaret = false,
+  text?: string,
+): Command {
   return (state, dispatch) => {
     const type = state.schema.marks.link;
     const target = type ? linkTarget(state) : null;
@@ -123,7 +128,12 @@ export function setLink(href: string, newTab: boolean, insertAtCaret = false): C
       return false;
     if (
       !target &&
-      !(insertAtCaret && state.selection.empty && state.selection.$from.parent.inlineContent)
+      !(
+        insertAtCaret &&
+        state.selection instanceof TextSelection &&
+        state.selection.empty &&
+        state.selection.$from.parent.inlineContent
+      )
     )
       return false;
     if (dispatch) {
@@ -145,7 +155,7 @@ export function setLink(href: string, newTab: boolean, insertAtCaret = false): C
       else
         tr.replaceSelectionWith(
           state.schema.text(
-            href,
+            text || href,
             mark.addToSet(state.storedMarks ?? state.selection.$from.marks()),
           ),
           false,
@@ -172,6 +182,19 @@ export function canFormat(state: EditorState): boolean {
   if (empty || !$from.sameParent($to)) return false;
   if (!$from.parent.inlineContent) return false;
   return $from.parent.type.spec.marks !== "";
+}
+
+/** 普通文字光标也能创建链接；节点选区和禁止链接标记的纯文本块不提供入口。 */
+export function canLink(state: EditorState): boolean {
+  const { selection } = state;
+  const type = state.schema.marks.link;
+  return Boolean(
+    type &&
+    selection instanceof TextSelection &&
+    selection.$from.sameParent(selection.$to) &&
+    selection.$from.parent.inlineContent &&
+    selection.$from.parent.type.allowsMarkType(type),
+  );
 }
 
 const SCHEME = /^([A-Za-z][A-Za-z0-9+.-]*):/;

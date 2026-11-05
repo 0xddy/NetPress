@@ -90,11 +90,24 @@ export function GalleryLinkControl({ props }: { readonly props: SegmentProps }) 
         ),
       );
       if (dispatch) {
-        const tr = closeHistory(state.tr);
+        const view = store.canvas.view;
+        let current = state;
+        if (found.node.attrs.linkTo !== mode) {
+          const parent = setBlockMarkup(closeHistory(state.tr), found.pos, {
+            ...found.node.attrs,
+            linkTo: mode,
+          });
+          parent.setSelection(NodeSelection.create(parent.doc, found.pos));
+          dispatch(parent);
+          // 父设置若被锁或其它事务过滤器拒绝，不继续批改子图。
+          if (!view.state.doc.eq(parent.doc)) return true;
+          current = view.state;
+        }
+        // 与原生的父设置、子图片两次变更一致：第一次撤销子链接，第二次撤销父模式。
+        const tr = closeHistory(current.tr);
         children.forEach(({ node, offset }, index) =>
           setBlockMarkup(tr, found.pos + 1 + offset, { ...node.attrs, ...patches[index] }),
         );
-        setBlockMarkup(tr, found.pos, { ...found.node.attrs, linkTo: mode });
         tr.setSelection(NodeSelection.create(tr.doc, found.pos));
         dispatch(tr);
       }

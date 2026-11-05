@@ -344,109 +344,111 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
     private static async Task CheckQuoteAsync(AdminSession session, long imageId)
     {
         var page = session.Page;
-        var id = await page.EvaluateAsync<long>(
-            """
-            async () => {
-              const ctx = JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
-              const response = await fetch(ctx.apiBase+'/content/post', {method:'POST',
-                headers:{'Content-Type':'application/json',[ctx.csrf.header]:ctx.csrf.token},
-                body:JSON.stringify({title:'引用与出处',status:'published',body:{v:1,blocks:[
-                  {type:'core/quote',attrs:{anchor:'sample-quote',text:'引用首段',customBlockGap:'18px',
-                    customFontSize:'23px',minHeight:'240px',customPaddingTop:'12px',customPaddingRight:'16px',
-                    customPaddingBottom:'20px',customPaddingLeft:'24px'},children:[
-                    {type:'core/paragraph',attrs:{text:'引用第二段'}},
-                    {type:'core/list',children:[{type:'core/list-item',attrs:{text:'引用子项'}}]}]},
-                  {type:'core/paragraph',attrs:{text:'引用外正文'}},
-                  {type:'core/quote',attrs:{anchor:'empty-quote',text:'第二个引用'}},
-                  {type:'core/html',attrs:{html:'<blockquote id="raw-quote"><a href="/raw">手写引用</a><h2>手写标题</h2></blockquote>'}},
-                  {type:'core/quote',attrs:{anchor:'limited-quote',allowedBlocks:['core/paragraph']},children:[
-                    {type:'core/heading',attrs:{level:3,text:'既有标题'}},
-                    {type:'core/code',attrs:{text:'已有代码'}},
-                    {type:'core/list',children:[{type:'core/list-item',attrs:{text:'孙级列表项'}}]}]},
-                  {type:'core/quote',attrs:{anchor:'element-quote',elements:{
-                    link:{color:{text:'#123456'},':hover':{color:{text:'#abcdef'}}},
-                    heading:{color:{text:'#664422',gradient:'linear-gradient(120deg,#123456,#abcdef)'}},
-                    h2:{color:{background:'#ff0000'}}}},children:[
-                    {type:'core/paragraph',attrs:{text:'<a href="/inside">普通链接</a>'}},
-                    {type:'core/heading',attrs:{level:2,text:'二级标题'}},
-                    {type:'core/heading',attrs:{level:3,text:'三级标题'}},
-                    {type:'core/buttons',children:[{type:'core/button',attrs:{text:'按钮链接',url:'/button'}}]}]},
-                  {type:'core/quote',attrs:{anchor:'contrast-quote',customBackgroundColor:'#ffffff',elements:{link:{color:{text:'#eeeeee'}}}},
-                    children:[{type:'core/paragraph',attrs:{text:'<a href="/contrast">浅色链接</a>'}}]},
-                  {type:'core/paragraph',attrs:{anchor:'inline-image-p',text:'插图替换'}},
-                  {type:'core/quote',attrs:{anchor:'image-cite',text:'用图作出处',citation:'替换',citationFormat:'html'}},
-                  {type:'core/code',attrs:{anchor:'inline-image-code',text:'替换'}},
-                  {type:'core/paragraph',attrs:{anchor:'inline-math-p',text:'x^2'}},
-                  {type:'core/code',attrs:{anchor:'inline-math-code',text:'a+b'}},
-                  {type:'core/quote',attrs:{anchor:'inline-math-cite',text:'有公式的出处',citation:'x',citationFormat:'html'}},
-                  {type:'core/paragraph',attrs:{anchor:'footnote-p',text:'正文脚注'}},
-                  {type:'core/quote',attrs:{anchor:'footnote-cite',text:'带脚注的引文',citation:'出处脚注',citationFormat:'html'}}]}})});
-              if(!response.ok) throw Error(await response.text());
-              return (await response.json()).id;
-            }
-            """);
-        await page.GotoAsync($"/admin/content/post/{id}?editor=block");
-        await OpenBlockPanelsAsync(page);
-        await SelectTopLevelBlockAsync(page, 0);
-        var toolbar = page.Locator(".npe-wbt");
-        await toolbar.GetByRole(AriaRole.Button, new() { Name = "对齐", Exact = true }).ClickAsync();
-        await page.GetByRole(AriaRole.Menuitemradio, new() { NameRegex = new Regex("^宽幅") }).ClickAsync();
-        await toolbar.GetByRole(AriaRole.Button, new() { Name = "对齐文本", Exact = true }).ClickAsync();
-        await page.GetByRole(AriaRole.Menuitemradio, new() { NameRegex = new Regex("^右对齐文字") }).ClickAsync();
-        var quote = page.Locator(".npe-doc #sample-quote");
-        await Assertions.Expect(quote).ToHaveClassAsync(new Regex("alignwide"));
-        await Assertions.Expect(quote).ToHaveClassAsync(new Regex("has-text-align-right"));
-        await toolbar.GetByRole(AriaRole.Button, new() { Name = "添加引文", Exact = true }).ClickAsync();
-        var cite = quote.Locator("cite[contenteditable=true]");
-        await Assertions.Expect(cite).ToBeFocusedAsync();
-        Assert.True(await cite.EvaluateAsync<bool>("el => el.contains(el.ownerDocument.getSelection().anchorNode)"), "原生文字插入点应位于引文内。");
-        const string author = "示例作者 <甲> & 乙";
-        await page.Keyboard.InsertTextAsync(author);
-        await Assertions.Expect(cite).ToHaveTextAsync(author);
-        await CaptureEditorAsync(page, "quote", "citation");
-        await toolbar.GetByRole(AriaRole.Button, new() { Name = "移除引文", Exact = true }).ClickAsync();
-        await Assertions.Expect(cite).ToBeHiddenAsync();
-        await page.Keyboard.PressAsync("Control+z");
-        await Assertions.Expect(cite).ToHaveTextAsync(author);
-        await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+s"),
-            r => r.Request.Method == "PUT" && new Uri(r.Url).AbsolutePath == $"/api/v1/content/post/{id}");
-        var saved = BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 0);
-        Assert.Equal("html", saved["citationFormat"]!.GetValue<string>());
-        Assert.Equal(author, System.Net.WebUtility.HtmlDecode(saved["citation"]!.GetValue<string>()));
-        Assert.Equal("right", saved["textAlign"]!.GetValue<string>());
-        await page.ReloadAsync();
-        await Assertions.Expect(quote.Locator("cite")).ToHaveTextAsync(author);
-        // 引文工具栏操作原生引文选区，不能改变父引用或其子段落。
-        await cite.ClickAsync();
-        await page.Keyboard.PressAsync("Home");
-        for (var i = 0; i < "示例作者".Length; i++)
-            await page.Keyboard.PressAsync("Shift+ArrowRight");
-        Assert.Equal("示例作者", await cite.EvaluateAsync<string>("el => el.ownerDocument.getSelection().toString()"));
-        var formats = page.Locator(".npe-quote-format-toolbar");
-        await formats.GetByRole(AriaRole.Button, new() { Name = "粗体", Exact = true }).ClickAsync();
-        await Assertions.Expect(cite.Locator("strong")).ToHaveTextAsync("示例作者");
-        await CaptureEditorAsync(page, "quote", "format-toolbar");
-        await page.Keyboard.PressAsync("Control+k");
-        var addressInput = page.Locator(".npe-wlink[role=dialog] .npe-wlink__input");
-        await addressInput.FillAsync("https://example.test/author");
-        var newTab = page.Locator(".npe-wlink[role=dialog] .npe-wlink__toggle");
-        await newTab.ClickAsync();
-        await Assertions.Expect(newTab.Locator("input")).ToBeCheckedAsync();
-        await addressInput.PressAsync("Enter");
-        await Assertions.Expect(cite.Locator("a")).ToHaveTextAsync("示例作者");
-        await Assertions.Expect(cite.Locator("a")).ToHaveAttributeAsync("target", "_blank");
-        await OpenBlockPanelsAsync(page);
-        await SelectTopLevelBlockAsync(page, 2);
-        await toolbar.GetByRole(AriaRole.Button, new() { Name = "添加引文", Exact = true }).ClickAsync();
-        await formats.GetByRole(AriaRole.Button, new() { Name = "链接", Exact = true }).ClickAsync();
-        await addressInput.FillAsync("https://example.test/empty");
-        await addressInput.PressAsync("Enter");
-        await Assertions.Expect(page.Locator("#empty-quote cite a")).ToHaveTextAsync("https://example.test/empty");
-        await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+s"),
-            r => r.Request.Method == "PUT" && new Uri(r.Url).AbsolutePath == $"/api/v1/content/post/{id}");
-        var front = await session.Context.NewPageAsync();
+        IPage? front = null;
+        var failed = false;
         try
         {
+            var id = await page.EvaluateAsync<long>(
+                """
+                async () => {
+                  const ctx = JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+                  const response = await fetch(ctx.apiBase+'/content/post', {method:'POST',
+                    headers:{'Content-Type':'application/json',[ctx.csrf.header]:ctx.csrf.token},
+                    body:JSON.stringify({title:'引用与出处',status:'published',body:{v:1,blocks:[
+                      {type:'core/quote',attrs:{anchor:'sample-quote',text:'引用首段',customBlockGap:'18px',
+                        customFontSize:'23px',minHeight:'240px',customPaddingTop:'12px',customPaddingRight:'16px',
+                        customPaddingBottom:'20px',customPaddingLeft:'24px'},children:[
+                        {type:'core/paragraph',attrs:{text:'引用第二段'}},
+                        {type:'core/list',children:[{type:'core/list-item',attrs:{text:'引用子项'}}]}]},
+                      {type:'core/paragraph',attrs:{text:'引用外正文'}},
+                      {type:'core/quote',attrs:{anchor:'empty-quote',text:'第二个引用'}},
+                      {type:'core/html',attrs:{html:'<blockquote id="raw-quote"><a href="/raw">手写引用</a><h2>手写标题</h2></blockquote>'}},
+                      {type:'core/quote',attrs:{anchor:'limited-quote',allowedBlocks:['core/paragraph']},children:[
+                        {type:'core/heading',attrs:{level:3,text:'既有标题'}},
+                        {type:'core/code',attrs:{text:'已有代码'}},
+                        {type:'core/list',children:[{type:'core/list-item',attrs:{text:'孙级列表项'}}]}]},
+                      {type:'core/quote',attrs:{anchor:'element-quote',elements:{
+                        link:{color:{text:'#123456'},':hover':{color:{text:'#abcdef'}}},
+                        heading:{color:{text:'#664422',gradient:'linear-gradient(120deg,#123456,#abcdef)'}},
+                        h2:{color:{background:'#ff0000'}}}},children:[
+                        {type:'core/paragraph',attrs:{text:'<a href="/inside">普通链接</a>'}},
+                        {type:'core/heading',attrs:{level:2,text:'二级标题'}},
+                        {type:'core/heading',attrs:{level:3,text:'三级标题'}},
+                        {type:'core/buttons',children:[{type:'core/button',attrs:{text:'按钮链接',url:'/button'}}]}]},
+                      {type:'core/quote',attrs:{anchor:'contrast-quote',customBackgroundColor:'#ffffff',elements:{link:{color:{text:'#eeeeee'}}}},
+                        children:[{type:'core/paragraph',attrs:{text:'<a href="/contrast">浅色链接</a>'}}]},
+                      {type:'core/paragraph',attrs:{anchor:'inline-image-p',text:'插图替换'}},
+                      {type:'core/quote',attrs:{anchor:'image-cite',text:'用图作出处',citation:'替换',citationFormat:'html'}},
+                      {type:'core/code',attrs:{anchor:'inline-image-code',text:'替换'}},
+                      {type:'core/paragraph',attrs:{anchor:'inline-math-p',text:'x^2'}},
+                      {type:'core/code',attrs:{anchor:'inline-math-code',text:'a+b'}},
+                      {type:'core/quote',attrs:{anchor:'inline-math-cite',text:'有公式的出处',citation:'x',citationFormat:'html'}},
+                      {type:'core/paragraph',attrs:{anchor:'footnote-p',text:'正文脚注'}},
+                      {type:'core/quote',attrs:{anchor:'footnote-cite',text:'带脚注的引文',citation:'出处脚注',citationFormat:'html'}}]}})});
+                  if(!response.ok) throw Error(await response.text());
+                  return (await response.json()).id;
+                }
+                """);
+            await page.GotoAsync($"/admin/content/post/{id}?editor=block");
+            await OpenBlockPanelsAsync(page);
+            await SelectTopLevelBlockAsync(page, 0);
+            var toolbar = page.Locator(".npe-wbt");
+            await toolbar.GetByRole(AriaRole.Button, new() { Name = "对齐", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitemradio, new() { NameRegex = new Regex("^宽幅") }).ClickAsync();
+            await toolbar.GetByRole(AriaRole.Button, new() { Name = "对齐文本", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitemradio, new() { NameRegex = new Regex("^右对齐文字") }).ClickAsync();
+            var quote = page.Locator(".npe-doc #sample-quote");
+            await Assertions.Expect(quote).ToHaveClassAsync(new Regex("alignwide"));
+            await Assertions.Expect(quote).ToHaveClassAsync(new Regex("has-text-align-right"));
+            await toolbar.GetByRole(AriaRole.Button, new() { Name = "添加引文", Exact = true }).ClickAsync();
+            var cite = quote.Locator("cite[contenteditable=true]");
+            await Assertions.Expect(cite).ToBeFocusedAsync();
+            Assert.True(await cite.EvaluateAsync<bool>("el => el.contains(el.ownerDocument.getSelection().anchorNode)"), "原生文字插入点应位于引文内。");
+            const string author = "示例作者 <甲> & 乙";
+            await page.Keyboard.InsertTextAsync(author);
+            await Assertions.Expect(cite).ToHaveTextAsync(author);
+            await CaptureEditorAsync(page, "quote", "citation");
+            await toolbar.GetByRole(AriaRole.Button, new() { Name = "移除引文", Exact = true }).ClickAsync();
+            await Assertions.Expect(cite).ToBeHiddenAsync();
+            await page.Keyboard.PressAsync("Control+z");
+            await Assertions.Expect(cite).ToHaveTextAsync(author);
+            await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+s"),
+                r => r.Request.Method == "PUT" && new Uri(r.Url).AbsolutePath == $"/api/v1/content/post/{id}");
+            var saved = BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 0);
+            Assert.Equal("html", saved["citationFormat"]!.GetValue<string>());
+            Assert.Equal(author, System.Net.WebUtility.HtmlDecode(saved["citation"]!.GetValue<string>()));
+            Assert.Equal("right", saved["textAlign"]!.GetValue<string>());
+            await page.ReloadAsync();
+            await Assertions.Expect(quote.Locator("cite")).ToHaveTextAsync(author);
+            // 引文工具栏操作原生引文选区，不能改变父引用或其子段落。
+            await cite.ClickAsync();
+            await page.Keyboard.PressAsync("Home");
+            for (var i = 0; i < "示例作者".Length; i++)
+                await page.Keyboard.PressAsync("Shift+ArrowRight");
+            Assert.Equal("示例作者", await cite.EvaluateAsync<string>("el => el.ownerDocument.getSelection().toString()"));
+            var formats = page.Locator(".npe-quote-format-toolbar");
+            await formats.GetByRole(AriaRole.Button, new() { Name = "粗体", Exact = true }).ClickAsync();
+            await Assertions.Expect(cite.Locator("strong")).ToHaveTextAsync("示例作者");
+            await CaptureEditorAsync(page, "quote", "format-toolbar");
+            await page.Keyboard.PressAsync("Control+k");
+            var addressInput = page.Locator(".npe-wlink[role=dialog] .npe-wlink__input");
+            await addressInput.FillAsync("https://example.test/author");
+            var newTab = page.Locator(".npe-wlink[role=dialog] .npe-wlink__toggle");
+            await newTab.ClickAsync();
+            await Assertions.Expect(newTab.Locator("input")).ToBeCheckedAsync();
+            await addressInput.PressAsync("Enter");
+            await Assertions.Expect(cite.Locator("a")).ToHaveTextAsync("示例作者");
+            await Assertions.Expect(cite.Locator("a")).ToHaveAttributeAsync("target", "_blank");
+            await OpenBlockPanelsAsync(page);
+            await SelectTopLevelBlockAsync(page, 2);
+            await toolbar.GetByRole(AriaRole.Button, new() { Name = "添加引文", Exact = true }).ClickAsync();
+            await formats.GetByRole(AriaRole.Button, new() { Name = "链接", Exact = true }).ClickAsync();
+            await addressInput.FillAsync("https://example.test/empty");
+            await addressInput.PressAsync("Enter");
+            await Assertions.Expect(page.Locator("#empty-quote cite a")).ToHaveTextAsync("https://example.test/empty");
+            await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+s"),
+                r => r.Request.Method == "PUT" && new Uri(r.Url).AbsolutePath == $"/api/v1/content/post/{id}");
+            front = await session.Context.NewPageAsync();
             await front.GotoAsync(await PermalinkAsync(page, id));
             var published = front.Locator("blockquote#sample-quote.alignwide.has-text-align-right");
             await Assertions.Expect(published.Locator(":scope > *")).ToHaveTextAsync(["引用首段", "引用第二段", "引用子项", author]);
@@ -464,9 +466,80 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await CheckInlineMathAsync(page, front, id);
             await CheckFootnotesAsync(page, front, id);
         }
+        catch
+        {
+            failed = true;
+            await CaptureQuoteFailureAsync(page);
+            throw;
+        }
         finally
         {
-            await front.CloseAsync();
+            if (front is not null)
+            {
+                try
+                {
+                    await front.CloseAsync();
+                }
+                catch (Exception exception) when (failed)
+                {
+                    Console.WriteLine($"引用失败后关闭前台页失败：{exception.GetType().Name}");
+                }
+            }
+        }
+    }
+
+    /// <summary>只读取失败时的正文结构、焦点及原生选区；诊断异常不能替换原始失败。</summary>
+    /// <param name="page">失败现场的编辑页。</param>
+    private static async Task CaptureQuoteFailureAsync(IPage page)
+    {
+        try
+        {
+            var summary = await page.EvaluateAsync<string>(
+                """
+                () => {
+                  const root = document.querySelector('.npe-doc');
+                  const describe = node => {
+                    if (!node) return null;
+                    const path = [];
+                    let current = node;
+                    while (current && current !== root && path.length < 24) {
+                      const parent = current.parentNode;
+                      if (!parent) break;
+                      path.unshift(Array.prototype.indexOf.call(parent.childNodes, current));
+                      current = parent;
+                    }
+                    return { node: node.nodeName, inBody: !!root?.contains(node),
+                      path: current === root ? path : null,
+                      textLength: node.textContent?.length ?? 0 };
+                  };
+                  const selection = document.getSelection();
+                  const nodes = root ? [root, ...root.querySelectorAll('*')] : [];
+                  return JSON.stringify({
+                    focus: describe(document.activeElement),
+                    selection: selection ? { anchor: describe(selection.anchorNode),
+                      anchorOffset: selection.anchorOffset, focus: describe(selection.focusNode),
+                      focusOffset: selection.focusOffset, collapsed: selection.isCollapsed,
+                      rangeCount: selection.rangeCount } : null,
+                    bodyNodeCount: nodes.length,
+                    body: nodes.slice(0, 200).map(node => ({ ...describe(node),
+                      editable: node.getAttribute('contenteditable'), childCount: node.childNodes.length }))
+                  });
+                }
+                """);
+            Console.WriteLine($"引用失败 DOM 摘要（正文最多 200 节点，不含文本或认证数据）：{summary}");
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine($"引用失败 DOM 摘要采集失败：{exception.GetType().Name}");
+        }
+
+        try
+        {
+            await CaptureEditorAsync(page, "quote", "failure");
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine($"引用失败截图采集失败：{exception.GetType().Name}");
         }
     }
 

@@ -7,6 +7,9 @@ namespace NetPress.E2E.Tests;
 /// <summary>编辑器场景共用的顶层区块操作、正文断言和验收产物。</summary>
 public abstract partial class E2EFlow
 {
+    private static readonly string EditorEvidenceRun = Guid.NewGuid().ToString("N");
+    private static long _editorEvidenceSequence;
+
     /// <summary>只按顶层行定位，列表项不影响根区块索引。</summary>
     /// <param name="page">编辑页。</param>
     /// <param name="index">顶层区块索引。</param>
@@ -72,14 +75,19 @@ public abstract partial class E2EFlow
         Assert.Empty(severe);
     }
 
-    /// <summary>把真实浏览器截图保存到当前构建产物下的场景目录。</summary>
+    /// <summary>把真实浏览器截图保存到当前进程唯一的运行目录，以递增序号防止证据覆盖。</summary>
     /// <param name="page">待截图页面。</param>
     /// <param name="directory">场景产物子目录。</param>
-    /// <param name="stage">验收阶段，也是截图文件名。</param>
+    /// <param name="stage">验收阶段，作为截图文件名的后缀。</param>
     protected static async Task CaptureEditorAsync(IPage page, string directory, string stage)
     {
-        var path = Path.Combine(RepoPaths.Artifacts, directory);
-        Directory.CreateDirectory(path);
-        await page.ScreenshotAsync(new() { Path = Path.Combine(path, stage + ".png"), Animations = ScreenshotAnimations.Disabled });
+        var directoryPath = Path.Combine(RepoPaths.Artifacts, directory, "run-" + EditorEvidenceRun);
+        Directory.CreateDirectory(directoryPath);
+        var sequence = Interlocked.Increment(ref _editorEvidenceSequence);
+        var path = Path.Combine(directoryPath, $"{sequence:D6}-{stage}.png");
+        var screenshot = await page.ScreenshotAsync(new() { Animations = ScreenshotAnimations.Disabled });
+        await using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await stream.WriteAsync(screenshot);
+        Console.WriteLine($"编辑器截图证据：{path}");
     }
 }

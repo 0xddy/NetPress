@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { __ } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { TextSelection } from "prosemirror-state";
+import { NodeSelection, TextSelection } from "prosemirror-state";
+import { redo, undo } from "prosemirror-history";
+import { SiblingSelection } from "../canvas/block-selection";
+import { findById } from "../serialize/ids";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
 import { CORE_BLOCKS } from "../schema/definitions";
@@ -329,6 +332,7 @@ describe("区块工具栏（WordPress 式）", () => {
     expect(labels).toContain("在之前添加");
     expect(labels).toContain("在之后添加");
     expect(labels).toContain("删除");
+    expect(labels).not.toContain("解除组合");
     const shortcuts = [...menu.querySelectorAll(".npe-c-menu__shortcut")].map(
       (node) => node.textContent,
     );
@@ -352,7 +356,7 @@ describe("区块工具栏（WordPress 式）", () => {
   });
 
   it("多选时显示数量、把手、移动、四种分组方式和选项", async () => {
-    const { ui, canvas } = await setup((c) =>
+    const { ui, canvas, said } = await setup((c) =>
       c.view.dispatch(
         c.view.state.tr.setSelection(
           TextSelection.create(c.view.state.doc, 1, c.view.state.doc.content.size - 4),
@@ -367,6 +371,7 @@ describe("区块工具栏（WordPress 式）", () => {
     expect(button(ui, __("GroupLayout.WrapAsRow"))).not.toBeNull();
     expect(button(ui, __("GroupLayout.Stack"))).not.toBeNull();
     expect(button(ui, __("GroupLayout.Grid"))).not.toBeNull();
+    const original = canvas.getTree();
     await act(() => click(ui, __("GroupLayout.WrapAsRow")));
     await flush();
     expect(canvas.view.state.doc.firstChild!.attrs.layout).toEqual({
@@ -376,5 +381,66 @@ describe("区块工具栏（WordPress 式）", () => {
     expect(canvas.view.state.doc.firstChild!.childCount).toBe(2);
     expect(button(ui, "更改项目对齐")).not.toBeNull();
     expect(button(ui, "修改垂直对齐")).not.toBeNull();
+
+    const grouped = canvas.getTree();
+    const view = canvas.view;
+    click(ui, "选项");
+    await flush();
+    const ungroup = [
+      ...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    ].find((item) => item.textContent === "解除组合")!;
+    expect(ungroup).toBeDefined();
+    await act(() => ungroup.click());
+    await flush();
+    expect(canvas.getTree()).toEqual(original);
+    expect(view.state.selection).toBeInstanceOf(SiblingSelection);
+    expect(said).toContain("已解除组合");
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(canvas.getTree()).toEqual(grouped);
+    expect(redo(view.state, view.dispatch)).toBe(true);
+    expect(canvas.getTree()).toEqual(original);
+
+    // 模板、子块锁和父容器限制都由同一命令判定，菜单不提供失效入口。
+    const group = THREE.blocks[2]!;
+    for (const blocks of [
+      [{ ...group, attrs: { lock: { remove: true } } }],
+      [{ ...group, attrs: { templateLock: "all" } }],
+      [
+        {
+          ...group,
+          children: [{ ...group.children![0]!, attrs: { text: "里面", lock: { move: true } } }],
+        },
+      ],
+      [
+        {
+          ...group,
+          children: [{ ...group.children![0]!, attrs: { text: "里面", lock: { remove: true } } }],
+        },
+      ],
+      [
+        {
+          id: "parent",
+          type: "core/quote",
+          attrs: { allowedBlocks: ["core/group"] },
+          children: [group],
+        },
+      ],
+    ]) {
+      canvas.setTree({ v: 1, blocks });
+      const pos = findById(view.state.doc, "g")!.pos;
+      await act(() =>
+        view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos))),
+      );
+      await flush();
+      click(ui, "选项");
+      await flush();
+      expect(
+        [...document.body.querySelectorAll('[role="menuitem"]')].some(
+          (item) => item.textContent === "解除组合",
+        ),
+      ).toBe(false);
+      click(ui, "选项");
+      await flush();
+    }
   });
 });

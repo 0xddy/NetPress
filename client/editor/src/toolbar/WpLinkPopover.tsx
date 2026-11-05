@@ -95,7 +95,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
     view.focus();
   };
 
-  const apply = (url = href) => {
+  const apply = (url = href, text?: string) => {
     const value = normalizeHref(url);
     if (!value) {
       setBad(true);
@@ -112,7 +112,8 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
           ? props.onApply(value, newTab)
           : props.onApply(value, newTab, nofollow);
       if (applied === false) return;
-    } else setLink(value, newTab, props.insertAtCaret)(view.state, view.dispatch);
+    } else if (!setLink(value, newTab, props.insertAtCaret, text)(view.state, view.dispatch))
+      return;
     props.announce?.(__("LinkPopover.LinkAdded"));
     if (props.advancedOptions) setEditing(false);
     else close();
@@ -199,7 +200,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                   } else if (event.key === "Enter") {
                     event.preventDefault();
                     event.stopPropagation();
-                    apply(hits[active]?.url ?? href);
+                    apply(hits[active]?.url ?? href, hits[active]?.title);
                   }
                 }}
               />
@@ -239,7 +240,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                     // 建议项不夺走输入焦点，画布中的 ProseMirror 选区保持原样。
                     onMouseDown={(event) => event.preventDefault()}
                     onMouseEnter={() => setActive(index)}
-                    onClick={() => apply(hit.url)}
+                    onClick={() => apply(hit.url, hit.title)}
                   >
                     <WpIcon name="page" size={24} />
                     <span class="npe-wlink-search__text">

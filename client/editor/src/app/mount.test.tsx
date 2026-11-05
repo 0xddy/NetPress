@@ -1,5 +1,5 @@
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import { __ } from "@netpress/editor-sdk";
+import { __, type MediaChoice } from "@netpress/editor-sdk";
 import { undo, redo } from "prosemirror-history";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -292,6 +292,184 @@ it("正文与按钮输入按浮动、顶部和手机模式切换工具栏，导�
   await type();
   expect(host.querySelector(".npe-phone-tools .npe-wbt-wrap.is-mobile")).not.toBeNull();
   await focusTitle();
+});
+
+it("桌面和手机的文字光标可创建链接，取消保持原文，插入器一次Escape回到入口", async () => {
+  const resize = viewport(1440);
+  for (const width of [1440, 390]) {
+    act(() => mounted.destroy());
+    await act(async () => {
+      resize(width);
+      mounted = startApp(host, context, data, CORE_BLOCKS, {
+        ...emptyPost("posts"),
+        id: 7,
+        body: { v: 1, blocks: [{ id: "a", type: "core/paragraph", attrs: { text: "原文" } }] },
+      });
+    });
+    const app = mounted.services;
+    const { view } = app.store.canvas;
+    await act(async () => {
+      app.ui.set({ secondary: null, inserterTab: "blocks" });
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
+      view.focus();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const linkButton = host.querySelector<HTMLButtonElement>('.npe-wbt [aria-label="链接"]')!;
+    expect(linkButton).not.toBeNull();
+    expect(linkButton.disabled).toBe(false);
+    await act(async () => linkButton.click());
+    const field = () => document.querySelector<HTMLInputElement>('.npe-wlink [role="combobox"]')!;
+    expect(document.activeElement).toBe(field());
+    await act(async () => {
+      field().value = "/取消";
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+      field().dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(document.querySelector(".npe-wlink")).toBeNull();
+    expect(app.store.canvas.getTree().blocks[0]!.attrs!.text).toBe("原文");
+    expect(document.activeElement).toBe(linkButton);
+    await act(async () => {
+      view.focus();
+      view.dom.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(document.activeElement).toBe(field());
+    await act(async () => {
+      field().value = "/新增";
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      field().dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(app.store.canvas.getTree().blocks[0]!.attrs!.text).toBe('<a href="/新增">/新增</a>原文');
+    await act(async () => {
+      expect(undo(view.state, view.dispatch)).toBe(true);
+    });
+    expect(app.store.canvas.getTree().blocks[0]!.attrs!.text).toBe("原文");
+    await act(async () => {
+      expect(redo(view.state, view.dispatch)).toBe(true);
+    });
+    expect(app.store.canvas.getTree().blocks[0]!.attrs!.text).toContain("/新增</a>原文");
+    const before = app.store.canvas.getTree();
+    const inserter = host.querySelector<HTMLButtonElement>(".npe-header__inserter-toggle")!;
+    act(() => {
+      inserter.click();
+    });
+    expect(app.ui.get().secondary).toBe("inserter");
+    const search = host.querySelector<HTMLInputElement>(
+      ".npe-inserter-panel .npe-ins-search input",
+    )!;
+    expect(search).not.toBeNull();
+    await act(async () => {
+      search.focus();
+      search.value = "没有这个区块-escape";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      search.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(app.ui.get().secondary).toBeNull();
+    expect(document.activeElement).toBe(inserter);
+    expect(app.store.canvas.getTree()).toEqual(before);
+  }
+});
+
+it("宿主媒体窗口接管焦点时保留视频工具栏，取消不改正文，确认替换可一次撤销", async ({
+  onTestFinished,
+}) => {
+  act(() => mounted.destroy());
+  const originalPicker = window.npui;
+  const dialog = document.createElement("dialog");
+  dialog.className = "np-picker";
+  const field = document.createElement("input");
+  dialog.append(field);
+  let finish!: (choice: readonly MediaChoice[] | null) => void;
+  window.npui = {
+    pickMedia: vi.fn(() => {
+      document.body.append(dialog);
+      dialog.setAttribute("open", "");
+      field.focus();
+      return new Promise<readonly MediaChoice[] | null>((resolve) => {
+        finish = resolve;
+      });
+    }),
+  };
+  onTestFinished(() => {
+    window.npui = originalPicker;
+    dialog.remove();
+  });
+  await act(async () => {
+    mounted = startApp(host, context, data, CORE_BLOCKS, {
+      ...emptyPost("posts"),
+      id: 7,
+      body: {
+        v: 1,
+        blocks: [
+          {
+            id: "video",
+            type: "core/video",
+            attrs: { media: 4, src: "/original.mp4", caption: "保留说明", poster: "/poster.png" },
+          },
+        ],
+      },
+    });
+  });
+  const { canvas } = mounted.services.store;
+  const { view } = canvas;
+  await act(async () => {
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+    view.focus();
+  });
+  const before = canvas.getTree();
+  for (const choice of [
+    null,
+    [{ id: 5, url: "/replacement.mp4", mimeType: "video/mp4", title: "新视频" }],
+  ]) {
+    const tools = host.querySelector(".npe-wbt-wrap")!;
+    expect(tools).not.toBeNull();
+    act(() =>
+      host
+        .querySelector<HTMLButtonElement>(`[aria-label="${__("VideoControls.Replace")}"]`)!
+        .click(),
+    );
+    act(() => {
+      [...document.querySelectorAll<HTMLButtonElement>(".npe-video-replace button")]
+        .find((button) => button.textContent?.includes(__("InserterLibrary.OpenMediaLibrary")))!
+        .click();
+    });
+    expect(document.activeElement).toBe(field);
+    expect(host.querySelector(".npe-wbt-wrap")).toBe(tools);
+    await act(async () => {
+      dialog.remove();
+      view.focus();
+      finish(choice);
+      await Promise.resolve();
+    });
+    expect(canvas.getTree().blocks[0]!.attrs!.media).toBe(choice ? 5 : 4);
+    expect(canvas.getTree().blocks[0]!.attrs!.src).toBe(
+      choice ? "/replacement.mp4" : "/original.mp4",
+    );
+    expect(canvas.getTree().blocks[0]!.attrs!.caption).toBe("保留说明");
+    expect(canvas.getTree().blocks[0]!.attrs!.poster).toBe("/poster.png");
+  }
+  await act(async () => {
+    expect(undo(view.state, view.dispatch)).toBe(true);
+  });
+  expect(canvas.getTree()).toEqual(before);
+  await act(async () => {
+    expect(redo(view.state, view.dispatch)).toBe(true);
+  });
+  expect(canvas.getTree().blocks[0]!.attrs!.media).toBe(5);
 });
 
 it("按钮链接草稿随同一工具栏跨手机断点和顶部偏好移动，提交后写回原按钮", async () => {

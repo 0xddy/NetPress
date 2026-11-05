@@ -3352,8 +3352,12 @@ public sealed class TransferTests
             <pre><code><em>换行</em><br><wbr></code></pre>
             <!-- wp:code {"formattedText":"<strong>过期格式</strong>"} --><pre><code>当前字面值</code></pre><!-- /wp:code -->
             <pre><span><code><strong>缺少直接外壳</strong></code></span></pre>
+            <!-- wp:preformatted --><pre class="wp-block-preformatted">首行<br>次<strong>粗体</strong><br>末行</pre><!-- /wp:preformatted -->
+            <!-- wp:verse --><pre class="wp-block-verse"><em>诗行</em><br><br>尾 &amp; 声</pre><!-- /wp:verse -->
+            <!-- wp:preformatted --><pre class="wp-block-preformatted">前<code>内码</code>后<br>保留</pre><!-- /wp:preformatted -->
+            <!-- wp:verse --><pre class="wp-block-verse">无格式<br>换行</pre><!-- /wp:verse -->
             """, new HtmlConvertOptions { RewriteUrl = url => url.Replace("https://legacy.example/", "https://new.example/", StringComparison.Ordinal) });
-        Assert.Equal(18, imported.Blocks.Count);
+        Assert.Equal(22, imported.Blocks.Count);
         Assert.Equal("  <tag>\n\n &\t文字", imported.Blocks[0].GetString("text"));
         Assert.Equal("opacity:.7;", imported.Blocks[0].GetString("customCss"));
         Assert.Equal("21px", imported.Blocks[0].GetString("customFontSize"));
@@ -3380,8 +3384,15 @@ public sealed class TransferTests
         Assert.Contains("<strong>粗</strong><em>斜</em><u>下划线</u><s>删除</s><sub>下标</sub><sup>上标</sup><mark>标记</mark><code>行内</code>", imported.Blocks[11].GetString("formattedText")!, StringComparison.Ordinal);
         Assert.Contains("""<bdo lang="fr" dir="rtl"><kbd>entrée</kbd></bdo>""", System.Net.WebUtility.HtmlDecode(imported.Blocks[11].GetString("formattedText"))!, StringComparison.Ordinal);
         Assert.Contains("href=\"https://new.example/path?a=1&amp;b=2\"", imported.Blocks[11].GetString("formattedText")!, StringComparison.Ordinal);
-        foreach (var block in imported.Blocks.Skip(12))
+        foreach (var block in imported.Blocks.Skip(12).Take(6))
             Assert.Null(block.GetString("formattedText"));
+        Assert.Equal("首行\n次粗体\n末行", imported.Blocks[18].GetString("text"));
+        Assert.Equal("首行\n次<strong>粗体</strong>\n末行", imported.Blocks[18].GetString("formattedText"));
+        Assert.Equal("诗行\n\n尾 & 声", imported.Blocks[19].GetString("text"));
+        Assert.Equal("<em>诗行</em>\n\n尾 &amp; 声", imported.Blocks[19].GetString("formattedText"));
+        Assert.Equal("前内码后\n保留", imported.Blocks[20].GetString("text"));
+        Assert.Equal("前<code>内码</code>后\n保留", imported.Blocks[20].GetString("formattedText"));
+        Assert.Equal("无格式\n换行", imported.Blocks[21].GetString("text"));
         foreach (var block in imported.Blocks)
         {
             foreach (var key in new[] { "align", "dropCap", "marginLeft", "marginRight", "customMarginLeft", "customMarginRight" })

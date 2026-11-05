@@ -151,3 +151,194 @@ it("Markdown 源码回车连续换行，继续编辑与重开仍保留同一源�
     element.remove();
   }
 });
+
+it("原生定位后的回车和列表退格使用最新文字选区，并能一次撤销", () => {
+  const element = document.createElement("div");
+  document.body.appendChild(element);
+  const canvas = createCanvas(element, {
+    definitions: CORE_BLOCKS,
+    tree: { v: 1, blocks: [{ id: "body", type: "core/paragraph", attrs: { text: "正文-BODY" } }] },
+  });
+  const view = canvas.view;
+  const positionInDOM = (text: globalThis.Node, offset: number) => {
+    const range = document.createRange();
+    range.setStart(text, offset);
+    range.collapse(true);
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+  const key = (name: string, keyCode: number, ctrlKey = false) => {
+    const event = new KeyboardEvent("keydown", {
+      key: name,
+      keyCode,
+      ctrlKey,
+      bubbles: true,
+      cancelable: true,
+    });
+    view.dom.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  };
+  try {
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
+    view.focus();
+    const paragraph = view.dom.querySelector("p")!;
+    // 浏览器先完成 Home/End 的原生定位，selectionchange 尚未交付时紧接编辑按键。
+    positionInDOM(paragraph.firstChild!, paragraph.textContent!.length);
+    key("Enter", 13);
+    expect(canvas.getTree().blocks.map((block) => block.type)).toEqual([
+      "core/paragraph",
+      "core/paragraph",
+    ]);
+    expect(canvas.getTree().blocks.map((block) => block.attrs?.text ?? "")).toEqual([
+      "正文-BODY",
+      "",
+    ]);
+    key("z", 90, true);
+    expect(canvas.getTree().blocks).toEqual([
+      { id: "body", type: "core/paragraph", attrs: { text: "正文-BODY" } },
+    ]);
+
+    canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "list",
+          type: "core/list",
+          children: [
+            { id: "a", type: "core/list-item", attrs: { text: "A-item" } },
+            { id: "b", type: "core/list-item", attrs: { text: "B-item" } },
+            { id: "c", type: "core/list-item", attrs: { text: "C-item" } },
+          ],
+        },
+      ],
+    });
+    let second = -1;
+    view.state.doc.descendants((node, pos) => {
+      if (node.type.name === nodeName("core/list-item") && node.attrs.id === "b") second = pos;
+    });
+    expect(second).toBeGreaterThan(0);
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, second + 5)));
+    view.focus();
+    positionInDOM(view.dom.querySelectorAll("li > p")[1]!.firstChild!, 0);
+    key("Backspace", 8);
+    expect(view.state.doc.firstChild!.firstChild!.textContent).toBe("A-itemB-item");
+    expect(view.state.doc.firstChild!.firstChild!.childCount).toBe(1);
+    expect(
+      canvas.getTree().blocks[0]!.children!.map((item) => [item.id, item.attrs?.text]),
+    ).toEqual([
+      ["a", "A-itemB-item"],
+      ["c", "C-item"],
+    ]);
+    key("z", 90, true);
+    expect(
+      canvas.getTree().blocks[0]!.children!.map((item) => [item.id, item.attrs?.text]),
+    ).toEqual([
+      ["a", "A-item"],
+      ["b", "B-item"],
+      ["c", "C-item"],
+    ]);
+
+    canvas.setTree({
+      v: 1,
+      blocks: [
+        {
+          id: "quote",
+          type: "core/quote",
+          attrs: { allowedBlocks: ["core/heading"] },
+          children: [
+            {
+              id: "old-list",
+              type: "core/list",
+              children: [
+                { id: "old-item", type: "core/list-item", attrs: { text: "允许编辑既有列表" } },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    let textStart = -1;
+    view.state.doc.descendants((node, pos) => {
+      if (node.type.name === nodeName("core/paragraph") && node.textContent === "允许编辑既有列表")
+        textStart = pos + 1;
+    });
+    expect(textStart).toBeGreaterThan(0);
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, textStart)));
+    view.focus();
+    const oldText = view.dom.querySelector("li > p")!;
+    positionInDOM(oldText.firstChild!, oldText.textContent!.length);
+    key("Enter", 13);
+    expect(view.state.doc.firstChild!.firstChild!.childCount).toBe(2);
+    key("z", 90, true);
+    expect(view.state.doc.firstChild!.firstChild!.childCount).toBe(1);
+    const protectedDoc = view.state.doc;
+    const forbidden = view.state.tr.insert(
+      protectedDoc.firstChild!.nodeSize - 1,
+      view.state.schema.nodes[nodeName("core/paragraph")]!.create(
+        null,
+        view.state.schema.text("不可新增的直接段落"),
+      ),
+    );
+    expect(forbidden.docChanged).toBe(true);
+    view.dispatch(forbidden);
+    expect(view.state.doc).toBe(protectedDoc);
+  } finally {
+    canvas.destroy();
+    element.remove();
+  }
+});
+
+it("原生选区同步保留整块导航与输入法合成边界", () => {
+  const element = document.createElement("div");
+  document.body.appendChild(element);
+  const canvas = createCanvas(element, {
+    definitions: CORE_BLOCKS,
+    tree: { v: 1, blocks: [{ id: "p", type: "core/paragraph", attrs: { text: "正文" } }] },
+  });
+  const view = canvas.view;
+  const toEndInDOM = () => {
+    const range = document.createRange();
+    range.selectNodeContents(view.dom.querySelector("p")!);
+    range.collapse(false);
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+  try {
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
+    view.focus();
+    view.dom.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true, cancelable: true }),
+    );
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(view.dom.classList.contains("is-navigation-mode")).toBe(true);
+    view.dom.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true, cancelable: true }),
+    );
+    expect(view.state.doc.childCount).toBe(1);
+    expect(view.state.selection).toBeInstanceOf(TextSelection);
+
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
+    view.focus();
+    view.dom.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "中" }));
+    expect(view.composing).toBe(true);
+    toEndInDOM();
+    const before = view.state;
+    view.dom.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        keyCode: 13,
+        isComposing: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(view.state).toBe(before);
+    expect(view.state.doc.textContent).toBe("正文");
+    view.dom.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "中" }));
+  } finally {
+    canvas.destroy();
+    element.remove();
+  }
+});

@@ -288,9 +288,9 @@ export class NavigationMenus {
       return false;
     });
     if (edited) this.notify();
-    if (!this.syncing) this.refresh(edited ? view : undefined);
+    if (!this.syncing) this.refresh();
   }
-  private refresh(origin?: EditorView) {
+  private refresh() {
     if (this.syncing) return;
     this.syncing = true;
     try {
@@ -314,12 +314,16 @@ export class NavigationMenus {
           const draft = this.drafts.get(Number(node.attrs.ref));
           if (!draft) continue;
           const owner = String(node.attrs.id);
+          const value = JSON.stringify(draft.body);
           if (
-            view === origin &&
             node.attrs.npSharedNavigationEditable &&
-            handle.last.get(owner) === JSON.stringify(draft.body)
-          )
+            JSON.stringify(this.body(handle.codec, node)) === value
+          ) {
+            // 内部首段没有作者ID，重建投影会产生新ID；菜单正文没变时保留节点和父属性历史映射。
+            handle.last.set(owner, value);
+            handle.refs.set(owner, Number(node.attrs.ref));
             continue;
+          }
           const content = this.projection(handle.codec, draft.body, owner);
           if (!node.attrs.npSharedNavigationEditable || !node.content.eq(content)) {
             tr.replaceWith(
@@ -328,7 +332,7 @@ export class NavigationMenus {
               node.type.create({ ...node.attrs, npSharedNavigationEditable: true }, content),
             );
           }
-          handle.last.set(owner, JSON.stringify(draft.body));
+          handle.last.set(owner, value);
           handle.refs.set(owner, Number(node.attrs.ref));
         }
         if (tr.docChanged) {
