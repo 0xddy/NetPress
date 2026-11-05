@@ -12,18 +12,24 @@
 
 ## 当前产品与验收
 
-- 最新产品 **d89c1486** 接通评论表单；前产品 **23f5d51d** 评论计数/链接，**b272dc2e** 阅读时长。源码 **65核心**，E019已有 **12/27入口接通、15个无入口**；整组inProgress，表单仍部分实现；**14组已修待统一验/31组未完**。冻结历史44/42/7/45不改。fullProductAcceptance=false、servedAssetsRebuilt=false。
-- 当前工作区仅用户doc33、AGENTS/CLAUDE、被拒删cache未提交。各叶子均完成，无运行宿主/浏览器/exec。handoff提交后按git接续。
-- 评论表单：SDK ICommentFormRenderer（Comments）由Theming/CommentFormRenderer实现，新core/parts/post-comments-form.liquid可主题覆盖；复用IFormRegistry/IAntiforgery/已有comments/form端点。访客类型/开关/共享自动关闭/密码门、登录要求、匿名字段、cpage允许回复/取消，带token no-store。公开WXR自闭合不存实时表单，修了HtmlBlockConverter独立case漏接。
-- 编辑：私有post-discussion.ts端口由mount提供；FieldEdit target discussion与正文同undo栈，不进正文JSON。post.ts归一commentsOpen回record基线，撤销恢复干净。NodeView readonly textarea/aria-disabled submit/阻止提交；BoundBlockView也阻止submit。无设置tabs/源码入口，通用排版但fontFamily/textDecoration false，elements仅文本字段（保h1–h6、link hover）。本地root加np-post-comments-form复用BlockBaseCss条件继承，不无条件覆盖标题字号。
-- Query form预览C#临时标记data-np-comment-owner/type/comments-open/comments-supported；UI queryPreviewBlock/queryContextItems取各owner，不使用outer port，closed/unsupported仅正确只读警告。错误queryFailed持久化，换选区或discussion事件不丢retry，取消/迟到/index切换已验。
-- 本批唯一前端 **10文件129项**：form/comments/bindings/image-bindings/site-identity/mount/pullquote/BlockTools/BlockPanel/post-format；新增form单Fact中用真实PostStore验证enable/undo干净及正常save payload保原正文。tsc、15个改TS lint及新CSS通过。后端 **5整站场景**：Form（含API双owner markers）、CommentsBlocks、CoreDefinitions、2旧CommentRules。11 C# whitespace verify绿；Blocks/Theming/Content.Tests依赖Release0warnings。7键编译**4289资源**、WP图标**168**。没有完整门禁或正式JS/SDK包/浏览器新验收。
+- 最新产品 **47d4bded** 评论表单访客辅助/记住资料；前产品 **d89c1486** 表单入口，**23f5d51d** 评论计数/链接，**b272dc2e** 阅读时长。源码 **65核心**；E019 **12/27入口接通，15个无入口**；14组已修待统一验/31组未完。表单还缺查询关联文章启用，整组inProgress。冻结历史44/42/7/45不变，fullProductAcceptance/servedAssetsRebuilt均false。
+- 工作区仅用户doc33、AGENTS/CLAUDE、被拒删cache未提交；各叶子completed，无正在运行的exec/宿主/浏览器。此handoff另提交后接下一项，不等用户。
+- **47d4bded验证**：4唯一Content整站场景（新Form、旧CommentsBlocks、2 CommentRules），2唯一Admin SiteOptions场景通过；17个C# whitespace verify绿，Routing/API/Theming/Admin/两测试依赖Release0warnings、editor tsc通过。8键编译至**4297资源**，WP图标仍168。没有新增Fact、没有前端行为变动，未重跑全前端/完整门禁/浏览器/正式资产。旧必填rawHTML属性排列断言改AngleSharp DOM语义，意图未变。
+- SDK **ICommenterCookies / CommenterDetails**，Routing/CommenterCookies：站点URLpurpose和path、保护串、HttpOnly/SameSiteLax/Secure随HTTPS、365天TimeProvider服务端有效期；仅回填，不做认证/审核。内部JSON用UnsafeRelaxedJsonEscaping仅进入保护串，压缩合法中文资料字节不超过浏览器Cookie上限；输出仍普通字符串安全编码。损坏/过期/null字段忽略。API评论表单只有匿名approved/pending成功后按checkbox rememberCommenter=yes+Discussion.ShowCommentCookiesOptIn记住，否则清除现Cookie；invalid/veto/spam不记。
+- **ShowCommentCookiesOptIn默认true**已贯通SDK/PublicAPI、Data/SiteOptionsStore读写/DiscussionJson、Admin parser/Razor、API Discussion请求/响应set/映射。最初漏Data/API被整站场景抓到已修。REST GET/PUT开关、省略沿原值与后台开关保存全验。
+- Theming/CommentFormIdentity共用真实GetUserAsync显示名、资料/admin/account、注册logout POST+csrf、notes/required及cookie字段；独立表单、Core旧comments和**Aurora覆盖**均用3个comment-form-*片段。最初漏Aurora被真实默认主题场景抓到已修。DOM无嵌套form；真实无token退出400、带token302；names/email/url仅匿名回填，登录带旧访客Cookie也不出匿名字段。body最大20000沿现服务约束，未擅自改为Native65525。
+- **d89c1486已验**：10前端文件129项、5后端场景、11 C#格式、tsc/lint/CSS通过。SDK ICommentFormRenderer由Theming实现，注册表单/CSRF/已有comments/form，不造第二提交链路。当前文章私有post-discussion端口+FieldEdit target discussion可enable/undo/redo；post.ts归一commentsOpen回record基线，撤销干净，正常save保原body。Preview readonly/aria-disabled/submit阻止，BoundBlockView同样拦submit；ElementsPanel textOnly仅裁heading background/gradient，保h1–h6/link hover；RootCSS条件继承，不强制标题字体。
+- Query preview HTML临时标记data-np-comment-owner/type/comments-open/comments-supported；NodeView queryPreviewBlock/queryContextItems分离owner、closed/unsupported只读警告，不用outer port。queryFailed持久化，取消/迟到/index切换/失败选区与retry已验，运行时不存正文。
 
-## 下一批：继续表单已记录残项，不重启发现
+## 下一批：查询其他文章的评论启用与统一保存（E019表单唯一功能残项）
 
-- **访客辅助功能**：Native comment-template.php默认有logged-in identity/profile/logout、匿名email notes/required markers、cookies opt-in及记住姓名/邮箱/网站。现新表单尚未实现这些；docs45 G23及freeze.partialComponents.E019.post-comments-form.remaining明确保留。先root核现账户路由/讨论设置/SDK服务边界，补功能后再补UI，不造无效勾选或链接。建议沿现提交endpoint与IFormRegistry做cookie opt-in；匿名字段必须安全回填、不同访客隔离，关闭opt-in与取消勾选清除/不记。原主题parts/comments.liquid也应共用记住结果，避免两个表单承诺不一致。
-- **查询文章启用**：现仅正确只读状态。须先设计related-entity草稿、权限/版本冲突、undo/discard、统一保存契约再显示启用按钮；不能即时API保存或误改outer。可只读探查app/global styles/navigation实体既有待保存/取消模式。当前文章端口已可用，不重做。
-- 原生证据 artifacts/admin-wp-remaining/editor-full-audit/wordpress-007/305-native-gap-22-post-comments-form-7e55c84a-inserted.png、312-...sidebar-initial.png；root和Sol已view。只读源 **artifacts/post-comments-source/**：form.php/json/css、comment-template.php（2495 comment_form，2576cookies、2628身份/notes）、count/link PHP/JSON/REST controller。JS **artifacts/wp-source/wp-includes/js/dist/block-library.js:16548–16648、57675–57694**。共享wp-reference-wordpress-1只读，docker cp由root执行，不bootstrap写DB。
+- **尚未实现**相关文章draft/undo/discard/save，不显示无效启用按钮，不可即时PUT或误改outer。Root先落核心契约+Blocks build+tsc，再派UI/场景叶子。整个模块发现冻结不重启，只修已记录残项。
+- Terra related_article_drafts_mapping已completed：**无通用多内容draft store**。实际复用模式：app/sidebar/SiteChangesPanel.tsx24–63/178–182聚合菜单、identity、globals、overlay、post；save顺序菜单→identity→globals→overlay→post，有排除checkbox。app/actions.ts59–61 dirty/review；block-global.ts368–384/638/779专用pending/undo/save；navigation-overlays.ts33–49/112 session/pending/save。API ContentEndpoints.cs284–316/481–501已有Edit鉴权、可选Version与CommentsOpen部分更新；ApiModels.cs154 Version。继续核实际签名，别猜文件名。
+- Root拟定方向（设计待核，不当已存在接口）：私有RelatedDiscussionStore，按type+id保存baseline version/open/title/editable及staged open，订阅、pending、选定save、discard；同版本只播种、较旧preview不回退已保存基线，保存期间新改动保留；PUT只commentsOpen+version，失败保待存并走现API冲突/能力反馈，不覆盖正文。接CanvasOptions/Canvas/ViewContext，可由SiteChangesPanel取，不必给所有AppServices mock强加required属性。
+- FieldEdit可新增target relatedDiscussion，key是预播种ref，before/after open/closed；write在Canvas accepted transaction后，沿现isFieldEditOnly不标正文dirty。取消/丢弃与旧history冲突须保守compare-before。Root当前文章端口可增加contentId供query owner同一文章时沿原端口而非另开草稿。
+- C# Preview marker还需经每owner IContentAuthorizer.CanAsync(Edit)给editable、version、title安全临时元数据；仅标记不进正文。NodeView query据owner读取staged覆盖并在可编辑时enable，单undo、多query引用同步；不支持/无权限/readonly/bindings禁写。现only-open/support marker仍实际版。
+- SiteChangesPanel增加related文章选择/丢弃/保存+失败反馈；actions dirty/review/离开提示含related。遵循现统一审阅，不能在post.save偷偷保存未勾选entity。保存成功更新version/baseline，保留undo参考；失败不能丢draft，已成功entity不重复写。需实际场景含双owner、同ID outer隔离、版本冲突/权限、部分失败重试、勾选保存/取消、撤销/丢弃/保存期间再改。
+- 原生form截图 **artifacts/admin-wp-remaining/editor-full-audit/wordpress-007/305-native-gap-22-post-comments-form-7e55c84a-inserted.png**、312-...sidebar-initial.png，root/Sol已view。只读源 **artifacts/post-comments-source/**（form/count/link PHP/JSON/CSS、comment-template.php2495/2576/2628）；JS **artifacts/wp-source/wp-includes/js/dist/block-library.js16548–16648、57675–57694**。共享wp-reference-wordpress-1只读，root docker cp，不bootstrap写DB。
 
 ## 已完成核心的易错边界
 
