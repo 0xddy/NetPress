@@ -584,24 +584,23 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 64,
+    "currentCoreBlocks": 65,
     "latestDevelopmentScope": {
-      "component": "core/post-comments-count and core/post-comments-link",
-      "frontendFiles": 6,
-      "frontendTestsPassed": 23,
-      "contentScenariosPassed": 4,
+      "component": "core/post-comments-form (partial native implementation)",
+      "frontendFiles": 10,
+      "frontendTestsPassed": 129,
+      "contentScenariosPassed": 5,
       "typecheck": true,
       "changedTsEslint": true,
       "newCssStylelint": true,
-      "i18nKeysAdded": 8,
+      "i18nKeysAdded": 7,
       "releaseBuildsZeroWarnings": [
         "NetPress.Blocks",
-        "NetPress.Transfer",
         "NetPress.Theming",
         "NetPress.Content.Tests and dependencies"
       ],
       "targetedWhitespaceVerified": true,
-      "targetedWhitespaceCsFiles": 12,
+      "targetedWhitespaceCsFiles": 11,
       "browserAcceptance": false
     },
     "partialComponents": {
@@ -833,6 +832,24 @@
           "unified host acceptance including native UI, mobile styling, save/reopen and visitor behavior",
           "shared typography/support gaps tracked separately in E-037/E-039"
         ]
+      },
+      "E-019.post-comments-form": {
+        "state": "partially-implemented-pending-related-entities-and-visitor-auxiliaries",
+        "nativeEntryImplemented": true,
+        "readonlyNativePlaceholderAndA11y": true,
+        "currentPostEnableUndoRedoAndCleanBaseline": true,
+        "normalPostSavePreservesBodyAndDiscussion": true,
+        "queryOwnerStatusAndFailureRetryIsolation": true,
+        "registeredFormAndRealAntiforgerySubmission": true,
+        "loginPasswordClosureAndPagedReplyRules": true,
+        "noStoreForRequestTokens": true,
+        "publicWxrSelfClosingAndOriginalAttributesRoundTrip": true,
+        "remaining": [
+          "query article enable action needs related-entity draft, undo, discard and unified save contract; current query state is correctly readonly and never edits outer article",
+          "visitor native logged-in identity/profile/logout area, notes/required markers and remembering commenter opt-in are not implemented yet",
+          "theme partial override and unified host/native UI/mobile/save-reopen acceptance",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ]
       }
     },
     "mediaTextDevelopmentScope": {
@@ -904,7 +921,7 @@
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
     },
-    "nativeEntryGapRemaining": 16,
+    "nativeEntryGapRemaining": 15,
     "tagCloudDevelopmentScope": {
       "component": "core/tag-cloud",
       "frontendFiles": 3,
@@ -1012,6 +1029,25 @@
       ],
       "targetedWhitespaceVerified": true,
       "targetedWhitespaceCsFiles": 12,
+      "browserAcceptance": false
+    },
+    "nativeEntryWiringCount": 12,
+    "postCommentsFormDevelopmentScope": {
+      "component": "core/post-comments-form (partial native implementation)",
+      "frontendFiles": 10,
+      "frontendTestsPassed": 129,
+      "contentScenariosPassed": 5,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "newCssStylelint": true,
+      "i18nKeysAdded": 7,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Theming",
+        "NetPress.Content.Tests and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 11,
       "browserAcceptance": false
     }
   }

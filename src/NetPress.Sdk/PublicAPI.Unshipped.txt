@@ -2874,3 +2874,6 @@ static NetPress.Contents.ContentOutlinePage.operator ==(NetPress.Contents.Conten
 NetPress.Blocks.BlockContentPagination
 static NetPress.Blocks.BlockContentPagination.CountPages(NetPress.Blocks.BlockTree! tree) -> int
 static NetPress.Blocks.BlockContentPagination.GetPage(NetPress.Blocks.BlockTree! tree, int page) -> NetPress.Blocks.BlockTree!
+
+NetPress.Comments.ICommentFormRenderer
+NetPress.Comments.ICommentFormRenderer.RenderAsync(NetPress.Contents.Content! content, NetPress.Blocks.BlockWrapperAttributes! wrapper, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Html>

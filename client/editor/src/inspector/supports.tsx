@@ -436,10 +436,12 @@ export function SupportsPanels({
       )}
       {appearance &&
         sidebar &&
-        definition.name === "core/quote" &&
+        ["core/quote", "core/post-comments-form"].includes(definition.name) &&
         definition.attributes.elements && (
           <ElementsPanel
             store={store}
+            textOnly={definition.name === "core/post-comments-form"}
+            disabled={store ? !store.canvas.view.editable : false}
             key={String(node.attrs.id)}
             node={node}
             palette={palette}

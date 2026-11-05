@@ -109,7 +109,11 @@ export function ElementsPanel({
   prefix,
   onChange,
   announce,
+  textOnly = false,
+  disabled = false,
 }: {
+  readonly textOnly?: boolean | undefined;
+  readonly disabled?: boolean | undefined;
   readonly store?: EditorStore | undefined;
   readonly node: Node;
   readonly palette: ThemePalette;
@@ -128,7 +132,7 @@ export function ElementsPanel({
   useEffect(() => {
     if (warning) announceRef.current(warningMessage);
   }, [warning, warningMessage]);
-  const bound = !!bindingsOf(node).elements;
+  const bound = disabled || !!bindingsOf(node).elements;
   const [visibility, setVisibility] = useState<Partial<Record<ElementTarget, boolean>>>({});
   const [active, setActive] = useState<ElementTarget | null>(null);
   useEffect(() => {
@@ -178,11 +182,13 @@ export function ElementsPanel({
           { id: "text", label: __("Common.Default") },
           { id: "hover", label: __("Elements.Hover") },
         ]
-      : [
-          { id: "text", label: __("Elements.Text") },
-          { id: "background", label: __("Supports.Background") },
-          { id: "gradient", label: __("GradientRow.Gradient") },
-        ];
+      : textOnly
+        ? [{ id: "text", label: __("Elements.Text") }]
+        : [
+            { id: "text", label: __("Elements.Text") },
+            { id: "background", label: __("Supports.Background") },
+            { id: "gradient", label: __("GradientRow.Gradient") },
+          ];
   const swatch = (raw: unknown) => {
     if (typeof raw === "string" && raw.startsWith("var:preset|gradient|"))
       return palette.gradients?.find((item) => item.slug === raw.slice(20))?.value;
@@ -271,7 +277,9 @@ export function ElementsPanel({
                 colorOf(target, "text"),
                 target === "link"
                   ? colorOf(target, "text", true)
-                  : (colorOf(target, "background") ?? colorOf(target, "gradient")),
+                  : textOnly
+                    ? null
+                    : (colorOf(target, "background") ?? colorOf(target, "gradient")),
               ].map((color, index) => (
                 <span key={index} style={{ background: swatch(color) ?? undefined }} />
               ))}

@@ -168,6 +168,8 @@ class BoundBlockView implements NodeView {
     this.dom.addEventListener("click", (event) => {
       if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
     });
+    // 服务端预览里的表单同样只供查看，不能从绑定视图提交或离开编辑器。
+    this.dom.addEventListener("submit", (event) => event.preventDefault());
     this.paintFallback();
     this.view.dom.addEventListener("compositionend", this.afterComposition);
     this.view.dom.addEventListener(BINDING_CONTROL_READY, this.refreshField);

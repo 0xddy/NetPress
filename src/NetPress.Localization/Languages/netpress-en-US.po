@@ -22726,3 +22726,31 @@ msgid "PostComments.CommentsWithTitle"
 msgid_plural "PostComments.CommentsWithTitle"
 msgstr[0] "{0} comment<span class=\"screen-reader-text\"> on {1}</span>"
 msgstr[1] "{0} comments<span class=\"screen-reader-text\"> on {1}</span>"
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.Title"
+msgstr "Comments Form"
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.Description"
+msgstr "Display a post’s comments form."
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.LeaveReply"
+msgstr "Leave a Reply"
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.DisabledInEditor"
+msgstr "Comments form disabled in editor."
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.NotEnabledForItem"
+msgstr "Post Comments Form block: Comments are not enabled for this item."
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.EnableComments"
+msgstr "Enable comments"
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.NotEnabledForType"
+msgstr "Post Comments Form block: Comments are not enabled for this post type ({0})."

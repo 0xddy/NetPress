@@ -22,6 +22,7 @@ import { ContentBoundaryView } from "./content-boundary";
 import { embedView } from "./embed";
 import { galleryAwareImageView, galleryView } from "./gallery";
 import { patternRefView } from "./pattern";
+import { PostCommentsFormView } from "./post-comments-form";
 import { postCommentsView } from "./post-comments";
 import { pluginView, usesPluginView } from "./plugin";
 import type { NodeViewMap, ViewContext } from "./types";
@@ -93,6 +94,8 @@ export function createNodeViews(
       views[name] = (node, view, getPos) => new CategoriesView(node, view, getPos, definition, context);
     else if (definition.name === "core/post-terms")
       views[name] = (node, view, getPos) => new PostTermsView(node, view, getPos, definition, context, codec);
+    else if (definition.name === "core/post-comments-form")
+      views[name] = (node, view, getPos) => new PostCommentsFormView(node, view, getPos, definition, context, codec);
     else if (["core/post-comments-count", "core/post-comments-link"].includes(definition.name))
       views[name] = postCommentsView(context, codec, definition);
     else if (definition.name === "core/post-time-to-read")

@@ -9,6 +9,7 @@ import type { MediaService } from "../../media/service";
 import type { SiteIdentityStore } from "../../site-identity";
 import type { PatternService } from "../../patterns/service";
 import type { ModuleRegistry } from "../../plugins/modules";
+import type { PostDiscussionEditor } from "../../post-discussion";
 import type { createBindingModules } from "../../plugins/binding-modules";
 
 /** 插件区块要的三样：服务端预览客户端、编辑模块注册表、给编辑模块看的宿主信息。没有宿主（验证页、测试）时没有。 */
@@ -21,6 +22,7 @@ export interface PluginSupport {
 
 /** 节点视图拿到的依赖。 */
 export interface ViewContext {
+  readonly discussion?: PostDiscussionEditor | undefined;
   readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly bindingForm?: HTMLFormElement | null | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;

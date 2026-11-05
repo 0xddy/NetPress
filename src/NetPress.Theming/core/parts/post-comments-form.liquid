@@ -1,0 +1,22 @@
+<div{{ comment_form.wrapper }}>
+  {% if comment_form.needs_respond_anchor %}<span id="respond"></span>{% endif %}
+  <h3 class="comment-reply-title">{% if comment_form.reply_to %}{{ "Comments.InReplyTo" | t }} {{ comment_form.reply_to }} <small><a class="cancel-reply" href="{{ comment_form.cancel_url }}">{{ "Comments.CancelReply" | t }}</a></small>{% else %}{{ "PostCommentsForm.LeaveReply" | t }}{% endif %}</h3>
+  {% if comment_form.must_log_in %}
+  <p class="must-log-in"><a href="{{ comment_form.login_url }}">{{ "Comments.YouMustBeLoggedInToPostAComment" | t }}</a></p>
+  {% else %}
+    {% if comment_form.moderation %}<p class="comment-awaiting-moderation" role="status">{{ "Comments.YourCommentIsAwaitingModeration" | t }}</p>{% endif %}
+    <form method="{{ comment_form.method }}" action="{{ comment_form.action }}" class="comment-form np-form np-form-comment" data-form="comment">
+      {{ comment_form.csrf }}
+      <input type="hidden" name="contentId" value="{{ comment_form.content_id }}">
+      <input type="hidden" name="returnUrl" value="{{ comment_form.return_url }}">
+      {% if comment_form.parent_id %}<input type="hidden" name="parentId" value="{{ comment_form.parent_id }}">{% endif %}
+      <p class="comment-form-comment"><label>{{ "Rows.Comment" | t }}<br><textarea name="body" required cols="45" rows="8"></textarea></label></p>
+      {% unless comment_form.authenticated %}
+      <p class="comment-form-author"><label>{{ "Comments.Name" | t }}<br><input name="authorName" maxlength="100" autocomplete="name"{% if comment_form.require_name_email %} required{% endif %}></label></p>
+      <p class="comment-form-email"><label>{{ "AuditWriter.Email" | t }}<br><input name="authorEmail" type="email" autocomplete="email"{% if comment_form.require_name_email %} required{% endif %}></label></p>
+      <p class="comment-form-url"><label>{{ "AccountPage.Site" | t }}<br><input name="authorUrl" type="url" maxlength="200" autocomplete="url"></label></p>
+      {% endunless %}
+      <p class="form-submit wp-block-button"><input type="submit" class="wp-block-button__link" value="{{ 'Comments.PostComment' | t }}"></p>
+    </form>
+  {% endif %}
+</div>

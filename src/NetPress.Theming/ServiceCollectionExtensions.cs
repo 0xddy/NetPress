@@ -83,6 +83,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<RegionStore>();
             shell.AddScoped<IRegionStore>(static shellServices => shellServices.GetRequiredService<RegionStore>());
             shell.AddScoped<ContentViewFactory>();
+            shell.AddScoped<Comments.ICommentFormRenderer, CommentFormRenderer>();
             shell.AddScoped<AssetQueue>();
             shell.AddScoped<IAssetQueue>(static shellServices => shellServices.GetRequiredService<AssetQueue>());
             shell.AddScoped<IPageRenderer, FluidPageRenderer>();

@@ -17,6 +17,15 @@ public static class BlockBaseCss
 {
     /// <summary>基础样式表（一行一条规则，与 <see cref="StyleCss.Presets"/> 的风格一致）。</summary>
     public static string Css { get; } = """
+        .np-post-comments-form{box-sizing:border-box}
+        :where(.np-post-comments-form textarea,.np-post-comments-form input:not([type=submit])){border:1px solid #949494;font-size:1em;font-family:inherit}
+        :where(.np-post-comments-form textarea,.np-post-comments-form input:not([type=submit]):not([type=checkbox]):not([type=hidden])){padding:calc(.667em + 2px)}
+        .np-post-comments-form .comment-form :is(textarea,input:not([type=submit]):not([type=checkbox]):not([type=hidden])){display:block;box-sizing:border-box;width:100%}
+        .np-post-comments-form[style*=font-weight] :where(.comment-reply-title){font-weight:inherit}.np-post-comments-form[style*=font-style] :where(.comment-reply-title){font-style:inherit}
+        .np-post-comments-form[style*=font-size] :where(.comment-reply-title),.np-post-comments-form[class*=-font-size] :where(.comment-reply-title){font-size:inherit}
+        .np-post-comments-form[style*=line-height] :where(.comment-reply-title){line-height:inherit}.np-post-comments-form[style*=letter-spacing] :where(.comment-reply-title){letter-spacing:inherit}
+        .np-post-comments-form .comment-reply-title{margin-bottom:0}.np-post-comments-form .comment-reply-title :where(small){font-size:smaller;margin-left:.5em}
+        .np-post-comments-form :where(input[type=submit]){box-shadow:none;cursor:pointer;display:inline-block;text-align:center;overflow-wrap:break-word}
         .np-media-text{display:grid;grid-template-columns:50% auto;grid-template-rows:auto;box-sizing:border-box;direction:ltr}
         .np-media-text>.np-media-text__media{grid-column:1;grid-row:1;margin:0;min-width:0;align-self:center}.np-media-text>.np-media-text__content{grid-column:2;grid-row:1;min-width:0;padding:0 8%;align-self:center;word-break:break-word}
         .np-media-text.has-media-on-the-right>.np-media-text__media{grid-column:2}.np-media-text.has-media-on-the-right>.np-media-text__content{grid-column:1}

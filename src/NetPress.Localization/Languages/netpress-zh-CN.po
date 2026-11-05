@@ -22726,3 +22726,31 @@ msgid "PostComments.CommentsWithTitle"
 msgid_plural "PostComments.CommentsWithTitle"
 msgstr[0] "<span class=\"screen-reader-text\">{1}</span>有{0}条评论"
 msgstr[1] "<span class=\"screen-reader-text\">{1}</span>有{0}条评论"
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.Title"
+msgstr "文章评论表单"
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.Description"
+msgstr "显示文章的评论表单。"
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.LeaveReply"
+msgstr "发表回复"
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.DisabledInEditor"
+msgstr "编辑器中已禁用评论表单。"
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.NotEnabledForItem"
+msgstr "文章评论表单区块：此项目未启用评论。"
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.EnableComments"
+msgstr "启用评论"
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.NotEnabledForType"
+msgstr "文章评论表单区块：此文章类型（{0}）未启用评论。"

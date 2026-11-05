@@ -20463,3 +20463,31 @@ msgid "PostComments.CommentsWithTitle"
 msgid_plural "PostComments.CommentsWithTitle"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.LeaveReply"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.DisabledInEditor"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.NotEnabledForItem"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.EnableComments"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
+msgid "PostCommentsForm.NotEnabledForType"
+msgstr ""

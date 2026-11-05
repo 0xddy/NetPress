@@ -857,7 +857,7 @@ function SingleBlockTools(props: SingleProps) {
     definition?.name === "core/post-time-to-read" || transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
-  const separateTextAlign = ["core/site-title", "core/site-tagline", "core/verse", "core/term-name", "core/term-description", "core/post-author-biography", "core/post-time-to-read", ...POST_COMMENTS].includes(definition?.name ?? "");
+  const separateTextAlign = ["core/site-title", "core/site-tagline", "core/verse", "core/term-name", "core/term-description", "core/post-author-biography", "core/post-time-to-read", "core/post-comments-form", ...POST_COMMENTS].includes(definition?.name ?? "");
   const media =
     quote ||
     separateTextAlign ||

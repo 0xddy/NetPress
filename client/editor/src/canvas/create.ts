@@ -85,11 +85,13 @@ import {
   writeFieldEdits,
 } from "../bindings/field-edits";
 import { createPastePlugin } from "../paste";
+import type { PostDiscussionEditor } from "../post-discussion";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
+  readonly discussion?: PostDiscussionEditor | undefined;
   /** 独立实体宿主可限定根区块，不改变普通文章的内容模型。 */
   readonly topLevelBlocks?: readonly string[];
   readonly siteIdentity?: SiteIdentityStore | undefined;
@@ -511,6 +513,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     nodeViews: createNodeViews(
       {
         media,
+        discussion: options.discussion,
         siteIdentity: options.siteIdentity,
         announce,
         events,
@@ -554,6 +557,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       for (const step of transaction.steps) {
         if (!(step instanceof FieldEdit)) continue;
         step.writeSite(options.siteIdentity);
+        step.writeDiscussion(options.discussion);
       }
       options.onTransaction?.(transaction);
       if (transaction.docChanged && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(codec, transaction)) emitChange();

@@ -58,7 +58,7 @@ internal static class CoreBlocks
         "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list", "core/categories", "core/latest-posts",
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
         "core/tag-cloud",
-        "core/post-author-biography", "core/post-terms", "core/post-time-to-read", "core/post-comments-count", "core/post-comments-link",
+        "core/post-author-biography", "core/post-terms", "core/post-time-to-read", "core/post-comments-count", "core/post-comments-link", "core/post-comments-form",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -853,6 +853,14 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192)).Borders()
             .Supports(Typography with { Anchor = true, TextColor = false }).Content(BlockContent.None)
             .UsesContext(PostContext).RenderWith<PostCommentsLinkBlock>());
+
+        registry.Add("core/post-comments-form", b => b
+            .Title(I18n.Mark("PostCommentsForm.Title")).Description(I18n.Mark("PostCommentsForm.Description"))
+            .Category(BlockCategories.Theme).Icon("post-comments-form")
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .TextAppearance().Supports(Typography with { Anchor = true, FontFamily = false, TextDecoration = false }).Content(BlockContent.None)
+            .UsesContext(PostContext).RenderWith<PostCommentsFormBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

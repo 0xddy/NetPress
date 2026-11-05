@@ -380,6 +380,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
     edit(edits) {
       const next = { ...state.edits, ...edits };
       if (next.format === state.record.format) delete next.format;
+      if (next.commentsOpen === state.record.commentsOpen) delete next.commentsOpen;
       set({ edits: next });
     },
     markBodyChanged(restored) {

@@ -15,6 +15,7 @@ import { createCanvas } from "../canvas/create";
 import { SiteIdentityStore } from "../site-identity";
 import { isNavigationMenuOnly } from "../navigation-menus";
 import { isFieldEditOnly } from "../bindings/field-edits";
+import { POST_DISCUSSION_CHANGED } from "../post-discussion";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
 import { materializeHooks, POST_CONTENT } from "../canvas/hooked";
 import type { MountContext } from "../context";
@@ -105,6 +106,10 @@ export function startApp(
         ? document.querySelector<HTMLFormElement>(data.metaBoxes.selector)
         : null,
     featuredMediaId: () => (post ? post.current().featuredMediaId : record.featuredMediaId),
+    discussion: data.region ? undefined : {
+      get: () => ({ contentType: data.type.name, commentsOpen: (post?.current() ?? record).commentsOpen, supportsComments: data.type.supports.includes("comments") }),
+      setOpen: (open) => { post?.edit({ commentsOpen: open }); },
+    },
     media,
     plugins,
     patterns,
@@ -222,6 +227,7 @@ export function startApp(
   }
   let featured = record.featuredMediaId;
   const unsubscribePreview = post.subscribe(() => {
+    canvas.events.dispatchEvent(new Event(POST_DISCUSSION_CHANGED));
     const next = post!.current().featuredMediaId;
     if (next !== featured) {
       featured = next;

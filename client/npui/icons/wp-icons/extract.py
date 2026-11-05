@@ -12,7 +12,7 @@ import re
 import sys
 
 KEEP = {
-    "square", "fullscreen", "site-logo", "crop", "pages", "time", "word-count", "post-comments-count",
+    "square", "fullscreen", "site-logo", "crop", "pages", "time", "word-count", "post-comments-count", "post-comments-form",
     # 头部与外壳
     "plus", "close", "close-small", "undo", "redo", "list-view", "chevron-left", "chevron-right", "chevron-up", "chevron-down",
     "chevron-left-small", "chevron-right-small", "drawer-left", "drawer-right", "desktop", "tablet", "mobile", "more-vertical",

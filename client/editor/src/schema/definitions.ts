@@ -1465,6 +1465,15 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     usesContext: ["contentId", "contentType"], render: "renderer",
   },
   {
+    name: "core/post-comments-form",
+    get title() { return __("PostCommentsForm.Title"); },
+    get description() { return __("PostCommentsForm.Description"); },
+    category: "theme", icon: "post-comments-form",
+    attributes: { textAlign: { type: "enum", values: ["left", "center", "right"] }, elements: { type: "object" }, ...TEXT_APPEARANCE },
+    content: { kind: "none" }, supports: { ...TYPOGRAPHY, fontFamily: false, textDecoration: false, anchor: true },
+    usesContext: ["contentId", "contentType"], render: "renderer",
+  },
+  {
     name: "core/post-time-to-read",
     get title() { return __("PostTimeToRead.Title"); },
     get description() { return __("PostTimeToRead.Description"); },
