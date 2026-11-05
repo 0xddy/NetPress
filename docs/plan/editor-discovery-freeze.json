@@ -586,63 +586,59 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 88,
     "latestDevelopmentScope": {
-      "component": "own-pending comment access, page location and protected response lifecycle",
+      "component": "classic theme orphan traversal and native outside-loop comment location",
       "newFactsAdded": 1,
-      "backendUniqueScenariosPassed": 7,
-      "pendingProviders": [
+      "backendUniqueScenariosPassed": 5,
+      "providers": [
         "sqlite",
         "postgresql17"
       ],
-      "pendingHttpCasesPerProvider": 13,
-      "deepThreadProviders": [
-        "sqlite",
-        "postgresql17"
-      ],
-      "deepThreadNoiseRowsPerProvider": 100000,
-      "deepThreadDepth": 4096,
-      "pendingSceneTotalSeconds": {
-        "sqlite": 5.949,
-        "postgresql17": 11.674
-      },
-      "threadSceneTotalSeconds": {
-        "sqlite": 27.287,
-        "postgresql17": 25.49
-      },
-      "timingsAreWholeScenariosNotQueryBenchmarks": true,
-      "threadColdSql": 2,
+      "noiseRowsPerProvider": 100000,
+      "nativeWalkerReferenceCases": 24,
+      "checksPerProvider": 139,
+      "nativePageFunctionReferenceCases": 6,
+      "nativePageFunctionUsesInMemoryCountAdapter": true,
+      "classicOrphansExplicitPolicy": true,
+      "blockAndPreviewRootPolicyPreserved": true,
+      "oldestAppendsAtLastEnd": true,
+      "newestAppendsAtFirstPage": true,
+      "parentBucketOrderAndDepthOne": true,
+      "otherPagesChildrenNotMisclassified": true,
+      "zeroRootsCyclesAndNoPaging": true,
+      "sdkDefaultClampPreserved": true,
+      "explicitClassicPagesUseNativeRawBounds": true,
+      "outsideLoopAncestorMetadataFallback": true,
+      "missingCycleCrossOwnerUseCanonicalWithoutCpage": true,
+      "noHiddenBodyProjection": true,
+      "maxBatchTargets": 500,
+      "prefixWindowNotPerTargetCorrelatedCount": true,
+      "threadColdMaxSql": 2,
       "threadHotSql": 0,
       "locationColdSql": 1,
       "locationHotSql": 0,
-      "serverResolvedIdentityOnly": true,
-      "signedCommentPostAndSiteBoundGrant": true,
-      "grantLifetimeSeconds": 600,
-      "rememberedEmailIsNotAuthorization": true,
-      "loginOnlyOwnPending": true,
-      "anonymousOnlySignedComment": true,
-      "statusesNotExpandedBeyondPending": true,
-      "approvedCountIndependent": true,
-      "visibleRootCountAndLocationBeforePaging": true,
-      "identityAndGrantScopedCacheKeys": true,
-      "privateNoStoreAndPageCacheExclude": true,
-      "canonicalLinksPreserveProofOnlyForOwningPost": true,
-      "postRedirectLocatesActualCommentPage": true,
-      "passwordGateReusesResolvedContentView": true,
-      "previewLatestListAndPublicApiRemainApprovedOnly": true,
-      "publicApiSymbolsAdded": 8,
-      "targetedWhitespaceCsFiles": 22,
+      "batchReadAndMaterializeMillisecondsSingleSample": {
+        "sqlite": 55.788,
+        "postgresql17": 23.078
+      },
+      "metricsAreNotDatabaseOnlyOrP95": true,
+      "initialPostgresBatchTimedOut": true,
+      "timeoutNotRaised": true,
+      "jitNotDisabled": true,
+      "targetOwnerMaterializationFixedRepeatedLookupPlan": true,
+      "beforePlanFile": "comment-orphans-postgres-before-plan.json",
+      "afterPlanFile": "comment-orphans-postgres-after-plan.json",
+      "schemaOrIndexChanged": false,
+      "publicApiSymbolsAdded": 6,
+      "targetedWhitespaceCsFiles": 10,
       "targetedWhitespaceVerified": true,
       "releaseBuildZeroWarnings": true,
-      "e2eProjectCompileOnly": true,
       "browserAcceptance": false,
+      "fullProductAcceptance": false,
       "servedAssetsRebuilt": false,
-      "performanceGate": false,
-      "schemaChanged": false,
-      "nativeWalkerProbeCases": 24,
-      "nativeWalkerProbeBootstrappedWordPress": false,
-      "remaining": [
-        "traditional theme orphan append remains to implement independently of block root query",
-        "unified browser/theme/narrow/save-reopen/final gates",
-        "shared E-037/E-039 and numeric control boundaries"
+      "limitations": [
+        "physical missing parent cannot be seeded with enforced FK; equivalent invisible-parent graph plus missing-target/cross-owner/cycle checks used",
+        "native outside-loop ancestor-date link may differ from classic orphan append page",
+        "shared controls and full unified host/theme/narrow/save-reopen gates remain"
       ]
     },
     "partialComponents": {
@@ -1063,10 +1059,9 @@
         "scopedReuseAndWriteInvalidation": true,
         "iterativeThemeAndDtoDepthFlattening": true,
         "remaining": [
-          "traditional theme orphan traversal policy differs from native comment-block root query",
           "unified host/viewport/save-reopen and complete final gates",
-          "4096-deep view retains comments but huge template still exceeds the unchanged default execution budget",
-          "custom content stores need a matching comment store for their independent visibility rules"
+          "4096-deep view retains comments but huge template still exceeds unchanged execution budget",
+          "custom content stores need matching comment stores for independent visibility rules"
         ]
       },
       "E-019.commentLocations": {
@@ -1077,8 +1072,7 @@
         "defaultFirstLastAndFlatPagingSettings": true,
         "canonicalPlainPageReplyCancelAndFormReturns": true,
         "remaining": [
-          "traditional theme orphan page/link policy must remain separate from native block semantics",
-          "shared numeric limits and arbitrary WordPress query/permalink route forms remain bounded/unmapped",
+          "shared numeric limits and arbitrary native query/permalink/filter forms remain bounded or unmapped",
           "unified host/native theme/narrow/save-reopen and full final gates"
         ]
       },
@@ -1114,9 +1108,9 @@
         "performanceGate": false,
         "schemaChanged": false,
         "remaining": [
-          "traditional theme orphan append remains to implement independently of block root query",
-          "unified browser/theme/narrow/save-reopen/final gates",
-          "shared E-037/E-039 and numeric control boundaries"
+          "unified host/native theme/narrow/save-reopen and complete final gates",
+          "shared E-037/E-039 support and numeric control boundaries",
+          "arbitrary native query/permalink/PHP filter extensions remain bounded or unmapped"
         ],
         "state": "implemented-pending-unified-host-acceptance",
         "ownPendingAccessVerified": true
@@ -1132,17 +1126,29 @@
           "unified host/theme/narrow/save-reopen acceptance",
           "shared E-037/E-039 support boundaries"
         ],
-        "approvedLinksAccountForOwnPendingRoots": true
+        "approvedLinksAccountForOwnPendingRoots": true,
+        "nativeOutsideLoopAncestorMetadataFallback": true
       },
       "E-019.classicThemeOrphans": {
-        "state": "native-probe-complete-implementation-pending",
+        "state": "implemented-pending-unified-host-acceptance",
         "nativeCases": 24,
         "probe": "artifacts/editor-next-query-source/wp-comments/walker-orphan-native.json",
         "defaultBlockPolicyUnchanged": true,
         "nativeOldestFirstAppendsOnLastPage": true,
         "nativeNewestFirstAppendsOnFirstPage": true,
         "orphansFlattenedAtDepthOne": true,
-        "zeroRootAndCycleCasesCaptured": true
+        "zeroRootAndCycleCasesCaptured": true,
+        "providers": [
+          "sqlite",
+          "postgresql17"
+        ],
+        "noiseRowsPerProvider": 100000,
+        "explicitNativeBounds": true,
+        "metadataOnlyNativeLinkFallback": true,
+        "remaining": [
+          "unified host/theme/narrow/save-reopen checks",
+          "enforced-FK physical missing-parent limitation recorded"
+        ]
       }
     },
     "mediaTextDevelopmentScope": {
@@ -1833,6 +1839,62 @@
         "traditional theme orphan append remains to implement independently of block root query",
         "unified browser/theme/narrow/save-reopen/final gates",
         "shared E-037/E-039 and numeric control boundaries"
+      ]
+    },
+    "commentOrphansDevelopmentScope": {
+      "component": "classic theme orphan traversal and native outside-loop comment location",
+      "newFactsAdded": 1,
+      "backendUniqueScenariosPassed": 5,
+      "providers": [
+        "sqlite",
+        "postgresql17"
+      ],
+      "noiseRowsPerProvider": 100000,
+      "nativeWalkerReferenceCases": 24,
+      "checksPerProvider": 139,
+      "nativePageFunctionReferenceCases": 6,
+      "nativePageFunctionUsesInMemoryCountAdapter": true,
+      "classicOrphansExplicitPolicy": true,
+      "blockAndPreviewRootPolicyPreserved": true,
+      "oldestAppendsAtLastEnd": true,
+      "newestAppendsAtFirstPage": true,
+      "parentBucketOrderAndDepthOne": true,
+      "otherPagesChildrenNotMisclassified": true,
+      "zeroRootsCyclesAndNoPaging": true,
+      "sdkDefaultClampPreserved": true,
+      "explicitClassicPagesUseNativeRawBounds": true,
+      "outsideLoopAncestorMetadataFallback": true,
+      "missingCycleCrossOwnerUseCanonicalWithoutCpage": true,
+      "noHiddenBodyProjection": true,
+      "maxBatchTargets": 500,
+      "prefixWindowNotPerTargetCorrelatedCount": true,
+      "threadColdMaxSql": 2,
+      "threadHotSql": 0,
+      "locationColdSql": 1,
+      "locationHotSql": 0,
+      "batchReadAndMaterializeMillisecondsSingleSample": {
+        "sqlite": 55.788,
+        "postgresql17": 23.078
+      },
+      "metricsAreNotDatabaseOnlyOrP95": true,
+      "initialPostgresBatchTimedOut": true,
+      "timeoutNotRaised": true,
+      "jitNotDisabled": true,
+      "targetOwnerMaterializationFixedRepeatedLookupPlan": true,
+      "beforePlanFile": "comment-orphans-postgres-before-plan.json",
+      "afterPlanFile": "comment-orphans-postgres-after-plan.json",
+      "schemaOrIndexChanged": false,
+      "publicApiSymbolsAdded": 6,
+      "targetedWhitespaceCsFiles": 10,
+      "targetedWhitespaceVerified": true,
+      "releaseBuildZeroWarnings": true,
+      "browserAcceptance": false,
+      "fullProductAcceptance": false,
+      "servedAssetsRebuilt": false,
+      "limitations": [
+        "physical missing parent cannot be seeded with enforced FK; equivalent invisible-parent graph plus missing-target/cross-owner/cycle checks used",
+        "native outside-loop ancestor-date link may differ from classic orphan append page",
+        "shared controls and full unified host/theme/narrow/save-reopen gates remain"
       ]
     }
   }

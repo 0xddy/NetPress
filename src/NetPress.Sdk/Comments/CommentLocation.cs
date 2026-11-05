@@ -14,6 +14,9 @@ public sealed record CommentLocationQuery(IReadOnlyList<long> CommentIds, int Pa
 
     /// <summary>页号同时计入当前登录用户或已验证凭据可见的本人待审评论；不放宽其他状态。</summary>
     public bool IncludeOwnPending { get; init; }
+
+    /// <summary>循环外原生评论链接：可见父链不完整时沿同文章祖先元数据按日期回退；缺失或环仍无结果，不读取隐藏正文。</summary>
+    public bool UseAncestorDateFallback { get; init; }
 }
 
 /// <summary>可见评论的所属内容和页号；环、缺失或当前访问者不可见的父链没有定位结果。</summary>

@@ -181,7 +181,10 @@ public sealed class CommentLocationsTests(ITestOutputHelper output)
                 {
                     var view = await views.CommentsAsync(article.Id, "/locations", page, cancellationToken: Ct);
                     var expected = roots.Skip((page - 1) * 2).Take(2).Select(row => row.Id);
-                    Assert.Equal(newest ? expected.Reverse() : expected, view.Items.Select(item => item.Id));
+                    var visible = (newest ? expected.Reverse() : expected).ToList();
+                    if (page == (newest ? 1 : 3))
+                        visible.AddRange([cycleA.Id, cycleB.Id, orphan.Id]);
+                    Assert.Equal(visible, view.Items.Select(item => item.Id));
                     await CheckHttp($"/locations?cpage={page}", view);
                 }
                 await CheckHttp("/locations", defaultView);

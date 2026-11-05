@@ -293,7 +293,7 @@ public sealed class CommentPendingAccessTests(ITestOutputHelper output)
             Check(capture.Commands.Count == expected, $"location SQL expected={expected}, actual={capture.Commands.Count}");
             foreach (var sql in capture.Commands)
             {
-                Check(sql.Contains("ROW_NUMBER() OVER", StringComparison.Ordinal) && sql.Contains("WITH RECURSIVE visible", StringComparison.Ordinal) && !sql.Contains("SELECT comment.*", StringComparison.Ordinal), "批量位置 SQL 只读位置且数据库排行");
+                Check(sql.Contains("ROW_NUMBER() OVER", StringComparison.Ordinal) && sql.Contains("WITH RECURSIVE", StringComparison.Ordinal) && !sql.Contains("SELECT comment.*", StringComparison.Ordinal), "批量位置 SQL 只读位置且数据库排行");
                 output.WriteLine(sql);
             }
             return result;
@@ -364,7 +364,7 @@ public sealed class CommentPendingAccessTests(ITestOutputHelper output)
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
         {
             var sql = command.CommandText.Replace("\"", "", StringComparison.Ordinal);
-            if (Active && (sql.Contains("WITH RECURSIVE visible", StringComparison.Ordinal) || sql.Contains("FROM comments", StringComparison.OrdinalIgnoreCase) && sql.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase)))
+            if (Active && (sql.Contains("WITH RECURSIVE", StringComparison.Ordinal) || sql.Contains("FROM comments", StringComparison.OrdinalIgnoreCase) && sql.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase)))
                 Commands.Add(command.CommandText);
             return ValueTask.FromResult(result);
         }

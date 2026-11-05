@@ -3163,3 +3163,9 @@ NetPress.Comments.CommentThreadQuery.IncludeOwnPending.get -> bool
 NetPress.Comments.CommentThreadQuery.IncludeOwnPending.init -> void
 NetPress.Comments.CommentLocationQuery.IncludeOwnPending.get -> bool
 NetPress.Comments.CommentLocationQuery.IncludeOwnPending.init -> void
+NetPress.Comments.CommentThreadQuery.IncludeOrphans.get -> bool
+NetPress.Comments.CommentThreadQuery.IncludeOrphans.init -> void
+NetPress.Comments.CommentLocationQuery.UseAncestorDateFallback.init -> void
+NetPress.Comments.CommentLocationQuery.UseAncestorDateFallback.get -> bool
+NetPress.Comments.CommentThreadQuery.ClampPage.get -> bool
+NetPress.Comments.CommentThreadQuery.ClampPage.init -> void

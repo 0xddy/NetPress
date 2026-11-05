@@ -175,7 +175,7 @@ public sealed class CommentThreadQueryTests(ITestOutputHelper output)
         // 真实主题视图把超出讨论嵌套上限的深链平铺，保留本页全部正文。
         await scope.ServiceProvider.GetRequiredService<ISiteOptions>().SaveDiscussionAsync(
             new DiscussionSettings { Paginate = true, DefaultLastPage = false, CommentsPerPage = 2, ThreadDepth = 2 }, Ct);
-        var currentPage = await Read(new(contents[0].Id, 1, 2) { ChronologicalPages = true, IncludeOwnPending = true });
+        var currentPage = await Read(new(contents[0].Id, 1, 2) { ChronologicalPages = true, IncludeOwnPending = true, IncludeOrphans = true });
         var currentNodes = Flatten(currentPage.Items).ToArray();
         var views = scope.ServiceProvider.GetRequiredService<ContentViewFactory>();
         capture.Start();
@@ -200,7 +200,7 @@ public sealed class CommentThreadQueryTests(ITestOutputHelper output)
         output.WriteLine($"{provider.Name} HTTP page1: 500 at existing template execution budget; view retains {currentNodes.Length} comments, depth<=2");
         for (var httpPage = 2; httpPage <= 3; httpPage++)
         {
-            var expectedPage = await Read(new(contents[0].Id, httpPage, 2));
+            var expectedPage = await Read(new(contents[0].Id, httpPage, 2) { ChronologicalPages = true, IncludeOwnPending = true, IncludeOrphans = true, ClampPage = false });
             var expectedNodes = Flatten(expectedPage.Items).ToArray();
             var response = await site.SendAsync($"/thread?cpage={httpPage}", Ct);
             Assert.Equal(200, response.StatusCode);

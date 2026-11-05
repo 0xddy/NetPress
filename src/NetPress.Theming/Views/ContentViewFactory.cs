@@ -146,7 +146,7 @@ public sealed class ContentViewFactory
     /// </summary>
     /// <param name="contentId">内容 ID。</param>
     /// <param name="path">内容的路径（分页链接与「取消回复」用）。</param>
-    /// <param name="page">第几页评论（<c>cpage</c>）；0 使用站点默认页，越界夹到有效范围。</param>
+    /// <param name="page">第几页评论（<c>cpage</c>）；0 使用站点默认页，显式正数保留传统主题的原生越界遍历。</param>
     /// <param name="replyTo">正在回复哪条（<c>replytocom</c>）；不在本页或层数不够就当没有。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>评论区视图。</returns>
@@ -163,7 +163,7 @@ public sealed class ContentViewFactory
         {
             var result = await threads.QueryThreadAsync(new CommentThreadQuery(contentId, requestedPage,
                 discussion.Paginate ? discussion.CommentsPerPage : 0, discussion.NewestFirst ? CommentOrder.NewestFirst : CommentOrder.OldestFirst)
-            { ChronologicalPages = true, Threaded = threadDepth > 1, IncludeOwnPending = true }, cancellationToken).ConfigureAwait(false);
+            { ChronologicalPages = true, Threaded = threadDepth > 1, IncludeOwnPending = true, IncludeOrphans = true, ClampPage = page <= 0 }, cancellationToken).ConfigureAwait(false);
             top = [.. result.Items];
             if (result.PageSize > 0)
             {

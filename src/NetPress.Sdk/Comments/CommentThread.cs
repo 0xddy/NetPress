@@ -2,7 +2,7 @@ namespace NetPress.Comments;
 
 /// <summary>评论顶层分页意图；默认仅已通过，可显式补受信的本人待审；回复不占顶层页额。</summary>
 /// <param name="ContentId">所属内容。</param>
-/// <param name="Page">页码，越界时夹到有效范围。</param>
+/// <param name="Page">页码；默认越界夹到有效范围，显式关闭 ClampPage 时保留正数页号。</param>
 /// <param name="PageSize">每页顶层数量，0 表示不分页，正数受评论查询上限约束。</param>
 /// <param name="Order">顶层顺序。</param>
 public sealed record CommentThreadQuery(long ContentId, int Page = 1, int PageSize = 0, CommentOrder Order = CommentOrder.OldestFirst)
@@ -15,6 +15,12 @@ public sealed record CommentThreadQuery(long ContentId, int Page = 1, int PageSi
 
     /// <summary>仅补当前登录用户或当前已验证短期凭据的待审评论；身份由存储解析，调用方不能指定别人的 ID。</summary>
     public bool IncludeOwnPending { get; init; }
+
+    /// <summary>传统主题遍历：在对应尾端页追加不可达根的可见回复，按上级分桶平铺；不占根页额。区块查询保持关闭。</summary>
+    public bool IncludeOrphans { get; init; }
+
+    /// <summary>默认将越界页夹到有效范围；传统主题对显式 cpage 可关闭以保留原生遍历的空页和孤立回复行为。</summary>
+    public bool ClampPage { get; init; } = true;
 }
 
 /// <summary>一页可见顶层及其回复，不读取其他页正文；本人待审仅在显式请求并经身份校验后包含。</summary>
