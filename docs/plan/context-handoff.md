@@ -15,9 +15,9 @@
 
 ## 当前实际状态
 
-- **最新产品d47abed0（46文件）**：社交父子/48服务/49品牌、原生操作、WXR、真实追加器、logos颜色历史及默认段落修复；接续摘要提交随后。前一产品ed857ff6（34文件）RSS；e182fb4c摘要。更早评论c6de7d97/0a15aa84/a3bd7da3、本人待审6d5b8a82、13评论块42737551。
+- **最新产品91a85193（48文件）**：音频标签/亚秒时长/独立封面、批量读取、SDK/API/媒体UI/普通表单、自动保存串行化与回滚后连续上传修复。后端4场景、前端22检查、types/lint及15C#定向format通过；接续摘要提交随后。前一产品d47abed0（46文件）社交父子与默认段落；2e87402c摘要。更早ed857ff6 RSS、评论c6de7d97/0a15aa84/a3bd7da3、本人待审6d5b8a82、13评论块42737551。
 - **91核心登记，E019入口26/27，余playlist一个**。E005另六accordion/audio/details/file/shortcode/tabs，playlist转换依赖audio。**14组已修待统一验/31组未完**，E019仍inProgress；fullProductAcceptance/servedAssetsRebuilt=false。总项目未完成。
-- docs32/45/freeze已同步；发现inventory及hash不改。无正式JS资产、新host/browser或完整门禁；本批SDK新TS export未重新打包，留最终统一验收。
+- docs32/45/freeze已同步，逐项核对发现inventory/issues与HEAD旧版相同。无正式JS资产、新host/browser或完整门禁；SDK新增C#公开符号35条及TS MediaArtwork/Choice，未重新打包，留最终统一验收。当前4727译项。
 - 当前工作区应仅保护files/cache脏，产品已提交；没有本轮新数据库容器或宿主进程。不要为了状态复核重复全测/重跑旧评论性能矩阵。
 - **检查设施残项**：旧blocks-dom.test.ts SAMPLES完整性曾失败，RSS阶段28样本vs74参与定义（历史计数，本批未重跑该旧检查）；全量i18n extract漏旧动态键并产生CommentsBlock.前缀。两批均保HEAD原POT+静态新增增量后compile成功。最终统一验收前集中修，不能说整个前端全过。
 
@@ -48,7 +48,7 @@
 - ForIdsAsync内容批量后只加一次封面join查询，无逐轨Get；6音频集中场景媒体表SQL单个/多个均2。封面删除读取null，删除音频保留可复用封面；缓存不能凭无media:id定向移除就断言漏洞，现有全局DB generation覆盖PublicPageCache/MemoryObjectCache。
 - API响应Artist/Album/DurationSeconds/Artwork新DTO用set；PATCH artist/album省略null不改，空串清除，非音频422。SDK TS MediaArtwork/MediaChoice、editor MediaInfo/service、npui Item/Choice所有复制/上传/缓存路径接通。媒体选择器及Razor详情标题后artist/album，仅音频显示，时长只读。Admin普通POST同次Content.Save保存title/description/tags并保授权，支持无description提交的旧表单。
 - 前端picker/library共用按附件ID串行metadata队列（含description），防服务器写入乱序；版本/会话/活动项/DOM连接/删除代次隔离，取消未发请求，失败可继续。同ID串行，不同ID不互阻。Math.round秒+h:mm:ss，与Razor一致。
-- **最终证据** artifacts/editor-next-query-source/audio-media-observations.json；AudioMediaTests一个Site/Fact，6真实格式/中文/亚秒/封面字节去重/SDK API更新/固定SQL/坏ID3与4容器/封面失败否决/音频否决完整回滚及后续上传/取消/isom。场景1/1（5.433s整个场景，不是DB延迟）；既有Admin MediaLibraryTests扩表单断言3/3（8.234s）。前端picker/library21+service1=22，workspace含samples typecheck/改TS lint通过。4译键compile4727。Release相关零警告；15C#定向format结果见最终日志。未正式资产/host/browser/全门禁。
+- **最终证据** artifacts/editor-next-query-source/audio-media-observations.json；AudioMediaTests一个Site/Fact，6真实格式/中文/亚秒/封面字节去重/SDK API更新/固定SQL/坏ID3与4容器/封面失败否决/音频否决完整回滚及后续上传/取消/isom。场景1/1（5.433s整个场景，不是DB延迟）；既有Admin MediaLibraryTests扩表单断言3/3（8.234s）。前端picker/library21+service1=22，workspace含samples typecheck/改TS lint通过。4译键compile4727。Release相关零警告；15C#定向format verify退出0（工作区载入通用warning，定向格式通过）。未正式资产/host/browser/全门禁。
 - 测试夹具tests/NetPress.Content.Tests/Fixtures/audio：10个原创真实文件+README共56,835字节；由本机FFmpeg一次生成，运行时/测试不依赖FFmpeg。README有生成命令。初始失败日志分别保留audio-scene-test-1.log(整数秒)、audio-scene-rollback-tracking-failure.log(实体跟踪)、audio-admin-scene-initial.log(旧transitive资产未restore)。**新增依赖后顶层项目必须restore**，AdminTests初次--no-restore编译成功但运行缺ATL；已带audit还原该项目再构建3/3过。
 - 下一批不要重跑以上全部检查；沿冻结E005 audio/E019 playlist继续核心注册/SSR/转移/播放器和编辑叶子，核心编译后才派Sol。新问题只追加该模块已冻结差异的修复细节，不重复全编辑器发现。
 
