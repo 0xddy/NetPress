@@ -1,5 +1,14 @@
 # NetPress 接续记录
 
+## 阅读更多接续（2026-11-05，当前 Git 工作区优先）
+
+- 用户再次强调整模块集中发现→记录冻结→逐项修复→最后统一测试；本轮继续使用已冻E001–E045，不重启发现或反复全量门禁。13项已修待统一验/32组未完。E045五子项media-text/pullquote/preformatted/verse/read-more专用实现已落，整体不关闭。当前C#核心51，发现44历史快照不改。
+- 本检查点在1817fdd1之后，具体提交号以git log为准。新增ReadMoreBlock/CoreBlocks登记、TS inline content、无href画布锚点、原生设置/样式页签。复用ContentBoundaryPanel的noTeaser/target单控件重置，target非_self视为修改，自定义target仍可重置。原生Enter末尾插段落、内部和Shift换行、IME/绑定/只读/父约束、边界禁止合并；不创建嵌套link/footnote，富粘贴去交互，CtrlK请求及时清掉。没有客户端取文章预览，不写死href。
+- 服务端从PostData.CurrentAsync读取真实文章/循环项、打content缓存标签，已有模型免再查；链接独立于摘要。读屏后缀含经过Title hook的标题，空题回退ID；原生空content或字符串0用默认Read more。ReadMoreTransfer安全投影外观及作者content/linkTarget/metadata，WxrExporter原生自闭合保存，没有运行时href/标题。清洗复用span保首尾空白。
+- 原生证据已view 007/375-native-gap-30-read-more插入截图；缓存block-library.js68266–68394、block-editor.js73025–73084、style4298+。root只读docker cp原生PHP到artifacts/read-more-source/read-more.php，未修改共享容器。PHP无rel，不自行加；当前作者metadata无justify控件，不臆造。
+- 开发检查：5个唯一受影响前端文件73项（read-more/blocks/paste html/content-boundary/BlockTools）通过；最终CtrlK请求补断言后仅复跑新scene+BlockTools11项。类型、所改TS ESLint、新CSS Stylelint通过。后端2项（新真实站点空摘要/双查询项链接/匿名请求/去本站meta公开WXR导入/当前链接；核心镜像）通过，Content.Tests及依赖Release零警告；9个C#定向format与verify通过。6键compile4153，临时UI artifacts/i18n-read-more。未完整门禁/served JS重建/浏览器验收。
+- Sol read_more_ui完成5文件并回报，无活跃写者。Terra taxonomy_block_mapping只读提取剩余categories/terms-query实施坐标，复用冻结证据及缓存源码/007截图，不新发现或启动宿主。**下一入口**：E045剩categories/latest-posts/terms-query3种，先分类与术语查询；E019其余25候选及其它32组按依赖继续。保持用户docs33、未跟踪AGENTS/CLAUDE不提交，不push。没有主动压缩工具，不宣称压缩；继续按本记录接续。
+
 ## 最高优先约束
 
 - 持续完成总计划仓库内剩余项，自动下一项，不提醒/定时；npm对外发布暂缓。**整个块编辑器发现清单已冻结为45项，进入集中修复阶段**：按docs45及editor-discovery-freeze.json依赖顺序修产品，最后整批代码冻结后统一门禁。开发中只编译/类型与受影响定向验证；已有证据直接复用，避免重复成功保存链/全量测试。

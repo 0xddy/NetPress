@@ -11,7 +11,7 @@ import type { EditorStore } from "../ui/store";
 import { ToggleControl } from "./controls";
 import "./ContentBoundaryPanel.css";
 
-/** “更多”只有摘要开关；分页符不提供虚构的设置面板。 */
+/** 更多与阅读更多共用原生单开关设置和重置菜单。 */
 export function ContentBoundaryPanel({
   store,
   node,
@@ -22,7 +22,11 @@ export function ContentBoundaryPanel({
   readonly prefix: string;
 }) {
   const heading = useRef<HTMLDivElement>(null);
-  if (node.type.name !== nodeName("core/more")) return null;
+  const readMore = node.type.name === nodeName("core/read-more");
+  if (!readMore && node.type.name !== nodeName("core/more")) return null;
+  const attribute = readMore ? "linkTarget" : "noTeaser";
+  const defaultValue = readMore ? "_self" : false;
+  const label = readMore ? __("ReadMore.OpenInNewTab") : __("ContentBoundary.HideExcerpt");
   const id = String(node.attrs.id);
   const current = () => {
     const view = store.canvas.view;
@@ -30,25 +34,25 @@ export function ContentBoundaryPanel({
     return view.editable &&
       found?.node.type === node.type &&
       blockTarget(view.state)?.node.attrs.id === id &&
-      !bindingsOf(found.node).noTeaser &&
+      !bindingsOf(found.node)[attribute] &&
       JSON.stringify(bindingsOf(found.node)) === JSON.stringify(bindingsOf(node))
       ? found
       : null;
   };
-  const change = (noTeaser: boolean) => {
+  const write = (value: boolean | string) => {
     const found = current();
-    if (!found || found.node.attrs.noTeaser === noTeaser) return;
+    if (!found || found.node.attrs[attribute] === value) return;
     const view = store.canvas.view;
     view.dispatch(
-      setBlockMarkup(closeHistory(view.state.tr), found.pos, { ...found.node.attrs, noTeaser }),
+      setBlockMarkup(closeHistory(view.state.tr), found.pos, { ...found.node.attrs, [attribute]: value }),
     );
     view.dispatch(closeHistory(view.state.tr));
   };
   const reset = () => {
-    change(false);
+    write(defaultValue);
     heading.current?.querySelector<HTMLButtonElement>("button")?.focus();
   };
-  const modified = node.attrs.noTeaser === true;
+  const modified = readMore ? node.attrs.linkTarget !== "_self" : node.attrs.noTeaser === true;
   return (
     <section class="npe-content-boundary-settings" aria-label={__("Cover.Settings")}>
       <div class="npe-content-boundary-settings__heading" ref={heading}>
@@ -62,8 +66,8 @@ export function ContentBoundaryPanel({
               label: __("Cover.Settings"),
               items: [
                 {
-                  id: "hide-excerpt",
-                  label: __("ContentBoundary.HideExcerpt"),
+                  id: readMore ? "open-in-new-tab" : "hide-excerpt",
+                  label,
                   checked: modified ? undefined : true,
                   shortcut: modified ? __("Common.Reset") : undefined,
                   disabled: !modified || !current(),
@@ -86,12 +90,12 @@ export function ContentBoundaryPanel({
         />
       </div>
       <ToggleControl
-        id={`${prefix}-no-teaser`}
-        label={__("ContentBoundary.HideExcerptFull")}
-        help={__(modified ? "ContentBoundary.ExcerptHidden" : "ContentBoundary.ExcerptVisible")}
-        value={modified}
+        id={`${prefix}-${readMore ? "link-target" : "no-teaser"}`}
+        label={readMore ? label : __("ContentBoundary.HideExcerptFull")}
+        help={readMore ? undefined : __(modified ? "ContentBoundary.ExcerptHidden" : "ContentBoundary.ExcerptVisible")}
+        value={readMore ? node.attrs.linkTarget === "_blank" : modified}
         disabled={!current()}
-        onChange={change}
+        onChange={(value) => write(readMore ? (value ? "_blank" : "_self") : value)}
       />
     </section>
   );

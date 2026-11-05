@@ -53,7 +53,7 @@ internal static class CoreBlocks
         "core/more", "core/nextpage", "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
-        "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author",
+        "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/read-more", "core/post-featured-image", "core/post-author",
         "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
         "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list",
     ];
@@ -619,6 +619,17 @@ internal static class CoreBlocks
             .Content(BlockContent.None)
             .UsesContext(PostContext)
             .RenderWith<PostExcerptBlock>());
+
+        registry.Add("core/read-more", b => b
+            .Title(I18n.Mark("ReadMore.Title")).Description(I18n.Mark("ReadMore.Description"))
+            .Category(BlockCategories.Theme).Icon("link")
+            .Attribute(BlockAttributeDefinition.RichText("content", I18n.Mark("ReadMore.LinkText")))
+            .Attribute(BlockAttributeDefinition.Text("linkTarget", defaultValue: "_self", maxLength: 256))
+            .TextAppearance()
+            .Content(BlockContent.Inline("content"))
+            .UsesContext(PostContext)
+            .Supports(Typography with { Anchor = true, Margin = ["top", "bottom"] })
+            .RenderWith<ReadMoreBlock>());
 
         registry.Add("core/post-featured-image", b => b
             .Title(I18n.Mark("CoreBlocks.PostFeaturedImage")).Category(BlockCategories.Theme).Icon("media")

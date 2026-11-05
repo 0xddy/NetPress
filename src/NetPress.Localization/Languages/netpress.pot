@@ -19908,3 +19908,27 @@ msgstr ""
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
 msgid "Preformatted.PoetryPlaceholder"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.LinkText"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.UntitledPost"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.ScreenReaderSuffix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.OpenInNewTab"
+msgstr ""

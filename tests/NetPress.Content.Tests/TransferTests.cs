@@ -51,6 +51,98 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task 独立阅读更多从当前文章及查询项取链接并经公开WXR保留作者设置()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var author = users.Admin.GetUserId()!.Value;
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var contents = services.GetRequiredService<IContentStore>();
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var converter = new HtmlBlockConverter();
+        const string label = " 前<strong>继续</strong><br><em>阅读</em> ";
+        var tree = converter.Convert("<!-- wp:read-more {\"content\":\" 前<strong>继续</strong><br><em>阅读</em> \",\"linkTarget\":\"_blank\",\"anchor\":\"read-link\",\"metadata\":{\"name\":\"独立链接\"},\"style\":{\"typography\":{\"fontSize\":\"21px\"},\"spacing\":{\"margin\":{\"top\":\"4px\"}}}} /-->");
+        var link = Assert.Single(tree.Blocks);
+        Assert.Equal("core/read-more", link.Type);
+        Assert.Equal(label, link.GetString("content"));
+        var saved = (await contents.SaveAsync(new ContentDraft("post") { Title = "当前 & 文章", Slug = "standalone-read-more", AuthorId = author, Status = ContentStatus.Published, Body = tree }, Ct)).Content!;
+        Assert.Equal(label, saved.Body.Blocks[0].GetString("content"));
+        var result = await renderer.RenderDocumentAsync(saved.Body, Options(saved), Ct);
+        using (var document = Parse(result.Html.Value))
+        {
+            var anchor = document.QuerySelector("a.np-block-read-more")!;
+            Assert.Equal("/standalone-read-more", anchor.GetAttribute("href"));
+            Assert.Equal("_blank", anchor.GetAttribute("target"));
+            Assert.Equal("read-link", anchor.Id);
+            Assert.Equal("继续", anchor.QuerySelector("strong")!.TextContent);
+            Assert.Equal("阅读", anchor.QuerySelector("em")!.TextContent);
+            Assert.Contains(saved.Title, anchor.QuerySelector(".screen-reader-text")!.TextContent, StringComparison.Ordinal);
+            Assert.Contains("font-size:21px", anchor.GetAttribute("style"), StringComparison.Ordinal);
+        }
+        Assert.Contains("content:" + saved.Id.ToString(CultureInfo.InvariantCulture), result.CacheTags);
+        Assert.Equal("", (await renderer.RenderAsync(saved.Body, cancellationToken: Ct)).Value);
+        var defaultTree = new BlockTree { Blocks = [new Block { Type = "core/read-more" }] };
+        using (var document = Parse((await renderer.RenderAsync(defaultTree, Options(saved with { Title = "", Body = BlockTree.Empty, Excerpt = "" }), Ct)).Value))
+        {
+            var anchor = document.QuerySelector("a")!;
+            Assert.StartsWith(NetPress.Localization.I18n.Source["ContentBoundary.ReadMore"].Value, anchor.TextContent, StringComparison.Ordinal);
+            Assert.Contains(saved.Id.ToString(CultureInfo.InvariantCulture), anchor.QuerySelector("span")!.TextContent, StringComparison.Ordinal);
+            Assert.Equal("_self", anchor.GetAttribute("target"));
+        }
+        var first = (await contents.SaveAsync(new ContentDraft("post") { Title = "ReadMoreLoop A", Slug = "read-more-loop-a", AuthorId = author, Status = ContentStatus.Published }, Ct)).Content!;
+        var second = (await contents.SaveAsync(new ContentDraft("post") { Title = "ReadMoreLoop B", Slug = "read-more-loop-b", AuthorId = author, Status = ContentStatus.Published }, Ct)).Content!;
+        var loop = new BlockTree { Blocks = [new Block { Type = "core/query", Attrs = JsonSerializer.SerializeToElement(new { search = "ReadMoreLoop", perPage = 2, sticky = "ignore", orderBy = "title", order = "asc" }), Children = [new Block { Type = "core/post-template", Children = defaultTree.Blocks }] }] };
+        var loopResult = await renderer.RenderDocumentAsync(loop, Options(saved), Ct);
+        using (var document = Parse(loopResult.Html.Value))
+        {
+            var links = document.QuerySelectorAll("a.np-block-read-more");
+            Assert.Equal(2, links.Length);
+            Assert.Equal(["/read-more-loop-a", "/read-more-loop-b"], links.Select(static element => element.GetAttribute("href")));
+            Assert.Contains(first.Title, links[0].TextContent, StringComparison.Ordinal);
+            Assert.Contains(second.Title, links[1].TextContent, StringComparison.Ordinal);
+            Assert.DoesNotContain(saved.Title, document.Body!.TextContent, StringComparison.Ordinal);
+        }
+        Assert.Contains("content:" + first.Id.ToString(CultureInfo.InvariantCulture), loopResult.CacheTags);
+        Assert.Contains("content:" + second.Id.ToString(CultureInfo.InvariantCulture), loopResult.CacheTags);
+        Assert.Contains("np-block-read-more", (await site.SendAsync("/standalone-read-more", Ct)).Body, StringComparison.Ordinal);
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single(element => element.Element(wp + "post_name")?.Value == saved.Slug);
+        exported.Descendants("item").Where(element => element != item).Remove();
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.Contains("<!-- wp:read-more", markup, StringComparison.Ordinal);
+        Assert.Contains(" /-->", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("href", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("screen-reader-text", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("standalone-read-more", markup, StringComparison.Ordinal);
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        item.Element(wp + "post_id")!.Value = "0";
+        item.Element(wp + "post_name")!.Value = "standalone-read-more-public";
+        using var incoming = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(incoming, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+        Assert.Equal(1, report.Contents);
+        Assert.Empty(report.Problems);
+        var restored = (await contents.FindAsync("post", "standalone-read-more-public", Ct))!;
+        var restoredLink = Assert.Single(restored.Body.Blocks);
+        Assert.Equal("core/read-more", restoredLink.Type);
+        Assert.Equal(label, restoredLink.GetString("content"));
+        Assert.Equal("_blank", restoredLink.GetString("linkTarget"));
+        Assert.Equal("21px", restoredLink.GetString("customFontSize"));
+        Assert.Equal("4px", restoredLink.GetString("customMarginTop"));
+        Assert.Equal("独立链接", restoredLink.Attrs!.Value.GetProperty("metadata").GetProperty("name").GetString());
+        using var restoredDocument = Parse((await renderer.RenderAsync(restored.Body, Options(restored), Ct)).Value);
+        Assert.Equal("/standalone-read-more-public", restoredDocument.QuerySelector("a")!.GetAttribute("href"));
+
+        static BlockRenderOptions Options(Content current) => new() { Context = PostData.ContextFor(current) };
+        static AngleSharp.Dom.IDocument Parse(string html) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+    }
+
+    [Fact]
     public async Task 预格式与诗经公开WXR保留首行空白富文本及专用身份()
     {
         await using var factory = new SiteFactory();

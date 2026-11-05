@@ -22171,3 +22171,27 @@ msgstr "诗歌文字"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
 msgid "Preformatted.PoetryPlaceholder"
 msgstr "写诗…"
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.Title"
+msgstr "阅读更多"
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.Description"
+msgstr "显示文章、页面或任何其他内容类型的链接。"
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.LinkText"
+msgstr "“阅读更多”链接文字"
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.UntitledPost"
+msgstr "无标题文章 {0}"
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.ScreenReaderSuffix"
+msgstr "：{0}"
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.OpenInNewTab"
+msgstr "在新窗口打开"

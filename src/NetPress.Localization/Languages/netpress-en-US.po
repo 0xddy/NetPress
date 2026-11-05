@@ -22171,3 +22171,27 @@ msgstr "Poetry text"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/schema.ts
 msgid "Preformatted.PoetryPlaceholder"
 msgstr "Write poetry…"
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.Title"
+msgstr "Read More"
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.Description"
+msgstr "Displays the link of a post, page, or any other content-type."
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.LinkText"
+msgstr "“Read more” link text"
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.UntitledPost"
+msgstr "untitled post {0}"
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.ScreenReaderSuffix"
+msgstr ": {0}"
+
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
+msgid "ReadMore.OpenInNewTab"
+msgstr "Open in new tab"

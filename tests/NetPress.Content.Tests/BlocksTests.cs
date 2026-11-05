@@ -123,6 +123,8 @@ public sealed class CoreBlockDefinitionTests
         ("core/pullquote", "citation", "richtext", "\"\""),
         ("core/preformatted", "content", "richtext", "\"\""),
         ("core/verse", "content", "richtext", "\"\""),
+        ("core/read-more", "content", "richtext", "\"\""),
+        ("core/read-more", "linkTarget", "string", "\"_self\""),
         ("core/image", "src", "url", "\"\""),
         ("core/image", "title", "string", null),
         ("core/image", "alt", "string", null),

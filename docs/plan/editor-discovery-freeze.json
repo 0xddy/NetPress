@@ -584,25 +584,35 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 50,
+    "currentCoreBlocks": 51,
     "latestDevelopmentScope": {
-      "component": "core/preformatted and core/verse",
-      "frontendFiles": 7,
-      "frontendTestsPassed": 124,
-      "contentScenariosPassed": 3,
+      "component": "core/read-more",
+      "frontendFiles": 5,
+      "frontendTestsPassed": 73,
+      "contentScenariosPassed": 2,
       "typecheck": true,
       "changedTsEslint": true,
       "newCssStylelint": true,
-      "i18nKeysAdded": 8,
+      "i18nKeysAdded": 6,
       "releaseBuildsZeroWarnings": [
-        "NetPress.Blocks",
-        "NetPress.Transfer",
-        "NetPress.Admin"
+        "NetPress.Content.Tests and dependencies"
       ],
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
     },
     "partialComponents": {
+      "E-045.readMore": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "remaining": [
+          "unified host acceptance",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ],
+        "nativeContentAttribute": "content",
+        "dynamicPostContextLink": true,
+        "publicWxrSelfClosing": true,
+        "nativeEnterAndTargetReset": true,
+        "withoutInteractiveFormatting": true
+      },
       "E-045.mediaText": {
         "state": "implemented-pending-unified-host-acceptance",
         "remaining": [

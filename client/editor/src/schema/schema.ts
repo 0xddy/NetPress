@@ -370,6 +370,8 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
           ...(cite ? [cite] : []),
         ];
       };
+    case "core/read-more":
+      return () => ["a", { class: "np-block-read-more", role: "textbox", "aria-label": __("ReadMore.LinkText"), "data-placeholder": __("ContentBoundary.ReadMore") }, 0];
     case "core/preformatted":
     case "core/verse":
       return (node) => ["pre", {
@@ -606,6 +608,15 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
 /** 粘贴 / 解析 HTML 时认哪些标签（核心文本区块、图片、表格）。 */
 function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
   switch (definition.name) {
+    case "core/read-more":
+      return [{ tag: "a:is(.np-block-read-more,.wp-block-read-more)", priority: 75,
+        getAttrs: (element) => ({ linkTarget: element.getAttribute("target") ?? "_self", anchor: element.id || null }),
+        contentElement: (element) => {
+          const copy = element.cloneNode(true) as HTMLElement;
+          copy.querySelectorAll(".screen-reader-text").forEach((child) => child.remove());
+          return copy;
+        },
+      }];
     case "core/verse":
       return [{ tag: "pre:is(.wp-block-verse,.np-block-verse)", priority: 75,
         getAttrs: (element) => ({ anchor: element.id || null, textAlign: ["left", "center", "right"].find((align) => element.classList.contains(`has-text-align-${align}`)) ?? null }) }];
@@ -1001,6 +1012,7 @@ export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlo
     if (!definition.parent || definition.parent.length === 0) spec.group = "block";
     // core/post-content 在编辑器中是文档根；分页符不进入任意容器的 block 组。
     if (definition.name === "core/nextpage") spec.group = "content_body";
+    if (definition.name === "core/read-more") spec.marks = Object.keys(MARKS).filter((name) => name !== "link").join(" ");
     if (["core/preformatted", "core/verse"].includes(definition.name)) spec.whitespace = "pre";
     const rules = parseDOM(definition);
     if (rules) spec.parseDOM = rules;

@@ -18,6 +18,7 @@ import { LanguagePopover } from "./LanguagePopover";
 import { imageEditable, useInlineImage } from "./InlineImage";
 import { useInlineMath } from "./InlineMath";
 import { canInsertFootnote, insertFootnote } from "../canvas/footnotes";
+import { nodeName } from "../schema/schema";
 
 export interface BlockFormatsProps {
   readonly store: EditorStore;
@@ -105,6 +106,7 @@ export function BlockFormats({
   const moreGroups: readonly MenuGroup[] = [
     {
       items: formatOptions()
+        .filter((item) => item.mark !== "footnote" || state.selection.$from.parent.type.name !== nodeName("core/read-more"))
         .filter(
           (item) =>
             state.schema.marks[item.mark] !== undefined ||

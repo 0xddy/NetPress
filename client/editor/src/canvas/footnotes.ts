@@ -253,6 +253,7 @@ export function canInsertFootnote(store: EditorStore, targetView = store.canvas.
     const position = targetView.state.selection.$from;
     for (let depth = 1; depth <= position.depth; depth++) {
       const node = position.node(depth);
+      if (node.type.name === nodeName("core/read-more")) return false;
       const field = definitionOf(store.canvas.codec, node.type)?.content.attribute;
       const bindings = bindingsOf(node);
       if ((field && bindings[field]) || bindings.caption || bindings.rows) return false;

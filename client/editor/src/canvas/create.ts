@@ -53,6 +53,7 @@ import { imageCaptionPlugin, leaveHiddenImageCaption } from "./image-caption";
 import { imageDimensionHistoryPlugin, prepareImageDimensionHistory } from "./image-dimensions";
 import { quoteCitationPlugin } from "./quote-citation";
 import { preformattedPlugin } from "./preformatted";
+import { readMorePlugin } from "./read-more";
 import { footnotesPlugin, syncFootnotes } from "./footnotes";
 import { visibilityPlugin } from "./visibility";
 import { layoutPlugin, syncGridLayout } from "./layout";
@@ -458,6 +459,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   const events = new EventTarget();
   const plugins = () => [
     nativeSelectionPlugin(),
+    readMorePlugin(codec),
     preformattedPlugin(codec),
     // 斜杠菜单先于键位：开着菜单时回车 / 方向键归它
     slashPlugin(slash),

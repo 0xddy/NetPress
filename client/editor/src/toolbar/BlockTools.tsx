@@ -1091,7 +1091,7 @@ function SingleBlockTools(props: SingleProps) {
               <BlockFormats
                 store={store}
                 state={props.state}
-                hideLink={button || navigationItem}
+                hideLink={button || navigationItem || definition?.name === "core/read-more"}
                 linkRequested={!button && !navigationItem && props.linkRequested}
                 onLinkClose={props.onLinkClose}
                 announce={announce}

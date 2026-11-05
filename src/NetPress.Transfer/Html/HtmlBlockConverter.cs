@@ -289,6 +289,9 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return [Pullquote(attrs, figure, quote, options)];
             }
 
+            case "core/read-more":
+                return [Make(frame.Name, ReadMoreTransfer.Import(attrs))];
+
             case "core/code":
             {
                 var pre = body.QuerySelector("pre");

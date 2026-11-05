@@ -504,6 +504,14 @@ public sealed class WxrExporter : IWxrExporter
                 html.Append(" /-->\n\n");
                 continue;
             }
+            if (block.Type == "core/read-more")
+            {
+                html.Append("<!-- wp:read-more");
+                if (SavedAttributes(block, ReadMoreTransfer.Export(block)) is { } readMoreAttrs)
+                    html.Append(' ').Append(readMoreAttrs.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
+                html.Append(" /-->\n\n");
+                continue;
+            }
             if (block.Type is "core/site-title" or "core/site-tagline" or "core/site-logo")
             {
                 html.Append("<!-- wp:").Append(block.Type.AsSpan("core/".Length));

@@ -1199,6 +1199,20 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     supports: { ...TYPOGRAPHY, anchor: true },
   },
   {
+    name: "core/read-more",
+    get title() { return __("ReadMore.Title"); },
+    get description() { return __("ReadMore.Description"); },
+    category: "theme",
+    icon: "link",
+    attributes: {
+      ...TEXT_APPEARANCE,
+      content: richtext(() => __("ReadMore.LinkText")),
+      linkTarget: { type: "string", default: "_self", maxLength: 256 },
+    },
+    content: { kind: "inline", attribute: "content" },
+    supports: { ...TYPOGRAPHY, anchor: true, margin: ["top", "bottom"] },
+  },
+  {
     name: "core/page-list",
     get title() { return __("PageList.Title"); },
     get description() { return __("PageList.Description"); },
