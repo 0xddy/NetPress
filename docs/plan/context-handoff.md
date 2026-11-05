@@ -1,5 +1,15 @@
 # NetPress 接续记录
 
+## 分类/术语列表接续（2026-11-05，当前 Git 工作区优先）
+
+- 在阅读更多提交 **6e84b471** 后补E045.categories，当前检查点提交号以git log为准。保留doc33/AGENTS/CLAUDE用户改动，不push。整体仍13项已修待统一验、32组未完成；E045已有6子项专用实现，剩latest-posts、terms-query。当前C#登记52，发现44快照保持。始终沿用冻结E001–E045，开发只编译/类型/受影响场景，整批代码冻结后统一完整门禁与浏览器宿主验收。
+- 新CategoriesBlock/Assets/categories.js：实时列表/下拉、分类法/空项/层级/顶级/计数/可格式化标签、当前term标记及链接。访客CSP脚本只排一次，250ms change等待Escape取消（仅页面交互，不是用户禁止的任务定时）；空集合保标签不造下拉。Native PHP只读docker cp到artifacts/categories-source，包含block.json、categories.php、category-template.php；没有共享容器写入。057-native-gap-06-categories截图root与Terra/Sol均view，缓存JS14344–14677复用，不重启发现。
+- SDK新增ITermStore.PublishedCountsAsync(taxonomy,bool includeDescendants=false,ct)，TermStore实现固定两查询：轻量术语树+流式已发布关联；祖先链仅按term预计算，HashSet给父子重复关联去重，不加载正文、不逐术语查。直接计数与原查询路径保持。所有新增SDK API同步Unshipped。BlockVariation.IsDefault与builder.DefaultVariation/API响应/TS目录支持默认变体省略重复入口；**原Variation五参可选重载保留**，避开二进制变动及RS0027。categories提供terms(tag)/categories(category default)两入口。TaxonomyDefinitionResponse新增set ItemLabel并由TypeEndpoints本地化，保持既有构造器。
+- 分类画布/侧栏与terms-list数据store由Sol categories_ui新增6文件，已完。按EditorView共享分类法/术语分页缓存，分类法分槽隔离迟到响应、可重试，层级Map避免O(n²)，空父级有非空子项时保留。所有控制默认显示/条件显隐，逐项/全部重置保label和样式、隐藏项保值。标签复用root泛化QuoteInlineEditor(options attribute/label/withoutInteractiveFormatting)、QuoteFormatDetail/Toolbar/Canvas，不复制嵌套PM；原quote/pullquote仍用默认citation。屏蔽链接/脚注及粘贴交互。绑定/只读、live属性、邻DOM均验证。
+- CategoriesTransfer原生自闭合保存作者设置、外观、metadata，不保存实时列表。TaxonomyNames.Import/Export把原WxrImporter/Exporter私有映射归一，categories沿用post_tag↔tag等约定。BlockSanitizer标签span保空白。
+- 定向验证：5个唯一前端文件19项（categories scene1、pullquote1、read-more1、catalog7、serialize/canvas-content9）通过；最终新增默认入口断言只复跑categories1。typecheck、所改TS ESLint、两CSS Stylelint、访客JS node --check通过。后端2个唯一场景通过：新实际站点从公开API检查ItemLabel/默认变体，到父子重复/草稿/隐藏/层级/顶级/下拉/空集合/CSP资产/真实文章HTTP/去NP元数据公开WXR/取消发布后计数；核心镜像。补SDK兼容重载和空集合后只复跑新场景通过，最终session24415 terminal0。Blocks/Content/API/Transfer及Content.Tests依赖Release零警告，19C#定向格式verify通过。17键compile4170，临时UI artifacts/i18n-categories，不覆写实际UI默认文件。
+- 未完整前端/Debug/Release/Chromium/宿主CLI门禁，未served JS重建或修后页面验收；不拿旧freeze资产当修后验收。当前无exec运行中；所有已派叶子完成。**下一入口**E045.latest-posts或terms-query；Terra已有只读映射见本会话消息，term-template/name/count/description原生源码77957/78172/78390/79438，当前src/client无注册；term-link未找到。terms-query原生两变体名称/名称和数量，需专用term上下文，不能用文章query冒充。剩E01925候选与其它32组继续按依赖修复。无主动压缩工具，不宣称手动压缩；按此摘要自动接续。
+
 ## 阅读更多接续（2026-11-05，当前 Git 工作区优先）
 
 - 用户再次强调整模块集中发现→记录冻结→逐项修复→最后统一测试；本轮继续使用已冻E001–E045，不重启发现或反复全量门禁。13项已修待统一验/32组未完。E045五子项media-text/pullquote/preformatted/verse/read-more专用实现已落，整体不关闭。当前C#核心51，发现44历史快照不改。

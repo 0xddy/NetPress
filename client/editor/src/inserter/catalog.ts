@@ -31,10 +31,10 @@ export interface CatalogItem {
   readonly plugin: boolean;
 }
 
-/** 一个定义的目录项：先是定义本身，再按顺序是它的每个变体。 */
+/** 按顺序列变体；有默认变体时省略重复的区块入口。 */
 export function catalogItems(definition: BlockDefinition): CatalogItem[] {
   const plugin = isPluginBlock(definition);
-  const items: CatalogItem[] = [
+  const items: CatalogItem[] = definition.variations?.some((variation) => variation.isDefault) ? [] : [
     {
       definition,
       key: definition.name,

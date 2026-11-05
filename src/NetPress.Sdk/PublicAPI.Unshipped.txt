@@ -1,4 +1,5 @@
 #nullable enable
+NetPress.Contents.Taxonomies.ITermStore.PublishedCountsAsync(string! taxonomy, bool includeDescendants = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<long, int>!>!
 static NetPress.Blocks.BlockCss.Length(string? value) -> string?
 NetPress.Sites.SiteInfo.IconId.get -> long?
 NetPress.Sites.SiteInfo.IconId.init -> void
@@ -907,6 +908,7 @@ NetPress.Blocks.BlockDefinitionBuilder.Supports(NetPress.Blocks.BlockSupports! s
 NetPress.Blocks.BlockDefinitionBuilder.Title(string! title) -> NetPress.Blocks.BlockDefinitionBuilder!
 NetPress.Blocks.BlockDefinitionBuilder.UsesContext(params System.Collections.Generic.IReadOnlyList<string!>! keys) -> NetPress.Blocks.BlockDefinitionBuilder!
 NetPress.Blocks.BlockDefinitionBuilder.Variation(string! name, string! title, object! attributes, string? icon = null, string? description = null) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.DefaultVariation(string! name, string! title, object! attributes, string? icon = null, string? description = null) -> NetPress.Blocks.BlockDefinitionBuilder!
 NetPress.Blocks.BlockDefinitionBuilder.Version(int version) -> NetPress.Blocks.BlockDefinitionBuilder!
 NetPress.Blocks.BlockRegistryExtensions
 NetPress.Blocks.BlockRender
@@ -974,6 +976,8 @@ NetPress.Blocks.BlockVariation.Description.init -> void
 NetPress.Blocks.BlockVariation.Equals(NetPress.Blocks.BlockVariation? other) -> bool
 NetPress.Blocks.BlockVariation.Icon.get -> string?
 NetPress.Blocks.BlockVariation.Icon.init -> void
+NetPress.Blocks.BlockVariation.IsDefault.get -> bool
+NetPress.Blocks.BlockVariation.IsDefault.init -> void
 NetPress.Blocks.BlockVariation.Name.get -> string!
 NetPress.Blocks.BlockVariation.Name.init -> void
 NetPress.Blocks.BlockVariation.Title.get -> string!

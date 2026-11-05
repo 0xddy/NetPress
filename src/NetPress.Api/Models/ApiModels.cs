@@ -1115,6 +1115,8 @@ public sealed class BlockStyleResponse
 /// <summary>一个变体。</summary>
 public sealed class BlockVariationResponse
 {
+    /// <summary>插入器省略重复的区块自身入口。</summary>
+    public bool IsDefault { get; set; }
     /// <summary>变体名。</summary>
     public string Name { get; set; } = "";
 
@@ -1959,7 +1961,11 @@ public sealed record TaxonomyDefinitionResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Archive,
     IReadOnlyList<string> Capabilities,
     IReadOnlyList<FieldDefinitionResponse> Fields,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ContentTypes);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ContentTypes)
+{
+    /// <summary>选择等短语使用的单个术语名。</summary>
+    public string? ItemLabel { get; set; }
+}
 
 /// <summary>一个内容类型的注册信息。后台侧栏、列表页与编辑器按它生成。</summary>
 /// <param name="Name">类型名。</param>

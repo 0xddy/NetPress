@@ -184,7 +184,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
     };
     const onKey = (event: KeyboardEvent) => {
       // 引文内嵌视图自行处理链接与选区，不能转交给正文的快捷键。
-      if (event.target instanceof Element && event.target.closest('cite[contenteditable="true"]')) {
+      if (event.target instanceof Element && event.target.closest('cite[contenteditable="true"],[data-richtext-editable]')) {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
           event.preventDefault();
           event.stopPropagation();

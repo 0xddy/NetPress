@@ -584,16 +584,16 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 51,
+    "currentCoreBlocks": 52,
     "latestDevelopmentScope": {
-      "component": "core/read-more",
+      "component": "core/categories",
       "frontendFiles": 5,
-      "frontendTestsPassed": 73,
+      "frontendTestsPassed": 19,
       "contentScenariosPassed": 2,
       "typecheck": true,
       "changedTsEslint": true,
       "newCssStylelint": true,
-      "i18nKeysAdded": 6,
+      "i18nKeysAdded": 17,
       "releaseBuildsZeroWarnings": [
         "NetPress.Content.Tests and dependencies"
       ],
@@ -601,6 +601,18 @@
       "browserAcceptance": false
     },
     "partialComponents": {
+      "E-045.categories": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "remaining": [
+          "unified host acceptance including visitor dropdown navigation and native style",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ],
+        "nativeSettingsAndResets": true,
+        "nativeVariations": true,
+        "dynamicTaxonomyListAndDropdown": true,
+        "bulkDistinctDescendantCounts": true,
+        "publicWxrSelfClosing": true
+      },
       "E-045.readMore": {
         "state": "implemented-pending-unified-host-acceptance",
         "remaining": [

@@ -22195,3 +22195,71 @@ msgstr "：{0}"
 #: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
 msgid "ReadMore.OpenInNewTab"
 msgstr "在新窗口打开"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Title"
+msgstr "术语列表"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Description"
+msgstr "显示给定分类法的所有术语列表。"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Categories"
+msgstr "分类目录"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.CategoriesDescription"
+msgstr "显示所有分类目录的列表。"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Taxonomy"
+msgstr "分类法"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Dropdown"
+msgstr "以下拉菜单显示"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.ShowLabel"
+msgstr "显示标签"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.ShowCounts"
+msgstr "显示文章数目"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.TopLevel"
+msgstr "仅显示顶级术语"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.ShowEmpty"
+msgstr "显示空术语"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Hierarchy"
+msgstr "显示层级关系"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.LabelText"
+msgstr "标签文字"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Select"
+msgstr "选择{0}"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.NoTerms"
+msgstr "没有{0}"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Loading"
+msgstr "正在加载术语…"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.LoadError"
+msgstr "无法加载术语。"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.LinksDisabled"
+msgstr "编辑器中已禁用链接。"

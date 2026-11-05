@@ -228,10 +228,23 @@ public sealed class BlockDefinitionBuilder
     /// <param name="icon">图标。</param>
     /// <param name="description">说明。</param>
     /// <returns>构建器。</returns>
-    public BlockDefinitionBuilder Variation(string name, string title, object attributes, string? icon = null, string? description = null)
+    public BlockDefinitionBuilder Variation(string name, string title, object attributes, string? icon = null, string? description = null) =>
+        AddVariation(name, title, attributes, icon, description, isDefault: false);
+
+    /// <summary>加一个可设为默认插入入口的变体；保留原重载供现有插件使用。</summary>
+    /// <param name="name">变体名。</param>
+    /// <param name="title">显示名。</param>
+    /// <param name="attributes">预设属性。</param>
+    /// <param name="icon">图标。</param>
+    /// <param name="description">说明。</param>
+    /// <returns>构建器。</returns>
+    public BlockDefinitionBuilder DefaultVariation(string name, string title, object attributes, string? icon = null, string? description = null) =>
+        AddVariation(name, title, attributes, icon, description, isDefault: true);
+
+    private BlockDefinitionBuilder AddVariation(string name, string title, object attributes, string? icon, string? description, bool isDefault)
     {
         ArgumentNullException.ThrowIfNull(attributes);
-        _variations.Add(new BlockVariation(name, title, JsonSerializer.SerializeToElement(attributes, BlockRenderer.JsonOptions), icon, description));
+        _variations.Add(new BlockVariation(name, title, JsonSerializer.SerializeToElement(attributes, BlockRenderer.JsonOptions), icon, description) { IsDefault = isDefault });
         return this;
     }
 

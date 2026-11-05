@@ -291,6 +291,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
             case "core/read-more":
                 return [Make(frame.Name, ReadMoreTransfer.Import(attrs))];
+            case "core/categories":
+                return [Make(frame.Name, CategoriesTransfer.Import(attrs))];
 
             case "core/code":
             {

@@ -79,6 +79,7 @@ internal static class BlockMappers
             Styles = [.. styles.For(definition.Name).Select(s => new BlockStyleResponse { Name = s.Name, Label = ApiText.Translate(translator, s.Label) })],
             Variations = [.. definition.Variations.Select(v => new BlockVariationResponse
             {
+                IsDefault = v.IsDefault,
                 Name = v.Name,
                 Title = ApiText.Translate(translator, v.Title),
                 Attributes = v.Attributes,

@@ -22195,3 +22195,71 @@ msgstr ": {0}"
 #: src/NetPress.Blocks/Core/ReadMoreBlock.cs client/editor/src/inspector/ReadMorePanel.tsx
 msgid "ReadMore.OpenInNewTab"
 msgstr "Open in new tab"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Title"
+msgstr "Terms List"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Description"
+msgstr "Display a list of all terms of a given taxonomy."
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Categories"
+msgstr "Categories List"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.CategoriesDescription"
+msgstr "Display a list of all categories."
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Taxonomy"
+msgstr "Taxonomy"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Dropdown"
+msgstr "Display as dropdown"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.ShowLabel"
+msgstr "Show label"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.ShowCounts"
+msgstr "Show post counts"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.TopLevel"
+msgstr "Show only top level terms"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.ShowEmpty"
+msgstr "Show empty terms"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Hierarchy"
+msgstr "Show hierarchy"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.LabelText"
+msgstr "Label text"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Select"
+msgstr "Select {0}"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.NoTerms"
+msgstr "No {0}"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.Loading"
+msgstr "Loading terms…"
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.LoadError"
+msgstr "Unable to load terms."
+
+#: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
+msgid "TermsList.LinksDisabled"
+msgstr "Links are disabled in the editor."

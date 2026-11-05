@@ -114,6 +114,7 @@ export interface BlockStyleModel {
 
 /** 变体：预设的属性组合。 */
 export interface BlockVariationModel {
+  readonly isDefault?: boolean;
   readonly name: string;
   readonly title: string;
   readonly attributes: Readonly<Record<string, unknown>>;
@@ -1221,6 +1222,32 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     attributes: { ...TEXT_APPEARANCE, elements: { type: "object" }, parentPageID: { type: "integer", default: 0, min: -1 } },
     content: { kind: "none" },
     supports: { ...TYPOGRAPHY, anchor: true },
+    render: "renderer",
+  },
+  {
+    name: "core/categories",
+    get title() { return __("TermsList.Title"); },
+    get description() { return __("TermsList.Description"); },
+    category: "widgets",
+    icon: "category",
+    variations: [
+      { name: "terms", get title() { return __("TermsList.Title"); }, icon: "category", attributes: { taxonomy: "tag" } },
+      { name: "categories", get title() { return __("TermsList.Categories"); }, get description() { return __("TermsList.CategoriesDescription"); }, icon: "category", attributes: { taxonomy: "category" }, isDefault: true },
+    ],
+    attributes: {
+      ...TEXT_APPEARANCE,
+      elements: { type: "object" },
+      taxonomy: { type: "string", default: "category", maxLength: 64 },
+      displayAsDropdown: { type: "boolean", default: false },
+      showHierarchy: { type: "boolean", default: false },
+      showPostCounts: { type: "boolean", default: false },
+      showOnlyTopLevel: { type: "boolean", default: false },
+      showEmpty: { type: "boolean", default: false },
+      label: richtext(() => __("TermsList.LabelText")),
+      showLabel: { type: "boolean", default: true },
+    },
+    content: { kind: "none" },
+    supports: { ...TYPOGRAPHY, anchor: true, align: ["left", "center", "right", "wide", "full"] },
     render: "renderer",
   },
   {

@@ -92,7 +92,10 @@ public static class TypeEndpoints
             taxonomy.Archive,
             [Capabilities.Terms(taxonomy.Name, Capabilities.Manage), Capabilities.Terms(taxonomy.Name, Capabilities.Assign)],
             Fields(taxonomy.Fields, translator),
-            contentTypes);
+            contentTypes)
+        {
+            ItemLabel = ApiText.Translate(translator, taxonomy.ItemLabel.Length == 0 ? taxonomy.Label : taxonomy.ItemLabel),
+        };
 
     private static ContentStatusDefinitionResponse ToResponse(ContentStatusDefinition status, IStringLocalizer translator) =>
         new(status.Name, ApiText.Translate(translator, status.Label), status.IsPublic, status.RequiredCapability);

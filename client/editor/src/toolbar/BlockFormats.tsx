@@ -28,6 +28,7 @@ export interface BlockFormatsProps {
   readonly allowCaret?: boolean | undefined;
   readonly popoverClass?: string | undefined;
   readonly hideLink?: boolean;
+  readonly withoutInteractiveFormatting?: boolean;
   readonly linkRequested?: boolean | undefined;
   readonly onLinkClose?: (() => void) | undefined;
   readonly announce: (text: string) => void;
@@ -39,6 +40,7 @@ export function BlockFormats({
   state,
   linkRequested,
   hideLink,
+  withoutInteractiveFormatting,
   onLinkClose,
   announce,
   view: nestedView,
@@ -106,7 +108,7 @@ export function BlockFormats({
   const moreGroups: readonly MenuGroup[] = [
     {
       items: formatOptions()
-        .filter((item) => item.mark !== "footnote" || state.selection.$from.parent.type.name !== nodeName("core/read-more"))
+        .filter((item) => item.mark !== "footnote" || (!withoutInteractiveFormatting && state.selection.$from.parent.type.name !== nodeName("core/read-more")))
         .filter(
           (item) =>
             state.schema.marks[item.mark] !== undefined ||
@@ -216,7 +218,7 @@ export function BlockFormats({
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => toggle("em")}
       />
-      {!hideLink && (
+      {!hideLink && !withoutInteractiveFormatting && (
         <div class="npe-wbt__menu" ref={setLinkButton}>
           <ToolbarButton
             label={__("Common.Link")}

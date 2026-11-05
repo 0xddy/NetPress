@@ -28,6 +28,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<IBlockPatterns, Patterns.BlockPatternCatalog>();
             shell.AddScoped<ImageLightboxAssets>();
             shell.AddScoped<NavigationAssets>();
+            shell.AddScoped<CategoriesAssets>();
         }));
         services.AddSingleton<IShellRegistryContributor, BlockStyleRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, BlockRegistryContributor>();

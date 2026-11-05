@@ -504,10 +504,11 @@ public sealed class WxrExporter : IWxrExporter
                 html.Append(" /-->\n\n");
                 continue;
             }
-            if (block.Type == "core/read-more")
+            if (block.Type is "core/read-more" or "core/categories")
             {
-                html.Append("<!-- wp:read-more");
-                if (SavedAttributes(block, ReadMoreTransfer.Export(block)) is { } readMoreAttrs)
+                html.Append("<!-- wp:").Append(block.Type.AsSpan("core/".Length));
+                var dynamicAttrs = block.Type == "core/read-more" ? ReadMoreTransfer.Export(block) : CategoriesTransfer.Export(block);
+                if (SavedAttributes(block, dynamicAttrs) is { } readMoreAttrs)
                     html.Append(' ').Append(readMoreAttrs.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
                 html.Append(" /-->\n\n");
                 continue;
@@ -764,13 +765,7 @@ public sealed class WxrExporter : IWxrExporter
         _ => type,
     };
 
-    private static string DomainFor(string taxonomy) => taxonomy switch
-    {
-        TaxonomyNames.Tag => "post_tag",
-        PostFormats.Taxonomy => "post_format",
-        PatternContent.CategoryTaxonomy => TaxonomyNames.WordPressPatternCategory,
-        _ => taxonomy,
-    };
+    private static string DomainFor(string taxonomy) => TaxonomyNames.Export(taxonomy);
 
     private static string Local(DateTimeOffset at, TimeZoneInfo zone) => TimeZoneInfo.ConvertTime(at, zone).ToString(WxrNamespaces.DateFormat, CultureInfo.InvariantCulture);
 
@@ -827,6 +822,22 @@ public sealed class WxrExporter : IWxrExporter
 /// <summary>NetPress 核心分类法名（文章模块登记的）。</summary>
 internal static class TaxonomyNames
 {
+    internal static string Import(string domain) => domain switch
+    {
+        "post_tag" => Tag,
+        "post_format" => PostFormats.Taxonomy,
+        WordPressPatternCategory => PatternContent.CategoryTaxonomy,
+        _ => domain,
+    };
+
+    internal static string Export(string taxonomy) => taxonomy switch
+    {
+        Tag => "post_tag",
+        PostFormats.Taxonomy => "post_format",
+        PatternContent.CategoryTaxonomy => WordPressPatternCategory,
+        _ => taxonomy,
+    };
+
     public const string Category = "category";
 
     public const string Tag = "tag";

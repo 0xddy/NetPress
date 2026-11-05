@@ -1,5 +1,6 @@
 import { SpacerView } from "./spacer";
 import { PageListView } from "./page-list";
+import { CategoriesView } from "./categories";
 /**
  * 节点视图表：节点名 → 构造器。图片在 image.ts；图集 / 视频 / 嵌入各一个文件，结构照 image.ts；
  * 插件区块（以及任何带编辑模块的原子区块）走 plugin.tsx；同步样板的引用块走 pattern.ts（也是 plugin.tsx 那一套）。
@@ -75,6 +76,8 @@ export function createNodeViews(
     if (name in views) continue;
     if (definition.name === "core/page-list")
       views[name] = (node, view, getPos) => new PageListView(node, view, getPos, definition, context);
+    else if (definition.name === "core/categories")
+      views[name] = (node, view, getPos) => new CategoriesView(node, view, getPos, definition, context);
     else if (["core/site-title", "core/site-tagline"].includes(definition.name))
       views[name] = (node, view, getPos) => new SiteIdentityView(node, view, getPos, definition, context);
     else if (definition.name === "core/navigation-overlay-close")

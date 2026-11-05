@@ -51,6 +51,118 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task 术语列表保留实时层级去重计数下拉及公开WXR设置()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var author = users.Admin.GetUserId()!.Value;
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var store = services.GetRequiredService<ITermStore>();
+        var contents = services.GetRequiredService<IContentStore>();
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var router = services.GetRequiredService<IPermalinkRouter>();
+        var definitionsResponse = await ApiClient.SendAsync(site, "GET", "/api/v1/blocks", user: users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, definitionsResponse.StatusCode);
+        var definition = ApiClient.Json(definitionsResponse).GetProperty("items").EnumerateArray().Single(static item => item.GetProperty("name").GetString() == "core/categories");
+        Assert.Equal(2, definition.GetProperty("variations").GetArrayLength());
+        Assert.True(definition.GetProperty("variations").EnumerateArray().Single(static item => item.GetProperty("name").GetString() == "categories").GetProperty("isDefault").GetBoolean());
+        var taxonomyResponse = await ApiClient.SendAsync(site, "GET", "/api/v1/taxonomies/", user: users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, taxonomyResponse.StatusCode);
+        Assert.False(string.IsNullOrEmpty(ApiClient.Json(taxonomyResponse).EnumerateArray().Single(static item => item.GetProperty("name").GetString() == "category").GetProperty("itemLabel").GetString()));
+        var noTags = new BlockTree { Blocks = [new Block { Type = "core/categories", Attrs = JsonSerializer.SerializeToElement(new { taxonomy = "tag", displayAsDropdown = true }) }] };
+        var emptyDropdown = (await renderer.RenderAsync(noTags, cancellationToken: Ct)).Value;
+        Assert.Contains("<label", emptyDropdown, StringComparison.Ordinal);
+        Assert.DoesNotContain("<select", emptyDropdown, StringComparison.Ordinal);
+        var parent = (await store.SaveAsync(new TermDraft("category") { Name = "父级", Slug = "terms-parent" }, Ct)).Term!;
+        var child = (await store.SaveAsync(new TermDraft("category") { Name = "子级", Slug = "terms-child", ParentId = parent.Id }, Ct)).Term!;
+        var grandchild = (await store.SaveAsync(new TermDraft("category") { Name = "孙级", Slug = "terms-grandchild", ParentId = child.Id }, Ct)).Term!;
+        var empty = (await store.SaveAsync(new TermDraft("category") { Name = "空术语", Slug = "terms-empty", ParentId = parent.Id }, Ct)).Term!;
+        var tag = (await store.SaveAsync(new TermDraft("tag") { Name = "公开标签", Slug = "terms-tag" }, Ct)).Term!;
+        await Save("父子重复关联", ContentStatus.Published, [parent.Id, child.Id]);
+        var second = await Save("子孙重复关联", ContentStatus.Published, [child.Id, grandchild.Id]);
+        await Save("草稿不统计", ContentStatus.Draft, [grandchild.Id]);
+        var counts = await store.PublishedCountsAsync("category", includeDescendants: true, Ct);
+        Assert.Equal(2, counts[parent.Id]);
+        Assert.Equal(2, counts[child.Id]);
+        Assert.Equal(1, counts[grandchild.Id]);
+        Assert.Equal(0, counts[empty.Id]);
+        Assert.Equal(1, (await store.PublishedCountsAsync("category", cancellationToken: Ct))[parent.Id]);
+        var converter = new HtmlBlockConverter();
+        var tree = converter.Convert("<!-- wp:categories {\"showHierarchy\":true,\"showPostCounts\":true,\"anchor\":\"live-terms\",\"metadata\":{\"name\":\"实时术语\"},\"style\":{\"spacing\":{\"margin\":{\"left\":\"4px\"}}}} /-->" +
+            "<!-- wp:categories {\"taxonomy\":\"post_tag\",\"displayAsDropdown\":true,\"showLabel\":false,\"label\":\"选择<strong>公开</strong>标签\"} /-->");
+        Assert.Equal(2, tree.Blocks.Count);
+        Assert.All(tree.Blocks, static block => Assert.Equal("core/categories", block.Type));
+        Assert.Equal("tag", tree.Blocks[1].GetString("taxonomy"));
+        var owner = (await contents.SaveAsync(new ContentDraft("post") { Title = "实时列表", Slug = "live-terms-list", AuthorId = author, Status = ContentStatus.Published, Body = tree }, Ct)).Content!;
+        var result = await renderer.RenderDocumentAsync(owner.Body, cancellationToken: Ct);
+        using (var document = Parse(result.Html.Value))
+        {
+            var root = document.QuerySelector("#live-terms")!;
+            Assert.Contains("margin-left:4px", root.GetAttribute("style"), StringComparison.Ordinal);
+            var parentItem = root.QuerySelector(".cat-item-" + parent.Id.ToString(CultureInfo.InvariantCulture))!;
+            Assert.Contains("父级 (2)", parentItem.TextContent, StringComparison.Ordinal);
+            Assert.NotNull(parentItem.QuerySelector(".children .cat-item-" + grandchild.Id.ToString(CultureInfo.InvariantCulture)));
+            Assert.DoesNotContain("空术语", root.TextContent, StringComparison.Ordinal);
+            Assert.Equal(router.TermArchiveFor("category", child.Slug), root.QuerySelector(".cat-item-" + child.Id.ToString(CultureInfo.InvariantCulture) + " > a")!.GetAttribute("href"));
+            var label = document.QuerySelector("label")!;
+            Assert.Contains("screen-reader-text", label.ClassName, StringComparison.Ordinal);
+            Assert.Equal("公开", label.QuerySelector("strong")!.TextContent);
+            var select = document.QuerySelector("select")!;
+            Assert.Equal(select.Id, label.GetAttribute("for"));
+            Assert.Equal(router.TermArchiveFor("tag", tag.Slug), select.QuerySelectorAll("option")[1].GetAttribute("value"));
+        }
+        Assert.Contains(NetPress.Caching.CacheTags.Terms, result.CacheTags);
+        Assert.Contains(NetPress.Caching.CacheTags.Contents, result.CacheTags);
+        var topOnly = new BlockTree { Blocks = [new Block { Type = "core/categories", Attrs = JsonSerializer.SerializeToElement(new { showOnlyTopLevel = true, showEmpty = true, showHierarchy = true }) }] };
+        using (var document = Parse((await renderer.RenderAsync(topOnly, cancellationToken: Ct)).Value))
+        {
+            Assert.NotNull(document.QuerySelector(".cat-item-" + parent.Id.ToString(CultureInfo.InvariantCulture)));
+            Assert.Null(document.QuerySelector(".cat-item-" + child.Id.ToString(CultureInfo.InvariantCulture)));
+        }
+        var markupBefore = owner.Body.ToJson();
+        var visitor = (await site.SendAsync("/live-terms-list", Ct)).Body;
+        Assert.Contains("np-categories-select", visitor, StringComparison.Ordinal);
+        Assert.Contains("npCategoriesReady", visitor, StringComparison.Ordinal);
+        Assert.Equal(markupBefore, (await contents.GetAsync(owner.Id, Ct))!.Body.ToJson());
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single(element => element.Element(wp + "post_name")?.Value == owner.Slug);
+        exported.Descendants("item").Where(element => element != item).Remove();
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.Equal(2, markup.Split("<!-- wp:categories", StringSplitOptions.None).Length - 1);
+        Assert.Contains("post_tag", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("<ul", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("<select", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("terms-child", markup, StringComparison.Ordinal);
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        item.Element(wp + "post_id")!.Value = "0";
+        item.Element(wp + "post_name")!.Value = "live-terms-list-public";
+        using var incoming = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(incoming, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+        Assert.Equal(1, report.Contents);
+        Assert.Empty(report.Problems);
+        var restored = (await contents.FindAsync("post", "live-terms-list-public", Ct))!;
+        Assert.Equal(2, restored.Body.Blocks.Count);
+        Assert.True(restored.Body.Blocks[0].GetBoolean("showHierarchy"));
+        Assert.Equal("4px", restored.Body.Blocks[0].GetString("customMarginLeft"));
+        Assert.Equal("实时术语", restored.Body.Blocks[0].Attrs!.Value.GetProperty("metadata").GetProperty("name").GetString());
+        Assert.Equal("tag", restored.Body.Blocks[1].GetString("taxonomy"));
+        Assert.Equal("选择<strong>公开</strong>标签", restored.Body.Blocks[1].GetString("label"));
+        Assert.False(restored.Body.Blocks[1].GetBoolean("showLabel", true));
+        await contents.SaveAsync(second.ToDraft() with { Status = ContentStatus.Draft }, Ct);
+        Assert.Equal(1, (await store.PublishedCountsAsync("category", includeDescendants: true, Ct))[parent.Id]);
+
+        async Task<Content> Save(string title, string status, IReadOnlyList<long> categoryIds) =>
+            (await contents.SaveAsync(new ContentDraft("post") { Title = title, Status = status, AuthorId = author, Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = categoryIds, ["tag"] = [tag.Id] } }, Ct)).Content!;
+        static AngleSharp.Dom.IDocument Parse(string html) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+    }
+
+    [Fact]
     public async Task 独立阅读更多从当前文章及查询项取链接并经公开WXR保留作者设置()
     {
         await using var factory = new SiteFactory();

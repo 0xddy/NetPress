@@ -292,6 +292,50 @@ public sealed class TermStore : ITermStore
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<long, int>> PublishedCountsAsync(string taxonomy, bool includeDescendants = false, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taxonomy);
+        var terms = await _db.Terms.AsNoTracking().Where(term => term.Taxonomy == taxonomy)
+            .Select(term => new { term.Id, term.ParentId, term.Count }).ToListAsync(cancellationToken);
+        var result = terms.ToDictionary(static term => term.Id, static term => term.Count);
+        if (!includeDescendants || _taxonomies.Find(taxonomy)?.Hierarchical != true)
+            return result;
+        var parents = terms.ToDictionary(static term => term.Id, static term => term.ParentId);
+        var totals = terms.Where(term => term.ParentId.HasValue && parents.ContainsKey(term.ParentId.Value))
+            .Select(static term => term.ParentId!.Value).Distinct().ToDictionary(static id => id, static _ => new HashSet<long>());
+        if (totals.Count == 0)
+            return result;
+        var ancestors = terms.ToDictionary(static term => term.Id, term =>
+        {
+            var path = new List<long>();
+            var seen = new HashSet<long>();
+            long? id = term.Id;
+            while (id.HasValue && seen.Add(id.Value) && parents.TryGetValue(id.Value, out var parent))
+            {
+                if (totals.ContainsKey(id.Value))
+                    path.Add(id.Value);
+                id = parent;
+            }
+            return path;
+        });
+        // 只取关联主键，不加载正文；每个祖先使用集合，父子同时关联同一篇文章也不会重复计数。
+        var links = _db.ContentTerms.AsNoTracking()
+            .Where(link => _db.Contents.Any(content => content.Id == link.ContentId && content.Status == ContentStatus.Published))
+            .Join(_db.Terms.AsNoTracking().Where(term => term.Taxonomy == taxonomy), static link => link.TermId, static term => term.Id,
+                static (link, _) => new { link.TermId, link.ContentId }).AsAsyncEnumerable();
+        await foreach (var link in links.WithCancellation(cancellationToken).ConfigureAwait(false))
+        {
+            if (!ancestors.TryGetValue(link.TermId, out var path))
+                continue;
+            foreach (var id in path)
+                totals[id].Add(link.ContentId);
+        }
+        foreach (var (id, contentIds) in totals)
+            result[id] = contentIds.Count;
+        return result;
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Term>> DescendantsAsync(long id, CancellationToken cancellationToken = default)
     {
         var root = await _db.Terms.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id, cancellationToken);

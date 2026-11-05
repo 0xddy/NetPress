@@ -351,13 +351,7 @@ public sealed partial class WxrImporter : IWxrImporter
     }
 
     /// <summary>WordPress 的分类法名 → NetPress 的：<c>post_tag</c> 是 <c>tag</c>，<c>wp_pattern_category</c> 是样板分类，其余同名。</summary>
-    private static string TaxonomyFor(string domain) => domain switch
-    {
-        "post_tag" => TaxonomyNames.Tag,
-        "post_format" => PostFormats.Taxonomy,
-        TaxonomyNames.WordPressPatternCategory => PatternContent.CategoryTaxonomy,
-        _ => domain,
-    };
+    private static string TaxonomyFor(string domain) => TaxonomyNames.Import(domain);
 
     /// <summary>WordPress 的内容类型名 → NetPress 的：<c>wp_block</c>（样板）是 <see cref="PatternContent.Type"/>，其余同名。</summary>
     private static string TypeFor(string type) => type switch { TaxonomyNames.WordPressPattern => PatternContent.Type, "wp_navigation" => NavigationContent.Type, _ => type };

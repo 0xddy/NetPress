@@ -55,7 +55,7 @@ internal static class CoreBlocks
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
         "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/read-more", "core/post-featured-image", "core/post-author",
         "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
-        "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list",
+        "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list", "core/categories",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -700,6 +700,23 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Record("elements"))
             .TextAppearance().Supports(Typography with { Anchor = true })
             .Content(BlockContent.None).RenderWith<PageListBlock>());
+
+        registry.Add("core/categories", b => b
+            .Title(I18n.Mark("TermsList.Title")).Category(BlockCategories.Widgets).Icon("category")
+            .Description(I18n.Mark("TermsList.Description"))
+            .Variation("terms", I18n.Mark("TermsList.Title"), new { taxonomy = "tag" }, "category")
+            .DefaultVariation("categories", I18n.Mark("TermsList.Categories"), new { taxonomy = "category" }, "category", I18n.Mark("TermsList.CategoriesDescription"))
+            .Attribute(BlockAttributeDefinition.Text("taxonomy", defaultValue: "category", maxLength: 64))
+            .Attribute(BlockAttributeDefinition.Boolean("displayAsDropdown", defaultValue: false))
+            .Attribute(BlockAttributeDefinition.Boolean("showHierarchy", defaultValue: false))
+            .Attribute(BlockAttributeDefinition.Boolean("showPostCounts", defaultValue: false))
+            .Attribute(BlockAttributeDefinition.Boolean("showOnlyTopLevel", defaultValue: false))
+            .Attribute(BlockAttributeDefinition.Boolean("showEmpty", defaultValue: false))
+            .Attribute(BlockAttributeDefinition.RichText("label", I18n.Mark("TermsList.LabelText")))
+            .Attribute(BlockAttributeDefinition.Boolean("showLabel", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .TextAppearance().Supports(Typography with { Anchor = true, Align = AllAligns })
+            .Content(BlockContent.None).RenderWith<CategoriesBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

@@ -494,4 +494,8 @@ public sealed record BlockRender
 /// <param name="Attributes">预设属性（JSON 对象）。</param>
 /// <param name="Icon">图标；空用区块的。</param>
 /// <param name="Description">说明。</param>
-public sealed record BlockVariation(string Name, string Title, JsonElement Attributes, string? Icon = null, string? Description = null);
+public sealed record BlockVariation(string Name, string Title, JsonElement Attributes, string? Icon = null, string? Description = null)
+{
+    /// <summary>插入器仅展示变体列表，省略重复的区块自身入口。</summary>
+    public bool IsDefault { get; init; }
+}

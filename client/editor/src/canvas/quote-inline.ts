@@ -36,13 +36,14 @@ export class QuoteInlineEditor {
     private readonly onFocus: () => void,
     private readonly onChange: () => void,
     private readonly onSplitAtEnd?: () => boolean,
+    private readonly options?: { readonly attribute: string; readonly label: string; readonly withoutInteractiveFormatting?: boolean },
   ) {
     this.node = node;
-    const pullquote = node.type.name === nodeName("core/pullquote");
+    const pullquote = node.type.name === nodeName("core/pullquote") || !!options;
     const schema = new Schema({
       nodes: {
         doc: {
-          content: `(text ${pullquote ? "| hard_break" : ""} | ${INLINE_IMAGE} | ${INLINE_MATH} | ${FOOTNOTE})*`,
+          content: `(text ${pullquote ? "| hard_break" : ""} | ${INLINE_IMAGE} | ${INLINE_MATH} ${options?.withoutInteractiveFormatting ? "" : `| ${FOOTNOTE}`})*`,
           whitespace: "pre",
         },
         text: {},
@@ -56,14 +57,14 @@ export class QuoteInlineEditor {
         [INLINE_MATH]: inlineMathSpec,
         [FOOTNOTE]: footnoteSpec,
       },
-      marks: owner.state.schema.spec.marks,
+      marks: options?.withoutInteractiveFormatting ? owner.state.schema.spec.marks.remove("link") : owner.state.schema.spec.marks,
     });
     const parentHistory =
       (command: Command): Command =>
       () =>
         command(owner.state, owner.dispatch, owner);
     const link: Command = () => {
-      this.notify("link");
+      if (!this.options?.withoutInteractiveFormatting) this.notify("link");
       return true;
     };
     const exit: Command = () => {
@@ -95,7 +96,7 @@ export class QuoteInlineEditor {
                   state.selection.to === state.doc.content.size
                 )
                   return this.onSplitAtEnd();
-                if (this.node.type.name === nodeName("core/pullquote")) {
+                if (pullquote) {
                   dispatch?.(state.tr.replaceSelectionWith(schema.nodes.hard_break!.create()));
                   return true;
                 }
@@ -103,7 +104,7 @@ export class QuoteInlineEditor {
                 return true;
               },
               "Shift-Enter": (state, dispatch) => {
-                if (this.node.type.name !== nodeName("core/pullquote")) return false;
+                if (!pullquote) return false;
                 dispatch?.(state.tr.replaceSelectionWith(schema.nodes.hard_break!.create()));
                 return true;
               },
@@ -112,7 +113,7 @@ export class QuoteInlineEditor {
             }),
           ],
         }),
-        editable: () => owner.editable && !bindingsOf(this.node).citation,
+        editable: () => owner.editable && !bindingsOf(this.node)[this.options?.attribute ?? "citation"],
         attributes: { role: "textbox", "aria-multiline": "true" },
         dispatchTransaction: (tr) => {
           if ((!owner.editable || !this.view.editable) && (tr.docChanged || tr.storedMarksSet))
@@ -151,18 +152,18 @@ export class QuoteInlineEditor {
         },
         handlePaste: (view, event) => {
           const html = event.clipboardData?.getData("text/html") ?? "";
-          importFootnoteClipboard(owner, html);
+          if (!this.options?.withoutInteractiveFormatting) importFootnoteClipboard(owner, html);
           const template = document.createElement("template");
           template.innerHTML = html;
           if (
             html &&
             (!template.content.querySelector("br") ||
-              this.node.type.name === nodeName("core/pullquote")) &&
+              pullquote) &&
             Array.from(template.content.childNodes).every(supportedInline)
           ) {
             const text = inlineLiteralText(template.content);
             const fragment =
-              this.node.type.name === nodeName("core/pullquote")
+              pullquote
                 ? parseInline(schema, html, schema.topNodeType.create(), true)
                 : codeInlineFragment(schema, schema.topNodeType.create(), text, html);
             view.dispatch(view.state.tr.replaceSelection(new Slice(fragment, 0, 0)));
@@ -184,10 +185,10 @@ export class QuoteInlineEditor {
   }
 
   private fragment(schema: Schema): Fragment {
-    if (this.node.type.name === nodeName("core/pullquote"))
+    if (this.options || this.node.type.name === nodeName("core/pullquote"))
       return parseInline(
         schema,
-        String(this.node.attrs.citation ?? ""),
+        String(this.node.attrs[this.options?.attribute ?? "citation"] ?? ""),
         schema.topNodeType.create(),
         true,
       );
@@ -216,7 +217,7 @@ export class QuoteInlineEditor {
       );
       view.updateState(view.state.apply(tr));
     }
-    view.setProps({ editable: () => this.owner.editable && !bindingsOf(this.node).citation });
+    view.setProps({ editable: () => this.owner.editable && !bindingsOf(this.node)[this.options?.attribute ?? "citation"] });
     if (!view.editable || this.dom.hidden) this.notify("close");
   }
 
@@ -224,7 +225,8 @@ export class QuoteInlineEditor {
     if (this.view.isDestroyed || (action !== "close" && !this.view.editable)) return;
     if (action === "close" && !this.shown) return;
     this.shown = action !== "close";
-    notifyQuoteFormat(this.owner, { blockId: this.node.attrs.id, view: this.view, action });
+    notifyQuoteFormat(this.owner, { blockId: this.node.attrs.id, view: this.view, action,
+      ...(this.options ? { label: this.options.label, withoutInteractiveFormatting: this.options.withoutInteractiveFormatting ?? false } : {}) });
   }
 
   /** 原生扩选先于 selectionchange；命令和工具栏接管焦点前同步最后一次浏览器选区。 */

@@ -49,7 +49,7 @@ export function QuoteFormatToolbar({
   }, [owner, enabled]);
 
   useLayoutEffect(() => {
-    const cite = target?.view.dom.closest("cite,[data-footnote-editable]");
+    const cite = target?.view.dom.closest("cite,[data-footnote-editable],[data-richtext-editable]");
     if (!enabled || !cite) {
       setPosition(null);
       return;
@@ -85,16 +85,16 @@ export function QuoteFormatToolbar({
       class="npe-wbt npe-quote-format npe-quote-format-toolbar"
       role="toolbar"
       aria-label={
-        target.view.dom.closest("[data-footnote-editable]")
+        target.label ?? (target.view.dom.closest("[data-footnote-editable]")
           ? __("Footnotes.Title")
-          : __("Common.Citation")
+          : __("Common.Citation"))
       }
       style={{ left: `${position.left}px`, top: `${position.top}px` }}
       onKeyDown={(event) => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
           event.preventDefault();
           event.stopPropagation();
-          setLinkRequested(true);
+          if (!target.withoutInteractiveFormatting) setLinkRequested(true);
         } else roving.onKeyDown(event);
       }}
     >
@@ -104,6 +104,7 @@ export function QuoteFormatToolbar({
         view={target.view}
         state={target.view.state}
         allowCaret
+        withoutInteractiveFormatting={target.withoutInteractiveFormatting ?? false}
         popoverClass="npe-quote-format-toolbar"
         linkRequested={linkRequested}
         onLinkClose={() => setLinkRequested(false)}

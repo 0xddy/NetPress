@@ -7,6 +7,8 @@ export interface QuoteFormatDetail {
   readonly blockId: string;
   readonly view: EditorView;
   readonly action: "selection" | "link" | "close";
+  readonly label?: string;
+  readonly withoutInteractiveFormatting?: boolean;
 }
 
 export function notifyQuoteFormat(owner: EditorView, detail: QuoteFormatDetail): void {

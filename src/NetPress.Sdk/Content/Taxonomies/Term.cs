@@ -307,6 +307,13 @@ public interface ITermStore
     /// <returns>结果页。</returns>
     Task<TermPage> QueryAsync(TermQuery query, CancellationToken cancellationToken = default);
 
+    /// <summary>批量取得分类法各术语的已发布内容数；含后代时同一内容只计一次，不逐术语查询。</summary>
+    /// <param name="taxonomy">分类法。</param>
+    /// <param name="includeDescendants">是否计入同一分类法的后代。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>术语 ID 到数量的映射。</returns>
+    Task<IReadOnlyDictionary<long, int>> PublishedCountsAsync(string taxonomy, bool includeDescendants = false, CancellationToken cancellationToken = default);
+
     /// <summary>某个术语的全部后代（分层分类法），按层级深度与名称。</summary>
     /// <param name="id">术语 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>

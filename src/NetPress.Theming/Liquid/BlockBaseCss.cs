@@ -61,6 +61,10 @@ public static class BlockBaseCss
         :where(.np-block-preformatted.has-background){padding:1.25em 2.375em}
         :where(pre.np-block-verse){box-sizing:border-box;overflow:auto;white-space:pre-wrap;min-width:1em;word-break:break-word;font-family:inherit;background-size:cover}
         :where(.np-block-read-more){display:block;width:fit-content;text-decoration:none}
+        :where(.np-block-categories){box-sizing:border-box}
+        :where(.np-block-categories-dropdown) .np-block-categories__label{display:block}
+        :where(.np-block-categories-list) .children{padding-inline-start:2.5em}
+        .np-block-categories-dropdown .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
         .np-block-read-more .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
         :where(.is-layout-flow,.is-layout-constrained)>*{margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem));margin-block-end:0}
         :where(.is-layout-flow,.is-layout-constrained)>:first-child{margin-block-start:0}
