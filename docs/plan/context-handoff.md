@@ -12,11 +12,13 @@
 
 ## 最新实际状态
 
-- 最新产品 **c6de7d97**（14文件）：传统主题孤立回复原生追加/平铺/越界、循环外祖先日期定位及PG500目标超时修复；**0a15aa84**固定24组原生fixture与日志分型，**a3bd7da3**以可见目标范围替代实现语法断言；接续摘要随本提交。之前 **6d5b8a82**（28文件）本人待审与双库检查/接续8e11af69；13块接线42737551/接续c3b78137；定位f182522e、查询权限4d78021f、面包屑01677767、图标6f0b415e、数学674bf34f、归档日历8c262536、日期dcc7f8a0。
-- **88核心登记/E019入口接通24/27/余3入口**：playlist、rss、social-links；登记/接线数量不代表评论本人待审或整组已完成。E005另6 accordion/audio/details/file/shortcode/tabs。**14组修完待统一验/31未完**，E019 inProgress，全项目未完，fullProductAcceptance/servedAssetsRebuilt=false。
-- docs32/45/freeze已同步；原始44/42/7/45发现库存和hash保留。无正式JS资产/浏览器/全门禁。本轮88块状态不能冒充全产品完成。
-- 本轮祖先能力一个单站Fact默认SQLite2000（agent回报），root PostgreSQL2000及两提供者各100000噪声全部通过；面包屑独立单站Fact+核心定义/注册2项+前端单集中场景通过；工作区typecheck、8 TS lint、1 CSS、18 C#格式、相关Release0warning。最后草稿后代成环guard只复跑面包屑受影响场景；样式后补原生li对齐/分隔符opacity及alt空字符串，仅复跑CSS lint。
-- 所有代理已完成。comments_editor_leaf已满两轮返修，相关UI根接手；comments_blocks_scene、comment_pending_scene、comment_orphans_scene及旧comment_thread_storage_scene后续根接手。无宿主/浏览器；根执行隔离PG17且容器已清，docker ps仅共享WP/MariaDB。工作区除保护files/cache外应干净。
+- 最新产品 **ed857ff6**（34文件）：RSS安全订阅、编辑器完整操作、真实预览/访客、WXR及定向场景；本摘要提交紧随。之前e099978e摘要、c6de7d97传统评论孤立回复/PG500修复、0a15aa84原生fixture、a3bd7da3语义断言；历史细节下保留，不再重跑评论全套。
+- **89核心登记/E019入口25/27/余2入口：playlist、social-links**。E005另六accordion/audio/details/file/shortcode/tabs。**14组已修待统一验/31组未完**，E019仍inProgress，fullProductAcceptance/servedAssetsRebuilt=false。冻结JSON原有nativeEntryGapRemaining=6是图标阶段遗留，已同步实际2；发现inventory/hashes不改。
+- RSS前后端各一个集中场景通过；后端同站单Fact最终14.677s（整个含10s超时场景，不是数据库延迟），client workspace typecheck、TS ESLint/两CSS stylelint、11 C#定向格式及命名时区2文件后补verify0，相关Release零警告。23键编译4650；原生glyph185→189（playlist/playlist-track/rss/share），旧185逐项内容未改。无正式JS资产/新host/browser/全门禁。
+- **检查设施已知残项**：旧blocks-dom.test.ts样本完整性检查仍失败（28 SAMPLES vs74参与定义，45项既有+RSS）；RSS新集中场景独立验证镜像/glyph。全量i18n extract漏旧动态键且产生CommentsBlock.不稳定前缀；本批保HEAD原POT+23RSS静态增量后compile通过，不越界改旧模块。两项在最终统一验收前集中修，不得声称整个frontend全过。
+- rss_editor_leaf（Sol high）与rss_scene（Sol high，1轮缓存容器返修）已完成；最后RFC822命名时区由root补产品/同Fact并重跑通过。相关文件后续root单写者。三只读playlist_contract/rss_contract/social_contract均已完成，事实下方新节；不重开整巡检。
+- 本轮工作区收尾应仅剩用户保护docs33、AGENTS/CLAUDE与__pycache__；不stage/delete它们。无宿主/浏览器/新增数据库容器，本轮只从共享WP readonly docker cp出六块源文件及feed.php，不bootstrap、不写共享站。
+- 下一项直接是**social-links/social-link静态品牌与父子操作**，随后playlist轨道/音频依赖。总项目未完成，goal持续active/unlimited；不用定时、不等用户提醒，不发布npm、不push。每批先更新本摘要；没有主动压缩工具，不能宣称手动压缩成功。
 
 ## c6de7d97 传统主题孤立回复（当前检查点）
 
@@ -163,7 +165,7 @@
 - SDK新51符号；相关Admin/Content/Theming/API/modules/tests Release0warning，24个C#/Razor targetedformatverify；根最后只追加Loc返回URL断言又单fileverify。观察 **artifacts/editor-next-query-source/comment-locations-observations.json**；comment-locations-{leaf-test,postgres-test,affected-final,build-final,format-final,format-followup}.log、comment-native-regression-test.log、discussion-native-regression-test.log、comment-location-i18n.log。Admin曾方法filter含多段*跑0，已改唯一菜单顺序filter1通过，不把0当通过。
 - **无schema/index改变，无浏览器/全套/正式资产。75核心、E01922of27不增**；container+latest+11children仍没接。全部agent idle/完成；discussion_native_controls未返修，comment_locations_scene1轮补PG，后续新任务重新开叶子或主会话处理。保护docs33/AGENTS/CLAUDE/cache仍不stage，PG/Ryuk均清，WP/MariaDB只读存活。已更新docs32/45/freeze，原始inventory/hashes不改。
 
-## 直接下一项：E019最后三入口 playlist / rss / social-links
+## 最后三入口集中核查入口（历史；RSS已在ed857ff6接通）
 
 - 评论家族已完成开发定向闭环，别再以评论基础代替新入口。E019入口24/27余这三项；E005另6（accordion/audio/details/file/shortcode/tabs），playlist若依赖audio则一起按实际依赖补，不能创建空按钮。总计划远未完成，goal保持active；最终全门禁/正式asset/浏览器留整个冻结清单修复结束后。
 - 沿45台账原冻结证据：G19 core/playlist媒体、G32 core/rss widgets、G35 core/social-links widgets，原生007已实插初态，不重开整巡检。现缓存JS artifacts/wp-source/wp-includes/js/dist/block-library.js：playlist入口53373、json53382、edit53489及55189、context55152/utils55160、save55823/transforms55860/index55902；RSS入口68402、json68411、edit68495、index68779；social-link入口71189、edit71200，余源码按rg精确定位。13评论完成不影响原生这三块证据。
@@ -171,3 +173,27 @@
 - 根先查仓库已有SDK媒体契约 src/NetPress.Sdk/Media/Media.cs（rg --files已确认），现src没有找到FeedReader类；不要据此立即发明接口，先定位外连URL/HTTP安全、缓存、RSS输出与解析、静态media/player脚本等现有消费。RSS外取/解析/身份/超时/缓存属于根安全核心，不下放，不为验收改全局代理/降低URL边界。用户只要求推项目，不需要再次问发布；npm仍暂缓。
 - 社交图标若要品牌SVG复用既有安全库/归属说明与原生源，不用通用comment/link图标凑入口；playlist含文件选择/媒体库/URL/播放交互须可用。全部属性/支持/内部块以实际metadata为准，别把插件/旧shortcode当新专用块已完成。UI叶子须核心契约实施并Release零警告后才派Sol high，模型显式+fork none，文件单写者、最多两返修。
 - 仍按整模块已冻结清单逐项集中修；开发仅compile/types/lint/受影响场景，新增测试一Site一Fact尽量聚合独立结果，数据fixture应提交到Fixtures不依赖artifacts。每批后更新本接续记录；无主动压缩工具，不宣称已压缩，系统压缩后自然接续，不等用户提醒。
+
+## ed857ff6 RSS开发闭环与直接下一项
+
+- 先在45台账冻结最后三组全部控件/内部块/依赖，再实施RSS；不把本批定向场景当统一验收。RSS新增internal RssFeedReader/RssFeed/RssFeedItem，无SDK公开API；Shell单例，使用现有每站IObjectCache成功12h（原生feed.php836同值），失败不存，先检查取消。默认SocketsHttpHandler手动5redirect、cookies/proxy false、decompress三种、ConnectPublicAsync绑定实际公开DNS/IP；visited地址去fragment后不重复取，10秒覆盖headers/body，2MiB解压后硬限，XML DTD/外部实体拒绝、depth64/nodes32768。先按日期挑100个快照再HTML解析；UI1–20；RSS2/RDF/Atom及HTML alternate一次发现，HTTP字符集/BOM正确。
+- 外取限定HTTP(S)/无userinfo，条目显示地址同样HTTP(S)且保#fragment（不能用请求canonical地址替换）；文案HTML转纯文字/转义，无脚本图像注入。日期按RFC822的UT/GMT/EST/EDT/CST/CDT/MST/MDT/PST/PDT固定偏移，尤其CST=-0600，不随中文站点+0800变；本机BCL直接TryParse会丢EST，root已修并实际feed表格验证。标准 https://www.rssboard.org/rss-specification / https://www.rfc-editor.org/info/rfc822/ 。不声称SimplePie全部宽松解析/过滤扩展均已等价。
+- RssBlock用PostData站点时间/日期/字符或词摘要，复用LatestPosts.Byline/PageList.NoTitle。wrapper supports五align/anchor/border/background/text/gradient/link/spacing，无专用typography。HTML/error均不整页共享cache；CoreBlockRenderer.ContainsQuery必须含rss防止父container缓存跳过刷新与Exclude。单Fact缓存容器4次调用，前三次只取1次，推进12h后第4次新数据/2次HTTP；不牺牲feed数据缓存。
+- attrs契约：feedURL空max4096；blockLayout list|grid默认list；columns2 min2max6；itemsToShow5 min1max20；displayExcerpt/displayAuthor/displayDate/openInNewTab false；excerptLength55 min10max100；rel可选max1024。全部reset保rel/blockLayout。URL实时attr、Apply补https、pencil重新编辑输入focus；临时editing保canvas.events WeakMap按blockId，不落盘/dirty/history，destroy清理。**实际主toolbar是BlockTools.tsx**，旧BlockToolbar也共用RssTools，不重写重复动作；编辑态隐藏专用toolbar/Settings但共用supports按框架。
+- NodeView SSR用ServerPreview/useServerPreview，loading/error retry/empty、旧请求/切换/删除隔离；绑定feedURL转全局只读bindingView，旧input不能回写，不能强求DOM input留在绑定态。主/旧toolbar、Inspector、schema/view registry全接。两CSS原生0.8125em元数据，不可恢复自引用token。
+- Transfer通过现有ContextualBlockTransfer普通align+动态WXR名单和switch接入，仅配置selfclosing；公开剥私有meta与私有往返均验证。BlockBaseCss原生RSS前台/画布兜底。无需数据库schema/index/PG新矩阵（未改存储SQL）；不将cache revision查询误算成本地正文查询。
+- 新RssBlockTests **一Site/一Fact**，累计独立Check后统一assert；离线handler解析/跳转/发现/size/DTD/depth/TTL/取消/超时/charset/BOM，默认真实callback六类本机/私有地址拒绝，但不声称真实混合DNS/重绑定探测。真实preview API/visitor、站点zh-CN+Shanghai日期、HTML安全/样式配置、无本地正文SQL、公开/私有WXR。root最后命名时区10种表格补于同Fact；最终Release0warning、exe精确 --filter-class NetPress.Contents.Tests.RssBlockTests 执行1过1。
+- 新frontend src/canvas/rss.test.tsx **一个集中场景**，实际UI/NodeView/主toolbar/Inspector、history/readOnly/bindings/SSR/save-reopen/remove/late结果。root抽查临时state/复用toolbar/原生earlyreturn已核。未来不要重复全frontend；全量DOM样本/i18n提取旧缺陷先记后统一修。
+- 日志 **artifacts/editor-next-query-source/rss-block-observations.json**含所有产品/native源SHA、边界/失败检查；rss-scene-{build,test}.log为最终root版本；rss-editor-scene.log（不是rss-editor-test.log）、rss-editor-{typecheck,eslint,stylelint,i18n-compile,mirror,existing-gaps}.log；rss-targeted-format-verify.log 11 C#零变，后补rss-date-format-verify.log 2文件零变。dotnet format project可能有workspace提示，root最终slnx diagnostic两份无warnings/errors；不重复format-all。
+- 图标root将extract.py KEEP一次增rss/playlist/playlist-track/share，运行main(缓存dist)只读解析后生成client/editor-sdk/src/ui/icons.g.ts；旧185json逐项相等。用runpy前sys.dont_write_bytecode=True，**禁止删旧__pycache__**。归属GPL沿既有README。locale本轮PO末尾多blank已root仅去尾空行，不重跑已过生成；git diff --check通过。
+
+### 紧接：social-links / social-link（原生契约已集中核清，未实施）
+
+- 原生源缓存 **artifacts/editor-next-query-source/wp-final-entries/**：social-links/{block.json,style.css等}、social-link/{block.json等}、social-link.php；另playlist/audio/rss/playlist-track目录及对应存在PHP；仅readonly docker cp，未执行WP。总原生JS artifacts/wp-source/wp-includes/js/dist/block-library.js。
+- social 48变体JS71758–72053（默认WordPress）；准确品牌SVG JS71189–71462/ PHP social-link.php约138–349数据表；未知服务PHP回退share、编辑器Chain，不要用泛用link凑所有品牌。无URL自动判服务；空URLBackspace/Delete删除、Enter编辑/提交后回焦、label空用variation title、advanced rel。
+- parent only core/social-link，默认openInNewTab=false/showLabels=false/flex；default/logos-only/pill-shape；**example三WordPress/Facebook/Twitter不是新插入默认children**。父iconColor/customIconColor/iconColorValue/iconBackgroundColor/customIconBackgroundColor/iconBackgroundColorValue、size，6上下文；metadata规定layout/align left center right/spacing/border/background（非text）。child url/service/label/rel、parent限制，anchor非reusable。
+- PHP19–78：空url空输出；纯email→mailto；无scheme且非//或#→https；安全URL、label转义；newtab_blank在自定义rel后加noopener nofollow；父showLabels决定span screen-reader-text；品牌配色CSS真实source。父ul静态保存+children，child动态PHP，WXR需保树和父上下文/样式。
+- root接着设计**安全静态品牌目录/资源、注册/渲染/父上下文、迁移/核心样式**并编译，之后才派Sol叶UI和一Fact场景（避免与已冻结RSS locale/sharedfiles冲突，现已释放）。是否把同一品牌JSON放editor-sdk并C#EmbeddedResource、或双份由提取器生成，尚未定契约；不得把设想当已实现。按现有IconSvg安全投影与GPL归属，别新增对外catalog API凑入口。
+- playlist已核：父只track、动态track PHP必须numeric id，媒体map来自id/src/title/artist/album/length/image。MediaItem现无artist/album/duration/art/waveform，src/NetPress.Media仅Sniffer音频类型，无ffprobe/ffmpeg提取；根先做真实媒体核心能力。播放本身不依赖audio块；**多audio合并/仅单track反向转换依赖E005 audio**，不能放死按钮。
+- playlist JS55152上下文、55160map、55393标题sort、55542add、55572六toggles（tracklist/images/artists/numbers/length true、play-button-on-cover false）、55718waveform色/shape bars/reset、55765渲染、55823保存figure/ol/caption无player、55860transforms；track元数据55921/编辑56007–56244无save(56247)。playlist/view.js1625–1774同轨play/pause/切换/ended下一首，含waveform-player与Audio API，不需要服务器伪造波形。
+- native map id=media.id||media.url（55176–55185）但track number schema、PHP要求id；URL轨道可能归一化丢失，**未知实际行为，不能宣称原生URL轨道已可用**，也未获第三个偏离原生例外授权。最终native定点核实依然待统一验收；先不加空外链入口。
