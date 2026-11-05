@@ -59,7 +59,7 @@ internal static class CoreBlocks
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
         "core/tag-cloud",
         "core/post-author-biography", "core/post-terms", "core/post-time-to-read", "core/post-comments-count", "core/post-comments-link", "core/post-comments-form",
-        "core/post-navigation-link", "core/query-title", "core/loginout",
+        "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -904,6 +904,19 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Record("elements"))
             .TextAppearance().Supports(Typography with { Anchor = true, TextColor = false }).Content(BlockContent.None)
             .RenderWith<LoginOutBlock>());
+
+        registry.Add("core/avatar", b => b
+            .Title(I18n.Mark("Avatar.Title")).Description(I18n.Mark("Avatar.Description"))
+            .Category(BlockCategories.Theme).Icon("comment-author-avatar")
+            .Attribute(BlockAttributeDefinition.Number("userId") with { Default = null })
+            .Attribute(BlockAttributeDefinition.Number("size", defaultValue: 96))
+            .Attribute(BlockAttributeDefinition.Boolean("isLink"))
+            .Attribute(BlockAttributeDefinition.Text("linkTarget", defaultValue: "_self"))
+            .Attribute(BlockAttributeDefinition.List("duotone", BlockAttributeType.Text) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("duotonePreset", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192)).Borders()
+            .Supports(new BlockSupports { Anchor = true, Align = TextAligns, Padding = true, Margin = ["top", "bottom", "left", "right"] }).Content(BlockContent.None)
+            .UsesContext(BlockContextKeys.ContentId, BlockContextKeys.ContentType, BlockContextKeys.CommentId).RenderWith<AvatarBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

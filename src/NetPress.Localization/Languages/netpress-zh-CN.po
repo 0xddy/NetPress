@@ -23082,3 +23082,51 @@ msgstr "以表单形式显示登录"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/LoginOutPanel.tsx
 msgid "Loginout.RedirectCurrent"
 msgstr "重定向到当前 URL"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "Avatar.Title"
+msgstr "头像"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "Avatar.Description"
+msgstr "添加用户头像。"
+
+#: src/NetPress.Blocks/Core/AvatarBlock.cs client/editor/src/canvas/views/avatar.ts
+msgid "Avatar.Default"
+msgstr "默认头像"
+
+#: src/NetPress.Blocks/Core/AvatarBlock.cs
+msgid "Avatar.ForName"
+msgstr "{0}的头像"
+
+#: src/NetPress.Blocks/Core/AvatarBlock.cs
+msgid "Avatar.AuthorNewTab"
+msgstr "（{0}作者归档，在新标签页中打开）"
+
+#: src/NetPress.Blocks/Core/AvatarBlock.cs
+msgid "Avatar.WebsiteNewTab"
+msgstr "（{0}网站链接，在新标签页中打开）"
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.Size"
+msgstr "图片尺寸"
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.LinkToProfile"
+msgstr "链接至用户个人资料"
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.OpenNewTab"
+msgstr "在新标签页中打开"
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.User"
+msgstr "用户"
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.UserHelp"
+msgstr "选择要显示的用户头像。如果为空，其将使用文章/页面作者的头像。"
+
+#: client/editor/src/canvas/views/avatar-resize.ts
+msgid "Avatar.Resize"
+msgstr "调整头像大小"

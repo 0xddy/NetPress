@@ -23082,3 +23082,51 @@ msgstr "Display login as form"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/LoginOutPanel.tsx
 msgid "Loginout.RedirectCurrent"
 msgstr "Redirect to current URL"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "Avatar.Title"
+msgstr "Avatar"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "Avatar.Description"
+msgstr "Add a user’s avatar."
+
+#: src/NetPress.Blocks/Core/AvatarBlock.cs client/editor/src/canvas/views/avatar.ts
+msgid "Avatar.Default"
+msgstr "Default Avatar"
+
+#: src/NetPress.Blocks/Core/AvatarBlock.cs
+msgid "Avatar.ForName"
+msgstr "{0} Avatar"
+
+#: src/NetPress.Blocks/Core/AvatarBlock.cs
+msgid "Avatar.AuthorNewTab"
+msgstr "({0} author archive, opens in a new tab)"
+
+#: src/NetPress.Blocks/Core/AvatarBlock.cs
+msgid "Avatar.WebsiteNewTab"
+msgstr "({0} website link, opens in a new tab)"
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.Size"
+msgstr "Image size"
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.LinkToProfile"
+msgstr "Link to user profile"
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.OpenNewTab"
+msgstr "Open in new tab"
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.User"
+msgstr "User"
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.UserHelp"
+msgstr "Select the avatar user to display, if it is blank it will use the post/page author."
+
+#: client/editor/src/canvas/views/avatar-resize.ts
+msgid "Avatar.Resize"
+msgstr "Resize avatar"

@@ -168,6 +168,12 @@ public static class BlockContextKeys
     /// <summary>当前内容的快照（<see cref="Contents.Content"/>）；查询循环与编辑器预览用它传递已读取或尚未保存的内容。</summary>
     public const string Content = "netpress.content";
 
+    /// <summary>评论模板当前评论的 ID（<see langword="long"/>；优先于文章或指定用户上下文）。</summary>
+    public const string CommentId = "commentId";
+
+    /// <summary>当前评论的快照（<see cref="Comments.Comment"/>），避免模板子块重复读取已查询的评论。</summary>
+    public const string Comment = "netpress.comment";
+
     /// <summary>查询循环的查询（<see cref="Contents.ContentQuery"/>，<c>core/query</c> 给它的子区块；WordPress 的 <c>query</c>）。</summary>
     public const string Query = "query";
 

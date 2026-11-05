@@ -315,6 +315,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return [Make(frame.Name, ContextualBlockTransfer.Import(attrs, frame.Name == "core/post-navigation-link"))];
             case "core/post-author-biography":
                 return [Make(frame.Name, PostAuthorBiographyTransfer.Import(attrs))];
+            case "core/avatar":
+                return [Make(frame.Name, AvatarTransfer.Import(attrs, options))];
             case "core/post-terms":
             {
                 var values = PostTermsTransfer.Import(attrs);

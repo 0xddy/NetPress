@@ -1,3 +1,4 @@
+import { avatarView } from "./avatar";
 import { PostNavigationLinkView } from "./post-navigation-link";
 import { queryTitleView } from "./query-title";
 import { loginoutView } from "./loginout";
@@ -99,6 +100,8 @@ export function createNodeViews(
       views[name] = (node, view, getPos) => new PostNavigationLinkView(node, view, getPos, definition);
     else if (definition.name === "core/query-title")
       views[name] = queryTitleView(context, codec, definition);
+    else if (definition.name === "core/avatar")
+      views[name] = avatarView(context, codec, definition);
     else if (definition.name === "core/loginout")
       views[name] = loginoutView(context, codec, definition);
     else if (definition.name === "core/post-terms")

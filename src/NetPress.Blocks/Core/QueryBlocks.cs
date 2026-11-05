@@ -204,6 +204,7 @@ public sealed class PostTemplateBlock : BlockRenderer
         var comments = new PostCommentsData([.. items.Select(static item => item.Id).Distinct()]);
         var terms = new PostTermsReadScope([.. items.Select(static item => item.Id).Distinct()]);
         var authors = new PostAuthorReadScope([.. items.Where(static item => item.AuthorId.HasValue).Select(static item => item.AuthorId!.Value).Distinct()]);
+        var avatars = new AvatarReadScope();
         foreach (var item in items)
         {
             context.AddCacheTag("content:" + item.Id.ToString(CultureInfo.InvariantCulture));
@@ -211,6 +212,7 @@ public sealed class PostTemplateBlock : BlockRenderer
             itemContext[PostCommentsData.Key] = comments;
             itemContext[PostTermsReadScope.Key] = terms;
             itemContext[PostAuthorReadScope.Key] = authors;
+            itemContext[AvatarReadScope.Key] = avatars;
             var inner = await context.RenderChildrenAsync(itemContext).ConfigureAwait(false);
             html.Append("<li class=\"np-post-template__item post-").Append(item.Id.ToString(CultureInfo.InvariantCulture)).Append(" type-").Append(Html.Escape(item.Type)).Append("\">")
                 .Append(inner.Value).Append("</li>\n");

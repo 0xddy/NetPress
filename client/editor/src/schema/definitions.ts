@@ -1474,6 +1474,21 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     usesContext: ["contentId", "contentType"], render: "renderer",
   },
   {
+    name: "core/avatar",
+    get title() { return __("Avatar.Title"); },
+    get description() { return __("Avatar.Description"); },
+    category: "theme", icon: "comment-author-avatar",
+    attributes: {
+      userId: { type: "number" }, size: { type: "number", default: 96 },
+      isLink: { type: "boolean", default: false }, linkTarget: { type: "string", default: "_self" },
+      duotone: { type: "array", items: "string", default: null }, duotonePreset: { type: "string" },
+      customCss: { type: "string", maxLength: 8192 }, ...BORDER_ATTRIBUTES,
+    },
+    content: { kind: "none" },
+    supports: { anchor: true, align: ["left", "center", "right"], padding: true, margin: ["top", "right", "bottom", "left"] },
+    usesContext: ["contentId", "contentType", "commentId"], render: "renderer",
+  },
+  {
     name: "core/loginout",
     get title() { return __("Loginout.Title"); },
     get description() { return __("Loginout.Description"); },

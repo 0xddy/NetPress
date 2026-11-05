@@ -1,0 +1,13 @@
+.npe-plugin[data-block="core/avatar"] { position: relative; }
+.np-block-avatar { box-sizing: border-box; line-height: 0; }
+.np-block-avatar.aligncenter { text-align: center; }
+.np-block-avatar.alignright { text-align: right; }
+.np-block-avatar img { box-sizing: border-box; object-fit: cover; aspect-ratio: 1; }
+.npe-avatar-resize { position: absolute; pointer-events: none; display: none; }
+.ProseMirror-selectednode > .npe-avatar-resize:not([hidden]) { display: block; }
+.npe-avatar-resize__handle { position: absolute; width: 16px; height: 16px; padding: 0; border: 1px solid var(--npa-wp-accent); border-radius: var(--npa-wp-r-full); background: var(--npa-wp-surface); pointer-events: auto; touch-action: none; }
+.npe-avatar-resize__handle--right { right: -8px; top: calc(50% - 8px); cursor: ew-resize; }
+.npe-avatar-resize__handle--left { left: -8px; top: calc(50% - 8px); cursor: ew-resize; }
+.npe-avatar-resize__handle--bottom { bottom: -8px; left: calc(50% - 8px); cursor: ns-resize; }
+.npe-avatar-user [role="listbox"] { max-height: 240px; overflow: auto; }
+.npe-avatar-user [role="option"] { display: block; width: 100%; text-align: start; }

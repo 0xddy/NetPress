@@ -86,7 +86,9 @@ public sealed class WxrExporter : IWxrExporter
         var site = _site.Current;
         var zone = TimeZones.Resolve(site.TimeZone);
         var items = await LoadAsync(options, zone, cancellationToken);
-        var authorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct().ToList();
+        var avatarUsers = items.SelectMany(static content => content.Body.Flatten()).Where(static block => block.Type == "core/avatar")
+            .Select(AvatarTransfer.UserId).Where(static id => id is > 0).Select(static id => id!.Value);
+        var authorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Concat(avatarUsers).Distinct().ToList();
         var authors = authorIds.Count == 0 ? new Dictionary<long, User>() : await _users.ForIdsAsync(authorIds, cancellationToken);
         var termsByContent = items.Count == 0 ? new Dictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>>() : await _terms.ForContentsAsync([.. items.Select(static c => c.Id)], cancellationToken);
         var terms = await TermsToExportAsync(options, termsByContent, cancellationToken);
@@ -518,7 +520,7 @@ public sealed class WxrExporter : IWxrExporter
                 html.Append(" /-->\n\n");
                 continue;
             }
-            if (block.Type is "core/read-more" or "core/categories" or "core/latest-posts" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography" or "core/post-time-to-read" or "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" or "core/post-navigation-link" or "core/query-title" or "core/loginout")
+            if (block.Type is "core/read-more" or "core/categories" or "core/latest-posts" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography" or "core/post-time-to-read" or "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" or "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/avatar")
             {
                 html.Append("<!-- wp:").Append(block.Type.AsSpan("core/".Length));
                 var dynamicAttrs = block.Type switch
@@ -528,6 +530,7 @@ public sealed class WxrExporter : IWxrExporter
                     "core/tag-cloud" => TagCloudTransfer.Export(block),
                     "core/post-terms" => PostTermsTransfer.Export(block),
                     "core/post-author-biography" => PostAuthorBiographyTransfer.Export(block),
+                    "core/avatar" => AvatarTransfer.Export(block),
                     "core/post-time-to-read" => PostTimeToReadTransfer.Export(block),
                     "core/post-navigation-link" or "core/query-title" or "core/loginout" => ContextualBlockTransfer.Export(block),
                     "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" => PostCommentsTransfer.Export(block),

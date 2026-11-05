@@ -50,7 +50,7 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
       const target = findById(state.doc, id);
       if (
         !target ||
-        !["core_image", "core_cover", "core_site_logo"].includes(target.node.type.name)
+        !["core_image", "core_cover", "core_site_logo", "core_avatar"].includes(target.node.type.name)
       )
         return false;
       const bindings = bindingsOf(target.node);
@@ -72,6 +72,7 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
   const available =
     (custom || presets.length > 0 || hasValue) &&
     !!(
+      props.definition.name === "core/avatar" ||
       imageSource(attrs) ||
       attrs.media ||
       (props.definition.name === "core/site-logo" && canvas.siteIdentity?.get().logoId)

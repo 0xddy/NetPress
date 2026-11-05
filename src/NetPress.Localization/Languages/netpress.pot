@@ -20819,3 +20819,51 @@ msgstr ""
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/LoginOutPanel.tsx
 msgid "Loginout.RedirectCurrent"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "Avatar.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "Avatar.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/AvatarBlock.cs client/editor/src/canvas/views/avatar.ts
+msgid "Avatar.Default"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/AvatarBlock.cs
+msgid "Avatar.ForName"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/AvatarBlock.cs
+msgid "Avatar.AuthorNewTab"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/AvatarBlock.cs
+msgid "Avatar.WebsiteNewTab"
+msgstr ""
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.Size"
+msgstr ""
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.LinkToProfile"
+msgstr ""
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.OpenNewTab"
+msgstr ""
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.User"
+msgstr ""
+
+#: client/editor/src/inspector/AvatarPanel.tsx
+msgid "Avatar.UserHelp"
+msgstr ""
+
+#: client/editor/src/canvas/views/avatar-resize.ts
+msgid "Avatar.Resize"
+msgstr ""

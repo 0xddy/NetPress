@@ -87,6 +87,9 @@ public static class BlockBaseCss
         :where(.np-term-template){box-sizing:border-box;margin-block:0;max-width:100%;list-style:none;padding:0}
         .np-post-terms{box-sizing:border-box}
         .np-block-loginout{box-sizing:border-box}
+        .np-block-avatar{box-sizing:border-box;line-height:0}
+        .np-block-avatar img{box-sizing:border-box;object-fit:cover}
+        .np-block-avatar.aligncenter{text-align:center}
         .np-loginout-logout{display:inline;margin:0}
         .np-block-loginout .np-loginout-link{background:none;border:0;color:var(--np-loginout-link-color,inherit);cursor:pointer;font:inherit;padding:0;text-decoration:underline}
         .np-block-loginout .np-loginout-link:hover{color:var(--np-loginout-link-hover,var(--np-loginout-link-color,inherit))}

@@ -48,14 +48,23 @@ internal sealed class PostAuthorReadScope(IReadOnlyList<long> authorIds)
     private readonly Dictionary<long, Task<User?>> _single = [];
     private Task<IReadOnlyDictionary<long, User>>? _page;
 
+    internal bool ContainsPageAuthor(long id) => _authorIds.Contains(id);
+
+    internal async Task<IReadOnlyDictionary<long, User>> ReadPageAsync(BlockRenderContext context)
+    {
+        if (authorIds.Count == 0 || context.Services.GetService<IUserDirectory>() is not { } users)
+            return new Dictionary<long, User>();
+        _page ??= users.ForIdsAsync(authorIds, context.CancellationToken);
+        return await _page.ConfigureAwait(false);
+    }
+
     internal async Task<User?> ReadAsync(BlockRenderContext context, long id)
     {
         if (id <= 0 || context.Services.GetService<IUserDirectory>() is not { } users)
             return null;
         if (_authorIds.Contains(id))
         {
-            _page ??= users.ForIdsAsync(authorIds, context.CancellationToken);
-            return (await _page.ConfigureAwait(false)).GetValueOrDefault(id);
+            return (await ReadPageAsync(context).ConfigureAwait(false)).GetValueOrDefault(id);
         }
         if (!_single.TryGetValue(id, out var read))
             _single[id] = read = users.GetAsync(id, context.CancellationToken);

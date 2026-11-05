@@ -584,34 +584,34 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 68,
+    "currentCoreBlocks": 69,
     "latestDevelopmentScope": {
-      "component": "loginout dedicated entry and safe avatar author-query prerequisites",
-      "frontendFiles": 2,
-      "frontendTestsPassed": 8,
-      "contentScenariosPassed": 2,
+      "component": "avatar entry and contextual style roundtrip canonicalization",
+      "frontendFiles": 4,
+      "frontendTestsPassed": 14,
+      "contentScenariosPassed": 4,
       "newFactsAdded": 1,
       "typecheck": true,
       "changedTsEslint": true,
-      "changedTsEslintFiles": 6,
+      "changedTsEslintFiles": 8,
+      "changedCssStylelint": true,
       "releaseBuildsZeroWarnings": [
         "NetPress.Blocks",
-        "NetPress.Theming",
-        "NetPress.Api",
-        "NetPress.Identity",
         "NetPress.Transfer",
         "NetPress.Content.Tests and dependencies"
       ],
       "targetedWhitespaceVerified": true,
-      "targetedWhitespaceCsFiles": 16,
-      "i18nKeysAdded": 5,
-      "i18nCompiledEntries": 4371,
-      "nativeIcons": 172,
-      "publicApiSymbolsAdded": 6,
-      "loginoutEntryImplemented": true,
-      "avatarEntryImplemented": false,
+      "targetedWhitespaceCsFiles": 14,
+      "i18nKeysAdded": 12,
+      "i18nCompiledEntries": 4383,
+      "scriptFallbackKeysAdded": 9,
+      "nativeIcons": 173,
+      "publicApiSymbolsAdded": 2,
+      "nativePhpHashFixtures": 10,
+      "avatarEntryImplemented": true,
       "browserAcceptance": false,
-      "postgresAcceptance": false
+      "postgresAcceptance": false,
+      "publicAndPrivateUserReferenceMapping": true
     },
     "partialComponents": {
       "E-045.latestPosts": {
@@ -899,6 +899,21 @@
           "unified host, narrow viewport, history and reopen acceptance",
           "shared typography/support gaps tracked separately in E-037/E-039"
         ]
+      },
+      "E-019.avatar": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "nativeEntryAndSettings": true,
+        "imageBorderAndDuotone": true,
+        "authorAndMediaPageBatch": true,
+        "commentSnapshot": true,
+        "publicWxrRoundtripAndStyleReset": true,
+        "remaining": [
+          "unified host, narrow viewport, history and reopen acceptance",
+          "media update and missing-media boundaries, comment parent-template integration",
+          "external avatar service availability",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ],
+        "publicAndPrivateUserReferenceMapping": true
       }
     },
     "mediaTextDevelopmentScope": {
@@ -970,7 +985,7 @@
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
     },
-    "nativeEntryGapRemaining": 12,
+    "nativeEntryGapRemaining": 11,
     "tagCloudDevelopmentScope": {
       "component": "core/tag-cloud",
       "frontendFiles": 3,
@@ -1080,7 +1095,7 @@
       "targetedWhitespaceCsFiles": 12,
       "browserAcceptance": false
     },
-    "nativeEntryWiringCount": 15,
+    "nativeEntryWiringCount": 16,
     "postCommentsFormDevelopmentScope": {
       "component": "core/post-comments-form (partial native implementation)",
       "frontendFiles": 10,
@@ -1199,6 +1214,34 @@
       "avatarEntryImplemented": false,
       "browserAcceptance": false,
       "postgresAcceptance": false
+    },
+    "avatarDevelopmentScope": {
+      "component": "avatar entry and contextual style roundtrip canonicalization",
+      "frontendFiles": 4,
+      "frontendTestsPassed": 14,
+      "contentScenariosPassed": 4,
+      "newFactsAdded": 1,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "changedTsEslintFiles": 8,
+      "changedCssStylelint": true,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Transfer",
+        "NetPress.Content.Tests and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 14,
+      "i18nKeysAdded": 12,
+      "i18nCompiledEntries": 4383,
+      "scriptFallbackKeysAdded": 9,
+      "nativeIcons": 173,
+      "publicApiSymbolsAdded": 2,
+      "nativePhpHashFixtures": 10,
+      "avatarEntryImplemented": true,
+      "browserAcceptance": false,
+      "postgresAcceptance": false,
+      "publicAndPrivateUserReferenceMapping": true
     }
   }
 }

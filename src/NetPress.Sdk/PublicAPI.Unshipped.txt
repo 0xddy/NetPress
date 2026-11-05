@@ -1,4 +1,6 @@
 #nullable enable
+const NetPress.Blocks.BlockContextKeys.Comment = "netpress.comment" -> string!
+const NetPress.Blocks.BlockContextKeys.CommentId = "commentId" -> string!
 NetPress.Users.UserQuery.DisplayNameSearch.get -> string?
 NetPress.Users.UserQuery.DisplayNameSearch.init -> void
 NetPress.Users.UserQuery.Roles.get -> System.Collections.Generic.IReadOnlyList<string!>!
