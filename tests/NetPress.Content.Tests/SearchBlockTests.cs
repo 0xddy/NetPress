@@ -159,9 +159,14 @@ public sealed class SearchBlockTests
         var styled = new HtmlBlockConverter().Convert("""
             <!-- wp:search {"customCss":"color:#102030;border-width:5px;font-size:33px","style":{"color":{"text":"#654321"},"typography":{"fontSize":"21px"},"border":{"width":"2px"}}} /-->
             """);
-        using (var custom = Parse((await renderer.RenderBlockAsync(styled.Blocks[0], new BlockRenderOptions { Preview = true }, Ct)).Html.Value))
+        var styledAttrs = styled.Blocks[0].Attrs!.Value.EnumerateObject().ToDictionary(static field => field.Name, static field => field.Value);
+        styledAttrs["className"] = JsonSerializer.SerializeToElement("has-text-color has-border-color");
+        var styledBlock = new Block { Type = "core/search", Attrs = JsonSerializer.SerializeToElement(styledAttrs) };
+        using (var custom = Parse((await renderer.RenderBlockAsync(styledBlock, new BlockRenderOptions { Preview = true }, Ct)).Html.Value))
         {
             var root = custom.QuerySelector(".np-block-search")!;
+            Assert.Contains("has-text-color", root.ClassList);
+            Assert.Contains("has-border-color", root.ClassList);
             Assert.Contains("color:#102030", root.GetAttribute("style"), StringComparison.Ordinal);
             Assert.Contains("border-width:5px", root.GetAttribute("style"), StringComparison.Ordinal);
             Assert.Contains("font-size:33px", root.GetAttribute("style"), StringComparison.Ordinal);

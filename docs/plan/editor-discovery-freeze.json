@@ -929,7 +929,8 @@
         "remaining": [
           "unified host/native-theme visual, narrow viewport, history and save-reopen acceptance",
           "arbitrary native query filters beyond post_type and cross-site entity-ID query mapping",
-          "shared typography/support gaps tracked separately in E-037/E-039"
+          "shared typography/support gaps tracked separately in E-037/E-039",
+          "public WXR shared normalizer still merges authored class names identical to generated style classes"
         ]
       }
     },

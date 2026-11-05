@@ -44,9 +44,10 @@ public sealed class SearchBlock : BlockRenderer
             if (index >= 0)
                 declarations.RemoveAt(index);
         }
+        var authoredClasses = new HashSet<string>((block.GetString("className") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
         var outer = context.WrapperAttributes with
         {
-            Classes = [.. context.WrapperAttributes.Classes.Where(value => !colors.Contains(value, StringComparer.Ordinal) && !borderClasses.Contains(value, StringComparer.Ordinal))],
+            Classes = [.. context.WrapperAttributes.Classes.Where(value => authoredClasses.Contains(value) || !colors.Contains(value, StringComparer.Ordinal) && !borderClasses.Contains(value, StringComparer.Ordinal))],
             Style = string.Join(';', declarations),
         };
         var inputBorder = Join(border.Where(pair => !inside || pair.Key.EndsWith("radius", StringComparison.Ordinal)));
