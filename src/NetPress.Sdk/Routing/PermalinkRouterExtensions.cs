@@ -5,7 +5,7 @@ namespace NetPress.Routing;
 /// <summary>从已解析的路由生成分页链接。</summary>
 public static class PermalinkRouterExtensions
 {
-    /// <summary>归档、搜索或首页的指定页地址，使用站点现有的固定链接规则。</summary>
+    /// <summary>归档、搜索或首页的指定页地址，使用站点现有的固定链接规则；单一搜索类型保留 <c>post_type</c> 限定。</summary>
     /// <param name="router">固定链接路由器。</param>
     /// <param name="route">当前路由。</param>
     /// <param name="page">目标页，从 1 起。</param>
@@ -22,7 +22,7 @@ public static class PermalinkRouterExtensions
             RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => router.TermArchiveFor(taxonomy, term, page) ?? "/",
             RouteKind.AuthorArchive when route.Author is { } author => router.AuthorArchiveFor(author, page),
             RouteKind.DateArchive when route.Year is { } year => router.DateArchiveFor(new DateArchive(year, route.Month, route.Day), page),
-            RouteKind.Search => string.Create(CultureInfo.InvariantCulture, $"/search{(page > 1 ? $"/page/{page}" : "")}?q={Uri.EscapeDataString(route.Search ?? "")}"),
+            RouteKind.Search => string.Create(CultureInfo.InvariantCulture, $"/search{(page > 1 ? $"/page/{page}" : "")}?q={Uri.EscapeDataString(route.Search ?? "")}{(route.Type is { } searchType ? "&post_type=" + Uri.EscapeDataString(searchType) : "")}"),
             _ => router.FrontPage(page),
         };
     }

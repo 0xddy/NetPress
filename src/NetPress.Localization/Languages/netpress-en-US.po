@@ -23130,3 +23130,87 @@ msgstr "Select the avatar user to display, if it is blank it will use the post/p
 #: client/editor/src/canvas/views/avatar-resize.ts
 msgid "Avatar.Resize"
 msgstr "Resize avatar"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs src/NetPress.Blocks/Core/SearchBlock.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.Title"
+msgstr "Search"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "SearchBlock.Description"
+msgstr "Help visitors find your content."
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ShowLabel"
+msgstr "Show label"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ButtonPosition"
+msgstr "Button position"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ButtonOutside"
+msgstr "Button outside"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ButtonInside"
+msgstr "Button inside"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.NoButton"
+msgstr "No button"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ButtonOnly"
+msgstr "Button only"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.UseIcon"
+msgstr "Use button with icon"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.Width"
+msgstr "Width"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.PercentageWidth"
+msgstr "Percentage Width"
+
+#: client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.Label"
+msgstr "Search label"
+
+#: client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.ButtonText"
+msgstr "Search button text"
+
+#: client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.Placeholder"
+msgstr "Optional placeholder…"
+
+#: client/editor/src/canvas/views/search-resize.ts
+msgid "SearchBlock.Resize"
+msgstr "Resize search field"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.HtmlElement"
+msgstr "HTML element"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ThemeDefault"
+msgstr "Default"
+
+#: src/NetPress.Blocks/Core/SearchBlock.cs
+msgid "SearchBlock.Expand"
+msgstr "Expand search field"
+
+#: src/NetPress.Blocks/Core/SearchBlock.cs
+msgid "SearchBlock.Submit"
+msgstr "Submit Search"
+
+#: client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.AddLabel"
+msgstr "Add label…"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "SearchBlock.Find"
+msgstr "find"

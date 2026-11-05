@@ -1,3 +1,4 @@
+import { SearchView } from "./search";
 import { avatarView } from "./avatar";
 import { PostNavigationLinkView } from "./post-navigation-link";
 import { queryTitleView } from "./query-title";
@@ -125,6 +126,8 @@ export function createNodeViews(
         return preview;
       };
     }
+    else if (definition.name === "core/search")
+      views[name] = (node, view, getPos) => new SearchView(node, view, getPos, definition);
     else if (definition.name === "core/latest-posts")
       views[name] = (node, view, getPos) => new LatestPostsView(node, view, getPos, definition, context, codec);
     else if (definition.name === "core/tag-cloud")

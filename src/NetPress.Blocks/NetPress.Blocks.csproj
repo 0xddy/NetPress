@@ -11,6 +11,7 @@
     <EmbeddedResource Include="Core/image-lightbox.js" LogicalName="NetPress.Blocks.ImageLightbox.js" />
     <EmbeddedResource Include="Core/navigation.js" LogicalName="NetPress.Blocks.Navigation.js" />
     <EmbeddedResource Include="Core/categories.js" LogicalName="NetPress.Blocks.Categories.js" />
+    <EmbeddedResource Include="Core/search.js" LogicalName="NetPress.Blocks.Search.js" />
   </ItemGroup>
 
   <ItemGroup>

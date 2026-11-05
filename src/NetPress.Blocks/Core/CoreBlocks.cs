@@ -59,7 +59,7 @@ internal static class CoreBlocks
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
         "core/tag-cloud",
         "core/post-author-biography", "core/post-terms", "core/post-time-to-read", "core/post-comments-count", "core/post-comments-link", "core/post-comments-form",
-        "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar",
+        "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar", "core/search",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -917,6 +917,23 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192)).Borders()
             .Supports(new BlockSupports { Anchor = true, Align = TextAligns, Padding = true, Margin = ["top", "bottom", "left", "right"] }).Content(BlockContent.None)
             .UsesContext(BlockContextKeys.ContentId, BlockContextKeys.ContentType, BlockContextKeys.CommentId).RenderWith<AvatarBlock>());
+
+        registry.Add("core/search", b => b
+            .Title(I18n.Mark("SearchBlock.Title")).Description(I18n.Mark("SearchBlock.Description"))
+            .Keywords(I18n.Mark("SearchBlock.Find"))
+            .Category(BlockCategories.Widgets).Icon("search")
+            .Attribute(BlockAttributeDefinition.RichText("label") with { Default = null })
+            .Attribute(BlockAttributeDefinition.Boolean("showLabel", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Text("placeholder", defaultValue: ""))
+            .Attribute(BlockAttributeDefinition.Number("width") with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("widthUnit", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.RichText("buttonText") with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("buttonPosition", defaultValue: "button-outside"))
+            .Attribute(BlockAttributeDefinition.Boolean("buttonUseIcon"))
+            .Attribute(BlockAttributeDefinition.Record("query") with { Default = JsonSerializer.SerializeToElement(new Dictionary<string, string>()) })
+            .Attribute(BlockAttributeDefinition.Text("tagName", defaultValue: ""))
+            .TextAppearance().Supports(Typography with { Anchor = true, Align = TextAligns, Padding = false })
+            .Content(BlockContent.None).RenderWith<SearchBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

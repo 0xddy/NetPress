@@ -163,7 +163,7 @@ public sealed class PermalinkRouterTests
     [InlineData("/author/zhang/page/2", RouteKind.AuthorArchive, "post", null, 2)]
     [InlineData("/author", RouteKind.Singular, "post,page", "author", 1)]
     [InlineData("/中文标题", RouteKind.Singular, "post,page", "中文标题", 1)]
-    [InlineData("/search", RouteKind.Search, "post", null, 1)]
+    [InlineData("/search", RouteKind.Search, "post,page,event", null, 1)]
     [InlineData("/a/b/c", RouteKind.NotFound, "", null, 1)]
     [InlineData("/events/meetup/extra", RouteKind.NotFound, "", null, 1)]
     [InlineData("/page/0", RouteKind.NotFound, "", null, 1)]
@@ -193,6 +193,14 @@ public sealed class PermalinkRouterTests
         Assert.Equal(RouteKind.Search, search.Kind);
         Assert.Equal("钩子", search.Search);
         Assert.Null(router.Match("/search").Search);
+        Assert.Equal(["post", "page", "event"], search.Types);
+        var selected = router.Match("/search", new QueryCollection(new Dictionary<string, StringValues> { ["q"] = " 钩子 ", ["post_type"] = "page" }));
+        Assert.Equal(["page"], selected.Types);
+        Assert.Equal("/search/page/2?q=%E9%92%A9%E5%AD%90&post_type=page", router.PageFor(selected, 2));
+        Assert.Equal(["page"], router.Match("/search/page/2", new QueryCollection(new Dictionary<string, StringValues> { ["q"] = "钩子", ["post_type"] = "page" })).Types);
+        Assert.Equal(["post", "page", "event"], router.Match("/search", new QueryCollection(new Dictionary<string, StringValues> { ["post_type"] = "any" })).Types);
+        foreach (var invalid in new[] { "note", "missing", "post,page" })
+            Assert.Equal(RouteKind.NotFound, router.Match("/search", new QueryCollection(new Dictionary<string, StringValues> { ["post_type"] = invalid })).Kind);
 
         // —— 步骤：生成固定链接与归档链接 ——
         Assert.Equal("/hello-world", router.PermalinkFor("post", "hello-world"));

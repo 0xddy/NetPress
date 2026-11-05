@@ -23130,3 +23130,87 @@ msgstr "选择要显示的用户头像。如果为空，其将使用文章/页�
 #: client/editor/src/canvas/views/avatar-resize.ts
 msgid "Avatar.Resize"
 msgstr "调整头像大小"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs src/NetPress.Blocks/Core/SearchBlock.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.Title"
+msgstr "搜索"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "SearchBlock.Description"
+msgstr "帮助访客查找您的内容。"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ShowLabel"
+msgstr "显示标签"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ButtonPosition"
+msgstr "按钮位置"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ButtonOutside"
+msgstr "按钮在外部"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ButtonInside"
+msgstr "按钮在内部"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.NoButton"
+msgstr "无按钮"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ButtonOnly"
+msgstr "仅按钮"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.UseIcon"
+msgstr "使用带图标的按钮"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.Width"
+msgstr "宽度"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.PercentageWidth"
+msgstr "百分比宽度"
+
+#: client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.Label"
+msgstr "搜索标签"
+
+#: client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.ButtonText"
+msgstr "搜索按钮文字"
+
+#: client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.Placeholder"
+msgstr "可选的占位文字…"
+
+#: client/editor/src/canvas/views/search-resize.ts
+msgid "SearchBlock.Resize"
+msgstr "调整搜索框大小"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.HtmlElement"
+msgstr "HTML 元素"
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ThemeDefault"
+msgstr "默认"
+
+#: src/NetPress.Blocks/Core/SearchBlock.cs
+msgid "SearchBlock.Expand"
+msgstr "展开搜索框"
+
+#: src/NetPress.Blocks/Core/SearchBlock.cs
+msgid "SearchBlock.Submit"
+msgstr "提交搜索"
+
+#: client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.AddLabel"
+msgstr "添加标签…"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "SearchBlock.Find"
+msgstr "查找"

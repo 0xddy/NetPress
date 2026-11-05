@@ -862,7 +862,7 @@ function SingleBlockTools(props: SingleProps) {
   const media =
     quote ||
     separateTextAlign ||
-    ["core/video", "core/embed", "core/separator"].includes(definition?.name ?? "");
+    ["core/search", "core/video", "core/embed", "core/separator"].includes(definition?.name ?? "");
   const alignAttr = button ? "textAlign" : "align";
   const align: AttributeSchema | undefined = definition?.attributes[alignAttr];
   const textAlign =

@@ -120,7 +120,18 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
         if (segments.Length == 1 && segments[0] == SearchSegment)
         {
             var term = query?["q"].ToString();
-            return new RouteValues { Kind = RouteKind.Search, Path = raw, Types = _frontTypes, Page = page, Search = string.IsNullOrWhiteSpace(term) ? null : term.Trim() };
+            var requestedType = query?["post_type"].ToString();
+            IReadOnlyList<string> searchTypes = [.. _publicTypes.Select(static type => type.Name)];
+            if (!string.IsNullOrEmpty(requestedType) && requestedType != "any")
+            {
+                // 搜索不能沿首页范围漏掉页面，也不能借原生隐藏参数查询内部类型。
+                if (!_publicTypes.Any(type => string.Equals(type.Name, requestedType, StringComparison.Ordinal)))
+                    return RouteValues.NotFound(raw);
+                searchTypes = [requestedType];
+            }
+            if (searchTypes.Count == 0)
+                return RouteValues.NotFound(raw);
+            return new RouteValues { Kind = RouteKind.Search, Path = raw, Types = searchTypes, Page = page, Search = string.IsNullOrWhiteSpace(term) ? null : term.Trim() };
         }
 
         if (TryMatchDate(segments, out var date))

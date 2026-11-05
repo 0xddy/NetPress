@@ -20867,3 +20867,87 @@ msgstr ""
 #: client/editor/src/canvas/views/avatar-resize.ts
 msgid "Avatar.Resize"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs src/NetPress.Blocks/Core/SearchBlock.cs client/editor/src/schema/definitions.ts client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "SearchBlock.Description"
+msgstr ""
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ShowLabel"
+msgstr ""
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ButtonPosition"
+msgstr ""
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ButtonOutside"
+msgstr ""
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ButtonInside"
+msgstr ""
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.NoButton"
+msgstr ""
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ButtonOnly"
+msgstr ""
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.UseIcon"
+msgstr ""
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.Width"
+msgstr ""
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.PercentageWidth"
+msgstr ""
+
+#: client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.Label"
+msgstr ""
+
+#: client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.ButtonText"
+msgstr ""
+
+#: client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.Placeholder"
+msgstr ""
+
+#: client/editor/src/canvas/views/search-resize.ts
+msgid "SearchBlock.Resize"
+msgstr ""
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.HtmlElement"
+msgstr ""
+
+#: client/editor/src/inspector/SearchPanel.tsx
+msgid "SearchBlock.ThemeDefault"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/SearchBlock.cs
+msgid "SearchBlock.Expand"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/SearchBlock.cs
+msgid "SearchBlock.Submit"
+msgstr ""
+
+#: client/editor/src/canvas/views/search.ts
+msgid "SearchBlock.AddLabel"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "SearchBlock.Find"
+msgstr ""

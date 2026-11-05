@@ -9,14 +9,7 @@ internal static class AvatarTransfer
 {
     internal static JsonObject Import(JsonObject? source, HtmlConvertOptions options)
     {
-        var result = ContextualBlockTransfer.Import(source, false);
-        // 头像使用普通浮动对齐，不能沿引用原型把它转换为文字对齐或宽幅。
-        foreach (var key in new[] { "align", "textAlign", "blockWidth" })
-        {
-            result.Remove(key);
-            if (source?[key] is { } value)
-                result[key] = value.DeepClone();
-        }
+        var result = ContextualBlockTransfer.Import(source, false, regularAlign: true);
         ImageTransfer.ImportDuotone(result, source);
         RemapUser(result, options);
         if ((result["duotone"] is not null || result["duotonePreset"] is not null) && result["style"] is JsonObject style && style["color"] is JsonObject color)

@@ -8,7 +8,7 @@ namespace NetPress.Transfer.Html;
 /// <summary>依赖当前请求与实体上下文的动态区块只迁移配置，不保存运行时 HTML。</summary>
 internal static class ContextualBlockTransfer
 {
-    internal static JsonObject Import(JsonObject? source, bool navigation)
+    internal static JsonObject Import(JsonObject? source, bool navigation, bool regularAlign = false)
     {
         var attrs = QuoteTransfer.Import(source, null, pullquote: true);
         attrs.Remove("allowedBlocks");
@@ -29,6 +29,16 @@ internal static class ContextualBlockTransfer
         }
         if (navigation && QuoteTransfer.Text(source, "taxonomy") is { } taxonomy)
             attrs["taxonomy"] = TaxonomyNames.Import(taxonomy);
+        if (regularAlign)
+        {
+            // 普通浮动对齐不能沿引用原型生成文字对齐或宽幅别名。
+            foreach (var key in new[] { "align", "textAlign", "blockWidth" })
+            {
+                attrs.Remove(key);
+                if (source?[key] is { } value)
+                    attrs[key] = value.DeepClone();
+            }
+        }
         return attrs;
     }
 
@@ -40,7 +50,7 @@ internal static class ContextualBlockTransfer
         attrs.Remove("wpBindingDeclarations");
         var normalized = QuoteTransfer.Import(attrs, null, pullquote: true);
         attrs.Remove("borderColor");
-        if (block.Type != "core/avatar" && QuoteTransfer.Text(attrs, "align") is "wide" or "full")
+        if (block.Type is not ("core/avatar" or "core/search") && QuoteTransfer.Text(attrs, "align") is "wide" or "full")
             attrs.Remove("align");
         attrs.Remove("className");
         if (normalized["className"] is { } classes)

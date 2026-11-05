@@ -584,12 +584,15 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 69,
+    "currentCoreBlocks": 70,
     "latestDevelopmentScope": {
-      "component": "avatar entry and contextual style roundtrip canonicalization",
-      "frontendFiles": 4,
-      "frontendTestsPassed": 14,
-      "contentScenariosPassed": 4,
+      "component": "search entry, native internal controls and real public-type search routing",
+      "frontendFiles": 1,
+      "frontendTestsPassed": 2,
+      "contentScenariosPassed": 2,
+      "coreDefinitionScenariosPassed": 1,
+      "routerCasesPassed": 30,
+      "targetedBackendTestsPassed": 33,
       "newFactsAdded": 1,
       "typecheck": true,
       "changedTsEslint": true,
@@ -598,20 +601,22 @@
       "releaseBuildsZeroWarnings": [
         "NetPress.Blocks",
         "NetPress.Transfer",
+        "NetPress.Routing",
         "NetPress.Content.Tests and dependencies"
       ],
       "targetedWhitespaceVerified": true,
-      "targetedWhitespaceCsFiles": 14,
-      "i18nKeysAdded": 12,
-      "i18nCompiledEntries": 4383,
-      "scriptFallbackKeysAdded": 9,
+      "targetedWhitespaceCsFiles": 16,
+      "i18nKeysAdded": 21,
+      "i18nCompiledEntries": 4404,
+      "scriptFallbackKeysAdded": 19,
       "nativeIcons": 173,
-      "publicApiSymbolsAdded": 2,
-      "nativePhpHashFixtures": 10,
-      "avatarEntryImplemented": true,
+      "searchEntryImplemented": true,
+      "publicTypesAndPostTypeFilter": true,
+      "typeFilterPreservedInPagination": true,
+      "publicAndPrivateWxrRoundtrip": true,
+      "realVisitorScriptDomScene": true,
       "browserAcceptance": false,
-      "postgresAcceptance": false,
-      "publicAndPrivateUserReferenceMapping": true
+      "postgresAcceptance": false
     },
     "partialComponents": {
       "E-045.latestPosts": {
@@ -914,6 +919,18 @@
           "shared typography/support gaps tracked separately in E-037/E-039"
         ],
         "publicAndPrivateUserReferenceMapping": true
+      },
+      "E-019.search": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "nativeEntryAndSettings": true,
+        "nativeAlignResizeAndInternalStyleProjection": true,
+        "publicTypeSearchAndPostTypePagination": true,
+        "publicWxrRoundtrip": true,
+        "remaining": [
+          "unified host/native-theme visual, narrow viewport, history and save-reopen acceptance",
+          "arbitrary native query filters beyond post_type and cross-site entity-ID query mapping",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ]
       }
     },
     "mediaTextDevelopmentScope": {
@@ -985,7 +1002,7 @@
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
     },
-    "nativeEntryGapRemaining": 11,
+    "nativeEntryGapRemaining": 10,
     "tagCloudDevelopmentScope": {
       "component": "core/tag-cloud",
       "frontendFiles": 3,
@@ -1095,7 +1112,7 @@
       "targetedWhitespaceCsFiles": 12,
       "browserAcceptance": false
     },
-    "nativeEntryWiringCount": 16,
+    "nativeEntryWiringCount": 17,
     "postCommentsFormDevelopmentScope": {
       "component": "core/post-comments-form (partial native implementation)",
       "frontendFiles": 10,
@@ -1242,6 +1259,39 @@
       "browserAcceptance": false,
       "postgresAcceptance": false,
       "publicAndPrivateUserReferenceMapping": true
+    },
+    "searchDevelopmentScope": {
+      "component": "search entry, native internal controls and real public-type search routing",
+      "frontendFiles": 1,
+      "frontendTestsPassed": 2,
+      "contentScenariosPassed": 2,
+      "coreDefinitionScenariosPassed": 1,
+      "routerCasesPassed": 30,
+      "targetedBackendTestsPassed": 33,
+      "newFactsAdded": 1,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "changedTsEslintFiles": 8,
+      "changedCssStylelint": true,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Transfer",
+        "NetPress.Routing",
+        "NetPress.Content.Tests and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 16,
+      "i18nKeysAdded": 21,
+      "i18nCompiledEntries": 4404,
+      "scriptFallbackKeysAdded": 19,
+      "nativeIcons": 173,
+      "searchEntryImplemented": true,
+      "publicTypesAndPostTypeFilter": true,
+      "typeFilterPreservedInPagination": true,
+      "publicAndPrivateWxrRoundtrip": true,
+      "realVisitorScriptDomScene": true,
+      "browserAcceptance": false,
+      "postgresAcceptance": false
     }
   }
 }

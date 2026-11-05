@@ -186,6 +186,16 @@ public sealed class CoreBlockDefinitionTests
         ("core/group", "tagName", "enum", "\"div\""),
         ("core/button", "target", "string", null),
         ("core/button", "rel", "string", null),
+        ("core/search", "label", "richtext", null),
+        ("core/search", "showLabel", "boolean", "true"),
+        ("core/search", "placeholder", "string", "\"\""),
+        ("core/search", "width", "number", null),
+        ("core/search", "widthUnit", "string", null),
+        ("core/search", "buttonText", "richtext", null),
+        ("core/search", "buttonPosition", "string", "\"button-outside\""),
+        ("core/search", "buttonUseIcon", "boolean", "false"),
+        ("core/search", "query", "object", "{}"),
+        ("core/search", "tagName", "string", "\"\""),
     ];
 
     private static readonly Dictionary<string, BlockAttributeType> JsonTypes = new(StringComparer.Ordinal)
@@ -218,6 +228,13 @@ public sealed class CoreBlockDefinitionTests
         Assert.Equal(CoreBlocks.Names, registry.All.Select(static d => d.Name).ToList());
         Assert.All(registry.All, static d => Assert.False(string.IsNullOrWhiteSpace(d.Title)));
         Assert.Equal(BlockCategories.Widgets, registry.Find("core/page-list")!.Category);
+        var search = registry.Find("core/search")!;
+        Assert.Equal(BlockCategories.Widgets, search.Category);
+        Assert.Equal(["left", "center", "right"], search.Supports.Align);
+        Assert.False(search.Supports.Padding);
+        Assert.Equal(["top", "bottom", "left", "right"], search.Supports.Margin);
+        Assert.Null(search.Attribute("textAlign"));
+        Assert.Null(search.Attribute("blockWidth"));
         Assert.All(registry.All, static d => Assert.Contains(d.Category, new[] { "text", "media", "design", "widgets", "embed", "theme" }, StringComparer.Ordinal));
         Assert.All(registry.All, static d => Assert.Equal("netpress", d.PluginId));
 

@@ -312,7 +312,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/post-navigation-link":
             case "core/query-title":
             case "core/loginout":
-                return [Make(frame.Name, ContextualBlockTransfer.Import(attrs, frame.Name == "core/post-navigation-link"))];
+            case "core/search":
+                return [Make(frame.Name, ContextualBlockTransfer.Import(attrs, frame.Name == "core/post-navigation-link", regularAlign: frame.Name == "core/search"))];
             case "core/post-author-biography":
                 return [Make(frame.Name, PostAuthorBiographyTransfer.Import(attrs))];
             case "core/avatar":

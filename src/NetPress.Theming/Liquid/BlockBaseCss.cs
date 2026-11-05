@@ -87,6 +87,25 @@ public static class BlockBaseCss
         :where(.np-term-template){box-sizing:border-box;margin-block:0;max-width:100%;list-style:none;padding:0}
         .np-post-terms{box-sizing:border-box}
         .np-block-loginout{box-sizing:border-box}
+        .np-block-search{box-sizing:border-box}
+        .np-block-search .wp-block-search__label{display:block;width:100%;font-weight:700}
+        .np-block-search .wp-block-search__label.screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
+        .np-block-search .wp-block-search__inside-wrapper{display:flex;flex:auto;flex-wrap:nowrap;max-width:100%}
+        .np-block-search .wp-block-search__input{box-sizing:border-box;flex-grow:1;min-width:3rem;width:auto;margin:0;padding:8px;border:1px solid #949494;font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:none!important;appearance:auto}
+        .np-block-search .wp-block-search__button{box-sizing:border-box;flex-shrink:0;margin-inline-start:10px;padding:6px 10px;border:1px solid #ccc;font:inherit;word-break:normal;cursor:pointer}
+        .np-block-search .wp-block-search__button.has-icon{line-height:0}
+        .np-block-search .wp-block-search__button svg{fill:currentColor;vertical-align:text-bottom;min-width:24px;min-height:24px;width:1.25em;height:1.25em}
+        .np-block-search.wp-block-search__button-inside .wp-block-search__inside-wrapper{box-sizing:border-box;padding:4px;border:1px solid #949494;background:#fff}
+        .np-block-search.wp-block-search__button-inside .wp-block-search__input{border:none;border-radius:0;padding:0 4px}
+        .np-block-search.wp-block-search__button-inside .wp-block-search__input:focus{outline:none}
+        .np-block-search.wp-block-search__button-inside .wp-block-search__button{padding:4px 8px}
+        .np-block-search.wp-block-search__button-only .wp-block-search__button{display:flex;justify-content:center;margin-inline-start:0;max-width:100%}
+        .np-block-search.wp-block-search__button-only .wp-block-search__inside-wrapper{min-width:0!important;transition-property:width}
+        .np-block-search.wp-block-search__button-only .wp-block-search__input{transition-duration:300ms;flex-basis:100%}
+        .np-block-search.wp-block-search__searchfield-hidden,.np-block-search.wp-block-search__searchfield-hidden .wp-block-search__inside-wrapper{overflow:hidden}
+        .np-block-search.wp-block-search__searchfield-hidden .wp-block-search__input{width:0!important;min-width:0!important;padding-inline:0!important;border-inline-width:0!important;flex-grow:0;flex-basis:0;margin:0}
+        .np-block-search.aligncenter .wp-block-search__inside-wrapper{margin-inline:auto}
+        .np-block-search.alignright .wp-block-search__inside-wrapper{margin-inline-start:auto}
         .np-block-avatar{box-sizing:border-box;line-height:0}
         .np-block-avatar img{box-sizing:border-box;object-fit:cover}
         .np-block-avatar.aligncenter{text-align:center}

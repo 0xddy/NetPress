@@ -1474,6 +1474,22 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     usesContext: ["contentId", "contentType"], render: "renderer",
   },
   {
+    name: "core/search",
+    get title() { return __("SearchBlock.Title"); },
+    get description() { return __("SearchBlock.Description"); },
+    get keywords() { return [__("SearchBlock.Find")]; },
+    category: "widgets", icon: "search",
+    attributes: {
+      label: { type: "richtext" }, buttonText: { type: "richtext" },
+      showLabel: { type: "boolean", default: true }, placeholder: { type: "string", default: "" },
+      width: { type: "number" }, widthUnit: { type: "string" },
+      buttonPosition: { type: "string", default: "button-outside" }, buttonUseIcon: { type: "boolean", default: false },
+      query: { type: "object", default: {} }, tagName: { type: "string", default: "" }, ...TEXT_APPEARANCE,
+    },
+    content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true, align: ["left", "center", "right"], padding: false },
+    render: "renderer",
+  },
+  {
     name: "core/avatar",
     get title() { return __("Avatar.Title"); },
     get description() { return __("Avatar.Description"); },
