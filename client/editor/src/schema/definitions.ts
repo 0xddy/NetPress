@@ -194,6 +194,49 @@ const TEXT_APPEARANCE = {
   customGradient: { type: "string" },
 } satisfies Record<string, AttributeSchema>;
 
+
+/** 评论族镜像；属性和内容模型跟随服务端注册，不在加载旧文章时补模板。 */
+const COMMENT_BLOCKS: readonly BlockDefinition[] = [
+  {
+    name: "core/comments", get title() { return __("CommentsBlock.Title"); }, get description() { return __("CommentsBlock.Description"); },
+    category: "theme", icon: "post-comments", attributes: { tagName: { type: "string", default: "div" }, legacy: { type: "boolean", default: false }, elements: { type: "object" }, ...TEXT_APPEARANCE },
+    content: { kind: "blocks" }, supports: { ...TYPOGRAPHY, anchor: true, align: ["wide", "full"] }, usesContext: ["contentId", "contentType"], render: "renderer",
+  },
+  {
+    name: "core/comment-template", get title() { return __("CommentsBlock.Template"); }, get description() { return __("CommentsBlock.TemplateDescription"); },
+    category: "theme", icon: "layout", parent: ["core/comments"], attributes: { elements: { type: "object" }, ...TEXT_APPEARANCE },
+    content: { kind: "blocks" }, supports: { ...TYPOGRAPHY, anchor: true, align: ["left", "center", "right", "wide", "full"], textColor: false, backgroundColor: false }, usesContext: ["contentId"], render: "renderer",
+  },
+  {
+    name: "core/comments-title", get title() { return __("CommentsBlock.Heading"); }, get description() { return __("CommentsBlock.HeadingDescription"); },
+    category: "theme", icon: "title", ancestor: ["core/comments"], attributes: { showPostTitle: { type: "boolean", default: true }, showCommentsCount: { type: "boolean", default: true }, level: { type: "integer", default: 2, min: 0, max: 6 }, levelOptions: { type: "array", items: "integer", default: [1,2,3,4,5,6] }, textAlign: { type: "enum", values: ["left", "center", "right"] }, elements: { type: "object" }, ...TEXT_APPEARANCE },
+    content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true, align: ["left", "center", "right", "wide", "full"] }, render: "renderer",
+  },
+  ...([ ["comment-author-name", "Author"], ["comment-date", "Date"], ["comment-content", "Content"], ["comment-edit-link", "Edit"], ["comment-reply-link", "Reply"] ] as const).map(([name, key]): BlockDefinition => ({
+    name: `core/${name}`, get title() { return __(`CommentsBlock.${key}`); }, get description() { return __(`CommentsBlock.${key}Description`); }, category: "theme", icon: name === "comment-date" ? "post-date" : name, ancestor: ["core/comment-template"],
+    attributes: { textAlign: { type: "enum", values: ["left", "center", "right"] }, elements: { type: "object" }, ...TEXT_APPEARANCE,
+      ...(["comment-author-name", "comment-date"].includes(name) ? { isLink: { type: "boolean" as const, default: true } } : {}),
+      ...(["comment-author-name", "comment-edit-link"].includes(name) ? { linkTarget: { type: "string" as const, default: "_self" } } : {}),
+      ...(name === "comment-date" ? { format: { type: "string" as const, default: null }, wpDateFormat: { type: "string" as const, default: null } } : {}),
+    }, content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true, textColor: !["comment-edit-link", "comment-reply-link"].includes(name), margin: name === "comment-content" ? [] : TYPOGRAPHY.margin! }, usesContext: ["commentId"], render: "renderer",
+  })),
+  {
+    name: "core/comments-pagination", get title() { return __("CommentsBlock.Pagination"); }, get description() { return __("CommentsBlock.PaginationDescription"); }, category: "theme", icon: "query-pagination", parent: ["core/comments"],
+    attributes: { paginationArrow: { type: "string", default: "none" }, orientation: { type: "enum", values: ["horizontal", "vertical"], default: "horizontal" }, justifyContent: { type: "enum", values: ["left", "center", "right", "space-between"], default: "left" }, flexWrap: { type: "boolean", default: true }, elements: { type: "object" }, customCss: { type: "string", maxLength: 8192 }, gradient: { type: "string" }, customGradient: { type: "string" } },
+    content: { kind: "blocks", allowed: ["core/comments-pagination-previous", "core/comments-pagination-numbers", "core/comments-pagination-next"] }, supports: { ...TYPOGRAPHY, anchor: true, align: ["left", "center", "right", "wide", "full"], padding: false, margin: [] }, render: "renderer",
+  },
+  ...([ ["previous", "Previous"], ["numbers", "Numbers"], ["next", "Next"] ] as const).map(([name, key]): BlockDefinition => ({
+    name: `core/comments-pagination-${name}`, get title() { return __(`CommentsBlock.${key}`); }, category: "theme", icon: `query-pagination-${name}`, parent: ["core/comments-pagination"],
+    attributes: { elements: { type: "object" }, customCss: { type: "string", maxLength: 8192 }, gradient: { type: "string" }, customGradient: { type: "string" }, ...(name === "numbers" ? {} : { label: { type: "richtext" as const, default: null } }) },
+    content: name === "numbers" ? { kind: "none" } : { kind: "inline", attribute: "label" }, supports: { ...TYPOGRAPHY, anchor: true, textColor: false, padding: name === "numbers", margin: name === "numbers" ? TYPOGRAPHY.margin! : [] }, usesContext: ["contentId", "comments/paginationArrow"], render: "renderer",
+  })),
+  {
+    name: "core/latest-comments", version: 2, get title() { return __("LatestCommentsBlock.Title"); }, get description() { return __("LatestCommentsBlock.Description"); }, category: "widgets", icon: "comment",
+    attributes: { commentsToShow: { type: "integer", default: 5, min: 1, max: 100 }, displayAvatar: { type: "boolean", default: true }, displayDate: { type: "boolean", default: true }, displayContent: { type: "enum", values: ["none", "excerpt", "full"], default: "excerpt" }, displayExcerpt: { type: "boolean", default: null }, elements: { type: "object" }, ...TEXT_APPEARANCE },
+    content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true, align: ["left", "center", "right", "wide", "full"] }, render: "renderer",
+  },
+];
+
 /** 核心区块的本地镜像（属性、supports 与服务端 CoreBlocks.cs 一致；样式变体由主题 / 插件登记，镜像里没有）。 */
 export const CORE_BLOCKS: readonly BlockDefinition[] = [
   {
@@ -207,6 +250,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     supports: { anchor: true, backgroundColor: true, textColor: true, fontSize: true, padding: true, margin: ["top", "bottom", "left", "right"] },
     render: "renderer",
   },
+  ...COMMENT_BLOCKS,
   {
     name: "core/paragraph",
     get title() {

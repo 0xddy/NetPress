@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NetPress.Blocks;
+using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
@@ -41,6 +42,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
     private readonly ILogger<CommentStore> _logger;
     private readonly ISiteOptions? _siteOptions;
     private readonly TimeProvider _time;
+    private readonly IObjectCache? _cache;
     private string? _salt;
 
     /// <summary>创建存储。</summary>
@@ -55,6 +57,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
     /// <param name="logger">日志。</param>
     /// <param name="siteOptions">站点选项（「讨论」设置：必须登录、名字邮箱、自动关闭）；没有就按缺省。</param>
     /// <param name="time">时钟（算自动关闭）。</param>
+    /// <param name="cache">内容页面与全站评论缓存的失效通知。</param>
     public CommentStore(
         NetPressDbContext db,
         IContentStore contents,
@@ -66,7 +69,8 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         IHooks hooks,
         ILogger<CommentStore> logger,
         ISiteOptions? siteOptions = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        IObjectCache? cache = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(contents);
@@ -78,6 +82,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(logger);
         _db = db;
+        _cache = cache;
         _contents = contents;
         _types = types;
         _users = users;
@@ -330,8 +335,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
             throw new ContentConflictException($"评论 {row.Id} 已被别人修改，请重新读取后再改", ex);
         }
 
-        _threadReads.Clear();
-        _locationReads.Clear();
+        InvalidateReadCaches(row.ContentId);
         var comment = Map(row);
         ContentLog.CommentSaved(_logger, comment.Id, comment.ContentId, comment.Status);
         await _hooks.DoAsync(CommentHooks.Saved.For(type.Name), new CommentSaved(comment, before, before is null), cancellationToken);
@@ -471,8 +475,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         row.StatusBefore = StatusBeforeFor(before, status);
         row.Status = status;
         await SaveModerationAsync(row, cancellationToken);
-        _threadReads.Clear();
-        _locationReads.Clear();
+        InvalidateReadCaches(row.ContentId);
         var comment = Map(row);
         var type = (await _db.Contents.AsNoTracking().Where(c => c.Id == row.ContentId).Select(static c => c.Type).FirstOrDefaultAsync(cancellationToken)) ?? "";
         await _hooks.DoAsync(CommentHooks.StatusChanged.For(type), new CommentStatusChanged(comment, before.Status, status), cancellationToken);
@@ -526,8 +529,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
             throw new ContentConflictException($"评论 {row.Id} 已被别人修改，请重新读取后再操作");
         }
 
-        _threadReads.Clear();
-        _locationReads.Clear();
+        InvalidateReadCaches(row.ContentId);
         await _hooks.DoAsync(CommentHooks.Deleted.For(type), new CommentRef(row.Id, row.ContentId), cancellationToken);
     }
 
@@ -606,4 +608,12 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         _salt ??= (await _db.Sites.AsNoTracking().OrderBy(static s => s.Id).Select(static s => s.Uid).FirstOrDefaultAsync(cancellationToken)).ToString("N");
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(_salt + "|" + ip.Trim())));
     }
+    private void InvalidateReadCaches(long contentId)
+    {
+        _threadReads.Clear();
+        _locationReads.Clear();
+        _cache?.RemoveByTag(CacheTags.Content(contentId));
+        _cache?.RemoveByTag(CacheTags.Comments);
+    }
+
 }

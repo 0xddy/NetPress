@@ -9,7 +9,7 @@ namespace NetPress.Blocks;
 /// 与编辑器侧的镜像 <c>client/editor/src/schema/definitions.ts</c> 形状一致：属性名、缺省值、内容模型、parent 都按它。
 /// 由 <see cref="BlockRegistryContributor"/> 在建 Shell 时登记；插件与主题可以在 <c>Plugin.Configure</c> 里 <c>shell.Blocks.Remove</c> 掉不想要的。
 /// </summary>
-internal static class CoreBlocks
+internal static partial class CoreBlocks
 {
     /// <summary>对齐的全集。</summary>
     private static readonly string[] AllAligns = ["left", "center", "right", "wide", "full"];
@@ -60,6 +60,8 @@ internal static class CoreBlocks
         "core/tag-cloud",
         "core/post-author-biography", "core/post-terms", "core/post-time-to-read", "core/post-comments-count", "core/post-comments-link", "core/post-comments-form",
         "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar", "core/search", "core/archives", "core/calendar", "core/breadcrumbs",
+        "core/comments", "core/comment-template", "core/comments-title", "core/comment-author-name", "core/comment-date", "core/comment-content",
+        "core/comment-edit-link", "core/comment-reply-link", "core/comments-pagination", "core/comments-pagination-previous", "core/comments-pagination-numbers", "core/comments-pagination-next", "core/latest-comments",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -1006,6 +1008,7 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Record("elements")).TextAppearance()
             .Supports(Typography with { Anchor = true, Align = WideAligns })
             .Content(BlockContent.None).RenderWith<BreadcrumbsBlock>());
+        Comments(registry);
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

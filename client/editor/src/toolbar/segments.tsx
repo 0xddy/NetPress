@@ -113,6 +113,7 @@ export function BlockSegment(props: SegmentProps) {
   switch (props.definition.name) {
     case "core/site-logo":
       return <SiteLogoSegment {...props} />;
+    case "core/comments-title":
     case "core/site-title":
     case "core/site-tagline":
       return <SiteIdentitySegment {...props} />;

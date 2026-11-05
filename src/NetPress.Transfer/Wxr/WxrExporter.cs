@@ -456,6 +456,21 @@ public sealed class WxrExporter : IWxrExporter
         var html = new StringBuilder();
         foreach (var block in body.Blocks)
         {
+            if (CommentsBlockTransfer.Matches(block.Type))
+            {
+                var container = CommentsBlockTransfer.Container(block);
+                var children = container ? await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken) : "";
+                var commentSaved = CommentsBlockTransfer.Export(block, children);
+                var name = block.Type["core/".Length..];
+                html.Append("<!-- wp:").Append(name);
+                if (SavedAttributes(block, commentSaved.Attributes) is { } commentAttributes)
+                    html.Append(' ').Append(commentAttributes.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
+                if (container)
+                    html.Append(" -->\n").Append(commentSaved.Html).Append("\n<!-- /wp:").Append(name).Append(" -->\n\n");
+                else
+                    html.Append(" /-->\n\n");
+                continue;
+            }
             if (block.Type is "core/terms-query" or "core/term-template" or "core/term-name" or "core/term-count" or "core/term-description")
             {
                 var children = await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken);

@@ -21627,3 +21627,219 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
 msgid "Discussion.CommentPagination"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Template"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.TemplateDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Heading"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.HeadingDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Author"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.AuthorDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Date"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.DateDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Content"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ContentDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Edit"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.EditDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Reply"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ReplyDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Pagination"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.PaginationDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Previous"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Numbers"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Next"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.SampleAuthor"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.SampleBody"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.SamplePost"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Anonymous"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ReplyTo"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.OneTo"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.CountTo"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.One"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Count"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ResponseTo"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ResponsesTo"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Response"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Responses"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.OlderComments"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.NewerComments"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.AuthorOnPost"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.PasswordProtected"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.Empty"
+msgstr ""
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.ShowPostTitle"
+msgstr ""
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.ShowCount"
+msgstr ""
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Link"
+msgstr ""
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.NewTab"
+msgstr ""
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.DateFormat"
+msgstr ""
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.DisplayAvatar"
+msgstr ""
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.DisplayDate"
+msgstr ""
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.DisplayContent"
+msgstr ""
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Count"
+msgstr ""
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Full"
+msgstr ""
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Convert"
+msgstr ""
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Tag"
+msgstr ""
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.AuthorLink"
+msgstr ""

@@ -23890,3 +23890,219 @@ msgstr "首页"
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
 msgid "Discussion.CommentPagination"
 msgstr "评论分页"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Title"
+msgstr "评论"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Description"
+msgstr "显示文章的评论。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Template"
+msgstr "评论模板"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.TemplateDescription"
+msgstr "包含用于显示评论的区块。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Heading"
+msgstr "评论标题"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.HeadingDescription"
+msgstr "显示评论区的标题。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Author"
+msgstr "评论作者姓名"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.AuthorDescription"
+msgstr "显示评论作者的姓名。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Date"
+msgstr "评论日期"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.DateDescription"
+msgstr "显示评论发布的日期。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Content"
+msgstr "评论内容"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ContentDescription"
+msgstr "显示评论的内容。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Edit"
+msgstr "评论编辑链接"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.EditDescription"
+msgstr "显示用于编辑评论的链接。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Reply"
+msgstr "评论回复链接"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ReplyDescription"
+msgstr "显示用于回复评论的链接。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Pagination"
+msgstr "评论分页"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.PaginationDescription"
+msgstr "显示上一页和下一页评论的导航。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Previous"
+msgstr "评论上一页"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Numbers"
+msgstr "评论页码"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Next"
+msgstr "评论下一页"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.Title"
+msgstr "最新评论"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.Description"
+msgstr "显示最近评论的列表。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.SampleAuthor"
+msgstr "一位 WordPress 评论者"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.SampleBody"
+msgstr "您好，这是一则评论。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.SamplePost"
+msgstr "文章"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Anonymous"
+msgstr "匿名"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ReplyTo"
+msgstr "回复给{0}"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.OneTo"
+msgstr "对“{1}”的一条回复"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.CountTo"
+msgstr "对“{1}”的 {0} 条回复"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.One"
+msgstr "1 条回复"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Count"
+msgstr "{0} 条回复"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ResponseTo"
+msgstr "对“{1}”的回复"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ResponsesTo"
+msgstr "对“{1}”的回复"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Response"
+msgstr "回复"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Responses"
+msgstr "回复"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.OlderComments"
+msgstr "较旧评论"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.NewerComments"
+msgstr "较新评论"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.AuthorOnPost"
+msgstr "{0} 发表在 {1}"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.PasswordProtected"
+msgstr "输入您的密码以查看评论。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.Empty"
+msgstr "没有评论可显示。"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.ShowPostTitle"
+msgstr "显示文章标题"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.ShowCount"
+msgstr "显示评论数量"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Link"
+msgstr "链接到评论"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.NewTab"
+msgstr "在新标签页打开"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.DateFormat"
+msgstr "日期格式"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.DisplayAvatar"
+msgstr "显示头像"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.DisplayDate"
+msgstr "显示日期"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.DisplayContent"
+msgstr "显示内容"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Count"
+msgstr "评论数量"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Full"
+msgstr "完整内容"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Convert"
+msgstr "转换为普通评论区块"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Tag"
+msgstr "HTML 元素"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.AuthorLink"
+msgstr "链接到作者的网址"

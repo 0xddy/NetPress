@@ -1,3 +1,5 @@
+import { CommentTemplateView } from "./comment-template";
+import { CommentsContainerView, commentsPreview } from "./comments";
 import { BreadcrumbsView } from "./breadcrumbs";
 import { IconView } from "./icon";
 import { DateWidgetsView } from "./date-widgets";
@@ -100,7 +102,33 @@ export function createNodeViews(
   for (const definition of definitions) {
     const name = nodeName(definition.name);
     if (name in views) continue;
-    if (definition.name === "core/page-list")
+    if (definition.name === "core/comments") {
+      const legacy = commentsPreview(context, codec, definition);
+      views[name] = (node, view, getPos) => node.attrs.legacy ? legacy(node, view, getPos) : new CommentsContainerView(node, definition);
+    }
+    else if (definition.name === "core/comment-template")
+      views[name] = (node, view, getPos) => new CommentTemplateView(node, view, getPos, context, codec);
+    else if (["core/comments-title", "core/comment-author-name", "core/comment-date", "core/comment-content", "core/comment-edit-link", "core/comment-reply-link", "core/latest-comments"].includes(definition.name))
+      views[name] = commentsPreview(context, codec, definition);
+    else if (definition.name === "core/comments-pagination")
+      views[name] = node => new CommentsContainerView(node, definition);
+    else if (["core/comments-pagination-previous", "core/comments-pagination-next"].includes(definition.name))
+      views[name] = node => {
+        const result = new QueryPaginationLinkView(node, { ...definition, name: definition.name.replace("comments-pagination", "query-pagination") });
+        result.dom.dataset.block = definition.name;
+        result.dom.classList.add(`wp-block-${definition.name.slice(5)}`);
+        const label = __(definition.name.endsWith("previous") ? "CommentsBlock.OlderComments" : "CommentsBlock.NewerComments");
+        result.contentDOM.dataset.placeholder = label;
+        result.contentDOM.setAttribute("aria-label", label);
+        return result;
+      };
+    else if (definition.name === "core/comments-pagination-numbers")
+      views[name] = node => {
+        const result = new QueryPaginationNumbersView(node, definition);
+        result.dom.classList.add("wp-block-comments-pagination-numbers");
+        return result;
+      };
+    else if (definition.name === "core/page-list")
       views[name] = (node, view, getPos) => new PageListView(node, view, getPos, definition, context);
     else if (definition.name === "core/categories")
       views[name] = (node, view, getPos) => new CategoriesView(node, view, getPos, definition, context);

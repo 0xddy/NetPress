@@ -17,6 +17,23 @@ public static class BlockBaseCss
 {
     /// <summary>基础样式表（一行一条规则，与 <see cref="StyleCss.Presets"/> 的风格一致）。</summary>
     public static string Css { get; } = """
+        .wp-block-comment-content,.wp-block-comment-date,.wp-block-comment-edit-link,.wp-block-comment-reply-link,.wp-block-post-comments{box-sizing:border-box}
+        .comment-awaiting-moderation{display:block;font-size:.875em;line-height:1.5}
+        .wp-block-comment-template{box-sizing:border-box;margin-bottom:0;max-width:100%;list-style:none;padding:0}
+        .wp-block-comment-template li{clear:both}.wp-block-comment-template ol{margin-bottom:0;max-width:100%;list-style:none;padding-left:2rem}
+        .wp-block-comment-template.alignleft{float:left}.wp-block-comment-template.alignright{float:right}.wp-block-comment-template.aligncenter{margin-left:auto;margin-right:auto;width:fit-content}
+        .wp-block-comments-pagination>.wp-block-comments-pagination-next,.wp-block-comments-pagination>.wp-block-comments-pagination-previous,.wp-block-comments-pagination>.wp-block-comments-pagination-numbers{font-size:inherit}
+        .wp-block-comments-pagination .wp-block-comments-pagination-previous-arrow{margin-right:1ch;display:inline-block}.wp-block-comments-pagination .wp-block-comments-pagination-next-arrow{margin-left:1ch;display:inline-block}
+        .wp-block-comments-pagination.aligncenter{justify-content:center}
+        :where(.wp-block-latest-comments){padding-left:0}ol.wp-block-latest-comments{margin-left:0;box-sizing:border-box}
+        :where(.wp-block-latest-comments:not([style*=line-height] .wp-block-latest-comments__comment)){line-height:1.1}
+        :where(.wp-block-latest-comments:not([style*=line-height] .wp-block-latest-comments__comment-excerpt p)){line-height:1.8}
+        .has-dates :where(.wp-block-latest-comments:not([style*=line-height])),.has-excerpts :where(.wp-block-latest-comments:not([style*=line-height])){line-height:1.5}
+        .wp-block-latest-comments__comment{list-style:none;margin-bottom:1em}.has-avatars .wp-block-latest-comments__comment{min-height:2.25em;list-style:none}
+        .has-avatars .wp-block-latest-comments__comment .wp-block-latest-comments__comment-meta,.has-avatars .wp-block-latest-comments__comment .wp-block-latest-comments__comment-excerpt{margin-left:3.25em}
+        .wp-block-latest-comments__comment-excerpt p{font-size:.875em;margin:.36em 0 1.4em}.wp-block-latest-comments__comment-date{display:block;font-size:.75em}
+        .wp-block-latest-comments .avatar,.wp-block-latest-comments__comment-avatar{border-radius:1.5em;display:block;float:left;height:2.5em;margin-right:.75em;width:2.5em}
+        .wp-block-latest-comments[style*=font-size] a,.wp-block-latest-comments[class*=-font-size] a{font-size:inherit}
         .np-block-math{overflow-x:auto;overflow-y:hidden}
         .np-block-icon{line-height:0}
         .np-block-icon.aligncenter{display:flex;justify-content:center}

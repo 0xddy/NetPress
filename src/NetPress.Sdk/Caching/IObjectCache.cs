@@ -6,6 +6,9 @@ public static class CacheTags
     /// <summary>全部内容查询。</summary>
     public const string Contents = "contents";
 
+    /// <summary>跨内容的评论列表；任意评论写入或审核后失效。</summary>
+    public const string Comments = "comments";
+
     /// <summary>整个 Shell（切换时清）。</summary>
     public const string Shell = "shell";
 

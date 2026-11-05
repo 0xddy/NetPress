@@ -1,0 +1,14 @@
+.np-comment-template {
+  list-style: none;
+  padding-inline-start: 0;
+}
+.np-comment-template ol.children {
+  list-style: none;
+  padding-inline-start: 2rem;
+}
+.npe-comment-template__body {
+  cursor: pointer;
+}
+.npe-comment-template__body:focus-visible {
+  outline: 2px solid var(--np-primary);
+}

@@ -101,6 +101,14 @@ function blockToNode(codec: Codec, block: Block): Node | null {
   if (!definition || !type) return unknownBlock(codec, block);
 
   block = upgradeList(block);
+  // 旧版最新评论必须在 schema 补 displayContent 缺省值之前迁移。
+  if (block.type === "core/latest-comments" && typeof block.attrs?.displayExcerpt === "boolean") {
+    const { displayExcerpt, ...values } = block.attrs;
+    block = {
+      ...block,
+      attrs: { ...values, displayContent: values.displayContent ?? (displayExcerpt ? "excerpt" : "none") },
+    };
+  }
   const attrs: Record<string, unknown> = {
     id: isId(block.id) ? block.id : null,
     v: typeof block.v === "number" ? block.v : null,

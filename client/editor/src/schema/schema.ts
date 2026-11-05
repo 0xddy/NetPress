@@ -851,7 +851,7 @@ function contentExpression(
     case "blocks": {
       if (definition.name === "core/cover") return "block*";
       const allowed = allowedChildren(content);
-      const many = ["core/group", "core/navigation"].includes(definition.name) ? "*" : "+";
+      const many = ["core/group", "core/navigation", "core/comments", "core/comment-template", "core/comments-pagination"].includes(definition.name) ? "*" : "+";
       return allowed
         ? `(${allowed.map(nodeName).join(" | ")})${many}`
         : children.length > 0

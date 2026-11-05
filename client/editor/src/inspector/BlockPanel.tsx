@@ -1,3 +1,5 @@
+import { CommentsPanel } from "./CommentsPanel";
+import { LatestCommentsPanel } from "./LatestCommentsPanel";
 import { BreadcrumbsPanel } from "./BreadcrumbsPanel";
 import { IconPanel } from "./IconPanel";
 import { ArchivesPanel } from "./ArchivesPanel";
@@ -297,6 +299,7 @@ export function BlockPanel({
     ...(["core/categories", "core/archives", "core/calendar", "core/breadcrumbs"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(["core/search", "core/post-terms", "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(["core/post-time-to-read", "core/post-author-biography", "core/post-comments-count", "core/post-comments-link", "core/post-comments-form"].includes(definition.name) ? Object.keys(definition.attributes) : []),
+    ...((definition.name === "core/comments" || definition.name.startsWith("core/comment") || definition.name === "core/latest-comments") ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/latest-posts" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/tag-cloud" ? Object.keys(definition.attributes) : []),
     ...(["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) ? Object.keys(definition.attributes) : []),
@@ -647,6 +650,8 @@ export function BlockPanel({
           <TermsQueryPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
+        {(definition.name === "core/comments" || definition.name.startsWith("core/comment")) && autoInspector && <CommentsPanel store={store} node={node} definition={definition} prefix={prefix} site={site} />}
+        {definition.name === "core/latest-comments" && autoInspector && <LatestCommentsPanel store={store} node={node} definition={definition} prefix={prefix} />}
         {definition.name === "core/latest-posts" && autoInspector && (
           <LatestPostsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />

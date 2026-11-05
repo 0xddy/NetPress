@@ -862,6 +862,24 @@ export function createBlockNode(
   if (definition.name === "core/video") preset = { playsInline: false, ...preset };
   if (definition.name === "core/group")
     preset = { id: newId(), layout: { type: "constrained" }, ...preset };
+  // 仅插入新区块时建立 WP 原生模板；读取已有空容器不走此分支。
+  if (["core/comments", "core/comment-template", "core/comments-pagination"].includes(definition.name)) {
+    const make = (name: string, values?: Record<string, unknown>, children?: readonly Node[]): Node => {
+      const child = codec.schema.nodes[nodeName(`core/${name}`)]!;
+      return child.createAndFill({ id: newId(), ...values }, children) !;
+    };
+    const pagination = () => make("comments-pagination", undefined, [make("comments-pagination-previous"), make("comments-pagination-numbers"), make("comments-pagination-next")]);
+    const simple = () => ["avatar", "comment-author-name", "comment-date", "comment-content", "comment-reply-link", "comment-edit-link"].map(name => make(name));
+    if (definition.name === "core/comment-template") return type.createAndFill(preset, simple());
+    if (definition.name === "core/comments-pagination") return type.createAndFill(preset, pagination().content);
+    if (preset?.legacy === true) return type.createAndFill(preset);
+    return type.createAndFill(preset, [make("comments-title"), make("comment-template", undefined, [
+      make("columns", undefined, [
+        make("column", { width: "40px" }, [make("avatar", { size: 40, border: { radius: "20px" } })]),
+        make("column", undefined, [make("comment-author-name", { fontSize: "small" }), make("group", { layout: { type: "flex" }, margin: { top: "0px", bottom: "0px" } }, [make("comment-date", { fontSize: "small" }), make("comment-edit-link", { fontSize: "small" })]), make("comment-content"), make("comment-reply-link", { fontSize: "small" })]),
+      ]),
+    ]), pagination(), make("post-comments-form")]);
+  }
   const model = canvasModel(definition);
   if (model.kind === "caption") {
     const caption = attrs?.[model.attribute];

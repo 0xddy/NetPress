@@ -3154,3 +3154,4 @@ static NetPress.Comments.CommentLocation.operator ==(NetPress.Comments.CommentLo
 static NetPress.Comments.CommentLocationQuery.operator !=(NetPress.Comments.CommentLocationQuery? left, NetPress.Comments.CommentLocationQuery? right) -> bool
 static NetPress.Comments.CommentLocationQuery.operator ==(NetPress.Comments.CommentLocationQuery? left, NetPress.Comments.CommentLocationQuery? right) -> bool
 static NetPress.Comments.CommentRules.ThreadDepth(NetPress.Settings.DiscussionSettings! settings) -> int
+const NetPress.Caching.CacheTags.Comments = "comments" -> string!

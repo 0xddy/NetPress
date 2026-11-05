@@ -20,8 +20,8 @@ export interface QueryContext {
   readonly parent: QueryContext | null;
 }
 
-const isQuery = (node: Node) => [nodeName("core/query"), nodeName("core/terms-query")].includes(node.type.name);
-const templateType = (context: QueryContext) => context.node.type.name === nodeName("core/terms-query") ? "core/term-template" : "core/post-template";
+const isQuery = (node: Node) => [nodeName("core/query"), nodeName("core/terms-query"), nodeName("core/comments")].includes(node.type.name);
+const templateType = (context: QueryContext) => context.node.type.name === nodeName("core/comments") ? "core/comment-template" : context.node.type.name === nodeName("core/terms-query") ? "core/term-template" : "core/post-template";
 
 /** 最近一层循环；嵌套查询分别选择正在编辑的结果。 */
 export function queryContext(state: EditorState, pos: number | undefined): QueryContext | null {
@@ -59,7 +59,10 @@ export function queryPreviewBlock(codec: Codec, context: QueryContext, block: Bl
 export function queryItems(html: string, kind = "core/post-template"): HTMLElement[] {
   const template = document.createElement("template");
   template.innerHTML = html;
-  const list = template.content.querySelector(kind === "core/term-template" ? ".np-term-template" : ".np-post-template");
+  const list = template.content.querySelector(kind === "core/comment-template" ? ".np-comment-template" : kind === "core/term-template" ? ".np-term-template" : ".np-post-template");
+  if (list && kind === "core/comment-template") {
+    return Array.from(list.querySelectorAll<HTMLElement>("li[data-np-comment-id]")).filter(item => item.closest(".np-comment-template") === list);
+  }
   return list
     ? Array.from(list.children).filter((item): item is HTMLElement => item instanceof HTMLElement)
     : [];

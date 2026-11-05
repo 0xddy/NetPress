@@ -12,6 +12,7 @@ import re
 import sys
 
 KEEP = {
+    "post-comments", "comment-author-name", "comment-content", "comment-edit-link", "comment-reply-link",
     "square", "fullscreen", "site-logo", "crop", "pages", "time", "word-count", "post-comments-count", "post-comments-form", "next", "previous", "title", "login", "comment-author-avatar",
     # 头部与外壳
     "plus", "close", "close-small", "undo", "redo", "list-view", "chevron-left", "chevron-right", "chevron-up", "chevron-down",

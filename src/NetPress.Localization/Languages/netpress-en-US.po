@@ -23890,3 +23890,219 @@ msgstr "first page"
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
 msgid "Discussion.CommentPagination"
 msgstr "Comment Pagination"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Title"
+msgstr "Comments"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Description"
+msgstr "An advanced block that allows displaying post comments using different visual configurations."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Template"
+msgstr "Comment Template"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.TemplateDescription"
+msgstr "Contains the block elements used to display a comment, like the title, date, author, avatar and more."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Heading"
+msgstr "Comments Title"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.HeadingDescription"
+msgstr "Displays a title with the number of comments."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Author"
+msgstr "Comment Author Name"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.AuthorDescription"
+msgstr "Displays the name of the author of the comment."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Date"
+msgstr "Comment Date"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.DateDescription"
+msgstr "Displays the date on which the comment was posted."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Content"
+msgstr "Comment Content"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ContentDescription"
+msgstr "Displays the contents of a comment."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Edit"
+msgstr "Comment Edit Link"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.EditDescription"
+msgstr "Displays a link to edit the comment in the WordPress Dashboard. This link is only visible to users with the edit comment capability."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Reply"
+msgstr "Comment Reply Link"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ReplyDescription"
+msgstr "Displays a link to reply to a comment."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Pagination"
+msgstr "Comments Pagination"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.PaginationDescription"
+msgstr "Displays a paginated navigation to next/previous set of comments, when applicable."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Previous"
+msgstr "Comments Previous Page"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Numbers"
+msgstr "Comments Page Numbers"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Next"
+msgstr "Comments Next Page"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.Title"
+msgstr "Latest Comments"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.Description"
+msgstr "Display a list of your most recent comments."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.SampleAuthor"
+msgstr "A WordPress Commenter"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.SampleBody"
+msgstr "Hi, this is a comment."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.SamplePost"
+msgstr "Post"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Anonymous"
+msgstr "Anonymous"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ReplyTo"
+msgstr "Reply to {0}"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.OneTo"
+msgstr "One response to “{1}”"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.CountTo"
+msgstr "{0} responses to “{1}”"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.One"
+msgstr "One response"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Count"
+msgstr "{0} responses"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ResponseTo"
+msgstr "Response to “{1}”"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.ResponsesTo"
+msgstr "Responses to “{1}”"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Response"
+msgstr "Response"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.Responses"
+msgstr "Responses"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.OlderComments"
+msgstr "Older Comments"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "CommentsBlock.NewerComments"
+msgstr "Newer Comments"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.AuthorOnPost"
+msgstr "{0} on {1}"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.PasswordProtected"
+msgstr "Enter your password to view comments."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
+msgid "LatestCommentsBlock.Empty"
+msgstr "No comments to show."
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.ShowPostTitle"
+msgstr "Show post title"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.ShowCount"
+msgstr "Show comments count"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Link"
+msgstr "Link to comment"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.NewTab"
+msgstr "Open in new tab"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.DateFormat"
+msgstr "Date format"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.DisplayAvatar"
+msgstr "Display avatar"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.DisplayDate"
+msgstr "Display date"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.DisplayContent"
+msgstr "Display content"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Count"
+msgstr "Number of comments"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Full"
+msgstr "Full content"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Convert"
+msgstr "Convert to regular comments"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.Tag"
+msgstr "HTML element"
+
+#: client/editor/src/inspector/CommentsPanel.tsx
+msgid "CommentsUI.AuthorLink"
+msgstr "Link to authors URL"
