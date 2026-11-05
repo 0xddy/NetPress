@@ -336,9 +336,12 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return [Make("core/spacer", SpacerTransfer.Import(attrs, body.QuerySelector("div")))];
 
             case "core/more":
+                var marker = MoreCommentPattern().Match(inner);
+                return [Make("core/more", Attrs(("customText", QuoteTransfer.Text(attrs, "customText") ?? (marker.Success ? marker.Groups[1].Value.Trim() : "")),
+                    ("noTeaser", attrs?["noTeaser"]?.GetValue<bool>() ?? inner.Contains("<!--noteaser-->", StringComparison.Ordinal))))];
             case "core/nextpage":
             case "core/page-break":
-                return [];
+                return [Make("core/nextpage", null)];
 
             case "core/buttons":
                 return frame.Children.Count == 0 ? [] : [Make("core/buttons", Attrs(
@@ -417,6 +420,9 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
     // ---------- 经典内容 ----------
 
+    [GeneratedRegex(@"<!--more(.*?)-->", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+    private static partial Regex MoreCommentPattern();
+
     private List<Block> ConvertClassic(string html, HtmlConvertOptions options)
     {
         var blocks = new List<Block>();
@@ -426,6 +432,16 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         {
             if (node.NodeType == NodeType.Comment)
             {
+                var text = ((IComment)node).Data.Trim();
+                if (text == "nextpage" || text == "more" || text.StartsWith("more ", StringComparison.Ordinal))
+                {
+                    Flush(inline, blocks, options);
+                    blocks.Add(text == "nextpage" ? Make("core/nextpage", null) : Make("core/more", Attrs(("customText", text.Length > 4 ? text[4..].Trim() : ""), ("noTeaser", false))));
+                }
+                else if (text == "noteaser" && blocks.LastOrDefault() is { Type: "core/more" } more)
+                {
+                    more.Attrs = JsonSerializer.SerializeToElement(Attrs(("customText", more.GetString("customText") ?? ""), ("noTeaser", true)));
+                }
                 continue;
             }
 

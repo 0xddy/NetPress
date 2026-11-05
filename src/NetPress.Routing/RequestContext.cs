@@ -104,11 +104,16 @@ public sealed class RequestContext : IRequestContext
         Is404 = route.Kind switch
         {
             RouteKind.NotFound => true,
-            RouteKind.Singular => Content is null,
+            RouteKind.Singular => Content is null || route.Page > NetPress.Blocks.BlockContentPagination.CountPages(Content.Body),
             RouteKind.TermArchive => Term is null || (route.Page > 1 && contents.Items.Count == 0),
             RouteKind.AuthorArchive => Author is null || (route.Page > 1 && contents.Items.Count == 0),
             RouteKind.DateArchive => contents.Items.Count == 0,   // 同 WordPress：没有一篇的日期归档是 404
             _ => route.Page > 1 && contents.Items.Count == 0,
         };
+        if (route.Kind == RouteKind.Singular && Is404)
+        {
+            Content = null;
+            Contents = ContentPage.Empty;
+        }
     }
 }

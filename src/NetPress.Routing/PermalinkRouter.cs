@@ -98,12 +98,13 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
             segments = segments[..^2];
         }
 
+        var contentPage = int.TryParse(query?["page"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var bodyPage) && bodyPage > 0 ? bodyPage : page;
         if (segments.Length == 0)
         {
             // 「朴素」结构：/?p=123
             if (tables.Plain && long.TryParse(query?["p"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0)
             {
-                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [PermalinkSettings.PostType], ContentId = id, Page = page };
+                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [PermalinkSettings.PostType], ContentId = id, Page = contentPage };
             }
 
             if (query?["post_format"].ToString() is { Length: > 0 } format
@@ -149,14 +150,14 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
         // 附件页（WordPress 的 is_attachment）：媒体不是公开类型，没有自己的固定链接模式，这里给它一条固定的
         if (segments.Length == 2 && segments[0] == AttachmentSegment && segments[1].Length > 0 && _types.ContainsKey(MediaContentType.Name))
         {
-            return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [MediaContentType.Name], Slug = segments[1], Page = page };
+            return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [MediaContentType.Name], Slug = segments[1], Page = contentPage };
         }
 
         foreach (var pattern in tables.Patterns)
         {
             if (pattern.TryMatch(segments, out var slug, out var contentId))
             {
-                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = pattern.Types, Slug = slug, ContentId = contentId, Page = page };
+                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = pattern.Types, Slug = slug, ContentId = contentId, Page = contentPage };
             }
         }
 

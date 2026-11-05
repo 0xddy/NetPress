@@ -224,7 +224,7 @@ public sealed class ContentView
         }
 
         // 正文是 core/post-content 的内容：钩在正文上的区块插到开头或末尾
-        var options = BlockContexts.For(_content.Ref, page) with { HookAnchor = BlockHookAnchors.PostContent };
+        var options = BlockContexts.For(_content.Ref, page, model: _content) with { HookAnchor = BlockHookAnchors.PostContent };
         var html = await _blocks.RenderAsync(_content.Body, options, page?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
         return _body ??= _hooks.Apply(ContentHooks.Body.For(_content.Type), html, _content.Ref);
     }

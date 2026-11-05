@@ -454,6 +454,21 @@ public sealed class WxrExporter : IWxrExporter
         var html = new StringBuilder();
         foreach (var block in body.Blocks)
         {
+            if (block.Type is "core/more" or "core/nextpage")
+            {
+                var name = block.Type["core/".Length..];
+                html.Append("<!-- wp:").Append(name);
+                if (SavedAttributes(block, block.Type == "core/more" ? HtmlBlockConverter.Attrs(("customText", block.GetString("customText") ?? ""), ("noTeaser", block.GetBoolean("noTeaser") == true))?.ToJsonString() : null) is { } boundaryAttrs)
+                    html.Append(' ').Append(boundaryAttrs.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
+                html.Append(" -->\n<!--").Append(block.Type == "core/more" ? "more" : "nextpage");
+                if (block.Type == "core/more" && block.GetString("customText") is { Length: > 0 } label)
+                    html.Append(' ').Append(label.Replace("--", "- -", StringComparison.Ordinal));
+                html.Append("-->");
+                if (block.Type == "core/more" && block.GetBoolean("noTeaser") == true)
+                    html.Append("\n<!--noteaser-->");
+                html.Append("\n<!-- /wp:").Append(name).Append(" -->\n\n");
+                continue;
+            }
             if (block.Type == "core/navigation-overlay-close")
             {
                 html.Append("<!-- wp:navigation-overlay-close");

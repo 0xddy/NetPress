@@ -22067,3 +22067,51 @@ msgstr "将媒体和文字并排设置来丰富布局。"
 #: client/editor/src/canvas/views/media-text.ts
 msgid "MediaText.MediaArea"
 msgstr "媒体区"
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.More"
+msgstr "更多"
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.MoreDescription"
+msgstr "此区块前的内容将显示在您归档页的摘要中。"
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.ReadMore"
+msgstr "阅读更多"
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.PageBreak"
+msgstr "分页符"
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.PageBreakDescription"
+msgstr "将您的内容分成多个页面。"
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.HideExcerpt"
+msgstr "隐藏摘要"
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.Pages"
+msgstr "页面"
+
+#: client/editor/src/canvas/views/content-boundary.ts client/editor/src/inspector/ContentBoundaryPanel.tsx
+msgid "ContentBoundary.ReadMoreText"
+msgstr "「阅读更多」文字"
+
+#: client/editor/src/canvas/views/content-boundary.ts client/editor/src/inspector/ContentBoundaryPanel.tsx
+msgid "ContentBoundary.HideExcerptFull"
+msgstr "在完整内容页上隐藏摘要"
+
+#: client/editor/src/canvas/views/content-boundary.ts client/editor/src/inspector/ContentBoundaryPanel.tsx
+msgid "ContentBoundary.ExcerptHidden"
+msgstr "此摘要已隐藏。"
+
+#: client/editor/src/canvas/views/content-boundary.ts client/editor/src/inspector/ContentBoundaryPanel.tsx
+msgid "ContentBoundary.ExcerptVisible"
+msgstr "此摘要可见。"
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs
+msgid "ContentBoundary.PageLinks"
+msgstr "页面："

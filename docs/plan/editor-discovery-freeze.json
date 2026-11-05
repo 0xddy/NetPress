@@ -568,9 +568,11 @@
       "E-033",
       "E-034",
       "E-035",
+      "E-043",
       "E-044"
     ],
     "inProgress": [
+      "E-019",
       "E-045"
     ],
     "fullProductAcceptance": false,
@@ -582,22 +584,21 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 45,
+    "currentCoreBlocks": 47,
     "latestDevelopmentScope": {
-      "component": "core/media-text",
-      "frontendFiles": 11,
-      "frontendTestsPassed": 224,
-      "contentScenariosPassed": 2,
+      "component": "core/more and core/nextpage",
+      "frontendFiles": 4,
+      "frontendTestsPassed": 61,
+      "contentScenariosPassed": 4,
       "typecheck": true,
       "changedTsEslint": true,
       "newCssStylelint": true,
       "i18nKeysAdded": 12,
       "releaseBuildsZeroWarnings": [
-        "NetPress.Blocks",
-        "NetPress.Transfer",
-        "NetPress.Theming"
+        "NetPress.Content.Tests and dependencies"
       ],
-      "targetedWhitespaceVerified": true
+      "targetedWhitespaceVerified": true,
+      "browserAcceptance": false
     },
     "partialComponents": {
       "E-045.mediaText": {
@@ -613,7 +614,35 @@
           "newCssStylelint": true,
           "browserAcceptance": false
         }
+      },
+      "E-019.more": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "remaining": [
+          "unified host acceptance"
+        ]
+      },
+      "E-019.nextpage": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "remaining": [
+          "unified host acceptance"
+        ]
       }
+    },
+    "mediaTextDevelopmentScope": {
+      "component": "core/media-text",
+      "frontendFiles": 11,
+      "frontendTestsPassed": 224,
+      "contentScenariosPassed": 2,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "newCssStylelint": true,
+      "i18nKeysAdded": 12,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Transfer",
+        "NetPress.Theming"
+      ],
+      "targetedWhitespaceVerified": true
     }
   }
 }

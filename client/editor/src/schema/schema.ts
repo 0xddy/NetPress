@@ -502,6 +502,10 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
           .join(" ");
         return [decorative ? "div" : "hr", { class: classes || null }];
       };
+    case "core/more":
+      return (node) => ["div", { "data-block": "core/more", "data-custom-text": node.attrs.customText || "", "data-no-teaser": node.attrs.noTeaser ? "true" : "false" }, text(node.attrs.customText)];
+    case "core/nextpage":
+      return () => ["div", { "data-block": "core/nextpage" }];
     case "core/freeform":
       return (node) => ["div", { class: "npe-classic" }, text(node.attrs.html)];
     case "core/html":
@@ -589,6 +593,10 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
 /** 粘贴 / 解析 HTML 时认哪些标签（核心文本区块、图片、表格）。 */
 function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
   switch (definition.name) {
+    case "core/more":
+      return [{ tag: 'div[data-block="core/more"]', priority: 70, getAttrs: (element) => ({ customText: element.getAttribute("data-custom-text") || "", noTeaser: element.getAttribute("data-no-teaser") === "true" }) }];
+    case "core/nextpage":
+      return [{ tag: 'div[data-block="core/nextpage"]', priority: 70 }];
     case "core/media-text":
       return [{
         tag: "div:is(.wp-block-media-text,.np-media-text,.npe-media-text)",
@@ -922,8 +930,9 @@ const MARKS: Record<string, MarkSpec> = {
 
 /** 由区块定义生成 schema。 */
 export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlocks?: readonly string[]): Schema {
+  const documentContent = definitions.some((definition) => definition.name === "core/nextpage") ? "(block | content_body)+" : "block+";
   const nodes: Record<string, NodeSpec> = {
-    doc: { content: topLevelBlocks ? `(${topLevelBlocks.map(nodeName).join(" | ")})*` : "block+", attrs: { [IGNORED_HOOKS_ATTR]: { default: null } } },
+    doc: { content: topLevelBlocks ? `(${topLevelBlocks.map(nodeName).join(" | ")})*` : documentContent, attrs: { [IGNORED_HOOKS_ATTR]: { default: null } } },
     text: { group: "inline" },
     [INLINE_MATH]: inlineMathSpec,
     [FOOTNOTE]: footnoteSpec,
@@ -961,6 +970,8 @@ export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlo
     // 只能出现在特定父区块里的，不进 block 组（内容表达式按名字指定）
     // GET /blocks 给的是空数组、本地镜像是 undefined：都算「没有父级限制」
     if (!definition.parent || definition.parent.length === 0) spec.group = "block";
+    // core/post-content 在编辑器中是文档根；分页符不进入任意容器的 block 组。
+    if (definition.name === "core/nextpage") spec.group = "content_body";
     const rules = parseDOM(definition);
     if (rules) spec.parseDOM = rules;
     const content = contentExpression(definition, definitions);

@@ -11,6 +11,7 @@ import type { Codec } from "../../serialize/json";
 import { classicView } from "./classic-block";
 import { CoverView } from "./cover";
 import { MediaTextView } from "./media-text";
+import { ContentBoundaryView } from "./content-boundary";
 import { embedView } from "./embed";
 import { galleryAwareImageView, galleryView } from "./gallery";
 import { patternRefView } from "./pattern";
@@ -56,6 +57,8 @@ export function createNodeViews(
   if (cover)
     views[nodeName("core/cover")] = (node, view) => new CoverView(node, view, context, cover);
   const mediaText = definitions.find((definition) => definition.name === "core/media-text");
+  for (const definition of definitions.filter((definition) => ["core/more", "core/nextpage"].includes(definition.name)))
+    views[nodeName(definition.name)] = (node, view, getPos) => new ContentBoundaryView(node, view, getPos, definition);
   if (mediaText)
     views[nodeName("core/media-text")] = (node, view, getPos) => new MediaTextView(node, view, getPos, context, mediaText);
   const spacer = definitions.find((definition) => definition.name === "core/spacer");

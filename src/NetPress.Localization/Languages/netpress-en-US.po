@@ -22067,3 +22067,51 @@ msgstr "Set media and words side-by-side for a richer layout."
 #: client/editor/src/canvas/views/media-text.ts
 msgid "MediaText.MediaArea"
 msgstr "Media area"
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.More"
+msgstr "More"
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.MoreDescription"
+msgstr "Content before this block will be shown in the excerpt on your archives page."
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.ReadMore"
+msgstr "Read more"
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.PageBreak"
+msgstr "Page Break"
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.PageBreakDescription"
+msgstr "Separate your content into a multi-page experience."
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.HideExcerpt"
+msgstr "Hide excerpt"
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.Pages"
+msgstr "Pages"
+
+#: client/editor/src/canvas/views/content-boundary.ts client/editor/src/inspector/ContentBoundaryPanel.tsx
+msgid "ContentBoundary.ReadMoreText"
+msgstr "\"Read more\" text"
+
+#: client/editor/src/canvas/views/content-boundary.ts client/editor/src/inspector/ContentBoundaryPanel.tsx
+msgid "ContentBoundary.HideExcerptFull"
+msgstr "Hide the excerpt on the full content page"
+
+#: client/editor/src/canvas/views/content-boundary.ts client/editor/src/inspector/ContentBoundaryPanel.tsx
+msgid "ContentBoundary.ExcerptHidden"
+msgstr "The excerpt is hidden."
+
+#: client/editor/src/canvas/views/content-boundary.ts client/editor/src/inspector/ContentBoundaryPanel.tsx
+msgid "ContentBoundary.ExcerptVisible"
+msgstr "The excerpt is visible."
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs
+msgid "ContentBoundary.PageLinks"
+msgstr "Pages:"

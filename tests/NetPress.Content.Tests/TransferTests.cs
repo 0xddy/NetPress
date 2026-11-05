@@ -51,6 +51,101 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task 更多和分页经公开WXR保留边界并驱动归档及完整正文()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var author = users.Admin.GetUserId()!.Value;
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var contents = services.GetRequiredService<IContentStore>();
+        var converter = new HtmlBlockConverter();
+        const string native = """
+            <!-- wp:paragraph --><p>首屏<strong>摘要</strong></p><!-- /wp:paragraph -->
+            <!-- wp:more {"customText":"继续阅读 & 后文","noTeaser":true} --><!--more 继续阅读 & 后文--><!--noteaser--><!-- /wp:more -->
+            <!-- wp:paragraph --><p>第一页正文</p><!-- /wp:paragraph -->
+            <!-- wp:nextpage --><!--nextpage--><!-- /wp:nextpage -->
+            <!-- wp:paragraph --><p>第二页独有正文</p><!-- /wp:paragraph -->
+            """;
+        var tree = converter.Convert(native);
+        Assert.Equal(["core/paragraph", "core/more", "core/paragraph", "core/nextpage", "core/paragraph"], tree.Blocks.Select(static block => block.Type));
+        Assert.Equal(2, BlockContentPagination.CountPages(tree));
+        Assert.Equal("继续阅读 & 后文", tree.Blocks[1].GetString("customText"));
+        Assert.True(tree.Blocks[1].GetBoolean("noTeaser"));
+        var saved = (await contents.SaveAsync(new ContentDraft("post") { Title = "正文分页", Slug = "content-boundaries", Status = ContentStatus.Published, AuthorId = author, Body = tree }, Ct)).Content!;
+        var before = saved.Body.ToJson();
+        var first = await site.SendAsync("/content-boundaries", Ct);
+        Assert.Equal(200, first.StatusCode);
+        Assert.Contains("第一页正文", first.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("首屏<strong>摘要</strong>", first.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("第二页独有正文", first.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"more-" + saved.Id.ToString(CultureInfo.InvariantCulture) + "\"", first.Body, StringComparison.Ordinal);
+        Assert.Contains("?page=2", first.Body, StringComparison.Ordinal);
+        var second = await site.SendAsync("/content-boundaries?page=2", Ct);
+        Assert.Equal(200, second.StatusCode);
+        Assert.Contains("第二页独有正文", second.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("第一页正文", second.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("首屏<strong>摘要</strong>", second.Body, StringComparison.Ordinal);
+        Assert.Contains("aria-current=\"page\"", second.Body, StringComparison.Ordinal);
+        Assert.Equal(200, (await site.SendAsync("/content-boundaries/page/2", Ct)).StatusCode);
+        Assert.Equal(404, (await site.SendAsync("/content-boundaries?page=3", Ct)).StatusCode);
+        Assert.Equal(before, (await contents.GetAsync(saved.Id, Ct))!.Body.ToJson());
+
+        // 同一文章在归档只显示摘要和自定义链接；显式摘要区块不受正文截断机制影响。
+        var request = new RequestContext();
+        request.SetMain(new RouteValues { Kind = RouteKind.FrontPage, Path = "/", Types = ["post"] }, new ContentPage([saved], 1, 10, 1));
+        await using var archiveServices = new ServiceCollection().AddSingleton<IRequestContext>(request)
+            .AddSingleton(services.GetRequiredService<IPermalinkRouter>()).BuildServiceProvider();
+        var renderer = new CoreBlockRenderer(services.GetRequiredService<IBlockRegistry>(), archiveServices);
+        var options = new BlockRenderOptions { HookAnchor = BlockHookAnchors.PostContent, Context = PostData.ContextFor(saved) };
+        var archive = (await renderer.RenderAsync(saved.Body, options, Ct)).Value;
+        Assert.Contains("首屏<strong>摘要</strong>", archive, StringComparison.Ordinal);
+        Assert.Contains("继续阅读 &amp; 后文", archive, StringComparison.Ordinal);
+        Assert.Contains("#more-" + saved.Id.ToString(CultureInfo.InvariantCulture), archive, StringComparison.Ordinal);
+        Assert.DoesNotContain("第一页正文", archive, StringComparison.Ordinal);
+        Assert.DoesNotContain("第二页独有正文", archive, StringComparison.Ordinal);
+        var preview = (await renderer.RenderAsync(saved.Body, options with { Preview = true }, Ct)).Value;
+        Assert.Contains("第一页正文", preview, StringComparison.Ordinal);
+        Assert.Contains("第二页独有正文", preview, StringComparison.Ordinal);
+        request.SetMain(new RouteValues { Kind = RouteKind.Singular, Path = "/content-boundaries", Types = ["post"], Page = 3 }, new ContentPage([saved], 1, 1, 1));
+        Assert.True(request.Is404);
+        Assert.False(request.IsSingular);
+        Assert.Null(request.Content);
+        Assert.Empty(request.Contents.Items);
+
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single();
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.Contains("<!--more 继续阅读 & 后文-->", markup, StringComparison.Ordinal);
+        Assert.Contains("<!--noteaser-->", markup, StringComparison.Ordinal);
+        Assert.Contains("<!--nextpage-->", markup, StringComparison.Ordinal);
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        item.Element(wp + "post_id")!.Value = "0";
+        item.Element(wp + "post_name")!.Value = "content-boundaries-public";
+        using var incoming = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(incoming, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+        Assert.Equal(1, report.Contents);
+        Assert.Empty(report.Problems);
+        var restored = (await contents.FindAsync("post", "content-boundaries-public", Ct))!;
+        Assert.Equal(saved.Body.Blocks.Select(static block => block.Type), restored.Body.Blocks.Select(static block => block.Type));
+        Assert.Equal("继续阅读 & 后文", restored.Body.Blocks[1].GetString("customText"));
+        Assert.True(restored.Body.Blocks[1].GetBoolean("noTeaser"));
+        Assert.Equal(2, BlockContentPagination.CountPages(restored.Body));
+        var classic = converter.Convert("<p>经典摘要</p><!--more 经典更多--><!--noteaser--><p>后文</p><!--nextpage--><p>下一页</p>");
+        Assert.Equal(tree.Blocks.Select(static block => block.Type), classic.Blocks.Select(static block => block.Type));
+        Assert.True(classic.Blocks[1].GetBoolean("noTeaser"));
+        var emptyPage = converter.Convert("<!--nextpage--><p>开头</p><!--nextpage--><!--nextpage--><p>结尾</p>");
+        Assert.Equal(3, BlockContentPagination.CountPages(emptyPage));
+        Assert.Empty(BlockContentPagination.GetPage(emptyPage, 2).Blocks);
+        Assert.Equal("结尾", BlockContentPagination.GetPage(emptyPage, 99).Blocks.Single().GetString("text"));
+    }
+
+    [Fact]
     public async Task 媒体与文字经公开WXR保留图片视频左右正文及动态特色图()
     {
         await using var factory = new SiteFactory();
@@ -1691,7 +1786,9 @@ public sealed class TransferTests
             """;
         var converter = new HtmlBlockConverter();
         var tree = converter.Convert(native);
-        Assert.Equal(6, tree.Blocks.Count);
+        Assert.Equal(8, tree.Blocks.Count);
+        Assert.Equal("core/more", tree.Blocks[6].Type);
+        Assert.Equal("core/nextpage", tree.Blocks[7].Type);
         Assert.Equal("100px", tree.Blocks[0].GetString("height"));
         Assert.Equal("142px", tree.Blocks[2].GetString("height"));
         Assert.Equal("fixed", tree.Blocks[5].Attrs!.Value.GetProperty("flexItem").GetProperty("selfStretch").GetString());

@@ -50,7 +50,7 @@ internal static class CoreBlocks
     [
         "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/code", "core/markdown", "core/footnotes",
         "core/image", "core/media-text", "core/cover", "core/gallery", "core/video", "core/embed",
-        "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
+        "core/more", "core/nextpage", "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
         "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author",
@@ -313,6 +313,23 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("provider", I18n.Mark("Common.Source")))
             .Content(BlockContent.None)
             .RenderWith<EmbedBlock>());
+
+        registry.Add("core/more", b => b
+            .Title(I18n.Mark("ContentBoundary.More")).Category(BlockCategories.Design).Icon("more")
+            .Description(I18n.Mark("ContentBoundary.MoreDescription"))
+            .Supports(new BlockSupports { Multiple = false, ClassName = false, Visibility = false })
+            .Attribute(BlockAttributeDefinition.Text("customText", I18n.Mark("CoreBlocks.ReadMoreText"), "", maxLength: 8192))
+            .Attribute(BlockAttributeDefinition.Boolean("noTeaser", I18n.Mark("ContentBoundary.HideExcerpt")))
+            .UsesContext(PostContext)
+            .Content(BlockContent.None)
+            .RenderWith<MoreBlock>());
+
+        registry.Add("core/nextpage", b => b
+            .Title(I18n.Mark("ContentBoundary.PageBreak")).Category(BlockCategories.Design).Icon("page")
+            .Description(I18n.Mark("ContentBoundary.PageBreakDescription"))
+            .Supports(new BlockSupports { ClassName = false, Visibility = false })
+            .Content(BlockContent.None)
+            .RenderWith<NextPageBlock>());
 
         registry.Add("core/separator", b => b
             .Title(I18n.Mark("Common.Separator")).Category(BlockCategories.Design).Icon("separator")

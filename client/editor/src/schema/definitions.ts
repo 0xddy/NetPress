@@ -780,6 +780,29 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     content: { kind: "none" },
   },
   {
+    name: "core/more",
+    get title() { return __("ContentBoundary.More"); },
+    get description() { return __("ContentBoundary.MoreDescription"); },
+    category: "design",
+    icon: "more",
+    attributes: {
+      customText: { type: "string", default: "", maxLength: 8192, get title() { return __("CoreBlocks.ReadMoreText"); } },
+      noTeaser: { type: "boolean", default: false, get title() { return __("ContentBoundary.HideExcerpt"); } },
+    },
+    content: { kind: "none" },
+    supports: { multiple: false, className: false, visibility: false },
+  },
+  {
+    name: "core/nextpage",
+    get title() { return __("ContentBoundary.PageBreak"); },
+    get description() { return __("ContentBoundary.PageBreakDescription"); },
+    category: "design",
+    icon: "page",
+    attributes: {},
+    content: { kind: "none" },
+    supports: { className: false, visibility: false },
+  },
+  {
     name: "core/separator",
     get title() {
       return __("Common.Separator");

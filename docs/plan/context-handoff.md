@@ -8,6 +8,16 @@
 - 用户例外：手机图片链接保留可用宽度；删当前导航覆盖层返回原文章并保留引用，不复刻WP错误页。
 - 没有主动压缩工具，不声称手动压缩；本文件是接续摘要。旧artifacts批量删除auto-review曾拒绝且已告用户，不绕过重试。共享wp-reference-wordpress-1/DB不动；私有QA精确归属清理。
 
+## 更多与分页接续（2026-11-05，优先于下方历史）
+
+- 最新已提交7b805a52（媒体文字链接/设置重置/焦点拖动，99定向检查通过）；此后root与Sol content_boundary_ui完成E043/E019.more+nextpage，最新提交以git log为准。保留用户docs33及untracked AGENTS/CLAUDE，不push/不发布。当前13已修待统一验/32组未完；E019/E045仍施工。源码核心47，发现44/42/7与8a75107a快照不改。
+- root核心：新增SDK BlockContentPagination.CountPages/GetPage（已同步PublicAPI），仅顶层分页，忽略开头一个边界并保连续空页；Blocks专用More/NextPage登记与renderer，ContentBodyProjection只在PostContent入口、非preview、实际文章正文处理，归档摘要+customText链接，单篇noTeaser/锚点/分页链接。Theming已有Content模型下传，避免投影重复读库。Routing支持?page=N；ContentQuery单篇Page恒1，RequestContext页数校验404并清内容，避免把文章正文页数当文章查询偏移。Transfer同时保Gutenberg/经典more/noteaser/nextpage，公开WXR带原生注释及attrs，comment文本中--安全分隔。
+- root镜像schema/definitions、DOM parse/serialize、view/BlockPanel接线；nextpage进独立content_body组，仅文档根可插、Group拒绝，不把原生core/post-content父名强塞本站不存在的作者父类型。More multiple=false/className=false/visibility=false；nextpage className/visibility=false，既有HTML编辑白名单自然无两者。Sol仅5新叶子文件：ContentBoundaryView+CSS+1整场景、ContentBoundaryPanel+CSS；root已审diff，移除测试NodeView override并改测试真正BlockPanel来验接线。输入/IME/Enter单独历史、相邻DOM、binding/readonly、toggle/两reset均通过；无新增碎片场景。12译文进入中英PO/POT/SDK及TS生成资源，compile4133；临时UI输出在artifacts/i18n-content-boundaries，不覆写既有UI默认文件。
+- 原生依据：007真实More/nextpage插入截图（root/agent已view）、缓存block-library.js MoreEdit43946+/nextpage51300+；Terra more_nextpage_mapping只读docker cp三PHP到artifacts/more-nextpage-source，原生post-template317–379及924+、class-wp-query4932+分别核more/noTeaser和分页边界。未重跑发现/原导入夹具、未修改共享容器。
+- 定向验证：前端4文件61项/typecheck/所改TS ESLint/两新CSS Stylelint通过；Content.Tests Release及依赖编译零警告。后端4个唯一场景（新WXR+实际站点HTTP单篇/两页/404/数据不变/归档renderer/preview/经典及空页/无本站meta再WxrImporter；旧WXR总场景；旧FrontController；核心镜像）均已过。首次核心镜像因Names顺序/旧“所有块都有class”断言失败，已改正确原生契约并仅复跑该项通过。root最后补404清Content断言后该完整场景再次通过（session8755 terminal exit0）；不重跑其它已成3项。
+- 定向format whitespace已对本次13个C#文件执行；末尾小修后的verify-no-changes及diff-check均通过，计划锚点/13项/47登记检查通过。未完整门禁、未build served JS/CSS/SDK、未启动浏览器/宿主QA，绝不拿旧freeze资产假称修后验收。所有agents均已完成，无浏览器/私有容器活跃；最后dotnet test session8755已结束，无运行中session。
+- **下一入口**：继续冻结E045其余7partial，建议先pullquote（现quote回退保富文本但缺figure/value/citation专用作者），以及preformatted/verse专用类型；先复用已冻native-partial-author-gap-review-045和007截图及缓存源码，不重启整模块发现。核心契约root先实现编译后再派独立UI叶子。E019其余25候选及其它32组按依赖续修；最终整批代码冻结再统一验收。
+
 ## 媒体与文字接续（2026-11-05，当前 Git 工作区优先）
 
 - 当前12项已修待统一验：E003/009/016/018/021/024/028/030/033/034/035/044；其它33项尚未完成，E045仍施工中。新增一个core/media-text使源码核心登记45，原发现44/42/7/45及8a75107a冻结快照不改。不要重启发现矩阵或跑完整门禁；整批修复冻结后统一宿主/CLI/Chromium等。

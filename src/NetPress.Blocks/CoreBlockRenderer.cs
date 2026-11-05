@@ -86,8 +86,10 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         }
 
         await using var run = new Run(this, options ?? BlockRenderOptions.Default, cancellationToken);
+        var projection = await ContentBodyProjection.CreateAsync(tree, run.Options, run.Services, cancellationToken).ConfigureAwait(false);
+        tree = projection.Tree;
         tree = run.Expand(tree);
-        if (tree.IsEmpty)
+        if (tree.IsEmpty && projection.Suffix.Length == 0)
         {
             return new BlockRenderResult(Html.Empty, []);
         }
@@ -98,7 +100,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             builder.Append((await run.RenderAsync(tree.Blocks[i], run.Options.Context, i).ConfigureAwait(false)).Value);
         }
 
-        return DocumentResult(new Html(builder.ToString()), run);
+        return DocumentResult(new Html(builder.Append(projection.Suffix).ToString()), run);
     }
 
     /// <inheritdoc />
@@ -199,6 +201,8 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         }
 
         public BlockRenderOptions Options { get; }
+
+        public IServiceProvider Services => _services;
 
         /// <summary>这次渲染收集到的缓存标签（定义声明的 + 渲染器加的）。</summary>
         public HashSet<string> Tags { get; } = new(StringComparer.Ordinal);

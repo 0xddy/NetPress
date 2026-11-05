@@ -2833,3 +2833,7 @@ static NetPress.Contents.ContentOutline.operator !=(NetPress.Contents.ContentOut
 static NetPress.Contents.ContentOutline.operator ==(NetPress.Contents.ContentOutline? left, NetPress.Contents.ContentOutline? right) -> bool
 static NetPress.Contents.ContentOutlinePage.operator !=(NetPress.Contents.ContentOutlinePage? left, NetPress.Contents.ContentOutlinePage? right) -> bool
 static NetPress.Contents.ContentOutlinePage.operator ==(NetPress.Contents.ContentOutlinePage? left, NetPress.Contents.ContentOutlinePage? right) -> bool
+
+NetPress.Blocks.BlockContentPagination
+static NetPress.Blocks.BlockContentPagination.CountPages(NetPress.Blocks.BlockTree! tree) -> int
+static NetPress.Blocks.BlockContentPagination.GetPage(NetPress.Blocks.BlockTree! tree, int page) -> NetPress.Blocks.BlockTree!

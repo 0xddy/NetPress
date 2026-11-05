@@ -19804,3 +19804,51 @@ msgstr ""
 #: client/editor/src/canvas/views/media-text.ts
 msgid "MediaText.MediaArea"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.More"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.MoreDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.ReadMore"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.PageBreak"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.PageBreakDescription"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.HideExcerpt"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "ContentBoundary.Pages"
+msgstr ""
+
+#: client/editor/src/canvas/views/content-boundary.ts client/editor/src/inspector/ContentBoundaryPanel.tsx
+msgid "ContentBoundary.ReadMoreText"
+msgstr ""
+
+#: client/editor/src/canvas/views/content-boundary.ts client/editor/src/inspector/ContentBoundaryPanel.tsx
+msgid "ContentBoundary.HideExcerptFull"
+msgstr ""
+
+#: client/editor/src/canvas/views/content-boundary.ts client/editor/src/inspector/ContentBoundaryPanel.tsx
+msgid "ContentBoundary.ExcerptHidden"
+msgstr ""
+
+#: client/editor/src/canvas/views/content-boundary.ts client/editor/src/inspector/ContentBoundaryPanel.tsx
+msgid "ContentBoundary.ExcerptVisible"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs
+msgid "ContentBoundary.PageLinks"
+msgstr ""

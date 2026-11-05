@@ -117,6 +117,8 @@ public sealed class CoreBlockDefinitionTests
         ("core/media-text", "isStackedOnMobile", "boolean", "true"),
         ("core/media-text", "useFeaturedImage", "boolean", "false"),
         ("core/media-text", "imageFill", "boolean", "false"),
+        ("core/more", "customText", "string", "\"\""),
+        ("core/more", "noTeaser", "boolean", "false"),
         ("core/image", "src", "url", "\"\""),
         ("core/image", "title", "string", null),
         ("core/image", "alt", "string", null),
@@ -240,8 +242,10 @@ public sealed class CoreBlockDefinitionTests
         Assert.Equal(["wide", "full"], registry.Find("core/columns")!.Supports.Align);
         var group = registry.Find("core/group")!.Supports;
         Assert.Equal((true, true, true, true), (group.BackgroundColor, group.TextColor, group.Padding, group.Anchor));
-        // 同步样板的引用不包元素，没有自定义 class，也不进插入器；别的都有自定义 class、都进插入器
-        Assert.All(registry.All.Where(static d => d.Name != PatternContent.RefBlock && d.Name != "core/footnotes"), static d => Assert.True(d.Supports.ClassName && d.Supports.Inserter));
+        // 引用、脚注和正文边界没有作者自定义 class；正文边界仍提供专用插入入口。
+        Assert.All(registry.All.Where(static d => d.Name != PatternContent.RefBlock && d.Name is not ("core/footnotes" or "core/more" or "core/nextpage")), static d => Assert.True(d.Supports.ClassName && d.Supports.Inserter));
+        Assert.All(new[] { "core/more", "core/nextpage" }, name => Assert.Equal((false, true, false), (registry.Find(name)!.Supports.ClassName, registry.Find(name)!.Supports.Inserter, registry.Find(name)!.Supports.Visibility)));
+        Assert.False(registry.Find("core/more")!.Supports.Multiple);
         Assert.Equal((false, false), (registry.Find(PatternContent.RefBlock)!.Supports.ClassName, registry.Find(PatternContent.RefBlock)!.Supports.Inserter));
         var footnotes = registry.Find("core/footnotes")!.Supports;
         Assert.True(footnotes.ClassName);
