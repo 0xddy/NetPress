@@ -260,8 +260,8 @@ public sealed class ThemeAssemblyTests
         // 父主题 p 登记过滤器 / 标签 / 区块样式 / 样板目录 / 资源 / 呈现钩子，子主题 c 按完整 ID 摘掉父主题的钩子与一个区块样式
         ThemeConfigureLog.Clear();
         var themes = await CreateThemesAsync(
-            ("p", """{ "id": "p", "name": "P", "version": "1.0.0" }"""),
-            ("c", """{ "id": "c", "name": "C", "version": "2.0.0", "parent": "p" }"""));
+            ("p", """{ "id": "p", "name": "P", "version": "1.0.0", "blockStyles": { "core/post-terms": [{ "name": "pill", "label": "父主题药丸" }, { "name": "inherited", "label": "继承样式" }] } }"""),
+            ("c", """{ "id": "c", "name": "C", "version": "2.0.0", "parent": "p", "blockStyles": { "core/post-terms": [{ "name": "pill", "label": "子主题药丸" }] } }"""));
         try
         {
             Directory.CreateDirectory(Path.Combine(themes, "p", "assets"));
@@ -336,6 +336,11 @@ public sealed class ThemeAssemblyTests
             var styles = site.Shell.Services.GetRequiredService<IBlockStyleRegistry>().For("core/button");
             Assert.Equal(["fill"], styles.Select(static s => s.Name));
             Assert.Equal("p", styles[0].PluginId);
+            var declared = site.Shell.Services.GetRequiredService<IBlockStyleRegistry>().For("core/post-terms");
+            var overridden = Assert.Single(declared, static style => style.Name == "pill");
+            Assert.Equal("子主题药丸", overridden.Label);
+            Assert.Equal("c", overridden.PluginId);
+            Assert.Equal("p", Assert.Single(declared, static style => style.Name == "inherited").PluginId);
         }
         finally
         {

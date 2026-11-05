@@ -1,0 +1,29 @@
+.npe-post-terms .ProseMirror {
+  display: inline;
+  white-space: pre-wrap;
+  outline: none;
+}
+
+.npe-post-terms .ProseMirror:empty::before,
+.npe-post-terms .ProseMirror:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: attr(data-placeholder);
+  color: var(--npa-wp-text-muted);
+  pointer-events: none;
+}
+
+.npe-post-terms [hidden] {
+  display: none;
+}
+
+.npe-post-terms.is-style-pill .npe-post-terms__items a {
+  display: inline-block;
+  background-color: var(--np-color-surface, white);
+  padding: 0.375rem 0.875rem;
+  /* 主题前台尺寸，不使用后台控件圆角。 */
+  /* stylelint-disable-next-line declaration-property-value-allowed-list */
+  border-radius: var(--np-spacing-20, 0.44rem);
+}
+
+.npe-post-terms.is-style-pill .npe-post-terms__items a:hover {
+  background-color: var(--np-color-contrast-3, hsl(0deg 0% 64.314%));
+}

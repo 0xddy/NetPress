@@ -1,4 +1,10 @@
 #nullable enable
+NetPress.Themes.IThemeTranslations
+NetPress.Themes.IThemeTranslations.Find(string! themeId, string! key) -> string?
+NetPress.Blocks.BlockRenderResult.BindingValues.get -> System.Text.Json.JsonElement?
+NetPress.Blocks.BlockRenderResult.BindingValues.init -> void
+NetPress.Themes.ThemeManifest.BlockStyles.get -> System.Text.Json.JsonElement?
+NetPress.Themes.ThemeManifest.BlockStyles.set -> void
 NetPress.Themes.IThemePalette.SpacingUnits.get -> System.Collections.Generic.IReadOnlyList<string!>?
 NetPress.Contents.Taxonomies.TaxonomyDefinition.ShowTagCloud.get -> bool?
 NetPress.Contents.Taxonomies.TaxonomyDefinition.ShowTagCloud.init -> void

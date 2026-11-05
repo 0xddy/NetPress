@@ -74,6 +74,9 @@ public sealed record ThemeManifest
     /// <summary>默认样式。</summary>
     public JsonElement? Styles { get; set; }
 
+    /// <summary>主题声明的可选区块样式：区块名对应包含 name、label 的数组，CSS由主题样式表提供。</summary>
+    public JsonElement? BlockStyles { get; set; }
+
     /// <summary>主题选项的声明：选项名 → 类型、默认值、标签、分组。</summary>
     public JsonElement? Options { get; set; }
 

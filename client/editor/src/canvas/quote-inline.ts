@@ -36,14 +36,29 @@ export class QuoteInlineEditor {
     private readonly onFocus: () => void,
     private readonly onChange: () => void,
     private readonly onSplitAtEnd?: () => boolean,
-    private readonly options?: { readonly attribute: string; readonly label: string; readonly withoutInteractiveFormatting?: boolean },
+    private readonly options?: {
+      readonly attribute: string;
+      readonly label: string;
+      readonly withoutInteractiveFormatting?: boolean;
+      readonly allowedMarks?: readonly string[];
+      readonly allowMath?: boolean;
+      readonly allowFootnotes?: boolean;
+    },
   ) {
     this.node = node;
     const pullquote = node.type.name === nodeName("core/pullquote") || !!options;
-    const schema = new Schema({
+    const math = options?.allowMath !== false;
+    const footnotes = !options?.withoutInteractiveFormatting && options?.allowFootnotes !== false;
+    let marks = owner.state.schema.spec.marks;
+    if (options?.withoutInteractiveFormatting) marks = marks.remove("link");
+    if (options?.allowedMarks) {
+      for (const name of Object.keys(owner.state.schema.marks))
+        if (!options.allowedMarks.includes(name)) marks = marks.remove(name);
+    }
+    const schema = new Schema<string, string>({
       nodes: {
         doc: {
-          content: `(text ${pullquote ? "| hard_break" : ""} | ${INLINE_IMAGE} | ${INLINE_MATH} ${options?.withoutInteractiveFormatting ? "" : `| ${FOOTNOTE}`})*`,
+          content: `(text ${pullquote ? "| hard_break" : ""} | ${INLINE_IMAGE} ${math ? `| ${INLINE_MATH}` : ""} ${footnotes ? `| ${FOOTNOTE}` : ""})*`,
           whitespace: "pre",
         },
         text: {},
@@ -54,15 +69,16 @@ export class QuoteInlineEditor {
           toDOM: () => ["br"],
         },
         [INLINE_IMAGE]: inlineImageSpec,
-        [INLINE_MATH]: inlineMathSpec,
-        [FOOTNOTE]: footnoteSpec,
+        ...(math ? { [INLINE_MATH]: inlineMathSpec } : {}),
+        ...(footnotes ? { [FOOTNOTE]: footnoteSpec } : {}),
       },
-      marks: options?.withoutInteractiveFormatting ? owner.state.schema.spec.marks.remove("link") : owner.state.schema.spec.marks,
+      marks,
     });
     const parentHistory =
       (command: Command): Command =>
       () =>
         command(owner.state, owner.dispatch, owner);
+    const toggle = (name: string): Command => schema.marks[name] ? toggleMark(schema.marks[name]) : () => true;
     const link: Command = () => {
       if (!this.options?.withoutInteractiveFormatting) this.notify("link");
       return true;
@@ -82,9 +98,9 @@ export class QuoteInlineEditor {
           doc: schema.topNodeType.create(null, this.fragment(schema)),
           plugins: [
             keymap({
-              "Mod-b": toggleMark(schema.marks.strong!),
-              "Mod-i": toggleMark(schema.marks.em!),
-              "Mod-u": toggleMark(schema.marks.underline!),
+              "Mod-b": toggle("strong"),
+              "Mod-i": toggle("em"),
+              "Mod-u": toggle("underline"),
               "Mod-k": link,
               "Mod-z": parentHistory(undo),
               "Shift-Mod-z": parentHistory(redo),
@@ -152,7 +168,7 @@ export class QuoteInlineEditor {
         },
         handlePaste: (view, event) => {
           const html = event.clipboardData?.getData("text/html") ?? "";
-          if (!this.options?.withoutInteractiveFormatting) importFootnoteClipboard(owner, html);
+          if (footnotes) importFootnoteClipboard(owner, html);
           const template = document.createElement("template");
           template.innerHTML = html;
           if (

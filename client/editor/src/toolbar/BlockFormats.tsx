@@ -171,7 +171,7 @@ export function BlockFormats({
             announce(__("BlockFormats.FormattingCleared"));
           },
         },
-      ],
+      ].filter((item) => item.id !== "underline" || !!state.schema.marks.underline),
     },
   ];
 

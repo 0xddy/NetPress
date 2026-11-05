@@ -22579,3 +22579,52 @@ msgid "TagCloud.Items"
 msgid_plural "TagCloud.Items"
 msgstr[0] "{0} 项"
 msgstr[1] "{0} 项"
+
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Title"
+msgstr "文章项目"
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Prefix"
+msgstr "前缀"
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Suffix"
+msgstr "后缀"
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Separator"
+msgstr "分隔符"
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.SeparatorHelp"
+msgstr "输入用于分隔术语的字符。"
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.NoCategories"
+msgstr "没有分类"
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.NoTags"
+msgstr "没有标签"
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Variations"
+msgstr "显示分类法"
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Loading"
+msgstr "正在加载…"
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Categories"
+msgstr "分类目录"
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Tags"
+msgstr "标签"
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.DisplayTaxonomy"
+msgstr "显示分类法中关联的术语列表：{0}"

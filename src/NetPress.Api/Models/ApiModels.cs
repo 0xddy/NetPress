@@ -1236,6 +1236,9 @@ public sealed class BlockBindingFieldResponse
 /// <param name="CacheTags">这次渲染收集到的缓存失效标签。</param>
 public sealed record BlockRenderResponse(string Html, IReadOnlyList<string> CacheTags)
 {
+    /// <summary>已请求且允许绑定的字段快照，含区块和文章／术语上下文，仅预览返回。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? BindingValues { get; set; }
     /// <summary>与预览 HTML 配套的动态布局样式。</summary>
     public IReadOnlyList<string> Styles { get; set; } = [];
 }

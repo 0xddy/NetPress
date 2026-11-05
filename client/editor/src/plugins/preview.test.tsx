@@ -67,7 +67,7 @@ describe("服务端预览客户端", () => {
     await expect(first).rejects.toThrow("Aborted");
     pending[1]!.resolve(new Response(JSON.stringify({ html: "原标题" })));
     expect((await second).html).toBe("原标题");
-    expect((await client.render(block)).html).toBe("原标题");
+    expect((await client.render({ ...block, id: "b" })).html).toBe("原标题");
     expect(calls).toHaveLength(2);
 
     let changed = 0;
@@ -83,6 +83,26 @@ describe("服务端预览客户端", () => {
     expect((await third).html).toBe("新标题");
     expect(changed).toBe(1);
     expect(calls[2]).toMatchObject({ context: { contentId: 4, draft: { title: "新标题" } } });
+
+    // 保存版本只使客户端缓存失效，不会进入服务端上下文或替代草稿字段。
+    client.setContext!({ ...client.getContext!(), contentVersion: 2 });
+    const previousVersion = client.render(block);
+    client.setContext!({ ...client.getContext!(), contentVersion: 3 });
+    const saved = client.render(block);
+    const bindingValues = [{ blockId: "a", contentId: 4, termId: null, values: { text: "已保存标题" } }];
+    pending[4]!.resolve(Response.json({ html: "已保存标题", bindingValues }));
+    expect(await saved).toMatchObject({ html: "已保存标题", bindingValues });
+    pending[3]!.resolve(Response.json({ html: "迟到的旧版本" }));
+    await previousVersion;
+    expect((await client.render(block)).html).toBe("已保存标题");
+    expect(calls).toHaveLength(5);
+    expect((calls[4] as { context: object }).context).not.toHaveProperty("contentVersion");
+    expect(changed).toBe(3);
+    expect(previewKey(block)).not.toBe(previewKey({ ...block, id: "b" }));
+    const other = client.render({ ...block, id: "b" });
+    pending[5]!.resolve(Response.json({ html: "", bindingValues: [{ ...bindingValues[0], blockId: "b" }] }));
+    expect((await other).bindingValues?.[0]?.blockId).toBe("b");
+    expect(calls).toHaveLength(6);
     unsubscribe();
   });
 

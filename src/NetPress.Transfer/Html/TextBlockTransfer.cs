@@ -303,6 +303,18 @@ internal static partial class TextBlockTransfer
         return result;
     }
 
+    /// <summary>动态区块复用外观投影时，显式保留其自身的合法样式名，不受投影原型的样式白名单限制。</summary>
+    internal static void PreserveStyle(Block block, JsonObject attrs)
+    {
+        if (block.GetString("style") is not { Length: > 0 } style || !style.All(static character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_'))
+            return;
+        var classes = (Text(attrs, "className") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var token = "is-style-" + style;
+        if (!classes.Contains(token, StringComparer.Ordinal))
+            classes.Add(token);
+        attrs["className"] = string.Join(' ', classes);
+    }
+
     internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null, string? listItems = null, string? quoteContent = null, IElement? buttonLink = null, string? groupContent = null, bool preserveGroupTypography = false)
     {
         var heading = block.Type == "core/heading";

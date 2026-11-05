@@ -97,7 +97,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         var builder = new StringBuilder(1024);
         for (var i = 0; i < tree.Blocks.Count; i++)
         {
-            builder.Append((await run.RenderAsync(tree.Blocks[i], run.Options.Context, i).ConfigureAwait(false)).Value);
+            builder.Append((await run.RenderAsync(tree.Blocks[i], run.Context, i).ConfigureAwait(false)).Value);
         }
 
         return DocumentResult(new Html(builder.Append(projection.Suffix).ToString()), run);
@@ -108,7 +108,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
     {
         ArgumentNullException.ThrowIfNull(block);
         await using var run = new Run(this, options ?? BlockRenderOptions.Default, cancellationToken);
-        var html = await run.RenderAsync(run.Expand(block), run.Options.Context).ConfigureAwait(false);
+        var html = await run.RenderAsync(run.Expand(block), run.Context).ConfigureAwait(false);
         return DocumentResult(html, run);
     }
 
@@ -119,7 +119,11 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             foreach (var tag in run.Tags)
                 page.AddTag(tag);
         }
-        return new BlockRenderResult(html, [.. run.Tags.Order(StringComparer.Ordinal)]) { Styles = [.. run.Styles.Order(StringComparer.Ordinal)] };
+        return new BlockRenderResult(html, [.. run.Tags.Order(StringComparer.Ordinal)])
+        {
+            Styles = [.. run.Styles.Order(StringComparer.Ordinal)],
+            BindingValues = run.BindingValues.Count > 0 ? JsonSerializer.SerializeToElement(run.BindingValues, BlockRenderer.JsonOptions) : null,
+        };
     }
 
     /// <summary>区块钩子的索引：登记表变了（插件启用、Shell 重建前的登记阶段）就重建。</summary>
@@ -165,6 +169,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         {
             _owner = owner;
             Options = options;
+            Context = new Dictionary<string, object?>(options.Context, StringComparer.Ordinal) { [PostTermsReadScope.Key] = new PostTermsReadScope([]) };
             _cancellationToken = cancellationToken;
             if (owner._http?.HttpContext?.RequestServices is { } request)
             {
@@ -201,6 +206,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         }
 
         public BlockRenderOptions Options { get; }
+        public IReadOnlyDictionary<string, object?> Context { get; }
 
         public IServiceProvider Services => _services;
 
@@ -209,6 +215,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
 
         /// <summary>整棵树需要的布局样式，缓存命中时同样收集。</summary>
         public HashSet<string> Styles { get; } = new(StringComparer.Ordinal);
+        public List<JsonObject> BindingValues { get; } = [];
 
         public ValueTask DisposeAsync() => _scope?.DisposeAsync() ?? default;
 
@@ -255,6 +262,25 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             }
 
             var ready = new Block { Id = migrated.Id, Name = migrated.Name, Visibility = migrated.Visibility, NeedsReview = migrated.NeedsReview, Type = migrated.Type, Attrs = attrs, Version = migrated.Version, Children = migrated.Children, Bindings = migrated.Bindings, IgnoredHookedBlocks = migrated.IgnoredHookedBlocks };
+            if (Options.Preview && ready.Bindings is { Count: > 0 })
+            {
+                var values = new JsonObject();
+                foreach (var attribute in ready.Bindings.Keys)
+                {
+                    if (definition.Attribute(attribute)?.Bindable == true && attrs.TryGetProperty(attribute, out var bound))
+                        values[attribute] = JsonNode.Parse(bound.GetRawText());
+                }
+                if (values.Count > 0)
+                {
+                    BindingValues.Add(new JsonObject
+                    {
+                        ["blockId"] = ready.Id,
+                        ["contentId"] = PostData.ContentId(context),
+                        ["termId"] = context.GetValueOrDefault(BlockContextKeys.TermId) is long termId ? JsonValue.Create(termId) : null,
+                        ["values"] = values,
+                    });
+                }
+            }
             args = new BlockHookArgs(ready, definition, context, Options);
 
             // 3. 上下文：按 providesContext 把属性下传给子区块
@@ -330,7 +356,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
 
         // 查询依赖请求页码和实时结果；同步样板也可能含查询。父 HTML 缓存不能跳过这些子树，数据查询仍走自身缓存。
         private static bool ContainsQuery(Block block)
-            => block.Type is "core/query" or "core/terms-query" or "core/term-template" or "core/term-name" or "core/term-count" or "core/term-description" or "core/tag-cloud" or "core/page-list" or "core/categories" or "core/latest-posts" or PatternContent.RefBlock || block.Children.Any(ContainsQuery);
+            => block.Type is "core/query" or "core/terms-query" or "core/term-template" or "core/term-name" or "core/term-count" or "core/term-description" or "core/tag-cloud" or "core/post-terms" or "core/page-list" or "core/categories" or "core/latest-posts" or PatternContent.RefBlock || block.Children.Any(ContainsQuery);
 
         /// <summary>
         /// 6. 过滤（<see cref="BlockHooks.Rendered"/>）+ 7. 资源：区块出现在前台页面上就把它的样式表与交互模块排进本次请求的队列。

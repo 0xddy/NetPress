@@ -72,6 +72,8 @@ public static class BlockBaseCss
         :where(.np-term-description){margin-block:var(--np-style-block-gap,1.25em)}
         .np-term-description p{margin-block:0}
         :where(.np-term-template){box-sizing:border-box;margin-block:0;max-width:100%;list-style:none;padding:0}
+        .np-post-terms{box-sizing:border-box}
+        .np-post-terms .np-post-terms__separator{white-space:pre-wrap}
         :where(.np-block-latest-posts){box-sizing:border-box;list-style:none;padding-left:0}
         :where(.np-block-latest-posts)>li{clear:both;overflow-wrap:break-word}
         :where(.np-block-latest-posts.alignleft){margin-right:2em}

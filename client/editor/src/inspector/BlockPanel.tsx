@@ -46,6 +46,7 @@ import { ContentBoundaryPanel } from "./ContentBoundaryPanel";
 import { ReadMorePanel } from "./ReadMorePanel";
 import { CategoriesPanel } from "./CategoriesPanel";
 import { TermsQueryPanel } from "./TermsQueryPanel";
+import { PostTermsPanel } from "./PostTermsPanel";
 import { LatestPostsPanel } from "./LatestPostsPanel";
 import { TagCloudPanel } from "./TagCloudPanel";
 import { PageListPanel } from "./PageListPanel";
@@ -206,18 +207,19 @@ export function BlockPanel({
   const imageSettings = !imageSidebar || imageTab === "settings";
   const zoomGroup = sidebar && section === "zoom" && definition.name === "core/group";
   const dateVariation = definition.name === "core/post-date" ? postDateVariation(node) : null;
+  const termsVariation = definition.name === "core/post-terms" ? definition.variations?.find(item => item.attributes.term === node.attrs.term) : undefined;
   const title =
     dateVariation === "modified"
       ? __("PostDateSettings.ModifiedDate")
       : dateVariation === "date"
         ? __("PostDateSettings.PostDate")
-        : definition.title;
+        : termsVariation?.title ?? definition.title;
   const description =
     dateVariation === "modified"
       ? __("PostDateSettings.ModifiedDateDescription")
       : dateVariation === "date"
         ? __("PostDateSettings.PostDateDescription")
-        : definition.description;
+        : termsVariation?.description ?? definition.description;
 
   const prefix = `npe-${String(node.attrs.id ?? target.pos)}`;
   const plugins = store.canvas.plugins;
@@ -278,6 +280,7 @@ export function BlockPanel({
     ...(definition.name === "core/more" ? ["customText", "noTeaser"] : []),
     ...(definition.name === "core/read-more" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/categories" ? Object.keys(definition.attributes) : []),
+    ...(definition.name === "core/post-terms" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/latest-posts" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/tag-cloud" ? Object.keys(definition.attributes) : []),
     ...(["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) ? Object.keys(definition.attributes) : []),
@@ -409,7 +412,7 @@ export function BlockPanel({
       {sidebar ? (
         <>
           <BlockCard
-            icon={definition.icon}
+            icon={termsVariation?.icon ?? definition.icon}
             title={title}
             name={blockName(node)}
             description={description}
@@ -595,6 +598,10 @@ export function BlockPanel({
           <CategoriesPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
+        {definition.name === "core/post-terms" && autoInspector && (
+          <PostTermsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
+            beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
+        )}
         {["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) && autoInspector && (
           <TermsQueryPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
@@ -728,7 +735,7 @@ export function BlockPanel({
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&
-          definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && definition.name !== "core/latest-posts" && definition.name !== "core/tag-cloud" && !["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) && (
+          definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && definition.name !== "core/post-terms" && definition.name !== "core/latest-posts" && definition.name !== "core/tag-cloud" && !["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) && (
             <SupportsPanels
               store={store}
               announce={announce}

@@ -83,6 +83,7 @@ export function startApp(
     plugins.preview.setContext?.({
       contentId: current.id,
       contentType: current.type,
+      contentVersion: current.version,
       draft: {
         title: current.title,
         excerpt: current.excerpt,

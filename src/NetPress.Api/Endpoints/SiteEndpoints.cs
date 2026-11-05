@@ -430,7 +430,7 @@ public static class SiteEndpoints
             return CapabilityEndpointExtensions.Unauthenticated();
         }
 
-        var payload = new BlockDefinitionsResponse { Items = [.. blocks.All.Select(d => BlockMappers.ToResponse(d, styles, plugins, translator, http.RequestServices.GetRequiredService<IStringLocalizerFactory>()))] };
+        var payload = new BlockDefinitionsResponse { Items = [.. blocks.All.Select(d => BlockMappers.ToResponse(d, styles, plugins, translator, http.RequestServices.GetRequiredService<IStringLocalizerFactory>(), http.RequestServices.GetService<NetPress.Contents.Taxonomies.ITaxonomyRegistry>(), http.RequestServices.GetService<NetPress.Themes.IThemeTranslations>()))] };
         foreach (var source in bindings.All)
         {
             if (PluginAssetUrls.Resolve(source.Editor, source.PluginId, plugins) is { } module)
@@ -521,12 +521,12 @@ public static class SiteEndpoints
         {
             var sanitized = sanitizer.Sanitize(new BlockTree { Blocks = [block] }, clean);
             var single = await renderer.RenderBlockAsync(sanitized.Blocks.Count > 0 ? sanitized.Blocks[0] : block, options, cancellationToken);
-            return Results.Ok(new BlockRenderResponse(single.Html.ToString(), single.CacheTags) { Styles = single.Styles });
+            return Results.Ok(new BlockRenderResponse(single.Html.ToString(), single.CacheTags) { Styles = single.Styles, BindingValues = single.BindingValues });
         }
 
         var tree = sanitizer.Sanitize(body.Tree ?? body.Body ?? BlockTree.Empty, clean);
         var result = await renderer.RenderDocumentAsync(tree, options, cancellationToken);
-        return Results.Ok(new BlockRenderResponse(result.Html.ToString(), result.CacheTags) { Styles = result.Styles });
+        return Results.Ok(new BlockRenderResponse(result.Html.ToString(), result.CacheTags) { Styles = result.Styles, BindingValues = result.BindingValues });
     }
 
     private static async Task<IResult> BindingsAsync(HttpContext http, BlockRenderRequest body, IBlockRegistry blocks, IBlockBindingRegistry bindings, IStringLocalizer translator, CancellationToken cancellationToken)

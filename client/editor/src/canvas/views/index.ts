@@ -1,6 +1,7 @@
 import { SpacerView } from "./spacer";
 import { PageListView } from "./page-list";
 import { CategoriesView } from "./categories";
+import { PostTermsView } from "./post-terms";
 import { LatestPostsView } from "./latest-posts";
 import { TagCloudView } from "./tag-cloud";
 /**
@@ -86,6 +87,8 @@ export function createNodeViews(
       views[name] = (node, view, getPos) => new PageListView(node, view, getPos, definition, context);
     else if (definition.name === "core/categories")
       views[name] = (node, view, getPos) => new CategoriesView(node, view, getPos, definition, context);
+    else if (definition.name === "core/post-terms")
+      views[name] = (node, view, getPos) => new PostTermsView(node, view, getPos, definition, context, codec);
     else if (definition.name === "core/latest-posts")
       views[name] = (node, view, getPos) => new LatestPostsView(node, view, getPos, definition, context, codec);
     else if (definition.name === "core/tag-cloud")
@@ -122,6 +125,7 @@ export function createNodeViews(
   }
   for (const definition of definitions) {
     if (
+      definition.name === "core/post-terms" ||
       definition.content.kind === "blocks" ||
       (definition.content.kind === "textblocks" && definition.name !== "core/list-item")
     )

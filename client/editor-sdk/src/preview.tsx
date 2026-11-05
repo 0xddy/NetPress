@@ -18,6 +18,13 @@ export interface PreviewResult {
   readonly styles?: readonly string[];
   /** 这次渲染收集到的缓存失效标签。 */
   readonly cacheTags: readonly string[];
+  /** 服务端只返回显式且允许绑定的字段，用于多编辑区的局部只读显示。 */
+  readonly bindingValues?: readonly {
+    readonly blockId: string | null;
+    readonly contentId: number | null;
+    readonly termId: number | null;
+    readonly values: Readonly<Record<string, unknown>>;
+  }[];
 }
 
 /** 预览样式跟随当前视图挂载和移除，不写入正文或全局常驻缓存。 */
@@ -38,6 +45,8 @@ export interface PreviewClient {
 export interface PreviewContext {
   readonly contentId?: number | null | undefined;
   readonly contentType?: string | null | undefined;
+  /** 已保存文章的版本；改变时刷新关联等服务端派生预览，不作为服务端读取条件。 */
+  readonly contentVersion?: number | undefined;
   readonly draft?:
     | {
         readonly title: string;
@@ -59,9 +68,10 @@ export interface PreviewClientOptions {
   readonly fetcher?: typeof fetch | undefined;
 }
 
-/** 缓存键：类型 + 属性 + 子区块（id 不算，同样的块在哪都一样）。 */
+/** 缓存键：普通块复用相同输出，绑定块保留 ID，以便解析值准确对应原区块。 */
 export function previewKey(block: Block): string {
   return JSON.stringify({
+    ...(block.bindings && Object.keys(block.bindings).length ? { id: block.id ?? null } : {}),
     type: block.type,
     attrs: block.attrs ?? null,
     children: block.children ?? null,
@@ -115,7 +125,7 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
           },
           body: JSON.stringify({
             block,
-            context,
+            context: { contentId: context.contentId, contentType: context.contentType, draft: context.draft },
           }),
           ...(signal ? { signal } : {}),
         });
@@ -125,11 +135,13 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
           html?: string;
           cacheTags?: string[];
           styles?: string[];
+          bindingValues?: PreviewResult["bindingValues"];
         };
         const result = {
           html: body.html ?? "",
           cacheTags: body.cacheTags ?? [],
           ...(body.styles?.length ? { styles: body.styles } : {}),
+          ...(body.bindingValues?.length ? { bindingValues: body.bindingValues } : {}),
         };
         if (requestedContext === contextKey && !signal?.aborted) cache.set(key, result);
         return result;

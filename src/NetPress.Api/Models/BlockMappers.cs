@@ -1,5 +1,8 @@
+using System.Text.Json;
 using Microsoft.Extensions.Localization;
 using NetPress.Blocks;
+using NetPress.Contents.Taxonomies;
+using NetPress.Themes;
 
 namespace NetPress.Api.Models;
 
@@ -12,8 +15,10 @@ internal static class BlockMappers
     /// <param name="plugins">当前 Shell 装着的插件（解析资源地址用）。</param>
     /// <param name="translator">翻译器：标题、说明、关键词、样式与变体名按当前语言出。</param>
     /// <param name="factory">按区块归属选择文本域。</param>
+    /// <param name="taxonomies">文章术语变体的分类法标签来源。</param>
+    /// <param name="themeTranslations">活动主题链的展示标签翻译。</param>
     /// <returns>响应。</returns>
-    public static BlockDefinitionResponse ToResponse(BlockDefinition definition, IBlockStyleRegistry styles, IReadOnlyList<PluginContext> plugins, IStringLocalizer translator, IStringLocalizerFactory factory)
+    public static BlockDefinitionResponse ToResponse(BlockDefinition definition, IBlockStyleRegistry styles, IReadOnlyList<PluginContext> plugins, IStringLocalizer translator, IStringLocalizerFactory factory, ITaxonomyRegistry? taxonomies = null, IThemeTranslations? themeTranslations = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(styles);
@@ -77,15 +82,15 @@ internal static class BlockMappers
             EditorStyle = PluginAssetUrls.Resolve(definition.EditorStyle, definition.PluginId, plugins),
             Style = PluginAssetUrls.Resolve(definition.Style, definition.PluginId, plugins),
             ViewModule = PluginAssetUrls.Resolve(definition.ViewModule, definition.PluginId, plugins),
-            Styles = [.. styles.For(definition.Name).Select(s => new BlockStyleResponse { Name = s.Name, Label = ApiText.Translate(translator, s.Label) })],
+            Styles = [.. styles.For(definition.Name).Select(s => new BlockStyleResponse { Name = s.Name, Label = themeTranslations?.Find(s.PluginId, s.Label) ?? ApiText.Translate(factory.Create(s.PluginId, string.Empty), s.Label) })],
             Variations = [.. definition.Variations.Select(v => new BlockVariationResponse
             {
                 IsDefault = v.IsDefault,
                 Name = v.Name,
-                Title = ApiText.Translate(translator, v.Title),
+                Title = Taxonomy(v) is { } taxonomy ? ApiText.Translate(factory.Create(taxonomy.PluginId, string.Empty), taxonomy.Label) : ApiText.Translate(translator, v.Title),
                 Attributes = v.Attributes,
                 Icon = v.Icon,
-                Description = v.Description is { } variationDescription ? ApiText.Translate(translator, variationDescription) : null,
+                Description = Taxonomy(v) is { } describedTaxonomy ? translator["PostTerms.DisplayTaxonomy", ApiText.Translate(factory.Create(describedTaxonomy.PluginId, string.Empty), describedTaxonomy.Label)].Value : v.Description is { } variationDescription ? ApiText.Translate(translator, variationDescription) : null,
             })],
             PluginId = definition.PluginId,
             BlockHooks = definition.BlockHooks.ToDictionary(static h => h.Key, static h => h.Value switch
@@ -96,6 +101,10 @@ internal static class BlockMappers
                 _ => "lastChild",
             }, StringComparer.Ordinal),
         };
+
+        TaxonomyDefinition? Taxonomy(BlockVariation variation) => definition.Name == "core/post-terms" && definition.PluginId == "netpress" &&
+            variation.Attributes.ValueKind == JsonValueKind.Object && variation.Attributes.TryGetProperty("term", out var term) && term.ValueKind == JsonValueKind.String
+                ? taxonomies?.Find(term.GetString()!) : null;
     }
 
     /// <summary>属性类型在 JSON 里的名字。</summary>

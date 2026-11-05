@@ -1,3 +1,4 @@
+using System.Text.Json;
 namespace NetPress.Blocks;
 
 /// <summary>一次渲染的选项。</summary>
@@ -71,6 +72,8 @@ public interface IBlockRenderer
 /// <param name="CacheTags">这块输出的缓存失效标签。</param>
 public sealed record BlockRenderResult(Html Html, IReadOnlyList<string> CacheTags)
 {
+    /// <summary>仅预览返回的显式绑定字段值快照：数组项含 blockId、contentId、termId 与 values；不包含未绑定或不允许绑定的属性。</summary>
+    public JsonElement? BindingValues { get; init; }
     /// <summary>该次渲染所需的动态 CSS；布局与 HTML 一起缓存，页面请求同时排入资源队列。</summary>
     public IReadOnlyList<string> Styles { get; init; } = [];
 }

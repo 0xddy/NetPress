@@ -37,6 +37,7 @@ public static class ServiceCollectionExtensions
 
         // 管线第七步「资源」：插件登记完区块之后、冻结之前，把定义里的前台样式表与交互模块登记成资源句柄
         services.AddSingleton<IShellThemeContributor, BlockAssetContributor>();
+        services.AddSingleton<IShellThemeContributor, PostTermsVariations>();
         return services;
     }
 }

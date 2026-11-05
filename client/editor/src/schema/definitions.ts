@@ -1435,6 +1435,23 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     render: "renderer",
   },
   {
+    name: "core/post-terms",
+    get title() { return __("PostTerms.Title"); },
+    category: "theme", icon: "post-categories",
+    attributes: {
+      term: { type: "string" }, separator: { type: "string", default: ", " },
+      prefix: richtext(() => __("PostTerms.Prefix"), true), suffix: richtext(() => __("PostTerms.Suffix"), true),
+      textAlign: { type: "enum", values: ["left", "center", "right"] }, elements: { type: "object" }, ...TEXT_APPEARANCE,
+    },
+    content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true },
+    usesContext: ["contentId", "contentType"],
+    variations: [
+      { name: "category", get title() { return __("PostTerms.Categories"); }, attributes: { term: "category" }, icon: "post-categories", isDefault: true },
+      { name: "tag", get title() { return __("PostTerms.Tags"); }, attributes: { term: "tag" }, icon: "post-terms" },
+    ],
+    render: "renderer",
+  },
+  {
     name: "core/term-template",
     get title() { return __("TermsQuery.Template"); },
     category: "theme", icon: "category",

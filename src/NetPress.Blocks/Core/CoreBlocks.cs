@@ -58,6 +58,7 @@ internal static class CoreBlocks
         "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list", "core/categories", "core/latest-posts",
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
         "core/tag-cloud",
+        "core/post-terms",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -803,6 +804,19 @@ internal static class CoreBlocks
                 TextTransform = true,
                 LetterSpacing = true,
             }).Content(BlockContent.None).RenderWith<TagCloudBlock>());
+
+        registry.Add("core/post-terms", b => b
+            .Title(I18n.Mark("PostTerms.Title")).Category(BlockCategories.Theme).Icon("post-categories")
+            .Attribute(BlockAttributeDefinition.Text("term", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("separator", defaultValue: ", "))
+            .Attribute(BlockAttributeDefinition.RichText("prefix") with { Bindable = true })
+            .Attribute(BlockAttributeDefinition.RichText("suffix") with { Bindable = true })
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Record("elements")).TextAppearance()
+            .DefaultVariation("category", I18n.Mark("PostTerms.Categories"), new { term = "category" }, "post-categories")
+            .Variation("tag", I18n.Mark("PostTerms.Tags"), new { term = "tag" }, "post-terms")
+            .Supports(Typography with { Anchor = true }).Content(BlockContent.None)
+            .UsesContext(PostContext).RenderWith<PostTermsBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

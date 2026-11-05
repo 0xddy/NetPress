@@ -303,6 +303,13 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return [Make(frame.Name, LatestPostsTransfer.Import(attrs, options))];
             case "core/tag-cloud":
                 return [Make(frame.Name, TagCloudTransfer.Import(attrs))];
+            case "core/post-terms":
+            {
+                var values = PostTermsTransfer.Import(attrs);
+                foreach (var key in new[] { "prefix", "suffix" })
+                    values[key] = RewriteInline(QuoteTransfer.Text(values, key) ?? "", options);
+                return [Make(frame.Name, values)];
+            }
             case "core/terms-query":
             case "core/term-template":
             case "core/term-name":

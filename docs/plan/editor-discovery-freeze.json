@@ -584,24 +584,23 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 59,
+    "currentCoreBlocks": 60,
     "latestDevelopmentScope": {
-      "component": "core/tag-cloud",
-      "frontendFiles": 3,
-      "frontendTestsPassed": 3,
-      "contentScenariosPassed": 2,
+      "component": "core/post-terms",
+      "frontendFiles": 6,
+      "frontendTestsPassed": 21,
+      "contentScenariosPassed": 4,
       "typecheck": true,
       "changedTsEslint": true,
       "newCssStylelint": true,
-      "i18nKeysAdded": 15,
+      "i18nKeysAdded": 12,
       "releaseBuildsZeroWarnings": [
-        "NetPress.Blocks",
-        "NetPress.Transfer",
         "NetPress.Api",
         "NetPress.Admin",
         "NetPress.Content.Tests and dependencies"
       ],
       "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 25,
       "browserAcceptance": false
     },
     "partialComponents": {
@@ -759,6 +758,22 @@
         "taxonomyShowTagCloudContract": true,
         "themeSpacingUnitsThroughRealSettingsApiAndLoadPalette": true,
         "publicWxrSelfClosingAndStylePreservation": true
+      },
+      "E-019.post-terms": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "nativeEntryImplemented": true,
+        "publicTaxonomyVariationsAndActiveTitleIcon": true,
+        "independentNativeAffixRichText": true,
+        "suffixEnterInsertsParagraph": true,
+        "savedVersionRefreshWithoutPersistingResolvedBindings": true,
+        "perOwnerPreviewBindingValues": true,
+        "singleRenderMemoAndQueryPageBatchReadsProven": true,
+        "themeOwnedPillAndLocalizedLabels": true,
+        "publicWxrSelfClosingAndRelationshipRoundTrip": true,
+        "remaining": [
+          "unified host acceptance including actual theme pill, mobile width, save/reopen and visitor behavior",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ]
       }
     },
     "mediaTextDevelopmentScope": {
@@ -830,7 +845,7 @@
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
     },
-    "nativeEntryGapRemaining": 21,
+    "nativeEntryGapRemaining": 20,
     "tagCloudDevelopmentScope": {
       "component": "core/tag-cloud",
       "frontendFiles": 3,
@@ -863,6 +878,24 @@
         ],
         "acceptance": "Implement once for shared numeric controls with per-caller required/min/step semantics; verify actual drag/Shift/commit/reset/history/readonly/bindings in consolidated affected scenes before claiming final WP interaction parity."
       }
-    ]
+    ],
+    "postTermsDevelopmentScope": {
+      "component": "core/post-terms",
+      "frontendFiles": 6,
+      "frontendTestsPassed": 21,
+      "contentScenariosPassed": 4,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "newCssStylelint": true,
+      "i18nKeysAdded": 12,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Api",
+        "NetPress.Admin",
+        "NetPress.Content.Tests and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 25,
+      "browserAcceptance": false
+    }
   }
 }

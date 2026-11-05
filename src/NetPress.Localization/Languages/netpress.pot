@@ -20316,3 +20316,52 @@ msgid "TagCloud.Items"
 msgid_plural "TagCloud.Items"
 msgstr[0] ""
 msgstr[1] ""
+
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Prefix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Suffix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Separator"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.SeparatorHelp"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.NoCategories"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.NoTags"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Variations"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Loading"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Categories"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.Tags"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
+msgid "PostTerms.DisplayTaxonomy"
+msgstr ""

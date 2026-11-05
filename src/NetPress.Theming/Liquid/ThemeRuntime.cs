@@ -24,7 +24,7 @@ namespace NetPress.Theming.Liquid;
 /// 视图渲染器、模板解析器、令牌 CSS、主题样式表。每个请求一份的东西（<see cref="TemplateContext"/>、视图模型、<see cref="PageContext"/>）
 /// 由 <see cref="FluidPageRenderer"/> 创建。没有主题时只有核心兜底模板。
 /// </summary>
-public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes
+public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThemeTranslations
 {
     /// <summary>Fluid 默认的 <see cref="HtmlEncoder.Default"/> 会把所有非 ASCII 字符（含中文）编成 <c>&amp;#x…;</c> 实体，必须放行全部区域。</summary>
     public static readonly HtmlEncoder Encoder = HtmlEncoder.Create(UnicodeRanges.All);
@@ -428,6 +428,17 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes
         _inserterPatterns = null;
         Options.TemplateOptions.TemplateCache = new ThemeTemplateCache();   // 片段缓存整体换掉（见 ThemeTemplateCache）
         Renderer = new FluidViewRenderer(Options);
+    }
+
+    string? IThemeTranslations.Find(string themeId, string key)
+    {
+        ArgumentNullException.ThrowIfNull(themeId);
+        ArgumentNullException.ThrowIfNull(key);
+        if (!Chain.Any(theme => theme.Id == themeId))
+            return null;
+        var culture = _http?.HttpContext?.Features.Get<IRequestCultureFeature>()?.RequestCulture.UICulture;
+        var table = culture is null ? Translations : TranslationsFor(culture);
+        return table.GetValueOrDefault(key);
     }
 
     /// <summary>

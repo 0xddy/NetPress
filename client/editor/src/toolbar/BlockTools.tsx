@@ -242,7 +242,13 @@ export function BlockTools(props: BlockToolsProps) {
   const moveLocked = span !== null && !canChangeBlocks(state.doc, span.from, span.to, "move");
   const removable =
     span !== null && canChangeBlocks(state.doc, span.from, span.to, "remove") && can(removeBlocks);
-  const definition = target ? definitionOf(codec, target.node.type) : undefined;
+  const baseDefinition = target ? definitionOf(codec, target.node.type) : undefined;
+  const activeVariation = baseDefinition?.name === "core/post-terms"
+    ? baseDefinition.variations?.find((item) => item.attributes.term === target?.node.attrs.term)
+    : undefined;
+  const definition = activeVariation && baseDefinition
+    ? { ...baseDefinition, title: activeVariation.title, icon: activeVariation.icon ?? baseDefinition.icon }
+    : baseDefinition;
   const lock = target ? lockAt(state.doc, target.pos) : null;
   const blockId = target?.node.attrs.id;
   const visibilitySelection = visibilityTargets(codec, state);
@@ -730,11 +736,15 @@ function SingleBlockTools(props: SingleProps) {
     definition?.name === "core/group"
       ? groupChoices().find((item) => item.value === groupMode(target.node.attrs.layout))
       : undefined;
+  const termsVariation = definition?.name === "core/post-terms"
+    ? definition.variations?.find((item) => item.attributes.term === target.node.attrs.term)
+    : undefined;
   const title =
     variation?.label ??
+    termsVariation?.title ??
     definition?.title ??
     String(target.node.attrs.type ?? __("InserterLibrary.Blocks"));
-  const icon = variation?.icon ?? definition?.icon ?? "block-default";
+  const icon = variation?.icon ?? termsVariation?.icon ?? definition?.icon ?? "block-default";
   const focus = () => view.focus();
 
   // 属性模式的链接浮层（图片的链接、按钮的地址）：换了区块就关
