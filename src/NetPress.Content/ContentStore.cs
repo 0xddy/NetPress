@@ -30,7 +30,7 @@ namespace NetPress.Contents;
 /// 查询：意图过滤 → <c>Query.Expression</c> 钩子（<see cref="IQueryable{T}"/> 的 <see cref="IContentRow"/>）→ 计数、排序、分页；
 /// 结果按「查询规格 + 当前用户」缓存在 <see cref="IObjectCache"/>，标签为 <c>contents</c>、涉及的类型与术语，保存 / 删除内容时按标签失效。
 /// </summary>
-public sealed class ContentStore : IContentOutlineStore, IVersionedContentDeletion, IContentImportLookup
+public sealed partial class ContentStore : IContentOutlineStore, IContentDateStore, IVersionedContentDeletion, IContentImportLookup
 {
     private List<(string Type, Func<CancellationToken, Task> Notify)>? _groupNotifications;
 
@@ -503,7 +503,8 @@ public sealed class ContentStore : IContentOutlineStore, IVersionedContentDeleti
         }
 
         tags.AddRange(termIds.SelectMany(static ids => ids).Distinct().Select(CacheTags.Term));
-        return await _cache.GetOrCreateAsync(keyPrefix + QueryCacheKey(query, user), ct => new ValueTask<T>(execute(query, user, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
+        var dateScope = query.Year is not null ? $"zone:{SiteTimeZone()}:{SiteTime.Version}:" : "";
+        return await _cache.GetOrCreateAsync(keyPrefix + dateScope + QueryCacheKey(query, user), ct => new ValueTask<T>(execute(query, user, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
     }
 
     /// <summary>按意图组合过滤条件（类型、状态、slug、ID、父级、作者、搜索、时间、字段、术语）→ 表达式钩子 → 占位翻译；分页与排序由调用方加。</summary>
@@ -621,9 +622,18 @@ public sealed class ContentStore : IContentOutlineStore, IVersionedContentDeleti
             {
                 var range = new DateArchive(year, query.Month, query.Day);
                 var zone = SiteTimeZone();
-                var from = ToUtc(range.Start, zone);
-                var until = ToUtc(range.End, zone);
-                rows = rows.Where(c => c.PublishedAt != null && c.PublishedAt >= from && c.PublishedAt < until);
+                var from = range.Start == DateOnly.MinValue ? DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc) : ToUtc(range.Start, zone);
+                var lastDate = year == 9999 && (query.Month is null || query.Month == 12 && (query.Day is null || query.Day == 31));
+                if (lastDate)
+                {
+                    rows = rows.Where(c => c.PublishedAt >= from || c.PublishedAt == null && c.CreatedAt >= from);
+                }
+                else
+                {
+                    var until = ToUtc(range.End, zone);
+                    rows = rows.Where(c => c.PublishedAt >= from && c.PublishedAt < until ||
+                        c.PublishedAt == null && c.CreatedAt >= from && c.CreatedAt < until);
+                }
             }
         }
 
@@ -787,29 +797,10 @@ public sealed class ContentStore : IContentOutlineStore, IVersionedContentDeleti
     }
 
     /// <summary>站点时区；没有站点信息或认不出的时区按 UTC。</summary>
-    private TimeZoneInfo SiteTimeZone()
-    {
-        if (_site?.Current.TimeZone is { Length: > 0 } zone)
-        {
-            try
-            {
-                return TimeZoneInfo.FindSystemTimeZoneById(zone);
-            }
-            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
-            {
-                // 认不出的时区按 UTC
-            }
-        }
+    private string SiteTimeZone() => SiteTime.ZoneId(_site?.Current.TimeZone);
 
-        return TimeZoneInfo.Utc;
-    }
-
-    /// <summary>站点时区里某天零点对应的 UTC 时刻。</summary>
-    private static DateTime ToUtc(DateOnly day, TimeZoneInfo zone)
-    {
-        var local = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
-        return TimeZoneInfo.ConvertTimeToUtc(zone.IsInvalidTime(local) ? local.AddHours(1) : local, zone);
-    }
+    /// <summary>站点本地日期的首个有效 UTC 时刻，由跨平台 IANA 规则统一计算。</summary>
+    private static DateTime ToUtc(DateOnly day, string zone) => SiteTime.StartUtc(day, zone);
 
     /// <summary>保存 / 删除某类型的内容后：该类型的查询、不限类型的查询全部失效。</summary>
     private void InvalidateQueries(string type)

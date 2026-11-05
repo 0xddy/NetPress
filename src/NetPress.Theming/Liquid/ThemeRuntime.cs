@@ -116,8 +116,8 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         templateOptions.ValueConverters.Add(static o => o is Html html ? StringValue.Create(html.Value, encode: false) : null);
         templateOptions.ValueConverters.Add(o => o switch
         {
-            DateTimeOffset offset => TimeZoneInfo.ConvertTime(offset, timeZone),
-            DateTime { Kind: DateTimeKind.Utc } utc => TimeZoneInfo.ConvertTime(new DateTimeOffset(utc), timeZone),
+            DateTimeOffset offset => SiteTime.DisplayTime(offset, site.TimeZone),
+            DateTime { Kind: DateTimeKind.Utc } utc => SiteTime.DisplayTime(new DateTimeOffset(utc), site.TimeZone),
             _ => null,
         });
         templateOptions.ValueConverters.Add(static o => o is JsonElement element ? JsonValues.ToObject(element) ?? NilValue.Instance : null);

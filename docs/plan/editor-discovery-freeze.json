@@ -586,37 +586,41 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 70,
     "latestDevelopmentScope": {
-      "component": "search entry, native internal controls and real public-type search routing",
-      "frontendFiles": 1,
-      "frontendTestsPassed": 2,
-      "contentScenariosPassed": 2,
-      "coreDefinitionScenariosPassed": 1,
-      "routerCasesPassed": 30,
-      "targetedBackendTestsPassed": 33,
+      "component": "archives/calendar shared date aggregation and consistent IANA date semantics; entries pending",
       "newFactsAdded": 1,
-      "typecheck": true,
-      "changedTsEslint": true,
-      "changedTsEslintFiles": 8,
-      "changedCssStylelint": true,
+      "sqliteFixtureRows": 100000,
+      "postgresFixtureRows": 100000,
+      "matrixCasesPerProvider": 18,
+      "timeZones": 6,
+      "nativePhpReferenceCases": 24,
+      "targetedRegressionTestsPassed": 33,
+      "publicApiSymbolsAdded": 20,
       "releaseBuildsZeroWarnings": [
-        "NetPress.Blocks",
-        "NetPress.Transfer",
+        "NetPress.Sdk",
+        "NetPress.Data",
+        "NetPress.Data.Sqlite",
+        "NetPress.Content",
         "NetPress.Routing",
+        "NetPress.Blocks",
+        "NetPress.Theming",
         "NetPress.Content.Tests and dependencies"
       ],
       "targetedWhitespaceVerified": true,
-      "targetedWhitespaceCsFiles": 16,
-      "i18nKeysAdded": 21,
-      "i18nCompiledEntries": 4404,
-      "scriptFallbackKeysAdded": 19,
-      "nativeIcons": 173,
-      "searchEntryImplemented": true,
-      "publicTypesAndPostTypeFilter": true,
-      "typeFilterPreservedInPagination": true,
-      "publicAndPrivateWxrRoundtrip": true,
-      "realVisitorScriptDomScene": true,
+      "targetedWhitespaceCsFiles": 14,
+      "bucketCountsEqual": true,
+      "queryShape": "one SQL group; no full body projection or per-bucket reads",
+      "timeZoneLibrary": "NodaTime 3.3.7 / TZDB 2026f / CLDR 49",
+      "sqliteObservedReadMilliseconds": [
+        83.75,
+        194.69
+      ],
+      "postgresObservedReadMilliseconds": [
+        35.5,
+        104.37
+      ],
+      "performanceGate": false,
       "browserAcceptance": false,
-      "postgresAcceptance": false
+      "entriesImplemented": false
     },
     "partialComponents": {
       "E-045.latestPosts": {
@@ -931,6 +935,26 @@
           "arbitrary native query filters beyond post_type and cross-site entity-ID query mapping",
           "shared typography/support gaps tracked separately in E-037/E-039",
           "public WXR shared normalizer still merges authored class names identical to generated style classes"
+        ]
+      },
+      "E-019.archives": {
+        "state": "shared-date-foundation-validated-entry-pending",
+        "sharedDateStore": true,
+        "remaining": [
+          "week archive routing and native week-number semantics",
+          "native renderer, inspector, canvas and public migration wiring",
+          "unified browser/native theme/mobile/history/save-reopen acceptance",
+          "shared support and legacy Liquid timezone/instant precision boundaries"
+        ]
+      },
+      "E-019.calendar": {
+        "state": "shared-date-foundation-validated-entry-pending",
+        "sharedDateStore": true,
+        "remaining": [
+          "week archive routing and native week-number semantics",
+          "native renderer, inspector, canvas and public migration wiring",
+          "unified browser/native theme/mobile/history/save-reopen acceptance",
+          "shared support and legacy Liquid timezone/instant precision boundaries"
         ]
       }
     },
@@ -1293,6 +1317,43 @@
       "realVisitorScriptDomScene": true,
       "browserAcceptance": false,
       "postgresAcceptance": false
+    },
+    "dateFoundationDevelopmentScope": {
+      "component": "archives/calendar shared date aggregation and consistent IANA date semantics; entries pending",
+      "newFactsAdded": 1,
+      "sqliteFixtureRows": 100000,
+      "postgresFixtureRows": 100000,
+      "matrixCasesPerProvider": 18,
+      "timeZones": 6,
+      "nativePhpReferenceCases": 24,
+      "targetedRegressionTestsPassed": 33,
+      "publicApiSymbolsAdded": 20,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Sdk",
+        "NetPress.Data",
+        "NetPress.Data.Sqlite",
+        "NetPress.Content",
+        "NetPress.Routing",
+        "NetPress.Blocks",
+        "NetPress.Theming",
+        "NetPress.Content.Tests and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 14,
+      "bucketCountsEqual": true,
+      "queryShape": "one SQL group; no full body projection or per-bucket reads",
+      "timeZoneLibrary": "NodaTime 3.3.7 / TZDB 2026f / CLDR 49",
+      "sqliteObservedReadMilliseconds": [
+        83.75,
+        194.69
+      ],
+      "postgresObservedReadMilliseconds": [
+        35.5,
+        104.37
+      ],
+      "performanceGate": false,
+      "browserAcceptance": false,
+      "entriesImplemented": false
     }
   }
 }

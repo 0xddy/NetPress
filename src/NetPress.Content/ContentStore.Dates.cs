@@ -1,0 +1,35 @@
+using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
+using NetPress.Data;
+
+namespace NetPress.Contents;
+
+public sealed partial class ContentStore
+{
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ContentDateCount>> QueryDateCountsAsync(ContentQuery query, ContentDateUnit unit, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (!Enum.IsDefined(unit))
+            throw new ArgumentOutOfRangeException(nameof(unit));
+        var timeZone = SiteTimeZone();
+        return CachedQueryAsync(query, $"dates:{unit}:{timeZone}:{SiteTime.Version}:",
+            (intent, user, terms, ct) => ExecuteDateCountsAsync(intent, user, terms, unit, timeZone, ct), cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<ContentDateCount>> ExecuteDateCountsAsync(ContentQuery query, ClaimsPrincipal user,
+        IReadOnlyList<IReadOnlyList<long>> termIds, ContentDateUnit unit, string timeZone, CancellationToken cancellationToken)
+    {
+        var divisor = unit switch { ContentDateUnit.Year => 10000, ContentDateUnit.Month => 100, _ => 1 };
+        var rows = BuildRows(query, user, termIds, applyStatuses: true);
+        var values = await rows.Select(row => ContentDateFunctions.LocalDate(row.PublishedAt ?? row.CreatedAt, timeZone) / divisor)
+            .GroupBy(static date => date).Select(static group => new { Key = group.Key, Count = group.Count() })
+            .OrderByDescending(static bucket => bucket.Key).ToListAsync(cancellationToken);
+        return [.. values.Select(value => new ContentDateCount(unit switch
+        {
+            ContentDateUnit.Year => new DateOnly(value.Key, 1, 1),
+            ContentDateUnit.Month => new DateOnly(value.Key / 100, value.Key % 100, 1),
+            _ => new DateOnly(value.Key / 10000, value.Key / 100 % 100, value.Key % 100),
+        }, value.Count))];
+    }
+}

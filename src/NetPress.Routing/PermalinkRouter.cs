@@ -441,22 +441,7 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
         return builder.ToString();
     }
 
-    private DateTimeOffset Local(DateTimeOffset at)
-    {
-        if (_site?.Current.TimeZone is { Length: > 0 } zone)
-        {
-            try
-            {
-                return TimeZoneInfo.ConvertTime(at, TimeZoneInfo.FindSystemTimeZoneById(zone));
-            }
-            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
-            {
-                // 认不出的时区按 UTC
-            }
-        }
-
-        return at.ToUniversalTime();
-    }
+    private DateTime Local(DateTimeOffset at) => SiteTime.LocalClock(at, _site?.Current.TimeZone);
 
     /// <summary><c>%category%</c>：文章的分类目录里 ID 最小的那个的 slug（同 WordPress）；没有分类时给缺省分类（ID 最小的分类目录）。</summary>
     private string? CategorySlug(Content? content)

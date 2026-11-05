@@ -2923,3 +2923,23 @@ override NetPress.Contents.ContentCursor.GetHashCode() -> int
 override NetPress.Contents.ContentCursor.ToString() -> string!
 static NetPress.Contents.ContentCursor.operator !=(NetPress.Contents.ContentCursor? left, NetPress.Contents.ContentCursor? right) -> bool
 static NetPress.Contents.ContentCursor.operator ==(NetPress.Contents.ContentCursor? left, NetPress.Contents.ContentCursor? right) -> bool
+NetPress.Contents.ContentDateCount
+NetPress.Contents.ContentDateCount.<Clone>$() -> NetPress.Contents.ContentDateCount!
+NetPress.Contents.ContentDateCount.ContentDateCount(System.DateOnly Date, int Count) -> void
+NetPress.Contents.ContentDateCount.Count.get -> int
+NetPress.Contents.ContentDateCount.Count.init -> void
+NetPress.Contents.ContentDateCount.Date.get -> System.DateOnly
+NetPress.Contents.ContentDateCount.Date.init -> void
+NetPress.Contents.ContentDateCount.Deconstruct(out System.DateOnly Date, out int Count) -> void
+NetPress.Contents.ContentDateCount.Equals(NetPress.Contents.ContentDateCount? other) -> bool
+NetPress.Contents.ContentDateUnit
+NetPress.Contents.ContentDateUnit.Day = 2 -> NetPress.Contents.ContentDateUnit
+NetPress.Contents.ContentDateUnit.Month = 1 -> NetPress.Contents.ContentDateUnit
+NetPress.Contents.ContentDateUnit.Year = 0 -> NetPress.Contents.ContentDateUnit
+NetPress.Contents.IContentDateStore
+NetPress.Contents.IContentDateStore.QueryDateCountsAsync(NetPress.Contents.ContentQuery! query, NetPress.Contents.ContentDateUnit unit, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentDateCount!>!>!
+override NetPress.Contents.ContentDateCount.Equals(object? obj) -> bool
+override NetPress.Contents.ContentDateCount.GetHashCode() -> int
+override NetPress.Contents.ContentDateCount.ToString() -> string!
+static NetPress.Contents.ContentDateCount.operator !=(NetPress.Contents.ContentDateCount? left, NetPress.Contents.ContentDateCount? right) -> bool
+static NetPress.Contents.ContentDateCount.operator ==(NetPress.Contents.ContentDateCount? left, NetPress.Contents.ContentDateCount? right) -> bool

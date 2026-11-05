@@ -172,7 +172,7 @@ public sealed record ContentQuery
     /// <summary>发布时间与 ID 严格位于此游标之后；不改变 <see cref="Order"/>，可用于稳定的下一篇查询。</summary>
     public ContentCursor? PublishedAfterCursor { get; init; }
 
-    /// <summary>只要这一年发布的（按站点时区；日期归档用）。</summary>
+    /// <summary>只要这一年发布的（按站点时区；发布时间缺失时回退创建时间，日期归档用）。</summary>
     public int? Year { get; init; }
 
     /// <summary>只要这一月发布的（1–12，按站点时区）；要配 <see cref="Year"/>。</summary>

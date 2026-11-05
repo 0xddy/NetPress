@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Data;
 using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Routing;
@@ -487,24 +488,9 @@ internal static partial class PostData
 
     /// <summary>保留文章所在站点的时区偏移。</summary>
     internal static string MachineDate(IServiceProvider services, DateTimeOffset date) =>
-        TimeZoneInfo.ConvertTime(date, SiteZone(services)).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+        WordPressDateFormat.Format(date, SiteZone(services), CultureInfo.InvariantCulture, "Y-m-d\\TH:i:sP");
 
-    private static TimeZoneInfo SiteZone(IServiceProvider services)
-    {
-        var zone = TimeZoneInfo.Utc;
-        if (services.GetService<ISiteInfo>()?.Current.TimeZone is { Length: > 0 } id)
-        {
-            try
-            {
-                zone = TimeZoneInfo.FindSystemTimeZoneById(id);
-            }
-            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
-            {
-                // 认不出的时区按 UTC
-            }
-        }
-        return zone;
-    }
+    private static string SiteZone(IServiceProvider services) => SiteTime.ZoneId(services.GetService<ISiteInfo>()?.Current.TimeZone);
 
     /// <summary>按站点时区、区域性与日期格式（区块给的优先，没给用「常规」设置的）格式化。</summary>
     internal static Task<string> FormatDateAsync(BlockRenderContext context, DateTimeOffset at, string? format) =>
@@ -559,11 +545,11 @@ internal static partial class PostData
 
         try
         {
-            return TimeZoneInfo.ConvertTime(at, zone).ToString(format, culture);
+            return SiteTime.DisplayTime(at, zone).ToString(format, culture);
         }
         catch (FormatException)
         {
-            return TimeZoneInfo.ConvertTime(at, zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return SiteTime.DisplayTime(at, zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
     }
 

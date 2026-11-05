@@ -495,6 +495,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
         });
 
         builder.UseSnakeCaseNames();
+        ContentDateFunctions.Configure(builder, Database.ProviderName);
         builder.UseUtcDateTimes();
     }
 
