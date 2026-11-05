@@ -532,7 +532,7 @@ public sealed class WxrExporter : IWxrExporter
                 html.Append(" /-->\n\n");
                 continue;
             }
-            if (block.Type is "core/read-more" or "core/categories" or "core/latest-posts" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography" or "core/post-time-to-read" or "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" or "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/avatar" or "core/search" or "core/archives" or "core/calendar" or "core/icon")
+            if (block.Type is "core/read-more" or "core/categories" or "core/latest-posts" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography" or "core/post-time-to-read" or "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" or "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/avatar" or "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/icon")
             {
                 html.Append("<!-- wp:").Append(block.Type.AsSpan("core/".Length));
                 var dynamicAttrs = block.Type switch
@@ -545,7 +545,7 @@ public sealed class WxrExporter : IWxrExporter
                     "core/post-author-biography" => PostAuthorBiographyTransfer.Export(block),
                     "core/avatar" => AvatarTransfer.Export(block),
                     "core/post-time-to-read" => PostTimeToReadTransfer.Export(block),
-                    "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/search" or "core/archives" or "core/calendar" => ContextualBlockTransfer.Export(block),
+                    "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" => ContextualBlockTransfer.Export(block),
                     "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" => PostCommentsTransfer.Export(block),
                     _ => LatestPostsTransfer.Export(block),
                 };

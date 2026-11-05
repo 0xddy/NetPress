@@ -23778,3 +23778,83 @@ msgstr "Icon collection {0} does not exist."
 #: src/NetPress.Api/Endpoints/IconEndpoints.cs
 msgid "IconLibrary.IconMissing"
 msgstr "Icon {0} does not exist."
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Title"
+msgstr "Breadcrumbs"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Description"
+msgstr "Display a breadcrumb trail showing the path to the current page."
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Home"
+msgstr "Home"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.NoTitle"
+msgstr "(no title)"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.NotFound"
+msgstr "Page not found"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Search"
+msgstr "Search results for: \"{0}\""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Page"
+msgstr "Page {0}"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.CommentsPage"
+msgstr "Comments Page {0}"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Category"
+msgstr "Category"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Ancestor"
+msgstr "Ancestor"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Parent"
+msgstr "Parent"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Current"
+msgstr "Current"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.ShowHome"
+msgstr "Show home breadcrumb"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.ShowCurrent"
+msgstr "Show current breadcrumb"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Separator"
+msgstr "Separator"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.ShowOnHome"
+msgstr "Show on homepage"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.ShowOnHomeHelp"
+msgstr "If this Breadcrumbs block appears in a template or template part that’s shown on the homepage, enable this option to display the breadcrumb trail. Otherwise, this setting has no effect."
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.PreferTaxonomy"
+msgstr "Prefer taxonomy terms"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.PreferTaxonomyHelp"
+msgstr "The exact type of breadcrumbs shown will vary automatically depending on the page in which this block is displayed. In the specific case of a hierarchical post type with taxonomies, the breadcrumbs can either reflect its post hierarchy (default) or the hierarchy of its assigned taxonomy terms."
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs
+msgid "BreadcrumbsBlock.SamplePage"
+msgstr "Page"

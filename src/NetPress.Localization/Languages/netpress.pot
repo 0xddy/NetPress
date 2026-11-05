@@ -21515,3 +21515,83 @@ msgstr ""
 #: src/NetPress.Api/Endpoints/IconEndpoints.cs
 msgid "IconLibrary.IconMissing"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Home"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.NoTitle"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.NotFound"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Search"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Page"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.CommentsPage"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Category"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Ancestor"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Parent"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Current"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.ShowHome"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.ShowCurrent"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Separator"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.ShowOnHome"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.ShowOnHomeHelp"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.PreferTaxonomy"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.PreferTaxonomyHelp"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs
+msgid "BreadcrumbsBlock.SamplePage"
+msgstr ""

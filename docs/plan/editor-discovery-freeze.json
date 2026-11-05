@@ -584,34 +584,41 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 74,
+    "currentCoreBlocks": 75,
     "latestDevelopmentScope": {
-      "component": "native SVG icon library, shell registry, editor catalog API, renderer, chooser and migration",
-      "newFactsAdded": 1,
+      "component": "core/breadcrumbs, bounded content/term ancestry, draft parent/terms/template preview and dynamic migration",
+      "newFactsAdded": 2,
       "newFrontendScenariosAdded": 1,
-      "frontendFiles": 4,
-      "frontendTestsPassed": 57,
-      "targetedCatalogFollowupTestsPassed": 7,
-      "targetedCanvasFollowupTestsPassed": 1,
-      "backendTestsPassed": 3,
-      "nativeLibraryIcons": 88,
-      "nativeToolbarIcons": 179,
-      "publicApiSymbolsAdded": 49,
-      "typecheck": true,
+      "frontendFiles": 1,
+      "frontendTestsPassed": 1,
+      "backendUniqueScenariosPassed": 4,
+      "providers": [
+        "SQLite",
+        "PostgreSQL 17"
+      ],
+      "ancestryNoiseRowsPerProvider": [
+        2000,
+        100000
+      ],
+      "contentAncestryColdMaxSql": 2,
+      "termAncestryColdSql": 1,
+      "ancestryHotSql": 0,
+      "maximumAncestorDepth": 256,
+      "publicApiSymbolsAdded": 52,
+      "workspaceTypecheck": true,
       "changedTsEslint": true,
-      "changedTsEslintFiles": 11,
+      "changedTsEslintFiles": 8,
       "newCssStylelint": true,
-      "newCssFiles": 2,
-      "releaseBuildZeroWarnings": true,
+      "newCssFiles": 1,
       "targetedWhitespaceVerified": true,
-      "targetedWhitespaceCsFiles": 19,
-      "coreLibraryRegenerationIdentical": true,
-      "i18nKeysAdded": 107,
-      "i18nCompiledEntries": 4545,
-      "scriptFallbackKeysAdded": 15,
+      "targetedWhitespaceCsFiles": 18,
+      "releaseBuildZeroWarnings": true,
+      "i18nKeysAdded": 20,
+      "i18nCompiledEntries": 4565,
+      "scriptFallbackKeysAdded": 19,
+      "nativeToolbarIcons": 180,
       "entryImplemented": true,
       "browserAcceptance": false,
-      "postgresNeeded": false,
       "performanceGate": false
     },
     "partialComponents": {
@@ -1005,6 +1012,24 @@
           "public WXR authored/generated style-class collision boundary remains",
           "SVG is deliberately bounded and rejects external resources; plugin runtime file_path sources are not exposed"
         ]
+      },
+      "E-019.breadcrumbs": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "nativeRoutePriorityAndPaging": true,
+        "draftParentTermsTemplatePreviewWithoutWrites": true,
+        "boundedFilteredContentAndTermAncestry": true,
+        "identityCacheAndInvalidation": true,
+        "nativeSettingsAdvancedPlaceholderAndLoading": true,
+        "safeSeparatorAndLabelMarkup": true,
+        "publicAndPrivateWxrRoundtrip": true,
+        "remaining": [
+          "unified host/native-theme, narrow viewport, save-reopen and final complete gates",
+          "native block_core_breadcrumbs_items and post_type_settings PHP filter extension points are not mapped",
+          "arbitrary WordPress query variables are not all mapped",
+          "legacy custom stores without optional ancestry capability use bounded sequential fallback",
+          "general content-only editing mode and shared E-037/E-039 support differences",
+          "public WXR authored/generated style-class collision boundary remains"
+        ]
       }
     },
     "mediaTextDevelopmentScope": {
@@ -1186,7 +1211,7 @@
       "targetedWhitespaceCsFiles": 12,
       "browserAcceptance": false
     },
-    "nativeEntryWiringCount": 21,
+    "nativeEntryWiringCount": 22,
     "postCommentsFormDevelopmentScope": {
       "component": "core/post-comments-form (partial native implementation)",
       "frontendFiles": 10,
@@ -1490,6 +1515,42 @@
       "entryImplemented": true,
       "browserAcceptance": false,
       "postgresNeeded": false,
+      "performanceGate": false
+    },
+    "breadcrumbsDevelopmentScope": {
+      "component": "core/breadcrumbs, bounded content/term ancestry, draft parent/terms/template preview and dynamic migration",
+      "newFactsAdded": 2,
+      "newFrontendScenariosAdded": 1,
+      "frontendFiles": 1,
+      "frontendTestsPassed": 1,
+      "backendUniqueScenariosPassed": 4,
+      "providers": [
+        "SQLite",
+        "PostgreSQL 17"
+      ],
+      "ancestryNoiseRowsPerProvider": [
+        2000,
+        100000
+      ],
+      "contentAncestryColdMaxSql": 2,
+      "termAncestryColdSql": 1,
+      "ancestryHotSql": 0,
+      "maximumAncestorDepth": 256,
+      "publicApiSymbolsAdded": 52,
+      "workspaceTypecheck": true,
+      "changedTsEslint": true,
+      "changedTsEslintFiles": 8,
+      "newCssStylelint": true,
+      "newCssFiles": 1,
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 18,
+      "releaseBuildZeroWarnings": true,
+      "i18nKeysAdded": 20,
+      "i18nCompiledEntries": 4565,
+      "scriptFallbackKeysAdded": 19,
+      "nativeToolbarIcons": 180,
+      "entryImplemented": true,
+      "browserAcceptance": false,
       "performanceGate": false
     }
   }

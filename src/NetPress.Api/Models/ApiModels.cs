@@ -1173,6 +1173,9 @@ public sealed class BlockRenderRequest
 /// <summary>单块预览的渲染上下文：下传给区块的 <c>contentId</c> / <c>contentType</c>。</summary>
 public sealed class BlockRenderContextRequest
 {
+    /// <summary>模板编辑上下文的标识，只影响无文章时的预览占位，不读取或修改模板。</summary>
+    public string? TemplateSlug { get; set; }
+
     /// <summary>内容 ID。</summary>
     public long? ContentId { get; set; }
 
@@ -1186,6 +1189,18 @@ public sealed class BlockRenderContextRequest
 /// <summary>预览使用的编辑中内容；标题、摘要和字段是当前完整值，正文不给时使用已保存的正文。</summary>
 public sealed class BlockPreviewContentRequest
 {
+    /// <summary>未保存的父级；省略沿用存储值，显式空值清除父级。</summary>
+    public long? ParentId
+    {
+        get;
+        set { field = value; HasParentId = true; }
+    }
+
+    internal bool HasParentId { get; private set; }
+
+    /// <summary>未保存的分类关联；省略沿用存储值，空字典清除关联。</summary>
+    public Dictionary<string, IReadOnlyList<long>>? Terms { get; set; }
+
     /// <summary>当前标题。</summary>
     public string Title { get; set; } = "";
 

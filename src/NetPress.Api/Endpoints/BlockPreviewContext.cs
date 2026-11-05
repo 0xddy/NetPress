@@ -19,6 +19,8 @@ internal static class BlockPreviewContext
         }
 
         var services = http.RequestServices;
+        if (request.TemplateSlug is { Length: > 0 })
+            context["templateSlug"] = request.TemplateSlug;
         var authorizer = services.GetRequiredService<IContentAuthorizer>();
         var types = services.GetRequiredService<IContentTypeRegistry>();
         Content? content = null;
@@ -87,6 +89,8 @@ internal static class BlockPreviewContext
                     Fields = draft.Fields,
                     Body = draft.Body ?? content.Body,
                     PublishedAt = draft.HasPublishedAt ? draft.PublishedAt : content.PublishedAt,
+                    ParentId = draft.HasParentId ? draft.ParentId : content.ParentId,
+                    Terms = draft.Terms ?? content.Terms,
                 };
             }
 

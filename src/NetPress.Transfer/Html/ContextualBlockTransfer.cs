@@ -50,7 +50,7 @@ internal static class ContextualBlockTransfer
         attrs.Remove("wpBindingDeclarations");
         var normalized = QuoteTransfer.Import(attrs, null, pullquote: true);
         attrs.Remove("borderColor");
-        if (block.Type is not ("core/avatar" or "core/search" or "core/archives" or "core/calendar") && QuoteTransfer.Text(attrs, "align") is "wide" or "full")
+        if (block.Type is not ("core/avatar" or "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs") && QuoteTransfer.Text(attrs, "align") is "wide" or "full")
             attrs.Remove("align");
         attrs.Remove("className");
         if (normalized["className"] is { } classes)

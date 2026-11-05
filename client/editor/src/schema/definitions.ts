@@ -1658,6 +1658,23 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     usesContext: ["termId", "taxonomy"], render: "renderer",
   },
   {
+    name: "core/breadcrumbs",
+    get title() { return __("BreadcrumbsBlock.Title"); },
+    get description() { return __("BreadcrumbsBlock.Description"); },
+    category: "theme", icon: "breadcrumbs",
+    attributes: {
+      prefersTaxonomy: { type: "boolean", default: false },
+      separator: { type: "string", default: "/" },
+      showHomeItem: { type: "boolean", default: true },
+      showCurrentItem: { type: "boolean", default: true },
+      showOnHomePage: { type: "boolean", default: false },
+      elements: { type: "object" }, ...TEXT_APPEARANCE,
+    },
+    content: { kind: "none" },
+    supports: { ...TYPOGRAPHY, anchor: true, align: ["wide", "full"] },
+    render: "renderer",
+  },
+  {
     name: "core/archives",
     get title() { return __("ArchivesBlock.Title"); },
     get description() { return __("ArchivesBlock.Description"); },

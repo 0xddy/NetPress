@@ -1,3 +1,4 @@
+import { BreadcrumbsView } from "./breadcrumbs";
 import { IconView } from "./icon";
 import { DateWidgetsView } from "./date-widgets";
 import { MathView } from "./math";
@@ -136,6 +137,8 @@ export function createNodeViews(
       views[name] = (node, view, getPos) => new SearchView(node, view, getPos, definition);
     else if (definition.name === "core/latest-posts")
       views[name] = (node, view, getPos) => new LatestPostsView(node, view, getPos, definition, context, codec);
+    else if (definition.name === "core/breadcrumbs")
+      views[name] = (node, view, getPos) => new BreadcrumbsView(node, view, getPos, definition, context, codec);
     else if (["core/archives", "core/calendar"].includes(definition.name))
       views[name] = (node, view, getPos) => new DateWidgetsView(node, view, getPos, definition, context, codec);
     else if (definition.name === "core/tag-cloud")

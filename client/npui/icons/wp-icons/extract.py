@@ -34,7 +34,7 @@ KEEP = {
     "justify-space-between", "text-color", "color", "typography", "border", "shadow", "aspect-ratio",
     # 其他
     "category", "tag", "comment", "people", "archive", "calendar", "scheduled", "published", "pending", "drafts", "not-allowed", "backup",
-    "icon", "flip-horizontal", "flip-vertical", "rotate-right",
+    "icon", "flip-horizontal", "flip-vertical", "rotate-right", "breadcrumbs",
     "wordpress", "globe", "envelope", "cloud-upload", "download", "shuffle", "replace", "caution", "error", "warning",
 }
 

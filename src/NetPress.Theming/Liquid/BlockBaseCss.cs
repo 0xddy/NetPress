@@ -119,6 +119,11 @@ public static class BlockBaseCss
         .np-block-archives-dropdown select{max-width:100%}
         .np-block-archives .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
         .np-block-calendar{text-align:center}
+        .np-block-breadcrumbs{box-sizing:border-box}
+        .np-block-breadcrumbs ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center}
+        .np-block-breadcrumbs li{margin:0;padding:0;display:flex;align-items:center}
+        .np-block-breadcrumbs li:not(:last-child)::after{content:var(--separator,"/") / "";margin:0 .5em;opacity:.7}
+        .np-block-breadcrumbs span{color:inherit}
         .np-block-calendar table{width:100%;border-collapse:collapse}
         .np-block-calendar :is(td,th){padding:.25em;border:1px solid}
         .np-block-calendar th{font-weight:400}

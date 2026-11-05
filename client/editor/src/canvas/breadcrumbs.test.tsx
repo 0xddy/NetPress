@@ -1,0 +1,94 @@
+import { __, createPreviewClient } from "@netpress/editor-sdk";
+import { render } from "preact";
+import { act } from "preact/test-utils";
+import { undo } from "prosemirror-history";
+import { NodeSelection } from "prosemirror-state";
+import { expect, it, vi } from "vitest";
+import { BlockPanel } from "../inspector/BlockPanel";
+import { createModuleRegistry } from "../plugins/modules";
+import { CORE_BLOCKS } from "../schema/definitions";
+import { findById } from "../serialize/ids";
+import { createStore } from "../ui/store";
+import { blockTarget } from "./blocks";
+import { createCanvas } from "./create";
+
+it("面包屑整场景：三项设置独立重置、高级选项、上下文SSR、延迟加载与禁用链接", async () => {
+  const mount = document.body.appendChild(document.createElement("div"));
+  const sidebar = document.body.appendChild(document.createElement("div"));
+  let pending: ((response: Response) => void) | undefined;
+  let defer = true;
+  let fail = false;
+  const requests: Record<string, unknown>[] = [];
+  const html = (title: string) => `<nav class="wp-block-breadcrumbs" style='--separator:"/"'><ol><li><a href="/">Home</a></li><li><span aria-current="page">${title}</span></li></ol></nav>`;
+  const preview = createPreviewClient({ apiBase: "/api/breadcrumbs-scene", csrf: { header: "X", token: "t" }, contentId: 7, contentType: "page",
+    fetcher: vi.fn(async (_input, init) => {
+      requests.push(JSON.parse(String(init?.body)));
+      if (fail) throw new Error("breadcrumbs unavailable");
+      if (defer) return new Promise<Response>(resolve => { pending = resolve; });
+      return Response.json({ html: html("SSR trail") });
+    }) });
+  const host = { apiBase: "/api/breadcrumbs-scene", csrf: { header: "X", token: "t" }, locale: "zh-CN", user: { id: 1, name: "作者", capabilities: [] }, page: { url: "/editor", title: "编辑", pluginId: "core" } };
+  const canvas = createCanvas(mount, { definitions: CORE_BLOCKS, tree: { v: 1, blocks: [{ id: "breadcrumbs", type: "core/breadcrumbs" }, { id: "other", type: "core/paragraph" }] },
+    plugins: { preview, modules: createModuleRegistry(), host: { ...host, contentId: 7, contentType: "page" } } });
+  const view = canvas.view, store = createStore(canvas, host), dispatch = view.props.dispatchTransaction!;
+  view.setProps({ dispatchTransaction(tr) { dispatch.call(view, tr); store.notify(tr); } });
+  const found = () => findById(view.state.doc, "breadcrumbs")!;
+  const root = () => view.nodeDOM(found().pos) as HTMLElement;
+  const flush = async (ms = 0) => { await act(() => new Promise(resolve => setTimeout(resolve, ms))); };
+  const select = async () => { act(() => view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, found().pos)))); await flush(); };
+  const input = (key: string) => sidebar.querySelector<HTMLInputElement>(`[id$="-${key}"]`)!;
+  const press = async (label: string) => {
+    const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find(item => item.getAttribute("aria-label") === label || item.textContent?.trim() === label || item.querySelector(".npe-c-menu__text > span")?.textContent === label);
+    expect(button, label).toBeDefined(); act(() => button!.click()); await flush();
+  };
+  const menu = async (label: string) => { act(() => sidebar.querySelector<HTMLButtonElement>(".npe-query__heading button")!.click()); await flush(); await press(label); };
+  const text = async (value: string) => { act(() => { input("separator").value = value; input("separator").dispatchEvent(new Event("input", { bubbles: true })); }); await flush(); };
+  try {
+    act(() => render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, sidebar));
+    await select();
+    expect(root().querySelector("[role=status] .npe-breadcrumbs__spinner")).not.toBeNull();
+    act(() => pending!(Response.json({ html: html("Saved title") }))); defer = false; await flush();
+    expect(found().node.attrs).toMatchObject({ separator: "/", showHomeItem: true, showCurrentItem: true, showOnHomePage: false, prefersTaxonomy: false });
+    expect(input("separator").autocomplete).toBe("off");
+    const advanced = sidebar.querySelector<HTMLDetailsElement>("details:last-of-type")!;
+    const advancedChecks = [...advanced.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    expect(advancedChecks).toHaveLength(2);
+    expect([...advanced.querySelectorAll("label")].slice(0, 2).map(label => label.textContent)).toEqual([__("BreadcrumbsBlock.ShowOnHome"), __("BreadcrumbsBlock.PreferTaxonomy")]);
+    expect(sidebar.querySelectorAll('[id$="-separator"]')).toHaveLength(1);
+    expect(advanced.textContent).toContain(__("BreadcrumbsBlock.ShowOnHomeHelp"));
+    expect(advanced.textContent).toContain(__("BreadcrumbsBlock.PreferTaxonomyHelp"));
+    act(() => advancedChecks[0]!.click()); await flush(); act(() => advancedChecks[1]!.click()); await flush();
+    act(() => input("showHomeItem").click()); await flush(); act(() => input("showCurrentItem").click()); await flush();
+    await text(""); act(() => { input("separator").dispatchEvent(new FocusEvent("blur")); }); await flush();
+    expect(found().node.attrs.separator).toBe("/");
+    await text(" > "); await menu(__("BreadcrumbsBlock.Separator"));
+    expect(input("separator")).toBeNull(); expect(found().node.attrs.separator).toBe("/");
+    await menu(__("BreadcrumbsBlock.Separator")); await text("→");
+    await menu(__("GallerySettings.ResetAll"));
+    expect(found().node.attrs).toMatchObject({ separator: "/", showHomeItem: true, showCurrentItem: true, showOnHomePage: true, prefersTaxonomy: true });
+    act(() => { undo(view.state, view.dispatch); }); await flush(); expect(found().node.attrs.separator).toBe("→");
+    view.setProps({ editable: () => false }); act(() => store.notify()); await flush();
+    expect(input("separator").disabled).toBe(true); expect([...sidebar.querySelectorAll<HTMLInputElement>('details:last-of-type input[type="checkbox"]')].every(control => control.disabled)).toBe(true);
+    view.setProps({ editable: () => true }); act(() => store.notify()); await flush(350);
+    const before = canvas.getTree(); defer = true;
+    act(() => preview.setContext!({ contentId: 7, contentType: "page", draft: { title: "Unsaved", excerpt: null, fields: {}, parentId: 8, terms: { category: [3] } } }));
+    await flush(350);
+    expect(root().querySelector<HTMLElement>(".npe-breadcrumbs__preview")!.style.opacity).toBe("1");
+    await flush(450);
+    expect(root().querySelector<HTMLElement>(".npe-breadcrumbs__preview")!.style.opacity).toBe("0.3");
+    expect(root().textContent).toContain("SSR trail");
+    act(() => pending!(Response.json({ html: html("Unsaved parent trail") }))); defer = false; await flush();
+    expect(root().textContent).toContain("Unsaved parent trail"); expect(canvas.getTree()).toEqual(before);
+    expect(requests.at(-1)).toMatchObject({ context: { contentId: 7, contentType: "page", draft: { parentId: 8, terms: { category: [3] } } } });
+    const link = root().querySelector("a")!, click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    link.dispatchEvent(click); expect(click.defaultPrevented).toBe(true); expect(link.tabIndex).toBe(-1);
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }); link.dispatchEvent(enter); expect(enter.defaultPrevented).toBe(true);
+    act(() => view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, findById(view.state.doc, "other")!.pos))));
+    act(() => { link.dispatchEvent(new MouseEvent("mousedown", { button: 0, bubbles: true, cancelable: true })); }); await flush();
+    expect(blockTarget(view.state)?.node.attrs.id).toBe("breadcrumbs");
+    fail = true; act(() => preview.setContext!({ contentId: 8, contentType: "page" })); await flush(350);
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain("breadcrumbs unavailable");
+    fail = false; await press(__("Preview.Retry")); await flush(350);
+    expect(root().querySelector('[role="alert"]')).toBeNull(); expect(root().textContent).toContain("SSR trail");
+  } finally { act(() => render(null, sidebar)); canvas.destroy(); mount.remove(); sidebar.remove(); }
+}, 15000);

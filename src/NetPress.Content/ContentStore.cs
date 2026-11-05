@@ -30,7 +30,7 @@ namespace NetPress.Contents;
 /// 查询：意图过滤 → <c>Query.Expression</c> 钩子（<see cref="IQueryable{T}"/> 的 <see cref="IContentRow"/>）→ 计数、排序、分页；
 /// 结果按「查询规格 + 当前用户」缓存在 <see cref="IObjectCache"/>，标签为 <c>contents</c>、涉及的类型与术语，保存 / 删除内容时按标签失效。
 /// </summary>
-public sealed partial class ContentStore : IContentOutlineStore, IContentDateStore, IVersionedContentDeletion, IContentImportLookup
+public sealed partial class ContentStore : IContentOutlineStore, IContentDateStore, IContentAncestryStore, IVersionedContentDeletion, IContentImportLookup
 {
     private List<(string Type, Func<CancellationToken, Task> Notify)>? _groupNotifications;
 

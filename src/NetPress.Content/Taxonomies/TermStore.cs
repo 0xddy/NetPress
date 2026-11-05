@@ -17,7 +17,7 @@ namespace NetPress.Contents.Taxonomies;
 /// <c>Term.Saving</c>（可否决）→ 并发检查并写库 → <c>Term.Saved</c>。术语的 <c>count</c> 由内容存储在保存 / 删除内容时重算。
 /// 默认术语（<see cref="TaxonomyDefinition.DefaultTerm"/>）选的是哪一条记在设置 <see cref="DefaultTermsKey"/>（分类法 → 术语 ID）。
 /// </summary>
-public sealed class TermStore : ITermStore
+public sealed partial class TermStore : ITermStore, ITermAncestryStore
 {
     /// <summary>各分类法默认术语的设置键：JSON 对象，分类法名 → 术语 ID（同 WordPress 的 <c>default_category</c> / <c>default_term_{taxonomy}</c>）。</summary>
     public const string DefaultTermsKey = "netpress.default-terms";

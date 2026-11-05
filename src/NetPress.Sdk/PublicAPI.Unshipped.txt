@@ -3003,3 +3003,55 @@ NetPress.IShellBuilder.Icons.get -> NetPress.Icons.IIconRegistry!
 NetPress.Icons.IconCollectionDefinition.PluginId.get -> string!
 NetPress.Icons.IconCollectionDefinition.PluginId.init -> void
 static NetPress.Icons.IconSvg.Markup(string? svg) -> string?
+NetPress.Contents.ContentAncestorPath.Items.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentOutline!>!
+NetPress.Contents.ContentAncestorPath.IsComplete.get -> bool
+NetPress.Contents.ContentAncestorPath.Items.init -> void
+NetPress.Contents.IContentAncestryStore
+NetPress.Contents.ContentAncestorPath.IsComplete.init -> void
+NetPress.Contents.ContentAncestorPath
+override NetPress.Contents.ContentAncestorPath.ToString() -> string!
+static NetPress.Contents.ContentAncestorPath.operator !=(NetPress.Contents.ContentAncestorPath? left, NetPress.Contents.ContentAncestorPath? right) -> bool
+static NetPress.Contents.ContentAncestorPath.operator ==(NetPress.Contents.ContentAncestorPath? left, NetPress.Contents.ContentAncestorPath? right) -> bool
+override NetPress.Contents.ContentAncestorPath.GetHashCode() -> int
+override NetPress.Contents.ContentAncestorPath.Equals(object? obj) -> bool
+NetPress.Contents.ContentAncestorPath.Equals(NetPress.Contents.ContentAncestorPath? other) -> bool
+NetPress.Contents.ContentAncestorPath.<Clone>$() -> NetPress.Contents.ContentAncestorPath!
+NetPress.Contents.ContentAncestorPath.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentOutline!>! Items, out bool IsComplete) -> void
+NetPress.Contents.ContentAncestorPath.ContentAncestorPath(System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentOutline!>! Items, bool IsComplete) -> void
+NetPress.Contents.IContentAncestryStore.QueryAncestorsAsync(long contentId, NetPress.Contents.ContentQuery! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.ContentAncestorPath!>!
+NetPress.Contents.Taxonomies.ITermAncestryStore
+NetPress.Contents.Taxonomies.TermOutline.Name.get -> string!
+NetPress.Contents.Taxonomies.TermOutline.Id.get -> long
+NetPress.Contents.Taxonomies.TermOutline.ParentId.get -> long?
+NetPress.Contents.Taxonomies.TermOutline.Taxonomy.get -> string!
+NetPress.Contents.Taxonomies.TermAncestorPath.IsComplete.get -> bool
+NetPress.Contents.Taxonomies.TermAncestorPath.Items.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TermOutline!>!
+NetPress.Contents.Taxonomies.TermAncestorPath
+NetPress.Contents.Taxonomies.TermOutline.ParentId.init -> void
+NetPress.Contents.Taxonomies.TermOutline.Id.init -> void
+NetPress.Contents.Taxonomies.TermOutline.Taxonomy.init -> void
+NetPress.Contents.Taxonomies.TermAncestorPath.IsComplete.init -> void
+override NetPress.Contents.Taxonomies.TermAncestorPath.ToString() -> string!
+NetPress.Contents.Taxonomies.TermAncestorPath.Items.init -> void
+static NetPress.Contents.Taxonomies.TermAncestorPath.operator !=(NetPress.Contents.Taxonomies.TermAncestorPath? left, NetPress.Contents.Taxonomies.TermAncestorPath? right) -> bool
+static NetPress.Contents.Taxonomies.TermAncestorPath.operator ==(NetPress.Contents.Taxonomies.TermAncestorPath? left, NetPress.Contents.Taxonomies.TermAncestorPath? right) -> bool
+override NetPress.Contents.Taxonomies.TermAncestorPath.GetHashCode() -> int
+NetPress.Contents.Taxonomies.TermOutline.Slug.get -> string!
+override NetPress.Contents.Taxonomies.TermAncestorPath.Equals(object? obj) -> bool
+NetPress.Contents.Taxonomies.TermOutline.Slug.init -> void
+NetPress.Contents.Taxonomies.TermAncestorPath.Equals(NetPress.Contents.Taxonomies.TermAncestorPath? other) -> bool
+NetPress.Contents.Taxonomies.TermAncestorPath.<Clone>$() -> NetPress.Contents.Taxonomies.TermAncestorPath!
+NetPress.Contents.Taxonomies.TermAncestorPath.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TermOutline!>! Items, out bool IsComplete) -> void
+NetPress.Contents.Taxonomies.TermOutline
+override NetPress.Contents.Taxonomies.TermOutline.ToString() -> string!
+static NetPress.Contents.Taxonomies.TermOutline.operator !=(NetPress.Contents.Taxonomies.TermOutline? left, NetPress.Contents.Taxonomies.TermOutline? right) -> bool
+static NetPress.Contents.Taxonomies.TermOutline.operator ==(NetPress.Contents.Taxonomies.TermOutline? left, NetPress.Contents.Taxonomies.TermOutline? right) -> bool
+override NetPress.Contents.Taxonomies.TermOutline.GetHashCode() -> int
+NetPress.Contents.Taxonomies.TermOutline.Name.init -> void
+override NetPress.Contents.Taxonomies.TermOutline.Equals(object? obj) -> bool
+NetPress.Contents.Taxonomies.TermOutline.Equals(NetPress.Contents.Taxonomies.TermOutline? other) -> bool
+NetPress.Contents.Taxonomies.TermOutline.<Clone>$() -> NetPress.Contents.Taxonomies.TermOutline!
+NetPress.Contents.Taxonomies.TermOutline.Deconstruct(out long Id, out long? ParentId, out string! Taxonomy, out string! Slug, out string! Name) -> void
+NetPress.Contents.Taxonomies.ITermAncestryStore.QueryAncestorsAsync(long termId, string! taxonomy, bool noCache = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.Taxonomies.TermAncestorPath!>!
+NetPress.Contents.Taxonomies.TermAncestorPath.TermAncestorPath(System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TermOutline!>! Items, bool IsComplete) -> void
+NetPress.Contents.Taxonomies.TermOutline.TermOutline(long Id, long? ParentId, string! Taxonomy, string! Slug, string! Name) -> void

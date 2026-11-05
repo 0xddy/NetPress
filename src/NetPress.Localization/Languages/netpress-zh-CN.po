@@ -23778,3 +23778,83 @@ msgstr "图标集合{0}不存在。"
 #: src/NetPress.Api/Endpoints/IconEndpoints.cs
 msgid "IconLibrary.IconMissing"
 msgstr "图标{0}不存在。"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Title"
+msgstr "面包屑"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Description"
+msgstr "显示通向当前页面的面包屑导航路径。"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Home"
+msgstr "首页"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.NoTitle"
+msgstr "（无标题）"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.NotFound"
+msgstr "未找到页面"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Search"
+msgstr "“{0}”的搜索结果"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Page"
+msgstr "第 {0} 页"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.CommentsPage"
+msgstr "评论第 {0} 页"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Category"
+msgstr "分类目录"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Ancestor"
+msgstr "祖先"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Parent"
+msgstr "父级"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Current"
+msgstr "当前"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.ShowHome"
+msgstr "显示首页面包屑"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.ShowCurrent"
+msgstr "显示当前面包屑"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.Separator"
+msgstr "分隔符"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.ShowOnHome"
+msgstr "在首页显示"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.ShowOnHomeHelp"
+msgstr "如果此面包屑区块出现在首页使用的模板或模板部件中，请启用此选项以显示面包屑路径。否则，此设置不起作用。"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.PreferTaxonomy"
+msgstr "优先使用分类法术语"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs client/editor/src/inspector/BreadcrumbsPanel.tsx
+msgid "BreadcrumbsBlock.PreferTaxonomyHelp"
+msgstr "面包屑的具体类型会根据其所在页面自动变化。对于具有关联分类法的层级内容类型，面包屑可以反映文章的层级（默认）或其关联分类法术语的层级。"
+
+#: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs
+msgid "BreadcrumbsBlock.SamplePage"
+msgstr "页面"

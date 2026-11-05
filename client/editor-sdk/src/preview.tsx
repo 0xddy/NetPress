@@ -43,6 +43,8 @@ export interface PreviewClient {
 
 /** 服务端预览的文章上下文；draft 只参与渲染，不保存。 */
 export interface PreviewContext {
+  /** 模板或部件中的无文章预览，仅用来选择占位内容。 */
+  readonly templateSlug?: string | undefined;
   readonly contentId?: number | null | undefined;
   readonly contentType?: string | null | undefined;
   /** 已保存文章的版本；改变时刷新关联等服务端派生预览，不作为服务端读取条件。 */
@@ -56,6 +58,10 @@ export interface PreviewContext {
         readonly publishedAt?: string | null | undefined;
         /** 当前作者；省略或 null 与保存接口一致，沿用原作者（新文章为本人）。 */
         readonly authorId?: number | null | undefined;
+        /** 未保存的父级；省略沿用存储值，null 清除。 */
+        readonly parentId?: number | null | undefined;
+        /** 当前分类关联；省略沿用存储值，空对象清除。 */
+        readonly terms?: Readonly<Record<string, readonly number[]>> | undefined;
       }
     | undefined;
 }
@@ -127,7 +133,7 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
           },
           body: JSON.stringify({
             block,
-            context: { contentId: context.contentId, contentType: context.contentType, draft: context.draft },
+            context: { contentId: context.contentId, contentType: context.contentType, templateSlug: context.templateSlug, draft: context.draft },
           }),
           ...(signal ? { signal } : {}),
         });
