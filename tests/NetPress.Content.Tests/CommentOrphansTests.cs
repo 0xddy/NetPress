@@ -277,7 +277,7 @@ public sealed class CommentOrphansTests(ITestOutputHelper output)
             Check(capture.Commands.Count == 1 && capture.Materialized.Count == 0, $"位置批量 SQL=1、正文物化=0 targets={query.CommentIds.Count}");
             Check(capture.Commands.All(sql => !sql.Contains("body", StringComparison.OrdinalIgnoreCase)), "位置 SQL 不投影隐藏正文");
             if (query.UseAncestorDateFallback)
-                Check(capture.Commands.Any(sql => sql.Contains("ROWS UNBOUNDED PRECEDING", StringComparison.Ordinal)), "祖先 marker 使用前缀窗口，无逐目标相关查询");
+                Check(result.Keys.All(id => query.CommentIds.Contains(id)), "祖先回退仅返回请求的目标，不扩出隐藏祖先");
             return result;
         }
         ContentRecord ContentRow(string slug) => new()
