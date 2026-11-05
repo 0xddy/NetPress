@@ -24106,3 +24106,72 @@ msgstr "HTML element"
 #: client/editor/src/inspector/CommentsPanel.tsx
 msgid "CommentsUI.AuthorLink"
 msgstr "Link to authors URL"
+
+msgid "RssBlock.Title"
+msgstr "RSS"
+
+msgid "RssBlock.Description"
+msgstr "Display entries from any RSS or Atom feed."
+
+msgid "RssBlock.AtomKeyword"
+msgstr "atom"
+
+msgid "RssBlock.FeedKeyword"
+msgstr "feed"
+
+msgid "RssBlock.HomepageError"
+msgstr "Adding an RSS feed to this site’s homepage is not supported, as it could lead to a loop that slows down your site. Try using another block, like the Latest Posts block, to list posts from the site."
+
+msgid "RssBlock.FetchError"
+msgstr "RSS Error: Unable to read the feed."
+
+msgid "RssBlock.EmptyError"
+msgstr "An error has occurred, which probably means the feed is down. Try again later."
+
+msgid "Rss.URL"
+msgstr "RSS URL"
+
+msgid "Rss.EditURL"
+msgstr "Edit RSS URL"
+
+msgid "Rss.Placeholder"
+msgstr "Enter URL here…"
+
+msgid "Rss.Apply"
+msgstr "Apply"
+
+msgid "Rss.ListView"
+msgstr "List view"
+
+msgid "Rss.GridView"
+msgstr "Grid view"
+
+msgid "Rss.Settings"
+msgstr "Settings"
+
+msgid "Rss.Count"
+msgstr "Number of items"
+
+msgid "Rss.DisplayAuthor"
+msgstr "Display author"
+
+msgid "Rss.DisplayDate"
+msgstr "Display date"
+
+msgid "Rss.DisplayExcerpt"
+msgstr "Display excerpt"
+
+msgid "Rss.ExcerptLength"
+msgstr "Max number of words in excerpt"
+
+msgid "Rss.Columns"
+msgstr "Columns"
+
+msgid "Rss.OpenInNewTab"
+msgstr "Open links in new tab"
+
+msgid "Rss.LinkRelation"
+msgstr "Link relation"
+
+msgid "Rss.LinkRelationHelp"
+msgstr "The Link Relation attribute defines the relationship between a linked resource and the current document."

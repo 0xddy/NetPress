@@ -17,6 +17,11 @@ public static class BlockBaseCss
 {
     /// <summary>基础样式表（一行一条规则，与 <see cref="StyleCss.Presets"/> 的风格一致）。</summary>
     public static string Css { get; } = """
+        .wp-block-rss{box-sizing:border-box;list-style:none;padding:0}
+        ul.wp-block-rss.alignleft{margin-right:2em}ul.wp-block-rss.alignright{margin-left:2em}
+        ul.wp-block-rss.is-grid{display:flex;flex-wrap:wrap;padding:0}ul.wp-block-rss.is-grid li{margin:0 1em 1em 0;width:100%}
+        @media(min-width:600px){ul.wp-block-rss.columns-2 li{width:calc(100% / 2 - 1em)}ul.wp-block-rss.columns-3 li{width:calc(100% / 3 - 1em)}ul.wp-block-rss.columns-4 li{width:calc(100% / 4 - 1em)}ul.wp-block-rss.columns-5 li{width:calc(100% / 5 - 1em)}ul.wp-block-rss.columns-6 li{width:calc(100% / 6 - 1em)}}
+        .wp-block-rss__item-publish-date,.wp-block-rss__item-author{display:block;font-size:.8125em}
         .wp-block-comment-content,.wp-block-comment-date,.wp-block-comment-edit-link,.wp-block-comment-reply-link,.wp-block-post-comments{box-sizing:border-box}
         .comment-awaiting-moderation{display:block;font-size:.875em;line-height:1.5}
         .wp-block-comment-template{box-sizing:border-box;margin-bottom:0;max-width:100%;list-style:none;padding:0}

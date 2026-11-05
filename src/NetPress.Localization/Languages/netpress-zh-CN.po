@@ -24106,3 +24106,72 @@ msgstr "HTML 元素"
 #: client/editor/src/inspector/CommentsPanel.tsx
 msgid "CommentsUI.AuthorLink"
 msgstr "链接到作者的网址"
+
+msgid "RssBlock.Title"
+msgstr "RSS"
+
+msgid "RssBlock.Description"
+msgstr "显示来自任意 RSS 或 Atom 订阅的条目。"
+
+msgid "RssBlock.AtomKeyword"
+msgstr "atom"
+
+msgid "RssBlock.FeedKeyword"
+msgstr "订阅"
+
+msgid "RssBlock.HomepageError"
+msgstr "不支持将本站首页添加为 RSS 订阅，因为这可能会形成循环并拖慢您的站点。请尝试使用其他区块，例如“最新文章”区块，来列出本站文章。"
+
+msgid "RssBlock.FetchError"
+msgstr "RSS 错误：无法读取订阅。"
+
+msgid "RssBlock.EmptyError"
+msgstr "发生了一个错误，这可能意味着订阅源已停止工作。请稍后再试。"
+
+msgid "Rss.URL"
+msgstr "RSS URL"
+
+msgid "Rss.EditURL"
+msgstr "编辑 RSS URL"
+
+msgid "Rss.Placeholder"
+msgstr "在此输入 URL…"
+
+msgid "Rss.Apply"
+msgstr "应用"
+
+msgid "Rss.ListView"
+msgstr "列表视图"
+
+msgid "Rss.GridView"
+msgstr "网格视图"
+
+msgid "Rss.Settings"
+msgstr "设置"
+
+msgid "Rss.Count"
+msgstr "项目数量"
+
+msgid "Rss.DisplayAuthor"
+msgstr "显示作者"
+
+msgid "Rss.DisplayDate"
+msgstr "显示日期"
+
+msgid "Rss.DisplayExcerpt"
+msgstr "显示摘要"
+
+msgid "Rss.ExcerptLength"
+msgstr "摘要的最大字数"
+
+msgid "Rss.Columns"
+msgstr "列数"
+
+msgid "Rss.OpenInNewTab"
+msgstr "在新标签页中打开链接"
+
+msgid "Rss.LinkRelation"
+msgstr "链接关系"
+
+msgid "Rss.LinkRelationHelp"
+msgstr "链接关系（rel）属性定义链接资源与当前文档之间的关系。"

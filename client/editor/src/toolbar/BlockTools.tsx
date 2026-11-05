@@ -56,6 +56,7 @@ import { groupChoices, groupLayout, groupMode } from "../inspector/layout/group-
 import { LayoutToolbar } from "./LayoutToolbar";
 import { ButtonGroupLayout, canvasWidthHint, canvasWidthOptions } from "./ButtonGroupLayout";
 import { TermTools } from "./TermTools";
+import { RssTools } from "./RssTools";
 import { LatestPostsTools } from "./LatestPostsTools";
 import "./wp-block-tools.css";
 import "./block-html.css";
@@ -1063,6 +1064,7 @@ function SingleBlockTools(props: SingleProps) {
             )}
             {["core/query-title", "core/term-name", "core/term-count"].includes(definition?.name ?? "") && <TermTools store={store} node={target.node} />}
             {definition?.name === "core/icon" && <IconToolbar store={store} node={target.node} />}
+            {definition?.name === "core/rss" && <RssTools store={store} node={target.node} />}
             {definition?.name === "core/latest-posts" ? <LatestPostsTools store={store} node={target.node} /> : definition && (
               <LayoutToolbar
                 definition={definition}

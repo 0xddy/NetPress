@@ -21843,3 +21843,95 @@ msgstr ""
 #: client/editor/src/inspector/CommentsPanel.tsx
 msgid "CommentsUI.AuthorLink"
 msgstr ""
+
+#: client/editor/src/schema/definitions.ts
+msgid "RssBlock.Title"
+msgstr ""
+
+#: client/editor/src/schema/definitions.ts
+msgid "RssBlock.Description"
+msgstr ""
+
+#: client/editor/src/schema/definitions.ts
+msgid "RssBlock.AtomKeyword"
+msgstr ""
+
+#: client/editor/src/schema/definitions.ts
+msgid "RssBlock.FeedKeyword"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/RssBlock.cs
+msgid "RssBlock.HomepageError"
+msgstr ""
+
+#: client/editor/src/canvas/views/rss.tsx
+msgid "RssBlock.FetchError"
+msgstr ""
+
+#: client/editor/src/canvas/views/rss.tsx
+msgid "RssBlock.EmptyError"
+msgstr ""
+
+#: client/editor/src/canvas/views/rss.tsx
+msgid "Rss.URL"
+msgstr ""
+
+#: client/editor/src/toolbar/RssTools.tsx
+msgid "Rss.EditURL"
+msgstr ""
+
+#: client/editor/src/canvas/views/rss.tsx
+msgid "Rss.Placeholder"
+msgstr ""
+
+#: client/editor/src/canvas/views/rss.tsx
+msgid "Rss.Apply"
+msgstr ""
+
+#: client/editor/src/toolbar/RssTools.tsx
+msgid "Rss.ListView"
+msgstr ""
+
+#: client/editor/src/toolbar/RssTools.tsx
+msgid "Rss.GridView"
+msgstr ""
+
+#: client/editor/src/inspector/RssPanel.tsx
+msgid "Rss.Settings"
+msgstr ""
+
+#: client/editor/src/inspector/RssPanel.tsx
+msgid "Rss.Count"
+msgstr ""
+
+#: client/editor/src/inspector/RssPanel.tsx
+msgid "Rss.DisplayAuthor"
+msgstr ""
+
+#: client/editor/src/inspector/RssPanel.tsx
+msgid "Rss.DisplayDate"
+msgstr ""
+
+#: client/editor/src/inspector/RssPanel.tsx
+msgid "Rss.DisplayExcerpt"
+msgstr ""
+
+#: client/editor/src/inspector/RssPanel.tsx
+msgid "Rss.ExcerptLength"
+msgstr ""
+
+#: client/editor/src/inspector/RssPanel.tsx
+msgid "Rss.Columns"
+msgstr ""
+
+#: client/editor/src/inspector/RssPanel.tsx
+msgid "Rss.OpenInNewTab"
+msgstr ""
+
+#: client/editor/src/inspector/RssPanel.tsx
+msgid "Rss.LinkRelation"
+msgstr ""
+
+#: client/editor/src/inspector/RssPanel.tsx
+msgid "Rss.LinkRelationHelp"
+msgstr ""

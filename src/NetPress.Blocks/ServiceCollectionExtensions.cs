@@ -25,6 +25,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<IBlockSanitizer, BlockSanitizer>();
             shell.AddSingleton(EmbedResolver.DefaultProviders);
             shell.AddSingleton<IEmbedResolver, EmbedResolver>();
+            shell.AddSingleton<RssFeedReader>();
             shell.AddScoped<IBlockPatterns, Patterns.BlockPatternCatalog>();
             shell.AddScoped<ImageLightboxAssets>();
             shell.AddScoped<NavigationAssets>();

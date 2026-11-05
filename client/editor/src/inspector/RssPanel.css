@@ -1,0 +1,36 @@
+.npe-rss-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--npa-wp-border);
+}
+.npe-rss-tabs button {
+  flex: 1;
+  height: 48px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.npe-rss-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--npa-wp-text);
+}
+.npe-rss-settings {
+  padding: 16px;
+  border-bottom: 1px solid var(--npa-wp-separator);
+  font-family: var(--npa-wp-font-components);
+  color: var(--npa-wp-text);
+}
+.npe-rss-settings__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.npe-rss-settings__heading h2 {
+  margin: 0;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+}
+.npe-rss-settings__fields > * + *,
+.npe-rss-settings__fields .np-field + .np-field {
+  margin-top: 16px;
+}

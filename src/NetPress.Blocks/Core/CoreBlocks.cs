@@ -61,7 +61,7 @@ internal static partial class CoreBlocks
         "core/post-author-biography", "core/post-terms", "core/post-time-to-read", "core/post-comments-count", "core/post-comments-link", "core/post-comments-form",
         "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar", "core/search", "core/archives", "core/calendar", "core/breadcrumbs",
         "core/comments", "core/comment-template", "core/comments-title", "core/comment-author-name", "core/comment-date", "core/comment-content",
-        "core/comment-edit-link", "core/comment-reply-link", "core/comments-pagination", "core/comments-pagination-previous", "core/comments-pagination-numbers", "core/comments-pagination-next", "core/latest-comments",
+        "core/comment-edit-link", "core/comment-reply-link", "core/comments-pagination", "core/comments-pagination-previous", "core/comments-pagination-numbers", "core/comments-pagination-next", "core/latest-comments", "core/rss",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -1009,6 +1009,7 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true, Align = WideAligns })
             .Content(BlockContent.None).RenderWith<BreadcrumbsBlock>());
         Comments(registry);
+        Rss(registry);
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

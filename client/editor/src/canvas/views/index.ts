@@ -16,6 +16,7 @@ import { CategoriesView } from "./categories";
 import { PostTermsView } from "./post-terms";
 import "./post-author-biography.css";
 import "./post-time-to-read.css";
+import { RssView } from "./rss";
 import { LatestPostsView } from "./latest-posts";
 import { TagCloudView } from "./tag-cloud";
 /**
@@ -163,6 +164,8 @@ export function createNodeViews(
     }
     else if (definition.name === "core/search")
       views[name] = (node, view, getPos) => new SearchView(node, view, getPos, definition);
+    else if (definition.name === "core/rss")
+      views[name] = (node, view, getPos) => new RssView(node, view, getPos, definition, context, codec);
     else if (definition.name === "core/latest-posts")
       views[name] = (node, view, getPos) => new LatestPostsView(node, view, getPos, definition, context, codec);
     else if (definition.name === "core/breadcrumbs")

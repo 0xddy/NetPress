@@ -29,6 +29,7 @@ import { useEditorState, type EditorStore } from "../ui/store";
 import { copyBlocks, copyBlocksHtml } from "./clipboard";
 import { BlockLockDialog } from "./BlockLockDialog";
 import { groupChoices, groupLayout } from "../inspector/layout/group-layout";
+import { RssTools } from "./RssTools";
 import { LayoutToolbar } from "./LayoutToolbar";
 import { LinkPopover } from "./LinkPopover";
 import { IconButton, Sep } from "./parts";
@@ -489,6 +490,7 @@ function SingleToolbar({
           <Icon name="chevron-down" size={14} />
         </DropMenu>
       )}
+      {definition?.name === "core/rss" && <RssTools store={store} node={target.node} />}
       {definition && (
         <LayoutToolbar
           definition={definition}
