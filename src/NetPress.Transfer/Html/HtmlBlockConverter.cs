@@ -25,6 +25,12 @@ public sealed record HtmlConvertOptions
 
     /// <summary>把原站的内容 ID（同步样板 <c>wp:block</c> 的 <c>ref</c>）换成本站的；换不出来给 <see langword="null"/>（引用丢掉）。<see langword="null"/> 不换。</summary>
     public Func<long, long?>? MapContentId { get; init; }
+
+    /// <summary>按原生分类法名和原站术语 ID 映射动态区块的筛选项；空表示保留 ID。</summary>
+    public Func<string, long, long?>? MapTermId { get; init; }
+
+    /// <summary>按原站用户 ID 映射作者筛选；空表示保留 ID。</summary>
+    public Func<long, long?>? MapAuthorId { get; init; }
 }
 
 /// <summary>
@@ -293,6 +299,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return [Make(frame.Name, ReadMoreTransfer.Import(attrs))];
             case "core/categories":
                 return [Make(frame.Name, CategoriesTransfer.Import(attrs))];
+            case "core/latest-posts":
+                return [Make(frame.Name, LatestPostsTransfer.Import(attrs, options))];
 
             case "core/code":
             {

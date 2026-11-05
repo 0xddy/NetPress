@@ -20000,3 +20000,107 @@ msgstr ""
 #: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
 msgid "TermsList.LinksDisabled"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Byline"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.PasswordProtected"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.WordCountType"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Content"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.DisplayContent"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ContentLength"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Excerpt"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.FullPost"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ExcerptLength"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Metadata"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.DisplayAuthor"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.DisplayDate"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.FeaturedImage"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.DisplayImage"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ImageSize"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ImageAlign"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.LinkImage"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Sorting"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.SortFilter"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Count"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.NoPosts"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.List"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Grid"
+msgstr ""
+
+#: client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ImageSizePresets"
+msgstr ""

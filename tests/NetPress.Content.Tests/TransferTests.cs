@@ -51,6 +51,149 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task 最新文章保留动态筛选全文样式和公开WXR的原站身份映射()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var admin = users.Admin.GetUserId()!.Value;
+        var writer = users.Author.GetUserId()!.Value;
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var store = services.GetRequiredService<IContentStore>();
+        var terms = services.GetRequiredService<ITermStore>();
+        var library = services.GetRequiredService<IMediaLibrary>();
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var category = (await terms.SaveAsync(new TermDraft("category") { Name = "最新文章分类", Slug = "latest-filter" }, Ct)).Term!;
+        var otherCategory = (await terms.SaveAsync(new TermDraft("category") { Name = "其它分类", Slug = "latest-other" }, Ct)).Term!;
+        var childCategory = (await terms.SaveAsync(new TermDraft("category") { Name = "子分类", ParentId = category.Id }, Ct)).Term!;
+        var image = (await library.UploadAsync(new MediaUpload { FileName = "latest-cover.png", Content = new MemoryStream(ApiClient.Pixel), Alt = "最新文章封面", AuthorId = admin }, Ct)).Item!;
+        await library.UploadAsync(new MediaUpload { FileName = "latest-unrelated.png", Content = new MemoryStream(ApiClient.Pixel), AuthorId = admin }, Ct);
+        var selectedImages = await library.QueryAsync(new MediaQuery { Ids = [image.Id], PageSize = 1 }, Ct);
+        Assert.Equal(1, selectedImages.Total);
+        Assert.Equal(image.Id, Assert.Single(selectedImages.Items).Id);
+        var body = new BlockTree { Blocks = [new Block { Type = "core/group", Attrs = JsonSerializer.SerializeToElement(new { layout = new { type = "grid", columnCount = 2 } }), Children = [new Block { Type = "core/paragraph", Attrs = JsonSerializer.SerializeToElement(new { text = string.Concat(Enumerable.Repeat("正文😀内容 ", 30)) }) }, new Block { Type = "core/read-more" }] }] };
+        var first = await Save("A 筛选文章", "latest-first", writer, category.Id, ContentStatus.Published, body);
+        await Save("B 手写摘要", "latest-manual", writer, category.Id, ContentStatus.Published, BlockTree.FromText("短正文"), "手写<strong>摘要</strong>不强行截断");
+        await Save("C 密码文章", "latest-protected", writer, category.Id, ContentStatus.Published, BlockTree.FromText("不泄漏的密码正文"), password: "secret");
+        await Save("错误作者", "latest-wrong-author", admin, category.Id, ContentStatus.Published, BlockTree.Empty);
+        await Save("错误分类", "latest-wrong-category", writer, otherCategory.Id, ContentStatus.Published, BlockTree.Empty);
+        await Save("仅子分类", "latest-child-category", writer, childCategory.Id, ContentStatus.Published, BlockTree.Empty);
+        await Save("草稿不列出", "latest-draft", writer, category.Id, ContentStatus.Draft, BlockTree.Empty);
+        var converter = new HtmlBlockConverter();
+        var settings = new { categories = new[] { new { id = category.Id, name = category.Name } }, selectedAuthor = writer, postsToShow = 3, order = "asc", orderBy = "title", displayPostContent = true, displayPostContentRadio = "excerpt", excerptLength = 10, displayAuthor = true, displayPostDate = true, displayFeaturedImage = true, featuredImageSizeSlug = "full", featuredImageAlign = "right", featuredImageSizeWidth = 120, featuredImageSizeHeight = 80, addLinkToFeaturedImage = true, layout = new { type = "grid", columnCount = 2 }, metadata = new { name = "动态最新文章" }, style = new { typography = new { fontSize = "21px" } } };
+        var tree = converter.Convert("<!-- wp:latest-posts " + JsonSerializer.Serialize(settings) + " /-->");
+        var widget = Assert.Single(tree.Blocks);
+        Assert.Equal("core/latest-posts", widget.Type);
+        var owner = (await store.SaveAsync(new ContentDraft("post") { Title = "最新文章宿主", Slug = "latest-widget", Status = ContentStatus.Published, AuthorId = admin, Body = tree }, Ct)).Content!;
+        var result = await renderer.RenderDocumentAsync(owner.Body, new BlockRenderOptions { Context = PostData.ContextFor(owner) }, Ct);
+        using (var document = Parse(result.Html.Value))
+        {
+            var items = document.QuerySelectorAll("ul.np-block-latest-posts > li");
+            Assert.Equal(3, items.Length);
+            Assert.Equal("A 筛选文章", items[0].QuerySelector(".np-block-latest-posts__post-title")!.TextContent);
+            Assert.NotNull(items[0].QuerySelector(".np-block-latest-posts__post-excerpt .np-block-latest-posts__read-more .screen-reader-text"));
+            Assert.NotNull(items[0].QuerySelector(".np-block-latest-posts__post-author"));
+            Assert.NotNull(items[0].QuerySelector("time[datetime]"));
+            var cover = items[0].QuerySelector(".np-block-latest-posts__featured-image.alignright img")!;
+            Assert.Equal(image.Url, cover.GetAttribute("src"));
+            Assert.Contains("max-width:120px", cover.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("max-height:80px", cover.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Equal("/latest-first", cover.ParentElement!.GetAttribute("href"));
+            Assert.Equal("摘要", items[1].QuerySelector(".np-block-latest-posts__post-excerpt strong")!.TextContent);
+            Assert.Null(items[1].QuerySelector(".np-block-latest-posts__read-more"));
+            Assert.DoesNotContain("不泄漏", document.Body!.TextContent, StringComparison.Ordinal);
+            Assert.DoesNotContain("错误", document.Body.TextContent, StringComparison.Ordinal);
+            Assert.DoesNotContain("草稿", document.Body.TextContent, StringComparison.Ordinal);
+            Assert.DoesNotContain("仅子分类", document.Body.TextContent, StringComparison.Ordinal);
+        }
+        Assert.Contains("media:" + image.Id.ToString(CultureInfo.InvariantCulture), result.CacheTags);
+        Assert.Contains("content:" + first.Id.ToString(CultureInfo.InvariantCulture), result.CacheTags);
+        var previewExcerpt = await renderer.RenderAsync(owner.Body, new BlockRenderOptions { Preview = true }, Ct);
+        using (var document = Parse(previewExcerpt.Value))
+        {
+            Assert.Null(document.QuerySelector(".np-block-latest-posts__post-excerpt strong"));
+            Assert.Contains("手写摘要不强行截断", document.Body!.TextContent, StringComparison.Ordinal);
+        }
+        var fullAttrs = JsonNode.Parse(widget.Attrs!.Value.GetRawText())!.AsObject();
+        fullAttrs["displayPostContentRadio"] = "full_post";
+        var fullTree = new BlockTree { Blocks = [new Block { Type = "core/latest-posts", Attrs = JsonSerializer.SerializeToElement(fullAttrs) }, new Block { Type = "core/read-more" }] };
+        var full = await renderer.RenderDocumentAsync(fullTree, new BlockRenderOptions { Context = PostData.ContextFor(owner), Preview = true }, Ct);
+        Assert.Contains(full.Styles, static css => css.Contains("grid-template-columns", StringComparison.Ordinal));
+        Assert.DoesNotContain("<style", full.Html.Value, StringComparison.Ordinal);
+        using (var document = Parse(full.Html.Value))
+        {
+            Assert.Equal("/latest-first", document.QuerySelector(".np-block-latest-posts__post-full-content .np-block-read-more")!.GetAttribute("href"));
+            Assert.Equal("/latest-widget", document.Body!.Children[document.Body.ChildElementCount - 1].GetAttribute("href"));
+        }
+        Assert.Contains("np-block-latest-posts", (await site.SendAsync("/latest-widget", Ct)).Body, StringComparison.Ordinal);
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single(element => element.Element(wp + "post_name")?.Value == owner.Slug);
+        exported.Descendants("item").Where(element => element != item).Remove();
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.Contains("<!-- wp:latest-posts", markup, StringComparison.Ordinal);
+        Assert.Contains(" /-->", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("<li", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("latest-first", markup, StringComparison.Ordinal);
+        // 模拟另一个站点的数字身份，真正走公开 WXR 映射；不依赖本站原始正文元数据。
+        var originalAuthor = writer.ToString(CultureInfo.InvariantCulture);
+        var originalCategory = category.Id.ToString(CultureInfo.InvariantCulture);
+        item.Element(content + "encoded")!.Value = markup.Replace("\"selectedAuthor\":" + originalAuthor, "\"selectedAuthor\":910001", StringComparison.Ordinal).Replace("\"id\":" + originalCategory + ",", "\"id\":910002,", StringComparison.Ordinal);
+        exported.Descendants(wp + "author").Single(element => element.Element(wp + "author_id")?.Value == originalAuthor).Element(wp + "author_id")!.Value = "910001";
+        exported.Descendants(wp + "category").Single(element => element.Element(wp + "term_id")?.Value == originalCategory).Element(wp + "term_id")!.Value = "910002";
+        var privateMeta = new XElement(item.Elements(wp + "postmeta").Single(meta => meta.Element(wp + "meta_key")?.Value == "_netpress_blocks"));
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        item.Element(wp + "post_id")!.Value = "0";
+        item.Element(wp + "post_name")!.Value = "latest-widget-public";
+        using var incoming = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(incoming, new WxrImportOptions { FallbackAuthorId = admin }, Ct);
+        Assert.Equal(1, report.Contents);
+        Assert.Empty(report.Problems);
+        var restored = (await store.FindAsync("post", "latest-widget-public", Ct))!;
+        var restoredWidget = Assert.Single(restored.Body.Blocks);
+        Assert.Equal("core/latest-posts", restoredWidget.Type);
+        Assert.Equal(writer, restoredWidget.Attrs!.Value.GetProperty("selectedAuthor").GetInt64());
+        Assert.Equal(category.Id, restoredWidget.Attrs.Value.GetProperty("categories")[0].GetProperty("id").GetInt64());
+        Assert.Equal("动态最新文章", restoredWidget.Attrs.Value.GetProperty("metadata").GetProperty("name").GetString());
+        Assert.Equal("21px", restoredWidget.GetString("customFontSize"));
+        using (var document = Parse((await renderer.RenderAsync(restored.Body, cancellationToken: Ct)).Value))
+            Assert.Equal(3, document.QuerySelectorAll("ul.np-block-latest-posts > li").Length);
+        var privateTree = JsonNode.Parse(privateMeta.Element(wp + "meta_value")!.Value)!.AsObject();
+        var privateAttrs = privateTree["blocks"]![0]!["attrs"]!.AsObject();
+        privateAttrs["selectedAuthor"] = 910001;
+        privateAttrs["categories"]![0]!["id"] = 910002;
+        privateMeta.Element(wp + "meta_value")!.Value = privateTree.ToJsonString();
+        item.Add(privateMeta);
+        item.Element(wp + "post_name")!.Value = "latest-widget-private";
+        using var privateIncoming = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var privateReport = await services.GetRequiredService<IWxrImporter>().ImportAsync(privateIncoming, new WxrImportOptions { FallbackAuthorId = admin }, Ct);
+        Assert.Equal(1, privateReport.Contents);
+        Assert.Empty(privateReport.Problems);
+        var privateRestored = (await store.FindAsync("post", "latest-widget-private", Ct))!.Body.Blocks[0];
+        Assert.Equal(writer, privateRestored.Attrs!.Value.GetProperty("selectedAuthor").GetInt64());
+        Assert.Equal(category.Id, privateRestored.Attrs.Value.GetProperty("categories")[0].GetProperty("id").GetInt64());
+        Assert.Equal("21px", privateRestored.GetString("customFontSize"));
+        var missing = converter.Convert("<!-- wp:latest-posts {\"categories\":[{\"id\":999,\"name\":\"缺失分类\"}],\"selectedAuthor\":999} /-->", new HtmlConvertOptions { MapTermId = static (_, _) => null, MapAuthorId = static _ => null });
+        Assert.DoesNotContain("<li>", (await renderer.RenderAsync(missing, cancellationToken: Ct)).Value, StringComparison.Ordinal);
+        Assert.Equal("", (await renderer.RenderAsync(missing, new BlockRenderOptions { Preview = true }, Ct)).Value);
+        var legacy = converter.Convert("<!-- wp:latest-posts {\"postLayout\":\"grid\",\"columns\":4} /-->");
+        Assert.Equal(4, legacy.Blocks[0].Attrs!.Value.GetProperty("layout").GetProperty("columnCount").GetInt32());
+        var recursive = new BlockTree { Blocks = [new Block { Type = "core/latest-posts", Attrs = JsonSerializer.SerializeToElement(new { postsToShow = 1, orderBy = "title", order = "asc", selectedAuthor = writer, categories = new[] { new { id = category.Id } }, displayPostContent = true, displayPostContentRadio = "full_post" }) }] };
+        await store.SaveAsync(first.ToDraft() with { Body = recursive }, Ct);
+        var bounded = await renderer.RenderAsync(recursive, cancellationToken: Ct);
+        Assert.True(bounded.Value.Length < 10000);
+        Assert.Contains("A 筛选文章", bounded.Value, StringComparison.Ordinal);
+
+        async Task<Content> Save(string title, string slug, long author, long term, string status, BlockTree contentBody, string? excerpt = null, string? password = null) =>
+            (await store.SaveAsync(new ContentDraft("post") { Title = title, Slug = slug, AuthorId = author, Status = status, Body = contentBody, Excerpt = excerpt, Password = password, FeaturedMediaId = image.Id, Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [term] } }, Ct)).Content!;
+        static AngleSharp.Dom.IDocument Parse(string html) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+    }
+
+    [Fact]
     public async Task 术语列表保留实时层级去重计数下拉及公开WXR设置()
     {
         await using var factory = new SiteFactory();

@@ -93,6 +93,19 @@ public class BlockRenderContext
     /// <summary>管线给的「渲染子区块」：<see cref="BlockDefinition.RendersChildren"/> 的区块才有；参数是在当前上下文之上另加的键。</summary>
     public Func<IReadOnlyDictionary<string, object?>?, ValueTask<Html>>? ChildRenderer { get; init; }
 
+    /// <summary>管线提供的动态正文渲染器；复用当前资源、样式与缓存标签收集器。</summary>
+    public Func<BlockTree, IReadOnlyDictionary<string, object?>?, ValueTask<Html>>? ContentRenderer { get; init; }
+
+    /// <summary>渲染实时取得的正文树，不重开渲染作用域，也不修改外层文章上下文。</summary>
+    /// <param name="tree">正文。</param>
+    /// <param name="context">附加上下文；只影响这次正文。</param>
+    /// <returns>正文 HTML；无管线时为空。</returns>
+    public ValueTask<Html> RenderContentAsync(BlockTree tree, IReadOnlyDictionary<string, object?>? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(tree);
+        return ContentRenderer is { } render ? render(tree, context) : new(Html.Empty);
+    }
+
     /// <summary>
     /// 渲染子区块：<see cref="BlockDefinition.RendersChildren"/> 的区块每调一次渲染一遍（可以另给上下文，如查询循环给每篇文章的
     /// <see cref="BlockContextKeys.ContentId"/>）；别的区块给已渲染好的 <see cref="ChildrenHtml"/>。

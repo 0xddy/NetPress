@@ -51,6 +51,7 @@ import { WpLinkPopover } from "./WpLinkPopover";
 import { groupChoices, groupLayout, groupMode } from "../inspector/layout/group-layout";
 import { LayoutToolbar } from "./LayoutToolbar";
 import { ButtonGroupLayout, canvasWidthHint, canvasWidthOptions } from "./ButtonGroupLayout";
+import { LatestPostsTools } from "./LatestPostsTools";
 import "./wp-block-tools.css";
 import "./block-html.css";
 
@@ -1034,7 +1035,7 @@ function SingleBlockTools(props: SingleProps) {
                 onClose={focus}
               />
             )}
-            {definition && (
+            {definition?.name === "core/latest-posts" ? <LatestPostsTools store={store} node={target.node} /> : definition && (
               <LayoutToolbar
                 definition={definition}
                 node={target.node}

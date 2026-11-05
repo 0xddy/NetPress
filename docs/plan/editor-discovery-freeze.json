@@ -584,16 +584,16 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 52,
+    "currentCoreBlocks": 53,
     "latestDevelopmentScope": {
-      "component": "core/categories",
-      "frontendFiles": 5,
-      "frontendTestsPassed": 19,
-      "contentScenariosPassed": 2,
+      "component": "core/latest-posts",
+      "frontendFiles": 4,
+      "frontendTestsPassed": 15,
+      "contentScenariosPassed": 3,
       "typecheck": true,
       "changedTsEslint": true,
       "newCssStylelint": true,
-      "i18nKeysAdded": 17,
+      "i18nKeysAdded": 26,
       "releaseBuildsZeroWarnings": [
         "NetPress.Content.Tests and dependencies"
       ],
@@ -601,6 +601,20 @@
       "browserAcceptance": false
     },
     "partialComponents": {
+      "E-045.latestPosts": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "remaining": [
+          "unified host acceptance including actual image sizing, mobile layout and full content",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ],
+        "nativePanelsResetsAndLayout": true,
+        "imageSizePresetsAndIconAlignment": true,
+        "bulkAuthorsAndFeaturedMedia": true,
+        "nativeDistinctPreviewAndVisitorExcerpt": true,
+        "samePipelineFullContent": true,
+        "recursiveContentGuard": true,
+        "publicWxrSourceIdentityMapping": true
+      },
       "E-045.categories": {
         "state": "implemented-pending-unified-host-acceptance",
         "remaining": [

@@ -330,7 +330,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
 
         // 查询依赖请求页码和实时结果；同步样板也可能含查询。父 HTML 缓存不能跳过这些子树，数据查询仍走自身缓存。
         private static bool ContainsQuery(Block block)
-            => block.Type is "core/query" or "core/page-list" or PatternContent.RefBlock || block.Children.Any(ContainsQuery);
+            => block.Type is "core/query" or "core/page-list" or "core/categories" or "core/latest-posts" or PatternContent.RefBlock || block.Children.Any(ContainsQuery);
 
         /// <summary>
         /// 6. 过滤（<see cref="BlockHooks.Rendered"/>）+ 7. 资源：区块出现在前台页面上就把它的样式表与交互模块排进本次请求的队列。
@@ -387,6 +387,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 wrapper = wrapper with { Classes = [scopeClass, .. wrapper.Classes] };
             var context = new BlockRenderContext(ready, definition, children, childContext, _services, _cancellationToken, wrapper, Options)
             {
+                ContentRenderer = (tree, extra) => RenderContentAsync(tree, childContext, extra, styles),
                 ChildRenderer = definition.RendersChildren ? extra => RenderChildrenAsync(ready.Children, childContext, extra, styles,
                     ready.Type == "core/gallery" && ready.GetBoolean("randomOrder") && !Options.Preview) : null,
             };
@@ -424,6 +425,18 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             }
 
             return new CachedBlock(html, [.. tags], [.. styles.Order(StringComparer.Ordinal)]);
+        }
+
+        private ValueTask<Html> RenderContentAsync(BlockTree tree, IReadOnlyDictionary<string, object?> context, IReadOnlyDictionary<string, object?>? extra, HashSet<string> styles)
+        {
+            var merged = new Dictionary<string, object?>(context, StringComparer.Ordinal);
+            if (extra is not null)
+            {
+                foreach (var (key, value) in extra)
+                    merged[key] = value;
+            }
+            var expanded = HookedBlocks.Expand(tree, _owner.HookIndex(), _owner._registry, _hooks, Options with { Context = merged, HookAnchor = null });
+            return RenderChildrenAsync(expanded.Blocks, merged, null, styles, randomOrder: false);
         }
 
         /// <summary>按需渲染子区块（<see cref="BlockDefinition.RendersChildren"/>）：在上下文之上另加 <paramref name="extra"/>。</summary>

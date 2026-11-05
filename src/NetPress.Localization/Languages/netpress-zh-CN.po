@@ -22263,3 +22263,107 @@ msgstr "无法加载术语。"
 #: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
 msgid "TermsList.LinksDisabled"
 msgstr "编辑器中已禁用链接。"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Title"
+msgstr "最新文章"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Description"
+msgstr "显示您的近期文章的列表。"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Byline"
+msgstr "作者：{0}"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.PasswordProtected"
+msgstr "此内容受密码保护。"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.WordCountType"
+msgstr "characters_excluding_spaces"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Content"
+msgstr "文章内容"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.DisplayContent"
+msgstr "显示文章内容"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ContentLength"
+msgstr "内容长度"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Excerpt"
+msgstr "摘要"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.FullPost"
+msgstr "整个文章"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ExcerptLength"
+msgstr "最大字数"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Metadata"
+msgstr "文章元数据"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.DisplayAuthor"
+msgstr "显示作者名"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.DisplayDate"
+msgstr "显示文章日期"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.FeaturedImage"
+msgstr "特色图片"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.DisplayImage"
+msgstr "显示特色图片"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ImageSize"
+msgstr "图片尺寸"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ImageAlign"
+msgstr "图片对齐方式"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.LinkImage"
+msgstr "加入指向特色图片的链接"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Sorting"
+msgstr "排序和筛选"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.SortFilter"
+msgstr "排序"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Count"
+msgstr "项目数量"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.NoPosts"
+msgstr "未找到文章。"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.List"
+msgstr "列表视图"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Grid"
+msgstr "网格视图"
+
+#: client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ImageSizePresets"
+msgstr "图片尺寸预设"

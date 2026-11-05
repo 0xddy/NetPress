@@ -504,10 +504,15 @@ public sealed class WxrExporter : IWxrExporter
                 html.Append(" /-->\n\n");
                 continue;
             }
-            if (block.Type is "core/read-more" or "core/categories")
+            if (block.Type is "core/read-more" or "core/categories" or "core/latest-posts")
             {
                 html.Append("<!-- wp:").Append(block.Type.AsSpan("core/".Length));
-                var dynamicAttrs = block.Type == "core/read-more" ? ReadMoreTransfer.Export(block) : CategoriesTransfer.Export(block);
+                var dynamicAttrs = block.Type switch
+                {
+                    "core/read-more" => ReadMoreTransfer.Export(block),
+                    "core/categories" => CategoriesTransfer.Export(block),
+                    _ => LatestPostsTransfer.Export(block),
+                };
                 if (SavedAttributes(block, dynamicAttrs) is { } readMoreAttrs)
                     html.Append(' ').Append(readMoreAttrs.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
                 html.Append(" /-->\n\n");

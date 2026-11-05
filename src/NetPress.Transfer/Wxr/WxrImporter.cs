@@ -468,6 +468,8 @@ public sealed partial class WxrImporter : IWxrImporter
             RewriteUrl = state.RewriteUrl,
             MapMediaId = id => state.MediaIds.TryGetValue(id, out var mapped) ? mapped : null,
             MapContentId = id => state.ContentIds.TryGetValue(id, out var mapped) ? mapped : null,
+            MapTermId = (taxonomy, id) => state.NavigationTerms.TryGetValue((taxonomy, id), out var mapped) ? mapped : null,
+            MapAuthorId = id => state.UsersByWordPressId.TryGetValue(id, out var mapped) ? mapped : null,
         };
 
         // 样板先导：别的内容里的同步样板引用（wp:block 的 ref）要换成本站样板的 ID
@@ -688,6 +690,14 @@ public sealed partial class WxrImporter : IWxrImporter
                 var tree = BlockTree.Parse(state.RewriteUrlsIn(json));
                 RemapMediaIds(tree, state);
                 RemapPatternRefs(tree, state);
+                foreach (var block in tree.Flatten())
+                {
+                    if (block.Type != "core/latest-posts" || block.Attrs is not { ValueKind: JsonValueKind.Object } attrs)
+                        continue;
+                    var values = JsonNode.Parse(attrs.GetRawText())!.AsObject();
+                    LatestPostsTransfer.RemapFilters(values, convertOptions);
+                    block.Attrs = JsonSerializer.SerializeToElement(values);
+                }
                 return tree;
             }
             catch (JsonException)

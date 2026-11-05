@@ -45,6 +45,7 @@ import { MediaTextPanel } from "./MediaTextPanel";
 import { ContentBoundaryPanel } from "./ContentBoundaryPanel";
 import { ReadMorePanel } from "./ReadMorePanel";
 import { CategoriesPanel } from "./CategoriesPanel";
+import { LatestPostsPanel } from "./LatestPostsPanel";
 import { PageListPanel } from "./PageListPanel";
 import { SiteLogoSettingsPanel } from "./SiteLogoSettingsPanel";
 import { NavigationOverlayClosePanel } from "./NavigationOverlayClosePanel";
@@ -275,6 +276,7 @@ export function BlockPanel({
     ...(definition.name === "core/more" ? ["customText", "noTeaser"] : []),
     ...(definition.name === "core/read-more" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/categories" ? Object.keys(definition.attributes) : []),
+    ...(definition.name === "core/latest-posts" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/group" ? ["tagName", "position", "elements"] : []),
     ...(definition.name === "core/gallery"
       ? [
@@ -589,6 +591,10 @@ export function BlockPanel({
           <CategoriesPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
+        {definition.name === "core/latest-posts" && autoInspector && (
+          <LatestPostsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
+            beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
+        )}
         {definition.name === "core/cover" && autoInspector && (
           <CoverInspector
             key={prefix}
@@ -710,7 +716,7 @@ export function BlockPanel({
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&
-          definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && (
+          definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && definition.name !== "core/latest-posts" && (
             <SupportsPanels
               store={store}
               announce={announce}

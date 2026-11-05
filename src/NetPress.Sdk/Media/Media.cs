@@ -180,6 +180,9 @@ public sealed record MediaUpload
 /// <summary>媒体查询。不可变。</summary>
 public sealed record MediaQuery
 {
+    /// <summary>只取指定媒体，筛选先于总数统计与分页。</summary>
+    public IReadOnlyList<long> Ids { get; init; } = [];
+
     /// <summary>默认每页条数。</summary>
     public const int DefaultPageSize = 40;
 

@@ -22263,3 +22263,107 @@ msgstr "Unable to load terms."
 #: src/NetPress.Blocks/Core/CategoriesBlock.cs client/editor/src/inspector/CategoriesPanel.tsx
 msgid "TermsList.LinksDisabled"
 msgstr "Links are disabled in the editor."
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Title"
+msgstr "Latest Posts"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Description"
+msgstr "Display a list of your most recent posts."
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Byline"
+msgstr "by {0}"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.PasswordProtected"
+msgstr "This content is password protected."
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.WordCountType"
+msgstr "words"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Content"
+msgstr "Post content"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.DisplayContent"
+msgstr "Display post content"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ContentLength"
+msgstr "Content length"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Excerpt"
+msgstr "Excerpt"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.FullPost"
+msgstr "Full post"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ExcerptLength"
+msgstr "Max number of words"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Metadata"
+msgstr "Post meta"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.DisplayAuthor"
+msgstr "Display author name"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.DisplayDate"
+msgstr "Display post date"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.FeaturedImage"
+msgstr "Featured image"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.DisplayImage"
+msgstr "Display featured image"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ImageSize"
+msgstr "Image size"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ImageAlign"
+msgstr "Image alignment"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.LinkImage"
+msgstr "Add link to featured image"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Sorting"
+msgstr "Sorting and filtering"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.SortFilter"
+msgstr "Order by"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Count"
+msgstr "Number of items"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.NoPosts"
+msgstr "No posts found."
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.List"
+msgstr "List view"
+
+#: src/NetPress.Blocks/Core/LatestPostsBlock.cs client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.Grid"
+msgstr "Grid view"
+
+#: client/editor/src/inspector/LatestPostsPanel.tsx
+msgid "LatestPosts.ImageSizePresets"
+msgstr "Image size presets"

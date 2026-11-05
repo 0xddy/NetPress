@@ -258,6 +258,11 @@ public sealed class MediaLibrary : IMediaLibrary, IMediaImageCopies
         var source = _db.Contents.AsNoTracking()
             .Where(c => c.Type == MediaContentType.Name)
             .Join(_db.MediaFiles.AsNoTracking(), static c => c.Id, static f => f.ContentId, static (c, f) => new { Content = c, File = f });
+        if (query.Ids.Count > 0)
+        {
+            var wantedMediaIds = query.Ids;
+            source = source.Where(item => wantedMediaIds.Contains(item.Content.Id));
+        }
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";

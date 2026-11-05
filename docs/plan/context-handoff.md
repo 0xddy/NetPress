@@ -1,5 +1,18 @@
 # NetPress 接续记录
 
+## 最新文章完成开发检查（2026-11-05，当前工作区优先）
+
+- 在98acda31/bf3bebc0后完成E045.latest-posts；本检查点提交以git log为准。**13项已修待统一验/32组未完，E045七子项已专用实现，剩terms-query**；当前C#核心53，历史发现44不改。保持整个模块发现冻结E001–E045→集中修复→全部代码冻结后一次完整门禁/宿主验收；开发仅编译/类型/受影响场景。不push，保用户doc33、AGENTS/CLAUDE。
+- root新LatestPostsBlock/CoreBlocks/TS登记：独立content-none/widgets，原生所有attrs/default，featuredImageAlign特别**显式Default=null**（Enum工厂缺省会自动left），layout+blockGap true。QueryBlock.Build复用查询，只publish、精确分类category__in不含子类、作者/排序/数量；批量UserQuery.Ids和新增MediaQuery.Ids取作者/特色图，MediaLibrary按ID先过滤再Count/分页（SDK Unshipped同步）。仍沿用ContentQuery总数契约，不虚称native no_found_rows已实现。
+- 摘要/全文/密码/标题hook/站点日期/媒体对齐尺寸链接接通。自动摘要访客按本地化WordCountType（en words/zh characters_excluding_spaces，实际wp_trim_words字符也计空格）安全Unicode rune截；手写摘要不强截，访客保格式、预览去标记。**原生Edit39594+先取REST55字摘要再split空格**，预览单独照此处理，保原生与访客不同规则；没文章预览返回Html.Empty供SDK空态。full_post传PostData.ContextFor当前项、不可变ID渲染栈阻循环，不污染外层owner。
+- SDK BlockRenderContext新增ContentRenderer/RenderContentAsync，CoreBlockRenderer注入同Run动态正文渲染、合并正文extra上下文用于hook扩展，保当前样式/资源/缓存标签，不嵌无nonce<style>或另开渲染Run。ContainsQuery加categories/latest-posts，父HTML缓存不可跳过动态查询。所有新SDK API同步Unshipped，核心Release已过。
+- **纠正准备阶段Terra未找到项**：WxrImporter已经有UsersByWordPressId（MapUsers155–187）及NavigationTerms((raw taxonomy,SourceId)→本地ID)（ImportTerms238–269）；root复核后直接复用，未重复造映射表。HtmlConvertOptions新增MapTermId/MapAuthorId，ImportContents接既有字典。LatestPostsTransfer原生自闭合保作者设置/外观/metadata，不烘焙文章列表；source数字作者/分类跨ID映射；无法映射分类保id0/作者保-1空命中，不扩大为全站或碰巧选本站同数ID；旧postLayout/columns迁当前layout。WxrExporter三动态块共用自闭合分支。
+- Sol latest_posts_ui新增6文件（Panel/CSS、View/CSS、Tools、真实scene），root接BlockPanel/createNodeViews/BlockTools；专用list/grid替换generic LayoutToolbar。四组ToolsPanel、单项/分组reset与一次history、条件隐藏保值、真实QueryTermPicker/RefControl、PreviewClient取消/迟到/重试。两次返修已用完，后续root接手：1补原生对齐四图标、25/50/75/100%尺寸预设/默认宽高、移除Full（latest Edit会过滤full）、单维输入不联动；2 CSS改实际NP类而非stub WP类、relative .8125em/featured范围/读屏隐藏、尺寸UI>=1可清空（SDK min0保native缺省0百分比兼容）。root补手机非responsive grid<=600px单列。通用LayoutPanel保留：native block-editor95899+确有inherit/constrained切换，不能误隐藏。
+- 原生root已view007/140截图，只读docker cp latest-posts-source/{block.json,latest-posts.php,formatting.php,zh_CN.mo,zh_CN-block-library.json,zh_CN-block-editor.json}；未写共享容器/重启发现。WP core MO核by=作者：、密码句、WordCountType；block-library和block-editor JSON核整个文章/最大字数/分辨率/来源图片help/图片尺寸预设。26键compile4196，临时UI artifacts/i18n-latest-posts，不覆写真UI默认文件。
+- 开发检查：4唯一前端文件15项（latest1、categories1、BlockTools10、LayoutPanel3）通过；最终返修后root仅复跑latest1，12:44输出通过，CSS两文件Stylelint通过。typecheck及新6/根接线4文件ESLint均过。**3唯一后端场景**：新真实站点从媒体ID批量筛选、分类/作者/状态精确查询、摘要/密码/图片/全文样式&当前文章/匿名HTTP，到无NP元数据且重编原WP作者/分类ID的公开WXR导入、缺失空命中/预览空态、legacy布局/递归保护；核心镜像；旧BlockLayout完整缓存/修订场景。旧两能力断言（枚举未设默认、全核心仅group支持Layout）按native更新后仅失败项重跑。最终最新scene session82056及12:44 no-build复跑terminal0；旧layout75017 terminal0。Content.Tests及依赖Release零警告，14C#格式/verify通过。
+- 末尾补核NP私有正文通路：BodyOf解析_netpress_blocks也必须换作者/分类ID；已让LatestPostsTransfer.RemapFilters复用到公开HTML和原始JSON两通路，不把本站扁平外观再当WP样式重投影。原scene追加带私有JSON且原站ID重编的第二次WXR导入，确认两ID及customFontSize保留。最后该完整场景session56928 terminal0；仍3唯一后端场景，不拆测试或重复全门禁。格式化触发4处嵌套单行语句IDE0011，已加大括号并编译通过。
+- 当前无exec运行，无活动叶子，无浏览器/宿主QA。未完整前端/Debug/Release/format全集/Chromium/host+CLI门禁、未served JS重建，绝不以旧freeze包冒充修后验收。**下一入口terms-query**：其下term-template/name/count/description都还未注册，不能用文章query/ContentPage回退；SDK应有独立术语上下文。复用现成ITermStore及新PublishedCountsAsync、terms-list数据、WXR MapTermId；原生两变体名称/名称+数量。先root建契约并编译，再Sol叶子。E019其余25候选及其它32组按依赖继续。没有主动压缩工具，本摘要用于系统压缩接续，不因此等待用户。
+
 ## 下一项准备：最新文章（2026-11-05，未开始产品施工）
 
 - 当前HEAD产品检查点 **bf3bebc0**（术语列表），前一 **6e84b471**（阅读更多）。除本接续记录外仍只有用户doc33及未跟踪AGENTS/CLAUDE；没有最新文章产品改动。goal仍active，自动下一项，不要等待用户/搞任务定时；无活跃子代理或exec。当前E045剩latest-posts/terms-query两种，核心52；13项待统一验/32组未修，完整门禁留全部修复冻结后。

@@ -1,4 +1,9 @@
 #nullable enable
+NetPress.Blocks.BlockRenderContext.ContentRenderer.get -> System.Func<NetPress.Blocks.BlockTree!, System.Collections.Generic.IReadOnlyDictionary<string!, object?>?, System.Threading.Tasks.ValueTask<NetPress.Html>>?
+NetPress.Blocks.BlockRenderContext.ContentRenderer.init -> void
+NetPress.Blocks.BlockRenderContext.RenderContentAsync(NetPress.Blocks.BlockTree! tree, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? context = null) -> System.Threading.Tasks.ValueTask<NetPress.Html>
+NetPress.Media.MediaQuery.Ids.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Media.MediaQuery.Ids.init -> void
 NetPress.Contents.Taxonomies.ITermStore.PublishedCountsAsync(string! taxonomy, bool includeDescendants = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<long, int>!>!
 static NetPress.Blocks.BlockCss.Length(string? value) -> string?
 NetPress.Sites.SiteInfo.IconId.get -> long?

@@ -55,7 +55,7 @@ internal static class CoreBlocks
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
         "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/read-more", "core/post-featured-image", "core/post-author",
         "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
-        "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list", "core/categories",
+        "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list", "core/categories", "core/latest-posts",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -717,6 +717,30 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Record("elements"))
             .TextAppearance().Supports(Typography with { Anchor = true, Align = AllAligns })
             .Content(BlockContent.None).RenderWith<CategoriesBlock>());
+
+        registry.Add("core/latest-posts", b => b
+            .Title(I18n.Mark("LatestPosts.Title")).Description(I18n.Mark("LatestPosts.Description"))
+            .Category(BlockCategories.Widgets).Icon("post-list")
+            .Attribute(BlockAttributeDefinition.List("categories", BlockAttributeType.Record) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Number("selectedAuthor"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("postsToShow", defaultValue: 5, min: 1, max: 100))
+            .Attribute(BlockAttributeDefinition.Boolean("displayPostContent", defaultValue: false))
+            .Attribute(BlockAttributeDefinition.Enum("displayPostContentRadio", ["excerpt", "full_post"], defaultValue: "excerpt"))
+            .Attribute(BlockAttributeDefinition.WholeNumber("excerptLength", defaultValue: 55, min: 10, max: 100))
+            .Attribute(BlockAttributeDefinition.Boolean("displayAuthor", defaultValue: false))
+            .Attribute(BlockAttributeDefinition.Boolean("displayPostDate", defaultValue: false))
+            .Attribute(BlockAttributeDefinition.Enum("order", ["asc", "desc"], defaultValue: "desc"))
+            .Attribute(BlockAttributeDefinition.Enum("orderBy", ["date", "title"], defaultValue: "date"))
+            .Attribute(BlockAttributeDefinition.Boolean("displayFeaturedImage", defaultValue: false))
+            .Attribute(BlockAttributeDefinition.Enum("featuredImageAlign", TextAligns) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("featuredImageSizeSlug", defaultValue: "thumbnail", maxLength: 64))
+            .Attribute(BlockAttributeDefinition.Number("featuredImageSizeWidth", min: 0, max: 10000))
+            .Attribute(BlockAttributeDefinition.Number("featuredImageSizeHeight", min: 0, max: 10000))
+            .Attribute(BlockAttributeDefinition.Boolean("addLinkToFeaturedImage", defaultValue: false))
+            .Attribute(BlockAttributeDefinition.Record("layout"))
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .TextAppearance().Supports(Typography with { Anchor = true, Align = AllAligns, Layout = true, BlockGap = true })
+            .Content(BlockContent.None).RenderWith<LatestPostsBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)
