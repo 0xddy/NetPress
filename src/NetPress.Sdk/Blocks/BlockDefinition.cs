@@ -43,6 +43,9 @@ public sealed record BlockDefinition
     /// <summary>只能出现在这些父区块里（空表示任意位置）。</summary>
     public IReadOnlyList<string> Parent { get; init; } = [];
 
+    /// <summary>必须位于这些区块的后代中；允许中间嵌套容器，空表示无祖先限制。</summary>
+    public IReadOnlyList<string> Ancestor { get; init; } = [];
+
     /// <summary>向子区块提供的上下文键：同名属性的值往下传（相当于 WordPress block.json 的 <c>providesContext</c>）。渲染器自己渲染子区块时还能另给（见 <see cref="RendersChildren"/>）。</summary>
     public IReadOnlyList<string> ProvidesContext { get; init; } = [];
 
@@ -167,6 +170,18 @@ public static class BlockContextKeys
 
     /// <summary>查询循环的查询（<see cref="Contents.ContentQuery"/>，<c>core/query</c> 给它的子区块；WordPress 的 <c>query</c>）。</summary>
     public const string Query = "query";
+
+    /// <summary>分类项查询的原生设置对象（<see cref="JsonElement"/>）。</summary>
+    public const string TermQuery = "termQuery";
+
+    /// <summary>当前术语 ID（<see langword="long"/>）。</summary>
+    public const string TermId = "termId";
+
+    /// <summary>当前术语的分类法名。</summary>
+    public const string Taxonomy = "taxonomy";
+
+    /// <summary>当前术语快照（<see cref="Contents.Taxonomies.Term"/>），供模板子块复用。</summary>
+    public const string Term = "netpress.term";
 }
 
 /// <summary>属性类型：JSON Schema 子集 + CMS 专用类型。</summary>

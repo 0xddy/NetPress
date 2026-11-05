@@ -270,14 +270,70 @@ public sealed class TermStore : ITermStore
             source = source.Where(t => EF.Functions.Like(t.Name, pattern, "\\"));
         }
 
-        if (query.HideEmpty)
+        if (query.AncestorId.HasValue || query.HideEmpty && query.IncludeEmptyAncestors)
+        {
+            // 只加载轻量层级一次，不逐术语查询后代或加载描述与自定义字段。
+            var hierarchy = await _db.Terms.AsNoTracking().Where(term => query.Taxonomy == null || term.Taxonomy == query.Taxonomy)
+                .Select(static term => new { term.Id, term.ParentId, term.Count }).ToListAsync(cancellationToken);
+            if (query.AncestorId is { } ancestor)
+            {
+                var children = hierarchy.Where(static term => term.ParentId.HasValue).ToLookup(static term => term.ParentId!.Value, static term => term.Id);
+                var descendants = new HashSet<long>();
+                var pending = new Queue<long>();
+                pending.Enqueue(ancestor);
+                while (pending.TryDequeue(out var id))
+                {
+                    foreach (var child in children[id])
+                    {
+                        if (child != ancestor && descendants.Add(child))
+                            pending.Enqueue(child);
+                    }
+                }
+                var ids = descendants.ToArray();
+                source = source.Where(term => ids.Contains(term.Id));
+            }
+            if (query.HideEmpty && query.IncludeEmptyAncestors)
+            {
+                var parents = hierarchy.ToDictionary(static term => term.Id, static term => term.ParentId);
+                var nonEmptyAncestors = new HashSet<long>();
+                foreach (var term in hierarchy.Where(static term => term.Count > 0))
+                {
+                    var parent = term.ParentId;
+                    while (parent.HasValue && nonEmptyAncestors.Add(parent.Value) && parents.TryGetValue(parent.Value, out var next))
+                        parent = next;
+                }
+                var ids = nonEmptyAncestors.ToArray();
+                source = source.Where(term => term.Count > 0 || ids.Contains(term.Id));
+            }
+            else if (query.HideEmpty)
+            {
+                source = source.Where(static term => term.Count > 0);
+            }
+        }
+        else if (query.HideEmpty)
         {
             source = source.Where(t => t.Count > 0);
         }
 
-        var total = await source.CountAsync(cancellationToken);
+        if (query.Order == TermOrder.Include && query.Ids.Count > 0)
+        {
+            // 使用标量候选集求顺序再查当前页；避免不可移植的 SQL 数组排序或巨型 CASE 表达式。
+            var available = (await source.Select(static term => term.Id).ToArrayAsync(cancellationToken)).ToHashSet();
+            var ordered = query.Ids.Distinct().Where(available.Contains).ToArray();
+            var offset = (long)(page - 1) * size;
+            var selected = query.Unpaged ? ordered : offset >= ordered.Length ? [] : ordered.Skip((int)offset).Take(size).ToArray();
+            var selectedRows = await source.Where(term => selected.Contains(term.Id)).ToDictionaryAsync(static term => term.Id, cancellationToken);
+            return new TermPage([.. selected.Where(selectedRows.ContainsKey).Select(id => Map(selectedRows[id]))], query.Unpaged ? 1 : page,
+                query.Unpaged ? Math.Max(ordered.Length, 1) : size, ordered.Length);
+        }
+
+        var total = query.Unpaged ? 0 : await source.CountAsync(cancellationToken);
+        if (!query.Unpaged && (long)(page - 1) * size >= total)
+            return new TermPage([], page, size, total);
         source = query.Order switch
         {
+            TermOrder.Id => source.OrderBy(static term => term.Id),
+            TermOrder.IdDescending => source.OrderByDescending(static term => term.Id),
             TermOrder.CountDescending => source.OrderByDescending(t => t.Count).ThenBy(t => t.Name).ThenBy(t => t.Id),
             TermOrder.Count => source.OrderBy(t => t.Count).ThenBy(t => t.Name).ThenBy(t => t.Id),
             TermOrder.NameDescending => source.OrderByDescending(t => t.Name).ThenByDescending(t => t.Id),
@@ -287,8 +343,8 @@ public sealed class TermStore : ITermStore
             TermOrder.DescriptionDescending => source.OrderByDescending(t => t.Description).ThenBy(t => t.Name).ThenBy(t => t.Id),
             _ => source.OrderBy(t => t.Name).ThenBy(t => t.Id),
         };
-        var rows = await source.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
-        return new TermPage([.. rows.Select(Map)], page, size, total);
+        var rows = await (query.Unpaged ? source : source.Skip((page - 1) * size).Take(size)).ToListAsync(cancellationToken);
+        return new TermPage([.. rows.Select(Map)], query.Unpaged ? 1 : page, query.Unpaged ? Math.Max(rows.Count, 1) : size, query.Unpaged ? rows.Count : total);
     }
 
     /// <inheritdoc />

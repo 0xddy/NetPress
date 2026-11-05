@@ -1007,6 +1007,7 @@ export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlo
     const model = canvasModel(definition);
     const spec: NodeSpec = { attrs: nodeAttrs(definition), toDOM: toDOM(definition) };
     spec.multiple = definition.supports?.multiple !== false;
+    spec.ancestor = definition.ancestor?.map(nodeName) ?? [];
     // 只能出现在特定父区块里的，不进 block 组（内容表达式按名字指定）
     // GET /blocks 给的是空数组、本地镜像是 undefined：都算「没有父级限制」
     if (!definition.parent || definition.parent.length === 0) spec.group = "block";

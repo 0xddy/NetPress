@@ -301,6 +301,12 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return [Make(frame.Name, CategoriesTransfer.Import(attrs))];
             case "core/latest-posts":
                 return [Make(frame.Name, LatestPostsTransfer.Import(attrs, options))];
+            case "core/terms-query":
+            case "core/term-template":
+            case "core/term-name":
+            case "core/term-count":
+            case "core/term-description":
+                return [Make(frame.Name, TermsQueryTransfer.Import(frame.Name, attrs, options), frame.Children)];
 
             case "core/code":
             {

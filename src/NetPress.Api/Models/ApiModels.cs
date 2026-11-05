@@ -919,6 +919,9 @@ public sealed class BlockDefinitionResponse
     /// <summary>只能出现在这些父区块里；空表示任意位置。</summary>
     public IReadOnlyList<string> Parent { get; set; } = [];
 
+    /// <summary>可放置的祖先区块名；不要求是直接父级。</summary>
+    public IReadOnlyList<string> Ancestor { get; set; } = [];
+
     /// <summary>向子区块提供的上下文键。</summary>
     public IReadOnlyList<string> ProvidesContext { get; set; } = [];
 

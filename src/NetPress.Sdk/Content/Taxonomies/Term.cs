@@ -142,6 +142,15 @@ public enum TermOrder
 
     /// <summary>描述倒序，再按名称。</summary>
     DescriptionDescending,
+
+    /// <summary>术语 ID 正序。</summary>
+    Id,
+
+    /// <summary>术语 ID 倒序。</summary>
+    IdDescending,
+
+    /// <summary>按 <see cref="TermQuery.Ids"/> 的首次出现顺序，先筛选有效项再分页。</summary>
+    Include,
 }
 
 /// <summary>术语查询。不可变。</summary>
@@ -159,6 +168,9 @@ public sealed record TermQuery
     /// <summary>父术语；<see langword="null"/> 不限（要只取顶层用 <see cref="TopLevel"/>）。</summary>
     public long? ParentId { get; init; }
 
+    /// <summary>只取这个术语的全部后代，不包含它自身。</summary>
+    public long? AncestorId { get; init; }
+
     /// <summary>只取顶层术语。</summary>
     public bool TopLevel { get; init; }
 
@@ -173,6 +185,12 @@ public sealed record TermQuery
 
     /// <summary>不要没有内容的术语。</summary>
     public bool HideEmpty { get; init; }
+
+    /// <summary>隐藏空项时保留有非空后代的祖先，数量仍为该术语自己的内容数。</summary>
+    public bool IncludeEmptyAncestors { get; init; }
+
+    /// <summary>明确读取完整结果，忽略页码与每页上限；结果页码为 1。</summary>
+    public bool Unpaged { get; init; }
 
     /// <summary>页码，从 1 起。</summary>
     public int Page { get; init; } = 1;

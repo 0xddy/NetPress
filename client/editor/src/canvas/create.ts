@@ -63,6 +63,7 @@ import { dragCopies } from "./inserter-drag";
 import { animateMove, captureMove, moveBlocksAnimated } from "./move";
 import { blockLocksPlugin } from "./locks";
 import { allowedBlocksPlugin } from "./allowed-blocks";
+import { ancestorPlugin } from "./ancestors";
 import { bindingsPlugin } from "./bindings";
 import { setTextblockType, textblockRule, wrappingRule } from "./conversions";
 import {
@@ -488,6 +489,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     visibilityPlugin(codec),
     layoutPlugin(codec),
     queryPreviewPlugin(),
+    ancestorPlugin(),
     blockMarksPlugin(),
     // 文件先于文本粘贴：剪贴板里有图就上传
     filesPlugin({ media, announce }),

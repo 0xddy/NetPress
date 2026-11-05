@@ -108,7 +108,10 @@ internal static partial class BlockLayout
     private static int Count(JsonElement obj, string key) => obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Number &&
         value.TryGetInt32(out var n) && n > 0 ? n : 0;
 
-    internal static Style? Build(BlockSupports supports, JsonElement attrs)
+    internal static Style? Build(BlockDefinition definition, JsonElement attrs) =>
+        Build(definition.Supports, attrs, definition.Name == "core/term-template" ? "1.25em" : null);
+
+    private static Style? Build(BlockSupports supports, JsonElement attrs, string? defaultGap)
     {
         if (!supports.Layout)
             return null;
@@ -119,12 +122,12 @@ internal static partial class BlockLayout
             return null;
         var mode = Text(layout, "type") ?? "default";
         if (mode == "flex")
-            return Flex(layout, supports.BlockGap ? Gap(attrs) : null);
+            return Flex(layout, (supports.BlockGap ? Gap(attrs) : null) ?? defaultGap);
         if (mode == "grid")
-            return Grid(layout, supports.BlockGap ? Gap(attrs) : null);
+            return Grid(layout, (supports.BlockGap ? Gap(attrs) : null) ?? defaultGap);
         if (mode is not ("default" or "constrained"))
             return null;
-        return Flow(supports, attrs, layout, mode);
+        return Flow(supports, attrs, layout, mode, defaultGap);
     }
 
     private static Style Grid(JsonElement layout, string? spacing)
@@ -176,7 +179,7 @@ internal static partial class BlockLayout
         return new Style(flexKey, "flex", $".{flexKey}{{{rules}}}");
     }
 
-    private static Style Flow(BlockSupports supports, JsonElement attrs, JsonElement layout, string mode)
+    private static Style Flow(BlockSupports supports, JsonElement attrs, JsonElement layout, string mode, string? defaultGap)
     {
         var content = Length(Text(layout, "contentSize"));
         var wide = Length(Text(layout, "wideSize"));
@@ -184,7 +187,7 @@ internal static partial class BlockLayout
         justify = justify is "left" or "right" ? justify : "center";
         var left = Padding(supports, attrs, "Left");
         var right = Padding(supports, attrs, "Right");
-        var gap = (supports.BlockGap ? Gap(attrs) : null) ?? "var(--np-style-block-gap,1.2rem)";
+        var gap = (supports.BlockGap ? Gap(attrs) : null) ?? defaultGap ?? "var(--np-style-block-gap,1.2rem)";
 
         // 固定顺序、仅 ASCII 的已校验值；前端使用同一编码，不依赖区块 ID 或请求次序。
         var signature = string.Join('|', mode, content ?? "", wide ?? "", justify, gap, left, right);

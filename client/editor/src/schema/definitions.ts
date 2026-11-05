@@ -6,6 +6,7 @@
 /** 属性类型：JSON Schema 子集 + CMS 专用类型。 */
 import { __ } from "@netpress/editor-sdk";
 import { LIST_STYLES } from "./list";
+import { DEFAULT_TERM_QUERY } from "./terms-query";
 export type AttributeType =
   | "string"
   | "integer"
@@ -132,6 +133,10 @@ export interface BlockDefinition {
   readonly content: ContentModel;
   /** 只能出现在这些父区块里（列只能在多列里、列表项只能在列表里）。 */
   readonly parent?: readonly string[];
+  /** 必须位于其中一种祖先内，允许中间嵌套容器。 */
+  readonly ancestor?: readonly string[];
+  readonly providesContext?: readonly string[];
+  readonly usesContext?: readonly string[];
   /** 通用能力；没有表示什么都不支持（自定义类仍可用）。 */
   readonly supports?: BlockSupportsModel;
   /** 登记的样式变体。 */
@@ -1398,6 +1403,54 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     content: { kind: "none" },
     supports: { margin: ["top", "bottom"], anchor: true },
     render: "renderer",
+  },
+  {
+    name: "core/terms-query",
+    get title() { return __("TermsQuery.Title"); },
+    category: "theme", icon: "category",
+    attributes: {
+      termQuery: { type: "object", default: DEFAULT_TERM_QUERY },
+      tagName: { type: "enum", values: ["div", "main", "section", "aside"], default: "div" },
+    },
+    content: { kind: "blocks" }, supports: { anchor: true, align: ["wide", "full"], layout: true },
+    providesContext: ["termQuery"], usesContext: ["templateSlug"], render: "renderer",
+  },
+  {
+    name: "core/term-template",
+    get title() { return __("TermsQuery.Template"); },
+    category: "theme", icon: "category",
+    attributes: { layout: { type: "object" }, elements: { type: "object" }, ...TEXT_APPEARANCE },
+    content: { kind: "blocks" }, ancestor: ["core/terms-query"],
+    supports: { ...TYPOGRAPHY, anchor: true, align: ["wide", "full"], layout: true, blockGap: true },
+    usesContext: ["termQuery"], providesContext: ["termId", "taxonomy"], render: "renderer",
+  },
+  {
+    name: "core/term-name",
+    get title() { return __("TermsQuery.Name"); },
+    category: "theme", icon: "heading",
+    attributes: {
+      level: { type: "integer", default: 0, min: 0, max: 6 }, levelOptions: { type: "array", items: "number" },
+      isLink: { type: "boolean", default: false }, textAlign: { type: "enum", values: ["left", "center", "right"] },
+      elements: { type: "object" }, ...TEXT_APPEARANCE,
+    },
+    content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true, align: ["wide", "full"], margin: [] },
+    usesContext: ["termId", "taxonomy"], render: "renderer",
+  },
+  {
+    name: "core/term-count",
+    get title() { return __("TermsQuery.Count"); },
+    category: "theme", icon: "category",
+    attributes: { bracketType: { type: "enum", values: ["none", "round", "square", "curly", "angle"], default: "round" }, ...TEXT_APPEARANCE },
+    content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true, margin: [] },
+    usesContext: ["termId", "taxonomy"], render: "renderer",
+  },
+  {
+    name: "core/term-description",
+    get title() { return __("TermsQuery.Description"); },
+    category: "theme", icon: "paragraph",
+    attributes: { textAlign: { type: "enum", values: ["left", "center", "right"] }, elements: { type: "object" }, ...BORDER_ATTRIBUTES },
+    content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true, align: ["wide", "full"] },
+    usesContext: ["termId", "taxonomy"], render: "renderer",
   },
 ];
 

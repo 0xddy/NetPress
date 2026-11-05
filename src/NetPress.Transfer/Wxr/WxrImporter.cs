@@ -692,10 +692,13 @@ public sealed partial class WxrImporter : IWxrImporter
                 RemapPatternRefs(tree, state);
                 foreach (var block in tree.Flatten())
                 {
-                    if (block.Type != "core/latest-posts" || block.Attrs is not { ValueKind: JsonValueKind.Object } attrs)
+                    if (block.Type is not ("core/latest-posts" or "core/terms-query") || block.Attrs is not { ValueKind: JsonValueKind.Object } attrs)
                         continue;
                     var values = JsonNode.Parse(attrs.GetRawText())!.AsObject();
-                    LatestPostsTransfer.RemapFilters(values, convertOptions);
+                    if (block.Type == "core/latest-posts")
+                        LatestPostsTransfer.RemapFilters(values, convertOptions);
+                    else
+                        TermsQueryTransfer.RemapFilters(values, convertOptions);
                     block.Attrs = JsonSerializer.SerializeToElement(values);
                 }
                 return tree;

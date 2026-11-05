@@ -20104,3 +20104,152 @@ msgstr ""
 #: client/editor/src/inspector/LatestPostsPanel.tsx
 msgid "LatestPosts.ImageSizePresets"
 msgstr ""
+
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Template"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Name"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Count"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Settings"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Options"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.ResetAll"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Taxonomy"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.OrderBy"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.SelectedTerms"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.ShowEmpty"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.ShowNested"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.MaxTerms"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.AllTermsHelp"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.NameAscending"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.NameDescending"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.CountDescending"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.CountAscending"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.SelectionOrderHelp"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.SelectedOnlyHelp"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.LinkName"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.HTMLElement"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Brackets"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Level"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Paragraph"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.NoBrackets"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.RoundBrackets"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.SquareBrackets"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.CurlyBrackets"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.AngleBrackets"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.ChooseVariation"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Variations"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.DisplayNames"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.NamesAndCounts"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.NamePlaceholder"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.DescriptionPlaceholder"
+msgstr ""

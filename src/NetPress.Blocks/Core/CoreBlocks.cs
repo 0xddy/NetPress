@@ -56,6 +56,7 @@ internal static class CoreBlocks
         "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/read-more", "core/post-featured-image", "core/post-author",
         "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
         "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list", "core/categories", "core/latest-posts",
+        "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -741,6 +742,45 @@ internal static class CoreBlocks
             .Attribute(BlockAttributeDefinition.Record("elements"))
             .TextAppearance().Supports(Typography with { Anchor = true, Align = AllAligns, Layout = true, BlockGap = true })
             .Content(BlockContent.None).RenderWith<LatestPostsBlock>());
+
+        registry.Add("core/terms-query", b => b
+            .Title(I18n.Mark("TermsQuery.Title")).Category(BlockCategories.Theme).Icon("category")
+            .Attribute(BlockAttributeDefinition.Record("termQuery") with { Default = JsonSerializer.SerializeToElement(new TermsQuerySettings(), BlockRenderer.JsonOptions) })
+            .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "main", "section", "aside"], I18n.Mark("QueryPanel.Tag"), "div"))
+            .Content(BlockContent.Blocks()).Supports(new BlockSupports { Anchor = true, Align = WideAligns, Layout = true })
+            .ProvidesContext(BlockContextKeys.TermQuery).UsesContext("templateSlug").RendersChildren().RenderWith<TermsQueryBlock>());
+
+        registry.Add("core/term-template", b => b
+            .Title(I18n.Mark("TermsQuery.Template")).Category(BlockCategories.Theme).Icon("category")
+            .Attribute(BlockAttributeDefinition.Record("layout"))
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .TextAppearance().Content(BlockContent.Blocks()).Ancestor("core/terms-query")
+            .Supports(Typography with { Anchor = true, Align = WideAligns, Layout = true, BlockGap = true })
+            .UsesContext(BlockContextKeys.TermQuery).ProvidesContext(BlockContextKeys.TermId, BlockContextKeys.Taxonomy)
+            .RendersChildren().RenderWith<TermTemplateBlock>());
+
+        registry.Add("core/term-name", b => b
+            .Title(I18n.Mark("TermsQuery.Name")).Category(BlockCategories.Theme).Icon("heading")
+            .Attribute(BlockAttributeDefinition.WholeNumber("level", I18n.Mark("Common.Level"), 0, 0, 6))
+            .Attribute(BlockAttributeDefinition.List("levelOptions", BlockAttributeType.Number) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Boolean("isLink", defaultValue: false))
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Record("elements")).TextAppearance()
+            .Supports(Typography with { Anchor = true, Align = WideAligns, Margin = [] })
+            .UsesContext(BlockContextKeys.TermId, BlockContextKeys.Taxonomy).Content(BlockContent.None).RenderWith<TermNameBlock>());
+
+        registry.Add("core/term-count", b => b
+            .Title(I18n.Mark("TermsQuery.Count")).Category(BlockCategories.Theme).Icon("category")
+            .Attribute(BlockAttributeDefinition.Enum("bracketType", ["none", "round", "square", "curly", "angle"], defaultValue: "round"))
+            .TextAppearance().Supports(Typography with { Anchor = true, Margin = [] })
+            .UsesContext(BlockContextKeys.TermId, BlockContextKeys.Taxonomy).Content(BlockContent.None).RenderWith<TermCountBlock>());
+
+        registry.Add("core/term-description", b => b
+            .Title(I18n.Mark("TermsQuery.Description")).Category(BlockCategories.Theme).Icon("paragraph")
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Record("elements")).Borders()
+            .Supports(Typography with { Anchor = true, Align = WideAligns })
+            .UsesContext(BlockContextKeys.TermId, BlockContextKeys.Taxonomy).Content(BlockContent.None).RenderWith<TermDescriptionBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

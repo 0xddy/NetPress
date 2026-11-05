@@ -147,6 +147,12 @@ public sealed class CoreBlockDefinitionTests
         ("core/latest-posts", "featuredImageSizeWidth", "number", null),
         ("core/latest-posts", "featuredImageSizeHeight", "number", null),
         ("core/latest-posts", "addLinkToFeaturedImage", "boolean", "false"),
+        ("core/terms-query", "termQuery", "object", "{\"perPage\":10,\"taxonomy\":\"category\",\"order\":\"asc\",\"orderBy\":\"name\",\"include\":[],\"hideEmpty\":true,\"showNested\":false,\"inherit\":false}"),
+        ("core/terms-query", "tagName", "enum", "\"div\""),
+        ("core/term-name", "level", "integer", "0"),
+        ("core/term-name", "levelOptions", "array", null),
+        ("core/term-name", "isLink", "boolean", "false"),
+        ("core/term-count", "bracketType", "enum", "\"round\""),
         ("core/image", "src", "url", "\"\""),
         ("core/image", "title", "string", null),
         ("core/image", "alt", "string", null),
@@ -200,6 +206,10 @@ public sealed class CoreBlockDefinitionTests
         CoreBlocks.Register(registry);
 
         // —— 步骤：名字、标题、分类与渲染方式 ——
+        Assert.Equal(["core/terms-query"], registry.Find("core/term-template")!.Ancestor);
+        Assert.Empty(registry.Find("core/term-template")!.Parent);
+        Assert.Equal([BlockContextKeys.TermQuery], registry.Find("core/terms-query")!.ProvidesContext);
+        Assert.Equal([BlockContextKeys.TermId, BlockContextKeys.Taxonomy], registry.Find("core/term-name")!.UsesContext);
         Assert.Equal(CoreBlocks.Names, registry.All.Select(static d => d.Name).ToList());
         Assert.All(registry.All, static d => Assert.False(string.IsNullOrWhiteSpace(d.Title)));
         Assert.Equal(BlockCategories.Widgets, registry.Find("core/page-list")!.Category);

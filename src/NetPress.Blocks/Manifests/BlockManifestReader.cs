@@ -175,6 +175,11 @@ public static class BlockManifestReader
             builder.UsesContext([.. uses]);
         }
 
+        if (manifest.Ancestor is { Count: > 0 } ancestors)
+        {
+            builder.Ancestor([.. ancestors]);
+        }
+
         if (manifest.ProvidesContext is { Count: > 0 } provides)
         {
             builder.ProvidesContext([.. provides]);

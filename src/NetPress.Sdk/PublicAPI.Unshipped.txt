@@ -1,4 +1,20 @@
 #nullable enable
+NetPress.Blocks.BlockDefinition.Ancestor.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockDefinition.Ancestor.init -> void
+NetPress.Blocks.BlockDefinitionBuilder.Ancestor(params System.Collections.Generic.IReadOnlyList<string!>! ancestors) -> NetPress.Blocks.BlockDefinitionBuilder!
+const NetPress.Blocks.BlockContextKeys.TermQuery = "termQuery" -> string!
+const NetPress.Blocks.BlockContextKeys.TermId = "termId" -> string!
+const NetPress.Blocks.BlockContextKeys.Taxonomy = "taxonomy" -> string!
+const NetPress.Blocks.BlockContextKeys.Term = "netpress.term" -> string!
+NetPress.Contents.Taxonomies.TermOrder.Id = 8 -> NetPress.Contents.Taxonomies.TermOrder
+NetPress.Contents.Taxonomies.TermOrder.IdDescending = 9 -> NetPress.Contents.Taxonomies.TermOrder
+NetPress.Contents.Taxonomies.TermOrder.Include = 10 -> NetPress.Contents.Taxonomies.TermOrder
+NetPress.Contents.Taxonomies.TermQuery.AncestorId.get -> long?
+NetPress.Contents.Taxonomies.TermQuery.AncestorId.init -> void
+NetPress.Contents.Taxonomies.TermQuery.IncludeEmptyAncestors.get -> bool
+NetPress.Contents.Taxonomies.TermQuery.IncludeEmptyAncestors.init -> void
+NetPress.Contents.Taxonomies.TermQuery.Unpaged.get -> bool
+NetPress.Contents.Taxonomies.TermQuery.Unpaged.init -> void
 NetPress.Blocks.BlockRenderContext.ContentRenderer.get -> System.Func<NetPress.Blocks.BlockTree!, System.Collections.Generic.IReadOnlyDictionary<string!, object?>?, System.Threading.Tasks.ValueTask<NetPress.Html>>?
 NetPress.Blocks.BlockRenderContext.ContentRenderer.init -> void
 NetPress.Blocks.BlockRenderContext.RenderContentAsync(NetPress.Blocks.BlockTree! tree, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? context = null) -> System.Threading.Tasks.ValueTask<NetPress.Html>

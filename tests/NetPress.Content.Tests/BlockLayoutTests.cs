@@ -36,11 +36,13 @@ public sealed class BlockLayoutTests
         var users = await TestUsers.CreateAsync(site, Ct);
         var registry = site.Services.GetRequiredService<IBlockRegistry>();
         var definitions = (await RequestAsync(site, "GET", "/api/v1/blocks", users.Admin)).GetProperty("items");
+        var termTemplateDefinition = definitions.EnumerateArray().Single(static item => item.GetProperty("name").GetString() == "core/term-template");
+        Assert.Equal("core/terms-query", termTemplateDefinition.GetProperty("ancestor")[0].GetString());
         Assert.False(new BlockSupports().Layout);
         Assert.False(new BlockSupports().BlockGap);
         foreach (var definition in registry.All.Where(static item => item.Name.StartsWith("core/", StringComparison.Ordinal)))
         {
-            AssertCapabilities(definition.Name, definition.Name is "core/group" or "core/latest-posts", definition.Name is "core/group" or "core/quote" or "core/latest-posts");
+            AssertCapabilities(definition.Name, definition.Name is "core/group" or "core/latest-posts" or "core/terms-query" or "core/term-template", definition.Name is "core/group" or "core/quote" or "core/latest-posts" or "core/term-template");
         }
 
         foreach (var (key, _, layout, gap) in Capabilities)

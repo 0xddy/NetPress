@@ -22367,3 +22367,152 @@ msgstr "网格视图"
 #: client/editor/src/inspector/LatestPostsPanel.tsx
 msgid "LatestPosts.ImageSizePresets"
 msgstr "图片尺寸预设"
+
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Title"
+msgstr "分类项查询"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Template"
+msgstr "分类项模板"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Name"
+msgstr "分类项名称"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Count"
+msgstr "分类项数量"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Description"
+msgstr "分类项描述"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Settings"
+msgstr "设置"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Options"
+msgstr "选项"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.ResetAll"
+msgstr "全部重置"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Taxonomy"
+msgstr "分类法"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.OrderBy"
+msgstr "排序方式"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.SelectedTerms"
+msgstr "所选分类项"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.ShowEmpty"
+msgstr "显示空分类项"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.ShowNested"
+msgstr "显示嵌套分类项"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.MaxTerms"
+msgstr "最多分类项"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.AllTermsHelp"
+msgstr "设置为0以显示所有分类项。"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.NameAscending"
+msgstr "A → Z"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.NameDescending"
+msgstr "Z → A"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.CountDescending"
+msgstr "数量从多到少"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.CountAscending"
+msgstr "数量从少到多"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.SelectionOrderHelp"
+msgstr "选择特定分类项后，将按选择顺序排序。"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.SelectedOnlyHelp"
+msgstr "选择特定分类项后，仅显示所选分类项。"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.LinkName"
+msgstr "将分类项名称设为链接"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.HTMLElement"
+msgstr "HTML元素"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Brackets"
+msgstr "括号"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Level"
+msgstr "标题级别"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Paragraph"
+msgstr "段落"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.NoBrackets"
+msgstr "无括号"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.RoundBrackets"
+msgstr "圆括号"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.SquareBrackets"
+msgstr "方括号"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.CurlyBrackets"
+msgstr "花括号"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.AngleBrackets"
+msgstr "尖括号"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.ChooseVariation"
+msgstr "选择样式变化以开始："
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.Variations"
+msgstr "区块样式变化"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.DisplayNames"
+msgstr "显示名称"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.NamesAndCounts"
+msgstr "名称和数量"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.NamePlaceholder"
+msgstr "分类项名称"
+
+#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.DescriptionPlaceholder"
+msgstr "分类项描述"

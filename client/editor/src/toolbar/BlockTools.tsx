@@ -51,6 +51,7 @@ import { WpLinkPopover } from "./WpLinkPopover";
 import { groupChoices, groupLayout, groupMode } from "../inspector/layout/group-layout";
 import { LayoutToolbar } from "./LayoutToolbar";
 import { ButtonGroupLayout, canvasWidthHint, canvasWidthOptions } from "./ButtonGroupLayout";
+import { TermTools } from "./TermTools";
 import { LatestPostsTools } from "./LatestPostsTools";
 import "./wp-block-tools.css";
 import "./block-html.css";
@@ -833,7 +834,7 @@ function SingleBlockTools(props: SingleProps) {
     transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
-  const separateTextAlign = ["core/site-title", "core/site-tagline", "core/verse"].includes(definition?.name ?? "");
+  const separateTextAlign = ["core/site-title", "core/site-tagline", "core/verse", "core/term-name", "core/term-description"].includes(definition?.name ?? "");
   const media =
     quote ||
     separateTextAlign ||
@@ -1035,6 +1036,7 @@ function SingleBlockTools(props: SingleProps) {
                 onClose={focus}
               />
             )}
+            {["core/term-name", "core/term-count"].includes(definition?.name ?? "") && <TermTools store={store} node={target.node} />}
             {definition?.name === "core/latest-posts" ? <LatestPostsTools store={store} node={target.node} /> : definition && (
               <LayoutToolbar
                 definition={definition}

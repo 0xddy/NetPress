@@ -69,6 +69,7 @@ internal static class BlockMappers
                 TemplateLock = definition.Supports.TemplateLock,
             },
             Parent = definition.Parent,
+            Ancestor = definition.Ancestor,
             ProvidesContext = definition.ProvidesContext,
             UsesContext = definition.UsesContext,
             Render = Name(definition.Render.Kind),

@@ -569,11 +569,11 @@
       "E-034",
       "E-035",
       "E-043",
-      "E-044"
+      "E-044",
+      "E-045"
     ],
     "inProgress": [
-      "E-019",
-      "E-045"
+      "E-019"
     ],
     "fullProductAcceptance": false,
     "servedAssetsRebuilt": false,
@@ -584,17 +584,21 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 53,
+    "currentCoreBlocks": 58,
     "latestDevelopmentScope": {
-      "component": "core/latest-posts",
+      "component": "core/terms-query and four term children",
       "frontendFiles": 4,
-      "frontendTestsPassed": 15,
+      "frontendTestsPassed": 7,
       "contentScenariosPassed": 3,
       "typecheck": true,
       "changedTsEslint": true,
       "newCssStylelint": true,
-      "i18nKeysAdded": 26,
+      "i18nKeysAdded": 37,
       "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Transfer",
+        "NetPress.Api",
+        "NetPress.Admin",
         "NetPress.Content.Tests and dependencies"
       ],
       "targetedWhitespaceVerified": true,
@@ -697,6 +701,47 @@
         "nativeContentAttribute": "content",
         "preserveWhitespace": true,
         "nativeEnterPasteMergeAndTransforms": true
+      },
+      "E-045.termsQuery": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "remaining": [
+          "unified host acceptance including actual native UI, save/reopen and mobile layout",
+          "shared typography/support gaps tracked separately in E-037/E-039"
+        ],
+        "nativeTermQueryObject": true,
+        "starterVariationsAndSettingsVisibility": true,
+        "snapshotTermContextWithoutLeafQueries": true,
+        "flatTermTemplateWithHierarchicalScope": true,
+        "zeroMeansAllAndIncludeOrderPagination": true,
+        "hierarchicalHideEmptyKeepsAncestors": true,
+        "archiveTaxonomyInheritance": true,
+        "ancestorPlacementAndLegacyOrphanRetention": true,
+        "publicAndPrivateWxrSourceIdentityMapping": true,
+        "templateEditorInheritanceControl": "no templateSlug-capable block host currently; hide control, preserve imported value and SSR archive behavior"
+      },
+      "E-019.term-count": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "implementedWith": "E-045.termsQuery",
+        "remaining": [
+          "unified host acceptance",
+          "shared supports tracked in E-037/E-039"
+        ]
+      },
+      "E-019.term-description": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "implementedWith": "E-045.termsQuery",
+        "remaining": [
+          "unified host acceptance",
+          "shared supports tracked in E-037/E-039"
+        ]
+      },
+      "E-019.term-name": {
+        "state": "implemented-pending-unified-host-acceptance",
+        "implementedWith": "E-045.termsQuery",
+        "remaining": [
+          "unified host acceptance",
+          "shared supports tracked in E-037/E-039"
+        ]
       }
     },
     "mediaTextDevelopmentScope": {
@@ -748,6 +793,26 @@
       ],
       "targetedWhitespaceVerified": true,
       "browserAcceptance": false
-    }
+    },
+    "termsQueryDevelopmentScope": {
+      "component": "core/terms-query and four term children",
+      "frontendFiles": 4,
+      "frontendTestsPassed": 7,
+      "contentScenariosPassed": 3,
+      "typecheck": true,
+      "changedTsEslint": true,
+      "newCssStylelint": true,
+      "i18nKeysAdded": 37,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Transfer",
+        "NetPress.Api",
+        "NetPress.Admin",
+        "NetPress.Content.Tests and dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "browserAcceptance": false
+    },
+    "nativeEntryGapRemaining": 22
   }
 }

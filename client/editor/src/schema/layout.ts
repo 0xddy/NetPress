@@ -242,6 +242,7 @@ export function layoutStyle(
   const layout = object(attrs.layout) ? attrs.layout : {};
   if (layout.type != null && typeof layout.type !== "string") return null;
   const mode = text(layout.type) ?? "default";
+  const defaultGap = definition.name === "core/term-template" ? "1.25em" : null;
   if (mode === "flex") {
     const column = layout.orientation === "vertical";
     const across = flexPosition(
@@ -259,7 +260,7 @@ export function layoutStyle(
     const wrap = layout.flexWrap === "nowrap" ? "nowrap" : "wrap";
     const gap =
       (definition.supports.blockGap ? blockGapValue(attrs) : null) ??
-      "var(--np-style-block-gap,.5em)";
+      defaultGap ?? "var(--np-style-block-gap,.5em)";
     const rules = `display:flex;flex-direction:${column ? "column" : "row"};flex-wrap:${wrap};align-items:${column ? across : down};justify-content:${column ? down : across};gap:${gap}`;
     const className = layoutClassName(
       ["flex", column ? "column" : "row", wrap, across, down, gap].join("|"),
@@ -273,7 +274,7 @@ export function layoutStyle(
     const placement = layout.autoFit === true ? "auto-fit" : "auto-fill";
     const gap =
       (definition.supports.blockGap ? blockGapValue(attrs) : null) ??
-      "var(--np-style-block-gap,1.2rem)";
+      defaultGap ?? "var(--np-style-block-gap,1.2rem)";
     let track = `min(${minimum ?? "12rem"},100%)`;
     if (count > 0 && minimum != null)
       track = `max(${track},(100% - (${gap} * ${count - 1})) / ${count})`;
@@ -305,7 +306,7 @@ export function layoutStyle(
   const right = padding("Right");
   const gap =
     (definition.supports.blockGap ? blockGapValue(attrs) : null) ??
-    "var(--np-style-block-gap,1.2rem)";
+    defaultGap ?? "var(--np-style-block-gap,1.2rem)";
   const signature = [mode, content ?? "", wide ?? "", justify, gap, left, right].join("|");
   const className = layoutClassName(signature);
   let css = `.${className}>*{--np-parent-block-gap:${gap};`;

@@ -21,6 +21,7 @@ import { pluginView, usesPluginView } from "./plugin";
 import type { NodeViewMap, ViewContext } from "./types";
 import { videoView } from "./video";
 import { PostTemplateView } from "./query";
+import { TermLeafView, TermsQueryView } from "./terms-query";
 import { QueryBlockView } from "./query-block";
 import { bindingView } from "./bindings";
 import { QuoteCitationView } from "../quote-citation";
@@ -68,9 +69,14 @@ export function createNodeViews(
   if (spacer) views[nodeName("core/spacer")] = (node, view, getPos) => new SpacerView(node, view, getPos, spacer);
   if (!codec) return views;
   views[nodeName("core/freeform")] = classicView(context);
+  views[nodeName("core/terms-query")] = (node, view, getPos) => new TermsQueryView(node, view, getPos, codec);
+  for (const definition of definitions.filter(item => ["core/term-name", "core/term-count", "core/term-description"].includes(item.name)))
+    views[nodeName(definition.name)] = (node, view, getPos) => new TermLeafView(node, view, getPos, definition, context, codec);
   views[nodeName("core/query")] = (node, view, getPos) =>
     new QueryBlockView(node, view, getPos, context, codec);
   views[nodeName("core/post-template")] = (node, view, getPos) =>
+    new PostTemplateView(node, view, getPos, context, codec);
+  views[nodeName("core/term-template")] = (node, view, getPos) =>
     new PostTemplateView(node, view, getPos, context, codec);
   for (const definition of definitions) {
     const name = nodeName(definition.name);

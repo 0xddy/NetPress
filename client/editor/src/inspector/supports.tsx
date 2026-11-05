@@ -51,6 +51,8 @@ export interface SupportsPanelsProps {
   ) => void;
   readonly announce: (text: string) => void;
   readonly beforeAdvanced?: preact.ComponentChildren;
+  /** 专用区块在通用高级面板中的设置。 */
+  readonly advancedContent?: preact.ComponentChildren;
 }
 
 function text(node: Node, name: string): string {
@@ -151,6 +153,7 @@ export function SupportsPanels({
   announce,
   sidebar = false,
   beforeAdvanced,
+  advancedContent,
   section,
 }: SupportsPanelsProps) {
   const grid = useGridContext(store, node);
@@ -177,7 +180,7 @@ export function SupportsPanels({
     supports?.blockGap === true ||
     (definition.name === "core/buttons" && !!definition.attributes.buttonGap) ||
     (definition.name === "core/button" && !!definition.attributes.buttonWidth);
-  const hasAdvanced =
+  const hasAdvanced = !!advancedContent ||
     supports?.anchor === true ||
     supportsClassName(definition) ||
     (definition.name === "core/group" && !!definition.attributes.tagName?.values?.length);
@@ -506,6 +509,7 @@ export function SupportsPanels({
       {section !== "styles" && !zoomGroup && beforeAdvanced}
       {section !== "styles" && hasAdvanced && (
         <Box title={__("QueryPanel.Advanced")} open={false} sidebar={sidebar}>
+          {advancedContent}
           {definition.name === "core/cover" && (
             <SelectControl
               id={`${prefix}-cover-tag`}

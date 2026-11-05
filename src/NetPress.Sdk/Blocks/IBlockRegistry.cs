@@ -147,6 +147,15 @@ public sealed class BlockDefinitionBuilder
         return this;
     }
 
+    /// <summary>限制可放置的祖先，允许中间嵌套其它容器。</summary>
+    /// <param name="ancestors">祖先区块名。</param>
+    /// <returns>构建器。</returns>
+    public BlockDefinitionBuilder Ancestor(params IReadOnlyList<string> ancestors)
+    {
+        _definition = _definition with { Ancestor = ancestors };
+        return this;
+    }
+
     /// <summary>向子区块提供的上下文键。</summary>
     /// <param name="keys">键。</param>
     /// <returns>构建器。</returns>

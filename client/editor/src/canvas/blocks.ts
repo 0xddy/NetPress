@@ -3,6 +3,7 @@
  * 全是纯 ProseMirror 命令（state, dispatch），界面在 ui/ 与 toolbar/ 里；界面层只负责把这些命令挂到按钮和快捷键上。
  */
 import { Fragment, type Node, type NodeType } from "prosemirror-model";
+import { allowsAncestor } from "./ancestors";
 import { closeHistory } from "prosemirror-history";
 import {
   AllSelection,
@@ -876,6 +877,7 @@ export function createTableNode(
 /** 某个位置能不能放这种节点（位置在父节点的两个孩子之间）。 */
 export function canInsertAt(doc: Node, pos: number, type: NodeType): boolean {
   if (!canAddBlockType(doc, type)) return false;
+  if (!allowsAncestor(doc, pos, type)) return false;
   const $pos = doc.resolve(pos);
   const index = $pos.index();
   return (

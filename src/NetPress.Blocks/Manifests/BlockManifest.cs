@@ -50,6 +50,9 @@ public sealed class BlockManifest
     /// <summary>只能出现在这些父区块里。</summary>
     public List<string>? Parent { get; set; }
 
+    /// <summary>必须位于这些区块的后代中。</summary>
+    public List<string>? Ancestor { get; set; }
+
     /// <summary>从父区块取的上下文键。</summary>
     public List<string>? UsesContext { get; set; }
 

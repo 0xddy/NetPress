@@ -28,7 +28,7 @@ public static partial class BlockWrapper
         var classes = new List<string>();
         if (BlockLayout.ReadSpan(attrs) is { } gridSpan)
             classes.Add(gridSpan.ClassName);
-        if (BlockLayout.Build(supports, attrs) is { } layout)
+        if (BlockLayout.Build(definition, attrs) is { } layout)
         {
             classes.Add("is-layout-" + layout.Mode);
             classes.Add(layout.ClassName);

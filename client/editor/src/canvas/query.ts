@@ -20,6 +20,9 @@ export interface QueryContext {
   readonly parent: QueryContext | null;
 }
 
+const isQuery = (node: Node) => [nodeName("core/query"), nodeName("core/terms-query")].includes(node.type.name);
+const templateType = (context: QueryContext) => context.node.type.name === nodeName("core/terms-query") ? "core/term-template" : "core/post-template";
+
 /** 最近一层循环；嵌套查询分别选择正在编辑的结果。 */
 export function queryContext(state: EditorState, pos: number | undefined): QueryContext | null {
   if (pos === undefined) return null;
@@ -27,7 +30,7 @@ export function queryContext(state: EditorState, pos: number | undefined): Query
   let context: QueryContext | null = null;
   for (let depth = 1; depth <= resolved.depth; depth++) {
     const node = resolved.node(depth);
-    if (node.type.name !== nodeName("core/query")) continue;
+    if (!isQuery(node)) continue;
     const queryPos = resolved.before(depth);
     context = {
       node,
@@ -44,19 +47,19 @@ export function queryPreviewBlock(codec: Codec, context: QueryContext, block: Bl
   const wrapped: Block = {
     ...blockOf(codec, context.node),
     children: [
-      block.type === "core/post-template"
+      block.type === templateType(context)
         ? block
-        : { id: "query-preview-template", type: "core/post-template", children: [block] },
+        : { id: "query-preview-template", type: templateType(context), children: [block] },
     ],
   };
   return context.parent ? queryPreviewBlock(codec, context.parent, wrapped) : wrapped;
 }
 
 /** 从查询渲染结果中取每一篇；不会把嵌套循环的结果误认为外层文章。 */
-export function queryItems(html: string): HTMLElement[] {
+export function queryItems(html: string, kind = "core/post-template"): HTMLElement[] {
   const template = document.createElement("template");
   template.innerHTML = html;
-  const list = template.content.querySelector(".np-post-template");
+  const list = template.content.querySelector(kind === "core/term-template" ? ".np-term-template" : ".np-post-template");
   return list
     ? Array.from(list.children).filter((item): item is HTMLElement => item instanceof HTMLElement)
     : [];
@@ -64,10 +67,10 @@ export function queryItems(html: string): HTMLElement[] {
 
 /** 嵌套循环先进入外层当前文章，再读取内层结果。 */
 export function queryContextItems(html: string, context: QueryContext): HTMLElement[] {
-  if (!context.parent) return queryItems(html);
+  if (!context.parent) return queryItems(html, templateType(context));
   const parents = queryContextItems(html, context.parent);
   const parent = parents[Math.min(context.parent.index, parents.length - 1)];
-  return parent ? queryItems(parent.innerHTML) : [];
+  return parent ? queryItems(parent.innerHTML, templateType(context)) : [];
 }
 
 function decorations(doc: Node, selected: ReadonlyMap<number, number>): DecorationSet {
@@ -76,7 +79,7 @@ function decorations(doc: Node, selected: ReadonlyMap<number, number>): Decorati
     parent.forEach((node, offset) => {
       const pos = start + offset;
       const next =
-        node.type.name === nodeName("core/query")
+        isQuery(node)
           ? JSON.stringify([context, node.attrs, selected.get(pos) ?? 0])
           : context;
       if (next !== null && !node.isText) {
@@ -104,7 +107,7 @@ export function queryPreviewPlugin(): Plugin<QueryPreviewState> {
           const node = tr.doc.nodeAt(mapped.pos);
           if (
             !mapped.deleted &&
-            node?.type.name === nodeName("core/query") &&
+            node && isQuery(node) &&
             JSON.stringify(node.attrs) === JSON.stringify(oldState.doc.nodeAt(pos)?.attrs)
           ) {
             selected.set(mapped.pos, index);
