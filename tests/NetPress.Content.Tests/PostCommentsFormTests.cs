@@ -67,13 +67,18 @@ public sealed class PostCommentsFormTests
         Assert.True(form.QuerySelector("[name=authorEmail]")!.HasAttribute("required"));
         Assert.Equal("45", form.QuerySelector("textarea")!.GetAttribute("cols"));
         Assert.Equal("8", form.QuerySelector("textarea")!.GetAttribute("rows"));
+        Assert.Equal("20000", form.QuerySelector("textarea")!.GetAttribute("maxlength"));
+        AssertFieldNotes(wrapper, requiredIdentity: true);
+        Assert.False(form.QuerySelector("[name=rememberCommenter]")!.HasAttribute("checked"));
         var fields = form.QuerySelectorAll("input[type=hidden]").ToDictionary(static input => input.GetAttribute("name")!, static input => input.GetAttribute("value")!);
         Assert.Equal(first.Id.ToString(CultureInfo.InvariantCulture), fields["contentId"]);
         Assert.Equal("/form-first?cpage=2", fields["returnUrl"]);
         Assert.False(string.IsNullOrEmpty(fields["__RequestVerificationToken"]));
         var cookie = ApiClient.Cookie(response, "np_csrf");
-        fields["authorName"] = "真实访客";
+        fields["authorName"] = "真实访客\" & onfocus=\"bad()";
         fields["authorEmail"] = "form@example.com";
+        fields["authorUrl"] = "https://example.com/?a=1&b=2";
+        fields["rememberCommenter"] = "yes";
         fields["body"] = "来自新块的真实提交";
         var missingToken = new Dictionary<string, string>(fields);
         missingToken.Remove("__RequestVerificationToken");
@@ -86,19 +91,80 @@ public sealed class PostCommentsFormTests
         var submittedId = long.Parse(location.Split("unapproved=", StringSplitOptions.None)[1].Split('#')[0], CultureInfo.InvariantCulture);
         var stored = (await comments.GetAsync(submittedId, Ct))!;
         Assert.Equal(first.Id, stored.ContentId);
-        Assert.Equal("真实访客", stored.AuthorName);
+        Assert.Equal(fields["authorName"], stored.AuthorName);
         Assert.Equal(fields["body"], stored.Body);
         Assert.Equal(CommentStatus.Pending, stored.Status);
+        var rememberedCookie = ApiClient.Cookie(submitted, "np_comment_author");
+        var rememberedHeader = Assert.Single(submitted.Headers.SetCookie, static value => value!.StartsWith("np_comment_author=", StringComparison.Ordinal))!;
+        Assert.Contains("httponly", rememberedHeader, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=lax", rememberedHeader, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path=/", rememberedHeader, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("; secure", rememberedHeader, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(factory.Fixture.Clock.GetUtcNow().AddDays(365).ToString("R", CultureInfo.InvariantCulture), rememberedHeader, StringComparison.OrdinalIgnoreCase);
+        foreach (var privateValue in new[] { fields["authorName"], fields["authorEmail"], fields["authorUrl"] })
+            Assert.DoesNotContain(privateValue, rememberedCookie, StringComparison.Ordinal);
+        using (var remembered = Parse((await ApiClient.GetAsync(site, "/form-first", headers: ApiClient.Headers(("Cookie", rememberedCookie)), cancellationToken: Ct)).Body))
+        {
+            AssertRemembered(remembered.QuerySelector(".np-post-comments-form")!);
+            AssertRemembered(remembered.QuerySelector(".comments .comment-respond")!);
+        }
+        using (var separateBrowser = await FormPageAsync("/form-first"))
+        {
+            Assert.Equal("", separateBrowser.QuerySelector(".np-post-comments-form [name=authorName]")!.GetAttribute("value"));
+            Assert.False(separateBrowser.QuerySelector(".np-post-comments-form [name=rememberCommenter]")!.HasAttribute("checked"));
+        }
+        var brokenCookie = await ApiClient.GetAsync(site, "/form-first", headers: ApiClient.Headers(("Cookie", "np_comment_author=damaged-protected-payload")), cancellationToken: Ct);
+        Assert.Equal(200, brokenCookie.StatusCode);
+        using (var damaged = Parse(brokenCookie.Body))
+            Assert.Equal("", damaged.QuerySelector(".np-post-comments-form [name=authorName]")!.GetAttribute("value"));
         using (var moderation = Parse((await site.SendAsync(location.Split('#')[0], Ct)).Body))
             Assert.NotNull(moderation.QuerySelector(".np-post-comments-form .comment-awaiting-moderation"));
         await DiscussionAsync(new DiscussionSettings { ApproveKnown = false, ThreadDepth = 2, Paginate = true, CommentsPerPage = 1 });
         fields["body"] = "直接通过的真实提交";
         var approved = await ApiClient.FormAsync(site, form.GetAttribute("action")!, fields, ApiClient.Headers(("Cookie", cookie)), Ct);
         Assert.Equal(302, approved.StatusCode);
+        Assert.NotEmpty(ApiClient.Cookie(approved, "np_comment_author"));
         Assert.StartsWith("/form-first?cpage=2#comment-", approved.Headers.Location.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("unapproved", approved.Headers.Location.ToString(), StringComparison.Ordinal);
         var approvedId = long.Parse(approved.Headers.Location.ToString().Split("#comment-", StringSplitOptions.None)[1], CultureInfo.InvariantCulture);
         Assert.Equal(CommentStatus.Approved, (await comments.GetAsync(approvedId, Ct))!.Status);
+
+        // 失败和不可见评论不能替浏览器记录身份；成功但撤回同意时清除旧值。
+        var withRemembered = ApiClient.Headers(("Cookie", cookie + "; " + rememberedCookie));
+        foreach (var rejectedBody in new[] { "", "场景否决", "广告" })
+        {
+            var rejectedFields = new Dictionary<string, string>(fields) { ["body"] = rejectedBody };
+            var rejected = await ApiClient.FormAsync(site, form.GetAttribute("action")!, rejectedFields, withRemembered, Ct);
+            Assert.Equal(rejectedBody == "广告" ? 302 : 422, rejected.StatusCode);
+            Assert.DoesNotContain(rejected.Headers.SetCookie, static value => value!.StartsWith("np_comment_author=", StringComparison.Ordinal));
+        }
+        var uncheckedFields = new Dictionary<string, string>(fields);
+        uncheckedFields.Remove("rememberCommenter");
+        var cleared = await ApiClient.FormAsync(site, form.GetAttribute("action")!, uncheckedFields, withRemembered, Ct);
+        Assert.Equal(302, cleared.StatusCode);
+        Assert.StartsWith("np_comment_author=;", Assert.Single(cleared.Headers.SetCookie, static value => value!.StartsWith("np_comment_author=", StringComparison.Ordinal))!, StringComparison.Ordinal);
+        var discussionApi = await ApiClient.GetAsync(site, "/api/v1/settings/discussion", users.Admin, cancellationToken: Ct);
+        Assert.Equal(200, discussionApi.StatusCode);
+        Assert.True(ApiClient.Json(discussionApi).GetProperty("showCommentCookiesOptIn").GetBoolean());
+        var disabledApi = await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/discussion", new { showCommentCookiesOptIn = false }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(200, disabledApi.StatusCode);
+        Assert.False(ApiClient.Json(disabledApi).GetProperty("showCommentCookiesOptIn").GetBoolean());
+        var omittedApi = await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/discussion", new { maxLinks = 2 }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(200, omittedApi.StatusCode);
+        Assert.False(ApiClient.Json(omittedApi).GetProperty("showCommentCookiesOptIn").GetBoolean());
+        Assert.False(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/settings/discussion", users.Admin, cancellationToken: Ct)).GetProperty("showCommentCookiesOptIn").GetBoolean());
+        using (var disabled = Parse((await ApiClient.GetAsync(site, "/form-first", headers: withRemembered, cancellationToken: Ct)).Body))
+        {
+            Assert.True(disabled.QuerySelector("[name=rememberCommenter]") is null, disabled.QuerySelector("[name=rememberCommenter]")?.ParentElement?.OuterHtml);
+            Assert.Equal("", disabled.QuerySelector(".np-post-comments-form [name=authorName]")!.GetAttribute("value"));
+        }
+        var forged = await ApiClient.FormAsync(site, form.GetAttribute("action")!, fields, ApiClient.Headers(("Cookie", cookie)), Ct);
+        Assert.Equal(302, forged.StatusCode);
+        Assert.DoesNotContain(forged.Headers.SetCookie, static value => value!.StartsWith("np_comment_author=", StringComparison.Ordinal));
+        var enabledApi = await ApiClient.SendAsync(site, "PUT", "/api/v1/settings/discussion", new { showCommentCookiesOptIn = true }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(200, enabledApi.StatusCode);
+        Assert.True(ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/settings/discussion", users.Admin, cancellationToken: Ct)).GetProperty("showCommentCookiesOptIn").GetBoolean());
+        await DiscussionAsync(new DiscussionSettings { ApproveKnown = false, ThreadDepth = 2, Paginate = true, CommentsPerPage = 1 });
 
         // 只接受当前文章当前评论页上允许回复的目标，深度和审核状态由原视图契约决定。
         using (var reply = await FormPageAsync($"/form-first?cpage=2&replytocom={secondRoot.Id}"))
@@ -121,6 +187,7 @@ public sealed class PostCommentsFormTests
         {
             Assert.False(optional.QuerySelector(".np-post-comments-form [name=authorName]")!.HasAttribute("required"));
             Assert.False(optional.QuerySelector(".np-post-comments-form [name=authorEmail]")!.HasAttribute("required"));
+            AssertFieldNotes(optional.QuerySelector(".np-post-comments-form")!, requiredIdentity: false);
         }
         await DiscussionAsync(new DiscussionSettings { RequireLogin = true });
         using (var login = await FormPageAsync("/form-first?cpage=2"))
@@ -128,10 +195,32 @@ public sealed class PostCommentsFormTests
             Assert.Null(login.QuerySelector(".np-post-comments-form form"));
             Assert.Equal("/account/login?returnUrl=%2Fform-first%3Fcpage%3D2", login.QuerySelector(".np-post-comments-form .must-log-in a")!.GetAttribute("href"));
         }
-        using (var loggedIn = Parse((await ApiClient.GetAsync(site, "/form-first", users.Author, cancellationToken: Ct)).Body))
+        var directory = services.GetRequiredService<IUserDirectory>();
+        var currentAuthor = (await directory.GetAsync(users.Author.GetUserId()!.Value, Ct))!;
+        const string displayName = "场景作者 & 中文名字";
+        Assert.False((await directory.SaveAsync(currentAuthor.ToDraft() with { DisplayName = displayName }, cancellationToken: Ct)).Vetoed);
+        var authenticatedResponse = await ApiClient.GetAsync(site, "/form-first", users.Author, ApiClient.Headers(("Cookie", rememberedCookie)), Ct);
+        using (var loggedIn = Parse(authenticatedResponse.Body))
         {
             Assert.NotNull(loggedIn.QuerySelector(".np-post-comments-form [name=__RequestVerificationToken]"));
-            Assert.Null(loggedIn.QuerySelector(".np-post-comments-form [name=authorName], .np-post-comments-form [name=authorEmail], .np-post-comments-form [name=authorUrl]"));
+            Assert.Null(loggedIn.QuerySelector(".np-post-comments-form [name=authorName], .np-post-comments-form [name=authorEmail], .np-post-comments-form [name=authorUrl], .np-post-comments-form [name=rememberCommenter]"));
+            Assert.Contains(displayName, loggedIn.QuerySelector(".np-post-comments-form .logged-in-as")!.TextContent, StringComparison.Ordinal);
+            Assert.Contains(displayName, loggedIn.QuerySelector(".comments .logged-in-as")!.TextContent, StringComparison.Ordinal);
+            Assert.Null(loggedIn.QuerySelector(".comments [name=authorName], .comments [name=authorEmail], .comments [name=authorUrl], .comments [name=rememberCommenter]"));
+            Assert.Null(loggedIn.QuerySelector(".comments form.comment-form .np-comment-logout-form"));
+            Assert.Equal("/admin/account", loggedIn.QuerySelector(".np-post-comments-form .logged-in-as a")!.GetAttribute("href"));
+            var logout = loggedIn.QuerySelector(".np-post-comments-form form[data-form=logout]")!;
+            Assert.Equal("/account/logout", logout.GetAttribute("action"));
+            Assert.Equal("post", logout.GetAttribute("method"), ignoreCase: true);
+            Assert.Null(logout.Closest("form.comment-form"));
+            Assert.NotEmpty(logout.QuerySelector("[name=__RequestVerificationToken]")!.GetAttribute("value")!);
+            Assert.Null(loggedIn.QuerySelector(".np-post-comments-form .comment-form .np-comment-logout-form"));
+            var logoutFields = logout.QuerySelectorAll("input[type=hidden]").ToDictionary(static input => input.GetAttribute("name")!, static input => input.GetAttribute("value")!);
+            var logoutHeaders = ApiClient.Headers(("Cookie", ApiClient.Cookie(authenticatedResponse, "np_csrf")));
+            var logoutBody = string.Join('&', logoutFields.Select(static pair => Uri.EscapeDataString(pair.Key) + "=" + Uri.EscapeDataString(pair.Value)));
+            Assert.Equal(302, (await site.SendAsync(new NetPress.Testing.TestRequest("/account/logout") { Method = "POST", User = users.Author, Body = logoutBody, ContentType = "application/x-www-form-urlencoded", Headers = logoutHeaders }, Ct)).StatusCode);
+            logoutFields.Remove("__RequestVerificationToken");
+            Assert.Equal(400, (await ApiClient.FormAsync(site, "/account/logout", logoutFields, logoutHeaders, Ct)).StatusCode);
         }
         await DiscussionAsync(new DiscussionSettings());
 
@@ -193,6 +282,15 @@ public sealed class PostCommentsFormTests
         using (var expired = await FormPageAsync("/form-first"))
             Assert.Null(expired.QuerySelector(".np-post-comments-form"));
 
+        // 即使浏览器继续发送旧保护串，365 天到期也由服务端时钟拒绝回填。
+        await DiscussionAsync(new DiscussionSettings());
+        factory.Fixture.Clock.Advance(TimeSpan.FromDays(364) - TimeSpan.FromTicks(1));
+        using (var cookieExpired = Parse((await ApiClient.GetAsync(site, "/form-first", headers: ApiClient.Headers(("Cookie", rememberedCookie)), cancellationToken: Ct)).Body))
+        {
+            Assert.Equal("", cookieExpired.QuerySelector(".np-post-comments-form [name=authorName]")!.GetAttribute("value"));
+            Assert.False(cookieExpired.QuerySelector(".np-post-comments-form [name=rememberCommenter]")!.HasAttribute("checked"));
+        }
+
         // 只保留公开 WXR：移除私有树元数据后，原始作者属性仍能从自闭合标记恢复。
         using var output = new MemoryStream();
         await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions(), Ct);
@@ -235,6 +333,27 @@ public sealed class PostCommentsFormTests
             return result.Comment!;
         }
 
+        void AssertRemembered(AngleSharp.Dom.IElement owner)
+        {
+            foreach (var field in new[] { "authorName", "authorEmail", "authorUrl" })
+                Assert.Equal(fields[field], owner.QuerySelector($"[name={field}]")!.GetAttribute("value"));
+            Assert.True(owner.QuerySelector("[name=rememberCommenter]")!.HasAttribute("checked"));
+            Assert.Null(owner.QuerySelector("[onfocus], script"));
+        }
+
+        static void AssertFieldNotes(AngleSharp.Dom.IElement owner, bool requiredIdentity)
+        {
+            Assert.Equal(requiredIdentity ? 1 : 0, owner.QuerySelectorAll(".comment-form-author .required").Length);
+            Assert.Equal(requiredIdentity ? 1 : 0, owner.QuerySelectorAll(".comment-form-email .required").Length);
+            Assert.Single(owner.QuerySelectorAll(".comment-form-comment .required"));
+            Assert.True(owner.QuerySelector("[name=body]")!.HasAttribute("required"));
+            var email = owner.QuerySelector("[name=authorEmail]")!;
+            Assert.NotEmpty(owner.QuerySelector("#" + email.GetAttribute("aria-describedby"))!.TextContent);
+            Assert.Contains("*", owner.QuerySelector(".comment-notes")!.TextContent, StringComparison.Ordinal);
+            foreach (var input in owner.QuerySelectorAll("[name=authorName], [name=authorEmail], [name=authorUrl], [name=body], [name=rememberCommenter]"))
+                Assert.NotNull(owner.QuerySelector("label[for='" + input.Id + "']"));
+        }
+
         Task DiscussionAsync(DiscussionSettings value) => settings.SaveDiscussionAsync(value, Ct);
 
         async Task<AngleSharp.Html.Dom.IHtmlDocument> FormPageAsync(string path)
@@ -257,6 +376,7 @@ public sealed class PostCommentsFormTests
             Assert.Equal("true", previewForm.QuerySelector("[type=submit]")!.GetAttribute("aria-disabled"));
             Assert.Null(previewForm.GetAttribute("action"));
             Assert.Null(previewForm.QuerySelector("input[type=hidden]"));
+            Assert.Null(previewForm.QuerySelector("[name=authorName], [name=authorEmail], [name=authorUrl], [name=rememberCommenter]"));
         }
     }
 
@@ -268,6 +388,15 @@ public sealed class PostCommentsFormTests
 public sealed class PostCommentsFormScenePlugin : Plugin
 {
     /// <inheritdoc />
-    public override void Configure(IShellBuilder shell) =>
+    public override void Configure(IShellBuilder shell)
+    {
+        shell.Hooks.Filter(CommentHooks.InitialStatus, static (status, draft) => draft.Body == "广告" ? CommentStatus.Spam : status, id: "form-scene-spam");
+        shell.Hooks.On(CommentHooks.Saving, static (saving, _) =>
+        {
+            if (saving.Draft.Body == "场景否决")
+                saving.Veto("场景拒绝保存");
+            return ValueTask.CompletedTask;
+        }, id: "form-scene-veto");
         shell.ContentTypes.Add("form-commentless", static type => type.Label("无评论表单类型").Supports(ContentFeature.Title | ContentFeature.Body).Public("/form-commentless/{slug}"));
+    }
 }

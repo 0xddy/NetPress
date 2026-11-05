@@ -54,6 +54,7 @@
         </span>
       </label>
       @Issue("autoCloseDays")
+      <NpCheckbox Name="showCommentsCookiesOptIn" Value="@d.ShowCommentCookiesOptIn" Text="@T["DiscussionSettingsPage.ShowCommentsCookiesOptIn"].Value" />
       <label class="np-check">
         <input type="checkbox" name="threaded" checked="@(d.ThreadDepth > 1)" />
         <span class="np-check__text">

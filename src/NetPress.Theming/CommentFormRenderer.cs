@@ -69,13 +69,14 @@ internal sealed class CommentFormRenderer : ICommentFormRenderer
         // 即使请求已带 cookie，不允许包含请求令牌的正文进入任意共享响应缓存。
         http.Response.Headers.CacheControl = "no-store";
         var context = new TemplateContext(_theme.Options.TemplateOptions) { AllowModelMembers = false };
-        context.SetValue("comment_form", new Dictionary<string, object?>(StringComparer.Ordinal)
+        var model = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["wrapper"] = new Html((wrapper with { Id = wrapper.Id ?? "respond" }).ToAttributes("comment-respond")),
             ["needs_respond_anchor"] = wrapper.Id is not null && wrapper.Id != "respond",
             ["action"] = form.Action,
             ["method"] = form.Method,
             ["content_id"] = content.Id,
+            ["field_prefix"] = "np-comment-" + content.Id.ToString(CultureInfo.InvariantCulture) + "-" + (wrapper.Id ?? "respond"),
             ["return_url"] = returnUrl,
             ["authenticated"] = authenticated,
             ["must_log_in"] = mustLogIn,
@@ -86,7 +87,10 @@ internal sealed class CommentFormRenderer : ICommentFormRenderer
             ["reply_to"] = comments?.ReplyTo?.AuthorName,
             ["cancel_url"] = comments?.CancelReplyUrl,
             ["csrf"] = token is null ? Html.Empty : new Html("<input type=\"hidden\" name=\"" + Html.Escape(token.FormFieldName) + "\" value=\"" + Html.Escape(token.RequestToken) + "\">"),
-        });
+        };
+        await CommentFormIdentity.PopulateAsync(model, http, discussion, cancellationToken).ConfigureAwait(false);
+        context.SetValue("comment_form", model);
+        context.SetValue("csrf_field", model["csrf"]);
         using var writer = new StringWriter(CultureInfo.InvariantCulture);
         await _template.RenderAsync(writer, ThemeRuntime.Encoder, context).ConfigureAwait(false);
         return new Html(writer.ToString());

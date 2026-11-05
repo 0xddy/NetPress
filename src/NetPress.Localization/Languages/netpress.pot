@@ -20491,3 +20491,35 @@ msgstr ""
 #: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
 msgid "PostCommentsForm.NotEnabledForType"
 msgstr ""
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.RequiredFields"
+msgstr ""
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.LoggedInAs"
+msgstr ""
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.EditProfile"
+msgstr ""
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.LogOut"
+msgstr ""
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.EmailNotPublished"
+msgstr ""
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.RememberMe"
+msgstr ""
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.ReplyTo"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "DiscussionSettingsPage.ShowCommentsCookiesOptIn"
+msgstr ""

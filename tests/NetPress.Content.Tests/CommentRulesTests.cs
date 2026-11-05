@@ -1,3 +1,4 @@
+using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Comments;
@@ -208,8 +209,13 @@ public sealed class CommentRulesTests
 
         // 缺省：访客能填名字 / 邮箱，两个都 required
         var guest = await site.SendAsync("/talk", Ct);
-        Assert.Contains("name=\"authorName\" maxlength=\"100\" required", guest.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"authorEmail\" type=\"email\" required", guest.Body, StringComparison.Ordinal);
+        using var guestDocument = new HtmlParser().ParseDocument(guest.Body);
+        var name = Assert.Single(guestDocument.QuerySelectorAll("[name=authorName]"));
+        var email = Assert.Single(guestDocument.QuerySelectorAll("[name=authorEmail]"));
+        Assert.Equal("100", name.GetAttribute("maxlength"));
+        Assert.Equal("email", email.GetAttribute("type"));
+        Assert.True(name.HasAttribute("required"));
+        Assert.True(email.HasAttribute("required"));
 
         // 不要求名字邮箱：去掉 required
         await using (var scope = site.CreateScope())
@@ -218,8 +224,9 @@ public sealed class CommentRulesTests
         }
 
         var loose = await site.SendAsync("/talk", Ct);
-        Assert.Contains("name=\"authorName\" maxlength=\"100\">", loose.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"authorEmail\" type=\"email\">", loose.Body, StringComparison.Ordinal);
+        using var looseDocument = new HtmlParser().ParseDocument(loose.Body);
+        Assert.False(Assert.Single(looseDocument.QuerySelectorAll("[name=authorName]")).HasAttribute("required"));
+        Assert.False(Assert.Single(looseDocument.QuerySelectorAll("[name=authorEmail]")).HasAttribute("required"));
 
         // 必须登录：没登录就只有登录提示，没有表单
         await using (var scope = site.CreateScope())

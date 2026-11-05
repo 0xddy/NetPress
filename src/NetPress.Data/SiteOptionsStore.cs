@@ -57,6 +57,7 @@ public sealed class SiteOptionsStore : ISiteOptions
             AllowComments = json.AllowComments ?? d.AllowComments,
             RequireNameEmail = json.RequireNameEmail ?? d.RequireNameEmail,
             RequireLogin = json.RequireLogin ?? d.RequireLogin,
+            ShowCommentCookiesOptIn = json.ShowCommentCookiesOptIn ?? d.ShowCommentCookiesOptIn,
             AutoCloseDays = json.AutoCloseDays is >= 0 ? json.AutoCloseDays.Value : d.AutoCloseDays,
             ThreadDepth = json.ThreadDepth is >= 1 and <= 10 ? json.ThreadDepth.Value : d.ThreadDepth,
             Paginate = json.Paginate ?? d.Paginate,
@@ -82,6 +83,7 @@ public sealed class SiteOptionsStore : ISiteOptions
             node["allowComments"] = settings.AllowComments;
             node["requireNameEmail"] = settings.RequireNameEmail;
             node["requireLogin"] = settings.RequireLogin;
+            node["showCommentCookiesOptIn"] = settings.ShowCommentCookiesOptIn;
             node["autoCloseDays"] = settings.AutoCloseDays;
             node["threadDepth"] = settings.ThreadDepth;
             node["paginate"] = settings.Paginate;
@@ -214,6 +216,7 @@ internal sealed class DiscussionJson
     public bool? RequireNameEmail { get; set; }
 
     public bool? RequireLogin { get; set; }
+    public bool? ShowCommentCookiesOptIn { get; set; }
 
     public int? AutoCloseDays { get; set; }
 

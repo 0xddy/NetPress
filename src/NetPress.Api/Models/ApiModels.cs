@@ -618,6 +618,9 @@ public sealed record DiscussionSettingsResponse
     /// <summary>必须注册并登录。</summary>
     public required bool RequireLogin { get; init; }
 
+    /// <summary>显示评论者记住资料的选择框；关闭时不回填或记住。</summary>
+    public required bool ShowCommentCookiesOptIn { get; set; }
+
     /// <summary>发布 N 天后自动关闭评论；0 为不关。</summary>
     public required int AutoCloseDays { get; init; }
 
@@ -669,6 +672,9 @@ public sealed class DiscussionSettingsRequest
 
     /// <summary>必须注册并登录。</summary>
     public bool? RequireLogin { get; set; }
+
+    /// <summary>显示评论者记住资料的选择框；关闭时不回填或记住。</summary>
+    public bool? ShowCommentCookiesOptIn { get; set; }
 
     /// <summary>发布 N 天后自动关闭评论（≥ 0）。</summary>
     public int? AutoCloseDays { get; set; }

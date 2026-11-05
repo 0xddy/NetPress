@@ -47,6 +47,9 @@ public sealed record DiscussionSettings
     /// <summary>用户必须注册并登录才可以发表评论。</summary>
     public bool RequireLogin { get; init; }
 
+    /// <summary>显示评论者浏览器记住资料的选择框；只有成功提交且明确选择才保存。</summary>
+    public bool ShowCommentCookiesOptIn { get; init; } = true;
+
     /// <summary>自动关闭发布 N 天后的内容的评论；0 为不自动关闭。</summary>
     public int AutoCloseDays { get; init; }
 

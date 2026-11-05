@@ -22,16 +22,13 @@
       <div id="respond" class="comment-respond">
         {% if comment_form.moderation %}<p class="comment-awaiting-moderation" role="status">{{ '你的评论正在等待审核。' | t }}</p>{% endif %}
         {% if comment_form.reply_to %}<p class="comment-reply-title">{{ '回复给' | t }} {{ comment_form.reply_to }} · <a class="cancel-reply" href="{{ comment_form.cancel_url }}">{{ '取消回复' | t }}</a></p>{% endif %}
+        {% render 'parts/comment-form-notes' %}
         {% form 'comment' %}
           <input type="hidden" name="contentId" value="{{ content.id }}">
           <input type="hidden" name="returnUrl" value="{{ request.path }}">
           {% if comment_form.parent_id %}<input type="hidden" name="parentId" value="{{ comment_form.parent_id }}">{% endif %}
-          {% unless user.is_authenticated %}
-          <p><label>{{ '名字' | t }}<br><input name="authorName" maxlength="100"{% if comment_form.require_name_email %} required{% endif %}></label></p>
-          <p><label>{{ '邮箱' | t }}<br><input name="authorEmail" type="email"{% if comment_form.require_name_email %} required{% endif %}></label></p>
-          <p><label>{{ '站点' | t }}<br><input name="authorUrl" type="url" maxlength="200" autocomplete="url"></label></p>
-          {% endunless %}
-          <p><label>{{ '评论' | t }}<br><textarea name="body" required rows="4"></textarea></label></p>
+          {% render 'parts/comment-form-body' %}
+          {% render 'parts/comment-form-fields' %}
           <p><button type="submit">{{ '发表评论' | t }}</button></p>
         {% endform %}
       </div>

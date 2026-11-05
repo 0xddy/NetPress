@@ -392,9 +392,10 @@ public sealed class FluidPageRenderer : IPageRenderer
 
         // 评论表单：评论模块启用时才有地址；「讨论」设置决定要不要登录、名字邮箱是否必填、回复的是哪条
         var commentsEnabled = http.RequestServices.GetService<ShellBuildContext>()?.Descriptor.Plugins.Any(static p => p.Id == "netpress.comments") == true;
-        context.SetValue("comment_form", new Dictionary<string, object?>(StringComparer.Ordinal)
+        var commentForm = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["enabled"] = commentsEnabled,
+            ["content_id"] = content?.Id,
             ["action"] = "/api/v1/comments/form",
             ["open"] = content?.CommentsOpen == true,
             ["require_login"] = comments.RequireLogin,
@@ -404,7 +405,14 @@ public sealed class FluidPageRenderer : IPageRenderer
             ["parent_id"] = comments.ReplyTo?.Id,
             ["reply_to"] = comments.ReplyTo?.AuthorName,
             ["cancel_url"] = comments.CancelReplyUrl,
-        });
+            ["return_url"] = route.Path,
+        };
+        if (commentsEnabled && content?.CommentsOpen == true)
+        {
+            var discussion = _services.GetService<ISiteOptions>() is { } settings ? await settings.DiscussionAsync(cancellationToken) : new DiscussionSettings();
+            await CommentFormIdentity.PopulateAsync(commentForm, http, discussion, cancellationToken);
+        }
+        context.SetValue("comment_form", commentForm);
         if (content is not null)
         {
             context.SetValue("content", content);

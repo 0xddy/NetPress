@@ -26,6 +26,10 @@ public static class BlockBaseCss
         .np-post-comments-form[style*=line-height] :where(.comment-reply-title){line-height:inherit}.np-post-comments-form[style*=letter-spacing] :where(.comment-reply-title){letter-spacing:inherit}
         .np-post-comments-form .comment-reply-title{margin-bottom:0}.np-post-comments-form .comment-reply-title :where(small){font-size:smaller;margin-left:.5em}
         .np-post-comments-form :where(input[type=submit]){box-shadow:none;cursor:pointer;display:inline-block;text-align:center;overflow-wrap:break-word}
+        .np-comment-logout-form{display:inline}.np-comment-logout{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
+        .comment-form-cookies-consent{display:flex;align-items:baseline;gap:.25em}.comment-form-cookies-consent input[type=checkbox]{flex:none;width:auto}
+        .comment-respond .np-form-comment :is(textarea,input:not([type=submit]):not([type=checkbox]):not([type=hidden])){display:block;box-sizing:border-box;width:100%}
+        .comment-respond :is(.comment-form-author,.comment-form-email,.comment-form-url) label{display:block;margin-bottom:.25em}
         .np-media-text{display:grid;grid-template-columns:50% auto;grid-template-rows:auto;box-sizing:border-box;direction:ltr}
         .np-media-text>.np-media-text__media{grid-column:1;grid-row:1;margin:0;min-width:0;align-self:center}.np-media-text>.np-media-text__content{grid-column:2;grid-row:1;min-width:0;padding:0 8%;align-self:center;word-break:break-word}
         .np-media-text.has-media-on-the-right>.np-media-text__media{grid-column:2}.np-media-text.has-media-on-the-right>.np-media-text__content{grid-column:1}

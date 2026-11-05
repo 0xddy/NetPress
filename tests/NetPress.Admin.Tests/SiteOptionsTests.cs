@@ -137,6 +137,7 @@ public sealed partial class SiteOptionsTests
 
         Assert.Contains("name=\"allowComments\" checked", discussionPage.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"requireNameEmail\" checked", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"showCommentsCookiesOptIn\" checked", discussionPage.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"requireLogin\" checked", discussionPage.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"threaded\" checked", discussionPage.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"threadDepth\" value=\"5\"", discussionPage.Body, StringComparison.Ordinal);
@@ -159,6 +160,7 @@ public sealed partial class SiteOptionsTests
         // 没勾的复选框就是关（allowComments / requireNameEmail / approveKnown / notifyAuthor）
         Assert.False(discussion.AllowComments);
         Assert.False(discussion.RequireNameEmail);
+        Assert.False(discussion.ShowCommentCookiesOptIn);
         Assert.False(discussion.ApproveKnown);
         Assert.False(discussion.NotifyAuthor);
         Assert.True(discussion.RequireLogin);
@@ -176,12 +178,18 @@ public sealed partial class SiteOptionsTests
         Assert.Equal(["辣鸡"], discussion.Blocklist);
 
         var discussionAgain = await site.GetAsync(Discussion, site.Admin, Ct);
+        Assert.DoesNotContain("name=\"showCommentsCookiesOptIn\" checked", discussionAgain.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"allowComments\" checked", discussionAgain.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"autoClose\" checked", discussionAgain.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"autoCloseDays\" value=\"30\"", discussionAgain.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"threaded\" checked", discussionAgain.Body, StringComparison.Ordinal);
         Assert.Matches("<option value=\"newest\"[^>]*selected[^>]*>较新</option>", discussionAgain.Body);
         Assert.Contains("赌场\n贷款", System.Net.WebUtility.HtmlDecode(discussionAgain.Body), StringComparison.Ordinal);
+
+        var cookiesEnabled = await PostAsync(site, Discussion, "discussion", ("showCommentsCookiesOptIn", "on"), ("commentsPerPage", "20"), ("maxLinks", "5"), ("order", "newest"));
+        Assert.Equal(StatusCodes.Status302Found, cookiesEnabled.StatusCode);
+        Assert.True((await DiscussionAsync(site)).ShowCommentCookiesOptIn);
+        Assert.Contains("name=\"showCommentsCookiesOptIn\" checked", (await site.GetAsync(Discussion, site.Admin, Ct)).Body, StringComparison.Ordinal);
 
         // 校验：嵌套层数越界，什么都不保存
         var bad = await PostAsync(site, Discussion, "discussion", ("threaded", "on"), ("threadDepth", "99"), ("commentsPerPage", "20"), ("maxLinks", "5"), ("order", "newest"));

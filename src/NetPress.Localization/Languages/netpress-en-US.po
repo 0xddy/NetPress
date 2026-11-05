@@ -22754,3 +22754,35 @@ msgstr "Enable comments"
 #: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs client/editor/src/canvas/views/post-comments-form.ts
 msgid "PostCommentsForm.NotEnabledForType"
 msgstr "Post Comments Form block: Comments are not enabled for this post type ({0})."
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.RequiredFields"
+msgstr "Required fields are marked *"
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.LoggedInAs"
+msgstr "Logged in as {0}."
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.EditProfile"
+msgstr "Edit your profile."
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.LogOut"
+msgstr "Log out?"
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.EmailNotPublished"
+msgstr "Your email address will not be published."
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.RememberMe"
+msgstr "Save my name, email, and website in this browser for the next time I comment."
+
+#: src/NetPress.Theming/CommentFormIdentity.cs src/NetPress.Theming/core/parts/comment-form-notes.liquid src/NetPress.Theming/core/parts/comment-form-fields.liquid
+msgid "PostCommentsForm.ReplyTo"
+msgstr "Leave a Reply to {0}"
+
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
+msgid "DiscussionSettingsPage.ShowCommentsCookiesOptIn"
+msgstr "Show comments cookies opt-in checkbox, allowing comment author cookies to be set"

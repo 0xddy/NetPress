@@ -8,6 +8,7 @@ using NetPress.Api.Models;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Kernel.Http;
+using NetPress.Settings;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
@@ -92,7 +93,7 @@ public static class CommentEndpoints
         return Results.Created($"/api/v1/comments/{result.Comment!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Comment, moderator));
     }
 
-    private static async Task<IResult> CreateFromFormAsync(HttpContext http, IAntiforgery antiforgery, ICommentStore comments, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> CreateFromFormAsync(HttpContext http, IAntiforgery antiforgery, ICommentStore comments, IStringLocalizer translator, ISiteOptions settings, ICommenterCookies commenter, CancellationToken cancellationToken)
     {
         try
         {
@@ -125,6 +126,12 @@ public static class CommentEndpoints
         // 内容别名可能带中文：Location 头只能是 ASCII。待审的评论前台看不见，所以回到评论区并带上 unapproved（同 WordPress wp-comments-post.php：
         // 只有待审的带），由模板提示「正在等待审核」；进了回收站或垃圾的（禁止使用的评论关键字、反垃圾插件）只回到评论区，不说它在等审核
         var comment = result.Comment!;
+        if (comment.UserId is null && comment.Status is CommentStatus.Approved or CommentStatus.Pending)
+        {
+            var discussion = await settings.DiscussionAsync(cancellationToken);
+            commenter.Write(discussion.ShowCommentCookiesOptIn && form["rememberCommenter"] == "yes"
+                ? new CommenterDetails { Name = comment.AuthorName, Email = comment.AuthorEmail ?? "", Url = comment.AuthorUrl ?? "" } : null);
+        }
         var id = comment.Id.ToString(CultureInfo.InvariantCulture);
         var target = LocalUrls.EncodeNonAscii(returnUrl);
         return Results.Redirect(comment.Status switch

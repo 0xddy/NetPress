@@ -2877,3 +2877,17 @@ static NetPress.Blocks.BlockContentPagination.GetPage(NetPress.Blocks.BlockTree!
 
 NetPress.Comments.ICommentFormRenderer
 NetPress.Comments.ICommentFormRenderer.RenderAsync(NetPress.Contents.Content! content, NetPress.Blocks.BlockWrapperAttributes! wrapper, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Html>
+
+NetPress.Comments.CommenterDetails
+NetPress.Comments.CommenterDetails.CommenterDetails() -> void
+NetPress.Comments.CommenterDetails.Name.get -> string!
+NetPress.Comments.CommenterDetails.Name.set -> void
+NetPress.Comments.CommenterDetails.Email.get -> string!
+NetPress.Comments.CommenterDetails.Email.set -> void
+NetPress.Comments.CommenterDetails.Url.get -> string!
+NetPress.Comments.CommenterDetails.Url.set -> void
+NetPress.Comments.ICommenterCookies
+NetPress.Comments.ICommenterCookies.Read() -> NetPress.Comments.CommenterDetails?
+NetPress.Comments.ICommenterCookies.Write(NetPress.Comments.CommenterDetails? details) -> void
+NetPress.Settings.DiscussionSettings.ShowCommentCookiesOptIn.get -> bool
+NetPress.Settings.DiscussionSettings.ShowCommentCookiesOptIn.init -> void

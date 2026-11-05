@@ -186,6 +186,7 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
             AllowComments = form.ContainsKey("allowComments"),
             RequireNameEmail = form.ContainsKey("requireNameEmail"),
             RequireLogin = form.ContainsKey("requireLogin"),
+            ShowCommentCookiesOptIn = form.ContainsKey("showCommentsCookiesOptIn"),
             AutoCloseDays = form.ContainsKey("autoClose") ? Number(form, "autoCloseDays", current.AutoCloseDays) : 0,
             ThreadDepth = form.ContainsKey("threaded") ? Number(form, "threadDepth", current.ThreadDepth) : 1,
             Paginate = form.ContainsKey("paginate"),

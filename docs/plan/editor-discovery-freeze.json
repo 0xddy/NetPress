@@ -586,21 +586,23 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 65,
     "latestDevelopmentScope": {
-      "component": "core/post-comments-form (partial native implementation)",
-      "frontendFiles": 10,
-      "frontendTestsPassed": 129,
-      "contentScenariosPassed": 5,
+      "component": "post-comments-form visitor auxiliaries and shared commenter preference",
+      "frontendFiles": 0,
+      "frontendTestsPassed": 0,
+      "frontendBehaviorChecksReusedFrom": "d89c1486",
       "typecheck": true,
-      "changedTsEslint": true,
-      "newCssStylelint": true,
-      "i18nKeysAdded": 7,
+      "contentScenariosPassed": 4,
+      "adminScenariosPassed": 2,
+      "i18nKeysAdded": 8,
       "releaseBuildsZeroWarnings": [
-        "NetPress.Blocks",
+        "NetPress.Routing",
+        "NetPress.Api",
         "NetPress.Theming",
-        "NetPress.Content.Tests and dependencies"
+        "NetPress.Admin",
+        "NetPress.Content.Tests and NetPress.Admin.Tests dependencies"
       ],
       "targetedWhitespaceVerified": true,
-      "targetedWhitespaceCsFiles": 11,
+      "targetedWhitespaceCsFiles": 17,
       "browserAcceptance": false
     },
     "partialComponents": {
@@ -834,7 +836,7 @@
         ]
       },
       "E-019.post-comments-form": {
-        "state": "partially-implemented-pending-related-entities-and-visitor-auxiliaries",
+        "state": "partially-implemented-pending-related-entity-action-and-unified-acceptance",
         "nativeEntryImplemented": true,
         "readonlyNativePlaceholderAndA11y": true,
         "currentPostEnableUndoRedoAndCleanBaseline": true,
@@ -846,10 +848,15 @@
         "publicWxrSelfClosingAndOriginalAttributesRoundTrip": true,
         "remaining": [
           "query article enable action needs related-entity draft, undo, discard and unified save contract; current query state is correctly readonly and never edits outer article",
-          "visitor native logged-in identity/profile/logout area, notes/required markers and remembering commenter opt-in are not implemented yet",
           "theme partial override and unified host/native UI/mobile/save-reopen acceptance",
           "shared typography/support gaps tracked separately in E-037/E-039"
-        ]
+        ],
+        "nativeVisitorAuxiliaries": true,
+        "sameProtectedBrowserPreferenceForLegacyAndBlock": true,
+        "explicitConsentAfterAllowedCommentOnly": true,
+        "discussionStorageAdminAndRestRoundTrip": true,
+        "realUserProfileAndAntiForgeryLogout": true,
+        "damagedAndExpiredCookieAndOtherVisitorIsolation": true
       }
     },
     "mediaTextDevelopmentScope": {
@@ -1048,6 +1055,26 @@
       ],
       "targetedWhitespaceVerified": true,
       "targetedWhitespaceCsFiles": 11,
+      "browserAcceptance": false
+    },
+    "commenterPreferenceDevelopmentScope": {
+      "component": "post-comments-form visitor auxiliaries and shared commenter preference",
+      "frontendFiles": 0,
+      "frontendTestsPassed": 0,
+      "frontendBehaviorChecksReusedFrom": "d89c1486",
+      "typecheck": true,
+      "contentScenariosPassed": 4,
+      "adminScenariosPassed": 2,
+      "i18nKeysAdded": 8,
+      "releaseBuildsZeroWarnings": [
+        "NetPress.Routing",
+        "NetPress.Api",
+        "NetPress.Theming",
+        "NetPress.Admin",
+        "NetPress.Content.Tests and NetPress.Admin.Tests dependencies"
+      ],
+      "targetedWhitespaceVerified": true,
+      "targetedWhitespaceCsFiles": 17,
       "browserAcceptance": false
     }
   }
