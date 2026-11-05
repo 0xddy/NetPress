@@ -12,10 +12,10 @@
 
 ## 最新实际状态
 
-- 最新产品 **8c262536**（39文件）：归档/日历入口、共享原生周号及存储/路由、真实草稿预览、编辑器面板/画布、WXR和i18n/图标。之前日期层 **dcc7f8a0**，此前搜索9cac2673/182d909f、头像f95b0418、登录8ad34f97、导航标题a0679b56、游标cc0b9fde。
-- **72核心/E019接通19/27/余8**：breadcrumbs、comments、icon、latest-comments、math、playlist、rss、social-links。E005另6 accordion/audio/details/file/shortcode/tabs。**14组修完待统一验/31未完**，E019仍inProgress，全项目/共享问题尚未完，fullProductAcceptance/servedAssetsRebuilt=false。
+- 最新产品 **674bf34f**（35文件）：独立数学入口、安全MathML/原生LaTeX弹层/历史、非持久派生与保存基线。上一产品 **8c262536**（39文件）：归档/日历入口、共享原生周号及存储/路由、真实草稿预览、编辑器面板/画布、WXR和i18n/图标。之前日期层 **dcc7f8a0**，此前搜索9cac2673/182d909f、头像f95b0418、登录8ad34f97、导航标题a0679b56、游标cc0b9fde。
+- **73核心/E019接通20/27/余7**：breadcrumbs、comments、icon、latest-comments、playlist、rss、social-links。E005另6 accordion/audio/details/file/shortcode/tabs。**14组修完待统一验/31未完**，E019仍inProgress，全项目/共享问题尚未完，fullProductAcceptance/servedAssetsRebuilt=false。
 - docs32/45/freeze已同步；原始44/42/7/45发现库存和hash保留。新批只做定向开发检查，没有正式JS资产/浏览器/全套门禁。
-- 当前无活跃代理（最后icon_math_frozen_contract只读已完）；无宿主/浏览器，docker ps仅共享WP/MariaDB，PG与Ryuk已自动清理。工作区除保护文件/cache外应干净。
+- 当前无活跃代理（icon_registry_contract首轮只读已完，待复制REST/default-filters后定点续核）；无宿主/浏览器，docker ps仅共享WP/MariaDB，PG与Ryuk已自动清理。工作区除保护文件/cache外应干净。
 
 ## 8c262536 契约与证据
 
@@ -31,10 +31,23 @@
 - 原生缓存：artifacts/wp-source/wp-includes/js/dist/block-library.js（archives5534–5730/calendar14073–14220），artifacts/editor-next-query-source/{archives,calendar}.{php,json}, general-template.php/functions.php/class-wp-query.php/class-wp-date-query.php/calendar.css。zh_CN.mo及block-library-zh-CN.json只读复制，翻译用gettext上下文。原生周helper functions7181，get_weekstartend587；WPquery946–967/2135–2145。
 - 剩余边界：任意queryvar如w-only跨年查询未映射，**不能误断言原生404**；非UI alpha/postbypost和原生query-filter hooks未实现；公开WXR共享normalizer合并同名authored/generated样式类边界；实际主题/窄屏/访客导航/历史/保存重开仍统一验。
 
-## 下一批入口（已只读收拢，尚未施工）
+## 674bf34f 数学契约与检查
 
-- 优先 **core/math** 或icon（root定核心后build再叶子）；依已冻结E019不重新整巡检。Terra icon_math_frozen_contract已完，仅事实定位无代码改动。
-- WP本地 block-library.js **34228–34665 icon edit**、34669 metadata：icon从core-data root/iconCollection与root/icon实体按collection查询，并非NP内置图标。搜索name/label、300ms防抖、加载/空结果；选择/替换、水平/垂直翻转、90°旋转、Label可重置、content-only工具栏同设；未解析/空图标占位。attrs icon无默认、flip两项false、rotation0；anchor/左右中对齐/颜色/边框/间距/宽度。服务端PHP/安全/图标注册集合来源尚未核；不得把NP图标当原生实体等价。需要root只读copy WP icon.php/json/css/图标注册源码（尚未做），无bootstrap。
-- WP **40637–40820 math**：latex无默认、mathML从math内HTML提取。选中textarea实时转换**displayMode=true**；错误清MathML保latex并提示；空预览零宽字符；latex空保存null，否则div>math display=block。anchor/边框/颜色/间距/字号。**原生不是行内公式**，不能直接声称现有已等价。
-- 本站已知复用：client/editor/src/schema/inline-math.ts、InlineMath.tsx（实际路径先rg --files定位）temml **displayMode=false、throwOnError=true、trust=false**；src/NetPress.Sdk/Blocks/InlineMath.cs 安全MathML；Transfer/Html/HtmlBlockConverter.cs约1123处理行内。下一步root抽样读安全契约/原生保存HTML，再设计block注册、MathML清洗/迁移、独立textarea UI。冻结docs45 G11/G15仅缺专用入口确认，内部行为细节仍留统一验收。
-- 全局未结：E041 embed导入丢caption；共享NumberControl拖/Shift/空/小数、E037/E039及其他冻结项未关。不要把E019入口补齐算项目完成。
+- SDK新增BlockMath.Markup(latex,innerMathML)->安全math display=block或null，2公开符号同步。复用InlineMath的元素/属性/DTD禁用/外部资源拒绝/深度32/节点1024；latex≤4096，ML≤65536。仅块公式内style通过BlockCss.Declarations无资源白名单；旧InlineMath输出保持不变。Root类MathBlock，CoreBlocks登记及镜像content none，只fontsize/color+gradient/border/spacing/anchor，不暴露专门Inspector/工具栏。实际原生源码/artifacts/editor-next-query-source/wp-math/{block.json,style.css}。
+- math.tsx选中后Popover下方textarea，Temml displayMode=true/annotate=true/trust=false/throwOnError=true，normalizeBlockMath复用客户端白名单。错误保latex、清ML并显示/播报，空预览零宽字符。**输入必须同步写latex+清ML**，之后async只无历史补ML；不可恢复“等async后才存源码”的丢输入bug。切块/删块/readonly/undo/Escape等永久作废输入旧请求。初始旧公式成功只写派生ML，允许多公式互不作废，readonly只预览。
+- root新增canvas/math-projection.ts：严格mathInitialProjection元数据仅允许addToHistory=false + core/math的mathML AttrStep，不emitChange；源码/结构/别块伪用meta不豁免。**app/mount.ts也必须使用同一guard**，不能触发markBodyChanged/autosave；PostStore.applyMathProjection同步savedBody比较基线，只对同ID同latex且原ML空的Math字段投影，不吸收作者字段。属性复制顺序跟当前codec字段顺序，避免anchor/className导致JSON键序假脏；不能退回简单{...attrs,mathML}。RegionStore无基线比较，optional该端口。保存/预览/自动保存始终读取canvas.getTree。
+- MathBlockTransfer：native div>math、旧rootmath均可导入，源码comment+MathML HTML分开存；safe CSS/anchor/class/metadata/未知style残余保留，公开/私有WXR能再次编辑；空公式自闭合配置保留。RootSDK/Blocks/Transfer/主题CSS皆root实施，Release零警告。
+- 原生转换器 **artifacts/wp-source/wp-includes/js/dist/script-modules/latex-to-mathml/index.js** 与项目同为**Temml0.10.34**，纯本地JSDOM生成repo fixture **tests/NetPress.Content.Tests/Fixtures/wordpress-block-math.json** 10case=9有效ML/1抛错。\unknowncommand原生返回merror不是抛错，错误样本用\frac{。矩阵padding与\color颜色保留，原来inline sanitizer剥style不能直接用于块公式。
+- 检查：新MathBlockTests单Site/单Fact覆盖安全攻击/限额、10原生case、访客/真实preview、新旧迁移/公开私有WXR及再编辑；和CoreBlockDefinition合2通过，既有结构文本/inlineMath后端1通过。前端**3文件25项**（math集中1、InlineMath4、app/mount20含新实际应用场景）；实际应用验证多旧公式自动补ML不脏、正文undo回干净、仅改标题保存仍带ML。最后anchor/className键序扩展只重跑该受影响应用1项通过，没重跑其余已过项。工作区typecheck+sample types、11TSeslint、新CSSstylelint、9C#format、相关Release0warning。9翻译键/4438资源/9前端回退、原生math图标单独新增至175。
+- 源码hash与日志 **artifacts/editor-next-query-source/math-block-observations.json**；math-frontend-final.log（25）、math-derived-baseline-final.log（最后受影响1）、math-backend-final.log（2）、math-inline-backend-final.log（1）、math-build-final.log、math-format-final.log。Math无新数据查询，没有重跑PG。
+- 真实边界：transform/position/math-depth等复杂MathML布局CSS仍被现有白名单剥离；通用contentOnly模式权限未补；未证明每个LaTeX表达式与原生视觉完全相同，源码/解析限额保留；全部主题/窄屏/IME/保存重开统一验收及正式资产未做。E019.math仅implemented-pending-unified-host-acceptance，不关整个E019。
+
+## 下一批：core/icon（只读事实已收拢，尚未施工）
+
+- 本地原生JS **34228–34665 edit、34669 metadata**；root已复制到artifacts/editor-next-query-source：icon.php、wp-icon/{block.json,style.css,editor.css}、icons.php、class-wp-icons-registry.php、class-wp-icon-collections-registry.php、icon-library-manifest.php、**wp-icon-library/88 SVG**；**刚复制 class-wp-rest-{icons,icon-collections}-controller.php 与 default-filters.php**，需复用icon_registry_contract做REST/加载hook定点续核（只读Terra显式model，无需再全巡检）。
+- 原生UI从root/iconCollection和root/icon实体按collection加载，再客户端按name/label 300ms搜索；加载/无结果/空占位，选择/替换、水平/垂直翻转、90°旋转、Label重置及content-only工具栏。attrs icon无默认、flipHorizontal/Vertical false、rotation0、ariaLabel；无另造NP图标替代。
+- **原生icon library不是@wordpress/icons工具栏集合**：manifest **88条**，路径wp-includes/images/icon-library，注册key **core/slug**。icons.php100–140注册core集合；166–216 wp_get_icon默认size24，缺失/空内容/无svg空串；block调用size=null，由dimensions.width画样式。label有值role=img/aria-label，无label aria-hidden=true、focusable=false。
+- registry.php63–196：collection/name，name小写字母数字头尾、中间可_-；集合须预先注册，label字符串，content/file_path恰选一，禁止重复/额外参数。239–265安全白名单仅svg(class xmlns width height viewbox aria-hidden role focusable)、path(fill fill-rule d transform)、polygon(fill fill-rule points transform focusable)，无事件/href/外部资源/title；file_path延迟realpath、只读可读.svg。集合registry50–167仅label/description，注销集合同时注销图标。服务搜索name/label不分大小写。
+- icon.php17–131颜色/背景/边框/padding/width样式投到SVG，margin/align留外wrapper，flip类、rotation rotate:Xdeg投到svg。supports anchor、ariaLabel、left/center/right、color无gradient、border、spacing margin+padding、dimensions.width。**SDK尚无图标集合/图标专用注册表**，root需按Shell构建期注册/冻结/模块SDK边界设计契约、安全清洗与目录API，再build通过派UI/场景。
+- 下一步确认REST响应完整字段/权限/分页、核心注册hook与插件合法扩展。不要bootstrap参考WP，不从UI工具栏175图标假冒core88库，GPL来源注明沿仓库已有credits规范。
+- 全局未结：E041 embed导入丢caption；共享NumberControl拖/Shift/空/小数、E037/E039及其他冻结项未关。不要把E019入口补齐算总项目完成。
