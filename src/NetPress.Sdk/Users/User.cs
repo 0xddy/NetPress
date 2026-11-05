@@ -156,8 +156,14 @@ public sealed record UserQuery
     /// <summary>登录名、显示名或邮箱包含。</summary>
     public string? Search { get; init; }
 
+    /// <summary>仅按显示名搜索，不匹配登录名或邮箱；用于作者等公开资料选择。</summary>
+    public string? DisplayNameSearch { get; init; }
+
     /// <summary>只要有这个角色的。</summary>
     public string? Role { get; init; }
+
+    /// <summary>属于任一指定角色的账户；空时不限，可与 <see cref="Role"/> 组合限制。</summary>
+    public IReadOnlyList<string> Roles { get; init; } = [];
 
     /// <summary>只要这些 ID。</summary>
     public IReadOnlyList<long> Ids { get; init; } = [];

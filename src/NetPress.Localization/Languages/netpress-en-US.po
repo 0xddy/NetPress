@@ -23062,3 +23062,23 @@ msgstr "Post"
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs
 msgid "PostsPlugin.PageSingular"
 msgstr "Page"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "Loginout.Title"
+msgstr "Login/out"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "Loginout.Description"
+msgstr "Show login & logout links."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "Loginout.FormKeyword"
+msgstr "form"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/LoginOutPanel.tsx
+msgid "Loginout.DisplayAsForm"
+msgstr "Display login as form"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/LoginOutPanel.tsx
+msgid "Loginout.RedirectCurrent"
+msgstr "Redirect to current URL"

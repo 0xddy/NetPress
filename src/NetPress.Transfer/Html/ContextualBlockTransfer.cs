@@ -5,8 +5,8 @@ using NetPress.Transfer.Wxr;
 
 namespace NetPress.Transfer.Html;
 
-/// <summary>导航与查询标题只迁移配置，不保存依赖请求和当前文章的动态 HTML。</summary>
-internal static class PostNavigationTransfer
+/// <summary>依赖当前请求与实体上下文的动态区块只迁移配置，不保存运行时 HTML。</summary>
+internal static class ContextualBlockTransfer
 {
     internal static JsonObject Import(JsonObject? source, bool navigation)
     {

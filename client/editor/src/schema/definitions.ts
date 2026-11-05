@@ -1474,6 +1474,19 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     usesContext: ["contentId", "contentType"], render: "renderer",
   },
   {
+    name: "core/loginout",
+    get title() { return __("Loginout.Title"); },
+    get description() { return __("Loginout.Description"); },
+    category: "theme", icon: "login",
+    get keywords() { return ["login", "logout", __("Loginout.FormKeyword")]; },
+    attributes: {
+      displayLoginAsForm: { type: "boolean", default: false }, redirectToCurrent: { type: "boolean", default: true },
+      elements: { type: "object" }, ...TEXT_APPEARANCE,
+    },
+    content: { kind: "none" }, supports: { ...TYPOGRAPHY, textColor: false, anchor: true },
+    render: "renderer",
+  },
+  {
     name: "core/post-navigation-link",
     get title() { return __("PostNavigation.Title"); },
     get description() { return __("PostNavigation.Description"); },

@@ -301,6 +301,21 @@ public sealed class UserDirectory : IUserDirectory
             source = source.Where(x => EF.Functions.Like(x.Account.UserName!, pattern, "\\") || EF.Functions.Like(x.Profile.DisplayName, pattern, "\\") || EF.Functions.Like(x.Account.Email!, pattern, "\\"));
         }
 
+        if (!string.IsNullOrWhiteSpace(query.DisplayNameSearch))
+        {
+            var pattern = "%" + EscapeLike(query.DisplayNameSearch.Trim().ToLowerInvariant()) + "%";
+#pragma warning disable CA1304, CA1311 // 此表达式翻译为数据库 LOWER，带区域性参数或 Invariant 重载不能翻译成 SQL。
+            source = source.Where(x => EF.Functions.Like(x.Profile.DisplayName.ToLower(), pattern, "\\"));
+#pragma warning restore CA1304, CA1311
+        }
+
+        if (query.Roles.Count > 0)
+        {
+            var names = query.Roles;
+            var roleIds = _db.Roles.Where(r => names.Contains(r.Name!)).Select(static r => r.Id);
+            source = source.Where(x => _db.UserRoles.Any(ur => ur.UserId == x.Account.Id && roleIds.Contains(ur.RoleId)));
+        }
+
         if (query.Role is { } role)
         {
             var roleIds = _db.Roles.Where(r => r.Name == role).Select(static r => r.Id);

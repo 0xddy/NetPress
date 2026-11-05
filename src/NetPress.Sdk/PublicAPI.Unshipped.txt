@@ -1,4 +1,10 @@
 #nullable enable
+NetPress.Users.UserQuery.DisplayNameSearch.get -> string?
+NetPress.Users.UserQuery.DisplayNameSearch.init -> void
+NetPress.Users.UserQuery.Roles.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Users.UserQuery.Roles.init -> void
+NetPress.Themes.ILoginOutRenderer
+NetPress.Themes.ILoginOutRenderer.RenderAsync(bool displayLoginAsForm, bool redirectToCurrent, NetPress.Blocks.BlockWrapperAttributes! wrapper, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Html>
 NetPress.Contents.ContentTypeBuilder.ItemLabel(string! label) -> NetPress.Contents.ContentTypeBuilder!
 NetPress.Contents.ContentTypeDefinition.ItemLabel.get -> string!
 NetPress.Contents.ContentTypeDefinition.ItemLabel.init -> void

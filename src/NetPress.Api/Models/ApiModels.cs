@@ -5,6 +5,16 @@ using NetPress.Blocks;
 
 namespace NetPress.Api.Models;
 
+/// <summary>作者选择所需的公开资料，不含登录名、邮箱或账号管理字段。</summary>
+public sealed class AuthorOptionResponse
+{
+    /// <summary>用户 ID。</summary>
+    public long Id { get; set; }
+
+    /// <summary>显示名。</summary>
+    public string Name { get; set; } = "";
+}
+
 /// <summary>写内容的请求体：缺省的属性不改（PUT 时）或取默认（POST 时）。</summary>
 public sealed class ContentWriteRequest
 {
@@ -2189,6 +2199,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(UserResponse))]
 [JsonSerializable(typeof(MeResponse))]
 [JsonSerializable(typeof(PageResponse<UserResponse>))]
+[JsonSerializable(typeof(PageResponse<AuthorOptionResponse>))]
 [JsonSerializable(typeof(UserWriteRequest))]
 [JsonSerializable(typeof(LoginRequest))]
 [JsonSerializable(typeof(PasswordChangeRequest))]

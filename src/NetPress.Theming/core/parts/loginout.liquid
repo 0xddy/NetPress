@@ -1,0 +1,16 @@
+{% if loginout.authenticated %}
+<form class="np-loginout-logout" method="{{ loginout.method }}" action="{{ loginout.action }}" data-form="logout">
+  {{ csrf_field }}<input type="hidden" name="returnUrl" value="{{ loginout.return_url }}">
+  <button class="np-loginout-link" type="submit">{{ "PostCommentsForm.LogOut" | t }}</button>
+</form>
+{% elsif loginout.inline_form %}
+<form class="np-loginout-form" method="{{ loginout.method }}" action="{{ loginout.action }}" data-form="login">
+  {{ csrf_field }}<input type="hidden" name="returnUrl" value="{{ loginout.return_url }}">
+  <p class="login-username"><label for="{{ loginout.field_prefix }}-user">{{ "Accountlogin.LoginNameOrEmail" | t }}</label><input id="{{ loginout.field_prefix }}-user" name="userName" type="text" autocomplete="username" required></p>
+  <p class="login-password"><label for="{{ loginout.field_prefix }}-password">{{ "Rows.Password" | t }}</label><input id="{{ loginout.field_prefix }}-password" name="password" type="password" autocomplete="current-password" required></p>
+  <p class="login-remember"><label><input name="remember" type="checkbox" value="1"> {{ "Login.RememberMe" | t }}</label></p>
+  <p class="login-submit"><button class="np-button np-block-button__link" type="submit">{{ "Login.LogIn" | t }}</button></p>
+</form>
+{% else %}
+<a href="{{ loginout.login_url }}">{{ "Login.LogIn" | t }}</a>
+{% endif %}

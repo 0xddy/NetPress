@@ -23062,3 +23062,23 @@ msgstr "文章"
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs
 msgid "PostsPlugin.PageSingular"
 msgstr "页面"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "Loginout.Title"
+msgstr "登录/注销"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "Loginout.Description"
+msgstr "显示登录和注销链接。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
+msgid "Loginout.FormKeyword"
+msgstr "表单"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/LoginOutPanel.tsx
+msgid "Loginout.DisplayAsForm"
+msgstr "以表单形式显示登录"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/LoginOutPanel.tsx
+msgid "Loginout.RedirectCurrent"
+msgstr "重定向到当前 URL"

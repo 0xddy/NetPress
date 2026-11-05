@@ -59,7 +59,7 @@ internal static class CoreBlocks
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
         "core/tag-cloud",
         "core/post-author-biography", "core/post-terms", "core/post-time-to-read", "core/post-comments-count", "core/post-comments-link", "core/post-comments-form",
-        "core/post-navigation-link", "core/query-title",
+        "core/post-navigation-link", "core/query-title", "core/loginout",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -894,6 +894,16 @@ internal static class CoreBlocks
             .Variation("search-title", I18n.Mark("QueryTitle.SearchResultsTitle"), new { type = "search" }, "title", I18n.Mark("QueryTitle.SearchDescription"))
             .Variation("post-type-label", I18n.Mark("QueryTitle.PostTypeTitle"), new { type = "post-type" }, "title", I18n.Mark("QueryTitle.PostTypeDescription"))
             .UsesContext(BlockContextKeys.Query, BlockContextKeys.ContentType).RenderWith<QueryTitleBlock>());
+
+        registry.Add("core/loginout", b => b
+            .Title(I18n.Mark("Loginout.Title")).Description(I18n.Mark("Loginout.Description"))
+            .Keywords(I18n.Mark("Login.LogIn"), I18n.Mark("PostCommentsForm.LogOut"), I18n.Mark("Loginout.FormKeyword"))
+            .Category(BlockCategories.Theme).Icon("login")
+            .Attribute(BlockAttributeDefinition.Boolean("displayLoginAsForm"))
+            .Attribute(BlockAttributeDefinition.Boolean("redirectToCurrent", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .TextAppearance().Supports(Typography with { Anchor = true, TextColor = false }).Content(BlockContent.None)
+            .RenderWith<LoginOutBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

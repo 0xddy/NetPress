@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
+using NetPress.Contents;
 using NetPress.Hooks;
 using NetPress.Routing;
 using NetPress.Users;
@@ -24,6 +25,7 @@ public static class UserEndpoints
     {
         ArgumentNullException.ThrowIfNull(api);
         var users = api.MapGroup("/users").WithTags("用户");  // i18n: ignore
+        users.MapGet("/authors", AuthorsAsync).WithName("ListAuthorOptions").RequireAuthorization();
         users.MapGet("/", ListAsync).WithName("ListUsers").RequireCapability(Capabilities.UsersList);
         users.MapPost("/", CreateAsync).WithName("CreateUser").RequireCapability(Capabilities.UsersCreate);
         users.MapGet("/{id:long}", GetAsync).WithName("GetUser");
@@ -44,6 +46,30 @@ public static class UserEndpoints
         account.MapPost("/login", LoginAsync).WithName("Login").WithSummary("cookie 登录");  // i18n: ignore
         account.MapPost("/logout", (Delegate)LogoutAsync).WithName("Logout");
         account.MapGet("/csrf", CsrfAsync).WithName("Csrf").WithSummary("取防伪令牌：cookie 登录的写请求把它放在响应里说的头");  // i18n: ignore
+    }
+
+    private static async Task<IResult> AuthorsAsync(HttpContext http, IUserDirectory users, IRoleDirectory roles, IContentTypeRegistry types,
+        ICapabilityChecker checker, ApiOptions options, CancellationToken cancellationToken)
+    {
+        var authorCapabilities = types.All.Where(static type => type.Supports.HasFlag(ContentFeature.Author))
+            .SelectMany(static type => new[] { Capabilities.Content(type.EffectiveCapabilityType, Capabilities.Create), Capabilities.Content(type.EffectiveCapabilityType, Capabilities.Edit) })
+            .ToHashSet(StringComparer.Ordinal);
+        var granted = await checker.CapabilitiesAsync(http.User, cancellationToken);
+        if (!granted.Contains(Capabilities.UsersList) && !authorCapabilities.Any(granted.Contains))
+            return CapabilityEndpointExtensions.Forbidden([.. authorCapabilities.Order(StringComparer.Ordinal)]);
+        var eligibleRoles = (await roles.AllAsync(cancellationToken))
+            .Where(role => role.Name == CoreRoles.Administrator || role.Capabilities.Any(authorCapabilities.Contains))
+            .Select(static role => role.Name).ToArray();
+        var (page, size) = Paging.Read(http, 100, Math.Min(100, options.MaxPageSize));
+        var result = eligibleRoles.Length == 0 ? new UserPage([], page, size, 0) : await users.QueryAsync(new UserQuery
+        {
+            DisplayNameSearch = ContentEndpoints.Value(http.Request.Query["search"]),
+            Roles = eligibleRoles,
+            Page = page,
+            PageSize = size,
+        }, cancellationToken);
+        Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
+        return Results.Ok(new PageResponse<AuthorOptionResponse>([.. result.Items.Select(static user => new AuthorOptionResponse { Id = user.Id, Name = user.DisplayName })], result.Page, result.PageSize, result.Total));
     }
 
     private static async Task<IResult> ListAsync(HttpContext http, IUserDirectory users, IPermalinkRouter router, ApiOptions options, CancellationToken cancellationToken)
