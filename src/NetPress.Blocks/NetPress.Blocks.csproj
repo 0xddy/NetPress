@@ -13,6 +13,7 @@
     <EmbeddedResource Include="Core/categories.js" LogicalName="NetPress.Blocks.Categories.js" />
     <EmbeddedResource Include="Core/search.js" LogicalName="NetPress.Blocks.Search.js" />
     <EmbeddedResource Include="Core/fit-text.js" LogicalName="NetPress.Blocks.FitText.js" />
+    <EmbeddedResource Include="Core/authoring-supports.json" LogicalName="NetPress.Blocks.AuthoringSupports.json" />
     <EmbeddedResource Include="Core/playlist.js" LogicalName="NetPress.Blocks.Playlist.js" />
     <EmbeddedResource Include="../../client/editor/src/media/native-waveform/player.js" LogicalName="NetPress.Blocks.NativeWaveform.js" />
     <EmbeddedResource Include="../../client/editor/src/media/native-waveform/player.css" LogicalName="NetPress.Blocks.NativeWaveform.css" />

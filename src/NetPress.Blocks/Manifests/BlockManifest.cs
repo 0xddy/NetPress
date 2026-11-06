@@ -185,6 +185,15 @@ public sealed class BlockManifestColorSupport
 
     /// <summary>文字色。</summary>
     public bool? Text { get; set; }
+
+    /// <summary>内部链接文字颜色。</summary>
+    public bool? Link { get; set; }
+
+    /// <summary>内部标题颜色。</summary>
+    public bool? Heading { get; set; }
+
+    /// <summary>内部按钮颜色。</summary>
+    public bool? Button { get; set; }
 }
 
 /// <summary><c>supports.typography</c>。</summary>

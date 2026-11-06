@@ -33,6 +33,7 @@ import {
 } from "./BlockAdvanced";
 import { bindingsOf } from "../bindings/service";
 import { AllowedBlocksControl } from "./AllowedBlocksDialog";
+import { editableElementTargets } from "../schema/elements";
 import { ElementsPanel } from "./ElementsPanel";
 import { GroupPositionPanel } from "./GroupPositionPanel";
 
@@ -436,11 +437,10 @@ export function SupportsPanels({
       )}
       {appearance &&
         sidebar &&
-        ["core/quote", "core/post-comments-form"].includes(definition.name) &&
-        definition.attributes.elements && (
+        editableElementTargets(definition).length > 0 && (
           <ElementsPanel
             store={store}
-            textOnly={definition.name === "core/post-comments-form"}
+            targets={editableElementTargets(definition)}
             disabled={store ? !store.canvas.view.editable : false}
             key={String(node.attrs.id)}
             node={node}

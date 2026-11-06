@@ -341,8 +341,10 @@ it("评论叶子整场景：原生入口、只读初态、共用样式、原子�
     });
     expect(sidebar.querySelector(`#npe-${countId}-textColor`)).toBeNull();
     expect(sidebar.querySelector(`#npe-${countId}-gradient`)).toBeNull();
-    expect(sidebar.querySelector(".npe-elements")).toBeNull();
-    await click(sidebar.querySelector<HTMLElement>(`#npe-${countId}-linkColor`));
+    view.dispatch(closeHistory(view.state.tr));
+    expect(sidebar.querySelectorAll(".npe-elements")).toHaveLength(1);
+    expect(sidebar.querySelector(".npe-post-comments-link-color")).toBeNull();
+    await click(sidebar.querySelector<HTMLElement>(".npe-elements__button"));
     await click(
       document.querySelector<HTMLElement>('.npe-color-palette__option[aria-label="蓝色"]'),
     );
@@ -436,16 +438,20 @@ it("评论叶子整场景：原生入口、只读初态、共用样式、原子�
     expect(calls(countId)).toBeGreaterThan(boundCalls);
     await select(linkId);
     await patch(linkId, { [BINDINGS_ATTR]: { elements: { source: "test" } } });
-    expect(sidebar.querySelector<HTMLButtonElement>(`#npe-${linkId}-linkColor`)?.disabled).toBe(
-      true,
-    );
+    expect(
+      sidebar.querySelector<HTMLButtonElement>(
+        `.npe-elements button[aria-label="${__("Elements.Options")}"]`,
+      )?.disabled,
+    ).toBe(true);
     await patch(linkId, { [BINDINGS_ATTR]: null });
     view.setProps({ editable: () => false });
     store.notify(view.state.tr);
     await flush();
-    expect(sidebar.querySelector<HTMLButtonElement>(`#npe-${linkId}-linkColor`)?.disabled).toBe(
-      true,
-    );
+    expect(
+      sidebar.querySelector<HTMLButtonElement>(
+        `.npe-elements button[aria-label="${__("Elements.Options")}"]`,
+      )?.disabled,
+    ).toBe(true);
     view.setProps({ editable: () => true });
     const stored = JSON.stringify(canvas.getTree());
     expect(stored).not.toMatch(/runtime|ownerA|ownerB|lateRuntime|post-comments-link-pseudo-link/);

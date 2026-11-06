@@ -52,7 +52,10 @@ describe("supports 的隐含属性", () => {
     });
     const scoped = scopedElements(elements)!;
     expect(scoped.stylesheet).toContain(
-      `.${scoped.className} a:where(:not(.np-button,.wp-element-button)){color:var(--np-color-primary)}`,
+      `.${scoped.className} a:where(:not(.np-button,.wp-element-button,.wp-block-button__link)){color:var(--np-color-primary)}`,
+    );
+    expect(scoped.stylesheet).toContain(
+      `.${scoped.className}:where(a:not(.np-button,.wp-element-button,.wp-block-button__link)):hover{color:#123456}`,
     );
     expect(scoped.stylesheet).toContain("background-image:var(--np-gradient-sky)");
     expect(scoped.stylesheet).not.toContain("script");
@@ -236,6 +239,7 @@ describe("supports 的隐含属性", () => {
     ]);
     const paragraph = CORE_BLOCKS.find((d) => d.name === "core/paragraph")!;
     expect(supportAttributes(paragraph)).toEqual([
+      "elements",
       "backgroundColor",
       "customBackgroundColor",
       "textColor",

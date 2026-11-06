@@ -3216,3 +3216,5 @@ NetPress.Blocks.BlockTextFlow
 static NetPress.Blocks.BlockTextFlow.IsIndent(string? value) -> bool
 static NetPress.Blocks.BlockTextFlow.IsWritingMode(string? value) -> bool
 static NetPress.Blocks.BlockTextFlow.ParseColumns(string? value) -> int?
+NetPress.Blocks.BlockSupports.ElementColors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockSupports.ElementColors.init -> void

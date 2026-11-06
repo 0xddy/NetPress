@@ -63,7 +63,8 @@ function styleAttributes(definition: BlockDefinition, canEditCSS = false): strin
     names.push("textAlign");
   if (supportsGradient(definition)) names.push("gradient", "customGradient");
   names.push(...backgroundAttributes(definition));
-  if (definition.attributes.elements) names.push("elements");
+  if (definition.attributes.elements || definition.supports?.elementColors?.length)
+    names.push("elements");
   if (definition.name === "core/buttons" && definition.attributes.buttonGap)
     names.push("buttonGap");
   if (definition.name === "core/button" && definition.attributes.buttonWidth)

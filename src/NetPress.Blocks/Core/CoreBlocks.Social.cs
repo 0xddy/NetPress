@@ -9,7 +9,7 @@ internal static partial class CoreBlocks
 
     private static void Social(IBlockRegistry registry)
     {
-        registry.Add("core/social-links", b => b
+        registry.AddCore("core/social-links", b => b
             .Title(I18n.Mark("SocialLinks.Title")).Description(I18n.Mark("SocialLinks.Description"))
             .Category(BlockCategories.Widgets).Icon("share").Keywords(I18n.Mark("SocialLinks.LinksKeyword"))
             .Attribute(BlockAttributeDefinition.Text("iconColor", defaultValue: null, maxLength: 256))
@@ -25,7 +25,7 @@ internal static partial class CoreBlocks
             .TextAppearance()
             .Supports(new BlockSupports { Anchor = true, Align = TextAligns, Layout = true, BlockGap = true, BackgroundColor = true, Padding = true, Margin = ["top", "bottom", "left", "right"] })
             .ProvidesContext(SocialContext).Content(BlockContent.Blocks("core/social-link")).RendersChildren().RenderWith<SocialLinksBlock>());
-        registry.Add("core/social-link", b =>
+        registry.AddCore("core/social-link", b =>
         {
             b.Title(I18n.Mark("SocialLinks.IconTitle")).Description(I18n.Mark("SocialLinks.IconDescription"))
                 .Category(BlockCategories.Widgets).Icon("social:chain").Parent("core/social-links")

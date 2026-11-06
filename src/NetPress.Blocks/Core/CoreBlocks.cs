@@ -101,7 +101,7 @@ internal static partial class CoreBlocks
 
         // 图标名取自设计规范的图标集（client/npui/icons/icons.json，单一来源），
         // 用法见设计板 E2 插入器。
-        registry.Add("core/paragraph", b => b
+        registry.AddCore("core/paragraph", b => b
             .Title(I18n.Mark("Commands.Paragraph")).Category(BlockCategories.Text).Icon("paragraph")
             .Description(I18n.Mark("Common.StartWithTheBasicBuildingBlockOfAllNarrative"))
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Catalog.Text")) with { Bindable = true })
@@ -112,7 +112,7 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true, TextIndent = true, TextColumns = true, WritingMode = true, FitText = true })
             .RenderWith<ParagraphBlock>());
 
-        registry.Add("core/heading", b => b
+        registry.AddCore("core/heading", b => b
             .Title(I18n.Mark("Decorations.Title")).Category(BlockCategories.Text).Icon("heading")
             .Description(I18n.Mark("Common.IntroduceNewSectionsAndOrganizeContentToHelpVisitorsAnd"))
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Catalog.Text")) with { Bindable = true })
@@ -123,7 +123,7 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true })
             .RenderWith<HeadingBlock>());
 
-        registry.Add("core/list", b => b
+        registry.AddCore("core/list", b => b
             .Title(I18n.Mark("Common.List")).Category(BlockCategories.Text).Icon("list")
             .Description(I18n.Mark("Common.AnOrganizedCollectionOfItemsDisplayedInASpecificOrder"))
             .Attribute(BlockAttributeDefinition.Boolean("ordered", I18n.Mark("Common.Ordered")))
@@ -135,7 +135,7 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true })
             .RenderWith<ListBlock>());
 
-        registry.Add("core/list-item", b => b
+        registry.AddCore("core/list-item", b => b
             .Title(I18n.Mark("Main.ListItem")).Category(BlockCategories.Text).Icon("list")
             .Description(I18n.Mark("Common.AnIndividualItemWithinAList"))
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Catalog.Text")) with { Bindable = true })
@@ -144,7 +144,7 @@ internal static partial class CoreBlocks
             .Supports(Typography)
             .RenderWith<ListItemBlock>());
 
-        registry.Add("core/quote", b => b
+        registry.AddCore("core/quote", b => b
             .Title(I18n.Mark("Common.Quote")).Category(BlockCategories.Text).Icon("quote")
             .Description(I18n.Mark("Common.GiveQuotedTextVisualEmphasisInQuotingOthersWeCite"))
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Catalog.Text")))
@@ -163,7 +163,7 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true, Align = ["left", "right", "wide", "full"], MinHeight = true, BlockGap = true })
             .RenderWith<QuoteBlock>());
 
-        registry.Add("core/pullquote", b => b
+        registry.AddCore("core/pullquote", b => b
             .Title(I18n.Mark("Pullquote.Title")).Category(BlockCategories.Text).Icon("pullquote")
             .Description(I18n.Mark("Pullquote.Description"))
             .Attribute(BlockAttributeDefinition.RichText("value", I18n.Mark("Catalog.Text")))
@@ -183,7 +183,7 @@ internal static partial class CoreBlocks
         foreach (var name in new[] { "core/preformatted", "core/verse" })
         {
             var verse = name == "core/verse";
-            registry.Add(name, b =>
+            registry.AddCore(name, b =>
             {
                 b.Title(verse ? I18n.Mark("Preformatted.Poetry") : I18n.Mark("Preformatted.Title"))
                     .Description(verse ? I18n.Mark("Preformatted.PoetryDescription") : I18n.Mark("Preformatted.Description"))
@@ -206,7 +206,7 @@ internal static partial class CoreBlocks
             });
         }
 
-        registry.Add("core/math", b => b
+        registry.AddCore("core/math", b => b
             .Title(I18n.Mark("MathBlock.Title")).Description(I18n.Mark("MathBlock.Description"))
             .Category(BlockCategories.Text).Icon("math")
             .Keywords(I18n.Mark("MathBlock.Equation"), I18n.Mark("MathBlock.Formula"), "latex", I18n.Mark("MathBlock.Mathematics"))
@@ -223,7 +223,7 @@ internal static partial class CoreBlocks
             }).Content(BlockContent.None).RenderWith<MathBlock>());
 
         // text 始终是完整的字面源码，仅在作者主动格式化时另存受限行内片段。
-        registry.Add("core/code", b => b
+        registry.AddCore("core/code", b => b
             .Title(I18n.Mark("Decorations.Code")).Category(BlockCategories.Text).Icon("code")
             .Description(I18n.Mark("Common.DisplayCodeSnippetsThatRespectYourSpacingAndTabs"))
             .Attribute(BlockAttributeDefinition.PlainText("text", I18n.Mark("Decorations.Code")))
@@ -234,14 +234,14 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true, Margin = ["top", "bottom"] })
             .RenderWith<CodeBlock>());
 
-        registry.Add("core/markdown", b => b
+        registry.AddCore("core/markdown", b => b
             .Title(I18n.Mark("Markdown.Title")).Category(BlockCategories.Text).Icon("code")
             .Description(I18n.Mark("Markdown.Description"))
             .Attribute(BlockAttributeDefinition.PlainText("source", I18n.Mark("Common.Source")))
             .Content(BlockContent.Inline("source"))
             .RenderWith<MarkdownBlock>());
 
-        registry.Add("core/footnotes", b => b
+        registry.AddCore("core/footnotes", b => b
             .Title(I18n.Mark("Footnotes.Title")).Category(BlockCategories.Text).Icon("list")
             .Description(I18n.Mark("Footnotes.Description"))
             .Attribute(BlockAttributeDefinition.List("notes", BlockAttributeType.Record))
@@ -250,7 +250,7 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true, Inserter = false, Multiple = false })
             .RenderWith<FootnotesBlock>());
 
-        registry.Add("core/image", b => b
+        registry.AddCore("core/image", b => b
             .Title(I18n.Mark("Image.Image")).Category(BlockCategories.Media).Icon("media")
             .Description(I18n.Mark("Common.InsertAnImageToMakeAVisualStatement"))
             .Attribute(BlockAttributeDefinition.Media("media", I18n.Mark("InserterLibrary.Media")) with { Bindable = true })
@@ -278,7 +278,7 @@ internal static partial class CoreBlocks
             .Supports(new BlockSupports { Align = AllAligns, Anchor = true, Margin = ["top", "bottom", "left", "right"] })
             .RenderWith<ImageBlock>());
 
-        registry.Add("core/icon", b => b
+        registry.AddCore("core/icon", b => b
             .Title(I18n.Mark("IconBlock.Title")).Description(I18n.Mark("IconBlock.Description"))
             .Category(BlockCategories.Media).Icon("icon")
             .Keywords(I18n.Mark("IconBlock.Keyword"), "svg")
@@ -300,7 +300,7 @@ internal static partial class CoreBlocks
             }).DefaultVariation("default", I18n.Mark("IconBlock.Title"), new { icon = "core/info" }, "icon")
             .Content(BlockContent.None).RenderWith<IconBlock>());
 
-        registry.Add("core/media-text", b => b
+        registry.AddCore("core/media-text", b => b
             .Title(I18n.Mark("MediaText.Title")).Category(BlockCategories.Media).Icon("media-and-text")
             .Description(I18n.Mark("MediaText.Description"))
             .TextAppearance()
@@ -328,7 +328,7 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Align = WideAligns, Anchor = true, TemplateLock = true })
             .RenderWith<MediaTextBlock>());
 
-        registry.Add("core/cover", b => b
+        registry.AddCore("core/cover", b => b
             .Title(I18n.Mark("Cover.Title")).Category(BlockCategories.Media).Icon("cover")
             .Description(I18n.Mark("Cover.Description"))
             .Attribute(BlockAttributeDefinition.Media("media", I18n.Mark("InserterLibrary.Media")))
@@ -353,7 +353,7 @@ internal static partial class CoreBlocks
             .Supports(new BlockSupports { Align = AllAligns, MinHeight = true, Padding = true, Margin = ["top", "bottom"], Anchor = true, TemplateLock = true })
             .RenderWith<CoverBlock>());
 
-        registry.Add("core/gallery", b => b
+        registry.AddCore("core/gallery", b => b
             .Title(I18n.Mark("Gallery.Gallery")).Category(BlockCategories.Media).Icon("gallery")
             .Description(I18n.Mark("Common.DisplayMultipleImagesInARichGallery"))
             .Attribute(BlockAttributeDefinition.List("items", BlockAttributeType.Media, I18n.Mark("InserterLibrary.Media")))
@@ -372,7 +372,7 @@ internal static partial class CoreBlocks
             .RendersChildren()
             .RenderWith<GalleryBlock>());
 
-        registry.Add("core/video", b => b
+        registry.AddCore("core/video", b => b
             .Title(I18n.Mark("Video.Video")).Category(BlockCategories.Media).Icon("video")
             .Description(I18n.Mark("Common.EmbedAVideoFromYourMediaLibraryOrUploadA"))
             .Supports(new BlockSupports { Align = ImageAligns })
@@ -392,7 +392,7 @@ internal static partial class CoreBlocks
 
         // 存储里只留地址与提供者名：嵌入的 HTML 每次按 IEmbedResolver 的白名单重新生成，
         // 所以没有「嵌入代码」属性——存下来的 HTML 既不可信，也会随提供者改版过期
-        registry.Add("core/embed", b => b
+        registry.AddCore("core/embed", b => b
             .Title(I18n.Mark("Embed.Embed")).Category(BlockCategories.Embed).Icon("embed")
             .Description(I18n.Mark("Common.AddABlockThatDisplaysContentEmbeddedFromSitesLike"))
             .Supports(new BlockSupports { Align = ImageAligns })
@@ -401,7 +401,7 @@ internal static partial class CoreBlocks
             .Content(BlockContent.None)
             .RenderWith<EmbedBlock>());
 
-        registry.Add("core/more", b => b
+        registry.AddCore("core/more", b => b
             .Title(I18n.Mark("ContentBoundary.More")).Category(BlockCategories.Design).Icon("more")
             .Description(I18n.Mark("ContentBoundary.MoreDescription"))
             .Supports(new BlockSupports { Multiple = false, ClassName = false, Visibility = false })
@@ -411,14 +411,14 @@ internal static partial class CoreBlocks
             .Content(BlockContent.None)
             .RenderWith<MoreBlock>());
 
-        registry.Add("core/nextpage", b => b
+        registry.AddCore("core/nextpage", b => b
             .Title(I18n.Mark("ContentBoundary.PageBreak")).Category(BlockCategories.Design).Icon("page")
             .Description(I18n.Mark("ContentBoundary.PageBreakDescription"))
             .Supports(new BlockSupports { ClassName = false, Visibility = false })
             .Content(BlockContent.None)
             .RenderWith<NextPageBlock>());
 
-        registry.Add("core/separator", b => b
+        registry.AddCore("core/separator", b => b
             .Title(I18n.Mark("Common.Separator")).Category(BlockCategories.Design).Icon("separator")
             .Description(I18n.Mark("Common.CreateABreakBetweenIdeasOrSectionsWithAHorizontal"))
             .Supports(new BlockSupports { Align = ImageAligns, Anchor = true, BackgroundColor = true, Margin = ["top", "bottom"] })
@@ -430,7 +430,7 @@ internal static partial class CoreBlocks
             .Content(BlockContent.None)
             .RenderWith<SeparatorBlock>());
 
-        registry.Add("core/buttons", b => b
+        registry.AddCore("core/buttons", b => b
             .Title(I18n.Mark("Common.Buttons")).Category(BlockCategories.Design).Icon("button")
             .Description(I18n.Mark("Common.PromptVisitorsToTakeActionWithAGroupOfButton"))
             .Supports(new BlockSupports { Align = WideAligns })
@@ -439,7 +439,7 @@ internal static partial class CoreBlocks
             .Content(BlockContent.Blocks("core/button"))
             .RenderWith<ButtonsBlock>());
 
-        registry.Add("core/button", b => b
+        registry.AddCore("core/button", b => b
             .Title(I18n.Mark("Common.Button")).Category(BlockCategories.Design).Icon("button")
             .Description(I18n.Mark("Common.PromptVisitorsToTakeActionWithAButtonStyleLink"))
             .Attribute(BlockAttributeDefinition.Enum("tagName", ["a", "button"], I18n.Mark("QueryPanel.Tag"), "a"))
@@ -458,7 +458,7 @@ internal static partial class CoreBlocks
             .Parent("core/buttons")
             .RenderWith<ButtonBlock>());
 
-        registry.Add("core/columns", b => b
+        registry.AddCore("core/columns", b => b
             .Title(I18n.Mark("Blocks.Columns")).Category(BlockCategories.Design).Icon("columns")
             .Description(I18n.Mark("Common.DisplayContentInMultipleColumnsWithBlocksAddedToEach"))
             .Attribute(BlockAttributeDefinition.Enum("verticalAlign", ["top", "center", "bottom"], I18n.Mark("Common.VerticalAlignment"), "top"))
@@ -466,7 +466,7 @@ internal static partial class CoreBlocks
             .Supports(new BlockSupports { Align = WideAligns, TemplateLock = true })
             .RenderWith<ColumnsBlock>());
 
-        registry.Add("core/column", b => b
+        registry.AddCore("core/column", b => b
             .Title(I18n.Mark("Blocks.Columns")).Category(BlockCategories.Design).Icon("columns")
             .Description(I18n.Mark("Common.ASingleColumnWithinAColumnsBlock"))
             .Attribute(BlockAttributeDefinition.Text("width", I18n.Mark("Common.Width")))
@@ -475,7 +475,7 @@ internal static partial class CoreBlocks
             .Supports(new BlockSupports { TemplateLock = true })
             .RenderWith<ColumnBlock>());
 
-        registry.Add("core/group", b => b
+        registry.AddCore("core/group", b => b
             .Title(I18n.Mark("Common.Group")).Category(BlockCategories.Design).Icon("group")
             .Description(I18n.Mark("Common.GatherBlocksInALayoutContainer"))
             .Borders()
@@ -506,7 +506,7 @@ internal static partial class CoreBlocks
         // rows 是「对象元素的数组」，每个元素的形状固定为 { "cells": [richtext, …] }：属性类型系统的 items 只能写一层，
         // 表达不了「数组的数组」，所以用这个约定代替嵌套类型——BlockSanitizer 按「数组 + 对象元素」认出表格型属性，
         // 清洗每格的行内富文本（见 TableBlock 的注释）
-        registry.Add("core/table", b => b
+        registry.AddCore("core/table", b => b
             .Title(I18n.Mark("Common.Table")).Category(BlockCategories.Text).Icon("table")
             .Description(I18n.Mark("Common.CreateStructuredContentInRowsAndColumnsToDisplayInformation"))
             .Attribute(BlockAttributeDefinition.List("rows", BlockAttributeType.Record, I18n.Mark("Common.Rows")))
@@ -515,7 +515,7 @@ internal static partial class CoreBlocks
             .Content(BlockContent.None)
             .RenderWith<TableBlock>());
 
-        registry.Add("core/html", b => b
+        registry.AddCore("core/html", b => b
             .Title(I18n.Mark("Common.CustomHTML")).Category(BlockCategories.Text).Icon("code")
             .Description(I18n.Mark("Common.AddCustomHTMLCodeAndPreviewItAsYouEdit"))
             .Attribute(BlockAttributeDefinition.Text("html", "HTML"))
@@ -523,7 +523,7 @@ internal static partial class CoreBlocks
             .RenderWith<HtmlBlock>());
 
         // 经典：经典编辑器（默认的编辑方式，照 WordPress）存下的整段 HTML；渲染时自动分段
-        registry.Add("core/freeform", b => b
+        registry.AddCore("core/freeform", b => b
             .Title(I18n.Mark("CoreBlocks.Classic")).Category(BlockCategories.Text).Icon("classic")
             .Description(I18n.Mark("ClassicBlock.Description"))
             .Attribute(BlockAttributeDefinition.Text("html", "HTML"))
@@ -532,7 +532,7 @@ internal static partial class CoreBlocks
 
         // 同步样板的引用（WordPress 的 core/block）：只由插入器的「样板」页签与「创建样板」插入，所以不进区块列表；
         // 属性只有样板的内容 ID，渲染时现读样板，改一处处处变
-        registry.Add(PatternContent.RefBlock, b => b
+        registry.AddCore(PatternContent.RefBlock, b => b
             .Title(I18n.Mark("PatternsPanel.SyncedPattern")).Category(BlockCategories.Design).Icon("layout")
             .Description(I18n.Mark("CoreBlocks.ReferencesASyncedPatternWhenThePatternChangesEveryPlace"))
             .Keywords(I18n.Mark("PostsPlugin.Pattern"), I18n.Mark("PostsPlugin.Synced"), "pattern")
@@ -542,7 +542,7 @@ internal static partial class CoreBlocks
             .RenderWith<PatternRefBlock>());
 
         // 查询循环（WordPress 的 core/query）：查询条件摊平成属性；自己渲染子区块，把组好的查询作为上下文 query 交下去
-        registry.Add("core/query", b => b
+        registry.AddCore("core/query", b => b
             .Title(I18n.Mark("QueryStarter.QueryLoop")).Category(BlockCategories.Theme).Icon("loop")
             .Description(I18n.Mark("CoreBlocks.AnAdvancedBlockThatAllowsDisplayingPostTypesBasedOn"))
             .Keywords(I18n.Mark("CoreBlocks.Query"), I18n.Mark("Common.Loop"), I18n.Mark("CoreBlocks.PostList"), "query")
@@ -567,7 +567,7 @@ internal static partial class CoreBlocks
             .RendersChildren()
             .RenderWith<QueryBlock>());
 
-        registry.Add("core/query-pagination", b => b
+        registry.AddCore("core/query-pagination", b => b
             .Title(I18n.Mark("Querypagination.Pagination")).Category(BlockCategories.Theme).Icon("query-pagination")
             .Description(I18n.Mark("CoreBlocks.DisplaysAPaginatedNavigationToNextPreviousSetOfPosts"))
             .Attribute(BlockAttributeDefinition.Enum("paginationArrow", ["none", "arrow", "chevron"], I18n.Mark("QueryPaginationPanel.Arrow"), "none"))
@@ -579,7 +579,7 @@ internal static partial class CoreBlocks
             .RendersChildren()
             .RenderWith<QueryPaginationBlock>());
 
-        registry.Add("core/query-pagination-previous", b => b
+        registry.AddCore("core/query-pagination-previous", b => b
             .Title(I18n.Mark("Querypagination.PreviousPage")).Category(BlockCategories.Theme).Icon("query-pagination-previous")
             .Description(I18n.Mark("CoreBlocks.DisplaysThePreviousPostsPageLink"))
             .Attribute(BlockAttributeDefinition.RichText("label", I18n.Mark("Querypagination.PreviousPageLink")))
@@ -589,7 +589,7 @@ internal static partial class CoreBlocks
             .Supports(new BlockSupports { BackgroundColor = true, TextColor = true })
             .RenderWith<QueryPaginationLinkBlock>());
 
-        registry.Add("core/query-pagination-numbers", b => b
+        registry.AddCore("core/query-pagination-numbers", b => b
             .Title(I18n.Mark("CoreBlocks.PageNumbers")).Category(BlockCategories.Theme).Icon("query-pagination-numbers")
             .Description(I18n.Mark("CoreBlocks.DisplaysAListOfPageNumbersForPagination"))
             .Attribute(BlockAttributeDefinition.WholeNumber("midSize", I18n.Mark("QueryPaginationPanel.NumberOfLinks"), 2, 0, 5))
@@ -599,7 +599,7 @@ internal static partial class CoreBlocks
             .Supports(new BlockSupports { BackgroundColor = true, TextColor = true })
             .RenderWith<QueryPaginationNumbersBlock>());
 
-        registry.Add("core/query-pagination-next", b => b
+        registry.AddCore("core/query-pagination-next", b => b
             .Title(I18n.Mark("Querypagination.NextPage")).Category(BlockCategories.Theme).Icon("query-pagination-next")
             .Description(I18n.Mark("CoreBlocks.DisplaysTheNextPostsPageLink"))
             .Attribute(BlockAttributeDefinition.RichText("label", I18n.Mark("Querypagination.NextPageLink")))
@@ -609,7 +609,7 @@ internal static partial class CoreBlocks
             .Supports(new BlockSupports { BackgroundColor = true, TextColor = true })
             .RenderWith<QueryPaginationLinkBlock>());
 
-        registry.Add("core/query-no-results", b => b
+        registry.AddCore("core/query-no-results", b => b
             .Title(I18n.Mark("CoreBlocks.NoResults")).Category(BlockCategories.Theme).Icon("loop")
             .Description(I18n.Mark("CoreBlocks.ContainsTheBlockElementsUsedToRenderContentWhenNo"))
             .Content(BlockContent.Blocks())
@@ -619,7 +619,7 @@ internal static partial class CoreBlocks
             .RendersChildren()
             .RenderWith<QueryNoResultsBlock>());
 
-        registry.Add("core/post-template", b => b
+        registry.AddCore("core/post-template", b => b
             .Title(I18n.Mark("CoreBlocks.PostTemplate")).Category(BlockCategories.Theme).Icon("posts")
             .Description(I18n.Mark("CoreBlocks.ContainsTheBlockElementsUsedToRenderAPostLike"))
             .Content(BlockContent.Blocks())
@@ -629,7 +629,7 @@ internal static partial class CoreBlocks
             .RendersChildren()
             .RenderWith<PostTemplateBlock>());
 
-        registry.Add("core/post-title", b => b
+        registry.AddCore("core/post-title", b => b
             .Title(I18n.Mark("Decorations.Title")).Category(BlockCategories.Theme).Icon("heading")
             .Description(I18n.Mark("CoreBlocks.DisplayTheTitleOfAPostPageOrAnyOther"))
             .Attribute(BlockAttributeDefinition.WholeNumber("level", I18n.Mark("Common.Level"), 2, 0, 6))
@@ -639,7 +639,7 @@ internal static partial class CoreBlocks
             .Supports(new BlockSupports { TextColor = true, Anchor = true })
             .RenderWith<PostTitleBlock>());
 
-        registry.Add("core/post-date", b => b
+        registry.AddCore("core/post-date", b => b
             .Title(I18n.Mark("DateTimePicker.Date")).Category(BlockCategories.Theme).Icon("calendar")
             .Description(I18n.Mark("CoreBlocks.DisplayACustomDate"))
             .Attribute(BlockAttributeDefinition.Text("datetime", I18n.Mark("DateTimePicker.Date"), defaultValue: null) with { Bindable = true })
@@ -655,7 +655,7 @@ internal static partial class CoreBlocks
             .UsesContext(PostContext)
             .RenderWith<PostDateBlock>());
 
-        registry.Add("core/post-excerpt", b => b
+        registry.AddCore("core/post-excerpt", b => b
             .Title(I18n.Mark("PostSummary.Excerpt")).Category(BlockCategories.Theme).Icon("paragraph")
             .Description(I18n.Mark("CoreBlocks.DisplayThePostExcerpt"))
             .Attribute(BlockAttributeDefinition.WholeNumber("length", I18n.Mark("CoreBlocks.ExcerptLength"), 120, 1, 1000))
@@ -664,7 +664,7 @@ internal static partial class CoreBlocks
             .UsesContext(PostContext)
             .RenderWith<PostExcerptBlock>());
 
-        registry.Add("core/read-more", b => b
+        registry.AddCore("core/read-more", b => b
             .Title(I18n.Mark("ReadMore.Title")).Description(I18n.Mark("ReadMore.Description"))
             .Category(BlockCategories.Theme).Icon("link")
             .Attribute(BlockAttributeDefinition.RichText("content", I18n.Mark("ReadMore.LinkText")))
@@ -675,7 +675,7 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true, Margin = ["top", "bottom"] })
             .RenderWith<ReadMoreBlock>());
 
-        registry.Add("core/post-featured-image", b => b
+        registry.AddCore("core/post-featured-image", b => b
             .Title(I18n.Mark("CoreBlocks.PostFeaturedImage")).Category(BlockCategories.Theme).Icon("media")
             .Description(I18n.Mark("CoreBlocks.DisplayAPostSFeaturedImage"))
             .Attribute(BlockAttributeDefinition.Enum("size", ImageSizeNames, I18n.Mark("DimensionsPanel.Size"), "large"))
@@ -685,7 +685,7 @@ internal static partial class CoreBlocks
             .Supports(new BlockSupports { Align = WideAligns })
             .RenderWith<PostFeaturedImageBlock>());
 
-        registry.Add("core/post-author", b => b
+        registry.AddCore("core/post-author", b => b
             .Title(I18n.Mark("Rows.Author")).Category(BlockCategories.Theme).Icon("user")
             .Attribute(BlockAttributeDefinition.Text("prefix", I18n.Mark("AccountPage.Prefix")))
             .Attribute(BlockAttributeDefinition.Boolean("isLink", I18n.Mark("CoreBlocks.LinkToAuthorArchive")))
@@ -693,7 +693,7 @@ internal static partial class CoreBlocks
             .UsesContext(PostContext)
             .RenderWith<PostAuthorBlock>());
 
-        registry.Add("core/navigation", b => b
+        registry.AddCore("core/navigation", b => b
             .Title(I18n.Mark("CommandPalette.Navigation")).Category(BlockCategories.Theme).Icon("menu")
             .Attribute(BlockAttributeDefinition.Record("layout", I18n.Mark("LayoutPanel.Layout")))
             .Attribute(BlockAttributeDefinition.Text("ariaLabel", I18n.Mark("MenuItemRows.NavigationLabel"), defaultValue: null))
@@ -707,25 +707,25 @@ internal static partial class CoreBlocks
             .RendersChildren()
             .Supports(Typography with { Anchor = true })
             .RenderWith<NavigationBlock>());
-        registry.Add("core/navigation-link", b => NavigationItem(b, submenu: false));
-        registry.Add("core/navigation-submenu", b => NavigationItem(b, submenu: true));
-        registry.Add("core/navigation-overlay-close", b => b
+        registry.AddCore("core/navigation-link", b => NavigationItem(b, submenu: false));
+        registry.AddCore("core/navigation-submenu", b => NavigationItem(b, submenu: true));
+        registry.AddCore("core/navigation-overlay-close", b => b
             .Title(I18n.Mark("Navigation.OverlayCloseBlock")).Category(BlockCategories.Design).Icon("close")
             .Attribute(BlockAttributeDefinition.Record("elements"))
             .Description(I18n.Mark("Navigation.OverlayCloseDescription"))
             .Attribute(BlockAttributeDefinition.Enum("displayMode", ["icon", "text", "both"], I18n.Mark("Navigation.OverlayCloseDisplay"), "icon"))
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Elements.Text")))
             .Content(BlockContent.Inline("text")).Supports(Typography).RenderWith<NavigationOverlayCloseBlock>());
-        registry.Add("core/site-title", b => SiteIdentity(b, title: true));
-        registry.Add("core/site-tagline", b => SiteIdentity(b, title: false));
-        registry.Add("core/spacer", b => b
+        registry.AddCore("core/site-title", b => SiteIdentity(b, title: true));
+        registry.AddCore("core/site-tagline", b => SiteIdentity(b, title: false));
+        registry.AddCore("core/spacer", b => b
             .Title(I18n.Mark("Spacer.Title")).Description(I18n.Mark("Spacer.Description")).Category(BlockCategories.Design).Icon("resize-corner-ne")
             .Attribute(BlockAttributeDefinition.Text("height", I18n.Mark("MediaImageEdit.Height"), "100px"))
             .Attribute(BlockAttributeDefinition.Text("width", I18n.Mark("Common.Width"), defaultValue: null))
             .Supports(new BlockSupports { Anchor = true, Margin = ["top", "bottom"] })
             .Content(BlockContent.None).RenderWith<SpacerBlock>());
 
-        registry.Add("core/site-logo", b => b
+        registry.AddCore("core/site-logo", b => b
             .Title(I18n.Mark("SiteLogo.Title")).Category(BlockCategories.Theme).Icon("site-logo")
             .Description(I18n.Mark("SiteLogo.Description"))
             .Attribute(BlockAttributeDefinition.WholeNumber("width", I18n.Mark("Labels.Width"), min: 1))
@@ -737,7 +737,7 @@ internal static partial class CoreBlocks
             .Supports(new BlockSupports { Anchor = true, Align = TextAligns, Padding = true, Margin = ["top", "right", "bottom", "left"] })
             .Content(BlockContent.None).RenderWith<SiteLogoBlock>());
 
-        registry.Add("core/page-list", b => b
+        registry.AddCore("core/page-list", b => b
             .Title(I18n.Mark("PageList.Title")).Category(BlockCategories.Widgets).Icon("pages")
             .Description(I18n.Mark("PageList.Description"))
             .Attribute(BlockAttributeDefinition.WholeNumber("parentPageID", defaultValue: 0, min: -1))
@@ -745,7 +745,7 @@ internal static partial class CoreBlocks
             .TextAppearance().Supports(Typography with { Anchor = true })
             .Content(BlockContent.None).RenderWith<PageListBlock>());
 
-        registry.Add("core/categories", b => b
+        registry.AddCore("core/categories", b => b
             .Title(I18n.Mark("TermsList.Title")).Category(BlockCategories.Widgets).Icon("category")
             .Description(I18n.Mark("TermsList.Description"))
             .Variation("terms", I18n.Mark("TermsList.Title"), new { taxonomy = "tag" }, "category")
@@ -762,7 +762,7 @@ internal static partial class CoreBlocks
             .TextAppearance().Supports(Typography with { Anchor = true, Align = AllAligns })
             .Content(BlockContent.None).RenderWith<CategoriesBlock>());
 
-        registry.Add("core/latest-posts", b => b
+        registry.AddCore("core/latest-posts", b => b
             .Title(I18n.Mark("LatestPosts.Title")).Description(I18n.Mark("LatestPosts.Description"))
             .Category(BlockCategories.Widgets).Icon("post-list")
             .Attribute(BlockAttributeDefinition.List("categories", BlockAttributeType.Record) with { Default = null })
@@ -786,14 +786,14 @@ internal static partial class CoreBlocks
             .TextAppearance().Supports(Typography with { Anchor = true, Align = AllAligns, Layout = true, BlockGap = true })
             .Content(BlockContent.None).RenderWith<LatestPostsBlock>());
 
-        registry.Add("core/terms-query", b => b
+        registry.AddCore("core/terms-query", b => b
             .Title(I18n.Mark("TermsQuery.Title")).Category(BlockCategories.Theme).Icon("category")
             .Attribute(BlockAttributeDefinition.Record("termQuery") with { Default = JsonSerializer.SerializeToElement(new TermsQuerySettings(), BlockRenderer.JsonOptions) })
             .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "main", "section", "aside"], I18n.Mark("QueryPanel.Tag"), "div"))
             .Content(BlockContent.Blocks()).Supports(new BlockSupports { Anchor = true, Align = WideAligns, Layout = true })
             .ProvidesContext(BlockContextKeys.TermQuery).UsesContext("templateSlug").RendersChildren().RenderWith<TermsQueryBlock>());
 
-        registry.Add("core/term-template", b => b
+        registry.AddCore("core/term-template", b => b
             .Title(I18n.Mark("TermsQuery.Template")).Category(BlockCategories.Theme).Icon("category")
             .Attribute(BlockAttributeDefinition.Record("layout"))
             .Attribute(BlockAttributeDefinition.Record("elements"))
@@ -802,7 +802,7 @@ internal static partial class CoreBlocks
             .UsesContext(BlockContextKeys.TermQuery).ProvidesContext(BlockContextKeys.TermId, BlockContextKeys.Taxonomy)
             .RendersChildren().RenderWith<TermTemplateBlock>());
 
-        registry.Add("core/term-name", b => b
+        registry.AddCore("core/term-name", b => b
             .Title(I18n.Mark("TermsQuery.Name")).Category(BlockCategories.Theme).Icon("heading")
             .Attribute(BlockAttributeDefinition.WholeNumber("level", I18n.Mark("Common.Level"), 0, 0, 6))
             .Attribute(BlockAttributeDefinition.List("levelOptions", BlockAttributeType.Number) with { Default = null })
@@ -812,20 +812,20 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true, Align = WideAligns, Margin = [] })
             .UsesContext(BlockContextKeys.TermId, BlockContextKeys.Taxonomy).Content(BlockContent.None).RenderWith<TermNameBlock>());
 
-        registry.Add("core/term-count", b => b
+        registry.AddCore("core/term-count", b => b
             .Title(I18n.Mark("TermsQuery.Count")).Category(BlockCategories.Theme).Icon("category")
             .Attribute(BlockAttributeDefinition.Enum("bracketType", ["none", "round", "square", "curly", "angle"], defaultValue: "round"))
             .TextAppearance().Supports(Typography with { Anchor = true, Margin = [] })
             .UsesContext(BlockContextKeys.TermId, BlockContextKeys.Taxonomy).Content(BlockContent.None).RenderWith<TermCountBlock>());
 
-        registry.Add("core/term-description", b => b
+        registry.AddCore("core/term-description", b => b
             .Title(I18n.Mark("TermsQuery.Description")).Category(BlockCategories.Theme).Icon("paragraph")
             .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
             .Attribute(BlockAttributeDefinition.Record("elements")).Borders()
             .Supports(Typography with { Anchor = true, Align = WideAligns })
             .UsesContext(BlockContextKeys.TermId, BlockContextKeys.Taxonomy).Content(BlockContent.None).RenderWith<TermDescriptionBlock>());
 
-        registry.Add("core/tag-cloud", b => b
+        registry.AddCore("core/tag-cloud", b => b
             .Title(I18n.Mark("TagCloud.Title")).Description(I18n.Mark("TagCloud.Description")).Category(BlockCategories.Widgets).Icon("tag")
             .Attribute(BlockAttributeDefinition.WholeNumber("numberOfTags", defaultValue: 45, min: 1, max: 100))
             .Attribute(BlockAttributeDefinition.Text("taxonomy", defaultValue: "tag"))
@@ -846,7 +846,7 @@ internal static partial class CoreBlocks
                 LetterSpacing = true,
             }).Content(BlockContent.None).RenderWith<TagCloudBlock>());
 
-        registry.Add("core/post-author-biography", b => b
+        registry.AddCore("core/post-author-biography", b => b
             .Title(I18n.Mark("PostAuthorBiography.Title")).Description(I18n.Mark("PostAuthorBiography.Description"))
             .Category(BlockCategories.Theme).Icon("post-author")
             .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
@@ -854,7 +854,7 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true }).Content(BlockContent.None)
             .UsesContext(PostContext).RenderWith<PostAuthorBiographyBlock>());
 
-        registry.Add("core/post-terms", b => b
+        registry.AddCore("core/post-terms", b => b
             .Title(I18n.Mark("PostTerms.Title")).Category(BlockCategories.Theme).Icon("post-categories")
             .Attribute(BlockAttributeDefinition.Text("term", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Text("separator", defaultValue: ", "))
@@ -867,7 +867,7 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true }).Content(BlockContent.None)
             .UsesContext(PostContext).RenderWith<PostTermsBlock>());
 
-        registry.Add("core/post-time-to-read", b => b
+        registry.AddCore("core/post-time-to-read", b => b
             .Title(I18n.Mark("PostTimeToRead.Title")).Description(I18n.Mark("PostTimeToRead.Description"))
             .Category(BlockCategories.Theme).Icon("time")
             .Attribute(BlockAttributeDefinition.Boolean("displayAsRange", defaultValue: true))
@@ -879,14 +879,14 @@ internal static partial class CoreBlocks
             .Variation("word-count", I18n.Mark("PostTimeToRead.WordCountTitle"), new { displayMode = "words" }, "word-count", I18n.Mark("PostTimeToRead.WordCountDescription"))
             .UsesContext(PostContext).RenderWith<PostTimeToReadBlock>());
 
-        registry.Add("core/post-comments-count", b => b
+        registry.AddCore("core/post-comments-count", b => b
             .Title(I18n.Mark("PostComments.CountTitle")).Description(I18n.Mark("PostComments.CountDescription"))
             .Category(BlockCategories.Theme).Icon("post-comments-count")
             .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
             .TextAppearance().Supports(Typography with { Anchor = true }).Content(BlockContent.None)
             .UsesContext(BlockContextKeys.ContentId).RenderWith<PostCommentsCountBlock>());
 
-        registry.Add("core/post-comments-link", b => b
+        registry.AddCore("core/post-comments-link", b => b
             .Title(I18n.Mark("PostComments.LinkTitle")).Description(I18n.Mark("PostComments.LinkDescription"))
             .Category(BlockCategories.Theme).Icon("post-comments-count")
             .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
@@ -895,7 +895,7 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true, TextColor = false }).Content(BlockContent.None)
             .UsesContext(PostContext).RenderWith<PostCommentsLinkBlock>());
 
-        registry.Add("core/post-comments-form", b => b
+        registry.AddCore("core/post-comments-form", b => b
             .Title(I18n.Mark("PostCommentsForm.Title")).Description(I18n.Mark("PostCommentsForm.Description"))
             .Category(BlockCategories.Theme).Icon("post-comments-form")
             .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
@@ -903,7 +903,7 @@ internal static partial class CoreBlocks
             .TextAppearance().Supports(Typography with { Anchor = true, FontFamily = false, TextDecoration = false }).Content(BlockContent.None)
             .UsesContext(PostContext).RenderWith<PostCommentsFormBlock>());
 
-        registry.Add("core/post-navigation-link", b => b
+        registry.AddCore("core/post-navigation-link", b => b
             .Title(I18n.Mark("PostNavigation.Title")).Description(I18n.Mark("PostNavigation.Description"))
             .Category(BlockCategories.Theme).Icon("next")
             .Attribute(BlockAttributeDefinition.Text("type", defaultValue: "next"))
@@ -920,7 +920,7 @@ internal static partial class CoreBlocks
             .DefaultVariation("post-next", I18n.Mark("PostNavigation.NextPost"), new { type = "next" }, "next", I18n.Mark("PostNavigation.NextDescription"))
             .UsesContext(PostContext).RenderWith<PostNavigationLinkBlock>());
 
-        registry.Add("core/query-title", b => b
+        registry.AddCore("core/query-title", b => b
             .Title(I18n.Mark("QueryTitle.Title")).Description(I18n.Mark("QueryTitle.Description"))
             .Category(BlockCategories.Theme).Icon("title")
             .Attribute(BlockAttributeDefinition.Text("type"))
@@ -935,7 +935,7 @@ internal static partial class CoreBlocks
             .Variation("post-type-label", I18n.Mark("QueryTitle.PostTypeTitle"), new { type = "post-type" }, "title", I18n.Mark("QueryTitle.PostTypeDescription"))
             .UsesContext(BlockContextKeys.Query, BlockContextKeys.ContentType).RenderWith<QueryTitleBlock>());
 
-        registry.Add("core/loginout", b => b
+        registry.AddCore("core/loginout", b => b
             .Title(I18n.Mark("Loginout.Title")).Description(I18n.Mark("Loginout.Description"))
             .Keywords(I18n.Mark("Login.LogIn"), I18n.Mark("PostCommentsForm.LogOut"), I18n.Mark("Loginout.FormKeyword"))
             .Category(BlockCategories.Theme).Icon("login")
@@ -945,7 +945,7 @@ internal static partial class CoreBlocks
             .TextAppearance().Supports(Typography with { Anchor = true, TextColor = false }).Content(BlockContent.None)
             .RenderWith<LoginOutBlock>());
 
-        registry.Add("core/avatar", b => b
+        registry.AddCore("core/avatar", b => b
             .Title(I18n.Mark("Avatar.Title")).Description(I18n.Mark("Avatar.Description"))
             .Category(BlockCategories.Theme).Icon("comment-author-avatar")
             .Attribute(BlockAttributeDefinition.Number("userId") with { Default = null })
@@ -958,7 +958,7 @@ internal static partial class CoreBlocks
             .Supports(new BlockSupports { Anchor = true, Align = TextAligns, Padding = true, Margin = ["top", "bottom", "left", "right"] }).Content(BlockContent.None)
             .UsesContext(BlockContextKeys.ContentId, BlockContextKeys.ContentType, BlockContextKeys.CommentId).RenderWith<AvatarBlock>());
 
-        registry.Add("core/search", b => b
+        registry.AddCore("core/search", b => b
             .Title(I18n.Mark("SearchBlock.Title")).Description(I18n.Mark("SearchBlock.Description"))
             .Keywords(I18n.Mark("SearchBlock.Find"))
             .Category(BlockCategories.Widgets).Icon("search")
@@ -975,7 +975,7 @@ internal static partial class CoreBlocks
             .TextAppearance().Supports(Typography with { Anchor = true, Align = TextAligns, Padding = false })
             .Content(BlockContent.None).RenderWith<SearchBlock>());
 
-        registry.Add("core/archives", b => b
+        registry.AddCore("core/archives", b => b
             .Title(I18n.Mark("ArchivesBlock.Title")).Description(I18n.Mark("ArchivesBlock.Description"))
             .Category(BlockCategories.Widgets).Icon("archive")
             .Attribute(BlockAttributeDefinition.Boolean("displayAsDropdown"))
@@ -986,7 +986,7 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true, Align = AllAligns }).Content(BlockContent.None)
             .RenderWith<ArchivesBlock>());
 
-        registry.Add("core/calendar", b => b
+        registry.AddCore("core/calendar", b => b
             .Title(I18n.Mark("CalendarBlock.Title")).Description(I18n.Mark("CalendarBlock.Description"))
             .Category(BlockCategories.Widgets).Icon("calendar")
             .Keywords(I18n.Mark("CalendarBlock.PostsKeyword"), I18n.Mark("CalendarBlock.ArchiveKeyword"))
@@ -997,7 +997,7 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true, Align = AllAligns, Padding = false, Margin = [], TextDecoration = false })
             .Content(BlockContent.None).RenderWith<CalendarBlock>());
 
-        registry.Add("core/breadcrumbs", b => b
+        registry.AddCore("core/breadcrumbs", b => b
             .Title(I18n.Mark("BreadcrumbsBlock.Title")).Description(I18n.Mark("BreadcrumbsBlock.Description"))
             .Category(BlockCategories.Theme).Icon("breadcrumbs")
             .Attribute(BlockAttributeDefinition.Boolean("prefersTaxonomy"))

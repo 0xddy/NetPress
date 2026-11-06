@@ -98,7 +98,7 @@ function useLinkContrast(store: EditorStore | undefined, id: string, enabled: bo
   return warning;
 }
 
-const targets: readonly ElementTarget[] = ["link", "heading", "h1", "h2", "h3", "h4", "h5", "h6"];
+const defaultTargets: readonly ElementTarget[] = ["link", "heading", "h1", "h2", "h3", "h4", "h5", "h6"];
 const record = (raw: unknown): Record<string, unknown> =>
   raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
 
@@ -109,9 +109,11 @@ export function ElementsPanel({
   prefix,
   onChange,
   announce,
+  targets = defaultTargets,
   textOnly = false,
   disabled = false,
 }: {
+  readonly targets?: readonly ElementTarget[] | undefined;
   readonly textOnly?: boolean | undefined;
   readonly disabled?: boolean | undefined;
   readonly store?: EditorStore | undefined;
@@ -136,8 +138,8 @@ export function ElementsPanel({
   const [visibility, setVisibility] = useState<Partial<Record<ElementTarget, boolean>>>({});
   const [active, setActive] = useState<ElementTarget | null>(null);
   useEffect(() => {
-    if (bound) setActive(null);
-  }, [bound]);
+    if (bound || (active && !targets.includes(active))) setActive(null);
+  }, [bound, targets, active]);
   const [tab, setTab] = useState("text");
   const anchor = useRef<HTMLButtonElement | null>(null);
   const title = (target: ElementTarget) =>
@@ -145,11 +147,14 @@ export function ElementsPanel({
       ? __("Elements.Link")
       : target === "heading"
         ? __("Elements.Heading")
-        : target.toUpperCase();
+        : target === "button"
+          ? __("Elements.Button")
+          : target.toUpperCase();
   const configured = (target: ElementTarget) => !!elements?.[target];
   const visible = (target: ElementTarget) => visibility[target] ?? configured(target);
   const reset = (target: ElementTarget) => {
-    if (!bound) onChange({ elements: resetElement(node.attrs.elements, target) }, true);
+    if (!bound && targets.includes(target))
+      onChange({ elements: resetElement(node.attrs.elements, target) }, true);
   };
   const colorOf = (target: ElementTarget, field: ElementField, hover = false) => {
     const entry = record(elements?.[target]);
@@ -165,7 +170,7 @@ export function ElementsPanel({
       : null;
   const custom = typeof value === "string" && !preset ? value : null;
   const change = (slug: string | null, literal: string | null) => {
-    if (!bound && active)
+    if (!bound && active && targets.includes(active))
       onChange({
         elements: setElementColor(
           node.attrs.elements,
@@ -212,9 +217,10 @@ export function ElementsPanel({
       <div class="npe-typography__heading">
         <h2 id={`${prefix}-elements-heading`}>{__("Elements.Title")}</h2>
         <DropdownMenu
+          key={`${bound}-${targets.join(",")}`}
           icon="more-vertical"
           label={__("Elements.Options")}
-          toggleProps={{ size: "small" }}
+          toggleProps={{ size: "small", disabled: bound }}
           groups={[
             {
               label: __("Elements.Title"),
@@ -229,6 +235,7 @@ export function ElementsPanel({
                   title(target),
                 ),
                 onSelect: () => {
+                  if (bound || !targets.includes(target)) return;
                   const show = !visible(target);
                   setVisibility((current) => ({ ...current, [target]: show }));
                   if (!show) {
@@ -243,9 +250,14 @@ export function ElementsPanel({
                 {
                   id: "reset",
                   label: __("BindingsPanel.ResetAll"),
-                  disabled: bound || !elements,
+                  disabled: bound || !targets.some(configured),
                   onSelect: () => {
-                    onChange({ elements: null }, true);
+                    if (bound) return;
+                    const cleared = targets.reduce<Record<string, unknown> | null>(
+                      (current, target) => resetElement(current, target),
+                      record(node.attrs.elements),
+                    );
+                    onChange({ elements: cleared }, true);
                     setVisibility({});
                     setActive(null);
                   },
@@ -320,7 +332,7 @@ export function ElementsPanel({
           )}
         </div>
       ))}
-      {active && !bound && (
+      {active && targets.includes(active) && !bound && (
         <Popover
           anchor={positionAnchor}
           placement="left-start"

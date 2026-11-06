@@ -24911,3 +24911,7 @@ msgstr "Increment"
 #: client/editor/src/inspector/typography/TypographyPanel.tsx
 msgid "TypographyPanel.DecreaseColumns"
 msgstr "Decrement"
+
+#: client/editor/src/inspector/ElementsPanel.tsx
+msgid "Elements.Button"
+msgstr "Button"

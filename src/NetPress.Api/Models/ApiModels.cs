@@ -1102,6 +1102,9 @@ public sealed class BlockSupportsResponse
     /// <summary>文字色。</summary>
     public bool TextColor { get; set; }
 
+    /// <summary>可编辑的内部元素颜色目标。</summary>
+    public IReadOnlyList<string> ElementColors { get; set; } = [];
+
     /// <summary>字号预设与自定义字号。</summary>
     public bool FontSize { get; set; }
 

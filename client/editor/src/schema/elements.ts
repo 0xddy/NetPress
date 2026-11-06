@@ -2,7 +2,18 @@
 import { borderColor, borderRecord } from "./border";
 import { parseGradient } from "./gradient";
 import { blockCssScopeName } from "./block-css";
-export const ELEMENT_TARGETS = ["link", "heading", "h1", "h2", "h3", "h4", "h5", "h6"] as const;
+import type { BlockDefinition } from "./definitions";
+export const ELEMENT_TARGETS = [
+  "link",
+  "heading",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "button",
+] as const;
 export type ElementTarget = (typeof ELEMENT_TARGETS)[number];
 export type ElementField = "text" | "background" | "gradient";
 export type Elements = Partial<
@@ -104,13 +115,44 @@ export function setElementTextColor(
 }
 export function resetElement(raw: unknown, target: ElementTarget): Record<string, unknown> | null {
   const source = { ...borderRecord(raw) };
-  delete source[target];
+  const entry = { ...borderRecord(source[target]) };
+  const clear = (state: Record<string, unknown>, fields: readonly string[]) => {
+    const color = { ...borderRecord(state.color) };
+    for (const field of fields) delete color[field];
+    if (Object.keys(color).length) state.color = color;
+    else delete state.color;
+  };
+  clear(entry, target === "link" ? ["text"] : ["text", "background", "gradient"]);
+  if (target === "link" && entry[":hover"]) {
+    const hover = { ...borderRecord(entry[":hover"]) };
+    clear(hover, ["text"]);
+    if (Object.keys(hover).length) entry[":hover"] = hover;
+    else delete entry[":hover"];
+  }
+  if (Object.keys(entry).length) source[target] = entry;
+  else delete source[target];
   return Object.keys(source).length ? source : null;
 }
-export function elementSelectors(scope: string, target: "link" | "heading"): string {
+/** 入口只按宿主声明开放；旧引用/评论表单保持原有目标。 */
+export function editableElementTargets(definition: BlockDefinition): readonly ElementTarget[] {
+  const declared = definition.supports?.elementColors ?? [];
+  if (declared.length)
+    return ELEMENT_TARGETS.filter(
+      (target) =>
+        declared.includes(target) || (/^h[1-6]$/.test(target) && declared.includes("heading")),
+    );
+  return definition.attributes.elements &&
+    ["core/quote", "core/post-comments-form"].includes(definition.name)
+    ? ELEMENT_TARGETS.filter((target) => target !== "button")
+    : [];
+}
+
+export function elementSelectors(scope: string, target: "link" | "heading" | "button"): string {
   return target === "link"
-    ? `${scope} a:where(:not(.np-button,.wp-element-button))`
-    : [1, 2, 3, 4, 5, 6].map((n) => `${scope} h${n}`).join(",");
+    ? `${scope} a:where(:not(.np-button,.wp-element-button,.wp-block-button__link))`
+    : target === "button"
+      ? `${scope} :is(.np-button,.wp-element-button,.wp-block-button__link)`
+      : [1, 2, 3, 4, 5, 6].map((n) => `${scope} h${n}`).join(",");
 }
 export function scopedElements(
   raw: unknown,
@@ -133,9 +175,16 @@ export function scopedElements(
     const entry = source[target];
     if (!entry) continue;
     const selector =
-      target === "link" || target === "heading" ? elementSelectors("&", target) : `& ${target}`;
+      target === "link" || target === "heading" || target === "button"
+        ? elementSelectors("&", target)
+        : `& ${target}`;
     rule(selector, entry.color);
-    if (target === "link") rule(selector + ":hover", entry[":hover"]?.color);
+    if (target === "link") {
+      const self = "&:where(a:not(.np-button,.wp-element-button,.wp-block-button__link))";
+      rule(self, entry.color);
+      rule(selector + ":hover", entry[":hover"]?.color);
+      rule(self + ":hover", entry[":hover"]?.color);
+    }
   }
   const className = blockCssScopeName("elements|" + template);
   return {

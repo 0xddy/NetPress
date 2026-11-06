@@ -4,7 +4,7 @@ namespace NetPress.Blocks;
 
 internal static partial class CoreBlocks
 {
-    private static void Rss(IBlockRegistry registry) => registry.Add("core/rss", b => b
+    private static void Rss(IBlockRegistry registry) => registry.AddCore("core/rss", b => b
         .Title(I18n.Mark("RssBlock.Title")).Description(I18n.Mark("RssBlock.Description"))
         .Category(BlockCategories.Widgets).Icon("rss")
         .Keywords(I18n.Mark("RssBlock.AtomKeyword"), I18n.Mark("RssBlock.FeedKeyword"))

@@ -6,6 +6,7 @@
 /** 属性类型：JSON Schema 子集 + CMS 专用类型。 */
 import { __, SOCIAL_LINK_SERVICES } from "@netpress/editor-sdk";
 import { LIST_STYLES } from "./list";
+import { sharedAuthoring } from "./shared-authoring";
 import { DEFAULT_TERM_QUERY } from "./terms-query";
 export type AttributeType =
   | "string"
@@ -78,6 +79,7 @@ export interface BlockSupportsModel {
   readonly align?: readonly string[];
   readonly backgroundColor?: boolean;
   readonly textColor?: boolean;
+  readonly elementColors?: readonly string[];
   readonly fontSize?: boolean;
   readonly fontFamily?: boolean;
   readonly fontWeight?: boolean;
@@ -242,7 +244,7 @@ const COMMENT_BLOCKS: readonly BlockDefinition[] = [
 ];
 
 /** 核心区块的本地镜像（属性、supports 与服务端 CoreBlocks.cs 一致；样式变体由主题 / 插件登记，镜像里没有）。 */
-export const CORE_BLOCKS: readonly BlockDefinition[] = [
+const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/math",
     get title() { return __("MathBlock.Title"); },
@@ -1852,6 +1854,9 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
     render: "renderer",
   },
 ];
+
+/** 本地后备定义与后端共享作者能力声明，保持原登记顺序。 */
+export const CORE_BLOCKS: readonly BlockDefinition[] = CORE_BASE_BLOCKS.map(sharedAuthoring);
 
 /** 按名字索引。 */
 export function indexDefinitions(

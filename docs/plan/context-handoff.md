@@ -2,7 +2,7 @@
 
 ## 当前目标与执行边界
 
-- Goal active/unlimited：连续完成仓库内总计划，不等提醒、不定时、不push；npm发布暂缓。week4-editor，G:/Development/Project/NetPress。上一轮属progress，当前已实现四项排版核心/面板/运行时/迁移并通过定向检查，不能标整个目标完成。
+- Goal active/unlimited：连续完成仓库内总计划，不等提醒、不定时、不push；npm发布暂缓。week4-editor，G:/Development/Project/NetPress。上一轮9d0704c1为段落排版；当前元素颜色基础已通过定向检查，待本批提交，不能标整个目标完成。
 - 整模块发现已收口：phase=concentrated-repair。权威45-editor-issue-audit.html、editor-discovery-freeze.json、32-progress.html。原45问题定义/12证据hash、44原核心/42候选/7交叉的冻结结论不改；发现完整不保证潜在缺陷穷尽。现94核心、27专用入口；14组已修待统一验/31组未完不变，接通入口不当全验。
 - 固定31项队列：共享E027/E037/E039；内容媒体运行迁移E005/E019/E013/E023/E041；检查器E007/E008/E010/E011/E012/E014/E015/E017/E022/E025/E026/E029/E031/E032/E036/E038/E040/E042；外壳输入性能E001/E002/E004/E006/E020。当前inProgress含E005/E019/E027/E037/E039，开发子范围完成不等全组最终验收。
 - 只保两项用户例外：手机图片链接可用宽度；删当前导航覆盖层返回原文章并保引用。不得称第三例外已批准。
@@ -23,11 +23,22 @@
 - 验证：5前端文件66唯一项（typography2、fit-text1、supports7、blocks/colors合56）；后台BlockTypographyTests精确类2整站Fact；新增前端2、后台1集中场景。editor type、11TS ESLint、新CSS、14个C#定向whitespace verify、Transfer/Blocks/Api相关Release零警告通过。初次format发现CRLF/空格，已仅格式化自有14文件后verify过；完整format analyzer gate仍留末轮。已有supports.test最小高度库存遗漏pullquote/verse已对照原声明补齐，不改其产品能力。
 - 检查点artifacts/editor-next-query-source/text-flow-development-checkpoint.json，机器typographyDevelopmentScope/latestDevelopmentScope；源hash含wp-paragraph-block.json、wp-typography.php、wp-fit-text-frontend.js、typography-native-zh-labels.json。原生field/单位/重置源码事实在typography-contract-source-inventory.json及机器typographyContractPreparation；旧prep未冒充实现。正式JS/SDK包、实际NP宿主/访客/保存重开/历史/绑定/只读/主题/真实尺寸/窄屏未统一验，所有acceptance=false。
 
+## 当前共享元素颜色检查点（E039子范围）
+
+- 46核心声明统一src/NetPress.Blocks/Core/authoring-supports.json，经AddCore保94注册/顺序；嵌套SharedAuthoringData避免partial静态Default初始化顺序NRE。前端81后备经sharedAuthoring保getter，绝不覆盖API/主题/插件。13个API专有后备缺项留E023，非正常运行缺块。
+- SDK ElementColors默认[]、manifest Color Link/Heading/Button、API显式映射，2个新公开符号同步；隐含能力无elements attr插件可编辑/渲染/复制样式。link Default/Hover文字，heading+h1..h6与button基础文字/背景/渐变；无button hover。普通链接排除三button类并含根a。旧quote/form attr兼容。
+- 面板按声明targets；重置只清已建模颜色/hover，未知属性/目标保留；只读绑定及权限变化关闭旧弹层，reset一次历史。canvas/styles.ts显式attr OR flag修复真实样式粘贴，不只测整块剪贴板。
+- 公有WXR fallback用AngleSharp仅移除BlockCss.IsScopeClass的临时类，作者类/正文保留，私有JSON原样；未知插件公开完整语义仍E023。新整站场景已覆盖manifest/API/saveGET/preview/访客、四种公私×安全模式导入、缓存冷暖和深层样式去重。原旧引用元素场景更新选择器通过。
+- 7前端文件18唯一检查、后台2实际场景通过；editor type、12TS lint、既有ElementsPanel.css stylelint、18C# whitespace verify通过，Blocks/Api/Transfer Release零警告。1新键Elements.Button编译4816，图标191不改。i18n旧测试用数组0误认paragraph，改语义查找并保持同对象getter切换断言。两次零测试筛选不计，--filter-method必须完整namespace.class.method；转发--help触发dotnet CLI错误，直接exe --help查明格式。
+- 证据elements-development-checkpoint.json、机器elementsDevelopmentScope/latestDevelopmentScope；HTML45/32已更新仍14/31。原45定义、冻结hash和全部acceptance=false保留。正式资产/SDK包和全门禁/实际宿主/窄屏未做，不外推像素一致。
+- 当前只有root写者；elements_authoring_ui和shared_elements_site_scenario已完成（各返修1/2）；下一地图shadow_contract_inventory Terra只读进行中。不要重新全模块发现。
+
 ## 直接下一项
 
-- E039共享能力30块声明/父子作者能力。先读取台账shared-author-supports-gap及artifacts/admin-wp-remaining/editor-full-audit/shared-author-supports-evidence-review-039-v2.json、native-author-semantic-review-003.json；对照当前94块的CoreBlocks.cs及各partial与client/schema/definitions.ts，排除后续专用块已实现部分，不重新开全模块巡检。
-- 既有flags/属性分别守TypographyPanel、ElementsPanel、BorderPanel、DimensionsPanel；不能只加入口而不核wrapper/特定img/容器实际样式承载。根契约先：C#注册/前端镜像/安全渲染与Transfer同步、必要Release编译，再派独立声明/面板叶子。四个新排版能力不要据Typography共用对象盲开所有块；需按原生实际metadata与已冻面板条件映射。
-- 原生代码本地仅部分js，wp-includes/blocks目录不存在；读取本轮三个缓存，其他block.json可只读docker exec精确私有web cat /var/www/html/wp-includes/blocks/<name>/block.json。不因找不到本地目录反复重搜，不bootstrap共享WP。当前所有子代理已完成，无其他写者。
+- 延续E039阴影/图片边框及剩余30块能力。先收shadow_contract_inventory：主题预设→CSS/API/store路径、Border helper与img投影，基于已冻结证据和本地native-shared-supports.json，不开新发现轮。
+- 原生image save在block-library.js:38064–38090把border class/style、shadow、aspectRatio放img，figure has-custom-border；NP ImageBlock.cs:93 figure wrapper、116–143img暂缺border/shadow；editor views/image.ts:232 img同缺。不要只声明能力就计完成。
+- 新阴影主题/SDK核心由root先实施并Release编译，再派叶子面板。现无共享ShadowPanel。可复用原生E017按钮深邃选择/清除证据与现有主题预设处理，不把duotone.shadow当投影。完整layout/其他排版/父子contentOnly/reusable仍待修。
+- 提交仅自有文件，不带docs/plan/33-collaboration.html、AGENTS.md、CLAUDE.md、pycache、tmp/。无推送。批次记录后继续，不等待提醒。无主动压缩工具，只保存此接续摘要，等系统压缩。
 
 ## 私有参考环境与按需历史
 

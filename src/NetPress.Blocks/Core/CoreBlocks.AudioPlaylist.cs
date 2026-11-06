@@ -8,7 +8,7 @@ internal static partial class CoreBlocks
 
     private static void AudioPlaylist(IBlockRegistry registry)
     {
-        registry.Add("core/audio", b => b.Title(I18n.Mark("Audio.Title")).Description(I18n.Mark("Audio.Description"))
+        registry.AddCore("core/audio", b => b.Title(I18n.Mark("Audio.Title")).Description(I18n.Mark("Audio.Description"))
             .Category(BlockCategories.Media).Icon("audio").Keywords(I18n.Mark("Audio.Keywords"))
             .Attribute(BlockAttributeDefinition.Media("media", I18n.Mark("InserterLibrary.Media")))
             .Attribute(BlockAttributeDefinition.Url("src", I18n.Mark("Common.URL")))
@@ -19,7 +19,7 @@ internal static partial class CoreBlocks
             .TextAppearance()
             .Supports(new BlockSupports { Align = AllAligns, Anchor = true, Padding = true, Margin = ["top", "bottom", "left", "right"] })
             .Content(BlockContent.None).RenderWith<AudioBlock>());
-        registry.Add("core/playlist", b => b.Title(I18n.Mark("Playlist.Title")).Description(I18n.Mark("Playlist.Description"))
+        registry.AddCore("core/playlist", b => b.Title(I18n.Mark("Playlist.Title")).Description(I18n.Mark("Playlist.Description"))
             .Category(BlockCategories.Media).Icon("audio").Keywords(I18n.Mark("Audio.Keywords"))
             .Attribute(BlockAttributeDefinition.Enum("type", ["audio"], defaultValue: "audio"))
             .Attribute(BlockAttributeDefinition.Enum("order", ["asc", "desc"], defaultValue: "asc"))
@@ -38,7 +38,7 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Record("elements")).TextAppearance()
             .Supports(new BlockSupports { Align = AllAligns, Anchor = true, BackgroundColor = true, TextColor = true, FontSize = true, Padding = true, Margin = ["top", "bottom", "left", "right"] })
             .ProvidesContext(PlaylistContext).Content(BlockContent.Blocks("core/playlist-track")).RendersChildren().RenderWith<PlaylistBlock>());
-        registry.Add("core/playlist-track", b => b.Title(I18n.Mark("Playlist.TrackTitle")).Description(I18n.Mark("Playlist.TrackDescription"))
+        registry.AddCore("core/playlist-track", b => b.Title(I18n.Mark("Playlist.TrackTitle")).Description(I18n.Mark("Playlist.TrackDescription"))
             .Category(BlockCategories.Media).Icon("audio").Parent("core/playlist").UsesContext(PlaylistContext)
             .Attribute(BlockAttributeDefinition.Media("media", I18n.Mark("InserterLibrary.Media")))
             .Attribute(BlockAttributeDefinition.Url("src", I18n.Mark("Common.URL")))

@@ -629,6 +629,7 @@ export const sourceMessages: Record<string, string> = {
   "Editor.PermalinkSaved": "\u56FA\u5B9A\u94FE\u63A5\u5DF2\u4FDD\u5B58",
   "Editor.SavingDraft": "\u8349\u7A3F\u4FDD\u5B58\u4E2D\u2026",
   "Editor.StyleAnnouncement": "\u6837\u5F0F\uFF1A{0}",
+  "Elements.Button": "\u6309\u94AE",
   "Elements.Heading": "\u6807\u9898",
   "Elements.Hover": "\u5149\u6807\u60AC\u505C",
   "Elements.Link": "\u94FE\u63A5",

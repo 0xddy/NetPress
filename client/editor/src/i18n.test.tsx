@@ -22,6 +22,7 @@ import { BlockTools } from "./toolbar/BlockTools";
 import { createStore } from "./ui/store";
 
 it("站点挂载后使用当前译文，切换语言时重新读取标签和快捷键播报并保留正文", async () => {
+  const paragraph = CORE_BLOCKS.find((definition) => definition.name === "core/paragraph")!;
   const host = document.createElement("div");
   const ui = document.createElement("div");
   document.body.append(host, ui);
@@ -88,8 +89,8 @@ it("站点挂载后使用当前译文，切换语言时重新读取标签和快�
     expect(ui.querySelector("#i18n-rich-text-help")!.textContent).toBe(
       "You can use simple HTML tags",
     );
-    expect(CORE_BLOCKS[0]!.title).toBe("Paragraph");
-    expect(CORE_BLOCKS[0]!.attributes.text!.title).toBe("Text");
+    expect(paragraph.title).toBe("Paragraph");
+    expect(paragraph.attributes.text!.title).toBe("Text");
     expect(COLUMNS_PRESETS[0]!.label).toBe("Two equal columns");
     expect(FORMATS[0]!.label).toBe("Paragraph");
     expect(categoryLabel("text")).toBe("Text");
@@ -138,7 +139,7 @@ it("站点挂载后使用当前译文，切换语言时重新读取标签和快�
     expect(ui.querySelector("#i18n-rich-text-help")!.textContent).toBe(
       "Einfache HTML-Tags sind erlaubt",
     );
-    expect(CORE_BLOCKS[0]!.title).toBe("Absatz");
+    expect(paragraph.title).toBe("Absatz");
     expect(FORMATS[0]!.label).toBe("Absatz");
     expect(blockExample({ name: "core/heading" })!.blocks[0]!.attrs!.text).toBe("Abschnitt");
     expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[0]!.attrs!.text).toBe("段落");
@@ -150,8 +151,8 @@ it("站点挂载后使用当前译文，切换语言时重新读取标签和快�
       "这块还没有内容：在右侧检查器里设置。",
     );
     expect(ui.querySelector("#i18n-rich-text-help")!.textContent).toBe("可以写简单的 HTML 标签");
-    expect(CORE_BLOCKS[0]!.title).toBe("段落");
-    expect(CORE_BLOCKS[0]!.attributes.text!.title).toBe("文字");
+    expect(paragraph.title).toBe("段落");
+    expect(paragraph.attributes.text!.title).toBe("文字");
     expect(FORMATS[0]!.label).toBe("段落");
     expect(blockExample({ name: "core/heading" })!.blocks[0]!.attrs!.text).toBe("章节标题");
   } finally {

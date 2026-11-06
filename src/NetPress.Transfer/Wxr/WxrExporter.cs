@@ -805,6 +805,8 @@ public sealed class WxrExporter : IWxrExporter
                 }
             }
             var rendered = wpBlock?.Html ?? (await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value.Trim();
+            if (wpBlock is null)
+                rendered = WithoutScopeClasses(rendered);
             if (rendered.Length == 0)
             {
                 continue;
@@ -827,6 +829,22 @@ public sealed class WxrExporter : IWxrExporter
         }
 
         return html.ToString().TrimEnd();
+    }
+
+    /// <summary>公共保存 HTML 不携带仅在当前请求中生成的样式作用域；保留作者类名和正文。</summary>
+    private static string WithoutScopeClasses(string html)
+    {
+        if (!html.Contains("np-custom-css-", StringComparison.Ordinal))
+            return html;
+        using var document = new HtmlParser().ParseDocument(html);
+        foreach (var element in document.QuerySelectorAll("[class]"))
+        {
+            foreach (var name in element.ClassList.Where(BlockCss.IsScopeClass).ToArray())
+                element.ClassList.Remove(name);
+            if (element.ClassList.Length == 0)
+                element.RemoveAttribute("class");
+        }
+        return document.Body?.InnerHtml ?? html;
     }
 
     private static string? SavedAttributes(Block block, string? attributes) =>

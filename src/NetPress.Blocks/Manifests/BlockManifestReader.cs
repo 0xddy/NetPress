@@ -334,6 +334,8 @@ public static class BlockManifestReader
         Align = supports.Align is { Count: > 0 } align ? [.. align] : [],
         BackgroundColor = supports.Color?.Background ?? false,
         TextColor = supports.Color?.Text ?? false,
+        ElementColors = new[] { supports.Color?.Link == true ? "link" : null, supports.Color?.Heading == true ? "heading" : null, supports.Color?.Button == true ? "button" : null }
+            .OfType<string>().ToArray(),
         FontSize = supports.Typography?.FontSize ?? false,
         FontFamily = supports.Typography?.FontFamily ?? false,
         FontWeight = supports.Typography?.FontWeight ?? false,

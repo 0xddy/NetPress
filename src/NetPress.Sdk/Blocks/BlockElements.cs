@@ -5,11 +5,13 @@ using System.Text.RegularExpressions;
 
 namespace NetPress.Blocks;
 
-/// <summary>引用内部链接与标题的颜色设置。只为已知元素和状态生成样式。</summary>
+/// <summary>区块内部链接、标题与按钮的颜色设置。只为已知元素和状态生成样式。</summary>
 public static partial class BlockElements
 {
-    private static readonly string[] Targets = ["link", "heading", "h1", "h2", "h3", "h4", "h5", "h6"];
-    private const string Link = "& a:where(:not(.np-button,.wp-element-button))";
+    private static readonly string[] Targets = ["link", "heading", "h1", "h2", "h3", "h4", "h5", "h6", "button"];
+    private const string Link = "& a:where(:not(.np-button,.wp-element-button,.wp-block-button__link))";
+    private const string LinkSelf = "&:where(a:not(.np-button,.wp-element-button,.wp-block-button__link))";
+    private const string Buttons = "& :is(.np-button,.wp-element-button,.wp-block-button__link)";
     private const string Headings = "& h1,& h2,& h3,& h4,& h5,& h6";
     private const string ColorPrefix = "var(--np-color-";
 
@@ -48,7 +50,7 @@ public static partial class BlockElements
         entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("color", out var color)
             ? CssColor(Text(color, "text")) : null;
 
-    /// <summary>为单个引用生成局部类和样式表；类不会作为作者的额外类名保存。</summary>
+    /// <summary>为单个区块生成局部类和样式表；类不会作为作者的额外类名保存。</summary>
     public static (string ClassName, string Stylesheet)? Scoped(JsonElement elements)
     {
         var rules = Rules(elements);
@@ -69,10 +71,14 @@ public static partial class BlockElements
         var css = new StringBuilder();
         foreach (var (target, entry) in source)
         {
-            var selector = target switch { "link" => Link, "heading" => Headings, _ => "& " + target };
+            var selector = target switch { "link" => Link, "heading" => Headings, "button" => Buttons, _ => "& " + target };
             Rule(css, selector, entry?["color"] as JsonObject);
             if (target == "link")
+            {
+                Rule(css, LinkSelf, entry?["color"] as JsonObject);
                 Rule(css, Link + ":hover", entry?[":hover"]?["color"] as JsonObject);
+                Rule(css, LinkSelf + ":hover", entry?[":hover"]?["color"] as JsonObject);
+            }
         }
         return css.ToString();
     }

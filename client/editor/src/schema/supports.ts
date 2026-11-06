@@ -50,6 +50,7 @@ export function supportsClassName(definition: BlockDefinition): boolean {
 export function supportAttributes(definition: BlockDefinition): string[] {
   const supports = definition.supports;
   const names: string[] = [];
+  if (supports?.elementColors?.length) names.push("elements");
   if (!("align" in definition.attributes) && supports?.align && supports.align.length > 0)
     names.push("align");
   if (supports?.backgroundColor) names.push("backgroundColor", "customBackgroundColor");
@@ -76,6 +77,7 @@ export function wrapperAttrs(
 ): { readonly class: string | null; readonly id: string | null; readonly style: string | null } {
   const supports = definition.supports;
   const classes: string[] = [];
+  const supportsElements = !!definition.attributes.elements || !!supports?.elementColors?.length;
   if (supports?.fitText && attrs.fitText === true) classes.push("has-fit-text");
   const gridSpan = readGridSpan(attrs.gridSpan, attrs.gridPosition);
   if (gridSpan) classes.push(gridSpan.className);
@@ -103,7 +105,7 @@ export function wrapperAttrs(
         !(hasWidth && (token === "alignwide" || token === "alignfull")) &&
         token !== "has-fit-text" &&
         !(definition.attributes.customCss && token === "has-custom-css") &&
-        !(definition.attributes.elements && token === "has-link-color") &&
+        !(supportsElements && token === "has-link-color") &&
         !isBlockCssScopeClass(token) &&
         CLASS_TOKEN.test(token)
       )
@@ -119,9 +121,9 @@ export function wrapperAttrs(
   const scoped = definition.attributes.customCss ? scopedBlockCss(attrs.customCss) : null;
   if ((css || scoped) && !classes.includes("has-custom-css")) classes.push("has-custom-css");
   if (scoped) classes.push(scoped.className);
-  const elements = definition.attributes.elements ? scopedElements(attrs.elements) : null;
+  const elements = supportsElements ? scopedElements(attrs.elements) : null;
   if (elements) classes.push(elements.className);
-  if (definition.attributes.elements && elementTextColor(attrs.elements, "link"))
+  if (supportsElements && elementTextColor(attrs.elements, "link"))
     classes.push("has-link-color");
   const anchor = text(attrs, "anchor");
   const id = supports?.anchor && anchor && ANCHOR.test(anchor) ? anchor : null;

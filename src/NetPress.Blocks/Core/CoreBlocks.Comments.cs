@@ -7,7 +7,7 @@ internal static partial class CoreBlocks
 {
     private static void Comments(IBlockRegistry registry)
     {
-        registry.Add("core/comments", b => b
+        registry.AddCore("core/comments", b => b
             .Title(I18n.Mark("CommentsBlock.Title")).Description(I18n.Mark("CommentsBlock.Description"))
             .Category(BlockCategories.Theme).Icon("post-comments")
             .Attribute(BlockAttributeDefinition.Text("tagName", defaultValue: "div"))
@@ -16,13 +16,13 @@ internal static partial class CoreBlocks
             .Supports(Typography with { Anchor = true, Align = WideAligns })
             .UsesContext(BlockContextKeys.ContentId, BlockContextKeys.ContentType)
             .Content(BlockContent.Blocks()).RendersChildren().RenderWith<CommentsBlock>());
-        registry.Add("core/comment-template", b => b
+        registry.AddCore("core/comment-template", b => b
             .Title(I18n.Mark("CommentsBlock.Template")).Description(I18n.Mark("CommentsBlock.TemplateDescription"))
             .Category(BlockCategories.Theme).Icon("layout").Parent("core/comments")
             .Attribute(BlockAttributeDefinition.Record("elements")).TextAppearance()
             .Supports(Typography with { Anchor = true, Align = AllAligns, TextColor = false, BackgroundColor = false })
             .UsesContext(BlockContextKeys.ContentId).Content(BlockContent.Blocks()).RendersChildren().RenderWith<CommentTemplateBlock>());
-        registry.Add("core/comments-title", b => b
+        registry.AddCore("core/comments-title", b => b
             .Title(I18n.Mark("CommentsBlock.Heading")).Description(I18n.Mark("CommentsBlock.HeadingDescription"))
             .Category(BlockCategories.Theme).Icon("title").Ancestor("core/comments")
             .Attribute(BlockAttributeDefinition.Boolean("showPostTitle", defaultValue: true))
@@ -42,7 +42,7 @@ internal static partial class CoreBlocks
             ("comment-reply-link", I18n.Mark("CommentsBlock.Reply"), I18n.Mark("CommentsBlock.ReplyDescription")),
         })
         {
-            registry.Add("core/" + name, b =>
+            registry.AddCore("core/" + name, b =>
             {
                 b.Title(title).Description(description).Category(BlockCategories.Theme).Icon(name == "comment-date" ? "post-date" : name)
                     .Ancestor("core/comment-template").UsesContext(BlockContextKeys.CommentId)
@@ -61,7 +61,7 @@ internal static partial class CoreBlocks
                 }
             });
         }
-        registry.Add("core/comments-pagination", b => b
+        registry.AddCore("core/comments-pagination", b => b
             .Title(I18n.Mark("CommentsBlock.Pagination")).Description(I18n.Mark("CommentsBlock.PaginationDescription"))
             .Category(BlockCategories.Theme).Icon("query-pagination").Parent("core/comments")
             .Attribute(BlockAttributeDefinition.Text("paginationArrow", defaultValue: "none"))
@@ -79,7 +79,7 @@ internal static partial class CoreBlocks
             ("comments-pagination-next", I18n.Mark("CommentsBlock.Next")),
         })
         {
-            registry.Add("core/" + name, b =>
+            registry.AddCore("core/" + name, b =>
             {
                 b.Title(title).Category(BlockCategories.Theme).Icon(name.Replace("comments-", "query-", StringComparison.Ordinal))
                     .Parent("core/comments-pagination").UsesContext(BlockContextKeys.ContentId, "comments/paginationArrow")
@@ -92,7 +92,7 @@ internal static partial class CoreBlocks
                     b.Attribute(BlockAttributeDefinition.RichText("label") with { Default = null }).Content(BlockContent.Inline("label"));
             });
         }
-        registry.Add("core/latest-comments", b => b
+        registry.AddCore("core/latest-comments", b => b
             .Version(2).Migrate(static (attrs, _) =>
             {
                 if (attrs["displayContent"] is null && attrs["displayExcerpt"] is System.Text.Json.Nodes.JsonValue old && old.TryGetValue<bool>(out var excerpt))

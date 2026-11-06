@@ -22671,3 +22671,7 @@ msgstr ""
 #: client/editor/src/inspector/typography/TypographyPanel.tsx
 msgid "TypographyPanel.DecreaseColumns"
 msgstr ""
+
+#: client/editor/src/inspector/ElementsPanel.tsx
+msgid "Elements.Button"
+msgstr ""

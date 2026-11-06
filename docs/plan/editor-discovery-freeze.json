@@ -590,83 +590,79 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 94,
     "latestDevelopmentScope": {
-      "component": "E037 paragraph line indent, text columns, writing mode and fit text through authoring/runtime/transfer",
+      "component": "E039 shared element colors foundation across core declarations, manifest, authoring, runtime and transfer",
       "state": "implemented-development-verified-pending-unified-acceptance",
-      "frontendFiles": 5,
-      "frontendUniqueChecksPassed": 66,
-      "backendUniqueSiteScenariosPassed": 2,
+      "frontendFiles": 7,
+      "frontendUniqueChecksPassed": 18,
+      "backendUniqueScenariosPassed": 2,
       "newConcentratedScenarios": {
-        "frontend": 2,
+        "frontend": 1,
         "backend": 1
       },
-      "frontendChecks": {
-        "canvas/typography.test.ts": 2,
-        "canvas/fit-text.test.ts": 1,
-        "schema/supports.test.ts": 7,
-        "canvas/blocks.test.ts + canvas/colors.test.ts": 56
-      },
+      "canonicalCoreElementDeclarations": 46,
+      "backendCoreRegistrations": 94,
+      "localFallbackDefinitions": 81,
+      "apiFailureFallbackMissingDefinitions": 13,
       "editorTypecheckPassed": true,
-      "changedTsEslintFiles": 11,
-      "newCssStylelintFiles": 1,
-      "changedCsWhitespaceVerifyFiles": 14,
+      "changedTsEslintPassed": true,
+      "existingElementsCssStylelintPassed": true,
+      "changedCsWhitespaceVerifyFiles": 18,
       "releaseBuildZeroWarnings": [
-        "NetPress.Transfer",
         "NetPress.Blocks",
-        "NetPress.Api"
+        "NetPress.Api",
+        "NetPress.Transfer"
       ],
-      "sdkPublicSymbolsAdded": 12,
-      "i18nKeysAdded": 11,
-      "i18nCompiledEntries": 4815,
+      "sdkPublicSymbolsAdded": 2,
+      "i18nKeysAdded": 1,
+      "i18nCompiledEntries": 4816,
       "wpGlyphCount": 191,
-      "wpGlyphsAdded": [
-        "text-horizontal",
-        "text-vertical"
-      ],
-      "allPreviousGlyphsUnchanged": true,
       "implemented": [
-        "SDK and manifest four opt-in support flags, REST DTO/mapping and paragraph mirror; other blocks are not blindly enabled.",
-        "Indent unit/step/slider and empty-unit draft; columns custom spinner; deselectable orientation with RTL vertical-lr; optional/reset menus respect binding/read-only.",
-        "Fit enable clears manual/preset size in one patch, explicit size disables fit, reset deletes flag; native small-size warning announces once per episode.",
-        "One shared owner-document Range/flex/scroll measurement algorithm for visitor and editor, integer binary search0..2400; runtime sizes never stored.",
-        "Editor font size is metadata decoration, retains previous size until next frame, restores measurement styles, follows current nodes and disconnects at close.",
-        "Visitor ResizeObserver and MutationObserver handle resize/content/class/move/removal; editor subtree excluded; original inline size/priority restored on removal.",
-        "Request resource scan also covers cached parent trees, visits a block once, queues one nonce script; preview does not queue visitor script.",
-        "Shared safe validators support ch/% and safe legacy negative indent/positive columns beyond UI1..6, exactly three writing modes; unsupported/invalid data does not activate rendering.",
-        "Public WXR maps style.typography plus top-level fitText/has-fit-text, drops measured pixels; private WXR and safe-mode round trips preserve source metadata."
+        "Single embedded JSON capability source applied to core registrations and local fallback only; API/theme/plugin definitions remain authoritative, translated getters survive cloning.",
+        "Manifest color.link/heading/button and REST elementColors support implicit elements attribute; legacy explicit attributes still render.",
+        "Declared element targets control shared inspector; button base text/background/gradient, link Default/Hover text, headings including per-level colors.",
+        "Reset affects modeled declared colors only, preserving unknown author extensions; permissions, bindings, stale popup closure, undo and actual style paste to flag-only plugins covered.",
+        "Shared CSS covers root and descendant links, excludes all three button classes; visitor/preview, scoped isolation and cached descendant collection verified.",
+        "Public WXR fallback removes transient generated scope classes with DOM parsing; private body remains exact; public/private imports with custom-CSS permission on/off verified."
       ],
-      "resolvedDevelopmentFailures": [
-        "New SDK flags initially absent from explicit REST DTO/map; actual site scenario found it and both projections were added.",
-        "jsdom layout stubs on old paragraph DOM did not apply after legitimate ProseMirror replacement; fixture now reads current DOM and tests old observer cleanup. Production map also retains previous decoration until remeasurement to avoid needless style churn.",
-        "Affected supports test retained a stale quote/cover-only min-height inventory; verified existing pullquote/verse declarations and corrected existing expectation without changing their product support.",
-        "Initial format verification found whitespace and CRLF; exact14 owned C# files formatted and whitespace verification then passed. Whole analyzer/format gate remains final-round work."
-      ],
-      "backendFilter": "--filter-class NetPress.Contents.Tests.BlockTypographyTests",
-      "backendCoverage": [
-        "manifest/REST",
-        "post save/GET/preview/real HTTP",
-        "invalid CSS and unsupported capability",
-        "cached parent cold/warm nonce script",
-        "null reset",
-        "public/private WXR x AllowCustomCss true/false"
-      ],
-      "nativeEvidenceReused": true,
-      "sourceHashes": {
-        "wp-paragraph-block.json": "32cfcf0f2807231efc69dc34d32a40584ad49fed8cea3082214da9bf7a51ef6a",
-        "wp-typography.php": "17145568af3183691e7aa6d9ae290ccd5fa73ec7eae0b52ee73179e772340027",
-        "wp-fit-text-frontend.js": "732eb39e0b1f578b99cae8548588a2422d2692ea3b3d6469af363531aa0be6ec",
-        "typography-native-zh-labels.json": "8093f74453356abae65d521d6d2b54bbb7f23f756826b0c8c179ff9df1ce651c"
+      "frontendChecks": {
+        "canvas/shared-authoring.test.tsx": 1,
+        "canvas/post-comments.test.tsx": 1,
+        "schema/supports.test.ts": 7,
+        "canvas/layout.test.ts + i18n.test.tsx + app/i18n.test.ts": 6,
+        "canvas/styles.test.ts": 3
       },
-      "sharedRuntimeSourceSha256": "587999f6a5a2bf0d367f5a8377fda97b3759a2a8db71b4f96d0e1bf703c84613",
-      "browserAcceptance": false,
-      "servedAssetsRebuilt": false,
-      "formalSdkPackagesRebuilt": false,
-      "fullProductAcceptance": false,
-      "measurementLimit": "Layout in the concentrated frontend scenario is deliberately mocked; real font metrics/vertical text/responsive visuals are not browser acceptance.",
+      "backendChecks": [
+        "BlockSharedAuthoringTests: one whole-site scenario",
+        "CoreBlockRendererHtmlTests: existing elements renderer scenario"
+      ],
+      "developmentFailuresResolved": [
+        "Core partial static initialization order fixed using nested data type",
+        "Source fixtures corrected without weakening product checks",
+        "Public plugin fallback generated class leak fixed",
+        "Translation test now locates paragraph semantically rather than old array index"
+      ],
+      "verificationToolLimits": [
+        "Two incorrect method/class selections ran zero tests, excluded from passed totals; final fully qualified method ran one and passed",
+        "dotnet test forwarded --help triggered CLI failure; direct test executable help established fully qualified method syntax"
+      ],
       "remaining": [
-        "E039 per-block shared support declarations and parent/child author capability",
-        "whole-round actual host/visitor/theme/narrow/history/binding/save and real fit-text sizing",
-        "whole-round full frontend Debug/Release format formal-assets SDK-package acceptance"
-      ]
+        "E039 shadow/border/media img targeting/aspect/layout/remaining typography and parent author capabilities",
+        "E023 thirteen API-only local fallback definitions and broader unknown/plugin public appearance semantics",
+        "Formal assets and SDK packages; full gates and real host/visitor/theme/narrow acceptance"
+      ],
+      "nativeImageTargetFact": "Native image border styles/classes, shadow and aspect ratio apply to img, figure retains has-custom-border. Next repair must implement both editor and server projection before declaring support.",
+      "sourceEvidence": [
+        "artifacts/editor-next-query-source/native-shared-supports.json",
+        "artifacts/editor-next-query-source/shared-support-repair-reconciliation.json",
+        "artifacts/editor-next-query-source/elements-native-button-label.json"
+      ],
+      "fullProductAcceptance": false,
+      "formalAssetsRebuilt": false,
+      "actualHostBrowserAcceptance": false,
+      "issueGroupCountsUnchanged": {
+        "fixedPendingUnifiedAcceptance": 14,
+        "unfinished": 31
+      }
     },
     "partialComponents": {
       "E-045.latestPosts": {
@@ -2553,6 +2549,81 @@
         "whole-round actual host/visitor/theme/narrow/history/binding/save and real fit-text sizing",
         "whole-round full frontend Debug/Release format formal-assets SDK-package acceptance"
       ]
+    },
+    "elementsDevelopmentScope": {
+      "component": "E039 shared element colors foundation across core declarations, manifest, authoring, runtime and transfer",
+      "state": "implemented-development-verified-pending-unified-acceptance",
+      "frontendFiles": 7,
+      "frontendUniqueChecksPassed": 18,
+      "backendUniqueScenariosPassed": 2,
+      "newConcentratedScenarios": {
+        "frontend": 1,
+        "backend": 1
+      },
+      "canonicalCoreElementDeclarations": 46,
+      "backendCoreRegistrations": 94,
+      "localFallbackDefinitions": 81,
+      "apiFailureFallbackMissingDefinitions": 13,
+      "editorTypecheckPassed": true,
+      "changedTsEslintPassed": true,
+      "existingElementsCssStylelintPassed": true,
+      "changedCsWhitespaceVerifyFiles": 18,
+      "releaseBuildZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Api",
+        "NetPress.Transfer"
+      ],
+      "sdkPublicSymbolsAdded": 2,
+      "i18nKeysAdded": 1,
+      "i18nCompiledEntries": 4816,
+      "wpGlyphCount": 191,
+      "implemented": [
+        "Single embedded JSON capability source applied to core registrations and local fallback only; API/theme/plugin definitions remain authoritative, translated getters survive cloning.",
+        "Manifest color.link/heading/button and REST elementColors support implicit elements attribute; legacy explicit attributes still render.",
+        "Declared element targets control shared inspector; button base text/background/gradient, link Default/Hover text, headings including per-level colors.",
+        "Reset affects modeled declared colors only, preserving unknown author extensions; permissions, bindings, stale popup closure, undo and actual style paste to flag-only plugins covered.",
+        "Shared CSS covers root and descendant links, excludes all three button classes; visitor/preview, scoped isolation and cached descendant collection verified.",
+        "Public WXR fallback removes transient generated scope classes with DOM parsing; private body remains exact; public/private imports with custom-CSS permission on/off verified."
+      ],
+      "frontendChecks": {
+        "canvas/shared-authoring.test.tsx": 1,
+        "canvas/post-comments.test.tsx": 1,
+        "schema/supports.test.ts": 7,
+        "canvas/layout.test.ts + i18n.test.tsx + app/i18n.test.ts": 6,
+        "canvas/styles.test.ts": 3
+      },
+      "backendChecks": [
+        "BlockSharedAuthoringTests: one whole-site scenario",
+        "CoreBlockRendererHtmlTests: existing elements renderer scenario"
+      ],
+      "developmentFailuresResolved": [
+        "Core partial static initialization order fixed using nested data type",
+        "Source fixtures corrected without weakening product checks",
+        "Public plugin fallback generated class leak fixed",
+        "Translation test now locates paragraph semantically rather than old array index"
+      ],
+      "verificationToolLimits": [
+        "Two incorrect method/class selections ran zero tests, excluded from passed totals; final fully qualified method ran one and passed",
+        "dotnet test forwarded --help triggered CLI failure; direct test executable help established fully qualified method syntax"
+      ],
+      "remaining": [
+        "E039 shadow/border/media img targeting/aspect/layout/remaining typography and parent author capabilities",
+        "E023 thirteen API-only local fallback definitions and broader unknown/plugin public appearance semantics",
+        "Formal assets and SDK packages; full gates and real host/visitor/theme/narrow acceptance"
+      ],
+      "nativeImageTargetFact": "Native image border styles/classes, shadow and aspect ratio apply to img, figure retains has-custom-border. Next repair must implement both editor and server projection before declaring support.",
+      "sourceEvidence": [
+        "artifacts/editor-next-query-source/native-shared-supports.json",
+        "artifacts/editor-next-query-source/shared-support-repair-reconciliation.json",
+        "artifacts/editor-next-query-source/elements-native-button-label.json"
+      ],
+      "fullProductAcceptance": false,
+      "formalAssetsRebuilt": false,
+      "actualHostBrowserAcceptance": false,
+      "issueGroupCountsUnchanged": {
+        "fixedPendingUnifiedAcceptance": 14,
+        "unfinished": 31
+      }
     }
   },
   "discoveryReconciliation": {

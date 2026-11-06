@@ -793,7 +793,7 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.False(clean.ContainsKey("h6"));
         var scoped = BlockElements.Scoped(elements)!.Value;
         Assert.Equal(scoped, BlockElements.Scoped(JsonSerializer.SerializeToElement(clean)));
-        Assert.Contains("." + scoped.ClassName + " a:where(:not(.np-button,.wp-element-button)){color:var(--np-color-primary)}", scoped.Stylesheet, StringComparison.Ordinal);
+        Assert.Contains("." + scoped.ClassName + " a:where(:not(.np-button,.wp-element-button,.wp-block-button__link)){color:var(--np-color-primary)}", scoped.Stylesheet, StringComparison.Ordinal);
         Assert.Contains(":hover{color:#12345680}", scoped.Stylesheet, StringComparison.Ordinal);
         Assert.Contains(" h6{background-image:linear-gradient(120deg,#123456,#abcdef)}." + scoped.ClassName + " h2{color:#aabbcc87;background-color:#f00}", scoped.Stylesheet, StringComparison.Ordinal);
         var html = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/quote", attrs = new { elements } }))).Html.Value;

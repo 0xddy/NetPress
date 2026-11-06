@@ -1,0 +1,242 @@
+{
+  "core/paragraph": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/heading": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/list": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/list-item": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/quote": {
+    "elementColors": [
+      "link",
+      "heading"
+    ]
+  },
+  "core/pullquote": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/verse": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/footnotes": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/media-text": {
+    "elementColors": [
+      "link",
+      "heading"
+    ]
+  },
+  "core/cover": {
+    "elementColors": [
+      "heading"
+    ]
+  },
+  "core/columns": {
+    "elementColors": [
+      "link",
+      "heading",
+      "button"
+    ]
+  },
+  "core/column": {
+    "elementColors": [
+      "link",
+      "heading",
+      "button"
+    ]
+  },
+  "core/group": {
+    "elementColors": [
+      "link",
+      "heading",
+      "button"
+    ]
+  },
+  "core/query-pagination": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/query-no-results": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/post-template": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/post-title": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/post-date": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/post-excerpt": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/post-author": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/site-title": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/page-list": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/categories": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/latest-posts": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/term-template": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/term-name": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/term-description": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/post-author-biography": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/post-terms": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/post-comments-link": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/post-comments-form": {
+    "elementColors": [
+      "link",
+      "heading"
+    ]
+  },
+  "core/post-navigation-link": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/loginout": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/archives": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/calendar": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/breadcrumbs": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/comments": {
+    "elementColors": [
+      "link",
+      "heading"
+    ]
+  },
+  "core/comment-author-name": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/comment-date": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/comment-content": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/comment-edit-link": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/comment-reply-link": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/comments-pagination": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/latest-comments": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/rss": {
+    "elementColors": [
+      "link"
+    ]
+  },
+  "core/playlist": {
+    "elementColors": [
+      "link"
+    ]
+  }
+}

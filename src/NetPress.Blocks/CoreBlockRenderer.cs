@@ -331,7 +331,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                         yield return BlockLayout.GridItemCss(layout.ClassName, attrs.GetProperty("layout"), span);
                 }
             }
-            if (definition.Attribute("elements") is not null && attrs.ValueKind == JsonValueKind.Object &&
+            if ((definition.Attribute("elements") is not null || definition.Supports.ElementColors.Count > 0) && attrs.ValueKind == JsonValueKind.Object &&
                 attrs.TryGetProperty("elements", out var elements) && BlockElements.Scoped(elements) is { } scopedElements)
             {
                 yield return scopedElements.Stylesheet;
