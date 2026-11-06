@@ -25020,3 +25020,15 @@ msgstr "（无标题）"
 #: client/editor/src/canvas/views/post-leaf.tsx
 msgid "PostLeafSettings.NoExcerpt"
 msgstr "未找到摘要"
+
+#: src/NetPress.Blocks/Core/PostAuthorNameBlock.cs
+msgid "PostAuthorName.Title"
+msgstr "文章作者名称"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "PostAuthorName.Description"
+msgstr "作者名称。"
+
+#: src/NetPress.Blocks/Core/PostAuthorNameBlock.cs
+msgid "PostAuthorName.UnsupportedType"
+msgstr "此文章类型（{0}）不支持作者。"

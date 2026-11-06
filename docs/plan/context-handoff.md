@@ -4,7 +4,7 @@
 
 - Goal active/unlimited：连续完成仓库内计划，不等提醒、不定时、不push；npm发布暂缓。仓库G:/Development/Project/NetPress，branch week4-editor。f23fd7fe为查询七类核心准备；查询导入/筛选/引用/主查询继承与文章三叶已有开发检查；跨实体编辑、其余功能和最终验收仍待做，最新提交看Git log。整个目标未完成。
 - 用户要求整模块先发现并记录、冻结、集中修复、最后统一验收。当前phase=concentrated-repair，不重启全模块巡检。权威45-editor-issue-audit.html、editor-discovery-freeze.json、32-progress.html；前六类映射editor-shared-root-repair.md，当前剩余16类映射editor-remaining-shared-targets.md。
-- 当前94核心、91后备、原27/27固定专用入口；15组实施待统一验/30组未完，E005/E019/E027/E037/E039进行中。原45问题/44原核心/42候选/7交叉结论、原12证据hash和8个冻结段不改。discoveryCloseout原14/31及原31队列是历史；当前currentRepairProgress为15/30。不能把部分共享块或入口接线当整组完成。
+- 当前95核心、92后备定义（原91基础新增唯一author-name）、原27/27固定专用入口；15组实施待统一验/30组未完，E005/E019/E027/E037/E039进行中。原45问题/44原核心/42候选/7交叉结论、原12证据hash和8个冻结段不改。discoveryCloseout原14/31及原31队列是历史；当前currentRepairProgress为15/30。不能把部分共享块或入口接线当整组完成。
 - 顺序仍共享E027/E037/E039→E005/E019/E013/E023/E041→其余检查器→E001/E002/E004/E006/E020。每批仅必要compile/type/lint/受影响场景；整轮代码冻结后统一全前端、Debug/Release、完整format/analyzers、正式JS/SDK包、真实宿主/CLI/访客/主题/窄屏。旧成功链与音频格式/PG十万噪声不重跑；全部formal/browser/full-product acceptance=false。
 - 两项用户例外仅手机图片链接可用宽度、删当前导航覆盖层返回原文章并保引用；不得造第三项例外。
 
@@ -26,7 +26,7 @@
 ## 下一步明确入口
 
 1. 当前文章title/摘要正文编辑已实施并通过开发检查，见editor-post-entity-contract.md及机器checkpoint postEntityTextDevelopment（本批待提交时最新HEAD181cb91f，以git log为准）。内部PostTextPort+FieldEdit目标post、500ms空映射历史分组、主标题/侧栏/画布共用草稿；首次保存scope不换，版本冲突/在途回基线/自动保存通过。实际Preview身份方可编辑，core/query祖先全部正文只读（原生源码如此），moreText/byline属性独立。摘要HTML转义/原值撤销，回包保焦点选区，IME延后。3既有前端场景、1后端Fact、types/13TS lint/CSS/2C#whitespace与受影响Release零警告、2键提取/compile4842均过；完整语言旧失败及正式全量/浏览器验收未闭。不要重做此成功链；其他非query实体和模板多实体保存仍E041，不以当前文章端口冒充全支持。
-2. 补原生Author Name等替代原语（组合author现按native弃用隐藏inserter，不等于替代功能完成）、post-content原生入口与get_the_title过滤/保护或私密标题修饰。旧length字符模式公开WP词数不能等价，只保NP往返；须明确处理而非假alias。post-date已有独立PHP格式专用分支不可generic覆盖。
+2. 独立Author Name原语已实施，见editor-author-name-contract.md与checkpoint postAuthorNameDevelopment；新入口完整外观、动态作者/两链接设置/对齐/旧组合作者→名称或简介、公开WXR，实际预览作者、缓存/查询身份及主题selector通过；前端既有1场景、后端2场景、type/7TS lint/10C#whitespace及Release零警告，3键实际提取/compile4845。首次发现提示%s未插值已改.NET{0}并复测，不重做成功链。PostLeafView监听draft.authorId、自动摘要body、绑定fields变化。下一项post-content原生入口与get_the_title过滤/保护或私密标题修饰；其他非query多实体/全站样式套用仍未闭。旧length字符模式公开WP词数不能等价，只保NP往返；不得假alias。post-date独立PHP格式专用分支不能generic覆盖。
 3. 查询仍有独立同taxonomy include AND不可直接native投影（当前明确throw）、未解析引用公开投影、parents/formats等E013面板和E023/E041其余功能，不把空结果或静默OR当完整支持。单篇/404和跨源回填已证明不重做。
 4. 完整语言资源/extractor清理集中列账后修：Localization2测试目前确实失败，日志类别见归档；14新PostLeafSettings键均正确可提取，仅本批keys绿不能替代整个gate。后续完整门禁前必须处理。
 5. Docker当前daemon可用，原私有参考WP/DB仍Stopped；docker cp可从stopped读源码无需启动站点。共享WP/DB readonly，禁止setup/recreate/write。缓存query-authoring-native已有本批3PHP+3CSS，按需复用不重采。

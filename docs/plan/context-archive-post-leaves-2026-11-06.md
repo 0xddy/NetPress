@@ -1,5 +1,12 @@
 # 文章动态叶集中修复接续（2026-11-06）
 
+## 后续：独立作者名称
+
+- 6fb9801e之后补core/post-author-name，原生PHP/CSS两文件只读取得，已有wordpress-007/276页面复用，不重开模块巡检。后端动态来源/批读缓存/安全姓名与链接/归档及缺作者/不支持类型；动态公开自闭合配置不固化姓名，无组合作者legacy桥接。95核心/92后备定义，原27入口/15待统一验30未完不变。
+- 专用NodeView复用PostLeafView只读正文，两项原生链接设置+独立文字对齐，旧组合作者单向变名称或简介，绑定/父类型/只读/删除锁与历史守卫。Root补authorId/自动摘要body/绑定fields预览key，含无ID名称预览；名称动态父缓存绕过和主题实际selector。
+- Sol前端精确4文件，Root核心7个TS lint/type通过；同一canvas原it1pass（含Root自动摘要body刷新追加）、QueryLoopBinding与Transfer首Fact各1pass，Release零警告，10个C#whitespace。3键extract/POT/zh/en/2前端回退，compile4845。实际测试发现本批%s未被.NET替换，Root改{0}后双语具体类型断言复测通过。无新Fact/it。
+- 见editor-author-name-contract.md和checkpoint postAuthorNameDevelopment。post-content/标题过滤与保护前缀、其他非query多实体、全站样式套用/完整语言旧失败及全部最终门禁仍未完；正式资产/SDK包/浏览器false。8冻结段不改，保护33/AGENTS/CLAUDE/tmp/cache；接续保存，无主动压缩工具。
+
 ## 后续：当前文章实体文字接线
 
 - 181cb91f之后的当前文章编辑契约见editor-post-entity-contract.md；checkpoint postEntityTextDevelopment。原生JS59012/61632确认queryId有限时正文不可编辑，因此没有新增循环内跨文章PUT。其他非query提供者与模板多实体保存仍E041。

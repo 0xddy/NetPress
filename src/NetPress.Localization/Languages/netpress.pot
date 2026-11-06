@@ -22780,3 +22780,15 @@ msgstr ""
 #: client/editor/src/canvas/views/post-leaf.tsx
 msgid "PostLeafSettings.NoExcerpt"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/PostAuthorNameBlock.cs client/editor/src/schema/post-definitions.ts
+msgid "PostAuthorName.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/post-definitions.ts
+msgid "PostAuthorName.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostAuthorNameBlock.cs
+msgid "PostAuthorName.UnsupportedType"
+msgstr ""

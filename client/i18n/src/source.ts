@@ -1550,6 +1550,8 @@ export const sourceMessages: Record<string, string> = {
   "PostAuthorBiography.Description": "\u4F5C\u8005\u7B80\u4ECB",
   "PostAuthorBiography.Placeholder": "\u4F5C\u8005\u7B80\u4ECB",
   "PostAuthorBiography.Title": "\u6587\u7AE0\u4F5C\u8005\u7B80\u4ECB",
+  "PostAuthorName.Description": "\u4F5C\u8005\u540D\u79F0\u3002",
+  "PostAuthorName.Title": "\u6587\u7AE0\u4F5C\u8005\u540D\u79F0",
   "PostComments.CountDescription": "\u663E\u793A\u6587\u7AE0\u7684\u8BC4\u8BBA\u6570\u3002",
   "PostComments.CountTitle": "\u8BC4\u8BBA\u8BA1\u6570",
   "PostComments.LinkDescription": "\u663E\u793A\u6307\u5411\u5F53\u524D\u6587\u7AE0\u8BC4\u8BBA\u7684\u94FE\u63A5\u3002",

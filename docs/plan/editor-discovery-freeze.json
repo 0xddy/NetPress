@@ -3596,6 +3596,69 @@
       "realHostBrowserAcceptance": false,
       "nativeWordPressImportAcceptance": false,
       "fullProductAcceptance": false
+    },
+    "postAuthorNameDevelopment": {
+      "date": "2026-11-06",
+      "baselineCommit": "6fb9801e",
+      "phase": "concentrated-repair",
+      "contract": "docs/plan/editor-author-name-contract.md",
+      "implemented": [
+        "core/post-author-name dynamic primitive and native two-link settings/text alignment; shared typography8/colors/gradient/link/border/spacing/anchor, no textColumns or fake avatar/byline fields.",
+        "Current content author or author archive only without content-id; invalid content does not fall back. Preview placeholder and unsupported-type notice; escaped name, pseudo preview link and actual visitor author archive.",
+        "PostAuthorReadScope page batching, content/user cache tags, dynamic parent-cache bypass and explicit theme .np-post-author-name selector.",
+        "Dynamic native public WXR declaration preserves complete appearance, metadata, unknown attributes and default target without fixed author HTML or combined-author legacy bridge.",
+        "One-way legacy combined author to name/biography with textAlign, internal identity and locks; real command read-only/binding/parent/removal guards and one undo/redo.",
+        "Shared leaf preview invalidates on draft.authorId, automatic excerpt draft.body and bound draft.fields changes; no SDK API expansion."
+      ],
+      "inventory": {
+        "backendCoreRegistrations": 95,
+        "offlineFallbackDefinitions": 92,
+        "fallbackCountBasis": "Prior runtime verified 91 unique plus the one distinct post-author-name definition; current existing canvas exercises that definition.",
+        "originalDedicatedEntrypointLedger": 27,
+        "groupsPendingUnifiedAcceptance": 15,
+        "unfinishedGroups": 30
+      },
+      "checks": {
+        "frontendExistingConcentratedScenariosPassed": 1,
+        "queryLoopBindingReleasePassed": 1,
+        "wxrTransferMethodPassed": 1,
+        "typecheck": true,
+        "targetedTsLintFiles": 7,
+        "ownedCsWhitespaceFiles": 10,
+        "releaseCompilationZeroWarnings": [
+          "NetPress.Blocks",
+          "NetPress.Transfer",
+          "NetPress.Theming",
+          "affected Content.Tests dependencies"
+        ],
+        "newFactOrIt": 0,
+        "i18nNewKeysExtractedAndInPotZhEn": 3,
+        "i18nNewBrowserFallbackKeys": 2,
+        "i18nCompileResourceCount": 4845,
+        "architectureLocalizationPassed": false
+      },
+      "resolvedDuringChecks": "New backend notice mistakenly used native %s with .NET localizer. Fixed both catalogs to {0}, compiled resources, and repeated the failed bilingual concrete-type scenario successfully. No assertion weakened.",
+      "remaining": [
+        "core/post-content and title filters/protected/private decorations; other frozen post/query functions.",
+        "Other non-query entities and template multi-entity save scopes remain E041.",
+        "Generic BlockGlobalStyles apply-to-all support and whole theme/narrow acceptance remain E039.",
+        "Existing full language catalog/extractor failures; final unified frontend/Debug/Release/analyzers/formal-assets/packages/native-host-browser/CLI acceptance after whole repair freeze."
+      ],
+      "sourceSnapshots": [
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-author-name.php",
+          "sha256": "c324bbfd27cc8e852b3866f33e5a0158e43f681d760d2449ec304538f1281b7e"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-author-name.css",
+          "sha256": "bd38a1cb30550b25db4bc5cecdc715836bc3a80651966e3e0268e90e91d26dc6"
+        }
+      ],
+      "formalAssetsRebuilt": false,
+      "formalSdkPackagesBuilt": false,
+      "realHostBrowserAcceptance": false,
+      "nativeWordPressImportAcceptance": false,
+      "fullProductAcceptance": false
     }
   },
   "discoveryReconciliation": {

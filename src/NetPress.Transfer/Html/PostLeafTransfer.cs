@@ -26,6 +26,8 @@ internal static class PostLeafTransfer
         }
         if (type != "core/post-excerpt")
             result["linkTarget"] = source["linkTarget"]?.DeepClone() ?? JsonValue.Create("_self");
+        if (type == "core/post-author-name")
+            return result;
         if ((source["metadata"] as JsonObject)?["netpressPost"] is JsonObject bridge &&
             bridge["version"] is JsonValue version && version.TryGetValue<int>(out var number) && number == 1 &&
             JsonNode.DeepEquals(State(type, source), bridge["nativeState"]) && bridge["attributes"] is JsonObject legacy)
@@ -49,6 +51,8 @@ internal static class PostLeafTransfer
             result["align"] = align.DeepClone();
         if (block.Type != "core/post-excerpt")
             result["linkTarget"] = source["linkTarget"]?.DeepClone() ?? JsonValue.Create("_self");
+        if (block.Type == "core/post-author-name")
+            return result.ToJsonString();
         // 每次出口以当前有效模式重建快照，不能让旧桥接在用户改回默认值时复活。
         if (result["metadata"] is JsonObject metadata)
             metadata.Remove("netpressPost");

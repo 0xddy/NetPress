@@ -332,6 +332,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/post-title":
             case "core/post-excerpt":
             case "core/post-author":
+            case "core/post-author-name":
                 return [Make(frame.Name, PostLeafTransfer.Import(frame.Name, attrs))];
             case "core/post-navigation-link":
             case "core/query-title":

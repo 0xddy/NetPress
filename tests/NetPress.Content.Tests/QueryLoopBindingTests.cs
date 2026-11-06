@@ -350,6 +350,7 @@ public sealed class QueryLoopBindingTests
         await VerifyDatesAsync(site, users.Admin, factory.Fixture.Clock, postId);
         await VerifyPostLeavesAsync(site, users, postId);
         await VerifyPaginationAsync(site, users.Admin);
+        await VerifyAuthorNameAsync(site, users, postId);
 
         async Task<string[]> RenderQueryTitlesAsync(object attrs, long? currentId = null)
         {
@@ -571,6 +572,124 @@ public sealed class QueryLoopBindingTests
         static Block Leaf(string name, object attrs) => new() { Type = "core/" + name, Version = 2, Attrs = JsonSerializer.SerializeToElement(attrs) };
         static BlockRenderOptions Options(Content content) => new() { Context = PostData.ContextFor(content) };
         async Task<AngleSharp.Dom.IDocument> RenderAsync(Block block, Content content) => new HtmlParser().ParseDocument((await renderer.RenderBlockAsync(block, Options(content), Ct)).Html.Value);
+    }
+
+    /// <summary>同站点验证独立作者名称的动态身份、预览、归档和查询共享读取。</summary>
+    private static async Task VerifyAuthorNameAsync(TestSite site, TestUsers principals, long postId)
+    {
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var contents = services.GetRequiredService<IContentStore>();
+        var users = services.GetRequiredService<IUserDirectory>();
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var themeStyles = JsonSerializer.Deserialize<JsonElement>("""{"blocks":{"core/post-author-name":{"color":"#123456","fontSize":"23px"}}}""");
+        Assert.Equal(".np-post-author-name{color:#123456;font-size:23px}\n", NetPress.Theming.Liquid.StyleCss.Compile(themeStyles, null));
+        var original = (await contents.GetAsync(postId, Ct))!;
+        var author = (await users.GetAsync(principals.Author.GetUserId()!.Value, Ct))!;
+        var editor = (await users.GetAsync(principals.Editor.GetUserId()!.Value, Ct))!;
+        var saved = await users.SaveAsync(author.ToDraft() with { DisplayName = "作者 <script>danger()</script> & 姓名" }, cancellationToken: Ct);
+        Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        author = saved.User!;
+        var block = new Block { Type = "core/post-author-name", Attrs = JsonSerializer.SerializeToElement(new { isLink = true, linkTarget = "_blank", textAlign = "right", anchor = "dynamic-name", customFontSize = "23px", customTextColor = "#123456", padding = new { top = "11px" }, borderWidth = "2px" }) };
+        var options = new BlockRenderOptions { Context = PostData.ContextFor(original) };
+        var result = await renderer.RenderBlockAsync(block, options, Ct);
+        using (var document = new HtmlParser().ParseDocument(result.Html.Value))
+        {
+            var root = Assert.Single(document.QuerySelectorAll(".np-post-author-name.has-text-align-right#dynamic-name"));
+            var link = Assert.Single(root.QuerySelectorAll("a"));
+            Assert.Equal(author.DisplayName, link.TextContent);
+            Assert.Equal("/author/" + author.Slug, link.GetAttribute("href"));
+            Assert.Equal("_blank", link.GetAttribute("target"));
+            Assert.Null(root.QuerySelector("script, img, .np-post-author__bio"));
+            Assert.Contains("font-size:23px", root.GetAttribute("style"), StringComparison.Ordinal);
+        }
+        Assert.Contains("content:" + original.Id, result.CacheTags);
+        Assert.Contains("user:" + author.Id, result.CacheTags);
+        var cachedParent = new Block { Type = "tests/cached-query-wrapper", Children = [block] };
+        foreach (var current in new[] { original, original with { AuthorId = editor.Id }, original })
+        {
+            using var document = new HtmlParser().ParseDocument((await renderer.RenderBlockAsync(cachedParent, new BlockRenderOptions { Context = PostData.ContextFor(current) }, Ct)).Html.Value);
+            Assert.Equal(current.AuthorId == editor.Id ? editor.DisplayName : author.DisplayName, document.QuerySelector(".np-post-author-name a")!.TextContent);
+        }
+        var plain = new Block { Type = "core/post-author-name" };
+        using (var document = new HtmlParser().ParseDocument((await renderer.RenderBlockAsync(plain, options, Ct)).Html.Value))
+        {
+            Assert.Equal(author.DisplayName, document.QuerySelector(".np-post-author-name")!.TextContent);
+            Assert.Null(document.QuerySelector("a"));
+        }
+        var defaultLink = new Block { Type = "core/post-author-name", Attrs = JsonSerializer.SerializeToElement(new { isLink = true }) };
+        using (var document = new HtmlParser().ParseDocument((await renderer.RenderBlockAsync(defaultLink, options, Ct)).Html.Value))
+            Assert.Equal("_self", document.QuerySelector("a")!.GetAttribute("target"));
+
+        // REST 预览可覆写草稿作者；保存作者及访客输出不受预览影响。
+        foreach (var draftAuthor in new[] { editor.Id, author.Id, editor.Id })
+        {
+            var response = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block, context = new { contentId = original.Id, contentType = "post", draft = new { authorId = draftAuthor } } }, principals.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            using var document = new HtmlParser().ParseDocument(ApiClient.Json(response).GetProperty("html").GetString()!);
+            var link = Assert.Single(document.QuerySelectorAll(".np-post-author-name a"));
+            Assert.Equal(draftAuthor == editor.Id ? editor.DisplayName : author.DisplayName, link.TextContent);
+            Assert.Equal("#author-pseudo-link", link.GetAttribute("href"));
+            Assert.Equal("_blank", link.GetAttribute("target"));
+        }
+        Assert.Equal(original.AuthorId, (await contents.GetAsync(postId, Ct))!.AuthorId);
+        Assert.Contains(Html.Escape(author.DisplayName), (await renderer.RenderBlockAsync(plain, options, Ct)).Html.Value, StringComparison.Ordinal);
+
+        // 没有作者或作者已失效时只在预览显示本地化占位。
+        var http = services.GetRequiredService<IHttpContextAccessor>();
+        var previous = http.HttpContext;
+        try
+        {
+            foreach (var locale in new[] { "zh-CN", "en-US" })
+            {
+                http.HttpContext = new DefaultHttpContext();
+                http.HttpContext.Features.Set<IRequestCultureFeature>(new RequestCultureFeature(new RequestCulture(locale), null));
+                foreach (var id in new long?[] { null, long.MaxValue })
+                {
+                    var missing = PostData.ContextFor(original with { AuthorId = id });
+                    Assert.Equal("", (await renderer.RenderBlockAsync(plain, new BlockRenderOptions { Context = missing }, Ct)).Html.Value);
+                    using var preview = new HtmlParser().ParseDocument((await renderer.RenderBlockAsync(plain, new BlockRenderOptions { Context = missing, Preview = true }, Ct)).Html.Value);
+                    Assert.Equal(locale == "zh-CN" ? "文章作者名称" : "Author Name", preview.QuerySelector(".np-post-author-name")!.TextContent);
+                }
+                var unsupported = services.GetRequiredService<IContentTypeRegistry>().All.First(static type => !type.Supports.HasFlag(ContentFeature.Author));
+                var context = PostData.ContextFor(original with { Type = unsupported.Name });
+                Assert.Equal("", (await renderer.RenderBlockAsync(plain, new BlockRenderOptions { Context = context }, Ct)).Html.Value);
+                using var notice = new HtmlParser().ParseDocument((await renderer.RenderBlockAsync(plain, new BlockRenderOptions { Context = context, Preview = true }, Ct)).Html.Value);
+                Assert.Equal(locale == "zh-CN" ? $"此文章类型（{unsupported.Name}）不支持作者。" : $"This post type ({unsupported.Name}) does not support the author.", notice.QuerySelector(".np-post-author-name")!.TextContent);
+            }
+        }
+        finally { http.HttpContext = previous; }
+
+        var request = new RequestContext();
+        request.SetMain(new RouteValues { Kind = RouteKind.AuthorArchive, Path = "/author/" + author.Slug, Author = author.Slug }, ContentPage.Empty, author: author);
+        var archiveRenderer = new CoreBlockRenderer(services.GetRequiredService<IBlockRegistry>(), new LeafServices(services, new Dictionary<Type, object> { [typeof(IRequestContext)] = request }));
+        using (var archive = new HtmlParser().ParseDocument((await archiveRenderer.RenderBlockAsync(block, cancellationToken: Ct)).Html.Value))
+            Assert.Equal(author.DisplayName, archive.QuerySelector("a")!.TextContent);
+        var invalid = new BlockRenderOptions { Context = new Dictionary<string, object?> { [BlockContextKeys.ContentId] = long.MaxValue, [BlockContextKeys.ContentType] = "post" } };
+        Assert.Equal("", (await archiveRenderer.RenderBlockAsync(plain, invalid, Ct)).Html.Value);
+
+        // 同页不同作者以及嵌套查询后回到外层，均按文章身份读取，整页只批读一次用户。
+        var second = (await contents.SaveAsync(new ContentDraft("post") { Title = "AuthorNameScope B", Slug = "author-name-scope-b", Status = ContentStatus.Published, AuthorId = editor.Id }, Ct)).Content!;
+        var first = (await contents.SaveAsync(new ContentDraft("post") { Title = "AuthorNameScope A", Slug = "author-name-scope-a", Status = ContentStatus.Published, AuthorId = author.Id }, Ct)).Content!;
+        var countedUsers = DispatchProxy.Create<IUserDirectory, LeafReadProbe>();
+        var probe = (LeafReadProbe)countedUsers;
+        probe.Inner = users;
+        var counted = new CoreBlockRenderer(services.GetRequiredService<IBlockRegistry>(), new LeafServices(services, new Dictionary<Type, object> { [typeof(IUserDirectory)] = countedUsers }));
+        var loop = Query("AuthorNameScope", [plain, plain], 2);
+        var queryResult = await counted.RenderDocumentAsync(new BlockTree { Blocks = [loop] }, cancellationToken: Ct);
+        using (var document = new HtmlParser().ParseDocument(queryResult.Html.Value))
+            Assert.Equal(new[] { author.DisplayName, author.DisplayName, editor.DisplayName, editor.DisplayName }, document.QuerySelectorAll(".np-post-author-name").Select(static item => item.TextContent));
+        Assert.Equal(1, probe.Calls.GetValueOrDefault("ForIdsAsync"));
+        Assert.Equal(0, probe.Calls.GetValueOrDefault("GetAsync"));
+        foreach (var id in new[] { author.Id, editor.Id })
+            Assert.Contains("user:" + id, queryResult.CacheTags);
+        foreach (var id in new[] { first.Id, second.Id })
+            Assert.Contains("content:" + id, queryResult.CacheTags);
+        var nested = Query(first.Title, [plain, Query(second.Title, [plain], 1), plain], 1);
+        using (var document = new HtmlParser().ParseDocument((await renderer.RenderAsync(new BlockTree { Blocks = [nested] }, cancellationToken: Ct)).Value))
+            Assert.Equal(new[] { author.DisplayName, editor.DisplayName, author.DisplayName }, document.QuerySelectorAll(".np-post-author-name").Select(static item => item.TextContent));
+
+        static Block Query(string search, IReadOnlyList<Block> children, int count) => new() { Type = "core/query", Attrs = JsonSerializer.SerializeToElement(new { search, perPage = count, sticky = "ignore", orderBy = "title", order = "asc" }), Children = [new Block { Type = "core/post-template", Children = children }] };
     }
 
     private sealed class LeafServices(IServiceProvider services, IReadOnlyDictionary<Type, object> replacements) : IServiceProvider

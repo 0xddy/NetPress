@@ -185,7 +185,10 @@ export class PostLeafView implements NodeView {
     const stableBlock = query ? queryPreviewBlock(this.codec, query, stableRaw) : stableRaw;
     const draft = ctx && "draft" in ctx ? ctx.draft : undefined;
     const key = JSON.stringify([previewKey(stableBlock), indices, ctx?.contentId, ctx?.contentType,
-      ctx && "contentVersion" in ctx ? ctx.contentVersion : undefined, draft?.title, draft?.excerpt]);
+      ctx && "contentVersion" in ctx ? ctx.contentVersion : undefined, draft?.title, draft?.excerpt,
+      this.definition.name === "core/post-author" || this.definition.name === "core/post-author-name" ? draft?.authorId : undefined,
+      this.field === "excerpt" && !draft?.excerpt ? draft?.body : undefined,
+      raw.bindings && Object.keys(raw.bindings).length ? draft?.fields : undefined]);
     const identityKey = JSON.stringify([previewKey(stableBlock), indices, ctx?.contentId, ctx?.contentType]);
     if (identityKey !== this.identityKey) { this.identityKey = identityKey; this.identity = null; this.excerptSource = ""; }
     this.attachEntity();
@@ -195,7 +198,7 @@ export class PostLeafView implements NodeView {
     this.controller?.abort(); clearTimeout(this.timer);
     if (first) this.placeholder();
     // 作者归档可由服务端上下文解析；其他叶没有文章上下文时只显示原生名称。
-    if (!client || (!query && !(ctx?.contentId && ctx.contentType) && this.definition.name !== "core/post-author")) { this.placeholder(); return; }
+    if (!client || (!query && !(ctx?.contentId && ctx.contentType) && !["core/post-author", "core/post-author-name"].includes(this.definition.name))) { this.placeholder(); return; }
     const controller = new AbortController(); this.controller = controller;
     const run = () => { void client.render(block, controller.signal).then(result => {
       const apply = () => {

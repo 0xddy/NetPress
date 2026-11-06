@@ -5,6 +5,8 @@ import type { BlockDefinition } from "./definitions";
 const appearance = { elements: { type: "object" as const }, textAlign: { type: "enum" as const, values: ["left", "center", "right", "justify"] }, customCss: { type: "string" as const, default: null, maxLength: 8192 } };
 const link = { isLink: { type: "boolean" as const, default: false }, linkTarget: { type: "string" as const, default: "_self" } };
 export const POST_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
+  { name: "core/post-author-name", get title() { return __("PostAuthorName.Title"); }, get description() { return __("PostAuthorName.Description"); }, category: "theme", icon: "post-author", usesContext: ["contentId", "contentType"], render: "renderer", content: { kind: "none" },
+    attributes: { ...appearance, ...link } },
   { name: "core/post-title", get title() { return __("Decorations.Title"); }, category: "theme", icon: "heading", usesContext: ["contentId", "contentType"], render: "renderer", content: { kind: "none" },
     attributes: { ...appearance, ...link, level: { type: "integer", default: 2, min: 0, max: 6 }, levelOptions: { type: "array", items: "integer", default: null }, placeholder: { type: "string", default: null }, rel: { type: "string", default: "" } } },
   { name: "core/post-excerpt", get title() { return __("PostSummary.Excerpt"); }, version: 2, category: "theme", icon: "paragraph", usesContext: ["contentId", "contentType"], render: "renderer", content: { kind: "none" },

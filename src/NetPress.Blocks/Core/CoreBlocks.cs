@@ -53,7 +53,7 @@ internal static partial class CoreBlocks
         "core/more", "core/nextpage", "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
-        "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/read-more", "core/post-featured-image", "core/post-author",
+        "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/read-more", "core/post-featured-image", "core/post-author", "core/post-author-name",
         "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
         "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list", "core/categories", "core/latest-posts",
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
@@ -739,6 +739,16 @@ internal static partial class CoreBlocks
             .Content(BlockContent.None)
             .UsesContext(PostContext)
             .RenderWith<PostAuthorBlock>());
+
+        registry.AddCore("core/post-author-name", b => b
+            .Title(I18n.Mark("PostAuthorName.Title")).Description(I18n.Mark("PostAuthorName.Description"))
+            .Category(BlockCategories.Theme).Icon("post-author")
+            .Attribute(BlockAttributeDefinition.Boolean("isLink", I18n.Mark("CoreBlocks.LinkToAuthorArchive")))
+            .Attribute(BlockAttributeDefinition.Text("linkTarget", defaultValue: "_self"))
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Record("elements")).TextAppearance()
+            .Content(BlockContent.None).UsesContext(PostContext)
+            .RenderWith<PostAuthorNameBlock>());
 
         registry.AddCore("core/navigation", b => b
             .Title(I18n.Mark("CommandPalette.Navigation")).Category(BlockCategories.Theme).Icon("menu")

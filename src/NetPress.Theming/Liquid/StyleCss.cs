@@ -51,6 +51,7 @@ public static class StyleCss
         ["core/query-pagination-next"] = ".np-query-pagination-next",
         ["core/query-no-results"] = ".np-query-no-results",
         ["core/post-template"] = ".np-post-template",
+        ["core/post-author-name"] = ".np-post-author-name",
     };
 
     private static readonly (string Key, string Property)[] BlockProperties = [

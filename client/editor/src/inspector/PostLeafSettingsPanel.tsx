@@ -12,7 +12,7 @@ import { ImageDuotoneControl } from "../toolbar/ImageDuotoneControl";
 import { NumberControl, SelectControl, TextControl, ToggleControl } from "./controls";
 import { QuerySection } from "./query/QueryPanel";
 
-export const POST_LEAVES = ["core/post-title", "core/post-excerpt", "core/post-author"];
+export const POST_LEAVES = ["core/post-title", "core/post-excerpt", "core/post-author", "core/post-author-name"];
 export function postTitleLevels(node: Node): number[] {
   const configured: unknown = node.attrs.levelOptions;
   return Array.isArray(configured)
@@ -38,10 +38,12 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
   const toggle = (key: string, label: string, fallback = false) => shown(key) && <ToggleControl id={`${prefix}-${key}`} label={label}
     value={node.attrs[key] ?? fallback} disabled={!can(key)} onChange={value => change({ [key]: value })} />;
   const title = definition.name === "core/post-title";
+  const author = definition.name === "core/post-author";
   const excerpt = definition.name === "core/post-excerpt";
   const target = blockTarget(view.state);
   const defaults: Record<string, unknown> = excerpt ? { excerptLength: 55, showMoreOnNewLine: true }
     : title ? { isLink: false, linkTarget: "_self", rel: "" }
+    : !author ? { isLink: false, linkTarget: "_self" }
     : { showAvatar: true, avatarSize: 48, showBio: false, isLink: false, linkTarget: "_self" };
   const labels: Record<string, string> = { excerptLength: __("PostLeafSettings.MaxWords"), showMoreOnNewLine: __("PostLeafSettings.NewLine"),
     showAvatar: __("PostLeafSettings.ShowAvatar"), avatarSize: __("Avatar.Size"), showBio: __("PostLeafSettings.ShowBio"),
@@ -66,7 +68,7 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
       </>}
       {toggle("showMoreOnNewLine", __("PostLeafSettings.NewLine"), true)}
     </> : <>
-      {!title && <>
+      {author && <>
         {toggle("showAvatar", __("PostLeafSettings.ShowAvatar"), true)}
         {node.attrs.showAvatar && shown("avatarSize") && <SelectControl id={`${prefix}-avatarSize`} label={__("Avatar.Size")}
           value={String(node.attrs.avatarSize ?? 48)} segmented={false} disabled={!can("avatarSize")}
@@ -81,7 +83,7 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
         {title && shown("rel") && <TextControl id={`${prefix}-rel`} label={__("PostLeafSettings.Rel")} value={node.attrs.rel ?? ""}
           disabled={!can("rel")} onChange={value => change({ rel: value })} />}
       </>}
-      {!title && node.attrs.showAvatar && target && <ImageDuotoneControl props={{ store, target, definition, announce,
+      {author && node.attrs.showAvatar && target && <ImageDuotoneControl props={{ store, target, definition, announce,
         openLink: () => {}, can: command => view.editable && command(view.state),
         run: command => { if (view.editable) command(view.state, view.dispatch); } }} />}
     </>}

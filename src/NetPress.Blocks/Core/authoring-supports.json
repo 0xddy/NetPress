@@ -1038,5 +1038,51 @@
       ]
     },
     "elementColors": []
+  },
+  "core/post-author-name": {
+    "elementColors": [
+      "link"
+    ],
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "textColor": true,
+    "backgroundColor": true,
+    "gradients": true,
+    "anchor": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "padding": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background",
+        "text",
+        "link"
+      ],
+      "border": [
+        "color",
+        "width",
+        "style",
+        "radius"
+      ]
+    }
   }
 }

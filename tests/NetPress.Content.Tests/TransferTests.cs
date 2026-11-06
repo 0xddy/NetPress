@@ -516,6 +516,7 @@ public sealed class TransferTests
         Assert.Equal(-1, ambiguousAttrs.GetProperty("parents")[0].GetInt64());
 
         await VerifyPostLeafTransferAsync(services, writer, admin);
+        await VerifyAuthorNameTransferAsync(services, writer, admin);
 
         void SetQueryItem(XElement sourceItem, long sourceId, string slug, long target)
         {
@@ -621,6 +622,64 @@ public sealed class TransferTests
         async Task<Content> Save(string title, string slug, long author, long term, string status, BlockTree contentBody, string? excerpt = null, string? password = null) =>
             (await store.SaveAsync(new ContentDraft("post") { Title = title, Slug = slug, AuthorId = author, Status = status, Body = contentBody, Excerpt = excerpt, Password = password, FeaturedMediaId = image.Id, Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [term] } }, Ct)).Content!;
         static AngleSharp.Dom.IDocument Parse(string html) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+    }
+
+    /// <summary>独立作者名称只公开动态配置，完整外观和未知原生字段不依赖私有备份。</summary>
+    private static async Task VerifyAuthorNameTransferAsync(IServiceProvider services, long authorId, long fallbackAuthorId)
+    {
+        var converter = new HtmlBlockConverter();
+        var attrs = JsonNode.Parse("""
+            {"isLink":true,"linkTarget":"_blank","textAlign":"right","anchor":"author-name-anchor","className":"author-name-extra","fontFamily":"serif","fontSize":"large","textColor":"primary","backgroundColor":"secondary","gradient":"sunset","metadata":{"name":"独立作者名称","future":{"keep":7},"bindings":{"futureSlot":{"source":"vendor/name","args":{"key":"opaque"}}}},"future":{"keep":8},"style":{"typography":{"fontSize":"23px","lineHeight":"1.7","fontWeight":"650","fontStyle":"italic","letterSpacing":"2px","textDecoration":"underline","textTransform":"uppercase"},"color":{"text":"#123456","background":"#abcdef","gradient":"linear-gradient(30deg,#112233,#aabbcc)"},"elements":{"link":{"color":{"text":"#aabbcc"}}},"spacing":{"padding":{"top":"11px","right":"12px","bottom":"13px","left":"14px"},"margin":{"top":"1px","right":"2px","bottom":"3px","left":"4px"}},"border":{"width":"2px","style":"solid","color":"#123456","radius":"9px","left":{"width":"3px","color":"#abcdef","style":"dashed"}},"future":{"keep":9}}}
+            """)!.AsObject();
+        var block = Assert.Single(converter.Convert("<!-- wp:post-author-name " + attrs.ToJsonString() + " /-->").Blocks);
+        Assert.Equal("core/post-author-name", block.Type);
+        var defaults = Assert.Single(converter.Convert("<!-- wp:post-author-name /-->").Blocks);
+        Assert.Equal("_self", defaults.GetString("linkTarget"));
+        var store = services.GetRequiredService<IContentStore>();
+        var pageResult = await store.SaveAsync(new ContentDraft("page") { Title = "独立作者名称公开出口", Slug = "author-name-export", Status = ContentStatus.Published, AuthorId = authorId, Body = new BlockTree { Blocks = [block, defaults] } }, Ct);
+        Assert.False(pageResult.Vetoed, string.Join("；", pageResult.Messages));
+        var page = pageResult.Content!;
+        var directory = services.GetRequiredService<IUserDirectory>();
+        var author = (await directory.GetAsync(authorId, Ct))!;
+        var savedAuthor = await directory.SaveAsync(author.ToDraft() with { DisplayName = "动态姓名不得固化进公开正文9800011" }, cancellationToken: Ct);
+        Assert.False(savedAuthor.Vetoed, string.Join("；", savedAuthor.Messages));
+        author = savedAuthor.User!;
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "page" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == page.Slug);
+        var markup = item.Element(content + "encoded")!.Value;
+        var comments = System.Text.RegularExpressions.Regex.Matches(markup, @"<!-- wp:post-author-name (.*?) /-->");
+        Assert.Equal(2, comments.Count);
+        Assert.Equal("", System.Text.RegularExpressions.Regex.Replace(markup, @"<!-- wp:post-author-name .*? /-->", "").Trim());
+        Assert.DoesNotContain("netpressPost", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-post-author-name", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain(author.DisplayName, markup, StringComparison.Ordinal);
+        var publicAttrs = JsonNode.Parse(comments[0].Groups[1].Value)!.AsObject();
+        foreach (var pair in attrs)
+            Assert.True(JsonNode.DeepEquals(pair.Value, publicAttrs[pair.Key]), "公开配置不一致：" + pair.Key);
+        Assert.Equal("_self", JsonNode.Parse(comments[1].Groups[1].Value)!["linkTarget"]!.GetValue<string>());
+
+        // 删去私有正文备份，在同站以新来源身份走真实 WXR 导入器。
+        exported.Descendants("item").Where(entry => entry != item).Remove();
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        item.Element(wp + "post_id")!.Value = "9800011";
+        item.Element(wp + "post_name")!.Value = "author-name-public";
+        using var incoming = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(incoming, new WxrImportOptions { FallbackAuthorId = fallbackAuthorId }, Ct);
+        Assert.Equal(1, report.Contents);
+        Assert.Empty(report.Problems);
+        var restored = (await store.FindAsync("page", "author-name-public", Ct))!;
+        Assert.Equal(2, restored.Body.Blocks.Count);
+        Assert.Equal("core/post-author-name", restored.Body.Blocks[0].Type);
+        Assert.Equal("_blank", restored.Body.Blocks[0].GetString("linkTarget"));
+        Assert.Equal("_self", restored.Body.Blocks[1].GetString("linkTarget"));
+        Assert.Equal(block.Attrs!.Value.GetRawText(), restored.Body.Blocks[0].Attrs!.Value.GetRawText());
+        Assert.Equal("author-name-anchor", restored.Body.Blocks[0].GetString("anchor"));
+        Assert.Null(restored.Body.Blocks[0].GetString("text"));
+        Assert.Null(restored.Body.Blocks[0].GetString("name"));
     }
 
     /// <summary>沿用本站作者验证三类动态叶子的公开样式、原生默认和旧配置快照失效。</summary>

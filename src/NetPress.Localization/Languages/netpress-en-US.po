@@ -25020,3 +25020,15 @@ msgstr "(no title)"
 #: client/editor/src/canvas/views/post-leaf.tsx
 msgid "PostLeafSettings.NoExcerpt"
 msgstr "No excerpt found"
+
+#: src/NetPress.Blocks/Core/PostAuthorNameBlock.cs
+msgid "PostAuthorName.Title"
+msgstr "Author Name"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "PostAuthorName.Description"
+msgstr "The author name."
+
+#: src/NetPress.Blocks/Core/PostAuthorNameBlock.cs
+msgid "PostAuthorName.UnsupportedType"
+msgstr "This post type ({0}) does not support the author."

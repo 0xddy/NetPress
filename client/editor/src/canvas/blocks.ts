@@ -514,6 +514,10 @@ function canFlatten(codec: Codec, node: Node): boolean {
 /** 当前区块能变成哪些类型；原子区块仅开放已实现的原生变换。 */
 export function transformOptions(codec: Codec, target: BlockTarget): BlockDefinition[] {
   const from = definitionOf(codec, target.node.type);
+  if (from?.name === "core/post-author")
+    return ["core/post-author-name", "core/post-author-biography"].map(name => codec.definitions.get(name))
+      .filter((item): item is BlockDefinition => !!item && !!codec.schema.nodes[nodeName(item.name)]
+        && allowsBlockTypes(target.parent, [codec.schema.nodes[nodeName(item.name)]!]));
   if (from?.name === "core/audio" || from?.name === "core/playlist") {
     const to = from.name === "core/audio" ? "core/playlist" : "core/audio";
     const type = codec.schema.nodes[nodeName(to)];
@@ -623,6 +627,20 @@ export function transformBlock(
     const target = blockTarget(state);
     if (!target || !toType || !toDefinition) return false;
     const fromDefinition = definitionOf(codec, target.node.type);
+    if (fromDefinition?.name === "core/post-author" && ["core/post-author-name", "core/post-author-biography"].includes(toName)) {
+      if (!canRemoveBlock(state.doc, target.pos) || Object.keys(bindingsOf(target.node)).length || !allowsBlockTypes(target.parent, [toType])) return false;
+      const replacement = toType.createChecked({
+        id: target.node.attrs.id, textAlign: target.node.attrs.textAlign,
+        lock: target.node.attrs.lock, [NAME_ATTR]: target.node.attrs[NAME_ATTR],
+        [VISIBILITY_ATTR]: target.node.attrs[VISIBILITY_ATTR],
+      });
+      if (!target.parent.canReplace(target.index, target.index + 1, Fragment.from(replacement))) return false;
+      if (dispatch) {
+        const tr = closeHistory(state.tr).replaceWith(target.pos, target.end, replacement);
+        dispatch(tr.setSelection(NodeSelection.create(tr.doc, target.pos)).scrollIntoView());
+      }
+      return true;
+    }
     if (fromDefinition?.name === "core/archives" && toName === "core/calendar") {
       if (!canRemoveBlock(state.doc, target.pos) || !allowsBlockTypes(target.parent, [toType])) return false;
       const replacement = toType.createChecked({
