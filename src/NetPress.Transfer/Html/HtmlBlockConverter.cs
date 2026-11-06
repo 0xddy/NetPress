@@ -284,7 +284,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/list-item":
             {
                 var li = body.QuerySelector("li");
-                return li is null ? [] : [ListItem(li, frame.Children.Count > 0 ? frame.Children : null, options)];
+                return li is null ? [] : [ListItem(li, frame.Children.Count > 0 ? frame.Children : null, options, attrs)];
             }
 
             case "core/math":
@@ -388,14 +388,14 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/video":
             {
                 var video = body.QuerySelector("video");
-                return video is null ? [Make("core/html", Attrs(("html", inner.Trim())))] : [Video(video, options, Int(attrs, "id"))];
+                return video is null ? [Make("core/html", Attrs(("html", inner.Trim())))] : [Video(video, options, Int(attrs, "id"), attrs)];
             }
 
             case "core/embed":
             case var embed when embed.StartsWith("core-embed/", StringComparison.Ordinal):
             {
                 var url = attrs?["url"]?.GetValue<string>() ?? body.QuerySelector("iframe")?.GetAttribute("src") ?? body.TextContent.Trim();
-                return string.IsNullOrWhiteSpace(url) ? [] : [Embed(url, attrs?["providerNameSlug"]?.GetValue<string>())];
+                return string.IsNullOrWhiteSpace(url) ? [] : [Embed(url, attrs?["providerNameSlug"]?.GetValue<string>(), attrs, body.QuerySelector("figure,p"))];
             }
 
             case "core/separator":
@@ -413,10 +413,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return [Make("core/nextpage", null)];
 
             case "core/buttons":
-                return frame.Children.Count == 0 ? [] : [Make("core/buttons", Attrs(
-                    ("layout", (attrs?["layout"] as JsonObject)?.DeepClone()),
-                    ("buttonGap", ButtonGap(attrs?["buttonGap"] ?? ((attrs?["style"] as JsonObject)?["spacing"] as JsonObject)?["blockGap"])),
-                    ("align", attrs?["align"]?.GetValue<string>() is "wide" or "full" ? attrs["align"]!.GetValue<string>() : null)), frame.Children)];
+                return [Make("core/buttons", RootAuthoringTransfer.Import("core/buttons", attrs, body.QuerySelector(".wp-block-buttons,div")), frame.Children)];
 
             case "core/button":
             {
@@ -733,6 +730,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
             case "figure":
             {
+                if (element.ClassList.Contains("wp-block-embed") && element.QuerySelector(".wp-block-embed__wrapper")?.TextContent.Trim() is { Length: > 0 } embedUrl)
+                    return [Embed(embedUrl, null, null, element)];
                 if (element.ClassList.Contains("wp-block-pullquote") || element.ClassList.Contains("np-block-pullquote"))
                     return [Pullquote(null, element, element.QuerySelector("blockquote"), options)];
                 if (element.QuerySelector("table") is { } table)
@@ -749,7 +748,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                     return [Make("core/audio", AudioPlaylistTransfer.Import("core/audio", null, element, options))];
                 if (element.QuerySelector("iframe") is { } iframe && iframe.GetAttribute("src") is { Length: > 0 } src)
                 {
-                    return [Embed(src, null)];
+                    return [Embed(src, null, null, element)];
                 }
 
                 if (element.QuerySelector("img") is { } img)
@@ -785,7 +784,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 if (element.ClassList.Contains("wp-block-buttons"))
                 {
                     var buttons = element.Children.Where(static child => child.ClassList.Contains("wp-block-button")).SelectMany(child => ConvertElement(child, options)).ToList();
-                    return buttons.Count == 0 ? [] : [Make("core/buttons", Attrs(("align", AlignFromClasses(element) is "wide" or "full" ? AlignFromClasses(element) : null)), buttons)];
+                    return [Make("core/buttons", RootAuthoringTransfer.Import("core/buttons", null, element), buttons)];
                 }
                 if (element.ClassList.Contains("wp-block-button") && element.QuerySelector("a,button") is { } button)
                     return [Button(null, element, button, button.InnerHtml.Trim(), options)];
@@ -853,7 +852,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         [.. list.Children.Where(static c => c.LocalName == "li").Select(li => ListItem(li, null, options))];
 
     /// <summary>列表项：自己的文字（不含嵌套列表）做 text，嵌套的 <c>ul</c> / <c>ol</c> 做子块。</summary>
-    private Block ListItem(IElement li, List<Block>? childBlocks, HtmlConvertOptions options)
+    private Block ListItem(IElement li, List<Block>? childBlocks, HtmlConvertOptions options, JsonObject? source = null)
     {
         var text = new StringBuilder();
         var children = childBlocks ?? [];
@@ -880,7 +879,9 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             }
         }
 
-        return Make("core/list-item", Attrs(("text", RewriteInline(text.ToString().Trim(), options))), children.Count == 0 ? null : children);
+        var appearance = RootAuthoringTransfer.Import("core/list-item", source, li);
+        appearance["text"] = RewriteInline(text.ToString().Trim(), options);
+        return Make("core/list-item", appearance, children.Count == 0 ? null : children);
     }
 
     private Block Preformatted(string name, JsonObject? attrs, IElement pre, HtmlConvertOptions options) =>
@@ -998,7 +999,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         return Make("core/image", attributes);
     }
 
-    private static Block Video(IElement video, HtmlConvertOptions options, long? wpId = null)
+    private static Block Video(IElement video, HtmlConvertOptions options, long? wpId = null, JsonObject? source = null)
     {
         var src = video.GetAttribute("src") ?? video.QuerySelector("source")?.GetAttribute("src");
         var tracks = new JsonArray();
@@ -1020,7 +1021,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             hasDefault |= selected;
         }
 
-        return Make("core/video", Attrs(
+        var appearance = RootAuthoringTransfer.Import("core/video", source, video.Closest("figure") ?? video);
+        var media = Attrs(
             ("media", wpId is { } id ? options.MapMediaId?.Invoke(id) : null),
             ("caption", video.Closest("figure")?.QuerySelector("figcaption")?.InnerHtml.Trim()),
             ("tracks", tracks.Count > 0 ? tracks : null),
@@ -1031,13 +1033,19 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             ("autoplay", video.HasAttribute("autoplay") ? true : null),
             ("loop", video.HasAttribute("loop") ? true : null),
             ("muted", video.HasAttribute("muted") ? true : null),
-            ("controls", video.HasAttribute("controls") ? null : false)));
+            ("controls", video.HasAttribute("controls") ? null : false));
+        foreach (var field in media!)
+            appearance[field.Key] = field.Value?.DeepClone();
+        return Make("core/video", appearance);
     }
 
-    private static Block Embed(string url, string? provider)
+    private static Block Embed(string url, string? provider, JsonObject? source = null, IElement? shell = null)
     {
         provider ??= Uri.TryCreate(url, UriKind.Absolute, out var uri) ? ProviderOf(uri.Host) : null;
-        return Make("core/embed", Attrs(("url", url), ("provider", provider)));
+        var appearance = RootAuthoringTransfer.Import("core/embed", source, shell);
+        appearance["url"] = url;
+        appearance["provider"] = provider;
+        return Make("core/embed", appearance);
     }
 
     private static Block Table(IElement table, string? caption)

@@ -1,0 +1,137 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using AngleSharp.Dom;
+using AngleSharp.Html.Parser;
+using NetPress.Blocks;
+
+namespace NetPress.Transfer.Html;
+
+/// <summary>列表项、按钮组及媒体外壳的同根作者样式，按实际支持范围投影。</summary>
+internal static class RootAuthoringTransfer
+{
+    internal static JsonObject Import(string type, JsonObject? source, IElement? shell)
+    {
+        var result = TextBlockTransfer.Import(source, shell, "", heading: false);
+        var blockWidth = result["blockWidth"]?.DeepClone();
+        var text = type is "core/list-item" or "core/buttons";
+        var allowed = new HashSet<string>(StringComparer.Ordinal) { "anchor", "className", "style", "customCss" };
+        foreach (var side in new[] { "Top", "Right", "Bottom", "Left" })
+        {
+            if (type != "core/buttons" || side is "Top" or "Bottom")
+            {
+                allowed.Add("margin" + side);
+                allowed.Add("customMargin" + side);
+            }
+            if (type != "core/embed")
+            {
+                allowed.Add("padding" + side);
+                allowed.Add("customPadding" + side);
+            }
+        }
+        if (type != "core/embed")
+            allowed.Add("padding");
+        if (text)
+        {
+            foreach (var field in new[] { "fontSize", "customFontSize", "fontFamily", "fontWeight", "fontStyle", "lineHeight", "textTransform", "textDecoration", "letterSpacing", "backgroundColor", "customBackgroundColor", "gradient", "customGradient", "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius" })
+                allowed.Add(field);
+            if (type == "core/list-item")
+            {
+                allowed.Add("textColor");
+                allowed.Add("customTextColor");
+            }
+        }
+        foreach (var field in result.Select(static item => item.Key).Where(key => !allowed.Contains(key)).ToArray())
+            result.Remove(field);
+        if (source?["metadata"] is JsonObject metadata)
+            result["metadata"] = metadata.DeepClone();
+        if (type == "core/list-item" && (source?["elements"] ?? (source?["style"] as JsonObject)?["elements"]) is { } elements &&
+            BlockElements.Normalize(JsonSerializer.SerializeToElement(elements)) is { } normalized)
+        {
+            result["elements"] = normalized;
+        }
+        if (type != "core/list-item" && blockWidth is not null)
+            result["align"] = blockWidth;
+        if (type is "core/video" or "core/embed")
+        {
+            var align = QuoteTransfer.Text(source, "align") ?? shell?.ClassList.FirstOrDefault(static token => token is "alignleft" or "alignright" or "aligncenter")?[5..];
+            if (align is "left" or "right" or "center")
+                result["align"] = align;
+        }
+        if (type == "core/buttons")
+        {
+            if (source?["layout"] is JsonObject layout)
+                result["layout"] = layout.DeepClone();
+            if (HtmlBlockConverter.ButtonGap(source?["buttonGap"] ?? ((source?["style"] as JsonObject)?["spacing"] as JsonObject)?["blockGap"]) is { } gap)
+                result["buttonGap"] = gap;
+        }
+        if (QuoteTransfer.Text(result, "className") is { } classes)
+        {
+            var custom = string.Join(' ', classes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(static token =>
+                token is not ("wp-block-list-item" or "np-list-item" or "np-block-list-item" or "wp-block-buttons" or "np-buttons" or "np-block-buttons" or "npe-buttons" or "wp-block-video" or "np-video" or "np-block-video" or "wp-block-embed" or "np-embed" or "np-block-embed" or "has-link-color" or "alignleft" or "alignright" or "aligncenter") &&
+                !token.StartsWith("np-embed--", StringComparison.Ordinal) && !token.StartsWith("wp-block-embed-", StringComparison.Ordinal) &&
+                !token.StartsWith("is-layout-", StringComparison.Ordinal) && !token.StartsWith("wp-container-", StringComparison.Ordinal) && !token.StartsWith("np-layout-", StringComparison.Ordinal)));
+            if (custom.Length == 0)
+                result.Remove("className");
+            else
+                result["className"] = custom;
+        }
+        return result;
+    }
+
+    internal static (string? Attributes, string Html) Export(Block block, string content)
+    {
+        var source = block.Attrs is { } raw ? JsonNode.Parse(raw.GetRawText())!.AsObject() : null;
+        var appearance = Import(block.Type, source, null);
+        // 只复用共享样式的校验和标准编码；不让 group 的布局/位置改变这四类外壳。
+        var group = new Block { Type = "core/group", Attrs = JsonSerializer.SerializeToElement(appearance) };
+        var saved = TextBlockTransfer.Export(group, groupContent: "");
+        var attrs = saved.Attributes is null ? new JsonObject() : JsonNode.Parse(saved.Attributes)!.AsObject();
+        var regularAlign = block.Type is "core/video" or "core/embed" && QuoteTransfer.Text(appearance, "align") is ("left" or "right" or "center") and var align ? align : null;
+        if (regularAlign is not null)
+            attrs["align"] = regularAlign;
+        if (block.Type == "core/buttons")
+        {
+            if (appearance["layout"] is { } layout)
+                attrs["layout"] = layout.DeepClone();
+            if (appearance["buttonGap"] is { } gap)
+            {
+                var style = (attrs["style"] as JsonObject)?.DeepClone().AsObject() ?? new JsonObject();
+                var spacing = (style["spacing"] as JsonObject)?.DeepClone().AsObject() ?? new JsonObject();
+                spacing["blockGap"] = gap.DeepClone();
+                style["spacing"] = spacing;
+                attrs["style"] = style;
+            }
+        }
+        else if (block.Type == "core/video" && block.GetInt32("media") is > 0 and var media)
+        {
+            attrs["id"] = media;
+        }
+        else if (block.Type == "core/embed")
+        {
+            attrs["url"] = block.GetString("url");
+            if (block.GetString("provider") is { Length: > 0 } provider)
+                attrs["providerNameSlug"] = provider;
+            // 公开嵌入仅保存可编辑地址；不把远端提供者的运行时 HTML 固化。
+            content = "<div class=\"wp-block-embed__wrapper\">\n" + WebUtility.HtmlEncode(block.GetString("url")) + "\n</div>";
+        }
+        using var document = new HtmlParser().ParseDocument(saved.Html);
+        var original = document.Body!.FirstElementChild!;
+        var tag = block.Type == "core/list-item" ? "li" : block.Type == "core/buttons" ? "div" : "figure";
+        var shell = document.CreateElement(tag);
+        foreach (var attribute in original.Attributes)
+            shell.SetAttribute(attribute.Name, attribute.Value);
+        var classes = shell.ClassList.Where(static token => token != "wp-block-group").ToList();
+        if (regularAlign is not null)
+            classes.Add("align" + regularAlign);
+        if (block.Type != "core/list-item")
+            classes.Insert(0, "wp-block-" + block.Type[5..]);
+        if (classes.Count > 0)
+            shell.SetAttribute("class", string.Join(' ', classes));
+        else
+            shell.RemoveAttribute("class");
+        // 子块的注释和空元素原文已经序列化，不再经 DOM 重写。
+        var html = shell.OuterHtml;
+        return (attrs.Count > 0 ? attrs.ToJsonString() : null, html[..(html.IndexOf('>') + 1)] + content + "</" + tag + ">");
+    }
+}

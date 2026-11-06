@@ -77,11 +77,11 @@ export function createNodeViews(
     [nodeName("core/site-logo")]: (node, view, getPos) => new SiteLogoView(node, view, getPos, context),
     [nodeName("core/image")]: galleryAwareImageView(context, definitions.find(item => item.name === "core/image")),
     [nodeName("core/gallery")]: galleryView(context),
-    [nodeName("core/video")]: videoView(context),
+    [nodeName("core/video")]: videoView(context, definitions.find((item) => item.name === "core/video")),
     [nodeName("core/audio")]: audioView(context),
     [nodeName("core/playlist")]: playlistView(context),
     [nodeName("core/playlist-track")]: playlistTrackView(context),
-    [nodeName("core/embed")]: embedView(context),
+    [nodeName("core/embed")]: embedView(context, definitions.find((item) => item.name === "core/embed")),
   };
   const cover = definitions.find((definition) => definition.name === "core/cover");
   if (cover)

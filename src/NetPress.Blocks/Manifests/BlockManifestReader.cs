@@ -53,6 +53,7 @@ public static class BlockManifestReader
     public const string BlocksFolder = "blocks";
 
     private static readonly JsonElement EmptyAttributes = JsonDocument.Parse("{}").RootElement.Clone();
+    private static readonly string[] DefaultSpacingControls = ["padding", "margin", "blockGap"];
 
     private static readonly Dictionary<string, BlockAttributeType> Types = new(StringComparer.Ordinal)
     {
@@ -335,7 +336,12 @@ public static class BlockManifestReader
         foreach (var (category, controls) in new[] { ("border", supports.Border?.DefaultControls), ("color", supports.Color?.DefaultControls), ("typography", supports.Typography?.DefaultControls), ("spacing", supports.Spacing?.DefaultControls) })
         {
             if (controls is not null)
-                result[category] = controls.Where(static item => item.Value).Select(static item => item.Key).ToArray();
+            {
+                // 原生间距面板逐项回落到 true，字典里没有声明的键不能当作 false。
+                result[category] = category == "spacing"
+                    ? DefaultSpacingControls.Where(key => !controls.TryGetValue(key, out var enabled) || enabled).ToArray()
+                    : controls.Where(static item => item.Value).Select(static item => item.Key).ToArray();
+            }
         }
         return result.Count > 0 ? result : null;
     }
@@ -362,7 +368,7 @@ public static class BlockManifestReader
         TextTransform = supports.Typography?.TextTransform ?? supports.Typography?.NativeTextTransform ?? false,
         TextIndent = supports.Typography?.TextIndent ?? false,
         TextColumns = supports.Typography?.TextColumns ?? false,
-        WritingMode = supports.Typography?.WritingMode ?? false,
+        WritingMode = supports.Typography?.WritingMode ?? supports.Typography?.NativeWritingMode ?? false,
         FitText = supports.Typography?.FitText ?? false,
         Padding = supports.Spacing?.Padding ?? false,
         Margin = supports.Spacing?.Margin is { Count: > 0 } margin ? [.. margin] : [],
@@ -372,7 +378,7 @@ public static class BlockManifestReader
         Layout = supports.Layout is { ValueKind: JsonValueKind.True or JsonValueKind.Object },
         LayoutJustification = !(supports.Layout is { ValueKind: JsonValueKind.Object } layout && layout.TryGetProperty("allowJustification", out var allow) && allow.ValueKind == JsonValueKind.False),
         BlockGap = supports.Spacing?.BlockGap ?? false,
-        BlockGapAxes = supports.Spacing?.BlockGapValue is { ValueKind: JsonValueKind.Object } gap && gap.TryGetProperty("sides", out var sides) && sides.ValueKind == JsonValueKind.Array && sides.EnumerateArray().Any(static side => side.ValueKind == JsonValueKind.String && side.GetString() == "horizontal") && sides.EnumerateArray().Any(static side => side.ValueKind == JsonValueKind.String && side.GetString() == "vertical"),
+        BlockGapAxes = HasGapAxes(supports.Spacing?.BlockGapValue),
         Anchor = supports.Anchor ?? false,
         ClassName = supports.ClassName ?? true,
         Lock = supports.Lock ?? true,
@@ -380,4 +386,14 @@ public static class BlockManifestReader
         Visibility = supports.Visibility ?? true,
         TemplateLock = supports.TemplateLock ?? false,
     };
+
+    private static bool HasGapAxes(JsonElement? value)
+    {
+        if (value is not { } gap)
+            return false;
+        var sides = gap.ValueKind == JsonValueKind.Object && gap.TryGetProperty("sides", out var nested) ? nested : gap;
+        return sides.ValueKind == JsonValueKind.Array &&
+            sides.EnumerateArray().Any(static side => side.ValueKind == JsonValueKind.String && side.GetString() == "horizontal") &&
+            sides.EnumerateArray().Any(static side => side.ValueKind == JsonValueKind.String && side.GetString() == "vertical");
+    }
 }

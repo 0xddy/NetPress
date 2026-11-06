@@ -48,6 +48,8 @@ internal static partial class CoreBlocks
                     TextTransform = Flag(entry, "textTransform", definition.Supports.TextTransform),
                     TextDecoration = Flag(entry, "textDecoration", definition.Supports.TextDecoration),
                     LetterSpacing = Flag(entry, "letterSpacing", definition.Supports.LetterSpacing),
+                    WritingMode = Flag(entry, "writingMode", definition.Supports.WritingMode),
+                    Anchor = Flag(entry, "anchor", definition.Supports.Anchor),
                     BackgroundColor = Flag(entry, "backgroundColor", definition.Supports.BackgroundColor),
                     TextColor = Flag(entry, "textColor", definition.Supports.TextColor),
                     Gradients = Flag(entry, "gradients", definition.Supports.Gradients),

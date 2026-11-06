@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Xml;
 using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Logging;
@@ -662,6 +661,15 @@ public sealed class WxrExporter : IWxrExporter
                 using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(SavedLeaf(block), options, cancellationToken)).Html.Value);
                 wpBlock = ImageTransfer.Export(block, document.Body?.FirstElementChild);
             }
+            else if (block.Type == "core/embed")
+            {
+                wpBlock = RootAuthoringTransfer.Export(block, "");
+            }
+            else if (block.Type == "core/video")
+            {
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                wpBlock = RootAuthoringTransfer.Export(block, document.Body?.FirstElementChild?.InnerHtml ?? "");
+            }
             else if (block.Type == "core/gallery")
             {
                 string? caption = null;
@@ -734,17 +742,7 @@ public sealed class WxrExporter : IWxrExporter
             }
             else if (block.Type == "core/buttons")
             {
-                var buttonAttributes = new JsonObject();
-                var source = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
-                if (source?["layout"] is JsonObject layout)
-                    buttonAttributes["layout"] = layout.DeepClone();
-                var align = block.GetString("align") is "wide" or "full" ? block.GetString("align") : null;
-                if (align is not null)
-                    buttonAttributes["align"] = align;
-                if (HtmlBlockConverter.ButtonGap(source?["buttonGap"]) is { } gap)
-                    buttonAttributes["style"] = new JsonObject { ["spacing"] = new JsonObject { ["blockGap"] = gap } };
-                var children = await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken, audioMedia: audioMedia);
-                wpBlock = (buttonAttributes.Count == 0 ? null : buttonAttributes.ToJsonString(), "<div class=\"wp-block-buttons" + (align is null ? "" : " align" + align) + "\">" + children + "</div>");
+                wpBlock = RootAuthoringTransfer.Export(block, await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken, audioMedia: audioMedia));
             }
             else if (block.Type == "core/button")
             {
@@ -803,10 +801,10 @@ public sealed class WxrExporter : IWxrExporter
                 var element = document.Body?.FirstElementChild;
                 if (element?.LocalName == "li")
                 {
-                    element.RemoveAttribute("class");
+                    var content = element.InnerHtml;
                     if (block.Children is { Count: > 0 } items)
-                        element.InnerHtml += await RenderAsync(new BlockTree { Blocks = items }, cancellationToken, audioMedia: audioMedia);
-                    wpBlock = (BlockDelimiters.For(block)?.Attributes, element.OuterHtml);
+                        content += await RenderAsync(new BlockTree { Blocks = items }, cancellationToken, audioMedia: audioMedia);
+                    wpBlock = RootAuthoringTransfer.Export(block, content);
                 }
             }
             var rendered = wpBlock?.Html ?? (await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value.Trim();

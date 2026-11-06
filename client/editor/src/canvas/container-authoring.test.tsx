@@ -8,6 +8,7 @@ import { SupportsPanels } from "../inspector/supports";
 import { CoverInspector } from "../inspector/CoverInspector";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { BINDINGS_ATTR } from "../schema/schema";
+import { spacingAttrs } from "../schema/spacing";
 import { findById } from "../serialize/ids";
 import { copyStyles, pasteStyles } from "../toolbar/styles";
 import { CoverSegment } from "../toolbar/CoverControls";
@@ -15,7 +16,7 @@ import { createStore } from "../ui/store";
 import { blockTarget, definitionOf, setBlockAttrs } from "./blocks";
 import { createCanvas } from "./create";
 
-it("容器共享作者整场景：默认提示、双轴兼容、比例高度历史、布局隔离及真实样式往返", async () => {
+it("容器及六类同根共享作者整场景：默认提示、双轴兼容、比例高度历史、布局隔离及真实样式往返", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   const sidebar = document.body.appendChild(document.createElement("div"));
   const toolbar = document.body.appendChild(document.createElement("div"));
@@ -60,6 +61,41 @@ it("容器共享作者整场景：默认提示、双轴兼容、比例高度历�
           },
           children: [{ id: "cp", type: "core/paragraph", attrs: { text: "Cover child" } }],
         },
+        {
+          id: "list",
+          type: "core/list",
+          children: [
+            {
+              id: "item",
+              type: "core/list-item",
+              attrs: { text: 'Item <a href="/link">link</a>' },
+              children: [
+                {
+                  id: "nested",
+                  type: "core/list",
+                  children: [
+                    { id: "nested-item", type: "core/list-item", attrs: { text: "Nested" } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          id: "buttons",
+          type: "core/buttons",
+          children: [
+            { id: "button", type: "core/button", attrs: { text: "Action", url: "/action" } },
+          ],
+        },
+        { id: "video", type: "core/video", attrs: { src: "/video.mp4", caption: "Video caption" } },
+        {
+          id: "embed",
+          type: "core/embed",
+          attrs: { url: "https://example.com/watch", provider: "example" },
+        },
+        { id: "title", type: "core/site-title" },
+        { id: "tagline", type: "core/site-tagline" },
         { id: "plugin", type: plugin.name, children: [] },
         { id: "ratioOnly", type: ratioOnly.name, children: [] },
         { id: "legacy", type: "core/paragraph", attrs: { text: "Legacy" } },
@@ -71,10 +107,12 @@ it("容器共享作者整场景：默认提示、双轴兼容、比例高度历�
     colors: [{ slug: "primary", name: "Primary", value: "#123456" }],
     gradients: [{ slug: "dawn", name: "Dawn", value: "linear-gradient(90deg,#123456,#ffffff)" }],
     spacing: [],
-    fontSizes: [],
+    fontSizes: [{ slug: "large", name: "Large", value: "24px" }],
+    fontFamilies: [{ slug: "serif", name: "Serif", value: "serif" }],
   });
   let selected = "g",
     override: BlockDefinition | undefined;
+  let section: "styles" | "advanced" = "styles";
   const found = (id = selected) => findById(canvas.view.state.doc, id)!;
   const attrs = (id = selected) => found(id).node.attrs;
   const patch = (values: Readonly<Record<string, unknown>>, separate = false) => {
@@ -101,7 +139,7 @@ it("容器共享作者整场景：默认提示、双轴兼容、比例高度历�
         <SupportsPanels
           store={store}
           sidebar
-          section="styles"
+          section={section}
           definition={definition}
           node={found().node}
           palette={store.palette}
@@ -132,6 +170,7 @@ it("容器共享作者整场景：默认提示、双轴兼容、比例高度历�
   const select = async (id: string) => {
     selected = id;
     override = undefined;
+    section = "styles";
     await act(() => {
       canvas.view.dispatch(
         canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, found().pos)),
@@ -196,8 +235,8 @@ it("容器共享作者整场景：默认提示、双轴兼容、比例高度历�
       expect(sidebar.querySelector('[id="container-fontSize"]')).toBeTruthy();
       expect(sidebar.querySelector('[id="container-lineHeight"]')).toBeNull();
       expect(
-        sidebar.querySelector('[aria-label="' + __("DimensionsPanel.Margin") + '"]'),
-      ).toBeNull();
+        sidebar.querySelector('[aria-label="' + __("DimensionsPanel.Margin") + '"]') !== null,
+      ).toBe(id !== "column");
       expect(!!sidebar.querySelector(".npe-layout")).toBe(id !== "columns");
       await menu(".npe-typography");
       for (const label of [
@@ -368,6 +407,322 @@ it("容器共享作者整场景：默认提示、双轴兼容、比例高度历�
       canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(found().pos, BINDINGS_ATTR, {}));
     });
     await refresh();
+    // 六类沿用同一画布和真实属性命令，逐个验证菜单、根样式与往返。
+    const root = () => canvas.view.nodeDOM(found().pos) as HTMLElement;
+    const toggle = async (panel: string, label: string) => {
+      await menu(panel);
+      await click(item(__(label)));
+      await escape();
+    };
+    const paletteOption = () => document.querySelector('[role="option"][aria-label="Primary"]');
+    const checkRootSpacing = (id: string) => {
+      for (const kind of id === "embed" ? ["margin"] : ["padding", "margin"]) {
+        const sides =
+          id === "buttons" && kind === "margin"
+            ? ["top", "bottom"]
+            : ["top", "bottom", "left", "right"];
+        // 原始 CSS 逐边核对固定期望，保证生成语义正确；真实浏览器四边布局留整批统一验收。
+        const declarations =
+          spacingAttrs(definitionOf(canvas.codec, found().node.type)!, attrs()).style?.split(";") ??
+          [];
+        sides.forEach((side, index) =>
+          expect(declarations, `${id}/${kind}-${side} declaration`).toContain(
+            `${kind}-${side}:${index + 11}px`,
+          ),
+        );
+        // jsdom 的 cssstyle 会按声明插入顺序合并四边；同源参考声明隔离已独立复现的重排缺陷。
+        const reference = document.createElement("div");
+        reference.style.cssText = sides
+          .map((side, index) => `${kind}-${side}:${index + 11}px`)
+          .join(";");
+        for (const side of sides)
+          expect
+            .soft(root().style.getPropertyValue(`${kind}-${side}`), `${id}/${kind}-${side}`)
+            .toBe(reference.style.getPropertyValue(`${kind}-${side}`));
+      }
+    };
+    const snapshots = new Map<string, Record<string, unknown>>();
+    for (const id of ["item", "buttons", "video", "embed", "title", "tagline"]) {
+      await select(id);
+      const rich = !["video", "embed"].includes(id);
+      const site = ["title", "tagline"].includes(id);
+      expect(sidebar.querySelector(".npe-layout"), id).toBeNull();
+      expect(!!sidebar.querySelector("#container-fontSize"), id).toBe(rich);
+      expect(sidebar.querySelector("#container-lineHeight"), id).toBeNull();
+      expect(!!sidebar.querySelector(".npe-border__edges"), id).toBe(id === "buttons");
+      expect(!!sidebar.querySelector(".npe-border__radius"), id).toBe(id === "buttons");
+      const spacing = (kind: string) =>
+        sidebar.querySelector<HTMLElement>(
+          `.npe-spacing-control[aria-label="${__(kind === "padding" ? "Announce.Padding" : "DimensionsPanel.Margin")}"]`,
+        );
+      expect(!!spacing("margin"), id).toBe(["buttons", "embed"].includes(id));
+      expect(!!spacing("padding"), id).toBe(id === "buttons");
+      if (id === "buttons") {
+        expect(gapRows()).toHaveLength(2);
+        await change(gapRows()[0]!, "6");
+        await change(gapRows()[1]!, "9");
+        expect(attrs().buttonGap).toEqual({ top: "6px", left: "9px" });
+        expect(attrs().blockGap).toBeUndefined();
+        expect(sidebar.querySelector("#container-textColor")).toBeNull();
+      }
+      if (rich) {
+        const typography = [
+          ["fontFamily", "TypographyPanel.Font"],
+          ["appearance", "TypographyPanel.Appearance"],
+          ["lineHeight", "TypographyPanel.LineHeight"],
+          ["letterSpacing", "TypographyPanel.LetterSpacing"],
+          ["textDecoration", "TypographyPanel.Decoration"],
+          ["textTransform", "TypographyPanel.LetterCase"],
+          ...(site ? [["writingMode", "TypographyPanel.Orientation"]] : []),
+        ];
+        for (const [name, label] of typography) {
+          expect(sidebar.querySelector(`#container-${name}`), `${id}/${name}`).toBeNull();
+          await toggle('[aria-labelledby="container-typography-heading"]', label!);
+          expect(sidebar.querySelector(`#container-${name}`), `${id}/${name}`).toBeTruthy();
+        }
+        await click(sidebar.querySelector('#container-fontSize [aria-label="Large"]'));
+        await click(sidebar.querySelector("#container-fontFamily"));
+        await click(document.querySelector('[role="option"]:last-child'));
+        await click(sidebar.querySelector("#container-appearance"));
+        await click(
+          [...document.querySelectorAll('[role="option"]')].find(
+            (node) => node.textContent === `${__("Main.Bold")} ${__("Main.Italic")}`,
+          ),
+        );
+        await change(sidebar.querySelector<HTMLInputElement>("#container-lineHeight")!, "1.8");
+        await change(sidebar.querySelector<HTMLInputElement>("#container-letterSpacing")!, "2");
+        await click(
+          sidebar.querySelector(
+            `#container-textDecoration [aria-label="${__("TypographyPanel.Underline")}"]`,
+          ),
+        );
+        await click(
+          sidebar.querySelector(
+            `#container-textTransform [aria-label="${__("TypographyPanel.Uppercase")}"]`,
+          ),
+        );
+        if (site)
+          await click(
+            sidebar.querySelector(
+              `#container-writingMode [aria-label="${__("TypographyPanel.Vertical")}"]`,
+            ),
+          );
+        expect(attrs().fontSize).toBe("large");
+        expect(attrs().fontFamily).toBe("serif");
+        expect(attrs().fontWeight).toBe("700");
+        expect(attrs().fontStyle).toBe("italic");
+        expect(attrs().lineHeight).toBe("1.8");
+        expect(attrs().letterSpacing).toBe("2px");
+        expect(attrs().textDecoration).toBe("underline");
+        expect(attrs().textTransform).toBe("uppercase");
+        if (site) expect(attrs().writingMode).toBe("vertical-rl");
+        await toggle('[aria-labelledby="container-background-heading"]', "GradientRow.Gradient");
+        await click(sidebar.querySelector("#container-gradient"));
+        await click(document.querySelector('[aria-label="Dawn"]'));
+        await escape();
+        expect(attrs().gradient).toBe("dawn");
+        if (id === "item")
+          await toggle('[aria-labelledby="container-background-heading"]', "ColorRow.Color");
+        await click(sidebar.querySelector("#container-backgroundColor"));
+        await click(paletteOption());
+        await escape();
+        expect(attrs().backgroundColor).toBe("primary");
+        if (id !== "buttons") {
+          await click(sidebar.querySelector("#container-textColor"));
+          await click(paletteOption());
+          await escape();
+          expect(attrs().textColor).toBe("primary");
+        }
+        if (id !== "buttons") {
+          await toggle(".npe-border", "Border.Title");
+          await toggle(".npe-border", "Border.Corners");
+        }
+        await change(sidebar.querySelector<HTMLInputElement>("#container-border")!, "3");
+        await change(sidebar.querySelector<HTMLInputElement>("#container-radius-all")!, "5");
+        await click(sidebar.querySelector(".npe-border__color"));
+        await click(paletteOption());
+        await click(document.querySelector(`[aria-label="${__("Border.dashed")}"]`));
+        await escape();
+        expect(attrs().border).toEqual({
+          width: "3px",
+          color: "var:preset|color|primary",
+          style: "dashed",
+        });
+        expect(attrs().borderRadius).toEqual({ all: "5px" });
+      } else {
+        expect(sidebar.querySelector(".npe-typography-panels .npe-typography")).toBeNull();
+        expect(sidebar.querySelector(".npe-border")).toBeNull();
+        await menu(".npe-dimensions");
+        expect(item(__("DimensionsPanel.BlockSpacing"))).toBeFalsy();
+        expect(!!item(__("Announce.Padding"))).toBe(id === "video");
+        await escape();
+      }
+      for (const kind of id === "embed" ? ["margin"] : ["padding", "margin"]) {
+        if (!spacing(kind))
+          await toggle(
+            ".npe-dimensions",
+            kind === "padding" ? "Announce.Padding" : "DimensionsPanel.Margin",
+          );
+        await click(spacing(kind)?.querySelector(".npe-spacing-control__link"));
+        const count = id === "buttons" && kind === "margin" ? 2 : 4;
+        expect(
+          spacing(kind)?.querySelectorAll('input[type="number"]'),
+          `${id}/${kind}`,
+        ).toHaveLength(count);
+        const sides =
+          id === "buttons" && kind === "margin"
+            ? ["Top", "Bottom"]
+            : ["Top", "Bottom", "Left", "Right"];
+        for (let index = 0; index < sides.length; index++) {
+          await change(
+            spacing(kind)!.querySelectorAll<HTMLInputElement>('input[type="number"]')[index]!,
+            String(index + 11),
+          );
+          expect(attrs()[`custom${kind === "padding" ? "Padding" : "Margin"}${sides[index]}`]).toBe(
+            `${index + 11}px`,
+          );
+        }
+      }
+      section = "advanced";
+      await refresh();
+      const advanced = sidebar.querySelector("details")!;
+      expect(advanced.open).toBe(false);
+      await click(advanced.querySelector("summary"));
+      await change(sidebar.querySelector<HTMLInputElement>("#container-anchor")!, `anchor-${id}`);
+      expect.soft(root().id, `${id}/anchor`).toBe(`anchor-${id}`);
+      section = "styles";
+      await refresh();
+      const before = attrs().customMarginTop;
+      await act(() => patch({ customMarginTop: "31px" }, true));
+      await refresh();
+      expect.soft(root().style.marginTop, `${id}/marginTop`).toBe("31px");
+      await history();
+      expect(attrs().customMarginTop).toBe(before);
+      expect.soft(root().style.marginTop, `${id}/marginTop`).toBe(before);
+      expect.soft(root().style.paddingTop, `${id}/paddingTop`).toBe(id === "embed" ? "" : "11px");
+      checkRootSpacing(id);
+      if (rich) {
+        expect(root().style.fontSize).toBe("var(--np-font-size-large)");
+        expect(root().style.fontFamily).toBe("var(--np-font-family-serif)");
+        expect(root().style.fontWeight).toBe("700");
+        expect(root().style.fontStyle).toBe("italic");
+        expect(root().style.textTransform).toBe("uppercase");
+        expect(root().style.textDecoration).toBe("underline");
+        if (site) expect(root().style.writingMode).toBe("vertical-rl");
+        expect(root().style.lineHeight).toBe("1.8");
+        expect(root().style.letterSpacing).toBe("2px");
+        expect(root().style.borderWidth).toBe("3px");
+        expect(root().style.borderStyle).toBe("dashed");
+        expect(root().style.borderRadius).toBe("5px");
+        expect(root().className).toContain("has-primary-border-color");
+        expect(root().className).toContain("has-dawn-gradient-background");
+        expect(root().className).toContain("has-primary-background-color");
+        if (id !== "buttons") expect(root().className).toContain("has-primary-color");
+        await toggle(
+          '[aria-labelledby="container-typography-heading"]',
+          "TypographyPanel.LineHeight",
+        );
+        expect(attrs().lineHeight).toBeNull();
+        expect(sidebar.querySelector("#container-lineHeight")).toBeNull();
+        await toggle(
+          '[aria-labelledby="container-typography-heading"]',
+          "TypographyPanel.LineHeight",
+        );
+        await change(sidebar.querySelector<HTMLInputElement>("#container-lineHeight")!, "1.8");
+        if (site) {
+          await click(
+            sidebar.querySelector(`[aria-label="${__("TypographyPanel.SetCustomSize")}"]`),
+          );
+          await change(
+            sidebar.querySelector<HTMLSelectElement>("#container-fontSize + select")!,
+            "em",
+          );
+          await change(sidebar.querySelector<HTMLInputElement>("#container-fontSize")!, "2");
+          expect(attrs().customFontSize).toBe("2em");
+          expect(root().style.fontSize).toBe("2em");
+        }
+      }
+      // 作者值留在当前根；嵌套列表、按钮、媒体和动态标题不重复写样式。
+      for (const child of root().querySelectorAll<HTMLElement>(
+        "li, .np-button, video, figcaption, h1, .np-site-tagline",
+      )) {
+        expect(child.style.marginTop, `${id}/${child.localName}`).toBe("");
+        expect(child.style.paddingTop, `${id}/${child.localName}`).toBe("");
+        expect(["", ...(site ? ["inherit"] : [])], `${id}/${child.localName}`).toContain(
+          child.style.lineHeight,
+        );
+        expect(child.style.borderWidth, `${id}/${child.localName}`).toBe("");
+        expect(child.style.fontSize, `${id}/${child.localName}`).not.toBe("2em");
+        expect(child.id).not.toBe(`anchor-${id}`);
+      }
+      if (id === "item") {
+        expect(sidebar.querySelector(".npe-elements")).toBeTruthy();
+        await toggle(".npe-elements", "Elements.Link");
+        await click(sidebar.querySelector(".npe-elements__button"));
+        await click(paletteOption());
+        await escape();
+        expect(attrs().elements.link.color.text).toBe("var:preset|color|primary");
+        expect(attrs("nested-item").elements).toBeNull();
+      }
+      snapshots.set(id, { ...attrs() });
+      await copyStyles(store, [{ ...found(), id }], () => {});
+      const styleNames = [
+        "fontSize",
+        "customFontSize",
+        "fontFamily",
+        "fontWeight",
+        "fontStyle",
+        "lineHeight",
+        "letterSpacing",
+        "textDecoration",
+        "textTransform",
+        "writingMode",
+        "backgroundColor",
+        "customBackgroundColor",
+        "textColor",
+        "customTextColor",
+        "gradient",
+        "customGradient",
+        "border",
+        "borderRadius",
+        "elements",
+        "buttonGap",
+        ...["Padding", "Margin"].flatMap((kind) =>
+          ["Top", "Bottom", "Left", "Right"].map((side) => `custom${kind}${side}`),
+        ),
+      ];
+      await act(() =>
+        patch(
+          Object.fromEntries(
+            styleNames.filter((name) => name in attrs()).map((name) => [name, null]),
+          ),
+          true,
+        ),
+      );
+      expect.soft(root().style.marginTop, `${id}/marginTop`).toBe("");
+      await act(() => pasteStyles(store, [{ ...found(), id }], () => {}));
+      await refresh();
+      expect(attrs()).toEqual(snapshots.get(id));
+    }
+    const savedSix = JSON.stringify(canvas.getTree());
+    await act(() => canvas.setTree(JSON.parse(savedSix)));
+    expect(JSON.stringify(canvas.getTree())).toBe(savedSix);
+    for (const [id, expected] of snapshots) {
+      await select(id);
+      expect(attrs(), id).toEqual(expected);
+      expect.soft(root().id, `${id}/anchor`).toBe(`anchor-${id}`);
+      expect.soft(root().style.marginTop, `${id}/marginTop`).toBe("11px");
+      checkRootSpacing(id);
+      if (!["video", "embed"].includes(id)) {
+        expect(root().style.fontSize).toBe(
+          ["title", "tagline"].includes(id) ? "2em" : "var(--np-font-size-large)",
+        );
+        expect(root().style.borderWidth).toBe("3px");
+        expect(root().style.borderStyle).toBe("dashed");
+        expect(root().style.borderRadius).toBe("5px");
+        expect(root().className).toContain("has-dawn-gradient-background");
+      }
+    }
     await select("g");
     await act(() =>
       patch(

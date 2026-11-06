@@ -591,91 +591,74 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 94,
     "latestDevelopmentScope": {
-      "component": "E039 shared authoring for group, columns, column and cover with full container transfer",
+      "component": "E039 shared root authoring for list-item, buttons, video, embed, site-title and site-tagline",
       "state": "implemented-development-verified-pending-unified-acceptance",
-      "containerTypes": [
-        "core/group",
-        "core/columns",
-        "core/column",
-        "core/cover"
+      "rootTypes": [
+        "core/list-item",
+        "core/buttons",
+        "core/video",
+        "core/embed",
+        "core/site-title",
+        "core/site-tagline"
       ],
-      "frontendFiles": 9,
-      "frontendUniqueChecksPassed": 22,
+      "frontendFiles": 5,
+      "frontendUniqueChecksPassed": 38,
       "backendUniqueScenariosPassed": 3,
       "newConcentratedScenarios": {
+        "frontend": 0,
+        "backend": 0
+      },
+      "existingConcentratedScenariosExtended": {
         "frontend": 1,
         "backend": 1
       },
       "frontendChecks": {
         "canvas/container-authoring.test.tsx": 1,
-        "inspector/BlockPanel.test.tsx existing border cases": 3,
-        "canvas/shadow.test.tsx": 1,
-        "canvas/image-effects.test.tsx": 1,
         "schema/supports.test.ts": 7,
-        "canvas/layout.test.ts": 4,
-        "canvas/styles.test.ts": 3,
-        "i18n.test.tsx": 1,
-        "toolbar/segments.test.tsx existing cover transform/full-height case": 1
+        "canvas/blocks-dom.test.ts existing site identity method": 1,
+        "canvas/views/video.test.ts and embed.test.ts": 29
       },
       "backendChecks": [
-        "BlockContainerAuthoringTests: one whole-site aggregate scenario",
+        "BlockContainerAuthoringTests: existing whole-site aggregate scenario extended to six roots",
         "CoreBlockRendererHtmlTests: existing structure/text method",
         "TransferTests: existing full WXR roundtrip method"
       ],
       "coreBlockRegistrations": 94,
       "nativeDedicatedEntriesWired": 27,
       "implemented": [
-        "Canonical metadata opts four roots into eight supported typography fields, padding, border controls and gap; gradients/colors for group/columns/column, text only for cover. API/theme/plugin definitions remain authoritative over fallback.",
-        "Ten additive SDK symbols: Gradients, AspectRatio, BlockGapAxes, LayoutJustification and category-scoped DefaultControls. Missing control category remains legacy; explicit empty list is distinct. Gradients flag also supports gradient-only plugins.",
-        "Manifest supports native default controls, six experimental typography aliases with explicit plain flags taking precedence, aspect ratio and two-axis gap config. Existing C# BlockGap bool property remains source-compatible through raw BlockGapValue transport.",
-        "Columns use native 2em CSS default and top/left pair with preset or safe length; legacy scalar gap applies both axes, unknown records and bindings are protected during authored edits.",
-        "Column flow and cover inner layout are backed by scoped CSS, including cold/warm parent cache collection. Media/overlay/outer cover do not receive layout classes.",
-        "ContainerBlockRenderer merges renderer-specific ExtraStyle into one style attribute, keeping column flex-basis alongside new author styles.",
-        "Cover explicit ratio sets min-height/height unset while preserving underlying authored height. Height input and toolbar full-height clear ratio in one patch; reset ratio can restore height. Custom/available preset font size is not doubled by default-cover fallback.",
-        "Default/optional typography, color hints within current structure, border and spacing controls; ratio-only plugins reach dimensions, justification restrictions and read-only state cover child panels. Full color grouping remains E010.",
-        "Group import/export retains typography, gradients, metadata and gap pairs. ColumnsTransfer adds native columns/column wrappers and comments, widths/alignment/empty children, and removes generated structural classes from author className.",
-        "Private JSON exact and public/private custom-CSS permission combinations preserve complete modeled fields. Invalid authored JSON may remain in non-CSS comment data; rendered styles, style resources and native WP CSS slots are checked separately."
+        "Canonical metadata backs eight typography fields, native gradient/color/border and per-type spacing/default-control hints; six roots support anchors. Buttons keep their existing flex/buttonGap controls and do not gain duplicate generic layout/gap UI.",
+        "Site title/tagline support writingMode with existing dynamic data and public self-closing transfer. Author typography is computed on the editor wrapper once; inner headings inherit authored properties to avoid relative font-size multiplication.",
+        "Video/embed node views apply actual host definitions to wrapper classes/style/id. Embed style-only changes paint the wrapper without rebuilding forms, restarting resolution or moving focus.",
+        "RootAuthoringTransfer projects safe native li/div/figure wrappers and WP style comments. List inline rich text and nested identity/order survive; media tracks/caption/flags survive. Embed saves editable URL/provider without rendering/fixing remote HTML during WXR export.",
+        "Import covers comment blocks and classic list/video/buttons/embed shells, removes generated structural classes, and retains modeled author styles, metadata and alignment. Public controls:true may normalize to the native default; controls:false remains explicit. Private JSON remains exact.",
+        "Manifest accepts blockGap arrays alongside bool/object declarations, keeps old bool C# source compatibility and recognizes native WritingMode alias with plain-flag precedence. Spacing default-control missing keys fall back true; prior four-container margin hints corrected without applying this rule to border/typography/color."
       ],
       "developmentFailuresResolved": [
-        "Root helper name collided with CoreBlocks.Names; renamed and fixed required braces/concrete private return type, no warning suppression.",
-        "Initial test CSS-ban incorrectly covered ordinary authored JSON comment data; calibrated to actual HTML/styles/native CSS slots while retaining private exact and public field assertions.",
-        "All public author-field mismatches aggregated: generated columns and column/alignment classes polluted className. Fixed import normalization once for both public modes.",
-        "Existing exact column snapshots updated for new native flow layout; cover height snapshot includes native aspect-ratio:unset override. Assertions remain exact.",
-        "Windows Python default newline conversion changed C# raw string fixture line endings; normalized only owned files to repository LF, then existing full WXR method passed."
+        "CA1861 on repeated spacing constant array fixed with static readonly data, without warning suppression.",
+        "Aggregate frontend scene found video/embed node views were missing root author attributes; applied actual wrapper state, then split embed paint out of URL-only render updates.",
+        "Root and inner site heading repeated relative typography; inner authored properties now inherit computed wrapper values.",
+        "Standalone jsdom/cssstyle reproduction confirmed four-side declarations are incorrectly reordered. Scene strictly checks original per-side CSS declarations and authored attributes, using a fixed reference element only for emulator CSSOM equivalence. Real browser edge geometry remains final acceptance."
       ],
       "editorTypecheckPassed": true,
-      "changedTsEslintFiles": 19,
-      "changedCssStylelintFiles": 1,
-      "changedCsWhitespaceVerifyFiles": 21,
+      "changedTsEslintFiles": 5,
+      "changedCssStylelintFiles": 0,
+      "changedCsWhitespaceVerifyFiles": 7,
       "releaseBuildZeroWarnings": [
-        "NetPress.Blocks",
-        "NetPress.Api",
         "NetPress.Transfer",
-        "NetPress.Theming"
+        "NetPress.Api"
       ],
-      "sdkPublicSymbolsAdded": 10,
+      "sdkPublicSymbolsAdded": 0,
       "i18nKeysAdded": 0,
-      "i18nCompiledEntries": 4825,
-      "wpGlyphCount": 191,
-      "wpGlyphsUnchanged": true,
-      "sourceEvidence": [
-        "artifacts/editor-next-query-source/native-shared-supports.json four container entries",
-        "artifacts/wp-source/wp-includes/js/dist/block-editor.js:94506-94532",
-        "artifacts/wp-source/wp-includes/js/dist/block-library.js:21675-21695,21919,22185-22212"
-      ],
-      "remaining": [
-        "Other frozen E039 rows including list-item, buttons, gallery/video/embed/table, site identities and query/post families",
-        "Theme/global inherited style behavior and parent controls/contentOnly/reusable capabilities remain E037/E039",
-        "Cover overlay and other dedicated controls remain E007; remaining columns-specific controls remain E008",
-        "Formal assets/SDK packages, full gates and actual host/theme/narrow acceptance after whole repair freeze"
-      ],
-      "fullProductAcceptance": false,
       "formalAssetsRebuilt": false,
-      "actualHostBrowserAcceptance": false,
-      "issueGroupCountsUnchanged": {
-        "fixedPendingUnifiedAcceptance": 15,
-        "unfinished": 30
-      }
+      "formalSdkPackagesBuilt": false,
+      "realHostBrowserAcceptance": false,
+      "fullProductAcceptance": false,
+      "remaining": [
+        "E039 other root/inner support targets and parent-child exposed controls/contentOnly/reusable",
+        "E037 inherited/global/theme styles including nested list border selectors",
+        "E007/E008/E010 and other dedicated inspector work",
+        "Whole-repair freeze followed by full gates, formal packages, real host/theme/narrow browser acceptance"
+      ]
     },
     "partialComponents": {
       "E-045.latestPosts": {
@@ -2942,6 +2925,76 @@
         "fixedPendingUnifiedAcceptance": 15,
         "unfinished": 30
       }
+    },
+    "rootAuthoringDevelopmentScope": {
+      "component": "E039 shared root authoring for list-item, buttons, video, embed, site-title and site-tagline",
+      "state": "implemented-development-verified-pending-unified-acceptance",
+      "rootTypes": [
+        "core/list-item",
+        "core/buttons",
+        "core/video",
+        "core/embed",
+        "core/site-title",
+        "core/site-tagline"
+      ],
+      "frontendFiles": 5,
+      "frontendUniqueChecksPassed": 38,
+      "backendUniqueScenariosPassed": 3,
+      "newConcentratedScenarios": {
+        "frontend": 0,
+        "backend": 0
+      },
+      "existingConcentratedScenariosExtended": {
+        "frontend": 1,
+        "backend": 1
+      },
+      "frontendChecks": {
+        "canvas/container-authoring.test.tsx": 1,
+        "schema/supports.test.ts": 7,
+        "canvas/blocks-dom.test.ts existing site identity method": 1,
+        "canvas/views/video.test.ts and embed.test.ts": 29
+      },
+      "backendChecks": [
+        "BlockContainerAuthoringTests: existing whole-site aggregate scenario extended to six roots",
+        "CoreBlockRendererHtmlTests: existing structure/text method",
+        "TransferTests: existing full WXR roundtrip method"
+      ],
+      "coreBlockRegistrations": 94,
+      "nativeDedicatedEntriesWired": 27,
+      "implemented": [
+        "Canonical metadata backs eight typography fields, native gradient/color/border and per-type spacing/default-control hints; six roots support anchors. Buttons keep their existing flex/buttonGap controls and do not gain duplicate generic layout/gap UI.",
+        "Site title/tagline support writingMode with existing dynamic data and public self-closing transfer. Author typography is computed on the editor wrapper once; inner headings inherit authored properties to avoid relative font-size multiplication.",
+        "Video/embed node views apply actual host definitions to wrapper classes/style/id. Embed style-only changes paint the wrapper without rebuilding forms, restarting resolution or moving focus.",
+        "RootAuthoringTransfer projects safe native li/div/figure wrappers and WP style comments. List inline rich text and nested identity/order survive; media tracks/caption/flags survive. Embed saves editable URL/provider without rendering/fixing remote HTML during WXR export.",
+        "Import covers comment blocks and classic list/video/buttons/embed shells, removes generated structural classes, and retains modeled author styles, metadata and alignment. Public controls:true may normalize to the native default; controls:false remains explicit. Private JSON remains exact.",
+        "Manifest accepts blockGap arrays alongside bool/object declarations, keeps old bool C# source compatibility and recognizes native WritingMode alias with plain-flag precedence. Spacing default-control missing keys fall back true; prior four-container margin hints corrected without applying this rule to border/typography/color."
+      ],
+      "developmentFailuresResolved": [
+        "CA1861 on repeated spacing constant array fixed with static readonly data, without warning suppression.",
+        "Aggregate frontend scene found video/embed node views were missing root author attributes; applied actual wrapper state, then split embed paint out of URL-only render updates.",
+        "Root and inner site heading repeated relative typography; inner authored properties now inherit computed wrapper values.",
+        "Standalone jsdom/cssstyle reproduction confirmed four-side declarations are incorrectly reordered. Scene strictly checks original per-side CSS declarations and authored attributes, using a fixed reference element only for emulator CSSOM equivalence. Real browser edge geometry remains final acceptance."
+      ],
+      "editorTypecheckPassed": true,
+      "changedTsEslintFiles": 5,
+      "changedCssStylelintFiles": 0,
+      "changedCsWhitespaceVerifyFiles": 7,
+      "releaseBuildZeroWarnings": [
+        "NetPress.Transfer",
+        "NetPress.Api"
+      ],
+      "sdkPublicSymbolsAdded": 0,
+      "i18nKeysAdded": 0,
+      "formalAssetsRebuilt": false,
+      "formalSdkPackagesBuilt": false,
+      "realHostBrowserAcceptance": false,
+      "fullProductAcceptance": false,
+      "remaining": [
+        "E039 other root/inner support targets and parent-child exposed controls/contentOnly/reusable",
+        "E037 inherited/global/theme styles including nested list border selectors",
+        "E007/E008/E010 and other dedicated inspector work",
+        "Whole-repair freeze followed by full gates, formal packages, real host/theme/narrow browser acceptance"
+      ]
     }
   },
   "discoveryReconciliation": {

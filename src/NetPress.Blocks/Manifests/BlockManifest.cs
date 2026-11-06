@@ -257,6 +257,10 @@ public sealed class BlockManifestTypographySupport
     [JsonPropertyName("__experimentalLetterSpacing")]
     public bool? NativeLetterSpacing { get; set; }
 
+    /// <summary>WordPress 清单中的横排与竖排能力别名。</summary>
+    [JsonPropertyName("__experimentalWritingMode")]
+    public bool? NativeWritingMode { get; set; }
+
     /// <summary>默认显示的作者控件。</summary>
     [JsonPropertyName("__experimentalDefaultControls")]
     public Dictionary<string, bool>? DefaultControls { get; set; }
@@ -309,7 +313,7 @@ public sealed class BlockManifestSpacingSupport
     [JsonIgnore]
     public bool? BlockGap
     {
-        get => BlockGapValue?.ValueKind switch { JsonValueKind.True or JsonValueKind.Object => true, JsonValueKind.False => false, _ => null };
+        get => BlockGapValue?.ValueKind switch { JsonValueKind.True or JsonValueKind.Object or JsonValueKind.Array => true, JsonValueKind.False => false, _ => null };
         set => BlockGapValue = value.HasValue ? JsonSerializer.SerializeToElement(value.Value) : null;
     }
 

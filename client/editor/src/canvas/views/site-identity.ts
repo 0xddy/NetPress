@@ -152,7 +152,12 @@ export class SiteIdentityView implements NodeView {
       this.heading = heading;
     }
     this.heading.className = this.field === "name" ? "np-site-title" : "np-site-tagline";
-    this.heading.style.cssText = typographyStyle(this.definition, this.node.attrs) ?? "";
+    this.heading.style.cssText = "";
+    // 作者值只在外壳计算一次；内层标题覆盖浏览器默认字号/字重时继承结果，避免 em 二次缩放。
+    for (const declaration of (typographyStyle(this.definition, this.node.attrs) ?? "").split(";")) {
+      const property = declaration.split(":", 1)[0];
+      if (property) this.heading.style.setProperty(property, "inherit");
+    }
     this.heading.style.textAlign = String(this.node.attrs.textAlign ?? "");
     this.editor.dom.dataset.placeholder = this.field === "name" ? __("SiteIdentity.TitlePlaceholder") : __("SiteIdentity.TaglinePlaceholder");
     this.refresh();

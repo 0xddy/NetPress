@@ -1,42 +1,38 @@
 # NetPress 接续记录（2026-11-06）
 
-## 目标、当前真相与边界
+## 当前目标与执行阶段
 
-- Goal active/unlimited：连续完成仓库内计划，不等提醒、不定时、不push；npm发布暂缓。week4-editor，G:/Development/Project/NetPress。前批产品b65a7705为图片效果；当前四容器共享能力已过开发检查，最新产品提交以Git log为准。不能结束整个目标。
-- 全模块发现已收口，phase=concentrated-repair。权威45-editor-issue-audit.html、editor-discovery-freeze.json、32-progress.html。原45定义/12证据hash、44原核心/42候选/7交叉结论保持不变；不是潜在缺陷穷尽证明。当前94核心，27专用入口；新E017实施完列待统一验，现15组待统一验/30组未完。discoveryCloseout原14/31及31项队列是历史快照，不删除原队列；最新currentRepairProgress明确当前30项。
-- 当前inProgress E005/E019/E027/E037/E039。按原依赖顺序共享E027/E037/E039→内容媒体迁移E005/E019/E013/E023/E041→检查器（E017已移待验）→外壳/输入/性能。四容器共享能力已过检查；继续E039其余共享声明，不重新全模块发现。
-- 开发仅必要compile/type/lint/受影响场景；整轮代码冻结后统一全前端、Debug/Release、完整format/analyzers、正式JS/SDK包、真实宿主/CLI/访客/主题/窄屏。旧成功浏览器链、6音频格式、PG十万噪声不重跑；失败按影响复测。全部formal-assets/browser/full-product acceptance仍false。
-- 两项用户例外：手机图片链接保可用宽度；删当前导航覆盖层返回原文章并保引用。不得造第三项例外。
-- 先读agent.md：root负责SDK/存储/内核/主题/安全/跨系统核心且先Release编译，Terra只读gpt-6.1-terra，Sol独立叶子gpt-6.1-sol/high，fork none、精确单写者、最多返修2轮。中文注释/提交、TimeProvider、模块SDK边界、SDK公开清单、JSON DTO set、一站一集中场景。
-- 保护用户dirty docs/plan/33-collaboration.html、未跟踪AGENTS.md/CLAUDE.md、client/npui/icons/wp-icons/__pycache__，不提交/不删；tmp只本轮helper不bulk stage。此前批量artifacts/cache删除自动审查拒绝已报告，不重试绕过。共享WP readonly；外部Git每命令http://127.0.0.1:10886代理，不改global。
-- pnpm.cmd cwd client。rg先查真实路径，不传Windows原生目录glob；一次读40–80行，不输出sourcemap/rawDOM/整个partialComponents。MTP --filter-method必须完整namespace.class.method；零测试不算过；--help转发dotnet曾崩，直接测试exe --help。dotnet format只自有文件whitespace，完整analyzers最后统一，日志重定向避免巨大CRLF输出。
+- Goal active/unlimited：连续完成仓库内计划，不等提醒、不定时、不push；npm发布暂缓。仓库G:/Development/Project/NetPress，branch week4-editor。产品前批e7e883f2为四容器；本批六类同根修复及台账已过开发检查，最新提交看Git log。整个目标未完成。
+- 用户要求整模块先发现并记录、冻结、集中修复、最后统一验收。当前phase=concentrated-repair，不重启全模块巡检。权威45-editor-issue-audit.html、editor-discovery-freeze.json、32-progress.html；六类实施映射editor-shared-root-repair.md。
+- 当前94核心、27/27专用入口；15组实施待统一验/30组未完，E005/E019/E027/E037/E039进行中。原45问题/44原核心/42候选/7交叉结论、原12证据hash和8个冻结段不改。discoveryCloseout原14/31及原31队列是历史；当前currentRepairProgress为15/30。不能把部分共享块或入口接线当整组完成。
+- 顺序仍共享E027/E037/E039→E005/E019/E013/E023/E041→其余检查器→E001/E002/E004/E006/E020。每批仅必要compile/type/lint/受影响场景；整轮代码冻结后统一全前端、Debug/Release、完整format/analyzers、正式JS/SDK包、真实宿主/CLI/访客/主题/窄屏。旧成功链与音频格式/PG十万噪声不重跑；全部formal/browser/full-product acceptance=false。
+- 两项用户例外仅手机图片链接可用宽度、删当前导航覆盖层返回原文章并保引用；不得造第三项例外。
 
-## 当前四容器共享能力检查点（已通过开发检查）
+## 协作与操作约束
 
-- group/columns/column/cover元数据统一8常规typo、padding、border4、gap；前三类gradient/background/text，cover仅text；column/group/cover layout真，columns固定flex无布局作者入口且双轴gap。cover aspectRatio真、layoutJustification假。Root字体流4新能力未盲开其它块。仍94核心、E01927接通；global陈旧nativeEntryWiringCount26已校准27，不当最终验收。
-- SDK加Gradients/AspectRatio/BlockGapAxes/LayoutJustification/DefaultControls共10个公开符号；DefaultControls按category→list，缺类别旧逻辑、[]明确收起。Gradients独立background支持gradient-only。manifest有6个WP实验排版别名、默认提示、ratio、gap object sides；旧C# BlockGap bool属性经BlockGapValue原始传输保源代码兼容。plain flags优先别名。
-- BlockLayout.GapAxes与TShelpers读top/left，长度或var:preset|spacing|slug，旧scalar两轴兼容；默认2em仅CSS不写attrs。column默认flow，宽度改ContainerBlockRenderer.ExtraStyle合并避免重复style；不依赖core名字硬编码，可信渲染器扩展仍能合并样式。
-- cover布局class移inner，root/overlay/media不进layout；缓存父树按旧CSS收集器收深层样式。BlockDimensions ratio有效时aspect-ratio+min-height:unset;height:unset，保底层原height；auto/清ratio恢复高度，height输入经coverPatch清ratio，全高按钮处理保存height100vh+ratio场景。font自定义/可用预设不叠原NP2em回退。所有CSS/数据在编辑/schema/访客同步。
-- UI defaultHints覆盖typography/border/spacing与原颜色结构；新比例项（含仅比例插件入口）、双轴行、禁justify与子面板只读均接通；显示空白height不清保存值；只读绑定、扩展字段/reset/undo、真实copy styles、save/reopen/inner隔离有1集中场景。E010颜色分组不在本批重做。
-- TextBlockTransfer.ImportGroup默认保8排版、gradient、metadata、gap record；CoverTransfer保layout/gap/text/ratio，overlay gradient留E007。ColumnsTransfer新原生columns/column comment+shell递归，保子身份/空栏/width/alignment/样式/metadata；导入剥3类生成外壳/垂直对齐类污染，一次聚合两public模式全字段修复。非CSS原作者JSON可存comment；HTML style/资源/标准WP style槽不允许非法投影，不用全markup禁字符串误删作者数据。
-- 检查：9前端文件22唯一（container1、旧border3、shadow1、image-effects1、supports7、layout4、styles3、i18n1、旧CoverSegment1）；后端新BlockContainerAuthoringTests1+旧CoreBlockRendererHtmlTests.结构与文本类区块表格按钮分组对齐原始HTML栏宽与多列1+旧TransferTests.导出的WXR导回来一字不差再导一份WordPress文件也能转1，共3。真实API/preview/visitor/外链CSS/cache冷暖/ratio auto/reset/字体覆盖/4种公私×CSS permission全部抵达过。bool shim再复核新类过；未选和复跑不重复累计。
-- editor type、root11+UI8=19TS ESLint、editor.css stylelint、21C# whitespace verify、Blocks/Api/Transfer/Theming Release零警告。旧column精确快照增加合法flow类、cover高度精确快照增加原生aspect-ratio:unset；未弱化断言。Windows Python默认newline把C# raw string夹具转CRLF导致旧general WXR误报，全部仅自有文件还原LF后实际过；以后Path.write_text必须newline='\n'，不要动用户33。资源4825/图标191未变。
-- 证据container-authoring-development-checkpoint.json；机器containerAuthoringDevelopmentScope/latest、HTML45/32已更新，仍15组待统一验/30未完；原冻结8段已与上批HEAD逐值核对保持不变。正式资产/SDK包、全门禁与实际宿主/主题/窄屏尚未做，所有acceptance=false。Root旧snapshot和测试夹具修正如上；两Sol均完成，无活跃写者，无待用户问题。
+- 先读agent.md。Root负责SDK/安全/存储/内核/主题/迁移/跨系统核心且先Release编译。Terra只读gpt-6.1-terra；Sol独立叶子gpt-6.1-sol/high；fork none、精确单写者、最多返修2轮。中文注释/提交，TimeProvider，SDK模块边界/公开清单，DTO JSON set，一站一集中场景；复用现有测试而非堆小文件。
+- 保护用户dirty docs/plan/33-collaboration.html，未跟踪AGENTS.md/CLAUDE.md、client/npui/icons/wp-icons/__pycache__，不提交/不删；tmp不bulk stage。此前批量artifacts/cache删除自动审查拒绝已报告，不重试绕过。共享WP readonly。外部Git每命令代理http://127.0.0.1:10886，不改global/remote。
+- pnpm.cmd cwd client；stylelint用--filter @netpress/editor exec，根无依赖。Windows原生命令不接受目录glob，rg目录配-g。缓存JS sourcemap或JSON单行极长，rg --max-columns180或Python解析选字段，不直接打印整个文件。
+- Python Path.read_text用encoding='utf-8'；write_text必须encoding='utf-8',newline='\n'。上一批默认Windows CRLF改C# raw fixture曾导致误报，仅自有文件归LF解决，不动用户33。
+- MTP dotnet test --project ... -c Release -- --filter-class FULL.CLASS；--filter-method必须完整namespace.class.method；零测试不算过；dotnet转发--help曾崩，直接测试EXE --help可用。dotnet format仅自有文件whitespace且日志重定向，最终统一analyzers；pnpm -t参数避免Windows pipe引号丢失。
+- 无手动压缩工具，每批更新此接续与归档，等系统压缩后照记录继续；不宣称手动压缩已执行。
 
-## 前批索引（不重复读取成功细节）
+## 本批六类同根修复（开发检查通过）
 
-- 183ba683共享元素颜色：46核心link/heading/button同一JSON，经AddCore保94顺序，嵌套类型避免partial静态初始化NRE；81本地后备保翻译getter，API/主题/插件定义不覆盖。13个API专有后备留E023（不等正常运行缺块）。SDK/manifest/REST/侧栏/作用域CSS/真实样式粘贴已接通，link根a+后代排三button类，button无hover，重置保未知。公有fallback用DOM仅去临时scope类，私有exact；7前端18、后台2检查过。完整细节见context-archive-text-flow-elements-2026-11-06.md。
-- 9d0704c1段落四排版、b187c108插件回调隔离、6ead24fa数字控件、cd72ae2c媒体预览均已定向过，正式整轮验收留后。旧媒体/Number/plugin细节见context-archive-number-and-plugin-2026-11-06.md。
+- list-item/buttons/video/embed/site-title/site-tagline共用canonical authoring-supports.json，后端AddCore和前端fallback投影同源，不覆盖真实API/theme/plugin定义。六类anchor真；list/buttons/site八typo、gradient/bg与border4，buttons text false且维持既有flex/buttonGap，无重复generic Layout/BlockGap；video仅四边margin/padding，embed仅margin；site额外writingMode。
+- defaultControls按原生语义：list/site border=[]，buttons四项；list/video/site spacing=[]，embed margin，buttons padding/margin/blockGap。WP spacing未列键回落true，前四容器padding/margin/blockGap提示已校正（column无margin能力所以不显示）；不把spacing规则套到border/color/typo。Manifest gap支持数组/对象/旧bool shim、竖排实验别名且plain优先；未新增SDK符号。
+- RootAuthoringTransfer新内部helper按支持白名单复用文本安全编码，出原生li/div/figure+WP注释；li行内富文本从可信renderer提取，已序列化子列表直接串接不经DOM重写，保嵌套身份和顺序；视频保tracks/poster/caption/flags，controls true公共可按默认省略，false显式，private JSON exact。embed公共仅URL/provider并且导出不调用远端resolver，不固化远程HTML；classic/comment两入口保样式/metadata/align并剥生成外壳类。站点文案沿动态自闭合SiteIdentityTransfer，竖排已走原Text规则。
+- Video/Embed View根class/style/id经wrapperAttrs且factory传实际宿主definition，直接旧构造默认CORE仅保兼容；不盲用CORE覆盖API。Embed外观paint拆出render，在所有update（含applying分支）同步，不重建表单/焦点/重新解析。根与内层SiteIdentity旧重复相对字号已修：作者值只在wrapper计算，内层已作者化属性inherit覆盖h1默认，textAlign专用仍保。
+- 原集中container-authoring.test.tsx和BlockContainerAuthoringTests.cs扩充，无新测试类/it/Fact。5前端文件38唯一：扩充集中1、supports7、原blocks-dom站点共享/输入法/历史只选1、原video+embed29；后端3：扩充单站集中1、原全WXR1、原结构文本1。真实REST/保存重开/preview/visitor、四private×CSS权限、li嵌套、video controls真假、动态站点自闭合均有断言；前端真实菜单内部操作/8typo/gradient/border/各边spacing/buttonGap/anchor/undo/清空后copy-paste/save重开。
+- jsdom cssstyle独立最小复现：padding-top11,bottom12,left13,right14被错误合并为padding:11 12 13 14，CSSOM得到bottom13/right12。测试原始spacingAttrs CSS和每边作者值严格核，reference元素只隔离模拟器CSSOM重排，不当真实四边几何验收。不要为模拟器改产品CSS。
+- editor type、5 TS lint、7 C# whitespace verify、Transfer/API Release零警告；0CSS变更无需stylelint；资源4825/图标191不变。CA1861固定数组修为static readonly，不suppress。源构建/完整包/真实浏览器尚未做。
+- 证据root-authoring-development-checkpoint.json，机器rootAuthoringDevelopmentScope/latestDevelopmentScope，HTML45/32均同步。冻结8段与本批前HEAD逐值核对未变。所有产品/测试叶子已完成，无活跃写者、无待用户问题。
 
-- b65a7705图片、f8453dd1阴影细节已收拢context-archive-image-shadow-2026-11-06.md，当前img/figure目标、7个影能力、21C#本批和旧19/16数字勿混累计。
+## 下一项与归档
 
-## 立即下一项
-
-- 先核git，本四容器代码/台账/接续如尚未提交先只提交自有tracked与3新文件：ColumnsTransfer.cs、container-authoring.test.tsx、BlockContainerAuthoringTests.cs及新archive；保护33/AGENTS/CLAUDE/pycache/tmp，不push。然后直接连续推进剩余E039，不等提醒。
-- 下一集中组可取list-item/buttons/video/embed/site-title/site-tagline等同根目标，先对照现有native-shared-supports.json及当前CoreBlocks/前端fallback；复用本批8typo/gradient/border/defaultHints映射与安全渲染/Transfer。核具体合法控件与作用目标再开，不把原生全集当94注册，不只启flag。此为下一入口，尚未写其新代码/定契约。
-- gallery/table和query/post family仍有专用样式/子树/布局目标，先核target，不盲套RootHelpers；Cover overlay E007、Columns专有E008及其它检视器仍独立队列。父子exposed controls/contentOnly/reusable、主题全局/继承样式（含ratio/字体状态fallback）仍E037/E039；不把四类共享范围当整组完成。
-- frozen30行：shared-author-supports-evidence-review-039-v2.json；shared-support-repair-reconciliation/current-back/current-front-supports是旧基线，不能断言已修能力仍缺。无需重开全模块巡检。E023还13个API-only离线fallback，其它公共未知attrs/style边界继续，非正常运行缺块。
-- 每批保存接续/归档；无主动压缩工具，不宣称已压缩。等待系统压缩后从此记录继续，不因此停止工作。
+- 本批自有产品/台账/接续如未提交先精准提交，不stage用户33/AGENTS/CLAUDE/pycache/tmp，不push。之后直接推进剩余E039现有冻结矩阵，核gallery/table及query/post家族专用样式目标后集中接通，勿只开flags。父子exposed/contentOnly/reusable和主题全局/继承仍E037/E039；Cover overlay E007/Columns E008专有交互独立，不把已成同根能力当专有侧栏完成。
+- E023仍13 API-only离线fallback（正常运行不缺块）；E019虽27接线仍有具体迁移/设置等残项。下一入口以冻结30项依赖队列为准，不重开全量发现。
+- 前四容器完整事实和旧private环境记录见context-archive-container-authoring-2026-11-06.md；图片/阴影见context-archive-image-shadow-2026-11-06.md；文本流/元素色见context-archive-text-flow-elements-2026-11-06.md；Number/plugin/media见context-archive-number-and-plugin-2026-11-06.md。只按所需范围读，不重复加载已成细节。
 
 ## 私有参考环境与按需历史
 

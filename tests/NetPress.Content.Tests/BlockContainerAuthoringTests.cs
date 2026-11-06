@@ -7,6 +7,8 @@ using System.Xml.Linq;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
+using NetPress.Data;
 using NetPress.Blocks;
 using NetPress.Modules.Posts;
 using NetPress.Testing;
@@ -15,18 +17,27 @@ using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>一个站点集中验证四类容器的作者能力、布局目标和完整迁移。</summary>
+/// <summary>一个站点集中验证容器与六类同根区块的作者能力、布局目标和完整迁移。</summary>
 public sealed class BlockContainerAuthoringTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly string[] Typography = ["customFontSize", "fontFamily", "fontWeight", "fontStyle", "lineHeight", "textTransform", "textDecoration", "letterSpacing"];
 
     [Fact]
-    public async Task 四类容器作者能力贯通真实正文预览访客与四种完整迁移()
+    public async Task 容器与六类同根作者能力贯通真实正文预览访客与四种完整迁移()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ContainerPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
+        await using (var identityScope = site.CreateScope())
+        {
+            var db = identityScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var identity = await db.Sites.SingleAsync(Ct);
+            identity.Name = "同根动态站点";
+            identity.Description = "同根动态副标题";
+            await db.SaveChangesAsync(Ct);
+            identityScope.ServiceProvider.GetRequiredService<SiteSnapshotProvider>().Refresh();
+        }
         var registry = site.Services.GetRequiredService<IBlockRegistry>();
         var definitions = (await RequestAsync(site, "GET", "/api/v1/blocks", users.Admin)).GetProperty("items");
         var body = CreateBody();
@@ -108,7 +119,7 @@ public sealed class BlockContainerAuthoringTests
             Assert.Equal(name != "core/cover", supports.LayoutJustification);
             Assert.Equal(new[] { "color", "width", "style", "radius" }, supports.BorderControls);
             Assert.Equal(new[] { "fontSize" }, supports.DefaultControls!["typography"]);
-            Assert.Equal(new[] { "padding", "blockGap" }, supports.DefaultControls["spacing"]);
+            Assert.Equal(new[] { "padding", "margin", "blockGap" }, supports.DefaultControls["spacing"]);
             Assert.Equal(new[] { "color", "radius", "style", "width" }, supports.DefaultControls["border"]);
             if (name == "core/cover")
                 Assert.False(supports.DefaultControls.ContainsKey("color"));
@@ -116,17 +127,22 @@ public sealed class BlockContainerAuthoringTests
                 Assert.Equal(new[] { "background", "text" }, supports.DefaultControls["color"]);
             Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(supports.DefaultControls), rest.GetProperty("defaultControls")));
         }
+        AssertRootSupports(registry, definitions);
         var plugin = registry.Find("tests/container-manifest")!.Supports;
         Assert.True(plugin.Gradients && plugin.AspectRatio && plugin.BlockGapAxes && plugin.Layout && !plugin.LayoutJustification);
         Assert.True(plugin.FontFamily && plugin.FontWeight && plugin.FontStyle && plugin.TextTransform && plugin.TextDecoration && plugin.LetterSpacing);
         Assert.Empty(plugin.DefaultControls!["typography"]);
-        Assert.Equal(new[] { "blockGap" }, plugin.DefaultControls["spacing"]);
+        Assert.Equal(new[] { "margin", "blockGap" }, plugin.DefaultControls["spacing"]);
         Assert.False(plugin.DefaultControls.ContainsKey("color"));
         var plain = BlockManifestReader.Read("""{"name":"tests/plain-priority","title":"原生别名优先级","supports":{"typography":{"fontFamily":false,"__experimentalFontFamily":true}}}""", null);
         Assert.False(plain.Supports.FontFamily);
         var scalar = BlockManifestReader.Read("""{"name":"tests/scalar-gap","title":"标量间隔","supports":{"spacing":{"blockGap":true}}}""", null).Supports;
         Assert.True(scalar.BlockGap);
         Assert.False(scalar.BlockGapAxes);
+        var axes = BlockManifestReader.Read("""{"name":"tests/array-gap","title":"双轴间隔","supports":{"spacing":{"blockGap":["horizontal","vertical"]},"typography":{"__experimentalWritingMode":true}}}""", null).Supports;
+        Assert.True(axes.BlockGap && axes.BlockGapAxes && axes.WritingMode);
+        var writing = BlockManifestReader.Read("""{"name":"tests/writing-priority","title":"竖排别名优先级","supports":{"typography":{"writingMode":false,"__experimentalWritingMode":true}}}""", null).Supports;
+        Assert.False(writing.WritingMode);
         foreach (var response in new[] { created, reopened })
             Assert.Equal(body.ToJson(), BlockTree.Parse(response.GetProperty("body").GetRawText()).ToJson());
         Assert.Equal(body.ToJson(), stored.Body.ToJson());
@@ -157,7 +173,7 @@ public sealed class BlockContainerAuthoringTests
             Assert.DoesNotContain("has-default-cover-font", cover.ClassList);
             Assert.Contains("font-size:var(--np-font-size-xl)", cover.GetAttribute("style")!, StringComparison.Ordinal);
         }
-        foreach (var type in new[] { "group", "columns", "column", "cover" })
+        foreach (var type in new[] { "group", "columns", "column", "cover", "list-item", "buttons", "video", "embed", "site-title", "site-tagline" })
             Assert.Contains("<!-- wp:" + type, markup, StringComparison.Ordinal);
         Assert.Contains("<!-- wp:column", markup, StringComparison.Ordinal);
         var migrationChecks = new List<Action>();
@@ -179,6 +195,16 @@ public sealed class BlockContainerAuthoringTests
                 migrationChecks.Add(() => AssertContainer(expectedContainer, actualContainer, imported.AllowCss));
             }
         }
+        foreach (var imported in imports.Where(static value => !value.Private))
+        {
+            for (var index = 10; index < body.Blocks.Count; index++)
+            {
+                var expected = body.Blocks[index];
+                var actual = imported.Content!.Body.Blocks[index];
+                migrationChecks.Add(() => AssertRootMigration(expected, actual, imported.AllowCss));
+            }
+        }
+        migrationChecks.Add(() => AssertRootPublic(markup));
         migrationChecks.Add(() => AssertPublicProjection(markup));
         Assert.Multiple(migrationChecks.ToArray());
     }
@@ -209,6 +235,46 @@ public sealed class BlockContainerAuthoringTests
             foreach (var property in common)
                 attrs[property.Key] = property.Value?.DeepClone();
         }
+        var roots = JsonNode.Parse("""
+            [
+              {"type":"core/list","children":[{"type":"core/list-item","attrs":{"text":"列表<strong>重点</strong><a href=\"/root-link\">链接</a>","elements":{"link":{"color":{"text":"#123456"}}}},"children":[{"type":"core/list","attrs":{"ordered":true},"children":[{"type":"core/list-item","attrs":{"text":"嵌套<em>子项</em>"}}]}]}]},
+              {"type":"core/buttons","attrs":{"layout":{"type":"flex","justifyContent":"center","orientation":"horizontal","flexWrap":"wrap"},"buttonGap":{"top":"15px","left":"21px"}},"children":[{"type":"core/button","attrs":{"text":"按钮<strong>动作</strong>","url":"/root-action"}}]},
+              {"type":"core/video","attrs":{"src":"https://example.test/root.mp4","poster":"https://example.test/root.png","caption":"视频<em>说明</em>","controls":true,"autoplay":true,"loop":true,"muted":true,"playsInline":true,"preload":"metadata","align":"left","tracks":[{"src":"/root.vtt","kind":"captions","label":"中文字幕","srcLang":"zh","default":true}]}},
+              {"type":"core/embed","attrs":{"url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","provider":"youtube","align":"right"}},
+              {"type":"core/site-title","attrs":{"level":2,"textAlign":"center","linkTarget":"_blank","writingMode":"vertical-rl","elements":{"link":{"color":{"text":"#123456"}}}}},
+              {"type":"core/site-tagline","attrs":{"level":3,"textAlign":"right","writingMode":"vertical-lr"}}
+            ]
+            """)!.AsArray();
+        foreach (var root in roots)
+        {
+            var node = root!["type"]!.GetValue<string>() == "core/list" ? root["children"]![0]! : root;
+            var type = node["type"]!.GetValue<string>();
+            var attrs = node["attrs"]!.AsObject();
+            attrs["anchor"] = "root-" + type[5..];
+            attrs["className"] = "roots-" + type[5..];
+            var appearance = JsonNode.Parse("""
+                {"customFontSize":"27px","fontFamily":"serif","fontWeight":"650","fontStyle":"italic","lineHeight":"1.7","textTransform":"uppercase","textDecoration":"underline","letterSpacing":"1.25px","customGradient":"linear-gradient(90deg,#123456,#abcdef)","customBackgroundColor":"#abcdef","customTextColor":"#102030","border":{"width":"2px","color":"#345678","style":"solid"},"borderTop":{"width":"3px","color":"#456789","style":"dashed"},"borderRight":{"width":"4px","color":"#56789a","style":"dotted"},"borderBottom":{"width":"5px","color":"#6789ab","style":"solid"},"borderLeft":{"width":"6px","color":"#789abc","style":"solid"},"borderRadius":{"all":"7px"}}
+                """)!.AsObject();
+            if (type is not ("core/video" or "core/embed"))
+            {
+                foreach (var property in appearance)
+                {
+                    if (type != "core/buttons" || property.Key != "customTextColor")
+                        attrs[property.Key] = property.Value?.DeepClone();
+                }
+            }
+            foreach (var (side, size) in new[] { ("Top", "11px"), ("Right", "12px"), ("Bottom", "13px"), ("Left", "14px") })
+            {
+                if (type != "core/embed")
+                    attrs["customPadding" + side] = size;
+                if (type != "core/buttons" || side is "Top" or "Bottom")
+                    attrs["customMargin" + side] = size;
+            }
+            tree["blocks"]!.AsArray().Add(root.DeepClone());
+        }
+        tree["blocks"]!.AsArray().Add(JsonNode.Parse("""
+            {"type":"core/video","attrs":{"className":"roots-video-controls-off","src":"https://example.test/controls-off.mp4","controls":false}}
+            """));
         return BlockTree.Parse(tree.ToJsonString());
     }
 
@@ -255,7 +321,7 @@ public sealed class BlockContainerAuthoringTests
             + string.Join('\n', document.QuerySelectorAll("style").Select(static element => element.TextContent));
         var cssSlots = new List<string> { css };
         // 注释中的原始作者字段可无损保存，标准 style 槽才是公开 CSS 投影。
-        foreach (Match match in Regex.Matches(markup, @"<!-- wp:[^\s]+ (?<attrs>\{.*?\}) -->", RegexOptions.Singleline))
+        foreach (Match match in Regex.Matches(markup, @"<!-- wp:[^\s]+ (?<attrs>\{(?:(?!-->).)*\}) /?-->", RegexOptions.Singleline))
         {
             using var attrs = JsonDocument.Parse(match.Groups["attrs"].Value);
             if (attrs.RootElement.TryGetProperty("style", out var style))
@@ -271,6 +337,7 @@ public sealed class BlockContainerAuthoringTests
     private static void AssertRendered(string html)
     {
         using var document = new HtmlParser().ParseDocument(html);
+        AssertRootRendered(html);
         var group = document.QuerySelector("section.containers-group")!;
         Assert.NotNull(group);
         Assert.NotNull(group.QuerySelector("h2"));
@@ -326,6 +393,150 @@ public sealed class BlockContainerAuthoringTests
         var plugin = document.QuerySelector(".containers-manifest")!;
         foreach (var declaration in new[] { "background-image:linear-gradient(30deg,#112233,#aabbcc)", "aspect-ratio:3/2", "row-gap:15px;column-gap:21px", "font-family:var(--np-font-family-serif)", "font-weight:700", "font-style:italic", "text-transform:uppercase", "text-decoration:underline", "letter-spacing:2px" })
             Assert.Contains(declaration, plugin.GetAttribute("style")!, StringComparison.Ordinal);
+    }
+
+    private static void AssertRootSupports(IBlockRegistry registry, JsonElement definitions)
+    {
+        foreach (var type in new[] { "list-item", "buttons", "video", "embed", "site-title", "site-tagline" })
+        {
+            var name = "core/" + type;
+            var supports = registry.Find(name)!.Supports;
+            var rest = Assert.Single(definitions.EnumerateArray(), value => value.GetProperty("name").GetString() == name).GetProperty("supports");
+            var text = type is not ("video" or "embed");
+            foreach (var flag in new[] { "fontSize", "fontFamily", "fontWeight", "fontStyle", "lineHeight", "textTransform", "textDecoration", "letterSpacing", "gradients", "backgroundColor" })
+                Assert.Equal(text, rest.GetProperty(flag).GetBoolean());
+            Assert.Equal(text, supports.FontSize && supports.FontFamily && supports.FontWeight && supports.FontStyle && supports.LineHeight && supports.TextTransform && supports.TextDecoration && supports.LetterSpacing);
+            Assert.Equal(text, supports.Gradients);
+            Assert.Equal(text, supports.BackgroundColor);
+            Assert.Equal(text && type != "buttons", supports.TextColor);
+            Assert.Equal(supports.TextColor, rest.GetProperty("textColor").GetBoolean());
+            Assert.Equal(type != "embed", supports.Padding);
+            Assert.Equal(supports.Padding, rest.GetProperty("padding").GetBoolean());
+            Assert.Equal(type is "site-title" or "site-tagline", supports.WritingMode);
+            Assert.Equal(supports.WritingMode, rest.GetProperty("writingMode").GetBoolean());
+            Assert.True(supports.Anchor);
+            Assert.True(rest.GetProperty("anchor").GetBoolean());
+            Assert.False(supports.Layout);
+            Assert.False(supports.BlockGap);
+            Assert.False(supports.BlockGapAxes);
+            foreach (var flag in new[] { "layout", "blockGap", "blockGapAxes" })
+                Assert.False(rest.GetProperty(flag).GetBoolean());
+            Assert.Equal(type == "buttons" ? new[] { "top", "bottom" } : new[] { "top", "right", "bottom", "left" }, supports.Margin);
+            Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(supports.Margin), rest.GetProperty("margin")));
+            Assert.Equal(text ? new[] { "color", "width", "style", "radius" } : [], supports.BorderControls);
+            Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(supports.BorderControls), rest.GetProperty("borderControls")));
+            Assert.Equal(type == "buttons" ? new[] { "padding", "margin", "blockGap" } : type == "embed" ? new[] { "margin" } : [], supports.DefaultControls!["spacing"]);
+            if (text)
+                Assert.Equal(type == "buttons" ? new[] { "color", "width", "style", "radius" } : [], supports.DefaultControls["border"]);
+            Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(supports.DefaultControls), rest.GetProperty("defaultControls")));
+            Assert.Equal(type is "list-item" or "site-title" ? new[] { "link" } : [], supports.ElementColors);
+        }
+    }
+
+    private static void AssertRootMigration(Block expected, Block actual, bool allowCss)
+    {
+        Assert.Equal(expected.Type, actual.Type);
+        Assert.Equal(expected.Children.Count, actual.Children.Count);
+        if (expected.Attrs is { } attrs)
+        {
+            foreach (var field in attrs.EnumerateObject())
+            {
+                if (expected.Type == "core/video" && field.Name == "controls")
+                {
+                    // WordPress 省略默认开启的 controls，重开仍应保持开启语义。
+                    Assert.Equal(expected.GetBoolean("controls", true), actual.GetBoolean("controls", true));
+                    continue;
+                }
+                Assert.True(actual.Attrs is { } restored && restored.TryGetProperty(field.Name, out var value) && JsonElement.DeepEquals(field.Value, value),
+                    $"同根公开迁移 AllowCustomCss={allowCss} {expected.Type} 丢失或改变 {field.Name}：{actual.Attrs}");
+            }
+        }
+        for (var index = 0; index < expected.Children.Count; index++)
+            AssertRootMigration(expected.Children[index], actual.Children[index], allowCss);
+    }
+
+    private static void AssertRootRendered(string html)
+    {
+        using var document = new HtmlParser().ParseDocument(html);
+        foreach (var type in new[] { "list-item", "buttons", "video", "embed", "site-title", "site-tagline" })
+        {
+            var element = Assert.Single(document.QuerySelectorAll(".roots-" + type));
+            Assert.Equal("root-" + type, element.Id);
+            var style = element.GetAttribute("style")!;
+            foreach (var declaration in new[] { "margin-top:11px", "margin-bottom:13px" })
+                Assert.Contains(declaration, style, StringComparison.Ordinal);
+            if (type != "buttons")
+            {
+                foreach (var declaration in new[] { "margin-right:12px", "margin-left:14px" })
+                    Assert.Contains(declaration, style, StringComparison.Ordinal);
+            }
+            if (type != "embed")
+            {
+                foreach (var declaration in new[] { "padding-top:11px", "padding-right:12px", "padding-bottom:13px", "padding-left:14px" })
+                    Assert.Contains(declaration, style, StringComparison.Ordinal);
+            }
+            if (type is not ("video" or "embed"))
+            {
+                foreach (var declaration in new[] { "font-size:27px", "font-family:var(--np-font-family-serif)", "font-weight:650", "font-style:italic", "line-height:1.7", "text-transform:uppercase", "text-decoration:underline", "letter-spacing:1.25px", "background-image:linear-gradient(90deg,#123456,#abcdef)", "background-color:#abcdef", "border-top-width:3px", "border-right-width:4px", "border-bottom-width:5px", "border-left-width:6px", "border-radius:7px" })
+                    Assert.Contains(declaration, style, StringComparison.Ordinal);
+            }
+            Assert.Single(element.Attributes, static attribute => attribute.Name == "style");
+        }
+        var item = document.QuerySelector("li.roots-list-item")!;
+        Assert.Equal("重点", item.QuerySelector("strong")!.TextContent);
+        Assert.NotNull(item.QuerySelector("a[href='/root-link']"));
+        Assert.Equal("子项", item.QuerySelector("ol li em")!.TextContent);
+        Assert.NotNull(document.QuerySelector(".roots-buttons a[href='/root-action'] strong"));
+        var buttons = document.QuerySelector(".roots-buttons")!;
+        Assert.Contains("row-gap:15px;column-gap:21px", buttons.GetAttribute("style")!, StringComparison.Ordinal);
+        var video = document.QuerySelector("figure.roots-video video")!;
+        Assert.Equal("https://example.test/root.mp4", video.GetAttribute("src"));
+        Assert.Equal("https://example.test/root.png", video.GetAttribute("poster"));
+        foreach (var flag in new[] { "controls", "autoplay", "loop", "muted", "playsinline" })
+            Assert.True(video.HasAttribute(flag));
+        Assert.False(document.QuerySelector(".roots-video-controls-off video")!.HasAttribute("controls"));
+        Assert.Equal("metadata", video.GetAttribute("preload"));
+        var track = Assert.Single(video.QuerySelectorAll("track"));
+        Assert.Equal("/root.vtt", track.GetAttribute("src"));
+        Assert.Equal("zh", track.GetAttribute("srclang"));
+        Assert.Equal("中文字幕", track.GetAttribute("label"));
+        Assert.True(track.HasAttribute("default"));
+        Assert.Equal("说明", document.QuerySelector(".roots-video figcaption em")!.TextContent);
+        Assert.NotNull(document.QuerySelector("figure.roots-embed iframe"));
+        Assert.Equal("同根动态站点", document.QuerySelector("h2.roots-site-title a")!.TextContent);
+        Assert.Equal("_blank", document.QuerySelector(".roots-site-title a")!.GetAttribute("target"));
+        Assert.Equal("同根动态副标题", document.QuerySelector("h3.roots-site-tagline")!.TextContent);
+        Assert.Contains("writing-mode:vertical-rl", document.QuerySelector(".roots-site-title")!.GetAttribute("style")!, StringComparison.Ordinal);
+        Assert.Contains("writing-mode:vertical-lr", document.QuerySelector(".roots-site-tagline")!.GetAttribute("style")!, StringComparison.Ordinal);
+    }
+
+    private static void AssertRootPublic(string markup)
+    {
+        using var document = new HtmlParser().ParseDocument(markup);
+        foreach (var type in new[] { "list-item", "buttons", "video", "embed" })
+        {
+            var element = Assert.Single(document.QuerySelectorAll(".roots-" + type));
+            Assert.Equal(type == "list-item" ? "li" : type == "buttons" ? "div" : "figure", element.LocalName);
+            Assert.Equal("root-" + type, element.Id);
+            Assert.Contains("margin-top:11px", element.GetAttribute("style")!, StringComparison.Ordinal);
+            var match = Regex.Match(markup, @"<!-- wp:" + type + @" (?<attrs>\{.*?\}) -->", RegexOptions.Singleline);
+            Assert.True(match.Success, type);
+            using var attrs = JsonDocument.Parse(match.Groups["attrs"].Value);
+            Assert.Equal("11px", attrs.RootElement.GetProperty("style").GetProperty("spacing").GetProperty("margin").GetProperty("top").GetString());
+        }
+        Assert.False(document.QuerySelector(".roots-video-controls-off video")!.HasAttribute("controls"));
+        var embed = document.QuerySelector(".roots-embed")!;
+        Assert.Empty(embed.QuerySelectorAll("iframe,script"));
+        Assert.Equal("https://www.youtube.com/watch?v=dQw4w9WgXcQ", embed.QuerySelector(".wp-block-embed__wrapper")!.TextContent.Trim());
+        foreach (var type in new[] { "site-title", "site-tagline" })
+        {
+            Assert.Empty(document.QuerySelectorAll(".roots-" + type));
+            var match = Regex.Match(markup, @"<!-- wp:" + type + @" (?<attrs>\{.*?\}) /-->", RegexOptions.Singleline);
+            Assert.True(match.Success, type + " 必须动态自闭合保存");
+            using var attrs = JsonDocument.Parse(match.Groups["attrs"].Value);
+            Assert.Contains("vertical-", attrs.RootElement.GetProperty("style").GetProperty("typography").GetProperty("writingMode").GetString()!, StringComparison.Ordinal);
+        }
+        Assert.DoesNotContain("同根动态", markup, StringComparison.Ordinal);
     }
 
     private static async Task<JsonElement> RequestAsync(TestSite site, string method, string path, ClaimsPrincipal user, object? body = null, int status = StatusCodes.Status200OK)

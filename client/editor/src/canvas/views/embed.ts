@@ -9,6 +9,8 @@
  */
 import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
+import { CORE_BLOCKS, type BlockDefinition } from "../../schema/definitions";
+import { wrapperAttrs } from "../../schema/supports";
 import { closeHistory } from "prosemirror-history";
 import { TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
@@ -26,7 +28,7 @@ import { findById } from "../../serialize/ids";
 import { iconSvg } from "../../ui/icon";
 import { safeAddress } from "../figure-html";
 import { canRemoveBlock } from "../locks";
-import { alignMediaView, button, el, inChrome, selectOnMouseDown } from "./chrome";
+import { button, el, inChrome, selectOnMouseDown } from "./chrome";
 import { EMBED_EDIT_EVENT, type ViewContext } from "./types";
 
 /** 来源的中文名（服务端白名单之外的原样显示）。 */
@@ -82,6 +84,7 @@ export class EmbedView implements NodeView {
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
     private readonly context: ViewContext,
+    private readonly definition: BlockDefinition = CORE_BLOCKS.find((item) => item.name === "core/embed")!,
   ) {
     this.node = node;
     this.id = String(node.attrs.id ?? "");
@@ -103,6 +106,7 @@ export class EmbedView implements NodeView {
     const beforeProvider = providerOf(this.node);
     const changed = node.attrs !== this.node.attrs && !sameAttrs(node.attrs, this.node.attrs);
     this.node = node;
+    this.paintWrapper();
     if (this.applying) return true;
     if (!changed) return true;
     // 地址被别处改了（检查器）：退出编辑态，重新解析
@@ -141,8 +145,17 @@ export class EmbedView implements NodeView {
     return urlOf(this.node);
   }
 
+  private paintWrapper(): void {
+    const attrs = wrapperAttrs(this.definition, this.node.attrs);
+    const selected = this.dom.classList.contains("ProseMirror-selectednode");
+    this.dom.className = `npe-embed np-embed ${attrs.class ?? ""}${selected ? " ProseMirror-selectednode" : ""}`;
+    this.dom.style.cssText = attrs.style ?? "";
+    this.dom.id = attrs.id ?? "";
+    this.dom.dataset.block = this.definition.name;
+  }
+
   private render(): void {
-    alignMediaView(this.dom, this.node.attrs.align);
+    this.paintWrapper();
     this.field = null;
     this.input = null;
     this.errorBox = null;
@@ -465,7 +478,7 @@ function sameAttrs(a: Record<string, unknown>, b: Record<string, unknown>): bool
 }
 
 /** 工厂（给 nodeViews 表）。 */
-export function embedView(context: ViewContext) {
+export function embedView(context: ViewContext, definition?: BlockDefinition) {
   return (node: Node, view: EditorView, getPos: () => number | undefined) =>
-    new EmbedView(node, view, getPos, context);
+    new EmbedView(node, view, getPos, context, definition);
 }

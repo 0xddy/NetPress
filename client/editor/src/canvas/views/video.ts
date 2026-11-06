@@ -12,12 +12,13 @@ import { bindingsOf } from "../../bindings/service";
 import { VideoUrlButton } from "./VideoUrlButton";
 import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
+import { CORE_BLOCKS, type BlockDefinition } from "../../schema/definitions";
+import { wrapperAttrs } from "../../schema/supports";
 import { NodeSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { isUploading, uploadInto } from "../files";
 import { canRemoveBlock } from "../locks";
 import {
-  alignMediaView,
   el,
   fileInput,
   inChrome,
@@ -47,6 +48,7 @@ export class VideoView implements NodeView {
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
     private readonly context: ViewContext,
+    private readonly definition: BlockDefinition = CORE_BLOCKS.find((item) => item.name === "core/video")!,
   ) {
     this.node = node;
     this.dom = el("figure", "npe-video np-video");
@@ -115,7 +117,12 @@ export class VideoView implements NodeView {
   }
 
   private render(): void {
-    alignMediaView(this.dom, this.node.attrs.align);
+    const attrs = wrapperAttrs(this.definition, this.node.attrs);
+    const selected = this.dom.classList.contains("ProseMirror-selectednode");
+    this.dom.className = `npe-video np-video ${attrs.class ?? ""}${selected ? " ProseMirror-selectednode" : ""}`;
+    this.dom.style.cssText = attrs.style ?? "";
+    this.dom.id = attrs.id ?? "";
+    this.dom.dataset.block = this.definition.name;
     if (this.urlHost) render(null, this.urlHost);
     this.urlHost = null;
     const state = this.state();
@@ -271,7 +278,7 @@ function sameAttrs(a: Record<string, unknown>, b: Record<string, unknown>): bool
 }
 
 /** 工厂（给 nodeViews 表）。 */
-export function videoView(context: ViewContext) {
+export function videoView(context: ViewContext, definition?: BlockDefinition) {
   return (node: Node, view: EditorView, getPos: () => number | undefined) =>
-    new VideoView(node, view, getPos, context);
+    new VideoView(node, view, getPos, context, definition);
 }
