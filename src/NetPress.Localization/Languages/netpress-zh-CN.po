@@ -24823,3 +24823,43 @@ msgstr "波形渐变"
 #. Audio and playlist editor/runtime
 msgid "Playlist.waveformStyle"
 msgstr "形状"
+
+#. Classic audio and video preview
+msgid "MediaPreview.AudioPlayer"
+msgstr "音频播放器"
+
+#. Classic audio and video preview
+msgid "MediaPreview.LiveBroadcast"
+msgstr "现场直播"
+
+#. Classic audio and video preview
+msgid "MediaPreview.Mute"
+msgstr "静音"
+
+#. Classic audio and video preview
+msgid "MediaPreview.TimeHelp"
+msgstr "使用左 / 右箭头键来前进一秒，上 / 下箭头键来前进十秒。"
+
+#. Classic audio and video preview
+msgid "MediaPreview.Unmute"
+msgstr "取消静音"
+
+#. Classic audio and video preview
+msgid "MediaPreview.VideoPlayer"
+msgstr "视频播放器"
+
+#. Classic audio and video preview
+msgid "MediaPreview.Volume"
+msgstr "音量"
+
+#. Classic audio and video preview
+msgid "MediaPreview.VolumeHelp"
+msgstr "使用上 / 下箭头键来增高或降低音量。"
+
+#. Classic audio and video preview
+msgid "MediaPreview.TimeSlider"
+msgstr "时间轴"
+
+#. Classic audio and video preview
+msgid "MediaPreview.Fullscreen"
+msgstr "全屏"

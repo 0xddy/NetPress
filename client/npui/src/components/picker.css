@@ -48,6 +48,12 @@ dialog.np-picker::backdrop { background: var(--npa-scrim-media); }
 .np-picker .np-drop-overlay { position: absolute; }
 .np-picker__info { display: flex; align-items: flex-start; gap: 10px; padding-bottom: 11px; margin-bottom: 16px; border-bottom: 1px solid var(--npa-tab-bg); line-height: 1.5; overflow-wrap: anywhere; }
 .np-picker__thumb { flex: none; display: flex; align-items: center; justify-content: center; max-width: 120px; max-height: 120px; margin: 5px 0; color: var(--npa-text-3); }
+/* 音视频占满附件侧栏，媒体控件使用共享的原生样式。 */
+.np-picker__info:has(.has-player) { flex-direction: column; }
+.np-picker__thumb.has-player { width: 100%; max-width: none; max-height: none; }
+.np-picker__thumb .wp-media-wrapper { width: 100%; min-width: 0; }
+.np-picker__thumb audio, .np-picker__thumb video { display: block; width: 100%; max-width: 100%; }
+.np-picker__thumb video { max-height: 240px; }
 .np-picker__thumb > img { display: block; max-width: 120px; max-height: 120px; }
 .np-picker__facts { min-width: 0; }
 .np-picker__filename { color: var(--npa-text-body); font-weight: var(--npa-fw-semibold); }

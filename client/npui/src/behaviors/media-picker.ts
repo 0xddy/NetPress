@@ -23,6 +23,7 @@ import {
   problemText,
   readPaging,
 } from "../api";
+import { createMediaPreview, disposeMediaPreviews, mountMediaPreviews } from "../media/preview";
 import { speak } from "./speak";
 import { closestFrom, make } from "./util";
 import { toast } from "./toast";
@@ -365,6 +366,7 @@ let display = { align: "none", link: "none", linkUrl: "", size: FULL };
 /** 装上选择器（幂等）。增强导航换掉 body 时弹窗会跟着没了，这里丢掉缓存并结束等待中的调用。 */
 export function init(): void {
   if (parts !== null && !parts.dialog.isConnected) {
+    disposeMediaPreviews(parts.dialog);
     parts = null;
     finish(null);
   }
@@ -1428,19 +1430,35 @@ function renderSide(ui: Parts): void {
   ui.status.hidden = item === null;
   ui.side.classList.toggle("is-empty", item === null);
   if (item === null) {
+    disposeMediaPreviews(ui.thumb);
+    ui.thumb.replaceChildren();
+    delete ui.thumb.dataset["previewKey"];
+    ui.thumb.classList.remove("has-player");
     ui.display.hidden = true;
     return;
   }
 
-  ui.thumb.textContent = "";
-  if (isImage(item.mimeType)) {
-    const img = document.createElement("img");
-    img.src = item.url;
-    img.alt = "";
-    ui.thumb.append(img);
-  } else {
-    ui.thumb.append(icon("media", 48));
+  // 资料自动保存或重复选中同一附件时保留播放器和播放位置。
+  const previewKey = JSON.stringify([item.id, item.url, item.mimeType]);
+  if (ui.thumb.dataset["previewKey"] !== previewKey) {
+    disposeMediaPreviews(ui.thumb);
+    ui.thumb.replaceChildren();
+    ui.thumb.dataset["previewKey"] = previewKey;
+    const preview = createMediaPreview({ url: item.url, mimeType: item.mimeType, title: displayName(item) });
+    ui.thumb.classList.toggle("has-player", preview !== null);
+    if (preview !== null) {
+      ui.thumb.append(preview);
+      mountMediaPreviews(ui.thumb);
+    } else if (isImage(item.mimeType)) {
+      const img = document.createElement("img");
+      img.src = item.url;
+      img.alt = "";
+      ui.thumb.append(img);
+    } else {
+      ui.thumb.append(icon("media", 48));
+    }
   }
+  ui.thumb.querySelector("audio,video")?.setAttribute("aria-label", displayName(item));
 
   ui.facts.textContent = "";
   ui.facts.append(make("div", "np-picker__filename", item.fileName));
@@ -2017,6 +2035,10 @@ function finish(value: MediaChoice[] | null): void {
   const resolve = resolver;
   resolver = null;
   window.clearTimeout(searchTimer);
+  if (parts !== null) {
+    disposeMediaPreviews(parts.dialog);
+    delete parts.thumb.dataset["previewKey"];
+  }
   if (parts !== null && parts.dialog.open) {
     parts.dialog.close();
   }

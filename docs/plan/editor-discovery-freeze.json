@@ -587,45 +587,51 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 94,
     "latestDevelopmentScope": {
-      "backendUniqueScenariosPassed": 1,
-      "backendDurationSeconds": 6.149,
-      "frontendFiles": 8,
-      "frontendUniqueChecksPassed": 105,
-      "newFrontendConcentratedScenarios": 3,
-      "sharedFilesAndSerializationChecks": 52,
-      "existingTransformChecks": 50,
-      "workspaceTypesIncludingSamples": true,
-      "changedTsEslintFiles": 23,
-      "ownedCssStylelintFiles": 2,
-      "targetedFormatCsFiles": 10,
-      "targetedFormatVerified": true,
-      "releaseBuildZeroWarnings": true,
-      "nativeRegenerationUnchanged": true,
-      "nativeJsSha256": "89d22c5483834034d886afa9dd0d80776f6af8f64da8375c7d5a2b58b83d3478",
-      "nativeCssSha256": "7381ded6525cac9aa42bae9a93df55aa6fff95c0bac6fa1edd618862819fe3f5",
-      "i18nKeysAdded": 66,
-      "i18nCompiledEntries": 4793,
-      "newSdkCSharpPublicSymbols": 0,
+      "component": "Shared ordinary media-library and picker audio/video preview",
+      "state": "implemented-development-verified-pending-unified-acceptance",
+      "frontendFiles": 3,
+      "frontendUniqueChecksPassed": 24,
+      "newFrontendConcentratedScenarios": 1,
+      "backendUniqueScenariosPassed": 3,
+      "backendFilter": "--filter-class NetPress.Admin.Tests.MediaLibraryTests",
+      "backendMethodFilterFirstRanZeroAndWasNotPassed": true,
+      "npuiTypesPassed": true,
+      "changedTsEslintFiles": 7,
+      "ownedCssStylelintFiles": 3,
+      "sdkReleaseBuildZeroWarnings": true,
+      "i18nKeysAdded": 10,
+      "i18nCompiledEntries": 4803,
+      "nativeRuntimeChineseLabelsCompared": true,
+      "upstreamAssetsMatched": 3,
+      "upstreamComparisonIncludesOnlyDocumentedWhitespaceAndLocalLineEndings": true,
+      "sourceLicenseNoticesPresent": true,
+      "onlyFixedVendorJsCssLintExcluded": true,
       "schemaMigrationChanged": false,
-      "component": "Dedicated audio and playlist blocks, shared original waveform player and editable transfer",
-      "state": "implemented-pending-native-url-track-resolution-and-unified-acceptance",
-      "newCoreBlocks": [
-        "core/audio",
-        "core/playlist",
-        "core/playlist-track"
-      ],
+      "newSdkCSharpPublicSymbols": 0,
       "browserAcceptance": false,
+      "actualPlaybackAccepted": false,
       "fullProductAcceptance": false,
       "servedAssetsRebuilt": false,
-      "remaining": [
-        "native URL playlist track string ID versus numeric schema persistence needs independent verification; no dead URL entry added",
-        "ordinary media audio preview and default description integration",
-        "full native audio codec/tag support boundary and cover WXR import dedup/order",
-        "E005 accordion/details/file/shortcode/tabs",
-        "E037/E039 shared author capabilities and known DOM/i18n extraction tooling",
-        "unified formal frontend assets, SDK local packages, host/browser/theme/narrow and final Debug/Release gates"
+      "fixedLifecycleCases": [
+        "close before dynamic import completes never constructs",
+        "same media in connected document moves without recreation",
+        "original media and clone restored beside original player container release src/source",
+        "single preview disposal keeps existing siblings in shared container",
+        "fallback native controls survive load/constructor failure",
+        "late media detail response cannot reopen closed/replaced modal"
       ],
-      "evidence": "artifacts/editor-next-query-source/audio-playlist-observations.json"
+      "remaining": [
+        "classic UI default-description metadata integration",
+        "full MIME/codec/year/track/genre and cover WXR dependency work",
+        "E005 accordion/details/file/shortcode/tabs",
+        "shared NumberControl and author-capability contracts",
+        "whole-round formal assets/local SDK packages/real playback/host/CLI/visitor/theme/narrow/Debug/Release/format acceptance"
+      ],
+      "evidence": {
+        "media-preview-lifecycle-repair.json": "c84894fd35dbd53cf1157d73fc126193a9ef3081688fdea83df152ec7edfef84",
+        "media-preview-assets-review.json": "c1dfe044fd5f0d7bb6120db662360ab49cfce0bec903971c82d3589ad360f78b",
+        "media-preview-native-zh-labels.json": "14b0742f060cf4f3c1dd85519c6566e5a67b926e0dfaf7c1d8f2e79882b2be70"
+      }
     },
     "partialComponents": {
       "E-045.latestPosts": {
@@ -2215,6 +2221,53 @@
         "unified formal frontend assets, SDK local packages, host/browser/theme/narrow and final Debug/Release gates"
       ],
       "evidence": "artifacts/editor-next-query-source/audio-playlist-observations.json"
+    },
+    "mediaPreviewDevelopmentScope": {
+      "component": "Shared ordinary media-library and picker audio/video preview",
+      "state": "implemented-development-verified-pending-unified-acceptance",
+      "frontendFiles": 3,
+      "frontendUniqueChecksPassed": 24,
+      "newFrontendConcentratedScenarios": 1,
+      "backendUniqueScenariosPassed": 3,
+      "backendFilter": "--filter-class NetPress.Admin.Tests.MediaLibraryTests",
+      "backendMethodFilterFirstRanZeroAndWasNotPassed": true,
+      "npuiTypesPassed": true,
+      "changedTsEslintFiles": 7,
+      "ownedCssStylelintFiles": 3,
+      "sdkReleaseBuildZeroWarnings": true,
+      "i18nKeysAdded": 10,
+      "i18nCompiledEntries": 4803,
+      "nativeRuntimeChineseLabelsCompared": true,
+      "upstreamAssetsMatched": 3,
+      "upstreamComparisonIncludesOnlyDocumentedWhitespaceAndLocalLineEndings": true,
+      "sourceLicenseNoticesPresent": true,
+      "onlyFixedVendorJsCssLintExcluded": true,
+      "schemaMigrationChanged": false,
+      "newSdkCSharpPublicSymbols": 0,
+      "browserAcceptance": false,
+      "actualPlaybackAccepted": false,
+      "fullProductAcceptance": false,
+      "servedAssetsRebuilt": false,
+      "fixedLifecycleCases": [
+        "close before dynamic import completes never constructs",
+        "same media in connected document moves without recreation",
+        "original media and clone restored beside original player container release src/source",
+        "single preview disposal keeps existing siblings in shared container",
+        "fallback native controls survive load/constructor failure",
+        "late media detail response cannot reopen closed/replaced modal"
+      ],
+      "remaining": [
+        "classic UI default-description metadata integration",
+        "full MIME/codec/year/track/genre and cover WXR dependency work",
+        "E005 accordion/details/file/shortcode/tabs",
+        "shared NumberControl and author-capability contracts",
+        "whole-round formal assets/local SDK packages/real playback/host/CLI/visitor/theme/narrow/Debug/Release/format acceptance"
+      ],
+      "evidence": {
+        "media-preview-lifecycle-repair.json": "c84894fd35dbd53cf1157d73fc126193a9ef3081688fdea83df152ec7edfef84",
+        "media-preview-assets-review.json": "c1dfe044fd5f0d7bb6120db662360ab49cfce0bec903971c82d3589ad360f78b",
+        "media-preview-native-zh-labels.json": "14b0742f060cf4f3c1dd85519c6566e5a67b926e0dfaf7c1d8f2e79882b2be70"
+      }
     }
   },
   "discoveryReconciliation": {
@@ -2232,8 +2285,13 @@
       "scope": "普通媒体预览工作区集中场景",
       "expectedNativePlayerConstructorCalls": 1,
       "actual": 0,
-      "rootCauseKnown": false,
-      "handoff": "artifacts/editor-next-query-source/media-preview-ui-handoff.md"
+      "rootCauseKnown": true,
+      "handoff": "artifacts/editor-next-query-source/media-preview-ui-handoff.md",
+      "rootCause": "Vitest async mock concurrent dynamic imports bypassed mock; keep delayed gate but settle closed stage before live stage. Not a reason to weaken constructor assertions.",
+      "resolvedByTargetedDevelopmentChecks": true,
+      "currentEvidence": "artifacts/editor-next-query-source/media-preview-lifecycle-repair.json",
+      "currentFrontendChecksPassed": 24,
+      "currentBackendChecksPassed": 3
     },
     "resumeRepairWhen": "模块覆盖行都有明确结论，可检查的待核实项已核定，受阻项记录原因及关联问题，再按共享依赖集中施工。",
     "verificationPolicy": "发现不跑全量；开发只必要编译/类型/受影响检查；整轮修复冻结后统一验收，返修按影响范围。",

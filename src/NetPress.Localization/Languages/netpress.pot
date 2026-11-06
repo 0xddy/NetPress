@@ -22583,3 +22583,43 @@ msgstr ""
 #. Audio and playlist editor/runtime
 msgid "Playlist.waveformStyle"
 msgstr ""
+
+#. Classic audio and video preview
+msgid "MediaPreview.AudioPlayer"
+msgstr ""
+
+#. Classic audio and video preview
+msgid "MediaPreview.LiveBroadcast"
+msgstr ""
+
+#. Classic audio and video preview
+msgid "MediaPreview.Mute"
+msgstr ""
+
+#. Classic audio and video preview
+msgid "MediaPreview.TimeHelp"
+msgstr ""
+
+#. Classic audio and video preview
+msgid "MediaPreview.Unmute"
+msgstr ""
+
+#. Classic audio and video preview
+msgid "MediaPreview.VideoPlayer"
+msgstr ""
+
+#. Classic audio and video preview
+msgid "MediaPreview.Volume"
+msgstr ""
+
+#. Classic audio and video preview
+msgid "MediaPreview.VolumeHelp"
+msgstr ""
+
+#. Classic audio and video preview
+msgid "MediaPreview.TimeSlider"
+msgstr ""
+
+#. Classic audio and video preview
+msgid "MediaPreview.Fullscreen"
+msgstr ""

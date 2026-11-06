@@ -19,6 +19,7 @@
 import { __, sprintf } from "@netpress/i18n";
 
 import { ApiError, apiFetch, apiJson, problemText } from "../api";
+import { disposeMediaPreviews, mountMediaPreviews } from "../media/preview";
 import {
   SAVED_MS,
   cancelMetadataWrites,
@@ -74,9 +75,12 @@ let metadataRequest = 0;
 let lastSearch = "";
 let leaveTimer = 0;
 let opener: string | null = null;
+/** 关闭、切换或增强导航后丢弃旧详情请求。 */
+let detailRequest = 0;
 
 /** 装上（幂等；事件全部委托到 document / window）。 */
 export function init(): void {
+  detailRequest += 1;
   if (!installed) {
     installed = true;
     document.addEventListener("click", onClick);
@@ -465,6 +469,8 @@ function fixToolbar(): void {
 
 /** 就地开一项：取回那一页的 [data-np-media-detail] 换上。 */
 async function openDetail(id: string, push: boolean): Promise<void> {
+  const request = ++detailRequest;
+  const browser = browserOf();
   const url = filterUrl();
   url.searchParams.set("media", id);
   let fresh: HTMLElement | null = null;
@@ -479,6 +485,7 @@ async function openDetail(id: string, push: boolean): Promise<void> {
     fresh = null;
   }
 
+  if (request !== detailRequest || (browser !== null && !browser.isConnected)) return;
   if (fresh === null) {
     location.assign(url);
     return;
@@ -487,6 +494,7 @@ async function openDetail(id: string, push: boolean): Promise<void> {
   const node = document.importNode(fresh, true);
   const existing = document.querySelector<HTMLElement>("[data-np-media-detail]");
   if (existing !== null) {
+    disposeMediaPreviews(existing);
     existing.replaceWith(node);
   } else {
     (document.getElementById("np-filters") ?? document.body).after(node);
@@ -503,6 +511,7 @@ async function openDetail(id: string, push: boolean): Promise<void> {
 }
 
 function enhanceModal(modal: HTMLElement, focus: boolean): void {
+  mountMediaPreviews(modal);
   document.documentElement.classList.add("np-modal-open");
   // 有脚本时字段改了就存，「保存更改」按钮用不着
   for (const button of modal.querySelectorAll<HTMLElement>("[data-np-media-save]")) {
@@ -578,6 +587,7 @@ async function step(direction: "prev" | "next"): Promise<void> {
   await openDetail(nextId, true);
   // 焦点留在同一个方向的按钮上；那边到头了就换到另一个（focusNavButton）
   const modal = document.querySelector<HTMLElement>("[data-np-media-modal]");
+  if (modal?.dataset["npMediaId"] !== nextId) return;
   const same = modal?.querySelector<HTMLElement>(`a[data-np-media-nav="${direction}"]`);
   const other = modal?.querySelector<HTMLElement>(
     `a[data-np-media-nav="${direction === "prev" ? "next" : "prev"}"]`,
@@ -592,10 +602,14 @@ async function step(direction: "prev" | "next"): Promise<void> {
 }
 
 function closeDetail(): void {
+  detailRequest += 1;
   const detail = document.querySelector<HTMLElement>("[data-np-media-detail]");
   const id = currentId();
   window.clearTimeout(announceTimer);
-  detail?.remove();
+  if (detail !== null) {
+    disposeMediaPreviews(detail);
+    detail.remove();
+  }
   document.documentElement.classList.remove("np-modal-open");
   const url = new URL(location.href);
   url.searchParams.delete("media");

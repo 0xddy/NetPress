@@ -11,13 +11,15 @@
 - 保护用户docs/plan/33-collaboration.html、AGENTS.md、CLAUDE.md、client/npui/icons/wp-icons/__pycache__/，不stage/delete。旧artifacts/cache批删被自动审批拒绝，不重试或绕过。共享wp-reference-wordpress-1/db-1只读。Git外网每命令先proxy http://127.0.0.1:10886，不改配置。
 - pnpm.cmd；MTP精确class且0test非通过。commentary中文≤60秒；先rg --files再定点读40–80行，不猜路径/整读大JS。无主动压缩工具，归档+摘要，不声称手动压缩。
 
-## Git、保留WIP与直接下一项
+## Git、最新开发检查与直接下一项
 
-- 最新产品5154f156(audio/playlist)及91a85193(标签封面)。最新文档看git log：前有fd1ba123、5f80646f，本批HTML发现收口随后提交；不按旧聊天猜分支状态。
-- **直接先诊断E005媒体预览WIP**：client/npui/src/media/{preview.ts,preview.test.ts,native-player.ts,native-mediaelement/*}；两个media behavior及测试、picker.css；Admin MediaLibrary.razor标记；client ESLint/Prettier vendor忽略；PO/POT/SourceMessages；Admin MediaLibraryTests。这些为既有自有改动，别回滚或误当用户改动，提交时单独审阅。
-- 集中preview.test.ts仍失败：release异步native mock后create预期1实际0，await import也未解决，根因未知；不得弱化断言求绿。独立叶子修复不需新增SDK契约，可与root共享能力设计并行；只给叶子preview.ts/preview.test.ts写权限，其它WIP保留。
-- WIP既有Admin测试项目Release0警告、两个behavior23检查、NPUI类型/5TS lint/pickerCSS通过；最后await import改动未复lint/type，Admin场景未执行，media-settings.css布局未补。MediaElement4.2.17只跑过jsdom构造/remove，未真实播放；remove恢复克隆audio，销毁要清host恢复节点。WIP翻译4801，已提交基线4793。详artifacts/editor-next-query-source/media-preview-ui-handoff.md。
-- 下一门禁：client下pnpm.cmd --filter @netpress/npui exec vitest run src/media/preview.test.ts；修后仅三相关文件场景、NPUI types和改动TS lint。正式资产、完整验收留末轮。root还需落实SDK/共享NumberControl数字提交/拖动、作者能力/绑定/只读及错误边界契约，不边发现一项就全测。
+- 最新发现收口提交8c071340；此前文档fd1ba123/5f80646f，产品5154f156/91a85193。本批媒体预览产品提交以git log为准，源码与文档统一提交，不碰用户33/AGENTS/CLAUDE/pycache。
+- **媒体预览原WIP已收敛，勿当仍失败或重跑**：库/选择器共用npui/src/media/{preview,native-player,native-mediaelement}；HTML5按需增强/浏览器controls回退、相同附件保节点、关闭/切换/增强导航释放、详情迟到隔离。原生remove在旧player容器前恢复clone，需保构造host与当前host；before/after节点差分只清原始+新增clone，保兄弟媒体。media.isConnected判断同文档移动，移除旧wrapper不误毁。
+- 原spy预期1实际0根因为Vitest5.0.5并发动态import绕过挂起async mock；保延迟gate，先关闭→release/settle零构造，再正常挂载。单集中场景仍覆盖迟到、移动、克隆和共享父隔离，不弱化断言。artifact media-preview-lifecycle-repair.json，Sol返修2已完成，代理当前均完成。
+- 已核三文件24前端检查、MediaLibrary整类3整站场景；首次方法过滤0test不算通过，改类过滤3/3；NPUI类型、7TS定向ESLint、3自有CSS、SDK Release零警告，10新键编译4803。原生实际中文时间轴/全屏/帮助/直播文案已对齐；三固定vendor资产只规范空白和本机行尾后与只读源相同，许可在THIRD-PARTY-NOTICES。vendor JS/CSS仅精确排除格式/语义色板lint，己有资产hash替代。CSS新增媒体宽度/高度和invalid-border语义token，RGB保持原red450。记录media-preview-development-checkpoint.json。
+- **直接下一项：root实施共享NumberControl核心契约**，不先派叶子。库存shared-number-control-contract-inventory.json，设计shared-number-control-design.json已写但未实现。SDK现min/max/step、空值null；补required/step=any/drag/Shift语义，Enter/blur规范草稿，按native min网格/精度后clamp，不能把所有有min的调用强制required。原生InputField阈值10px/capture=false，先核delta细节。TagCloud拒null/小数导致invalid/empty留草稿；其它列表start/宽度等nullable需保。
+- root范围client/editor-sdk/src/controls/{NumberControl.tsx,types.ts}及既有集中NumberControl.test.tsx；编译SDK/editor通过后才派按明确required映射更新调用者。新增一个集中交互场景，含controlled拒绝草稿、min/step小数、Shift/drag及disable/unmount释放，不拆碎测试。不修改当前已过媒体文件，不重复24/3成功链。
+- 本批正式JS/SDK包未重建，真实宿主播放器播放/键盘/窄屏尚未验；全产品验收false，14/31与94核心/27入口不变。普通音频默认Description/格式/标签/封面WXR仍在E005/E019后续，不能把播放器接线当全问题关闭。
 
 ## 最新原生证据，直接复用
 

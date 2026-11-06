@@ -24823,3 +24823,43 @@ msgstr "Waveform gradient"
 #. Audio and playlist editor/runtime
 msgid "Playlist.waveformStyle"
 msgstr "Shape"
+
+#. Classic audio and video preview
+msgid "MediaPreview.AudioPlayer"
+msgstr "Audio Player"
+
+#. Classic audio and video preview
+msgid "MediaPreview.LiveBroadcast"
+msgstr "Live Broadcast"
+
+#. Classic audio and video preview
+msgid "MediaPreview.Mute"
+msgstr "Mute"
+
+#. Classic audio and video preview
+msgid "MediaPreview.TimeHelp"
+msgstr "Use Left/Right Arrow keys to advance one second, Up/Down arrows to advance ten seconds."
+
+#. Classic audio and video preview
+msgid "MediaPreview.Unmute"
+msgstr "Unmute"
+
+#. Classic audio and video preview
+msgid "MediaPreview.VideoPlayer"
+msgstr "Video Player"
+
+#. Classic audio and video preview
+msgid "MediaPreview.Volume"
+msgstr "Volume Slider"
+
+#. Classic audio and video preview
+msgid "MediaPreview.VolumeHelp"
+msgstr "Use Up/Down Arrow keys to increase or decrease volume."
+
+#. Classic audio and video preview
+msgid "MediaPreview.TimeSlider"
+msgstr "Time Slider"
+
+#. Classic audio and video preview
+msgid "MediaPreview.Fullscreen"
+msgstr "Fullscreen"

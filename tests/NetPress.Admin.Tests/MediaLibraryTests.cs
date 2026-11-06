@@ -41,6 +41,11 @@ public sealed partial class MediaLibraryTests
         var audioDetails = await site.GetAsync($"/admin/media?media={seeded.Audio}", site.Admin, Ct);
         Assert.Contains("data-np-media-field=\"artist\"", audioDetails.Body, StringComparison.Ordinal);
         Assert.Contains("data-np-media-field=\"album\"", audioDetails.Body, StringComparison.Ordinal);
+        Assert.Contains("<audio controls class=\"wp-audio-shortcode\" preload=\"none\" data-np-media-player", audioDetails.Body, StringComparison.Ordinal);
+        Assert.Contains("<source type=\"audio/mpeg\"", audioDetails.Body, StringComparison.Ordinal);
+        var videoDetails = await site.GetAsync($"/admin/media?media={seeded.Video}", site.Admin, Ct);
+        Assert.Contains("<video controls class=\"wp-video-shortcode\" preload=\"metadata\" data-np-media-player", videoDetails.Body, StringComparison.Ordinal);
+        Assert.Contains("<source type=\"video/mp4\"", videoDetails.Body, StringComparison.Ordinal);
         var (audioToken, audioCookie) = await CsrfAsync(site, site.Admin);
         var audioSaved = await site.FormAsync(MediaActionEndpoints.MediaPath,
             Fields(("action", "update"), ("id", Str(seeded.Audio)), ("title", "电台"), ("artist", " 表单艺术家 "), ("album", "表单专辑"),

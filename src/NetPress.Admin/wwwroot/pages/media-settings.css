@@ -92,6 +92,10 @@ html.np-modal-open { overflow: hidden; }
 .pg-media__body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); }
 .pg-media__stage { min-height: 0; overflow: auto; padding: 16px; text-align: center; }
 .pg-media__preview { display: block; max-width: 100%; max-height: calc(100vh - 60px - 51px - 32px); margin: 0 auto; }
+/* 原生回退和增强后的音视频共用舞台宽度，窄屏时不被浏览器默认宽度撑开。 */
+.pg-media__player { width: 100%; min-width: 0; }
+.pg-media__player audio, .pg-media__player video { display: block; width: 100%; max-width: 100%; }
+.pg-media__player video { max-height: calc(100vh - 60px - 51px - 32px); }
 .pg-media__doc { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 60px 0; color: var(--npa-text-3); font-size: var(--npa-fs-md); }
 .pg-media__info { min-height: 0; overflow: auto; padding: 0 16px 16px; border-left: 1px solid var(--npa-tab-bg); background: var(--npa-surface-subtle); color: var(--npa-text-3); line-height: 1.5; }
 .pg-media__status { display: flex; align-items: center; justify-content: flex-end; gap: 5px; min-height: 30px; margin: 0; padding: 12px 0 0; color: var(--npa-text-3); }
@@ -155,13 +159,13 @@ html.np-modal-open { overflow: hidden; }
 .pg-menus__inline .np-input { width: 100%; }
 /* 自定义链接的网址不对（WordPress #customlinkdiv.form-invalid + #custom-url-error） */
 .pg-menus__url-error { margin: -4px 0 10px 78px; color: var(--npa-danger-fg); }
-.pg-menus__section-body.is-invalid #np-menu-url { border-color: var(--npa-red-450); box-shadow: var(--npa-shadow-invalid); }
+.pg-menus__section-body.is-invalid #np-menu-url { border-color: var(--npa-border-input-invalid); box-shadow: var(--npa-shadow-invalid); }
 
 /* 菜单结构（.menu-edit）：带框，头部灰底 60 高放「菜单名称」，底部灰底放「保存菜单 / 删除菜单」 */
 .pg-menus__edit { background: var(--npa-surface); border: 1px solid var(--npa-border); box-shadow: var(--npa-shadow-1); }
 .pg-menus__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 60px; padding: 10px; background: var(--npa-surface-subtle); border-bottom: 1px solid var(--npa-tab-bg); }
 .pg-menus__head .np-input { width: 270px; max-width: 100%; }
-.pg-menus__head.is-invalid .np-input { border-color: var(--npa-red-450); box-shadow: var(--npa-shadow-invalid); }
+.pg-menus__head.is-invalid .np-input { border-color: var(--npa-border-input-invalid); box-shadow: var(--npa-shadow-invalid); }
 .pg-menus__body { padding: 0 10px 20px; }
 .pg-menus__hint { margin: 0; padding: 13px 0; }
 .pg-menus__hint[hidden] { display: none; }

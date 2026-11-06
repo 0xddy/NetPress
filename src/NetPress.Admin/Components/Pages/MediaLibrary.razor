@@ -450,6 +450,22 @@
           {
             <img class="pg-media__preview" src="@preview" alt="@(item.Alt.Length > 0 ? item.Alt : item.Title)" />
           }
+          else if (item.MimeType.StartsWith("audio/", StringComparison.Ordinal))
+          {
+            <div class="wp-media-wrapper wp-audio pg-media__player">
+              <audio controls class="wp-audio-shortcode" preload="none" data-np-media-player aria-label="@item.Title">
+                <source type="@item.MimeType" src="@item.Url" />
+              </audio>
+            </div>
+          }
+          else if (item.MimeType.StartsWith("video/", StringComparison.Ordinal))
+          {
+            <div class="wp-media-wrapper wp-video pg-media__player">
+              <video controls class="wp-video-shortcode" preload="metadata" data-np-media-player aria-label="@item.Title">
+                <source type="@item.MimeType" src="@item.Url" />
+              </video>
+            </div>
+          }
           else
           {
             <div class="pg-media__doc">

@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { init, pickMedia, sizeChoices, toItem, type Item, type MediaChoice } from "./media-picker";
 
+const nativePlayers = vi.hoisted(() => ({ create: vi.fn(() => ({ pause: vi.fn(), remove: vi.fn() })) }));
+vi.mock("../media/native-player", () => ({ createNativeMediaPlayer: nativePlayers.create }));
+
 const DEFAULTS = {
   align: "none",
   link: "none",
@@ -114,6 +117,8 @@ async function open(options: Parameters<typeof pickMedia>[0] = {}): Promise<{ pe
 }
 
 beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
   document.head.innerHTML = `<meta name="np-csrf" content="t0ken">`;
   document.body.innerHTML = "";
   // 换掉 body 后缓存的弹窗已经不在页面上：init 把它丢掉，下一次 pickMedia 重新建
@@ -560,4 +565,51 @@ describe("sizeChoices", () => {
     const item: Item = { ...DOC, mimeType: "image/webp" } as Item;
     expect(sizeChoices(item, DEFAULTS.sizes)).toEqual([{ value: "full", label: "全尺寸" }]);
   });
+});
+
+
+it("媒体预览随音频、视频、图片与空选切换，重复选择保留播放，确认和取消都释放资源", async () => {
+  const audio = { ...IMAGE, id: 20, url: "/song.mp3", mimeType: "audio/mpeg", title: "歌曲" };
+  const video = { ...IMAGE, id: 21, url: "/clip.mp4", mimeType: "video/mp4", title: "短片" };
+  listed = [audio, video, IMAGE];
+  const pending = pickMedia({ multiple: true });
+  await settle();
+  const tile = (id: number): HTMLElement => dialog().querySelector(`[data-np-picker-id="${String(id)}"]`)!;
+  tile(20).click();
+  const first = dialog().querySelector<HTMLAudioElement>("audio")!;
+  expect(first.controls).toBe(true);
+  expect(first.preload).toBe("none");
+  expect(first.querySelector("source")!.getAttribute("src")).toBe(audio.url);
+  await vi.waitFor(() => expect(nativePlayers.create).toHaveBeenCalledWith(first));
+  const handle = nativePlayers.create.mock.results.at(-1)!.value;
+  tile(20).click();
+  expect(dialog().querySelector("audio")).toBe(first);
+  expect(handle.remove).not.toHaveBeenCalled();
+  tile(21).click();
+  expect(handle.pause).toHaveBeenCalledTimes(1);
+  expect(handle.remove).toHaveBeenCalledTimes(1);
+  expect(first.querySelector("source")!.hasAttribute("src")).toBe(false);
+  const movie = dialog().querySelector<HTMLVideoElement>("video")!;
+  expect(movie.preload).toBe("metadata");
+  expect(movie.querySelector("source")!.type).toBe("video/mp4");
+  tile(7).click();
+  expect(movie.querySelector("source")!.hasAttribute("src")).toBe(false);
+  expect(dialog().querySelector(".np-picker__thumb img")).not.toBeNull();
+  tile(20).click();
+  const cleared = dialog().querySelector("audio")!;
+  dialog().querySelector<HTMLButtonElement>(".np-picker__clear")!.click();
+  expect(cleared.querySelector("source")!.hasAttribute("src")).toBe(false);
+  expect(dialog().querySelector("audio,video")).toBeNull();
+  tile(21).click();
+  const confirmed = dialog().querySelector("video")!;
+  dialog().querySelector<HTMLButtonElement>(".np-picker__foot > .np-btn")!.click();
+  expect((await pending)?.map((choice) => choice.id)).toEqual([21]);
+  expect(confirmed.querySelector("source")!.hasAttribute("src")).toBe(false);
+  const cancelled = pickMedia();
+  await settle();
+  tile(20).click();
+  const closing = dialog().querySelector("audio")!;
+  dialog().querySelector<HTMLButtonElement>(".np-picker__close")!.click();
+  expect(await cancelled).toBeNull();
+  expect(closing.querySelector("source")!.hasAttribute("src")).toBe(false);
 });

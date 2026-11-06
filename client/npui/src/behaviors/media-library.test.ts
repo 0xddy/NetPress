@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const nativePlayers = vi.hoisted(() => ({ create: vi.fn(() => ({ pause: vi.fn(), remove: vi.fn() })) }));
+vi.mock("../media/native-player", () => ({ createNativeMediaPlayer: nativePlayers.create }));
+
 // 媒体库页：批量选择就地切换、搜索停 500ms 才取、按月下拉就地刷新、查找浮层（附加）、拖文件进来的蒙层、复制后就地「已复制！」。
 const library = await import("./media-library");
 const picker = await import("./media-picker");
@@ -272,4 +275,45 @@ describe("复制后就地「已复制！」", () => {
     expect(success.hidden).toBe(true);
     vi.useRealTimers();
   });
+});
+
+
+it("库详情原始播放器在替换、关闭、删除前释放，迟到详情响应不能重开窗口", async () => {
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+  const detail = (id: number, kind: "audio" | "video"): string => `<div data-np-media-detail><div data-np-media-modal data-np-media-id="${String(id)}"><div class="pg-media__frame"><button data-np-media-close>关闭</button><button data-np-media-delete>删除</button><a href="?media=2" data-np-media-nav="next">下一项</a><div class="wp-media-wrapper"><${kind} controls preload="${kind === "audio" ? "none" : "metadata"}" data-np-media-player><source src="/file.${kind === "audio" ? "mp3" : "mp4"}" type="${kind === "audio" ? "audio/mpeg" : "video/mp4"}"></${kind}></div></div></div></div>`;
+  document.body.innerHTML = grid() + detail(1, "audio");
+  history.replaceState(null, "", "/admin/media?media=1");
+  library.init();
+  const first = document.querySelector("audio")!;
+  await vi.waitFor(() => expect(nativePlayers.create).toHaveBeenCalledWith(first));
+  const firstPlayer = nativePlayers.create.mock.results.at(-1)!.value;
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(detail(2, "video")))));
+  click(document.querySelector("a[data-np-media-nav='next']")!);
+  await vi.waitFor(() => expect(document.querySelector("video")).not.toBeNull());
+  expect(firstPlayer.pause).toHaveBeenCalledTimes(1);
+  expect(firstPlayer.remove).toHaveBeenCalledTimes(1);
+  expect(first.querySelector("source")!.hasAttribute("src")).toBe(false);
+  const movie = document.querySelector("video")!;
+  await vi.waitFor(() => expect(nativePlayers.create).toHaveBeenCalledWith(movie));
+  let complete!: (response: Response) => void;
+  vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>((done) => { complete = done; }));
+  click(document.querySelector("[data-np-media-grid] [data-np-media-id='3']")!);
+  click(document.querySelector("[data-np-media-close]")!);
+  expect(movie.querySelector("source")!.hasAttribute("src")).toBe(false);
+  complete(new Response(detail(3, "audio")));
+  await new Promise((done) => setTimeout(done, 0));
+  expect(document.querySelector("[data-np-media-modal]")).toBeNull();
+  expect(location.search).not.toContain("media=");
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(detail(3, "audio")));
+  click(document.querySelector("[data-np-media-grid] [data-np-media-id='3']")!);
+  await vi.waitFor(() => expect(document.querySelector("audio")).not.toBeNull());
+  const deleted = document.querySelector("audio")!;
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
+  click(document.querySelector("[data-np-media-delete]")!);
+  await vi.waitFor(() => expect(document.querySelector("[data-np-media-modal]")).toBeNull());
+  expect(deleted.querySelector("source")!.hasAttribute("src")).toBe(false);
+  expect(document.querySelector("[data-np-media-grid] [data-np-media-id='3']")).toBeNull();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
