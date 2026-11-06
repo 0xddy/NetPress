@@ -1,0 +1,118 @@
+/** 文件正文外壳：双标签由 ProseMirror 管理，预览和选择器是普通界面。 */
+import { __ } from "@netpress/editor-sdk";
+import type { BlockDefinition } from "../../schema/definitions";
+import { NodeSelection } from "prosemirror-state";
+import type { Node } from "prosemirror-model";
+import type { EditorView, NodeView } from "prosemirror-view";
+import { chooseFile, FILE_REPLACE_KEYS, fileWritable, fileUpdate, rememberFileMedia } from "../file";
+import { safeAddress } from "../figure-html";
+import { wrapperAttrs } from "../../schema/supports";
+import type { ViewContext } from "./types";
+import { alignMediaView, el, fileInput, placeholderBox, notice, selectOnMouseDown, uploadingOverlay } from "./chrome";
+import "./file.css";
+
+export class FileView implements NodeView {
+  readonly dom = el("div", "wp-block-file npe-file");
+  readonly contentDOM = el("div", "npe-file__labels");
+  private chrome = el("div", "npe-file__chrome");
+  private input: HTMLInputElement;
+  private original: Node | null = null;
+  private checked: number | null = null;
+  private missing = false;
+  private dead = false;
+  private resizeAbort: AbortController | null = null;
+  constructor(private node: Node, private view: EditorView, private getPos: () => number | undefined, private context: ViewContext, private definition?: BlockDefinition) {
+    this.chrome.contentEditable = "false";
+    selectOnMouseDown(this.chrome, view, getPos);
+    this.input = fileInput("*", false, files => { if (files[0] && this.original) void chooseFile(view, this.original, context.media, context.announce, files[0]); });
+    this.dom.append(this.chrome, this.contentDOM, this.input);
+    this.dom.addEventListener("click", event => { if (event.target instanceof Element && event.target.closest("a")) event.preventDefault(); });
+    this.refresh();
+  }
+  update(node: Node): boolean {
+    if (node.type !== this.node.type || node.attrs.id !== this.node.attrs.id) return false;
+    const changed = node.attrs !== this.node.attrs;
+    if (node.attrs.media !== this.node.attrs.media) this.missing = false;
+    this.node = node;
+    if (changed) this.refresh();
+    else this.chrome.querySelector("object")?.setAttribute("aria-label", node.firstChild?.textContent || "PDF embed");
+    return true;
+  }
+  private select(): void {
+    const pos = this.getPos();
+    if (pos !== undefined) this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)));
+  }
+  private refresh(): void {
+    alignMediaView(this.dom, this.node.attrs.align);
+    const definition = this.definition;
+    if (definition) {
+      const attrs = wrapperAttrs(definition, this.node.attrs);
+      this.dom.className = `wp-block-file npe-file ${attrs.class ?? ""}`;
+      this.dom.style.cssText = attrs.style ?? "";
+    }
+    this.chrome.replaceChildren();
+    const href = this.node.attrs.href;
+    const writable = fileWritable(this.view, this.node, FILE_REPLACE_KEYS, true);
+    this.contentDOM.hidden = !href;
+    if (!href) this.chrome.append(placeholderBox({ icon: "file", title: __("FileBlock.Title"), actions: [
+      ...(writable && this.context.media.canUpload ? [{ label: __("Gallery.Upload"), primary: true, onClick: () => { this.select(); this.original = this.node; this.input.click(); } }] : []),
+      ...(writable && this.context.media.canPick ? [{ label: __("Mediapicker.MediaLibrary"), onClick: () => { this.select(); void chooseFile(this.view, this.node, this.context.media, this.context.announce); } }] : []),
+    ] }));
+    else if (typeof href === "string" && href.startsWith("blob:")) this.chrome.append(uploadingOverlay());
+    else if (this.missing) this.chrome.append(notice({ tone: "warning", text: __("FileBlock.Missing"), actions: [] }));
+    else if (this.node.attrs.displayPreview === true && supportsPdf() && safeAddress(href)) {
+      const preview = el("object", "wp-block-file__embed");
+      preview.type = "application/pdf"; preview.data = href;
+      preview.style.width = "100%"; preview.style.height = `${this.node.attrs.previewHeight ?? 600}px`;
+      preview.setAttribute("aria-label", this.node.firstChild?.textContent || "PDF embed");
+      preview.setAttribute("inert", "");
+      this.chrome.append(preview);
+      if (fileWritable(this.view, this.node, ["previewHeight"], true)) {
+        const handle = el("button", "npe-file__resize");
+        handle.type = "button"; handle.setAttribute("aria-label", __("FileBlock.Height"));
+        handle.addEventListener("pointerdown", event => {
+          if (event.button !== 0 || !fileWritable(this.view, this.node, ["previewHeight"], true)) return;
+          event.preventDefault();
+          this.resizeAbort?.abort(); const controller = new AbortController(); this.resizeAbort = controller;
+          const start = event.clientY; const original = this.node;
+          const height = original.attrs.previewHeight ?? 600; let next = height;
+          window.addEventListener("pointermove", move => { next = Math.max(200, Math.min(2000, Math.trunc(height + move.clientY - start))); preview.style.height = `${next}px`; }, { signal: controller.signal });
+          window.addEventListener("pointerup", () => {
+            controller.abort();
+            if (!this.dead && this.node.attrs.href === original.attrs.href && this.node.attrs.previewHeight === original.attrs.previewHeight) fileUpdate(original.attrs.id, { previewHeight: next })(this.view.state, this.view.dispatch, this.view);
+            this.refresh();
+          }, { once: true, signal: controller.signal });
+          window.addEventListener("pointercancel", () => { controller.abort(); if (!this.dead) this.refresh(); }, { once: true, signal: controller.signal });
+        });
+        this.chrome.append(handle);
+      }
+    }
+    const media = this.node.attrs.media;
+    if (typeof media === "number" && media > 0 && this.checked !== media) {
+      this.checked = media;
+      const identity = this.node.attrs.id; const requestedHref = this.node.attrs.href;
+      void this.context.media.get(media).then(info => {
+        if (this.dead || this.node.attrs.id !== identity || this.node.attrs.media !== media || this.node.attrs.href !== requestedHref) return;
+        this.missing = info === null;
+        if (info) {
+          rememberFileMedia(this.context.media, info);
+          this.view.dispatch(this.view.state.tr.setMeta("fileMediaReady", media).setMeta("addToHistory", false));
+          if (!this.node.attrs.href && safeAddress(info.url) && fileWritable(this.view, this.node, ["href"])) {
+            const pos = this.getPos();
+            if (pos !== undefined) this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, href: info.url }).setMeta("addToHistory", false));
+          }
+        }
+        this.refresh();
+      }).catch(() => { /* 媒体服务失败不抹除已有链接。 */ });
+    }
+  }
+  stopEvent(event: Event): boolean { return event.target === this.input || (event.target instanceof Element && !!this.chrome.contains(event.target) && !!event.target.closest("button, input, object")); }
+  ignoreMutation(mutation: Parameters<NonNullable<NodeView["ignoreMutation"]>>[0]): boolean { return mutation.type !== "selection" && !this.contentDOM.contains(mutation.target); }
+  destroy(): void { this.dead = true; this.resizeAbort?.abort(); }
+}
+/** 与公开文件预览采用相同的移动设备检测。 */
+function supportsPdf(): boolean {
+  const browser = navigator;
+  if (browser.pdfViewerEnabled) return true;
+  return !(browser.userAgent.includes("Mobi") || browser.userAgent.includes("Android") || (browser.userAgent.includes("Macintosh") && browser.maxTouchPoints > 2));
+}

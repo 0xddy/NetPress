@@ -5,6 +5,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Localization;
+using NetPress.Localization;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
@@ -30,6 +32,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
     private readonly MediaOptions _options;
     private readonly ISiteOptions? _siteOptions;
     private readonly ISiteInfo? _site;
+    private readonly IStringLocalizer _translator;
     private TimeZoneInfo? _zone;
     private readonly IImageResizer? _resizer;
     private readonly IImageSizeRegistry? _sizes;
@@ -47,6 +50,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
     /// <param name="resizer">图像缩放；没有就不生成派生尺寸。</param>
     /// <param name="sizes">图片尺寸注册表；没有就不生成派生尺寸。</param>
     /// <param name="site">站点信息（时区：按月筛选与月份清单按站点时区算）；没有按 UTC。</param>
+    /// <param name="translator">经典音频默认描述的本地化资源。</param>
     public MediaLibrary(
         NetPressDbContext db,
         IFileStore store,
@@ -58,9 +62,11 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         ISiteOptions? siteOptions = null,
         IImageResizer? resizer = null,
         IImageSizeRegistry? sizes = null,
-        ISiteInfo? site = null)
+        ISiteInfo? site = null,
+        IStringLocalizer? translator = null)
     {
         _site = site;
+        _translator = translator ?? I18n.Source;
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(contents);
@@ -108,13 +114,16 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         }
 
         var bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
-        var detected = MediaSniffer.Detect(bytes[..Math.Min(bytes.Length, MediaSniffer.HeaderLength)]);
+        var detected = MediaSniffer.DetectFile(bytes, originalName);
         if (detected is not { } type)
         {
             return Reject(originalName, "无法识别的文件类型");
         }
         if (type.Mime is "audio/mp4" or "video/mp4" && AudioContainerGuard.IsAudioMp4(bytes) is { } audioOnly)
             type = audioOnly ? ("audio/mp4", "m4a") : ("video/mp4", "mp4");
+
+        if (NativeMediaTypes.Privileged(type.Mime) && !upload.AllowUnfilteredHtml)
+            return Reject(originalName, $"不允许上传 {type.Mime}");
 
         if (type.Mime == "image/svg+xml")
         {
@@ -151,7 +160,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
             return Reject(originalName, problem);
         }
 
-        var audio = AudioMetadataReader.Read(buffer.GetBuffer(), (int)buffer.Length, type.Mime, _time, cancellationToken);
+        var audio = AudioMetadataReader.Read(buffer.GetBuffer(), (int)buffer.Length, type.Mime, _time, cancellationToken, upload.ExtractEmbeddedArtwork);
         var path = await WriteOriginalAsync(stem, type.Extension, buffer, cancellationToken);
         var attachment = new ContentDraft(MediaContentType.Name)
         {
@@ -172,37 +181,12 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
             var derived = await DeriveAsync(_store, buffer.GetBuffer().AsMemory(0, (int)buffer.Length), type.Mime, path, cancellationToken, created: created);
             var artwork = await PrepareArtworkAsync(audio?.Cover, stem, upload.AuthorId, created, cancellationToken);
             await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
-            var cover = artwork?.Existing;
-            if (artwork?.Pending is { } pending)
-            {
-                var savedCover = await _contents.SaveAsync(pending, cancellationToken);
-                if (!savedCover.Vetoed && savedCover.Content is { } coverContent)
-                {
-                    var coverRow = artwork.File!;
-                    coverRow.ContentId = coverContent.Id;
-                    _db.MediaFiles.Add(coverRow);
-                    try
-                    {
-                        await _db.SaveChangesAsync(cancellationToken);
-                        cover = newArtwork = Map(coverContent, coverRow);
-                    }
-                    finally
-                    {
-                        _db.Entry(coverRow).State = EntityState.Detached;
-                    }
-                }
-                else
-                {
-                    // 可选封面被钩子否决：不留下无引用的封面文件，音频仍可上传。
-                    foreach (var file in artwork.Created)
-                    {
-                        await TryDeleteAsync(_store, file, CancellationToken.None);
-                        created.Remove(file);
-                    }
-                }
-            }
+            var (cover, addedCover) = await SaveArtworkAsync(artwork, created, cancellationToken);
+            newArtwork = addedCover;
             attachment = WithAudioFields(attachment with { FeaturedMediaId = cover?.Id }, audio);
-            var saved = await _contents.SaveAsync(MediaContentType.WithDescription(attachment, upload.Description), cancellationToken);
+            var description = upload.Description ?? (upload.GenerateAudioDescription && type.Mime.StartsWith("audio/", StringComparison.Ordinal)
+                ? AudioDescription(attachment.Title, audio) : null);
+            var saved = await _contents.SaveAsync(MediaContentType.WithDescription(attachment, description), cancellationToken);
             if (saved.Vetoed || saved.Content is null)
                 return MediaSaveResult.Rejected(saved.Messages);
             var row = new MediaFileRecord
@@ -367,7 +351,9 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         }
 
         var total = await source.CountAsync(cancellationToken);
-        var ordered = query.OrderByTitle
+        var ordered = query.OrderBySortOrder
+            ? query.Ascending ? source.OrderBy(static x => x.Content.SortOrder).ThenBy(static x => x.Content.Id) : source.OrderByDescending(static x => x.Content.SortOrder).ThenByDescending(static x => x.Content.Id)
+            : query.OrderByTitle
             ? query.Ascending ? source.OrderBy(static x => x.Content.Title).ThenBy(static x => x.Content.Id) : source.OrderByDescending(static x => x.Content.Title).ThenByDescending(static x => x.Content.Id)
             : query.Ascending ? source.OrderBy(static x => x.Content.CreatedAt).ThenBy(static x => x.Content.Id) : source.OrderByDescending(static x => x.Content.CreatedAt).ThenByDescending(static x => x.Content.Id);
         var ids = await ordered.Skip((page - 1) * size).Take(size).Select(static x => x.Content.Id).ToListAsync(cancellationToken);
@@ -534,6 +520,9 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         Description = content.Fields.GetText(MediaContentType.DescriptionField),
         Artist = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.ArtistField) : null,
         Album = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.AlbumField) : null,
+        Year = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) && content.Fields.GetInteger(MediaContentType.YearField) is > 0 and <= 9999 and var year ? (int)year : null,
+        TrackNumber = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.TrackNumberField) : null,
+        Genre = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.GenreField) : null,
         DurationSeconds = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) && content.Fields.GetNumber(MediaContentType.DurationField) is { } duration && duration > 0 ? (double)duration : null,
         FileName = file.FileName,
         Storage = file.Storage,
@@ -1037,4 +1026,5 @@ internal sealed record DerivedFiles(int SourceWidth, int SourceHeight, Dictionar
 [JsonSerializable(typeof(Dictionary<string, MediaVariant>))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(double))]
+[JsonSerializable(typeof(int))]
 public sealed partial class MediaJsonContext : JsonSerializerContext;

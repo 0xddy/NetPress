@@ -254,8 +254,9 @@ async function visitorQueryNavigation() {
     return link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ctrlKey }));
   };
   const settle = async () => { for (let step = 0; step < 8; step++) await Promise.resolve(); };
-  const answer = async (index: number, left: number, right: number) => {
-    pending[index]!.resolve(new Response(page(left, right), { headers: { "Content-Type": "text/html", "Content-Security-Policy": "script-src 'nonce-fresh'; style-src 'nonce-fresh'" } }));
+  const answer = async (index: number, left: number, right: number, csp = true) => {
+    const markup = csp ? page(left, right) : page(left, right).replace(".query-new-style", ".query-default-policy-style");
+    pending[index]!.resolve(new Response(markup, { headers: { "Content-Type": "text/html", ...(csp ? { "Content-Security-Policy": "script-src 'nonce-fresh'; style-src 'nonce-fresh'" } : {}) } }));
     await settle();
   };
   const styleBefore = new Set(document.querySelectorAll("style"));
@@ -290,7 +291,8 @@ async function visitorQueryNavigation() {
     expect([...document.head.querySelectorAll("script")].some(script => script.textContent?.includes("authorScript"))).toBe(false);
     click("right", 2);
     expect(new URL(pending[1]!.url).searchParams.get("query-left-page")).toBe("2");
-    await answer(1, 2, 2);
+    await answer(1, 2, 2, false);
+    expect([...document.head.querySelectorAll("style")].some(style => style.textContent?.includes("query-default-policy-style"))).toBe(true);
     expect(root("left").textContent).toContain("left-2");
     expect(root("right").textContent).toContain("right-2");
     // 同一循环连续导航：即使服务器忽略取消令牌，旧回包也不能覆盖新页。

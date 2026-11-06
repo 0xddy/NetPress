@@ -255,7 +255,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
                 }
                 else if (attribute is { Type: BlockAttributeType.List, Items: BlockAttributeType.Record })
                 {
-                    attrsChanged |= CleanRows(attrs, attribute.Name);
+                    attrsChanged |= CleanRows(attrs, attribute.Name, block.Type == "core/tab-list" && attribute.Name == "tabs");
                 }
             }
 
@@ -343,7 +343,7 @@ public sealed class BlockSanitizer : IBlockSanitizer
     }
 
     /// <summary>表格型属性：数组里每个对象的 <c>cells</c> 数组，字符串逐个按行内白名单清洗。</summary>
-    private bool CleanRows(JsonObject attrs, string name)
+    private bool CleanRows(JsonObject attrs, string name, bool labels)
     {
         if (attrs[name] is not JsonArray rows)
         {
@@ -353,6 +353,8 @@ public sealed class BlockSanitizer : IBlockSanitizer
         var changed = false;
         foreach (var row in rows)
         {
+            if (labels && row is JsonObject label)
+                changed |= Clean(label, "label", _sanitizer.SanitizeBlockInline);
             if (row is not JsonObject obj || obj[CellsKey] is not JsonArray cells)
             {
                 continue;

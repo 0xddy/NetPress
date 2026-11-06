@@ -515,11 +515,29 @@ public sealed class TransferTests
         Assert.Equal(-1, ambiguousAttrs.GetProperty("exclude")[0].GetInt64());
         Assert.Equal(-1, ambiguousAttrs.GetProperty("parents")[0].GetInt64());
 
-        await VerifyPostLeafTransferAsync(services, writer, admin);
-        await VerifyAuthorNameTransferAsync(services, writer, admin);
-        await VerifyPostContentTransferAsync(services, writer, admin);
-        await VerifyB1ContainerTransferAsync(services, writer, admin);
-        await VerifyQueryLayoutNavigationTransferAsync(services, writer, admin);
+        // 独立迁移组统一收集结果，前一组断言失败不能遮住后续整批场景。
+        var transferFailures = new List<string>();
+        foreach (var (name, run) in new (string Name, Func<Task> Run)[]
+        {
+            ("文章叶子", () => VerifyPostLeafTransferAsync(services, writer, admin)),
+            ("作者名称", () => VerifyAuthorNameTransferAsync(services, writer, admin)),
+            ("动态正文", () => VerifyPostContentTransferAsync(services, writer, admin)),
+            ("B1容器", () => VerifyB1ContainerTransferAsync(services, writer, admin)),
+            ("查询与导航布局", () => VerifyQueryLayoutNavigationTransferAsync(services, writer, admin)),
+            ("嵌入图注", () => VerifyEmbedCaptionTransferAsync(services, writer, admin)),
+            ("音频附件", () => VerifyAudioAttachmentTransferAsync(services, admin)),
+            ("详情手风琴与标签页", () => VerifyFiniteContainerTransferAsync(services, writer)),
+            ("简码", VerifyShortcodeTransferAsync),
+        })
+        {
+            try
+            { await run(); }
+            catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException))
+            {
+                transferFailures.Add(name + "：" + exception);
+            }
+        }
+        Assert.True(transferFailures.Count == 0, string.Join(Environment.NewLine, transferFailures));
 
         void SetQueryItem(XElement sourceItem, long sourceId, string slug, long target)
         {
@@ -625,6 +643,672 @@ public sealed class TransferTests
         async Task<Content> Save(string title, string slug, long author, long term, string status, BlockTree contentBody, string? excerpt = null, string? password = null) =>
             (await store.SaveAsync(new ContentDraft("post") { Title = title, Slug = slug, AuthorId = author, Status = status, Body = contentBody, Excerpt = excerpt, Password = password, FeaturedMediaId = image.Id, Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [term] } }, Ct)).Content!;
         static AngleSharp.Dom.IDocument Parse(string html) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+    }
+
+    /// <summary>显式简码的原文身份、公私往返与跨站媒体引用独立验证，导出不执行插件。</summary>
+    private static async Task VerifyShortcodeTransferAsync()
+    {
+        var failures = new List<string>();
+        async Task Check(string name, Func<Task> action)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                failures.Add(name + ": " + error);
+            }
+        }
+        await using var factory = new SiteFactory();
+        await using var source = await factory.CreateAsync([typeof(PostsPlugin), typeof(PipelinePlugin)], cancellationToken: Ct);
+        await using var scope = source.CreateScope();
+        var services = scope.ServiceProvider;
+        var contents = services.GetRequiredService<IContentStore>();
+        var library = services.GetRequiredService<IMediaLibrary>();
+        var converter = new HtmlBlockConverter();
+        var audio = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "audio", "tone.mp3"), Ct);
+        var media = new List<MediaItem>();
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        foreach (var (name, bytes) in new[] { ("shortcode-transfer.png", ApiClient.Pixel), ("shortcode-transfer.mp3", audio) })
+        {
+            using var input = new MemoryStream(bytes);
+            var item = (await library.UploadAsync(new MediaUpload { FileName = name, Content = input, ExtractEmbeddedArtwork = false }, Ct)).Item!;
+            media.Add(item);
+            files[Path.GetFileName(new Uri("https://example.invalid" + item.Url).AbsolutePath)] = bytes;
+        }
+        var image = media.Single(item => item.IsImage);
+        var track = media.Single(item => !item.IsImage);
+        var texts = new[]
+        {
+            "[unknown foo='单引号' bar=\"双引号\"]原文[/unknown]",
+            "[[np_scope]]",
+            "[np_raw][np_scope][/np_raw]",
+            "  \n[np_probe\n title='多行']正文\n第二行[/np_probe]\n\n  ",
+            "[gallery ids='" + image.Id.ToString(CultureInfo.InvariantCulture) + "']",
+            "[playlist ids=\"" + track.Id.ToString(CultureInfo.InvariantCulture) + "\"]",
+            "[np_export_probe]",
+        };
+        var body = new BlockTree
+        {
+            Blocks = texts.Select((text, index) => new Block
+            {
+                Id = "shortcode-" + index.ToString(CultureInfo.InvariantCulture),
+                Type = "core/shortcode",
+                Name = "简码命名" + index.ToString(CultureInfo.InvariantCulture),
+                Attrs = JsonSerializer.SerializeToElement(new { text, @lock = new { move = true, remove = true }, future = new { opaque = new object?[] { 7, null, "未知" } }, wpBindingDeclarations = new { text = new { source = "vendor/opaque-shortcode", args = new { key = "_raw", payload = new object?[] { null, 9 } } } } }),
+            }).Concat(new[]
+        {
+            new Block { Type = "core/html", Attrs = JsonSerializer.SerializeToElement(new { html = "<div>[np_export_probe]</div>" }) },
+            new Block { Type = "core/image", Attrs = JsonSerializer.SerializeToElement(new { media = image.Id, src = image.Url, caption = "图片说明 [np_export_probe]" }) },
+        }).ToArray()
+        };
+        var saved = (await contents.SaveAsync(new ContentDraft("post") { Title = "简码迁移", Slug = "shortcode-transfer", Status = ContentStatus.Published, Body = body }, Ct)).Content!;
+        var beforeProbe = PipelinePlugin.ShortcodeCalls;
+        var probe = await services.GetRequiredService<IBlockRenderer>().RenderBlockAsync(saved.Body.Blocks[6], cancellationToken: Ct);
+        Assert.Contains("data-np-export", probe.Html.Value, StringComparison.Ordinal);
+        Assert.Equal(beforeProbe + 1, PipelinePlugin.ShortcodeCalls);
+        var original = saved.Body.ToJson();
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        async Task<XDocument> Export(IServiceProvider provider, string slug)
+        {
+            var calls = PipelinePlugin.ShortcodeCalls;
+            using var output = new MemoryStream();
+            await provider.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions(), Ct);
+            Assert.Equal(calls, PipelinePlugin.ShortcodeCalls);
+            var document = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+            document.Descendants("item").Where(item => item.Element(wp + "post_name")?.Value != slug && item.Element(wp + "post_type")?.Value != "attachment").Remove();
+            return document;
+        }
+        var exported = await Export(services, saved.Slug);
+        var exportedItem = exported.Descendants("item").Single(item => item.Element(wp + "post_name")?.Value == saved.Slug && item.Element(wp + "post_type")?.Value == "post");
+        var markup = exportedItem.Element(content + "encoded")!.Value;
+        await Check("显式块保持身份及保存属性", () =>
+        {
+            Assert.Equal(texts.Length, CountOf(markup, "<!-- wp:shortcode"));
+            Assert.DoesNotContain("data-np-export", markup, StringComparison.Ordinal);
+            Assert.Contains("<div>[np_export_probe]</div>", markup, StringComparison.Ordinal);
+            Assert.Contains("图片说明 [np_export_probe]", markup, StringComparison.Ordinal);
+            AssertSources(converter.Convert(markup), texts);
+            Assert.Equal("core/gallery", Assert.Single(converter.Convert("[gallery ids='71,72']").Blocks).Type);
+            return Task.CompletedTask;
+        });
+        foreach (var privateBackup in new[] { true, false })
+        {
+            foreach (var includeAttachments in new[] { true, false })
+            {
+                await Check($"公私跨站 private={privateBackup}, attachments={includeAttachments}", async () =>
+                {
+                    var incoming = new XDocument(exported);
+                    if (!privateBackup)
+                    {
+                        incoming.Descendants(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+                    }
+                    if (!includeAttachments)
+                    {
+                        incoming.Descendants("item").Where(item => item.Element(wp + "post_type")?.Value == "attachment").Remove();
+                    }
+                    await using var targetFactory = new SiteFactory();
+                    await using var target = await targetFactory.CreateAsync([typeof(PostsPlugin), typeof(PipelinePlugin)], configure: null, theme: null, themesPath: null, install: true, cancellationToken: Ct,
+                        hostServices: host => host.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) => shell.AddSingleton<IAttachmentFetcher>(new AudioTransferFetcher(files)))));
+                    await using var targetScope = target.CreateScope();
+                    var targetServices = targetScope.ServiceProvider;
+                    var targetLibrary = targetServices.GetRequiredService<IMediaLibrary>();
+                    var targetContents = targetServices.GetRequiredService<IContentStore>();
+                    // 先占用源站数字 ID，防止没有附件时意外拿到本地同号图片或音轨。
+                    while ((await targetLibrary.QueryAsync(new MediaQuery { PageSize = 100 }, Ct)).Items.All(item => item.Id <= media.Max(entry => entry.Id)))
+                    {
+                        using var bytes = new MemoryStream(ApiClient.Pixel);
+                        var local = (await targetLibrary.UploadAsync(new MediaUpload { FileName = "collision.png", Content = bytes }, Ct)).Item!;
+                        if (local.Id > media.Max(entry => entry.Id))
+                        {
+                            break;
+                        }
+                    }
+                    using var input = new MemoryStream(Encoding.UTF8.GetBytes(incoming.ToString()));
+                    var report = await targetServices.GetRequiredService<IWxrImporter>().ImportAsync(input, new WxrImportOptions { FetchAttachments = includeAttachments }, Ct);
+                    Assert.Equal(1, report.Contents);
+                    Assert.Empty(report.Problems);
+                    var restored = (await targetContents.FindAsync("post", saved.Slug, Ct))!;
+                    var expected = texts.ToArray();
+                    if (includeAttachments)
+                    {
+                        var importedMedia = (await targetLibrary.QueryAsync(new MediaQuery { PageSize = 100 }, Ct)).Items;
+                        var mappedImage = Assert.Single(importedMedia, item => item.Title == image.Title);
+                        var mappedTrack = Assert.Single(importedMedia, item => item.Title == track.Title);
+                        Assert.NotEqual(image.Id, mappedImage.Id);
+                        Assert.NotEqual(track.Id, mappedTrack.Id);
+                        expected[4] = "[gallery ids='" + mappedImage.Id.ToString(CultureInfo.InvariantCulture) + "']";
+                        expected[5] = "[playlist ids=\"" + mappedTrack.Id.ToString(CultureInfo.InvariantCulture) + "\"]";
+                    }
+                    else
+                    {
+                        // 未解析引用必须保留失效身份，不能使用原数字命中本站附件。
+                        Assert.DoesNotContain(image.Id.ToString(CultureInfo.InvariantCulture), restored.Body.Blocks[4].GetString("text")!.Split('\''));
+                        Assert.DoesNotContain(track.Id.ToString(CultureInfo.InvariantCulture), restored.Body.Blocks[5].GetString("text")!.Split('"'));
+                        var result = await targetServices.GetRequiredService<IBlockRenderer>().RenderDocumentAsync(new BlockTree { Blocks = [restored.Body.Blocks[4], restored.Body.Blocks[5]] }, cancellationToken: Ct);
+                        Assert.DoesNotContain("<img", result.Html.Value, StringComparison.Ordinal);
+                        Assert.DoesNotContain("<audio", result.Html.Value, StringComparison.Ordinal);
+                        expected[4] = "[gallery ids='0']";
+                        expected[5] = "[playlist ids=\"0\"]";
+                    }
+                    AssertSources(restored.Body, expected);
+                    // 连续公开导出和转换三轮，前后空白不因框架换行而增长。
+                    for (var round = 0; round < 3; round++)
+                    {
+                        var next = await Export(targetServices, restored.Slug);
+                        var item = next.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == restored.Slug && entry.Element(wp + "post_type")?.Value == "post");
+                        var nextBody = converter.Convert(item.Element(content + "encoded")!.Value);
+                        AssertSources(nextBody, expected);
+                        restored = (await targetContents.SaveAsync(restored.ToDraft() with { Body = nextBody }, Ct)).Content!;
+                    }
+                });
+            }
+        }
+        Assert.Equal(original, (await contents.GetAsync(saved.Id, Ct))!.Body.ToJson());
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+
+        static void AssertSources(BlockTree tree, IReadOnlyList<string> expected)
+        {
+            Assert.Equal(expected.Count + 2, tree.Blocks.Count);
+            for (var index = 0; index < expected.Count; index++)
+            {
+                var block = tree.Blocks[index];
+                Assert.Equal("core/shortcode", block.Type);
+                Assert.Equal(expected[index], block.GetString("text"));
+                Assert.Equal("简码命名" + index.ToString(CultureInfo.InvariantCulture), block.Name);
+                var attrs = block.Attrs!.Value;
+                Assert.True(attrs.GetProperty("lock").GetProperty("move").GetBoolean());
+                Assert.True(attrs.GetProperty("lock").GetProperty("remove").GetBoolean());
+                Assert.Equal("未知", attrs.GetProperty("future").GetProperty("opaque")[2].GetString());
+                Assert.Equal("vendor/opaque-shortcode", attrs.GetProperty("wpBindingDeclarations").GetProperty("text").GetProperty("source").GetString());
+                Assert.Equal(9, attrs.GetProperty("wpBindingDeclarations").GetProperty("text").GetProperty("args").GetProperty("payload")[1].GetInt32());
+            }
+        }
+    }
+
+    /// <summary>公共保存结构和私有备份分别跨站迁移，背景媒体映射与正文保存独立验证。</summary>
+    private static async Task VerifyFiniteContainerTransferAsync(IServiceProvider services, long authorId)
+    {
+        var failures = new List<string>();
+        async Task Check(string name, Func<Task> verify)
+        {
+            try
+            { await verify(); }
+            catch (Exception error) when (error is not OperationCanceledException) { failures.Add(name + ": " + error); }
+        }
+        Block Make(string type, string attrs = "{}", params Block[] children) => new() { Type = "core/" + type, Attrs = JsonSerializer.Deserialize<JsonElement>(attrs), Children = children };
+        var converter = new HtmlBlockConverter();
+        var library = services.GetRequiredService<IMediaLibrary>();
+        var image = (await library.UploadAsync(new MediaUpload { FileName = "finite-background.png", Content = new MemoryStream(ApiClient.Pixel), AuthorId = authorId }, Ct)).Item!;
+        var sourceUrl = services.GetRequiredService<ISiteInfo>().Current.Absolute(image.Url);
+        var background = JsonSerializer.Serialize(new { backgroundImage = new { id = image.Id, url = sourceUrl, source = "file", title = "背景" }, backgroundSize = "cover", backgroundPosition = "20% 30%", backgroundRepeat = "no-repeat", backgroundAttachment = "fixed", iconPosition = "left", showIcon = false, headingLevel = 2, autoclose = true, levelOptions = new[] { 2, 4 }, ariaLabel = "折叠问答", anchor = "authored-accordion", customPaddingTop = "19px", layout = new { type = "constrained" } });
+        var heading = Make("accordion-heading", """{"title":"标题<strong>加粗</strong>","customPaddingTop":"13px","border":{"width":"2px","style":"solid"},"shadow":"2px 3px 4px #123456","letterSpacing":"2px","textDecoration":"underline"}""");
+        var details = Make("details", """{"summary":"摘要<em>斜体</em>","name":"保存组","showContent":true,"placeholder":"占位文字","allowedBlocks":["core/paragraph"],"anchor":"authored-details","className":"author-detail","customTextColor":"#123456","customPaddingTop":"7px","lock":{"move":true},"layout":{"type":"constrained"}}""", Make("paragraph", """{"text":"详情保存正文"}"""));
+        details.Name = "详情名称";
+        details.Visibility = JsonSerializer.SerializeToElement(false);
+        details.Bindings = new Dictionary<string, BlockBinding> { ["summary"] = new() { Source = BlockBindingSources.Field, Args = JsonSerializer.SerializeToElement(new { key = "finite_summary" }) } };
+        var accordion = Make("accordion", background, Make("accordion-item", """{"openByDefault":true}""", heading,
+            Make("accordion-panel", """{"templateLock":"all","allowedBlocks":["core/paragraph","core/details"]}""", Make("paragraph", """{"text":"面板保存正文"}"""), Make("details", """{"summary":"嵌套摘要"}""", Make("paragraph", """{"text":"嵌套详情正文"}""")))));
+        var tabs = Make("tabs", """{"activeTabIndex":1,"anchor":"authored-tabs","align":"wide","customPaddingTop":"9px","layout":{"type":"constrained"}}""",
+            Make("tab-list", """{"tabs":[{"label":"甲<em>斜体</em>"},{"label":"乙<strong>加粗</strong>"}],"ariaLabel":"标签导航","customTextColor":"#123456","customBackgroundColor":"#abcdef","customPaddingTop":"11px","border":{"width":"3px","style":"solid"},"customBlockGap":"17px","customFontSize":"21px"}"""),
+            Make("tab-panels", """{"customPaddingTop":"5px"}""", Make("tab-panel", """{"label":"首面板","anchor":"authored-panel"}""", Make("paragraph", """{"text":"第一标签正文"}""")), Make("tab-panel", """{"label":"次面板","lock":{"remove":true}}""", Make("paragraph", """{"text":"第二标签正文"}"""))));
+        var file = Make("file", JsonSerializer.Serialize(new { media = image.Id, href = sourceUrl, fileId = "authored-file", fileName = "附件<em>原件</em>", textLinkHref = "/file-article", textLinkTarget = "_blank", downloadButtonText = "取<strong>原件</strong>", showDownloadButton = true, anchor = "authored-file-shell", className = "author-file", customPaddingTop = "14px", style = new { typography = new { writingMode = "vertical-rl" } }, @lock = new { move = true } }));
+        file.Id = "file-stable-source";
+        file.Name = "附件名称";
+        file.Visibility = JsonSerializer.SerializeToElement(false);
+        file.Bindings = new Dictionary<string, BlockBinding> { ["fileName"] = new() { Source = BlockBindingSources.Field, Args = JsonSerializer.SerializeToElement(new { key = "file_label" }) } };
+        var tree = new BlockTree
+        {
+            Blocks = [details, accordion, tabs, Make("details"), Make("accordion"), Make("tabs"), file,
+            Make("file", """{"href":"/manual.pdf","fileName":"PDF<em>说明</em>","downloadButtonText":"","displayPreview":true,"previewHeight":720}"""),
+            Make("file", """{"href":"/hidden.zip","fileName":"隐藏下载","showDownloadButton":false,"displayPreview":false}"""),
+            Make("file", """{"href":"/nameless.zip","fileName":"","fileId":"unused-name"}""") ]
+        };
+        var store = services.GetRequiredService<IContentStore>();
+        var saved = await store.SaveAsync(new ContentDraft("page") { Title = "有限容器保存迁移", Slug = "finite-export", AuthorId = authorId, Status = ContentStatus.Published, Body = tree }, Ct);
+        Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        var original = saved.Content!.Body.ToJson();
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions(), Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == "finite-export");
+        var attachment = exported.Descendants("item").Single(entry => entry.Element(wp + "post_type")?.Value == "attachment" && entry.Element(wp + "post_id")?.Value == image.Id.ToString(CultureInfo.InvariantCulture));
+        var markup = item.Element(content + "encoded")!.Value;
+        await Check("公开语义和原树", () =>
+        {
+            foreach (var type in new[] { "details", "accordion", "accordion-item", "accordion-heading", "accordion-panel", "tabs", "tab-list", "tab-panels", "tab-panel", "paragraph" })
+            {
+                Assert.Contains("<!-- wp:" + type, markup, StringComparison.Ordinal);
+                Assert.Contains("<!-- /wp:" + type + " -->", markup, StringComparison.Ordinal);
+            }
+            using var document = Parse(markup);
+            Assert.Equal(3, document.QuerySelectorAll("details").Length);
+            Assert.Equal("摘要斜体", document.QuerySelector("#authored-details > summary")!.TextContent);
+            Assert.NotNull(document.QuerySelector("h2.wp-block-accordion-heading strong"));
+            Assert.Null(document.QuerySelector(".wp-block-accordion-heading__toggle-icon"));
+            Assert.Equal("group", document.QuerySelector("#authored-accordion")!.GetAttribute("role"));
+            Assert.Equal(2, document.QuerySelectorAll("section[role=tabpanel][tabindex='0']").Length);
+            Assert.NotNull(document.QuerySelector("#authored-panel"));
+            foreach (var element in document.QuerySelectorAll("*"))
+            {
+                Assert.DoesNotContain(element.Attributes, attribute => attribute.Name.StartsWith("data-np-", StringComparison.Ordinal) || attribute.Name.StartsWith("data-wp-", StringComparison.Ordinal));
+                Assert.False(element.HasAttribute("hidden"));
+                Assert.False(element.HasAttribute("aria-selected"));
+                Assert.False(element.HasAttribute("aria-expanded"));
+                Assert.False(element.HasAttribute("aria-controls"));
+                Assert.False(element.HasAttribute("aria-labelledby"));
+                if (element.HasAttribute("id"))
+                {
+                    Assert.StartsWith("authored-", element.Id, StringComparison.Ordinal);
+                }
+            }
+            Assert.Contains("详情保存正文", document.Body!.TextContent, StringComparison.Ordinal);
+            Assert.Contains("嵌套详情正文", document.Body.TextContent, StringComparison.Ordinal);
+            Assert.Equal(original, saved.Content.Body.ToJson());
+            Assert.Null(saved.Content.Body.Blocks[1].Children[0].Children[0].GetString("iconPosition"));
+            Assert.Equal(0, saved.Content.Body.Blocks[1].Children[0].Children[0].GetInt32("level"));
+            return Task.CompletedTask;
+        });
+        await Check("公开配置和富文本", () =>
+        {
+            AssertFinite(converter.Convert(markup), image.Id, sourceUrl, publicCopy: true);
+            using var document = Parse(markup);
+            Assert.Contains("padding-top:13px", document.QuerySelector(".wp-block-accordion-heading button")!.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("letter-spacing:2px", document.QuerySelector(".wp-block-accordion-heading__toggle-title")!.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("background-color:#abcdef", document.QuerySelector(".wp-block-tab-list button")!.GetAttribute("style"), StringComparison.Ordinal);
+            return Task.CompletedTask;
+        });
+        await Check("文件公开保存去除运行时属性", () =>
+        {
+            using var document = Parse(markup);
+            AssertFiles(converter.Convert(markup), image.Id, sourceUrl);
+            var shells = document.QuerySelectorAll(".wp-block-file");
+            Assert.Equal(4, shells.Length);
+            Assert.NotNull(document.QuerySelector("#authored-file-shell.author-file"));
+            Assert.Contains("padding-top:14px", shells[0].GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Equal("authored-file", shells[0].QuerySelector("a[download]")!.GetAttribute("aria-describedby"));
+            Assert.Equal("", shells[1].QuerySelector("a[download]")!.TextContent);
+            Assert.Equal("application/pdf", shells[1].QuerySelector("object")!.GetAttribute("type"));
+            Assert.Null(shells[2].QuerySelector("a[download],object"));
+            Assert.Null(shells[3].QuerySelector("a:not([download]),[aria-describedby]"));
+            foreach (var element in shells.SelectMany(shell => shell.QuerySelectorAll("*").Prepend(shell)))
+            {
+                Assert.DoesNotContain(element.Attributes, attribute => attribute.Name.StartsWith("data-np-", StringComparison.Ordinal));
+                Assert.DoesNotContain(element.ClassList, BlockCss.IsScopeClass);
+            }
+            return Task.CompletedTask;
+        });
+        await Check("经典文件HTML与原生源字段", () =>
+        {
+            const string shell = """<div class="wp-block-file"><object data="/preview.pdf" type="application/pdf" style="height:720px"></object><a id="classic-file" href="/article" target="_blank">文<em>件</em></a><a class="wp-block-file__button" href="/download.pdf" download>取<strong>件</strong></a></div>""";
+            var classic = Assert.Single(converter.Convert(shell).Blocks);
+            Assert.Equal("core/file", classic.Type);
+            Assert.Equal("/download.pdf", classic.GetString("href"));
+            Assert.Equal("文<em>件</em>", classic.GetString("fileName"));
+            Assert.Equal("classic-file", classic.GetString("fileId"));
+            Assert.Equal("/article", classic.GetString("textLinkHref"));
+            Assert.Equal("_blank", classic.GetString("textLinkTarget"));
+            Assert.Equal("取<strong>件</strong>", classic.GetString("downloadButtonText"));
+            Assert.True(classic.GetBoolean("displayPreview"));
+            Assert.Equal(720, classic.GetInt32("previewHeight"));
+            var configured = Assert.Single(converter.Convert("""<!-- wp:file {"id":15,"fileName":"注释假值","fileId":"fake","textLinkHref":"/fake","downloadButtonText":"假","displayPreview":false,"previewHeight":880,"showDownloadButton":false} -->""" + shell + "<!-- /wp:file -->", new HtmlConvertOptions { MapMediaId = id => id == 15 ? 91 : null }).Blocks);
+            Assert.Equal(91, configured.GetInt32("media"));
+            Assert.NotEqual("15", configured.Id);
+            Assert.Equal("文<em>件</em>", configured.GetString("fileName"));
+            Assert.Equal("classic-file", configured.GetString("fileId"));
+            Assert.Equal("/article", configured.GetString("textLinkHref"));
+            Assert.Equal("取<strong>件</strong>", configured.GetString("downloadButtonText"));
+            Assert.False(configured.GetBoolean("displayPreview", true));
+            Assert.False(configured.GetBoolean("showDownloadButton", true));
+            Assert.Equal(880, configured.GetInt32("previewHeight"));
+            return Task.CompletedTask;
+        });
+        foreach (var id in new[] { "15", "\"bad\"", "{}", "1e100", "null" })
+        {
+            await Check("文件恶意源ID " + id, () =>
+            {
+                var calls = new List<long>();
+                var converted = converter.Convert("<!-- wp:file {\"id\":" + id + "} --><div class=\"wp-block-file\"><a href=\"/safe.zip\" download>下载</a></div><!-- /wp:file --><!-- wp:paragraph --><p>文件后正文</p><!-- /wp:paragraph -->", new HtmlConvertOptions { MapMediaId = value => { calls.Add(value); return null; } });
+                Assert.Equal(new[] { "core/file", "core/paragraph" }, converted.Blocks.Select(block => block.Type));
+                Assert.Equal("文件后正文", converted.Blocks[1].GetString("text"));
+                Assert.Equal("/safe.zip", converted.Blocks[0].GetString("href"));
+                Assert.False(converted.Blocks[0].Attrs!.Value.TryGetProperty("media", out _));
+                Assert.NotEqual("15", converted.Blocks[0].Id);
+                Assert.Equal(id == "15" ? new long[] { 15 } : [], calls);
+                return Task.CompletedTask;
+            });
+        }
+        foreach (var privateBackup in new[] { true, false })
+        {
+            foreach (var includeAttachment in new[] { true, false })
+            {
+                await Check($"跨站 private={privateBackup}, attachment={includeAttachment}", async () =>
+                {
+                    var transfer = new XDocument(exported);
+                    transfer.Descendants("item").Remove();
+                    var importedItem = new XElement(item);
+                    if (!privateBackup)
+                    {
+                        importedItem.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+                    }
+                    transfer.Root!.Element("channel")!.Add(importedItem);
+                    if (includeAttachment)
+                    {
+                        transfer.Root.Element("channel")!.Add(new XElement(attachment));
+                    }
+                    await using var factory = new SiteFactory();
+                    await using var target = await factory.CreateAsync([typeof(PostsPlugin)], configure: null, theme: null, themesPath: null, install: true, cancellationToken: Ct,
+                        hostServices: host => host.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) => shell.AddSingleton<IAttachmentFetcher>(new FakeFetcher(ApiClient.Pixel)))));
+                    await using var scope = target.CreateScope();
+                    var targetServices = scope.ServiceProvider;
+                    var targetLibrary = targetServices.GetRequiredService<IMediaLibrary>();
+                    // 占满源站 ID，避免把原站标识误认成目标站已有附件。
+                    for (var index = 0L; index <= image.Id; index++)
+                    {
+                        await targetLibrary.UploadAsync(new MediaUpload { FileName = "occupied-" + index.ToString(CultureInfo.InvariantCulture) + ".png", Content = new MemoryStream(ApiClient.Pixel) }, Ct);
+                    }
+                    using var input = new MemoryStream(Encoding.UTF8.GetBytes(transfer.ToString()));
+                    var report = await targetServices.GetRequiredService<IWxrImporter>().ImportAsync(input, new WxrImportOptions { FetchAttachments = includeAttachment }, Ct);
+                    Assert.Equal(1, report.Contents);
+                    Assert.Empty(report.Problems);
+                    var restored = (await targetServices.GetRequiredService<IContentStore>().FindAsync("page", "finite-export", Ct))!.Body;
+                    long? mapped = null;
+                    var expectedUrl = sourceUrl;
+                    if (includeAttachment)
+                    {
+                        var importedImage = Assert.Single((await targetLibrary.QueryAsync(new MediaQuery { Search = image.FileName, PageSize = 100 }, Ct)).Items, value => value.FileName == image.FileName);
+                        mapped = importedImage.Id;
+                        expectedUrl = targetServices.GetRequiredService<ISiteInfo>().Current.Absolute(importedImage.Url);
+                        Assert.NotEqual(image.Id, mapped);
+                    }
+                    await Check($"文件跨站 private={privateBackup}, attachment={includeAttachment}", () =>
+                    {
+                        AssertFiles(restored, mapped, expectedUrl);
+                        return Task.CompletedTask;
+                    });
+                    AssertFinite(restored, mapped, expectedUrl, publicCopy: !privateBackup);
+                });
+            }
+        }
+        await Check("嵌套查询只保存原始子注释", async () =>
+        {
+            var query = Make("query", """{"query":{"postType":"post","perPage":2,"inherit":false}}""", Make("post-template", children: [Make("post-title")]));
+            var body = new BlockTree { Blocks = [Make("details", """{"summary":"查询外壳"}""", Make("accordion", children: [Make("accordion-item", children: [Make("accordion-heading", """{"title":"查询标题"}"""), Make("accordion-panel", children: [query])])]))] };
+            var querySaved = await store.SaveAsync(new ContentDraft("page") { Title = "有限容器内查询", Slug = "finite-query-export", AuthorId = authorId, Body = body }, Ct);
+            Assert.False(querySaved.Vetoed, string.Join("；", querySaved.Messages));
+            var guard = new QueryExportRendererGuard(services.GetRequiredService<IBlockRenderer>());
+            var exporter = ActivatorUtilities.CreateInstance<NetPress.Transfer.Wxr.WxrExporter>(services, guard);
+            using var stream = new MemoryStream();
+            await exporter.ExportAsync(stream, new WxrExportOptions { Content = "page" }, Ct);
+            var document = XDocument.Parse(Encoding.UTF8.GetString(stream.ToArray()));
+            var savedMarkup = document.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == "finite-query-export").Element(content + "encoded")!.Value;
+            Assert.Equal(1, CountOf(savedMarkup, "<!-- wp:query "));
+            Assert.Equal(1, CountOf(savedMarkup, "<!-- wp:post-template"));
+            Assert.Equal(1, CountOf(savedMarkup, "<!-- wp:post-title"));
+            var reopened = converter.Convert(savedMarkup);
+            Assert.Equal("core/query", reopened.Blocks[0].Children[0].Children[0].Children[1].Children[0].Type);
+            Assert.Contains("core/details", guard.RenderedBlockTypes);
+            Assert.Contains("core/accordion", guard.RenderedBlockTypes);
+        });
+        await Check("经典HTML及空容器", () =>
+        {
+            var classic = converter.Convert("""<details name="经典组" open><summary>经典<strong>标题</strong></summary><p>经典正文</p></details><div class="wp-block-tabs"><div class="wp-block-tab-list" role="tablist"><button>原生<em>标签</em></button></div><div class="wp-block-tab-panels"><section class="wp-block-tab-panel" role="tabpanel"><p>原生标签正文</p></section></div></div><details></details><div class="wp-block-accordion"></div><div class="wp-block-tabs"></div>""");
+            Assert.Equal(new[] { "core/details", "core/tabs", "core/details", "core/accordion", "core/tabs" }, classic.Blocks.Select(block => block.Type));
+            Assert.Equal("经典<strong>标题</strong>", classic.Blocks[0].GetString("summary"));
+            Assert.True(classic.Blocks[0].GetBoolean("showContent"));
+            Assert.Equal("经典组", classic.Blocks[0].GetString("name"));
+            Assert.Equal("经典正文", classic.Blocks[0].Children[0].GetString("text"));
+            Assert.Equal("原生<em>标签</em>", classic.Blocks[1].Children[0].Attrs!.Value.GetProperty("tabs")[0].GetProperty("label").GetString());
+            Assert.Equal("原生标签正文", classic.Blocks[1].Children[1].Children[0].Children[0].GetString("text"));
+            Assert.All(classic.Blocks.Skip(2), block => Assert.Empty(block.Children));
+            var backgroundBlock = Assert.Single(converter.Convert("""<div class="wp-block-accordion" style="background-image:url('/classic.png');background-size:cover;background-position:20% 30%;background-repeat:no-repeat;background-attachment:fixed"></div>""").Blocks);
+            Assert.Equal("core/accordion", backgroundBlock.Type);
+            Assert.Equal("/classic.png", backgroundBlock.Attrs!.Value.GetProperty("backgroundImage").GetProperty("url").GetString());
+            Assert.Equal("cover", backgroundBlock.GetString("backgroundSize"));
+            Assert.Equal("20% 30%", backgroundBlock.GetString("backgroundPosition"));
+            Assert.Equal("no-repeat", backgroundBlock.GetString("backgroundRepeat"));
+            Assert.Equal("fixed", backgroundBlock.GetString("backgroundAttachment"));
+            return Task.CompletedTask;
+        });
+        foreach (var id in new[] { "15", "\"invalid\"", "{}", "1e100", "null" })
+        {
+            await Check("背景映射 " + id, () =>
+            {
+                var source = "<!-- wp:accordion {\"style\":{\"background\":{\"backgroundImage\":{\"id\":" + id + ",\"url\":\"/source.png\"},\"backgroundSize\":\"cover\",\"backgroundPosition\":\"20% 30%\",\"backgroundRepeat\":\"no-repeat\",\"backgroundAttachment\":\"fixed\"}}} --><div class=\"wp-block-accordion\"></div><!-- /wp:accordion --><!-- wp:paragraph --><p>后续正文</p><!-- /wp:paragraph -->";
+                foreach (var mapped in new long?[] { 91, null })
+                {
+                    var calls = new List<long>();
+                    var converted = converter.Convert(source, new HtmlConvertOptions { MapMediaId = value => { calls.Add(value); return value == 15 ? mapped : -100; }, RewriteUrl = value => value == "/source.png" ? "/target.png" : value });
+                    Assert.Equal(new[] { "core/accordion", "core/paragraph" }, converted.Blocks.Select(block => block.Type));
+                    Assert.Equal("后续正文", converted.Blocks[1].GetString("text"));
+                    var attrs = converted.Blocks[0].Attrs!.Value;
+                    Assert.Equal("/target.png", attrs.GetProperty("backgroundImage").GetProperty("url").GetString());
+                    Assert.Equal("fixed", converted.Blocks[0].GetString("backgroundAttachment"));
+                    if (id == "15")
+                    {
+                        Assert.Equal(new long[] { 15 }, calls);
+                        if (mapped.HasValue)
+                        {
+                            Assert.Equal(mapped.Value, attrs.GetProperty("backgroundImage").GetProperty("id").GetInt64());
+                        }
+                        else
+                        {
+                            Assert.False(attrs.GetProperty("backgroundImage").TryGetProperty("id", out _));
+                        }
+                    }
+                    else
+                    {
+                        Assert.Empty(calls);
+                    }
+                }
+                return Task.CompletedTask;
+            });
+        }
+        Assert.Equal(original, (await store.GetAsync(saved.Content.Id, Ct))!.Body.ToJson());
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+
+        static AngleSharp.Dom.IDocument Parse(string html) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+
+        void AssertFiles(BlockTree restored, long? mediaId, string url)
+        {
+            var restoredFile = restored.Blocks[6];
+            Assert.Equal(url, restoredFile.GetString("href"));
+            if (mediaId.HasValue)
+            {
+                Assert.Equal(mediaId.Value, restoredFile.Attrs!.Value.GetProperty("media").GetInt64());
+            }
+            else
+            {
+                Assert.False(restoredFile.Attrs!.Value.TryGetProperty("media", out _));
+            }
+            Assert.NotEqual(image.Id.ToString(CultureInfo.InvariantCulture), restoredFile.Id);
+            Assert.Equal("附件<em>原件</em>", restoredFile.GetString("fileName"));
+            Assert.Equal("authored-file", restoredFile.GetString("fileId"));
+            Assert.Equal("/file-article", restoredFile.GetString("textLinkHref"));
+            Assert.Equal("_blank", restoredFile.GetString("textLinkTarget"));
+            Assert.Equal("取<strong>原件</strong>", restoredFile.GetString("downloadButtonText"));
+            Assert.Equal("附件名称", restoredFile.Name);
+            Assert.Equal(JsonValueKind.False, restoredFile.Visibility!.Value.ValueKind);
+            Assert.Equal("file_label", restoredFile.Bindings!["fileName"].Arg("key"));
+            Assert.True(restoredFile.Attrs!.Value.GetProperty("lock").GetProperty("move").GetBoolean());
+            Assert.Equal("author-file", restoredFile.GetString("className"));
+            Assert.Equal("14px", restoredFile.GetString("customPaddingTop"));
+            var writingMode = restoredFile.GetString("writingMode");
+            if (writingMode is null && restoredFile.Attrs.Value.TryGetProperty("style", out var style) &&
+                style.TryGetProperty("typography", out var typography) && typography.TryGetProperty("writingMode", out var originalMode))
+            {
+                writingMode = originalMode.GetString();
+            }
+            Assert.Equal("vertical-rl", writingMode);
+            Assert.Equal("", restored.Blocks[7].GetString("downloadButtonText"));
+            Assert.True(restored.Blocks[7].GetBoolean("displayPreview"));
+            Assert.Equal(720, restored.Blocks[7].GetInt32("previewHeight"));
+            Assert.False(restored.Blocks[8].GetBoolean("showDownloadButton", true));
+            Assert.False(restored.Blocks[8].GetBoolean("displayPreview", true));
+            Assert.Equal("", restored.Blocks[9].GetString("fileName"));
+        }
+
+        void AssertFinite(BlockTree restored, long? mediaId, string url, bool publicCopy)
+        {
+            Assert.Equal(new[] { "core/details", "core/accordion", "core/tabs", "core/details", "core/accordion", "core/tabs", "core/file", "core/file", "core/file", "core/file" }, restored.Blocks.Select(block => block.Type));
+            var detail = restored.Blocks[0];
+            Assert.Equal("摘要<em>斜体</em>", detail.GetString("summary"));
+            Assert.Equal("保存组", detail.GetString("name"));
+            Assert.True(detail.GetBoolean("showContent"));
+            Assert.Equal("占位文字", detail.GetString("placeholder"));
+            Assert.Equal("详情名称", detail.Name);
+            Assert.Equal(JsonValueKind.False, detail.Visibility!.Value.ValueKind);
+            Assert.Equal(BlockBindingSources.Field, detail.Bindings!["summary"].Source);
+            Assert.Equal("finite_summary", detail.Bindings["summary"].Arg("key"));
+            Assert.Equal("authored-details", detail.GetString("anchor"));
+            Assert.Equal("author-detail", detail.GetString("className"));
+            Assert.Equal("7px", detail.GetString("customPaddingTop"));
+            Assert.True(detail.Attrs!.Value.GetProperty("lock").GetProperty("move").GetBoolean());
+            Assert.Equal("详情保存正文", Assert.Single(detail.Children).GetString("text"));
+            var root = restored.Blocks[1];
+            Assert.Equal("left", root.GetString("iconPosition"));
+            Assert.False(root.GetBoolean("showIcon", true));
+            Assert.True(root.GetBoolean("autoclose"));
+            Assert.Equal(2, root.GetInt32("headingLevel"));
+            Assert.Equal(new[] { 2, 4 }, root.Attrs!.Value.GetProperty("levelOptions").EnumerateArray().Select(value => value.GetInt32()));
+            Assert.Equal("19px", root.GetString("customPaddingTop"));
+            Assert.Equal("constrained", root.Attrs.Value.GetProperty("layout").GetProperty("type").GetString());
+            var bg = root.Attrs.Value.GetProperty("backgroundImage");
+            Assert.Equal(url, bg.GetProperty("url").GetString());
+            if (mediaId.HasValue)
+            {
+                Assert.Equal(mediaId.Value, bg.GetProperty("id").GetInt64());
+            }
+            else
+            {
+                Assert.False(bg.TryGetProperty("id", out _));
+            }
+            Assert.Equal("cover", root.GetString("backgroundSize"));
+            Assert.Equal("20% 30%", root.GetString("backgroundPosition"));
+            Assert.Equal("no-repeat", root.GetString("backgroundRepeat"));
+            Assert.Equal("fixed", root.GetString("backgroundAttachment"));
+            var itemBlock = Assert.Single(root.Children);
+            Assert.True(itemBlock.GetBoolean("openByDefault"));
+            Assert.Equal(new[] { "core/accordion-heading", "core/accordion-panel" }, itemBlock.Children.Select(block => block.Type));
+            Assert.Equal("标题<strong>加粗</strong>", itemBlock.Children[0].GetString("title"));
+            if (publicCopy)
+            {
+                Assert.Equal("left", itemBlock.Children[0].GetString("iconPosition"));
+                Assert.Equal(2, itemBlock.Children[0].GetInt32("level"));
+            }
+            Assert.Equal("all", itemBlock.Children[1].GetString("templateLock"));
+            Assert.Equal("面板保存正文", itemBlock.Children[1].Children[0].GetString("text"));
+            Assert.Equal("嵌套摘要", itemBlock.Children[1].Children[1].GetString("summary"));
+            var tabRoot = restored.Blocks[2];
+            Assert.Equal(1, tabRoot.GetInt32("activeTabIndex"));
+            Assert.Equal("wide", tabRoot.GetString("align"));
+            Assert.Equal(new[] { "core/tab-list", "core/tab-panels" }, tabRoot.Children.Select(block => block.Type));
+            Assert.Equal(new[] { "甲<em>斜体</em>", "乙<strong>加粗</strong>" }, tabRoot.Children[0].Attrs!.Value.GetProperty("tabs").EnumerateArray().Select(value => value.GetProperty("label").GetString()));
+            Assert.Equal("11px", tabRoot.Children[0].GetString("customPaddingTop"));
+            Assert.Equal("17px", tabRoot.Children[0].GetString("customBlockGap"));
+            Assert.Equal("#abcdef", tabRoot.Children[0].GetString("customBackgroundColor"));
+            Assert.Equal(new[] { "core/tab-panel", "core/tab-panel" }, tabRoot.Children[1].Children.Select(block => block.Type));
+            Assert.Equal("首面板", tabRoot.Children[1].Children[0].GetString("label"));
+            Assert.Equal("authored-panel", tabRoot.Children[1].Children[0].GetString("anchor"));
+            Assert.Equal("第一标签正文", tabRoot.Children[1].Children[0].Children[0].GetString("text"));
+            Assert.Equal("第二标签正文", tabRoot.Children[1].Children[1].Children[0].GetString("text"));
+            Assert.All(restored.Blocks.Skip(3), block => Assert.Empty(block.Children));
+        }
+    }
+
+    /// <summary>公开 WXR 仅保存嵌入地址和作者说明；长富文本图注、响应式开关与清洗一起往返。</summary>
+    private static async Task VerifyEmbedCaptionTransferAsync(IServiceProvider services, long authorId, long fallbackAuthorId)
+    {
+        var store = services.GetRequiredService<IContentStore>();
+        var converter = new HtmlBlockConverter();
+        var longText = string.Concat(Enumerable.Repeat("本站嵌入说明😀不应被截断。", 180));
+        var caption = "<strong>加粗</strong><em>斜体</em><a href=\"https://example.org/details\">说明链接</a>" + longText;
+        var variants = new[]
+        {
+            (Url: "http://localhost/embed-caption-target", Provider: "wordpress", Responsive: false),
+            (Url: "https://youtu.be/dQw4w9WgXcQ", Provider: "youtube", Responsive: true),
+            (Url: "https://unknown.example/article?x=1&y=2", Provider: "unknown", Responsive: false),
+        };
+        var tree = converter.Convert(string.Concat(variants.Select(variant =>
+            "<!-- wp:embed " + JsonSerializer.Serialize(new { url = variant.Url, providerNameSlug = variant.Provider, allowResponsive = variant.Responsive }) + " -->"
+            + "<figure class=\"wp-block-embed\"><div class=\"wp-block-embed__wrapper\">" + WebUtility.HtmlEncode(variant.Url)
+            + "</div><figcaption class=\"wp-element-caption\">" + caption + "<script>importCaptionAttack()</script><img src=x onerror=\"captionAttack()\"></figcaption></figure><!-- /wp:embed -->")));
+        Assert.Equal(3, tree.Blocks.Count);
+        var saved = await store.SaveAsync(new ContentDraft("post")
+        {
+            Title = "嵌入说明公开迁移",
+            Slug = "embed-caption-export",
+            AuthorId = authorId,
+            Status = ContentStatus.Published,
+            Body = tree,
+        }, Ct);
+        Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        var owner = saved.Content!;
+        AssertCaptions(owner.Body);
+        var original = owner.Body.ToJson();
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == owner.Slug);
+        exported.Descendants("item").Where(entry => entry != item).Remove();
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.DoesNotContain("<iframe", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("wp-embedded-content", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("captionAttack", markup, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("<script", markup, StringComparison.OrdinalIgnoreCase);
+        using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup))
+        {
+            var captions = document.QuerySelectorAll("figure.wp-block-embed > figcaption");
+            Assert.Equal(3, captions.Length);
+            Assert.All(captions, element => Assert.Equal("加粗斜体说明链接" + longText, element.TextContent));
+        }
+        AssertCaptions(converter.Convert(markup));
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        item.Element(wp + "post_id")!.Value = "9810091";
+        item.Element(wp + "post_name")!.Value = "embed-caption-public-import";
+        // 外站 WXR 的 figcaption 不可信；走真正导入器的保存清洗，不能只验证转换器。
+        item.Element(content + "encoded")!.Value = markup.Replace("</figcaption>", "<script>publicCaptionAttack()</script><a href=\"javascript:captionAttack()\" onclick=\"captionAttack()\"></a></figcaption>", StringComparison.Ordinal);
+        using var input = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(input, new WxrImportOptions { FallbackAuthorId = fallbackAuthorId }, Ct);
+        Assert.Equal(1, report.Contents);
+        Assert.Empty(report.Problems);
+        var imported = (await store.FindAsync("post", "embed-caption-public-import", Ct))!;
+        AssertCaptions(imported.Body);
+        Assert.DoesNotContain("captionAttack", imported.Body.ToJson(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("<iframe", imported.Body.ToJson(), StringComparison.Ordinal);
+        using var secondOutput = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(secondOutput, new WxrExportOptions { Content = "post" }, Ct);
+        var secondDocument = XDocument.Parse(Encoding.UTF8.GetString(secondOutput.ToArray()));
+        var secondMarkup = secondDocument.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == imported.Slug).Element(content + "encoded")!.Value;
+        AssertCaptions(converter.Convert(secondMarkup));
+        Assert.DoesNotContain("<iframe", secondMarkup, StringComparison.Ordinal);
+        Assert.Equal(original, (await store.GetAsync(owner.Id, Ct))!.Body.ToJson());
+        var defaults = Assert.Single(converter.Convert("""<!-- wp:embed {"url":"https://youtu.be/dQw4w9WgXcQ"} --><figure class="wp-block-embed"><div class="wp-block-embed__wrapper">https://youtu.be/dQw4w9WgXcQ</div><figcaption>默认尺寸说明</figcaption></figure><!-- /wp:embed -->""").Blocks);
+        Assert.True(defaults.GetBoolean("allowResponsive", fallback: true));
+        Assert.Equal("默认尺寸说明", defaults.GetString("caption"));
+
+        void AssertCaptions(BlockTree actual)
+        {
+            Assert.Equal(variants.Length, actual.Blocks.Count);
+            for (var index = 0; index < variants.Length; index++)
+            {
+                var block = actual.Blocks[index];
+                Assert.Equal("core/embed", block.Type);
+                Assert.Equal(variants[index].Url, block.GetString("url"));
+                Assert.Equal(variants[index].Responsive, block.GetBoolean("allowResponsive", fallback: true));
+                using var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(block.GetString("caption")!);
+                Assert.Equal("加粗斜体说明链接" + longText, document.Body!.TextContent);
+                Assert.Equal("加粗", document.QuerySelector("strong")!.TextContent);
+                Assert.Equal("斜体", document.QuerySelector("em")!.TextContent);
+                Assert.Equal("https://example.org/details", document.QuerySelector("a")!.GetAttribute("href"));
+            }
+        }
     }
 
     /// <summary>同站聚合验证文章模板布局与局部翻页配置的公私有 WXR，查询结果永不进入保存串。</summary>
@@ -884,7 +1568,10 @@ public sealed class TransferTests
         Assert.Empty(report.Problems);
         var restored = (await store.FindAsync("page", "post-content-public", Ct))!;
         Assert.Equal(2, restored.Body.Blocks.Count);
-        Assert.Equal(block.Attrs!.Value.GetRawText(), restored.Body.Blocks[0].Attrs!.Value.GetRawText());
+        var expectedAttrs = JsonNode.Parse(block.Attrs!.Value.GetRawText())!.AsObject();
+        // 此出口没有附件条目，外部 URL 保留，源站附件 7 不能冒充目标站的同号附件。
+        expectedAttrs["backgroundImage"]!.AsObject().Remove("id");
+        Assert.True(JsonNode.DeepEquals(expectedAttrs, JsonNode.Parse(restored.Body.Blocks[0].Attrs!.Value.GetRawText())));
         Assert.Equal(defaults.Attrs?.GetRawText(), restored.Body.Blocks[1].Attrs?.GetRawText());
         Assert.All(restored.Body.Blocks, static leaf => { Assert.Equal("core/post-content", leaf.Type); Assert.Empty(leaf.Children); Assert.Null(leaf.GetString("text")); Assert.Null(leaf.GetString("linkTarget")); });
     }
@@ -4193,6 +4880,207 @@ public sealed class TransferTests
         Assert.Contains("<!-- wp:footnotes /-->", emptyItem.Element(content + "encoded")!.Value, StringComparison.Ordinal);
     }
 
+    /// <summary>同一迁移链验证公开音频资料、封面映射及原文件标签与本地编辑相互独立。</summary>
+    private static async Task VerifyAudioAttachmentTransferAsync(IServiceProvider services, long authorId)
+    {
+        static Task<byte[]> Fixture(string name) => File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "audio", name), Ct);
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        var library = services.GetRequiredService<IMediaLibrary>();
+        var contents = services.GetRequiredService<IContentStore>();
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var sourceIds = new HashSet<long>();
+        async Task<MediaItem> Upload(string name, byte[] bytes)
+        {
+            using var input = new MemoryStream(bytes);
+            var item = (await library.UploadAsync(new MediaUpload { FileName = name, Content = input, Title = name, AuthorId = authorId, ExtractEmbeddedArtwork = false }, Ct)).Item!;
+            Assert.NotNull(item);
+            Assert.Null(item.Artwork);
+            sourceIds.Add(item.Id);
+            files[Path.GetFileName(new Uri("https://example.invalid" + item.Url).AbsolutePath)] = bytes;
+            return item;
+        }
+        var embedded = await Upload("audio-transfer-embedded.png", await Fixture("cover.png"));
+        var custom = await Upload("audio-transfer-custom.png", ApiClient.Pixel);
+        var originals = new Dictionary<string, MediaItem>(StringComparer.Ordinal);
+        foreach (var name in new[] { "chosen", "removed", "automatic", "shared" })
+        {
+            var item = await Upload("audio-transfer-" + name + ".mp3", await Fixture("metadata.mp3"));
+            var content = (await contents.GetAsync(item.Id, Ct))!;
+            var fields = content.Fields.ToDictionary(StringComparer.Ordinal);
+            fields[MediaContentType.ArtistField] = JsonSerializer.SerializeToElement("导出后艺术家");
+            fields[MediaContentType.AlbumField] = JsonSerializer.SerializeToElement("导出后专辑");
+            fields[MediaContentType.YearField] = JsonSerializer.SerializeToElement(2031);
+            fields[MediaContentType.TrackNumberField] = JsonSerializer.SerializeToElement("9/20");
+            fields[MediaContentType.GenreField] = JsonSerializer.SerializeToElement("手动流派");
+            if (name == "removed")
+            {
+                foreach (var key in new[] { MediaContentType.ArtistField, MediaContentType.AlbumField, MediaContentType.YearField, MediaContentType.TrackNumberField, MediaContentType.GenreField })
+                    fields.Remove(key);
+            }
+            var draft = MediaContentType.WithDescription(content.ToDraft() with { Fields = fields, FeaturedMediaId = name == "chosen" ? custom.Id : null }, "迁移描述");
+            Assert.False((await contents.SaveAsync(draft, Ct)).Vetoed);
+            originals[name] = (await library.GetAsync(item.Id, Ct))!;
+        }
+        using var exported = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(exported, new WxrExportOptions(), Ct);
+        var document = XDocument.Parse(Encoding.UTF8.GetString(exported.ToArray()));
+        var channel = document.Root!.Element("channel")!;
+        channel.Elements("item").Where(item => !sourceIds.Contains(long.Parse(item.Element(wp + "post_id")!.Value, CultureInfo.InvariantCulture))).Remove();
+        Assert.Equal(6, channel.Elements("item").Count());
+        string? Meta(XElement item, string key) => item.Elements(wp + "postmeta").SingleOrDefault(meta => meta.Element(wp + "meta_key")?.Value == key)?.Element(wp + "meta_value")?.Value;
+        foreach (var (name, original) in originals)
+        {
+            var item = channel.Elements("item").Single(item => item.Element(wp + "post_id")!.Value == original.Id.ToString(CultureInfo.InvariantCulture));
+            Assert.NotNull(Meta(item, "_netpress_fields"));
+            Assert.NotNull(Meta(item, "_wp_attachment_metadata"));
+            Assert.Equal(name == "chosen" ? custom.Id.ToString(CultureInfo.InvariantCulture) : "0", Meta(item, "_thumbnail_id"));
+            if (name != "removed")
+            {
+                Assert.Equal("导出后艺术家", Meta(item, MediaContentType.ArtistField));
+                Assert.Equal("2031", Meta(item, MediaContentType.YearField));
+                Assert.Equal("9/20", Meta(item, MediaContentType.TrackNumberField));
+                Assert.Equal("手动流派", Meta(item, MediaContentType.GenreField));
+            }
+            else
+            {
+                Assert.Contains("s:6:\"artist\";s:0:\"\";", Meta(item, "_wp_attachment_metadata")!, StringComparison.Ordinal);
+                Assert.Contains("s:4:\"year\";s:0:\"\";", Meta(item, "_wp_attachment_metadata")!, StringComparison.Ordinal);
+            }
+        }
+
+        var failures = new List<string>();
+        async Task VerifyCase(string mode, bool audioFirst)
+        {
+            var transfer = new XDocument(document);
+            var transferChannel = transfer.Root!.Element("channel")!;
+            foreach (var item in transferChannel.Elements("item"))
+            {
+                if (mode != "private")
+                    item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+                if (mode == "native")
+                    item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("media_", StringComparison.Ordinal) == true).Remove();
+                if (item.Element("title")!.Value is "audio-transfer-automatic.mp3" or "audio-transfer-shared.mp3")
+                    item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value == "_thumbnail_id").Remove();
+            }
+            var ordered = transferChannel.Elements("item").OrderBy(item => item.Element("title")!.Value.EndsWith(".mp3", StringComparison.Ordinal) == audioFirst ? 0 : 1).ToArray();
+            ordered.Remove();
+            transferChannel.Add(ordered);
+            await using var factory = new SiteFactory();
+            var fetcher = new AudioTransferFetcher(files);
+            await using var target = await factory.CreateAsync([typeof(PostsPlugin)], configure: null, theme: null, themesPath: null, install: true, cancellationToken: Ct,
+                hostServices: host => host.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) => shell.AddSingleton<IAttachmentFetcher>(fetcher))));
+            await using var targetScope = target.CreateScope();
+            var targetServices = targetScope.ServiceProvider;
+            var targetLibrary = targetServices.GetRequiredService<IMediaLibrary>();
+            var targetContents = targetServices.GetRequiredService<IContentStore>();
+            var importer = targetServices.GetRequiredService<IWxrImporter>();
+            var options = new WxrImportOptions { FetchAttachments = true };
+            async Task<WxrImportReport> Import()
+            {
+                using var input = new MemoryStream(Encoding.UTF8.GetBytes(transfer.ToString()));
+                return await importer.ImportAsync(input, options, Ct);
+            }
+            var report = await Import();
+            Assert.Empty(report.Problems);
+            Assert.Equal(6, report.Media);
+            Assert.Equal(6, fetcher.Requested.Count);
+            var all = (await targetLibrary.QueryAsync(new MediaQuery { PageSize = 100 }, Ct)).Items;
+            Assert.Equal(6, all.Count);
+            Assert.Equal(2, all.Count(item => item.IsImage));
+            var targetCustom = all.Single(item => item.Title == custom.Title);
+            var targetEmbedded = all.Single(item => item.Title == embedded.Title);
+            var restored = new Dictionary<string, MediaItem>(StringComparer.Ordinal);
+            foreach (var (name, source) in originals)
+            {
+                var item = all.Single(item => item.Title == source.Title);
+                restored[name] = item;
+                Assert.Equal(source.Description, item.Description);
+                Assert.Equal(source.Artist, item.Artist);
+                Assert.Equal(source.Album, item.Album);
+                Assert.Equal(source.Year, item.Year);
+                Assert.Equal(source.TrackNumber, item.TrackNumber);
+                Assert.Equal(source.Genre, item.Genre);
+                Assert.Equal(source.DurationSeconds, item.DurationSeconds);
+                Assert.Equal(name switch { "chosen" => (long?)targetCustom.Id, "removed" => null, _ => targetEmbedded.Id }, item.Artwork?.Id);
+                using var bytes = await targetServices.GetRequiredService<IFileStore>().OpenReadAsync(item.Path, Ct);
+                Assert.NotNull(bytes);
+                using var copy = new MemoryStream();
+                await bytes.CopyToAsync(copy, Ct);
+                Assert.Equal(await Fixture("metadata.mp3"), copy.ToArray());
+            }
+            Assert.Equal(restored["automatic"].Artwork, restored["shared"].Artwork);
+            var local = (await targetContents.GetAsync(restored["automatic"].Id, Ct))!;
+            var localFields = local.Fields.ToDictionary(StringComparer.Ordinal);
+            localFields[MediaContentType.ArtistField] = JsonSerializer.SerializeToElement("导入后本地艺术家");
+            localFields.Remove(MediaContentType.YearField);
+            Assert.False((await targetContents.SaveAsync(MediaContentType.WithDescription(local.ToDraft() with { Fields = localFields, FeaturedMediaId = targetCustom.Id }, "导入后本地描述"), Ct)).Vetoed);
+            var edited = (await targetLibrary.GetAsync(local.Id, Ct))!;
+            var again = await Import();
+            Assert.Empty(again.Problems);
+            Assert.Equal((0, 6), (again.Media, again.Skipped));
+            Assert.Equal(6, fetcher.Requested.Count);
+            Assert.Equal(6, (await targetLibrary.QueryAsync(new MediaQuery { PageSize = 100 }, Ct)).Total);
+            Assert.Equal(edited, await targetLibrary.GetAsync(local.Id, Ct));
+            foreach (var (name, item) in restored.Where(pair => pair.Key != "automatic"))
+                Assert.Equal(item, await targetLibrary.GetAsync(item.Id, Ct));
+        }
+        foreach (var mode in new[] { "private", "public", "native" })
+        {
+            foreach (var audioFirst in new[] { true, false })
+            {
+                try
+                {
+                    await VerifyCase(mode, audioFirst);
+                }
+                catch (Exception error) when (error is not OperationCanceledException)
+                {
+                    failures.Add($"{mode} / audioFirst={audioFirst}: {error}");
+                }
+            }
+        }
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+
+        // 解析边界直接核验纯解析器，避免恶意资料靠附件标签回退掩盖错误。
+        var mapReader = typeof(HtmlBlockConverter).Assembly.GetType("NetPress.Transfer.Wxr.WxrMetaValues", throwOnError: true)!
+            .GetMethod("ReadMap", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        IReadOnlyDictionary<string, string>? ReadMap(string value) => (IReadOnlyDictionary<string, string>?)mapReader.Invoke(null, [value]);
+        var nested = ReadMap("a:3:{s:6:\"artist\";s:6:\"艺术\";s:5:\"sizes\";a:1:{s:5:\"thumb\";a:1:{s:5:\"width\";i:16;}}s:4:\"year\";i:2024;}");
+        Assert.NotNull(nested);
+        Assert.Equal("艺术", nested["artist"]);
+        Assert.Equal("2024", nested["year"]);
+        Assert.False(nested.ContainsKey("sizes"));
+        foreach (var bad in new[] {
+            "a:1:{s:6:\"artist\";O:8:\"stdClass\":0:{}}",
+            "a:1:{s:6:\"artist\";R:1;}",
+            "a:1:{s:6:\"artist\";r:1;}",
+            "a:1:{s:6:\"artist\";s:999:\"短\";}",
+            "a:4097:{}",
+            "a:1:{s:6:\"artist\";d:INF;}",
+            "a:1:{s:6:\"artist\";a:4096:{" + string.Concat(Enumerable.Repeat("i:0;i:1;", 4096)) + "}}",
+            "a:1:{s:6:\"artist\";" + string.Concat(Enumerable.Repeat("a:1:{i:0;", 18)) + "i:1;" + new string('}', 19),
+            new string('a', 1024 * 1024 + 1),
+            "a:1:{s:6:\"artist\";s:2:\"ok\";}", // 再去掉末尾括号验证截断。
+        })
+        {
+            var value = bad.EndsWith("s:2:\"ok\";}", StringComparison.Ordinal) ? bad[..^1] : bad;
+            Assert.Null(ReadMap(value));
+        }
+    }
+
+    /// <summary>按附件原件地址提供固定字节，不访问播放列表里的任何远端地址。</summary>
+    private sealed class AudioTransferFetcher(IReadOnlyDictionary<string, byte[]> files) : IAttachmentFetcher
+    {
+        public List<string> Requested { get; } = [];
+        public Task<FetchedAttachment?> FetchAsync(Uri url, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Requested.Add(url.ToString());
+            var name = Path.GetFileName(url.AbsolutePath);
+            return Task.FromResult(files.TryGetValue(name, out var bytes)
+                ? new FetchedAttachment(new MemoryStream(bytes), name, "application/octet-stream") : null);
+        }
+    }
+
     private static async Task VerifyAttachmentDescriptionAsync(IServiceProvider services, FakeFetcher fetcher, long? authorId)
     {
         var importer = services.GetRequiredService<IWxrImporter>();
@@ -4854,7 +5742,7 @@ public sealed class TransferTests
         Assert.Equal(1, report.Contents);
         var restored = await contents.FindAsync("post", "public-quotes", Ct);
         Assert.NotNull(restored);
-        AssertPublicQuoteTree(saved.Content.Body, restored.Body);
+        AssertPublicQuoteTree(saved.Content.Body, restored.Body, withoutAttachments: true);
         Assert.Contains(savedNewWindowLink, restored.Body.Blocks[7].GetString("citation")!, StringComparison.Ordinal);
 
         // 同一站点再次公开导出并移除私有元数据后导入，安全链接关系应保持稳定。
@@ -4873,7 +5761,7 @@ public sealed class TransferTests
         Assert.Equal(1, secondReport.Contents);
         var secondRestored = await contents.FindAsync("post", "public-quotes-again", Ct);
         Assert.NotNull(secondRestored);
-        AssertPublicQuoteTree(restored.Body, secondRestored.Body);
+        AssertPublicQuoteTree(restored.Body, secondRestored.Body, withoutAttachments: true);
         Assert.Contains(savedNewWindowLink, secondRestored.Body.Blocks[7].GetString("citation")!, StringComparison.Ordinal);
         item.Element("title")!.Value = "引用外观无CSS权限";
         item.Element(wpNamespace + "post_id")!.Value = "9100003";
@@ -4893,7 +5781,7 @@ public sealed class TransferTests
         Assert.Equal("https://new.example/lake.png?a=1&b=2", withoutCss.Body.Blocks[14].Attrs!.Value.GetProperty("backgroundImage").GetProperty("url").GetString());
         Assert.True(System.Text.Json.JsonElement.DeepEquals(saved.Content.Body.Blocks[19].Attrs!.Value.GetProperty("elements"), withoutCss.Body.Blocks[19].Attrs!.Value.GetProperty("elements")));
 
-        static void AssertPublicQuoteTree(BlockTree expected, BlockTree actual)
+        static void AssertPublicQuoteTree(BlockTree expected, BlockTree actual, bool withoutAttachments = false)
         {
             var left = expected.Flatten().ToArray();
             var right = actual.Flatten().ToArray();
@@ -4903,6 +5791,9 @@ public sealed class TransferTests
                 Assert.Equal(left[index].Type, right[index].Type);
                 var attrs = left[index].Attrs is { } expectedAttrs ? JsonNode.Parse(expectedAttrs.GetRawText())!.AsObject() : new JsonObject();
                 attrs.Remove("pluginData");
+                // 当前 WXR 只有正文，没有这些原站背景附件；不恢复失效的数字引用。
+                if (withoutAttachments && attrs["backgroundImage"] is JsonObject background)
+                    background.Remove("id");
                 // 历史出处先按字面导出，公开 HTML 再导入后才带显式的 HTML 标记。
                 if (left[index].Type == "core/quote" && left[index].GetString("citationFormat") != "html" && left[index].GetString("citation") is { Length: > 0 } citation)
                 {
@@ -4910,7 +5801,7 @@ public sealed class TransferTests
                     attrs["citationFormat"] = "html";
                 }
                 var actualAttrs = right[index].Attrs is { } restoredAttrs ? JsonNode.Parse(restoredAttrs.GetRawText())!.AsObject() : new JsonObject();
-                Assert.True(JsonNode.DeepEquals(attrs, actualAttrs), $"引用子块 {index}");
+                Assert.True(JsonNode.DeepEquals(attrs, actualAttrs), $"引用子块 {index}：期望 {attrs}；实际 {actualAttrs}");
             }
         }
     }

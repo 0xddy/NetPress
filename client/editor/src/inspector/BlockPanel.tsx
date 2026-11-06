@@ -1,9 +1,13 @@
+import { FileSettingsPanel } from "./FileSettingsPanel";
+import { FiniteDetailsName, FiniteSettingsPanel } from "./FiniteSettingsPanel";
+import { FINITE_NAMES } from "../schema/finite-definitions";
 import { PostLeafSettingsPanel, POST_LEAVES } from "./PostLeafSettingsPanel";
 import { PatternRefPanel } from "./PatternRefPanel";
 import { TableSettingsPanel } from "./TableSettingsPanel";
 import { ColumnsSettingsPanel } from "./ColumnsSettingsPanel";
 import { PostFeaturedImagePanel } from "./PostFeaturedImagePanel";
 import { PostTemplatePanel } from "./PostTemplatePanel";
+import { HtmlSettingsPanel } from "./HtmlSettingsPanel";
 import { SocialLinksPanel } from "./SocialLinksPanel";
 import { AudioSettingsPanel } from "./AudioSettingsPanel";
 import { PlaylistPanel } from "./PlaylistPanel";
@@ -284,7 +288,7 @@ export function BlockPanel({
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
-    ...(["core/table", "core/columns", "core/column", "core/pattern-ref", "core/post-featured-image", "core/post-template"].includes(definition.name) ? Object.keys(definition.attributes) : []),
+    ...(["core/table", "core/columns", "core/column", "core/pattern-ref", "core/post-featured-image", "core/post-template", "core/html"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/post-content" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/icon" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/math" ? ["latex", "mathML"] : []),
@@ -308,7 +312,7 @@ export function BlockPanel({
     ...([...POST_LEAVES, "core/search", "core/post-terms", "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(["core/post-time-to-read", "core/post-author-biography", "core/post-comments-count", "core/post-comments-link", "core/post-comments-form"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...((definition.name === "core/comments" || definition.name.startsWith("core/comment") || definition.name === "core/latest-comments") ? Object.keys(definition.attributes) : []),
-    ...(["core/latest-posts", "core/rss", "core/social-links", "core/social-link", "core/audio", "core/playlist", "core/playlist-track"].includes(definition.name) ? Object.keys(definition.attributes) : []),
+    ...(["core/latest-posts", "core/rss", "core/social-links", "core/social-link", "core/audio", "core/file", "core/playlist", "core/playlist-track"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/tag-cloud" ? Object.keys(definition.attributes) : []),
     ...(["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/group" ? ["tagName", "position", "elements"] : []),
@@ -654,6 +658,8 @@ export function BlockPanel({
         {POST_LEAVES.includes(definition.name) && autoInspector && <PostLeafSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/post-featured-image" && autoInspector && <PostFeaturedImagePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/post-template" && autoInspector && <PostTemplatePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
+        {FINITE_NAMES.includes(definition.name) && autoInspector && <FiniteSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
+        {definition.name === "core/html" && autoInspector && <HtmlSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/pattern-ref" && autoInspector && <PatternRefPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/table" && autoInspector && <TableSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {["core/columns", "core/column"].includes(definition.name) && autoInspector && <ColumnsSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
@@ -669,6 +675,7 @@ export function BlockPanel({
         {definition.name === "core/latest-comments" && autoInspector && <LatestCommentsPanel store={store} node={node} definition={definition} prefix={prefix} />}
         {["core/social-links", "core/social-link"].includes(definition.name) && autoInspector && <SocialLinksPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />}
         {["core/playlist", "core/playlist-track"].includes(definition.name) && autoInspector && <PlaylistPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />}
+        {definition.name === "core/file" && autoInspector && <FileSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
         {definition.name === "core/audio" && autoInspector && <AudioSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
         {definition.name === "core/rss" && autoInspector && (
           <RssPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
@@ -832,6 +839,7 @@ export function BlockPanel({
               beforeAdvanced={
                 <BindingsPanel store={store} target={target} definition={definition} />
               }
+              advancedContent={definition.name === "core/details" ? <FiniteDetailsName store={store} node={node} prefix={prefix} /> : undefined}
             />
           )}
       </ImageInspectorPanel>

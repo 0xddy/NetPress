@@ -1,3 +1,51 @@
+# 2026-11-07 B3整批闭环，自动接续B4（优先于下方历史）
+
+- 用户仍要求全模块发现冻结后批量施工、集中测试、分组返修；不逐控件重开参考站或全门禁，不定时、不等用户继续。npm发布暂缓，不push。保留手机图片URL可用宽度、删除当前导航覆盖层返回原文章两例外。
+- B3五组E-005/E-013/E-019/E-023/E-041已实施待整轮统一验收。固定45组当前36组待统一验/9未闭合；下一批B4：E-001/E-002/E-004/E-006/E-020/E-027/E-038，之后B5：E-037/E-039。原冻结发现定义与证据不改，不把45分组称45故障或全项目剩余数。
+- B3产品收齐：专用HTML三段编辑/隔离sandbox/权限；未知父块已知子内容降级；本站公开文章嵌入/受密码保护投影/iframe及图注迁移；音频year/track/genre、经典入口默认描述、5MIME家族、附件资料/封面顺序与重复WXR；九型详情/手风琴/标签页结构/ARIA/访客运行时；完整file编辑/PDF/SSR/公私WXR及96原生MIME/真实权限；真实注册简码/插件owner/freeze/parser、原生七tag、既有MediaElement单播放器与列表、编辑身份/显式gallery转换/迁移引用与惰性回填。
+- SDK简码新增IShortcodeRuntime.cs（Registry/Runtime/Definition/Handler），IBlockRenderer.Options.ProcessShortcodes，MediaQuery.OrderBySortOrder。核心107登记，后备105，图标JSON92非全注册表。简码depth32，插件显式递归；文章正文按自己postcontext处理后内部区域护栏防二次执行；导出和preview禁执行。所有新增API已同步manifest，未发布。
+- 首轮集中前端8文件90项85过5失败，NPUI一条失败，后端41项35过6失败，已全部分组返修收敛。真实修复：NodeSelection上传插入顺序、UTF16LE BOM误判MPEG、shortcode专有pre解析优先级、原生binding影子解绑复活、finite生成类导入、Contextual导出清理style早于投影丢排版、空fileName公开恢复。测试修正：B1 DOM/layout陈旧串、105登记计数、默认tab0省略attrs、缺附件源ID应清除、保护嵌入CSS选择器误报、同slug附件应按post_type挑正文、jsdom文件路径。Transfer原综合Fact尾9组现累积失败，避免一条遮后续。
+- 最终开发证据是初轮加失败/受影响复跑，不冒充一次全套重跑：b3-editor-repair.log中files/preformatted全过，b3-editor-repair2.log两个文件10项全过；b3-preview-repair.log一项过；b3-backend-repair.log38项37过，b3-transfer-final.log30项29过，b3-transfer-closeout.log最后综合迁移一项过（含短码公私/3次重导、音频6组合、9型+file跨站公私有无附件）。此前其他成功场景未重复。日志都在artifacts/editor-next-query-source/。
+- Content.Tests及依赖Release零警告；最终build在b3-final-build.log。66个本批C#空白验证通过b3-final-format-verify.log，前端叶子及Root变更TS/CSS lint通过，最终workspace types和53个变更TS定向ESLint均通过。语言91个B3源键已compile，总4974资源。Fact/it及测试文件数不增加；tiny.mp4为1556B真实H26432x24黑0.4s无音，其他新增原创建媒体很小，不称浏览器解码实测。
+- 原冻结发现顶层除repairCheckpoint外与HEAD一致。完整Debug/Release/全前端/format/正式资产/SDK独立包/宿主CLI/主题访客窄屏保存重开尚未执行，留B4+B5收齐后；旧Localization完整门禁2失败仍待修。真实手机IME/软键盘/屏幕阅读器/第三方可用性外部边界不冒充已测。
+- B3提交前HEAD bd6d2292，本批代码将单独提交；以git当前状态为准。保护用户docs/plan/33-collaboration.html脏改及未跟踪AGENTS.md/CLAUDE.md/tmp/和client/npui/icons/wp-icons/__pycache__/；不stage覆盖。原query_wxr_import_scene旧pending_init不动，其他叶子均已交回文件。Root核心/迁移；独立探查Terra，独立施工Sol/high/fork none，按agent.md派发。
+- 下一步直接读取机器executionBatches.B4与45原问题E001/2/4/6/20/27/38和对应冻结证据，核销已有实现，再集中补外壳快捷键/权限错误处理；不重新发现整编辑器，不开新架构准备批次。仓库agent.md已读；危险删除只Root做、路径核验，Git外网先10886代理。
+- 无主动压缩工具；本摘要为系统接续入口，不宣称已手动压缩。若有运行检查，先收其结果再commit/接续，不把工具wrapper退出0当测试通过，读真实摘要与计数。
+
+# 2026-11-07 B3 文件功能/类型权限收齐（优先于下方历史）
+
+- 用户最新再次要求批量发现、批量修复；已明确纠偏并更新45台账、32进度、机器checkpoint。原完整发现冻结，不新开逐按钮巡检；固定45组，31实施待统一验收/14未闭合。B3当前5组，后接B4七组、B5两组；不能把这些分组当45个独立故障或全项目剩余任务。
+- B3本轮未提交，HEAD bd6d2292。所有文件叶子/场景/静态审查代理已结束并交还文件，Root拥有全部。旧query_wxr_import_scene仍pending_init不动。用户脏docs/plan/33-collaboration.html及未跟踪AGENTS.md/CLAUDE.md/tmp/__pycache__不可覆盖。npm发布继续暂缓，不push；代理新任务仍按agent.md显式Terra或Sol/high、fork none。
+- 详情/手风琴/标签页九型+文件已实施待整批检查；当前服务端核心106、离线后备预计104（以实际源码核对），图标JSON92项，不是总图标数。原HTML/未知父块/嵌入/音频资料WIP保留，任何B3组未晋级。所有产品行为测试仍未跑。
+- 文件核心新增CoreBlocks.File.cs/FileBlock.cs/FileAssets.cs/file.js/css；原生两个链接、富文本禁嵌套a、PDFobject、能力检测、media cache tag、资源去重。file媒体数字用media，不能占PM稳定id；原生公共WXR映回id。FileTransfer.cs处理源HTML/配置、typed元数据/lock/bindings、经典HTML，公私丢附件均清原站media但保URL。SDK原生绑定slots增加file四文本字段。
+- 文件编辑器专用file.ts/views/file.ts(.css)/FileControls/FileSettingsPanel与双PM helper、codec、上传/替换/重置/复制URL、实际附件页链接、媒体↔文件转换已接。集中审查返修已完成：控件范围原生200–2000且有数值输入、拖高不臆加10px取整；保存previewHeight类型number/default600/min0，0/小数/低于UI范围旧值保留。后端Number及FileTransfer小数高度同步，BlockRenderers场景已改为1.5px保留。fileMedia按MediaService WeakMap隔离，异步get守当前身份/来源。撤回最初的MIME-only PDF Inspector缺陷：原生Inspector本身href.endsWith('.pdf')，目前严格保留，不新增例外。
+- 文件MIME：NativeMediaTypes.cs+native-file-types.json逐项复制冻结administrator96规则；MediaSniffer.Files.cs补图片/视频/档案魔数、OOXML/ODF/Apple包校验、编码/控制字符与DFXP禁DTD、普通旧格式按原生扩展名下载策略，不宣称所有格式可解码或有效文件。ZIP读取前EOCD限4096条，包XML/metadata限长；坏Office包退通用ZIP而非冒充文档。OXPS部件ContentType按ECMA-388 D.2为application/vnd.ms-package.xps-fixeddocumentsequence+xml（与XPS相同），源规范https://www.ecma-international.org/wp-content/uploads/ECMA-388_1st_edition_june_2009.pdf；不再用错误的application/oxps-fixeddocumentsequence+xml。SLDX/SLDM可使用PresentationML主part家族，不把附件存储称完整格式解码验证。
+- 本地/S3统一Native MIME表，m4a/m4b仍audio/mp4；普通二进制强制attachment，本地继续nosniff。MediaUpload.AllowUnfilteredHtml与WxrImportOptions同名flag默认false（SDK新增4符号清单同步）；REST/Admin只从真实html:unfiltered得权限，CLI可信本地入口显式true，与CustomCss一致。AllowCustomCss和新flag共用一次cap检查。不能信用户form传的flag。
+- 场景仅扩既有文件，Fact/it与HEAD计数一致，无新增测试文件。BlockRenderersTests/TransferTests涵盖9型+file SSR/资源/公私跨站附件有无/经典HTML/锁绑定元数据；MediaAdvancedTests+MediaApiTests覆盖约40类型样本、真实REST→原件存储→真实Shell UploadsPipeline匿名GET二进制字节/MIME/attachment/nosniff及高低权/伪造flag、坏包/危险源，独立组合累积失败。TestSite只回UTF8，所以MediaApi私有binary GET helper直接ShellMiddleware+MemoryStream；仅原场景宿主加最小IWebHostEnvironment适配。CommentMenuMediaTests旧notes.txt拒绝已改notes.unsupported，避免新增成功txt干扰原查询条数。
+- 检查：Content.Tests和依赖Release0warnings，Admin及CLI Release0warnings；前端workspace types、初18TS及返修改动定向ESLint/CSSstylelint通过，file.js语法通过。Root修了MediaApi两个IDE0031空赋值；此仓库C#支持accessor?.HttpContext = value。26个Root C#whitespace最终verify通过；最新EOCD预算与height存储Core/Transfer、Admin/CLI编译已过，最终tests编译0warnings，行为测试未执行。语言POT/en/zh累计新增87键（file15，用冻结原生词条），未compile。收尾再核8个原冻结段与HEAD相同、96规则与冻结源逐项一致、Fact/it/测试文件数不增、语言键无重复。
+- **下一步直接实施B3最后的真实shortcode，不再另开设计/发现批次。** 已冻结7tag：wp_caption/caption/gallery/playlist/audio/video/embed，blocks9→wpautop10→shortcode11。原生源码shortcode-native-source/shortcodes.php:243–276/324–447/593–650：仅登记tag执行，[[tag]]变字面[tag]；回调收attrs/原始包裹content/tag；嵌套不自动递归，插件可自行递归；属性单双引号/无引号/位置参数，键小写、stripcslashes、不闭合HTML值置空。未知多行必须保core/shortcode身份与原文，gallery只显式转换且undo。当前HtmlBlockConverter case core/shortcode:517仍ConvertClassic错误；必须真实注册/解析/默认七tag运行，不可只textarea。
+- Root需实现SDK registry/runtime公开契约+owner/freeze及实际parser与内置handlers，再编译派shortcode叶子；不要让Transfer与Blocks相互引用，复用SDK IWordPressBlockReader与现有核心media renderer。CoreBlockRenderer public RenderDocumentAsync:80末、RenderBlockAsync:107末是整轮后处理候选；内部Run.RenderContentAsync:466必须避免多次执行/escaped重复解析。SDK BlockRenderContext已有上下文/Services/Options/ContentRenderer/Tags。先定点读，不重启WP。当前没有任何shortcode新代码，不冒充架构完成或功能完成。
+- file剩余静态结果核销后，整批代码收齐再集中运行所有B3受影响行为与语言compile；完整Debug/Release/前端/正式资产SDK包/宿主主题窄屏保存重开在整轮修复冻结后执行。旧Localization完整门禁2已知失败仍未解决。不做定时，不等待用户继续；没有手动压缩工具，不宣称已压缩。
+
+# 2026-11-07 执行纠偏与B3九型容器检查点（优先于下方历史）
+
+- 用户再次要求整模块发现后批量修复。完整发现已经冻结，固定45组，31组实施待统一验收、14组未闭合；B3当前五组，后接B4七组、B5两组。不把这些分组称为45个独立故障，不重复逐按钮探查或完整门禁。
+- 详情/手风琴/标签页九型容器已完成核心、后备schema、编辑NodeViews/辅助节点codec、成对结构命令、局部浏览状态、背景及允许子块入口；公共WXR/经典HTML、按钮样式落点及背景ID映射已接。核心登记105；图标JSON92项（不是整个图标注册表总数）。新增四个原生SVG，file原图已核一致。
+- 集中审查四类问题已一并修正：默认标签页从工具栏移至tab-panel Inspector复选框与单项/全部重置（取消恢复0）；详情name移到已有Advanced并补原生help；有限块公开WXR保留typed Name/Visibility/IgnoredHookedBlocks与lock；SDK原生字段绑定补details.summary和accordion-heading.title。原有集中场景扩充双向默认设置/undo/只读及九型SSR/多实例/嵌套/迁移，无新Fact/it。
+- 检查：Content.Tests及全部依赖Release编译0警告0错误；workspace types、6TS定向ESLint与新增CSS stylelint通过。初次编译的本地变量名/大括号及测试引用/xUnit分析器问题集中修复后通过。定向C#whitespace检查尚待收结果。行为测试、语言compile、正式资产和宿主验收未跑；语言源B3累计新增72键。八个冻结发现段继续须与HEAD相同。
+- B3未闭合：core/file、core/shortcode（含真实注册运行时和默认七tag、身份/显式转换）尚未实施，九型容器场景也未执行；不能提前晋级任何组。原生全部证据直接复用。file-mime-discovery.json是原生96规则允许清单，不等于96上传/解码已经成功。
+- HEAD仍bd6d2292，B3未提交；不要覆盖用户docs/plan/33-collaboration.html及未跟踪AGENTS.md/CLAUDE.md/tmp/__pycache__。Root拥有全部核心；b3_file_frozen_map Terra只读整理冻结file契约，b3_finite_backend_scenes返修完并交回两个测试文件。旧query_wxr_import_scene pending_init不动。没有手动压缩工具，不宣称已压缩。
+
+# B3当前批次（2026-11-06；优先于下方历史）
+
+- 用户再次确认批量发现、批量修复：发现已冻结，不重新逐按钮探查。当前31组实施待统一验/14未闭合；B3五组当前施工，B4七组、B5两组随后。45组是功能/UI/交互/兼容问题分组，不是45个独立故障，也不是整个项目的剩余总数。
+- HEAD bd6d2292；B3未提交，任何组均未晋级。E013专用HTML弹窗/无同源sandbox实时预览、权限、绑定、并发、撤销以及工具栏/侧栏/画布已接线；12个语言键已加POT/zh/en，未compile。E023未知父块降级已知子内容、保钩子和省略语义；已扩原BlocksTests/BlockPipelineTests场景，并修BlockVisibilityTests旧省略断言。仅核心Release/type/叶子lint已有检查，未跑B3行为测试。
+- E041核心已有WIP：LocalEmbedResolver scoped包装原外部解析器，允许当前站点/请求origin及pathbase，经固定链接路由和DB查公开已发布内容，无外部HTTP。GET /api/v1/embeds/{id}每次重验+no-store，复用标题/密码摘要且不出保护图片；sandbox无同源，CSP nonce，原生secret/source高度/同源链接协议。caption/allowResponsive已补元数据、公有WXR图注清洗/往返；Api/Transfer Release零警告、Root14个C#whitespace与2JS语法通过。前端叶子及原后端集中断言已补齐（无新Fact/it），editor typecheck/叶子lint通过；Root Content.Tests及依赖Release编译零警告，首轮编译发现的括号/索引分析器、局部变量名及元组命名已修。19个自有变更C#whitespace通过（2个失败文件仅格式修正后复查）；7个集中场景文件Fact/it数量与HEAD相同。尚未运行B3行为测试或晋级。语言源13键已齐，未compile。代理全部交还文件，下一步E005/E019实际缺口。
+- E019音频资料/经典默认描述/五类音频MIME/WXR资料及封面关联核心已实施WIP，Media/Api/Transfer Release零警告；前端3TS及workspace types通过。新增14 SDK符号（year/track/genre及字段常量、GenerateAudioDescription、ExtractEmbeddedArtwork、EnsureAudioArtworkAsync），清单已同步。NPUI显式flag，编辑器/SDK无自动描述，显式空描述保留。WXR先不提封面，所有附件/内容映射后只回填新附件（CreatedAttachments逐源对象关联，防重复源ID串写），公开/native资料和显式0/正数封面；无thumb才延后抽图，经SHA复用现存图片，已有importKey仍跳过不覆盖本地修改。新bounded PHP scalar-map读写只服务_wp_attachment_metadata，不执行PHP。7小夹具约15KB已生成并ffprobe核真实新容器；不改旧六格式，不假称浏览器支持新格式。语言源累计24键未compile；两个旧后端Fact文件新场景已补、Root Content.Tests及依赖Release零警告、17个受影响C#whitespace通过；WXR六组合单次累积失败，未执行行为测试。代理已交还所有权。检查时已修裸站点无关系字段时FieldTargets索引不建而误拒封面的条件，封面用独立无歧义来源判断。下一步E005实际产品，不重开探查。
+- E005有限容器正在集中施工：新增details、accordion/item/heading/panel、tabs/list/panels/panel共9后端类型，当前105核心（离线定义暂仍94，等UI叶子落地核数），Blocks Release零警告；FiniteAssets共用CSS/委托JS已入资源，脚本语法过；9原生supports已投shared authoring。RichTextSanitizer只给core/tab-list.tabs记录label额外清洗，保其它插件数组字段。UI由b3_finite_editor_leaf独占schema/canvas/codecs/create/blocks局部/NodeViews/toolbar/inspector及2旧场景，Root不碰UI文件；Root下一步9型公开WXR和5个根原生SVG图标。b3_finite_save_map只读提取9save结构和5icons，不重开完整发现。文件/简码两根还未实施。整批行为未跑，31/14与B3状态不变。
+- B3剩余完整范围见机器b3BatchDevelopment。E005五个根 accordion/details/file/shortcode/tabs及内部块未做；E019原27入口已有，音频关联本轮已有完整代码待整批验证；E041确为嵌入说明与本站文章iframe，核心与前端已有WIP等待整批验证。E037始终是排版。不要误开模板多实体独立前置阶段。
+- B2 query-navigation.js 的默认无CSP资源加载补丁与原query-pagination.test场景扩展属于当前未验收WIP；需随本批集中检查。原生wp-embed.js已取至artifacts/editor-next-query-source/wp-embed.js，可直接复用，不需再docker cp/开浏览器。用户dirty33/AGENTS/CLAUDE/tmp/__pycache__保护，无push/npm。无主动压缩工具；本记录供系统压缩接续。
+
 # B2整批接续（2026-11-06；优先于下方历史）
 
 - B1提交33f609e7；B2五组E010/E022/E025/E036/E040已整批实施，当前31实施待统一验/14未闭合，96核心/94唯一后备不变。下一批B3：E005/E013/E019/E023/E041（嵌入说明与本站文章预览，不是模板多实体）。B4七组、B5两组随后，完整验收尚未开始。

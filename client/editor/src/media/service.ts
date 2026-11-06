@@ -30,6 +30,9 @@ export interface MediaInfo {
   readonly caption?: string | undefined;
   readonly artist?: string | undefined;
   readonly album?: string | undefined;
+  readonly year?: number | undefined;
+  readonly trackNumber?: string | undefined;
+  readonly genre?: string | undefined;
   readonly durationSeconds?: number | undefined;
   readonly artwork?: MediaArtwork | undefined;
   readonly width?: number | undefined;
@@ -184,6 +187,9 @@ export function imageAttrsFrom(media: PickedMedia): Record<string, unknown> {
 interface MediaResponse {
   readonly artist?: string | null;
   readonly album?: string | null;
+  readonly year?: number | null;
+  readonly trackNumber?: string | null;
+  readonly genre?: string | null;
   readonly durationSeconds?: number | null;
   readonly artwork?: MediaArtwork | null;
   readonly link?: string | null;
@@ -220,9 +226,15 @@ function fromResponse(body: MediaResponse): MediaInfo {
 function audioMetadata(value: {
   readonly artist?: unknown;
   readonly album?: unknown;
+  readonly year?: unknown;
+  readonly trackNumber?: unknown;
+  readonly genre?: unknown;
   readonly durationSeconds?: unknown;
   readonly artwork?: unknown;
-}): Pick<MediaInfo, "artist" | "album" | "durationSeconds" | "artwork"> {
+}): Pick<
+  MediaInfo,
+  "artist" | "album" | "year" | "trackNumber" | "genre" | "durationSeconds" | "artwork"
+> {
   const raw = value.artwork;
   const cover = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : null;
   const dimension = (size: unknown): number | undefined =>
@@ -230,6 +242,16 @@ function audioMetadata(value: {
   return {
     artist: typeof value.artist === "string" ? value.artist : undefined,
     album: typeof value.album === "string" ? value.album : undefined,
+    year:
+      typeof value.year === "number" &&
+      Number.isFinite(value.year) &&
+      Number.isInteger(value.year) &&
+      value.year >= 1 &&
+      value.year <= 9999
+        ? value.year
+        : undefined,
+    trackNumber: typeof value.trackNumber === "string" ? value.trackNumber : undefined,
+    genre: typeof value.genre === "string" ? value.genre : undefined,
     durationSeconds: dimension(value.durationSeconds),
     artwork:
       cover &&

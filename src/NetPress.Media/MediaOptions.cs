@@ -15,10 +15,10 @@ public sealed class MediaOptions
     /// <summary>单个文件的大小上限（字节）。</summary>
     public long MaxSize { get; set; } = 20 * 1024 * 1024;
 
-    /// <summary>允许的类型（按魔数识别出来的）。</summary>
-    public ISet<string> AllowedTypes { get; } = new HashSet<string>(StringComparer.Ordinal)
+    /// <summary>允许的类型；内容与格式家族优先，普通下载附件沿原生扩展名规则。HTML/JS 还需调用方的明确权限。</summary>
+    public ISet<string> AllowedTypes { get; } = new HashSet<string>(NativeMediaTypes.MimeTypes, StringComparer.Ordinal)
     {
-        "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "application/pdf", "audio/mpeg", "audio/ogg", "audio/wav", "audio/flac", "audio/aac", "audio/mp4", "video/mp4", "video/webm", "text/vtt", "application/zip",
+        "audio/mp4",
     };
 
     /// <summary>是否允许 SVG（默认禁止；开启后只存储清洗过的静态矢量图）。</summary>

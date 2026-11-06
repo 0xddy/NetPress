@@ -20,6 +20,15 @@ public static class MediaContentType
     /// <summary>音频专辑字段。</summary>
     public const string AlbumField = "media_album";
 
+    /// <summary>音频发行年份字段。</summary>
+    public const string YearField = "media_year";
+
+    /// <summary>音频曲目编号字段，可包含总曲目数，如 3/12。</summary>
+    public const string TrackNumberField = "media_track_number";
+
+    /// <summary>音频流派字段。</summary>
+    public const string GenreField = "media_genre";
+
     /// <summary>音频时长字段，单位为秒。</summary>
     public const string DurationField = "media_duration";
 
@@ -100,6 +109,15 @@ public sealed record MediaItem
     /// <summary>音频专辑；其他类型或没有标签时为空。</summary>
     public string? Album { get; init; }
 
+    /// <summary>音频发行年份；无法解析时为空。</summary>
+    public int? Year { get; init; }
+
+    /// <summary>音频曲目编号，保留非数字编号和总曲目数。</summary>
+    public string? TrackNumber { get; init; }
+
+    /// <summary>音频流派。</summary>
+    public string? Genre { get; init; }
+
     /// <summary>音频时长（秒）；无法解析时为空。</summary>
     public double? DurationSeconds { get; init; }
 
@@ -166,6 +184,8 @@ public sealed record MediaItem
         && Storage == other.Storage && Path == other.Path && MimeType == other.MimeType && Size == other.Size && Width == other.Width && Height == other.Height
         && Sha256 == other.Sha256 && FocalPoint == other.FocalPoint && AuthorId == other.AuthorId && AttachedTo == other.AttachedTo && OriginalPath == other.OriginalPath
         && Url == other.Url && CreatedAt == other.CreatedAt
+        && Artist == other.Artist && Album == other.Album && Year == other.Year && TrackNumber == other.TrackNumber && Genre == other.Genre
+        && DurationSeconds == other.DurationSeconds && Artwork == other.Artwork
         && Variants.Count == other.Variants.Count && Variants.All(v => other.Variants.TryGetValue(v.Key, out var variant) && variant == v.Value);
 
     /// <inheritdoc />
@@ -187,7 +207,7 @@ public sealed record MediaUpload
     /// <summary>调用方声称的类型；只作参考，真实类型按魔数识别。</summary>
     public string? ContentType { get; init; }
 
-    /// <summary>标题；为空取文件名。</summary>
+    /// <summary>标题；为空时优先音频标签，再用文件名。</summary>
     public string? Title { get; init; }
 
     /// <summary>替代文本。</summary>
@@ -198,6 +218,15 @@ public sealed record MediaUpload
 
     /// <summary>附件的独立描述，按作者输入的文字保存。</summary>
     public string? Description { get; init; }
+
+    /// <summary>经典媒体界面显式请求按音频标签生成默认描述；普通 SDK 和 REST 上传默认为否。</summary>
+    public bool GenerateAudioDescription { get; init; }
+
+    /// <summary>上传时提取独立音频封面；批量导入可延后到全部图片已导入，再调用补全接口。</summary>
+    public bool ExtractEmbeddedArtwork { get; init; } = true;
+
+    /// <summary>上传调用方已确认操作者具有 html:unfiltered 能力，允许原生清单中的 HTML/JavaScript 文件；默认为否。</summary>
+    public bool AllowUnfilteredHtml { get; init; }
 
     /// <summary>上传者。</summary>
     public long? AuthorId { get; init; }
@@ -235,6 +264,9 @@ public sealed record MediaQuery
 
     /// <summary>按媒体标题排序；默认按上传时间。</summary>
     public bool OrderByTitle { get; init; }
+
+    /// <summary>按附件手动顺序，再按 ID 排序；用于原生图库/播放列表，优先于标题排序。</summary>
+    public bool OrderBySortOrder { get; init; }
 
     /// <summary>升序；默认降序。相同值再按媒体 ID 同向排序。</summary>
     public bool Ascending { get; init; }
@@ -464,6 +496,12 @@ public interface IMediaLibrary
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>媒体；不存在为 <see langword="null"/>。</returns>
     Task<MediaItem?> GetAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>音频尚未选择封面时从原文件补全；复用相同图片，不覆盖已有封面或手改资料。</summary>
+    /// <param name="id">音频附件 ID。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>当前附件；不存在时为空。不提供提取能力的实现保留当前资料。</returns>
+    Task<MediaItem?> EnsureAudioArtworkAsync(long id, CancellationToken cancellationToken = default) => GetAsync(id, cancellationToken);
 
     /// <summary>一批媒体（列表页取特色图）。</summary>
     /// <param name="ids">媒体 ID。</param>

@@ -1,0 +1,15 @@
+/* 语义结构与默认尺寸依据本轮冻结的原生折叠容器、详情及标签页样式。 */
+.wp-block-details,.wp-block-accordion{box-sizing:border-box}
+.wp-block-details summary{cursor:pointer}
+.wp-block-accordion-heading__toggle{font-family:inherit;font-size:inherit;font-weight:inherit;line-height:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:inherit;word-spacing:inherit;font-style:inherit;background:none;border:none;color:inherit;padding:var(--wp--preset--spacing--20,1em) 0;cursor:pointer;overflow:hidden;display:flex;align-items:center;text-align:inherit;width:100%}
+.wp-block-accordion-heading__toggle:not(:focus-visible){outline:none}
+.wp-block-accordion-heading__toggle:hover .wp-block-accordion-heading__toggle-title{text-decoration:underline}
+.wp-block-accordion-heading__toggle-title{flex:1}
+.wp-block-accordion-heading__toggle-icon{width:1.2em;height:1.2em;display:flex;align-items:center;justify-content:center}
+.wp-block-accordion-item.is-open>.wp-block-accordion-heading .wp-block-accordion-heading__toggle-icon{transform:rotate(45deg)}
+.wp-block-accordion-panel[hidden]{border:none!important;box-shadow:none!important;margin-block-start:0;padding:0!important}
+@media(prefers-reduced-motion:no-preference){.wp-block-accordion-item{transition:grid-template-rows .3s ease-out}.wp-block-accordion-item>.wp-block-accordion-heading .wp-block-accordion-heading__toggle-icon{transition:transform .2s ease-in-out}}
+.wp-block-tab-list{display:flex;flex-wrap:wrap;gap:var(--wp--style--block-gap,.5em)}
+:where(.wp-block-tab-list button){box-sizing:border-box;color:inherit;display:block;width:max-content;text-decoration:none;cursor:pointer;flex-basis:inherit!important;flex-grow:inherit!important;position:relative;border:none;background:none;appearance:none;margin:0;padding:var(--wp--preset--spacing--20,.5em) var(--wp--preset--spacing--30,1em);font-size:inherit;font-family:inherit;font-weight:inherit;line-height:inherit;letter-spacing:inherit;text-transform:inherit;text-align:inherit}
+:where(.wp-block-tab-list button)[aria-selected=true]::before{content:"";position:absolute;border-bottom:2px solid currentColor;pointer-events:none;left:0;width:100%;bottom:0}
+.wp-block-tab-panel[hidden]{display:none!important}

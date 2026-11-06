@@ -1,3 +1,8 @@
+import { convertShortcodeGallery } from "./shortcode";
+import { __ } from "@netpress/editor-sdk";
+import { fileMedia, fileMediaScopes } from "./file";
+import { finiteBlocked } from "./finite";
+import { finiteTemplate } from "./finite";
 /**
  * 区块级操作（第 5 周）：当前区块（工具栏锚点）、同级多选范围、移动 / 重复 / 删除 / 变换 / 包进 / 在前后插入 / 插入新区块。
  * 全是纯 ProseMirror 命令（state, dispatch），界面在 ui/ 与 toolbar/ 里；界面层只负责把这些命令挂到按钮和快捷键上。
@@ -85,6 +90,7 @@ export function isFreeContainer(type: NodeType): boolean {
 function isTargetBoundary(parent: NodeType): boolean {
   return (
     isFreeContainer(parent) ||
+    ["core/accordion", "core/accordion-item", "core/tabs", "core/tab-panels"].some(name => parent.name === nodeName(name)) ||
     parent.name === nodeName("core/buttons") ||
     parent.name === nodeName("core/navigation") ||
     parent.name === nodeName("core/navigation-submenu") ||
@@ -514,10 +520,29 @@ function canFlatten(codec: Codec, node: Node): boolean {
 /** 当前区块能变成哪些类型；原子区块仅开放已实现的原生变换。 */
 export function transformOptions(codec: Codec, target: BlockTarget): BlockDefinition[] {
   const from = definitionOf(codec, target.node.type);
+  if (from?.name === "core/shortcode") {
+    const gallery = codec.definitions.get("core/gallery");
+    return gallery ? [gallery] : [];
+  }
   if (from?.name === "core/post-author")
     return ["core/post-author-name", "core/post-author-biography"].map(name => codec.definitions.get(name))
       .filter((item): item is BlockDefinition => !!item && !!codec.schema.nodes[nodeName(item.name)]
         && allowsBlockTypes(target.parent, [codec.schema.nodes[nodeName(item.name)]!]));
+  if (from?.name === "core/file") {
+    const service = fileMediaScopes.get(codec);
+    const info = service ? fileMedia.get(service)?.get(target.node.attrs.media) : undefined;
+    const kind = info && info.url === target.node.attrs.href ? info.mimeType.split("/")[0] : "";
+    const name = ["audio", "video", "image"].includes(kind!) ? `core/${kind}` : "";
+    const definition = codec.definitions.get(name); const type = codec.schema.nodes[nodeName(name)];
+    return definition && type && allowsBlockTypes(target.parent, [type]) ? [definition] : [];
+  }
+  if (["core/audio", "core/video", "core/image"].includes(from?.name ?? "")) {
+    const file = codec.definitions.get("core/file"); const type = codec.schema.nodes.core_file;
+    const option = file && type && allowsBlockTypes(target.parent, [type]) ? [file] : [];
+    if (from?.name !== "core/audio") return option;
+    const playlist = codec.definitions.get("core/playlist"); const playlistType = codec.schema.nodes.core_playlist;
+    return [...option, ...(playlist && playlistType && allowsBlockTypes(target.parent, [playlistType]) ? [playlist] : [])];
+  }
   if (from?.name === "core/audio" || from?.name === "core/playlist") {
     const to = from.name === "core/audio" ? "core/playlist" : "core/audio";
     const type = codec.schema.nodes[nodeName(to)];
@@ -556,9 +581,28 @@ export function transformBlock(
   attrs: Readonly<Record<string, unknown>> = {},
 ): Command {
   return (state, dispatch, view) => {
+    if (toName === "core/gallery" && blockTarget(state)?.node.type.name === "core_shortcode") return convertShortcodeGallery(codec)(state, dispatch, view);
     if (view && (view.isDestroyed || !view.editable)) return false;
     const toType = codec.schema.nodes[nodeName(toName)];
     const toDefinition = codec.definitions.get(toName);
+    const fileTarget = blockTarget(state);
+    if (fileTarget && toType && ((toName === "core/file" && ["core_audio", "core_video", "core_image"].includes(fileTarget.node.type.name)) || (fileTarget.node.type.name === "core_file" && ["core/audio", "core/video", "core/image"].includes(toName)))) {
+      if (!canRemoveBlock(state.doc, fileTarget.pos) || finiteBlocked(state.doc, fileTarget.pos, true) || Object.keys(bindingsOf(fileTarget.node)).length || !transformOptions(codec, fileTarget).some(option => option.name === toName)) return false;
+      const source = fileTarget.node;
+      const values = { ...source.attrs, ...attrs };
+      let replacement: Node | null;
+      if (toName === "core/file") {
+        values.href = source.attrs.src; values.textLinkHref = source.attrs.src;
+        values.fileId = `wp-block-file--media-${source.attrs.id}`;
+        const label = source.content.size ? serializeInline(state.schema, source.content) : String(source.attrs.src ?? "").split(/[?#]/)[0]!.split("/").pop() ?? "";
+        const created = createBlockNode(codec, toDefinition!, { ...values, fileName: label });
+        // 转换沿用原块身份及不透明元数据；插入工厂会刻意丢弃旧 ID。
+        replacement = created ? toType.create(values, created.content) : null;
+      } else replacement = toType.createAndFill({ ...values, src: source.attrs.href }, source.firstChild?.content);
+      if (!replacement || !fileTarget.parent.canReplace(fileTarget.index, fileTarget.index + 1, Fragment.from(replacement))) return false;
+      if (dispatch) { const tr = closeHistory(state.tr).replaceWith(fileTarget.pos, fileTarget.end, replacement); dispatch(tr.setSelection(NodeSelection.create(tr.doc, fileTarget.pos)).scrollIntoView()); }
+      return true;
+    }
     const range = blockRange(state);
     const audioSpan = blockSpan(state);
     if (toType && toName === "core/playlist" && audioSpan) {
@@ -918,6 +962,8 @@ export function createBlockNode(
   const type = codec.schema.nodes[nodeName(definition.name)];
   if (!type) return null;
   let preset = attrs ? pickAttrs(definition, type, attrs) : null;
+  const finite = finiteTemplate(codec.schema, definition.name, preset);
+  if (finite) return finite;
   if (definition.name === "core/post-date" && attrs?.datetime === undefined) {
     const field = attrs?.displayType;
     preset =
@@ -952,6 +998,10 @@ export function createBlockNode(
     ]), pagination(), make("post-comments-form")]);
   }
   const model = canvasModel(definition);
+  if (model.kind === "file") {
+    const helpers = ["np_file_name", "np_file_download"].map((name, index) => { const helper = codec.schema.nodes[name]!; return helper.create(null, parseInline(codec.schema, String(attrs?.[index ? "downloadButtonText" : "fileName"] ?? (index ? __("FileBlock.Download") : "")), helper.create())); });
+    return type.createAndFill(preset, helpers);
+  }
   if (model.kind === "caption") {
     const caption = attrs?.[model.attribute];
     return captionedNode(type, preset, typeof caption === "string" ? caption : "");

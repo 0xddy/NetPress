@@ -42,7 +42,17 @@ export interface AttributeControlsProps {
 /** 在画布里就地编辑、检查器不重复出控件的属性（图集的图在格子里加删，嵌入的来源由地址算出）。 */
 const CANVAS_EDITED: Readonly<Record<string, readonly string[]>> = {
   "core/gallery": ["items"],
-  "core/embed": ["provider"],
+  "core/details": ["showContent", "name", "placeholder", "layout", "allowedBlocks"],
+  "core/accordion": ["iconPosition", "showIcon", "autoclose", "headingLevel", "levelOptions", "background", "backgroundImage", "backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment", "ariaLabel", "layout"],
+  "core/accordion-item": ["openByDefault", "layout"],
+  "core/accordion-heading": ["level", "openByDefault", "iconPosition", "showIcon", "layout"],
+  "core/accordion-panel": ["layout", "allowedBlocks"],
+  "core/tabs": ["activeTabIndex", "layout"],
+  "core/tab-list": ["tabs", "ariaLabel", "layout"],
+  "core/tab-panels": ["layout"],
+  "core/tab-panel": ["label", "layout"],
+  // 当前主题契约尚未声明响应式嵌入；保留导入值，不无条件生成开关。
+  "core/embed": ["provider", "allowResponsive"],
 };
 
 /** 这个属性要不要在「区块」一组里出控件。 */

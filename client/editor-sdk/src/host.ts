@@ -44,6 +44,9 @@ export interface MediaChoice {
   readonly caption?: string | undefined;
   readonly artist?: string | undefined;
   readonly album?: string | undefined;
+  readonly year?: number | undefined;
+  readonly trackNumber?: string | undefined;
+  readonly genre?: string | undefined;
   readonly durationSeconds?: number | undefined;
   readonly artwork?: MediaArtwork | undefined;
   readonly mimeType?: string | undefined;

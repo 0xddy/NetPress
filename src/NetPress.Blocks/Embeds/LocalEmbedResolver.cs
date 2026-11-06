@@ -1,0 +1,72 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
+using NetPress.Routing;
+using NetPress.Sites;
+
+namespace NetPress.Blocks;
+
+/// <summary>本站文章只通过当前站点的固定链接路由和存储解析，不向作者提供的地址发送请求。</summary>
+internal sealed class LocalEmbedResolver(EmbedResolver external, IServiceProvider services) : IEmbedResolver
+{
+    public async ValueTask<EmbedResult?> ResolveAsync(string url, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (external.Resolve(url) is { } known)
+        {
+            return known;
+        }
+        if (string.IsNullOrWhiteSpace(url) || url.Contains('\\', StringComparison.Ordinal) ||
+            services.GetService<IPermalinkRouter>() is not { } router ||
+            services.GetService<IContentStore>() is not { } store ||
+            services.GetService<IContentTypeRegistry>() is not { } types)
+        {
+            return null;
+        }
+
+        var request = services.GetService<IHttpContextAccessor>()?.HttpContext?.Request;
+        var bases = new List<Uri>();
+        if (request is not null && Uri.TryCreate($"{request.Scheme}://{request.Host}{request.PathBase}/", UriKind.Absolute, out var requested))
+        {
+            bases.Add(requested);
+        }
+        if (services.GetService<ISiteInfo>()?.Current is { } site && Uri.TryCreate(site.Url.TrimEnd('/') + "/", UriKind.Absolute, out var configured))
+        {
+            bases.Add(configured);
+        }
+        if (bases.Count == 0 || !Uri.TryCreate(bases[0], url.Trim(), out var target) ||
+            target.Scheme is not ("http" or "https") || target.UserInfo.Length != 0)
+        {
+            return null;
+        }
+
+        var siteBase = bases.FirstOrDefault(candidate => candidate.Scheme == target.Scheme && candidate.Authority == target.Authority &&
+            PathString.FromUriComponent(target).StartsWithSegments(new PathString(candidate.AbsolutePath.TrimEnd('/'))));
+        if (siteBase is null)
+        {
+            return null;
+        }
+        PathString.FromUriComponent(target).StartsWithSegments(new PathString(siteBase.AbsolutePath.TrimEnd('/')), out var path);
+        var route = router.Match(path.HasValue ? path : new PathString("/"), new QueryCollection(QueryHelpers.ParseQuery(target.Query)));
+        if (route.Kind != RouteKind.Singular)
+        {
+            return null;
+        }
+        var page = await store.QueryAsync(ContentQuery.FromRoute(route), cancellationToken).ConfigureAwait(false);
+        var content = page.Items.Count == 0 ? null : page.Items[0];
+        if (content is null || content.Status != ContentStatus.Published || types.Find(content.Type)?.IsPublic != true || router.PermalinkFor(content) is not { } permalink)
+        {
+            return null;
+        }
+
+        // iframe 每次请求重新检查公开状态；草稿、私密或非公开类型不会留下可访问的快照。
+        var outputBase = bases[0].GetLeftPart(UriPartial.Path).TrimEnd('/');
+        var canonical = outputBase + permalink;
+        var secret = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+        var src = outputBase + "/api/v1/embeds/" + content.Id.ToString(CultureInfo.InvariantCulture) + "#?secret=" + secret;
+        var html = new Html($"<iframe class=\"wp-embedded-content\" data-secret=\"{secret}\" src=\"{Html.Escape(src)}\" width=\"600\" height=\"338\" title=\"{Html.Escape(content.Title)}\" sandbox=\"allow-scripts\" loading=\"lazy\" referrerpolicy=\"no-referrer\" frameborder=\"0\"></iframe>");
+        return new EmbedResult("wordpress", html, content.Title, canonical);
+    }
+}

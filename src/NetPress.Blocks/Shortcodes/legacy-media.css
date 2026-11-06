@@ -1,0 +1,18 @@
+/* 原生 wp-mediaelement.css（含播放列表 metadata、行距、边框与深浅色）已随 player.css 供应。
+   此处只补访客回退和键盘焦点，避免重复皮肤或引入后台主题变量。 */
+[data-np-legacy-media] {
+    max-width: 100%;
+}
+
+/* 原生样式隐藏播放列表 audio；未增强及播放器失败时仍需可操作的 HTML5 controls。 */
+[data-np-legacy-media="playlist"] > audio {
+    display: inline-block;
+    max-width: 100%;
+}
+
+/* 覆盖原生播放列表清掉 outline 的规则，使用浏览器焦点色。 */
+[data-np-legacy-media] .mejs-controls .mejs-button button:focus-visible,
+[data-np-legacy-media] .wp-playlist-caption:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}

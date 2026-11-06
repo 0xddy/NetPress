@@ -73,8 +73,10 @@ public static class SiteEndpoints
         blocks.MapPost("/bindings", BindingsAsync).WithName("ListBlockBindingFields").WithSummary("当前区块可选的绑定数据源与字段（要登录，有内容上下文时要能编辑）");  // i18n: ignore
 
         api.MapPost("/embeds", ResolveEmbedAsync).WithTags("区块").WithName("ResolveEmbed")  // i18n: ignore
-            .WithSummary("把地址解析成嵌入：只认白名单里的提供者，不认识的 422（要 media:upload）")  // i18n: ignore
+            .WithSummary("把地址解析成嵌入：本站公开文章或白名单提供者，不认识的 422（要 media:upload）")  // i18n: ignore
             .RequireCapability(Capabilities.MediaUpload);
+
+        ContentEmbedEndpoints.Map(api);
 
         api.MapGet("/search", SearchAsync).WithTags("搜索").WithName("Search").WithSummary("跨公开类型搜索已发布内容：q、page、pageSize");  // i18n: ignore
     }
@@ -585,7 +587,7 @@ public static class SiteEndpoints
 
         if (await resolver.ResolveAsync(body.Url, cancellationToken) is not { } embed)
         {
-            return Problems.Problem(StatusCodes.Status422UnprocessableEntity, "Site.ThisAddressIsNotSupported", "Embed.ThisAddressIsNotSupportedOnlyBilibiliYouTubeAndVimeo");
+            return Problems.Problem(StatusCodes.Status422UnprocessableEntity, "Site.ThisAddressIsNotSupported", "Embed.CannotEmbed");
         }
 
         return Results.Ok(new EmbedResponse(embed.Provider, embed.Html.ToString(), embed.Title, embed.Url) { BackgroundPlayerUrl = embed.BackgroundPlayerUrl });

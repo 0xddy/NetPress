@@ -121,11 +121,13 @@ public sealed class TransferService(IUserDirectory users, IRoleDirectory roles, 
             assignments[login] = new WxrAuthorAssignment { ExistingUserId = mapped, CreateUserName = mapped is null && create.Length > 0 ? create : null };
         }
 
+        var allowUnfiltered = await admin.HasAsync(Capabilities.HtmlUnfiltered, cancellationToken);
         var options = new WxrImportOptions
         {
             Authors = assignments,
             FallbackAuthorId = admin.UserId,
-            AllowCustomCss = await admin.HasAsync(Capabilities.HtmlUnfiltered, cancellationToken),
+            AllowCustomCss = allowUnfiltered,
+            AllowUnfilteredHtml = allowUnfiltered,
             FetchAttachments = form[FetchField].ToString() == "1",
         };
 

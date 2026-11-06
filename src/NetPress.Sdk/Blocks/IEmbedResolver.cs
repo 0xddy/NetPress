@@ -12,8 +12,8 @@ public sealed record EmbedResult(string Provider, Html Html, string? Title, stri
 }
 
 /// <summary>
-/// 把一个地址解析成嵌入：按已知提供者的地址规则生成 iframe（白名单之外的地址不嵌入，前台渲染成链接）。
-/// 编辑器插嵌入区块时调一次（<c>POST /api/v1/embeds</c>），结果存在区块属性里；前台渲染时再按同样规则生成，不信任存储里的 HTML。
+/// 把一个地址解析成嵌入：按已知提供者的规则生成 iframe，本站公开文章通过本地路由与存储核对；不认识的地址降级为链接。
+/// 编辑器调用 <c>POST /api/v1/embeds</c> 后只保存规范地址和提供者；前台按当前公开状态重新生成，不信任存储里的 HTML。
 /// </summary>
 public interface IEmbedResolver
 {

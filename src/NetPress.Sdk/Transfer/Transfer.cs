@@ -107,6 +107,9 @@ public sealed record WxrImportOptions
 
     /// <summary>导入操作者可编辑 CSS 时保留分隔符外观声明，原始 HTML 仍照常清洗。</summary>
     public bool AllowCustomCss { get; init; }
+
+    /// <summary>导入操作者具有 html:unfiltered 能力时，允许下载原生清单中的 HTML/JavaScript 附件；默认为否。</summary>
+    public bool AllowUnfilteredHtml { get; init; }
 }
 
 /// <summary>导入的结果：各类条数、跳过的、没成的。</summary>

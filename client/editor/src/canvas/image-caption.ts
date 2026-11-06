@@ -12,6 +12,11 @@ import {
 import { bindingsOf } from "../bindings/service";
 import { findById } from "../serialize/ids";
 
+/** 图片和嵌入共用说明的临时开态；保留既有图片 API。 */
+function captioned(node: Node): boolean {
+  return node.type.name === "core_image" || node.type.name === "core_embed";
+}
+
 const key = new PluginKey<string | null>("image-caption");
 
 /** 重置图片及主动移除说明会结束显式打开状态，不传给后续添加的图片。 */
@@ -30,7 +35,7 @@ export function imageCaptionPlugin(): Plugin<string | null> {
         if (tr.getMeta(key) === null) return null;
         // 作者主动打开的空说明在点回同一图片时仍显示，离开区块才收起。
         if (selection instanceof NodeSelection)
-          return selection.node.type.name === "core_image" &&
+          return captioned(selection.node) &&
             !selection.node.attrs.isDecorative &&
             selection.node.attrs.id === previous
             ? previous
@@ -38,7 +43,7 @@ export function imageCaptionPlugin(): Plugin<string | null> {
         const node = selection.$from.parent;
         if (
           !(selection instanceof TextSelection) ||
-          node.type.name !== "core_image" ||
+          !captioned(node) ||
           node !== selection.$to.parent ||
           node.attrs.isDecorative
         )
@@ -59,7 +64,7 @@ export function leaveHiddenImageCaption(state: EditorState): Transaction | null 
   if (
     !(selection instanceof TextSelection) ||
     node !== selection.$to.parent ||
-    node.type.name !== "core_image" ||
+    !captioned(node) ||
     node.content.size ||
     bindingsOf(node).caption ||
     editingImageCaption(state, node)
@@ -71,7 +76,7 @@ export function leaveHiddenImageCaption(state: EditorState): Transaction | null 
 /** 空说明的编辑态不会进入文档。 */
 export function editingImageCaption(state: EditorState, node: Node): boolean {
   return (
-    node.type.name === "core_image" &&
+    captioned(node) &&
     ((state.selection instanceof NodeSelection && state.selection.node === node) ||
       (state.selection instanceof TextSelection &&
         state.selection.$from.parent === node &&
@@ -82,11 +87,21 @@ export function editingImageCaption(state: EditorState, node: Node): boolean {
 }
 
 export function toggleImageCaption(id: string): Command {
+  return toggleCaption(id, "core_image");
+}
+
+/** 嵌入使用同一说明选区、撤销和空态生命周期。 */
+export function toggleEmbedCaption(id: string): Command {
+  return toggleCaption(id, "core_embed");
+}
+
+function toggleCaption(id: string, type: string): Command {
   return (state, dispatch, view) => {
     const target = findById(state.doc, id);
     if (
       !target ||
-      target.node.type.name !== "core_image" ||
+      (type === "core_embed" && view?.editable === false) ||
+      target.node.type.name !== type ||
       target.node.attrs.isDecorative ||
       bindingsOf(target.node).caption
     )

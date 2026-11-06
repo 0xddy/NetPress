@@ -93,6 +93,9 @@ export interface MediaArtwork {
 export interface MediaChoice {
   artist?: string | undefined;
   album?: string | undefined;
+  year?: number | undefined;
+  trackNumber?: string | undefined;
+  genre?: string | undefined;
   durationSeconds?: number | undefined;
   artwork?: MediaArtwork | undefined;
   attachmentUrl?: string | undefined;
@@ -164,6 +167,9 @@ export interface PickOptions {
 export interface Item {
   artist?: string | undefined;
   album?: string | undefined;
+  year?: number | undefined;
+  trackNumber?: string | undefined;
+  genre?: string | undefined;
   durationSeconds?: number | undefined;
   artwork?: MediaArtwork | undefined;
   id: number;
@@ -1950,6 +1956,7 @@ export function upload(
 
     const form = new FormData();
     form.append("file", file);
+    form.append("generateAudioDescription", "true");
     if (parent !== undefined && parent !== null && parent > 0) {
       form.append("attachedTo", String(parent));
     }
@@ -2068,6 +2075,9 @@ function toChoice(item: Item): MediaChoice {
     caption: item.caption,
     artist: item.artist,
     album: item.album,
+    year: item.year,
+    trackNumber: item.trackNumber,
+    genre: item.genre,
     durationSeconds: item.durationSeconds,
     artwork: item.artwork,
     mimeType: item.mimeType,
@@ -2122,6 +2132,9 @@ export function toItem(entry: unknown): Item | null {
     caption: text(record["caption"]),
     artist: typeof record["artist"] === "string" ? record["artist"] : undefined,
     album: typeof record["album"] === "string" ? record["album"] : undefined,
+    year: audioYear(record["year"]),
+    trackNumber: typeof record["trackNumber"] === "string" ? record["trackNumber"] : undefined,
+    genre: typeof record["genre"] === "string" ? record["genre"] : undefined,
     durationSeconds: positiveNumber(record["durationSeconds"]),
     artwork: toArtwork(record["artwork"]),
     description: text(record["description"]),
@@ -2182,6 +2195,17 @@ function toArtwork(value: unknown): MediaArtwork | undefined {
     width: positiveNumber(cover["width"]),
     height: positiveNumber(cover["height"]),
   };
+}
+
+/** 音频年份只接受有效范围内的有限整数。 */
+function audioYear(value: unknown): number | undefined {
+  return typeof value === "number" &&
+    Number.isFinite(value) &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 9999
+    ? value
+    : undefined;
 }
 
 function positiveNumber(value: unknown): number | undefined {

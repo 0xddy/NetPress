@@ -1,13 +1,18 @@
+using System.IO.Compression;
 using System.Security.Claims;
+using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
 using NetPress.Blocks;
 using NetPress.Data;
 using NetPress.Data.PostgreSql;
+using NetPress.Kernel.Shells;
 using NetPress.Media;
 using NetPress.Modules.Posts;
 using NetPress.Sites;
@@ -193,7 +198,8 @@ public sealed class MediaApiTests
         }
         await using var factory = postgres is null ? new SiteFactory() :
             new SiteFactory(new PostgreSqlDatabaseProvider(), postgres.GetConnectionString());
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], null, null, null, install: true, Ct,
+            services => services.AddSingleton<IWebHostEnvironment>(new MediaWebEnvironment()));
         var users = await TestUsers.CreateAsync(site, Ct);
         long postId;
         long privatePostId;
@@ -504,6 +510,226 @@ public sealed class MediaApiTests
         Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/media/{mediaId}", null, users.Admin, cancellationToken: Ct)).StatusCode);
         await AssertImages(0, 0);
         await PatchIdentity(new { logoId = photoId, previousLogoId = 0 }, StatusCodes.Status400BadRequest, users.Admin);
+
+        await AssertNativeFileDownloadsAsync(site, users);
+    }
+
+    /// <summary>上传、保存与匿名下载使用同一站点的真实管线；微型签名只证明识别和保存，不证明格式可解码。</summary>
+    private static async Task AssertNativeFileDownloadsAsync(TestSite site, TestUsers users)
+    {
+        await using var scope = site.CreateScope();
+        var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+        var store = scope.ServiceProvider.GetRequiredService<IFileStore>();
+        var failures = new List<string>();
+        async Task Check(string name, Func<Task> action)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                failures.Add($"{name}：{error.Message}");
+            }
+        }
+
+        async Task<TestResponse> Upload(string name, byte[] bytes, ClaimsPrincipal? user, params (string Name, string Value)[] fields)
+        {
+            // 故意谎报图片类型：落库和下载类型必须来自内容及受支持的扩展规则。
+            var (body, contentType) = ApiClient.Multipart("file", name, bytes, "image/png", fields);
+            return await site.SendAsync(new TestRequest("/api/v1/media") { Method = "POST", RawBody = body, ContentType = contentType, User = user }, Ct);
+        }
+
+        async Task Accept(string name, byte[] bytes, string mime, bool attachment, ClaimsPrincipal user, string? extension = null, params (string Name, string Value)[] fields)
+        {
+            var response = await Upload(name, bytes, user, fields);
+            Assert.Equal(StatusCodes.Status201Created, response.StatusCode);
+            var item = await library.GetAsync(ApiClient.Json(response).GetProperty("id").GetInt64(), Ct);
+            Assert.NotNull(item);
+            Assert.Equal(mime, item.MimeType);
+            Assert.EndsWith("." + (extension ?? Path.GetExtension(name)[1..]), item.Path, StringComparison.Ordinal);
+            Assert.Equal(bytes, await ReadFileAsync(store, item.Path));
+            var (status, headers, downloaded) = await DownloadBytesAsync(site, item.Url);
+            Assert.Equal(StatusCodes.Status200OK, status);
+            Assert.Equal(mime, headers.ContentType.ToString());
+            Assert.Equal("nosniff", headers["X-Content-Type-Options"].ToString());
+            Assert.Equal(attachment ? "attachment" : "", headers.ContentDisposition.ToString());
+            Assert.Equal(bytes, downloaded);
+        }
+
+        // 文本须通过编码与控制字符校验；UTF-16 带 BOM，原字节不能被重新编码。
+        byte[] Utf16(string text, bool bigEndian = false)
+        {
+            var encoding = new UnicodeEncoding(bigEndian, byteOrderMark: true);
+            return [.. encoding.GetPreamble(), .. encoding.GetBytes(text)];
+        }
+        var tar = new byte[512];
+        "ustar"u8.CopyTo(tar.AsSpan(257));
+        var bmp = new byte[26];
+        "BM"u8.CopyTo(bmp);
+        var cases = new List<(string Name, byte[] Bytes, string Mime, bool Attachment)>
+        {
+            ("utf8.txt", Encoding.UTF8.GetBytes("媒体附件\n原字节"), "text/plain", false),
+            ("utf16.txt", Utf16("媒体附件\r\n原字节"), "text/plain", false),
+            ("utf8.csv", Encoding.UTF8.GetBytes("姓名,数量\r\n甲,2"), "text/csv", false),
+            ("utf16.csv", Utf16("姓名,数量\r\n甲,2"), "text/csv", false),
+            ("utf8.tsv", Encoding.UTF8.GetBytes("姓名\t数量\n甲\t2"), "text/tab-separated-values", false),
+            ("utf16.tsv", Utf16("姓名\t数量\n甲\t2", bigEndian: true), "text/tab-separated-values", false),
+            ("utf8.ics", Encoding.UTF8.GetBytes("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR"), "text/calendar", false),
+            ("utf16.ics", Utf16("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR"), "text/calendar", false),
+            ("style.css", "body { color: red; }"u8.ToArray(), "text/css", false),
+            ("captions.dfxp", "<tt xmlns=\"http://www.w3.org/ns/ttml\"><body/></tt>"u8.ToArray(), "application/ttaf+xml", true),
+            ("archive.7z", [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0, 4], "application/x-7z-compressed", true),
+            ("archive.gz", [0x1f, 0x8b, 8, 0, 0, 0, 0, 0], "application/x-gzip", true),
+            ("archive.tar", tar, "application/x-tar", true),
+            ("legacy.doc", [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1], "application/msword", true),
+            ("legacy.xls", [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1], "application/vnd.ms-excel", true),
+            ("ordinary.mpp", [0, 0xff, 1, 2], "application/vnd.ms-project", true),
+            ("bytecode.class", [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 52], "application/java", true),
+            ("design.psd", "8BPS\0\x01"u8.ToArray(), "application/octet-stream", true),
+            ("design.xcf", "gimp xcf v001\0"u8.ToArray(), "application/octet-stream", true),
+            ("bitmap.bmp", bmp, "image/bmp", false),
+            ("scan.tif", [0x49, 0x49, 0x2a, 0, 8, 0, 0, 0], "image/tiff", false),
+            ("favicon.ico", [0, 0, 1, 0, 1, 0], "image/x-icon", false),
+            ("mobile.3gp", [0, 0, 0, 12, 0x66, 0x74, 0x79, 0x70, 0x33, 0x67, 0x70, 0x34], "video/3gpp", false),
+            ("document.pdf", "%PDF-1.4\n%%EOF"u8.ToArray(), "application/pdf", false),
+            ("generic.zip", Package(("note.txt", "普通档案")), "application/zip", true),
+        };
+
+        // 结构证据与文件用途独立：主 part 的类型和实际 entry 都必须成立。
+        foreach (var (extension, mime, part, mainType) in new[]
+        {
+            ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "word/document.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"),
+            ("docm", "application/vnd.ms-word.document.macroEnabled.12", "word/document.xml", "application/vnd.ms-word.document.macroEnabled.main+xml"),
+            ("dotx", "application/vnd.openxmlformats-officedocument.wordprocessingml.template", "word/document.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml"),
+            ("dotm", "application/vnd.ms-word.template.macroEnabled.12", "word/document.xml", "application/vnd.ms-word.template.macroEnabledTemplate.main+xml"),
+            ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"),
+            ("xlsm", "application/vnd.ms-excel.sheet.macroEnabled.12", "xl/workbook.xml", "application/vnd.ms-excel.sheet.macroEnabled.main+xml"),
+            ("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "ppt/presentation.xml", "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"),
+            ("potm", "application/vnd.ms-powerpoint.template.macroEnabled.12", "ppt/presentation.xml", "application/vnd.ms-powerpoint.template.macroEnabled.main+xml"),
+        })
+        {
+            var types = $"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Override PartName=\"/{part}\" ContentType=\"{mainType}\"/></Types>";
+            cases.Add(("office." + extension, Package(("[Content_Types].xml", types), (part, "<document/>")), mime, true));
+        }
+        cases.Add(("open.odt", Package(("mimetype", "application/vnd.oasis.opendocument.text"), ("content.xml", "<document/>")), "application/vnd.oasis.opendocument.text", true));
+        cases.Add(("native.pages", Package(("Index/Document.iwa", "native")), "application/vnd.apple.pages", true));
+        cases.Add(("native.key", Package(("index.apxl", "<presentation/>")), "application/vnd.apple.keynote", true));
+        cases.Add(("native.numbers", Package(("index.xml", "<document/>")), "application/vnd.apple.numbers", true));
+        foreach (var sample in cases)
+        {
+            await Check(sample.Name, () => Accept(sample.Name, sample.Bytes, sample.Mime, sample.Attachment, users.Author));
+        }
+
+        // 无效包只可保为通用 ZIP，不能借扩展名冒充 Office、ODF 或 Apple 文档。
+        var wordType = "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/></Types>";
+        foreach (var (name, bytes) in new[]
+        {
+            ("generic.docx", Package(("note.txt", "not office"))),
+            ("missing-part.docx", Package(("[Content_Types].xml", wordType))),
+            ("wrong-family.xlsx", Package(("[Content_Types].xml", wordType), ("word/document.xml", "<document/>"))),
+            ("wrong-mime.odt", Package(("mimetype", "application/vnd.oasis.opendocument.spreadsheet"))),
+            ("fake.pages", Package(("note.txt", "not apple"))),
+            ("broken.docx", new byte[] { 0x50, 0x4b, 3, 4, 0, 1, 2 }),
+            ("empty.docx", Package()),
+            ("xml-error.docx", Package(("[Content_Types].xml", "<Types"))),
+        })
+        {
+            await Check(name, () => Accept(name, bytes, "application/zip", true, users.Author, extension: "zip"));
+        }
+
+        foreach (var (name, bytes) in new (string, byte[])[]
+        {
+            ("forged.exe", "MZ executable"u8.ToArray()),
+            ("forged.php", "<?php echo 'unsafe';"u8.ToArray()),
+            ("forged.csv", [0, 0xff, 1]),
+            ("odd-utf16.csv", [0xff, 0xfe, 0x41]),
+            ("control-utf16.txt", [0xff, 0xfe, 1, 0]),
+            ("broken-utf16.ics", Utf16("BEGIN:VCALENDAR\r\n无结束标记")),
+            ("forged.doc", "MZ executable"u8.ToArray()),
+            ("forged.xls", [0x7f, 0x45, 0x4c, 0x46]),
+            ("dtd.dfxp", "<!DOCTYPE tt [<!ENTITY x 'unsafe'>]><tt>&x;</tt>"u8.ToArray()),
+        })
+        {
+            await Check(name + "REST拒绝且不抛异常", async () =>
+                Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await Upload(name, bytes, users.Admin)).StatusCode));
+        }
+
+        // 权限来自真实用户能力；表单的大小写 flag 都不得抬高或降低能力。
+        foreach (var (name, bytes, mime) in new[]
+        {
+            ("active.html", "<!doctype html><html><body>附件</body></html>"u8.ToArray(), "text/html"),
+            ("active.js", "window.netpress = '附件';"u8.ToArray(), "application/javascript"),
+        })
+        {
+            await Check(name + "管理员真实能力", () => Accept(name, bytes, mime, false, users.Admin));
+            await Check(name + "伪造否不降低真实能力", () => Accept(name, bytes, mime, false, users.Admin, null, ("allowUnfilteredHtml", "false")));
+            foreach (var user in new[] { users.Editor, users.Author })
+            {
+                await Check(name + user.Identity!.Name + "不能伪造权限", async () =>
+                {
+                    var rejected = await Upload(name, bytes, user, ("allowUnfilteredHtml", "true"), ("AllowUnfilteredHtml", "true"));
+                    Assert.Equal(StatusCodes.Status422UnprocessableEntity, rejected.StatusCode);
+                });
+            }
+            await Check(name + "匿名", async () => Assert.Equal(StatusCodes.Status401Unauthorized, (await Upload(name, bytes, null)).StatusCode));
+            await Check(name + "无上传能力", async () => Assert.Equal(StatusCodes.Status403Forbidden, (await Upload(name, bytes, users.Subscriber)).StatusCode));
+        }
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    /// <summary>生成测试所需的最小 ZIP 容器，不依赖忽略目录里的外部文件。</summary>
+    private static byte[] Package(params (string Path, string Text)[] entries)
+    {
+        using var buffer = new MemoryStream();
+        using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (path, text) in entries)
+            {
+                using var output = archive.CreateEntry(path).Open();
+                output.Write(Encoding.UTF8.GetBytes(text));
+            }
+        }
+        return buffer.ToArray();
+    }
+
+    /// <summary>保留响应二进制字节，通过真实 Shell 管线读取上传目录。</summary>
+    private static async Task<(int Status, IHeaderDictionary Headers, byte[] Bytes)> DownloadBytesAsync(TestSite site, string url)
+    {
+        var context = new DefaultHttpContext { RequestServices = site.HostServices, RequestAborted = Ct };
+        context.Request.Method = "GET";
+        context.Request.Scheme = "http";
+        context.Request.Host = new HostString("localhost");
+        context.Request.Path = Uri.TryCreate(url, UriKind.Absolute, out var absolute) ? absolute.AbsolutePath : url;
+        using var buffer = new MemoryStream();
+        context.Response.Body = buffer;
+        var accessor = site.HostServices.GetService<IHttpContextAccessor>();
+        var previous = accessor?.HttpContext;
+        accessor?.HttpContext = context;
+        try
+        {
+            await new ShellMiddleware(static http =>
+            {
+                http.Response.StatusCode = StatusCodes.Status404NotFound;
+                return Task.CompletedTask;
+            }, site.ShellHost).InvokeAsync(context);
+            return (context.Response.StatusCode, context.Response.Headers, buffer.ToArray());
+        }
+        finally
+        {
+            accessor?.HttpContext = previous;
+        }
+    }
+
+    /// <summary>启用现有场景宿主的真实上传静态文件管线。</summary>
+    private sealed class MediaWebEnvironment : IWebHostEnvironment
+    {
+        public string ApplicationName { get; set; } = typeof(MediaApiTests).Assembly.GetName().Name!;
+        public string EnvironmentName { get; set; } = "Development";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+        public string WebRootPath { get; set; } = AppContext.BaseDirectory;
+        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
     }
 
     private static byte[] Png(int width, int height)

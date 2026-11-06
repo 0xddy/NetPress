@@ -159,7 +159,7 @@ public sealed class BlockVisibilityTests
         }
 
         var unknown = clean.Blocks[5];
-        Assert.Equal("<aside>未知类型原路径</aside>", (await renderer.RenderBlockAsync(unknown, cancellationToken: Ct)).Html.Value);
+        Assert.Equal("", (await renderer.RenderBlockAsync(unknown, cancellationToken: Ct)).Html.Value);
         Assert.Equal("<aside>未知类型原路径</aside>", (await renderer.RenderBlockAsync(unknown, new BlockRenderOptions { Preview = true }, Ct)).Html.Value);
 
         // 迁移和钩子插子块都复制父区块；缓存按完整 visibility 区分且不修改原树。
@@ -231,7 +231,7 @@ public sealed class BlockVisibilityTests
         Assert.DoesNotContain("省略子树文字", page.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("关闭控件仍省略", page.Body, StringComparison.Ordinal);
         Assert.Contains("设备隐藏正文", page.Body, StringComparison.Ordinal);
-        Assert.Contains("未知类型原路径", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("未知类型原路径", page.Body, StringComparison.Ordinal);
         AssertVisibilityStyle(page.Body);
 
         // 只有缓存父容器的深层子块需要样式，第二个新请求命中父 HTML 缓存仍排 CSS。

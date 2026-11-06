@@ -24,7 +24,13 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
             shell.AddSingleton<IBlockSanitizer, BlockSanitizer>();
             shell.AddSingleton(EmbedResolver.DefaultProviders);
-            shell.AddSingleton<IEmbedResolver, EmbedResolver>();
+            shell.AddSingleton<EmbedResolver>();
+            shell.AddScoped<IEmbedResolver, LocalEmbedResolver>();
+            shell.AddScoped<EmbedAssets>();
+            shell.AddScoped<FiniteAssets>();
+            shell.AddScoped<FileAssets>();
+            shell.AddScoped<IShortcodeRuntime, Shortcodes.ShortcodeRuntime>();
+            shell.AddScoped<Shortcodes.LegacyMedia>();
             shell.AddSingleton<RssFeedReader>();
             shell.AddScoped<IBlockPatterns, Patterns.BlockPatternCatalog>();
             shell.AddScoped<ImageLightboxAssets>();
@@ -37,6 +43,7 @@ public static class ServiceCollectionExtensions
         }));
         services.AddSingleton<IShellRegistryContributor, BlockStyleRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, BlockRegistryContributor>();
+        services.AddSingleton<IShellRegistryContributor, Shortcodes.ShortcodeRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, Icons.IconRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, Patterns.BlockPatternRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, Bindings.BlockBindingRegistryContributor>();

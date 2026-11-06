@@ -25184,3 +25184,367 @@ msgstr "页面加载中，请稍候。"
 #: src/NetPress.Blocks/Core/QueryBlocks.cs
 msgid "QueryNavigation.Loaded"
 msgstr "页面已加载。"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx client/editor/src/canvas/views/html-block.tsx
+msgid "Html.Editor"
+msgstr "编辑 HTML"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx
+msgid "Html.ToggleFullscreen"
+msgstr "启用/停用全屏"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx
+msgid "Html.RestrictedContent"
+msgstr "此区块包含 CSS 或 JavaScript。由于你没有使用未过滤 HTML 的权限，这些代码将在保存时移除。"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx
+msgid "Html.WriteHTML"
+msgstr "编写 HTML…"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx
+msgid "Html.WriteCSS"
+msgstr "编写 CSS…"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx
+msgid "Html.WriteJavaScript"
+msgstr "编写 JavaScript…"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx client/editor/src/canvas/views/html-block.tsx
+msgid "Html.Preview"
+msgstr "HTML 预览"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx client/editor/src/canvas/views/html-block.tsx
+msgid "Html.ContentChanged"
+msgstr "内容已更改，请重新打开编辑器后重试。"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx
+msgid "Html.Update"
+msgstr "更新"
+
+#: client/editor/src/canvas/views/html-block.tsx
+msgid "Html.Title"
+msgstr "自定义 HTML"
+
+#: client/editor/src/canvas/views/html-block.tsx
+msgid "Html.Instructions"
+msgstr "添加自定义 HTML 代码并预览效果。"
+
+#: client/editor/src/canvas/views/html-block.tsx client/editor/src/toolbar/HtmlControls.tsx client/editor/src/inspector/HtmlSettingsPanel.tsx
+msgid "Html.EditCode"
+msgstr "编辑代码"
+
+#: client/editor/src/canvas/views/embed.ts
+msgid "Embed.CaptionText"
+msgstr "嵌入说明文字"
+
+#: src/NetPress.Media/MediaContentType.cs
+msgid "Media.Year"
+msgstr "年份"
+
+#: src/NetPress.Media/MediaContentType.cs
+msgid "Media.TrackNumber"
+msgstr "曲目编号"
+
+#: src/NetPress.Media/MediaContentType.cs
+msgid "Media.Genre"
+msgstr "流派"
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.TitleAlbumArtist"
+msgstr "“{0}”来自{1}，由{2}创作。"
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.TitleAlbum"
+msgstr "“{0}”来自{1}。"
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.TitleArtist"
+msgstr "“{0}”由{1}创作。"
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.Title"
+msgstr "“{0}”。"
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.Released"
+msgstr "发行年份：{0}。"
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.TrackOf"
+msgstr "第 {0} 首，共 {1} 首。"
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.Track"
+msgstr "第 {0} 首。"
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.Genre"
+msgstr "流派：{0}。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Details"
+msgstr "详情"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.DetailsDescription"
+msgstr "显示可展开和折叠的内容。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Accordion"
+msgstr "手风琴"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionDescription"
+msgstr "将内容组织为可展开和折叠的项目。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionItem"
+msgstr "手风琴项目"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionItemDescription"
+msgstr "手风琴中的一个项目。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionHeading"
+msgstr "手风琴标题"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionHeadingDescription"
+msgstr "手风琴项目的标题。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionPanel"
+msgstr "手风琴面板"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionPanelDescription"
+msgstr "手风琴项目中的内容。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Tabs"
+msgstr "标签页"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabsDescription"
+msgstr "将内容组织为多个标签页。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabList"
+msgstr "标签页列表"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabListDescription"
+msgstr "标签式界面的标签列表。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabPanels"
+msgstr "标签页面板组"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabPanelsDescription"
+msgstr "标签式界面的内容面板组。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabPanel"
+msgstr "标签页面板"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabPanelDescription"
+msgstr "标签式界面中一个标签页的内容。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Toggle"
+msgstr "展开或折叠"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Settings"
+msgstr "设置"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.OpenByDefault"
+msgstr "默认打开"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Name"
+msgstr "名称属性"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Label"
+msgstr "标签"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Autoclose"
+msgstr "自动关闭"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.ShowIcon"
+msgstr "显示图标"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.IconPosition"
+msgstr "图标位置"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Left"
+msgstr "左"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Right"
+msgstr "右"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.HeadingLevel"
+msgstr "标题级别"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.DefaultTab"
+msgstr "默认标签页"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabBefore"
+msgstr "向前移动标签页"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabAfter"
+msgstr "向后移动标签页"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabAdd"
+msgstr "添加标签页"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabRemove"
+msgstr "移除标签页"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.ItemBefore"
+msgstr "向前移动项目"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.ItemAfter"
+msgstr "向后移动项目"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.ItemAdd"
+msgstr "添加项目"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.ItemRemove"
+msgstr "移除项目"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.SummaryPlaceholder"
+msgstr "编写摘要…"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.SummaryHelp"
+msgstr "撰写摘要。按 Enter 键展开或折叠详情。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.HeadingPlaceholder"
+msgstr "手风琴标题"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabTitle"
+msgstr "标签页标题"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabbedContent"
+msgstr "选项卡式内容"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Accordion"
+msgstr "手风琴"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Details"
+msgstr "详情"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Shortcode"
+msgstr "简码"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Tabs"
+msgstr "标签页"
+
+#: client/editor/src/inspector/FiniteSettingsPanel.tsx
+msgid "Finite.NameHelp"
+msgstr "将具有相同名称属性的多个详情区块关联起来，每次只展开其中一个。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.File.cs
+msgid "FileBlock.Title"
+msgstr "文件"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.File.cs
+msgid "FileBlock.Description"
+msgstr "添加可下载文件的链接。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.File.cs
+msgid "FileBlock.Download"
+msgstr "下载"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.AddText"
+msgstr "添加文字…"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.WriteName"
+msgstr "编写文件名…"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.Missing"
+msgstr "找不到此文件，可能已被删除。"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.PdfSettings"
+msgstr "PDF 设置"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.ShowEmbed"
+msgstr "显示内联嵌入"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.EmbedHelp"
+msgstr "注意：大多数手机和平板电脑浏览器不会显示嵌入式 PDF。"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.Height"
+msgstr "高度（像素）"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.ShowDownload"
+msgstr "显示下载按钮"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.LinkTo"
+msgstr "链接至"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.NewTab"
+msgstr "在新窗口打开"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.MediaFile"
+msgstr "媒体文件"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.AttachmentPage"
+msgstr "附件页面"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/shortcode.ts
+msgid "Shortcode.Title"
+msgstr "简码"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/shortcode.ts
+msgid "Shortcode.Description"
+msgstr "通过 WordPress 简码插入额外的自定义元素。"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/shortcode.ts
+msgid "Shortcode.Text"
+msgstr "简码文字"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/shortcode.ts
+msgid "Shortcode.Placeholder"
+msgstr "在此编写简码…"

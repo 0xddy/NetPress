@@ -1306,16 +1306,177 @@
     }
   },
   "core/accordion": {
-    "interactivity": true
+    "interactivity": true,
+    "anchor": true,
+    "align": [
+      "wide",
+      "full"
+    ],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "elementColors": [],
+    "shadow": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "padding": true,
+    "margin": [
+      "top",
+      "bottom"
+    ],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ]
+    }
   },
   "core/accordion-item": {
-    "interactivity": true
+    "interactivity": true,
+    "anchor": false,
+    "align": [],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "elementColors": [],
+    "shadow": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "padding": true,
+    "margin": [
+      "top",
+      "bottom"
+    ],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ]
+    }
   },
   "core/accordion-heading": {
-    "interactivity": true
+    "interactivity": true,
+    "anchor": true,
+    "align": [],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "elementColors": [],
+    "shadow": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "padding": true,
+    "margin": [],
+    "blockGap": false,
+    "layout": false,
+    "fontSize": true,
+    "lineHeight": false,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "defaultControls": {
+      "typography": [
+        "fontSize",
+        "fontFamily"
+      ],
+      "spacing": [
+        "padding"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ]
+    }
   },
   "core/accordion-panel": {
-    "interactivity": true
+    "interactivity": true,
+    "anchor": false,
+    "align": [],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "elementColors": [],
+    "shadow": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "padding": true,
+    "margin": [],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": [
+        "padding",
+        "blockGap"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ]
+    }
   },
   "core/avatar": {
     "interactivity": {
@@ -1368,10 +1529,93 @@
   "core/details": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "anchor": true,
+    "align": [
+      "wide",
+      "full"
+    ],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "elementColors": [
+      "link"
+    ],
+    "shadow": false,
+    "borderControls": [
+      "color",
+      "width",
+      "style"
+    ],
+    "padding": true,
+    "margin": [
+      "top",
+      "bottom",
+      "left",
+      "right"
+    ],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "defaultControls": {
+      "color": [
+        "background",
+        "text"
+      ],
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": []
     }
   },
   "core/file": {
-    "interactivity": true
+    "interactivity": true,
+    "anchor": true,
+    "align": [
+      "left",
+      "center",
+      "right",
+      "wide",
+      "full"
+    ],
+    "backgroundColor": true,
+    "textColor": false,
+    "gradients": true,
+    "elementColors": [
+      "link"
+    ],
+    "padding": true,
+    "margin": [
+      "top",
+      "bottom",
+      "left",
+      "right"
+    ],
+    "borderControls": [
+      "radius",
+      "color",
+      "width",
+      "style"
+    ],
+    "defaultControls": {
+      "color": [
+        "background",
+        "link"
+      ],
+      "border": [
+        "radius",
+        "color",
+        "width",
+        "style"
+      ]
+    }
   },
   "core/form": {
     "interactivity": false
@@ -1521,10 +1765,74 @@
     }
   },
   "core/tab-panel": {
-    "interactivity": false
+    "interactivity": false,
+    "anchor": true,
+    "align": [],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": false,
+    "elementColors": [],
+    "shadow": false,
+    "borderControls": [],
+    "padding": true,
+    "margin": [],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": false,
+    "fontFamily": true,
+    "fontWeight": false,
+    "fontStyle": false,
+    "textTransform": false,
+    "textDecoration": false,
+    "letterSpacing": false,
+    "defaultControls": {
+      "color": [
+        "background",
+        "text"
+      ],
+      "typography": [
+        "fontSize",
+        "fontFamily"
+      ]
+    }
   },
   "core/tab-panels": {
-    "interactivity": false
+    "interactivity": false,
+    "anchor": false,
+    "align": [],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": false,
+    "elementColors": [
+      "link",
+      "heading"
+    ],
+    "shadow": false,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "padding": true,
+    "margin": [],
+    "blockGap": false,
+    "layout": false,
+    "fontSize": true,
+    "lineHeight": false,
+    "fontFamily": true,
+    "fontWeight": false,
+    "fontStyle": false,
+    "textTransform": false,
+    "textDecoration": false,
+    "letterSpacing": false,
+    "defaultControls": {
+      "color": [
+        "background",
+        "text"
+      ]
+    }
   },
   "core/table-of-contents": {
     "interactivity": {
@@ -1532,10 +1840,82 @@
     }
   },
   "core/tab-list": {
-    "interactivity": false
+    "interactivity": false,
+    "anchor": false,
+    "align": [],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": false,
+    "elementColors": [],
+    "shadow": false,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "padding": true,
+    "margin": [],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": false,
+    "fontFamily": true,
+    "fontWeight": false,
+    "fontStyle": false,
+    "textTransform": false,
+    "textDecoration": false,
+    "letterSpacing": false,
+    "defaultControls": {
+      "color": [
+        "background",
+        "text"
+      ],
+      "spacing": [
+        "padding",
+        "blockGap"
+      ]
+    }
   },
   "core/tabs": {
-    "interactivity": true
+    "interactivity": true,
+    "anchor": true,
+    "align": [
+      "left",
+      "center",
+      "right",
+      "wide",
+      "full"
+    ],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": false,
+    "elementColors": [],
+    "shadow": false,
+    "borderControls": [],
+    "padding": true,
+    "margin": [
+      "top",
+      "bottom",
+      "left",
+      "right"
+    ],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": false,
+    "fontFamily": true,
+    "fontWeight": false,
+    "fontStyle": false,
+    "textTransform": false,
+    "textDecoration": false,
+    "letterSpacing": false,
+    "defaultControls": {
+      "color": [
+        "text",
+        "background"
+      ]
+    }
   },
   "core/tag-cloud": {
     "interactivity": {

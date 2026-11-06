@@ -13,7 +13,7 @@ internal sealed class S3FileStore : IAtomicFileStore, IDisposable
     private readonly string _prefix;
     private readonly string _publicBase;
     private readonly Lazy<IAmazonS3> _client;
-    private static readonly FileExtensionContentTypeProvider Types = new();
+    private static readonly FileExtensionContentTypeProvider Types = NativeMediaTypes.ContentTypes();
 
     public S3FileStore(S3MediaOptions options)
     {
@@ -97,16 +97,22 @@ internal sealed class S3FileStore : IAtomicFileStore, IDisposable
 
     private string Key(string path) => _prefix + LocalFileStore.Normalize(path);
 
-    private PutObjectRequest Put(string path, Stream content) => new()
+    private PutObjectRequest Put(string path, Stream content)
     {
-        BucketName = _bucket,
-        Key = Key(path),
-        InputStream = content,
-        AutoCloseStream = false,
-        AutoResetStreamPosition = false,
-        ContentType = Path.GetExtension(path).Equals(".vtt", StringComparison.OrdinalIgnoreCase) ? "text/vtt"
-            : Types.TryGetContentType(path, out var mime) ? mime : "application/octet-stream",
-    };
+        var mime = Types.TryGetContentType(path, out var contentType) ? contentType : "application/octet-stream";
+        var request = new PutObjectRequest
+        {
+            BucketName = _bucket,
+            Key = Key(path),
+            InputStream = content,
+            AutoCloseStream = false,
+            AutoResetStreamPosition = false,
+            ContentType = mime,
+        };
+        if (NativeMediaTypes.DownloadOnly(mime))
+            request.Headers.ContentDisposition = "attachment";
+        return request;
+    }
 
     private static bool Missing(AmazonS3Exception ex) => ex.StatusCode == HttpStatusCode.NotFound && ex.ErrorCode != "NoSuchBucket";
 

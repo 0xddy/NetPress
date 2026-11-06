@@ -91,11 +91,38 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         try
         {
             var blocks = source.Contains("<!-- wp:", StringComparison.Ordinal) ? ConvertGutenberg(source, options) : ConvertClassic(source, options);
-            return blocks.Count == 0 ? BlockTree.Empty : new BlockTree { Blocks = blocks };
+            var tree = blocks.Count == 0 ? BlockTree.Empty : new BlockTree { Blocks = blocks };
+            if (options.MapMediaId is { } map)
+                RemapBackgroundImages(tree, map);
+            return tree;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             return new BlockTree { Blocks = [Make("core/freeform", Attrs(("html", source)))] };
+        }
+    }
+
+    /// <summary>背景沿用有效 URL，只映射核心区块的媒体标识；缺少目标时去掉原站 ID。</summary>
+    internal static void RemapBackgroundImages(BlockTree tree, Func<long, long?> map)
+    {
+        foreach (var block in tree.Flatten())
+        {
+            if (!block.Type.StartsWith("core/", StringComparison.Ordinal) || block.Attrs is not { ValueKind: JsonValueKind.Object } raw ||
+                !raw.TryGetProperty("backgroundImage", out var image) || image.ValueKind != JsonValueKind.Object ||
+                !image.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.Number || !id.TryGetInt64(out var source) || source <= 0)
+            {
+                continue;
+            }
+            var target = map(source);
+            if (target == source)
+                continue;
+            var attrs = JsonNode.Parse(raw.GetRawText())!.AsObject();
+            var background = attrs["backgroundImage"]!.AsObject();
+            if (target is > 0)
+                background["id"] = target.Value;
+            else
+                background.Remove("id");
+            block.Attrs = JsonSerializer.SerializeToElement(attrs);
         }
     }
 
@@ -236,6 +263,10 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             return [Make(frame.Name, AudioPlaylistTransfer.Import(frame.Name, attrs, Body(frame.Inner.ToString()), options), frame.Children)];
         var inner = frame.Inner.ToString();
         var body = Body(inner);
+        if (FiniteTransfer.Matches(frame.Name))
+            return [FiniteTransfer.ImportBlock(frame.Name, attrs, body.FirstElementChild, options, frame.Children)];
+        if (frame.Name == "core/file")
+            return [FileTransfer.Import(attrs, body.FirstElementChild, options)];
         switch (frame.Name)
         {
             case "core/page-list":
@@ -486,7 +517,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return string.IsNullOrWhiteSpace(inner) ? [] : [Make("core/freeform", Attrs(("html", inner.Trim())))];
 
             case "core/shortcode":
-                return ConvertClassic(inner, options);
+                return [ShortcodeTransfer.Import(attrs, inner, options)];
 
             default:
                 // 没有对应物：有子块的当分组，没有的整块 HTML 留着（保存时按块级白名单清洗）
@@ -684,6 +715,15 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
     private List<Block> ConvertElement(IElement element, HtmlConvertOptions options)
     {
+        if (element.ClassList.Contains("wp-block-file"))
+            return [FileTransfer.Import(null, element, options)];
+        if (FiniteTransfer.TypeOf(element) is { } finite)
+        {
+            var shell = (IElement)element.Clone();
+            if (finite == "core/details")
+                shell.Children.FirstOrDefault(static child => child.LocalName == "summary")?.Remove();
+            return [FiniteTransfer.ImportBlock(finite, null, element, options, FiniteTransfer.HasChildren(finite) ? Children(shell, options) : [])];
+        }
         if (element.ClassList.Contains("wp-block-gallery"))
             return [Gallery(null, element, [], options)];
         switch (element.LocalName)
@@ -1065,6 +1105,10 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         var appearance = RootAuthoringTransfer.Import("core/embed", source, shell);
         appearance["url"] = url;
         appearance["provider"] = provider;
+        if (shell?.Children.FirstOrDefault(static child => child.LocalName == "figcaption")?.InnerHtml.Trim() is { } caption)
+            appearance["caption"] = caption;
+        if (source?["allowResponsive"] is JsonValue responsive && responsive.TryGetValue<bool>(out var allowResponsive))
+            appearance["allowResponsive"] = allowResponsive;
         return Make("core/embed", appearance);
     }
 

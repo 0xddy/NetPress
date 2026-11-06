@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { allowsBlockTypes, permitsAllowedBlocks } from "./allowed-blocks";
+import { finiteAttrs, finiteDefaultTab, finiteStructure, selectFiniteTab, toggleFinite } from "./finite";
 import { DOMParser, DOMSerializer } from "prosemirror-model";
 import { __ } from "@netpress/editor-sdk";
 import { render } from "preact";
@@ -516,7 +520,7 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
         expect(attrs().style).toBeNull();
         expect(root().classList.contains("is-style-stripes")).toBe(false);
       }
-      expect(sidebar.querySelector(".npe-layout"), id).toBeNull();
+      expect(!!sidebar.querySelector(".npe-layout"), id).toBe(id === "buttons");
       expect(!!sidebar.querySelector("#container-fontSize"), id).toBe(rich);
       expect(sidebar.querySelector("#container-lineHeight"), id).toBeNull();
       expect(!!sidebar.querySelector(".npe-border__edges"), id).toBe(["buttons", "gallery", "table"].includes(id));
@@ -909,7 +913,7 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
       }
     }
     // 查询家族仍属于同一作者场景，直接使用 canonical 投影的真实离线后备。
-    expect.soft(CORE_BLOCKS).toHaveLength(88);
+    expect.soft(CORE_BLOCKS).toHaveLength(105);
     const queryIds = ["query", "pagination", "previous", "numbers", "next", "no-results", "post-template"];
     const querySnapshots = new Map<string, Record<string, unknown>>();
     const queryAppearance = () => selected === "post-template"
@@ -1225,7 +1229,56 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
     expect(inner.className).toContain("is-layout-");
     expect(cover.querySelector(".np-cover__overlay")?.closest(".np-cover__inner")).toBeNull();
     expect(cover.querySelector("img")?.closest(".np-cover__inner")).toBeNull();
+    const finiteHost = document.body.appendChild(document.createElement("div"));
+    const finite = createCanvas(finiteHost, { definitions: CORE_BLOCKS, tree: { v: 1, blocks: [
+      { id: "finite-details", type: "core/details", attrs: { summary: "摘要", allowedBlocks: ["core/paragraph"] }, children: [{ id: "finite-details-body", type: "core/paragraph", attrs: { text: "正文" } }] },
+      { id: "finite-tabs", type: "core/tabs", children: [{ id: "finite-list", type: "core/tab-list", attrs: { tabs: [{ label: "第一项" }, { label: "第二项" }] } }, { id: "finite-panels", type: "core/tab-panels", children: [{ id: "finite-first", type: "core/tab-panel", attrs: { label: "第一项" }, children: [{ id: "finite-one-body", type: "core/paragraph", attrs: { text: "第一正文" } }] }, { id: "finite-second", type: "core/tab-panel", attrs: { label: "第二项" }, children: [{ id: "finite-two-body", type: "core/paragraph", attrs: { text: "第二正文" } }] }] }] },
+      { id: "finite-accordion", type: "core/accordion", attrs: { backgroundImage: { url: "/finite.jpg", id: 3 }, backgroundSize: "contain", backgroundPosition: "25% 75%", backgroundRepeat: "no-repeat", backgroundAttachment: "fixed" }, children: [{ id: "finite-item", type: "core/accordion-item", children: [{ id: "finite-item-heading", type: "core/accordion-heading", attrs: { title: "标题" } }, { id: "finite-item-panel", type: "core/accordion-panel", attrs: { allowedBlocks: [] }, children: [{ id: "finite-panel-existing", type: "core/paragraph", attrs: { text: "已有限制正文" } }] }] }] },
+    ] } });
+    try {
+      const details = findById(finite.view.state.doc, "finite-details")!;
+      const panel = findById(finite.view.state.doc, "finite-item-panel")!;
+      const paragraph = finite.schema.nodes.core_paragraph!;
+      const heading = finite.schema.nodes.core_heading!;
+      expect(allowsBlockTypes(details.node, [paragraph])).toBe(true);
+      expect(allowsBlockTypes(details.node, [heading])).toBe(false);
+      expect(allowsBlockTypes(panel.node, [paragraph])).toBe(false);
+      expect(permitsAllowedBlocks(finite.view.state.tr.insert(details.pos + details.node.nodeSize - 1, heading.create({ id: "finite-forbidden" }, finite.schema.text("不新增"))), finite.view.state)).toBe(false);
+      expect(permitsAllowedBlocks(finite.view.state.tr.insertText("仍可编辑", panel.pos + 2), finite.view.state)).toBe(true);
+      expect(finite.getTree().blocks[2]!.children![0]!.children![1]!.children![0]!.id).toBe("finite-panel-existing");
+      const accordionElement = finiteHost.querySelector<HTMLElement>(".wp-block-accordion")!;
+      expect(accordionElement.style.backgroundImage).toContain("/finite.jpg");
+      expect(accordionElement.style.backgroundSize).toBe("contain");
+      expect(accordionElement.style.backgroundAttachment).toBe("fixed");
+      const summary = finiteHost.querySelector("summary");
+      const before = JSON.stringify(finite.getTree());
+      toggleFinite("finite-details")(finite.view.state, finite.view.dispatch, finite.view);
+      selectFiniteTab("finite-tabs", 1)(finite.view.state, finite.view.dispatch, finite.view);
+      expect(JSON.stringify(finite.getTree())).toBe(before);
+      expect(finiteHost.querySelector("summary")).toBe(summary);
+      expect(finiteStructure("finite-tabs", "before")(finite.view.state, finite.view.dispatch, finite.view)).toBe(true);
+      const moved = finite.getTree().blocks[1]!;
+      expect(moved.children![1]!.children!.map(item => item.id)).toEqual(["finite-second", "finite-first"]);
+      expect(moved.attrs!.activeTabIndex).toBe(1);
+      expect(moved.children![0]!.attrs!.tabs).toEqual([{ label: "第二项" }, { label: "第一项" }]);
+      expect(undo(finite.view.state, finite.view.dispatch)).toBe(true);
+      expect(JSON.stringify(finite.getTree())).toBe(before);
+      expect(finiteDefaultTab("finite-second", true)(finite.view.state, finite.view.dispatch, finite.view)).toBe(true);
+      expect(finite.getTree().blocks[1]!.attrs!.activeTabIndex).toBe(1);
+      expect(finiteDefaultTab("finite-second", false)(finite.view.state, finite.view.dispatch, finite.view)).toBe(true);
+      expect(finite.getTree().blocks[1]!.attrs?.activeTabIndex ?? 0).toBe(0);
+      expect(undo(finite.view.state, finite.view.dispatch)).toBe(true);
+      expect(finite.getTree().blocks[1]!.attrs!.activeTabIndex).toBe(1);
+      expect(undo(finite.view.state, finite.view.dispatch)).toBe(true);
+      expect(JSON.stringify(finite.getTree())).toBe(before);
+      finite.view.setProps({ editable: () => false });
+      expect(finiteStructure("finite-tabs", "add")(finite.view.state, finite.view.dispatch, finite.view)).toBe(false);
+      expect(finiteAttrs("finite-tabs", { activeTabIndex: 1 })(finite.view.state, finite.view.dispatch, finite.view)).toBe(false);
+      expect(finiteDefaultTab("finite-second", true)(finite.view.state, finite.view.dispatch, finite.view)).toBe(false);
+    } finally { finite.destroy(); finiteHost.remove(); }
     const serialized = JSON.stringify(canvas.getTree());
+    visitorFiniteNavigation();
+    expect(JSON.stringify(canvas.getTree())).toBe(serialized);
     canvas.setTree(JSON.parse(serialized));
     expect(JSON.stringify(canvas.getTree())).toBe(serialized);
   } finally {
@@ -1241,3 +1294,134 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
     toolbar.remove();
   }
 });
+
+
+/** 在既有整场景执行实际访客脚本；同文档多份和嵌套容器不能串扰或写入保存模型。 */
+function visitorFiniteNavigation() {
+  const source = readFileSync("../../src/NetPress.Blocks/Core/finite.js", "utf8");
+  const saved = { accordion: { autoclose: true, items: [{ openByDefault: false }, { openByDefault: false }] }, tabs: { activeTabIndex: 0 }, secondTabs: { activeTabIndex: 1 } };
+  const savedBefore = JSON.stringify(saved);
+  const accordion = (id: string, first = "", second = "", autoclose = true) => `<div id="${id}" class="wp-block-accordion" role="group" data-np-accordion-autoclose="${autoclose}">${[first, second].map((body, index) => `<div id="${id}-item-${index}" class="wp-block-accordion-item"><h3 class="wp-block-accordion-heading"><button id="${id}-heading-${index}" type="button" class="wp-block-accordion-heading__toggle" aria-expanded="false" aria-controls="${id}-panel-${index}"><span class="wp-block-accordion-heading__toggle-title">${id}-${index}</span><span class="wp-block-accordion-heading__toggle-icon" aria-hidden="true">+</span></button></h3><div id="${id}-panel-${index}" class="wp-block-accordion-panel" role="region" aria-labelledby="${id}-heading-${index}" hidden="until-found">${body}</div></div>`).join("")}</div>`;
+  const tabs = (id: string, first = "", second = "", active = 0, rtl = false) => `<div id="${id}" class="wp-block-tabs" data-np-tabs="true" data-np-active-tab="${active}"><div class="wp-block-tab-list" role="tablist" style="direction:${rtl ? "rtl" : "ltr"}">${[first, second, "第三项"].map((_body, index) => `<button id="${id}-tab-${index}" type="button" role="tab" aria-controls="${id}-panel-${index}" aria-selected="${index === active}" tabindex="${index === active ? 0 : -1}">${id}-${index}</button>`).join("")}</div><div class="wp-block-tab-panels">${[first, second, "第三项"].map((body, index) => `<section id="${id}-panel-${index}" class="wp-block-tab-panel" role="tabpanel" tabindex="0" aria-labelledby="${id}-tab-${index}"${index !== active ? " hidden" : ""}>${body}</section>`).join("")}</div></div>`;
+  const host = document.body.appendChild(document.createElement("div"));
+  host.innerHTML = accordion("finite-visitor-a", tabs("finite-visitor-tabs-a", accordion("finite-visitor-nested", "", tabs("finite-visitor-tabs-nested", "", '<span id="finite-visitor-hash">片段目标</span>')))) + accordion("finite-visitor-b", "", "", false) + tabs("finite-visitor-tabs-b", "", "", saved.secondTabs.activeTabIndex) + tabs("finite-visitor-rtl", "", "", 0, true);
+  const runtime = new EventTarget();
+  const location = { hash: "" };
+  const fetcher = vi.fn();
+  const listeners: { type: string; listener: EventListenerOrEventListenerObject; options: boolean | AddEventListenerOptions | undefined }[] = [];
+  // 使用当前 JSDOM 的原生节点和事件；记录监听，结束后全部卸载，避免影响同文件后续检查。
+  const visitorDocument = {
+    readyState: "complete",
+    querySelectorAll: document.querySelectorAll.bind(document),
+    getElementById: document.getElementById.bind(document),
+    addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) {
+      listeners.push({ type, listener, options });
+      document.addEventListener(type, listener, options);
+    },
+  };
+  const sandbox = { window: runtime, document: visitorDocument, location, getComputedStyle, fetch: fetcher };
+  const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const click = (id: string) => element(id).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  const key = (id: string, value: string) => element(id).dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true, cancelable: true }));
+  const expanded = (id: string, index: number) => element(`${id}-heading-${index}`).getAttribute("aria-expanded");
+  const active = (id: string) => element(id).dataset.npActiveTab;
+  const assertTabs = (id: string, selected: number) => {
+    for (let index = 0; index < 3; index++) {
+      const button = element<HTMLButtonElement>(`${id}-tab-${index}`);
+      expect(button.getAttribute("aria-selected")).toBe(String(index === selected));
+      expect(button.tabIndex).toBe(index === selected ? 0 : -1);
+      expect(element(`${id}-panel-${index}`).hidden).toBe(index !== selected);
+    }
+  };
+  try {
+    runInNewContext(source, sandbox);
+    const listenerCount = listeners.length;
+    runInNewContext(source, sandbox);
+    expect(listeners).toHaveLength(listenerCount);
+    assertTabs("finite-visitor-tabs-a", saved.tabs.activeTabIndex);
+    assertTabs("finite-visitor-tabs-b", saved.secondTabs.activeTabIndex);
+    // 单击图标只切换一次；同级自动关闭不关闭嵌套容器或其它实例。
+    element("finite-visitor-a-heading-0").querySelector(".wp-block-accordion-heading__toggle-icon")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(expanded("finite-visitor-a", 0)).toBe("true");
+    expect(element("finite-visitor-a-item-0").classList.contains("is-open")).toBe(true);
+    expect(element("finite-visitor-a-panel-0").hasAttribute("hidden")).toBe(false);
+    click("finite-visitor-nested-heading-0");
+    click("finite-visitor-a-heading-1");
+    expect(expanded("finite-visitor-a", 0)).toBe("false");
+    expect(expanded("finite-visitor-a", 1)).toBe("true");
+    expect(element("finite-visitor-a-panel-0").getAttribute("hidden")).toBe("until-found");
+    expect(expanded("finite-visitor-nested", 0)).toBe("true");
+    expect(expanded("finite-visitor-b", 0)).toBe("false");
+    click("finite-visitor-b-heading-0"); click("finite-visitor-b-heading-1");
+    expect(expanded("finite-visitor-b", 0)).toBe("true");
+    expect(expanded("finite-visitor-b", 1)).toBe("true");
+    click("finite-visitor-a-heading-1");
+    expect(expanded("finite-visitor-a", 1)).toBe("false");
+    // 折叠标题方向键只移动本根标题的焦点，不把嵌套标题算进同级序列。
+    element("finite-visitor-a-heading-0").focus();
+    key("finite-visitor-a-heading-0", "ArrowDown");
+    expect(document.activeElement).toBe(element("finite-visitor-a-heading-1"));
+    key("finite-visitor-a-heading-1", "ArrowDown");
+    expect(document.activeElement).toBe(element("finite-visitor-a-heading-0"));
+    key("finite-visitor-a-heading-0", "ArrowUp");
+    expect(document.activeElement).toBe(element("finite-visitor-a-heading-1"));
+    key("finite-visitor-a-heading-1", "Home");
+    expect(document.activeElement).toBe(element("finite-visitor-a-heading-0"));
+    key("finite-visitor-a-heading-0", "End");
+    expect(document.activeElement).toBe(element("finite-visitor-a-heading-1"));
+    expect(expanded("finite-visitor-a", 1)).toBe("false");
+    // 标签切换的选择、焦点及 hidden 同步；多份与嵌套标签独立。
+    click("finite-visitor-a-heading-0"); click("finite-visitor-nested-heading-1");
+    click("finite-visitor-tabs-nested-tab-1");
+    click("finite-visitor-tabs-a-tab-2");
+    assertTabs("finite-visitor-tabs-a", 2);
+    assertTabs("finite-visitor-tabs-nested", 1);
+    assertTabs("finite-visitor-tabs-b", 1);
+    key("finite-visitor-tabs-a-tab-2", "ArrowRight");
+    assertTabs("finite-visitor-tabs-a", 0);
+    expect(document.activeElement).toBe(element("finite-visitor-tabs-a-tab-0"));
+    key("finite-visitor-tabs-a-tab-0", "ArrowLeft");
+    assertTabs("finite-visitor-tabs-a", 2);
+    key("finite-visitor-tabs-a-tab-2", "Home"); assertTabs("finite-visitor-tabs-a", 0);
+    key("finite-visitor-tabs-a-tab-0", "ArrowRight"); assertTabs("finite-visitor-tabs-a", 1);
+    key("finite-visitor-tabs-a-tab-1", "End"); assertTabs("finite-visitor-tabs-a", 2);
+    key("finite-visitor-rtl-tab-0", "ArrowRight"); assertTabs("finite-visitor-rtl", 2);
+    key("finite-visitor-rtl-tab-2", "ArrowLeft"); assertTabs("finite-visitor-rtl", 0);
+    key("finite-visitor-rtl-tab-0", "End"); assertTabs("finite-visitor-rtl", 2);
+    key("finite-visitor-rtl-tab-2", "Home"); assertTabs("finite-visitor-rtl", 0);
+    // 查找命中和片段导航逐层揭示外层 accordion 与外层/内层 tabs。
+    element("finite-visitor-hash").dispatchEvent(new Event("beforematch", { bubbles: true }));
+    expect(expanded("finite-visitor-a", 0)).toBe("true");
+    expect(expanded("finite-visitor-nested", 1)).toBe("true");
+    assertTabs("finite-visitor-tabs-a", 0); assertTabs("finite-visitor-tabs-nested", 1);
+    click("finite-visitor-tabs-nested-tab-0"); click("finite-visitor-nested-heading-1");
+    click("finite-visitor-tabs-a-tab-2"); click("finite-visitor-a-heading-0");
+    location.hash = "#finite-visitor-hash";
+    runtime.dispatchEvent(new HashChangeEvent("hashchange"));
+    expect(expanded("finite-visitor-a", 0)).toBe("true");
+    expect(expanded("finite-visitor-nested", 1)).toBe("true");
+    assertTabs("finite-visitor-tabs-a", 0); assertTabs("finite-visitor-tabs-nested", 1);
+    location.hash = "#%invalid";
+    expect(() => runtime.dispatchEvent(new HashChangeEvent("hashchange"))).not.toThrow();
+    location.hash = "";
+    // 动态内容只需发送同一通知；不重装监听即可初始化新标签和响应新标题。
+    host.insertAdjacentHTML("beforeend", accordion("finite-visitor-dynamic") + tabs("finite-visitor-dynamic-tabs", "", "", 2));
+    document.dispatchEvent(new CustomEvent("netpress:content-updated"));
+    assertTabs("finite-visitor-dynamic-tabs", 2);
+    click("finite-visitor-dynamic-heading-0");
+    expect(expanded("finite-visitor-dynamic", 0)).toBe("true");
+    key("finite-visitor-dynamic-tabs-tab-2", "ArrowRight");
+    assertTabs("finite-visitor-dynamic-tabs", 0);
+    runInNewContext(source, sandbox);
+    expect(listeners).toHaveLength(listenerCount);
+    click("finite-visitor-dynamic-heading-0");
+    expect(expanded("finite-visitor-dynamic", 0)).toBe("false");
+    expect(element("finite-visitor-dynamic-panel-0").getAttribute("hidden")).toBe("until-found");
+    expect(active("finite-visitor-tabs-a")).toBe("0");
+    expect(JSON.stringify(saved)).toBe(savedBefore);
+    expect(fetcher).not.toHaveBeenCalled();
+  } finally {
+    for (const { type, listener, options } of listeners) document.removeEventListener(type, listener, options);
+    host.remove();
+  }
+}

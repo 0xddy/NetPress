@@ -130,6 +130,7 @@ public sealed partial class WxrImporter : IWxrImporter
         await ImportTermsAsync(document, state, cancellationToken);
         await ImportAttachmentsAsync(document, state, cancellationToken);
         await ImportContentsAsync(document, state, cancellationToken);
+        await RestoreAttachmentDetailsAsync(state, cancellationToken);
         await BackfillAsync(document, state, cancellationToken);
         await ImportCommentsAsync(document, state, cancellationToken);
 
@@ -416,6 +417,9 @@ public sealed partial class WxrImporter : IWxrImporter
                 Alt = item.MetaValue(WxrNamespaces.AltMeta),
                 Caption = item.Excerpt,
                 Description = item.Content,
+                // 全部图片落库后再补内嵌封面，附件顺序不再造成相同图片重复入库。
+                ExtractEmbeddedArtwork = false,
+                AllowUnfilteredHtml = state.Options.AllowUnfilteredHtml,
                 AuthorId = state.AuthorOf(item.Creator),
             };
             MediaSaveResult result;
@@ -447,15 +451,93 @@ public sealed partial class WxrImporter : IWxrImporter
 
             var media = result.Item!;
             state.Media++;
+            state.CreatedAttachments.Add((item, media.Id));
             state.MapContent(item.Id, media.Id, MediaContentType.Name);
             state.MediaIds[item.Id] = media.Id;
             state.MapUrl(url.ToString(), _site.Current.Absolute(media.Url));
-            if (item.Parent > 0)
-            {
-                state.PendingAttachments.Add((media.Id, item.Parent));
-            }
-
             TransferLog.Fetched(_logger, url, media.Id);
+        }
+    }
+
+    private async Task RestoreAttachmentDetailsAsync(ImportState state, CancellationToken cancellationToken)
+    {
+        if (_media is null || _types.Find(MediaContentType.Name) is not { } type)
+            return;
+        foreach (var (item, id) in state.CreatedAttachments)
+        {
+            if (await _contents.GetAsync(id, cancellationToken) is not { } content)
+            {
+                continue;
+            }
+            var imported = FieldsOf(item, type, out var references);
+            var isAudio = (await _media.GetAsync(id, cancellationToken))?.MimeType.StartsWith("audio/", StringComparison.Ordinal) == true;
+            if (isAudio)
+                AudioAttachmentMetadata.Import(item, imported);
+            foreach (var reference in references)
+            {
+                if (reference.Resolve(state.FieldTargets, out var missing) is { } value)
+                    imported[reference.Field.Name] = value;
+                if (missing > 0)
+                    state.Problem($"附件「{item.Title}」的字段「{reference.Field.Name}」有 {missing} 个来源引用未能映射。");
+            }
+            var fields = content.Fields.ToDictionary(StringComparer.Ordinal);
+            if (item.MetaValue(WxrNamespaces.FieldsMeta) is { } snapshot)
+            {
+                try
+                {
+                    using var parsed = JsonDocument.Parse(snapshot);
+                    if (parsed.RootElement.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (var field in type.Fields)
+                            fields.Remove(field.Name);
+                    }
+                }
+                catch (JsonException)
+                {
+                    // 损坏的备份不抹去从附件读出的资料，仍可使用原生公开字段。
+                }
+            }
+            foreach (var (name, value) in imported)
+            {
+                if (AudioAttachmentMetadata.IsField(name) && (value.ValueKind == JsonValueKind.Null || value.ValueKind == JsonValueKind.String && value.GetString() == ""))
+                    fields.Remove(name);
+                else
+                    fields[name] = value;
+            }
+            var featured = content.FeaturedMediaId;
+            var thumbnail = item.MetaValue(WxrNamespaces.ThumbnailMeta);
+            if (thumbnail is not null)
+            {
+                featured = null;
+                if (long.TryParse(thumbnail, NumberStyles.None, CultureInfo.InvariantCulture, out var sourceId) && sourceId > 0)
+                {
+                    if (state.IsUnambiguousSource(sourceId) &&
+                        state.MediaIds.TryGetValue(sourceId, out var mapped) &&
+                        await _media.GetAsync(mapped, cancellationToken) is { IsImage: true })
+                    {
+                        featured = mapped;
+                    }
+                    else
+                    {
+                        state.Problem($"附件「{item.Title}」的封面 {sourceId} 未能映射为图片附件。");
+                    }
+                }
+            }
+            var draft = content.ToDraft() with { Fields = fields, FeaturedMediaId = featured, SortOrder = item.MenuOrder };
+            if (!draft.Equals(content.ToDraft()))
+            {
+                var saved = await _contents.SaveAsync(draft, cancellationToken);
+                if (saved.Vetoed)
+                {
+                    state.Problem($"附件「{item.Title}」的资料没能恢复：{string.Join("；", saved.Messages)}");
+                    continue;
+                }
+            }
+            // 原生没有封面元数据时才自动补图；显式 0 表示作者已经移除封面。
+            if (isAudio && thumbnail is null)
+                await _media.EnsureAudioArtworkAsync(id, cancellationToken);
+            if (item.Parent > 0)
+                state.PendingAttachments.Add((id, item.Parent));
         }
     }
 
@@ -557,7 +639,7 @@ public sealed partial class WxrImporter : IWxrImporter
                 state.PageIds[source.Id] = existing.Id;
             if (existing.Body.Flatten().Any(block => PendingNavigationId(block, origin).HasValue))
                 state.PendingNavigation.Add((existing.Id, origin));
-            if (existing.Body.Flatten().Any(block => block.Type == "core/query" && block.Attrs is { ValueKind: JsonValueKind.Object } attrs &&
+            if (existing.Body.Flatten().Any(block => HasPendingShortcode(block, origin) || block.Type == "core/query" && block.Attrs is { ValueKind: JsonValueKind.Object } attrs &&
                 attrs.TryGetProperty(PendingQueryAttribute, out var marker) && marker.ValueKind == JsonValueKind.Object &&
                 marker.TryGetProperty("origin", out var savedOrigin) && savedOrigin.ValueKind == JsonValueKind.String && savedOrigin.GetString() == origin))
             {
@@ -684,7 +766,7 @@ public sealed partial class WxrImporter : IWxrImporter
                 state.PageIds[Item.Id] = created.Id;
             if (ForwardLinks)
                 state.PendingNavigation.Add((created.Id, Origin));
-            if (created.Body.Flatten().Any(static block => block.Type == "core/query"))
+            if (created.Body.Flatten().Any(static block => block.Type is "core/query" or "core/shortcode"))
                 state.PendingQueries.Add((created.Id, Origin));
             if (Item.Parent > 0)
                 state.PendingParents.Add((created.Id, Item.Parent));
@@ -734,7 +816,7 @@ public sealed partial class WxrImporter : IWxrImporter
 
         try
         {
-            var tree = _converter.Convert(item.Content, convertOptions);
+            var tree = _converter.Convert(state.RewriteUrlsIn(item.Content), convertOptions);
             if (item.MetaValue(WxrNamespaces.FootnotesMeta) is { } metadata)
             {
                 try
@@ -772,6 +854,7 @@ public sealed partial class WxrImporter : IWxrImporter
     private const string PendingNavigationAttribute = "wpPendingNavigationTarget";
 
     private const string PendingQueryAttribute = "wpPendingQueryTargets";
+    private const string PendingShortcodeAttribute = "wpPendingShortcodeTargets";
     private static readonly (string Key, bool Native, string Field)[] QuerySlots =
     [
         ("exclude", false, "exclude"), ("parents", false, "parents"),
@@ -809,6 +892,20 @@ public sealed partial class WxrImporter : IWxrImporter
     {
         foreach (var block in tree.Flatten())
         {
+            if (block.Type == "core/shortcode" && block.Attrs is { ValueKind: JsonValueKind.Object } shortcode)
+            {
+                var config = JsonNode.Parse(shortcode.GetRawText())!.AsObject();
+                config.Remove(PendingShortcodeAttribute);
+                var shortcodeSource = QuoteTransfer.Text(config, "text") ?? "";
+                var mapped = ShortcodeTransfer.References(shortcodeSource,
+                    id => state.IsUnambiguousSource(id) && state.MediaIds.TryGetValue(id, out var media) ? media : null,
+                    id => state.IsUnambiguousSource(id) && state.ContentIds.TryGetValue(id, out var content) ? content : null, out var missing);
+                config["text"] = mapped;
+                if (missing)
+                    config[PendingShortcodeAttribute] = new JsonObject { ["origin"] = origin, ["source"] = shortcodeSource, ["expected"] = mapped };
+                block.Attrs = JsonSerializer.SerializeToElement(config);
+                continue;
+            }
             if (block.Type != "core/query" || block.Attrs is not { ValueKind: JsonValueKind.Object } source)
                 continue;
             var attrs = JsonNode.Parse(source.GetRawText())!.AsObject();
@@ -833,6 +930,38 @@ public sealed partial class WxrImporter : IWxrImporter
                 attrs[PendingQueryAttribute] = new JsonObject { ["origin"] = origin, ["source"] = original, ["expected"] = expected };
             block.Attrs = JsonSerializer.SerializeToElement(attrs);
         }
+    }
+
+    private static bool HasPendingShortcode(Block block, string origin) => block.Type == "core/shortcode" &&
+        block.Attrs is { ValueKind: JsonValueKind.Object } attrs && attrs.TryGetProperty(PendingShortcodeAttribute, out var marker) &&
+        marker.ValueKind == JsonValueKind.Object && marker.TryGetProperty("origin", out var value) && value.ValueKind == JsonValueKind.String && value.GetString() == origin;
+
+    private static bool BackfillShortcode(Block block, ImportState state, string origin)
+    {
+        if (!HasPendingShortcode(block, origin))
+            return false;
+        var attrs = JsonNode.Parse(block.Attrs!.Value.GetRawText())!.AsObject();
+        var marker = attrs[PendingShortcodeAttribute]!.AsObject();
+        var source = QuoteTransfer.Text(marker, "source");
+        if (source is not null && QuoteTransfer.Text(attrs, "text") == QuoteTransfer.Text(marker, "expected"))
+        {
+            var mapped = ShortcodeTransfer.References(source,
+                id => state.IsUnambiguousSource(id) && state.MediaIds.TryGetValue(id, out var media) ? media : null,
+                id => state.IsUnambiguousSource(id) && state.ContentIds.TryGetValue(id, out var content) ? content : null, out var pending);
+            attrs["text"] = mapped;
+            marker["expected"] = mapped;
+            if (!pending)
+                attrs.Remove(PendingShortcodeAttribute);
+        }
+        else
+        {
+            attrs.Remove(PendingShortcodeAttribute);
+        }
+        var result = JsonSerializer.SerializeToElement(attrs);
+        if (JsonElement.DeepEquals(result, block.Attrs.Value))
+            return false;
+        block.Attrs = result;
+        return true;
     }
 
     private static bool HasMissingQueryFilter(JsonObject attrs)
@@ -906,6 +1035,17 @@ public sealed partial class WxrImporter : IWxrImporter
     /// <summary>NetPress 之间往返的区块树：图片 / 视频的 <c>media</c> 与图集的 <c>items</c> 里是原站的媒体 ID，换成本站的（换不出来的留着——附件没下载时就是原值）。</summary>
     private static void RemapMediaIds(BlockTree tree, ImportState state)
     {
+        HtmlBlockConverter.RemapBackgroundImages(tree, id => state.MediaIds.TryGetValue(id, out var mapped) ? mapped : null);
+        // 文件必须保留下载 URL，但未导入的原站媒体 ID 不能误指向本站同号附件。
+        foreach (var file in tree.Flatten().Where(static block => block.Type == "core/file"))
+        {
+            if (AudioPlaylistTransfer.MediaId(file) is { } id && !state.MediaIds.ContainsKey(id))
+            {
+                var attrs = JsonNode.Parse(file.Attrs!.Value.GetRawText())!.AsObject();
+                attrs.Remove("media");
+                file.Attrs = JsonSerializer.SerializeToElement(attrs);
+            }
+        }
         if (state.MediaIds.Count == 0)
         {
             return;
@@ -1158,6 +1298,11 @@ public sealed partial class WxrImporter : IWxrImporter
             var changed = false;
             foreach (var block in content.Body.Flatten())
             {
+                if (block.Type == "core/shortcode")
+                {
+                    changed |= BackfillShortcode(block, state, origin);
+                    continue;
+                }
                 if (block.Type != "core/query" || block.Attrs is not { ValueKind: JsonValueKind.Object } source)
                     continue;
                 var attrs = JsonNode.Parse(source.GetRawText())!.AsObject();
@@ -1362,7 +1507,9 @@ public sealed partial class WxrImporter : IWxrImporter
         public Dictionary<long, ContentLink> FieldTargets { get; } = [];
         public List<(Content Created, List<WxrReferenceField> References)> PendingFields { get; } = [];
 
-        public bool CanMapFieldTarget(long id) => tracksReferences && id > 0 && !_ambiguousIds.Contains(id);
+        public bool IsUnambiguousSource(long id) => id > 0 && !_ambiguousIds.Contains(id);
+
+        public bool CanMapFieldTarget(long id) => tracksReferences && IsUnambiguousSource(id);
 
         public string? ImportKey(WxrItem item) => _sourceSite is not null && item.Id > 0 && !_ambiguousIds.Contains(item.Id)
             ? Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
@@ -1379,6 +1526,7 @@ public sealed partial class WxrImporter : IWxrImporter
         public Dictionary<long, long> PageIds { get; } = [];
 
         public Dictionary<long, long> MediaIds { get; } = [];
+        public List<(WxrItem Item, long Id)> CreatedAttachments { get; } = [];
 
         public List<(long ContentId, long OldParent)> PendingParents { get; } = [];
 

@@ -62,6 +62,9 @@ internal static partial class CoreBlocks
         "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar", "core/search", "core/archives", "core/calendar", "core/breadcrumbs",
         "core/comments", "core/comment-template", "core/comments-title", "core/comment-author-name", "core/comment-date", "core/comment-content",
         "core/comment-edit-link", "core/comment-reply-link", "core/comments-pagination", "core/comments-pagination-previous", "core/comments-pagination-numbers", "core/comments-pagination-next", "core/latest-comments", "core/rss", "core/social-links", "core/social-link",
+        "core/details", "core/accordion", "core/accordion-item", "core/accordion-heading", "core/accordion-panel", "core/tabs", "core/tab-list", "core/tab-panels", "core/tab-panel",
+        "core/file",
+        "core/shortcode",
     ];
 
     /// <summary>文本类区块的宽度、额外 CSS、背景梯度及边框属性。</summary>
@@ -393,7 +396,7 @@ internal static partial class CoreBlocks
             .Content(BlockContent.None)
             .RenderWith<VideoBlock>());
 
-        // 存储里只留地址与提供者名：嵌入的 HTML 每次按 IEmbedResolver 的白名单重新生成，
+        // 地址、提供者名和富文本说明独立保存；iframe 每次按 IEmbedResolver 的规则重新生成，
         // 所以没有「嵌入代码」属性——存下来的 HTML 既不可信，也会随提供者改版过期
         registry.AddCore("core/embed", b => b
             .Title(I18n.Mark("Embed.Embed")).Category(BlockCategories.Embed).Icon("embed")
@@ -401,6 +404,8 @@ internal static partial class CoreBlocks
             .Supports(new BlockSupports { Align = ImageAligns })
             .Attribute(BlockAttributeDefinition.Url("url", I18n.Mark("Common.URL")))
             .Attribute(BlockAttributeDefinition.Text("provider", I18n.Mark("Common.Source")))
+            .Attribute(BlockAttributeDefinition.RichText("caption", I18n.Mark("Common.Description")))
+            .Attribute(BlockAttributeDefinition.Boolean("allowResponsive", defaultValue: true))
             .Content(BlockContent.None)
             .RenderWith<EmbedBlock>());
 
@@ -1108,6 +1113,13 @@ internal static partial class CoreBlocks
         Rss(registry);
         Social(registry);
         AudioPlaylist(registry);
+        Finite(registry);
+        File(registry);
+        registry.AddCore("core/shortcode", b => b.Title(I18n.Mark("Shortcode.Title")).Description(I18n.Mark("Shortcode.Description"))
+            .Category(BlockCategories.Widgets).Icon("shortcode")
+            .Attribute(BlockAttributeDefinition.PlainText("text") with { Bindable = false })
+            .Supports(new BlockSupports { ClassName = false, Visibility = false })
+            .Content(BlockContent.Inline("text")).RenderWith<ShortcodeBlock>());
     }
 
     private static void SiteIdentity(BlockDefinitionBuilder b, bool title)

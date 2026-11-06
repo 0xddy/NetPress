@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Media;
 using NetPress.Modules.Posts;
@@ -134,6 +135,8 @@ public sealed class MediaAdvancedTests
         Assert.NotEqual(banner.Path, others.Path);
         Assert.Equal(edited.Variants["thumbnail"], others.Variants["thumbnail"]);
         Assert.NotEqual(banner.Variants["medium"], others.Variants["medium"]);
+
+        await AssertFileUploadPolicyAsync(library, store);
     }
 
     [Fact]
@@ -154,6 +157,76 @@ public sealed class MediaAdvancedTests
         Assert.Equal([februaryToo.Id, february.Id], (await library.QueryAsync(new MediaQuery { Year = 2026, Month = 2 }, Ct)).Items.Select(static m => m.Id));
         Assert.Equal([january.Id], (await library.QueryAsync(new MediaQuery { Year = 2026, Month = 1 }, Ct)).Items.Select(static m => m.Id));
         Assert.Empty((await library.QueryAsync(new MediaQuery { Year = 2025, Month = 12 }, Ct)).Items);
+    }
+
+    /// <summary>同一站点验证 SDK 的可信调用边界及拒绝路径；只验证类型和原字节，不承诺解码。</summary>
+    private static async Task AssertFileUploadPolicyAsync(IMediaLibrary library, IFileStore store)
+    {
+        var failures = new List<string>();
+        async Task Check(string name, Func<Task> action)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                failures.Add($"{name}：{error.Message}");
+            }
+        }
+
+        foreach (var (name, mime, bytes) in new[]
+        {
+            ("trusted.html", "text/html", Encoding.UTF8.GetBytes("<!doctype html><html><body>可信附件</body></html>")),
+            ("trusted.js", "application/javascript", Encoding.UTF8.GetBytes("window.netpress = '可信附件';")),
+        })
+        {
+            await Check(name + "默认拒绝", async () =>
+            {
+                using var input = new MemoryStream(bytes, writable: false);
+                var rejected = await library.UploadAsync(new MediaUpload { FileName = name, ContentType = mime, Content = input }, Ct);
+                Assert.True(rejected.Vetoed);
+                Assert.Null(rejected.Item);
+            });
+            await Check(name + "显式可信调用", async () =>
+            {
+                using var input = new MemoryStream(bytes, writable: false);
+                var result = await library.UploadAsync(new MediaUpload { FileName = name, ContentType = "image/png", Content = input, AllowUnfilteredHtml = true }, Ct);
+                Assert.False(result.Vetoed, string.Join("；", result.Messages));
+                Assert.NotNull(result.Item);
+                Assert.Equal(mime, result.Item.MimeType);
+                await using var saved = await store.OpenReadAsync(result.Item.Path, Ct);
+                Assert.NotNull(saved);
+                using var buffer = new MemoryStream();
+                await saved.CopyToAsync(buffer, Ct);
+                Assert.Equal(bytes, buffer.ToArray());
+            });
+        }
+
+        foreach (var (name, bytes) in new (string, byte[])[]
+        {
+            ("unknown.exe", "MZ executable"u8.ToArray()),
+            ("unknown.php", "<?php echo 'unsafe';"u8.ToArray()),
+            ("binary.txt", [0, 1, 2, 0xff]),
+            ("binary.csv", [0xff, 0x80, 0x81]),
+            ("binary.css", [0, 1, 0, 2]),
+            ("fake.doc", "MZ executable"u8.ToArray()),
+            ("fake.xls", [0x7f, 0x45, 0x4c, 0x46, 1]),
+            ("bad-calendar.ics", "not a calendar"u8.ToArray()),
+            ("dtd.dfxp", "<!DOCTYPE tt [<!ENTITY x 'unsafe'>]><tt>&x;</tt>"u8.ToArray()),
+            ("broken.class", "not a Java class"u8.ToArray()),
+        })
+        {
+            await Check(name + "拒绝且不抛异常", async () =>
+            {
+                using var input = new MemoryStream(bytes, writable: false);
+                var rejected = await library.UploadAsync(new MediaUpload { FileName = name, ContentType = "text/plain", Content = input, AllowUnfilteredHtml = true }, Ct);
+                Assert.True(rejected.Vetoed);
+                Assert.Null(rejected.Item);
+            });
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
     /// <summary>左半红、右半白的 PNG。</summary>

@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -50,7 +51,7 @@ public sealed class AudioMediaTests
         var parent = (await contents.SaveAsync(new ContentDraft("post") { Title = "音频场景", AuthorId = users.Author.GetUserId() }, Ct)).Content!;
         var items = new Dictionary<string, MediaItem>(StringComparer.Ordinal);
 
-        async Task<MediaItem> Upload(string fixture, string? name = null, byte[]? replacement = null, string? title = null)
+        async Task<MediaItem> Upload(string fixture, string? name = null, byte[]? replacement = null, string? title = null, bool extractArtwork = true)
         {
             using var stream = new MemoryStream(replacement ?? await Bytes(fixture));
             var result = await library.UploadAsync(new MediaUpload
@@ -59,6 +60,7 @@ public sealed class AudioMediaTests
                 Content = stream,
                 ContentType = "application/octet-stream",
                 Title = title,
+                ExtractEmbeddedArtwork = extractArtwork,
                 AttachedTo = parent.Id,
                 AuthorId = users.Author.GetUserId(),
             }, Ct);
@@ -86,6 +88,25 @@ public sealed class AudioMediaTests
                 Assert.NotNull(await library.GetAsync(item.Id, Ct));
             });
         }
+
+        await Check("延后补图失败否决均回滚且不覆盖音频资料", async () =>
+        {
+            foreach (var prefix in new[] { "cover-failure", "cover-veto", "ensure-veto" })
+            {
+                var item = await Upload("tone.mp3", prefix + ".mp3", title: prefix == "ensure-veto" ? "补图否决" : null, extractArtwork: false);
+                Assert.Null(item.Artwork);
+                var db = services.GetRequiredService<NetPressDbContext>();
+                var count = await db.MediaFiles.CountAsync(Ct);
+                var contentCount = await db.Contents.CountAsync(Ct);
+                var files = Directory.GetFiles(factory.Uploads, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToArray();
+                resizer.FailNext = prefix == "cover-failure";
+                Assert.Equal(item, await library.EnsureAudioArtworkAsync(item.Id, Ct));
+                Assert.Equal(count, await db.MediaFiles.CountAsync(Ct));
+                Assert.Equal(contentCount, await db.Contents.CountAsync(Ct));
+                Assert.Equal(files, Directory.GetFiles(factory.Uploads, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToArray());
+                Assert.Equal(item, await library.GetAsync(item.Id, Ct));
+            }
+        });
 
         foreach (var (extension, mime) in new[] { ("mp3", "audio/mpeg"), ("flac", "audio/flac"), ("ogg", "audio/ogg"), ("m4a", "audio/mp4"), ("wav", "audio/wav"), ("aac", "audio/aac") })
         {
@@ -148,6 +169,147 @@ public sealed class AudioMediaTests
             Assert.True(cover.IsImage);
             Assert.Null(cover.AttachedTo);
             Assert.Equal(await Bytes("cover.png"), await Read(await store.OpenReadAsync(cover.Path, Ct)));
+        });
+
+        await Check("完整标签经SDK字段和API回读并参与值相等", async () =>
+        {
+            var item = await Upload("metadata.mp3");
+            Assert.Equal("音频场景", item.Title);
+            Assert.Equal("测试艺术家", item.Artist);
+            Assert.Equal("原创测试专辑", item.Album);
+            Assert.Equal(2024, item.Year);
+            Assert.Equal("3/12", item.TrackNumber);
+            Assert.Equal("原创流派", item.Genre);
+            Assert.Null(item.Description);
+            var content = (await contents.GetAsync(item.Id, Ct))!;
+            Assert.Equal(2024, content.Fields[MediaContentType.YearField].GetInt32());
+            Assert.Equal("3/12", content.Fields.GetText(MediaContentType.TrackNumberField));
+            Assert.Equal("原创流派", content.Fields.GetText(MediaContentType.GenreField));
+            var json = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/media/{item.Id}", users.Author, cancellationToken: Ct));
+            Assert.Equal(2024, json.GetProperty("year").GetInt32());
+            Assert.Equal("3/12", json.GetProperty("trackNumber").GetString());
+            Assert.Equal("原创流派", json.GetProperty("genre").GetString());
+            Assert.Equal(item, item with { });
+            Assert.NotEqual(item, item with { Year = 2025 });
+            Assert.NotEqual(item, item with { TrackNumber = "4/12" });
+            Assert.NotEqual(item, item with { Genre = "其他" });
+
+            var deferred = await Upload("metadata.mp3", "deferred.mp3", extractArtwork: false);
+            Assert.Null(deferred.Artwork);
+            var completed = (await library.EnsureAudioArtworkAsync(deferred.Id, Ct))!;
+            Assert.Equal(deferred with { Artwork = item.Artwork }, completed);
+            Assert.Equal(completed, await library.EnsureAudioArtworkAsync(deferred.Id, Ct));
+            var custom = await Upload("cover.png", "自选封面.png", ApiClient.Pixel);
+            var saved = (await contents.GetAsync(deferred.Id, Ct))!;
+            Assert.False((await contents.SaveAsync(saved.ToDraft() with { FeaturedMediaId = custom.Id }, Ct)).Vetoed);
+            var chosen = (await library.GetAsync(deferred.Id, Ct))!;
+            Assert.Equal(custom.Id, chosen.Artwork?.Id);
+            Assert.Equal(chosen, await library.EnsureAudioArtworkAsync(deferred.Id, Ct));
+            Assert.Equal(custom, await library.EnsureAudioArtworkAsync(custom.Id, Ct));
+            Assert.Null(await library.EnsureAudioArtworkAsync(long.MaxValue, Ct));
+        });
+
+        await Check("经典上传显式生成中英文原生描述且尊重作者输入", async () =>
+        {
+            var settings = services.GetRequiredService<SiteStore>();
+            var original = (await settings.LoadAsync(Ct))!;
+            try
+            {
+                foreach (var locale in new[] { "zh-CN", "en-US" })
+                {
+                    await settings.SaveAsync(original.Name, original.PrimaryUrl, locale, original.TimeZone, original.Description, Ct);
+                    services.GetRequiredService<SiteSnapshotProvider>().Refresh();
+                    var expected = locale == "zh-CN"
+                        ? "“音频场景”来自原创测试专辑，由测试艺术家创作。 发行年份：2024。 第 3 首，共 12 首。 流派：原创流派。"
+                        : "\"音频场景\" from 原创测试专辑 by 测试艺术家. Released: 2024. Track 3 of 12. Genre: 原创流派.";
+                    foreach (var mode in new[] { "classic", "editor", "empty", "explicit", "image" })
+                    {
+                        var fields = new List<(string, string)> { ("caption", "独立说明") };
+                        if (mode != "editor")
+                            fields.Add(("generateAudioDescription", "true"));
+                        if (mode is "empty" or "explicit")
+                            fields.Add(("description", mode == "empty" ? "" : "作者描述"));
+                        var fixture = mode == "image" ? "cover.png" : "metadata.mp3";
+                        var (body, type) = ApiClient.Multipart("file", fixture, await Bytes(fixture), "application/octet-stream", fields.ToArray());
+                        var response = await site.SendAsync(new TestRequest("/api/v1/media") { Method = "POST", RawBody = body, ContentType = type, User = users.Author }, Ct);
+                        Assert.Equal(201, response.StatusCode);
+                        var json = ApiClient.Json(response);
+                        if (mode != "image")
+                        {
+                            Assert.Equal(2024, json.GetProperty("year").GetInt32());
+                            Assert.Equal("3/12", json.GetProperty("trackNumber").GetString());
+                            Assert.Equal("原创流派", json.GetProperty("genre").GetString());
+                        }
+                        var item = (await library.GetAsync(json.GetProperty("id").GetInt64(), Ct))!;
+                        Assert.Equal("独立说明", item.Caption);
+                        Assert.Equal(mode switch { "classic" => expected, "explicit" => "作者描述", _ => null }, item.Description);
+                    }
+                }
+            }
+            finally
+            {
+                await settings.SaveAsync(original.Name, original.PrimaryUrl, original.Locale, original.TimeZone, original.Description, Ct);
+                services.GetRequiredService<SiteSnapshotProvider>().Refresh();
+            }
+        });
+
+        await Check("五类缺省音频及播放列表按内容存储过滤且保持原字节", async () =>
+        {
+            var ids = new List<long>();
+            foreach (var (extension, mime) in new[] { ("wma", "audio/x-ms-wma"), ("mka", "audio/x-matroska"), ("ra", "audio/x-realaudio"), ("mid", "audio/midi"), ("ram", "audio/x-realaudio"), ("wax", "audio/x-ms-wax") })
+            {
+                var item = await Upload("tone." + extension, extension is "ram" or "wax" ? "tone." + extension : "hidden-" + extension + ".bin");
+                ids.Add(item.Id);
+                Assert.Equal(mime, item.MimeType);
+                Assert.Equal(await Bytes("tone." + extension), await Read(await store.OpenReadAsync(item.Path, Ct)));
+                Assert.Null(item.Description);
+                Assert.False(item.IsImage);
+            }
+            var filtered = await library.QueryAsync(new MediaQuery { Ids = ids, MimePrefix = "audio/", PageSize = 20 }, Ct);
+            Assert.Equal(ids.Count, filtered.Total);
+            Assert.Equal(ids.Order(), filtered.Items.Select(item => item.Id).Order());
+            Assert.Equal(0, (await library.QueryAsync(new MediaQuery { Ids = ids, MimePrefix = "image/" }, Ct)).Total);
+            // 接受存储不代表浏览器可解码，也不要求这些格式具备可读标签。
+            foreach (var (name, bytes) in new[] {
+                ("fake.wma", Encoding.UTF8.GetBytes("claimed audio only")),
+                ("fake.mka", Encoding.UTF8.GetBytes("claimed audio only")),
+                ("fake.mid", Encoding.UTF8.GetBytes("claimed audio only")),
+                ("fake.ra", Encoding.UTF8.GetBytes("claimed audio only")),
+                ("fake.ram", Encoding.UTF8.GetBytes("not a playlist")),
+                ("fake.wax", Encoding.UTF8.GetBytes("<html/>")),
+                ("wrong.bin", await Bytes("tone.ram")),
+                ("wrong.bin", await Bytes("tone.wax")),
+                ("entity.wax", Encoding.UTF8.GetBytes("<!DOCTYPE asx [<!ENTITY remote SYSTEM 'https://example.invalid/remote'>]><asx><entry><ref href='&remote;'/></entry></asx>")) })
+            {
+                using var input = new MemoryStream(bytes);
+                var rejected = await library.UploadAsync(new MediaUpload { FileName = name, ContentType = "audio/x-ms-wma", Content = input }, Ct);
+                Assert.True(rejected.Vetoed, name);
+                Assert.Null(rejected.Item);
+            }
+            // 在真实容器中把音轨类型改成视频，伪装后缀不得让它混入音频库。
+            foreach (var extension in new[] { "wma", "mka" })
+            {
+                var bytes = await Bytes("tone." + extension);
+                if (extension == "wma")
+                {
+                    var marker = new Guid("F8699E40-5B4D-11CF-A8FD-00805F5C442B").ToByteArray();
+                    var offset = bytes.AsSpan().IndexOf(marker);
+                    Assert.True(offset >= 0);
+                    new Guid("BC19EFC0-5B4D-11CF-A8FD-00805F5C442B").ToByteArray().CopyTo(bytes, offset);
+                }
+                else
+                {
+                    var offset = bytes.AsSpan().IndexOf(new byte[] { 0x83, 0x81, 0x02 });
+                    Assert.True(offset >= 0);
+                    bytes[offset + 2] = 1;
+                }
+                using var input = new MemoryStream(bytes);
+                var result = await library.UploadAsync(new MediaUpload { FileName = "video." + extension, ContentType = "audio/" + extension, Content = input }, Ct);
+                if (result.Item is { } video)
+                    Assert.StartsWith("video/", video.MimeType, StringComparison.Ordinal);
+                else
+                    Assert.True(result.Vetoed);
+            }
         });
 
         if (items.TryGetValue("mp3", out var mp3))
@@ -337,7 +499,7 @@ public sealed class AudioMediaTests
             {
                 if (saving.Draft.Title == "rollback-image")
                     context.Services.GetRequiredService<Recorder>().Add("audio-cover-prepared");
-                if (saving.Draft.Title == "否决音频")
+                if (saving.Draft.Title == "否决音频" || saving.Draft.Title == "补图否决" && saving.Draft.FeaturedMediaId is not null)
                     saving.Veto("场景否决音频内容");
                 return ValueTask.CompletedTask;
             }, id: "audio-content-veto");

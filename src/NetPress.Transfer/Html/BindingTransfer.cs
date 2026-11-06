@@ -12,7 +12,21 @@ internal static class BindingTransfer
     internal static void Import(Block block, JsonObject? attributes)
     {
         if (Declarations(attributes) is { Count: > 0 } declarations)
+        {
             WordPressFieldBindings.Read(block, declarations);
+            // 原生声明已分流到可执行绑定或外来声明，不能留下解绑后复活的影子副本。
+            if (block.Attrs is { ValueKind: System.Text.Json.JsonValueKind.Object } raw)
+            {
+                var attrs = JsonNode.Parse(raw.GetRawText())!.AsObject();
+                if (attrs["metadata"] is JsonObject metadata)
+                {
+                    metadata.Remove("bindings");
+                    if (metadata.Count == 0)
+                        attrs.Remove("metadata");
+                    block.Attrs = System.Text.Json.JsonSerializer.SerializeToElement(attrs);
+                }
+            }
+        }
     }
 
     internal static string? Export(Block block, string? attributes)

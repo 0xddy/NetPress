@@ -16,6 +16,9 @@ public sealed record BlockRenderOptions
     /// <summary>编辑器预览：不走区块缓存、不排队资源。</summary>
     public bool Preview { get; init; }
 
+    /// <summary>文档完成后执行已登记简码；迁移保存外壳应关闭。编辑器区块预览不执行文档末尾的简码阶段。</summary>
+    public bool ProcessShortcodes { get; init; } = true;
+
     /// <summary>
     /// 这棵树是哪个区块的内容（区块钩子用）：渲染文章正文时是 <see cref="BlockHookAnchors.PostContent"/>，钩在它上面的区块插到树的开头或末尾；
     /// <see langword="null"/> 表示树的根不是任何锚点（区域、样板、单块预览）。

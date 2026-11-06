@@ -25184,3 +25184,367 @@ msgstr "Loading page, please wait."
 #: src/NetPress.Blocks/Core/QueryBlocks.cs
 msgid "QueryNavigation.Loaded"
 msgstr "Page loaded."
+
+#: client/editor/src/media/HtmlCodeDialog.tsx client/editor/src/canvas/views/html-block.tsx
+msgid "Html.Editor"
+msgstr "Edit HTML"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx
+msgid "Html.ToggleFullscreen"
+msgstr "Enable/disable fullscreen"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx
+msgid "Html.RestrictedContent"
+msgstr "This block contains CSS or JavaScript that will be removed when you save because you do not have permission to use unfiltered HTML."
+
+#: client/editor/src/media/HtmlCodeDialog.tsx
+msgid "Html.WriteHTML"
+msgstr "Write HTML…"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx
+msgid "Html.WriteCSS"
+msgstr "Write CSS…"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx
+msgid "Html.WriteJavaScript"
+msgstr "Write JavaScript…"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx client/editor/src/canvas/views/html-block.tsx
+msgid "Html.Preview"
+msgstr "HTML preview"
+
+#: client/editor/src/media/HtmlCodeDialog.tsx client/editor/src/canvas/views/html-block.tsx
+msgid "Html.ContentChanged"
+msgstr "The content has changed. Reopen the editor and try again."
+
+#: client/editor/src/media/HtmlCodeDialog.tsx
+msgid "Html.Update"
+msgstr "Update"
+
+#: client/editor/src/canvas/views/html-block.tsx
+msgid "Html.Title"
+msgstr "Custom HTML"
+
+#: client/editor/src/canvas/views/html-block.tsx
+msgid "Html.Instructions"
+msgstr "Add custom HTML code and preview how it looks."
+
+#: client/editor/src/canvas/views/html-block.tsx client/editor/src/toolbar/HtmlControls.tsx client/editor/src/inspector/HtmlSettingsPanel.tsx
+msgid "Html.EditCode"
+msgstr "Edit code"
+
+#: client/editor/src/canvas/views/embed.ts
+msgid "Embed.CaptionText"
+msgstr "Embed caption text"
+
+#: src/NetPress.Media/MediaContentType.cs
+msgid "Media.Year"
+msgstr "Year"
+
+#: src/NetPress.Media/MediaContentType.cs
+msgid "Media.TrackNumber"
+msgstr "Track number"
+
+#: src/NetPress.Media/MediaContentType.cs
+msgid "Media.Genre"
+msgstr "Genre"
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.TitleAlbumArtist"
+msgstr "\"{0}\" from {1} by {2}."
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.TitleAlbum"
+msgstr "\"{0}\" from {1}."
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.TitleArtist"
+msgstr "\"{0}\" by {1}."
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.Title"
+msgstr "\"{0}\"."
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.Released"
+msgstr "Released: {0}."
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.TrackOf"
+msgstr "Track {0} of {1}."
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.Track"
+msgstr "Track {0}."
+
+#: src/NetPress.Media/MediaLibrary.Audio.cs
+msgid "AudioUpload.Genre"
+msgstr "Genre: {0}."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Details"
+msgstr "Details"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.DetailsDescription"
+msgstr "Hide and show additional content."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Accordion"
+msgstr "Accordion"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionDescription"
+msgstr "Displays a foldable layout that groups content in collapsible sections."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionItem"
+msgstr "Accordion Item"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionItemDescription"
+msgstr "Wraps the heading and panel in one unit."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionHeading"
+msgstr "Accordion Heading"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionHeadingDescription"
+msgstr "Displays a heading that toggles the accordion panel."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionPanel"
+msgstr "Accordion Panel"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.AccordionPanelDescription"
+msgstr "Contains the hidden or revealed content beneath the heading."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Tabs"
+msgstr "Tabs"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabsDescription"
+msgstr "Display content in a tabbed interface to help users navigate detailed content with ease."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabList"
+msgstr "Tab List"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabListDescription"
+msgstr "Display the tab buttons for a tabbed interface."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabPanels"
+msgstr "Tab Panels"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabPanelsDescription"
+msgstr "Container for tab panel content in a tabbed interface."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabPanel"
+msgstr "Tab Panel"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabPanelDescription"
+msgstr "Content for a tab in a tabbed interface."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Toggle"
+msgstr "Toggle"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Settings"
+msgstr "Settings"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.OpenByDefault"
+msgstr "Open by default"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Name"
+msgstr "Name attribute"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Label"
+msgstr "Label"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Autoclose"
+msgstr "Auto-close"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.ShowIcon"
+msgstr "Show icon"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.IconPosition"
+msgstr "Icon Position"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Left"
+msgstr "Left"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.Right"
+msgstr "Right"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.HeadingLevel"
+msgstr "Heading level"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.DefaultTab"
+msgstr "Default tab"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabBefore"
+msgstr "Move tab before"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabAfter"
+msgstr "Move tab after"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabAdd"
+msgstr "Add tab"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabRemove"
+msgstr "Remove tab"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.ItemBefore"
+msgstr "Move item before"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.ItemAfter"
+msgstr "Move item after"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.ItemAdd"
+msgstr "Add item"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.ItemRemove"
+msgstr "Remove item"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.SummaryPlaceholder"
+msgstr "Write summary…"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.SummaryHelp"
+msgstr "Write summary. Press Enter to expand or collapse the details."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.HeadingPlaceholder"
+msgstr "Accordion title"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabTitle"
+msgstr "Tab title"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+msgid "Finite.TabbedContent"
+msgstr "Tabbed content"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Accordion"
+msgstr "Accordion"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Details"
+msgstr "Details"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Shortcode"
+msgstr "Shortcode"
+
+#: src/NetPress.Blocks/Icons/core-icons.json
+msgid "IconLibrary.Tabs"
+msgstr "Tabs"
+
+#: client/editor/src/inspector/FiniteSettingsPanel.tsx
+msgid "Finite.NameHelp"
+msgstr "Enables multiple Details blocks with the same name attribute to be connected, with only one open at a time."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.File.cs
+msgid "FileBlock.Title"
+msgstr "File"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.File.cs
+msgid "FileBlock.Description"
+msgstr "Add a link to a downloadable file."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.File.cs
+msgid "FileBlock.Download"
+msgstr "Download"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.AddText"
+msgstr "Add text…"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.WriteName"
+msgstr "Write file name…"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.Missing"
+msgstr "This file could not be found. It may have been deleted."
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.PdfSettings"
+msgstr "PDF settings"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.ShowEmbed"
+msgstr "Show inline embed"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.EmbedHelp"
+msgstr "Note: Most phone and tablet browsers won't display embedded PDFs."
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.Height"
+msgstr "Height in pixels"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.ShowDownload"
+msgstr "Show download button"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.LinkTo"
+msgstr "Link to"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.NewTab"
+msgstr "Open in new tab"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.MediaFile"
+msgstr "Media file"
+
+#: client/editor/src/inspector/FileSettingsPanel.tsx
+msgid "FileBlock.AttachmentPage"
+msgstr "Attachment page"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/shortcode.ts
+msgid "Shortcode.Title"
+msgstr "Shortcode"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/shortcode.ts
+msgid "Shortcode.Description"
+msgstr "Insert additional custom elements with a WordPress shortcode."
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/shortcode.ts
+msgid "Shortcode.Text"
+msgstr "Shortcode text"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/shortcode.ts
+msgid "Shortcode.Placeholder"
+msgstr "Write shortcode here…"

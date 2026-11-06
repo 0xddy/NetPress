@@ -46,5 +46,8 @@ export interface ViewContext {
 /** 工具栏「更换地址」→ 嵌入的节点视图打开地址表单。detail: { pos: 节点位置 }。 */
 export const EMBED_EDIT_EVENT = "npe:embed-edit";
 
+/** 工具栏与侧栏打开自定义 HTML 代码弹窗；detail: { pos: 节点位置 }。 */
+export const HTML_EDIT_EVENT = "npe:html-edit";
+
 /** 节点名 → 视图构造器。 */
 export type NodeViewMap = Record<string, NodeViewConstructor>;

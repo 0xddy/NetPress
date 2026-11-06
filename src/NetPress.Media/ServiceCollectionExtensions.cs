@@ -84,6 +84,9 @@ public static class ServiceCollectionExtensions
                 .Fields(static fields => fields.Textarea(MediaContentType.DescriptionField, I18n.Mark("Media.AttachmentDescription"))
                     .Text(MediaContentType.ArtistField, I18n.Mark("Media.Artist"), maxLength: 4096)
                     .Text(MediaContentType.AlbumField, I18n.Mark("Media.Album"), maxLength: 4096)
+                    .Integer(MediaContentType.YearField, I18n.Mark("Media.Year"), min: 1, max: 9999)
+                    .Text(MediaContentType.TrackNumberField, I18n.Mark("Media.TrackNumber"), maxLength: 4096)
+                    .Text(MediaContentType.GenreField, I18n.Mark("Media.Genre"), maxLength: 4096)
                     .Decimal(MediaContentType.DurationField, I18n.Mark("Media.Duration"), min: 0))
                 .Capabilities(authors: [CoreRoles.Author], contributors: [])
                 // 后台有自己的媒体库页（/admin/media），不走通用的内容列表 / 编辑页
@@ -109,8 +112,7 @@ public static class ServiceCollectionExtensions
             Directory.CreateDirectory(root);
             var files = new PhysicalFileProvider(root);
             var publicPath = new PathString(options.PublicPath.TrimEnd('/'));
-            var types = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
-            types.Mappings[".vtt"] = "text/vtt";
+            var types = NativeMediaTypes.ContentTypes();
             // 历史站点曾允许原样保存 SVG。访客、WXR 下载与范围请求都只能取到清洗后的表示。
             app.Use(async (http, next) =>
             {
@@ -152,6 +154,11 @@ public static class ServiceCollectionExtensions
                 {
                     response.Context.Response.Headers.CacheControl = "public,max-age=604800";
                     response.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                    var mime = response.Context.Response.ContentType ?? "";
+                    if (NativeMediaTypes.DownloadOnly(mime))
+                    {
+                        response.Context.Response.Headers.ContentDisposition = "attachment";
+                    }
                 },
             });
         }

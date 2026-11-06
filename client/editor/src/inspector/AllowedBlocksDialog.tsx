@@ -79,7 +79,11 @@ export function AllowedBlocksDialog({
         .filter(inInserter)
         .filter((definition) => {
           const child = store.canvas.codec.schema.nodes[nodeName(definition.name)];
-          return child && parentType?.contentMatch.matchType(child);
+          const summary = store.canvas.codec.schema.nodes.np_details_summary;
+          const match = parentType?.name === nodeName("core/details") && summary
+            ? parentType.contentMatch.matchType(summary)
+            : parentType?.contentMatch;
+          return child && match?.matchType(child);
         })
         .map((definition) => catalogItems(definition)[0]!),
     [store.canvas.codec, parentType],

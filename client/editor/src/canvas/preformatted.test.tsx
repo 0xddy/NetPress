@@ -1,7 +1,9 @@
+import { convertShortcodeGallery, galleryShortcode, shortcodeMedia } from "./shortcode";
+import { nullMediaService } from "../media/service";
 import { __, sprintf, type Block, type BlockTree } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { closeHistory, undo, undoDepth } from "prosemirror-history";
+import { closeHistory, redo, undo, undoDepth } from "prosemirror-history";
 import { DOMParser, DOMSerializer } from "prosemirror-model";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { expect, it } from "vitest";
@@ -322,6 +324,90 @@ it("预格式与诗歌真实画布：空白富文本、键位粘贴、合并保�
         `${source}→${target}`,
       ).toBe(true);
       undo(view.state, view.dispatch);
+      expect(canvas.getTree()).toEqual(original);
+    }
+    // 专用 pre 标记优先于通用预格式规则；其余文本模型仍保留各自身份。
+    const plainPreText = ' \n\t[unknown q="x"]\n  ';
+    for (const [type, attribute] of [
+      ["core/preformatted", "content"], ["core/code", "text"], ["core/verse", "content"],
+      ["core/markdown", "source"], ["core/shortcode", "text"],
+    ] as const) {
+      await load([{ id: "a", type, attrs: { [attribute]: plainPreText } }]);
+      const host = document.createElement("div");
+      host.append(DOMSerializer.fromSchema(canvas.schema).serializeFragment(view.state.doc.content));
+      const parsed = DOMParser.fromSchema(canvas.schema).parse(host);
+      expect(docToTree(canvas.codec, parsed).blocks[0], type).toMatchObject({ type, attrs: { [attribute]: plainPreText } });
+    }
+    for (const code of [false, true]) {
+      const host = document.createElement("div");
+      const pre = host.appendChild(document.createElement("pre"));
+      const content = code ? pre.appendChild(document.createElement("code")) : pre;
+      content.textContent = plainPreText;
+      expect(docToTree(canvas.codec, DOMParser.fromSchema(canvas.schema).parse(host)).blocks[0]).toMatchObject({
+        type: code ? "core/code" : "core/preformatted",
+        attrs: { [code ? "text" : "content"]: plainPreText },
+      });
+    }
+    // 简码与代码共用纯文本历史，但不进行隐式标签迁移。
+    for (const text of ['  [unknown q="x"]\n内容[/unknown]  ', '[[gallery ids="1"]]', '[outer][gallery ids="1"][/outer]', '[gallery ids="1,2"]']) {
+      await load([{ id: "a", type: "core/shortcode", attrs: { text } }]);
+      expect(canvas.getTree().blocks[0]).toMatchObject({ type: "core/shortcode", attrs: { text } });
+      expect((view.nodeDOM(found().pos) as HTMLElement).querySelector('[role="textbox"]')).not.toBeNull();
+      const roundtrip = DOMParser.fromSchema(canvas.schema).parse((() => {
+        const host = document.createElement("div");
+        host.append(DOMSerializer.fromSchema(canvas.schema).serializeFragment(view.state.doc.content));
+        return host;
+      })());
+      expect(docToTree(canvas.codec, roundtrip).blocks[0]).toMatchObject({ type: "core/shortcode", attrs: { text } });
+      caret();
+      key("Enter");
+      expect(found().node.textContent).toBe(text + "\n");
+      undo(view.state, view.dispatch);
+      expect(found().node.textContent).toBe(text);
+    }
+    expect(galleryShortcode('[[gallery ids="1"]]')).toBeNull();
+    expect(galleryShortcode('[gallery]')).toBeNull();
+    expect(galleryShortcode('[gallery ids="1"]tail')).toBeNull();
+    expect(galleryShortcode('[gallery ids="1" title="a]b"]')?.title).toBe("a]b");
+    shortcodeMedia.set(canvas.codec, { ...nullMediaService, get: async id => ({ id, url: `https://example.test/${id}.jpg`, mimeType: "image/jpeg", title: "图片", alt: "替代文字", fileName: "a.jpg" }) });
+    await load([{ id: "a", type: "core/shortcode", attrs: { text: '[gallery ids="1,2" columns="2" link="file"]', lock: { move: true }, metadata: { name: "图集源" } } }]);
+    caret();
+    const sourceShortcode = canvas.getTree();
+    await switchType("core/shortcode", "core/gallery");
+    expect(canvas.getTree().blocks[0]).toMatchObject({ id: "a", type: "core/gallery", attrs: { columns: 2, lock: { move: true } } });
+    expect(canvas.getTree().blocks[0]!.children).toHaveLength(2);
+    undo(view.state, view.dispatch);
+    expect(canvas.getTree()).toEqual(sourceShortcode);
+    redo(view.state, view.dispatch);
+    expect(canvas.getTree().blocks[0]!.type).toBe("core/gallery");
+    undo(view.state, view.dispatch);
+    let releaseMedia: (() => void) | undefined;
+    const waitingMedia = new Promise<void>(resolve => { releaseMedia = resolve; });
+    shortcodeMedia.set(canvas.codec, { ...nullMediaService, get: async id => {
+      await waitingMedia;
+      return { id, url: `https://example.test/${id}.jpg`, mimeType: "image/jpeg", title: "图片", alt: "", fileName: "a.jpg" };
+    } });
+    expect(convertShortcodeGallery(canvas.codec)(view.state, view.dispatch, view)).toBe(true);
+    // 请求期间修改文本后，迟到媒体结果不得把更新后的源码转换掉。
+    caret();
+    view.dispatch(view.state.tr.insertText(" 新正文"));
+    const revisedShortcode = canvas.getTree();
+    releaseMedia!();
+    await flush();
+    expect(canvas.getTree()).toEqual(revisedShortcode);
+    shortcodeMedia.set(canvas.codec, nullMediaService);
+    await load([{ id: "a", type: "core/shortcode", attrs: { text: '[gallery ids="1"]' } }]);
+    caret();
+    const missingMedia = canvas.getTree();
+    expect(convertShortcodeGallery(canvas.codec)(view.state, view.dispatch, view)).toBe(true);
+    await flush();
+    expect(canvas.getTree()).toEqual(missingMedia);
+    for (const attrs of [{ lock: { editing: true } }, { templateLock: "contentOnly" }]) {
+      await load([{ id: "a", type: "core/shortcode", attrs: { text: '[gallery ids="1"]', ...attrs } }]);
+      caret();
+      expect(convertShortcodeGallery(canvas.codec)(view.state, undefined, view)).toBe(false);
+      const original = canvas.getTree();
+      key("Enter");
       expect(canvas.getTree()).toEqual(original);
     }
     await load([{ id: "a", type: "core/paragraph", attrs: { text: "邻段" } }]);

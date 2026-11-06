@@ -13,6 +13,9 @@ internal static class WordPressFieldBindings
     [
         ("core/paragraph", "content", "text"), ("core/heading", "content", "text"),
         ("core/list-item", "content", "text"), ("core/post-date", "datetime", "datetime"),
+        ("core/details", "summary", "summary"), ("core/accordion-heading", "title", "title"),
+        ("core/file", "fileName", "fileName"), ("core/file", "href", "href"),
+        ("core/file", "textLinkHref", "textLinkHref"), ("core/file", "downloadButtonText", "downloadButtonText"),
         ("core/image", "url", "src"), ("core/image", "alt", "alt"), ("core/image", "caption", "caption"),
         ("core/image", "id", "media"), ("core/image", "title", "title"),
         ("core/navigation-link", "url", "url"), ("core/navigation-submenu", "url", "url"),

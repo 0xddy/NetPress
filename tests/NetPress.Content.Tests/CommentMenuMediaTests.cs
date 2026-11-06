@@ -588,7 +588,7 @@ public sealed class MediaLibraryTests
         Assert.Equal("2026/01/cover-photo-2.png", second.Path);
         Assert.Equal("cover photo", second.Title);
 
-        Assert.Equal(["无法识别的文件类型"], (await library.UploadAsync(new MediaUpload { FileName = "notes.txt", Content = new MemoryStream(Encoding.UTF8.GetBytes("hello")) }, Ct)).Messages);
+        Assert.Equal(["无法识别的文件类型"], (await library.UploadAsync(new MediaUpload { FileName = "notes.unsupported", Content = new MemoryStream(Encoding.UTF8.GetBytes("hello")) }, Ct)).Messages);
         Assert.Equal(["文件是空的"], (await library.UploadAsync(new MediaUpload { FileName = "empty.png", Content = new MemoryStream() }, Ct)).Messages);
         Assert.Equal(["默认不允许上传 SVG（Media:AllowSvg）"], (await library.UploadAsync(new MediaUpload { FileName = "logo.svg", Content = new MemoryStream(Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"/>")) }, Ct)).Messages);
         Assert.Equal(["文件名被拦"], (await library.UploadAsync(new MediaUpload { FileName = "blocked.png", Content = new MemoryStream(png) }, Ct)).Messages);

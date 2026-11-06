@@ -12,6 +12,8 @@ export type CanvasModel =
   | { readonly kind: "caption"; readonly attribute: string }
   | { readonly kind: "gallery"; readonly attribute: "caption" }
   | { readonly kind: "playlist"; readonly attribute: "caption" }
+  | { readonly kind: "file"; readonly attribute: "fileName" }
+  | { readonly kind: "tabs"; readonly attribute: "tabs" }
   | { readonly kind: "table"; readonly attribute: string };
 
 /** 表格的行节点名。 */
@@ -23,10 +25,15 @@ export const GALLERY_CAPTION = "np_gallery_caption";
 /** 播放列表的说明行同样是画布辅助节点，不进入存储子区块。 */
 export const PLAYLIST_CAPTION = "np_playlist_caption";
 
+export const DETAILS_SUMMARY = "np_details_summary";
+export const FILE_NAME = "np_file_name";
+export const FILE_DOWNLOAD = "np_file_download";
+export const TAB_LABEL = "np_tab_label";
+
 const DEFAULT: CanvasModel = { kind: "default" };
 
-/** 就地编辑说明文字的区块；嵌入没有说明字段。 */
-const CAPTIONED = new Set(["core/image", "core/gallery", "core/video", "core/audio"]);
+/** 就地编辑说明文字的区块；说明经属性编解码，不作为子区块保存。 */
+const CAPTIONED = new Set(["core/image", "core/gallery", "core/video", "core/audio", "core/embed"]);
 
 /** 一个区块在画布里的内容模型。 */
 export function canvasModel(definition: BlockDefinition): CanvasModel {
@@ -34,6 +41,8 @@ export function canvasModel(definition: BlockDefinition): CanvasModel {
     return { kind: "gallery", attribute: "caption" };
   if (definition.name === "core/playlist" && definition.content.kind === "blocks")
     return { kind: "playlist", attribute: "caption" };
+  if (definition.name === "core/file") return { kind: "file", attribute: "fileName" };
+  if (definition.name === "core/tab-list") return { kind: "tabs", attribute: "tabs" };
   if (definition.content.kind !== "none") return DEFAULT;
   if (definition.name === "core/table" && definition.attributes.rows?.type === "array")
     return { kind: "table", attribute: "rows" };

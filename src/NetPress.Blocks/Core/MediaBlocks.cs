@@ -310,7 +310,14 @@ public sealed class VideoBlock : BlockRenderer<VideoAttrs>
 /// <summary>嵌入的属性。</summary>
 /// <param name="Url">用户贴的地址。</param>
 /// <param name="Provider">编辑器插入时记下的提供者名；渲染时只作参考，真正的提供者由 <see cref="IEmbedResolver"/> 重新判定。</param>
-public sealed record EmbedAttrs(string? Url, string? Provider);
+public sealed record EmbedAttrs(string? Url, string? Provider)
+{
+    /// <summary>说明文字，与原生 figcaption 通过富文本字段往返。</summary>
+    public string? Caption { get; set; }
+
+    /// <summary>提供者和主题均支持时采用响应式视频尺寸。</summary>
+    public bool? AllowResponsive { get; set; }
+}
 
 /// <summary>
 /// <c>core/embed</c> 的渲染器：地址交给 <see cref="IEmbedResolver"/> 按白名单重新生成 iframe
@@ -323,6 +330,7 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<EmbedAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        context.Inner.AddCacheTag("contents");
         if (string.IsNullOrWhiteSpace(context.TypedAttrs?.Url))
         {
             return Html.Empty;
@@ -333,13 +341,19 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
             return new Html($"<p{context.Wrapper()}>{Html.Escape(context.TypedAttrs.Url)}</p>\n");
         }
 
+        var caption = context.TypedAttrs.Caption is { Length: > 0 } text
+            ? "<figcaption class=\"wp-element-caption\">" + AudioBlock.Caption(context.Inner, text) + "</figcaption>" : "";
         if (context.Services.GetService<IEmbedResolver>() is { } resolver
             && await resolver.ResolveAsync(url, context.CancellationToken).ConfigureAwait(false) is { } embed)
         {
-            return new Html($"<figure{context.Wrapper($"np-embed np-embed--{embed.Provider}")}>{embed.Html.Value}</figure>\n");
+            if (embed.Provider == "wordpress")
+                context.Services.GetService<EmbedAssets>()?.Enqueue();
+            return new Html($"<figure{context.Wrapper($"np-embed np-embed--{embed.Provider}")}>{embed.Html.Value}{caption}</figure>\n");
         }
 
         var escaped = Html.Escape(url);
-        return new Html($"<p{context.Wrapper()}><a href=\"{escaped}\" rel=\"noopener noreferrer\" target=\"_blank\">{escaped}</a></p>\n");
+        var link = $"<a href=\"{escaped}\" rel=\"noopener noreferrer\" target=\"_blank\">{escaped}</a>";
+        return new Html(caption.Length == 0 ? $"<p{context.Wrapper()}>{link}</p>\n" :
+            $"<figure{context.Wrapper("np-embed")}><p>{link}</p>{caption}</figure>\n");
     }
 }

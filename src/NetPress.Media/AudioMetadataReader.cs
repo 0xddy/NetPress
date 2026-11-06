@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using ATL;
 
 namespace NetPress.Media;
@@ -6,9 +7,10 @@ namespace NetPress.Media;
 /// <summary>从上传的内存副本读取音频资料，不接收路径、不写回标签，也不改解析库的全局设置。</summary>
 internal static class AudioMetadataReader
 {
-    internal sealed record Metadata(string? Title, string? Artist, string? Album, double? DurationSeconds, byte[]? Cover);
+    internal sealed record Metadata(string? Title, string? Artist, string? Album, double? DurationSeconds, byte[]? Cover,
+        int? Year, string? TrackNumber, string? Genre);
 
-    internal static Metadata? Read(byte[] bytes, int length, string mimeType, TimeProvider time, CancellationToken cancellationToken)
+    internal static Metadata? Read(byte[] bytes, int length, string mimeType, TimeProvider time, CancellationToken cancellationToken, bool includeArtwork = true)
     {
         if (!mimeType.StartsWith("audio/", StringComparison.Ordinal))
             return null;
@@ -23,13 +25,18 @@ internal static class AudioMetadataReader
             var title = Text(track.Title);
             var artist = Text(track.Artist);
             var album = Text(track.Album);
+            var year = track.Year is > 0 and <= 9999 ? track.Year : null;
+            var number = Text(track.TrackNumberStr);
+            if (number is not null && track.TrackTotal is > 0)
+                number += "/" + track.TrackTotal.Value.ToString(CultureInfo.InvariantCulture);
+            var genre = Text(track.Genre);
             var seconds = track.DurationMs / 1000d;
             var duration = double.IsFinite(seconds) && seconds > 0 ? seconds : (double?)null;
             // 图片按需解析；解析失败时保留已读出的文本和时长。
             byte[]? cover = null;
             try
             {
-                cover = track.EmbeddedPictures.FirstOrDefault()?.PictureData;
+                cover = includeArtwork ? track.EmbeddedPictures.FirstOrDefault()?.PictureData : null;
                 if (cover is { Length: > 4 * 1024 * 1024 })
                     cover = null;
             }
@@ -38,7 +45,7 @@ internal static class AudioMetadataReader
                 // 损坏的可选封面不使原音频上传失败。
             }
             cancellationToken.ThrowIfCancellationRequested();
-            return new Metadata(title, artist, album, duration, cover);
+            return new Metadata(title, artist, album, duration, cover, year, number, genre);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {

@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <EmbeddedResource Include="native-file-types.json" LogicalName="NetPress.Media.NativeFileTypes.json" />
     <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />

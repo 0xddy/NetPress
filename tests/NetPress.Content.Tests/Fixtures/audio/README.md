@@ -73,3 +73,18 @@ run(['-f', 'lavfi', '-i', 'sine=frequency=880:duration=0.25:sample_rate=44100',
 ```
 
 损坏标签场景在内存中复制真实 MP3，仅修改第一个 ID3v2.3 帧的长度声明；真实 MPEG 帧与原件字节仍被存储。封面失败通过包装真实 Skia 解码器注入一次 IOException，封面否决通过本地测试插件模拟，不修改夹具。
+
+## B3 音频资料与原生允许类型
+
+`metadata.mp3` 从原 `tone.mp3` 保留音频及同一封面，以流复制加入年份 2024、曲目 3/12 和流派「原创流派」；原六格式夹具不改。`tone.wma`、`tone.mka`、`tone.ra` 分别从原 WAV/FLAC 用 WMAv2、FLAC 流复制、RealAudio 14.4 编码，ffprobe 已确认实际音轨。四文件共约 15 KB。维护命令（测试不调用）：
+
+```text
+ffmpeg -i tone.mp3 -map 0 -c copy -metadata date=2024 -metadata year=2024 -metadata track=3/12 -metadata genre=原创流派 metadata.mp3
+ffmpeg -i tone.wav -c:a wmav2 tone.wma
+ffmpeg -i tone.flac -map 0:a -c:a copy tone.mka
+ffmpeg -i tone.wav -c:a real_144 -ar 8000 -ac 1 -f rm tone.ra
+```
+
+`tone.mid` 为手工构造的标准格式 0 MIDI：一个 60 号音符、96 tick 后停止，并含结束标记；不是只放魔数的伪样本。`tone.ram`、`tone.wax` 是合法文本播放列表，仅引用保留域 example.invalid。上传方只保存列表，不请求列表中的远端地址。
+
+新格式场景核类型识别、音频筛选和字节保存；不把容器识别、允许上传或 ffprobe 结果当作浏览器解码及全部标签支持的证据。

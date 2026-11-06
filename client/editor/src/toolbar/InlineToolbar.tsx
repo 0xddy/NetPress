@@ -8,7 +8,10 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { toggleMark } from "prosemirror-commands";
 import { NodeSelection } from "prosemirror-state";
-import { canFormat, clearFormats, linkAt, markActive } from "../canvas/marks";
+import { blockTarget } from "../canvas/blocks";
+import { fileWritable } from "../canvas/file";
+import { FILE_NAME, FILE_DOWNLOAD } from "../schema/canvas";
+import { canLink, canFormat, clearFormats, linkAt, markActive } from "../canvas/marks";
 import { Icon } from "../ui/icon";
 import { DropMenu, SEPARATOR, type MenuItem } from "../ui/menu";
 import { clampLeft, rangeRect, type Rect } from "../ui/position";
@@ -60,7 +63,10 @@ export function InlineToolbar(props: InlineToolbarProps) {
     moreAnchor.current?.querySelector("button") ?? null,
   );
 
-  const formattable = canFormat(state);
+  const parent = state.selection.$from.parent;
+  const fileLabel = [FILE_NAME, FILE_DOWNLOAD].includes(parent.type.name);
+  const file = fileLabel ? blockTarget(state)?.node : null;
+  const formattable = canFormat(state) && (!fileLabel || (!!file && fileWritable(view, file, [parent.type.name === FILE_NAME ? "fileName" : "downloadButtonText"])));
   const link = linkAt(state);
   const hasLink = link !== null;
 
@@ -68,7 +74,7 @@ export function InlineToolbar(props: InlineToolbarProps) {
   useEffect(() => {
     if (props.linkRequest === seen.current) return;
     seen.current = props.linkRequest;
-    if (!canFormat(props.store.state) && linkAt(props.store.state) === null) return;
+    if (!canLink(props.store.state)) return;
     setLinkOpen(true);
   }, [props.linkRequest, props.store]);
 
@@ -77,7 +83,8 @@ export function InlineToolbar(props: InlineToolbarProps) {
     if (!formattable && !hasLink) setLinkOpen(false);
   }, [formattable, hasLink]);
 
-  const showLink = linkOpen && (formattable || hasLink);
+  const linkAllowed = canLink(state);
+  const showLink = linkAllowed && linkOpen && (formattable || hasLink);
   if (!formattable && !showLink && !math.active) return null;
 
   const { from, to } = state.selection;
@@ -194,7 +201,7 @@ export function InlineToolbar(props: InlineToolbarProps) {
           <span class="npe-it__glyph npe-it__glyph--s">S</span>,
         )}
         <span class="npe-it__sep"></span>
-        <button
+        {linkAllowed && <button
           type="button"
           class="np-icon-btn np-icon-btn--sm"
           aria-label={__("Common.Link")}
@@ -206,7 +213,7 @@ export function InlineToolbar(props: InlineToolbarProps) {
           onClick={() => setLinkOpen(true)}
         >
           <Icon name="link" />
-        </button>
+        </button>}
         {button("code", __("BlockFormats.InlineCode"), <Icon name="code" />)}
         <span class="npe-it__sep"></span>
         <div ref={moreAnchor}>

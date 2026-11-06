@@ -4,7 +4,7 @@ import type { Node, NodeType } from "prosemirror-model";
 import { Plugin, type EditorState, type Transaction } from "prosemirror-state";
 import { nodeName, UNKNOWN } from "../schema/schema";
 
-const RESTRICTED_CONTAINERS = new Set([nodeName("core/quote"), nodeName("core/media-text")]);
+const RESTRICTED_CONTAINERS = new Set([nodeName("core/quote"), nodeName("core/media-text"), nodeName("core/details"), nodeName("core/accordion-panel")]);
 
 function allowedTypes(parent: Node): Set<string> | null {
   if (parent.type.name === nodeName("core/navigation") && parent.attrs.ref != null)

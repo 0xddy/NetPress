@@ -793,7 +793,7 @@ function SingleBlockTools(props: SingleProps) {
   const transforms = definition
     ? (comments ? POST_COMMENTS.flatMap(name => { const item = codec.definitions.get(name); return item && name !== definition.name ? [item] : []; }) : transformOptions(codec, target)).filter(
         (option) =>
-          (option.name === definition.name || removable) && (!comments || view.editable) && can(transform(option.name)),
+          (option.name === definition.name || removable) && ((!comments && definition.name !== "core/shortcode") || view.editable) && can(transform(option.name)),
       )
     : [];
   const wraps = (["core/group", "core/columns"] as const)
@@ -843,7 +843,7 @@ function SingleBlockTools(props: SingleProps) {
             onSelect: () =>
               run(
                 transform(option.name),
-                sprintf(__("BlockTools.TransformedTo"), option.title),
+                definition?.name === "core/shortcode" ? undefined : sprintf(__("BlockTools.TransformedTo"), option.title),
               ),
           })),
       ],
@@ -1123,6 +1123,7 @@ function SingleBlockTools(props: SingleProps) {
             )}
           </ToolbarGroup>
           {(target.node.inlineContent ||
+            ["np_details_summary", "np_tab_label"].includes(props.state.selection.$from.parent.type.name) ||
             (navigationItem && props.state.selection.$from.parent.inlineContent)) &&
             !(
               definition?.name === "core/image" &&
@@ -1136,6 +1137,7 @@ function SingleBlockTools(props: SingleProps) {
               <BlockFormats
                 store={store}
                 state={props.state}
+                withoutInteractiveFormatting={["np_details_summary", "np_tab_label", "core_accordion_heading"].includes(props.state.selection.$from.parent.type.name)}
                 hideLink={button || navigationItem || definition?.name === "core/read-more"}
                 linkRequested={!button && !navigationItem && props.linkRequested}
                 onLinkClose={props.onLinkClose}

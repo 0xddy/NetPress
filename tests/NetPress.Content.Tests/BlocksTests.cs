@@ -676,7 +676,7 @@ public sealed class BlockDispatcherTests
     [Fact]
     public async Task 按定义分发补缺省值迁移经典区块自动分段与异步入口()
     {
-        // —— 步骤：按定义分发，没有定义与不渲染的区块都不输出 ——
+        // —— 步骤：按定义分发，未知空块不输出，未知父块保留可识别的子内容 ——
         var registry = new BlockRegistry();
         CoreBlocks.Register(registry);
         registry.Remove("core/separator");
@@ -696,6 +696,37 @@ public sealed class BlockDispatcherTests
             """);
 
         Assert.Equal("<p>甲</p>\n", renderer.Render(tree).Value);
+
+        var unknown = BlockTree.Parse("""
+            { "v": 1, "blocks": [
+              { "id": "before", "type": "core/paragraph", "attrs": { "text": "前" } },
+              { "id": "missing", "name": "保留的父名称", "type": "acme/missing", "attrs": { "text": "恢复后父正文", "html": "<script>parentAttack()</script>", "future": [null, 7, true] }, "children": [
+                { "id": "child", "type": "core/paragraph", "attrs": { "text": "子段落" } },
+                { "id": "nested", "name": "未知嵌套", "type": "acme/nested", "attrs": { "html": "<b>父属性不执行</b>" }, "children": [
+                  { "id": "grandchild", "type": "core/paragraph", "attrs": { "text": "孙段落" } }
+                ] }
+              ] },
+              { "id": "empty", "type": "acme/empty", "attrs": { "html": "<script>emptyAttack()</script>" } },
+              { "id": "after", "type": "core/paragraph", "attrs": { "text": "后" } }
+            ] }
+            """);
+        var savedUnknown = unknown.ToJson();
+        const string fallback = "<p>前</p>\n<p>子段落</p>\n<p>孙段落</p>\n<p>后</p>\n";
+        Assert.Equal(fallback, renderer.Render(unknown).Value);
+        Assert.Equal(fallback, (await renderer.RenderAsync(unknown, cancellationToken: TestContext.Current.CancellationToken)).Value);
+        Assert.Equal(savedUnknown, unknown.ToJson());
+        Assert.Equal(savedUnknown, BlockTree.Parse(savedUnknown).ToJson());
+
+        // 同一渲染器在定义恢复后重新按正常定义分发，降级结果不能遮住恢复后的父块。
+        var recoveringRegistry = new BlockRegistry();
+        CoreBlocks.Register(recoveringRegistry);
+        var recovering = new CoreBlockRenderer(recoveringRegistry);
+        Assert.Equal(fallback, recovering.Render(unknown).Value);
+        recoveringRegistry.Add("acme/missing", b => b.Title("已恢复")
+            .Attribute(BlockAttributeDefinition.RichText("text", "正文"))
+            .Content(BlockContent.Inline("text")).RenderWith<ParagraphBlock>());
+        Assert.Equal("<p>前</p>\n<p>恢复后父正文</p>\n<p>后</p>\n", recovering.Render(unknown).Value);
+        Assert.Equal(savedUnknown, unknown.ToJson());
 
         // SupportedTypes 跟着注册表走
         Assert.DoesNotContain("core/separator", renderer.SupportedTypes);

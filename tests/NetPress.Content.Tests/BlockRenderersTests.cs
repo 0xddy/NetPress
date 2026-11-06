@@ -1,8 +1,10 @@
 using System.Text.Json;
 using AngleSharp.Html.Parser;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Blocks;
 using NetPress.Media;
+using NetPress.Theming.Assets;
 
 namespace NetPress.Contents.Tests;
 
@@ -96,6 +98,22 @@ public sealed class CoreBlockRendererHtmlTests
             (await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "https://example.com/x?a=1&b=2", "provider": "youtube" } }""")).Html.Value);
 
         Assert.True((await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "" } }""")).Html.IsEmpty);
+
+        // 说明作为富文本输出；未知提供者降级为链接后也不能丢失说明。
+        foreach (var url in new[] { "https://www.bilibili.com/video/BV1xx411c7mD", "https://unknown.example/article" })
+        {
+            var withCaption = await RenderAsync(JsonSerializer.Serialize(new
+            {
+                type = "core/embed",
+                attrs = new { url, caption = "说明<strong>加粗</strong><em>斜体</em>", allowResponsive = false, html = "<iframe src=\"https://attacker.example\"></iframe>" },
+            }));
+            using var captionDocument = new HtmlParser().ParseDocument(withCaption.Html.Value);
+            Assert.Equal("说明加粗斜体", captionDocument.QuerySelector("figure > figcaption.wp-element-caption")!.TextContent);
+            Assert.Equal("加粗", captionDocument.QuerySelector("figcaption > strong")!.TextContent);
+            Assert.Equal("斜体", captionDocument.QuerySelector("figcaption > em")!.TextContent);
+            Assert.DoesNotContain("attacker.example", withCaption.Html.Value, StringComparison.Ordinal);
+            Assert.Contains("contents", withCaption.CacheTags);
+        }
 
         // —— 步骤：图片按媒体补地址与尺寸，并可包链接 ——
         var image = await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "link": "/go", "caption": "说明", "align": "wide", "anchor": "pic" } }""");
@@ -485,6 +503,7 @@ public sealed class CoreBlockRendererHtmlTests
     [Fact]
     public async Task 结构与文本类区块表格按钮分组对齐原始HTML栏宽与多列()
     {
+        await VerifyFiniteContainersAsync();
         var markdown = (await RenderAsync("""
             { "type": "core/markdown", "attrs": { "source": "# 标题\n\n- **加粗**\n- [链接](/safe)\n\n```\n<x>\n```\n\n<script>alert(1)</script>\n\n[危险](javascript:alert(1))" } }
             """)).Html.Value;
@@ -849,6 +868,286 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Equal(BlockFootnotes.Reference(copyId, 2), duplicate.Blocks[1].GetString("text"));
         Assert.Equal("<em>甲</em>", copies[1].GetProperty("content").GetString());
         Assert.Equal(duplicate.ToJson(), sanitizer.Sanitize(duplicate, new SanitizeContext()).ToJson());
+    }
+
+    /// <summary>九种有限容器共用一个站点，核对定义、语义关联、外观落点和请求资源。</summary>
+    private static async Task VerifyFiniteContainersAsync()
+    {
+        var registry = new BlockRegistry();
+        CoreBlocks.Register(registry);
+        registry.Freeze();
+        var failures = new List<string>();
+        async Task Check(string name, Func<Task> verify)
+        {
+            try
+            { await verify(); }
+            catch (Exception error) when (error is not OperationCanceledException) { failures.Add(name + ": " + error); }
+        }
+        var contracts = new[]
+        {
+            (Type: "details", Parent: "", Kind: BlockContentKind.TextBlocks, Allowed: Array.Empty<string>()),
+            (Type: "accordion", Parent: "", Kind: BlockContentKind.Blocks, Allowed: new[] { "core/accordion-item" }),
+            (Type: "accordion-item", Parent: "accordion", Kind: BlockContentKind.Blocks, Allowed: new[] { "core/accordion-heading", "core/accordion-panel" }),
+            (Type: "accordion-heading", Parent: "accordion-item", Kind: BlockContentKind.Inline, Allowed: Array.Empty<string>()),
+            (Type: "accordion-panel", Parent: "accordion-item", Kind: BlockContentKind.Blocks, Allowed: Array.Empty<string>()),
+            (Type: "tabs", Parent: "", Kind: BlockContentKind.Blocks, Allowed: new[] { "core/tab-list", "core/tab-panels" }),
+            (Type: "tab-list", Parent: "tabs", Kind: BlockContentKind.None, Allowed: Array.Empty<string>()),
+            (Type: "tab-panels", Parent: "tabs", Kind: BlockContentKind.Blocks, Allowed: new[] { "core/tab-panel" }),
+            (Type: "tab-panel", Parent: "tab-panels", Kind: BlockContentKind.Blocks, Allowed: Array.Empty<string>()),
+        };
+        foreach (var contract in contracts)
+        {
+            await Check(contract.Type + " 定义", () =>
+            {
+                var definition = Assert.Single(registry.All, value => value.Name == "core/" + contract.Type);
+                Assert.Equal(contract.Kind, definition.Content.Kind);
+                Assert.Equal(contract.Allowed, definition.Content.Allowed);
+                Assert.Equal(contract.Parent.Length == 0 ? [] : new[] { "core/" + contract.Parent }, definition.Parent);
+                Assert.Equal(contract.Type is not ("accordion-heading" or "accordion-panel" or "tab-list" or "tab-panels" or "tab-panel"), definition.Supports.Visibility);
+                Assert.Equal(contract.Type is not ("accordion-heading" or "accordion-panel" or "tab-list" or "tab-panels"), definition.Supports.Lock);
+                Assert.Equal(contract.Type == "accordion-panel", definition.Supports.TemplateLock);
+                Assert.True(definition.Supports.Padding);
+                Assert.Equal(contract.Type is not ("accordion-heading" or "tab-panels"), definition.Supports.Layout);
+                Assert.Equal(contract.Type is "details" or "accordion" or "accordion-heading" or "tabs" or "tab-panel", definition.Supports.Anchor);
+                Assert.Equal(contract.Type is "details" or "accordion" or "accordion-item" or "accordion-heading" or "accordion-panel", definition.Supports.Gradients);
+                Assert.Equal(contract.Type is "accordion" or "accordion-item" or "accordion-heading" or "accordion-panel", definition.Supports.Shadow);
+                Assert.Equal(contract.Type is "details" or "accordion" or "accordion-item" or "accordion-heading" or "accordion-panel", definition.Supports.LetterSpacing);
+                Assert.Equal(contract.Type is "details" or "accordion" or "accordion-item" or "accordion-panel", definition.Supports.LineHeight);
+                Assert.Equal(contract.Type is not ("accordion-heading" or "tab-panels"), definition.Supports.BlockGap);
+                Assert.Equal(contract.Type == "tabs" ? new[] { "left", "center", "right", "wide", "full" } : contract.Type is "details" or "accordion" ? new[] { "wide", "full" } : [], definition.Supports.Align);
+                if (contract.Type == "details")
+                {
+                    Assert.Equal("summary", definition.Content.Attribute);
+                }
+                if (contract.Type == "accordion-heading")
+                {
+                    Assert.Equal("title", definition.Content.Attribute);
+                }
+                return Task.CompletedTask;
+            });
+        }
+        await Check("标签页持久属性", () =>
+        {
+            var tabs = registry.All.Single(value => value.Name == "core/tabs");
+            Assert.Equal(BlockAttributeType.WholeNumber, tabs.Attribute("activeTabIndex")!.Type);
+            Assert.Null(tabs.Attribute("editorActiveTabIndex"));
+            var layout = registry.All.Single(value => value.Name == "core/tab-list").Attribute("layout")!.Default!.Value;
+            Assert.Equal("flex", layout.GetProperty("type").GetString());
+            Assert.Equal("wrap", layout.GetProperty("flexWrap").GetString());
+            return Task.CompletedTask;
+        });
+        Block Make(string type, string attrs = "{}", params Block[] children) => new() { Type = "core/" + type, Attrs = JsonSerializer.Deserialize<JsonElement>(attrs), Children = children };
+        var heading = Make("accordion-heading", """{"title":"标题<strong>粗体</strong><script>finiteAttack()</script><a href='javascript:finiteAttack()' onclick='finiteAttack()'>链接</a>","customPaddingTop":"13px","border":{"width":"2px","style":"solid"},"shadow":"2px 3px 4px #123456","letterSpacing":"2px","textDecoration":"underline","customFontSize":"23px"}""");
+        var nestedTabs = Make("tabs", """{"activeTabIndex":1}""", Make("tab-list", """{"tabs":[{"label":"内甲"},{"label":"内乙"}]}"""), Make("tab-panels", children: [Make("tab-panel"), Make("tab-panel")]));
+        var nested = Make("accordion", """{"headingLevel":4,"showIcon":false}""", Make("accordion-item", children: [Make("accordion-heading", """{"title":"嵌套标题"}"""), Make("accordion-panel", children: [nestedTabs])]));
+        var accordion = Make("accordion", """{"autoclose":true,"iconPosition":"left","headingLevel":2,"ariaLabel":"问题"}""",
+            Make("accordion-item", """{"openByDefault":true}""", heading, Make("accordion-panel", children: [nested])),
+            Make("accordion-item", children: [Make("accordion-heading", """{"title":"关闭标题"}"""), Make("accordion-panel")]));
+        var tabs = Make("tabs", """{"activeTabIndex":1,"editorActiveTabIndex":0,"unknown":{"preserved":true}}""",
+            Make("tab-list", """{"tabs":[{"label":"甲<em>斜体</em>"},{"label":"乙<script>finiteAttack()</script>"}],"customTextColor":"#123456","customBackgroundColor":"#abcdef","customPaddingTop":"11px","border":{"width":"3px","style":"solid"},"customFontSize":"21px","customBlockGap":"17px"}"""),
+            Make("tab-panels", children: [Make("tab-panel", children: [Make("paragraph", """{"text":"第一面板"}""")]), Make("tab-panel", children: [accordion])]));
+        var tree = new BlockTree { Blocks = [Make("group", children: [tabs, tabs]), Make("details", """{"summary":"摘要<em>斜体</em>","name":"互斥组","showContent":true}""", Make("paragraph", """{"text":"详情正文"}""")), Make("details")] };
+        var original = tree.ToJson();
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var renderer = new CoreBlockRenderer(registry, scope.ServiceProvider);
+        await Check("文件定义与空源", async () =>
+        {
+            var definition = Assert.Single(registry.All, value => value.Name == "core/file");
+            Assert.Equal(BlockContentKind.None, definition.Content.Kind);
+            Assert.Equal(BlockAttributeType.Media, definition.Attribute("media")!.Type);
+            Assert.True(definition.Attribute("showDownloadButton")!.Default!.Value.GetBoolean());
+            Assert.Equal(600, definition.Attribute("previewHeight")!.Default!.Value.GetInt32());
+            Assert.Equal(BlockAttributeType.Number, definition.Attribute("previewHeight")!.Type);
+            Assert.Equal(0d, definition.Attribute("previewHeight")!.Min);
+            Assert.Null(definition.Attribute("displayPreview")!.Default);
+            foreach (var attrs in new[] { "{}", """{"href":""}""", """{"media":7}""", """{"href":"javascript:alert(1)"}""", """{"href":"data:text/html,attack"}""" })
+            {
+                Assert.True((await RenderAsync("{\"type\":\"core/file\",\"attrs\":" + attrs + "}")).Html.IsEmpty);
+            }
+            var fromMedia = await RenderAsync("""{"type":"core/file","attrs":{"media":1,"fileName":"媒体原件"}}""");
+            Assert.Contains("href=\"/media/a.webp\"", fromMedia.Html.Value, StringComparison.Ordinal);
+            Assert.Equal(new[] { "media:1" }, fromMedia.CacheTags);
+            var fallback = await RenderAsync("""{"type":"core/file","attrs":{"media":7,"href":"/retained.zip"}}""");
+            Assert.Equal(new[] { "media:7" }, fallback.CacheTags);
+            Assert.Contains("href=\"/retained.zip\"", fallback.Html.Value, StringComparison.Ordinal);
+        });
+        await Check("文件双链接与标签安全", async () =>
+        {
+            var files = new BlockTree
+            {
+                Blocks = [
+                Make("file", """{"href":"/one.pdf","fileId":"file-one","fileName":"甲<em>文件</em><a href='/nested'>链接</a><script>fileAttack()</script>","textLinkHref":"/article","textLinkTarget":"_blank","downloadButtonText":"取<strong>甲</strong><a href='/nested'>原件</a>","displayPreview":true,"previewHeight":720}"""),
+                Make("file", """{"href":"/two.zip","fileId":"file-two","fileName":"乙","downloadButtonText":"取乙"}""") ]
+            };
+            using var document = new HtmlParser().ParseDocument((await renderer.RenderDocumentAsync(files, cancellationToken: Ct)).Html.Value);
+            var roots = document.QuerySelectorAll("div.wp-block-file");
+            Assert.Equal(2, roots.Length);
+            for (var index = 0; index < roots.Length; index++)
+            {
+                var link = roots[index].QuerySelector("a:not([download])")!;
+                var download = roots[index].QuerySelector("a[download]")!;
+                Assert.Equal(index == 0 ? "file-one" : "file-two", link.Id);
+                Assert.Equal(link.Id, download.GetAttribute("aria-describedby"));
+                Assert.Equal(index == 0 ? "/one.pdf" : "/two.zip", download.GetAttribute("href"));
+                Assert.Equal(index == 0 ? "取甲原件" : "取乙", download.TextContent);
+                Assert.Equal(2, roots[index].QuerySelectorAll("a").Length);
+            }
+            var name = roots[0].QuerySelector("a:not([download])")!;
+            Assert.Equal("/article", name.GetAttribute("href"));
+            Assert.Equal("_blank", name.GetAttribute("target"));
+            Assert.Contains("noopener", name.GetAttribute("rel"), StringComparison.Ordinal);
+            Assert.Contains("noreferrer", name.GetAttribute("rel"), StringComparison.Ordinal);
+            Assert.NotNull(name.QuerySelector("em"));
+            Assert.Null(document.QuerySelector("script,[onclick],a a"));
+            var preview = roots[0].QuerySelector("object")!;
+            Assert.Equal("/one.pdf", preview.GetAttribute("data"));
+            Assert.Equal("application/pdf", preview.GetAttribute("type"));
+            Assert.Contains("height:720px", preview.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Null(roots[1].QuerySelector("object"));
+        });
+        foreach (var variant in new[] { "empty-label", "hidden", "empty-name", "minimum-preview", "unsafe-link" })
+        {
+            await Check("文件设置 " + variant, async () =>
+            {
+                var attrs = variant switch
+                {
+                    "empty-label" => """{"href":"/a.pdf","fileName":"甲","downloadButtonText":""}""",
+                    "hidden" => """{"href":"/a.pdf","fileName":"甲","showDownloadButton":false,"displayPreview":false}""",
+                    "empty-name" => """{"href":"/a.pdf","fileId":"unused","fileName":""}""",
+                    "minimum-preview" => """{"href":"/a.pdf","displayPreview":true,"previewHeight":1.5}""",
+                    _ => """{"href":"/a.pdf","fileName":"甲","textLinkHref":"javascript:alert(1)"}""",
+                };
+                using var document = new HtmlParser().ParseDocument((await RenderAsync("{\"type\":\"core/file\",\"attrs\":" + attrs + "}")).Html.Value);
+                if (variant == "empty-label")
+                {
+                    Assert.Equal("", document.QuerySelector("a[download]")!.TextContent);
+                }
+                else if (variant == "hidden")
+                {
+                    Assert.Null(document.QuerySelector("a[download],object"));
+                }
+                else if (variant == "empty-name")
+                {
+                    Assert.Null(document.QuerySelector("a:not([download]),[aria-describedby]"));
+                }
+                else if (variant == "minimum-preview")
+                {
+                    Assert.Contains("height:1.5px", document.QuerySelector("object")!.GetAttribute("style"), StringComparison.Ordinal);
+                }
+                else
+                {
+                    Assert.Equal("/a.pdf", document.QuerySelector("a:not([download])")!.GetAttribute("href"));
+                }
+            });
+        }
+        await Check("文件真实作用域资源去重", async () =>
+        {
+            var files = new BlockTree { Blocks = [Make("file", """{"href":"/a.pdf","displayPreview":true}"""), Make("file", """{"href":"/b.pdf"}""")] };
+            var rendered = await renderer.RenderDocumentAsync(files, cancellationToken: Ct);
+            using var document = new HtmlParser().ParseDocument(rendered.Html.Value);
+            Assert.All(document.QuerySelectorAll("a[download]"), link => Assert.Equal(scope.ServiceProvider.GetRequiredService<IStringLocalizer>()["FileBlock.Download"].Value, link.TextContent));
+            Assert.Contains("height:600px", document.QuerySelector("object")!.GetAttribute("style"), StringComparison.Ordinal);
+            await renderer.RenderDocumentAsync(files, cancellationToken: Ct);
+            var queue = scope.ServiceProvider.GetRequiredService<AssetQueue>();
+            Assert.Single(queue.InlineScripts, script => script.Js.Contains("Symbol.for(\"netpress.file-preview\")", StringComparison.Ordinal));
+            Assert.Single(queue.InlineStyles, css => css.Contains(".wp-block-file__embed", StringComparison.Ordinal));
+        });
+        await Check("多实例和嵌套语义", async () =>
+        {
+            var rendered = await renderer.RenderDocumentAsync(tree, cancellationToken: Ct);
+            using var document = new HtmlParser().ParseDocument(rendered.Html.Value);
+            var ids = document.QuerySelectorAll("[id]").Select(element => element.Id).ToArray();
+            Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
+            foreach (var root in document.QuerySelectorAll(".wp-block-tabs"))
+            {
+                var buttons = root.QuerySelectorAll(":scope > .wp-block-tab-list > button");
+                var panels = root.QuerySelectorAll(":scope > .wp-block-tab-panels > section");
+                Assert.Equal("1", root.GetAttribute("data-np-active-tab"));
+                Assert.Equal(2, buttons.Length);
+                Assert.Equal(2, panels.Length);
+                for (var index = 0; index < buttons.Length; index++)
+                {
+                    Assert.Equal("tab", buttons[index].GetAttribute("role"));
+                    Assert.Equal(panels[index].Id, buttons[index].GetAttribute("aria-controls"));
+                    Assert.Equal(buttons[index].Id, panels[index].GetAttribute("aria-labelledby"));
+                    Assert.Equal(index == 1 ? "true" : "false", buttons[index].GetAttribute("aria-selected"));
+                    Assert.Equal(index == 1 ? "0" : "-1", buttons[index].GetAttribute("tabindex"));
+                    Assert.Equal(index != 1, panels[index].HasAttribute("hidden"));
+                    Assert.Equal("tabpanel", panels[index].GetAttribute("role"));
+                    Assert.Equal("0", panels[index].GetAttribute("tabindex"));
+                }
+            }
+            foreach (var item in document.QuerySelectorAll(".wp-block-accordion-item"))
+            {
+                var button = item.QuerySelector(":scope > .wp-block-accordion-heading > button")!;
+                var panel = item.QuerySelector(":scope > .wp-block-accordion-panel")!;
+                Assert.Equal(panel.Id, button.GetAttribute("aria-controls"));
+                Assert.Equal(button.Id, panel.GetAttribute("aria-labelledby"));
+                Assert.Equal("region", panel.GetAttribute("role"));
+                Assert.Equal(item.ClassList.Contains("is-open") ? "true" : "false", button.GetAttribute("aria-expanded"));
+                Assert.Equal(item.ClassList.Contains("is-open") ? null : "until-found", panel.GetAttribute("hidden"));
+            }
+            foreach (var root in document.QuerySelectorAll(".wp-block-accordion"))
+            {
+                Assert.Equal("group", root.GetAttribute("role"));
+                var childHeading = root.QuerySelector(":scope > .wp-block-accordion-item > .wp-block-accordion-heading")!;
+                Assert.Equal(root.GetAttribute("aria-label") == "问题" ? "h2" : "h4", childHeading.LocalName);
+                Assert.Equal(root.GetAttribute("aria-label") == "问题", childHeading.ClassList.Contains("has-icon-left"));
+                if (root.GetAttribute("aria-label") != "问题")
+                {
+                    Assert.Null(childHeading.QuerySelector(".wp-block-accordion-heading__toggle-icon"));
+                }
+            }
+            var details = document.QuerySelectorAll("details");
+            Assert.True(details[0].HasAttribute("open"));
+            Assert.Equal("互斥组", details[0].GetAttribute("name"));
+            Assert.Equal("摘要斜体", details[0].QuerySelector("summary")!.TextContent);
+            Assert.False(details[1].HasAttribute("open"));
+            Assert.Equal(scope.ServiceProvider.GetRequiredService<IStringLocalizer>()["Finite.Details"].Value, details[1].QuerySelector("summary")!.TextContent);
+            Assert.NotNull(document.QuerySelector("summary em"));
+            Assert.NotNull(document.QuerySelector("button strong"));
+            Assert.NotNull(document.QuerySelector("button em"));
+            Assert.Null(document.QuerySelector("script,[onclick],a[href^='javascript:']"));
+            using var second = new HtmlParser().ParseDocument((await renderer.RenderDocumentAsync(tree, cancellationToken: Ct)).Html.Value);
+            Assert.Empty(ids.Intersect(second.QuerySelectorAll("[id]").Select(element => element.Id), StringComparer.Ordinal));
+            Assert.Equal(original, tree.ToJson());
+        });
+        await Check("标题和标签按钮外观", async () =>
+        {
+            var rendered = await renderer.RenderDocumentAsync(tree, cancellationToken: Ct);
+            using var document = new HtmlParser().ParseDocument(rendered.Html.Value);
+            var title = document.QuerySelector(".wp-block-accordion-heading__toggle-title[style]")!;
+            var button = title.ParentElement!;
+            Assert.Contains("letter-spacing:2px", title.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("text-decoration:underline", title.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("padding-top:13px", button.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("border-width:2px", button.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("box-shadow:", button.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("font-size:23px", button.ParentElement!.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.DoesNotContain("padding", button.ParentElement.GetAttribute("style") ?? "", StringComparison.Ordinal);
+            var list = document.QuerySelector(".wp-block-tab-list")!;
+            Assert.Contains(rendered.Styles, css => css.Contains("display:flex", StringComparison.Ordinal) && css.Contains("flex-wrap:wrap", StringComparison.Ordinal) && css.Contains("gap:17px", StringComparison.Ordinal));
+            Assert.Contains("font-size:21px", list.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.DoesNotContain("background-color", list.GetAttribute("style") ?? "", StringComparison.Ordinal);
+            foreach (var tab in list.Children)
+            {
+                Assert.Contains("color:#123456", tab.GetAttribute("style"), StringComparison.Ordinal);
+                Assert.Contains("background-color:#abcdef", tab.GetAttribute("style"), StringComparison.Ordinal);
+                Assert.Contains("padding-top:11px", tab.GetAttribute("style"), StringComparison.Ordinal);
+                Assert.Contains("border-width:3px", tab.GetAttribute("style"), StringComparison.Ordinal);
+            }
+        });
+        await Check("同一渲染作用域资源一次排队", async () =>
+        {
+            await renderer.RenderDocumentAsync(tree, cancellationToken: Ct);
+            await renderer.RenderDocumentAsync(tree, cancellationToken: Ct);
+            var queue = scope.ServiceProvider.GetRequiredService<AssetQueue>();
+            Assert.Single(queue.InlineScripts, script => script.Js.Contains("Symbol.for(\"netpress.finite-blocks\")", StringComparison.Ordinal));
+            Assert.Single(queue.InlineStyles, css => css.Contains(".wp-block-details,.wp-block-accordion{box-sizing:border-box}", StringComparison.Ordinal));
+        });
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
     private static async Task<BlockRenderResult> RenderAsync(string blockJson)

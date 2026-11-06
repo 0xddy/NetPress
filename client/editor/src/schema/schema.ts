@@ -1,3 +1,4 @@
+import { FILE_NAME, FILE_DOWNLOAD, DETAILS_SUMMARY, TAB_LABEL } from "./canvas";
 import { spacerStyle } from "./layout";
 /**
  * 区块定义 → ProseMirror schema。一棵 ProseMirror 文档就是一棵区块树：
@@ -293,6 +294,10 @@ function tableCaptionDOM(node: Node): HTMLElement | null {
  * 图片 / 图集 / 视频 / 嵌入在画布里由节点视图接管（canvas/views），这里的 toDOM 供剪贴板、序列化与测试用。
  */
 function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
+  if (["core/details", "core/accordion", "core/accordion-item", "core/accordion-heading", "core/accordion-panel", "core/tabs", "core/tab-list", "core/tab-panels", "core/tab-panel"].includes(definition.name)) return node => [
+    definition.name === "core/details" ? "details" : definition.name === "core/tab-panel" ? "section" : definition.name === "core/accordion-heading" ? `h${clampLevel(node.attrs.level ?? 3)}` : "div",
+    { class: `wp-block-${definition.name.slice(5)}`, ...(definition.name === "core/details" ? { open: node.attrs.showContent ? "" : null, name: node.attrs.name || null } : {}), ...(definition.name === "core/tab-list" ? { role: "tablist" } : {}), ...(definition.name === "core/tab-panel" ? { role: "tabpanel", tabindex: "0" } : {}) }, 0,
+  ];
   switch (definition.name) {
     case "core/site-title":
     case "core/site-tagline":
@@ -407,6 +412,8 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         { class: "np-block-code", "data-language": node.attrs.language || null },
         ["code", 0],
       ];
+    case "core/shortcode":
+      return () => ["pre", { "data-np-shortcode": "" }, 0];
     case "core/markdown":
       return () => ["pre", { "data-np-markdown": "" }, ["code", 0]];
     case "core/image":
@@ -461,6 +468,8 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         ["div", { class: "npe-gallery__grid", contenteditable: "false" }],
         ["figcaption", { class: "npe-caption" }, 0],
       ];
+    case "core/file":
+      return () => ["div", { class: "wp-block-file" }, 0];
     case "core/audio":
       return (node) => ["figure", { class: "npe-audio np-audio wp-block-audio" },
         ["audio", { src: text(node.attrs.src) || null, controls: "", autoplay: node.attrs.autoplay === true ? "" : null,
@@ -654,6 +663,10 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
 
 /** 粘贴 / 解析 HTML 时认哪些标签（核心文本区块、图片、表格）。 */
 function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
+  if (["core/details", "core/accordion", "core/accordion-item", "core/accordion-heading", "core/accordion-panel", "core/tabs", "core/tab-list", "core/tab-panels", "core/tab-panel"].includes(definition.name)) return [{
+    tag: `.wp-block-${definition.name.slice(5)}`, priority: 70,
+    getAttrs: element => definition.name === "core/details" ? { showContent: element.hasAttribute("open"), name: element.getAttribute("name") ?? "" } : definition.name === "core/accordion-heading" ? { level: /^H[1-6]$/.test(element.tagName) ? Number(element.tagName.slice(1)) : null } : {},
+  }];
   switch (definition.name) {
     case "core/read-more":
       return [{ tag: "a:is(.np-block-read-more,.wp-block-read-more)", priority: 75,
@@ -668,7 +681,7 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
       return [{ tag: "pre:is(.wp-block-verse,.np-block-verse)", priority: 75,
         getAttrs: (element) => ({ anchor: element.id || null, textAlign: ["left", "center", "right"].find((align) => element.classList.contains(`has-text-align-${align}`)) ?? null }) }];
     case "core/preformatted":
-      return [{ tag: "pre", priority: 60, getAttrs: (element) => element.matches(".wp-block-verse,.np-block-verse,[data-np-markdown]") ||
+      return [{ tag: "pre:not([data-np-shortcode])", priority: 60, getAttrs: (element) => element.matches(".wp-block-verse,.np-block-verse,[data-np-markdown]") ||
         !element.matches(".wp-block-preformatted,.np-block-preformatted") && element.children.length === 1 && element.firstChild instanceof Element && element.firstChild.tagName === "CODE" ? false : { anchor: element.id || null } }];
     case "core/pullquote":
       return [{ tag: "figure:is(.wp-block-pullquote,.np-block-pullquote)", priority: 75,
@@ -778,7 +791,7 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
     case "core/code":
       return [
         {
-          tag: "pre:not([data-np-markdown])",
+          tag: "pre:not([data-np-markdown]):not([data-np-shortcode])",
           preserveWhitespace: "full",
           contentElement: (element) =>
             element.childNodes.length === 1 &&
@@ -789,6 +802,8 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
           getAttrs: (element) => ({ language: element.getAttribute("data-language") ?? "" }),
         },
       ];
+    case "core/shortcode":
+      return [{ tag: "pre[data-np-shortcode]", priority: 80, preserveWhitespace: "full" }];
     case "core/markdown":
       return [{ tag: "pre[data-np-markdown]", preserveWhitespace: "full" }];
     case "core/spacer":
@@ -810,6 +825,17 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
           },
         },
       ];
+    case "core/file":
+      return [{ tag: "div.wp-block-file", priority: 80,
+        contentElement: element => element.querySelector<HTMLElement>(".npe-file__labels") ?? element,
+        getAttrs: element => {
+          const name = element.querySelector<HTMLAnchorElement>("a:not([download])");
+          const download = element.querySelector<HTMLAnchorElement>("a[download]");
+          const preview = element.querySelector<HTMLObjectElement>("object");
+          return { href: download?.getAttribute("href") ?? name?.getAttribute("href") ?? null, fileId: name?.id || null, textLinkHref: name?.getAttribute("href") ?? null,
+            textLinkTarget: name?.target === "_blank" ? "_blank" : null, showDownloadButton: !!download && !download.hidden,
+            displayPreview: !!preview, previewHeight: preview ? (Number.isFinite(parseFloat(preview.style.height)) ? Math.max(0, parseFloat(preview.style.height)) : 600) : null };
+        } }];
     case "core/audio":
       return [{ tag: "figure", priority: 70, contentElement: (element) => element.querySelector(":scope > figcaption") ?? element.ownerDocument.createElement("figcaption"),
         getAttrs: (element) => {
@@ -923,6 +949,9 @@ function contentExpression(
     return definitions.some((d) => d.name === "core/image")
       ? `${nodeName("core/image")}* ${GALLERY_CAPTION}`
       : GALLERY_CAPTION;
+  if (model.kind === "file") return `${FILE_NAME} ${FILE_DOWNLOAD}`;
+  if (model.kind === "tabs") return `${TAB_LABEL}*`;
+  if (definition.name === "core/details") return `${DETAILS_SUMMARY} block*`;
   if (model.kind === "caption") return "inline*";
   if (model.kind === "table") return `${TABLE_ROW}+`;
   const content = definition.content;
@@ -939,7 +968,7 @@ function contentExpression(
     case "blocks": {
       if (definition.name === "core/cover") return "block*";
       const allowed = allowedChildren(content);
-      const many = ["core/group", "core/navigation", "core/comments", "core/comment-template", "core/comments-pagination", "core/social-links"].includes(definition.name) ? "*" : "+";
+      const many = definition.name.startsWith("core/accordion") || ["core/tabs", "core/tab-panels", "core/tab-panel"].includes(definition.name) ? "*" : ["core/group", "core/navigation", "core/comments", "core/comment-template", "core/comments-pagination", "core/social-links"].includes(definition.name) ? "*" : "+";
       return allowed
         ? `(${allowed.map(nodeName).join(" | ")})${many}`
         : children.length > 0
@@ -1106,6 +1135,7 @@ export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlo
     if (!definition.parent || definition.parent.length === 0) spec.group = "block";
     // core/post-content 在编辑器中是文档根；分页符不进入任意容器的 block 组。
     if (definition.name === "core/nextpage") spec.group = "content_body";
+    if (definition.name === "core/accordion-heading") spec.marks = Object.keys(MARKS).filter(name => name !== "link").join(" ");
     if (definition.name === "core/read-more") spec.marks = Object.keys(MARKS).filter((name) => name !== "link").join(" ");
     if (["core/preformatted", "core/verse"].includes(definition.name)) spec.whitespace = "pre";
     const rules = parseDOM(definition);
@@ -1137,7 +1167,8 @@ export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlo
         spec.marks = definition.name === "core/code" ? "_" : "";
       }
     }
-    if (definition.content.kind === "blocks") spec.isolating = definition.name === "core/column";
+    if (definition.content.kind === "blocks") spec.isolating = ["core/column", "core/accordion", "core/accordion-item", "core/accordion-panel", "core/tabs", "core/tab-panels", "core/tab-panel"].includes(definition.name);
+    if (definition.name === "core/accordion-heading") spec.isolating = true;
     nodes[name] = spec;
   }
   if (definitions.some((d) => canvasModel(d).kind === "gallery")) {
@@ -1157,6 +1188,23 @@ export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlo
       toDOM: () => ["figcaption", { class: "npe-caption npe-playlist__caption" }, 0],
     };
   }
+  if (definitions.some(d => d.name === "core/details")) nodes[DETAILS_SUMMARY] = {
+    content: "inline*", selectable: false, defining: true, isolating: true,
+    marks: Object.keys(MARKS).filter(name => name !== "link").join(" "),
+    parseDOM: [{ tag: "details > summary" }], toDOM: () => ["summary", 0],
+  };
+  if (definitions.some(d => d.name === "core/tab-list")) nodes[TAB_LABEL] = {
+    attrs: { extra: { default: null } }, content: "inline*", selectable: false, defining: true, isolating: true,
+    marks: Object.keys(MARKS).filter(name => name !== "link").join(" "),
+    parseDOM: [{ tag: ".wp-block-tab-list > button" }],
+    toDOM: () => ["button", { type: "button", role: "tab", class: "wp-block-tab-list__tab" }, 0],
+  };
+  if (definitions.some(d => d.name === "core/file")) for (const [name, button] of [[FILE_NAME, false], [FILE_DOWNLOAD, true]] as const) nodes[name] = {
+    content: "inline*", selectable: false, defining: true, isolating: true,
+    marks: Object.keys(MARKS).filter(name => name !== "link").join(" "),
+    parseDOM: [{ tag: button ? ".wp-block-file a[download]" : ".wp-block-file a:not([download])" }],
+    toDOM: () => ["a", button ? { class: "wp-block-file__button wp-element-button", download: "" } : {}, 0],
+  };
   if (hasTable) {
     nodes[TABLE_ROW] = {
       tableRole: "row",

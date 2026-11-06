@@ -18,15 +18,16 @@ export function LayoutToolbar({
   readonly onChange: (value: unknown) => void;
   readonly onClose: () => void;
 }) {
-  const layout = effectiveLayout(definition, node.attrs);
+  const layout = definition.name === "core/tab-list" ? { ...effectiveLayout(definition, node.attrs), type: "flex" } : effectiveLayout(definition, node.attrs);
   if (
     !definition.supports?.layout ||
+    ["core/details", "core/accordion-item", "core/accordion-panel", "core/tabs"].includes(definition.name) ||
     !layout ||
     !["constrained", "flex"].includes(String(layout.type))
   )
     return null;
   if (layout.type === "flex") {
-    const vertical = layout.orientation === "vertical";
+    const vertical = definition.name !== "core/tab-list" && layout.orientation === "vertical";
     const disabled = layoutBindingBlocked("layout", bindingsOf(node));
     const menus = [
       {
@@ -41,7 +42,7 @@ export function LayoutToolbar({
         options: verticalOptions(vertical),
         fallback: vertical ? "top" : "center",
       },
-    ];
+    ].filter(menu => definition.name !== "core/tab-list" || menu.name === "justifyContent");
     return (
       <>
         {menus.map((menu) => {

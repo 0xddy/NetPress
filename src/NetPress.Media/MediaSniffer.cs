@@ -4,7 +4,7 @@ using System.Text;
 namespace NetPress.Media;
 
 /// <summary>按魔数识别文件类型（不信扩展名），并从图片头里读宽高（不解码像素，不依赖图像库）。</summary>
-public static class MediaSniffer
+public static partial class MediaSniffer
 {
     /// <summary>识别需要的字节数。</summary>
     public const int HeaderLength = 1445;
@@ -16,6 +16,14 @@ public static class MediaSniffer
     /// <returns>类型与扩展名；认不出为 <see langword="null"/>。</returns>
     public static (string Mime, string Extension)? Detect(ReadOnlySpan<byte> head)
     {
+        if (head.Length >= 14 && head.StartsWith("MThd"u8) && BinaryPrimitives.ReadUInt32BigEndian(head[4..]) == 6 &&
+            BinaryPrimitives.ReadUInt16BigEndian(head[8..]) <= 2 && BinaryPrimitives.ReadUInt16BigEndian(head[10..]) > 0 &&
+            BinaryPrimitives.ReadUInt16BigEndian(head[12..]) != 0)
+        {
+            return ("audio/midi", "mid");
+        }
+        if (head.Length >= 6 && head[..3].SequenceEqual(".ra"u8) && head[3] == 0xfd && BinaryPrimitives.ReadUInt16BigEndian(head[4..]) is >= 3 and <= 5)
+            return ("audio/x-realaudio", "ra");
         if (head.Length >= 3 && head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF)
         {
             return ("image/jpeg", "jpg");
@@ -105,7 +113,9 @@ public static class MediaSniffer
     }
 
     // EBML 文件由带长度的元素组成。Matroska 和 WebM 的开头相同，只有 DocType 元素才决定格式。
-    private static bool IsWebM(ReadOnlySpan<byte> header)
+    private static bool IsWebM(ReadOnlySpan<byte> header) => HasDocType(header, "webm"u8);
+
+    private static bool HasDocType(ReadOnlySpan<byte> header, ReadOnlySpan<byte> expected)
     {
         if (!ReadVint(ref header, identifier: false, out var headerSize) || headerSize > (ulong)header.Length)
             return false;
@@ -121,7 +131,7 @@ public static class MediaSniffer
             var value = children[..(int)length];
             if (id == 0x4282)
             {
-                if (foundType || !value.TrimEnd((byte)0).SequenceEqual("webm"u8))
+                if (foundType || !value.TrimEnd((byte)0).SequenceEqual(expected))
                     return false;
                 foundType = true;
             }
@@ -130,7 +140,7 @@ public static class MediaSniffer
         return foundType;
     }
 
-    private static bool ReadVint(ref ReadOnlySpan<byte> data, bool identifier, out ulong value)
+    private static bool ReadVint(ref ReadOnlySpan<byte> data, bool identifier, out ulong value, bool allowUnknown = false)
     {
         value = 0;
         if (data.IsEmpty || data[0] == 0)
@@ -148,7 +158,7 @@ public static class MediaSniffer
         for (var i = 1; i < width; i++)
             value = (value << 8) | data[i];
         data = data[width..];
-        return identifier || value != (1UL << (7 * width)) - 1;
+        return identifier || allowUnknown || value != (1UL << (7 * width)) - 1;
     }
 
     /// <summary>从图片头里读宽高。</summary>

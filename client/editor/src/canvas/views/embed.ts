@@ -1,11 +1,11 @@
 /**
- * 嵌入的节点视图（第 7 周）。原子区块，没有 contentDOM。
+ * 嵌入的节点视图。说明由稳定的 figcaption 就地编辑。
  * 两组界面：
  * - 没地址（或工具栏点了「更换地址」）→ 地址、说明与帮助链接，编辑时多一个「取消」；
  *   回车嵌入、Esc 取消；地址不支持时保留作者输入，允许重试或转换为链接。
  * - 有地址 → 头一行是来源 / 标题 / 地址，下面是预览框：服务端按白名单生成的 iframe 原样放进去，
  *   iframe 不接鼠标（点一下选中这一块）。地址后来不支持了就恢复带错误的地址表单。
- * 解析走 media.resolveEmbed（服务端 /embeds 才是最终裁判），结果缓存在视图里，属性只存 url 与 provider。
+ * 解析走 media.resolveEmbed（服务端 /embeds 才是最终裁判），结果缓存在视图里，属性保存地址、来源、说明与响应式偏好。
  */
 import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
@@ -36,6 +36,7 @@ const PROVIDERS: Readonly<Record<string, string>> = {
   get bilibili() {
     return __("Embed.Bilibili");
   },
+  wordpress: "WordPress",
   youtube: "YouTube",
   vimeo: "Vimeo",
 };
@@ -53,6 +54,8 @@ let uidSeq = 0;
 /** 嵌入节点视图。 */
 export class EmbedView implements NodeView {
   readonly dom: HTMLElement;
+  readonly contentDOM: HTMLElement | null;
+  private releaseFrame: (() => void) | null = null;
   private readonly chrome: HTMLElement;
   private node: Node;
   private destroyed = false;
@@ -96,6 +99,11 @@ export class EmbedView implements NodeView {
     selectOnMouseDown(this.chrome, view, getPos);
     this.chrome.setAttribute("contenteditable", "false");
     this.dom.appendChild(this.chrome);
+    this.contentDOM = node.inlineContent ? el("figcaption", "npe-caption") : null;
+    if (this.contentDOM) {
+      this.contentDOM.setAttribute("aria-label", __("Embed.CaptionText"));
+      this.dom.appendChild(this.contentDOM);
+    }
     this.context.events.addEventListener(EMBED_EDIT_EVENT, this.onEditRequest);
     this.render();
   }
@@ -106,7 +114,8 @@ export class EmbedView implements NodeView {
     const beforeProvider = providerOf(this.node);
     const changed = node.attrs !== this.node.attrs && !sameAttrs(node.attrs, this.node.attrs);
     this.node = node;
-    this.paintWrapper();
+    this.dom.dataset.captionEmpty = String(!node.content.size && !bindingsOf(node).caption);
+    if (changed) this.paintWrapper();
     if (this.applying) return true;
     if (!changed) return true;
     // 地址被别处改了（检查器）：退出编辑态，重新解析
@@ -131,11 +140,13 @@ export class EmbedView implements NodeView {
     );
   }
 
-  ignoreMutation(): boolean {
-    return true;
+  ignoreMutation(mutation: Parameters<NonNullable<NodeView["ignoreMutation"]>>[0]): boolean {
+    return mutation.type !== "selection" && !this.contentDOM?.contains(mutation.target);
   }
 
   destroy(): void {
+    this.releaseFrame?.();
+    this.releaseFrame = null;
     this.destroyed = true;
     this.generation++;
     this.context.events.removeEventListener(EMBED_EDIT_EVENT, this.onEditRequest);
@@ -147,8 +158,10 @@ export class EmbedView implements NodeView {
 
   private paintWrapper(): void {
     const attrs = wrapperAttrs(this.definition, this.node.attrs);
-    const selected = this.dom.classList.contains("ProseMirror-selectednode");
-    this.dom.className = `npe-embed np-embed ${attrs.class ?? ""}${selected ? " ProseMirror-selectednode" : ""}`;
+    this.dom.dataset.captionEmpty = String(!this.node.content.size && !bindingsOf(this.node).caption);
+    const decorations = ["ProseMirror-selectednode", "npe-selected", "npe-empty", "npe-multi", "npe-editing-image-caption"]
+      .filter((name) => this.dom.classList.contains(name)).join(" ");
+    this.dom.className = `npe-embed np-embed ${attrs.class ?? ""} ${decorations}`;
     this.dom.style.cssText = attrs.style ?? "";
     this.dom.id = attrs.id ?? "";
     this.dom.dataset.block = this.definition.name;
@@ -156,6 +169,8 @@ export class EmbedView implements NodeView {
 
   private render(): void {
     this.paintWrapper();
+    this.releaseFrame?.();
+    this.releaseFrame = null;
     this.field = null;
     this.input = null;
     this.errorBox = null;
@@ -257,7 +272,32 @@ export class EmbedView implements NodeView {
     }
     // 服务端按白名单生成的 iframe：原样放进来
     frame.innerHTML = info.html;
+    if (info.provider === "wordpress") this.connectFrame(frame);
     return frame;
+  }
+
+  /** 沙箱文章预览只接收本框的高度消息；链接消息不触发编辑器导航。 */
+  private connectFrame(frame: HTMLElement): void {
+    const iframe = frame.querySelector<HTMLIFrameElement>("iframe.wp-embedded-content[data-secret]");
+    const secret = iframe?.dataset.secret;
+    const host = this.dom.ownerDocument.defaultView;
+    if (!iframe || !secret || !host) return;
+    iframe.setAttribute("sandbox", "allow-scripts");
+    const ready = () => iframe.contentWindow?.postMessage({ message: "ready", secret }, "*");
+    const receive = (event: MessageEvent<unknown>) => {
+      if (event.source !== iframe.contentWindow || !event.data || typeof event.data !== "object") return;
+      const data = event.data as Record<string, unknown>;
+      if (data.secret !== secret || data.message !== "height" ||
+          typeof data.value !== "number" || !Number.isFinite(data.value)) return;
+      const height = Math.max(200, Math.min(1000, data.value));
+      iframe.style.height = `${height}px`;
+    };
+    iframe.addEventListener("load", ready);
+    host.addEventListener("message", receive);
+    this.releaseFrame = () => {
+      iframe.removeEventListener("load", ready);
+      host.removeEventListener("message", receive);
+    };
   }
 
   /** 有地址但还没解析过：解析一次。 */
@@ -290,6 +330,7 @@ export class EmbedView implements NodeView {
 
   /** 进编辑态：预填当前地址并聚焦。 */
   private edit(): void {
+    if (!this.view.editable || bindingsOf(this.node).url || bindingsOf(this.node).provider) return;
     this.generation++;
     this.pending = null;
     this.draft = this.url();
@@ -322,7 +363,7 @@ export class EmbedView implements NodeView {
       return;
     }
     const target = this.target();
-    if (!target || bindingsOf(target.node).url || bindingsOf(target.node).provider) return;
+    if (!this.view.editable || !target || bindingsOf(target.node).url || bindingsOf(target.node).provider) return;
     const original = urlOf(target.node);
     const generation = ++this.generation;
     this.pending = url;
@@ -401,7 +442,7 @@ export class EmbedView implements NodeView {
 
   private setAttrs(patch: Record<string, unknown>): boolean {
     const target = this.target();
-    if (!target || bindingsOf(target.node).url || bindingsOf(target.node).provider) return false;
+    if (!this.view.editable || !target || bindingsOf(target.node).url || bindingsOf(target.node).provider) return false;
     const { node, pos } = target;
     this.applying = true;
     try {
@@ -423,6 +464,7 @@ export class EmbedView implements NodeView {
     const url = this.draft.trim();
     if (
       !target ||
+      !this.view.editable ||
       !safeAddress(url, true) ||
       hasBindings(target.node) ||
       !canRemoveBlock(this.view.state.doc, target.pos)

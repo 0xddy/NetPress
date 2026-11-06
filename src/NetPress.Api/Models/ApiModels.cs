@@ -225,6 +225,15 @@ public sealed record MediaResponse(long Id, Guid Uid, string Title, string Alt, 
     /// <summary>音频专辑。</summary>
     public string? Album { get; set; }
 
+    /// <summary>音频发行年份。</summary>
+    public int? Year { get; set; }
+
+    /// <summary>音频曲目编号，可含总曲目数。</summary>
+    public string? TrackNumber { get; set; }
+
+    /// <summary>音频流派。</summary>
+    public string? Genre { get; set; }
+
     /// <summary>音频时长（秒）。</summary>
     public double? DurationSeconds { get; set; }
 

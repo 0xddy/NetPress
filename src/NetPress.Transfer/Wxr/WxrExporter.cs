@@ -30,6 +30,7 @@ public sealed class WxrExporter : IWxrExporter
     private readonly IContentTypeRegistry _types;
     private readonly ITaxonomyRegistry _taxonomies;
     private readonly IBlockRenderer _blocks;
+    private static readonly BlockRenderOptions SavedRenderOptions = new() { ProcessShortcodes = false };
     private readonly IPermalinkRouter _router;
     private readonly ISiteInfo _site;
     private readonly TimeProvider _time;
@@ -375,6 +376,11 @@ public sealed class WxrExporter : IWxrExporter
         if (isMedia && media is not null)
         {
             await MetaAsync(writer, WxrNamespaces.AttachedFileMeta, media.Path);
+            if (media.MimeType.StartsWith("audio/", StringComparison.Ordinal))
+            {
+                await MetaAsync(writer, AudioAttachmentMetadata.Key, AudioAttachmentMetadata.Export(content));
+                await MetaAsync(writer, WxrNamespaces.ThumbnailMeta, (content.FeaturedMediaId ?? 0).ToString(CultureInfo.InvariantCulture));
+            }
             if (media.Alt.Length > 0)
             {
                 await MetaAsync(writer, WxrNamespaces.AltMeta, media.Alt);
@@ -394,22 +400,6 @@ public sealed class WxrExporter : IWxrExporter
                 await MetaAsync(writer, WxrNamespaces.FootnotesMeta, notes.ToJsonString());
             }
 
-            if (content.Fields.Count > 0)
-            {
-                await MetaAsync(writer, WxrNamespaces.FieldsMeta, JsonSerializer.Serialize(new Dictionary<string, JsonElement>(content.Fields), BlockTreeJsonContext.Default.DictionaryStringJsonElement));
-                if (!overlay && _types.Find(content.Type) is { } definition)
-                {
-                    foreach (var field in definition.Fields)
-                    {
-                        if (content.Fields.TryGetValue(field.Name, out var value))
-                        {
-                            foreach (var row in WxrPublicFields.Export(field, value))
-                                await MetaAsync(writer, field.Name, row);
-                        }
-                    }
-                }
-            }
-
             if (content.Template is { Length: > 0 } template)
             {
                 await MetaAsync(writer, WxrNamespaces.TemplateMeta, template);
@@ -425,6 +415,23 @@ public sealed class WxrExporter : IWxrExporter
                 await MetaAsync(writer, WxrNamespaces.ThumbnailMeta, featured.ToString(CultureInfo.InvariantCulture));
             }
         }
+
+        if (content.Fields.Count > 0)
+        {
+            await MetaAsync(writer, WxrNamespaces.FieldsMeta, JsonSerializer.Serialize(new Dictionary<string, JsonElement>(content.Fields), BlockTreeJsonContext.Default.DictionaryStringJsonElement));
+            if (!overlay && _types.Find(content.Type) is { } definition)
+            {
+                foreach (var field in definition.Fields)
+                {
+                    if (content.Fields.TryGetValue(field.Name, out var value))
+                    {
+                        foreach (var row in WxrPublicFields.Export(field, value))
+                            await MetaAsync(writer, field.Name, row);
+                    }
+                }
+            }
+        }
+
 
         if (_comments is not null && !isMedia)
         {
@@ -481,6 +488,39 @@ public sealed class WxrExporter : IWxrExporter
         var html = new StringBuilder();
         foreach (var block in body.Blocks)
         {
+            if (block.Type == "core/shortcode")
+            {
+                html.Append("<!-- wp:shortcode");
+                if (SavedAttributes(block, ShortcodeTransfer.Attributes(block)) is { } shortcodeAttributes)
+                    html.Append(' ').Append(shortcodeAttributes.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
+                html.Append(" -->\n").Append(block.GetString("text")).Append("\n<!-- /wp:shortcode -->\n\n");
+                continue;
+            }
+            if (block.Type == "core/file")
+            {
+                var shell = new Block { Type = block.Type, Attrs = block.Attrs, Id = block.Id, Version = block.Version };
+                var fileRendered = (await _blocks.RenderBlockAsync(shell, SavedRenderOptions, cancellationToken)).Html.Value;
+                var fileSaved = FileTransfer.Export(block, fileRendered);
+                html.Append("<!-- wp:file");
+                if (SavedAttributes(block, fileSaved.Attributes) is { } fileAttributes)
+                    html.Append(' ').Append(fileAttributes.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
+                html.Append(" -->\n").Append(fileSaved.Html).Append("\n<!-- /wp:file -->\n\n");
+                continue;
+            }
+            if (FiniteTransfer.Matches(block.Type))
+            {
+                var children = FiniteTransfer.HasChildren(block.Type) ? await RenderAsync(new BlockTree { Blocks = FiniteTransfer.ChildrenForExport(block) }, cancellationToken, audioMedia: audioMedia, queryIds: queryIds) : "";
+                // 保存内容按原始属性生成；运行时省略、绑定、当前项及随机关联 ID 不进入原生保存标记。
+                var shell = new Block { Type = block.Type, Attrs = block.Attrs, Id = block.Id, Version = block.Version };
+                var finiteMarkup = (await _blocks.RenderBlockAsync(shell, SavedRenderOptions, cancellationToken)).Html.Value;
+                var finiteSaved = FiniteTransfer.Export(block, finiteMarkup, children);
+                var name = block.Type[5..];
+                html.Append("<!-- wp:").Append(name);
+                if (SavedAttributes(block, finiteSaved.Attributes) is { } finiteAttributes)
+                    html.Append(' ').Append(finiteAttributes.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
+                html.Append(" -->\n").Append(finiteSaved.Html).Append("\n<!-- /wp:").Append(name).Append(" -->\n\n");
+                continue;
+            }
             if (QueryTransfer.Matches(block.Type))
             {
                 var container = QueryTransfer.Container(block.Type);
@@ -677,7 +717,7 @@ public sealed class WxrExporter : IWxrExporter
             if (block.Type == "core/code" && block.GetString("formattedText") is { Length: > 0 })
             {
                 // 格式只信任现有渲染器的校验结果，缺少标准外壳或源码不匹配时回退到字面编码。
-                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, SavedRenderOptions, cancellationToken)).Html.Value);
                 var pre = document.Body?.FirstElementChild;
                 var code = pre?.FirstElementChild;
                 if (document.Body?.ChildElementCount == 1 && pre?.LocalName == "pre" && pre.ChildNodes.Length == 1 &&
@@ -693,17 +733,19 @@ public sealed class WxrExporter : IWxrExporter
                 // 解析可信渲染器给出的媒体地址与图注，保存时去掉本站运行时滤镜及灯箱按钮。
                 // WP 的空图保存结构仍包含 img；不能采用访客页省略空图的输出。
                 var options = string.IsNullOrEmpty(block.GetString("src")) && string.IsNullOrEmpty(block.GetString("url"))
-                    ? new BlockRenderOptions { Preview = true } : null;
+                    ? new BlockRenderOptions { Preview = true, ProcessShortcodes = false } : SavedRenderOptions;
                 using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(SavedLeaf(block), options, cancellationToken)).Html.Value);
                 wpBlock = ImageTransfer.Export(block, document.Body?.FirstElementChild);
             }
             else if (block.Type == "core/embed")
             {
-                wpBlock = RootAuthoringTransfer.Export(block, "");
+                var caption = block.GetString("caption");
+                wpBlock = RootAuthoringTransfer.Export(block, "", string.IsNullOrEmpty(caption) ? null :
+                    _richText?.SanitizeBlockInline(caption) ?? WebUtility.HtmlEncode(caption));
             }
             else if (block.Type == "core/video")
             {
-                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, SavedRenderOptions, cancellationToken)).Html.Value);
                 wpBlock = RootAuthoringTransfer.Export(block, document.Body?.FirstElementChild?.InnerHtml ?? "");
             }
             else if (block.Type == "core/gallery")
@@ -717,7 +759,7 @@ public sealed class WxrExporter : IWxrExporter
                     }
                     else
                     {
-                        using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                        using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, SavedRenderOptions, cancellationToken)).Html.Value);
                         caption = document.Body?.FirstElementChild?.Children.FirstOrDefault(static child => child.LocalName == "figcaption")?.InnerHtml ?? WebUtility.HtmlEncode(markup);
                     }
                 }
@@ -747,17 +789,17 @@ public sealed class WxrExporter : IWxrExporter
             }
             else if (block.Type == "core/table")
             {
-                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, SavedRenderOptions, cancellationToken)).Html.Value);
                 wpBlock = TableTransfer.Export(block, document.Body?.QuerySelector("table"));
             }
             else if (block.Type == "core/media-text")
             {
-                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(SavedShell(block), null, cancellationToken)).Html.Value);
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(SavedShell(block), SavedRenderOptions, cancellationToken)).Html.Value);
                 wpBlock = MediaTextTransfer.Export(block, document.Body?.FirstElementChild, await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken, audioMedia: audioMedia, queryIds: queryIds));
             }
             else if (block.Type == "core/cover")
             {
-                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(SavedShell(block), null, cancellationToken)).Html.Value);
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(SavedShell(block), SavedRenderOptions, cancellationToken)).Html.Value);
                 // 仅媒体 ID 的视差封面在前台使用 CSS 背景，直接从媒体库取地址，避免反向解析 CSS。
                 string? mediaSource = null;
                 if (block.GetString("backgroundType") != "embed-video" && string.IsNullOrEmpty(block.GetString("src")) && !block.GetBoolean("useFeaturedImage") &&
@@ -788,7 +830,7 @@ public sealed class WxrExporter : IWxrExporter
             else if (block.Type == "core/button")
             {
                 // 链接与行内富文本沿用可信渲染器，仅换成 WordPress 的保存外壳。
-                var options = string.IsNullOrEmpty(block.GetString("text")) ? new BlockRenderOptions { Preview = true } : null;
+                var options = string.IsNullOrEmpty(block.GetString("text")) ? new BlockRenderOptions { Preview = true, ProcessShortcodes = false } : SavedRenderOptions;
                 using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(SavedLeaf(block), options, cancellationToken)).Html.Value);
                 var link = document.Body?.QuerySelector("a,button");
                 if (link is not null)
@@ -798,12 +840,12 @@ public sealed class WxrExporter : IWxrExporter
             }
             else if (block.Type is "core/preformatted" or "core/verse")
             {
-                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, SavedRenderOptions, cancellationToken)).Html.Value);
                 wpBlock = PreformattedTransfer.Export(block, document.Body?.QuerySelector("pre")?.InnerHtml ?? "");
             }
             else if (block.Type == "core/pullquote")
             {
-                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, SavedRenderOptions, cancellationToken)).Html.Value);
                 var quote = document.Body?.QuerySelector("figure > blockquote");
                 wpBlock = TextBlockTransfer.Export(block, quoteContent: quote?.InnerHtml ?? "<p></p>");
             }
@@ -819,7 +861,7 @@ public sealed class WxrExporter : IWxrExporter
                 {
                     // 出处的清洗只交给可信渲染器，WXR 仅提取直接 cite 的保存内容。
                     var shell = new Block { Type = block.Type, Attrs = block.Attrs };
-                    using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(shell, null, cancellationToken)).Html.Value);
+                    using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(shell, SavedRenderOptions, cancellationToken)).Html.Value);
                     var quote = document.Body?.FirstElementChild;
                     if (quote?.LocalName == "blockquote")
                         renderedCitation = quote.Children.FirstOrDefault(static child => child.LocalName == "cite")?.InnerHtml;
@@ -838,7 +880,7 @@ public sealed class WxrExporter : IWxrExporter
             {
                 // 列表项的行内内容仍由现有渲染器生成，子列表复用当前 WXR 序列化入口。
                 var shell = new Block { Type = block.Type, Attrs = block.Attrs };
-                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(shell, null, cancellationToken)).Html.Value);
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(shell, SavedRenderOptions, cancellationToken)).Html.Value);
                 var element = document.Body?.FirstElementChild;
                 if (element?.LocalName == "li")
                 {
@@ -848,7 +890,7 @@ public sealed class WxrExporter : IWxrExporter
                     wpBlock = RootAuthoringTransfer.Export(block, content);
                 }
             }
-            var rendered = wpBlock?.Html ?? (await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value.Trim();
+            var rendered = wpBlock?.Html ?? (await _blocks.RenderBlockAsync(block, SavedRenderOptions, cancellationToken)).Html.Value.Trim();
             if (wpBlock is null)
                 rendered = WithoutScopeClasses(rendered);
             if (rendered.Length == 0)

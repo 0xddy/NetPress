@@ -3251,3 +3251,39 @@ NetPress.Contents.TermFilter.MatchUnassigned.get -> bool
 NetPress.Contents.TermFilter.MatchUnassigned.init -> void
 NetPress.Routing.IRequestContext.IsResolved.get -> bool
 NetPress.Themes.ITemplateOverrideStore.TrySaveAsync(string! themeId, string! path, string! content, int? expectedVersion, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.TemplateSaveResult?>!
+const NetPress.Media.MediaContentType.YearField = "media_year" -> string!
+const NetPress.Media.MediaContentType.TrackNumberField = "media_track_number" -> string!
+const NetPress.Media.MediaContentType.GenreField = "media_genre" -> string!
+NetPress.Media.MediaItem.Year.get -> int?
+NetPress.Media.MediaItem.Year.init -> void
+NetPress.Media.MediaItem.TrackNumber.get -> string?
+NetPress.Media.MediaItem.TrackNumber.init -> void
+NetPress.Media.MediaItem.Genre.get -> string?
+NetPress.Media.MediaItem.Genre.init -> void
+NetPress.Media.MediaUpload.GenerateAudioDescription.get -> bool
+NetPress.Media.MediaUpload.GenerateAudioDescription.init -> void
+NetPress.Media.MediaUpload.ExtractEmbeddedArtwork.get -> bool
+NetPress.Media.MediaUpload.ExtractEmbeddedArtwork.init -> void
+NetPress.Media.IMediaLibrary.EnsureAudioArtworkAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.MediaItem?>!
+NetPress.Media.MediaUpload.AllowUnfilteredHtml.get -> bool
+NetPress.Media.MediaUpload.AllowUnfilteredHtml.init -> void
+NetPress.Transfer.WxrImportOptions.AllowUnfilteredHtml.get -> bool
+NetPress.Transfer.WxrImportOptions.AllowUnfilteredHtml.init -> void
+NetPress.Blocks.ShortcodeHandler
+virtual NetPress.Blocks.ShortcodeHandler.Invoke(string! tag, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! attributes, System.Collections.Generic.IReadOnlyList<string!>! arguments, string? content, NetPress.Blocks.BlockRenderContext! context) -> System.Threading.Tasks.ValueTask<NetPress.Html>
+NetPress.Blocks.ShortcodeDefinition
+NetPress.Blocks.ShortcodeDefinition.ShortcodeDefinition(string! tag, NetPress.Blocks.ShortcodeHandler! handler, string! pluginId) -> void
+NetPress.Blocks.ShortcodeDefinition.Tag.get -> string!
+NetPress.Blocks.ShortcodeDefinition.Handler.get -> NetPress.Blocks.ShortcodeHandler!
+NetPress.Blocks.ShortcodeDefinition.PluginId.get -> string!
+NetPress.Blocks.IShortcodeRegistry
+NetPress.Blocks.IShortcodeRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Blocks.ShortcodeDefinition!>!
+NetPress.Blocks.IShortcodeRegistry.Find(string! tag) -> NetPress.Blocks.ShortcodeDefinition?
+NetPress.Blocks.IShortcodeRegistry.Add(string! tag, NetPress.Blocks.ShortcodeHandler! handler) -> void
+NetPress.Blocks.IShortcodeRegistry.Remove(string! tag) -> bool
+NetPress.Blocks.IShortcodeRuntime
+NetPress.Blocks.IShortcodeRuntime.RenderAsync(string! html, NetPress.Blocks.BlockRenderContext! context) -> System.Threading.Tasks.ValueTask<NetPress.Html>
+NetPress.Blocks.BlockRenderOptions.ProcessShortcodes.get -> bool
+NetPress.Blocks.BlockRenderOptions.ProcessShortcodes.init -> void
+NetPress.Media.MediaQuery.OrderBySortOrder.get -> bool
+NetPress.Media.MediaQuery.OrderBySortOrder.init -> void

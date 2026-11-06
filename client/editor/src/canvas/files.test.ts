@@ -1,3 +1,11 @@
+import { h, render } from "preact";
+import { act } from "preact/test-utils";
+import { undo, redo } from "prosemirror-history";
+import { FileSettingsPanel } from "../inspector/FileSettingsPanel";
+import { createStore } from "../ui/store";
+import { blockTarget, transformOptions } from "./blocks";
+import { fileUpdate } from "./file";
+import { __ } from "@netpress/editor-sdk";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -216,14 +224,14 @@ describe("文件拖入 / 粘贴上传", () => {
     canvas.destroy();
   });
 
-  it("按 MIME 分图片 / 视频，其他不管", () => {
+  it("按 MIME 优先分媒体，其余回退文件块", () => {
     expect(fileKind(png())).toBe("image");
     expect(fileKind(new File([], "v.mp4", { type: "video/mp4" }))).toBe("video");
-    expect(fileKind(new File([], "d.pdf", { type: "application/pdf" }))).toBeNull();
+    expect(fileKind(new File([], "d.pdf", { type: "application/pdf" }))).toBe("file");
   });
 
   it("插入新图片块并上传：成功后写进媒体 ID、地址与尺寸", async () => {
-    const { view, said, media } = setup();
+    const { canvas, view, said, media } = setup();
     expect(insertUploads(view, [png()], undefined, { media, announce: (t) => said.push(t) })).toBe(
       true,
     );
@@ -237,6 +245,60 @@ describe("文件拖入 / 粘贴上传", () => {
     expect(done.attrs.width).toBe(800);
     expect(said).toContain("正在上传…");
     expect(said).toContain("已上传 a.png");
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+    expect((view.state.selection as NodeSelection).node).toBe(done);
+    expect(insertUploads(view, [new File(["pdf"], "guide.pdf", { type: "application/pdf" })], undefined, { media })).toBe(true);
+    expect(view.state.doc.childCount).toBe(3);
+    expect(view.state.doc.child(1)).toBe(done);
+    const pending = view.state.doc.child(2); const stableId = pending.attrs.id;
+    expect(pending.type.name).toBe("core_file");
+    expect((view.state.selection as NodeSelection).node).toBe(pending);
+    await flush();
+    const file = view.state.doc.child(2);
+    expect(file.type.name).toBe("core_file");
+    expect(file.attrs).toMatchObject({ id: stableId, href: "/media/guide.pdf", fileId: `wp-block-file--media-${stableId}`, textLinkHref: "/media/guide.pdf", displayPreview: true, previewHeight: 600 });
+    expect(file.childCount).toBe(2);
+    expect(file.lastChild!.textContent).toBe(__("FileBlock.Download"));
+    const panel = document.body.appendChild(document.createElement("div")); hosts.push(panel);
+    const store = createStore(canvas, null, media);
+    const currentFile = () => view.state.doc.child(2);
+    const paint = async () => { await act(() => { render(h(FileSettingsPanel, { store, node: currentFile(), prefix: "file-ui" }), panel); }); };
+    try {
+      fileUpdate(stableId, { previewHeight: 2600.5 })(view.state, view.dispatch, view);
+      await paint();
+      const slider = panel.querySelector<HTMLInputElement>('input[type="range"]')!;
+      const number = panel.querySelector<HTMLInputElement>('input[type="number"]')!;
+      expect([slider.min, slider.max, number.min, number.max, number.value]).toEqual(["200", "2600.5", "200", "2600.5", "2600.5"]);
+      await act(() => { number.value = "301.7"; number.dispatchEvent(new Event("input", { bubbles: true })); });
+      expect(currentFile().attrs.previewHeight).toBe(301);
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(currentFile().attrs.previewHeight).toBe(2600.5);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      expect(currentFile().attrs.previewHeight).toBe(301);
+      await paint();
+      await act(() => { const range = panel.querySelector<HTMLInputElement>('input[type="range"]')!; range.value = "777"; range.dispatchEvent(new Event("input", { bubbles: true })); });
+      expect(currentFile().attrs.previewHeight).toBe(777);
+      view.setProps({ editable: () => false }); await paint();
+      expect(panel.querySelector<HTMLInputElement>('input[type="range"]')!.disabled).toBe(true);
+      expect(panel.querySelector<HTMLInputElement>('input[type="number"]')!.disabled).toBe(true);
+      expect(fileUpdate(stableId, { previewHeight: 999 })(view.state, view.dispatch, view)).toBe(false);
+      expect(currentFile().attrs.previewHeight).toBe(777);
+      view.setProps({ editable: () => true });
+      fileUpdate(stableId, { href: "/height.PDF" })(view.state, view.dispatch, view); await paint();
+      expect(panel.querySelector('input[type="range"]')).toBeNull();
+      fileUpdate(stableId, { href: "/height.pdf?download=1" })(view.state, view.dispatch, view); await paint();
+      expect(panel.querySelector('input[type="number"]')).toBeNull();
+    } finally { render(null, panel); }
+    // 两个服务的相同 ID、相同 URL 仍分别以真实 MIME 决定允许的转换。
+    const firstService = fakeMediaService({ items: { 17: mediaInfo(17, { url: "/same", mimeType: "image/png" }) } });
+    const secondService = fakeMediaService({ items: { 17: mediaInfo(17, { url: "/same", mimeType: "audio/mpeg" }) } });
+    const sharedTree = { v: 1 as const, blocks: [{ id: "scoped-file", type: "core/file", attrs: { media: 17, href: "/same", displayPreview: true } }] };
+    const first = setup(firstService, sharedTree); const second = setup(secondService, sharedTree);
+    await flush();
+    for (const item of [first, second]) item.view.dispatch(item.view.state.tr.setSelection(NodeSelection.create(item.view.state.doc, 0)));
+    expect(transformOptions(first.canvas.codec, blockTarget(first.view.state)!).map(item => item.name)).toEqual(["core/image"]);
+    expect(transformOptions(second.canvas.codec, blockTarget(second.view.state)!).map(item => item.name)).toEqual(["core/audio"]);
+    first.canvas.destroy(); second.canvas.destroy();
   });
 
   it("上传失败：恢复空态并播报原因", async () => {

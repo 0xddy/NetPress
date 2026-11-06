@@ -1,3 +1,6 @@
+import { shortcodeMedia, shortcodePlugin } from "./shortcode";
+import { fileMediaScopes, filePlugin } from "./file";
+import { finitePlugin } from "./finite";
 /**
  * 画布：在一个元素里起 ProseMirror 视图。第 1 周只有内核——schema、序列化、历史、键盘、输入规则、拖放、块级抓手；
  * 插入器 / 列表视图 / 工具栏 / 检查器第 5、6 周加。
@@ -483,6 +486,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     onInsert: (key) => void pushRecent(key),
   };
   const media = options.media ?? nullMediaService;
+  fileMediaScopes.set(codec, media);
+  shortcodeMedia.set(codec, media);
   const patterns = options.patterns ?? nullPatternService;
   const announce = options.announce ?? (() => {});
   const events = new EventTarget();
@@ -499,8 +504,11 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   let activeView: EditorView | undefined;
   const plugins = () => [
     nativeSelectionPlugin(),
+    filePlugin(),
+    finitePlugin(options.definitions),
     readMorePlugin(codec),
     preformattedPlugin(codec),
+    shortcodePlugin(),
     // 斜杠菜单先于键位：开着菜单时回车 / 方向键归它
     slashPlugin(slash),
     // 导航模式先于通用键位：这时方向键在区块之间走、打字不替换整块

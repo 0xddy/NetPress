@@ -19,13 +19,13 @@ namespace NetPress.Blocks;
 /// supports 包装（<see cref="BlockWrapper"/>，由渲染器放到根元素上）+ <see cref="BlockHooks.Rendered"/> →
 /// 资源（定义里的 <see cref="BlockDefinition.Style"/> / <see cref="BlockDefinition.ViewModule"/> 进本次请求的
 /// <see cref="IAssetQueue"/>，句柄由 <see cref="BlockAssetContributor"/> 在 Shell 构建期登记）。
-/// 没有定义的类型走 <see cref="BlockHooks.Unknown"/>，缺省什么都不输出。
+/// 没有定义的类型以正常管线渲染已保存子区块，再交给 <see cref="BlockHooks.Unknown"/>；未知属性不当作 HTML 执行。
 /// </summary>
 /// <remarks>
 /// 它是 Shell 单例，但每次渲染从 <see cref="IHttpContextAccessor"/> 拿请求作用域（没有请求时用 Shell 根容器）：钩子、缓存、样式注册表、
 /// 模板渲染器、渲染器本身都从那里解析，所以区块渲染器可以注入作用域服务（当前用户、DbContext）。渲染器按类型在一次渲染内复用。
 /// </remarks>
-public sealed class CoreBlockRenderer : IBlockRenderer
+public sealed partial class CoreBlockRenderer : IBlockRenderer
 {
     // 树中的稳定位置：没有持久 ID 的旧区块也能区分分页参数；循环重复渲染不会改变兄弟位置。
     internal const string RenderPathKey = "netpress.renderPath";
@@ -100,7 +100,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             builder.Append((await run.RenderAsync(tree.Blocks[i], run.Context, i).ConfigureAwait(false)).Value);
         }
 
-        return DocumentResult(new Html(builder.Append(projection.Suffix).ToString()), run);
+        return DocumentResult(await run.CompleteShortcodesAsync(new Html(builder.Append(projection.Suffix).ToString())).ConfigureAwait(false), run);
     }
 
     /// <inheritdoc />
@@ -109,7 +109,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         ArgumentNullException.ThrowIfNull(block);
         await using var run = new Run(this, options ?? BlockRenderOptions.Default, cancellationToken);
         var html = await run.RenderAsync(run.Expand(block), run.Context).ConfigureAwait(false);
-        return DocumentResult(html, run);
+        return DocumentResult(await run.CompleteShortcodesAsync(html).ConfigureAwait(false), run);
     }
 
     private BlockRenderResult DocumentResult(Html html, Run run)
@@ -146,7 +146,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
     private sealed record HookIndexCache(IReadOnlyList<BlockDefinition> Source, int Count, HookIndex Index);
 
     /// <summary>一次渲染：请求作用域（没有请求就自己开一个作用域）、钩子、缓存、这次用到的渲染器实例、收集到的缓存标签。</summary>
-    private sealed class Run : IAsyncDisposable
+    private sealed partial class Run : IAsyncDisposable
     {
         private readonly CoreBlockRenderer _owner;
         private readonly IServiceProvider _services;
@@ -235,16 +235,17 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 [RenderPathKey] = path + index.ToString(System.Globalization.CultureInfo.InvariantCulture),
             };
 
-            // 1. 解析：没有定义的类型交给 Blocks.Unknown
-            if (_owner._registry.Find(block.Type) is not { } definition)
-            {
-                return _hooks is null ? Html.Empty : _hooks.Apply(BlockHooks.Unknown, Html.Empty, new BlockUnknownArgs(block, Options));
-            }
-
             // 完全省略不会执行子树、绑定或渲染钩子；编辑器预览仍取原内容供恢复编辑。
             if (!Options.Preview && BlockVisibilitySupport.IsOmitted(block))
             {
                 return Html.Empty;
+            }
+
+            // 1. 未知父块不丢弃可识别的子内容；钩子仍可替换或清空默认降级结果。
+            if (_owner._registry.Find(block.Type) is not { } definition)
+            {
+                var fallback = await RenderChildrenAsync(block.Children, context, null, parentStyles ?? Styles, randomOrder: false).ConfigureAwait(false);
+                return _hooks is null ? fallback : _hooks.Apply(BlockHooks.Unknown, fallback, new BlockUnknownArgs(block, Options));
             }
 
             // 2. 属性：迁移、缺省值、Blocks.Attributes
@@ -358,7 +359,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
 
         // 查询依赖请求页码和实时结果；同步样板也可能含查询。父 HTML 缓存不能跳过这些子树，数据查询仍走自身缓存。
         private static bool ContainsQuery(Block block)
-            => GalleryBlock.IsAttachedMedia(block) || block.Type is "core/query" or "core/terms-query" or "core/term-template" or "core/term-name" or "core/term-count" or "core/term-description" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography" or "core/post-author-name" or "core/post-title" or "core/post-content" or "core/post-time-to-read" or "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/avatar" or "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/comments" or "core/comment-template" or "core/comments-title" or "core/comment-author-name" or "core/comment-date" or "core/comment-content" or "core/comment-edit-link" or "core/comment-reply-link" or "core/comments-pagination" or "core/comments-pagination-previous" or "core/comments-pagination-next" or "core/comments-pagination-numbers" or "core/latest-comments" or "core/rss" or "core/social-links" or "core/social-link" or "core/icon" or "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" or "core/page-list" or "core/categories" or "core/latest-posts" or PatternContent.RefBlock || block.Children.Any(ContainsQuery);
+            => GalleryBlock.IsAttachedMedia(block) || block.Type is "core/accordion" or "core/tabs" or "core/embed" or "core/query" or "core/terms-query" or "core/term-template" or "core/term-name" or "core/term-count" or "core/term-description" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography" or "core/post-author-name" or "core/post-title" or "core/post-content" or "core/post-time-to-read" or "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/avatar" or "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/comments" or "core/comment-template" or "core/comments-title" or "core/comment-author-name" or "core/comment-date" or "core/comment-content" or "core/comment-edit-link" or "core/comment-reply-link" or "core/comments-pagination" or "core/comments-pagination-previous" or "core/comments-pagination-next" or "core/comments-pagination-numbers" or "core/latest-comments" or "core/rss" or "core/social-links" or "core/social-link" or "core/icon" or "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" or "core/page-list" or "core/categories" or "core/latest-posts" or PatternContent.RefBlock || block.Children.Any(ContainsQuery);
 
         /// <summary>
         /// 6. 过滤（<see cref="BlockHooks.Rendered"/>）+ 7. 资源：区块出现在前台页面上就把它的样式表与交互模块排进本次请求的队列。
@@ -474,7 +475,9 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             var projection = await ContentBodyProjection.CreateAsync(tree, options, _services, _cancellationToken).ConfigureAwait(false);
             var expanded = HookedBlocks.Expand(projection.Tree, _owner.HookIndex(), _owner._registry, _hooks, options);
             var rendered = await RenderChildrenAsync(expanded.Blocks, merged, null, styles, randomOrder: false).ConfigureAwait(false);
-            return new Html(rendered.Value + projection.Suffix);
+            var html = new Html(rendered.Value + projection.Suffix);
+            return hookAnchor == BlockHookAnchors.PostContent
+                ? await ProcessShortcodesAsync(html, merged, mark: true).ConfigureAwait(false) : html;
         }
 
         /// <summary>按需渲染子区块（<see cref="BlockDefinition.RendersChildren"/>）：在上下文之上另加 <paramref name="extra"/>。</summary>

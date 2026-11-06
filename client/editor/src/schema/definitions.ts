@@ -9,6 +9,7 @@ import { LIST_STYLES } from "./list";
 import { sharedAuthoring } from "./shared-authoring";
 import { DEFAULT_TERM_QUERY } from "./terms-query";
 import { QUERY_BLOCK_DEFINITIONS } from "./query-definitions";
+import { FINITE_BLOCK_DEFINITIONS } from "./finite-definitions";
 import { POST_BLOCK_DEFINITIONS } from "./post-definitions";
 export type AttributeType =
   | "string"
@@ -532,6 +533,15 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     supports: { ...TYPOGRAPHY, anchor: true, margin: ["top", "bottom"] },
   },
   {
+    name: "core/shortcode",
+    get title() { return __("Shortcode.Title"); },
+    get description() { return __("Shortcode.Description"); },
+    category: "widgets", icon: "shortcode",
+    attributes: { text: { type: "richtext", plain: true, bindable: false } },
+    content: { kind: "inline", attribute: "text" },
+    supports: { className: false, visibility: false },
+  },
+  {
     name: "core/markdown",
     get title() {
       return __("Markdown.Title");
@@ -817,6 +827,17 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     content: { kind: "blocks", allowed: ["core/image"] },
   },
   {
+    name: "core/file",
+    get title() { return __("FileBlock.Title"); }, get description() { return __("FileBlock.Description"); },
+    category: "media", icon: "file",
+    attributes: { ...TEXT_APPEARANCE, media: { type: "media" }, href: { type: "url" }, fileId: { type: "string", maxLength: 256 },
+      fileName: { type: "richtext", default: "" }, textLinkHref: { type: "url" }, textLinkTarget: { type: "enum", values: ["_blank"] },
+      showDownloadButton: { type: "boolean", default: true }, downloadButtonText: { type: "richtext", default: "" },
+      displayPreview: { type: "boolean", default: null }, previewHeight: { type: "number", default: 600, min: 0 } },
+    supports: { anchor: true, align: ["left", "center", "right", "wide", "full"], backgroundColor: true, textColor: false, padding: true, margin: ["top", "bottom", "left", "right"], elementColors: ["link"] },
+    content: { kind: "none" },
+  },
+  {
     name: "core/audio",
     get title() { return __("Audio.Title"); },
     get description() { return __("Audio.Description"); },
@@ -967,6 +988,8 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     icon: "embed",
     supports: { align: ["none", "left", "center", "right", "wide", "full"] },
     attributes: {
+      caption: richtext(() => __("Common.Description")),
+      allowResponsive: { type: "boolean", default: true },
       url: {
         type: "url",
         get title() {
@@ -1884,7 +1907,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
 ];
 
 /** 本地后备定义与后端共享作者能力声明，保持原登记顺序。 */
-export const CORE_BLOCKS: readonly BlockDefinition[] = [...CORE_BASE_BLOCKS, ...QUERY_BLOCK_DEFINITIONS, ...POST_BLOCK_DEFINITIONS].map(sharedAuthoring);
+export const CORE_BLOCKS: readonly BlockDefinition[] = [...CORE_BASE_BLOCKS, ...QUERY_BLOCK_DEFINITIONS, ...POST_BLOCK_DEFINITIONS, ...FINITE_BLOCK_DEFINITIONS].map(sharedAuthoring);
 
 /** 按名字索引。 */
 export function indexDefinitions(

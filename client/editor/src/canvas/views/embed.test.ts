@@ -1,4 +1,6 @@
-import { EditorState } from "prosemirror-state";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { EditorState, NodeSelection, TextSelection } from "prosemirror-state";
 import type { Node } from "prosemirror-model";
 import { EditorView } from "prosemirror-view";
 import { history, undo } from "prosemirror-history";
@@ -8,6 +10,7 @@ import type { EmbedInfo, MediaService } from "../../media/service";
 import { CORE_BLOCKS, indexDefinitions } from "../../schema/definitions";
 import { buildSchema } from "../../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../../serialize/json";
+import { imageCaptionPlugin, toggleEmbedCaption, editingImageCaption } from "../image-caption";
 import { EmbedView } from "./embed";
 import { EMBED_EDIT_EVENT, createNodeViews } from "./index";
 
@@ -67,7 +70,7 @@ function openDoc(doc: Node, fake: Fake): { view: EditorView; dom: HTMLElement } 
   const element = document.createElement("div");
   document.body.appendChild(element);
   const view = new EditorView(element, {
-    state: EditorState.create({ doc, plugins: [history()] }),
+    state: EditorState.create({ doc, plugins: [history(), imageCaptionPlugin()] }),
     nodeViews: createNodeViews({
       media: fake.media,
       announce: (text) => fake.said.push(text),
@@ -198,12 +201,48 @@ describe("嵌入节点视图", () => {
 
   it("已有地址：先「正在加载预览…」，解析回来换成 iframe", async () => {
     const fake = fakeMedia();
-    const { dom } = open({ url: BILI, provider: "bilibili" }, fake);
+    const resolver = vi.spyOn(fake.media, "resolveEmbed");
+    const { view, dom } = open({ url: BILI, provider: "bilibili", caption: "<strong>说明</strong>", allowResponsive: false }, fake);
+    const caption = dom.querySelector("figcaption")!;
+    expect(caption.querySelector("strong")?.textContent).toBe("说明");
     expect(dom.dataset.state).toBe("loading");
     expect(dom.querySelector(".npe-embed__loading")?.textContent).toBe("正在加载预览…");
     await flush();
     expect(dom.dataset.state).toBe("ready");
     expect(dom.querySelector(".npe-embed__frame iframe")).not.toBeNull();
+    expect(dom.querySelector("figcaption")).toBe(caption);
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
+    view.dispatch(view.state.tr.insertText("新", 1));
+    expect(dom.querySelector("figcaption")).toBe(caption);
+    expect(resolver).toHaveBeenCalledTimes(1);
+    expect(attrs(view).caption).toContain("新");
+    expect(attrs(view).allowResponsive).toBe(false);
+    expect(docToTree(codec, view.state.doc).blocks[0]?.children).toBeUndefined();
+    const saved = view.state.doc.firstChild!.content;
+    expect(toggleEmbedCaption("e1")(view.state, view.dispatch, view)).toBe(true);
+    expect(view.state.doc.firstChild!.content.size).toBe(0);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.firstChild!.content.eq(saved)).toBe(true);
+    toggleEmbedCaption("e1")(view.state, view.dispatch, view);
+    const empty = docToTree(codec, view.state.doc);
+    toggleEmbedCaption("e1")(view.state, view.dispatch, view);
+    expect(editingImageCaption(view.state, view.state.doc.firstChild!)).toBe(true);
+    expect(view.state.selection).toBeInstanceOf(TextSelection);
+    expect(docToTree(codec, view.state.doc)).toEqual(empty);
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+    expect(editingImageCaption(view.state, view.state.doc.firstChild!)).toBe(true);
+    toggleEmbedCaption("e1")(view.state, view.dispatch, view);
+    expect(editingImageCaption(view.state, view.state.doc.firstChild!)).toBe(false);
+    view.setProps({ editable: () => false });
+    expect(toggleEmbedCaption("e1")(view.state, view.dispatch, view)).toBe(false);
+    view.setProps({ editable: () => true });
+    view.dispatch(view.state.tr.setNodeMarkup(0, undefined, {
+      ...view.state.doc.firstChild!.attrs,
+      [BINDINGS_ATTR]: { caption: { source: "test", args: {} } },
+    }));
+    expect(toggleEmbedCaption("e1")(view.state, view.dispatch, view)).toBe(false);
+    // 同一综合场景检查本站协议和访客实际脚本，避免拆散门禁。
+    await ownEmbedProtocol();
   });
 
   it("地址不再支持：保留原地址表单、重试与转换为链接", async () => {
@@ -232,7 +271,7 @@ describe("嵌入节点视图", () => {
   it("失败后重试重新请求解析；转换使用当前输入并可撤销，保留身份和元数据", async () => {
     const fake = fakeMedia();
     const resolver = vi.spyOn(fake.media, "resolveEmbed");
-    const { view, dom } = open({ url: "https://example.com/watch" }, fake);
+    const { view, dom } = open({ url: "https://example.com/watch", caption: "<em>保留说明</em>" }, fake);
     await flush();
     clickButton(dom, "重试");
     await flush();
@@ -260,6 +299,7 @@ describe("嵌入节点视图", () => {
     expect(paragraph.firstChild!.marks[0]?.attrs.href).toBe(paragraph.textContent);
     expect(undo(view.state, view.dispatch)).toBe(true);
     expect(view.state.doc.firstChild!.type.name).toBe("core_embed");
+    expect(attrs(view).caption).toBe("<em>保留说明</em>");
   });
 
   it("锁定、绑定和危险地址不能通过失败面板改写正文", async () => {
@@ -424,3 +464,62 @@ describe("嵌入节点视图", () => {
     nodeView.destroy();
   });
 });
+
+/** 本站预览保留说明 DOM，只允许匹配窗口和 secret 的有限高度消息。 */
+async function ownEmbedProtocol(): Promise<void> {
+  const fake = fakeMedia();
+  const url = "https://example.test/blog/post";
+  vi.spyOn(fake.media, "resolveEmbed").mockResolvedValue({ provider: "wordpress", title: "本站文章", url,
+    html: '<iframe class="wp-embedded-content" data-secret="abc123" sandbox="allow-scripts" src="/blog/api/v1/embeds/1#?secret=abc123"></iframe>' });
+  const { view, dom } = open({ url, provider: "wordpress" }, fake);
+  await flush();
+  const frame = dom.querySelector<HTMLIFrameElement>("iframe")!;
+  const ready = vi.spyOn(frame.contentWindow!, "postMessage");
+  frame.dispatchEvent(new Event("load"));
+  expect(ready).toHaveBeenCalledWith({ message: "ready", secret: "abc123" }, "*");
+  expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
+  const message = (value: unknown, secret = "abc123", source: Window | null = frame.contentWindow, kind = "height") =>
+    window.dispatchEvent(new MessageEvent("message", { source, data: { secret, message: kind, value } }));
+  message(600, "wrong"); message(600, "abc123", window); message(Infinity); message("600");
+  expect(frame.style.height).toBe("");
+  message(5); expect(frame.style.height).toBe("200px");
+  message(2000); expect(frame.style.height).toBe("1000px");
+  message(450); expect(frame.style.height).toBe("450px");
+  message("https://example.test/leave", "abc123", frame.contentWindow, "link");
+  expect(view.state.doc.firstChild!.attrs.url).toBe(url);
+  fake.events.dispatchEvent(new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: 0 } }));
+  message(700); expect(frame.style.height).toBe("450px");
+  ready.mockClear(); frame.dispatchEvent(new Event("load")); expect(ready).not.toHaveBeenCalled();
+  clickButton(dom, "取消");
+  const fresh = dom.querySelector<HTMLIFrameElement>("iframe")!;
+  view.destroy(); views.splice(views.indexOf(view), 1);
+  window.dispatchEvent(new MessageEvent("message", { source: fresh.contentWindow, data: { secret: "abc123", message: "height", value: 700 } }));
+  expect(fresh.style.height).toBe("");
+
+  const host = document.body.appendChild(document.createElement("div"));
+  host.innerHTML = '<iframe class="wp-embedded-content" data-secret="visitor1" src="https://example.test/api/v1/embeds/1"></iframe>';
+  const visitor = host.querySelector<HTMLIFrameElement>("iframe")!;
+  const post = vi.spyOn(visitor.contentWindow!, "postMessage");
+  const runtime = new EventTarget();
+  const page = Object.assign(new EventTarget(), { readyState: "complete", querySelectorAll: () => host.querySelectorAll("iframe"), activeElement: null });
+  const location = { href: "https://example.test/", assign: vi.fn() };
+  const source = readFileSync("../../src/NetPress.Blocks/Core/embed.js", "utf8");
+  const sandbox = { window: runtime, document: page, location, URL };
+  runInNewContext(source, sandbox);
+  expect(post).toHaveBeenCalledWith({ message: "ready", secret: "visitor1" }, "*");
+  const send = (value: unknown, secret = "visitor1", sender: Window | null = visitor.contentWindow) =>
+    runtime.dispatchEvent(new MessageEvent("message", { source: sender, data: { secret, message: "height", value } }));
+  send(600, "wrong"); send(600, "visitor1", window); send(Infinity);
+  expect(visitor.height).toBe("");
+  send(5); expect(visitor.height).toBe("200");
+  send(2000); expect(visitor.height).toBe("1000");
+  send(450); expect(visitor.height).toBe("450");
+  host.insertAdjacentHTML("beforeend", '<iframe class="wp-embedded-content" data-secret="visitor2"></iframe>');
+  const second = host.querySelectorAll("iframe")[1]!;
+  const secondPost = vi.spyOn(second.contentWindow!, "postMessage");
+  page.dispatchEvent(new Event("netpress:content-updated"));
+  expect(secondPost).toHaveBeenCalledWith({ message: "ready", secret: "visitor2" }, "*");
+  post.mockClear(); runInNewContext(source, sandbox);
+  expect(post).not.toHaveBeenCalled();
+  host.remove();
+}

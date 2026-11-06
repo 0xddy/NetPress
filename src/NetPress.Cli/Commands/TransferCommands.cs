@@ -170,6 +170,7 @@ internal static class TransferCommands
                     FetchAttachments = parse.GetValue(fetch),
                     FallbackAuthorId = fallbackId,
                     AllowCustomCss = true,
+                    AllowUnfilteredHtml = true,
                 };
                 report = await importer.ImportAsync(stream, options, cancellationToken);
             }

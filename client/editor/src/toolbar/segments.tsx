@@ -1,3 +1,5 @@
+import { FileControls } from "./FileControls";
+import { FiniteControls } from "./FiniteControls";
 /**
  * 区块工具栏「按区块换的那一段」（E3「媒体区块的工具栏」推广到所有核心区块，第 7 周补的设计）：
  * - 图片：更换、链接；图集：添加、列数；视频：替换、说明文字；嵌入：更换地址；
@@ -8,6 +10,7 @@
  */
 import { __, sprintf } from "@netpress/editor-sdk";
 import { PostTemplateControls } from "./PostTemplateControls";
+import { HtmlControls } from "./HtmlControls";
 import { bindingsOf } from "../bindings/service";
 import { bindingControl, stageBindingValue } from "../bindings/control";
 import { BEFORE_BODY_HISTORY } from "../bindings/field-edits";
@@ -61,7 +64,7 @@ import { GalleryLinkControl } from "./GalleryLinkControl";
 import { addGalleryImages } from "../canvas/views/gallery";
 import { ImageDuotoneControl } from "./ImageDuotoneControl";
 import { CaptionButton } from "./CaptionButton";
-import { editingImageCaption, toggleImageCaption } from "../canvas/image-caption";
+import { editingImageCaption, toggleImageCaption, toggleEmbedCaption } from "../canvas/image-caption";
 import { findById } from "../serialize/ids";
 import { quoteCitationOpen, toggleQuoteCitation } from "../canvas/quote-citation";
 import { imageToCover } from "../canvas/cover";
@@ -117,6 +120,8 @@ export const CODE_LANGUAGES: readonly { readonly id: string; readonly label: str
 /** 中间那一段；没有的区块给 null。 */
 export function BlockSegment(props: SegmentProps) {
   switch (props.definition.name) {
+    case "core/html":
+      return <HtmlControls store={props.store} node={props.target.node} definition={props.definition} announce={props.announce} />;
     case "core/post-template":
       return <PostTemplateControls store={props.store} node={props.target.node} definition={props.definition} announce={props.announce} />;
     case "core/site-logo":
@@ -150,6 +155,16 @@ export function BlockSegment(props: SegmentProps) {
         </>
       );
     }
+    case "core/details":
+    case "core/accordion":
+    case "core/accordion-item":
+    case "core/accordion-heading":
+    case "core/accordion-panel":
+    case "core/tabs":
+    case "core/tab-list":
+    case "core/tab-panels":
+    case "core/tab-panel":
+      return <FiniteControls {...props} />;
     case "core/image":
       return <ImageSegment {...props} />;
     case "core/media-text":
@@ -160,6 +175,8 @@ export function BlockSegment(props: SegmentProps) {
       return <GallerySegment {...props} />;
     case "core/video":
       return <VideoControls key={props.target.node.attrs.id} {...props} />;
+    case "core/file":
+      return <FileControls {...props} />;
     case "core/audio":
       return <AudioControls key={props.target.node.attrs.id} {...props} />;
     case "core/playlist":
@@ -354,8 +371,14 @@ function EmbedSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
+      <CaptionButton
+        visible={props.target.node.content.size > 0 || editingImageCaption(props.store.state, props.target.node)}
+        disabled={!props.store.canvas.view.editable || !!bindingsOf(props.target.node).caption}
+        onClick={() => props.run(toggleEmbedCaption(String(props.target.node.attrs.id)))}
+      />
       <TextButton
         label={__("Embed.ChangeURL")}
+        disabled={!props.store.canvas.view.editable || !!bindingsOf(props.target.node).url || !!bindingsOf(props.target.node).provider}
         onClick={() =>
           props.store.canvas.events.dispatchEvent(
             new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: props.target.pos } }),

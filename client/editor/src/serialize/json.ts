@@ -1,3 +1,4 @@
+import { FILE_NAME, FILE_DOWNLOAD, DETAILS_SUMMARY, TAB_LABEL } from "../schema/canvas";
 /**
  * JSON 区块树 ↔ ProseMirror 文档。
  * - 属性按定义顺序输出，等于缺省值的省略；同一棵树往返后字节相同（自动保存去重与修订对比的前提）；
@@ -143,11 +144,26 @@ function blockToNode(codec: Codec, block: Block): Node | null {
   }
   const known = new Set([...Object.keys(definition.attributes), ...supportAttributes(definition)]);
   const extra = Object.fromEntries(
-    Object.entries(block.attrs ?? {}).filter(([name]) => !known.has(name)),
+    Object.entries(block.attrs ?? {}).filter(([name]) => !known.has(name) && !(definition.name === "core/tabs" && name === "editorActiveTabIndex")),
   );
   attrs[EXTRA_ATTRS] = Object.keys(extra).length > 0 ? extra : null;
 
   // 画布侧的展开：说明进节点内容，表格的 rows 进行 / 格节点
+  if (model.kind === "file") {
+    return type.create(attrs, [FILE_NAME, FILE_DOWNLOAD].map((name, index) => {
+      const helper = codec.schema.nodes[name]!;
+      return helper.create(null, parseInline(codec.schema, textOf(block, index ? "downloadButtonText" : "fileName"), helper.create()));
+    }));
+  }
+  if (model.kind === "tabs") {
+    const label = codec.schema.nodes[TAB_LABEL]!;
+    const tabs = Array.isArray(block.attrs?.tabs) ? block.attrs.tabs : [];
+    return type.create(attrs, tabs.map(value => {
+      const item = value && typeof value === "object" ? value as Record<string, unknown> : {};
+      const { label: html, ...extra } = item;
+      return label.create({ extra }, parseInline(codec.schema, typeof html === "string" ? html : "", label.create()));
+    }));
+  }
   if (model.kind === "caption") {
     return captionedNode(type, attrs, textOf(block, model.attribute));
   }
@@ -210,7 +226,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
       return type.create(attrs, parseInline(codec.schema, textOf(block, textAttribute!), shell));
     }
     case "textblocks": {
-      const paragraph = typeOf(codec, "core/paragraph")!;
+      const paragraph = definition.name === "core/details" ? codec.schema.nodes[DETAILS_SUMMARY]! : typeOf(codec, "core/paragraph")!;
       const shell = paragraph.create();
       if (definition.name === "core/quote") {
         const children = (block.children ?? []).map((child) => {
@@ -233,6 +249,17 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     }
     case "blocks": {
       const children = childrenOf(codec, block, allowedChildren(content));
+      if (definition.name === "core/tabs") {
+        const listIndex = children.findIndex(child => child.type.name === nodeName("core/tab-list"));
+        const list = children[listIndex];
+        const panels = children.find(child => child.type.name === nodeName("core/tab-panels"));
+        if (list && panels && list.childCount < panels.childCount) {
+          const labels: Node[] = []; list.forEach(label => labels.push(label));
+          const helper = codec.schema.nodes[TAB_LABEL]!;
+          while (labels.length < panels.childCount) labels.push(helper.create(null, parseInline(codec.schema, String(panels.child(labels.length).attrs.label ?? ""), helper.create())));
+          children[listIndex] = list.copy(Fragment.fromArray(labels));
+        }
+      }
       return (
         type.createAndFill(attrs, children.length > 0 ? children : undefined) ??
         type.create(attrs, children)
@@ -304,12 +331,21 @@ function nodeToBlock(codec: Codec, node: Node): Block {
       if (marked) attrs.formattedText = serializeInline(codec.schema, node.content);
       continue;
     }
+    if (model.kind === "file" && ["fileName", "downloadButtonText"].includes(name)) {
+      const html = serializeInline(codec.schema, node.child(name === "fileName" ? 0 : 1).content);
+      if (html !== "" || schema.default !== "") attrs[name] = html;
+      continue;
+    }
     if (model.kind !== "default" && name === model.attribute) {
       if (definition.name === "core/image" && node.attrs.isDecorative === true) continue;
       if (model.kind === "caption" || model.kind === "gallery" || model.kind === "playlist") {
         const rich = model.kind === "gallery" || model.kind === "playlist" ? node.lastChild : node;
         const html = rich ? serializeInline(codec.schema, rich.content) : "";
         if (html !== "" || schema.default !== "") attrs[name] = html;
+      } else if (model.kind === "tabs") {
+        const tabs: Record<string, unknown>[] = [];
+        node.forEach(label => tabs.push({ ...label.attrs.extra, label: serializeInline(codec.schema, label.content) }));
+        attrs[name] = tabs;
       } else {
         attrs[name] = rowsOf(codec, node);
       }

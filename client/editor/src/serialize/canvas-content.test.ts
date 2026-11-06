@@ -22,6 +22,27 @@ function html(json: string): string {
 
 describe("画布侧展开的内容往返", () => {
   it("媒体与文字保留唯一正文容器，DOM与JSON往返均不把媒体复制成子块", () => {
+    const finite = { v: 1 as const, blocks: [
+      { id: "details-finite", type: "core/details", attrs: { summary: "保留<strong>摘要</strong>", name: "互斥组", allowedBlocks: [] }, children: [{ id: "details-body", type: "core/paragraph", attrs: { text: "正文" } }] },
+      { id: "tabs-finite", type: "core/tabs", children: [{ id: "tabs-list", type: "core/tab-list", attrs: { tabs: [{ label: "<em>标签</em>", extra: "保留" }] } }, { id: "tabs-panels", type: "core/tab-panels", children: [{ id: "tabs-panel", type: "core/tab-panel", attrs: { label: "<em>标签</em>" }, children: [{ id: "tab-body", type: "core/paragraph", attrs: { text: "内容" } }] }] }] },
+      { id: "accordion-background", type: "core/accordion", attrs: { backgroundImage: { url: "/background.jpg", id: 9 }, backgroundSize: "contain", backgroundPosition: "25% 75%", backgroundRepeat: "no-repeat", backgroundAttachment: "fixed" }, children: [{ id: "background-item", type: "core/accordion-item", children: [{ id: "background-heading", type: "core/accordion-heading", attrs: { title: "标题" } }, { id: "background-panel", type: "core/accordion-panel", attrs: { allowedBlocks: [] }, children: [{ id: "background-existing", type: "core/heading", attrs: { text: "限制不会删除旧正文" } }] }] }] },
+    ] };
+    finite.blocks.push({ id: "file-native", type: "core/file", attrs: { media: 23, href: "/manual.pdf", fileName: "<strong>手册</strong>", downloadButtonText: "<em>下载</em>", textLinkHref: "/attachment/23", textLinkTarget: "_blank", displayPreview: true, previewHeight: 1800, fileId: "wp-block-file--media-file-native", future: { keep: true }, lock: { move: true } } } as typeof finite.blocks[number]);
+    const finiteDoc = treeToDoc(codec, finite);
+    expect(finiteDoc.firstChild!.firstChild!.type.name).toBe("np_details_summary");
+    expect(finiteDoc.child(1).firstChild!.firstChild!.type.name).toBe("np_tab_label");
+    expect(finiteDoc.child(3).childCount).toBe(2);
+    expect(finiteDoc.child(3).firstChild!.type.allowsMarkType(schema.marks.link!)).toBe(false);
+    expect(docToTree(codec, finiteDoc)).toEqual(finite);
+    expect(docToTree(codec, finiteDoc).blocks[3]!.children).toBeUndefined();
+    for (const previewHeight of [0, .5, 199.5, 2600.5]) {
+      const stored = { v: 1 as const, blocks: [{ id: "file-height", type: "core/file", attrs: { href: "/height.pdf", previewHeight } }] };
+      expect(docToTree(codec, treeToDoc(codec, stored))).toEqual(stored);
+      const pastedFile = document.createElement("div");
+      pastedFile.innerHTML = `<div class="wp-block-file"><object style="height:${previewHeight}px"></object><a href="/height.pdf">File</a><a download href="/height.pdf">Download</a></div>`;
+      expect(DOMParser.fromSchema(schema).parse(pastedFile).firstChild!.attrs.previewHeight).toBe(previewHeight);
+    }
+    expect(docToTree(codec, treeToDoc(codec, { v: 1, blocks: [{ id: "empty-tabs", type: "core/tabs" }] })).blocks[0]!.children).toBeUndefined();
     const source = { v: 1, blocks: [{
       id: "media-text", type: "core/media-text",
       attrs: { mediaId: 7, mediaType: "image", mediaUrl: "/keep.jpg", mediaAlt: "保留图片", mediaPosition: "right", mediaWidth: 35, imageFill: true, focalPoint: { x: .25, y: .8 }, href: "/target", linkTarget: "_blank" },
@@ -166,24 +187,42 @@ describe("画布侧展开的内容往返", () => {
     });
   });
 
-  it("表格画成 table.np-table > tbody > tr > td，有表头时带 data-header", () => {
-    expect(
-      html(
-        '{"v":1,"blocks":[{"id":"t","type":"core/table","attrs":{"rows":[{"cells":["a","b"]}],"hasHeader":true}}]}',
-      ),
-    ).toBe(
-      '<table class="npe-table np-table" data-header=""><tbody><tr><td>a</td><td>b</td></tr></tbody></table>',
+  it("表格画成 figure.np-block-table > table，保留表头、页脚与固定布局属性", () => {
+    const container = document.createElement("div");
+    container.innerHTML = html(
+      '{"v":1,"blocks":[{"id":"t","type":"core/table","attrs":{"rows":[{"cells":["a","b"]}],"hasHeader":true}}]}',
     );
+    expect(container.children).toHaveLength(1);
+    const figure = container.firstElementChild!;
+    expect(figure.tagName).toBe("FIGURE");
+    expect(figure.className).toBe("np-block-table");
+    expect(figure.children).toHaveLength(1);
+    const table = figure.querySelector(":scope > table")!;
+    expect(Object.fromEntries([...table.attributes].map(({ name, value }) => [name, value]))).toEqual({
+      class: "npe-table np-table",
+      "data-header": "",
+      "data-footer-rows": "0",
+      "data-fixed-layout": "false",
+    });
+    expect(table.innerHTML).toBe("<tbody><tr><td>a</td><td>b</td></tr></tbody>");
   });
 
   it("按钮组 / 按钮 / 多列 / 视频 / 嵌入也带前台类名", () => {
-    expect(
-      html(
-        '{"v":1,"blocks":[{"id":"bs","type":"core/buttons","children":[{"id":"b1","type":"core/button","attrs":{"text":"去","url":"https://x","style":"outline"}}]}]}',
-      ),
-    ).toBe(
-      // 外层只承担组内宽度，轮廓及其它外观留在可编辑的按钮上。
-      '<div class="npe-buttons np-buttons np-block-buttons"><div class="np-button-box np-block-button-box"><span class="npe-button np-button np-block-button is-style-outline" data-url="https://x">去</span></div></div>',
+    const buttonsContainer = document.createElement("div");
+    buttonsContainer.innerHTML = html(
+      '{"v":1,"blocks":[{"id":"bs","type":"core/buttons","children":[{"id":"b1","type":"core/button","attrs":{"text":"去","url":"https://x","style":"outline"}}]}]}',
+    );
+    expect(buttonsContainer.children).toHaveLength(1);
+    const buttons = buttonsContainer.firstElementChild!;
+    expect(buttons.tagName).toBe("DIV");
+    expect(buttons.getAttributeNames()).toEqual(["class"]);
+    expect([...buttons.classList].filter((name) => !name.startsWith("np-layout-"))).toEqual([
+      "npe-buttons", "np-buttons", "np-block-buttons", "is-layout-flex",
+    ]);
+    expect([...buttons.classList].filter((name) => name.startsWith("np-layout-"))).toHaveLength(1);
+    // 外层承担默认 flex 布局，轮廓及其它外观留在可编辑的按钮上。
+    expect(buttons.innerHTML).toBe(
+      '<div class="np-button-box np-block-button-box"><span class="npe-button np-button np-block-button is-style-outline" data-url="https://x">去</span></div>',
     );
     for (const type of ["a", "button", "submit", "reset"]) {
       const tag = type === "a" ? "a" : "button";
@@ -209,28 +248,58 @@ describe("画布侧展开的内容往返", () => {
       invalid.innerHTML = cleanPastedHtml(source.replace('id="outer-anchor"', 'id="invalid id"'));
       expect(docToTree(codec, DOMParser.fromSchema(schema).parse(invalid)).blocks[0]!.children![0]!.attrs).not.toHaveProperty("anchor");
     }
-    expect(
-      html(
-        '{"v":1,"blocks":[{"id":"c","type":"core/columns","attrs":{"verticalAlign":"center"},"children":[{"id":"c1","type":"core/column","attrs":{"width":"30%"},"children":[{"id":"p","type":"core/paragraph","attrs":{"text":"左"}}]}]}]}',
-      ),
-    ).toBe(
-      // jsdom 会把 style 规范化成「属性: 值;」
-      '<div class="npe-columns np-columns" data-vertical-align="center"><div class="npe-column np-column" style="flex-basis: 30%;"><p class="npe-p np-block-paragraph">左</p></div></div>',
+    const rootOf = (source: string) => {
+      const container = document.createElement("div");
+      container.innerHTML = html(source);
+      expect(container.childNodes).toHaveLength(1);
+      return container.firstElementChild as HTMLElement;
+    };
+    const attributesOf = (element: Element) =>
+      Object.fromEntries([...element.attributes].map(({ name, value }) => [name, value]));
+    const columns = rootOf(
+      '{"v":1,"blocks":[{"id":"c","type":"core/columns","attrs":{"verticalAlign":"center"},"children":[{"id":"c1","type":"core/column","attrs":{"width":"30%"},"children":[{"id":"p","type":"core/paragraph","attrs":{"text":"左"}}]}]}]}',
     );
-    expect(
-      html(
-        '{"v":1,"blocks":[{"id":"v","type":"core/video","attrs":{"src":"/v.mp4","poster":"/p.jpg"}}]}',
-      ),
-    ).toBe(
-      '<figure class="npe-video np-video"><video src="/v.mp4" poster="/p.jpg" controls="" playsinline=""></video><figcaption class="npe-caption"></figcaption></figure>',
+    expect(columns.tagName).toBe("DIV");
+    expect(attributesOf(columns)).toEqual({ class: "npe-columns np-columns", "data-vertical-align": "center" });
+    expect(columns.childNodes).toHaveLength(1);
+    const column = columns.firstElementChild as HTMLElement;
+    expect(column.tagName).toBe("DIV");
+    expect(column.getAttributeNames().sort()).toEqual(["class", "style"]);
+    expect([...column.classList].filter((name) => !name.startsWith("np-layout-"))).toEqual([
+      "npe-column", "np-column", "is-layout-flow",
+    ]);
+    expect([...column.classList].filter((name) => name.startsWith("np-layout-"))).toHaveLength(1);
+    expect(column.style.length).toBe(1);
+    expect(column.style.flexBasis).toBe("30%");
+    expect(column.childNodes).toHaveLength(1);
+    const paragraph = column.firstElementChild!;
+    expect(paragraph.tagName).toBe("P");
+    expect(attributesOf(paragraph)).toEqual({ class: "npe-p np-block-paragraph" });
+    expect(paragraph.innerHTML).toBe("左");
+
+    const videoFigure = rootOf(
+      '{"v":1,"blocks":[{"id":"v","type":"core/video","attrs":{"src":"/v.mp4","poster":"/p.jpg"}}]}',
     );
-    expect(
-      html(
-        '{"v":1,"blocks":[{"id":"e","type":"core/embed","attrs":{"url":"https://www.youtube.com/watch?v=x","provider":"youtube"}}]}',
-      ),
-    ).toBe(
-      '<figure class="npe-embed np-embed" data-provider="youtube" data-url="https://www.youtube.com/watch?v=x">https://www.youtube.com/watch?v=x</figure>',
+    expect(videoFigure.tagName).toBe("FIGURE");
+    expect(attributesOf(videoFigure)).toEqual({ class: "npe-video np-video" });
+    expect([...videoFigure.children].map((child) => child.tagName)).toEqual(["VIDEO", "FIGCAPTION"]);
+    expect(videoFigure.childNodes).toHaveLength(2);
+    const video = videoFigure.firstElementChild!;
+    expect(attributesOf(video)).toEqual({ src: "/v.mp4", poster: "/p.jpg", controls: "", playsinline: "" });
+    expect(video.childNodes).toHaveLength(0);
+    const caption = videoFigure.lastElementChild!;
+    expect(attributesOf(caption)).toEqual({ class: "npe-caption" });
+    expect(caption.childNodes).toHaveLength(0);
+
+    const embed = rootOf(
+      '{"v":1,"blocks":[{"id":"e","type":"core/embed","attrs":{"url":"https://www.youtube.com/watch?v=x","provider":"youtube"}}]}',
     );
+    expect(embed.tagName).toBe("FIGURE");
+    expect(attributesOf(embed)).toEqual({
+      class: "npe-embed np-embed", "data-provider": "youtube", "data-url": "https://www.youtube.com/watch?v=x",
+    });
+    expect(embed.children).toHaveLength(0);
+    expect(embed.textContent).toBe("https://www.youtube.com/watch?v=x");
   });
 });
 

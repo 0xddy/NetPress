@@ -1,3 +1,7 @@
+import { shortcodeView } from "./shortcode";
+import { FileView } from "./file";
+import { FiniteView } from "./finite";
+import { FINITE_NAMES } from "../../schema/finite-definitions";
 import { PostLeafView } from "./post-leaf";
 import { PostContentView } from "./post-content";
 import { SocialLinksView, SocialLinkView } from "./social-links";
@@ -33,6 +37,7 @@ import type { BlockDefinition } from "../../schema/definitions";
 import { nodeName } from "../../schema/schema";
 import type { Codec } from "../../serialize/json";
 import { classicView } from "./classic-block";
+import { htmlView } from "./html-block";
 import { CoverView } from "./cover";
 import { MediaTextView } from "./media-text";
 import { ContentBoundaryView } from "./content-boundary";
@@ -71,6 +76,7 @@ export function createNodeViews(
   definitions: readonly BlockDefinition[] = [],
 ): NodeViewMap {
   const views: NodeViewMap = {
+    [nodeName("core/shortcode")]: shortcodeView,
     [nodeName("core/math")]: (node, view, getPos) => new MathView(node, view, getPos, definitions.find(item => item.name === "core/math")!, context),
     [nodeName("core/button")]: (node, view) => new ButtonView(node, view),
     [nodeName("core/footnotes")]: (node, view, getPos) => new FootnotesView(node, view, getPos),
@@ -80,11 +86,13 @@ export function createNodeViews(
     [nodeName("core/image")]: galleryAwareImageView(context, definitions.find(item => item.name === "core/image")),
     [nodeName("core/gallery")]: galleryView(context, definitions.find((item) => item.name === "core/gallery"), codec),
     [nodeName("core/video")]: videoView(context, definitions.find((item) => item.name === "core/video")),
+    [nodeName("core/file")]: (node, view, getPos) => new FileView(node, view, getPos, context, definitions.find(item => item.name === "core/file")),
     [nodeName("core/audio")]: audioView(context),
     [nodeName("core/playlist")]: playlistView(context),
     [nodeName("core/playlist-track")]: playlistTrackView(context),
     [nodeName("core/embed")]: embedView(context, definitions.find((item) => item.name === "core/embed")),
   };
+  for (const name of FINITE_NAMES) if (definitions.some(item => item.name === name)) views[nodeName(name)] = (node, view, getPos) => new FiniteView(node, view, getPos, definitions.find(item => item.name === name)!);
   const cover = definitions.find((definition) => definition.name === "core/cover");
   if (cover)
     views[nodeName("core/cover")] = (node, view) => new CoverView(node, view, context, cover);
@@ -99,6 +107,7 @@ export function createNodeViews(
   if (icon) views[nodeName("core/icon")] = (node, view, getPos) => new IconView(node, view, getPos, icon, context);
   if (!codec) return views;
   views[nodeName("core/freeform")] = classicView(context);
+  views[nodeName("core/html")] = htmlView(context);
   views[nodeName("core/terms-query")] = (node, view, getPos) => new TermsQueryView(node, view, getPos, codec);
   for (const definition of definitions.filter(item => ["core/term-name", "core/term-count", "core/term-description"].includes(item.name)))
     views[nodeName(definition.name)] = (node, view, getPos) => new TermLeafView(node, view, getPos, definition, context, codec);
@@ -222,7 +231,7 @@ export function createNodeViews(
   }
   for (const definition of definitions) {
     if (
-      ["core/post-featured-image", "core/post-content", "core/post-terms", "core/post-title", "core/post-excerpt", "core/post-author", "core/post-author-name"].includes(definition.name) ||
+      ["core/shortcode", "core/file", "core/post-featured-image", "core/post-content", "core/post-terms", "core/post-title", "core/post-excerpt", "core/post-author", "core/post-author-name"].includes(definition.name) ||
       // 原生表单没有可绑定作者字段；未知导入绑定保留且禁写，不能把其只读示意换成任意服务端 HTML。
       (definition.name === "core/post-comments-form" && !Object.values(definition.attributes).some((attribute) => attribute.bindable)) ||
       definition.content.kind === "blocks" ||

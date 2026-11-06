@@ -964,6 +964,19 @@
   pointer-events: none;
 }
 
+/* 本站文章按沙箱消息调整高度，说明开态沿用媒体说明插件。 */
+.npe-embed[data-provider="wordpress"] .npe-embed__frame {
+  aspect-ratio: auto;
+}
+
+.npe-embed[data-provider="wordpress"] .npe-embed__frame iframe {
+  height: 200px;
+}
+
+.npe-embed[data-caption-empty="true"]:not(.npe-editing-image-caption) > .npe-caption {
+  display: none;
+}
+
 .npe-embed__loading {
   margin: 0;
   color: var(--npa-text-3);

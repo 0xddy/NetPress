@@ -3,6 +3,8 @@
  * 上传完换成媒体库里的地址与 ID；失败就把那块恢复成空态并播报原因。
  * 拖到一个空的图片 / 视频区块上，就填进那块；否则在落点所在区块后面插一块。
  */
+import { fileWritable, FILE_REPLACE_KEYS, rememberFileMedia, isPdf } from "./file";
+import { FILE_NAME, FILE_DOWNLOAD } from "../schema/canvas";
 import { sprintf, __ } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { NodeSelection, Plugin, type Transaction } from "prosemirror-state";
@@ -20,20 +22,21 @@ export interface FilesOptions {
   readonly announce?: ((text: string) => void) | undefined;
 }
 
-export type FileKind = "image" | "video" | "audio";
+export type FileKind = "image" | "video" | "audio" | "file";
 
 /** 文件按 MIME 分成图片 / 视频；其余不管（交给浏览器默认行为）。 */
 export function fileKind(file: File): FileKind | null {
   if (file.type.startsWith("image/")) return "image";
   if (file.type.startsWith("video/")) return "video";
   if (file.type.startsWith("audio/")) return "audio";
-  return null;
+  return "file";
 }
 
 const NODE_OF: Readonly<Record<FileKind, string>> = {
   image: nodeName("core/image"),
   video: nodeName("core/video"),
   audio: nodeName("core/audio"),
+  file: nodeName("core/file"),
 };
 
 /** 本地预览地址（jsdom 没有 createObjectURL，测试里给空串）。 */
@@ -55,13 +58,18 @@ export function isUploading(node: Node): boolean {
 export function isEmptyMedia(node: Node): boolean {
   return (
     Object.values(NODE_OF).includes(node.type.name) &&
-    !node.attrs.src &&
+    !node.attrs.src && !node.attrs.href &&
     !node.attrs.media
   );
 }
 
 /** 上传成功后要写进节点的属性。 */
-export function uploadedAttrs(node: Node, info: MediaInfo): Record<string, unknown> {
+export function uploadedAttrs(node: Node, info: MediaInfo, media?: MediaService): Record<string, unknown> {
+  if (node.type.name === NODE_OF.file) {
+    if (media) rememberFileMedia(media, info);
+    const pdf = isPdf(info.url, info.mimeType);
+    return { ...node.attrs, href: info.url, media: info.id, textLinkHref: info.url, fileId: `wp-block-file--media-${node.attrs.id}`, displayPreview: pdf ? node.attrs.displayPreview ?? true : null, previewHeight: pdf ? node.attrs.previewHeight ?? 600 : null };
+  }
   if (node.type.name === nodeName("core/playlist-track"))
     return { ...node.attrs, ...playlistTrackAttrs(info) };
   const patch: Record<string, unknown> = { ...node.attrs, media: info.id, src: info.url };
@@ -83,8 +91,8 @@ function runUpload(
   const locate = () => {
     if (view.isDestroyed || !view.editable || !original) return null;
     const found = findById(view.state.doc, id);
-    return found && found.node.type === original.type && found.node.attrs.src === preview && !found.node.attrs.media
-      && !bindingsOf(found.node).media && !bindingsOf(found.node).src ? found : null;
+    return found && found.node.type === original.type && (found.node.type.name === NODE_OF.file ? found.node.attrs.href : found.node.attrs.src) === preview && !found.node.attrs.media
+      && !bindingsOf(found.node).media && !bindingsOf(found.node).src && (found.node.type.name !== NODE_OF.file || fileWritable(view, found.node, FILE_REPLACE_KEYS, true)) ? found : null;
   };
   void options.media
     .upload(file)
@@ -92,7 +100,12 @@ function runUpload(
       const found = locate();
       if (!found) return;
       const selected = view.state.selection instanceof NodeSelection && view.state.selection.from === found.pos;
-      const tr = setBlockMarkup(view.state.tr, found.pos, uploadedAttrs(found.node, info));
+      const tr = setBlockMarkup(view.state.tr, found.pos, uploadedAttrs(found.node, info, options.media));
+      if (found.node.type.name === NODE_OF.file) {
+        const helper = view.state.schema.nodes[FILE_NAME]!;
+        tr.replaceWith(found.pos + 1, found.pos + 1 + found.node.firstChild!.nodeSize, helper.create(null, parseInline(view.state.schema, info.title, helper.create())));
+        if (selected) tr.setSelection(NodeSelection.create(tr.doc, found.pos));
+      }
       if (found.node.type.name === NODE_OF.audio && found.node.inlineContent && !bindingsOf(found.node).caption) {
         tr.replaceWith(found.pos + 1, found.pos + found.node.nodeSize - 1, parseInline(view.state.schema, info.caption ?? "", found.node));
         if (selected) tr.setSelection(NodeSelection.create(tr.doc, found.pos));
@@ -106,7 +119,7 @@ function runUpload(
         view.dispatch(
           setBlockMarkup(view.state.tr, found.pos, {
             ...found.node.attrs,
-            src: "",
+            ...(found.node.type.name === NODE_OF.file ? { href: null } : { src: "" }),
             media: null,
           }),
         );
@@ -124,8 +137,8 @@ export function uploadInto(
 ): boolean {
   const node = view.state.doc.nodeAt(pos);
   const kind = fileKind(file);
-  if (view.isDestroyed || !view.editable || !node || !kind || node.type.name !== NODE_OF[kind]
-    || bindingsOf(node).media || bindingsOf(node).src) return false;
+  if (view.isDestroyed || !view.editable || !node || !kind || (node.type.name !== NODE_OF[kind] && node.type.name !== NODE_OF.file)
+    || bindingsOf(node).media || bindingsOf(node).src || (node.type.name === NODE_OF.file && !fileWritable(view, node, FILE_REPLACE_KEYS, true))) return false;
   if (!options.media.canUpload) {
     options.announce?.(__("Files.YouDoNotHavePermissionToUploadMedia"));
     return false;
@@ -133,7 +146,7 @@ export function uploadInto(
   const id = typeof node.attrs.id === "string" && node.attrs.id ? node.attrs.id : newId();
   const preview = previewUrl(file);
   view.dispatch(
-    setBlockMarkup(view.state.tr, pos, { ...node.attrs, id, src: preview, media: null }),
+    setBlockMarkup(view.state.tr, pos, { ...node.attrs, id, ...(node.type.name === NODE_OF.file ? { href: preview } : { src: preview }), media: null }),
   );
   runUpload(view, id, file, preview, options);
   return true;
@@ -155,7 +168,9 @@ export function insertUploads(
   }
   const { state } = view;
   const tr: Transaction = state.tr;
-  let pos = at ?? afterCurrentBlock(state.doc, state.selection.from);
+  let pos = at ?? (state.selection instanceof NodeSelection
+    ? state.selection.to
+    : afterCurrentBlock(state.doc, state.selection.from));
   if (accepted.length > 1 && accepted.every((file) => fileKind(file) === "audio")) {
     const parent = state.schema.nodes[nodeName("core/playlist")];
     const track = state.schema.nodes[nodeName("core/playlist-track")];
@@ -185,9 +200,12 @@ export function insertUploads(
     const preview = previewUrl(file);
     const node = type.createAndFill({
       id,
-      src: preview,
+      ...(type.name === NODE_OF.file ? { href: preview } : { src: preview }),
       ...(type.name === NODE_OF.video ? { playsInline: false } : {}),
-    });
+    }, type.name === NODE_OF.file ? [FILE_NAME, FILE_DOWNLOAD].map((name, index) => {
+      const helper = state.schema.nodes[name]!;
+      return helper.create(null, parseInline(state.schema, index ? __("FileBlock.Download") : file.name, helper.create()));
+    }) : undefined);
     if (!node) continue;
     last = pos;
     tr.insert(pos, node);

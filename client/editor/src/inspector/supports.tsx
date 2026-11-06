@@ -626,7 +626,7 @@ export function SupportsPanels({
             "core/button",
           ].includes(definition.name) &&
             store && <BlockStyleReview key={String(node.attrs.id)} store={store} node={node} />}
-          {definition.name === "core/quote" && definition.attributes.allowedBlocks && store && (
+          {["core/quote", "core/details", "core/accordion-panel"].includes(definition.name) && definition.attributes.allowedBlocks && store && (
             <AllowedBlocksControl key={String(node.attrs.id)} store={store} node={node} />
           )}
         </Box>

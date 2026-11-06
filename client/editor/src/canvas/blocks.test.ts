@@ -3082,12 +3082,15 @@ describe("变换", () => {
     expect(docToTree(codec, ordered.doc).blocks[1]!.attrs?.ordered).toBe(true);
   });
 
-  it("原子不能变；标题可转换到六种文本类型", () => {
+  it("媒体可转换为文件；标题可转换到六种文本类型", () => {
     const image = stateOf(
       `{"v":1,"blocks":[{"id":"i","type":"core/image","attrs":{"src":"/a.png"}}]}`,
       (doc) => NodeSelection.create(doc, 0),
     );
-    expect(transformOptions(codec, blockTarget(image)!)).toEqual([]);
+    expect(transformOptions(codec, blockTarget(image)!).map(item => item.name)).toEqual(["core/file"]);
+    const file = run(transformBlock(codec, "core/file"), image)!;
+    expect(docToTree(codec, file.doc).blocks[0]).toMatchObject({ id: "i", type: "core/file", attrs: { href: "/a.png", textLinkHref: "/a.png", fileName: "a.png" } });
+    expect(transformOptions(codec, blockTarget(file)!)).toEqual([]);
     expect(
       transformOptions(codec, blockTarget(stateOf(THREE, inHeading))!).map((d) => d.name),
     ).toEqual(["core/paragraph", "core/heading", "core/list", "core/quote", "core/pullquote", "core/code"]);

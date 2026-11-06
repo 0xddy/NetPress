@@ -27,10 +27,10 @@ type Field = (typeof FIELDS)[number];
 const positions = ["left", "center", "right"] as const;
 
 export function LayoutPanel(props: LayoutPanelProps) {
-  if (!props.definition.supports?.layout) return null;
-  const layout = effectiveLayout(props.definition, props.node.attrs) ?? {};
+  if (!props.definition.supports?.layout || ["core/details", "core/accordion-item", "core/accordion-panel", "core/tabs"].includes(props.definition.name)) return null;
+  const layout = props.definition.name === "core/tab-list" ? { ...layoutRecord(props.node.attrs.layout), type: "flex" } : effectiveLayout(props.definition, props.node.attrs) ?? {};
   // 子面板读取同一呈现值；替身节点不进入文档或历史，编辑时仍由原 onChange 提交补丁。
-  const resolvedProps = props.node.attrs.layout == null && Object.keys(layout).length
+  const resolvedProps = (props.definition.name === "core/tab-list" || props.node.attrs.layout == null) && Object.keys(layout).length
     ? { ...props, node: props.node.type.create({ ...props.node.attrs, layout }, props.node.content, props.node.marks) }
     : props;
   const disabled = props.disabled || layoutBindingBlocked("layout", bindingsOf(props.node));
@@ -254,7 +254,7 @@ function FlexSession({
   announce,
 }: LayoutPanelProps) {
   const layout = layoutRecord(node.attrs.layout);
-  const vertical = layout.orientation === "vertical";
+  const vertical = definition.name !== "core/tab-list" && layout.orientation === "vertical";
   const directed = (column: boolean) => {
     const next = directionLayout(layout, column) ?? {};
     if (
@@ -276,9 +276,10 @@ function FlexSession({
       initial: layout.verticalAlignment != null,
     },
     { name: "flexWrap", label: __("GroupLayout.Wrap"), initial: layout.flexWrap === "wrap" },
-  ].filter((field) => field.name !== "justifyContent" || justification);
+  ].filter((field) => (field.name !== "justifyContent" || justification) && (definition.name !== "core/tab-list" || field.name === "justifyContent"));
   const visible = (name: string) =>
     (name !== "justifyContent" || justification) &&
+    (definition.name !== "core/tab-list" || name === "justifyContent") &&
     (visibility[name] ?? fields.find((field) => field.name === name)?.initial);
   const patch = (value: Parameters<typeof layoutPatch>[1], separate = false) => {
     if (!disabled) onChange({ layout: layoutPatch(layout, value) }, separate);
@@ -368,7 +369,7 @@ function FlexSession({
                     if (disabled) return;
                     onChange(
                       {
-                        layout: layoutPatch(layout, {
+                        layout: layoutPatch(layout, definition.name === "core/tab-list" ? { justifyContent: null } : {
                           ...(justification ? { justifyContent: null } : {}),
                           verticalAlignment: null,
                           flexWrap: vertical ? null : "nowrap",

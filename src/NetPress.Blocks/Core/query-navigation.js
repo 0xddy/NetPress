@@ -36,13 +36,13 @@
   const candidates = (doc, id) => Array.from(doc.querySelectorAll(selector)).filter(root => root.dataset.npQueryKey === id);
   async function resources(doc, response) {
     const nonce = document.querySelector("script[nonce],style[nonce]")?.nonce;
-    const csp = response.headers.get("Content-Security-Policy") || "";
+    const csp = response.headers.get("Content-Security-Policy") || doc.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content || "";
     const trusted = Array.from(csp.matchAll(/'nonce-([^']+)'/g), match => match[1]);
     for (const style of doc.querySelectorAll("style")) {
       if (styles.has(style.textContent)) continue;
       // 不能把原本会被 CSP 拦截的作者 style 提升为站点排队资源。
-      if (!style.nonce || !trusted.includes(style.nonce)) continue;
-      if (!nonce) throw new Error("Missing active CSP nonce");
+      if (csp && (!style.nonce || !trusted.includes(style.nonce))) continue;
+      if (csp && !nonce) throw new Error("Missing active CSP nonce");
       const copy = document.createElement("style");
       copy.textContent = style.textContent;
       if (nonce) copy.nonce = nonce;
@@ -59,10 +59,10 @@
     }
     for (const script of doc.scripts) {
       const id = script.src || script.textContent;
-      if (scripts.has(id) || !script.nonce || !trusted.includes(script.nonce)) continue;
-      if (!nonce) throw new Error("Missing active CSP nonce");
+      if (scripts.has(id) || !script.nonce || (csp && !trusted.includes(script.nonce))) continue;
+      if (csp && !nonce) throw new Error("Missing active CSP nonce");
       const copy = document.createElement("script");
-      copy.nonce = nonce;
+      if (nonce) copy.nonce = nonce;
       if (script.type) copy.type = script.type;
       if (script.src) {
         const source = new URL(script.getAttribute("src"), response.url || location.href);

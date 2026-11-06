@@ -155,12 +155,14 @@ public static class TransferEndpoints
         try
         {
             await using var stream = file.OpenReadStream();
+            var allowUnfiltered = await checker.HasAsync(http.User, Capabilities.HtmlUnfiltered, cancellationToken);
             var options = new WxrImportOptions
             {
                 Authors = assignments,
                 FetchAttachments = fetchAttachments ?? false,
                 FallbackAuthorId = currentUser.Id,
-                AllowCustomCss = await checker.HasAsync(http.User, Capabilities.HtmlUnfiltered, cancellationToken),
+                AllowCustomCss = allowUnfiltered,
+                AllowUnfilteredHtml = allowUnfiltered,
             };
             report = await importer.ImportAsync(stream, options, cancellationToken);
         }

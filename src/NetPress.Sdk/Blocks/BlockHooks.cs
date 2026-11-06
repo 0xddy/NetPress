@@ -50,6 +50,6 @@ public static class BlockHooks
     /// </summary>
     public static readonly FilterHook<IReadOnlyList<string>, BlockHookedArgs> Hooked = new("blocks.hooked");
 
-    /// <summary>没有定义的区块类型：缺省前台什么都不输出；插件可以给占位或按旧格式渲染。</summary>
+    /// <summary>没有定义的区块类型：缺省使用已保存子区块的正常渲染结果；插件可替换、清空或按旧格式渲染，未知属性不直接作为 HTML 执行。</summary>
     public static readonly FilterHook<Html, BlockUnknownArgs> Unknown = new("blocks.unknown");
 }

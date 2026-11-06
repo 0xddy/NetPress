@@ -101,7 +101,7 @@ internal static class RootAuthoringTransfer
         return result;
     }
 
-    internal static (string? Attributes, string Html) Export(Block block, string content)
+    internal static (string? Attributes, string Html) Export(Block block, string content, string? caption = null)
     {
         var source = block.Attrs is { } raw ? JsonNode.Parse(raw.GetRawText())!.AsObject() : null;
         var appearance = Import(block.Type, source, null);
@@ -134,8 +134,12 @@ internal static class RootAuthoringTransfer
             attrs["url"] = block.GetString("url");
             if (block.GetString("provider") is { Length: > 0 } provider)
                 attrs["providerNameSlug"] = provider;
+            if (!block.GetBoolean("allowResponsive", fallback: true))
+                attrs["allowResponsive"] = false;
             // 公开嵌入仅保存可编辑地址；不把远端提供者的运行时 HTML 固化。
             content = "<div class=\"wp-block-embed__wrapper\">\n" + WebUtility.HtmlEncode(block.GetString("url")) + "\n</div>";
+            if (!string.IsNullOrEmpty(caption))
+                content += "<figcaption class=\"wp-element-caption\">" + caption + "</figcaption>";
         }
         using var document = new HtmlParser().ParseDocument(saved.Html);
         var original = document.Body!.FirstElementChild!;

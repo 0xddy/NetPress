@@ -3,8 +3,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Kernel.Plugins;
+using NetPress.Media;
 using NetPress.Modules.Posts;
+using NetPress.Routing;
 using NetPress.Themes;
+using NetPress.Users;
 using EventsSample = NetPress.Samples.Events.EventsPlugin;
 
 namespace NetPress.Contents.Tests;
@@ -242,6 +245,131 @@ public sealed class BlockPreviewApiTests
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, rejected.StatusCode);
         Assert.Contains("不支持这个地址", rejected.Body, StringComparison.Ordinal);
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", new { url = " " }, users.Author, cancellationToken: Ct)).StatusCode);
+
+        await VerifyLocalEmbedsAsync(site, users.Author, users.Subscriber);
+    }
+
+    /// <summary>同站串联本站嵌入、匿名卡片、密码与发布状态变更，以及嵌套父块缓存。</summary>
+    private static async Task VerifyLocalEmbedsAsync(NetPress.Testing.TestSite site,
+        System.Security.Claims.ClaimsPrincipal author, System.Security.Claims.ClaimsPrincipal subscriber)
+    {
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var store = services.GetRequiredService<IContentStore>();
+        var media = (await services.GetRequiredService<IMediaLibrary>().UploadAsync(new MediaUpload
+        {
+            FileName = "embed-cover.png",
+            Content = new MemoryStream(ApiClient.Pixel),
+            AuthorId = author.GetUserId()!.Value,
+        }, Ct)).Item!;
+        var target = (await store.SaveAsync(new ContentDraft("post")
+        {
+            Title = "本站嵌入文章",
+            Slug = "local-embed-target",
+            Status = ContentStatus.Published,
+            AuthorId = author.GetUserId(),
+            Body = BlockTree.FromText("卡片正文"),
+            Excerpt = "公开的卡片摘要",
+            FeaturedMediaId = media.Id,
+        }, Ct)).Content!;
+        var permalink = services.GetRequiredService<IPermalinkRouter>().PermalinkFor(target)!;
+        var cardPath = $"/api/v1/embeds/{target.Id}";
+        async Task<NetPress.Testing.TestResponse> Resolve(string url) =>
+            await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", new { url }, author, cancellationToken: Ct);
+        var local = await Resolve("http://localhost" + permalink);
+        Assert.Equal(StatusCodes.Status200OK, local.StatusCode);
+        var embed = ApiClient.Json(local);
+        Assert.Equal("wordpress", embed.GetProperty("provider").GetString());
+        Assert.Equal("http://localhost" + permalink, embed.GetProperty("url").GetString());
+        var iframe = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(embed.GetProperty("html").GetString()!).QuerySelector("iframe")!;
+        Assert.Equal("allow-scripts", iframe.GetAttribute("sandbox"));
+        Assert.StartsWith("http://localhost" + cardPath + "#?secret=", iframe.GetAttribute("src"), StringComparison.Ordinal);
+        Assert.False(string.IsNullOrWhiteSpace(iframe.GetAttribute("data-secret")));
+        var publicCard = await ApiClient.GetAsync(site, cardPath, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, publicCard.StatusCode);
+        Assert.Equal("no-store", publicCard.Headers.CacheControl.ToString());
+        Assert.Contains("公开的卡片摘要", publicCard.Body, StringComparison.Ordinal);
+        Assert.Contains("wp-embed-featured-image", publicCard.Body, StringComparison.Ordinal);
+        Assert.Contains("no-referrer", publicCard.Headers["Referrer-Policy"].ToString(), StringComparison.Ordinal);
+
+        foreach (var invalid in new[] { "https://outside.example" + permalink, "http://user@localhost" + permalink, "http://localhost/api/v1/content/post", "http://localhost/other-base" + permalink })
+            Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await Resolve(invalid)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", new { url = permalink }, subscriber, cancellationToken: Ct)).StatusCode);
+
+        // 同一父树先后引用不同来源；客户端提交的 iframe 代码没有任何可信度。
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        BlockTree Parent(string url) => new()
+        {
+            Blocks = [new Block { Type = "core/group", Children = [new Block
+        {
+            Type = "core/embed", Attrs = JsonSerializer.SerializeToElement(new { url, provider = "youtube", caption = "图注<strong>保留</strong><script>captionAttack()</script>", html = "<iframe src=\"https://attacker.example\"></iframe>" }),
+        }] }]
+        };
+        var parent = Parent("http://localhost" + permalink);
+        async Task<BlockRenderResult> RenderParent() => await renderer.RenderBlockAsync(parent.Blocks[0], cancellationToken: Ct);
+        var initialParent = await RenderParent();
+        Assert.Contains("np-embed--wordpress", initialParent.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("contents", initialParent.CacheTags);
+        var moved = await renderer.RenderBlockAsync(Parent("https://youtu.be/dQw4w9WgXcQ").Blocks[0], cancellationToken: Ct);
+        Assert.Contains("np-embed--youtube", moved.Html.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("attacker.example", moved.Html.Value, StringComparison.Ordinal);
+        var preview = ApiClient.Json(await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { tree = parent }, subscriber, cancellationToken: Ct)).GetProperty("html").GetString()!;
+        Assert.Contains("<strong>保留</strong>", preview, StringComparison.Ordinal);
+        Assert.DoesNotContain("captionAttack", preview, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script", preview, StringComparison.Ordinal);
+
+        target = (await store.SaveAsync(target.ToDraft() with { Password = "embed-secret", Body = BlockTree.FromText("密码正文秘密"), Excerpt = "密码自定义摘要秘密" }, Ct)).Content!;
+        Assert.Equal(StatusCodes.Status200OK, (await Resolve(permalink)).StatusCode);
+        foreach (var identity in new[] { (System.Security.Claims.ClaimsPrincipal?)null, author })
+        {
+            var protectedCard = await ApiClient.GetAsync(site, cardPath + "?password=embed-secret", identity, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, protectedCard.StatusCode);
+            Assert.Equal("no-store", protectedCard.Headers.CacheControl.ToString());
+            Assert.Contains("无法提供摘要。这是一篇受保护的文章。", protectedCard.Body, StringComparison.Ordinal);
+            Assert.Contains("保护", new AngleSharp.Html.Parser.HtmlParser().ParseDocument(protectedCard.Body).QuerySelector(".wp-embed-heading")!.TextContent, StringComparison.Ordinal);
+            Assert.DoesNotContain("密码正文秘密", protectedCard.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("密码自定义摘要秘密", protectedCard.Body, StringComparison.Ordinal);
+            Assert.Null(new AngleSharp.Html.Parser.HtmlParser().ParseDocument(protectedCard.Body).QuerySelector(".wp-embed-featured-image, img"));
+            Assert.DoesNotContain(media.Url, protectedCard.Body, StringComparison.Ordinal);
+        }
+        foreach (var status in new[] { ContentStatus.Private, ContentStatus.Draft, ContentStatus.Trashed, ContentStatus.Published })
+        {
+            target = (await store.SaveAsync(target.ToDraft() with { Status = status }, Ct)).Content!;
+            var card = await ApiClient.GetAsync(site, cardPath, cancellationToken: Ct);
+            Assert.Equal(status == ContentStatus.Published ? StatusCodes.Status200OK : StatusCodes.Status404NotFound, card.StatusCode);
+            Assert.Equal("no-store", card.Headers.CacheControl.ToString());
+            Assert.Equal(status == ContentStatus.Published ? StatusCodes.Status200OK : StatusCodes.Status422UnprocessableEntity, (await Resolve(permalink)).StatusCode);
+            var rendered = await RenderParent();
+            Assert.Contains("contents", rendered.CacheTags);
+            Assert.Equal(status == ContentStatus.Published, rendered.Html.Value.Contains("np-embed--wordpress", StringComparison.Ordinal));
+        }
+        var internalContent = await store.SaveAsync(new ContentDraft("pattern") { Title = "内部样板", Status = ContentStatus.Published, AuthorId = author.GetUserId() }, Ct);
+        Assert.False(internalContent.Vetoed, string.Join("；", internalContent.Messages));
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, $"/api/v1/embeds/{internalContent.Content!.Id}", cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, "/api/v1/embeds/9223372036854775807", cancellationToken: Ct)).StatusCode);
+
+        // 实际请求的来源与 PathBase 都参与匹配；其它来源或同源的错误基址不能借路由绕过。
+        var accessor = services.GetRequiredService<IHttpContextAccessor>();
+        var previous = accessor.HttpContext;
+        var http = new DefaultHttpContext { RequestServices = services };
+        http.Request.Scheme = "https";
+        http.Request.Host = new HostString("embed.example");
+        http.Request.PathBase = "/blog";
+        accessor.HttpContext = http;
+        try
+        {
+            var resolver = services.GetRequiredService<IEmbedResolver>();
+            var fromBase = await resolver.ResolveAsync("https://embed.example/blog" + permalink, Ct);
+            Assert.NotNull(fromBase);
+            Assert.Equal("https://embed.example/blog" + permalink, fromBase.Url);
+            Assert.Contains("https://embed.example/blog" + cardPath, fromBase.Html.Value, StringComparison.Ordinal);
+            foreach (var invalid in new[] { "https://embed.example" + permalink, "https://embed.example/other" + permalink, "https://elsewhere.example/blog" + permalink, "https://user@embed.example/blog" + permalink })
+                Assert.Null(await resolver.ResolveAsync(invalid, Ct));
+        }
+        finally
+        {
+            accessor.HttpContext = previous;
+        }
     }
 
     [Fact]

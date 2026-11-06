@@ -555,22 +555,26 @@
   ],
   "currentStatusLedger": "docs/plan/45-editor-issue-audit.html#repair-progress",
   "repairCheckpoint": {
-    "date": "2026-11-06",
+    "date": "2026-11-07",
     "fixedPendingUnifiedAcceptance": [
       "E-003",
+      "E-005",
       "E-007",
       "E-008",
       "E-009",
       "E-010",
       "E-011",
       "E-012",
+      "E-013",
       "E-014",
       "E-015",
       "E-016",
       "E-017",
       "E-018",
+      "E-019",
       "E-021",
       "E-022",
+      "E-023",
       "E-024",
       "E-025",
       "E-026",
@@ -584,14 +588,13 @@
       "E-035",
       "E-036",
       "E-040",
+      "E-041",
       "E-042",
       "E-043",
       "E-044",
       "E-045"
     ],
     "inProgress": [
-      "E-019",
-      "E-005",
       "E-027",
       "E-037",
       "E-039"
@@ -605,15 +608,15 @@
       "changedTsEslint": true
     },
     "targetedTransferScenariosPassed": 2,
-    "currentCoreBlocks": 96,
+    "currentCoreBlocks": 107,
     "latestDevelopmentScope": {
-      "component": "B2导航、模板布局与查询局部翻页整批实施；接续B3原生入口、嵌入与迁移",
-      "state": "B2五组已实施，统一产品验收仍待整个修复冻结",
-      "checkpoint": "b2BatchDevelopment",
-      "coreBlockRegistrations": 96,
-      "fallbackDefinitions": 94,
-      "implementedPendingUnifiedAcceptance": 31,
-      "unfinished": 14,
+      "component": "B3原生功能入口、HTML、媒体/简码、嵌入及迁移整批实施；接续B4外壳与错误处理",
+      "state": "B3五组已实施，统一产品验收待整个修复冻结",
+      "checkpoint": "b3BatchDevelopment",
+      "coreBlockRegistrations": 107,
+      "fallbackDefinitions": 105,
+      "implementedPendingUnifiedAcceptance": 36,
+      "unfinished": 9,
       "fullProductAcceptance": false
     },
     "partialComponents": {
@@ -813,7 +816,6 @@
         "nativeRoundingRateAndPluralFormatting": true,
         "publicWxrSelfClosingAndConfigurationRoundTrip": true,
         "remaining": [
-          "E-041: imported embed figcaption currently lost; restore and verify resulting word count with full embed implementation",
           "unified host acceptance including actual body edits, time/words switches, mobile styling and save/reopen",
           "shared typography/support gaps tracked separately in E-037/E-039"
         ]
@@ -2669,23 +2671,18 @@
       ]
     },
     "currentRepairProgress": {
-      "fixedPendingUnifiedAcceptance": 31,
-      "unfinished": 14,
+      "fixedPendingUnifiedAcceptance": 36,
+      "unfinished": 9,
       "remainingIssueIds": [
         "E-001",
         "E-002",
         "E-004",
-        "E-005",
         "E-006",
-        "E-013",
-        "E-019",
         "E-020",
-        "E-023",
         "E-027",
         "E-037",
         "E-038",
-        "E-039",
-        "E-041"
+        "E-039"
       ],
       "discoveryCloseoutCountsAreHistorical": true,
       "originalRepairQueuePreserved": true,
@@ -3936,7 +3933,7 @@
       "reason": "用户再次要求集中发现、成批修复、最后统一测试；纠正过细拆分和长期未核销的进度汇报。",
       "phase": "concentrated-repair",
       "discoveryReopened": false,
-      "activeBatch": "B3",
+      "activeBatch": "B4",
       "implementationReconciliation": "B1 and B2 completed as bounded product batches with concentrated development checks. 31 implemented pending unified product acceptance; 14 unfinished.",
       "batchCount": 5,
       "recordedRemainingGroups": 30,
@@ -4017,17 +4014,17 @@
             "E-023",
             "E-041"
           ],
-          "status": "active-batch",
+          "status": "implemented-pending-unified-acceptance",
           "issueGroupCount": 5,
-          "implementedPendingUnifiedAcceptance": [],
-          "remainingIssueIds": [
+          "implementedPendingUnifiedAcceptance": [
             "E-005",
             "E-013",
             "E-019",
             "E-023",
             "E-041"
           ],
-          "remainingCount": 5
+          "remainingIssueIds": [],
+          "remainingCount": 0
         },
         {
           "id": "B4",
@@ -4041,7 +4038,7 @@
             "E-027",
             "E-038"
           ],
-          "status": "queued",
+          "status": "active-batch",
           "issueGroupCount": 7,
           "implementedPendingUnifiedAcceptance": [],
           "remainingIssueIds": [
@@ -4072,8 +4069,8 @@
           "remainingCount": 2
         }
       ],
-      "currentRemainingGroups": 14,
-      "currentImplementedPendingUnifiedAcceptance": 31,
+      "currentRemainingGroups": 9,
+      "currentImplementedPendingUnifiedAcceptance": 36,
       "numberingCorrections": {
         "E-041": "嵌入说明与本站文章嵌入预览；不是模板多实体会话",
         "E-037": "额外排版可选控件；不是共享预览过滤",
@@ -4278,6 +4275,330 @@
       ],
       "newDiscoveryOpened": false,
       "nextBatch": "B3"
+    },
+    "b3BatchDevelopment": {
+      "status": "implemented-pending-unified-acceptance",
+      "issueIds": [
+        "E-005",
+        "E-013",
+        "E-019",
+        "E-023",
+        "E-041"
+      ],
+      "productAcceptance": false,
+      "concentratedDevelopmentChecksRun": true,
+      "promotedIssueIds": [
+        "E-005",
+        "E-013",
+        "E-019",
+        "E-023",
+        "E-041"
+      ],
+      "scope": {
+        "E-005": "Details/accordion/tabs nine types and file now implemented pending concentrated checks. Remaining shortcode root, real registry/runtime/default seven tags and explicit authoring conversion; do not close E005 early.",
+        "E-013": "专用 HTML 代码草稿弹窗、隔离实时预览、权限/绑定/并发/撤销边界及语言接线；已有 WIP，未跑行为验收。",
+        "E-019": "原27入口已有接线；现已集中补year/track/genre、经典默认描述显式入口、五类默认音频MIME、WXR手改资料和显式封面/移除/延后内嵌封面复用。产品代码已编译，既有集中场景正在补齐，B3整批行为验收尚未执行。",
+        "E-023": "未知父块回退已保存的已知子内容，保数据、上下文、钩子与省略语义；核心及原场景断言已有 WIP，未跑行为验收。",
+        "E-041": "本站文章本地路由+存储解析、每次重验发布状态的隔离iframe文档、原生高度/链接协议、说明清洗与公开WXR往返核心已有WIP；编辑器叶子和既有后端场景正在集中补齐，尚未运行B3行为验收。"
+      },
+      "checksAlreadyRun": [
+        "Content.Tests及全部依赖Release零警告",
+        "前端workspace/editor/npui类型与改动TS/CSS定向lint通过",
+        "66个本批C#空白格式验证通过",
+        "语言编译4974资源，91个B3源键",
+        "最初8个编辑器文件90项与1个NPUI场景集中运行；失败与受影响文件返修复跑后均通过",
+        "最初后端41项集中运行；失败项已集中返修并定向复跑通过；后续Transfer全类30项中29项先过，最后综合迁移项单独复跑通过",
+        "Fact/it与测试文件数量不增加，原冻结发现段未改"
+      ],
+      "batchRules": [
+        "复用冻结发现和原生证据，不重开模块巡检。",
+        "整批产品改动收齐后集中运行受影响场景；开发中必要编译/类型检查保留。",
+        "返修只复跑失败及受影响检查；完整门禁及宿主统一验收在整轮修复冻结后执行。"
+      ],
+      "remainingCountsUnchanged": false,
+      "languageSourceKeysAdded": 91,
+      "languageCompilationRun": true,
+      "compileCorrections": "统一编译发现并修正LocalEmbedResolver括号/索引访问分析器、媒体场景局部名冲突及未知块场景元组成员名；随后编译零警告。",
+      "activeAgents": [],
+      "pendingImplementation": [],
+      "audioCompletion": {
+        "status": "implemented-pending-batch-development-checks",
+        "sdkApiSymbolsAdded": 14,
+        "metadata": [
+          "year (1..9999)",
+          "trackNumber (preserve total and nonnumeric)",
+          "genre",
+          "MediaItem value equality includes audio data"
+        ],
+        "classicUpload": "NPUI only explicitly sends generateAudioDescription=true. SDK default false; editor still sends filename title without flag. Explicit description including empty is retained. Caption independent.",
+        "artwork": "WXR uploads all attachments with ExtractEmbeddedArtwork=false. After all attachment/content IDs mapped, restore newly imported fields/native metadata/explicit thumbnail (0 clears), then EnsureAudioArtworkAsync only when no thumbnail meta. Existing import keys keep skip semantics and local edits; dictionary order cannot create duplicate embedded cover. Explicit source image mappings require unambiguous media identities.",
+        "nativeTransfer": "Export fields for media too; native _wp_attachment_metadata scalar map supports manual clears and UTF8 lengths. Bounded map parser skips nested arrays, rejects objects/references/truncation/overlimits. No arbitrary PHP execution.",
+        "mimeFamiliesAdded": [
+          "audio/x-realaudio",
+          "audio/midi",
+          "audio/x-ms-wma",
+          "audio/x-ms-wax",
+          "audio/x-matroska"
+        ],
+        "mimeBoundary": "ASF/Matroska inspect actual tracks. RAM/WAX require matching filename extension and valid playlist content; WAX prohibits DTD. Storage/type tests do not claim browser decoding or tag support across all encoders.",
+        "fixtureMaintenance": "7 small original fixtures added (about 15KB); existing six unchanged. ffprobe proves WMAv2/FLAC Matroska/RealAudio14.4 genuine audio streams; metadata.mp3 retains MP3 and attached PNG.",
+        "checksAlreadyRun": [
+          "Media Release zero warnings",
+          "Api Release zero warnings",
+          "Transfer Release zero warnings",
+          "frontend workspace types and 3TS ESLint",
+          "11 language source keys present in POT/zh/en once",
+          "Content.Tests及全部依赖Release编译零警告（测试尚未执行）",
+          "17个受影响C#空白格式验证通过",
+          "两条原Fact扩场景，计数不变；WXR六组合在单次运行中累积失败",
+          "8个冻结发现段与HEAD一致，旧六音频夹具逐字节不变，SDK实增14符号核对一致"
+        ],
+        "behaviorTestsRun": true,
+        "languageCompilationRun": true,
+        "sceneAuthorsFinished": true,
+        "compileCorrections": "统一编译修正迁移场景双foreach的大括号；检查实现时分离无歧义来源判断与可选字段映射索引，裸站点无需注册关系字段也能恢复音频封面。"
+      },
+      "finiteContainers": {
+        "status": "implemented-pending-unified-acceptance",
+        "coreNamesAdded": [
+          "core/details",
+          "core/accordion",
+          "core/accordion-item",
+          "core/accordion-heading",
+          "core/accordion-panel",
+          "core/tabs",
+          "core/tab-list",
+          "core/tab-panels",
+          "core/tab-panel"
+        ],
+        "coreChecks": [
+          "Blocks and Transfer Release zero warnings",
+          "finite.js syntax check",
+          "frontend workspace typecheck,6TS targeted ESLint and finite settings CSS stylelint passed"
+        ],
+        "frontend": "Nine fallback definitions, helper-node codecs, dedicated NodeViews, paired structural commands, local author state, background/allowed-block controls and existing-scene extensions implemented. Root corrected default-tab Inspector checkbox/reset and Details name in Advanced against cached native source. Full UI review and behavior acceptance pending.",
+        "runtime": "shared finite.css/js queued once; unique per-render contexts, ARIA references, default open/active, autoclose, roving keyboard, hidden until-found/beforematch/hash reveal and content-updated lifecycle.",
+        "nativeSupports": "9 entries projected from cached native manifests into shared authoring-supports.json; 121 metadata compatibility entries are not105 block registrations.",
+        "transfer": "Nine public WXR/native saved shells and classic details/containers implemented, with raw child comments retained, source richtext/configuration/style targets, background-ID mapping, metadata/locks and supported bindings preserved. Existing scenario assertions added; concentrated behavior tests pending.",
+        "knownRemaining": [
+          "whole-round full gates/assets/packages and unified host/native UI/theme/narrow/save-reopen acceptance"
+        ],
+        "productAcceptance": false,
+        "icons": "Four native root SVGs added (accordion/details/shortcode/tabs); existing file icon matched cached native source. Core icon JSON now92 entries; not a claim about total registry size.",
+        "behaviorTestsRun": true
+      },
+      "fileCompletion": {
+        "status": "implemented-pending-unified-acceptance",
+        "core": "Native file links, rich labels, safe targets, PDF object and browser capability handling, media cache tags, native CSS and scoped resources. previewHeight is a stored number (default600,min0), UI constraints are separate.",
+        "frontend": "Dedicated file view/commands/toolbar/Inspector, double PM text helpers, upload/replacement/reset/URL copy, PDF preview/resize, attachment-page link, media transforms and existing scenarios implemented. Grouped review fixes completed:200–2000 controls with editable number, saved0/fractional/small values preserved, MediaService-scoped WeakMap cache and async identity guards; native Inspector endsWith(.pdf) retained.",
+        "transfer": "Native public source fields and config, safe saved shell, classic HTML, typed metadata/locks/bindings and private/public media remapping including missing attachments. Existing scenarios extended.",
+        "mimeRules": 96,
+        "mimeSource": "native-file-types.json exactly copies the frozen administrator extension/MIME inventory. HTML/JS additionally require true capability.",
+        "mimePolicy": "Recognized magic and audio/container tracks first; shared Office/ODF/Apple packages validated with bounded reads; text checked for encoding/control data; legacy download attachments without independent magic use native extension policy and attachment disposition. Not a decoder or full file validity claim.",
+        "delivery": "Local and S3 use the same native content-type map, preserving audio/mp4; ordinary binary documents download as attachments. Local files retain nosniff. Privileged HTML/JS stay a separate branch.",
+        "permission": "MediaUpload and WxrImportOptions AllowUnfilteredHtml defaultfalse. REST/admin derive it from html:unfiltered; form cannot grant it. Trusted local CLI explicitly allows it like custom CSS.",
+        "sdkApiSymbolsAdded": 4,
+        "checksAlreadyRun": [
+          "Blocks/Transfer and Content.Tests/dependencies Release zero warnings",
+          "Admin and Cli Release zero warnings",
+          "file.js syntax check",
+          "frontend workspace typecheck,18TS initial lint and final changed TS/CSS lint after grouped review corrections",
+          "26 owned C# whitespace verification passed;8 frozen discovery sections unchanged;96 MIME catalog matches frozen evidence;Fact/it/test-file counts unchanged and language keys unique"
+        ],
+        "behaviorTestsRun": true,
+        "reviewFindings": [
+          "PDF controls use200–2000, not earlier mistaken100–1000",
+          "RangeControl includes an editable number field",
+          "Global numeric media-ID cache must be isolated by service instance"
+        ],
+        "withdrawnFinding": "MIME-only PDF settings discrepancy withdrawn: native Inspector itself checks href.endsWith(.pdf). Do not add an unapproved extra setting condition.",
+        "remaining": [
+          "whole-round assets/packages and browser/PDF-reader/host acceptance"
+        ]
+      },
+      "compiledResources": 4974,
+      "shortcodeCompletion": {
+        "status": "implemented-pending-unified-acceptance",
+        "sdk": "IShortcodeRegistry, IShortcodeRuntime, immutable definitions and handler; ProcessShortcodes option; plugin ownership, explicit replacement/freeze. MediaQuery.OrderBySortOrder enables native attachment order in SQL.",
+        "runtime": "Native-like registered tag/quoted/positional/escaped parsing, byte-oriented slash decoding, explicit nested recursion budget32, HTML attribute sanitization and comment/CDATA protection. Core/shortcode Autop; document final stage with per-article query context and protected already-processed regions; preview/export skip execution.",
+        "defaults": [
+          "wp_caption",
+          "caption",
+          "gallery",
+          "playlist",
+          "audio",
+          "video",
+          "embed"
+        ],
+        "legacyMedia": "Real existing MediaElement vendor/skin and one-player audio/video lists, safe JSON, dynamic lifecycle and independent instances. New adapter/CSS and original preview scene complete.",
+        "authoring": "Plain PM view, exact original text/identity and explicit ids-only native gallery transformation, locks/history/late-result guards. No invented preview/execute buttons.",
+        "transfer": "Native public/raw/private identity, delimiter newline stability, no handler execution during export, known gallery/playlist numeric references only (quotes retained),0 unresolved and source/expected/origin guarded backfill; import URL rewriting and new attachment menu_order restored.",
+        "fixture": "tiny.mp4 genuine32x24 H264 black0.4s no audio1556bytes; server checks only, not browser decode proof.",
+        "staticChecks": [
+          "SDK/Blocks/Transfer and Content.Tests/dependencies Release0warnings",
+          "frontend/editor workspace types and changed TS/CSS lint",
+          "legacy adapter node syntax, npui types/TS/CSS lint"
+        ],
+        "behaviorAcceptance": false,
+        "behaviorTestsRun": true
+      },
+      "firstConcentratedPass": {
+        "editor": {
+          "files": 8,
+          "passed": 85,
+          "failed": 5
+        },
+        "npui": {
+          "files": 1,
+          "passed": 0,
+          "failed": 1
+        },
+        "backend": {
+          "total": 41,
+          "passed": 35,
+          "failed": 6,
+          "log": "artifacts/editor-next-query-source/b3-backend-development.log"
+        },
+        "failures": [
+          {
+            "file": "canvas-content.test.ts",
+            "case": "table DOM snapshot",
+            "type": "old snapshot may predate B1 wrapper/fixed/footer attributes; inspect before updating"
+          },
+          {
+            "file": "canvas-content.test.ts",
+            "case": "buttons DOM snapshot",
+            "type": "old snapshot may predate B1 default flex layout; inspect before updating"
+          },
+          {
+            "file": "container-authoring.test.tsx",
+            "case": "buttons layout expected absent",
+            "type": "old assertion contradicts native B1 buttons layout; inspect"
+          },
+          {
+            "file": "files.test.ts",
+            "case": "PDF upload expected file at child2 but found image",
+            "type": "insertion/selection or implementation issue; inspect"
+          },
+          {
+            "file": "preformatted.test.tsx",
+            "case": "shortcode DOM parse becomes preformatted",
+            "type": "schema parse priority product bug"
+          },
+          {
+            "file": "npui/media/preview.test.ts",
+            "case": "readFileSync new URL(import.meta.url) has HTTP scheme",
+            "type": "test harness path bug before new adapter scenarios"
+          }
+        ],
+        "repairPolicy": "Collect backend failures before grouped repair; no per-control reference/browser loops. First failures do not promote any issue group."
+      },
+      "groupedRepair": {
+        "state": "all-collected-failures-resolved",
+        "rootCauses": [
+          "NodeSelection upload default inserted before selected block",
+          "UTF16LE BOM mistaken for MPEG audio header",
+          "generic pre parser captured shortcode DOM",
+          "native binding metadata shadow survived unbind",
+          "finite public import retained generated root classes",
+          "Contextual native style projected after raw style removal lost old typography",
+          "empty native file name omitted from public saved DOM needed explicit import default"
+        ],
+        "harnessAndExpectationCorrections": [
+          "jsdom HTTP import.meta.url filesystem path",
+          "B1 table/buttons/columns DOM and layout expectations",
+          "default zero attributes omitted by canonical JSON",
+          "missing source background attachment IDs cleared on WXR import",
+          "protected embed CSS selector mistaken for image DOM",
+          "post and attachment slugs selected without post_type",
+          "public typography normalized into typed fields"
+        ],
+        "firstRepairVerification": {
+          "backendTotal": 38,
+          "backendPassed": 37,
+          "backendFailed": 1,
+          "npuiTotal": 1,
+          "npuiPassed": 1,
+          "editorTotal": 20,
+          "editorPassed": 18,
+          "editorFailed": 2,
+          "backendLog": "artifacts/editor-next-query-source/b3-backend-repair.log",
+          "editorLog": "artifacts/editor-next-query-source/b3-editor-repair.log"
+        },
+        "migrationCoverage": "Independent tail helpers now aggregate failures so one assertion does not skip later groups.",
+        "issueGroupsPromoted": [
+          "E-005",
+          "E-013",
+          "E-019",
+          "E-023",
+          "E-041"
+        ],
+        "fullAcceptance": false
+      },
+      "historicalPreConcentratedChecks": [
+        "E-023 Blocks Release 零警告",
+        "E-013 editor typecheck、叶子定向 lint 与 diff 检查",
+        "E-041 Api与Transfer Release零警告",
+        "Root14个C#定向whitespace检查通过",
+        "访客embed.js和query-navigation.js语法检查通过",
+        "E-041 editor叶子typecheck、6TS定向ESLint与editor.css stylelint；Root检查器1TS lint",
+        "Content.Tests及全部依赖Release编译零警告（未执行测试）",
+        "19个变更C#空白检查通过；仅格式修正2个失败文件后复查通过",
+        "B3触及7个既有场景文件，Fact/it数量与HEAD一致",
+        "E019核心+前端+场景编译/静态门禁完成；未跑整批行为测试",
+        "File core, public/private transfer and96-rule MIME/permission implementation plus original scene extensions compiled; no behavior tests run."
+      ],
+      "finalDevelopmentEvidence": {
+        "method": "initial concentrated checks plus failed/affected reruns; not a fresh full gate",
+        "initialEditorTests": 90,
+        "initialBackendTests": 41,
+        "npuiTests": 1,
+        "allCollectedFailuresResolved": true,
+        "releaseBuild": "artifacts/editor-next-query-source/b3-final-build.log",
+        "format": "artifacts/editor-next-query-source/b3-final-format-verify.log",
+        "editorReruns": [
+          "artifacts/editor-next-query-source/b3-editor-repair.log",
+          "artifacts/editor-next-query-source/b3-editor-repair2.log"
+        ],
+        "backendReruns": [
+          "artifacts/editor-next-query-source/b3-backend-repair.log",
+          "artifacts/editor-next-query-source/b3-transfer-final.log",
+          "artifacts/editor-next-query-source/b3-transfer-closeout.log"
+        ],
+        "npuiRerun": "artifacts/editor-next-query-source/b3-preview-repair.log",
+        "fullProductAcceptance": false,
+        "workspaceTypes": true,
+        "typescriptLintFiles": 53,
+        "typescriptLintLog": "artifacts/editor-next-query-source/b3-final-ts-lint.log",
+        "workspaceTypesLog": "artifacts/editor-next-query-source/b3-workspace-types-final.log"
+      },
+      "pendingUnifiedAcceptance": [
+        "whole-round Debug/Release/frontend/format full gates",
+        "formal assets and independent SDK packages",
+        "host/CLI/visitor/theme/narrow/native UI/save-reopen acceptance",
+        "known prior localization full-gate failures still require repair"
+      ]
+    },
+    "executionReview20261107": {
+      "userRequirement": "Use the frozen full-module issue inventory, batch fixes, then concentrated tests. Do not restart per-control discovery or full gates.",
+      "frozenIssueGroups": 45,
+      "implementedPendingUnifiedAcceptance": 36,
+      "unfinished": 9,
+      "activeBatch": "B4",
+      "remainingBatches": [
+        "B4",
+        "B5"
+      ],
+      "scopeMeaning": "Groups include missing native features, UI/interaction differences and transfer compatibility; not45 independent crashes and not the project-wide remaining count.",
+      "newFindingsPolicy": "Collect concrete review or regression findings under existing issue groups, repair together, and rerun failed/affected checks. Do not expand discovery for speculative differences.",
+      "reviewFixes": [
+        "Move default-tab control from toolbar to tab-panel Inspector checkbox with reset-to-first semantics",
+        "Move Details name to Advanced with native help",
+        "Keep finite public WXR names/visibility/ignored-hook metadata and locks",
+        "Roundtrip supported Details summary/Accordion heading field bindings"
+      ],
+      "reviewFixStatus": "B3五组集中实施与失败项分组返修完成；受影响开发检查通过，完整产品验收尚待整轮冻结",
+      "fullAcceptance": false
     }
   },
   "discoveryReconciliation": {

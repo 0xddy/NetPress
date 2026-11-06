@@ -1,0 +1,30 @@
+@import "../../../../../src/NetPress.Blocks/Core/file.css";
+
+.npe-file__labels > a:empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.6;
+}
+
+.npe-file__labels > a[hidden] {
+  display: none;
+}
+
+.npe-file__chrome:empty {
+  display: none;
+}
+
+.npe-file .wp-block-file__button {
+  background: var(--npa-wp-gray-900, var(--npa-text-1));
+  color: var(--npa-wp-surface);
+}
+
+.npe-file__resize {
+  display: block;
+  width: 48px;
+  height: 8px;
+  margin: -10px auto 12px;
+  padding: 0;
+  border: 1px solid currentcolor;
+  border-radius: var(--npa-wp-r-full);
+  cursor: ns-resize;
+}

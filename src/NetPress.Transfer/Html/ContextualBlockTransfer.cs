@@ -55,6 +55,8 @@ internal static class ContextualBlockTransfer
         attrs.Remove("className");
         if (normalized["className"] is { } classes)
             attrs["className"] = classes.DeepClone();
+        // 先投影原生样式，再消费其影子字段；反过来会丢掉尚未转成平面属性的旧排版声明。
+        var common = TextBlockTransfer.Export(HtmlBlockConverter.Make("core/quote", attrs), quoteContent: "");
         // 旧内容也先剥离已经映射到编辑属性的原生样式，避免清除后又从旧 style 回填。
         if (attrs["style"] is JsonObject)
         {
@@ -66,7 +68,6 @@ internal static class ContextualBlockTransfer
                 attrs["style"] = remainder;
             }
         }
-        var common = TextBlockTransfer.Export(HtmlBlockConverter.Make("core/quote", attrs), quoteContent: "");
         if (common.Attributes is { } appearance)
         {
             foreach (var field in JsonNode.Parse(appearance)!.AsObject())
