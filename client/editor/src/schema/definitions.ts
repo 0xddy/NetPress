@@ -8,6 +8,7 @@ import { __, SOCIAL_LINK_SERVICES } from "@netpress/editor-sdk";
 import { LIST_STYLES } from "./list";
 import { sharedAuthoring } from "./shared-authoring";
 import { DEFAULT_TERM_QUERY } from "./terms-query";
+import { QUERY_BLOCK_DEFINITIONS } from "./query-definitions";
 export type AttributeType =
   | "string"
   | "integer"
@@ -1868,7 +1869,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
 ];
 
 /** 本地后备定义与后端共享作者能力声明，保持原登记顺序。 */
-export const CORE_BLOCKS: readonly BlockDefinition[] = CORE_BASE_BLOCKS.map(sharedAuthoring);
+export const CORE_BLOCKS: readonly BlockDefinition[] = [...CORE_BASE_BLOCKS, ...QUERY_BLOCK_DEFINITIONS].map(sharedAuthoring);
 
 /** 按名字索引。 */
 export function indexDefinitions(

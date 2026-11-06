@@ -4,7 +4,7 @@ import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { DropdownMenu } from "../../app/components/DropdownMenu";
 import { ToggleControl } from "../../app/sidebar/controls/controls";
 import { bindingsOf } from "../../bindings/service";
-import { layoutBindingBlocked, layoutPatch } from "../../schema/layout";
+import { effectiveLayout, layoutBindingBlocked, layoutPatch } from "../../schema/layout";
 import type { LayoutPanelProps } from "./types";
 import {
   directionLayout,
@@ -28,7 +28,11 @@ const positions = ["left", "center", "right"] as const;
 
 export function LayoutPanel(props: LayoutPanelProps) {
   if (!props.definition.supports?.layout) return null;
-  const layout = layoutRecord(props.node.attrs.layout);
+  const layout = effectiveLayout(props.definition, props.node.attrs) ?? {};
+  // 子面板读取同一呈现值；替身节点不进入文档或历史，编辑时仍由原 onChange 提交补丁。
+  const resolvedProps = props.node.attrs.layout == null && Object.keys(layout).length
+    ? { ...props, node: props.node.type.create({ ...props.node.attrs, layout }, props.node.content, props.node.marks) }
+    : props;
   const disabled = props.disabled || layoutBindingBlocked("layout", bindingsOf(props.node));
   return (
     <>
@@ -52,13 +56,13 @@ export function LayoutPanel(props: LayoutPanelProps) {
         </div>
       )}
       {layout.type === "grid" ? (
-        <GridLayoutPanel key={`${props.prefix}-${props.node.attrs.id}-grid`} {...props} />
+        <GridLayoutPanel key={`${props.prefix}-${props.node.attrs.id}-grid`} {...resolvedProps} />
       ) : layout.type === "flex" ? (
-        <FlexSession key={`${props.prefix}-${props.node.attrs.id}-flex`} {...props} />
+        <FlexSession key={`${props.prefix}-${props.node.attrs.id}-flex`} {...resolvedProps} />
       ) : (
         <LayoutSession
           key={`${props.prefix}-${props.definition.name}-${props.node.attrs.id}`}
-          {...props}
+          {...resolvedProps}
         />
       )}
     </>

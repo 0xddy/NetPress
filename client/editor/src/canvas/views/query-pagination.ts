@@ -25,6 +25,7 @@ class QueryView {
     this.dom.classList.remove(...this.classes);
     this.classes = attrs.class?.split(/\s+/).filter(Boolean) ?? [];
     this.dom.classList.add(...this.classes);
+    this.dom.style.cssText = attrs.style ?? "";
     if (attrs.id) this.dom.id = attrs.id;
     else this.dom.removeAttribute("id");
   }
@@ -72,7 +73,7 @@ export class QueryPaginationLinkView extends QueryView implements NodeView {
   constructor(node: Node, definition: BlockDefinition) {
     const previous = definition.name === "core/query-pagination-previous";
     super(
-      el("span", previous ? "np-query-pagination-previous" : "np-query-pagination-next"),
+      el("a", previous ? "np-query-pagination-previous" : "np-query-pagination-next"),
       node,
       definition,
     );

@@ -164,6 +164,11 @@ public static class BlockManifestReader
         if (manifest.Supports is { } supports)
         {
             builder.Supports(ReadSupports(supports));
+            if (supports.Layout is { ValueKind: JsonValueKind.Object } layout && layout.TryGetProperty("default", out var defaultLayout) &&
+                defaultLayout.ValueKind == JsonValueKind.Object && manifest.Attributes?.ContainsKey("layout") != true)
+            {
+                builder.Attribute(BlockAttributeDefinition.Record("layout") with { Default = defaultLayout.Clone() });
+            }
         }
 
         if (manifest.Parent is { Count: > 0 } parents)

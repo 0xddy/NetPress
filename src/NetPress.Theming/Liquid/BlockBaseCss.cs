@@ -338,10 +338,12 @@ public static class BlockBaseCss
         }
         @keyframes np-lightbox-fade-in{from{opacity:0}to{opacity:1}}
         @keyframes np-lightbox-fade-out{from{opacity:1}to{opacity:0}}
-        .np-post-template{list-style:none;margin:0;padding:0;display:grid;gap:1.5rem}
-        .np-post-template.is-grid{grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))}
+        .np-post-template{list-style:none;margin:0;padding:0;display:block}
+        .np-post-template:is(.is-layout-flow,.is-layout-constrained)>li{margin-block-start:var(--np-parent-block-gap,1.25em);margin-block-end:0}
+        .np-post-template:is(.is-layout-flow,.is-layout-constrained)>li:first-child{margin-block-start:0}
+        .np-post-template.is-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))}
         .np-post-template__item{margin:0}
-        .np-query-pagination{display:flex;flex-wrap:wrap;align-items:center;gap:1.2rem;font-weight:500}
+        .np-query-pagination{display:flex;flex-wrap:wrap;align-items:center;gap:var(--np-style-block-gap,1.2rem)}
         .np-query-pagination>*{margin:0}
         .np-query-pagination-previous,.np-query-pagination-next{display:inline-flex;align-items:center;gap:.625em;text-decoration:underline}
         .np-query-pagination-numbers .page-numbers{margin-right:2px}

@@ -328,7 +328,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 if (layout.Mode == "grid")
                 {
                     foreach (var span in children.Select(child => BlockLayout.ReadSpan(child.Attrs ?? default)).OfType<BlockLayout.GridSpan>().Distinct())
-                        yield return BlockLayout.GridItemCss(layout.ClassName, attrs.GetProperty("layout"), span);
+                        yield return BlockLayout.GridItemCss(layout.ClassName, BlockLayout.EffectiveLayout(definition, attrs), span);
                 }
             }
             if ((definition.Attribute("elements") is not null || definition.Supports.ElementColors.Count > 0) && attrs.ValueKind == JsonValueKind.Object &&

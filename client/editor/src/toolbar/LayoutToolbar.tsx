@@ -3,7 +3,7 @@ import type { Node } from "prosemirror-model";
 import { __ } from "@netpress/editor-sdk";
 import { bindingsOf } from "../bindings/service";
 import type { BlockDefinition } from "../schema/definitions";
-import { layoutBindingBlocked, layoutPatch } from "../schema/layout";
+import { effectiveLayout, layoutBindingBlocked, layoutPatch } from "../schema/layout";
 import { horizontalOptions, verticalOptions } from "../inspector/layout/group-layout";
 import { ToolbarMenu } from "./ToolbarParts";
 
@@ -18,7 +18,7 @@ export function LayoutToolbar({
   readonly onChange: (value: unknown) => void;
   readonly onClose: () => void;
 }) {
-  const layout = node.attrs.layout as Record<string, unknown> | null;
+  const layout = effectiveLayout(definition, node.attrs);
   if (
     !definition.supports?.layout ||
     !layout ||

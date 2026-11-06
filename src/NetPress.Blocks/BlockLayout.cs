@@ -108,14 +108,22 @@ internal static partial class BlockLayout
     private static int Count(JsonElement obj, string key) => obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Number &&
         value.TryGetInt32(out var n) && n > 0 ? n : 0;
 
-    internal static Style? Build(BlockDefinition definition, JsonElement attrs) =>
-        Build(definition.Supports, attrs, definition.Name == "core/term-template" ? "1.25em" : null);
+    /// <summary>读取作者布局或仅用于呈现的属性默认值；网格子项与父布局必须使用同一份值。</summary>
+    internal static JsonElement EffectiveLayout(BlockDefinition definition, JsonElement attrs)
+    {
+        var layout = attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty("layout", out var value) ? value : default;
+        return layout.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined && definition.Attribute("layout")?.Default is { ValueKind: JsonValueKind.Object } fallback
+            ? fallback : layout;
+    }
 
-    private static Style? Build(BlockSupports supports, JsonElement attrs, string? defaultGap)
+    internal static Style? Build(BlockDefinition definition, JsonElement attrs) =>
+        Build(definition.Supports, attrs, definition.Name is "core/term-template" or "core/post-template" ? "1.25em" : null,
+            EffectiveLayout(definition, attrs));
+
+    private static Style? Build(BlockSupports supports, JsonElement attrs, string? defaultGap, JsonElement layout)
     {
         if (!supports.Layout)
             return null;
-        var layout = attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty("layout", out var value) ? value : default;
         if (layout.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null or JsonValueKind.Object))
             return null;
         if (layout.ValueKind == JsonValueKind.Object && layout.TryGetProperty("type", out var type) && type.ValueKind is not (JsonValueKind.String or JsonValueKind.Null))

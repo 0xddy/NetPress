@@ -78,6 +78,15 @@ const length = (value: unknown): string | null =>
 const slug = (value: unknown): value is string =>
   typeof value === "string" && value === value.trim() && SLUG.test(value);
 
+/** 布局缺省或重置为空时仅用于呈现的默认值，不回写作者数据；未知非对象值不生成 CSS。 */
+export function effectiveLayout(
+  definition: BlockDefinition,
+  attrs: Readonly<Record<string, unknown>>,
+): Record<string, unknown> | null {
+  const value = attrs.layout ?? definition.attributes.layout?.default;
+  return value == null ? {} : object(value) ? value : null;
+}
+
 /** 按钮组的单轴间距使用 WordPress 预设引用或安全的非负长度。 */
 export function buttonGapValue(value: unknown): string | null {
   if (typeof value !== "string" || value.length > 128 || value !== value.trim()) return null;
@@ -253,11 +262,11 @@ export function layoutStyle(
   attrs: Readonly<Record<string, unknown>>,
 ): { className: string; mode: string; css: string } | null {
   if (!definition.supports?.layout) return null;
-  if (attrs.layout != null && !object(attrs.layout)) return null;
-  const layout = object(attrs.layout) ? attrs.layout : {};
+  const layout = effectiveLayout(definition, attrs);
+  if (!layout) return null;
   if (layout.type != null && typeof layout.type !== "string") return null;
   const mode = text(layout.type) ?? "default";
-  const defaultGap = definition.name === "core/term-template" ? "1.25em" : null;
+  const defaultGap = ["core/term-template", "core/post-template"].includes(definition.name) ? "1.25em" : null;
   if (mode === "flex") {
     const column = layout.orientation === "vertical";
     const across = flexPosition(

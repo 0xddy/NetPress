@@ -5,6 +5,9 @@ import { act } from "preact/test-utils";
 import { closeHistory, undo, undoDepth } from "prosemirror-history";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { expect, it, vi } from "vitest";
+import canonicalAuthoring from "../../../../src/NetPress.Blocks/Core/authoring-supports.json";
+import { layoutStyle } from "../schema/layout";
+import { LayoutToolbar } from "../toolbar/LayoutToolbar";
 import { SupportsPanels } from "../inspector/supports";
 import { AdditionalBlockCss } from "../inspector/BlockAdvanced";
 import { CoverInspector } from "../inspector/CoverInspector";
@@ -18,7 +21,7 @@ import { createStore } from "../ui/store";
 import { blockTarget, definitionOf, setBlockAttrs } from "./blocks";
 import { createCanvas } from "./create";
 
-it("容器、八类共享作者与图库表格目标整场景：默认提示、双轴兼容、比例高度历史、布局隔离及真实样式往返", async () => {
+it("容器、八类共享作者、图库表格与查询七块整场景：默认提示、双轴兼容、比例高度历史、布局隔离及真实样式往返", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   const sidebar = document.body.appendChild(document.createElement("div"));
   const toolbar = document.body.appendChild(document.createElement("div"));
@@ -37,10 +40,15 @@ it("容器、八类共享作者与图库表格目标整场景：默认提示、�
     name: "test/ratio-only",
     supports: { aspectRatio: true },
   };
+  const defaultGrid: BlockDefinition = {
+    ...plugin,
+    name: "test/default-grid",
+    attributes: { ...plugin.attributes, layout: { type: "object", default: { type: "grid", minimumColumnWidth: "180px" } } },
+  };
   const canvas = createCanvas(host, {
     definitions: [...CORE_BLOCKS.map((definition) => definition.name === "core/gallery" ? {
       ...definition, styles: [...(definition.styles ?? []), { name: "host-gallery", label: "Host gallery" }],
-    } : definition), plugin, ratioOnly],
+    } : definition), plugin, ratioOnly, defaultGrid],
     tree: {
       v: 1,
       blocks: [
@@ -111,10 +119,29 @@ it("容器、八类共享作者与图库表格目标整场景：默认提示、�
             hasHeader: true, caption: "Table <strong>caption</strong>",
           },
         },
+        {
+          id: "query", type: "core/query", children: [
+            { id: "post-template", type: "core/post-template", children: [
+              { id: "query-post", type: "core/paragraph", attrs: { text: "Post template" } },
+            ] },
+            { id: "pagination", type: "core/query-pagination", children: [
+              { id: "previous", type: "core/query-pagination-previous", attrs: { label: "Previous" } },
+              { id: "numbers", type: "core/query-pagination-numbers" },
+              { id: "next", type: "core/query-pagination-next", attrs: { label: "Next" } },
+            ] },
+            { id: "no-results", type: "core/query-no-results", children: [
+              { id: "query-empty-message", type: "core/paragraph", attrs: { text: "Nothing found" } },
+            ] },
+          ],
+        },
+        { id: "empty-query", type: "core/query", children: [] },
         { id: "title", type: "core/site-title" },
         { id: "tagline", type: "core/site-tagline" },
         { id: "plugin", type: plugin.name, children: [] },
         { id: "ratioOnly", type: ratioOnly.name, children: [] },
+        { id: "default-grid", type: defaultGrid.name, attrs: { layout: null }, children: [
+          { id: "default-grid-child", type: "core/group", attrs: { gridSpan: { columnSpan: 2 } }, children: [] },
+        ] },
         { id: "legacy", type: "core/paragraph", attrs: { text: "Legacy" } },
       ],
     },
@@ -170,7 +197,7 @@ it("容器、八类共享作者与图库表格目标整场景：默认提示、�
           onChangeMany={patch}
           announce={() => {}}
         />
-        {section === "advanced" && ["gallery", "table"].includes(selected) && (
+        {section === "advanced" && ["gallery", "table", "query", "pagination", "previous", "numbers", "next", "no-results", "post-template"].includes(selected) && (
           <AdditionalBlockCss store={store} node={found().node} prefix="container"
             onChange={(name, value) => patch({ [name]: value })} />
         )}
@@ -189,6 +216,9 @@ it("容器、八类共享作者与图库表格目标整场景：默认提示、�
           announce={() => {}}
           openLink={() => {}}
         />
+      ) : ["query", "pagination", "post-template", "empty-query"].includes(selected) ? (
+        <LayoutToolbar definition={definition} node={found().node}
+          onChange={(layout) => patch({ layout })} onClose={() => {}} />
       ) : null,
       toolbar,
     );
@@ -876,6 +906,264 @@ it("容器、八类共享作者与图库表格目标整场景：默认提示、�
         expect(appearance().style.borderStyle).toBe("dashed");
         expect(appearance().style.borderRadius).toBe(id === "table" ? "" : "5px");
         expect(appearance().className).toContain("has-dawn-gradient-background");
+      }
+    }
+    // 查询家族仍属于同一作者场景，直接使用 canonical 投影的真实离线后备。
+    expect.soft(CORE_BLOCKS).toHaveLength(88);
+    const queryIds = ["query", "pagination", "previous", "numbers", "next", "no-results", "post-template"];
+    const querySnapshots = new Map<string, Record<string, unknown>>();
+    const queryAppearance = () => selected === "post-template"
+      ? root().querySelector<HTMLElement>("ul.np-post-template")! : root();
+    for (const id of queryIds) {
+      await select(id);
+      const definition = definitionOf(canvas.codec, found().node.type)!;
+      const declaration = canonicalAuthoring[definition.name as keyof typeof canonicalAuthoring];
+      expect.soft(definition.supports, `${id}/canonical`).toMatchObject(declaration);
+      const rich = id !== "query";
+      const defaults = definition.supports?.defaultControls;
+      expect.soft(!!sidebar.querySelector(".npe-layout"), `${id}/layout`).toBe(
+        ["query", "pagination", "post-template"].includes(id),
+      );
+      expect.soft(!!sidebar.querySelector("#container-fontSize"), `${id}/font default`).toBe(
+        defaults?.typography?.includes("fontSize") === true,
+      );
+      for (const [field, control] of [["background", "backgroundColor"], ["text", "textColor"]])
+        expect.soft(!!sidebar.querySelector(`#container-${control}`), `${id}/${field} default`).toBe(
+          defaults?.color?.includes(field!) === true,
+        );
+      expect.soft(sidebar.querySelector("#container-lineHeight"), `${id}/line-height hidden`).toBeNull();
+      expect.soft(sidebar.querySelector(".npe-border__edges"), `${id}/border hidden`).toBeNull();
+      expect.soft(sidebar.querySelector(".npe-spacing-control:not(.npe-flex-item, .npe-gap-control)"), `${id}/spacing hidden`).toBeNull();
+      expect.soft(!!sidebar.querySelector(".npe-gap-control"), `${id}/gap default`).toBe(
+        defaults?.spacing?.includes("blockGap") === true,
+      );
+      if (["pagination", "no-results"].includes(id))
+        expect.soft(definition.supports?.align, `${id}/align`).toEqual(["left", "center", "right", "wide", "full"]);
+      if (id === "pagination") {
+        expect.soft(attrs().layout).toEqual({ type: "flex" });
+        expect.soft(root().className).toContain("is-layout-flex");
+        expect.soft(sidebar.querySelector("#container-orientation-label")).toBeTruthy();
+        expect.soft(toolbar.querySelectorAll("button").length).toBeGreaterThan(0);
+        expect.soft(sidebar.querySelector(".npe-layout__variations")).toBeNull();
+      }
+      if (id === "numbers") {
+        expect.soft(attrs().midSize).toBe(2);
+        expect.soft(root().querySelector('[aria-current="page"]')?.textContent).toBe("3");
+        expect.soft(root().querySelectorAll(".page-numbers")).toHaveLength(7);
+      }
+      if (["previous", "next"].includes(id)) {
+        expect.soft(root().localName).toBe("a");
+        expect.soft(root().hasAttribute("href")).toBe(false);
+      }
+      if (rich) {
+        const typography = [
+          ["fontFamily", "TypographyPanel.Font"], ["appearance", "TypographyPanel.Appearance"],
+          ["lineHeight", "TypographyPanel.LineHeight"], ["letterSpacing", "TypographyPanel.LetterSpacing"],
+          ["textDecoration", "TypographyPanel.Decoration"], ["textTransform", "TypographyPanel.LetterCase"],
+        ];
+        await menu('[aria-labelledby="container-typography-heading"]');
+        for (const [, label] of typography) expect.soft(item(__(label!)), `${id}/${label}`).toBeTruthy();
+        expect.soft(item(__("TypographyPanel.Orientation")), `${id}/no writing mode`).toBeFalsy();
+        await escape();
+        for (const [name, label] of typography) {
+          if (!sidebar.querySelector(`#container-${name}`))
+            await toggle('[aria-labelledby="container-typography-heading"]', label!);
+        }
+        await click(sidebar.querySelector('#container-fontSize [aria-label="Large"]'));
+        await click(sidebar.querySelector("#container-fontFamily"));
+        await click(document.querySelector('[role="option"]:last-child'));
+        await click(sidebar.querySelector("#container-appearance"));
+        await click([...document.querySelectorAll('[role="option"]')].find(
+          (node) => node.textContent === `${__("Main.Bold")} ${__("Main.Italic")}`,
+        ));
+        await change(sidebar.querySelector<HTMLInputElement>("#container-lineHeight")!, "1.8");
+        await change(sidebar.querySelector<HTMLInputElement>("#container-letterSpacing")!, "2");
+        await click(sidebar.querySelector(`#container-textDecoration [aria-label="${__("TypographyPanel.Underline")}"]`));
+        await click(sidebar.querySelector(`#container-textTransform [aria-label="${__("TypographyPanel.Uppercase")}"]`));
+        if (!sidebar.querySelector("#container-gradient"))
+          await toggle('[aria-labelledby="container-background-heading"]', "GradientRow.Gradient");
+        await click(sidebar.querySelector("#container-gradient"));
+        await click(document.querySelector('[aria-label="Dawn"]'));
+        await escape();
+        if (!sidebar.querySelector("#container-backgroundColor"))
+          await toggle('[aria-labelledby="container-background-heading"]', "ColorRow.Color");
+        await click(sidebar.querySelector("#container-backgroundColor"));
+        await click(paletteOption());
+        await escape();
+        if (["pagination", "no-results", "post-template"].includes(id)) {
+          if (!sidebar.querySelector("#container-textColor"))
+            await toggle('[aria-labelledby="container-typography-heading"]', "ColorRow.Color");
+          await click(sidebar.querySelector("#container-textColor"));
+          await click(paletteOption());
+          await escape();
+          if (!sidebar.querySelector(".npe-elements__button")) await toggle(".npe-elements", "Elements.Link");
+          await click(sidebar.querySelector(".npe-elements__button"));
+          await click(paletteOption());
+          await escape();
+          expect.soft(attrs().elements.link.color.text, `${id}/link`).toBe("var:preset|color|primary");
+        } else {
+          expect.soft(sidebar.querySelector("#container-textColor"), `${id}/text disabled`).toBeNull();
+          expect.soft(sidebar.querySelector(".npe-elements"), `${id}/link disabled`).toBeNull();
+        }
+        const styled = queryAppearance();
+        for (const [name, value] of Object.entries({
+          fontSize: "var(--np-font-size-large)", fontFamily: "var(--np-font-family-serif)",
+          fontWeight: "700", fontStyle: "italic", lineHeight: "1.8", letterSpacing: "2px",
+          textDecoration: "underline", textTransform: "uppercase",
+        })) expect.soft(styled.style[name as keyof CSSStyleDeclaration], `${id}/${name}`).toBe(value);
+        expect.soft(styled.className, `${id}/gradient`).toContain("has-dawn-gradient-background");
+        expect.soft(styled.className, `${id}/background`).toContain("has-primary-background-color");
+        await act(() => canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(found().pos, BINDINGS_ATTR, {
+          lineHeight: { source: "test/value" },
+        })));
+        await refresh();
+        expect.soft(sidebar.querySelector<HTMLInputElement>("#container-lineHeight")?.disabled, `${id}/binding`).toBe(true);
+        await act(() => canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(found().pos, BINDINGS_ATTR, {})));
+        await refresh();
+        await act(() => patch({ lineHeight: "2.3" }, true));
+        expect.soft(queryAppearance().style.lineHeight, `${id}/history before`).toBe("2.3");
+        await history();
+        expect.soft(queryAppearance().style.lineHeight, `${id}/history after`).toBe("1.8");
+      }
+      if (id === "post-template") {
+        expect.soft(queryAppearance().className).toContain("is-layout-flow");
+        const flow = layoutStyle(definition, attrs())!;
+        expect.soft(flow.css).toContain("--np-parent-block-gap:1.25em");
+        expect.soft(attrs().customBlockGap).toBeNull();
+        await toggle(".npe-border", "Border.Title");
+        await toggle(".npe-border", "Border.Corners");
+        await change(sidebar.querySelector<HTMLInputElement>("#container-border")!, "3");
+        await change(sidebar.querySelector<HTMLInputElement>("#container-radius-all")!, "5");
+        await click(sidebar.querySelector(".npe-border__color"));
+        await click(paletteOption());
+        await click(document.querySelector(`[aria-label="${__("Border.dashed")}"]`));
+        await escape();
+        expect.soft(queryAppearance().style.borderWidth).toBe("3px");
+        expect.soft(queryAppearance().style.borderStyle).toBe("dashed");
+        expect.soft(queryAppearance().style.borderRadius).toBe("5px");
+        expect.soft(queryAppearance().className).toContain("has-primary-border-color");
+        for (const [kind, label] of [["padding", "Announce.Padding"], ["margin", "DimensionsPanel.Margin"]]) {
+          await toggle(".npe-dimensions", label!);
+          const spacing = sidebar.querySelector(`.npe-spacing-control[aria-label="${__(label!)}"]`)!;
+          await click(spacing.querySelector(".npe-spacing-control__link"));
+          expect.soft(spacing.querySelectorAll('input[type="number"]')).toHaveLength(4);
+          for (let index = 0; index < 4; index++) {
+            const current = sidebar.querySelector(`.npe-spacing-control[aria-label="${__(label!)}"]`)!;
+            await change(current.querySelectorAll<HTMLInputElement>('input[type="number"]')[index]!, String(index + 11));
+          }
+          expect.soft(queryAppearance().style.getPropertyValue(`${kind}-top`)).toBe("11px");
+        }
+        await act(() => patch({ layout: { type: "grid", columnCount: 3 } }, true));
+        await refresh();
+        expect.soft(queryAppearance().className).toContain("is-layout-grid");
+        expect.soft(layoutStyle(definition, attrs())?.css).toContain("repeat(3,minmax(0,1fr))");
+        expect.soft(layoutStyle(definition, attrs())?.css).toContain("gap:1.25em");
+        expect.soft(root().className).not.toContain("is-layout-grid");
+        expect.soft(root().style.fontSize).toBe("");
+        expect.soft(root().querySelector("li")?.style.fontSize).toBe("");
+        const beforeRead = JSON.stringify(canvas.getTree());
+        await refresh();
+        expect.soft(JSON.stringify(canvas.getTree()), "post-template/read without write").toBe(beforeRead);
+        await act(() => patch({ customBlockGap: "2em" }, true));
+        expect.soft(layoutStyle(definition, attrs())?.css).toContain("gap:2em");
+        await act(() => canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(found().pos, BINDINGS_ATTR, {
+          customBlockGap: { source: "test/value" }, layout: { source: "test/value" },
+        })));
+        await refresh();
+        expect.soft([...gapRows()].every((input) => input.disabled), "post-template/gap binding").toBe(true);
+        expect.soft([...sidebar.querySelectorAll<HTMLButtonElement | HTMLInputElement>(".npe-layout button, .npe-layout input")]
+          .every((input) => input.disabled), "post-template/grid binding").toBe(true);
+        await act(() => canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(found().pos, BINDINGS_ATTR, {})));
+        await refresh();
+      }
+      section = "advanced";
+      await refresh();
+      await click(sidebar.querySelector("details summary"));
+      await change(sidebar.querySelector<HTMLInputElement>("#container-anchor")!, `anchor-${id}`);
+      await change(sidebar.querySelector<HTMLInputElement>("#container-class")!, `author-${id}`);
+      await change(sidebar.querySelector<HTMLTextAreaElement>("#container-custom-css")!, "opacity:.8");
+      expect.soft(queryAppearance().style.opacity, `${id}/author CSS`).toBe("0.8");
+      expect.soft(queryAppearance().className, `${id}/author CSS class`).toContain("has-custom-css");
+      expect.soft(queryAppearance().id, `${id}/anchor`).toBe(`anchor-${id}`);
+      expect.soft(queryAppearance().className, `${id}/class`).toContain(`author-${id}`);
+      section = "styles";
+      await refresh();
+      querySnapshots.set(id, { ...attrs() });
+      await copyStyles(store, [{ ...found(), id }], () => {});
+      const names = ["customCss", "layout", "fontSize", "fontFamily", "fontWeight", "fontStyle", "lineHeight", "letterSpacing",
+        "textDecoration", "textTransform", "gradient", "backgroundColor", "textColor", "elements", "border", "borderRadius", "customBlockGap",
+        ...["Padding", "Margin"].flatMap((kind) => ["Top", "Bottom", "Left", "Right"].map((side) => `custom${kind}${side}`))];
+      await act(() => patch(Object.fromEntries(names.filter((name) => name in attrs()).map((name) => [name, null])), true));
+      await act(() => pasteStyles(store, [{ ...found(), id }], () => {}));
+      expect.soft(attrs(), `${id}/style roundtrip`).toEqual(querySnapshots.get(id));
+    }
+    await select("pagination");
+    await act(() => patch({ layout: null }, true));
+    await refresh();
+    expect.soft(attrs().layout).toBeNull();
+    expect.soft(root().className).toContain("is-layout-flex");
+    expect.soft(sidebar.querySelector("#container-orientation-label"), "pagination/null uses flex panel").toBeTruthy();
+    expect.soft(toolbar.querySelectorAll("button")).toHaveLength(2);
+    const defaultRead = JSON.stringify(canvas.getTree());
+    const defaultDepth = undoDepth(canvas.view.state);
+    await refresh();
+    expect.soft(JSON.stringify(canvas.getTree())).toBe(defaultRead);
+    expect.soft(undoDepth(canvas.view.state)).toBe(defaultDepth);
+    await click(toolbar.querySelector(`[aria-label="${__("LayoutToolbar.ChangeItemsJustification")}"]`));
+    await click([...document.querySelectorAll('[role="menuitemradio"]')].find(
+      (node) => node.getAttribute("aria-checked") === "false",
+    ));
+    expect.soft(attrs().layout?.type, "pagination/toolbar starts with effective flex").toBe("flex");
+    expect.soft(root().className).toContain("is-layout-flex");
+    await act(() => patch({ layout: null }, true));
+    await refresh();
+    await act(() => canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(found().pos, BINDINGS_ATTR, { layout: { source: "test/value" } })));
+    await refresh();
+    expect.soft([...sidebar.querySelectorAll<HTMLButtonElement>(".npe-layout button")].every((button) => button.disabled)).toBe(true);
+    expect.soft([...toolbar.querySelectorAll<HTMLButtonElement>("button")].every((button) => button.disabled)).toBe(true);
+    await act(() => canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(found().pos, BINDINGS_ATTR, {})));
+    querySnapshots.set("pagination", { ...attrs() });
+    for (const id of ["query", "empty-query"]) {
+      await select(id);
+      await act(() => patch({ layout: { type: "grid", columnCount: 3 } }, true));
+      await refresh();
+      const content = root().querySelector<HTMLElement>(".npe-query-block__content")!;
+      const starter = root().querySelector<HTMLElement>(".npe-query-block__starter")!;
+      expect.soft(root().className, `${id}/chrome layout isolation`).not.toContain("is-layout-");
+      expect.soft(content.className).toContain("is-layout-grid");
+      expect.soft(starter.className).not.toContain("is-layout-");
+      expect.soft(content.hidden).toBe(id === "empty-query");
+      expect.soft(content.style.display).toBe(id === "empty-query" ? "none" : "");
+      if (id === "empty-query") {
+        await act(() => patch({ layout: { type: "flex" } }, true));
+        expect.soft(content.className).toContain("is-layout-flex");
+        expect.soft(content.hidden).toBe(true);
+        expect.soft(content.style.display).toBe("none");
+        expect.soft(root().className).not.toContain("is-layout-");
+        expect.soft(starter.className).not.toContain("is-layout-");
+      }
+      if (id === "query") querySnapshots.set(id, { ...attrs() });
+    }
+    // 清空布局的宿主默认网格仍要为子项生成跨度规则，不能直接读取 null 父属性。
+    await select("default-grid");
+    expect(attrs().layout).toBeNull();
+    expect(root().className).toContain("is-layout-grid");
+    const gridRules = host.querySelector<HTMLStyleElement>("style[data-np-layout]")!.textContent!;
+    expect(gridRules).toContain("min(180px,100%)");
+    expect(gridRules).toContain("grid-column:span 2");
+    expect(gridRules).toContain("2 * 180px + 1 * 24px");
+    const savedQuery = JSON.stringify(canvas.getTree());
+    await act(() => canvas.setTree(JSON.parse(savedQuery)));
+    expect.soft(JSON.stringify(canvas.getTree())).toBe(savedQuery);
+    for (const [id, snapshot] of querySnapshots) {
+      await select(id);
+      expect.soft(attrs(), `${id}/reopen`).toEqual(snapshot);
+      expect.soft(queryAppearance().style.opacity, `${id}/reopen CSS`).toBe("0.8");
+      expect.soft(queryAppearance().id, `${id}/reopen anchor`).toBe(`anchor-${id}`);
+      expect.soft(queryAppearance().className, `${id}/reopen class`).toContain(`author-${id}`);
+      if (id !== "query") {
+        expect.soft(queryAppearance().style.lineHeight, `${id}/reopen style`).toBe("1.8");
+        expect.soft(queryAppearance().className, `${id}/reopen gradient`).toContain("has-dawn-gradient-background");
       }
     }
     await select("g");

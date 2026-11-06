@@ -7,13 +7,14 @@ import { NodeSelection } from "prosemirror-state";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
 import { nodeName } from "../../schema/schema";
 import { wrapperAttrs } from "../../schema/supports";
+import { layoutStyle } from "../../schema/layout";
 import { blockOf, treeToDoc, type Codec } from "../../serialize/json";
 import { el } from "./chrome";
 import { QueryStarter } from "./QueryStarter";
 import type { ViewContext } from "./types";
 
 export class QueryBlockView implements NodeView {
-  readonly dom = el("div", "npe-block npe-query-block");
+  readonly dom = el("div", "np-query npe-block npe-query-block");
   readonly contentDOM = el("div", "npe-query-block__content");
   private readonly starter = el("div", "npe-query-block__starter");
   private node: Node;
@@ -73,9 +74,13 @@ export class QueryBlockView implements NodeView {
   private paint(): void {
     const definition = this.codec.definitions.get("core/query")!;
     const attrs = wrapperAttrs(definition, this.node.attrs);
+    const layout = layoutStyle(definition, this.node.attrs);
     this.dom.classList.remove(...this.classes);
-    this.classes = attrs.class?.split(/\s+/).filter(Boolean) ?? [];
+    this.classes = attrs.class?.split(/\s+/).filter((name) => name && name !== layout?.className && name !== `is-layout-${layout?.mode}`) ?? [];
     this.dom.classList.add(...this.classes);
+    this.dom.style.cssText = attrs.style ?? "";
+    // 追加器和编辑器多出的外壳不参与作者布局；真正的模板/分页子项位于 contentDOM。
+    this.contentDOM.className = `npe-query-block__content${layout ? ` is-layout-${layout.mode} ${layout.className}` : ""}`;
     if (attrs.id) this.dom.id = attrs.id;
     else this.dom.removeAttribute("id");
     const child = this.node.firstChild;
@@ -90,6 +95,7 @@ export class QueryBlockView implements NodeView {
         Object.keys(placeholder?.attrs ?? {}).length === 0);
     this.starter.hidden = !empty;
     this.contentDOM.hidden = empty;
+    this.contentDOM.style.display = empty ? "none" : "";
     render(
       empty ? h(QueryStarter, { onChoose: this.choose, patterns: this.context.patterns }) : null,
       this.starter,

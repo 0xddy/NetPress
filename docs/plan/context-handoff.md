@@ -2,7 +2,7 @@
 
 ## 当前目标与执行阶段
 
-- Goal active/unlimited：连续完成仓库内计划，不等提醒、不定时、不push；npm发布暂缓。仓库G:/Development/Project/NetPress，branch week4-editor。前批88497386为六类同根；当前图库/表格已过开发检查，最新提交看Git log。整个目标未完成。
+- Goal active/unlimited：连续完成仓库内计划，不等提醒、不定时、不push；npm发布暂缓。仓库G:/Development/Project/NetPress，branch week4-editor。63a2989d为图库/表格，当前查询七类核心准备已过开发检查，但专用递归迁移仍待做，最新提交看Git log。整个目标未完成。
 - 用户要求整模块先发现并记录、冻结、集中修复、最后统一验收。当前phase=concentrated-repair，不重启全模块巡检。权威45-editor-issue-audit.html、editor-discovery-freeze.json、32-progress.html；前六类映射editor-shared-root-repair.md，当前剩余16类映射editor-remaining-shared-targets.md。
 - 当前94核心、27/27专用入口；15组实施待统一验/30组未完，E005/E019/E027/E037/E039进行中。原45问题/44原核心/42候选/7交叉结论、原12证据hash和8个冻结段不改。discoveryCloseout原14/31及原31队列是历史；当前currentRepairProgress为15/30。不能把部分共享块或入口接线当整组完成。
 - 顺序仍共享E027/E037/E039→E005/E019/E013/E023/E041→其余检查器→E001/E002/E004/E006/E020。每批仅必要compile/type/lint/受影响场景；整轮代码冻结后统一全前端、Debug/Release、完整format/analyzers、正式JS/SDK包、真实宿主/CLI/访客/主题/窄屏。旧成功链与音频格式/PG十万噪声不重跑；全部formal/browser/full-product acceptance=false。
@@ -17,27 +17,31 @@
 - MTP dotnet test --project ... -c Release -- --filter-class FULL.CLASS；--filter-method必须完整namespace.class.method；零测试不算过；dotnet转发--help曾崩，直接测试EXE --help可用。dotnet format仅自有文件whitespace且日志重定向，最终统一analyzers；pnpm -t参数避免Windows pipe引号丢失。
 - 无手动压缩工具，每批更新此接续与归档，等系统压缩后照记录继续；不宣称手动压缩已执行。
 
-## 当前图库/表格批（开发检查通过）
+## 当前查询家族核心准备（开发检查通过，迁移未完）
 
-- canonical gallery补bg/gradient、padding/margin全4、border4、gap axes、anchor，无typo/textColor/通用layout；默认color=[]，border色/圆角，spacing仅gap。Table补8typo、bg/text/gradient、全4 spacing、border色/宽/线型（无radius）、anchor及5 align；默认typo字号/color bg text/border3，spacing=[]。AddCore增加Align list投影。两类显式customCss属性及fallback同步；核心94/入口27不变。
-- 特别注意：原生selectors.root是主题规则目标，不能据此推断作者保存目标。本批初始误判table作者字体在内层，已复核缓存block-library.js:75115-75178的save及edit纠正：作者typo/spacing/identity在figure，color/border/customCss在内table，caption独立。BlockWrapper/schema wrapperAttrs保typo在figure，C#/TS TableAppearance不重复字体。StyleCss.Compile的主题typo仍指.np-block-table>table，主题margin/padding单独给figure；gallery主题selector明确.np-gallery。
-- TableBlock渲染figure.np-block-table > table.np-table + figcaption；PM保tableRole/行格模型和tbody content hole，图注经安全inline schema重建，不把raw HTML直接挂画布；parse新figure与旧裸table保表头和图注。结构/单元格/合并拆分原测试仍绿。
-- GalleryView传实际宿主definition，wrapper class/style/id同步且保selected class、子ImageView DOM身份和顺序；内grid row/column-gap inherit，默认var(--np-gallery-gap-default,var(--np-style-block-gap,.5em))只CSS。原媒体追加/选择/上传/图注不重做。
-- RootAuthoringTransfer扩gallery/table白名单；GalleryTransfer复用标准外壳/外观再保媒体设置和原始子块串；TableTransfer区分作者排版与内表色/边框，公共figure/table/figcaption及WP注释，保rows/跨度/对齐/metadata。纯HTML figure字体为权威，旧裸table字体fallback；comment JSON和classic两路都测。表格public为当前NP自动列宽写hasFixedLayout:false（WP默认true），cell同时class/data-align，不写入NP作者JSON。E015定宽/页脚UI仍未完成，勿将false出口当全定宽支持。
-- 缺stripes是实际style registry未登记，已登记stripes并镜像fallback；默认由通用控件隐式提供，原生regular导入归默认空值，避免重复默认菜单/非原生is-style-default；新增Table.Stripes中英PO/POT，经现有CLI i18n compile编译4826条，SDK/TS生成资源各仅1键增量。SDK公开符号0，glyph191未变。
-- Native common.css的color/width及各边默认solid以低权重CSS补齐（不写作者attrs，显式none优先）；TableBorderCss生成原生色/宽/型向行格继承及边色规则，必须拼在Base/stripes之后，防同权重条纹默认透明覆盖作者边色；同场景严格验CSS顺序。Base表格默认cell .5em/1px solid，外壳margin0/横向滚动，striping样式；不擅自用npui边框覆盖。图库旧.75rem改原生变量回落。原生CSS从既有私有容器只读cat存native-{table,gallery,common}-style.css，无setup/写参考环境。
-- 复用原单站Fact与单画布it，无新测试类/Fact/it。8前端文件51唯一：container集中1、原table36、仅core/table DOM快照1（其余29未选）、supports7、image-effects1、shadow1、i18n1、旧BlockPanel边框3。后端5：扩充BlockContainerAuthoringTests1、原结构文本1、原全WXR1、原CssScope1（namespace NetPress.Content.Tests）、原ThemeStyleTests.分层合并令牌编译与全局样式表三级规则1（namespace NetPress.Contents.Tests）。失败或重跑不累计。
-- 后端同站验证REST/存储重开/preview/visitor/冷暖cache、4 private×CSS权限、权限投影后private整JSON exact、public modeled fields逐项/字段集合exact、native注释与无注释HTML、4 gap/5 align、仅width与color+none、不把solid写作者JSON、危险caption/cell及unsupported radius不投影、实际stylesheet selector命中、theme Compile内外隔离。前端实际菜单/默认提示/每边CSS/双轴/anchor/历史/先清后copy-paste/保存重开，CSS无权限paste不恢复，2em只figure一次、caption无直接色边框。沿用先前独立jsdom四边重排证明，原始CSS严验，不把模拟器误差算产品差异。
-- editor type、8 TS eslint、1 CSS stylelint、15非生成C# whitespace verify、Transfer/Theming/API Release零警告；SourceMessages.g.cs通过生成器校验不算手动格式文件。原renderer两精确表格HTML更新figure/table/figcaption，前端只改core/table快照，未bulk更新其它样本或掩盖原DOM样本guard缺项。
-- 证据gallery-table-authoring-development-checkpoint.json，机器galleryTableDevelopmentScope/latest，HTML45/32同步。8冻结段与本批前HEAD逐值不变；仍15待统一验/30未完；fullProduct/formal JS/SDK/真实host/theme/narrow/native WP import acceptance全false。三份nativeCSS、block-library.js和table/block.json hash在证据里。所有写代理已完成，无待用户问题。
+- 用户再次强调整模块先集中发现、文档记录、冻结，再集中修复、最后统一测试。沿既有集中修复阶段，不重启全量巡检。新文档editor-query-authoring-contract.md先记录七块原生保存/现有缺口/迁移边界；此检查点只是core preparation，不能算本批或E-039完成，也不减15/30计数。
+- canonical七块支持：query布局/anchor/wide-full，无排版色；pagination八排版/bg/text/gradient/link及固定默认flex，pagination/no-results的原生align=true均投影5值；三个分页子块八排版/bg/gradient/anchor，无textColor；posttemplate八排版/bg/text/gradient/link、四边间距、border4/gap/layout及wide-full；noresults无layout。每块显式customCss。新增query-definitions.ts七个fallback，实际API/主题/插件优先，后备81→88，核心94/入口27不变。
+- BlockLayout/server及effectiveLayout/client读取显式属性默认值，缺省或null只呈现default，不回写作者树；Manifest supports.layout.default只在没有显式layout属性时投影成Record默认。LayoutPanel给子面板只读替身节点、toolbar读同一个effectiveLayout。分页缺省/null仍flex；posttemplate默认flow，gap1.25em只CSS。**裸grid无columnCount时PHP规则是12rem自适应，native JS UI解构columnCount=3不代表访客默认**；显式3才固定3。旧is-grid补display:grid保兼容。
+- QueryView补style.cssText，QueryBlockView外np-query接真实style/id，layout类在contentDOM使starter/chrome不参与；empty content显式display:none防布局CSS复活。分页previous/next由span→无href的a，使父链接色实际作用但不跳转；富文label/子身份保持。query.css排除is-layout-grid/flex，访客posttemplate不再强制默认grid/1.5rem，flow li间距规则匹配真实ul；StyleCss明确七块主题selector。
+- 复用原单canvas/it、QueryLoopBindingTests单站/Fact及BlockLayoutTests单站/Fact，新增测试类/Fact/it均0。6前端文件17唯一通过：container集中1、layout4、LayoutPanel3、views/query1、views/query-pagination1、supports7；后端2。type通过，10TS ESLint、1CSS stylelint、8C# owned whitespace通过，相关Release编译0警告。Blocks/Theming核心先编译后下放叶子。SDK公开/i18n新增0，未重建正式资源/SDK，无浏览器/原生导入验收。
+- 同canvas检查实际默认控件/8排版/gradient+link/anchor/class、posttemplate全4间距/border4、显式grid3/defaultgap、pagination null-flex/toolbar/bindings、query empty starter隔离、undo/copy-paste/保存重开。同站验证API正负及align矩阵、作者树exact重开、真实正文访客CSS/预览、互不污染及四种布局缺省/null/grid/grid3。BlockLayout增加manifest默认优先级+missing/null在预览真实呈现，不写作者JSON。复核消费者还发现默认grid的跨度样式直接读取原始父layout会异常；CoreBlockRenderer及canvas/layout均改用effective值，同canvas/site补180px默认grid+span2证明，定向复跑通过。
+- 修正测试设施而非改安全契约：原LayoutPanel测试尝试点击绑定后已关且禁用的菜单，改断言disabled/无menu/no-write；旧BlockLayout核心白名单未包含已做容器/图库/social，明确补全并加块/flag诊断；旧查询ul精确class加入flow。新后台fixture最初用Liquid字符串导致customCss被既有SanitizeContext(false)剥离，改用管理员已保存正文；preview按既有契约固定第1页/#/无previous，访客第7页检查全部目标。不能把这些fixture失败算新产品问题。
+- 证据artifacts/editor-next-query-source/query-authoring-core-development-checkpoint.json；machine queryAuthoringPreparation/latest，HTML45/32同步；八冻结段与63a逐值相同，15/30不变。原生14个block.json及post-template.php/css/layout.php、两份cached JS SHA保在证据，只读旧私有参考容器，无setup/写入/重建/新浏览器验收。所有叶子已完成，无待用户问题。
+- **下一步root核心迁移**：HtmlBlockConverter当前七块落default（有children→group）；WxrExporter当前调用动态renderer固化结果并可能删空模板。必须新增QueryTransfer专用递归路由：query保存tagName壳+原children；pagination/no-results/posttemplate保存children-only；3分页leaf selfclosing。原生query对象与NP平铺字段双向映射，保queryId/tagName/layout/metadata/labels/arrow/showLabel/midSize。已有backend numbers midSize原本2，不误报已修。
+- 引用边界：HtmlConvertOptions已有MapTermId/MapAuthorId/MapContentId。WxrImporter私有JSON动态筛选目前仅latest-posts/terms-query/avatar，需要接query。query现单AuthorId/单ParentId等，不支持的native条件先保留并明确E013/E041执行待补，**不能悄悄扩大查询**；不要照抄latestposts author=-1，因为QueryBlock.Build会忽略非正author。内容forwardrefs需要检查既有pending remap，不可同数字匹配外站ID。现NP分页key contentId/blockId/renderPath隔离保持；native queryId只需迁移保存，勿随意改现URL。
+- 相关入口：CoreBlocks.cs547-638；QueryBlocks.cs QueryAttrs/Build/Render；QueryPaginationBlocks.cs（state在同一文件，不是QueryPaginationState.cs）；TermsQueryTransfer可参考children-only动态保存；WxrImporter BodyOf685附近、WxrExporter terms-query路由510附近、HtmlBlockConverter354附近。EXTRA_ATTRS已保未知属性，后备不必为每个原生未建模值露出JSON设置。不要再长时间推测未核实字段，按实际路径集中实施。
+
+## 上一图库/表格批
+
+详细实现、原生目标纠正和验证证据见[图库/表格归档](context-archive-gallery-table-2026-11-06.md)，提交63a2989d。仅开发检查，最终统一验收仍未执行。
 
 ## 下一项与归档
 
-- 本批若未提交：仅精准提交自有产品/计划/归档（保护33/AGENTS/CLAUDE/pycache/tmp），不push；然后继续剩余E039 query/post/navigation家族，不重开全模块发现。
+- 查询核心准备若未提交：仅精准提交自有产品/计划/归档（保护33/AGENTS/CLAUDE/pycache/tmp），不push；然后直接继续上述查询迁移，不重开全模块发现。图库/表格已提交63a2989d。
 - 已有remaining_media_query_targets Terra完整16行映射（表格具体作者typo由上述原生save复核更正）；docs editor-remaining-shared-targets.md记录。后续优先query/query-pagination/previous/numbers/next/query-no-results/post-template，再post-title/date/excerpt/author及featured-image残spacing、navigation gap/align。不要只开flags：当前这些专用WXR路由有未接；动态配置/模板子树不能固化当前查询结果。
-- query/post-template CoreBlocks现未声明layout，泛用schema和工具栏按object layout.type读；未查到旧string消费不代表无旧数据。下一批从当前具体schema/View/renderer/原生block.json查契约，不复扫全repo。Native metadata仅supports不含attrs default，用既有私有readonly源读具体block.json/save确认，避免再次把selector当所有作者DOM目标。
+- query/post-template已补layout；默认读取尊重属性default，旧string不产生新CSS。继续从具体迁移/renderer/原生save契约实施，不复扫全repo；保持作者和主题selector目标区别，不再次仅凭主题selector推断作者保存结构。
 - 下一集中后端场景若有query：防止查询主fixture文章自身（会包含query再递归）；用独立简单page fixture和query postType=page，或明确过滤/排除范围；保缓存、动态预览/visitor和子模板身份。E013/E015专有工具栏/设置及E007/E008其它检查器仍独立队列，不把共享子范围当整组完。
-- E023仍13个API-only离线fallback（正常运行不缺块）；父子exposed/contentOnly/reusable与全主题/全局继承仍E037/E039。无第三项批准例外。
+- E023仍6个API-only离线fallback（七个查询fallback已补；正常运行不缺块）；父子exposed/contentOnly/reusable与全主题/全局继承仍E037/E039。无第三项批准例外。
 - 前六类完整事实见context-archive-root-authoring-2026-11-06.md；四容器见context-archive-container-authoring-2026-11-06.md；图片阴影见context-archive-image-shadow-2026-11-06.md；文本流/元素色见context-archive-text-flow-elements-2026-11-06.md；数字/plugin/media见context-archive-number-and-plugin-2026-11-06.md。每批保存接续，不主动声称已压缩；系统压缩后继续。
 
 ## 私有参考环境与按需历史

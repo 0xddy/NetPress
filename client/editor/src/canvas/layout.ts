@@ -2,7 +2,7 @@ import { Plugin, type EditorState, type Transaction } from "prosemirror-state";
 import type { Node } from "prosemirror-model";
 import { isHistoryTransaction } from "prosemirror-history";
 import { blockTarget, definitionOf } from "./blocks";
-import { gridItemCss, layoutStyle, readGridSpan } from "../schema/layout";
+import { effectiveLayout, gridItemCss, layoutStyle, readGridSpan } from "../schema/layout";
 import { scopedBlockCss } from "../schema/block-css";
 import { scopedElements } from "../schema/elements";
 import type { Codec } from "../serialize/json";
@@ -239,10 +239,10 @@ export function layoutPlugin(codec: Codec): Plugin {
           const definition = definitionOf(codec, node.type);
           const layout = definition && layoutStyle(definition, node.attrs);
           if (layout) rules.add(`.npe-canvas ${layout.css}`);
-          if (layout?.mode === "grid") {
+          if (definition && layout?.mode === "grid") {
             node.forEach((child) => {
               const span = readGridSpan(child.attrs.gridSpan, child.attrs.gridPosition);
-              if (span) rules.add(gridItemCss(layout.className, node.attrs.layout, span));
+              if (span) rules.add(gridItemCss(layout.className, effectiveLayout(definition, node.attrs)!, span));
             });
           }
           if (definition?.attributes.elements) {

@@ -567,6 +567,7 @@ internal static partial class CoreBlocks
             .ProvidesContext(BlockContextKeys.Query)
             .Supports(new BlockSupports { Align = WideAligns, Anchor = true })
             .RendersChildren()
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .RenderWith<QueryBlock>());
 
         registry.AddCore("core/query-pagination", b => b
@@ -579,6 +580,8 @@ internal static partial class CoreBlocks
             .UsesContext(BlockContextKeys.Query)
             .Supports(new BlockSupports { Align = WideAligns, BackgroundColor = true, TextColor = true, Anchor = true })
             .RendersChildren()
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
+            .Attribute(BlockAttributeDefinition.Record("layout") with { Default = JsonSerializer.SerializeToElement(new { type = "flex" }) })
             .RenderWith<QueryPaginationBlock>());
 
         registry.AddCore("core/query-pagination-previous", b => b
@@ -589,6 +592,7 @@ internal static partial class CoreBlocks
             .Parent("core/query-pagination")
             .UsesContext(BlockContextKeys.Query)
             .Supports(new BlockSupports { BackgroundColor = true, TextColor = true })
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .RenderWith<QueryPaginationLinkBlock>());
 
         registry.AddCore("core/query-pagination-numbers", b => b
@@ -599,6 +603,7 @@ internal static partial class CoreBlocks
             .Parent("core/query-pagination")
             .UsesContext(BlockContextKeys.Query)
             .Supports(new BlockSupports { BackgroundColor = true, TextColor = true })
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .RenderWith<QueryPaginationNumbersBlock>());
 
         registry.AddCore("core/query-pagination-next", b => b
@@ -609,6 +614,7 @@ internal static partial class CoreBlocks
             .Parent("core/query-pagination")
             .UsesContext(BlockContextKeys.Query)
             .Supports(new BlockSupports { BackgroundColor = true, TextColor = true })
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .RenderWith<QueryPaginationLinkBlock>());
 
         registry.AddCore("core/query-no-results", b => b
@@ -619,6 +625,7 @@ internal static partial class CoreBlocks
             .UsesContext(BlockContextKeys.Query)
             .Supports(new BlockSupports { BackgroundColor = true, TextColor = true, Anchor = true })
             .RendersChildren()
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .RenderWith<QueryNoResultsBlock>());
 
         registry.AddCore("core/post-template", b => b
@@ -629,6 +636,7 @@ internal static partial class CoreBlocks
             .UsesContext(BlockContextKeys.Query)
             .ProvidesContext(PostContext)
             .RendersChildren()
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .RenderWith<PostTemplateBlock>());
 
         registry.AddCore("core/post-title", b => b

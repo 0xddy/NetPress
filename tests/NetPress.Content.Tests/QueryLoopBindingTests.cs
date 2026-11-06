@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
@@ -74,7 +75,7 @@ public sealed class QueryLoopBindingTests
 
         // —— 步骤：首页的查询循环 ——
         var home = (await site.SendAsync("/", Ct)).Body;
-        Assert.Contains("<ul class=\"np-post-template\">", home, StringComparison.Ordinal);
+        Assert.Single(new HtmlParser().ParseDocument(home).QuerySelectorAll("ul.np-post-template.is-layout-flow"));
         Assert.Contains("<h3 class=\"np-post-title\"><a href=\"/news-4\">新闻四</a></h3>", home, StringComparison.Ordinal);
         Assert.True(home.IndexOf("新闻四", StringComparison.Ordinal) < home.IndexOf("新闻三", StringComparison.Ordinal) && home.IndexOf("新闻三", StringComparison.Ordinal) < home.IndexOf("新闻二", StringComparison.Ordinal));
         Assert.DoesNotContain("新闻一", home, StringComparison.Ordinal);   // 只要最新三篇
@@ -805,6 +806,9 @@ public sealed class QueryLoopBindingTests
             Assert.Equal(route.Second, router.PageFor(route.Values, 2));
         }
 
+        // 同一个分页站点验证七类块的作者能力；开发检查不承担公共迁移验收。
+        await VerifyQueryAuthoringAsync(site, admin, search);
+
         async Task SetTemplateAsync(string name, params Block[] blocks)
         {
             await using var scope = site.CreateScope();
@@ -818,6 +822,186 @@ public sealed class QueryLoopBindingTests
             var response = await site.SendAsync(path, Ct);
             Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
             return XElement.Parse(response.Body);
+        }
+    }
+
+    /// <summary>复用分页样本，检查共享能力、真实样式目标、默认布局与作者树往返。</summary>
+    private static async Task VerifyQueryAuthoringAsync(TestSite site, System.Security.Claims.ClaimsPrincipal admin, string search)
+    {
+        string[] types = ["query", "post-template", "query-pagination", "query-pagination-previous", "query-pagination-numbers", "query-pagination-next", "query-no-results"];
+        var definitionsResponse = await ApiClient.GetAsync(site, "/api/v1/blocks", admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, definitionsResponse.StatusCode);
+        var definitions = ApiClient.Json(definitionsResponse).GetProperty("items");
+        foreach (var type in types)
+        {
+            var definition = Assert.Single(definitions.EnumerateArray(), item => item.GetProperty("name").GetString() == "core/" + type);
+            var supports = definition.GetProperty("supports");
+            foreach (var flag in new[] { "fontSize", "fontFamily", "fontWeight", "fontStyle", "lineHeight", "letterSpacing", "textDecoration", "textTransform", "backgroundColor", "gradients" })
+                Assert.Equal(type != "query", supports.GetProperty(flag).GetBoolean());
+            Assert.Equal(type is "query" or "post-template" ? new[] { "wide", "full" } : type is "query-pagination" or "query-no-results" ? new[] { "left", "center", "right", "wide", "full" } : [], supports.GetProperty("align").EnumerateArray().Select(static item => item.GetString()));
+            Assert.True(supports.GetProperty("anchor").GetBoolean());
+            Assert.Equal(type is "query" or "post-template" or "query-pagination", supports.GetProperty("layout").GetBoolean());
+            Assert.Equal(type is "post-template" or "query-pagination" or "query-no-results", supports.GetProperty("textColor").GetBoolean());
+            foreach (var flag in new[] { "padding", "blockGap" })
+                Assert.Equal(type == "post-template", supports.GetProperty(flag).GetBoolean());
+            Assert.Equal(type == "post-template" ? new[] { "top", "right", "bottom", "left" } : [], supports.GetProperty("margin").EnumerateArray().Select(static item => item.GetString()));
+            Assert.Equal(type == "post-template" ? new[] { "color", "width", "style", "radius" } : [], supports.GetProperty("borderControls").EnumerateArray().Select(static item => item.GetString()));
+            Assert.Equal(type is "post-template" or "query-pagination" or "query-no-results" ? new[] { "link" } : [], supports.GetProperty("elementColors").EnumerateArray().Select(static item => item.GetString()));
+            Assert.True(definition.GetProperty("attributes").TryGetProperty("customCss", out _));
+        }
+
+        var authored = PaginationQuery(new { search, perPage = 1, tagName = "section" }, "author-query");
+        Block[] targets = [authored, authored.Children[0], authored.Children[1], .. authored.Children[1].Children, authored.Children[2]];
+        foreach (var (block, index) in targets.Select((block, index) => (block, index)))
+        {
+            var attrs = block.Attrs is { } original ? JsonNode.Parse(original.GetRawText())!.AsObject() : new JsonObject();
+            var shared = JsonNode.Parse("""
+                {"align":"wide","customFontSize":"23px","fontFamily":"serif","fontWeight":"650","fontStyle":"italic","lineHeight":"1.6","letterSpacing":"2px","textDecoration":"underline","textTransform":"uppercase",
+                 "customTextColor":"#123456","customBackgroundColor":"#abcdef","customGradient":"linear-gradient(30deg,#112233,#aabbcc)",
+                 "customPaddingTop":"17px","customMarginBottom":"19px","customBlockGap":"27px","border":{"width":"3px","color":"#445566","style":"solid"},"borderRadius":{"all":"9px"},
+                 "elements":{"link":{"color":{"text":"#102030"}}}}
+                """)!.AsObject();
+            foreach (var field in shared)
+                attrs[field.Key] = field.Value?.DeepClone();
+            attrs["className"] = "author-" + types[index];
+            attrs["anchor"] = "anchor-" + types[index];
+            attrs["customCss"] = $"outline:{index + 1}px dotted #778899; & {{ word-spacing:{index + 1}px; }}";
+            block.Attrs = JsonSerializer.SerializeToElement(attrs);
+        }
+        var empty = PaginationQuery(new { search = search + " missing" }, "author-empty");
+        empty.Children[2].Attrs = authored.Children[2].Attrs;
+        var plain = PaginationQuery(new { search, perPage = 1 }, "author-plain");
+        var tree = new BlockTree { Blocks = [authored, empty, plain] };
+        var expected = tree.ToJson();
+        var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/page", new { title = "查询作者场景", slug = "query-authoring-scene", status = "published", body = tree }, admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
+        var contentPath = "/api/v1/content/page/" + ApiClient.Json(created).GetProperty("id").GetInt64();
+        Assert.Equal(expected, BlockTree.Parse(ApiClient.Json(created).GetProperty("body").GetRawText()).ToJson());
+        var reopened = await ApiClient.GetAsync(site, contentPath, admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, reopened.StatusCode);
+        Assert.Equal(expected, BlockTree.Parse(ApiClient.Json(reopened).GetProperty("body").GetRawText()).ToJson());
+
+        // 已保存的独立页面输出作者 CSS；Liquid 内联模板按既有规则剥离自定义 CSS。
+        // 链接参数由访客输出推导；安全预览始终停在第一页并把链接变为占位。
+        const string authorPath = "/query-authoring-scene";
+        var first = await site.SendAsync(authorPath, Ct);
+        Assert.Equal(StatusCodes.Status200OK, first.StatusCode);
+        using var firstDocument = new HtmlParser().ParseDocument(first.Body);
+        var next = firstDocument.QuerySelector(".author-query .np-query-pagination-next")!.GetAttribute("href")!;
+        var parameter = PageParameter(next);
+        var middlePath = QueryHelpers.AddQueryString(authorPath, parameter, "7");
+        var visitor = await site.SendAsync(middlePath, Ct);
+        Assert.Equal(StatusCodes.Status200OK, visitor.StatusCode);
+        var preview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render?" + parameter + "=7", new { tree }, admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+        var previewJson = ApiClient.Json(preview);
+        CheckRendered(visitor.Body, null, preview: false);
+        CheckRendered(previewJson.GetProperty("html").GetString()!, string.Join('\n', previewJson.GetProperty("styles").EnumerateArray().Select(static item => item.GetString())), preview: true);
+        Assert.Equal(expected, tree.ToJson());
+
+        // 分页默认值在缺省和 null 下均为 flex；文章模板默认 flow，裸 grid 与显式三列分开检查。
+        foreach (var mode in new[] { "missing", "null", "grid", "grid3" })
+        {
+            var variant = PaginationQuery(new { search, perPage = 1 }, "layout-query");
+            if (mode == "null")
+                variant.Children[1].Attrs = JsonSerializer.SerializeToElement(new { layout = (object?)null });
+            if (mode is "grid" or "grid3")
+            {
+                variant.Children[0].Attrs = mode == "grid"
+                    ? JsonSerializer.SerializeToElement(new { layout = new { type = "grid" } })
+                    : JsonSerializer.SerializeToElement(new { layout = new { type = "grid", columnCount = 3 }, customBlockGap = "31px" });
+            }
+            var variantTree = new BlockTree { Blocks = [variant] };
+            var before = variantTree.ToJson();
+            await SaveAuthorTemplateAsync(variantTree);
+            var page = await site.SendAsync("/", Ct);
+            Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+            var rendered = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { tree = variantTree }, admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, rendered.StatusCode);
+            var result = ApiClient.Json(rendered);
+            foreach (var (html, styles) in new[] { (page.Body, (string?)null), (result.GetProperty("html").GetString()!, string.Join('\n', result.GetProperty("styles").EnumerateArray().Select(static item => item.GetString()))) })
+            {
+                using var document = new HtmlParser().ParseDocument(html);
+                var css = styles ?? string.Join('\n', document.QuerySelectorAll("style").Select(static item => item.TextContent));
+                Assert.Contains("is-layout-flex", document.QuerySelector("nav.np-query-pagination")!.ClassList);
+                AssertLayout(document.QuerySelector("nav.np-query-pagination")!, css, "display:flex");
+                var list = document.QuerySelector("ul.np-post-template")!;
+                Assert.Contains(mode is "grid" or "grid3" ? "is-layout-grid" : "is-layout-flow", list.ClassList);
+                AssertLayout(list, css, mode switch
+                {
+                    "grid" => "grid-template-columns:repeat(auto-fill,minmax(min(12rem,100%),1fr))",
+                    "grid3" => "display:grid;gap:31px;grid-template-columns:repeat(3,minmax(0,1fr))",
+                    _ => "--np-parent-block-gap:1.25em",
+                });
+                if (mode == "grid")
+                    AssertLayout(list, css, "gap:1.25em");
+            }
+            Assert.Equal(before, variantTree.ToJson());
+        }
+
+        async Task SaveAuthorTemplateAsync(BlockTree body)
+        {
+            await using var scope = site.CreateScope();
+            var saved = await scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>().SaveAsync("aurora", "templates/index.liquid", "{% layout 'base' %}{% blocks '" + body.ToJson() + "' %}", Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        }
+
+        void CheckRendered(string html, string? styles, bool preview)
+        {
+            using var document = new HtmlParser().ParseDocument(html);
+            var css = styles ?? string.Join('\n', document.QuerySelectorAll("style").Select(static item => item.TextContent));
+            string[] tags = ["SECTION", "UL", "NAV", "A", "DIV", "A", "DIV"];
+            foreach (var (type, index) in types.Select((type, index) => (type, index)))
+            {
+                if (preview && type == "query-pagination-previous")
+                {
+                    Assert.Empty(document.QuerySelectorAll(".author-" + type));
+                    continue;
+                }
+                var element = Assert.Single(document.QuerySelectorAll(".author-" + type));
+                Assert.Equal(tags[index], element.TagName);
+                Assert.Equal("anchor-" + type, element.Id);
+                var style = element.GetAttribute("style") ?? "";
+                var scoped = BlockCss.Scoped(targets[index].GetString("customCss"))!.Value;
+                Assert.Contains(scoped.ClassName, element.ClassList);
+                Assert.Contains(scoped.Stylesheet, css, StringComparison.Ordinal);
+                foreach (var declaration in new[] { "font-size:23px", "font-family:var(--np-font-family-serif)", "font-weight:650", "font-style:italic", "line-height:1.6", "letter-spacing:2px", "text-decoration:underline", "text-transform:uppercase", "background-image:linear-gradient(30deg,#112233,#aabbcc)" })
+                {
+                    if (type == "query")
+                        Assert.DoesNotContain(declaration, style, StringComparison.Ordinal);
+                    else
+                        Assert.Contains(declaration, style, StringComparison.Ordinal);
+                }
+                Assert.Equal(type is "post-template" or "query-pagination" or "query-no-results", style.Contains("color:#123456", StringComparison.Ordinal));
+                foreach (var declaration in new[] { "padding-top:17px", "margin-bottom:19px", "border-width:3px", "border-radius:9px" })
+                    Assert.Equal(type == "post-template", style.Contains(declaration, StringComparison.Ordinal));
+                var colorScope = BlockElements.Scoped(targets[index].Attrs!.Value.GetProperty("elements"))!.Value;
+                if (type is "post-template" or "query-pagination" or "query-no-results")
+                {
+                    Assert.Contains(colorScope.ClassName, element.ClassList);
+                    Assert.Contains(colorScope.Stylesheet, css, StringComparison.Ordinal);
+                }
+                else
+                {
+                    Assert.DoesNotContain(colorScope.ClassName, element.ClassList);
+                }
+            }
+            AssertLayout(document.QuerySelector(".author-post-template")!, css, "--np-parent-block-gap:27px");
+            AssertLayout(document.QuerySelector(".author-query-pagination")!, css, "display:flex");
+            var sibling = document.QuerySelectorAll(".np-query")[2];
+            Assert.Empty(sibling.QuerySelectorAll("[class*='np-custom-css-']"));
+            Assert.DoesNotContain("#778899", sibling.OuterHtml, StringComparison.Ordinal);
+            Assert.Equal(preview ? "1" : "7", document.QuerySelector(".author-query-pagination-numbers .current")!.TextContent);
+            if (preview)
+                Assert.All(document.QuerySelectorAll(".np-query-pagination a"), static link => Assert.Equal("#", link.GetAttribute("href")));
+        }
+
+        static void AssertLayout(AngleSharp.Dom.IElement element, string css, string declaration)
+        {
+            var key = Assert.Single(element.ClassList, static value => value.StartsWith("np-layout-", StringComparison.Ordinal));
+            var start = css.IndexOf("." + key + (element.ClassList.Contains("is-layout-flow") ? ">*" : "") + "{", StringComparison.Ordinal);
+            Assert.True(start >= 0, "真实目标必须引用输出的布局规则：" + key);
+            Assert.Contains(declaration, css[start..css.IndexOf('}', start)], StringComparison.Ordinal);
         }
     }
 

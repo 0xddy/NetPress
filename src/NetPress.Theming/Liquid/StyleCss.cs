@@ -44,6 +44,13 @@ public static class StyleCss
         ["core/column"] = ".np-column",
         ["core/gallery"] = ".np-gallery",
         ["core/table"] = ".np-block-table>table",
+        ["core/query"] = ".np-query",
+        ["core/query-pagination"] = ".np-query-pagination",
+        ["core/query-pagination-previous"] = ".np-query-pagination-previous",
+        ["core/query-pagination-numbers"] = ".np-query-pagination-numbers",
+        ["core/query-pagination-next"] = ".np-query-pagination-next",
+        ["core/query-no-results"] = ".np-query-no-results",
+        ["core/post-template"] = ".np-post-template",
     };
 
     private static readonly (string Key, string Property)[] BlockProperties = [

@@ -591,107 +591,160 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 94,
     "latestDevelopmentScope": {
-      "component": "E039 gallery and table authoring with native author/theme target separation and public transfer",
-      "state": "implemented-development-verified-pending-unified-acceptance",
+      "component": "E039 query-family shared authoring core preparation; dynamic transfer pending",
+      "state": "core-preparation-development-verified-transfer-pending",
       "blockTypes": [
-        "core/gallery",
-        "core/table"
+        "core/query",
+        "core/query-pagination",
+        "core/query-pagination-previous",
+        "core/query-pagination-numbers",
+        "core/query-pagination-next",
+        "core/query-no-results",
+        "core/post-template"
       ],
-      "frontendFiles": 8,
-      "frontendUniqueChecksPassed": 51,
-      "backendUniqueScenariosPassed": 5,
+      "contract": "docs/plan/editor-query-authoring-contract.md",
+      "coreBlockRegistrations": 94,
+      "fallbackDefinitions": 88,
+      "nativeDedicatedEntriesWired": 27,
+      "frontendFiles": 6,
+      "frontendUniqueChecksPassed": 17,
+      "frontendChecks": {
+        "canvas/container-authoring.test.tsx": 1,
+        "canvas/layout.test.ts": 4,
+        "inspector/layout/LayoutPanel.test.tsx": 3,
+        "canvas/views/query.test.ts": 1,
+        "canvas/views/query-pagination.test.ts": 1,
+        "schema/supports.test.ts": 7
+      },
+      "backendUniqueScenariosPassed": 2,
+      "backendChecks": [
+        "NetPress.Contents.Tests.QueryLoopBindingTests: existing same-site single Fact extended",
+        "NetPress.Contents.Tests.BlockLayoutTests: existing same-site single Fact extended"
+      ],
       "newConcentratedScenarios": {
         "frontend": 0,
         "backend": 0
       },
       "existingConcentratedScenariosExtended": {
         "frontend": 1,
-        "backend": 1
+        "backend": 2
       },
-      "frontendChecks": {
-        "canvas/container-authoring.test.tsx": 1,
-        "canvas/table.test.ts": 36,
-        "canvas/blocks-dom.test.ts existing core/table snapshot only": 1,
-        "schema/supports.test.ts": 7,
-        "canvas/image-effects.test.tsx": 1,
-        "canvas/shadow.test.tsx": 1,
-        "i18n.test.tsx": 1,
-        "inspector/BlockPanel.test.tsx existing border cases": 3
-      },
-      "backendChecks": [
-        "BlockContainerAuthoringTests: existing aggregate site scene extended",
-        "CoreBlockRendererHtmlTests: existing structure/text method",
-        "TransferTests: existing full WXR roundtrip method",
-        "CssScopeTests: existing selector scoping scene",
-        "ThemeStyleTests: existing layered token/style compile method"
-      ],
-      "coreBlockRegistrations": 94,
-      "nativeDedicatedEntriesWired": 27,
       "implemented": [
-        "Canonical gallery flags enable native background/gradient, all-edge spacing, border4, two-axis gap and per-category default hints, keeping its fixed layout. Actual host definition reaches GalleryView; root styles/id/classes retain selected state and child image DOM identity. Editor grid inherits root gaps; native default gap is CSS only.",
-        "Table flags enable eight typography fields, colors/gradient, all-edge spacing, border color/style/width, anchor and alignment. Explicit customCss declarations added for gallery/table on server and fallback, instead of accepting fields with no rendering support.",
-        "Native save source reconciled author versus theme selectors: author typography/spacing/identity belong to figure; color/border/custom CSS belong to inner table. Caption is separate. TableAppearance on both sides does not repeat relative font sizes. Theme rules target inner table while theme spacing targets figure; gallery theme selector also corrected.",
-        "Table schema keeps tableRole/TableMap and original row/cell model inside figure/table/tbody. Captions are rebuilt by inline schema rather than mounted raw. Old naked tables and new figures parse with header/caption preserved. Existing structural edit and merge/split checks pass.",
-        "Public transfer retains gallery parent author styles, gap pairs and nested image identity/order/metadata. Table transfer emits figure/table/figcaption with per-target styles, preserves sanitized row content/alignment/spans and imports plain HTML outer typography with old inner fallback.",
-        "WordPress fixed layout defaults true while current NetPress table behavior is automatic width: public comments explicitly set hasFixedLayout:false without changing NP author attrs. Cell alignment emits both class and data-align as native save requires. E015 fixed-width/footer controls remain unfinished.",
-        "Native border default solid comes from CSS for color/width shorthand and edges, never inserted into author JSON; explicit none wins. Table color/style/width inheritance reaches rows/cells. Missing stripes runtime style registration fixed, fallback mirrored and one translated label compiled. Default remains the implicit normal choice; native regular imports normalize to empty default, avoiding a duplicate default menu or non-native is-style-default.",
-        "One existing site/Fact and one canvas/it cover API/reopen/preview/visitor, cold/warm cache, four private/custom-CSS permission migrations, original author JSON exact per permission, public modeled fields exact, native comment/plain-HTML inputs, relative typography, style copy/paste, safe caption/cells, gap/alignment variants and actual stylesheet selector matches."
+        "Canonical seven-block supports and matching offline fallbacks retain actual API/theme/plugin authority. Query/post-template allow wide/full; pagination/no-results native align=true projects all five values. Native typography, colors, gradients, link elements, post-template edges/borders/gap and per-category defaults reach real targets.",
+        "Explicit layout attribute defaults are used only for presentation by server, canvas, inspector and toolbar, including child grid-span CSS. Manifest layout.default becomes an attribute default only when no explicit layout attribute exists. Missing/null pagination layout returns flex without mutating the author tree. Default grid parents use the same effective layout for their child spans instead of dereferencing absent/null stored layout.",
+        "Post-template defaults to flow and 1.25em CSS gap. Bare grid follows native PHP responsive minimum 12rem; explicit columnCount=3 produces three columns. Native JS editor columnCount=3 destructuring is not treated as a visitor default. Legacy is-grid retains display:grid.",
+        "QueryView now paints actual wrapper styles. Query layout classes move to contentDOM to exclude starter/editor chrome; empty query content remains hidden despite layout CSS. Pagination link roots use non-navigating anchors so element link colors apply while rich labels stay editable.",
+        "Theme selectors explicitly target the seven actual wrappers. No SDK public API, storage model, translation key or formal package changed.",
+        "Same canvas checks real default panels, eight typography controls, gradients/link colors, post-template all-edge spacing/borders, bindings, undo, style copy/paste and save/reopen. Same-site backend checks API positive/negative flags, author-tree exact reopen, visitor/preview actual CSS targets/isolation and layout variants."
       ],
       "developmentReconciliation": [
-        "Initial target map incorrectly extended theme selectors.root to author typography. Native table save/edit source showed useBlockProps typography on figure and manual color/border on table; product and concentrated assertions were corrected before acceptance.",
-        "Aggregate live-site test found stripes absent because runtime style registry did not register it. Added default/stripes and Table.Stripes label, not a relaxed assertion.",
-        "Public CSS may use legal background shorthand for a gradient; original color/gradient values and native style slots remain strictly checked. Table span fixtures use canonical null/omitted empty arrays; no generalized loose field comparison.",
-        "Existing exact renderer snapshots now require figure/table/figcaption. Only core/table frontend DOM snapshot changed; unrelated samples/known full-inventory guard were not bulk updated.",
-        "Native block.json names the default regular. Registering a second explicit default would duplicate the toolbar default; retained only stripes, normalized default aliases on transfer, and verified the actual two-choice UI and native regular import in existing aggregate scenes.",
-        "Native table CSS places explicit border inheritance after stripe defaults. Moved generated table inheritance rules after base/stripe rules and asserted actual stylesheet ordering in the same aggregate scene so equal-specificity stripe rules cannot erase authored border colors."
+        "Native raw grid missing columnCount is responsive in PHP; contract corrected before implementation acceptance. Existing backend numbers midSize was already 2 and is not reported as a fixed defect.",
+        "Old LayoutPanel test attempted to reset a menu after bindings disabled and closed its toggle. Updated to assert disabled toggle, no menu and no write; product behavior retained.",
+        "Existing BlockLayout core support allowlist was stale after earlier container/gallery/social work; expanded explicitly and diagnostics now identify block/flag. Added manifest-default precedence and missing/null presentation checks in the same site.",
+        "Existing query exact ul class assertion was updated for flow layout classes. New fixture initially used an untrusted Liquid string and assumed preview page 7. Existing sanitizer and safe-preview contracts were preserved: trusted saved content is the custom-CSS positive path, visitor uses page 7, preview stays page 1 with # links and no previous link.",
+        "Review of generic default-layout consumers found grid-span CSS still reading raw parent attrs on server and canvas. Both now read effective layout, with a 180px default-grid and two-column span appended to the same existing canvas/site scenes; missing/null defaults no longer throw or omit responsive span rules."
       ],
       "editorTypecheckPassed": true,
-      "changedTsEslintFiles": 8,
+      "changedTsEslintFiles": 10,
       "changedCssStylelintFiles": 1,
-      "changedCsWhitespaceVerifyFiles": 15,
-      "generatedSourceMessagesVerifiedByI18nCompile": true,
+      "changedCsWhitespaceVerifyFiles": 8,
       "releaseBuildZeroWarnings": [
-        "NetPress.Transfer",
+        "NetPress.Blocks",
         "NetPress.Theming",
-        "NetPress.Api"
+        "affected Content.Tests dependency build"
       ],
       "sdkPublicSymbolsAdded": 0,
-      "i18nKeysAdded": 1,
-      "translationResourceCount": 4826,
-      "nativeGlyphCount": 191,
+      "i18nKeysAdded": 0,
       "sourceSnapshots": [
         {
-          "path": "artifacts/editor-next-query-source/native-table-style.css",
-          "sha256": "a386d9d775c2c00b8ea7208ec2df1d4de91aa5a658be975da0770af7bce006b4"
+          "path": "artifacts/editor-next-query-source/query-authoring-native/layout.php",
+          "sha256": "4c0cf2784ad07bb4004ba3660ad44919c5c20f72700b91d480774a3ad3dd9d3f"
         },
         {
-          "path": "artifacts/editor-next-query-source/native-gallery-style.css",
-          "sha256": "dd8019ecc5e869d571ee5dd8251fd1f183e3dd3532ecb78008cb1e59d8592d79"
+          "path": "artifacts/editor-next-query-source/query-authoring-native/navigation.json",
+          "sha256": "df7eeaa48bddd4986a4b76cc8e3e85ad24b29d06dbaec9122d69cad6db2a57ad"
         },
         {
-          "path": "artifacts/editor-next-query-source/native-common-style.css",
-          "sha256": "6350c324a7353af289b87b9629e19f285b4c28b1dd5d3e4fd78e32d005e674cf"
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-author.json",
+          "sha256": "54e5e45b68a627fb2fd1eeea0225cb98084b66df122e025b8ee33271da905ba3"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-date.json",
+          "sha256": "39885660c7f4b216422ff03240bb5ef7da8fa93d663c05561035a084d0161245"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-excerpt.json",
+          "sha256": "0e2b68808b58ac36c968d22301376ed518acb1e966ae0c9d2b2a646b61b6c0bf"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-featured-image.json",
+          "sha256": "0812e1b526675994b436a91d84ab9a18545717d0aa23916ac11f1aebc9fb1f73"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-template.css",
+          "sha256": "aa630ba9c96ca1994e1d03955431c23809361d6a32ae8e350769f9a3a2adad00"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-template.json",
+          "sha256": "f5b47d5fe4c936b29f64449bbb65bcb23b00add8778413eb3a8a348cfabf5d16"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-template.php",
+          "sha256": "2fc930f5f67cf82bf64d68f1826d36ebf90c51154c6e2426d6873ee7f0d8efed"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-title.json",
+          "sha256": "c3d1d0f2d8c30f9d71f9cb1f6d57e363256c1261a803cbef1e6ef1f1a0e9061c"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/query-no-results.json",
+          "sha256": "94e9adcc893717da88b73fdcc61294ebe274998984d7695a9b68350c263eecaf"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/query-pagination-next.json",
+          "sha256": "963fab0f112a0aeef34ecc983820a71ce20c19871a2508c79a2097e5ca408fea"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/query-pagination-numbers.json",
+          "sha256": "33b446f19ff6ad294d7408991b2a80075e7fe390e44291bfe8906536f32fc04e"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/query-pagination-previous.json",
+          "sha256": "abc3ff398f45aefedac1a101b820f8d476c783c049a84d65e1d698351e00d8ad"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/query-pagination.json",
+          "sha256": "069e71a12010875bf01e9c20a8edac228f7f22e30d631dc8688fc0ba759f3684"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/query.json",
+          "sha256": "b7786bcd71848a2eff7029f5ddae50111a02851fe325b79b27dce452fcb2bae2"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/read-more.json",
+          "sha256": "d3463857ed8cf4f81b10131b77a65816759b6e998828131881570f26c36f79ca"
         },
         {
           "path": "artifacts/wp-source/wp-includes/js/dist/block-library.js",
           "sha256": "c86641cf66fcbffd08dac0350db2ee17e1c9aa9ecec89669e217a0b71ef2e85c"
         },
         {
-          "path": "artifacts/editor-next-query-source/native-table-block.json",
-          "sha256": "40a9197d177d02d46143b84453e057afbaf7d9d4898fe4592329b64d6babd06f"
+          "path": "artifacts/wp-source/wp-includes/js/dist/block-editor.js",
+          "sha256": "3a3744f6196133ff2ce0f3769667d1cf25a2e4bc0936460ec16c39268a3cd7fd"
         }
       ],
-      "sourceAccess": "Existing private WordPress container inspected running; source CSS read only, no reference setup/write/recreation.",
+      "sourceAccess": "Existing private WordPress source read only; no browser acceptance or reference environment writes/recreation.",
+      "dynamicQueryPublicTransferImplemented": false,
       "formalAssetsRebuilt": false,
       "formalSdkPackagesBuilt": false,
       "realHostBrowserAcceptance": false,
       "nativeWordPressImportAcceptance": false,
       "fullProductAcceptance": false,
       "remaining": [
-        "Other E039 query/post/navigation root and inner capabilities in editor-remaining-shared-targets.md",
-        "E015 table footer/fixed-width and dedicated settings; gallery dedicated inspector interactions",
-        "E037 full theme/global/inherited styles, parent-child exposure/contentOnly/reusable",
-        "Full repair freeze followed by complete gates, formal packages and real WordPress/NetPress host/theme/narrow acceptance"
+        "Dedicated recursive query-family public transfer preserving configuration and original template subtree",
+        "Native query object/flat attribute bidirectional mapping, query identity and cross-site author/term/content reference mapping without broadened unresolved filters",
+        "E013 query-specific controls/execution support and E023 structured CSS/editor chrome boundaries",
+        "Remaining E039 post/navigation families, E037 inherited/parent controls and final unified gates/host/theme/narrow/native import acceptance"
       ]
     },
     "partialComponents": {
@@ -3132,6 +3185,163 @@
         "E015 table footer/fixed-width and dedicated settings; gallery dedicated inspector interactions",
         "E037 full theme/global/inherited styles, parent-child exposure/contentOnly/reusable",
         "Full repair freeze followed by complete gates, formal packages and real WordPress/NetPress host/theme/narrow acceptance"
+      ]
+    },
+    "queryAuthoringPreparation": {
+      "component": "E039 query-family shared authoring core preparation; dynamic transfer pending",
+      "state": "core-preparation-development-verified-transfer-pending",
+      "blockTypes": [
+        "core/query",
+        "core/query-pagination",
+        "core/query-pagination-previous",
+        "core/query-pagination-numbers",
+        "core/query-pagination-next",
+        "core/query-no-results",
+        "core/post-template"
+      ],
+      "contract": "docs/plan/editor-query-authoring-contract.md",
+      "coreBlockRegistrations": 94,
+      "fallbackDefinitions": 88,
+      "nativeDedicatedEntriesWired": 27,
+      "frontendFiles": 6,
+      "frontendUniqueChecksPassed": 17,
+      "frontendChecks": {
+        "canvas/container-authoring.test.tsx": 1,
+        "canvas/layout.test.ts": 4,
+        "inspector/layout/LayoutPanel.test.tsx": 3,
+        "canvas/views/query.test.ts": 1,
+        "canvas/views/query-pagination.test.ts": 1,
+        "schema/supports.test.ts": 7
+      },
+      "backendUniqueScenariosPassed": 2,
+      "backendChecks": [
+        "NetPress.Contents.Tests.QueryLoopBindingTests: existing same-site single Fact extended",
+        "NetPress.Contents.Tests.BlockLayoutTests: existing same-site single Fact extended"
+      ],
+      "newConcentratedScenarios": {
+        "frontend": 0,
+        "backend": 0
+      },
+      "existingConcentratedScenariosExtended": {
+        "frontend": 1,
+        "backend": 2
+      },
+      "implemented": [
+        "Canonical seven-block supports and matching offline fallbacks retain actual API/theme/plugin authority. Query/post-template allow wide/full; pagination/no-results native align=true projects all five values. Native typography, colors, gradients, link elements, post-template edges/borders/gap and per-category defaults reach real targets.",
+        "Explicit layout attribute defaults are used only for presentation by server, canvas, inspector and toolbar, including child grid-span CSS. Manifest layout.default becomes an attribute default only when no explicit layout attribute exists. Missing/null pagination layout returns flex without mutating the author tree. Default grid parents use the same effective layout for their child spans instead of dereferencing absent/null stored layout.",
+        "Post-template defaults to flow and 1.25em CSS gap. Bare grid follows native PHP responsive minimum 12rem; explicit columnCount=3 produces three columns. Native JS editor columnCount=3 destructuring is not treated as a visitor default. Legacy is-grid retains display:grid.",
+        "QueryView now paints actual wrapper styles. Query layout classes move to contentDOM to exclude starter/editor chrome; empty query content remains hidden despite layout CSS. Pagination link roots use non-navigating anchors so element link colors apply while rich labels stay editable.",
+        "Theme selectors explicitly target the seven actual wrappers. No SDK public API, storage model, translation key or formal package changed.",
+        "Same canvas checks real default panels, eight typography controls, gradients/link colors, post-template all-edge spacing/borders, bindings, undo, style copy/paste and save/reopen. Same-site backend checks API positive/negative flags, author-tree exact reopen, visitor/preview actual CSS targets/isolation and layout variants."
+      ],
+      "developmentReconciliation": [
+        "Native raw grid missing columnCount is responsive in PHP; contract corrected before implementation acceptance. Existing backend numbers midSize was already 2 and is not reported as a fixed defect.",
+        "Old LayoutPanel test attempted to reset a menu after bindings disabled and closed its toggle. Updated to assert disabled toggle, no menu and no write; product behavior retained.",
+        "Existing BlockLayout core support allowlist was stale after earlier container/gallery/social work; expanded explicitly and diagnostics now identify block/flag. Added manifest-default precedence and missing/null presentation checks in the same site.",
+        "Existing query exact ul class assertion was updated for flow layout classes. New fixture initially used an untrusted Liquid string and assumed preview page 7. Existing sanitizer and safe-preview contracts were preserved: trusted saved content is the custom-CSS positive path, visitor uses page 7, preview stays page 1 with # links and no previous link.",
+        "Review of generic default-layout consumers found grid-span CSS still reading raw parent attrs on server and canvas. Both now read effective layout, with a 180px default-grid and two-column span appended to the same existing canvas/site scenes; missing/null defaults no longer throw or omit responsive span rules."
+      ],
+      "editorTypecheckPassed": true,
+      "changedTsEslintFiles": 10,
+      "changedCssStylelintFiles": 1,
+      "changedCsWhitespaceVerifyFiles": 8,
+      "releaseBuildZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Theming",
+        "affected Content.Tests dependency build"
+      ],
+      "sdkPublicSymbolsAdded": 0,
+      "i18nKeysAdded": 0,
+      "sourceSnapshots": [
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/layout.php",
+          "sha256": "4c0cf2784ad07bb4004ba3660ad44919c5c20f72700b91d480774a3ad3dd9d3f"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/navigation.json",
+          "sha256": "df7eeaa48bddd4986a4b76cc8e3e85ad24b29d06dbaec9122d69cad6db2a57ad"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-author.json",
+          "sha256": "54e5e45b68a627fb2fd1eeea0225cb98084b66df122e025b8ee33271da905ba3"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-date.json",
+          "sha256": "39885660c7f4b216422ff03240bb5ef7da8fa93d663c05561035a084d0161245"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-excerpt.json",
+          "sha256": "0e2b68808b58ac36c968d22301376ed518acb1e966ae0c9d2b2a646b61b6c0bf"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-featured-image.json",
+          "sha256": "0812e1b526675994b436a91d84ab9a18545717d0aa23916ac11f1aebc9fb1f73"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-template.css",
+          "sha256": "aa630ba9c96ca1994e1d03955431c23809361d6a32ae8e350769f9a3a2adad00"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-template.json",
+          "sha256": "f5b47d5fe4c936b29f64449bbb65bcb23b00add8778413eb3a8a348cfabf5d16"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-template.php",
+          "sha256": "2fc930f5f67cf82bf64d68f1826d36ebf90c51154c6e2426d6873ee7f0d8efed"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-title.json",
+          "sha256": "c3d1d0f2d8c30f9d71f9cb1f6d57e363256c1261a803cbef1e6ef1f1a0e9061c"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/query-no-results.json",
+          "sha256": "94e9adcc893717da88b73fdcc61294ebe274998984d7695a9b68350c263eecaf"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/query-pagination-next.json",
+          "sha256": "963fab0f112a0aeef34ecc983820a71ce20c19871a2508c79a2097e5ca408fea"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/query-pagination-numbers.json",
+          "sha256": "33b446f19ff6ad294d7408991b2a80075e7fe390e44291bfe8906536f32fc04e"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/query-pagination-previous.json",
+          "sha256": "abc3ff398f45aefedac1a101b820f8d476c783c049a84d65e1d698351e00d8ad"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/query-pagination.json",
+          "sha256": "069e71a12010875bf01e9c20a8edac228f7f22e30d631dc8688fc0ba759f3684"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/query.json",
+          "sha256": "b7786bcd71848a2eff7029f5ddae50111a02851fe325b79b27dce452fcb2bae2"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/read-more.json",
+          "sha256": "d3463857ed8cf4f81b10131b77a65816759b6e998828131881570f26c36f79ca"
+        },
+        {
+          "path": "artifacts/wp-source/wp-includes/js/dist/block-library.js",
+          "sha256": "c86641cf66fcbffd08dac0350db2ee17e1c9aa9ecec89669e217a0b71ef2e85c"
+        },
+        {
+          "path": "artifacts/wp-source/wp-includes/js/dist/block-editor.js",
+          "sha256": "3a3744f6196133ff2ce0f3769667d1cf25a2e4bc0936460ec16c39268a3cd7fd"
+        }
+      ],
+      "sourceAccess": "Existing private WordPress source read only; no browser acceptance or reference environment writes/recreation.",
+      "dynamicQueryPublicTransferImplemented": false,
+      "formalAssetsRebuilt": false,
+      "formalSdkPackagesBuilt": false,
+      "realHostBrowserAcceptance": false,
+      "nativeWordPressImportAcceptance": false,
+      "fullProductAcceptance": false,
+      "remaining": [
+        "Dedicated recursive query-family public transfer preserving configuration and original template subtree",
+        "Native query object/flat attribute bidirectional mapping, query identity and cross-site author/term/content reference mapping without broadened unresolved filters",
+        "E013 query-specific controls/execution support and E023 structured CSS/editor chrome boundaries",
+        "Remaining E039 post/navigation families, E037 inherited/parent controls and final unified gates/host/theme/narrow/native import acceptance"
       ]
     }
   },

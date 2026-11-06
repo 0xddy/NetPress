@@ -42,11 +42,40 @@ public sealed class BlockLayoutTests
         Assert.False(new BlockSupports().BlockGap);
         foreach (var definition in registry.All.Where(static item => item.Name.StartsWith("core/", StringComparison.Ordinal)))
         {
-            AssertCapabilities(definition.Name, definition.Name is "core/group" or "core/latest-posts" or "core/terms-query" or "core/term-template", definition.Name is "core/group" or "core/quote" or "core/latest-posts" or "core/term-template");
+            AssertCapabilities(definition.Name,
+                definition.Name is "core/group" or "core/cover" or "core/column" or "core/latest-posts" or "core/terms-query" or "core/term-template" or "core/query" or "core/query-pagination" or "core/post-template" or "core/social-links",
+                definition.Name is "core/group" or "core/cover" or "core/columns" or "core/column" or "core/quote" or "core/latest-posts" or "core/term-template" or "core/gallery" or "core/post-template" or "core/social-links");
         }
 
         foreach (var (key, _, layout, gap) in Capabilities)
             AssertCapabilities("tests/layout-" + key, layout, gap);
+
+        // 清单默认值只参与呈现；显式属性声明优先，作者清空布局后恢复各自默认。
+        foreach (var (name, defaultMode) in new[] { ("fallback", "flex"), ("explicit", "constrained"), ("grid", "grid") })
+        {
+            var type = "tests/layout-default-" + name;
+            Assert.Equal(defaultMode, registry.Find(type)!.Attribute("layout")!.Default!.Value.GetProperty("type").GetString());
+            foreach (var reset in new[] { false, true })
+            {
+                var defaultAttrs = new JsonObject();
+                if (reset)
+                    defaultAttrs["layout"] = null;
+                var block = new Block { Type = type, Attrs = JsonSerializer.SerializeToElement(defaultAttrs) };
+                if (name == "grid")
+                {
+                    block.Children = [new Block { Type = "core/group", Attrs = JsonSerializer.SerializeToElement(new { gridSpan = new { columnSpan = 2 } }) }];
+                }
+                var before = block.Attrs.Value.GetRawText();
+                var preview = await RequestAsync(site, "POST", "/api/v1/blocks/render", users.Admin, new { block });
+                Assert.Contains("is-layout-" + defaultMode, preview.GetProperty("html").GetString(), StringComparison.Ordinal);
+                Assert.NotEmpty(Styles(preview));
+                if (name == "grid")
+                {
+                    Assert.Contains(Styles(preview), static css => css.Contains("grid-column:span 2", StringComparison.Ordinal) && css.Contains("180px", StringComparison.Ordinal));
+                }
+                Assert.Equal(before, block.Attrs.Value.GetRawText());
+            }
+        }
 
         foreach (var (layout, declarations) in new (object, string)[]
         {
@@ -79,8 +108,8 @@ public sealed class BlockLayoutTests
         {
             var definition = registry.Find(name);
             Assert.NotNull(definition);
-            Assert.Equal(layout, definition.Supports.Layout);
-            Assert.Equal(gap, definition.Supports.BlockGap);
+            Assert.True(layout == definition.Supports.Layout, $"{name}.supports.layout：预期 {layout}，实际 {definition.Supports.Layout}");
+            Assert.True(gap == definition.Supports.BlockGap, $"{name}.supports.blockGap：预期 {gap}，实际 {definition.Supports.BlockGap}");
             var projected = Assert.Single(definitions.EnumerateArray(), item => item.GetProperty("name").GetString() == name).GetProperty("supports");
             Assert.Equal(layout, projected.GetProperty("layout").GetBoolean());
             Assert.Equal(gap, projected.GetProperty("blockGap").GetBoolean());
@@ -377,6 +406,22 @@ public sealed class BlockLayoutTests
             {
                 var manifest = JsonSerializer.Serialize(new { name = "tests/layout-" + key, title = "布局能力容器", content = new { kind = "blocks" }, supports = JsonNode.Parse(supports) });
                 shell.Blocks.Add(BlockManifestReader.Read(manifest, null) with { Render = BlockRender.With<GroupBlock>() });
+            }
+
+            foreach (var name in new[] { "fallback", "explicit", "grid" })
+            {
+                var manifest = new JsonObject
+                {
+                    ["name"] = "tests/layout-default-" + name,
+                    ["title"] = "布局默认值容器",
+                    ["content"] = new JsonObject { ["kind"] = "blocks" },
+                    ["supports"] = JsonNode.Parse("""{"layout":{"default":{"type":"flex"}}}"""),
+                };
+                if (name == "explicit")
+                    manifest["attributes"] = JsonNode.Parse("""{"layout":{"type":"object","default":{"type":"constrained"}}}""");
+                if (name == "grid")
+                    manifest["supports"] = JsonNode.Parse("""{"layout":{"default":{"type":"grid","minimumColumnWidth":"180px"}}}""");
+                shell.Blocks.Add(BlockManifestReader.Read(manifest.ToJsonString(), null) with { Render = BlockRender.With<GroupBlock>() });
             }
 
             shell.Blocks.Add("tests/layout-cached", builder => builder.Title("缓存布局容器").Content(BlockContent.Blocks())

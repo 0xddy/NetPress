@@ -122,13 +122,10 @@ it("组布局在同一场景中显隐、切换、六单位编辑与独立重置�
         ),
       ].every((item) => item.disabled),
     ).toBe(true);
+    // 绑定锁定后关闭旧菜单并禁用入口；不能再尝试点击不存在的重置项。
+    expect(button("布局 选项").disabled).toBe(true);
     await click(button("布局 选项"));
-    expect(
-      [...document.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].every(
-        (item) => item.disabled,
-      ),
-    ).toBe(true);
-    await click(reset());
+    expect(document.querySelector('[role^="menuitem"]')).toBeNull();
     expect(change).not.toHaveBeenCalled();
   } finally {
     await act(() => render(null, host));

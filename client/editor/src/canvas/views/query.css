@@ -4,7 +4,7 @@
   list-style: none;
 }
 
-.npe-app .npe-query-template .npe-query-template__list:not(.is-grid) {
+.npe-app .npe-query-template .npe-query-template__list:not(.is-grid, .is-layout-grid, .is-layout-flex) {
   display: block;
 }
 
