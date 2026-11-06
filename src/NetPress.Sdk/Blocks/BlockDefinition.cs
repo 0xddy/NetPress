@@ -275,6 +275,9 @@ public sealed record BlockAttributeDefinition
     /// <summary>编辑器是否提供此属性的动态绑定入口；不影响已有绑定的服务端渲染。</summary>
     public bool Bindable { get; init; }
 
+    /// <summary>原生属性角色；content 为作者内容，local 为编辑器局部值，未声明时为空。</summary>
+    public string? Role { get; init; }
+
     /// <summary>字符串。</summary>
     public static BlockAttributeDefinition Text(string name, string? title = null, string? defaultValue = "", int? maxLength = null, string? pattern = null) =>
         new() { Name = name, Type = BlockAttributeType.Text, Title = title, Default = Json(defaultValue), MaxLength = maxLength, Pattern = pattern };
@@ -381,6 +384,8 @@ public sealed record BlockContent
 /// <summary>通用能力（相当于 WordPress 的 <c>supports</c>）：声明了的，核心自动生成编辑控件并在渲染时包上 class / style。</summary>
 public sealed record BlockSupports
 {
+    /// <summary>整个区块承担内容角色，即使没有单独声明 content 属性也可在仅内容模式下编辑。</summary>
+    public bool ContentRole { get; init; }
     /// <summary>原生交互能力声明；true 或含 clientNavigation=true 的对象允许查询局部导航。</summary>
     public JsonElement? Interactivity { get; init; }
 

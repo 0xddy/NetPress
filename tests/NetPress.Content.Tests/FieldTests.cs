@@ -438,5 +438,79 @@ public sealed class FieldStoreTests
         var trusted = (await store.SaveAsync(new ContentDraft("post") { Title = "b", Body = body, AllowUnfilteredHtml = true }, Ct)).Content!;
         Assert.Equal("好<b>粗</b>", trusted.Body.Blocks[0].GetString("text"));
         Assert.Equal("<div>x</div><script>z()</script>", trusted.Body.Blocks[1].GetString("html"));
+
+        // 任意文本元数据与声明字段、内部配置分开，值按顺序原样保存，不做 HTML 清洗。
+        const string literal = "<script>不执行()</script>😀\n第二行";
+        var custom = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            ["  来源  "] = ["", literal, "重复", "重复"],
+        };
+        var metadata = (await store.SaveAsync(new ContentDraft("post") { Title = "元数据快照", CustomFields = custom }, Ct)).Content!;
+        Assert.Equal(["", literal, "重复", "重复"], metadata.CustomFields["来源"]);
+        Assert.Empty(metadata.Fields);
+        Assert.Equal(metadata, await store.GetAsync(metadata.Id, Ct));
+        Assert.Empty(await db.ContentFieldIndex.Where(row => row.ContentId == metadata.Id).ToListAsync(Ct));
+        var originalRevision = Assert.Single(await store.RevisionsAsync(metadata.Id, cancellationToken: Ct));
+        Assert.Equal(metadata.CustomFields["来源"], originalRevision.CustomFields["来源"]);
+
+        var changed = (await store.SaveAsync(metadata.ToDraft() with
+        {
+            CustomFields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["来源"] = ["更新"] },
+        }, Ct)).Content!;
+        Assert.Equal(metadata.Version + 1, changed.Version);
+        Assert.Equal(metadata.Title, changed.Title);
+        Assert.Equal(2, (await store.RevisionsAsync(metadata.Id, cancellationToken: Ct)).Count);
+        var autosave = await store.AutosaveAsync(changed.ToDraft() with
+        {
+            CustomFields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["来源"] = ["自动草稿", ""] },
+        }, Ct);
+        Assert.Equal(["自动草稿", ""], (await store.GetRevisionAsync(autosave.Id, Ct))!.CustomFields["来源"]);
+        Assert.Equal(["更新"], (await store.GetAsync(metadata.Id, Ct))!.CustomFields["来源"]);
+        var restoredCustom = (await store.RestoreAsync(metadata.Id, originalRevision.Id, changed.Version, Ct)).Content!;
+        Assert.Equal(metadata.CustomFields["来源"], restoredCustom.CustomFields["来源"]);
+        var clearedCustom = (await store.SaveAsync(restoredCustom.ToDraft() with { CustomFields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) }, Ct)).Content!;
+        Assert.Empty(clearedCustom.CustomFields);
+        Assert.Equal(restoredCustom.Version + 1, clearedCustom.Version);
+
+        // 键名、归一化冲突与总量预算的坏输入均不得改写已保存版本。
+        var badCustom = new List<IReadOnlyDictionary<string, IReadOnlyList<string>>>
+        {
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { [" "] = ["x"] },
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["_private"] = ["x"] },
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["key"] = ["x"], [" key "] = ["y"] },
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["long"] = [new string('x', 65537)] },
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["rows"] = Enumerable.Repeat("", 1025).ToArray() },
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["budget"] = Enumerable.Repeat(new string('x', 65536), 16).ToArray() },
+            Enumerable.Range(0, 257).ToDictionary(index => $"key{index}", static _ => (IReadOnlyList<string>)["x"], StringComparer.Ordinal),
+        };
+        foreach (var invalid in badCustom)
+        {
+            var failure = await store.SaveAsync(clearedCustom.ToDraft() with { CustomFields = invalid }, Ct);
+            Assert.True(failure.Vetoed);
+            Assert.Null(failure.Content);
+            Assert.NotEmpty(failure.Messages);
+            Assert.Equal(clearedCustom, await store.GetAsync(metadata.Id, Ct));
+        }
+        await Assert.ThrowsAsync<ContentException>(() => store.AutosaveAsync(clearedCustom.ToDraft() with { CustomFields = badCustom[1] }, Ct));
+        var atLimits = Enumerable.Range(0, 256).ToDictionary(index => $"key{index}", static _ => (IReadOnlyList<string>)["", "", "", ""], StringComparer.Ordinal);
+        atLimits["key0"] = [new string('x', 65536), "", "", ""];
+        var limitsResult = await store.SaveAsync(clearedCustom.ToDraft() with { CustomFields = atLimits }, Ct);
+        Assert.False(limitsResult.Vetoed, string.Join("；", limitsResult.Messages));
+        Assert.Equal(256, limitsResult.Content!.CustomFields.Count);
+        Assert.Equal(1024, limitsResult.Content.CustomFields.Values.Sum(static values => values.Count));
+        var budgetValues = Enumerable.Repeat(new string('x', 65536), 15).Append(new string('x', 65530)).ToArray();
+        var budgetResult = await store.SaveAsync(limitsResult.Content.ToDraft() with
+        {
+            CustomFields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["budget"] = budgetValues },
+        }, Ct);
+        Assert.False(budgetResult.Vetoed, string.Join("；", budgetResult.Messages));
+        Assert.Equal(budgetValues, budgetResult.Content!.CustomFields["budget"]);
+        var declaredCollision = await store.SaveAsync(new ContentDraft("event")
+        {
+            Fields = FieldTypeTests.Fields(("starts_at", "\"2026-11-01T19:00:00Z\"")),
+            CustomFields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["venue"] = ["不能冒充声明字段"] },
+        }, Ct);
+        Assert.True(declaredCollision.Vetoed);
+        Assert.Contains(declaredCollision.Messages, message => message.Contains("venue", StringComparison.Ordinal));
     }
 }

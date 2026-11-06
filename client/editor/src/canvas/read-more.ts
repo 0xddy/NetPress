@@ -43,7 +43,7 @@ export function readMorePlugin(codec: Codec): Plugin {
           const paragraph = state.schema.nodes[nodeName("core/paragraph")];
           if (!event.shiftKey && selection.empty && $from.parentOffset === node.content.size) {
             const after = $from.after();
-            if (!paragraph || !canInsertAt(state.doc, after, paragraph)) return true;
+            if (!paragraph || !canInsertAt(state, after, paragraph)) return true;
             const tr = closeHistory(state.tr).insert(after, paragraph.createAndFill()!);
             tr.setSelection(TextSelection.create(tr.doc, after + 1));
             view.dispatch(tr.scrollIntoView());

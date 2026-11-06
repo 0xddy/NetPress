@@ -2,6 +2,7 @@
 import type { Node } from "prosemirror-model";
 import { closeHistory, isHistoryTransaction } from "prosemirror-history";
 import { Plugin, type Command, type EditorState, type Transaction } from "prosemirror-state";
+import { blockEditingMode, editedSectionId, editingDocument, hasEditingRestrictions, type EditingContext } from "./editing-mode";
 
 /** 已解析继承关系的锁定选项。 */
 export interface BlockLock {
@@ -9,24 +10,29 @@ export interface BlockLock {
   readonly remove: boolean;
 }
 
-export type TemplateLock = "all" | "insert" | false;
+export type TemplateLock = "all" | "insert" | "contentOnly" | false;
 
 /** 容器自己的模板锁优先；显式 false 可解除从外层继承的模板锁。 */
-export function templateLockFor(doc: Node, parentPos: number | null): TemplateLock {
+export function templateLockFor(context: EditingContext, parentPos: number | null): TemplateLock {
   if (parentPos === null) return false;
+  const doc = editingDocument(context);
+  const activeSection = editedSectionId(context);
   const $inside = doc.resolve(parentPos + 1);
   for (let depth = $inside.depth; depth > 0; depth--) {
     const value: unknown = $inside.node(depth).attrs.templateLock;
-    if (value === "all" || value === "insert" || value === false) return value;
+    if (value === "contentOnly" && activeSection && $inside.node(depth).attrs.id === activeSection) return false;
+    if (value === "all" || value === "insert" || value === "contentOnly" || value === false) return value;
   }
   return false;
 }
 
 /** 单项显式 true / false 覆盖父容器的模板锁。 */
-export function lockAt(doc: Node, pos: number): BlockLock {
+export function lockAt(context: EditingContext, pos: number): BlockLock {
+  const doc = editingDocument(context);
   const node = doc.nodeAt(pos);
   const $pos = doc.resolve(pos);
-  const inherited = templateLockFor(doc, $pos.depth > 0 ? $pos.before() : null);
+  const inherited = templateLockFor(context, $pos.depth > 0 ? $pos.before() : null);
+  if (blockEditingMode(context, pos) !== "default" || inherited === "contentOnly") return { move: true, remove: true };
   const own = node?.attrs.lock as Partial<BlockLock> | null | undefined;
   return {
     move: typeof own?.move === "boolean" ? own.move : inherited === "all",
@@ -34,29 +40,31 @@ export function lockAt(doc: Node, pos: number): BlockLock {
   };
 }
 
-export function canMoveBlock(doc: Node, pos: number): boolean {
-  return !lockAt(doc, pos).move;
+export function canMoveBlock(context: EditingContext, pos: number): boolean {
+  return !lockAt(context, pos).move;
 }
 
-export function canRemoveBlock(doc: Node, pos: number): boolean {
-  return !lockAt(doc, pos).remove;
+export function canRemoveBlock(context: EditingContext, pos: number): boolean {
+  return !lockAt(context, pos).remove;
 }
 
-export function canInsertChildren(doc: Node, parentPos: number | null): boolean {
-  return templateLockFor(doc, parentPos) === false;
+export function canInsertChildren(context: EditingContext, parentPos: number | null): boolean {
+  if (parentPos === null ? editedSectionId(context) !== null : blockEditingMode(context, parentPos) !== "default") return false;
+  return templateLockFor(context, parentPos) === false;
 }
 
 /** 命令的选区是同父级的一段完整区块；不把子块锁升级成父块锁。 */
 export function canChangeBlocks(
-  doc: Node,
+  context: EditingContext,
   from: number,
   to: number,
   kind: keyof BlockLock,
 ): boolean {
+  const doc = editingDocument(context);
   const $from = doc.resolve(from);
   let pos = from;
   for (let index = $from.index(); pos < to && index < $from.parent.childCount; index++) {
-    if (lockAt(doc, pos)[kind]) return false;
+    if (lockAt(context, pos)[kind]) return false;
     pos += $from.parent.child(index).nodeSize;
   }
   return true;
@@ -76,6 +84,7 @@ export function setBlockLock(
     });
     if (found === null) return false;
     const { node, pos } = found as { node: Node; pos: number };
+    if (blockEditingMode(state, pos) !== "default") return false;
     const attrs: Record<string, unknown> = { ...node.attrs, lock: { ...node.attrs.lock, ...lock } };
     if (templateLock !== undefined) attrs.templateLock = templateLock;
     dispatch?.(closeHistory(state.tr).setNodeMarkup(pos, undefined, attrs));
@@ -128,16 +137,23 @@ function addedChildren(before: Node, after: Node): boolean {
 function permitsTransaction(tr: Transaction, state: EditorState): boolean {
   if (!tr.docChanged || isHistoryTransaction(tr)) return true;
   const { doc, selection } = state;
-  let hasLocks = false;
+  let hasLocks = hasEditingRestrictions(state);
   doc.descendants((node) => {
     hasLocks ||=
       node.attrs.lock?.move === true ||
       node.attrs.lock?.remove === true ||
       node.attrs.templateLock === "all" ||
-      node.attrs.templateLock === "insert";
+      node.attrs.templateLock === "insert" ||
+      node.attrs.templateLock === "contentOnly";
     return !hasLocks;
   });
   if (!hasLocks) return true;
+  const activeSection = editedSectionId(state);
+  if (activeSection && addedChildren(doc, tr.doc)) {
+    let remains = false;
+    tr.doc.descendants(node => { remains ||= node.attrs.id === activeSection; return !remains; });
+    if (remains) return false;
+  }
   const before = indexBlocks(doc);
   const after = indexBlocks(tr.doc);
   const wrapped = tr.getMeta("npe.block-wrap") as { from: number; to: number } | undefined;
@@ -160,7 +176,7 @@ function permitsTransaction(tr: Transaction, state: EditorState): boolean {
       (nextParent?.node.type === parent!.node.type &&
         nextParent.pos === tr.mapping.map(parent!.pos, 1));
     if (parentStayed) {
-      const lock = lockAt(doc, old.pos);
+      const lock = lockAt(state, old.pos);
       if (lock.remove && (!sameType || current?.parent !== old.parent)) return false;
       if (
         lock.move &&
@@ -174,7 +190,7 @@ function permitsTransaction(tr: Transaction, state: EditorState): boolean {
     if (
       sameType &&
       current &&
-      templateLockFor(doc, old.pos) !== false &&
+      !canInsertChildren(state, old.pos) &&
       addedChildren(old.node, current.node)
     )
       return false;

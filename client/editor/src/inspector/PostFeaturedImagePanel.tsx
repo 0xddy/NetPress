@@ -20,7 +20,7 @@ export function PostFeaturedImagePanel({ store, node, definition, prefix }: {
   const can = (patch: Record<string, unknown>) => {
     if (view.isDestroyed || !view.editable || blockTarget(view.state)?.node !== node) return false;
     const live = findById(view.state.doc, String(node.attrs.id));
-    return live?.node === node && canRemoveBlock(view.state.doc, live.pos) && Object.keys(patch).every(key => !!definition.attributes[key] && !bindingsOf(node)[key]);
+    return live?.node === node && canRemoveBlock(view.state, live.pos) && Object.keys(patch).every(key => !!definition.attributes[key] && !bindingsOf(node)[key]);
   };
   const change = (patch: Record<string, unknown>) => {
     if (!can(patch)) return;

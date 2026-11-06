@@ -8,6 +8,7 @@ import type { MountContext } from "../context";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { createStore } from "../ui/store";
 import { WpLinkPopover, type WpLinkPopoverProps } from "./WpLinkPopover";
+import { PostLinkAutocomplete } from "./PostLinkAutocomplete";
 
 const CONTEXT: MountContext = {
   apiBase: "/site/api/v1",
@@ -91,7 +92,7 @@ function open(
       render(<WpLinkPopover store={store} anchor={anchor} onClose={onClose} {...props} {...next} />, ui);
     });
   };
-  return { canvas, onClose, view, anchor, update };
+  return { canvas, onClose, view, anchor, update, ui, store };
 }
 
 beforeEach(() => {
@@ -113,8 +114,8 @@ afterEach(() => {
 
 describe("链接浮层的站内建议", () => {
   it("折叠光标选择站内建议插入标题，保留前后正文和格式，一次历史恢复原文", async () => {
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(response()));
-    const { canvas, view, onClose } = open({ insertAtCaret: true });
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async () => response()));
+    const { canvas, view, onClose, ui, store } = open({ insertAtCaret: true });
     act(() => view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3))));
     type("研究");
     await search();
@@ -130,6 +131,32 @@ describe("链接浮层的站内建议", () => {
     expect(canvas.getTree().blocks[0]?.attrs?.text).toBe("一二三四");
     expect(redo(view.state, view.dispatch)).toBe(true);
     expect(canvas.getTree().blocks[0]?.attrs?.text).toContain("研究文章</a>");
+
+    canvas.setTree({ v: 1, blocks: [{ id: "typed", type: "core/paragraph", attrs: { text: "一二三四" } }] });
+    act(() => render(<PostLinkAutocomplete store={store} />, ui));
+    act(() => {
+      view.focus();
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)).setStoredMarks([view.state.schema.marks.strong!.create()]));
+      view.dispatch(view.state.tr.insertText("[["));
+    });
+    await search();
+    expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining("/search?q=&suggestions=true"), expect.anything());
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(2);
+    act(() => view.dispatch(view.state.tr.insertText("研究")));
+    await search();
+    expect(document.activeElement).toBe(view.dom);
+    const inlineKey = (name: string) => act(() => { view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); });
+    inlineKey("ArrowDown");
+    inlineKey("Enter");
+    expect(view.state.doc.textContent).toBe("一二研究页面三四");
+    expect(canvas.getTree().blocks[0]?.attrs?.text).toContain('href="/pages/study"');
+    expect(view.state.doc.firstChild!.child(1).marks.some(mark => mark.type.name === "strong")).toBe(true);
+    act(() => { expect(undo(view.state, view.dispatch)).toBe(true); });
+    expect(view.state.doc.textContent).toBe("一二[[研究三四");
+    await search();
+    inlineKey("Escape");
+    expect(view.state.doc.textContent).toBe("一二[[研究三四");
+    expect(document.querySelector('[role="option"]')).toBeNull();
   });
 
   it("按宿主基址搜索，方向键选择标题和类型，回车写回原行内选区", async () => {
@@ -204,7 +231,7 @@ describe("链接浮层的站内建议", () => {
         return new Promise((resolve) => pending.push(resolve));
       }),
     );
-    const { onClose } = open();
+    const { onClose, canvas, view, ui, store } = open();
     type("旧词");
     await search();
     type("新词");
@@ -227,6 +254,29 @@ describe("链接浮层的站内建议", () => {
     expect(signals[3]?.aborted).toBe(true);
     await act(async () => pending[3]!(response()));
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    canvas.setTree({ v: 1, blocks: [{ id: "pending", type: "core/paragraph", attrs: { text: "" } }] });
+    act(() => {
+      render(<PostLinkAutocomplete store={store} />, ui);
+      view.focus();
+      view.dispatch(view.state.tr.insertText("[["));
+    });
+    await search();
+    expect(signals).toHaveLength(5);
+    act(() => view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1))));
+    expect(signals[4]?.aborted).toBe(true);
+    await act(async () => pending[4]!(response()));
+    expect(document.querySelector('[role="option"]')).toBeNull();
+    expect(view.state.doc.textContent).toBe("[[");
+    act(() => {
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
+      view.dispatch(view.state.tr.insertText("研究"));
+    });
+    await search();
+    act(() => view.setProps({ editable: () => false }));
+    await act(async () => pending[5]!(response()));
+    expect(document.querySelector('[role="option"]')).toBeNull();
+    expect(view.state.doc.textContent).toBe("[[研究");
   });
 
   it("直接应用网址兼容建议、无结果和请求失败，非法协议继续留在输入态", async () => {

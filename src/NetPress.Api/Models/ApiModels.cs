@@ -39,6 +39,9 @@ public sealed class ContentWriteRequest
     /// <summary>字段值（对象）。</summary>
     public JsonElement? Fields { get; set; }
 
+    /// <summary>作者自定义文本字段：键对应有序文本值数组；缺省保留，空对象清空。</summary>
+    public Dictionary<string, string[]>? CustomFields { get; set; }
+
     /// <summary>术语：分类法 → 术语 ID 数组。</summary>
     public JsonElement? Terms { get; set; }
 
@@ -94,7 +97,11 @@ public sealed record ContentCountsResponse(IReadOnlyDictionary<string, int> Coun
 public sealed record SettingsPageResponse(string Key, string Title, string? Description, string Capability, IReadOnlyList<FieldDefinitionResponse> Fields, JsonObject Values);
 
 /// <summary>修订。</summary>
-public sealed record RevisionResponse(long Id, long ContentId, string Kind, long? AuthorId, string Title, string? Excerpt, BlockTree Body, JsonObject Fields, DateTimeOffset CreatedAt);
+public sealed record RevisionResponse(long Id, long ContentId, string Kind, long? AuthorId, string Title, string? Excerpt, BlockTree Body, JsonObject Fields, DateTimeOffset CreatedAt)
+{
+    /// <summary>修订中的作者自定义文本字段。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> CustomFields { get; set; } = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+}
 
 /// <summary>时间线项，仅含版本标识和保存者的显示名称。</summary>
 public sealed record RevisionHeaderResponse(long Id, string Kind, long? AuthorId, string? AuthorName, string Title, DateTimeOffset CreatedAt);
@@ -1033,6 +1040,8 @@ public sealed class BlockDefinitionResponse
 /// <summary>一个属性的 schema。</summary>
 public sealed class BlockAttributeResponse
 {
+    /// <summary>属性的原生角色：content / local；未声明时省略。</summary>
+    public string? Role { get; set; }
     /// <summary>类型：<c>string</c> / <c>integer</c> / <c>number</c> / <c>boolean</c> / <c>enum</c> / <c>array</c> / <c>object</c> / <c>richtext</c> / <c>media</c> / <c>ref</c> / <c>color</c> / <c>url</c>。</summary>
     public string Type { get; set; } = "";
 
@@ -1102,6 +1111,8 @@ public sealed class BlockContentResponse
 /// <summary>通用能力。</summary>
 public sealed class BlockSupportsResponse
 {
+    /// <summary>区块是否具有内容角色。</summary>
+    public bool ContentRole { get; set; }
     /// <summary>允许的对齐；空表示不支持对齐。</summary>
     public IReadOnlyList<string> Align { get; set; } = [];
 
@@ -2308,6 +2319,10 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(RoleCreateRequest))]
 [JsonSerializable(typeof(RoleUpdateRequest))]
 [JsonSerializable(typeof(ContentWriteRequest))]
+[JsonSerializable(typeof(EditorNoteWriteRequest))]
+[JsonSerializable(typeof(EditorNoteResponse))]
+[JsonSerializable(typeof(PageResponse<EditorNoteUserResponse>))]
+[JsonSerializable(typeof(PageResponse<EditorNoteResponse>))]
 [JsonSerializable(typeof(ContentCountsResponse))]
 [JsonSerializable(typeof(SettingsPageResponse))]
 [JsonSerializable(typeof(RevisionResponse))]

@@ -23,7 +23,7 @@ export function transformPostComments(codec: Codec, name: string): Command {
       !POST_COMMENTS.some((value) => nodeName(value) === target.node.type.name) ||
       target.node.type === type ||
       hasBindings(target.node) ||
-      !canRemoveBlock(state.doc, target.pos) ||
+      !canRemoveBlock(state, target.pos) ||
       !canInsertChildren(
         state.doc,
         target.depth > 1 ? state.doc.resolve(target.pos).before() : null,

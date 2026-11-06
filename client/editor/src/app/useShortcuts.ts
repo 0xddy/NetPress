@@ -1,3 +1,4 @@
+import { canCreateNote, requestNote } from "../canvas/editor-notes";
 import { navigationMenus } from "../navigation-menus";
 import { useLayoutEffect } from "preact/hooks";
 import { blockRange, blockTarget } from "../canvas/blocks";
@@ -15,9 +16,60 @@ export function useShortcuts(app: AppServices, active: boolean) {
   useLayoutEffect(() => {
     if (!active) return;
     const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       const ui = app.ui.get();
+      const element = event.target instanceof Element ? event.target : null;
+      const regionKey = event.ctrlKey && !event.metaKey && !event.altKey &&
+        (event.code === "Backquote" || event.key === "`" || event.key === "~");
+      const regionAlias = !mod && event.shiftKey && event.altKey &&
+        (event.code === "KeyN" || event.code === "KeyP");
+      if (regionKey || regionAlias) {
+        if (event.isComposing || app.store.canvas.view.composing || ui.modal || ui.lockBlockId ||
+          ui.renameBlockId || ui.visibilityBlockIds || element?.closest('[role="dialog"], [inert], iframe')) return;
+        const shell = element?.closest<HTMLElement>(".npe-app");
+        if (!shell) return;
+        const visible = (node: HTMLElement) => {
+          for (let current: HTMLElement | null = node; current; current = current.parentElement) {
+            const style = getComputedStyle(current);
+            if (current.hidden || current.inert || current.hasAttribute("inert") || current.getAttribute("aria-hidden") === "true" ||
+              style.display === "none" || style.visibility === "hidden") return false;
+          }
+          return true;
+        };
+        const regions = [...shell.querySelectorAll<HTMLElement>('[role="region"]')]
+          .filter(node => node.closest(".npe-app") === shell &&
+            !node.parentElement?.closest('[role="region"]') && visible(node));
+        const current = regions.findIndex(node => node === element || node.contains(element));
+        if (current < 0 || regions.length < 2) return;
+        const previous = regionAlias ? event.code === "KeyP" : event.shiftKey;
+        const next = regions[(current + (previous ? -1 : 1) + regions.length) % regions.length]!;
+        if (!next.hasAttribute("tabindex")) next.tabIndex = -1;
+        next.focus();
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      // 批注编辑器自己处理富文本与提交键；区域轮换仍在上方统一处理。
+      if (element?.closest(".npe-notes")) return;
+      if (!mod && event.altKey && !event.shiftKey && event.code === "KeyL") {
+        if (ui.modal || ui.mode !== "visual" || event.isComposing || app.store.canvas.view.composing ||
+          !element?.closest(".npe-doc") || element.closest('input, textarea, select, [role="dialog"], [inert]')) return;
+        const collapse = new Event("npe:collapse-list-view", { cancelable: true });
+        app.store.canvas.events.dispatchEvent(collapse);
+        if (collapse.defaultPrevented) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+        return;
+      }
+      if (mod && event.altKey && !event.shiftKey && event.code === "KeyM") {
+        if (event.isComposing || app.store.canvas.view.composing || !canCreateNote(app) ||
+          !element?.closest('.npe-doc, .npe-wbt, .npe-breadcrumb, [role="menu"]') ||
+          element.closest('input, textarea, [role="dialog"], [inert]')) return;
+        event.preventDefault(); event.stopImmediatePropagation(); requestNote(app); return;
+      }
       const rename = mod && event.altKey && !event.shiftKey && event.code === "KeyR";
       const visibility = mod && !event.altKey && event.shiftKey && event.code === "KeyH";
       const styles = mod && event.altKey && !event.shiftKey && event.code === "KeyV";
@@ -30,7 +82,6 @@ export function useShortcuts(app: AppServices, active: boolean) {
           ui.mode !== "visual"
         )
           return;
-        const element = event.target instanceof Element ? event.target : null;
         // 列表视图按键盘光标所在行处理，可能不同于画布当前选区。
         if (element?.closest(".npe-lv")) return;
         if (!element?.closest('.npe-doc, .npe-wbt, .npe-lv, .npe-breadcrumb, [role="menu"]'))
@@ -91,7 +142,7 @@ export function useShortcuts(app: AppServices, active: boolean) {
       }
       if (mod && event.shiftKey && !event.altKey && (event.code === "Comma" || key === ",")) {
         event.preventDefault();
-        app.ui.set({ sidebarOpen: !ui.sidebarOpen });
+        app.ui.set({ notesArea: null, sidebarOpen: ui.notesArea !== null || !ui.sidebarOpen });
         return;
       }
       if (mod && event.shiftKey && event.altKey && event.code === "KeyM") {

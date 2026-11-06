@@ -19,8 +19,8 @@ export function recreatePostAuthor(codec: Codec): Command {
     const target = blockTarget(state);
     if (view && (!view.editable || view.isDestroyed)) return false;
     if (!target || target.node.type.name !== nodeName("core/post-author") || Object.keys(bindingsOf(target.node)).length
-      || !canRemoveBlock(state.doc, target.pos)
-      || !canInsertChildren(state.doc, (target.depth > 1 ? state.doc.resolve(target.pos).before() : null))) return false;
+      || !canRemoveBlock(state, target.pos)
+      || !canInsertChildren(state, (target.depth > 1 ? state.doc.resolve(target.pos).before() : null))) return false;
     const available = (name: string) => codec.definitions.has(name) && !!codec.schema.nodes[nodeName(name)];
     if (!available("core/group")) return false;
     const original = blockOf(codec, target.node);

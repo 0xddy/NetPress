@@ -1,3 +1,4 @@
+import { editingDocument, type EditingContext } from "../canvas/editing-mode";
 /**
  * 列表视图的拖放（纯函数）：拖的是哪些行、指针下面落到哪（之前 / 之后 / 放进容器 / 往外提几层）、
  * 其他行怎么让位，以及放下时的事务。判定照 WordPress 的列表视图：
@@ -100,18 +101,19 @@ export function insertPos(doc: Node, parentPos: number | null, index: number): n
 
 /** 这个容器的第 index 个孩子前能不能放下被拖的区块（也不能放进它们自己里面）。 */
 export function canDrop(
-  doc: Node,
+  context: EditingContext,
   source: DragSource,
   parentPos: number | null,
   index: number,
 ): boolean {
+  const doc = editingDocument(context);
   if (parentPos !== null && parentPos >= source.from && parentPos < source.to) return false;
-  if (!canChangeBlocks(doc, source.from, source.to, "move")) return false;
+  if (!canChangeBlocks(context, source.from, source.to, "move")) return false;
   const $from = doc.resolve(source.from);
   const sourceParent = $from.depth > 0 ? $from.before() : null;
   if (
     sourceParent !== parentPos &&
-    (!canInsertChildren(doc, parentPos) || !canChangeBlocks(doc, source.from, source.to, "remove"))
+    (!canInsertChildren(context, parentPos) || !canChangeBlocks(context, source.from, source.to, "remove"))
   )
     return false;
   const parent = parentNode(doc, parentPos);
@@ -153,7 +155,7 @@ export function displacement(source: DragSource, target: DropTarget | null, inde
 }
 
 function target(
-  doc: Node,
+  context: EditingContext,
   rows: readonly TreeRow[],
   source: DragSource,
   parentPos: number | null,
@@ -161,7 +163,8 @@ function target(
   depth: number,
   nestIn: number,
 ): DropTarget | null {
-  if (!canDrop(doc, source, parentPos, index)) return null;
+  const doc = editingDocument(context);
+  if (!canDrop(context, source, parentPos, index)) return null;
   const at = insertPos(doc, parentPos, index);
   return { parentPos, index, at, depth, nestIn, gapBefore: gapRow(rows, source, at) };
 }
@@ -171,7 +174,7 @@ function target(
  * current 是当前的目标：指针在空出来的那一格里时不变。
  */
 export function dropTarget(
-  doc: Node,
+  context: EditingContext,
   rows: readonly TreeRow[],
   source: DragSource,
   point: DropPoint,
@@ -196,13 +199,13 @@ export function dropTarget(
     }
   }
   const row = rows[candidate]!;
-  if (!below) return target(doc, rows, source, row.parentPos, row.childIndex, row.depth, -1);
+  if (!below) return target(context, rows, source, row.parentPos, row.childIndex, row.depth, -1);
 
   const indent = (row.depth + 1) * INDENT;
   // 放进容器：展开着且有孩子，或指针往右超过缩进一格
   if (row.listFrom !== null && ((row.expanded && row.expandable) || point.x > indent + INDENT)) {
     const index = row.expanded ? row.listFrom : row.node.childCount;
-    const inside = target(doc, rows, source, row.pos, index, row.depth + 1, candidate);
+    const inside = target(context, rows, source, row.pos, index, row.depth + 1, candidate);
     if (inside) return inside;
   }
   // 往外提：指针在缩进左边、而且它后面那一行更浅（它是父级最后一个）
@@ -215,11 +218,11 @@ export function dropTarget(
     for (let i = 0; i < levels && rows[outer]!.parent >= 0; i++) outer = rows[outer]!.parent;
     if (outer !== candidate) {
       const up = rows[outer]!;
-      const lifted = target(doc, rows, source, up.parentPos, up.childIndex + 1, up.depth, -1);
+      const lifted = target(context, rows, source, up.parentPos, up.childIndex + 1, up.depth, -1);
       if (lifted) return lifted;
     }
   }
-  return target(doc, rows, source, row.parentPos, row.childIndex + 1, row.depth, -1);
+  return target(context, rows, source, row.parentPos, row.childIndex + 1, row.depth, -1);
 }
 
 /** 放下：把被拖的区块移到目标处，选中它们；放回原处给 null。 */
@@ -229,7 +232,7 @@ export function moveTransaction(
   drop: DropTarget,
 ): Transaction | null {
   if (drop.at >= source.from && drop.at <= source.to) return null;
-  if (!canDrop(state.doc, source, drop.parentPos, drop.index)) return null;
+  if (!canDrop(state, source, drop.parentPos, drop.index)) return null;
   const content = state.doc.slice(source.from, source.to).content;
   const tr = state.tr.delete(source.from, source.to);
   const at = tr.mapping.map(drop.at);

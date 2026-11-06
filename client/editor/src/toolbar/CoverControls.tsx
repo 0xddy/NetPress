@@ -277,7 +277,8 @@ export function CoverSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
-      {image && <ImageDuotoneControl props={props} />}
+      {!props.contentOnly && image && <ImageDuotoneControl props={props} />}
+      {!props.contentOnly && <>
       <div ref={anchor} class="npe-wbt__menu">
         <ToolbarButton
           label={__("Cover.ContentPosition")}
@@ -350,7 +351,8 @@ export function CoverSegment(props: SegmentProps) {
       >
         <span aria-hidden="true">↕</span>
       </ToolbarButton>
-      {image && (
+      </>}
+      {!props.contentOnly && image && (
         <ImageCropControl props={props} sync={syncCover} label={__("Cover.CropBackground")} />
       )}
       {

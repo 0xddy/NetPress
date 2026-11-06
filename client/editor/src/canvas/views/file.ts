@@ -7,6 +7,7 @@ import type { EditorView, NodeView } from "prosemirror-view";
 import { chooseFile, FILE_REPLACE_KEYS, fileWritable, fileUpdate, rememberFileMedia } from "../file";
 import { safeAddress } from "../figure-html";
 import { wrapperAttrs } from "../../schema/supports";
+import { blockEditingMode, type BlockEditingMode } from "../editing-mode";
 import type { ViewContext } from "./types";
 import { alignMediaView, el, fileInput, placeholderBox, notice, selectOnMouseDown, uploadingOverlay } from "./chrome";
 import "./file.css";
@@ -21,6 +22,11 @@ export class FileView implements NodeView {
   private missing = false;
   private dead = false;
   private resizeAbort: AbortController | null = null;
+  private mode: BlockEditingMode = "default";
+  private currentMode(): BlockEditingMode {
+    const pos = this.getPos();
+    return pos === undefined ? "disabled" : blockEditingMode(this.view.state, pos);
+  }
   constructor(private node: Node, private view: EditorView, private getPos: () => number | undefined, private context: ViewContext, private definition?: BlockDefinition) {
     this.chrome.contentEditable = "false";
     selectOnMouseDown(this.chrome, view, getPos);
@@ -31,7 +37,7 @@ export class FileView implements NodeView {
   }
   update(node: Node): boolean {
     if (node.type !== this.node.type || node.attrs.id !== this.node.attrs.id) return false;
-    const changed = node.attrs !== this.node.attrs;
+    const changed = node.attrs !== this.node.attrs || this.currentMode() !== this.mode;
     if (node.attrs.media !== this.node.attrs.media) this.missing = false;
     this.node = node;
     if (changed) this.refresh();
@@ -43,6 +49,9 @@ export class FileView implements NodeView {
     if (pos !== undefined) this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)));
   }
   private refresh(): void {
+    this.mode = this.currentMode();
+    this.resizeAbort?.abort();
+    this.resizeAbort = null;
     alignMediaView(this.dom, this.node.attrs.align);
     const definition = this.definition;
     if (definition) {
@@ -52,7 +61,7 @@ export class FileView implements NodeView {
     }
     this.chrome.replaceChildren();
     const href = this.node.attrs.href;
-    const writable = fileWritable(this.view, this.node, FILE_REPLACE_KEYS, true);
+    const writable = fileWritable(this.view, this.node, FILE_REPLACE_KEYS);
     this.contentDOM.hidden = !href;
     if (!href) this.chrome.append(placeholderBox({ icon: "file", title: __("FileBlock.Title"), actions: [
       ...(writable && this.context.media.canUpload ? [{ label: __("Gallery.Upload"), primary: true, onClick: () => { this.select(); this.original = this.node; this.input.click(); } }] : []),

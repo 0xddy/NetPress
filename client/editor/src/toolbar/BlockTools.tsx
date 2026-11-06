@@ -1,6 +1,8 @@
+import { canCreateNote, requestNote } from "../canvas/editor-notes";
 import { postTitleLevels } from "../inspector/PostLeafSettingsPanel";
 import { SocialLinksTools } from "./SocialLinksTools";
 import { postTemplateAllowsWidth } from "../canvas/query-navigation";
+import { blockEditingMode, editedSectionId, editingSection, enterDesignEditing, exitDesignEditing } from "../canvas/editing-mode";
 import { IconToolbar } from "./IconToolbar";
 import { POST_COMMENTS, transformPostComments } from "../canvas/post-comments";
 import { activeBlockVariation } from "../canvas/names";
@@ -45,6 +47,7 @@ import { styleTargets } from "../canvas/styles";
 import { AppContext } from "../app/services";
 import { styleMenu } from "./styles";
 import { isBlockMoving, moveBlocksAnimated } from "../canvas/move";
+import { BLOCK_CONTEXT_MENU_EVENT, canvasPreferences, type BlockContextMenuRequest } from "../canvas/preferences";
 import type { MenuGroup } from "../app/components/DropdownMenu";
 import type { AttributeSchema } from "../schema/definitions";
 import { px, relativeRect } from "../ui/position";
@@ -134,6 +137,8 @@ const TEXT_ALIGNS: typeof ALIGNS = {
 };
 
 export interface BlockToolsProps {
+  readonly contextRequest?: BlockContextMenuRequest | null | undefined;
+  readonly onContextClose?: (() => void) | undefined;
   readonly store: EditorStore;
   /** 定位用的容器（position: relative 的那一层）。 */
   readonly container: HTMLElement | null;
@@ -179,6 +184,17 @@ export function BlockTools(props: BlockToolsProps) {
   const [placement, setPlacement] = useState<Placement | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const roving = useToolbarRoving(root);
+  const [requestedContext, setRequestedContext] = useState<BlockContextMenuRequest | null>(null);
+  const contextRequest = props.contextRequest ?? requestedContext;
+  const closeContext = () => { setRequestedContext(null); props.onContextClose?.(); };
+  useLayoutEffect(() => {
+    const open = (event: Event) => {
+      if (!view.editable || !canvasPreferences(view.state).allowRightClickOverrides || !blockSpan(view.state)) return;
+      setRequestedContext((event as CustomEvent<BlockContextMenuRequest>).detail);
+    };
+    store.canvas.events.addEventListener(BLOCK_CONTEXT_MENU_EVENT, open);
+    return () => store.canvas.events.removeEventListener(BLOCK_CONTEXT_MENU_EVENT, open);
+  }, [store, view]);
 
   // 滚动时重新测量位置，以便跟随具有 sticky 定位的区块本体。
   const scroller = useMemo(
@@ -247,16 +263,26 @@ export function BlockTools(props: BlockToolsProps) {
   const can = (command: Command) => command(view.state);
   const focus = () => view.focus();
   const span = blockSpan(state);
-  const moveLocked = span !== null && !canChangeBlocks(state.doc, span.from, span.to, "move");
+  const moveLocked = span !== null && !canChangeBlocks(state, span.from, span.to, "move");
   const removable =
-    span !== null && canChangeBlocks(state.doc, span.from, span.to, "remove") && can(removeBlocks);
+    span !== null && canChangeBlocks(state, span.from, span.to, "remove") && can(removeBlocks);
   const baseDefinition = target ? definitionOf(codec, target.node.type) : undefined;
   const activeVariation = baseDefinition && target ? activeBlockVariation(baseDefinition, target.node) : undefined;
   const definition = activeVariation && baseDefinition
     ? { ...baseDefinition, title: activeVariation.title, icon: activeVariation.icon ?? baseDefinition.icon }
     : baseDefinition;
-  const lock = target ? lockAt(state.doc, target.pos) : null;
+  const lock = target ? lockAt(state, target.pos) : null;
   const blockId = target?.node.attrs.id;
+  const defaultEditing = span !== null && (() => {
+    for (let pos = span.from; pos < span.to;) {
+      if (blockEditingMode(state, pos) !== "default") return false;
+      pos += state.doc.nodeAt(pos)!.nodeSize;
+    }
+    return true;
+  })();
+  const designCommand = target && typeof blockId === "string" && editingSection(state, target.pos)?.id === blockId
+    ? editedSectionId(state) === blockId ? exitDesignEditing : enterDesignEditing(blockId) : null;
+  const designLabel = editedSectionId(state) === blockId ? __("DesignSection.ExitPattern") : __("DesignSection.EditPattern");
   const visibilitySelection = visibilityTargets(codec, state);
   const hidden =
     visibilitySelection.length > 0 &&
@@ -308,7 +334,7 @@ export function BlockTools(props: BlockToolsProps) {
     const span = blockSpan(before);
     if (
       !span ||
-      !canChangeBlocks(before.doc, span.from, span.to, "remove") ||
+      !canChangeBlocks(before, span.from, span.to, "remove") ||
       !removeBlocks(before)
     )
       return;
@@ -332,7 +358,7 @@ export function BlockTools(props: BlockToolsProps) {
   };
 
   /** 「选项」⋮ 菜单（同 WP 的区块设置菜单，只列我们支持的）。 */
-  const optionGroups = (title: string): readonly MenuGroup[] => [
+  const fullOptionGroups = (title: string): readonly MenuGroup[] => [
     {
       items: [
         {
@@ -374,6 +400,7 @@ export function BlockTools(props: BlockToolsProps) {
         },
       ],
     },
+    ...(app && canCreateNote(app) ? [{ items: [{ id: "add-note", label: __("Notes.Add"), shortcut: "Ctrl+Alt+M", onSelect: () => requestNote(app) }] }] : []),
     styleMenu(store, styleTargets(view.state), notifyStyle),
     {
       items: [
@@ -459,9 +486,12 @@ export function BlockTools(props: BlockToolsProps) {
     },
   ];
 
+  const optionGroups = (title: string): readonly MenuGroup[] => defaultEditing ? fullOptionGroups(title)
+    : fullOptionGroups(title).map(group => ({ ...group, items: group.items.filter(item => ["copy", "html", "add-note"].includes(item.id ?? "")) })).filter(group => group.items.length > 0);
+
   const horizontal =
     definition?.name === "core/button" && target?.parent.attrs.layout?.orientation !== "vertical";
-  const movers = (
+  const movers = defaultEditing && (
     <>
       {openLock && (lock?.move || lock?.remove) && (
         <ToolbarButton
@@ -545,7 +575,11 @@ export function BlockTools(props: BlockToolsProps) {
         onKeyDown={roving.onKeyDown}
       >
         <div class="npe-wbt__bar">
-          {overview && target && definition ? (
+          {designCommand && designCommand(state, undefined, view) && <ToolbarGroup>
+            <ToolbarButton label={designLabel} onClick={() => run(designCommand)}>{designLabel}</ToolbarButton>
+          </ToolbarGroup>}
+          {target && blockEditingMode(state, target.pos) === "disabled" ? null : <>
+          {overview && defaultEditing && target && definition ? (
             <>
               <ToolbarGroup class="npe-wbt__group--block">
                 {definition.styles?.length ? (
@@ -594,6 +628,8 @@ export function BlockTools(props: BlockToolsProps) {
               )}
               <ToolbarGroup>
                 <ToolbarMenu
+                  contextRequest={contextRequest}
+                  onContextClose={closeContext}
                   label={__("MoreMenu.Options")}
                   icon="more-vertical"
                   placement="bottom-end"
@@ -615,6 +651,8 @@ export function BlockTools(props: BlockToolsProps) {
               </ToolbarGroup>
               <ToolbarGroup>
                 <ToolbarMenu
+                  contextRequest={contextRequest}
+                  onContextClose={closeContext}
                   label={__("MoreMenu.Options")}
                   icon="more-vertical"
                   placement="bottom-end"
@@ -669,6 +707,8 @@ export function BlockTools(props: BlockToolsProps) {
               )}
               <ToolbarGroup>
                 <ToolbarMenu
+                  contextRequest={contextRequest}
+                  onContextClose={closeContext}
                   label={__("MoreMenu.Options")}
                   icon="more-vertical"
                   placement="bottom-end"
@@ -690,11 +730,14 @@ export function BlockTools(props: BlockToolsProps) {
                 can={can}
                 announce={announce}
                 optionGroups={optionGroups}
+                contextRequest={contextRequest}
+                onContextClose={closeContext}
                 linkRequested={props.linkRequested}
                 onLinkClose={props.onLinkClose}
               />
             )
           )}
+          </>}
         </div>
       </div>
     </div>
@@ -731,6 +774,8 @@ interface SingleProps {
   readonly can: (command: Command) => boolean;
   readonly announce: (text: string) => void;
   readonly optionGroups: (title: string) => readonly MenuGroup[];
+  readonly contextRequest?: BlockContextMenuRequest | null | undefined;
+  readonly onContextClose?: (() => void) | undefined;
   readonly linkRequested?: boolean | undefined;
   readonly onLinkClose?: (() => void) | undefined;
 }
@@ -740,6 +785,8 @@ function SingleBlockTools(props: SingleProps) {
   const { store, target, run, can, announce } = props;
   const { view, codec } = store.canvas;
   const definition = definitionOf(codec, target.node.type);
+  const section = editingSection(props.state, target.pos);
+  const defaultEditing = blockEditingMode(props.state, target.pos) === "default" && (!section || editedSectionId(props.state) === section.id);
   const variation =
     definition?.name === "core/group"
       ? groupChoices().find((item) => item.value === groupMode(target.node.attrs.layout))
@@ -787,7 +834,7 @@ function SingleBlockTools(props: SingleProps) {
   useLayoutEffect(() => setLinkEdit(null), [targetId, target.node.attrs.tagName, urlBinding]);
 
   // 「变换为 / 包进」
-  const removable = canRemoveBlock(props.state.doc, target.pos);
+  const removable = canRemoveBlock(props.state, target.pos);
   const comments = POST_COMMENTS.some(name => name === definition?.name);
   const transform = (name: string) => comments ? transformPostComments(codec, name) : transformBlock(codec, name);
   const transforms = definition
@@ -968,7 +1015,7 @@ function SingleBlockTools(props: SingleProps) {
   return (
     <>
       <ToolbarGroup class={`npe-wbt__group--block${hasBindings(target.node) ? " is-bound" : ""}`}>
-        {switchable && !props.hidden ? (
+        {defaultEditing && switchable && !props.hidden ? (
           <ToolbarMenu
             label={sprintf(__("BlockTools.ChangeBlockTypeOrStyle"), title)}
             icon={icon}
@@ -985,7 +1032,7 @@ function SingleBlockTools(props: SingleProps) {
             accessibleWhenDisabled
           />
         )}
-        {props.hidden ? (
+        {defaultEditing && props.hidden ? (
           <ToolbarButton
             label={__("ListView.Hide")}
             icon="unseen"
@@ -1002,14 +1049,14 @@ function SingleBlockTools(props: SingleProps) {
       {!props.hidden && (
         <>
           <ToolbarGroup class="npe-wbt__group--controls">
-            <ButtonGroupLayout store={store} target={target} run={run} />
-            {definition?.name === "core/post-title" && <ToolbarMenu label={__("PostLeafSettings.Level")} icon="heading"
+            {defaultEditing && <ButtonGroupLayout store={store} target={target} run={run} />}
+            {defaultEditing && definition?.name === "core/post-title" && <ToolbarMenu label={__("PostLeafSettings.Level")} icon="heading"
               groups={[{ items: postTitleLevels(target.node).map(level => ({ id: `post-level:${level}`,
                 label: level ? `H${level}` : __("PostLeafSettings.Paragraph"), radio: true, checked: target.node.attrs.level === level,
                 disabled: !can(setBlockAttr("level", level)), onSelect: () => run(setBlockAttr("level", level)),
               })) }]} onClose={focus} />}
 
-            {hasTextWidth && (
+            {defaultEditing && hasTextWidth && (
               <ToolbarMenu
                 label={__("Announce.Alignment")}
                 icon={widths.find((item) => item.value === textWidth)?.icon ?? "align-none"}
@@ -1032,7 +1079,7 @@ function SingleBlockTools(props: SingleProps) {
                 onClose={focus}
               />
             )}
-            {hasAlign && (
+            {defaultEditing && hasAlign && (
               <ToolbarMenu
                 label={
                   textAlign
@@ -1046,7 +1093,7 @@ function SingleBlockTools(props: SingleProps) {
                 onClose={focus}
               />
             )}
-            {(quote || separateTextAlign) && definition?.attributes.textAlign?.type === "enum" && (
+            {defaultEditing && (quote || separateTextAlign) && definition?.attributes.textAlign?.type === "enum" && (
               <ToolbarMenu
                 label={__("BlockTools.AlignText")}
                 icon={TEXT_ALIGNS[String(target.node.attrs.textAlign)]?.icon ?? "align-left"}
@@ -1077,19 +1124,20 @@ function SingleBlockTools(props: SingleProps) {
             )}
             {["core/query-title", "core/term-name", "core/term-count"].includes(definition?.name ?? "") && <TermTools store={store} node={target.node} />}
             {definition?.name === "core/icon" && <IconToolbar store={store} node={target.node} />}
-            {definition?.name === "core/social-links" && <SocialLinksTools store={store} node={target.node} />}
-            {definition?.name === "core/rss" && <RssTools store={store} node={target.node} />}
-            {definition?.name === "core/latest-posts" ? <LatestPostsTools store={store} node={target.node} /> : definition && definition.name !== "core/social-links" && (
+            {defaultEditing && definition?.name === "core/social-links" && <SocialLinksTools store={store} node={target.node} />}
+            {defaultEditing && definition?.name === "core/rss" && <RssTools store={store} node={target.node} />}
+            {defaultEditing && (definition?.name === "core/latest-posts" ? <LatestPostsTools store={store} node={target.node} /> : definition && definition.name !== "core/social-links" && (
               <LayoutToolbar
                 definition={definition}
                 node={target.node}
                 onChange={(value) => run(setBlockAttr("layout", value))}
                 onClose={focus}
               />
-            )}
+            ))}
             <div class="npe-wbt__slot" ref={setLinkHost}>
               {definition && (
                 <BlockSegment
+                  contentOnly={!defaultEditing}
                   store={store}
                   target={target}
                   definition={definition}
@@ -1146,8 +1194,11 @@ function SingleBlockTools(props: SingleProps) {
             )}
         </>
       )}
+      <span data-npe-note-indicator />
       <ToolbarGroup>
         <ToolbarMenu
+          contextRequest={props.contextRequest}
+          onContextClose={props.onContextClose}
           label={__("MoreMenu.Options")}
           icon="more-vertical"
           placement="bottom-end"
@@ -1202,7 +1253,7 @@ function DragHandle({
         if (
           !span ||
           !event.dataTransfer ||
-          !canChangeBlocks(view.state.doc, span.from, span.to, "move")
+          !canChangeBlocks(view.state, span.from, span.to, "move")
         ) {
           event.preventDefault();
           return;

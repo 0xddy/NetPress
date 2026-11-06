@@ -41,7 +41,8 @@ export function attachImageResize(
   let disposed = false;
   let cancelDrag: (() => void) | undefined;
   const viewport = window.matchMedia?.("(min-width: 782px)");
-  const canResize = () => viewport?.matches ?? window.innerWidth >= 782;
+  const canResize = () => (viewport?.matches ?? window.innerWidth >= 782) &&
+    setImageDimensions(expected, { width: null, height: null, aspectRatio: null })(view.state, undefined, view);
   const align = expected.attrs.align;
   // 初次构造节点时 root 尚未挂载；挂载后的测量还会按实际继承方向校正。
   const horizontalSide = () => {

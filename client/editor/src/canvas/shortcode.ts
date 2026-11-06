@@ -48,7 +48,7 @@ export function convertShortcodeGallery(codec: Codec): Command {
     const gallery = state.schema.nodes.core_gallery;
     const image = state.schema.nodes.core_image;
     if (!target || !attrs || !media || !gallery || !image || (view && (view.isDestroyed || !view.editable)) ||
-      finiteBlocked(state.doc, target.pos, true) || !canRemoveBlock(state.doc, target.pos) ||
+      finiteBlocked(state, target.pos, true) || !canRemoveBlock(state, target.pos) ||
       Object.keys(bindingsOf(target.node)).length || !target.parent.canReplaceWith(target.index, target.index + 1, gallery)) return false;
     if (!dispatch) return true;
     if (!view) return false;
@@ -64,8 +64,8 @@ export function convertShortcodeGallery(codec: Codec): Command {
         if (!found || found.node.type !== target.node.type || found.node.textContent !== source ||
           JSON.stringify(bindingsOf(found.node)) !== bindings ||
           JSON.stringify(view.state.selection.toJSON()) !== JSON.stringify(selection) ||
-          blockTarget(view.state)?.node.attrs.id !== id || finiteBlocked(view.state.doc, found.pos, true) ||
-          !canRemoveBlock(view.state.doc, found.pos)) return;
+          blockTarget(view.state)?.node.attrs.id !== id || finiteBlocked(view.state, found.pos, true) ||
+          !canRemoveBlock(view.state, found.pos)) return;
         const linkTo = attrs.link === "file" ? "media" : attrs.link === "post" ? "attachment" : "none";
         const images = items.map(info => {
           const base = { ...imageAttrsFrom({ ...info!, display: { size: attrs.size || "large", align: "none", link: "none", linkUrl: "" } }), id: newId(), alt: info!.alt };
@@ -93,7 +93,7 @@ export function shortcodePlugin(): Plugin {
       if (!tr.docChanged || isHistoryTransaction(tr)) return true;
       let allowed = true;
       state.doc.descendants((node, pos) => {
-        if (node.type.name !== "core_shortcode" || !(finiteBlocked(state.doc, pos, true) || Object.keys(bindingsOf(node)).length)) return;
+        if (node.type.name !== "core_shortcode" || !(finiteBlocked(state, pos, true) || Object.keys(bindingsOf(node)).length)) return;
         const next = findById(tr.doc, node.attrs.id);
         if (!next || next.node.type !== node.type || !node.content.eq(next.node.content)) allowed = false;
       });
@@ -103,7 +103,7 @@ export function shortcodePlugin(): Plugin {
       decorations(state) {
         const decorations: Decoration[] = [];
         state.doc.descendants((node, pos) => {
-          if (node.type.name === "core_shortcode" && (finiteBlocked(state.doc, pos, true) || Object.keys(bindingsOf(node)).length))
+          if (node.type.name === "core_shortcode" && (finiteBlocked(state, pos, true) || Object.keys(bindingsOf(node)).length))
             decorations.push(Decoration.node(pos, pos + node.nodeSize, { contenteditable: "false", "aria-readonly": "true" }));
         });
         return DecorationSet.create(state.doc, decorations);

@@ -1,3 +1,4 @@
+import { PostLinkAutocomplete } from "../toolbar/PostLinkAutocomplete";
 import { __ } from "@netpress/editor-sdk";
 import { useLayoutEffect } from "preact/hooks";
 import { Canvas } from "./canvas/Canvas";
@@ -39,7 +40,7 @@ export function NavigationOverlayEditor({ session }: { readonly session: Overlay
       </div>
       <div class="npe-app__footer"><Breadcrumb /></div>
       {ui.publishPanel === "save" && <div class="npe-app__actions"><SiteChangesPanel /></div>}
-      <div class="npe-app__popovers" />
+      <div class="npe-app__popovers" /><PostLinkAutocomplete store={app.store} active={ui.mode === "visual" && !ui.modal && !ui.lockBlockId && !ui.renameBlockId && !ui.visibilityBlockIds} />
       {ui.modal === "commands" && <CommandPalette onClose={() => app.ui.set({ modal: null })} />}
       {ui.modal === "keyboard-shortcuts" && <KeyboardShortcuts onClose={() => app.ui.set({ modal: null })} />}
       {ui.lockBlockId && <BlockLockDialog store={app.store} blockId={ui.lockBlockId} onClose={() => app.ui.set({ lockBlockId: null })} />}

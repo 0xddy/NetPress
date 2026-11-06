@@ -51,7 +51,7 @@ export function addGalleryImages(
       live.node.type.name !== nodeName("core/gallery") ||
       !type ||
       attachedGallery(live.node) ||
-      !canInsertChildren(state.doc, live.pos)
+      !canInsertChildren(state, live.pos)
     )
       return false;
     const images = chosen
@@ -163,7 +163,7 @@ export class GalleryView implements NodeView {
 
   private canAdd(): boolean {
     const live = this.live();
-    return !!live && !attachedGallery(live.node) && canInsertChildren(this.view.state.doc, live.pos);
+    return !!live && !attachedGallery(live.node) && canInsertChildren(this.view.state, live.pos);
   }
 
   private render(): void {
@@ -458,18 +458,17 @@ class GalleryImageView extends ImageView {
   private readonly refreshControls = (): void => {
     const location = this.location();
     if (!location) return;
-    const { doc } = this.galleryView.state;
     const { pos, node, parent, index } = location;
     this.dom.dataset.media = String(node.attrs.media ?? "");
     const editable = this.galleryView.editable;
-    const movable = editable && canMoveBlock(doc, pos);
+    const movable = editable && canMoveBlock(this.galleryView.state, pos);
     this.left.disabled =
       !movable ||
       index === 0 ||
-      !canMoveBlock(doc, pos - (parent.maybeChild(index - 1)?.nodeSize ?? 0));
+      !canMoveBlock(this.galleryView.state, pos - (parent.maybeChild(index - 1)?.nodeSize ?? 0));
     this.right.disabled =
-      !movable || index >= parent.childCount - 2 || !canMoveBlock(doc, pos + node.nodeSize);
-    this.removeButton.disabled = !editable || !canRemoveBlock(doc, pos);
+      !movable || index >= parent.childCount - 2 || !canMoveBlock(this.galleryView.state, pos + node.nodeSize);
+    this.removeButton.disabled = !editable || !canRemoveBlock(this.galleryView.state, pos);
   };
 
   private move(dir: -1 | 1): void {

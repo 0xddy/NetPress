@@ -21,6 +21,8 @@ export interface PostRecord {
   readonly sticky: boolean;
   readonly commentsOpen: boolean;
   readonly fields: Readonly<Record<string, unknown>>;
+  /** 作者自定义文本字段；旧宿主可省略，同名值按数组顺序保存。 */
+  readonly customFields?: Readonly<Record<string, readonly string[]>>;
   readonly terms: Readonly<Record<string, readonly number[]>>;
   readonly featuredMediaId: number | null;
   readonly authorId: number | null;
@@ -51,6 +53,7 @@ export type PostEdits = Partial<
     | "sticky"
     | "commentsOpen"
     | "fields"
+    | "customFields"
     | "terms"
     | "featuredMediaId"
     | "authorId"
@@ -124,6 +127,8 @@ export interface PostStore {
   isDirty(): boolean;
   /** 保存：status 不给就保持当前状态（草稿仍是草稿）。 */
   save(kind: Exclude<SavingKind, "trash" | null>, status?: string): Promise<SaveOutcome>;
+  /** 原生元框的添加、更新、删除即时保存，保留尚未保存的标题、正文及其它作者改动。 */
+  saveCustomFields?(fields: Readonly<Record<string, readonly string[]>>): Promise<SaveOutcome>;
   /** 移到回收站。 */
   trash(): Promise<SaveOutcome>;
   /** 元框字段的来源（插件字段）。 */
@@ -148,6 +153,7 @@ export function emptyPost(type: string): PostRecord {
     sticky: false,
     commentsOpen: true,
     fields: {},
+    customFields: {},
     terms: {},
     featuredMediaId: null,
     authorId: null,
@@ -181,6 +187,7 @@ export function readPost(json: Record<string, unknown>, type: string): PostRecor
     sticky: Boolean(pick("sticky")),
     commentsOpen: pick("commentsOpen") !== false,
     fields: pick("fields") ?? {},
+    customFields: pick("customFields") ?? {},
     terms: pick("terms") ?? {},
     featuredMediaId: pick("featuredMediaId"),
     authorId: pick("authorId"),
@@ -311,6 +318,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
           sticky: post.sticky,
           commentsOpen: post.commentsOpen,
           fields,
+          customFields: post.customFields ?? {},
           terms: post.terms,
           featuredMediaId: post.featuredMediaId,
           template: post.template,
@@ -409,6 +417,34 @@ export function createPostStore(options: PostStoreOptions): PostStore {
     },
     isDirty: () => fieldsDirty || state.bodyDirty || Object.keys(state.edits).length > 0,
     save: (kind, status) => send(kind, status),
+    async saveCustomFields(customFields) {
+      if (state.saving || !data.type.supports.includes("customFields")) return { ok: false };
+      const existing = state.record;
+      const isNew = existing.id === null;
+      set({ saving: "save", error: null, edits: { ...state.edits, customFields } });
+      try {
+        const json = await apiFetch<Record<string, unknown>>(context,
+          `${isNew ? base : `${base}/${existing.id}`}${revisionCountQuery(data)}`, {
+            method: isNew ? "POST" : "PUT",
+            body: isNew ? { status: "draft", customFields } : { version: existing.version, customFields },
+            fetcher: options.fetcher,
+          });
+        const record = readPost(json, data.type.name);
+        const edits = { ...state.edits };
+        if (JSON.stringify(edits.customFields) === JSON.stringify(customFields)) delete edits.customFields;
+        set({ record, edits, saving: null, error: null, conflict: false });
+        if (isNew && record.id !== null) {
+          (options.replaceUrl ?? ((url) => window.history.replaceState(window.history.state, "", url)))(editUrl(data, record.id));
+          options.onCreated?.(record);
+        }
+        return { ok: true, status: record.status };
+      } catch (error) {
+        const conflict = error instanceof ApiError && (error.status === 409 || error.status === 412);
+        const message = error instanceof Error ? error.message : __("Post.SavingFailed");
+        set({ saving: null, error: message, conflict });
+        return { ok: false, message };
+      }
+    },
     trash: () => send("trash", "trashed"),
     setFieldsProvider(provider, readForm) {
       fieldsProvider = provider;

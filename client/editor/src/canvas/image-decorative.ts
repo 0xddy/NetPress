@@ -7,6 +7,7 @@ import { BEFORE_BODY_HISTORY } from "../bindings/field-edits";
 import { findById } from "../serialize/ids";
 import { blockTarget } from "./blocks";
 import { closeImageCaption } from "./image-caption";
+import { finiteBlocked } from "./finite";
 
 export function setImageDecorative(value: boolean, host?: BindingControlHost): Command {
   return (state, dispatch, view) => {
@@ -19,8 +20,7 @@ export function setImageDecorative(value: boolean, host?: BindingControlHost): C
     )
       return false;
     if (
-      target.node.attrs.lock?.editing === true ||
-      target.node.attrs.templateLock === "contentOnly"
+      finiteBlocked(state, target.pos)
     )
       return false;
     const bindings = bindingsOf(target.node);

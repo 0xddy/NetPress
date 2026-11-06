@@ -188,6 +188,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
 
         var validation = _fields.Validate(type, draft.Fields);
+        var (customFields, customFieldErrors) = NormalizeCustomFields(type, draft.CustomFields);
         var (terms, termErrors) = await NormalizeTermsAsync(type, draft.Terms, draft.Format, cancellationToken);
         var featuredErrors = new List<string>();
         if (draft.FeaturedMediaId is { } mediaId)
@@ -202,16 +203,17 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             }
         }
 
-        if (validation.Errors.Count > 0 || termErrors.Count > 0 || featuredErrors.Count > 0)
+        if (validation.Errors.Count > 0 || customFieldErrors.Count > 0 || termErrors.Count > 0 || featuredErrors.Count > 0)
         {
-            ContentLog.FieldsRejected(_logger, type.Name, validation.Errors.Count + termErrors.Count + featuredErrors.Count);
-            return ContentSaveResult.Rejected([.. validation.Errors, .. termErrors, .. featuredErrors]);
+            ContentLog.FieldsRejected(_logger, type.Name, validation.Errors.Count + customFieldErrors.Count + termErrors.Count + featuredErrors.Count);
+            return ContentSaveResult.Rejected([.. validation.Errors, .. customFieldErrors, .. termErrors, .. featuredErrors]);
         }
 
         terms = await WithDefaultTermsAsync(type, terms, cancellationToken);
         draft = draft with
         {
             Fields = validation.Fields,
+            CustomFields = customFields,
             Terms = terms,
             Body = _blockSanitizer.Sanitize(draft.Body, new SanitizeContext(draft.AllowUnfilteredHtml) { AllowCustomCss = draft.AllowCustomCss }),
             Slug = await EnsureUniqueSlugAsync(type.Name, draft.Slug!, draft.Id, cancellationToken),
@@ -255,6 +257,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             row.Locale = draft.Locale!;
         }
 
+        row.CustomFields = SerializeCustomFields(draft.CustomFields);
         row.Excerpt = string.IsNullOrWhiteSpace(draft.Excerpt) ? null : draft.Excerpt.Trim();
         row.FeaturedMediaId = draft.FeaturedMediaId;
         row.AuthorId = draft.AuthorId;
@@ -325,7 +328,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                 // 作者属文章；修订和自动保存属实际执笔人。无请求身份的导入与后台任务沿用草稿作者。
                 var revisionAuthorId = _currentUser?.Id ?? draft.AuthorId;
                 var publishing = row.Status == ContentStatus.Published && (before is null || !before.IsPublished);
-                var changed = before is null || before.Title != row.Title || before.Excerpt != row.Excerpt || !before.Body.Equals(draft.Body) || !ContentFields.Equal(before.Fields, draft.Fields);
+                var changed = before is null || before.Title != row.Title || before.Excerpt != row.Excerpt || !before.Body.Equals(draft.Body) || !ContentFields.Equal(before.Fields, draft.Fields) || SerializeCustomFields(before.CustomFields) != row.CustomFields;
                 if (changed || publishing)
                 {
                     revisionRow = new ContentRevisionRecord
@@ -337,6 +340,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                         Excerpt = row.Excerpt,
                         Body = row.Body,
                         Fields = row.Fields,
+                        CustomFields = row.CustomFields,
                         CreatedAt = now.UtcDateTime,
                     };
                     _db.ContentRevisions.Add(revisionRow);
@@ -944,6 +948,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             Excerpt = revision.Excerpt,
             Body = revision.Body,
             Fields = revision.Fields,
+            CustomFields = revision.CustomFields,
         };
         var result = await SaveAsync(draft, cancellationToken);
         if (result.Content is { } restored)
@@ -964,6 +969,10 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         {
             throw new ContentException($"内容类型 {type.Name} 不支持修订，不能自动保存");
         }
+
+        var (customFields, errors) = NormalizeCustomFields(type, draft.CustomFields);
+        if (errors.Count > 0)
+            throw new ContentException(string.Join("；", errors));
 
         await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
         if (!await _db.LockContentForAutosaveAsync(id, type.Name, cancellationToken))
@@ -986,6 +995,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         row.Excerpt = string.IsNullOrWhiteSpace(draft.Excerpt) ? null : draft.Excerpt.Trim();
         row.Body = draft.Body.ToJson();
         row.Fields = SerializeFields(draft.Fields);
+        row.CustomFields = SerializeCustomFields(customFields);
         row.CreatedAt = _time.GetUtcNow().UtcDateTime;
         await _db.SaveChangesAsync(cancellationToken);
         if (transaction is not null)
@@ -1031,6 +1041,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             Excerpt = row.Excerpt,
             Body = BlockTree.Parse(row.Body),
             Fields = DeserializeFields(row.Fields),
+            CustomFields = DeserializeCustomFields(row.CustomFields),
             FeaturedMediaId = row.FeaturedMediaId,
             AuthorId = row.AuthorId,
             ParentId = row.ParentId,
@@ -1073,6 +1084,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             Excerpt = row.Excerpt,
             Body = BlockTree.Parse(row.Body),
             Fields = DeserializeFields(row.Fields),
+            CustomFields = DeserializeCustomFields(row.CustomFields),
             CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc)),
         };
     }

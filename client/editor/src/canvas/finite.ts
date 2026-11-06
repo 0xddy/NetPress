@@ -12,15 +12,19 @@ import { findById, newId } from "../serialize/ids";
 import { parseInline, serializeInline } from "../serialize/inline";
 import { bindingsOf } from "../bindings/service";
 import { canInsertChildren, canMoveBlock, canRemoveBlock } from "./locks";
+import { blockEditingMode, editingDocument, templateEditingLock, type EditingContext } from "./editing-mode";
 
 interface LocalState { readonly open: ReadonlyMap<string, boolean>; readonly tabs: ReadonlyMap<string, number> }
 export const finiteKey = new PluginKey<LocalState>("finite");
 const is = (node: Node, name: string) => node.type.name === nodeName(`core/${name}`);
-export function finiteBlocked(doc: Node, pos: number, structure = false): boolean {
+export function finiteBlocked(context: EditingContext, pos: number, structure = false): boolean {
+  const doc = editingDocument(context);
+  const mode = blockEditingMode(context, pos);
+  if (mode === "disabled" || structure && mode === "contentOnly") return true;
   const $pos = doc.resolve(pos + 1);
   for (let depth = $pos.depth; depth > 0; depth--) {
     const node = $pos.node(depth);
-    if (node.attrs.lock?.editing === true || (structure && node.attrs.templateLock === "contentOnly")) return true;
+    if (node.attrs.lock?.editing === true || structure && templateEditingLock(context, node)) return true;
   }
   return false;
 }
@@ -51,7 +55,7 @@ export function finiteDefaultTab(id: string, checked: boolean): Command {
   return (state, dispatch, view) => {
     const target = findById(state.doc, id);
     const parent = finiteTabParent(state, id);
-    if (!target || !parent || finiteBlocked(state.doc, target.pos)) return false;
+    if (!target || !parent || finiteBlocked(state, target.pos)) return false;
     return finiteAttrs(parent.root.attrs.id, { activeTabIndex: checked ? parent.index : 0 })(state, dispatch, view);
   };
 }
@@ -59,7 +63,7 @@ export function finiteDefaultTab(id: string, checked: boolean): Command {
 export function finiteAttrs(id: string, patch: Record<string, unknown>): Command {
   return (state, dispatch, view) => {
     const target = findById(state.doc, id);
-    if (!target || view?.editable === false || finiteBlocked(state.doc, target.pos)) return false;
+    if (!target || view?.editable === false || finiteBlocked(state, target.pos)) return false;
     if (Object.keys(patch).some(key => bindingsOf(target.node)[key])) return false;
     dispatch?.(closeHistory(state.tr).setNodeMarkup(target.pos, undefined, { ...target.node.attrs, ...patch }));
     return true;
@@ -106,7 +110,7 @@ export type FiniteAction = "add" | "remove" | "before" | "after";
 export function finiteStructure(id: string, action: FiniteAction): Command {
   return (state, dispatch, view) => {
     const target = findById(state.doc, id);
-    if (!target || view?.editable === false || finiteBlocked(state.doc, target.pos, true)) return false;
+    if (!target || view?.editable === false || finiteBlocked(state, target.pos, true)) return false;
     const root = target.node;
     const tabs = is(root, "tabs");
     if (!tabs && !is(root, "accordion")) return false;
@@ -114,7 +118,7 @@ export function finiteStructure(id: string, action: FiniteAction): Command {
     let listIndex = children.findIndex(child => is(child, "tab-list"));
     let panelsIndex = children.findIndex(child => is(child, "tab-panels"));
     if (tabs && (!children[listIndex] || !children[panelsIndex])) {
-      if (action !== "add" || !canInsertChildren(state.doc, target.pos)) return false;
+      if (action !== "add" || !canInsertChildren(state, target.pos)) return false;
       if (listIndex < 0) { listIndex = children.length; children.push(state.schema.nodes[nodeName("core/tab-list")]!.create({ id: newId() })); }
       if (panelsIndex < 0) { panelsIndex = children.length; children.push(state.schema.nodes[nodeName("core/tab-panels")]!.create({ id: newId() })); }
     }
@@ -132,17 +136,17 @@ export function finiteStructure(id: string, action: FiniteAction): Command {
     const containerPos = tabs ? target.pos + 1 + children.slice(0, panelsIndex).reduce((sum, n) => sum + n.nodeSize, 0) : target.pos;
     const itemPos = containerPos + 1 + items.slice(0, index).reduce((sum, n) => sum + n.nodeSize, 0);
     if (action === "add") {
-      if (!canInsertChildren(state.doc, tabs && !target.node.content.eq(Fragment.fromArray(children)) ? target.pos : containerPos)) return false;
+      if (!canInsertChildren(state, tabs && !target.node.content.eq(Fragment.fromArray(children)) ? target.pos : containerPos)) return false;
       const item = tabs ? state.schema.nodes[nodeName("core/tab-panel")]!.create({ id: newId() }, state.schema.nodes[nodeName("core/paragraph")]!.create()) : finiteTemplate(state.schema, "core/accordion-item")!;
       const insertIndex = Math.min(index + 1, items.length);
       items.splice(insertIndex, 0, item); if (tabs) labels.splice(insertIndex, 0, state.schema.nodes[TAB_LABEL]!.create()); index = insertIndex;
     } else if (action === "remove") {
-      if (!items[index] || !canRemoveBlock(state.doc, itemPos) || !canInsertChildren(state.doc, containerPos)) return false;
+      if (!items[index] || !canRemoveBlock(state, itemPos) || !canInsertChildren(state, containerPos)) return false;
       items.splice(index, 1); if (tabs) labels.splice(index, 1); index = Math.min(index, Math.max(0, items.length - 1));
     } else {
       const next = index + (action === "before" ? -1 : 1);
       const nextPos = containerPos + 1 + items.slice(0, next).reduce((sum, n) => sum + n.nodeSize, 0);
-      if (!items[next] || !canMoveBlock(state.doc, itemPos) || !canMoveBlock(state.doc, nextPos)) return false;
+      if (!items[next] || !canMoveBlock(state, itemPos) || !canMoveBlock(state, nextPos)) return false;
       [items[index], items[next]] = [items[next]!, items[index]!];
       if (tabs) [labels[index], labels[next]] = [labels[next]!, labels[index]!]; index = next;
     }
@@ -191,7 +195,7 @@ export function finitePlugin(definitions: readonly BlockDefinition[]): Plugin {
       decorations(state) {
         const local = finiteKey.getState(state)!; const decorations: Decoration[] = [];
         state.doc.descendants((node, pos) => {
-          if (node.attrs.id && ["details", "accordion", "accordion-item", "accordion-heading", "accordion-panel", "tabs", "tab-list", "tab-panels", "tab-panel"].some(name => is(node, name)) && finiteBlocked(state.doc, pos)) decorations.push(Decoration.node(pos, pos + node.nodeSize, { contenteditable: "false" }));
+          if (node.attrs.id && ["details", "accordion", "accordion-item", "accordion-heading", "accordion-panel", "tabs", "tab-list", "tab-panels", "tab-panel"].some(name => is(node, name)) && finiteBlocked(state, pos)) decorations.push(Decoration.node(pos, pos + node.nodeSize, { contenteditable: "false" }));
           if (is(node, "details") && node.firstChild) decorations.push(Decoration.node(pos + 1, pos + 1 + node.firstChild.nodeSize, { "data-placeholder": node.attrs.placeholder || __("Finite.SummaryPlaceholder"), "aria-label": __("Finite.SummaryHelp") }));
           if (is(node, "accordion-heading")) decorations.push(Decoration.node(pos, pos + node.nodeSize, { "data-placeholder": __("Finite.HeadingPlaceholder") }));
           if (is(node, "details") && bindingsOf(node).summary && node.firstChild) decorations.push(Decoration.node(pos + 1, pos + 1 + node.firstChild.nodeSize, { contenteditable: "false" }));
@@ -217,7 +221,7 @@ export function finitePlugin(definitions: readonly BlockDefinition[]): Plugin {
                 const style = appearance?.style ?? "";
                 const classes = (appearance?.class ?? "").split(/\s+/).filter(name => /^has-(?:.*color|background|border)$/.test(name)).join(" ");
                 const targetStyle = style.split(";").filter(part => /^\s*(?:color|background|border|padding|box-shadow)/.test(part)).join(";");
-                child.forEach((label, inner, index) => decorations.push(Decoration.node(pos + offset + inner + 2, pos + offset + inner + 2 + label.nodeSize, { "class": `wp-block-tab-list__tab ${classes}`, "aria-selected": String(index === active), "data-placeholder": __("Finite.TabTitle"), ...(targetStyle ? { style: targetStyle } : {}), ...(bindingsOf(child).tabs || finiteBlocked(state.doc, pos + offset + 1) ? { contenteditable: "false" } : {}) })));
+                child.forEach((label, inner, index) => decorations.push(Decoration.node(pos + offset + inner + 2, pos + offset + inner + 2 + label.nodeSize, { "class": `wp-block-tab-list__tab ${classes}`, "aria-selected": String(index === active), "data-placeholder": __("Finite.TabTitle"), ...(targetStyle ? { style: targetStyle } : {}), ...(bindingsOf(child).tabs || finiteBlocked(state, pos + offset + 1) ? { contenteditable: "false" } : {}) })));
               }
             });
           }
@@ -262,9 +266,9 @@ export function finitePlugin(definitions: readonly BlockDefinition[]): Plugin {
       state.doc.descendants((node, pos) => {
         if (!["details", "accordion", "accordion-item", "accordion-heading", "accordion-panel", "tabs", "tab-list", "tab-panels", "tab-panel"].some(name => is(node, name))) return;
         const next = findById(tr.doc, node.attrs.id)?.node;
-        if (next && !node.content.eq(next.content) && finiteBlocked(state.doc, pos)) allowed = false;
+        if (next && !node.content.eq(next.content) && finiteBlocked(state, pos)) allowed = false;
         if (!is(node, "tab-list")) return;
-        if (next && !node.content.eq(next.content) && (bindingsOf(node).tabs || finiteBlocked(state.doc, pos))) allowed = false;
+        if (next && !node.content.eq(next.content) && (bindingsOf(node).tabs || finiteBlocked(state, pos))) allowed = false;
       });
       return allowed;
     },

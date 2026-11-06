@@ -13,6 +13,7 @@ import { useApp, usePost } from "../../services";
 import { useEditorState } from "../../../ui/store";
 import { PopoverHeader, TextControl } from "../controls/controls";
 import { contentInfoLabel, lastEditedLabel } from "./format";
+import { useUi } from "../../ui";
 import { PostRows } from "./rows";
 import { PostActionDialog, type PostAction } from "./PostActionDialog";
 
@@ -228,14 +229,15 @@ function ContentInfo() {
 /** 「文章」标签上半。 */
 export function PostSummary() {
   const app = useApp();
+  const { inactivePanels } = useUi(app.ui);
   usePost(app.post);
   const [confirmTrash, setConfirmTrash] = useState(false);
   const supports = app.data.type.supports;
   return (
     <div class="npe-post-summary">
       <PostCard />
-      {supports.includes("featuredImage") && <FeaturedImage />}
-      {supports.includes("excerpt") && <Excerpt />}
+      {supports.includes("featuredImage") && !inactivePanels.includes("featured-image") && <FeaturedImage />}
+      {supports.includes("excerpt") && !inactivePanels.includes("post-excerpt") && <Excerpt />}
       <ContentInfo />
       <PostRows app={app} />
       {app.data.can.delete && app.post.current().id !== null && (

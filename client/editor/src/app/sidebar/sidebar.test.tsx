@@ -1,3 +1,4 @@
+import { findById } from "../../serialize/ids";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { NodeSelection } from "prosemirror-state";
@@ -986,16 +987,29 @@ describe("设置栏的「文章」标签", () => {
     await flush();
     expect(ui.querySelector(".npe-typography")).not.toBeNull();
     expect(canvas.getTree()).toEqual(before);
+    canvas.setTree({ v: 1, blocks: [{ id: "section", type: "core/group", attrs: { templateLock: "contentOnly" }, children: [
+      { id: "content", type: "core/paragraph", attrs: { text: "只改正文" } },
+      { id: "disabled", type: "core/group", children: [] },
+    ] }] });
+    select(1);
+    await flush();
+    expect(ui.querySelector(".npe-typography")).toBeNull();
+    expect(ui.querySelector(".npe-styles")).toBeNull();
+    select(findById(canvas.view.state.doc, "disabled")!.pos);
+    await flush();
+    expect(ui.querySelector(".npe-block-card__title")?.textContent).toBe("组");
+    expect(ui.querySelector("input, select, textarea")).toBeNull();
+
   });
 
   it("「发布前检查」的偏好决定顶栏按钮是开面板还是直接发", async () => {
     const { app } = await setup();
-    expect(prePublishEnabled()).toBe(true);
+    expect(prePublishEnabled(app.ui)).toBe(true);
     openPublish(app);
     expect(app.ui.get().publishPanel).toBe("pre");
     app.ui.set({ publishPanel: null });
-    setPrePublishEnabled(false);
-    expect(prePublishEnabled()).toBe(false);
+    setPrePublishEnabled(false, app.ui);
+    expect(prePublishEnabled(app.ui)).toBe(false);
     openPublish(app);
     await flush();
     // 关了偏好就不开面板，直接走发布（这里没有服务端，面板保持关着）

@@ -552,10 +552,31 @@ it("模板按钮与输入内快捷键直接保存、失败可重试，并发与�
   const session = manager.active!;
   const root = { tree: canvas.getTree(), pm: canvas.view.state.doc.toJSON() };
   const notify = vi.spyOn(app.notices, "notify");
-  function Shell() { useShortcuts(session.app, true); return <><PublishButton /><input aria-label="模板输入" /></>; }
+  function Shell() { useShortcuts(session.app, true); return <div class="npe-app">
+    <div role="region" aria-label="模板顶栏" tabIndex={-1}><PublishButton /></div>
+    <div role="region" aria-label="模板内容" tabIndex={-1}><input aria-label="模板输入" /></div>
+    <div role="region" hidden tabIndex={-1} /><div role="region" inert tabIndex={-1} />
+  </div>; }
   const host = document.createElement("div"); document.body.append(host);
   cleanup.push(() => { render(null, host); host.remove(); });
   await act(() => render(<AppContext.Provider value={session.app}><Shell /></AppContext.Provider>, host));
+  const regions = host.querySelectorAll<HTMLElement>('[role="region"]');
+  const regionKey = (target: Element, init: KeyboardEventInit) => {
+    const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  host.querySelector("input")!.focus();
+  expect(regionKey(host.querySelector("input")!, { key: "`", code: "Backquote", ctrlKey: true })).toBe(true);
+  expect(document.activeElement).toBe(regions[0]);
+  expect(regionKey(regions[0]!, { key: "N", code: "KeyN", shiftKey: true, altKey: true })).toBe(true);
+  expect(document.activeElement).toBe(regions[1]);
+  expect(regionKey(regions[1]!, { key: "~", code: "Backquote", ctrlKey: true, shiftKey: true })).toBe(true);
+  expect(document.activeElement).toBe(regions[0]);
+  expect(regionKey(regions[0]!, { key: "N", code: "KeyN", shiftKey: true, altKey: true, isComposing: true })).toBe(false);
+  session.app.ui.set({ modal: "keyboard-shortcuts" });
+  expect(regionKey(regions[0]!, { key: "`", code: "Backquote", ctrlKey: true })).toBe(false);
+  session.app.ui.set({ modal: null });
   const button = () => host.querySelector<HTMLButtonElement>(".npe-header__publish")!;
   const requests = () => fetcher.mock.calls.filter(([, init]) => init?.method === "PUT");
   const shortcut = async (input = false) => {

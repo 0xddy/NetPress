@@ -1,3 +1,5 @@
+import { Notes } from "./notes/Notes";
+import { PostLinkAutocomplete } from "../toolbar/PostLinkAutocomplete";
 import { useRelatedDiscussions } from "./components/useRelatedDiscussions";
 import { useShortcuts } from "./useShortcuts";
 /**
@@ -11,11 +13,15 @@ import { __ } from "@netpress/editor-sdk";
 import { BlockLockDialog } from "../toolbar/BlockLockDialog";
 import { BlockRenameDialog } from "../toolbar/BlockRenameDialog";
 import { BlockVisibilityDialog } from "../toolbar/BlockVisibilityDialog";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { OpenVisualRevisions, useRevisionNavigation } from "../revisions/visual-navigation";
 import { VisualRevisionView } from "../revisions/VisualRevisionView";
 import { Canvas } from "./canvas/Canvas";
 import { ConflictDialog } from "./canvas/ConflictDialog";
+import { PreferencesModal } from "./header/PreferencesModal";
+import { WelcomeGuide } from "./header/WelcomeGuide";
+import { StarterPatterns } from "./header/StarterPatterns";
+import { CustomFields } from "./canvas/CustomFields";
 import { MetaBoxes } from "./canvas/MetaBoxes";
 import { Snackbars } from "./components/Snackbars";
 import { ReviewNotice } from "./components/ReviewNotice";
@@ -28,7 +34,7 @@ import { AppContext, usePost, type AppServices } from "./services";
 import { PublishPanel } from "./sidebar/PublishPanel";
 import { blockGlobals } from "./block-global";
 import { Sidebar } from "./sidebar/Sidebar";
-import { useUi } from "./ui";
+import { IconLabelsContext, useUi } from "./ui";
 import "../tokens/wp.css";
 import "./components/components.css";
 import "./app.css";
@@ -50,6 +56,16 @@ export function App({ services, canvasHost }: AppProps) {
   const ui = useUi(services.ui);
   const compact = useViewportMatch("(max-width: 782px)");
   const coverAll = compact && ui.publishPanel !== null;
+  const notesAreaChange = useCallback((area: "all" | "floating" | null) => {
+    const current = services.ui.get();
+    if (current.notesArea !== area) services.ui.set({ notesArea: area, ...(area === null ? { sidebarOpen: false } : {}) });
+  }, [services.ui]);
+  const notesPinnedChange = useCallback((pinned: boolean) => {
+    if (services.ui.get().notesPinned !== pinned) services.ui.set({ notesPinned: pinned });
+  }, [services.ui]);
+  const notesAvailabilityChange = useCallback((available: boolean) => {
+    if (services.ui.get().notesAvailable !== available) services.ui.set({ notesAvailable: available });
+  }, [services.ui]);
   const post = usePost(services.post);
   const revisions = useRevisionNavigation(
     Boolean(
@@ -108,15 +124,16 @@ export function App({ services, canvasHost }: AppProps) {
     .join(" ");
   return (
     <AppContext.Provider value={services}>
+      <IconLabelsContext.Provider value={ui.showIconLabels}>
       <OpenVisualRevisions.Provider value={revisions.open}>
         <div class={classes} style={browsing || overlays.active ? { display: "none" } : undefined} inert={browsing || !!overlays.active}>
           <Header covered={coverAll} />
           <div class="npe-app__body">
-            <SecondarySidebar covered={coverAll || (compact && ui.sidebarOpen)} />
+            <SecondarySidebar covered={coverAll || (compact && (ui.sidebarOpen || ui.notesArea !== null))} />
             <div
               class="npe-app__content"
               inert={
-                compact && (ui.secondary !== null || ui.sidebarOpen || ui.publishPanel !== null)
+                compact && (ui.secondary !== null || ui.sidebarOpen || ui.notesArea !== null || ui.publishPanel !== null)
               }
               role="region"
               aria-label={__("App.EditorContent")}
@@ -125,11 +142,14 @@ export function App({ services, canvasHost }: AppProps) {
               <ReviewNotice />
               <Canvas canvasHost={canvasHost} />
               <MetaBoxes />
+              <CustomFields />
               <Snackbars notices={services.notices} />
             </div>
             <Sidebar covered={coverAll} />
+            <Notes active={!browsing && !overlays.active} area={ui.notesArea} onAreaChange={notesAreaChange}
+              pinned={ui.notesPinned} onPinnedChange={notesPinnedChange} onAvailabilityChange={notesAvailabilityChange} />
           </div>
-          <div
+          {ui.showBlockBreadcrumbs && ui.mode === "visual" && !compact && !ui.distractionFree && <div
             class="npe-app__footer"
             inert={coverAll}
             role="region"
@@ -137,7 +157,7 @@ export function App({ services, canvasHost }: AppProps) {
             tabIndex={-1}
           >
             <Breadcrumb />
-          </div>
+          </div>}
           {ui.publishPanel !== null && (
             <div
               class="npe-app__actions"
@@ -148,13 +168,16 @@ export function App({ services, canvasHost }: AppProps) {
               <PublishPanel />
             </div>
           )}
-          <div class="npe-app__popovers" />
+          <div class="npe-app__popovers" /><PostLinkAutocomplete store={services.store} active={!browsing && !overlays.active && ui.mode === "visual" && !ui.modal && !ui.lockBlockId && !ui.renameBlockId && !ui.visibilityBlockIds} />
           {ui.modal === "keyboard-shortcuts" && (
             <KeyboardShortcuts onClose={() => services.ui.set({ modal: null })} />
           )}
           {ui.modal === "commands" && (
             <CommandPalette onClose={() => services.ui.set({ modal: null })} />
           )}
+          {ui.modal === "preferences" && <PreferencesModal onClose={() => services.ui.set({ modal: null })} />}
+          {ui.modal === "welcome-guide" && <WelcomeGuide onClose={() => services.ui.set({ modal: null })} />}
+          <StarterPatterns />
           <ConflictDialog />
           {ui.visibilityBlockIds && (
             <BlockVisibilityDialog
@@ -179,6 +202,7 @@ export function App({ services, canvasHost }: AppProps) {
           )}
         </div>
       </OpenVisualRevisions.Provider>
+      </IconLabelsContext.Provider>
       {overlays.active && <NavigationOverlayEditor key={`${overlays.active.record.theme}//${overlays.active.record.slug}`} session={overlays.active} />}
       {revisions.selection !== null && (
         <VisualRevisionView

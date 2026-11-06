@@ -31,10 +31,10 @@ public sealed partial class CommentStore
         var ids = string.Join(',', Enumerable.Range(7, query.CommentIds.Count).Select(value => "{" + value.ToString(CultureInfo.InvariantCulture) + "}"));
         var text = """
             WITH RECURSIVE target_owners AS MATERIALIZED (
-                SELECT DISTINCT content_id FROM comments WHERE id IN (TARGETS)
+                SELECT DISTINCT content_id FROM comments WHERE id IN (TARGETS) AND NOT is_editor_note
             ), visible AS (
                 SELECT id, content_id, parent_id, created_at FROM comments
-                WHERE content_id IN (SELECT content_id FROM target_owners)
+                WHERE content_id IN (SELECT content_id FROM target_owners) AND NOT is_editor_note
                 AND (status = {0} OR (status = {2} AND (({3} > 0 AND user_id = {3}) OR ({4} > 0 AND id = {4} AND content_id = {5}))))
             ), chain(comment_id, content_id, id, parent_id) AS (
                 SELECT id, content_id, id, parent_id FROM visible WHERE id IN (TARGETS)
@@ -50,7 +50,7 @@ public sealed partial class CommentStore
                 UNION
                 SELECT child.comment_id, child.content_id, parent.id, parent.parent_id, parent.created_at
                 FROM fallback_chain AS child JOIN comments AS parent ON parent.id = child.parent_id
-                WHERE parent.content_id = child.content_id AND {1}
+                WHERE parent.content_id = child.content_id AND NOT parent.is_editor_note AND {1}
             ), fallback_roots AS (
                 SELECT comment_id, content_id, id, created_at FROM fallback_chain WHERE parent_id IS NULL
             ), fallback_events AS (

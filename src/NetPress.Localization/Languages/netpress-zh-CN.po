@@ -25548,3 +25548,543 @@ msgstr "简码文字"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/shortcode.ts
 msgid "Shortcode.Placeholder"
 msgstr "在此编写简码…"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Add"
+msgstr "添加自定义字段"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.AddNew"
+msgstr "添加新的自定义字段："
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Delete"
+msgstr "删除"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Help"
+msgstr "自定义字段可为文章添加额外信息。每次更新、删除或新增只保存自定义字段，不会保存其它未保存的内容。"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.InvalidName"
+msgstr "请输入字段名称；以下划线开头的受保护字段不能在这里编辑。"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Name"
+msgstr "名称"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Saved"
+msgstr "自定义字段已保存。"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Title"
+msgstr "自定义字段"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Update"
+msgstr "更新"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Value"
+msgstr "值"
+
+#: client/editor/src/inserter/InserterLibrary.tsx
+msgid "InserterLibrary.MostUsed"
+msgstr "最常用"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Accessibility"
+msgstr "无障碍"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Advanced"
+msgstr "高级"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.AlwaysListView"
+msgstr "总是打开列表视图"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.AlwaysListViewHelp"
+msgstr "默认打开列表视图面板。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Appearance"
+msgstr "外观"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.AppearanceHelp"
+msgstr "根据您的需要定制编辑器界面。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.BlockVisibility"
+msgstr "管理区块可见性"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.BlockVisibilityHelp"
+msgstr "禁用您不希望在插入器中显示的区块，稍后可随时重新启用。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Blocks"
+msgstr "区块"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Breadcrumbs"
+msgstr "显示区块导航标记"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.BreadcrumbsHelp"
+msgstr "在编辑器底部显示区块层级路径。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ContainCaret"
+msgstr "将文本光标限制在区块内"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ContainCaretHelp"
+msgstr "使用方向键时将文本光标保持在当前区块内，避免移动到其它区块。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Discussion"
+msgstr "讨论"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.DocumentSettings"
+msgstr "文档设置"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.DocumentSettingsHelp"
+msgstr "选择文档面板中显示的设置。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Editor"
+msgstr "编辑器"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.General"
+msgstr "常规"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.HideReload"
+msgstr "隐藏并重新加载页面"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.IconLabels"
+msgstr "显示按钮文字标签"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.IconLabelsHelp"
+msgstr "在界面的按钮上显示文字而非图标。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Inserter"
+msgstr "插入器"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Interface"
+msgstr "界面"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.MostUsed"
+msgstr "显示最常用区块"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.MostUsedHelp"
+msgstr "在插入器中添加最常使用的区块分类。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Navigation"
+msgstr "导航"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.NoBlocks"
+msgstr "未找到区块。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.PublishChecks"
+msgstr "启用发布前检查"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.PublishChecksHelp"
+msgstr "检查可见性、标签等设置。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Publishing"
+msgstr "发布"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ReloadHelp"
+msgstr "更改此设置需要重新加载页面。请先保存未保存的内容。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.RightClick"
+msgstr "允许右键上下文菜单"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.RightClickHelp"
+msgstr "在列表视图中使用右键上下文菜单，替代浏览器的默认菜单。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.SearchBlocks"
+msgstr "搜索区块"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ShowReload"
+msgstr "显示并重新加载页面"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.StarterPatterns"
+msgstr "显示起始样板"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.StarterPatternsHelp"
+msgstr "创建新页面时从起始内容中选择。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ThemeStyles"
+msgstr "使用主题样式"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ThemeStylesHelp"
+msgstr "在编辑器中使用当前主题的样式。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Title"
+msgstr "偏好设置"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.WelcomeGuide"
+msgstr "欢迎指南"
+
+#: client/editor/src/app/header/StarterPatterns.tsx
+msgid "StarterPatterns.AlwaysShow"
+msgstr "始终为新页面显示入门样板"
+
+#: client/editor/src/app/header/StarterPatterns.tsx
+msgid "StarterPatterns.Choose"
+msgstr "选择样板"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Customize"
+msgstr "定制每个区块"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.CustomizeHelp"
+msgstr "每个区块都有自己的设置。选择一个区块，使用工具栏和设置侧栏进行调整。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Editor"
+msgstr "欢迎使用编辑器"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.EditorHelp"
+msgstr "每一段文字、图片和视频都是一个区块。使用区块构建您的内容。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Explore"
+msgstr "探索所有区块"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.ExploreHelp"
+msgstr "打开区块插入器，查找文字、媒体、设计区块和样板，丰富您的内容。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.HelpLink"
+msgstr "了解如何使用区块编辑器"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Learn"
+msgstr "了解更多"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.LearnHelp"
+msgstr "准备好开始了吗？您可以随时从选项菜单重新打开本指南。"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Next"
+msgstr "下一页"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Page"
+msgstr "第 {0} 页，共 {1} 页"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Previous"
+msgstr "上一页"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Start"
+msgstr "从这里开始"
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.CollapseOtherListItems"
+msgstr "在列表视图中折叠其它项目，保留首个目标的祖先。"
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.GroupMultipleBlocks"
+msgstr "将选中的多个区块创建为分组。"
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.NextRegion"
+msgstr "导航至编辑器的下一部分。"
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.NonBreakingSpace"
+msgstr "在正文中插入不换行空格。"
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.PostLinkAutocomplete"
+msgstr "在正文中输入 [[，插入文章或页面链接。"
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.PreviousRegion"
+msgstr "导航至编辑器的上一部分。"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Add"
+msgstr "添加批注"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.AllNotes"
+msgstr "所有批注"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Close"
+msgstr "关闭批注"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Update"
+msgstr "更新"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Edit"
+msgstr "编辑"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Resolve"
+msgstr "解决"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Reopen"
+msgstr "重新打开"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ReopenReply"
+msgstr "重新打开并回复"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Reply"
+msgstr "回复"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Resolved"
+msgstr "已标记为已解决"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Reopened"
+msgstr "已重新打开"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.DeleteReply"
+msgstr "您确定要删除此回复吗？"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.DeleteThread"
+msgstr "您确定要删除此批注吗？此批注的所有回复也将被删除。"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.GoToBlock"
+msgstr "跳转至区块"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.DeletedBlock"
+msgstr "原区块已删除。"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Empty"
+msgstr "暂无批注。"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Loading"
+msgstr "正在加载批注…"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Failed"
+msgstr "批注保存失败，请重试。"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Refresh"
+msgstr "刷新批注"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Conflict"
+msgstr "此批注已被其他人修改。已刷新列表；您的输入已保留，请核对后重试。"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Detached"
+msgstr "批注已添加，但无法关联到原区块。请在所有批注中查看。"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.SaveBody"
+msgstr "批注已保存。区块关联和文字标记将在保存文章时写入正文。"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Actions"
+msgstr "批注操作"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.BodyNotUpdated"
+msgstr "批注状态已更新，但正文中的批注关联未更新。请检查原区块。"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.DeletedBodyNotUpdated"
+msgstr "批注已删除，但正文中的批注关联未更新。请检查原区块。"
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.ContentMissing"
+msgstr "批注所属内容不存在"
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Unsupported"
+msgstr "此内容类型不支持编辑器批注"
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Missing"
+msgstr "批注不存在"
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Invalid"
+msgstr "批注状态无效或正文超过长度限制"
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.ReplyUnavailable"
+msgstr "不能回复不存在或已解决的根批注"
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.ReopenBeforeEditing"
+msgstr "请先重新打开批注再编辑"
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Empty"
+msgstr "批注正文不能为空"
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.AuthorInvalid"
+msgstr "批注作者无效"
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.RootStatusOnly"
+msgstr "只有根批注可以解决或重新打开"
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Conflict"
+msgstr "批注已被其他编辑者修改，请重新读取"
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.ResolvedReplyCannotBeDeleted"
+msgstr "已解决批注的回复不能删除，请先重新打开"
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.StatusRecordCannotBeDeleted"
+msgstr "批注状态记录不能单独删除"
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.StatusRecordCannotBeEdited"
+msgstr "批注状态记录不能编辑"
+
+#: client/editor/src/toolbar/BlockTools.tsx
+msgid "DesignSection.EditPattern"
+msgstr "编辑样板"
+
+#: client/editor/src/toolbar/BlockTools.tsx
+msgid "DesignSection.ExitPattern"
+msgstr "退出样板"
+
+#: client/editor/src/toolbar/BlockTools.tsx
+msgid "DesignSection.ExitPatternInCanvas"
+msgstr "画布聚焦时退出样板编辑"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ShowMore"
+msgstr "显示更多"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ShowLess"
+msgstr "收起"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Unresolved"
+msgstr "未解决的批注"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ResolvedGroup"
+msgstr "已解决"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ViewNotes"
+msgstr "查看批注"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.BackToBlock"
+msgstr "返回区块"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.AddReply"
+msgstr "添加新回复"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.MoreReplies"
+msgstr "更多回复"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.NewNote"
+msgstr "新批注"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Pin"
+msgstr "钉选到工具栏"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Unpin"
+msgstr "从工具栏取消钉选"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Formatting"
+msgstr "批注格式"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Bold"
+msgstr "加粗"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Italic"
+msgstr "斜体"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Link"
+msgstr "链接"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Code"
+msgstr "行内代码"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ApplyLink"
+msgstr "应用链接"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Mentions"
+msgstr "提及用户"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.AddPlaceholder"
+msgstr "添加批注或 @ 提及用户"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ReplyPlaceholder"
+msgstr "回复或 @ 提及用户"
+
+#: src/NetPress.Api/Endpoints/EditorNoteEndpoints.cs
+msgid "EditorNotes.InvalidSearch"
+msgstr "提及用户的搜索文字过长。"

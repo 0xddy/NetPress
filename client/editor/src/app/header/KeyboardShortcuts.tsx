@@ -33,6 +33,8 @@ export function KeyboardShortcuts({ onClose }: { readonly onClose: () => void })
       title: __("KeyboardShortcuts.GlobalShortcuts"),
       shortcuts: [
         { description: __("KeyboardShortcuts.OpenCommandPalette"), keys: ["Ctrl", "K"] },
+        { description: __("KeyboardShortcuts.NextRegion"), keys: ["Ctrl", "`"], alternative: ["Shift", "Alt", "N"] },
+        { description: __("KeyboardShortcuts.PreviousRegion"), keys: ["Ctrl", "Shift", "`"], alternative: ["Shift", "Alt", "P"] },
         { description: __("KeyboardShortcuts.NavigateToTheNearestToolbar"), keys: ["Alt", "F10"] },
         {
           description: __("KeyboardShortcuts.EnableOrDisableFullscreenMode"),
@@ -68,6 +70,7 @@ export function KeyboardShortcuts({ onClose }: { readonly onClose: () => void })
           keys: ["Ctrl", "A"],
         },
         { description: __("KeyboardShortcuts.ClearSelection"), keys: ["escape"] },
+        { description: __("DesignSection.ExitPatternInCanvas"), keys: ["escape"] },
         {
           description: __("KeyboardShortcuts.SelectTextAcrossMultipleBlocks"),
           keys: ["Shift", "Arrow"],
@@ -77,6 +80,8 @@ export function KeyboardShortcuts({ onClose }: { readonly onClose: () => void })
     {
       title: __("KeyboardShortcuts.BlockShortcuts"),
       shortcuts: [
+        { description: __("KeyboardShortcuts.GroupMultipleBlocks"), keys: ["Ctrl", "G"] },
+        { description: __("KeyboardShortcuts.CollapseOtherListItems"), keys: ["Alt", "L"] },
         { description: __("KeyboardShortcuts.CopyTheSelectedBlocks"), keys: ["Ctrl", "C"] },
         { description: __("KeyboardShortcuts.CutTheSelectedBlocks"), keys: ["Ctrl", "X"] },
         { description: __("KeyboardShortcuts.PasteTheSelectedBlocks"), keys: ["Ctrl", "V"] },
@@ -113,6 +118,7 @@ export function KeyboardShortcuts({ onClose }: { readonly onClose: () => void })
           description: __("KeyboardShortcuts.MoveTheSelectedBlocksDown"),
           keys: ["Ctrl", "Shift", "Alt", "Y"],
         },
+        { description: __("Notes.Add"), keys: ["Ctrl", "Alt", "M"] },
         { description: __("KeyboardShortcuts.RenameTheSelectedBlock"), keys: ["Ctrl", "Alt", "R"] },
         {
           description: __("KeyboardShortcuts.ShowOrHideTheSelectedBlocks"),
@@ -127,6 +133,8 @@ export function KeyboardShortcuts({ onClose }: { readonly onClose: () => void })
     {
       title: __("KeyboardShortcuts.TextFormatting"),
       shortcuts: [
+        { description: __("KeyboardShortcuts.PostLinkAutocomplete"), keys: ["[["] },
+        { description: __("KeyboardShortcuts.NonBreakingSpace"), keys: ["Ctrl", "Shift", "Space"] },
         { description: __("KeyboardShortcuts.MakeTheSelectedTextBold"), keys: ["Ctrl", "B"] },
         { description: __("KeyboardShortcuts.MakeTheSelectedTextItalic"), keys: ["Ctrl", "I"] },
         {

@@ -43,6 +43,9 @@ public sealed record Revision
     /// <summary>字段值。</summary>
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
+    /// <summary>作者自定义文本字段的完整快照，同名值保留顺序。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> CustomFields { get; init; } = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+
     /// <summary>创建时间。</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 
@@ -52,7 +55,7 @@ public sealed record Revision
     public bool Equals(Revision? other) =>
         other is not null
         && Id == other.Id && ContentId == other.ContentId && Kind == other.Kind && AuthorId == other.AuthorId && Title == other.Title
-        && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && CreatedAt == other.CreatedAt;
+        && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentFields.EqualCustomFields(CustomFields, other.CustomFields) && CreatedAt == other.CreatedAt;
 
     /// <inheritdoc />
     public override int GetHashCode() => HashCode.Combine(Id, ContentId, Kind, Title, Body, ContentFields.Hash(Fields));

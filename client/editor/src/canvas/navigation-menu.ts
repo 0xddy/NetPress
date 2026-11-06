@@ -34,7 +34,7 @@ export const addNavigationSubmenu: Command = (state, dispatch) => {
     !paragraph ||
     target.node.type !== link ||
     !editableNavigation(state.doc, target.pos) ||
-    !canRemoveBlock(state.doc, target.pos) ||
+    !canRemoveBlock(state, target.pos) ||
     !canInsertChildren(
       state.doc,
       target.depth > 1 ? state.selection.$from.before(target.depth - 1) : null,
@@ -64,7 +64,7 @@ export function addNavigationLink(id?: string): Command {
       ![nodeName("core/navigation"), nodeName("core/navigation-submenu")].includes(
         target.node.type.name,
       ) ||
-      !canInsertChildren(state.doc, target.pos)
+      !canInsertChildren(state, target.pos)
     )
       return false;
     const type = state.schema.nodes[nodeName("core/navigation-link")];

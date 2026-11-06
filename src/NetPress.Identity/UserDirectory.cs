@@ -309,6 +309,15 @@ public sealed class UserDirectory : IUserDirectory
 #pragma warning restore CA1304, CA1311
         }
 
+        if (!string.IsNullOrWhiteSpace(query.PublicNameSearch))
+        {
+            var pattern = "%" + EscapeLike(query.PublicNameSearch.Trim().ToLowerInvariant()) + "%";
+#pragma warning disable CA1304, CA1311 // 翻译为数据库 LOWER，不能使用带区域性参数的重载。
+            source = source.Where(x => EF.Functions.Like(x.Profile.DisplayName.ToLower(), pattern, "\\")
+                || EF.Functions.Like(x.Profile.Slug.ToLower(), pattern, "\\"));
+#pragma warning restore CA1304, CA1311
+        }
+
         if (query.Roles.Count > 0)
         {
             var names = query.Roles;

@@ -11,6 +11,7 @@ internal static class BindingTransfer
 
     internal static void Import(Block block, JsonObject? attributes)
     {
+        EditorNoteTransfer.ImportMetadata(block, attributes);
         if (Declarations(attributes) is { Count: > 0 } declarations)
         {
             WordPressFieldBindings.Read(block, declarations);

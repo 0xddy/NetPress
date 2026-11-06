@@ -34,6 +34,8 @@ public sealed partial class WxrImporter : IWxrImporter
     private readonly IMediaLibrary? _media;
     private readonly IGeneralSettings? _general;
     private readonly IContentGroupCreator? _groups;
+    private readonly IEditorNoteStore? _editorNotes;
+    private readonly IBlockRegistry? _blockRegistry;
 
     /// <summary>创建导入器。</summary>
     /// <param name="contents">内容存储。</param>
@@ -48,7 +50,9 @@ public sealed partial class WxrImporter : IWxrImporter
     /// <param name="comments">评论存储；评论模块没启用时没有，评论跳过。</param>
     /// <param name="media">媒体库；没有时附件跳过。</param>
     /// <param name="general">「常规」设置（新建用户的默认角色）。</param>
-    public WxrImporter(IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, ISiteInfo site, HtmlBlockConverter converter, IAttachmentFetcher fetcher, ILogger<WxrImporter> logger, ICommentStore? comments = null, IMediaLibrary? media = null, IGeneralSettings? general = null)
+    /// <param name="editorNotes">编辑器批注；不经过普通评论导入。</param>
+    /// <param name="blockRegistry">富文本定义，用于只改写真实内容属性里的批注标记。</param>
+    public WxrImporter(IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, ISiteInfo site, HtmlBlockConverter converter, IAttachmentFetcher fetcher, ILogger<WxrImporter> logger, ICommentStore? comments = null, IMediaLibrary? media = null, IGeneralSettings? general = null, IEditorNoteStore? editorNotes = null, IBlockRegistry? blockRegistry = null)
     {
         ArgumentNullException.ThrowIfNull(contents);
         ArgumentNullException.ThrowIfNull(terms);
@@ -71,13 +75,15 @@ public sealed partial class WxrImporter : IWxrImporter
         _comments = comments;
         _media = media;
         _general = general;
+        _editorNotes = editorNotes;
+        _blockRegistry = blockRegistry;
     }
 
     /// <summary>使用支持真实主键预留的目标站存储导入互相依赖的新内容。</summary>
     public WxrImporter(IContentGroupCreator groups, IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types,
         ITaxonomyRegistry taxonomies, ISiteInfo site, HtmlBlockConverter converter, IAttachmentFetcher fetcher, ILogger<WxrImporter> logger,
-        ICommentStore? comments = null, IMediaLibrary? media = null, IGeneralSettings? general = null)
-        : this(contents, terms, users, types, taxonomies, site, converter, fetcher, logger, comments, media, general)
+        ICommentStore? comments = null, IMediaLibrary? media = null, IGeneralSettings? general = null, IEditorNoteStore? editorNotes = null, IBlockRegistry? blockRegistry = null)
+        : this(contents, terms, users, types, taxonomies, site, converter, fetcher, logger, comments, media, general, editorNotes, blockRegistry)
     {
         _groups = groups;
     }
@@ -523,7 +529,7 @@ public sealed partial class WxrImporter : IWxrImporter
                     }
                 }
             }
-            var draft = content.ToDraft() with { Fields = fields, FeaturedMediaId = featured, SortOrder = item.MenuOrder };
+            var draft = content.ToDraft() with { Fields = fields, CustomFields = CustomFieldsOf(item, type, state), FeaturedMediaId = featured, SortOrder = item.MenuOrder };
             if (!draft.Equals(content.ToDraft()))
             {
                 var saved = await _contents.SaveAsync(draft, cancellationToken);
@@ -606,6 +612,7 @@ public sealed partial class WxrImporter : IWxrImporter
                 Sticky = item.Sticky,
                 CommentsOpen = item.CommentsOpen,
                 Fields = fields,
+                CustomFields = CustomFieldsOf(item, type, state),
             };
 
             var creation = new PendingCreation(item, draft, references, origin, hasForwardLinks);
@@ -759,6 +766,7 @@ public sealed partial class WxrImporter : IWxrImporter
         internal void Register(ImportState state, Content created)
         {
             state.Contents++;
+            state.CreatedContentIds.Add(created.Id);
             state.MapContent(Item.Id, created.Id, created.Type);
             if (_pending.Count > 0)
                 state.PendingFields.Add((created, _pending));
@@ -1135,6 +1143,31 @@ public sealed partial class WxrImporter : IWxrImporter
         return terms;
     }
 
+    private static Dictionary<string, IReadOnlyList<string>> CustomFieldsOf(WxrItem item, ContentTypeDefinition type, ImportState state)
+    {
+        var fields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        var rows = 0;
+        var characters = 0L;
+        foreach (var group in item.Meta.Where(row => WxrPublicFields.IsPublic(row.Key) && !type.Fields.Any(field => field.Name == row.Key)).GroupBy(static row => row.Key, StringComparer.Ordinal))
+        {
+            var key = group.Key.Trim();
+            var values = group.Take(1025).Select(static row => WxrMetaValues.ReadString(row.Value)).ToArray();
+            var size = key.Length + values.Sum(static value => (long)value.Length);
+            if (key.Length is 0 or > 255 || key.StartsWith('_') || key.Any(char.IsControl) || fields.ContainsKey(key) ||
+                type.Fields.Any(field => field.Name == key) || fields.Count >= 256 || rows + values.Length > 1024 ||
+                values.Any(static value => value.Length > 65536) || characters + size > 1048576)
+            {
+                // 外来插件的非法或超限元数据只拒绝该组，不能因此丢掉整个正文。
+                state.Problem($"内容「{item.Title}」的自定义字段「{key}」无效、重复或超过保存限额，未导入该字段。");
+                continue;
+            }
+            fields.Add(key, values);
+            rows += values.Length;
+            characters += size;
+        }
+        return fields;
+    }
+
     private static Dictionary<string, JsonElement> FieldsOf(WxrItem item, ContentTypeDefinition type, out List<WxrReferenceField> references)
     {
         references = [];
@@ -1401,21 +1434,17 @@ public sealed partial class WxrImporter : IWxrImporter
     private async Task ImportCommentsAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
     {
         var total = document.Items.Where(static i => i.Type != "attachment").Sum(static i => i.Comments.Count);
-        if (total == 0)
-        {
-            return;
-        }
-
-        if (_comments is null)
+        if (total > 0 && _comments is null && _editorNotes is null)
         {
             state.Problem($"评论模块没有启用，跳过 {total} 条评论。");
-            return;
         }
 
         var pingbacks = 0;
         foreach (var item in document.Items.Where(static i => i.Comments.Count > 0 && i.Type != "attachment"))
         {
-            if (!state.ContentIds.TryGetValue(item.Id, out var contentId) || state.MediaIds.ContainsKey(item.Id))
+            // 正文按重复导入规则跳过时，其普通评论也不应再次追加。
+            if (!state.ContentIds.TryGetValue(item.Id, out var contentId) || !state.CreatedContentIds.Contains(contentId)
+                || state.MediaIds.ContainsKey(item.Id))
             {
                 continue;
             }
@@ -1424,6 +1453,10 @@ public sealed partial class WxrImporter : IWxrImporter
             foreach (var comment in item.Comments.OrderBy(static c => c.Id))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (comment.Type == "note")
+                {
+                    continue;
+                }
                 if (comment.Type is "pingback" or "trackback")
                 {
                     pingbacks++;
@@ -1432,6 +1465,11 @@ public sealed partial class WxrImporter : IWxrImporter
 
                 if (string.IsNullOrWhiteSpace(comment.Content))
                 {
+                    continue;
+                }
+                if (_comments is null)
+                {
+                    state.Problem($"「{item.Title}」的普通评论没有可用的评论存储，已跳过。");
                     continue;
                 }
 
@@ -1468,10 +1506,115 @@ public sealed partial class WxrImporter : IWxrImporter
             }
         }
 
+        // 批注的锚点属于新正文；重复导入不得把原文件的旧锚点写回已被作者编辑的文章。
+        foreach (var item in document.Items.Where(static item => item.Type != "attachment"))
+        {
+            if (!state.ContentIds.TryGetValue(item.Id, out var contentId) || !state.CreatedContentIds.Contains(contentId)
+                || await _contents.GetAsync(contentId, cancellationToken) is not { } content)
+            {
+                continue;
+            }
+
+            var mapped = await ImportNotesAsync(item, contentId, state, cancellationToken);
+            var body = BlockTree.Parse(content.Body.ToJson());
+            if (EditorNoteTransfer.Remap(body, mapped, _blockRegistry))
+            {
+                try
+                {
+                    var saved = await _contents.SaveAsync(content.ToDraft() with
+                    {
+                        Body = body,
+                        AllowCustomCss = state.Options.AllowCustomCss,
+                        AllowUnfilteredHtml = state.Options.AllowUnfilteredHtml,
+                    }, cancellationToken);
+                    if (saved.Vetoed)
+                    {
+                        state.Problem($"「{item.Title}」的批注引用回填失败：{string.Join("；", saved.Messages)}");
+                    }
+                }
+                catch (ContentConflictException)
+                {
+                    state.Problem($"「{item.Title}」在导入批注期间已被编辑，未覆盖其正文；批注引用需要重新核对。");
+                }
+            }
+        }
+
         if (pingbacks > 0)
         {
             state.Problem($"跳过 {pingbacks} 条 pingback / trackback（NetPress 没有这两种）。");
         }
+    }
+
+    private async Task<Dictionary<long, long>> ImportNotesAsync(WxrItem item, long contentId, ImportState state, CancellationToken cancellationToken)
+    {
+        var roots = new Dictionary<long, long>();
+        var all = new Dictionary<long, long>();
+        var notes = item.Comments.Where(static comment => comment.Type == "note").ToArray();
+        if (_editorNotes is null)
+        {
+            if (notes.Length > 0)
+            {
+                state.Problem($"「{item.Title}」没有可用的私有批注存储，批注已跳过且不会转成公开评论。");
+            }
+            return roots;
+        }
+
+        var ambiguous = notes.GroupBy(static note => note.Id).Where(static group => group.Key <= 0 || group.Skip(1).Any())
+            .Select(static group => group.Key).ToHashSet();
+        var pending = notes.Where(note => !ambiguous.Contains(note.Id)).OrderBy(static note => note.Id).ToList();
+        if (ambiguous.Count > 0)
+        {
+            state.Problem($"「{item.Title}」的批注有重复或无效来源 ID，已跳过歧义记录。");
+        }
+
+        while (pending.Count > 0)
+        {
+            var ready = pending.Where(note => note.Parent == 0 || all.ContainsKey(note.Parent)).ToArray();
+            if (ready.Length == 0)
+            {
+                state.Problem($"「{item.Title}」有 {pending.Count} 条批注的根引用缺失或成环，已跳过。");
+                break;
+            }
+
+            foreach (var note in ready)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                pending.Remove(note);
+                var action = note.Meta.FirstOrDefault(static meta => meta.Key == "_wp_note_status")?.Value;
+                var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+                if (action is "resolved" or "reopen")
+                {
+                    fields["_wp_note_status"] = JsonSerializer.SerializeToElement(action, BlockTreeJsonContext.Default.String);
+                }
+
+                try
+                {
+                    var saved = await _editorNotes.SaveAsync(new CommentDraft(contentId)
+                    {
+                        Imported = true,
+                        CreatedAt = note.Date,
+                        Body = EditorNoteTransfer.RemapMentions(note.Content, state.UsersByWordPressId),
+                        ParentId = note.Parent > 0 ? all.GetValueOrDefault(note.Parent) : null,
+                        UserId = note.UserId > 0 && state.UsersByWordPressId.TryGetValue(note.UserId, out var author) ? author : null,
+                        AuthorName = string.IsNullOrWhiteSpace(note.Author) ? "匿名" : note.Author,
+                        Status = note.Approved == "1" ? CommentStatus.Approved : CommentStatus.Pending,
+                        Fields = fields,
+                    }, cancellationToken);
+                    all[note.Id] = saved.Id;
+                    if (note.Parent == 0)
+                    {
+                        roots[note.Id] = saved.Id;
+                    }
+                    state.Comments++;
+                }
+                catch (ContentException ex)
+                {
+                    state.Problem($"「{item.Title}」的批注没能保存：{ex.Message}");
+                }
+            }
+        }
+
+        return roots;
     }
 
     /// <summary>一次导入过程中的映射与计数。</summary>
@@ -1527,6 +1670,7 @@ public sealed partial class WxrImporter : IWxrImporter
 
         public Dictionary<long, long> MediaIds { get; } = [];
         public List<(WxrItem Item, long Id)> CreatedAttachments { get; } = [];
+        public HashSet<long> CreatedContentIds { get; } = [];
 
         public List<(long ContentId, long OldParent)> PendingParents { get; } = [];
 

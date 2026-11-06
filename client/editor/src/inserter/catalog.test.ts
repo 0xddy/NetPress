@@ -6,6 +6,7 @@ import {
   buildCatalog,
   groupCatalog,
   loadRecent,
+  mostUsedItems,
   pushRecent,
   recentItems,
   searchCatalog,
@@ -84,8 +85,10 @@ describe("目录", () => {
 
   it("按标题、关键词、名字搜", () => {
     expect(searchCatalog(items, "标题").map((i) => i.key)).toEqual([
+      "core/comments-title",
       "core/heading", "core/site-title", "core/site-tagline",
       "core/query-title#archive-title", "core/query-title#search-title", "core/query-title#post-type-label",
+      "core/post-title",
     ]);
     expect(searchCatalog(items, "日程").map((i) => i.definition.name)).toEqual([card.name]);
     expect(searchCatalog(items, "SEPAR").map((i) => i.definition.name)).toEqual(["core/separator"]);
@@ -152,5 +155,12 @@ describe("目录", () => {
         (i) => i.key,
       ),
     ).toEqual(["acme.layout/box#card", "acme.layout/box"]);
+    for (const name of ["core/paragraph", "core/paragraph", "core/heading"]) pushRecent(name, storage, "site/user-a");
+    expect(loadRecent(storage, "site/user-a")).toEqual(["core/heading", "core/paragraph"]);
+    expect(mostUsedItems(items, storage, "site/user-a").map((item) => item.key)).toEqual(["core/paragraph", "core/heading"]);
+    expect(mostUsedItems(items, storage, "site/user-b")).toEqual([]);
+    expect(buildCatalog(CORE_BLOCKS, ["core/paragraph"]).some((item) => item.definition.name === "core/paragraph")).toBe(false);
+    storage.setItem("npe.inserter.usage:site/user-a", "{bad");
+    expect(mostUsedItems(items, storage, "site/user-a")).toEqual([]);
   });
 });

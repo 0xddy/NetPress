@@ -81,7 +81,7 @@ export class SocialLinksView implements NodeView {
     this.dom.style.justifyContent = column ? down : across;
     const pos = this.getPos();
     this.dom.dataset.insertable = String(
-      this.view.editable && pos !== undefined && canInsertChildren(this.view.state.doc, pos),
+      this.view.editable && pos !== undefined && canInsertChildren(this.view.state, pos),
     );
     for (const child of children.get(this.view) ?? []) child.refresh();
   }
@@ -261,7 +261,7 @@ export class SocialLinkView implements NodeView {
                     !this.node.attrs.url &&
                     this.valid() &&
                     pos !== undefined &&
-                    canRemoveBlock(this.view.state.doc, pos) &&
+                    canRemoveBlock(this.view.state, pos) &&
                     this.view.state.selection instanceof NodeSelection &&
                     this.view.state.selection.node === this.node
                   ) {
@@ -302,7 +302,7 @@ export function socialLinksAppenderPlugin(_codec: Codec): Plugin {
         state.doc.descendants((node, pos) => {
           if (node.type.name !== nodeName("core/social-links")) return true;
           const selected = state.selection.from >= pos && state.selection.to <= pos + node.nodeSize;
-          if ((node.childCount && !selected) || !canInsertChildren(state.doc, pos)) return false;
+          if ((node.childCount && !selected) || !canInsertChildren(state, pos)) return false;
           const id = String(node.attrs.id);
           widgets.push(
             Decoration.widget(

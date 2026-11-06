@@ -4,10 +4,13 @@ using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
+using NetPress.Comments;
 using NetPress.Hooks;
 using NetPress.Kernel.Shells;
+using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Transfer;
+using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
@@ -20,7 +23,7 @@ public sealed class WxrFieldTests
     public async Task 已声明标量经公开元数据安全往返且专用备份优先()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
         var services = scope.ServiceProvider;
         var contents = services.GetRequiredService<IContentStore>();
@@ -67,6 +70,11 @@ public sealed class WxrFieldTests
         Meta(document, "plain", "第一行\n第二行");
         Meta(document, "plain", "重复值不能覆盖首项");
         Meta(document, "unknown", "未声明");
+        Meta(document, "unknown", "");
+        Meta(document, "unknown", "<script>文本()</script>😀\n下一行");
+        const string serializedCustom = "s:4:\"😀\";";
+        Meta(document, "serialized-custom", $"s:{Encoding.UTF8.GetByteCount(serializedCustom)}:\"{serializedCustom}\";");
+        Meta(document, "footnotes", "[]");
         Meta(document, "_private", "私有值");
         Meta(document, "_netpress_fields", """
             {"venue":"备份地点","tags":["a","c"],"speakers":[{"type":"post","id":71}],"poster":81,"unknown":"备份未知","_private":"备份私有"}
@@ -93,6 +101,9 @@ public sealed class WxrFieldTests
         Assert.False(fields.ContainsKey("_private"));
         Assert.False(fields.ContainsKey("speakers"));
         Assert.False(fields.ContainsKey("poster"));
+        Assert.Equal(["未声明", "", "<script>文本()</script>😀\n下一行"], imported.CustomFields["unknown"]);
+        Assert.Equal([serializedCustom], imported.CustomFields["serialized-custom"]);
+        Assert.Equal(["serialized-custom", "unknown"], imported.CustomFields.Keys.Order(StringComparer.Ordinal));
 
         var exported = await Export(imported.Slug);
         Assert.Equal("", MetaElement(exported, "featured").Value);
@@ -102,9 +113,12 @@ public sealed class WxrFieldTests
         Assert.Equal(2, keys.Count(key => key == "tags"));
         Assert.DoesNotContain("speakers", keys);
         Assert.DoesNotContain("poster", keys);
-        Assert.DoesNotContain("unknown", keys);
+        Assert.Equal(3, keys.Count(key => key == "unknown"));
+        Assert.Equal($"s:{Encoding.UTF8.GetByteCount(serializedCustom)}:\"{serializedCustom}\";", MetaElement(exported, "serialized-custom").Value);
         Assert.DoesNotContain("_private", keys);
         var backup = JsonNode.Parse(MetaElement(exported, "_netpress_fields").Value)!;
+        Assert.Null(backup["unknown"]);
+        Assert.Null(backup["serialized-custom"]);
         foreach (var key in new[] { "tags" })
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(fields[key].GetRawText()), backup[key]));
 
@@ -123,6 +137,8 @@ public sealed class WxrFieldTests
         Assert.Equal(["a", "c", "b", "a"], restored.Fields["tags"].EnumerateArray().Select(value => value.GetString()));
         Assert.False(restored.Fields.ContainsKey("speakers"));
         Assert.False(restored.Fields.ContainsKey("poster"));
+        foreach (var (key, values) in imported.CustomFields)
+            Assert.Equal(values, restored.CustomFields[key]);
 
         MetaElement(exported, "featured").Value = "1";
         report = await Import(exported, "scalar-true");
@@ -139,6 +155,274 @@ public sealed class WxrFieldTests
         Assert.Equal(0, report.Contents);
         Assert.Contains(report.Problems, problem => problem.Contains("capacity", StringComparison.Ordinal));
         Assert.Null(await contents.FindAsync("event", "scalar-invalid", Ct));
+        await VerifyEditorNoteRoundTripsAsync(services, Export);
+    }
+
+    /// <summary>复用字段场景的站点，验证私有批注、公开保存标记与异常来源的整站往返。</summary>
+    private static async Task VerifyEditorNoteRoundTripsAsync(IServiceProvider services, Func<string, Task<XDocument>> export)
+    {
+        var contents = services.GetRequiredService<IContentStore>();
+        var notes = services.GetRequiredService<IEditorNoteStore>();
+        var comments = services.GetRequiredService<ICommentStore>();
+        var users = services.GetRequiredService<IUserDirectory>();
+        var authorResult = await users.SaveAsync(new UserDraft
+        {
+            UserName = "wxr-note-author",
+            Email = "wxr-note-author@example.com",
+            DisplayName = "仅批注作者",
+        }, "Note-Author-2026!", Ct);
+        Assert.False(authorResult.Vetoed, string.Join("；", authorResult.Messages));
+        var author = authorResult.User!;
+        var mentionResult = await users.SaveAsync(new UserDraft
+        {
+            UserName = "wxr-mentioned-user",
+            Email = "wxr-mentioned@example.com",
+            DisplayName = "仅被提及者",
+        }, "Note-Mentioned-2026!", Ct);
+        Assert.False(mentionResult.Vetoed);
+        var mentioned = mentionResult.User!;
+        var replyBody = $"先于根导入的回复<span class=\"wp-note-mention user-{mentioned.Id}\">@仅被提及者</span>";
+
+        var source = (await contents.SaveAsync(new ContentDraft("post") { Title = "批注来源", Slug = "note-source" }, Ct)).Content!;
+        var first = await notes.SaveAsync(new CommentDraft(source.Id) { UserId = author.Id, Body = "第一根批注" }, Ct);
+        var second = await notes.SaveAsync(new CommentDraft(source.Id) { UserId = author.Id, Body = "第二根批注" }, Ct);
+        await notes.SaveAsync(new CommentDraft(source.Id) { UserId = author.Id, ParentId = first.Id, Body = replyBody }, Ct);
+        first = await notes.SaveAsync(first.ToDraft() with { Status = CommentStatus.Approved }, Ct);
+        first = await notes.SaveAsync(first.ToDraft() with { Status = CommentStatus.Pending }, Ct);
+        first = await notes.SaveAsync(first.ToDraft() with { Status = CommentStatus.Approved }, Ct);
+        var publicComment = await comments.SaveAsync(new CommentDraft(source.Id)
+        {
+            Imported = true,
+            AuthorName = "公开访客",
+            AuthorEmail = "visitor@example.com",
+            Body = "普通评论",
+            Status = CommentStatus.Approved,
+        }, Ct);
+        Assert.False(publicComment.Vetoed);
+        string Marker(long id, string text) => $"<mark class=\"wp-note\" data-id=\"{id}\"><strong>{text}</strong></mark>";
+        var firstHtml = Marker(first.Id, "第一锚点") + Marker(second.Id, "第二锚点") + "<mark>普通高亮</mark>";
+        var plainCode = Marker(first.Id, "字面源码");
+        var tree = BlockTree.Parse(new JsonObject
+        {
+            ["v"] = 1,
+            ["blocks"] = new JsonArray(
+                new JsonObject
+                {
+                    ["type"] = "core/group",
+                    ["children"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["type"] = "core/paragraph",
+                            ["attrs"] = new JsonObject
+                            {
+                                ["text"] = firstHtml,
+                                ["metadata"] = new JsonObject { ["noteId"] = new JsonArray(first.Id, second.Id), ["auditLabel"] = "批注段落", ["custom"] = new JsonObject { ["keep"] = true } },
+                            },
+                        },
+                        new JsonObject
+                        {
+                            ["type"] = "core/heading",
+                            ["attrs"] = new JsonObject { ["text"] = Marker(second.Id, "标题锚点"), ["metadata"] = new JsonObject { ["noteId"] = second.Id } },
+                        },
+                        new JsonObject
+                        {
+                            ["type"] = "core/table",
+                            ["attrs"] = new JsonObject { ["rows"] = new JsonArray(new JsonObject { ["cells"] = new JsonArray(Marker(first.Id, "单元格锚点")) }) },
+                        }),
+                },
+                new JsonObject { ["type"] = "core/code", ["attrs"] = new JsonObject { ["text"] = plainCode } }),
+        }.ToJsonString());
+        source = (await contents.SaveAsync(source.ToDraft() with { Body = tree }, Ct)).Content!;
+        var originalNotes = (await notes.QueryAsync(source.Id, cancellationToken: Ct)).Items;
+        Assert.Equal(6, originalNotes.Count);
+
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var exported = await export(source.Slug);
+        var item = exported.Descendants("item").Single();
+        var exportedNotes = item.Elements(wp + "comment").Where(row => row.Element(wp + "comment_type")!.Value == "note").ToArray();
+        var failures = new List<string>();
+        void Check(bool success, string message)
+        {
+            if (!success)
+                failures.Add(message);
+        }
+        Check(exportedNotes.Length == originalNotes.Count, "全部根、回复和状态记录均导出为 note");
+        Check(exported.Descendants(wp + "author_login").Any(row => row.Value == author.UserName), "仅被批注引用的作者也应导出");
+        Check(exportedNotes.Count(row => row.Elements(wp + "commentmeta").Any(meta => meta.Element(wp + "meta_value")?.Value == "resolved") && row.Element(wp + "comment_content")?.Value == "") == 2, "空正文 resolved 事件应保留");
+        Check(item.Element(content + "encoded")!.Value.Contains("noteId", StringComparison.Ordinal), "公开区块保存注释包含批注引用");
+
+        // 把回复来源 ID 改成小于根 ID，并把 XML 中的回复移到根之前，不能依赖数字或文档顺序。
+        var reply = exportedNotes.Single(row => row.Element(wp + "comment_content")!.Value == replyBody);
+        reply.Element(wp + "comment_id")!.Value = "900001";
+        Check(exported.Descendants(wp + "author_login").Any(row => row.Value == mentioned.UserName), "仅被提及且未发批注的账户也应导出");
+        exported.Descendants(wp + "author").Single(row => row.Element(wp + "author_login")!.Value == mentioned.UserName).Element(wp + "author_id")!.Value = "987650";
+        reply.Element(wp + "comment_content")!.Value = replyBody.Replace("user-" + mentioned.Id, "user-987650", StringComparison.Ordinal);
+
+        foreach (var row in exportedNotes.Where(row => row != reply))
+        {
+            var old = row.Element(wp + "comment_id")!.Value;
+            row.Element(wp + "comment_id")!.Value = (900010 + long.Parse(old, System.Globalization.CultureInfo.InvariantCulture)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        var sourceIds = new Dictionary<long, long> { [first.Id] = 900010 + first.Id, [second.Id] = 900010 + second.Id };
+        foreach (var row in exportedNotes.Where(row => row.Element(wp + "comment_parent")!.Value != "0"))
+            row.Element(wp + "comment_parent")!.Value = sourceIds[long.Parse(row.Element(wp + "comment_parent")!.Value, System.Globalization.CultureInfo.InvariantCulture)].ToString(System.Globalization.CultureInfo.InvariantCulture);
+        // 用结构化 JSON 同步 metadata，且让纯代码中的旧 ID 始终保持字面原文。
+        JsonNode? ReplaceMarkers(JsonNode? node)
+        {
+            if (node is JsonValue value && value.TryGetValue<string>(out var html))
+            {
+                foreach (var (old, replacement) in sourceIds)
+                    html = html.Replace($"data-id=\"{old}\"", $"data-id=\"{replacement}\"", StringComparison.Ordinal);
+                return JsonValue.Create(html);
+            }
+            if (node is JsonArray array)
+                return new JsonArray(array.Select(ReplaceMarkers).ToArray());
+            if (node is JsonObject obj)
+            {
+                var result = new JsonObject();
+                foreach (var (key, valueNode) in obj)
+                    result[key] = ReplaceMarkers(valueNode);
+                return result;
+            }
+            return node?.DeepClone();
+        }
+        var backupValue = item.Elements(wp + "postmeta").Single(meta => meta.Element(wp + "meta_key")?.Value == "_netpress_blocks").Element(wp + "meta_value")!;
+        var backupTree = BlockTree.Parse(backupValue.Value);
+        foreach (var block in backupTree.Flatten().Where(block => block.Type != "core/code"))
+        {
+            if (block.Attrs is not { } attrs)
+                continue;
+            var node = ReplaceMarkers(JsonNode.Parse(attrs.GetRawText()))!.AsObject();
+            if (node["metadata"] is JsonObject metadata && metadata["noteId"] is { } ids)
+            {
+                metadata["noteId"] = ids is JsonArray array
+                    ? new JsonArray(array.Select(id => JsonValue.Create(sourceIds[id!.GetValue<long>()])).ToArray<JsonNode?>())
+                    : JsonValue.Create(sourceIds[ids.GetValue<long>()]);
+            }
+            block.Attrs = JsonSerializer.SerializeToElement(node);
+        }
+        backupValue.Value = backupTree.ToJson();
+        var encoded = item.Element(content + "encoded")!;
+        foreach (var (old, replacement) in sourceIds)
+        {
+            encoded.Value = encoded.Value.Replace($"data-id=\"{old}\"", $"data-id=\"{replacement}\"", StringComparison.Ordinal)
+                .Replace($"\"noteId\":[{first.Id},{second.Id}]", $"\"noteId\":[{sourceIds[first.Id]},{sourceIds[second.Id]}]", StringComparison.Ordinal)
+                .Replace($"\"noteId\":{second.Id}", $"\"noteId\":{sourceIds[second.Id]}", StringComparison.Ordinal);
+        }
+        reply.Remove();
+        item.AddFirst(reply);
+
+        async Task<WxrImportReport> Import(XDocument document)
+        {
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(document.ToString()));
+            return await services.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions(), Ct);
+        }
+        XDocument Copy(string slug, long postId, bool publicOnly)
+        {
+            var document = new XDocument(exported);
+            var copied = document.Descendants("item").Single();
+            copied.Element(wp + "post_name")!.Value = slug;
+            copied.Element(wp + "post_id")!.Value = postId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (publicOnly)
+                copied.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")!.Value.StartsWith("_netpress_", StringComparison.Ordinal)).Remove();
+            return document;
+        }
+        foreach (var publicOnly in new[] { false, true })
+        {
+            var slug = publicOnly ? "notes-public" : "notes-private";
+            var document = Copy(slug, publicOnly ? 950002 : 950001, publicOnly);
+            // 第二篇复用来源批注 ID，映射必须按文章隔离。
+            var sibling = new XElement(document.Descendants("item").Single());
+            sibling.Element(wp + "post_name")!.Value = slug + "-sibling";
+            sibling.Element(wp + "post_id")!.Value = (publicOnly ? 950004 : 950003).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            document.Root!.Element("channel")!.Add(sibling);
+            var report = await Import(document);
+            Check(report.Contents == 2, slug + "：两篇正文均应创建：" + string.Join("；", report.Problems));
+            foreach (var targetSlug in new[] { slug, slug + "-sibling" })
+            {
+                var restored = await contents.FindAsync("post", targetSlug, Ct);
+                Check(restored is not null, targetSlug + "：正文存在");
+                if (restored is null)
+                    continue;
+                var restoredNotes = (await notes.QueryAsync(restored.Id, cancellationToken: Ct)).Items;
+                Check(restoredNotes.Count == 6, targetSlug + "：导入不应增加或丢失状态事件");
+                var root = restoredNotes.SingleOrDefault(note => note.ParentId is null && note.Body == "第一根批注");
+                var otherRoot = restoredNotes.SingleOrDefault(note => note.ParentId is null && note.Body == "第二根批注");
+                Check(root is not null && otherRoot is not null, targetSlug + "：两个根批注存在");
+                if (root is null || otherRoot is null)
+                    continue;
+                Check(root.Id != first.Id && otherRoot.Id != second.Id && root.Id != sourceIds[first.Id], targetSlug + "：批注 ID 重新分配");
+                Check(root.Status == CommentStatus.Approved && otherRoot.Status == CommentStatus.Pending, targetSlug + "：解决状态保留");
+                Check(restoredNotes.All(note => note.ContentId == restored.Id && note.UserId == author.Id && note.AuthorName == author.DisplayName), targetSlug + "：文章和作者归属保留");
+                Check(restoredNotes.Any(note => note.Body == replyBody), targetSlug + "：提及的来源账户按用户映射恢复，不指向本站同号账户");
+                Check(restoredNotes.Where(note => note.ParentId is not null).All(note => note.ParentId == root.Id), targetSlug + "：回复和事件按拓扑归属根");
+                Check(restoredNotes.Count(note => note.Fields.TryGetValue("_wp_note_status", out var action) && action.GetString() == "resolved" && note.Body == "") == 2, targetSlug + "：空解决事件保留");
+                Check(restoredNotes.Count(note => note.Fields.TryGetValue("_wp_note_status", out var action) && action.GetString() == "reopen") == 1, targetSlug + "：重开事件保留");
+                Check(restoredNotes.Select(note => note.Id).SequenceEqual(restoredNotes.OrderBy(note => note.CreatedAt).ThenBy(note => note.Id).Select(note => note.Id)), targetSlug + "：查询顺序稳定");
+                var visible = await comments.QueryAsync(CommentQuery.For(restored.Id), Ct);
+                Check(visible.Total == 1 && visible.Items.SingleOrDefault()?.Body == "普通评论", targetSlug + "：普通评论查询排除全部批注");
+                Check(await comments.GetAsync(root.Id, Ct) is null, targetSlug + "：已解决批注不能按公开评论读取");
+                var paragraph = restored.Body.Flatten().SingleOrDefault(block => block.Type == "core/paragraph");
+                var heading = restored.Body.Flatten().SingleOrDefault(block => block.Type == "core/heading");
+                var table = restored.Body.Flatten().SingleOrDefault(block => block.Type == "core/table");
+                Check(paragraph is not null && heading is not null && table is not null, targetSlug + "：嵌套已知区块保留");
+                if (paragraph?.Attrs is { } paragraphAttrs)
+                {
+                    var metadata = JsonNode.Parse(paragraphAttrs.GetRawText())!["metadata"];
+                    Check(JsonNode.DeepEquals(metadata?["noteId"], new JsonArray(root.Id, otherRoot.Id)), targetSlug + "：多个根引用映射到本篇新 ID");
+                    Check(metadata?["auditLabel"]?.GetValue<string>() == "批注段落" && metadata?["custom"]?["keep"]?.GetValue<bool>() == true, targetSlug + "：其他 metadata 保留");
+                    var html = paragraph.GetString("text") ?? "";
+                    Check(html.Contains(Marker(root.Id, "第一锚点"), StringComparison.Ordinal) && html.Contains(Marker(otherRoot.Id, "第二锚点"), StringComparison.Ordinal) && html.Contains("<mark>普通高亮</mark>", StringComparison.Ordinal), targetSlug + "：行内锚点、strong 和普通高亮保留");
+                }
+                if (heading?.Attrs is { } headingAttrs)
+                    Check(JsonNode.DeepEquals(JsonNode.Parse(headingAttrs.GetRawText())!["metadata"]?["noteId"], new JsonArray(otherRoot.Id)), targetSlug + "：标量引用规范为数组");
+                Check(table?.Attrs is { } tableAttrs && tableAttrs.GetProperty("rows")[0].GetProperty("cells")[0].GetString() == Marker(root.Id, "单元格锚点"), targetSlug + "：表格递归改写锚点");
+                Check(restored.Body.Flatten().Single(block => block.Type == "core/code").GetString("text") == plainCode, targetSlug + "：纯代码不改源码");
+                var edited = (await contents.SaveAsync(restored.ToDraft() with { Body = BlockTree.FromText("作者本地保留正文") }, Ct)).Content!;
+                await Import(document);
+                Check((await contents.GetAsync(restored.Id, Ct))!.Body.ToJson() == edited.Body.ToJson(), targetSlug + "：重复导入不覆盖本地正文");
+                Check((await notes.QueryAsync(restored.Id, cancellationToken: Ct)).Total == restoredNotes.Count, targetSlug + "：重复导入不重复批注");
+            }
+        }
+
+        var broken = Copy("notes-broken", 950005, false);
+        var brokenItem = broken.Descendants("item").Single();
+        var brokenRows = brokenItem.Elements(wp + "comment").Where(row => row.Element(wp + "comment_type")!.Value == "note").ToArray();
+        var duplicateRoot = brokenRows.Single(row => row.Element(wp + "comment_id")!.Value == sourceIds[first.Id].ToString(System.Globalization.CultureInfo.InvariantCulture));
+        brokenItem.Add(new XElement(duplicateRoot));
+        brokenRows.Single(row => row.Element(wp + "comment_id")!.Value == sourceIds[second.Id].ToString(System.Globalization.CultureInfo.InvariantCulture)).Remove();
+        var invalid = new XElement(duplicateRoot);
+        invalid.Element(wp + "comment_id")!.Value = "0";
+        brokenItem.Add(invalid);
+        foreach (var (id, parent) in new[] { (900101L, 900102L), (900102L, 900101L) })
+        {
+            var cycle = new XElement(duplicateRoot);
+            cycle.Element(wp + "comment_id")!.Value = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            cycle.Element(wp + "comment_parent")!.Value = parent.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            brokenItem.Add(cycle);
+        }
+        // 引用本机真实存在的同号根批注，却不提供可成功导入的来源根；不得回退成本站引用。
+        var brokenBackup = brokenItem.Elements(wp + "postmeta").Single(meta => meta.Element(wp + "meta_key")?.Value == "_netpress_blocks").Element(wp + "meta_value")!;
+        var brokenTree = BlockTree.Parse(brokenBackup.Value);
+        var brokenSourceParagraph = brokenTree.Flatten().Single(block => block.Type == "core/paragraph");
+        var brokenSourceAttrs = JsonNode.Parse(brokenSourceParagraph.Attrs!.Value.GetRawText())!.AsObject();
+        brokenSourceAttrs["text"] = firstHtml;
+        brokenSourceAttrs["metadata"]!["noteId"] = new JsonArray(first.Id, second.Id);
+        brokenSourceParagraph.Attrs = JsonSerializer.SerializeToElement(brokenSourceAttrs);
+        brokenBackup.Value = brokenTree.ToJson();
+        var brokenReport = await Import(broken);
+        Check(brokenReport.Problems.Any(problem => problem.Contains("重复或无效", StringComparison.Ordinal)) && brokenReport.Problems.Any(problem => problem.Contains("根引用缺失或成环", StringComparison.Ordinal)), "异常来源 ID 和缺失父记录必须报告");
+        var brokenPost = (await contents.FindAsync("post", "notes-broken", Ct))!;
+        Check((await notes.QueryAsync(brokenPost.Id, cancellationToken: Ct)).Total == 0, "歧义及缺根批注不能导入");
+        Check((await comments.QueryAsync(CommentQuery.For(brokenPost.Id), Ct)).Total == 1, "异常批注绝不转成公开评论");
+        var brokenParagraph = brokenPost.Body.Flatten().Single(block => block.Type == "core/paragraph");
+        var brokenMetadata = JsonNode.Parse(brokenParagraph.Attrs!.Value.GetRawText())!["metadata"];
+        Check(brokenMetadata?["noteId"] is null && brokenMetadata?["custom"]?["keep"]?.GetValue<bool>() == true, "失去根引用时只移除 noteId");
+        var brokenHtml = brokenParagraph.GetString("text") ?? "";
+        Check(!brokenHtml.Contains("wp-note", StringComparison.Ordinal) && brokenHtml.Contains("<strong>第一锚点</strong>", StringComparison.Ordinal) && brokenHtml.Contains("<mark>普通高亮</mark>", StringComparison.Ordinal), "缺失批注只剥包装并保留普通格式");
+        Check((await notes.GetAsync(source.Id, first.Id, Ct))?.Body == "第一根批注", "异常来源不能误改本站同号批注");
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
     [Fact]
@@ -248,7 +532,11 @@ public sealed class WxrFieldTests
         Assert.Equal(a.Id, b.Fields["peer"].GetProperty("id").GetInt64());
 
         // 重复导入不重写作者已改过的字段，也不把本地同号记录当作源映射。
-        var edited = native.ToDraft() with { Fields = FieldTypeTests.Fields(("text", "\"作者保留\"")) };
+        var edited = native.ToDraft() with
+        {
+            Fields = FieldTypeTests.Fields(("text", "\"作者保留\"")),
+            CustomFields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["本地备注"] = ["作者保留", "", "😀"] },
+        };
         Assert.False((await contents.SaveAsync(edited, Ct)).Vetoed);
         Assert.False((await contents.SaveAsync(mappedMedia.ToDraft() with { Title = "附件已改名", Slug = "renamed-picture" }, Ct)).Vetoed);
         var again = await Import(feed);
@@ -256,6 +544,7 @@ public sealed class WxrFieldTests
         Assert.Equal(mappedMedia.Id, (await Find("media", "renamed-picture")).Id);
         Assert.Equal(0, again.Contents);
         Assert.Equal("作者保留", (await Find("wxr-reference", "public-native-values")).Fields["text"].GetString());
+        Assert.Equal(["作者保留", "", "😀"], (await Find("wxr-reference", "public-native-values")).CustomFields["本地备注"]);
         Assert.False((await Find("wxr-reference", "public-native-values")).Fields.ContainsKey("single"));
         Assert.Equal(b.Id, (await Find("wxr-reference", "optional-cycle-a")).Fields["peer"].GetProperty("id").GetInt64());
         Assert.Equal("本地同号内容", (await contents.GetAsync(local.Id, Ct))!.Title);

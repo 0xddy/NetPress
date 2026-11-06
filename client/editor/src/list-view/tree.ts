@@ -3,6 +3,7 @@
  * 照 WordPress 的 ListView：容器缺省收起，展开了的才列孩子；列表项 / 引用在 ProseMirror 里第一段是自己的文字，
  * 那一段不单独列一行。另有选中行的计算（单选 / 同级多选 / 分支）与选中区块的祖先（自动展开用）。
  */
+import { blockEditingMode, editedSectionId, editingSection, type EditingContext } from "../canvas/editing-mode";
 import type { Node } from "prosemirror-model";
 import { __ } from "@netpress/editor-sdk";
 import { pageBranches, pageListNavigation, type PageItem, type PageBranch } from "../page-list";
@@ -83,8 +84,34 @@ export function buildTree(
   expanded: ReadonlySet<string>,
   rootId?: string,
   pages: readonly PageItem[] = [],
+  context?: EditingContext,
 ): readonly TreeRow[] {
   const rows: TreeRow[] = [];
+  // 原生列表隐藏 disabled 容器并提升其可见后代，节点位置仍指向真实文档。
+  const includes = (node: Node, pos: number): boolean => {
+    if (!context || blockEditingMode(context, pos) !== "disabled") return true;
+    const $inside = doc.resolve(pos + 1);
+    for (let depth = 1; depth <= $inside.depth; depth++)
+      if ($inside.node(depth).attrs.lock?.editing === true) return false;
+    const active = editedSectionId(context);
+    if (!active) return false;
+    for (let depth = 1; depth <= $inside.depth; depth++)
+      if ($inside.node(depth).attrs.id === active) return false;
+    return !editingSection(context, pos) || node.type.spec.contentRole === true;
+  };
+  const hasVisibleChildren = (parent: Node, start: number, from: number): boolean => {
+    let visible = false;
+    parent.forEach((child, offset, index) => {
+      if (visible || index < from || !child.isBlock) return;
+      const at = start + offset;
+      if (includes(child, at)) visible = true;
+      else {
+        const childFrom = listFrom(codec, child);
+        if (childFrom !== null) visible = hasVisibleChildren(child, at + 1, childFrom);
+      }
+    });
+    return visible;
+  };
   const walk = (
     parent: Node,
     start: number,
@@ -104,11 +131,15 @@ export function buildTree(
       const pos = start + offset;
       const key = rowKey(node, pos);
       const childFrom = listFrom(codec, node);
+      if (!includes(node, pos)) {
+        if (childFrom !== null) walk(node, pos + 1, depth, childFrom, parentRow, pos);
+        return;
+      }
       const pageList = node.type.name === nodeName("core/page-list");
       const branches = pageList ? pageBranches(pages, Number(node.attrs.parentPageID ?? 0)) : [];
       const expandable = pageList
         ? branches.length > 0
-        : childFrom !== null && node.childCount > childFrom;
+        : childFrom !== null && (context ? hasVisibleChildren(node, pos + 1, childFrom) : node.childCount > childFrom);
       const open = expandable && expanded.has(key);
       const definition = node.type.name === UNKNOWN ? undefined : definitionOf(codec, node.type);
       const self = rows.length;
@@ -182,9 +213,16 @@ export function buildTree(
   };
   if (rootId !== undefined) {
     const root = findById(doc, rootId);
-    if (!root || definitionOf(codec, root.node.type)?.name !== "core/list") return rows;
+    if (!root || !["core/list", "core/navigation"].includes(definitionOf(codec, root.node.type)?.name ?? "")) return rows;
     walk(root.node, root.pos + 1, 0, 0, -1, root.pos);
   } else walk(doc, 0, 0, 0, -1, null);
+  if (context) {
+    const siblings = new Map<number, number[]>();
+    rows.forEach((row, index) => { const group = siblings.get(row.parent) ?? []; group.push(index); siblings.set(row.parent, group); });
+    for (const group of siblings.values()) group.forEach((index, order) => {
+      rows[index] = { ...rows[index]!, posInSet: order + 1, setSize: group.length };
+    });
+  }
   return rows;
 }
 

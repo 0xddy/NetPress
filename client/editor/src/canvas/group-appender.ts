@@ -19,7 +19,7 @@ export function groupInsertAt(view: EditorView, id: string): number | null {
   return view.editable &&
     !!found &&
     [nodeName("core/group"), nodeName("core/social-links")].includes(found.node.type.name) &&
-    canInsertChildren(view.state.doc, found.pos)
+    canInsertChildren(view.state, found.pos)
     ? found.pos + 1 + found.node.content.size
     : null;
 }
@@ -59,7 +59,7 @@ export function emptyGroupAppenderPlugin(): Plugin {
           if (
             node.type.name !== nodeName("core/group") ||
             node.childCount !== 0 ||
-            !canInsertChildren(state.doc, pos)
+            !canInsertChildren(state, pos)
           )
             return true;
           const id: unknown = node.attrs.id;

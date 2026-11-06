@@ -84,7 +84,7 @@ public sealed class ContentPasswordGate : IContentPasswordGate
         return new Html(
             $"<form class=\"post-password-form\" method=\"post\" action=\"{ContentPassword.FormAction}\">" +
             $"<p>{ContentPassword.ProtectedExcerpt}</p>" +
-            $"<p><label for=\"pwbox-{id}\">密码： <input name=\"password\" id=\"pwbox-{id}\" type=\"password\" spellcheck=\"false\" size=\"20\" autocomplete=\"current-password\"></label> " +
+            $"<p><label for=\"pwbox-{id}\">密码： <input name=\"password\" id=\"pwbox-{id}\" type=\"password\" spellcheck=\"false\" size=\"20\" autocomplete=\"current-password\" required></label> " +
             "<input type=\"submit\" name=\"submit\" value=\"提交\"></p>" +
             csrf +
             $"<input type=\"hidden\" name=\"returnUrl\" value=\"{WebUtility.HtmlEncode(returnUrl)}\">" +

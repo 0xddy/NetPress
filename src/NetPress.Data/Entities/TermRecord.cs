@@ -80,6 +80,9 @@ public sealed class ContentRevisionRecord
     /// <summary>字段值 JSON 对象。</summary>
     public required string Fields { get; set; }
 
+    /// <summary>作者自定义文本字段的快照。</summary>
+    public string CustomFields { get; set; } = "{}";
+
     /// <summary>创建时间（UTC）。</summary>
     public DateTime CreatedAt { get; set; }
 }

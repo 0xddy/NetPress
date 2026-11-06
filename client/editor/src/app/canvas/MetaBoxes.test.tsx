@@ -2,6 +2,7 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MountContext } from "../../context";
+import { createAutosave } from "../../autosave/autosave";
 import type { EditorPageData } from "../data";
 import { createPostStore, emptyPost } from "../post";
 import type { AppServices } from "../services";
@@ -138,6 +139,76 @@ function toggle() {
   return host.querySelector<HTMLButtonElement>(".npe-meta-boxes__toggle")!;
 }
 
+/** 自定义元框即时保存走真实文章存储；复用综合场景，检查隔离保存及在途输入。 */
+async function verifyCustomFieldPersistence() {
+  const customData: EditorPageData = { ...data, type: { ...data.type, supports: ["body", "customFields"] } };
+  for (const id of [7, null]) {
+    const onCreated = vi.fn();
+    const replaceUrl = vi.fn();
+    const body = { v: 1 as const, blocks: [{ id: "unsaved-body", type: "core/paragraph", attrs: { text: "未保存正文" } }] };
+    const initial = { ...emptyPost("posts"), id, title: "服务器标题", version: id === null ? 0 : 4, fields: { rating: 1 } };
+    const post = createPostStore({ context, data: customData, initial, getBody: () => body, onCreated, replaceUrl });
+    const pendingFields = { rating: 9 };
+    post.edit({ title: "未保存标题", fields: pendingFields });
+    post.markBodyChanged();
+    const customFields = { 来源: ["", "中文😀", "<script>文本()</script>", "中文😀"] };
+    const saving = post.saveCustomFields!(customFields);
+    const request = requests.at(-1)!;
+    expect(request.url).toBe(id === null ? "/api/v1/content/posts" : `/api/v1/content/posts/${id}`);
+    expect(request.init?.method).toBe(id === null ? "POST" : "PUT");
+    expect(JSON.parse(request.init?.body as string)).toEqual(id === null ? { status: "draft", customFields } : { version: 4, customFields });
+    const persistedId = id ?? 37;
+    request.reply({ ...initial, id: persistedId, version: initial.version + 1, customFields });
+    expect(await saving).toMatchObject({ ok: true });
+    expect(post.get().edits).toEqual({ title: "未保存标题", fields: pendingFields });
+    expect(post.get().bodyDirty).toBe(true);
+    expect(post.isDirty()).toBe(true);
+    if (id === null) {
+      expect(onCreated).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 37 }));
+      expect(replaceUrl).toHaveBeenCalledExactlyOnceWith("/admin/content/posts/37");
+    } else {
+      expect(onCreated).not.toHaveBeenCalled();
+      expect(replaceUrl).not.toHaveBeenCalled();
+    }
+
+    const sent = { 来源: ["发送值"] };
+    const later = { 来源: ["请求后继续输入", ""] };
+    const updating = post.saveCustomFields!(sent);
+    const update = requests.at(-1)!;
+    post.edit({ customFields: later });
+    update.reply({ ...post.get().record, version: initial.version + 2, customFields: sent });
+    expect(await updating).toMatchObject({ ok: true });
+    expect(post.get().edits).toEqual({ title: "未保存标题", fields: pendingFields, customFields: later });
+
+    const rejected = post.saveCustomFields!(later);
+    requests.at(-1)!.reply({ message: "版本冲突" }, 409);
+    expect(await rejected).toMatchObject({ ok: false });
+    expect(post.get().conflict).toBe(true);
+    expect(post.get().edits).toEqual({ title: "未保存标题", fields: pendingFields, customFields: later });
+    expect(post.get().bodyDirty).toBe(true);
+    post.rebase(12);
+
+    // 自动保存跟随当前自定义字段，正式保存同时提交尚未保存的声明字段与正文。
+    const autosave = createAutosave({ context, content: { id: persistedId, type: "posts" }, getTree: () => body,
+      getFields: () => ({ title: post.current().title, customFields: post.current().customFields! }) });
+    autosave.markChanged();
+    const flushing = autosave.flush();
+    const autoRequest = requests.at(-1)!;
+    expect(autoRequest.url).toBe(`/api/v1/content/posts/${persistedId}/autosave`);
+    expect(JSON.parse(autoRequest.init?.body as string)).toEqual({ title: "未保存标题", body, customFields: later });
+    autoRequest.reply({ id: 83 });
+    expect(await flushing).toBe(true);
+    autosave.destroy();
+
+    const finalSave = post.save("save");
+    const finalRequest = requests.at(-1)!;
+    expect(JSON.parse(finalRequest.init?.body as string)).toMatchObject({ version: 12, title: "未保存标题", body, fields: pendingFields, customFields: later });
+    finalRequest.reply({ ...post.current(), version: 13, body });
+    expect(await finalSave).toMatchObject({ ok: true });
+    expect(post.isDirty()).toBe(false);
+  }
+}
+
 describe("元框字段的预览与保存", () => {
   it("绑定把未填写字段写为空串时变脏，撤销恢复未填写，保存及在途编辑保留各自的空值语义", async () => {
     act(() => render(null, host));
@@ -182,6 +253,7 @@ describe("元框字段的预览与保存", () => {
     expect(bindingFormData(form).get("field.alt")).toBe("");
     expect(bindingFormData(form).has("field.alt.binding-empty")).toBe(false);
     expect(app.post.isDirty()).toBe(true);
+    await verifyCustomFieldPersistence();
   });
 
   it("重置预览使用暂存空值，保存省略来源但保留其它字段和创建后的正式ID，迟到解析不覆盖", async () => {

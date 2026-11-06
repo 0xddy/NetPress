@@ -27,6 +27,7 @@ export type AttributeType =
 
 /** 一个属性的 schema。 */
 export interface AttributeSchema {
+  readonly role?: "content" | "local" | null;
   readonly type: AttributeType;
   readonly title?: string;
   readonly default?: unknown;
@@ -77,6 +78,7 @@ export function allowedChildren(content: ContentModel): readonly string[] | unde
 
 /** 通用能力（服务端 BlockSupports）：声明了的，检查器自动给控件，渲染与画布都包上 class。 */
 export interface BlockSupportsModel {
+  readonly contentRole?: boolean;
   readonly interactivity?: boolean | { readonly clientNavigation?: boolean } | null;
   readonly multiple?: boolean;
   /** 允许的对齐：left / center / right / wide / full；空表示不支持。 */

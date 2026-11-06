@@ -7,7 +7,7 @@ import type { SegmentProps } from "./segments";
 export function FiniteControls(props: SegmentProps) {
   const state = props.store.canvas.view.state;
   const root = finiteAncestor(state, "tabs") ?? finiteAncestor(state, "accordion");
-  if (!root) return null;
+  if (!root || props.contentOnly) return null;
   const id = root.node.attrs.id;
   const tabs = root.node.type.name === "core_tabs";
   return <>

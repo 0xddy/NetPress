@@ -6,6 +6,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../../components/Button";
+import { useUi } from "../../ui";
 import { PanelBody } from "../../components/PanelBody";
 import { useApp, usePost } from "../../services";
 import type { TaxonomyInfo, TermOption } from "../../data";
@@ -27,9 +28,10 @@ function selectedOf(
 /** 全部分类法面板。 */
 export function TaxonomyPanels() {
   const app = useApp();
+  const { inactivePanels } = useUi(app.ui);
   return (
     <>
-      {app.data.taxonomies.map((taxonomy) => (
+      {app.data.taxonomies.filter(taxonomy => !inactivePanels.includes(`taxonomy-panel-${taxonomy.name}`)).map((taxonomy) => (
         <PanelBody key={taxonomy.name} title={taxonomy.label}>
           {taxonomy.hierarchical ? (
             <HierarchicalTerms taxonomy={taxonomy} />

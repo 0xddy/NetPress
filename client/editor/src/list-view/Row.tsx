@@ -12,6 +12,7 @@ import type { TreeRow } from "./tree";
 
 /** 一行的状态。 */
 export interface RowFlags {
+  readonly editingDisabled?: boolean;
   /** 选中的区块。 */
   readonly selected: boolean;
   /** 选中的区块的祖先或子孙（淡色底）。 */
@@ -167,7 +168,7 @@ export function Row({ row, index, flags, actions, selectOnMenuOpen = true }: Row
         </div>
       </td>
       <td class="npe-lv__menu-cell" role="gridcell">
-        {!row.dynamicPage && (
+        {!row.dynamicPage && !flags.editingDisabled && (
           <DropdownMenu
             icon="more-vertical"
             label={__("MoreMenu.Options")}

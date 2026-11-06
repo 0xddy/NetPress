@@ -141,8 +141,12 @@ public sealed class CommentRulesTests
         Assert.DoesNotContain("第一条", page2.Body, StringComparison.Ordinal);
         Assert.Contains("href=\"/talk#comments\"", page2.Body, StringComparison.Ordinal);
 
-        // 越界的页码夹到最后一页
-        Assert.Contains("第三条", (await site.SendAsync("/talk?cpage=9", Ct)).Body, StringComparison.Ordinal);
+        // 显式越界页按原生 Walker 的区间返回空，不隐式跳到最后一页。
+        var outside = await site.SendAsync("/talk?cpage=9", Ct);
+        Assert.Equal(StatusCodes.Status200OK, outside.StatusCode);
+        Assert.DoesNotContain("第一条", outside.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("第二条", outside.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("第三条", outside.Body, StringComparison.Ordinal);
 
         // 原生页号仍按旧到新，仅反转当前页顶层顺序，回复仍按时间
         await using (var scope = site.CreateScope())

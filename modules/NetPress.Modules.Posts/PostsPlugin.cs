@@ -55,7 +55,7 @@ public sealed class PostsPlugin : Plugin
         shell.ContentTypes.Add(PostType, t => t
             .Label(I18n.Mark("Linkoptions.Posts"))
             .ItemLabel(I18n.Mark("PostsPlugin.PostSingular"))
-            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Excerpt | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Comments | ContentFeature.Author | ContentFeature.Sticky)
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Excerpt | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Comments | ContentFeature.Author | ContentFeature.Sticky | ContentFeature.CustomFields | ContentFeature.EditorNotes)
             .Admin(icon: "posts", order: 10, newLabel: I18n.Mark("PostsPlugin.AddNewPost"))
             .Public("/{slug}", showOnFrontPage: true));
 
@@ -63,7 +63,7 @@ public sealed class PostsPlugin : Plugin
         shell.ContentTypes.Add(PageType, t => t
             .Label(I18n.Mark("Linkoptions.Pages"))
             .ItemLabel(I18n.Mark("PostsPlugin.PageSingular"))
-            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Hierarchy | ContentFeature.Ordering | ContentFeature.Author)
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Hierarchy | ContentFeature.Ordering | ContentFeature.Author | ContentFeature.CustomFields | ContentFeature.EditorNotes)
             .Capabilities(authors: [], contributors: [])
             .Admin(icon: "pages", order: 20)
             .Public("/{slug}"));

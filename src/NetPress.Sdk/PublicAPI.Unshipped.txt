@@ -3287,3 +3287,25 @@ NetPress.Blocks.BlockRenderOptions.ProcessShortcodes.get -> bool
 NetPress.Blocks.BlockRenderOptions.ProcessShortcodes.init -> void
 NetPress.Media.MediaQuery.OrderBySortOrder.get -> bool
 NetPress.Media.MediaQuery.OrderBySortOrder.init -> void
+NetPress.Contents.Content.CustomFields.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+NetPress.Contents.Content.CustomFields.init -> void
+NetPress.Contents.ContentDraft.CustomFields.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+NetPress.Contents.ContentDraft.CustomFields.init -> void
+NetPress.Contents.Revision.CustomFields.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+NetPress.Contents.Revision.CustomFields.init -> void
+NetPress.Contents.ContentFeature.CustomFields = 1024 -> NetPress.Contents.ContentFeature
+
+NetPress.Contents.ContentFeature.EditorNotes = 2048 -> NetPress.Contents.ContentFeature
+NetPress.Comments.IEditorNoteStore
+NetPress.Comments.IEditorNoteStore.QueryAsync(long contentId, int page = 1, int pageSize = 100, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Comments.CommentPage!>
+NetPress.Comments.IEditorNoteStore.GetAsync(long contentId, long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Comments.Comment?>
+NetPress.Comments.IEditorNoteStore.SaveAsync(NetPress.Comments.CommentDraft! draft, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Comments.Comment!>
+NetPress.Comments.IEditorNoteStore.DeleteAsync(long contentId, long id, int version, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+
+NetPress.Blocks.BlockAttributeDefinition.Role.get -> string?
+NetPress.Blocks.BlockAttributeDefinition.Role.init -> void
+NetPress.Blocks.BlockSupports.ContentRole.get -> bool
+NetPress.Blocks.BlockSupports.ContentRole.init -> void
+
+NetPress.Users.UserQuery.PublicNameSearch.get -> string?
+NetPress.Users.UserQuery.PublicNameSearch.init -> void

@@ -143,11 +143,11 @@ export function convertClassic(codec: Codec, id: string): Command {
       !target ||
       target.node.type.name !== nodeName("core/freeform") ||
       hasBindings(target.node) ||
-      !canRemoveBlock(state.doc, target.pos)
+      !canRemoveBlock(state, target.pos)
     )
       return false;
     const at = state.doc.resolve(target.pos);
-    if (!canInsertChildren(state.doc, at.depth ? at.before() : null)) return false;
+    if (!canInsertChildren(state, at.depth ? at.before() : null)) return false;
     let blocks = conversions.get(target.node);
     if (blocks === undefined) {
       blocks = convertFragment(codec, String(target.node.attrs.html ?? ""));

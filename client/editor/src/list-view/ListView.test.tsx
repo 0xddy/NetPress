@@ -1,6 +1,7 @@
 import { options, render } from "preact";
 import { act } from "preact/test-utils";
 import { NodeSelection, TextSelection } from "prosemirror-state";
+import { enterDesignEditing, exitDesignEditing } from "../canvas/editing-mode";
 import { redo, undo } from "prosemirror-history";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ListViewPanel } from "../app/secondary/ListViewPanel";
@@ -8,6 +9,7 @@ import { AppContext, type AppServices } from "../app/services";
 import { createUiStore } from "../app/ui";
 import { createCanvas, type Canvas } from "../canvas/create";
 import { blockMarksKey } from "../canvas/decorations";
+import { canvasPreferences, setCanvasPreferences } from "../canvas/preferences";
 import { blockRange } from "../canvas/blocks";
 import { SiblingSelection } from "../canvas/block-selection";
 import type { PatternService } from "../patterns/service";
@@ -261,6 +263,22 @@ describe("列表视图", () => {
     expect(rows(h)).toEqual([]);
     render(<ListView store={h.store} />, h.panel);
     expect(labels(h)).toEqual(["题目", "段落", "段落", "组"]);
+    h.canvas.setTree({ v: 1, blocks: [
+      { id: "section", type: "core/group", attrs: { templateLock: "contentOnly" }, children: [
+        { id: "navigation", type: "core/navigation", children: [
+          { id: "nav-link", type: "core/navigation-link", attrs: { label: "首页", url: "/" } },
+        ] },
+      ] },
+      { id: "outside", type: "core/paragraph", attrs: { text: "外部" } },
+    ] });
+    render(<ListView store={h.store} rootId="navigation" />, h.panel);
+    expect(rows(h).map(row => row.dataset.blockId)).toEqual(["nav-link"]);
+    expect(rows(h)[0]!.draggable).toBe(false);
+    expect(h.panel.querySelector(".npe-lv__append")).toBeNull();
+    h.canvas.setTree({ v: 1, blocks: SAMPLE.blocks });
+    h.store.notify();
+    expect(rows(h)).toEqual([]);
+
   });
 
   it("一行一个区块，容器缺省收起，名字照 WordPress", () => {
@@ -334,6 +352,12 @@ describe("列表视图", () => {
     click(append);
     expect(view.state.doc).toBe(beforeInsert);
     expect(append.getAttribute("aria-expanded")).toBe("true");
+    // 目录扩充后段落不保证在前六项；走真实搜索后选择明确的类型。
+    await act(() => {
+      const search = document.querySelector<HTMLInputElement>(".npe-quick input")!;
+      search.value = "段落";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     click(document.querySelector('.npe-quick [data-key="core/paragraph"]')!);
     expect(view.state.doc.childCount).toBe(beforeInsert.childCount + 1);
     expect(h.canvas.getTree().blocks.at(-1)?.type).toBe("core/paragraph");
@@ -366,6 +390,31 @@ describe("列表视图", () => {
     expect(selectedText(h)).toBe("第二段");
     expect(selectedRow(h)).toBe("2");
     expect(h.said.at(-1)).toBe("已选中 段落");
+    const documentFocus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const context = (index: number) => {
+      const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 125, clientY: 225 });
+      button(rows(h)[index]!).dispatchEvent(event); return event;
+    };
+    expect(context(0).defaultPrevented).toBe(true);
+    expect(selectedText(h)).toBe("题目");
+    const popup = document.body.querySelector<HTMLElement>('.npe-c-popover[role="menu"]')!;
+    expect(popup.style.left).toBe("125px"); expect(popup.style.top).toBe("225px");
+    press(popup, "Escape");
+    expect(document.activeElement).toBe(button(rows(h)[0]!));
+    click(button(rows(h)[1]!), { shiftKey: true });
+    const before = h.canvas.view.state.selection;
+    expect(context(0).defaultPrevented).toBe(true);
+    expect(h.canvas.view.state.selection.eq(before)).toBe(true);
+    press(document.body.querySelector<HTMLElement>('.npe-c-popover[role="menu"]')!, "Escape");
+    setCanvasPreferences(h.canvas.view, { ...canvasPreferences(h.canvas.view.state), allowRightClickOverrides: false });
+    expect(context(2).defaultPrevented).toBe(false);
+    expect(h.canvas.view.state.selection.eq(before)).toBe(true);
+    setCanvasPreferences(h.canvas.view, { ...canvasPreferences(h.canvas.view.state), allowRightClickOverrides: true });
+    h.canvas.view.setProps({ editable: () => false });
+    expect(context(2).defaultPrevented).toBe(false);
+    expect(document.body.querySelector('.npe-c-popover[role="menu"]')).toBeNull();
+    documentFocus.mockRestore();
+
   });
 
   it("Shift 点击和键盘按同级范围扩选、倒选收缩，跨父不改选区，祖孙对齐父层", () => {
@@ -460,10 +509,21 @@ describe("列表视图", () => {
     expect(document.activeElement).toBe(button(rows(h)[3]!));
     press(tree(h), "ArrowRight");
     expect(rows(h)).toHaveLength(6);
+    press(tree(h), "ArrowDown");
+    const selectionBeforeCollapse = h.canvas.view.state.selection;
+    tree(h).dispatchEvent(new KeyboardEvent("keydown", { key: "l", code: "KeyL", altKey: true, bubbles: true, cancelable: true }));
+    expect(rows(h)).toHaveLength(6);
+    expect(document.activeElement).toBe(button(rows(h)[4]!));
+    expect(h.canvas.view.state.selection.eq(selectionBeforeCollapse)).toBe(true);
+    press(tree(h), "ArrowLeft");
     press(tree(h), "ArrowLeft");
     expect(rows(h)).toHaveLength(4);
     press(tree(h), "Home");
     press(tree(h), "Enter");
+    expect(selectedText(h)).toBe("题目");
+    const collapseFromCanvas = new Event("npe:collapse-list-view", { cancelable: true });
+    h.canvas.events.dispatchEvent(collapseFromCanvas);
+    expect(collapseFromCanvas.defaultPrevented).toBe(true);
     expect(selectedText(h)).toBe("题目");
   });
 
@@ -722,6 +782,32 @@ describe("列表视图", () => {
     expect(unlockedParent.has("删除")).toBe(true);
     expect(unlockedParent.has("下移")).toBe(true);
     expect(unlockedParent.has("锁定")).toBe(true);
+    toggleMenu(rows(h)[0]!);
+    h.canvas.setTree({ v: 1, blocks: [
+      { id: "section", type: "core/group", attrs: { templateLock: "contentOnly" }, children: [
+        { id: "hidden-container", type: "core/group", attrs: { templateLock: false }, children: [
+          { id: "content", type: "core/paragraph", attrs: { text: "可改正文" } },
+        ] },
+      ] },
+      { id: "outside", type: "core/paragraph", attrs: { text: "区段外" } },
+    ] });
+    h.store.notify();
+    const sectionRow = rows(h)[0]!;
+    if (sectionRow.getAttribute("aria-expanded") === "false") click(sectionRow.querySelector(".npe-lv__expander")!);
+    expect(rows(h).map(row => row.dataset.blockId)).toEqual(["section", "content", "outside"]);
+    expect(rows(h)[1]!.getAttribute("aria-level")).toBe("2");
+    expect(rows(h)[1]!.draggable).toBe(false);
+    const beforeDesign = h.canvas.getTree();
+    expect(enterDesignEditing("section")(view.state, view.dispatch, view)).toBe(true);
+    h.store.notify();
+    const outside = rows(h).find(row => row.dataset.blockId === "outside")!;
+    expect(outside.draggable).toBe(false);
+    expect(outside.querySelector('[aria-label="选项"]')).toBeNull();
+    expect(h.canvas.getTree()).toEqual(beforeDesign);
+    expect(exitDesignEditing(view.state, view.dispatch, view)).toBe(true);
+    h.store.notify();
+    expect(rows(h).find(row => row.dataset.blockId === "outside")!.draggable).toBe(true);
+
   });
 
   it("移动锁阻止原生和键盘拿起，多选不提供锁定操作且按整段限制拖动", () => {

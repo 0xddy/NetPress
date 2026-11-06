@@ -1,6 +1,7 @@
 import { shortcodeMedia, shortcodePlugin } from "./shortcode";
 import { fileMediaScopes, filePlugin } from "./file";
-import { finitePlugin } from "./finite";
+import { finiteBlocked, finitePlugin } from "./finite";
+import { postLinkPlugin } from "../toolbar/PostLinkAutocomplete";
 /**
  * 画布：在一个元素里起 ProseMirror 视图。第 1 周只有内核——schema、序列化、历史、键盘、输入规则、拖放、块级抓手；
  * 插入器 / 列表视图 / 工具栏 / 检查器第 5、6 周加。
@@ -18,7 +19,7 @@ import {
 } from "prosemirror-commands";
 import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
-import { history, redo, undo } from "prosemirror-history";
+import { closeHistory, history, redo, undo } from "prosemirror-history";
 import { type InputRule, inputRules } from "prosemirror-inputrules";
 import { keydownHandler, keymap } from "prosemirror-keymap";
 import type { Schema } from "prosemirror-model";
@@ -26,6 +27,7 @@ import { liftListItem, sinkListItem, splitListItem, wrapInList } from "prosemirr
 import {
   AllSelection,
   EditorState,
+  NodeSelection,
   Plugin,
   TextSelection,
   type Command,
@@ -49,6 +51,7 @@ import {
   extendBlockSelection,
   insertParagraph,
   removeBlocks,
+  wrapBlocks,
 } from "./blocks";
 import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./commands";
 import { joinListItemTextBackward } from "./lists";
@@ -96,6 +99,8 @@ import type { PostTextEditor } from "../post-text";
 import type { PostDiscussionEditor } from "../post-discussion";
 import type { RelatedDiscussions } from "../related-discussions";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
+import { canvasPreferences, canvasPreferencesPlugin } from "./preferences";
+import { editingModePlugin } from "./editing-mode";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
 import { fitTextPlugin } from "./fit-text";
 import { canvasPalette, duotonePaletteChanged, setCanvasPalette } from "./views/image-duotone";
@@ -104,6 +109,8 @@ import { setShadowPalette } from "../schema/shadow";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
+  /** 独立实体编辑器不把普通样板标记隐式当作内容区段；显式模板锁仍生效。 */
+  readonly isIsolatedEditor?: boolean;
   readonly postText?: PostTextEditor | undefined;
   readonly relatedDiscussions?: RelatedDiscussions | undefined;
   readonly discussion?: PostDiscussionEditor | undefined;
@@ -237,7 +244,7 @@ function announcePlugin(announce: (text: string) => void): Plugin {
   });
 }
 
-function buildKeymap(schema: Schema, announce: (text: string) => void) {
+function buildKeymap(schema: Schema, announce: (text: string) => void, codec: Codec) {
   const paragraph = schema.nodes[nodeName("core/paragraph")]!;
   const heading = schema.nodes[nodeName("core/heading")];
   const listItem = schema.nodes[nodeName("core/list-item")];
@@ -262,6 +269,23 @@ function buildKeymap(schema: Schema, announce: (text: string) => void) {
     "Mod-e": toggleMark(schema.marks.code!),
     "Shift-Alt-x": toggleMark(schema.marks.code!),
     "Mod-\\": clearFormats,
+    "Mod-g": (state, dispatch, view) => {
+      const range = blockRange(state);
+      if (!view?.editable || !view.hasFocus() || view.composing || !range || range.count < 2) return false;
+      for (let pos = range.from; pos < range.to;) {
+        if (finiteBlocked(state, pos, true)) return false;
+        pos += state.doc.nodeAt(pos)!.nodeSize;
+      }
+      return wrapBlocks(codec, "core/group")(state, dispatch ? tr => dispatch(closeHistory(tr)) : undefined, view);
+    },
+    "Shift-Mod-Space": (state, dispatch, view) => {
+      const selection = state.selection;
+      if (!view?.editable || !view.hasFocus() || view.composing || !(selection instanceof TextSelection) ||
+        !selection.$from.sameParent(selection.$to) || !selection.$from.parent.inlineContent ||
+        selection.$from.parent.type.spec.code || finiteBlocked(state, selection.$from.before())) return false;
+      dispatch?.(closeHistory(state.tr).insertText("\u00a0").scrollIntoView());
+      return true;
+    },
     "Shift-Mod-0": setTextblockType(paragraph),
     "Shift-Alt-0": setTextblockType(paragraph),
     "Shift-Alt-7": setTextblockType(paragraph),
@@ -342,12 +366,16 @@ function nativeSelectionPlugin(): Plugin {
           !view.hasFocus() ||
           !(
             view.state.selection instanceof TextSelection ||
-            view.state.selection instanceof AllSelection
+            view.state.selection instanceof AllSelection ||
+            view.state.selection instanceof NodeSelection
           )
         )
           return false;
         const selection = view.dom.ownerDocument.getSelection();
         if (!selection?.rangeCount || !selection.anchorNode || !selection.focusNode) return false;
+        // 点击文字的原生光标可能先到，PM 仍保留旧整块选区；真正的节点选区不能被重解释。
+        if (view.state.selection instanceof NodeSelection &&
+          (!selection.isCollapsed || selection.anchorNode.nodeType !== 3)) return false;
         const belongs = (node: globalThis.Node) =>
           view.dom.contains(node) &&
           (node.nodeType === 1 ? (node as Element) : node.parentElement)?.closest(
@@ -482,8 +510,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   const catalog = buildCatalog(options.definitions);
   const slash: SlashOptions = {
     codec,
-    search: (query) => searchCatalog(catalog, query),
-    onInsert: (key) => void pushRecent(key),
+    search: (query) => searchCatalog(catalog.filter((item) => !canvasPreferences(activeView?.state).hiddenBlockTypes.includes(item.definition.name)), query),
+    onInsert: (key) => void pushRecent(key, undefined, canvasPreferences(activeView?.state).scope),
   };
   const media = options.media ?? nullMediaService;
   fileMediaScopes.set(codec, media);
@@ -504,6 +532,8 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   let activeView: EditorView | undefined;
   const plugins = () => [
     nativeSelectionPlugin(),
+    editingModePlugin(options.isIsolatedEditor),
+    canvasPreferencesPlugin(),
     filePlugin(),
     finitePlugin(options.definitions),
     readMorePlugin(codec),
@@ -511,6 +541,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     shortcodePlugin(),
     // 斜杠菜单先于键位：开着菜单时回车 / 方向键归它
     slashPlugin(slash),
+    postLinkPlugin(),
     // 导航模式先于通用键位：这时方向键在区块之间走、打字不替换整块
     emptyGroupAppenderPlugin(),
     socialLinksAppenderPlugin(codec),
@@ -520,7 +551,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     // 表格里的 Tab / Enter 先于通用键位
     tableKeymap(),
     tableSelectionPlugin(),
-    buildKeymap(schema, announce),
+    buildKeymap(schema, announce, codec),
     keymap(baseKeymap),
     history({ newGroupDelay: 500 }),
     imageDimensionHistoryPlugin(),

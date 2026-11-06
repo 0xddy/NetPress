@@ -37,6 +37,7 @@ internal static partial class CoreBlocks
             {
                 Supports = definition.Supports with
                 {
+                    ContentRole = Flag(entry, "contentRole", definition.Supports.ContentRole),
                     ElementColors = colors,
                     Interactivity = entry.TryGetProperty("interactivity", out var interactivity) ? interactivity.Clone() : definition.Supports.Interactivity,
                     Shadow = hasShadow,
@@ -68,6 +69,15 @@ internal static partial class CoreBlocks
                 Attributes = colors.Count > 0 && definition.Attribute("elements") is null
                     ? [.. definition.Attributes, BlockAttributeDefinition.Record("elements")]
                     : definition.Attributes,
+            };
+        }
+        if (SharedAuthoringData.Value.TryGetProperty(name, out var roleEntry)
+            && roleEntry.TryGetProperty("attributeRoles", out var roles))
+        {
+            definition = definition with
+            {
+                Attributes = definition.Attributes.Select(attribute => roles.TryGetProperty(attribute.Name, out var role)
+                    && role.GetString() is "content" or "local" ? attribute with { Role = role.GetString() } : attribute).ToArray(),
             };
         }
         registry.Add(definition);

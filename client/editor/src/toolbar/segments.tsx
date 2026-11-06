@@ -88,6 +88,7 @@ export interface LinkEdit {
 }
 
 export interface SegmentProps {
+  readonly contentOnly?: boolean;
   readonly store: EditorStore;
   readonly target: BlockTarget;
   readonly definition: BlockDefinition;
@@ -228,6 +229,7 @@ export function BlockSegment(props: SegmentProps) {
 }
 
 function SiteIdentitySegment(props: SegmentProps) {
+  if (props.contentOnly) return null;
   const options: unknown = props.target.node.attrs.levelOptions;
   const levels = Array.isArray(options)
     ? [0, 1, 2, 3, 4, 5, 6].filter((level) => options.includes(level))
@@ -292,10 +294,10 @@ function ImageSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
-      <ImageDuotoneControl props={props} />
+      {!props.contentOnly && <ImageDuotoneControl props={props} />}
       <ImageLinkControl props={props} />
-      <ImageCropControl props={props} />
-      {hasImage && (
+      {!props.contentOnly && <ImageCropControl props={props} />}
+      {!props.contentOnly && hasImage && (
         <ToolbarButton
           label={__("Cover.AddText")}
           icon="cover"
@@ -355,12 +357,12 @@ function GallerySegment(props: SegmentProps) {
           onClick={() => void add()}
         />
       )}
-      <ToolbarMenu
+      {!props.contentOnly && <ToolbarMenu
         label={sprintf(__("Table.ColumnsAnnouncement"), columns)}
         text={sprintf(__("Table.ColumnCount"), columns)}
         groups={[{ items: columnItems }]}
         onClose={() => props.store.canvas.view.focus()}
-      />
+      />}
     </>
   );
 }
@@ -390,6 +392,7 @@ function EmbedSegment(props: SegmentProps) {
 }
 
 function TableSegment(props: SegmentProps) {
+  if (props.contentOnly) return null;
   const { run, can } = props;
   const location = tableAt(props.store.state);
   const inCell = location?.row !== null && location?.row !== undefined;
@@ -665,11 +668,11 @@ function ButtonSegment(props: SegmentProps) {
           onClick={() => props.openLink(linkEdit)}
         />
       )}
-      <IconButton
+      {!props.contentOnly && <IconButton
         label={__("Segments.AddAButton")}
         icon="plus"
         onClick={() => props.run(addButton(codec), __("Segments.ButtonAdded"))}
-      />
+      />}
     </>
   );
 }

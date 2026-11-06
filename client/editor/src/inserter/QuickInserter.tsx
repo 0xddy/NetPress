@@ -10,6 +10,7 @@ import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
 import { canInsert, definitionOf, insertionPoint, insertBlockWith } from "../canvas/blocks";
 import { startInserterDrag } from "../canvas/inserter-drag";
+import { canvasPreferences } from "../canvas/preferences";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { nodeName } from "../schema/schema";
 import { BlockTypesList, gridKeyDown } from "./BlockTypesList";
@@ -55,21 +56,22 @@ export function QuickInserter({
   const [query, setQuery] = useState("");
   const results = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
-  const globalCatalog = useMemo(() => buildCatalog([...codec.definitions.values()]), [codec]);
+  const preferences = canvasPreferences(state);
+  const globalCatalog = useMemo(() => buildCatalog([...codec.definitions.values()], preferences.hiddenBlockTypes), [codec, preferences.hiddenBlockTypes]);
   const point = insertionPoint(state, at);
   const restricted = definitionOf(codec, point.parent.type)?.content.allowed ?? [];
   const catalog =
     restricted.length > 0
       ? restricted.flatMap((name) => {
           const definition = codec.definitions.get(name);
-          return definition && inInserter(definition) ? catalogItems(definition) : [];
+          return definition && inInserter(definition) && !preferences.hiddenBlockTypes.includes(definition.name) ? catalogItems(definition) : [];
         })
       : globalCatalog;
 
   const trimmed = query.trim();
   const candidates: CatalogItem[] = trimmed
     ? searchCatalog(catalog, trimmed)
-    : [...recentItems(catalog, loadRecent()), ...catalog].filter(
+    : [...recentItems(catalog, loadRecent(undefined, preferences.scope)), ...catalog].filter(
         (item, index, all) => all.findIndex((i) => i.key === item.key) === index,
       );
   const items = candidates
@@ -91,18 +93,17 @@ export function QuickInserter({
       announce(sprintf(__("InserterLibrary.CannotBeInsertedHere"), item.title));
       return;
     }
-    pushRecent(item.key);
+    pushRecent(item.key, undefined, preferences.scope);
     announce(sprintf(__("InserterLibrary.Inserted"), item.title));
     onClose();
     view.focus();
   };
 
   const startDrag = (item: CatalogItem, event: DragEvent) => {
-    if (!startInserterDrag(view, codec, item.definition, item.variation?.attributes, event)) {
+    if (!startInserterDrag(view, codec, item.definition, item.variation?.attributes, event, () => pushRecent(item.key, undefined, preferences.scope))) {
       event.preventDefault();
       return;
     }
-    pushRecent(item.key);
   };
 
   return (

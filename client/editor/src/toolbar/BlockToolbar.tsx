@@ -198,8 +198,8 @@ export function BlockToolbar({
 
   if (range) {
     const label = sprintf(__("Create.BlocksSelected"), range.count);
-    const moveLocked = !canChangeBlocks(state.doc, range.from, range.to, "move");
-    const removeLocked = !canChangeBlocks(state.doc, range.from, range.to, "remove");
+    const moveLocked = !canChangeBlocks(state, range.from, range.to, "move");
+    const removeLocked = !canChangeBlocks(state, range.from, range.to, "remove");
     return (
       <>
         <div
@@ -317,7 +317,7 @@ function SingleToolbar({
   const definition = definitionOf(codec, target.node.type);
   const title = definition?.title ?? String(target.node.attrs.type ?? __("InserterLibrary.Blocks"));
   const icon = definition?.icon ?? "code";
-  const lock = lockAt(view.state.doc, target.pos);
+  const lock = lockAt(view.state, target.pos);
   const canLock = definition !== undefined && definition.supports?.lock !== false;
   const openLock = () => lockBlock(String(target.node.attrs.id));
   const focus = () => view.focus();

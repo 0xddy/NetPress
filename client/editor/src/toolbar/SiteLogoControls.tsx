@@ -15,13 +15,13 @@ import "./ImageReplaceMenu.css";
 export function SiteLogoSegment(props: SegmentProps) {
   const identity = useSiteIdentity(props.store.canvas.siteIdentity);
   const snapshot = identity?.get();
-  return <><ImageDuotoneControl props={props} />
+  return <>{!props.contentOnly && <><ImageDuotoneControl props={props} />
     <ImageCropControl props={props} source={{ id: snapshot?.logoId ?? 0, editable: snapshot?.editable === true }}
       sync={(id, source, saved) => (state, dispatch, view) => {
         if (identity?.get().logoId !== source.id) return false;
         return changeSiteLogo(identity, id, saved.id)(state, dispatch, view);
       }}
-      onSaved={(saved) => props.store.canvas.events.dispatchEvent(new CustomEvent(siteLogoMediaUpdated, { detail: saved }))} /><SiteLogoMediaControl store={props.store} id={String(props.target.node.attrs.id)} toolbar /></>;
+      onSaved={(saved) => props.store.canvas.events.dispatchEvent(new CustomEvent(siteLogoMediaUpdated, { detail: saved }))} /></>}<SiteLogoMediaControl store={props.store} id={String(props.target.node.attrs.id)} toolbar /></>;
 }
 
 export function SiteLogoMediaControl({ store, id, toolbar = false }: {

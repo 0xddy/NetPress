@@ -159,6 +159,9 @@ public sealed record UserQuery
     /// <summary>仅按显示名搜索，不匹配登录名或邮箱；用于作者等公开资料选择。</summary>
     public string? DisplayNameSearch { get; init; }
 
+    /// <summary>按公开展示名或作者短名搜索；不匹配邮箱，筛选先于分页与计数。</summary>
+    public string? PublicNameSearch { get; init; }
+
     /// <summary>只要有这个角色的。</summary>
     public string? Role { get; init; }
 

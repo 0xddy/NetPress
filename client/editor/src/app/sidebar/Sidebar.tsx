@@ -22,7 +22,7 @@ import "./sidebar.css";
 export function Sidebar({ covered = false }: { readonly covered?: boolean } = {}) {
   const app = useApp();
   const ui = useUi(app.ui);
-  const open = ui.sidebarOpen;
+  const open = ui.sidebarOpen && ui.notesArea === null;
   const { mounted, stage } = usePresence(open, 300);
 
   // 选中区块就切到「区块」标签；没有选中的区块回「文章」

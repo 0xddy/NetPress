@@ -15,7 +15,7 @@ export function setTextblockType(type: NodeType, attrs: Attrs = {}): Command {
     state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
       if (node.isTextblock) selected.push({ node, pos });
     });
-    if (selected.some(({ node, pos }) => node.type !== type && !canRemoveBlock(state.doc, pos)))
+    if (selected.some(({ node, pos }) => node.type !== type && !canRemoveBlock(state, pos)))
       return false;
     if (
       selected.some(
@@ -47,7 +47,7 @@ export function textblockRule(regexp: RegExp, type: NodeType, attrs: RuleAttrs =
   return new InputRule(regexp, (state, match, start, end) => {
     const $start = state.doc.resolve(start);
     if (
-      !canRemoveBlock(state.doc, $start.before()) ||
+      !canRemoveBlock(state, $start.before()) ||
       !allowsBlockTypes($start.node(-1), [type]) ||
       !$start.node(-1).canReplaceWith($start.index(-1), $start.indexAfter(-1), type)
     )
@@ -70,9 +70,9 @@ export function wrappingRule(
     const $old = state.doc.resolve(start);
     const pos = $old.before();
     if (
-      !canRemoveBlock(state.doc, pos) ||
+      !canRemoveBlock(state, pos) ||
       !allowsBlockTypes($old.node(-1), [type]) ||
-      !canInsertChildren(state.doc, $old.depth > 1 ? $old.before($old.depth - 1) : null)
+      !canInsertChildren(state, $old.depth > 1 ? $old.before($old.depth - 1) : null)
     )
       return null;
     const original = $old.parent.attrs;
@@ -103,7 +103,7 @@ export function wrappingRule(
       !before.attrs.lock &&
       !before.attrs[NAME_ATTR] &&
       before.attrs[VISIBILITY_ATTR] == null &&
-      canRemoveBlock(state.doc, pos - before.nodeSize) &&
+      canRemoveBlock(state, pos - before.nodeSize) &&
       canJoin(tr.doc, pos) &&
       (!join || join(match, before))
     )

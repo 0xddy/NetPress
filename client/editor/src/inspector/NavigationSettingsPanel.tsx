@@ -1,3 +1,4 @@
+import { ListView } from "../list-view/ListView";
 /** 导航项目的 WordPress 设置：文本、链接选择、新窗口、描述和链接关系。 */
 import { __, WpIcon } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
@@ -23,7 +24,9 @@ export function NavigationSettingsPanel({
   prefix,
   sidebar,
   announce = () => {},
+  contentOnly = false,
 }: {
+  readonly contentOnly?: boolean;
   readonly store: EditorStore;
   readonly node: Node;
   readonly prefix: string;
@@ -259,10 +262,11 @@ export function NavigationSettingsPanel({
   );
   return (
     <>
-      {isParent && <SharedNavigationControl store={store} node={node} />}
-      {isParent && <LayoutPanel definition={store.canvas.codec.definitions.get("core/navigation")!}
+      {!contentOnly && isParent && <SharedNavigationControl store={store} node={node} />}
+      {isParent && typeof node.attrs.id === "string" && node.attrs.id && <ListView store={store} rootId={node.attrs.id} announce={announce} />}
+      {!contentOnly && isParent && <LayoutPanel definition={store.canvas.codec.definitions.get("core/navigation")!}
         node={node} prefix={prefix} disabled={disabled} onChange={(patch) => change(patch)} announce={announce} />}
-      {isParent && <Box title={__("Navigation.Submenus")} sidebar={sidebar}>
+      {!contentOnly && isParent && <Box title={__("Navigation.Submenus")} sidebar={sidebar}>
         <ToggleControl id={`${prefix}-showSubmenuIcon`} label={__("Navigation.ShowSubmenuIcon")}
           value={node.attrs.showSubmenuIcon !== false} disabled={disabled || !!bindings.showSubmenuIcon}
           onChange={(showSubmenuIcon) => change({ showSubmenuIcon })} />
@@ -271,7 +275,7 @@ export function NavigationSettingsPanel({
           disabled={disabled || !!bindings.openSubmenusOnClick || !!bindings.submenuVisibility}
           onChange={(openSubmenusOnClick) => change({ openSubmenusOnClick, submenuVisibility: openSubmenusOnClick ? "click" : "hover" })} />
       </Box>}
-      {isParent && (
+      {!contentOnly && isParent && (
         <Box title={__("Navigation.Overlay")} sidebar={sidebar}>
           <fieldset class="npe-navigation-overlay" disabled={disabled || !!bindings.overlayMenu}>
             <ToggleGroupControl
@@ -295,7 +299,7 @@ export function NavigationSettingsPanel({
             disabled={disabled || !!bindings.overlay} onChange={(overlay) => change({ overlay })} />}
         </Box>
       )}
-      {settings}
+      {(!isParent || !contentOnly) && settings}
     </>
   );
 }

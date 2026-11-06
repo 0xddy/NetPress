@@ -232,6 +232,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             content.Property(static c => c.CommentsOpen).HasDefaultValue(true);
             content.Property(static c => c.Body).HasColumnType(json).IsRequired();
             content.Property(static c => c.Fields).HasColumnType(json).IsRequired();
+            content.Property(static c => c.CustomFields).HasColumnType(json).HasDefaultValue("{}").IsRequired();
             content.Property(static c => c.Template).HasMaxLength(100);
             content.Property(static c => c.Locale).HasMaxLength(20).IsRequired();
             content.Property(static c => c.Version).IsConcurrencyToken();
@@ -302,6 +303,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             revision.Property(static r => r.Excerpt).HasMaxLength(2000);
             revision.Property(static r => r.Body).HasColumnType(json).IsRequired();
             revision.Property(static r => r.Fields).HasColumnType(json).IsRequired();
+            revision.Property(static r => r.CustomFields).HasColumnType(json).HasDefaultValue("{}").IsRequired();
             revision.HasOne<ContentRecord>().WithMany().HasForeignKey(static r => r.ContentId).OnDelete(DeleteBehavior.Cascade);
             revision.HasIndex(static r => new { r.ContentId, r.CreatedAt });
             revision.HasIndex(static r => new { r.ContentId, r.Kind, r.AuthorId });
@@ -388,6 +390,8 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
         builder.Entity<CommentRecord>(comment =>
         {
             comment.ToTable("comments");
+            comment.HasQueryFilter(static c => !c.IsEditorNote);
+            comment.Property(static c => c.IsEditorNote).HasDefaultValue(false);
             comment.HasKey(static c => c.Id);
             comment.Property(static c => c.Id).ValueGeneratedOnAdd();
             comment.Property(static c => c.AuthorName).HasMaxLength(200).IsRequired();

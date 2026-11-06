@@ -3,6 +3,7 @@ import type { EditorView } from "prosemirror-view";
 import type { BlockDefinition } from "../schema/definitions";
 import type { Codec } from "../serialize/json";
 import { createBlockNode } from "./blocks";
+import { findById, newId } from "../serialize/ids";
 
 /** 插入器产生新区块，拖到画布时始终复制，不删除当前选区。 */
 export const INSERTER_DRAG = "application/x-netpress-inserter";
@@ -13,9 +14,11 @@ export function startInserterDrag(
   definition: BlockDefinition,
   attributes: Readonly<Record<string, unknown>> | undefined,
   event: DragEvent,
+  onInserted?: () => void,
 ): boolean {
-  const node = createBlockNode(codec, definition, attributes);
+  let node = createBlockNode(codec, definition, attributes);
   if (!node || !event.dataTransfer) return false;
+  node = node.type.create({ ...node.attrs, id: node.attrs.id || newId() }, node.content, node.marks);
   const slice = new Slice(Fragment.from(node), 0, 0);
   const serialized = view.serializeForClipboard(slice);
   event.dataTransfer.setData(INSERTER_DRAG, "1");
@@ -23,6 +26,11 @@ export function startInserterDrag(
   event.dataTransfer.setData("text/plain", serialized.text);
   event.dataTransfer.effectAllowed = "copy";
   view.dragging = { slice, move: false };
+  const id = String(node.attrs.id);
+  const source = event.currentTarget ?? event.target;
+  source?.addEventListener("dragend", () => {
+    if (!view.isDestroyed && findById(view.state.doc, id)) onInserted?.();
+  }, { once: true });
   return true;
 }
 

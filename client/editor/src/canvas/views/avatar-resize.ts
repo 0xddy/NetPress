@@ -6,6 +6,7 @@ import { closeHistory } from "prosemirror-history";
 import { bindingsOf } from "../../bindings/service";
 import { findById } from "../../serialize/ids";
 import { blockTarget, setBlockAttrs } from "../blocks";
+import { blockEditingMode } from "../editing-mode";
 import "./avatar.css";
 
 export const avatarSize = (value: unknown) => Math.max(24, Math.min(240, Math.round(Number(value) || 96)));
@@ -16,9 +17,11 @@ export function attachAvatarResize(view: EditorView, expected: Node, root: HTMLE
   root.append(overlay);
   let disposed = false;
   let cancelDrag: (() => void) | undefined;
-  const allowed = () => !disposed && !view.isDestroyed && view.editable && img.isConnected &&
-    findById(view.state.doc, String(expected.attrs.id))?.node === expected &&
-    blockTarget(view.state)?.node === expected && !bindingsOf(expected).size;
+  const allowed = () => {
+    const target = findById(view.state.doc, String(expected.attrs.id));
+    return !disposed && !view.isDestroyed && view.editable && img.isConnected && target?.node === expected &&
+      blockEditingMode(view.state, target.pos) === "default" && blockTarget(view.state)?.node === expected && !bindingsOf(expected).size;
+  };
   const measure = () => {
     if (disposed) return;
     const box = img.getBoundingClientRect(), bounds = root.getBoundingClientRect();

@@ -143,7 +143,7 @@ export class VideoView implements NodeView {
             text: __("Video.ThisVideoCouldNotBeFoundItHasBeenDeleted"),
             actions: [
               { label: __("MediaControl.Replace"), onClick: () => void this.pick() },
-              ...(this.getPos() !== undefined && canRemoveBlock(this.view.state.doc, this.getPos()!)
+              ...(this.getPos() !== undefined && canRemoveBlock(this.view.state, this.getPos()!)
                 ? [{ label: __("Image.RemoveBlock"), onClick: () => this.remove() }]
                 : []),
             ],
@@ -264,7 +264,7 @@ export class VideoView implements NodeView {
     const pos = this.getPos();
     if (pos === undefined) return;
     const node = this.view.state.doc.nodeAt(pos);
-    if (!node || node !== this.node || !canRemoveBlock(this.view.state.doc, pos)) return;
+    if (!node || node !== this.node || !canRemoveBlock(this.view.state, pos)) return;
     this.view.dispatch(this.view.state.tr.delete(pos, pos + node.nodeSize).scrollIntoView());
     this.context.announce(__("Video.VideoDeleted"));
     this.view.focus();

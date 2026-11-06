@@ -6,6 +6,7 @@ import { Button } from "../app/components/Button";
 import { Modal } from "../app/components/Modal";
 import { CheckboxControl, ToggleControl } from "../app/sidebar/controls/controls";
 import { definitionOf } from "../canvas/blocks";
+import { blockEditingMode } from "../canvas/editing-mode";
 import { lockAt, setBlockLock } from "../canvas/locks";
 import { useEditorState, type EditorStore } from "../ui/store";
 import "../tokens/wp.css";
@@ -21,7 +22,8 @@ export interface BlockLockDialogProps {
 
 /** 锁定移动、移除与容器内部区块。 */
 export function BlockLockDialog({ store, blockId, onClose }: BlockLockDialogProps) {
-  const { doc } = useEditorState(store);
+  const state = useEditorState(store);
+  const { doc } = state;
   const { view, codec } = store.canvas;
   let pos: number | null = null;
   doc.descendants((node, at) => {
@@ -31,7 +33,7 @@ export function BlockLockDialog({ store, blockId, onClose }: BlockLockDialogProp
   });
   const node = pos === null ? null : doc.nodeAt(pos);
   const definition = node ? definitionOf(codec, node.type) : undefined;
-  const effective = pos === null ? { move: false, remove: false } : lockAt(doc, pos);
+  const effective = pos === null ? { move: false, remove: false } : lockAt(state, pos);
   const supportsInside = definition?.supports?.templateLock === true;
   // 显式 false 也属于本节点的内部锁设置，关闭开关时才清除它。
   const initialInside = supportsInside && node?.attrs.templateLock != null;
@@ -54,7 +56,7 @@ export function BlockLockDialog({ store, blockId, onClose }: BlockLockDialogProp
     if (all.current) all.current.indeterminate = move !== remove;
   }, [move, remove]);
 
-  if (!node || !definition || definition.supports?.lock === false) return null;
+  if (!node || !definition || definition.supports?.lock === false || pos === null || blockEditingMode(state, pos) !== "default") return null;
 
   const close = () => {
     onClose();

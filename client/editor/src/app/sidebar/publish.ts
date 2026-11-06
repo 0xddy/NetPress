@@ -5,10 +5,13 @@
 import { publish } from "../actions";
 import type { AppServices } from "../services";
 
+import type { UiStore } from "../ui";
+
 const KEY = "npe.prepublish";
 
 /** 要不要先出发布前检查（默认要）。 */
-export function prePublishEnabled(): boolean {
+export function prePublishEnabled(ui?: UiStore): boolean {
+  if (ui) return ui.get().isPublishSidebarEnabled;
   try {
     return window.localStorage.getItem(KEY) !== "off";
   } catch {
@@ -17,7 +20,8 @@ export function prePublishEnabled(): boolean {
 }
 
 /** 记下偏好。 */
-export function setPrePublishEnabled(enabled: boolean): void {
+export function setPrePublishEnabled(enabled: boolean, ui?: UiStore): void {
+  if (ui) { ui.set({ isPublishSidebarEnabled: enabled }); return; }
   try {
     window.localStorage.setItem(KEY, enabled ? "on" : "off");
   } catch {
@@ -30,7 +34,7 @@ export function setPrePublishEnabled(enabled: boolean): void {
  * 顶栏只要 `onClick={() => openPublish(app)}`。
  */
 export function openPublish(app: AppServices): void {
-  if (prePublishEnabled()) {
+  if ((window.matchMedia?.("(max-width: 782px)").matches ?? false) || prePublishEnabled(app.ui)) {
     app.ui.set({ publishPanel: "pre" });
     return;
   }

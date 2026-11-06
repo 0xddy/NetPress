@@ -170,7 +170,7 @@ export class AudioView implements NodeView {
                 : []),
               ...(this.view.editable &&
               this.getPos() !== undefined &&
-              canRemoveBlock(this.view.state.doc, this.getPos()!)
+              canRemoveBlock(this.view.state, this.getPos()!)
                 ? [{ label: __("Image.RemoveBlock"), onClick: () => this.remove() }]
                 : []),
             ],
@@ -327,7 +327,7 @@ export class AudioView implements NodeView {
       !this.view.editable ||
       !node ||
       node !== this.node ||
-      !canRemoveBlock(this.view.state.doc, pos)
+      !canRemoveBlock(this.view.state, pos)
     )
       return;
     this.view.dispatch(this.view.state.tr.delete(pos, pos + node.nodeSize).scrollIntoView());
@@ -412,7 +412,7 @@ export async function applyAudioURL(
     return;
   const embed = view.state.schema.nodes.core_embed;
   if (info && embed) {
-    if (!canRemoveBlock(view.state.doc, found.pos)) return;
+    if (!canRemoveBlock(view.state, found.pos)) return;
     const $pos = view.state.doc.resolve(found.pos);
     if (!$pos.parent.canReplaceWith($pos.index(), $pos.index() + 1, embed)) return;
     const tr = closeHistory(view.state.tr).replaceWith(

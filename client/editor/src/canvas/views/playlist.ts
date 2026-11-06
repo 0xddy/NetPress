@@ -105,7 +105,7 @@ class PlaylistView implements NodeView {
   }
   private canAdd() {
     const live = this.live();
-    return !!live && canInsertChildren(this.view.state.doc, live.pos);
+    return !!live && canInsertChildren(this.view.state, live.pos);
   }
   private readonly request = (event: Event) => {
     const detail = (event as CustomEvent<PlaylistMediaRequest>).detail;
@@ -411,7 +411,7 @@ class PlaylistTrackView implements NodeView {
       const index = live ? this.view.state.doc.resolve(live.pos).index() : 0;
       move.disabled =
         !live ||
-        !canMoveBlock(this.view.state.doc, live.pos) ||
+        !canMoveBlock(this.view.state, live.pos) ||
         !parent?.maybeChild(index + dir) ||
         parent.child(index + dir).type !== this.node.type;
       actions.append(move);
@@ -420,12 +420,12 @@ class PlaylistTrackView implements NodeView {
       label: __("MediaControl.Remove"),
       onClick: () => {
         const live = this.live();
-        if (live && canRemoveBlock(this.view.state.doc, live.pos))
+        if (live && canRemoveBlock(this.view.state, live.pos))
           this.view.dispatch(this.view.state.tr.delete(live.pos, live.pos + live.node.nodeSize));
       },
     });
     const live = this.live();
-    remove.disabled = !live || !canRemoveBlock(this.view.state.doc, live.pos);
+    remove.disabled = !live || !canRemoveBlock(this.view.state, live.pos);
     actions.append(remove);
     this.dom.append(actions);
   }
@@ -443,12 +443,12 @@ class PlaylistTrackView implements NodeView {
   }
   private move(dir: -1 | 1) {
     const live = this.live();
-    if (!live || !canMoveBlock(this.view.state.doc, live.pos)) return;
+    if (!live || !canMoveBlock(this.view.state, live.pos)) return;
     const $pos = this.view.state.doc.resolve(live.pos);
     const adjacent = $pos.parent.maybeChild($pos.index() + dir);
     if (!adjacent || adjacent.type !== this.node.type) return;
     const from = dir < 0 ? live.pos - adjacent.nodeSize : live.pos;
-    if (!canMoveBlock(this.view.state.doc, dir < 0 ? from : live.pos + live.node.nodeSize)) return;
+    if (!canMoveBlock(this.view.state, dir < 0 ? from : live.pos + live.node.nodeSize)) return;
     const tr = this.view.state.tr.replaceWith(
       from,
       from + live.node.nodeSize + adjacent.nodeSize,

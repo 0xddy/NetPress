@@ -16,6 +16,7 @@ import { emptyPost } from "./post";
 import { blockGlobals, hasGlobalStyleChanges } from "./block-global";
 import { setElementTextColor, elementTextColor } from "../schema/elements";
 import { canvasPalette } from "../canvas/views/image-duotone";
+import type { EditorNote } from "./notes/service";
 
 const context: MountContext = {
   apiBase: "/api/v1",
@@ -143,7 +144,175 @@ it("旧数学公式自动投影不标脏，正文撤销回到干净状态且标�
   expect(app.post.isDirty()).toBe(false);
   await verifyPostTextHost();
   await verifySharedBodyViews();
+  // 两个尾部子场景自行重建宿主；一次收集全部失败，避免偏好失败遮住批注检查。
+  const failures: Error[] = [];
+  for (const scenario of [verifyEditorPreferences, verifyEditorNotes]) {
+    try { await scenario(); }
+    catch (error) { failures.push(new Error(`${scenario.name}: ${String(error)}`, { cause: error })); }
+  }
+  if (failures.length) throw new AggregateError(failures, failures.map(error => error.message).join("\n"));
 });
+
+/** 真实文章宿主中的批注双侧栏、受限编辑器与版本化请求共用一个场景。 */
+async function verifyEditorNotes() {
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/notes"))).toBe(false);
+  const originalFetch = vi.mocked(fetch).getMockImplementation()!;
+  const base = "/api/v1/content/posts/7/notes";
+  const calls: { url: string; method: string; body: unknown }[] = [];
+  const created: EditorNote = { id: 41, contentId: 7, parentId: null, userId: 1, authorName: "作者", body: '<span class="wp-note-mention user-23">@审阅人</span> ',
+    status: "pending", version: 8, statusChange: null, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z", avatarUrl: "/avatars/author.png" };
+  let stage = 0, failCreate = true;
+  const records = [created, { ...created, status: "approved" as const, version: 9 }, { ...created, version: 10 }];
+  const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const path = String(url), method = init?.method ?? "GET";
+    if (!path.startsWith(base)) return originalFetch(url, init);
+    const body: unknown = init?.body ? JSON.parse(String(init.body)) : null;
+    calls.push({ url: path, method, body });
+    if (path === `${base}/mentions?search=${encodeURIComponent("审")}`) return json({ items: [{ id: 23, name: "审阅人", slug: "reviewer", avatarUrl: "/avatars/reviewer.png" }], page: 1, pageSize: 20, total: 1 });
+    if (method === "GET") return json({ items: stage ? [records[stage - 1]] : [], page: 1, pageSize: 100, total: stage ? 1 : 0 });
+    if (method === "POST") {
+      if (failCreate) { failCreate = false; return json({ title: "批注暂不可用", status: 503 }, 503); }
+      stage = 1; return json(created, 201);
+    }
+    if (method === "PUT") { stage++; return json(records[stage - 1]); }
+    if (method === "DELETE") { stage = 0; return new Response(null, { status: 204 }); }
+    throw new Error(`意外批注请求：${method} ${path}`);
+  });
+  const featureData = { ...data, type: { ...data.type, supports: ["body", "title", "editorNotes"] } };
+  const restart = async (mobile: boolean) => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("prefers-reduced-motion") || query.includes(mobile ? "max-width" : "min-width"), addEventListener() {}, removeEventListener() {} }));
+    await act(async () => {
+      mounted.destroy();
+      mounted = startApp(host, context, featureData, CORE_BLOCKS, { ...emptyPost("posts"), id: 7,
+        body: { v: 1, blocks: [{ id: "annotated", type: "core/paragraph", attrs: { text: "批注正文" } }] } });
+      mounted.services.ui.set({ sidebarOpen: false });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  };
+  const click = async (root: ParentNode, label: string) => act(async () => {
+    const button = [...root.querySelectorAll<HTMLButtonElement>("button")].find(item => item.getAttribute("aria-label") === label || item.textContent?.trim() === label);
+    expect(button).toBeTruthy(); button!.click(); await vi.advanceTimersByTimeAsync(0);
+  });
+  const key = async (target: HTMLElement, init: KeyboardEventInit) => act(async () => {
+    target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  const newNote = async () => {
+    const { view } = mounted.services.store.canvas;
+    await act(async () => { view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 3))); view.focus(); });
+    await key(view.dom, { key: "m", code: "KeyM", ctrlKey: true, altKey: true });
+    return host.querySelector<HTMLElement>('[data-note-thread="new"] [role="textbox"]')!;
+  };
+  await restart(false);
+  const app = mounted.services, { view } = app.store.canvas;
+  const articleSaves = requests.length;
+  expect(calls).toEqual([{ url: `${base}?page=1&pageSize=100`, method: "GET", body: null }]);
+  expect(app.post.isDirty()).toBe(false);
+  const editor = await newNote();
+  expect(editor).toBeTruthy();
+  expect(app.ui.get().notesArea).toBe("floating");
+  expect(host.querySelector(".npe-notes--floating > header")).toBeNull();
+  await act(async () => {
+    editor.textContent = "@审";
+    const range = document.createRange(); range.setStart(editor.firstChild!, 2); range.collapse(true);
+    const selection = document.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
+    editor.dispatchEvent(new Event("input", { bubbles: true })); await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(calls.at(-1)).toEqual({ url: `${base}/mentions?search=${encodeURIComponent("审")}`, method: "GET", body: null });
+  await vi.waitFor(() => expect(host.querySelector('.npe-notes__mentions [role="option"]')).not.toBeNull());
+  const candidate = host.querySelector<HTMLButtonElement>('.npe-notes__mentions [role="option"]')!;
+  expect(candidate.textContent).toBe("审阅人@reviewer");
+  await act(async () => { candidate.click(); await vi.advanceTimersByTimeAsync(0); });
+  expect(editor.querySelector(".wp-note-mention.user-23")?.textContent).toBe("@审阅人");
+  await act(async () => {
+    const range = document.createRange(); range.selectNodeContents(editor.querySelector(".wp-note-mention")!);
+    const selection = document.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
+    document.dispatchEvent(new Event("selectionchange")); await vi.advanceTimersByTimeAsync(0);
+  });
+  expect([...host.querySelectorAll('.npe-notes__formats button')].map(button => button.getAttribute("aria-label"))).toEqual([
+    __("Notes.Bold"), __("Notes.Italic"), __("Notes.Link"), __("Notes.Code"),
+  ]);
+  await key(editor, { key: "k", ctrlKey: true });
+  expect(app.ui.get().modal).toBeNull();
+  expect(host.querySelector('.npe-notes__link input[type="url"]')).not.toBeNull();
+  await click(host.querySelector(".npe-notes__link")!, __("Common.Cancel"));
+  const submitted = editor.innerHTML;
+  expect(submitted).toBe(created.body);
+  // 网络失败保留真实 DOM 输入；重试快捷键只发批注，不触文章保存。
+  await click(editor.closest("form")!, __("Notes.Add"));
+  expect(editor.innerHTML).toBe(submitted);
+  expect(host.querySelector('.npe-notes [role="alert"]')).not.toBeNull();
+  expect(app.post.isDirty()).toBe(false);
+  await key(editor, { key: "Enter", ctrlKey: true });
+  expect(calls.filter(call => call.method === "POST")).toEqual([
+    { url: base, method: "POST", body: { body: submitted } }, { url: base, method: "POST", body: { body: submitted } },
+  ]);
+  expect(app.post.get().bodyDirty).toBe(true);
+  expect(view.dom.querySelector('mark.wp-note[data-id="41"]')?.textContent).toBe("批注");
+  expect(app.store.canvas.getTree().blocks[0]?.attrs?.metadata).toMatchObject({ noteId: [41] });
+  expect(host.querySelector('[data-npe-note-indicator] .npe-notes__avatar img')?.getAttribute("src")).toBe("/avatars/author.png");
+  expect(host.querySelector('.npe-notes--floating [data-note-thread="41"]')).not.toBeNull();
+  expect(requests).toHaveLength(articleSaves);
+  await act(async () => { expect(await saveDraft(app)).toBe(true); await vi.advanceTimersByTimeAsync(0); });
+  expect(requests).toHaveLength(articleSaves + 1);
+  expect(requests.at(-1)?.body.body).toEqual(app.store.canvas.getTree());
+  expect(JSON.stringify(requests.at(-1)?.body.body)).toContain('wp-note');
+  expect(app.post.isDirty()).toBe(false);
+  await click(host.querySelector(".npe-header__settings")!, __("Notes.AllNotes"));
+  expect(app.ui.get().notesArea).toBe("all");
+  expect(host.querySelector(".npe-notes > header h2")?.textContent).toBe(__("Notes.AllNotes"));
+  await click(host.querySelector(".npe-notes > header")!, __("Notes.Unpin"));
+  expect(app.ui.get().notesPinned).toBe(false);
+  expect(host.querySelector(`.npe-header__settings button[aria-label="${__("Notes.AllNotes")}"]`)).toBeNull();
+  await click(host, __("CommandPalette.Settings"));
+  expect(app.ui.get().notesArea).toBeNull();
+  expect(host.querySelector(".npe-app__sidebar.is-open")).not.toBeNull();
+  await act(async () => { host.querySelector<HTMLButtonElement>(".npe-more-menu > button")!.click(); await vi.advanceTimersByTimeAsync(0); });
+  await click(document.querySelector('[role="menu"]')!, __("Notes.AllNotes"));
+  expect(app.ui.get().notesArea).toBe("all");
+  expect(host.querySelector(".npe-app__sidebar.is-open")).toBeNull();
+  await click(host.querySelector(".npe-notes > header")!, __("Notes.Pin"));
+  expect(app.ui.get().notesPinned).toBe(true);
+  const thread = () => host.querySelector<HTMLElement>('[data-note-thread="41"]')!;
+  await act(async () => { thread().click(); await vi.advanceTimersByTimeAsync(0); });
+  await click(thread(), __("Notes.Resolve"));
+  expect(calls.find(call => call.method === "PUT")).toEqual({ url: `${base}/41`, method: "PUT", body: { status: "approved", version: 8 } });
+  expect(view.dom.querySelector("mark.wp-note")).toBeNull();
+  expect(app.store.canvas.getTree().blocks[0]?.attrs?.metadata).toMatchObject({ noteId: [41] });
+  expect(app.post.isDirty()).toBe(true);
+  await act(async () => { thread().click(); await vi.advanceTimersByTimeAsync(0); });
+  await click(thread(), __("Notes.Actions"));
+  await click(document.querySelector('[role="menu"]')!, __("Notes.Reopen"));
+  expect(calls.filter(call => call.method === "PUT").at(-1)).toEqual({ url: `${base}/41`, method: "PUT", body: { status: "pending", version: 9 } });
+  expect(view.dom.querySelector("mark.wp-note")).toBeNull();
+  expect(app.store.canvas.getTree().blocks[0]?.attrs?.metadata).toMatchObject({ noteId: [41] });
+  await act(async () => { thread().click(); await vi.advanceTimersByTimeAsync(0); });
+  await click(thread(), __("Notes.Actions"));
+  await click(document.querySelector('[role="menu"]')!, __("Common.Delete"));
+  await click(document.querySelector('[role="dialog"]')!, __("Common.Delete"));
+  expect(calls.find(call => call.method === "DELETE")).toEqual({ url: `${base}/41?version=10`, method: "DELETE", body: null });
+  expect(host.querySelector('[data-note-thread="41"]')).toBeNull();
+  expect(app.store.canvas.getTree().blocks[0]?.attrs?.metadata ?? {}).not.toHaveProperty("noteId");
+  expect(requests).toHaveLength(articleSaves + 1);
+  // 手机同一创建入口转全量侧栏，取消回画布；关闭后解除文章区域 inert。
+  await restart(true);
+  const mobileEditor = await newNote();
+  expect(mounted.services.ui.get().notesArea).toBe("all");
+  expect(host.querySelector(".npe-app__content")?.hasAttribute("inert")).toBe(true);
+  await key(mobileEditor, { key: "Escape" });
+  expect(host.querySelector('[data-note-thread="new"]')).toBeNull();
+  expect(mounted.services.ui.get().notesArea).toBeNull();
+  expect(host.querySelector(".npe-app__content")?.hasAttribute("inert")).toBe(false);
+  expect(mounted.services.store.canvas.view.hasFocus()).toBe(true);
+  await click(host.querySelector(".npe-header__settings")!, __("Notes.AllNotes"));
+  expect(host.querySelector(".npe-app__content")?.hasAttribute("inert")).toBe(true);
+  await click(host.querySelector(".npe-notes > header")!, __("Notes.Close"));
+  expect(mounted.services.ui.get().notesArea).toBeNull();
+  expect(host.querySelector(".npe-app__content")?.hasAttribute("inert")).toBe(false);
+  expect(requests).toHaveLength(articleSaves + 1);
+  vi.mocked(fetch).mockImplementation(originalFetch);
+}
 
 /** 模板正文槽使用同一实体的视图：两个位置输入、标题、历史与保存均由原宿主拥有。 */
 async function verifySharedBodyViews() {
@@ -2191,3 +2360,55 @@ it("按钮URL绑定的实际CtrlK读取来源，只读无入口且新文章首�
     expect(new FormData(form).get("field.url")).toBe("/after-create");
   } finally { form.remove(); }
 });
+
+/** 同一编辑宿主的偏好导航、面板可见性、文字按钮及欢迎指南。 */
+async function verifyEditorPreferences() {
+  await act(async () => {
+    mounted.destroy();
+    mounted = startApp(host, context, { ...data, type: { ...data.type, supports: ["body", "title", "excerpt", "featuredImage", "comments", "customFields"] }, taxonomies: [{ name: "categories", label: "分类测试", itemLabel: "分类", hierarchical: true, canCreate: false, terms: [] }] }, CORE_BLOCKS, {
+      ...emptyPost("posts"), id: 7, title: "偏好场景", body: { v: 1, blocks: [{ id: "prefs", type: "core/paragraph", attrs: { text: "正文" } }] },
+    });
+    mounted.services.ui.set({ modal: "preferences", sidebarOpen: true, sidebarTab: "post" });
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  const dialog = () => document.querySelector<HTMLElement>(".npe-preferences")!;
+  const click = async (root: ParentNode, text: string) => act(async () => {
+    const button = [...root.querySelectorAll<HTMLButtonElement>("button")].find(item => item.textContent?.trim() === text);
+    expect(button).toBeTruthy(); button!.click(); await vi.advanceTimersByTimeAsync(0);
+  });
+  const toggle = async (text: string) => act(async () => {
+    const label = [...dialog().querySelectorAll<HTMLLabelElement>("label")].find(item => item.textContent === text)!;
+    expect(label).toBeTruthy(); (document.getElementById(label.htmlFor) as HTMLInputElement).click(); await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(host.querySelector(".npe-post-featured")).not.toBeNull();
+  await toggle(__("PostSummary.FeaturedImage"));
+  await toggle(__("PostSummary.Excerpt"));
+  await toggle("分类测试");
+  expect(host.querySelector(".npe-post-featured")).toBeNull();
+  expect(host.querySelector(".npe-post-excerpt")).toBeNull();
+  expect(mounted.services.ui.get().inactivePanels).toEqual(expect.arrayContaining(["featured-image", "post-excerpt", "taxonomy-panel-categories"]));
+  await click(dialog(), __("Preferences.Accessibility"));
+  await toggle(__("Preferences.IconLabels"));
+  const options = host.querySelector<HTMLButtonElement>(".npe-more-menu > button")!;
+  expect(options.textContent).toContain(__("MoreMenu.Options"));
+  expect(options.querySelector("svg")).toBeNull();
+  await click(dialog(), __("Preferences.Blocks"));
+  await toggle(__("Preferences.MostUsed"));
+  expect(mounted.services.ui.get().mostUsedBlocks).toBe(true);
+  await click(dialog(), __("Preferences.Appearance"));
+  await toggle(__("CommandPalette.TopToolbar"));
+  expect(mounted.services.ui.get().fixedToolbar).toBe(true);
+  expect(mounted.services.post.isDirty()).toBe(false);
+  await act(async () => { mounted.services.ui.set({ modal: "welcome-guide" }); await vi.advanceTimersByTimeAsync(0); });
+  expect(document.querySelector(".npe-welcome h2")?.textContent).toBe(__("Welcome.Editor"));
+  for (const title of ["Welcome.Customize", "Welcome.Explore", "Welcome.Learn"]) {
+    await click(document.querySelector(".npe-welcome")!, __("Welcome.Next"));
+    expect(document.querySelector(".npe-welcome h2")?.textContent).toBe(__(title));
+  }
+  expect(document.querySelector(".npe-welcome a")?.getAttribute("rel")).toBe("noopener");
+  await click(document.querySelector(".npe-welcome")!, __("Welcome.Previous"));
+  expect(document.querySelector(".npe-welcome h2")?.textContent).toBe(__("Welcome.Explore"));
+  await click(document.querySelector(".npe-welcome")!, __("Welcome.Next"));
+  await click(document.querySelector(".npe-welcome")!, __("Welcome.Start"));
+  expect(mounted.services.ui.get().modal).toBeNull();
+}

@@ -1079,6 +1079,20 @@ const MARKS: Record<string, MarkSpec> = {
     ],
     toDOM: () => ["code", 0],
   },
+  note: {
+    attrs: { id: {} },
+    inclusive: false,
+    excludes: "",
+    parseDOM: [{
+      tag: "mark.wp-note[data-id]",
+      priority: 60,
+      getAttrs: element => {
+        const id = Number((element as HTMLElement).dataset.id);
+        return Number.isSafeInteger(id) && id > 0 ? { id } : false;
+      },
+    }],
+    toDOM: mark => ["mark", { class: "wp-note", "data-id": String(mark.attrs.id) }, 0],
+  },
   mark: { parseDOM: [{ tag: "mark" }], toDOM: () => ["mark", 0] },
   kbd: { parseDOM: [{ tag: "kbd" }], toDOM: () => ["kbd", 0] },
   sub: { parseDOM: [{ tag: "sub" }], toDOM: () => ["sub", 0] },
@@ -1129,6 +1143,8 @@ export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlo
     const model = canvasModel(definition);
     const spec: NodeSpec = { attrs: nodeAttrs(definition), toDOM: toDOM(definition) };
     spec.multiple = definition.supports?.multiple !== false;
+    spec.npeBlock = true;
+    spec.contentRole = definition.supports?.contentRole === true || Object.values(definition.attributes).some(attribute => attribute.role === "content");
     spec.ancestor = definition.ancestor?.map(nodeName) ?? [];
     // 只能出现在特定父区块里的，不进 block 组（内容表达式按名字指定）
     // GET /blocks 给的是空数组、本地镜像是 undefined：都算「没有父级限制」

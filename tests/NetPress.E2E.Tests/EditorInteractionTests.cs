@@ -18,6 +18,15 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await using var session = await SignInAsync();
         AcceptDialogs(session.Page);
         var page = await OpenEditorAsync(session);
+        // 开发返修可只执行既有引用子场景，完整门禁仍从本条场景头部顺序运行。
+        if (Environment.GetEnvironmentVariable("NETPRESS_E2E_EDITOR_SECTION") == "quote")
+        {
+            var uploaded = await UploadEditorImageAsync(page, "quote-focused-scene");
+            var replacement = await UploadEditorImageAsync(page, "quote-replacement-seed");
+            Assert.NotEqual(uploaded.GetProperty("id").GetInt64(), replacement.GetProperty("id").GetInt64());
+            await CheckQuoteAsync(session, uploaded.GetProperty("id").GetInt64());
+            return;
+        }
         await FillTitleAsync(page, "单块 HTML 往返");
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("前邻块");
@@ -457,14 +466,39 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(published.Locator("cite a")).ToHaveAttributeAsync("target", "_blank");
             await Assertions.Expect(published.Locator("cite a")).ToHaveAttributeAsync("rel", new Regex(@"\bnoopener\b"));
             await Assertions.Expect(front.Locator("#empty-quote cite a")).ToHaveAttributeAsync("href", "https://example.test/empty");
-            await CheckQuoteAppearanceAsync(page, front);
-            await CheckAllowedBlocksAsync(page, front, id);
-            await CheckQuoteBackgroundAsync(page, front, imageId);
-            await CheckQuoteElementsAsync(page, front, id);
-            await CheckInlineLanguageAsync(page, front, id);
-            await CheckInlineImageAsync(page, front, id, imageId);
-            await CheckInlineMathAsync(page, front, id);
-            await CheckFootnotesAsync(page, front, id);
+            // 子场景各自拥有目标区块；集中收集失败，避免颜色入口遮住后续语言、图片、公式与脚注检查。
+            var failures = new List<Exception>();
+            (string Name, Func<Task> Run)[] stages =
+            [
+                ("quote-appearance", () => CheckQuoteAppearanceAsync(page, front)),
+                ("quote-allowed-blocks", () => CheckAllowedBlocksAsync(page, front, id)),
+                ("quote-background", () => CheckQuoteBackgroundAsync(page, front, imageId)),
+                ("quote-elements", () => CheckQuoteElementsAsync(page, front, id)),
+                ("inline-language", () => CheckInlineLanguageAsync(page, front, id)),
+                ("inline-image", () => CheckInlineImageAsync(page, front, id, imageId)),
+                ("inline-math", () => CheckInlineMathAsync(page, front, id)),
+                ("footnotes", () => CheckFootnotesAsync(page, front, id)),
+            ];
+            foreach (var stage in stages)
+            {
+                try
+                {
+                    await stage.Run();
+                }
+                catch (Exception exception)
+                {
+                    failures.Add(new InvalidOperationException(stage.Name, exception));
+                    Console.WriteLine($"引用子场景失败：{stage.Name}（{exception.GetType().Name}）");
+                    await CaptureQuoteFailureAsync(page, stage.Name);
+                    // 重新加载已保存的同篇文章，清掉失败子场景遗留的菜单和局部 DOM 状态。
+                    await page.ReloadAsync();
+                    await front.ReloadAsync();
+                }
+            }
+            if (failures.Count > 0)
+            {
+                throw new AggregateException("引用子场景集中检查失败", failures);
+            }
         }
         catch
         {
@@ -490,7 +524,8 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 
     /// <summary>只读取失败时的正文结构、焦点及原生选区；诊断异常不能替换原始失败。</summary>
     /// <param name="page">失败现场的编辑页。</param>
-    private static async Task CaptureQuoteFailureAsync(IPage page)
+    /// <param name="stage">子场景证据名，防止多个失败截图相互覆盖。</param>
+    private static async Task CaptureQuoteFailureAsync(IPage page, string stage = "failure")
     {
         try
         {
@@ -535,7 +570,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 
         try
         {
-            await CaptureEditorAsync(page, "quote", "failure");
+            await CaptureEditorAsync(page, "quote", stage);
         }
         catch (Exception exception)
         {
@@ -981,12 +1016,51 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         var quote = page.Locator("#limited-quote");
         await Assertions.Expect(quote.Locator("h3")).ToHaveTextAsync("既有标题");
         await Assertions.Expect(quote.Locator("pre")).ToHaveTextAsync("已有代码");
+        await quote.EvaluateAsync(
+            """
+            quote => {
+              const view = quote.pmViewDesc.spec.view, events = [], owner = quote.ownerDocument;
+              const snapshot = () => {
+                const selection = owner.getSelection();
+                return { pm: view.state.selection.toJSON(), active: owner.activeElement?.className,
+                  domInItem: [...quote.querySelectorAll('li p')].some(p => p.contains(selection?.anchorNode)),
+                  domAnchorOffset: selection?.anchorOffset, domFocusOffset: selection?.focusOffset,
+                  liCount: quote.querySelectorAll('li').length };
+              };
+              const capture = e => events.push({ kind: 'capture', event: e.type, key: e.key, ...snapshot() });
+              const bubble = e => events.push({ kind: 'bubble', event: e.type, key: e.key, prevented: e.defaultPrevented, ...snapshot() });
+              for (const type of ['keydown', 'keyup', 'selectionchange']) owner.addEventListener(type, capture, true);
+              owner.addEventListener('keydown', bubble);
+              const dispatch = view.dispatch;
+              view.dispatch = function(tr) {
+                const before = view.state;
+                events.push({ kind: 'dispatch', steps: tr.steps.map(step => step.toJSON()), selection: tr.selection.toJSON() });
+                try { return dispatch.call(view, tr); }
+                finally { events.push({ kind: 'applied', changed: view.state !== before, ...snapshot() }); }
+              };
+              quote.__enterTrace = () => {
+                for (const type of ['keydown', 'keyup', 'selectionchange']) owner.removeEventListener(type, capture, true);
+                owner.removeEventListener('keydown', bubble); view.dispatch = dispatch;
+                return JSON.stringify({ events, after: snapshot() });
+              };
+            }
+            """);
         var itemText = quote.Locator("li p").First;
-        await itemText.ClickAsync();
-        await page.Keyboard.PressAsync("End");
-        Assert.True(await itemText.EvaluateAsync<bool>("p => p.closest('.npe-doc').contains(document.activeElement) && p.contains(getSelection()?.anchorNode)"));
-        await page.Keyboard.PressAsync("Enter");
-        await Assertions.Expect(quote.Locator("li")).ToHaveCountAsync(2);
+        try
+        {
+            await itemText.ClickAsync();
+            await page.Keyboard.PressAsync("End");
+            Assert.True(await itemText.EvaluateAsync<bool>("p => p.closest('.npe-doc').contains(document.activeElement) && p.contains(getSelection()?.anchorNode)"));
+            await page.Keyboard.PressAsync("Enter");
+            await Assertions.Expect(quote.Locator("li")).ToHaveCountAsync(2);
+        }
+        finally
+        {
+            var trace = await quote.EvaluateAsync<string>("quote => quote.__enterTrace()");
+            var directory = Path.Combine(RepoPaths.Artifacts, "quote-enter-e2e", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            await File.WriteAllTextAsync(Path.Combine(directory, "events.json"), trace);
+        }
         await UpdateAsync(page);
         await front.ReloadAsync();
         await Assertions.Expect(front.Locator("#limited-quote h3")).ToHaveTextAsync("既有标题");

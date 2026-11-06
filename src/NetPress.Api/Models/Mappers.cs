@@ -181,7 +181,7 @@ public static class Mappers
     public static RevisionResponse ToResponse(Revision revision)
     {
         ArgumentNullException.ThrowIfNull(revision);
-        return new RevisionResponse(revision.Id, revision.ContentId, revision.Kind.ToString().ToLowerInvariant(), revision.AuthorId, revision.Title, revision.Excerpt, revision.Body, JsonFields.ToNode(revision.Fields), revision.CreatedAt);
+        return new RevisionResponse(revision.Id, revision.ContentId, revision.Kind.ToString().ToLowerInvariant(), revision.AuthorId, revision.Title, revision.Excerpt, revision.Body, JsonFields.ToNode(revision.Fields), revision.CreatedAt) { CustomFields = revision.CustomFields };
     }
 
     /// <summary>任务。</summary>
@@ -336,7 +336,7 @@ public sealed class ContentJson
         foreach (var content in items)
         {
             // 密码保护（同 WordPress REST）：能编辑的人、输过密码的（cookie）或带 ?password= 的看得到正文与摘要，其余只给 protected: true
-            var canEdit = content.IsProtected && await _authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken);
+            var canEdit = await _authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken);
             var unlocked = !content.IsProtected || canEdit || (_passwordGate is not null && (_passwordGate.Matches(content, queryPassword) || !_passwordGate.IsLocked(content)));
             var json = new JsonObject
             {
@@ -368,6 +368,8 @@ public sealed class ContentJson
             if (canEdit)
             {
                 json["password"] = content.Password;   // 只给能编辑的人（编辑页回填）
+                json["customFields"] = new JsonObject(content.CustomFields.Select(static pair => new KeyValuePair<string, JsonNode?>(pair.Key,
+                    new JsonArray(pair.Value.Select(static value => (JsonNode?)JsonValue.Create(value)).ToArray()))));
             }
             if (authors is not null && content.AuthorId is { } authorId && authors.TryGetValue(authorId, out var author))
             {

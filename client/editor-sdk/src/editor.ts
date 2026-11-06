@@ -37,6 +37,8 @@ export interface BlockEditContext {
 
 /** 一个属性的 schema（GET /api/v1/blocks 里的形状；编辑模块按它取缺省值、范围）。 */
 export interface AttributeSchemaInfo {
+  /** content 为作者内容，local 为编辑器局部值；未声明时为空。 */
+  readonly role?: "content" | "local" | null | undefined;
   /** string / integer / number / boolean / enum / array / object / richtext / media / ref / color / url。 */
   readonly type: string;
   readonly title?: string | undefined;

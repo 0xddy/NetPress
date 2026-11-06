@@ -48,6 +48,7 @@ internal static class BlockMappers
             },
             Supports = new BlockSupportsResponse
             {
+                ContentRole = definition.Supports.ContentRole,
                 Align = definition.Supports.Align,
                 BackgroundColor = definition.Supports.BackgroundColor,
                 TextColor = definition.Supports.TextColor,
@@ -154,6 +155,7 @@ internal static class BlockMappers
         To = attribute.To,
         Plain = attribute.Plain,
         Bindable = attribute.Bindable,
+        Role = attribute.Role,
     };
 
     private static string Name(BlockContentKind kind) => kind switch

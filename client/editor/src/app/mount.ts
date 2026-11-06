@@ -23,6 +23,7 @@ import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
 import { materializeHooks, POST_CONTENT } from "../canvas/hooked";
 import type { MountContext } from "../context";
 import { loadPalette } from "../inspector/palette";
+import { watchEditorPreferences } from "./preferences-runtime";
 import { createMediaService } from "../media/service";
 import { createPatternService } from "../patterns/service";
 import type { BlockDefinition } from "../schema/definitions";
@@ -119,6 +120,7 @@ export function startApp(
   const relatedDiscussions = new RelatedDiscussions(context);
   const discussionChanges = new EventTarget();
   const canvas = createCanvas(canvasHost, {
+    isIsolatedEditor: !!data.region,
     postText,
     ...(navigationDocument ? { topLevelBlocks: ["core/navigation-link", "core/navigation-submenu", "core/page-list"] } : {}),
     siteIdentity,
@@ -164,7 +166,7 @@ export function startApp(
       beforeSave: () => !hasPendingHtml(canvas.view.state) && !blockGlobals(store!).pending,
       getFields: () => {
         const current = post!.current();
-        return { title: current.title, excerpt: current.excerpt };
+        return { title: current.title, excerpt: current.excerpt, customFields: current.customFields ?? {} };
       },
       announce: announcer.announce,
       onState: (saving, ok) =>
@@ -265,7 +267,7 @@ export function startApp(
     }
     schedulePreview();
   });
-  const ui = createUiStore();
+  const ui = createUiStore({}, data.preferenceScope);
   const services: AppServices = {
     siteIdentity,
     store,
@@ -277,6 +279,7 @@ export function startApp(
     announce: announcer.announce,
     autosave,
   };
+  const stopPreferences = watchEditorPreferences(services, canvasHost);
   // 外壳渲染进自己的容器：直接渲染进挂载点会让 Preact 认领挂载点里现成的元素（播报区）当根
   const globals = blockGlobals(store);
   globals.onApply = (title) => {
@@ -299,6 +302,7 @@ export function startApp(
   return {
     services,
     destroy() {
+      stopPreferences();
       navigationOverlays(services).destroy();
       relatedDiscussions.dispose();
       globals.destroy();

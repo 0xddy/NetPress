@@ -78,7 +78,7 @@ public static class SiteEndpoints
 
         ContentEmbedEndpoints.Map(api);
 
-        api.MapGet("/search", SearchAsync).WithTags("搜索").WithName("Search").WithSummary("跨公开类型搜索已发布内容：q、page、pageSize");  // i18n: ignore
+        api.MapGet("/search", SearchAsync).WithTags("搜索").WithName("Search").WithSummary("跨公开类型搜索已发布内容：q、page、pageSize；suggestions=true 返回最多20条无摘要的文章链接建议，允许空词");  // i18n: ignore
     }
 
     private static IResult GetSite(SiteSnapshotProvider site)
@@ -596,20 +596,28 @@ public static class SiteEndpoints
     private static async Task<IResult> SearchAsync(HttpContext http, IContentTypeRegistry types, IContentStore contents, IPermalinkRouter router, ApiOptions options, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var q = ContentEndpoints.Value(http.Request.Query["q"]) ?? ContentEndpoints.Value(http.Request.Query["search"]);
-        if (string.IsNullOrWhiteSpace(q))
+        var suggestions = string.Equals(http.Request.Query["suggestions"].ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(q) && !suggestions)
         {
             return Problems.BadRequest("Site.TheSearchTermQIsRequired");
         }
 
         var (page, size) = Paging.Read(http, ContentQuery.DefaultPageSize, options.MaxPageSize);
-        var publicTypes = types.All.Where(static t => t.IsPublic).Select(static t => t.Name).ToList();
+        if (suggestions)
+        {
+            page = 1;
+            size = Math.Min(size, 20);
+        }
+        var publicTypes = types.All.Where(t => t.IsPublic && (!suggestions || t.Name != NetPress.Media.MediaContentType.Name)).Select(static t => t.Name).ToList();
         if (publicTypes.Count == 0)
         {
             return Results.Ok(new PageResponse<SearchHit>([], page, size, 0));
         }
 
-        var result = await contents.QueryAsync(new ContentQuery { Types = publicTypes, Statuses = [ContentStatus.Published], Search = q, Page = page, PageSize = size }, cancellationToken);
+        var result = await contents.QueryAsync(new ContentQuery { Types = publicTypes, Statuses = [ContentStatus.Published], Search = string.IsNullOrWhiteSpace(q) ? null : q, Page = page, PageSize = size }, cancellationToken);
         Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
-        return Results.Ok(new PageResponse<SearchHit>([.. result.Items.Select(c => Mappers.ToHit(c, router))], result.Page, result.PageSize, result.Total));
+        return Results.Ok(new PageResponse<SearchHit>([.. result.Items.Select(c => suggestions
+            ? new SearchHit(c.Id, c.Type, c.Title, c.Slug, null, router.PermalinkFor(c), c.PublishedAt)
+            : Mappers.ToHit(c, router))], result.Page, result.PageSize, result.Total));
     }
 }

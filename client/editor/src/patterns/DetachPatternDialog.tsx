@@ -25,8 +25,8 @@ export function canDetachPattern(store: EditorStore, at: number): boolean {
   if (view.isDestroyed || !view.editable || !patterns.available || at < 0 || at >= view.state.doc.content.size) return false;
   const node = view.state.doc.nodeAt(at);
   const resolved = view.state.doc.resolve(at);
-  return !!node && !Object.keys(bindingsOf(node)).length && canRemoveBlock(view.state.doc, at)
-    && canInsertChildren(view.state.doc, resolved.depth > 0 ? resolved.before() : null);
+  return !!node && !Object.keys(bindingsOf(node)).length && canRemoveBlock(view.state, at)
+    && canInsertChildren(view.state, resolved.depth > 0 ? resolved.before() : null);
 }
 
 /** 取消不读取样板；确认后才加载，并在写入前重新核对当前目标。 */

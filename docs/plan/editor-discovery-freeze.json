@@ -557,8 +557,11 @@
   "repairCheckpoint": {
     "date": "2026-11-07",
     "fixedPendingUnifiedAcceptance": [
+      "E-001",
       "E-003",
+      "E-004",
       "E-005",
+      "E-006",
       "E-007",
       "E-008",
       "E-009",
@@ -572,12 +575,14 @@
       "E-017",
       "E-018",
       "E-019",
+      "E-020",
       "E-021",
       "E-022",
       "E-023",
       "E-024",
       "E-025",
       "E-026",
+      "E-027",
       "E-028",
       "E-029",
       "E-030",
@@ -587,6 +592,7 @@
       "E-034",
       "E-035",
       "E-036",
+      "E-038",
       "E-040",
       "E-041",
       "E-042",
@@ -595,12 +601,12 @@
       "E-045"
     ],
     "inProgress": [
-      "E-027",
+      "E-002",
       "E-037",
       "E-039"
     ],
     "fullProductAcceptance": false,
-    "servedAssetsRebuilt": false,
+    "servedAssetsRebuilt": true,
     "targetedFrontend": {
       "files": 17,
       "passed": 289,
@@ -2671,17 +2677,11 @@
       ]
     },
     "currentRepairProgress": {
-      "fixedPendingUnifiedAcceptance": 36,
-      "unfinished": 9,
+      "fixedPendingUnifiedAcceptance": 42,
+      "unfinished": 3,
       "remainingIssueIds": [
-        "E-001",
         "E-002",
-        "E-004",
-        "E-006",
-        "E-020",
-        "E-027",
         "E-037",
-        "E-038",
         "E-039"
       ],
       "discoveryCloseoutCountsAreHistorical": true,
@@ -3933,10 +3933,10 @@
       "reason": "用户再次要求集中发现、成批修复、最后统一测试；纠正过细拆分和长期未核销的进度汇报。",
       "phase": "concentrated-repair",
       "discoveryReopened": false,
-      "activeBatch": "B4",
-      "implementationReconciliation": "B1 and B2 completed as bounded product batches with concentrated development checks. 31 implemented pending unified product acceptance; 14 unfinished.",
+      "activeBatch": "B5",
+      "implementationReconciliation": "B1/B2/B3完成；B4六组已实施待统一验收，E002指标优先级待用户答复；当前42组待统一验收、3组未闭合。先继续独立B5两组，不把待答复当同意。",
       "batchCount": 5,
-      "recordedRemainingGroups": 30,
+      "recordedRemainingGroups": 3,
       "countsPendingEvidenceReconciliation": false,
       "newTemplateApiDesign": "not implemented; no product WIP. Defer to a concrete original issue or project-plan acceptance requirement in the applicable batch, not an independent endless prerequisite stream.",
       "rules": [
@@ -4038,19 +4038,20 @@
             "E-027",
             "E-038"
           ],
-          "status": "active-batch",
+          "status": "six-implemented-one-priority-decision-pending",
           "issueGroupCount": 7,
-          "implementedPendingUnifiedAcceptance": [],
-          "remainingIssueIds": [
+          "implementedPendingUnifiedAcceptance": [
             "E-001",
-            "E-002",
             "E-004",
             "E-006",
             "E-020",
             "E-027",
             "E-038"
           ],
-          "remainingCount": 7
+          "remainingIssueIds": [
+            "E-002"
+          ],
+          "remainingCount": 1
         },
         {
           "id": "B5",
@@ -4059,7 +4060,7 @@
             "E-037",
             "E-039"
           ],
-          "status": "queued",
+          "status": "active-batch",
           "issueGroupCount": 2,
           "implementedPendingUnifiedAcceptance": [],
           "remainingIssueIds": [
@@ -4075,7 +4076,8 @@
         "E-041": "嵌入说明与本站文章嵌入预览；不是模板多实体会话",
         "E-037": "额外排版可选控件；不是共享预览过滤",
         "postContentAndJsonTemplates": "新增功能事实保留，关联B3原生入口/项目既有模板范围；不得据其扩大其它原问题的关闭条件"
-      }
+      },
+      "initialRemainingGroupsAtBatchStart": 30
     },
     "statusReconciliation20261106": {
       "basis": "原冻结问题定义、当前实现与已通过的集中场景；不重复全模块发现或重跑成功场景。",
@@ -4582,9 +4584,9 @@
     "executionReview20261107": {
       "userRequirement": "Use the frozen full-module issue inventory, batch fixes, then concentrated tests. Do not restart per-control discovery or full gates.",
       "frozenIssueGroups": 45,
-      "implementedPendingUnifiedAcceptance": 36,
-      "unfinished": 9,
-      "activeBatch": "B4",
+      "implementedPendingUnifiedAcceptance": 42,
+      "unfinished": 3,
+      "activeBatch": "B5",
       "remainingBatches": [
         "B4",
         "B5"
@@ -4597,8 +4599,371 @@
         "Keep finite public WXR names/visibility/ignored-hook metadata and locks",
         "Roundtrip supported Details summary/Accordion heading field bindings"
       ],
-      "reviewFixStatus": "B3五组集中实施与失败项分组返修完成；受影响开发检查通过，完整产品验收尚待整轮冻结",
+      "reviewFixStatus": "B4六组集中实施/返修核销，E001确定性缺口与真实引用8子流程通过；E002保留未达及待优先级答复。B5核销219声明剩6项于3块，42/3。",
       "fullAcceptance": false
+    },
+    "b4BatchDevelopment": {
+      "status": "six-groups-implemented-one-priority-decision-pending",
+      "issueIds": [
+        "E-001",
+        "E-002",
+        "E-004",
+        "E-006",
+        "E-020",
+        "E-027",
+        "E-038"
+      ],
+      "implementedPendingUnifiedAcceptance": [
+        "E-001",
+        "E-004",
+        "E-006",
+        "E-020",
+        "E-027",
+        "E-038"
+      ],
+      "originalFrozenDiscoveryReopened": false,
+      "existingImplementationReconciliation": {
+        "E-027": "Three ModuleSlot boundaries and canvas-only shared warning already implemented; reuse original slots scene and recorded development checkpoint, unified repeated render/module restore/save acceptance remains.",
+        "E-038": "Pattern API entity canEdit and toolbar/Inspector true-only guards already implemented; reuse service/API scenes, verify role/failure/refresh scopes in concentrated batch.",
+        "E-001": "create.ts nativeSelectionPlugin before keymaps and commands.test.ts native-caret scene already exist, but original intermittent failure/root cause not closed. Do not close on later lucky passes."
+      },
+      "collectedImplementation": {
+        "E-020": "密码required及直接空POST/错误/正确密码原场景已通过；统一产品验收仍待整轮代码冻结。",
+        "E-004": "四页偏好、欢迎、自定义字段完整链及实际运行时已收齐；集中开发检查及相关返修通过，正式宿主/窄屏/保存重开留统一验收。",
+        "E-006": "真实快捷键、站内建议、批注完整链与双侧栏/提及/头像、内容角色及设计编辑接线收齐；集中开发检查和所有收集失败已通过受影响复跑。整组仍待原定义核销与统一产品验收。"
+      },
+      "remainingProductWork": [
+        "E-002 native complete motion versus strict100ms requirement awaits the user priority choice",
+        "Whole-round gates/independent SDK packages and unified host/theme/narrow/native-import/save-reopen acceptance remain; E001 historical exact state was not recovered, keep event observations in the final regression"
+      ],
+      "evidencePolicy": "Reuse existing frozen UI/source evidence, current source mapping only; no new per-control browsing or full gates. Concentrated behavior checks after entire B4 code collected.",
+      "productAcceptance": false,
+      "checksAlreadyRun": [
+        "相关核心与Content.Tests全依赖Release零警告：b4-core-contracts-build.log/b4-link-suggestions-api-build.log/b4-joined-development-build.log",
+        "36TS定向lint、3CSS lint、31C# whitespace格式及73键/5047资源编译完成",
+        "b4-development-workspace-types.log显示全部workspace及sample-blocks类型完成；format verify上次工具输出被截、退出码未收，不提前认定通过",
+        "批注核心/宿主/Content.Tests全依赖Release零警告，前端notes类型/定向lint、Root schema lint通过；38键编译，总5085资源。未执行行为测试。"
+      ],
+      "behaviorTestsRun": true,
+      "customFieldContractFinding": "FieldValidator拒未声明Fields，因此已实现独立CustomFields契约及完整存储/API/WXR/UI；只向可编辑身份投影，保护内部键、声明字段与大小边界。未迁开发数据库。",
+      "remainingCountsUnchanged": false,
+      "notesDevelopment": {
+        "status": "concentrated-development-checks-passed-pending-unified-acceptance",
+        "sdk": "IEditorNoteStore reuses Comment/CommentDraft/CommentPage as private thread shape; ContentFeature.EditorNotes. Six public symbols added; post/page support.",
+        "isolation": "comments.is_editor_note default false; ordinary EF global filter excludes notes, recursive thread/location SQL explicitly excludes them too. Only private store bypasses filter then immediately restricts to notes, preserving globally unique IDs.",
+        "api": "All list/get/create/update/delete require resource Edit and no-store; cookie CSRF preserved. Safe author identity, version checks, same-content root parents, resolve/reopen atomic events, resolved child guards, event edit/delete guards. Null parent/user/statusChange are explicit response fields.",
+        "migrations": [
+          "PostgreSql/20261106193037_EditorNotes",
+          "Sqlite/20261106193044_EditorNotes"
+        ],
+        "databaseApplied": false,
+        "frontend": "Original sidebar approximation replaced in same batch against cached native: desktop unresolved floating lane and toolbar-avatar slot, all-notes280px complementary sidebar, scoped pinned Header/MoreMenu/settings switching, collapsible selectable threads/keyboard, relative+full timestamps, bold/italic/link/code, CtrlEnter/Escape and real @ completion. Root notesArea/Available transient, notesPinned persisted per scope. Final UI still requires actual host acceptance.",
+        "transfer": "Native note type/commentmeta and authors, topological imports only through private store, root mappings scoped to new content, duplicate/missing/cyclic IDs skip+warn, clear unresolved refs and unwrap only note markers; preserve ordinary highlighting/formatting/other metadata; skipped existing content not rewritten. Richtext declared by registry, table rows/tab labels supported; plain code untouched.",
+        "reviewRepairs": [
+          "API null-property omission would violate UI shape",
+          "SDK event edits and resolved child deletion guarded",
+          "original author retained on edits and root text retained on status actions",
+          "numeric-string metadata compatibility",
+          "verify transaction result after dispatch; report unlinked saved note honestly",
+          "ordinary contentOnly notes allowed, lock.editing retained",
+          "preserve additional native metadata without reviving consumed bindings"
+        ],
+        "scenes": "Original backend private lifecycle/public isolation and WXR Facts plus original commands and mounted frontend scene executed; all collected failures now resolved, no new Facts/it/test files.",
+        "checks": [
+          "Host and Content.Tests dependencies Release zero warnings: b4-notes-host-build.log/b4-notes-scenes-build.log",
+          "Notes UI types/targeted TS/CSS lint passed; Root schema ESLint passed",
+          "49 owned C# whitespace verification: initial run identified only two new WxrField initializer layouts; corrected and affected-file verify passed (b4-notes-format-verify.log + b4-notes-format-scene-verify.log)",
+          "38 locale keys added/5085 compiled resources: b4-notes-i18n.log",
+          "Latest native-note API/Identity/Transfer/Content.Tests dependencies Release0warn b4-native-notes-joined-build.log; latest resource5109 build0warn b4-collected-build.log."
+        ],
+        "knownRemaining": [
+          "real contentOnly design/disabled enforcement integration",
+          "concentrated B4 behavior checks and eventual full-round UI/product acceptance"
+        ],
+        "behaviorTestsRun": true,
+        "productAcceptance": false,
+        "mentionAndAvatar": "Private mentions resource-Edit endpoint caps20, searches public display name/slug via new SDK UserQuery.PublicNameSearch before paging/count (never email); returns public fields and actual avatar URLs. Note authors/media bulk loaded; custom avatar preferred, Gravatar matches core/avatar. Native wp-note-mention user-ID spans persist and WXR maps users, exporting mention-only authors too. Button reopen adds empty event while preserving original root body."
+      },
+      "productCodeCollected": true,
+      "designDevelopment": {
+        "status": "concentrated-development-checks-passed-pending-unified-acceptance",
+        "nativeEvidence": "Cached block-library.js AST120 literal metadata objects; native-content-roles.json retains source hash/line/attribute schemas. authoring-supports120 native declarations projected;52 native role-positive entries are not a new registration count.",
+        "sdk": "BlockAttributeDefinition.Role and BlockSupports.ContentRole plus full API/offline schema propagation; four SDK symbols. ContentRole capability is native isContentBlock result (explicit support OR native content-role attributes), not a richtext guess.",
+        "runtime": "Per-EditorState editingModeKey sectionId, no doc/preference/history writes; outermost contentOnly/pattern section, content versus disabled descendants, false cannot cancel contentOnly ancestor; enter only true section; Escape only focused canvas; readonly/composition guards; deleted/replaced ID clears mode. Mirror shares state, independent canvas isolated. Only edited root contentOnly temporarily false, explicit editing locks and nested locks retained.",
+        "integration": "Constraint helpers accept EditorState or conservative Node compatibility; core38 callers propagated state. Core structural/filter rules, patterns/drag/media/notes unified. Disabled whole subtree inert, disabled richtext readonly; content-only design resize handles hidden/guarded, image/file refresh on mode changes. Authorised note resolve/delete only clears annotation outside active design scope without unlocking explicit edit locks.",
+        "ui": "Native edit/exit pattern toolbar, contentOnly/default/disabled control groups, content/list Inspector slots and verified per-component branches; list flattens disabled containers retaining real positions/collapse; scoped root now supports navigation inspector reuse; notes inherit disabled checks.",
+        "tests": "Original locks two its retained; existing toolbar/list/sidebar/commands scenes extended, no new test files or it/Fact counts.",
+        "productAcceptance": false
+      },
+      "collectedStaticEvidence": {
+        "releaseBuild": "artifacts/editor-next-query-source/b4-collected-build.log",
+        "workspaceTypes": "artifacts/editor-next-query-source/b4-collected-types.log",
+        "typescriptLintFiles": 114,
+        "typescriptLint": "artifacts/editor-next-query-source/b4-collected-ts-lint.log",
+        "formattedCSharpFiles": 54,
+        "formatLog": "artifacts/editor-next-query-source/b4-collected-format.log",
+        "resources": 5109,
+        "i18nLog": "artifacts/editor-next-query-source/b4-native-notes-i18n.log",
+        "css": "Root five CSS passed plus final native notes CSS lint by leaf; exact final changed CSS verify remains for closeout"
+      },
+      "firstConcentratedPass": {
+        "state": "completed-with-failures",
+        "editor": {
+          "files": 16,
+          "tests": 145,
+          "passed": 137,
+          "failed": 8,
+          "log": "artifacts/editor-next-query-source/b4-concentrated-editor.log"
+        },
+        "backend": {
+          "tests": 17,
+          "passed": 13,
+          "failed": 4,
+          "skipped": 0,
+          "requestedClassFilters": 12,
+          "coverageMustBeVerified": true,
+          "log": "artifacts/editor-next-query-source/b4-concentrated-backend.log"
+        },
+        "liveSessions": [],
+        "failures": [
+          {
+            "file": "app/mount.test.tsx",
+            "line": 2370,
+            "finding": "Preferences dialog null before note helper; verify initial mount/subscription timing"
+          },
+          {
+            "file": "canvas/locks.test.ts",
+            "line": 108,
+            "finding": "Text-bound fixture expects free text edits, conflicts with binding read-only contract"
+          },
+          {
+            "file": "canvas/locks.test.ts",
+            "line": 506,
+            "finding": "Unregistered template-part fixture becomes unknown; verify expected section contract"
+          },
+          {
+            "file": "inserter/catalog.test.ts",
+            "line": 87,
+            "finding": "Heading search now includes comments-title/post-title; check registered inventory"
+          },
+          {
+            "file": "list-view/ListView.test.tsx",
+            "line": 355,
+            "finding": "Quick inserter selector absent; inspect DOM/async/fixture"
+          },
+          {
+            "file": "toolbar/BlockTools.test.tsx",
+            "line": 479,
+            "finding": "Content-only section edit command missing; verify derived mode/toolbar eligibility"
+          },
+          {
+            "file": "toolbar/link-search.test.tsx",
+            "line": 144,
+            "finding": "Request occurred but no options; verify session identity/async result guards"
+          },
+          {
+            "file": "canvas/views/image.test.ts",
+            "line": 310,
+            "finding": "Last-created observer stub may invoke unrelated observer; verify observed target"
+          },
+          {
+            "file": "ContentVisibilityTests.cs",
+            "line": 86,
+            "finding": "Empty password POST correctly sets no password cookie; fixture assumes a cookie"
+          },
+          {
+            "file": "ContentVisibilityTests.cs",
+            "line": 165,
+            "finding": "Editable unprotected PUT omits customFields; authorization projection must be checked"
+          },
+          {
+            "file": "WxrFieldTests.cs",
+            "line": 392,
+            "finding": "Broken-input fixture selects duplicated body rather than root identity"
+          },
+          {
+            "file": "CommentRulesTests.cs",
+            "line": 145,
+            "finding": "Explicit out-of-range comment page expectation conflicts with ClampPage=false; verify frozen native contract"
+          }
+        ],
+        "policy": "Twelve failed assertions are not twelve confirmed product defects. Collect and classify all causes, repair together, rerun failed/affected checks; no full-gate restart or issue promotion."
+      },
+      "groupedRepair": {
+        "state": "all-collected-failures-resolved",
+        "productRepairs": [
+          "Editable unprotected REST content now projects customFields: authorization no longer incorrectly depends on password protection",
+          "UI subscription attaches at layout commit so immediate preference changes after mount are rendered",
+          "Repeated WXR import skips ordinary comments when its content was skipped, preserving idempotency for sibling content",
+          "Notes cancel on mobile releases the covered canvas before restoring focus; closing restores focus after the UI commit and all-notes focus does not override explicit return focus"
+        ],
+        "fixtureRepairs": [
+          "Lock scenario preserves an anchor binding while editing unbound text; separately tested binding read-only remains intact",
+          "Unregistered template-part is asserted as preserved unknown data, not pretended registered native support",
+          "Heading search uses the full registered title inventory and strict order",
+          "Quick insertion searches for paragraph instead of assuming it occurs in the first six suggestions",
+          "Toolbar tests query actual accessible name including plain button text",
+          "ResizeObserver stub targets the currently observed image body, excluding disconnected instances",
+          "Each mocked content search returns a fresh readable Response",
+          "Empty password POST asserts no password cookie and subsequent GET stays protected",
+          "Explicit out-of-range comment pages assert empty results like the frozen native Walker interval",
+          "WXR invalid roots are selected by source identity rather than nonunique body text; paragraph/heading fixtures use actual local text attribute",
+          "Mentions await the asynchronous candidate result; independent preference/note tail failures aggregate in the original mounted scene"
+        ],
+        "verification": {
+          "editorAffected": {
+            "files": 7,
+            "tests": 75,
+            "initialRepairPassed": 74,
+            "initialRepairFailed": 1,
+            "log": "artifacts/editor-next-query-source/b4-grouped-editor-repair.log",
+            "remainingNotesSceneClosed": true,
+            "notesTailTests": 20,
+            "notesTailPassed": 20,
+            "notesTailLog": "artifacts/editor-next-query-source/b4-notes-tail-closeout.log"
+          },
+          "backendAffected": {
+            "tests": 10,
+            "initialRepairPassed": 9,
+            "initialRepairFailed": 1,
+            "log": "artifacts/editor-next-query-source/b4-grouped-backend-repair.log",
+            "remainingWxrSceneClosed": true,
+            "transferTailTests": 2,
+            "transferTailPassed": 2,
+            "transferTailLog": "artifacts/editor-next-query-source/b4-transfer-tail-closeout.log"
+          },
+          "releaseBuild": "artifacts/editor-next-query-source/b4-transfer-repair-build.log",
+          "releaseWarnings": 0,
+          "workspaceTypes": "artifacts/editor-next-query-source/b4-grouped-workspace-types.log",
+          "typescriptLintFiles": 115,
+          "typescriptLintLog": "artifacts/editor-next-query-source/b4-grouped-final-ts-lint.log",
+          "cssLintFiles": 5,
+          "cssLintLog": "artifacts/editor-next-query-source/b4-grouped-final-css-lint.log",
+          "csharpFormatFiles": 56,
+          "csharpFormatLog": "artifacts/editor-next-query-source/b4-grouped-format-verify.log",
+          "formatWorkspaceWarning": "dotnet format returned0 with a generic workspace-loading warning; relevant Release builds are zero-warning. Do not equate the format warning with a source/build failure.",
+          "diffCheck": true,
+          "repairedSceneFilesWithUnchangedTestCounts": 10,
+          "method": "Reuse initial concentrated pass plus failed/affected reruns; no fresh full-suite or host/browser product-acceptance claim"
+        },
+        "remainingFrozenIssues": [
+          "E-001 causal closure of original intermittent list Enter failure",
+          "E-002 normal-motion 100ms final-position first-hit target"
+        ],
+        "issueGroupsPromoted": [
+          "E-001",
+          "E-004",
+          "E-006",
+          "E-020",
+          "E-027",
+          "E-038"
+        ],
+        "fullProductAcceptance": false
+      },
+      "frozenRemainingEvidence": {
+        "E-001": {
+          "scene": "tests/NetPress.E2E.Tests/EditorInteractionTests.cs:936 CheckAllowedBlocksAsync",
+          "originalFailure": "artifacts/overlay-lifecycle-e2e.log 52/53",
+          "diagnostics": "artifacts/quote-enter-e2e/ and artifacts/admin-wp-remaining/quote-enter-diagnostic/baseline-003/",
+          "existingCode": "client/editor/src/canvas/create.ts:356,529 native selection synchronization before baseKeymap:550",
+          "gap": "Original failure lacks event/DOM/PM/command/filter causality; later successful runs alone do not establish closure"
+        },
+        "E-002": {
+          "evidenceDirectory": "artifacts/inserter-first-action/run-dfd01f9fd5ad488e8e50a2761fdc2765/",
+          "scripts": [
+            "artifacts/inserter-first-action/probe.cjs",
+            "artifacts/inserter-first-action/analyze.cjs"
+          ],
+          "measurement": "Chromium153,200 paragraphs,21 trials/group; first paragraph center becomes hittable under normal animation",
+          "netpressP95Ms": 214.5,
+          "nativeP95Ms": 190.7,
+          "targetMs": 100,
+          "rejectedShortcut": {
+            "motionScale": 0.2,
+            "p95Ms": 82.5,
+            "maximumTrajectoryDriftPx": 277.2
+          },
+          "gap": "Do not weaken final-position target or change native motion to claim success"
+        }
+      },
+      "e001CausalRepair": {
+        "state": "implemented-pending-unified-acceptance",
+        "observedGap": "Native DOM caret can be inside existing list text while PM still retains a stale NodeSelection; nativeSelectionPlugin previously excluded NodeSelection so Enter targeted the old block",
+        "code": "client/editor/src/canvas/create.ts nativeSelectionPlugin now accepts only collapsed native text caret when PM is NodeSelection; genuine node boundaries, CellSelection/SiblingSelection, composition and other views retain their own handlers",
+        "beforeEvidence": "artifacts/editor-next-query-source/b4-e001-reproduction.log (same original scene extended, fails before fix)",
+        "afterEvidence": "artifacts/editor-next-query-source/b4-e001-affected-fixed.log (4 files24 tests pass; includes native navigation, composition, locks and bindings)",
+        "hostEvidence": "artifacts/quote-enter-e2e/4088c642264b4119aad9c400364c4c8c/events.json records actual click/End/Enter to two list items; original save/visitor assertions passed before later independent color failure",
+        "historicalLimit": "The original one-off failure lacks its event trace; do not claim that its exact state has been recovered. Closure relies on the newly reproduced missing branch plus actual original host path, not later lucky runs alone",
+        "runtimeAssets": "artifacts/editor-next-query-source/b4-e001-runtime-assets.log (editor/vendor/SDK/revisions/classic built for actual host check; not independent package acceptance)",
+        "hostHarness": "Original first Fact has optional NETPRESS_E2E_EDITOR_SECTION=quote, fresh real media seeds; eight existing quote helper stages aggregate failures and preserve separate screenshots; no new Fact/test file",
+        "hostCollected": "Original eight-helper collected pass initially found quote-elements only; original failed color trace is retained in b4-e001-quote-host-final.log and screenshot quote/run-2f1beb3fba47421bbc2a7e7588078638/000012-quote-elements.png",
+        "newRootCause": "Theme-styles preference used :not(attribute) in scope and increased theme CSS specificity, overriding authored local link color; changed to :where(:not(...)) to keep the same specificity",
+        "newRepairFiles": [
+          "src/NetPress.Theming/EditorStylesPipeline.cs",
+          "tests/NetPress.Content.Tests/BlockThemingTests.cs"
+        ],
+        "environmentRepair": "Host old restore graph omitted ATL. Standard restore via required local proxy failed NU1900 vulnerability-index lookup; cached restore with per-command NuGetAudit=false refreshed all deps and host rebuilt zero-warning. Online audit was not verified and must remain listed for final normal restore; no repository/global settings changed.",
+        "verification": {
+          "themeBackendTests": 3,
+          "themeBackendPassed": 3,
+          "themeBackendLog": "artifacts/editor-next-query-source/b4-theme-cascade-check.log",
+          "actualHostScope": "Original quote sequence including appearance, allowed blocks, background, elements, language, inline images, math and footnotes; not the other nonquote parts of the outer Fact",
+          "hostFacts": 1,
+          "hostFactsPassed": 1,
+          "hostSubflows": 8,
+          "hostSubflowsPassed": 8,
+          "hostLog": "artifacts/editor-next-query-source/b4-quote-cascade-closeout-host.log",
+          "releaseBuild": "artifacts/editor-next-query-source/b4-quote-cascade-closeout-build.log",
+          "format": "artifacts/editor-next-query-source/b4-e001-cascade-format-verify.log",
+          "permissionsBackendLog": "artifacts/editor-next-query-source/b4-permission-closeout.log",
+          "permissionsBackendPassed": 1,
+          "slotsAndPermissionsFrontendLog": "artifacts/editor-next-query-source/b4-slots-permission-closeout.log",
+          "slotsAndPermissionsFrontendPassed": 7
+        }
+      },
+      "priorityQuestion": {
+        "issue": "E-002",
+        "state": "awaiting-user",
+        "reason": "Native normal-motion p95≈191ms already exceeds the100ms target; tested sub100ms option changed motion trajectory by277.2px",
+        "options": [
+          "Preserve WordPress native motion; acceptance prioritizes native parity",
+          "Keep strict100ms; allow motion adjustment"
+        ],
+        "noAnswerIsNotApproval": true
+      }
+    },
+    "b5BatchDevelopment": {
+      "state": "active-batch-core-contract-preparation",
+      "reasonForIndependentPreparation": "B4 E001 host check progressing; E002 performance/native-motion priority awaits user response. Reconcile frozen B5 rows rather than rediscover them.",
+      "issueIds": [
+        "E-037",
+        "E-039"
+      ],
+      "frozenDiscoveryReopened": false,
+      "effectiveRegistryEvidence": "artifacts/editor-next-query-source/b5-effective-core-supports.json (actual compiled CoreBlockCatalog.All,107 core definitions)",
+      "frozenSource": "artifacts/admin-wp-remaining/editor-full-audit/shared-author-supports-evidence-review-039-v2.json",
+      "declarationReconciliation": "artifacts/editor-next-query-source/b5-frozen-support-reconciliation.json",
+      "frozenRows": 30,
+      "frozenCapabilities": 219,
+      "declared": 213,
+      "missingDeclarations": {
+        "core/post-date": [
+          "border-entry",
+          "gradient-entry"
+        ],
+        "core/post-featured-image": [
+          "padding",
+          "margin"
+        ],
+        "core/navigation": [
+          "blockGap",
+          "block-align-entry"
+        ]
+      },
+      "e037Existing": "TextIndent/TextColumns/WritingMode/FitText are true on actual compiled paragraph; SDK/UI/canvas/visitor/public+private transfer already exist. Theme inheritance and full behavioral acceptance still need reconciliation.",
+      "scopeCaution": "Declarations alone do not prove controls, correct wrapper/inner styles, transfer or product acceptance. Complete all six existing gaps through actual registered attrs/UI/canvas/visitor/WXR before batch checks.",
+      "productAcceptance": false,
+      "issueGroupsPromoted": []
     }
   },
   "discoveryReconciliation": {

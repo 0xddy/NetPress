@@ -1,12 +1,18 @@
 import type { Block, BlockTree } from "@netpress/editor-sdk";
 import { splitBlock } from "prosemirror-commands";
-import { closeHistory, redo, undo } from "prosemirror-history";
+import { closeHistory, redo, redoDepth, undo, undoDepth } from "prosemirror-history";
 import { NodeSelection, TextSelection, type Command } from "prosemirror-state";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { nodeName } from "../schema/schema";
 import { canDrop, type DragSource } from "../list-view/drag";
-import { createCanvas, type Canvas } from "./create";
+import { createCanvas, type Canvas, type CanvasOptions } from "./create";
+import { blockEditingMode, editedSectionId, editingModeKey, editingSection, enterDesignEditing, exitDesignEditing } from "./editing-mode";
+import { finiteAttrs, finiteBlocked } from "./finite";
+import { attachNote, clearNote } from "./editor-notes";
+import { createStore } from "../ui/store";
+import { canvasPreferences } from "./preferences";
+import { SiblingSelection } from "./block-selection";
 import {
   duplicateBlocks,
   insertBlock,
@@ -24,10 +30,10 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function canvasOf(blocks: readonly Block[]): Canvas {
+function canvasOf(blocks: readonly Block[], options: Partial<CanvasOptions> = {}): Canvas {
   const element = document.createElement("div");
   document.body.append(element);
-  const canvas = createCanvas(element, { definitions: CORE_BLOCKS, tree: { v: 1, blocks } });
+  const canvas = createCanvas(element, { definitions: CORE_BLOCKS, tree: { v: 1, blocks }, ...options });
   mounted.push(canvas);
   return canvas;
 }
@@ -85,7 +91,8 @@ it("单项锁定约束菜单和原生事务，文字与样式可编辑，复制�
     {
       ...paragraph("locked", "二"),
       attrs: { text: "二", extension: { keep: true } },
-      bindings: { text: { source: "core/site", args: { key: "name" } } },
+      // 绑定锚点以覆盖绑定往返；行内正文保持可编辑，避免与绑定内容只读契约冲突。
+      bindings: { anchor: { source: "core/site", args: { key: "name" } } },
     },
     paragraph("last", "三"),
   ]);
@@ -159,7 +166,7 @@ it("单项锁定约束菜单和原生事务，文字与样式可编辑，复制�
   expect(canvas.getTree()).toEqual(saved);
   const restored = saved.blocks.find((block) => block.id === "locked")!;
   expect(restored.attrs?.extension).toEqual({ keep: true });
-  expect(restored.bindings).toEqual({ text: { source: "core/site", args: { key: "name" } } });
+  expect(restored.bindings).toEqual({ anchor: { source: "core/site", args: { key: "name" } } });
   pos = position(canvas, "locked");
   expect(
     canMoveBlock(canvas.view.state.doc, pos) && canRemoveBlock(canvas.view.state.doc, pos),
@@ -299,4 +306,213 @@ it("模板锁限制内部增删与移动，显式覆盖、父块操作、未知�
   expect(run(imported, removeBlocks)).toBe(false);
   imported.view.dispatch(imported.view.state.tr.deleteSelection());
   expect(imported.getTree()).toEqual(saved);
+  designEditingScenario();
 });
+
+/** 同一站点的仅内容区段从内容编辑、设计编辑到退出和重开共用一条场景。 */
+function designEditingScenario(): void {
+  const section: Block = {
+    id: "section", type: "core/group", attrs: { templateLock: "contentOnly", extension: { keep: true } },
+    children: [
+      paragraph("content", "区段正文"),
+      { id: "container", type: "core/group", attrs: { templateLock: false }, children: [paragraph("nested-content", "嵌套正文")] },
+      { ...paragraph("editing-locked", "编辑锁"), attrs: { text: "编辑锁", lock: { editing: true } } },
+      ...(["all", "insert", "contentOnly"] as const).map(templateLock => ({
+        id: `nested-${templateLock}`, type: "core/group", attrs: { templateLock },
+        children: [paragraph(`leaf-${templateLock}`, "保留嵌套锁")],
+      })),
+    ],
+  };
+  const changes: BlockTree[] = [];
+  const transactions: { changed: boolean; history: unknown }[] = [];
+  const canvas = canvasOf([paragraph("outside", "范围之外"), section], {
+    onChange: tree => changes.push(tree),
+    onTransaction: tr => transactions.push({ changed: tr.docChanged, history: tr.getMeta("addToHistory") }),
+  });
+  const mode = (id: string) => blockEditingMode(canvas.view.state, position(canvas, id));
+  const textSelection = (id: string) => canvas.view.dispatch(canvas.view.state.tr.setSelection(
+    TextSelection.create(canvas.view.state.doc, position(canvas, id) + 1),
+  ));
+  const key = (key: string, options: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options });
+    canvas.view.dom.dispatchEvent(event);
+    return event;
+  };
+  expect(mode("section")).toBe("default");
+  expect(mode("content")).toBe("contentOnly");
+  expect(mode("container")).toBe("disabled");
+  expect(mode("nested-content")).toBe("contentOnly");
+  expect(mode("editing-locked")).toBe("disabled");
+  expect(editingSection(canvas.view.state, position(canvas, "nested-content"))?.id).toBe("section");
+  expect(run(canvas, enterDesignEditing("content"))).toBe(false);
+  expect(run(canvas, enterDesignEditing("nested-contentOnly"))).toBe(false);
+  expect(finiteBlocked(canvas.view.state, position(canvas, "content"), false)).toBe(false);
+  expect(finiteBlocked(canvas.view.state, position(canvas, "content"), true)).toBe(true);
+  expect(finiteBlocked(canvas.view.state, position(canvas, "container"), false)).toBe(true);
+  expect(finiteBlocked(canvas.view.state, position(canvas, "container"), true)).toBe(true);
+  expect(canInsertChildren(canvas.view.state, position(canvas, "container"))).toBe(false);
+  select(canvas, "nested-content");
+  expect(run(canvas, duplicateBlocks)).toBe(false);
+  expect(run(canvas, transformBlock(canvas.codec, "core/heading"))).toBe(false);
+
+  // 内容可输入和注解；普通属性事务按已有契约生效，不另造属性白名单。
+  textSelection("content");
+  typeText(canvas, "内容可写");
+  expect(canvas.view.state.doc.nodeAt(position(canvas, "content"))!.textContent).toBe("内容可写区段正文");
+  expect(run(canvas, finiteAttrs("content", { align: "center" }))).toBe(true);
+  const store = createStore(canvas, null);
+  const note = { blockId: "content", from: 0, to: 0, text: "", inline: false };
+  expect(attachNote(store, note, 201)).toBe(true);
+  expect(clearNote(store, 201, true)).toBe(true);
+  expect(attachNote(store, { ...note, blockId: "container" }, 202)).toBe(false);
+
+  // 进入退出只改变瞬态；已有正文、选区、作者偏好及撤销/重做栈均保留。
+  canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+  const original = canvas.getTree();
+  const selection = canvas.view.state.selection.toJSON();
+  const preferences = canvasPreferences(canvas.view.state);
+  const history = [undoDepth(canvas.view.state), redoDepth(canvas.view.state)];
+  const savedCount = changes.length;
+  const transactionCount = transactions.length;
+  expect(run(canvas, enterDesignEditing("section"))).toBe(true);
+  expect(editedSectionId(canvas.view.state)).toBe("section");
+  expect(mode("outside")).toBe("disabled");
+  expect(mode("content")).toBe("default");
+  expect(mode("container")).toBe("default");
+  expect(mode("editing-locked")).toBe("disabled");
+  expect(run(canvas, exitDesignEditing)).toBe(true);
+  expect(canvas.getTree()).toEqual(original);
+  expect(canvas.view.state.selection.toJSON()).toEqual(selection);
+  expect(canvasPreferences(canvas.view.state)).toEqual(preferences);
+  expect([undoDepth(canvas.view.state), redoDepth(canvas.view.state)]).toEqual(history);
+  expect(changes).toHaveLength(savedCount);
+  expect(transactions.slice(transactionCount)).toEqual([
+    { changed: false, history: false }, { changed: false, history: false },
+  ]);
+
+  // 只读入口和 Escape 的焦点、输入法范围都使用真实画布。
+  canvas.view.setProps({ editable: () => false });
+  expect(run(canvas, enterDesignEditing("section"))).toBe(false);
+  canvas.view.setProps({ editable: () => true });
+  expect(run(canvas, enterDesignEditing("section"))).toBe(true);
+  const outsideInput = document.createElement("input");
+  document.body.append(outsideInput);
+  outsideInput.focus();
+  outsideInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  key("Escape");
+  expect(editedSectionId(canvas.view.state)).toBe("section");
+  canvas.view.focus();
+  key("Escape", { isComposing: true });
+  expect(editedSectionId(canvas.view.state)).toBe("section");
+  const composing = vi.spyOn(canvas.view, "composing", "get").mockReturnValue(true);
+  try {
+    key("Escape");
+    expect(editedSectionId(canvas.view.state)).toBe("section");
+  } finally { composing.mockRestore(); }
+  const beforeEscape = canvas.view.state.selection.toJSON();
+  expect(key("Escape").defaultPrevented).toBe(true);
+  expect(editedSectionId(canvas.view.state)).toBeNull();
+  expect(canvas.view.state.selection.toJSON()).toEqual(beforeEscape);
+  expect(editingModeKey.get(canvas.view.state)!.props.handleKeyDown!.call(
+    editingModeKey.get(canvas.view.state)!, canvas.view, new KeyboardEvent("keydown", { key: "Escape" }),
+  )).toBe(false);
+
+  // 主画布和镜像共享瞬态，独立画布即使 ID 相同也不会串模式。
+  const other = canvasOf([section]);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const mirror = canvas.createMirror(host);
+  expect(enterDesignEditing("section")(mirror.view.state, mirror.view.dispatch, mirror.view)).toBe(true);
+  expect(mirror.view.state).toBe(canvas.view.state);
+  expect(editedSectionId(other.view.state)).toBeNull();
+  expect(blockEditingMode(other.view.state, position(other, "content"))).toBe("contentOnly");
+  const beforeBlocked = canvas.getTree();
+  textSelection("outside");
+  typeText(canvas, "禁止输入");
+  const outsidePos = position(canvas, "outside");
+  canvas.view.dispatch(canvas.view.state.tr.setNodeMarkup(outsidePos, undefined, {
+    ...canvas.view.state.doc.nodeAt(outsidePos)!.attrs, align: "right",
+  }));
+  expect(run(canvas, finiteAttrs("outside", { align: "right" }))).toBe(false);
+  expect(attachNote(store, { ...note, blockId: "outside" }, 203)).toBe(false);
+  expect(run(canvas, finiteAttrs("editing-locked", { align: "right" }))).toBe(false);
+  expect(canvas.getTree()).toEqual(beforeBlocked);
+  expect(canInsertChildren(canvas.view.state, null)).toBe(false);
+  expect(canInsertChildren(canvas.view.state, position(canvas, "section"))).toBe(true);
+  expect(canInsertChildren(canvas.view.state.doc, position(canvas, "section"))).toBe(false);
+  for (const lock of ["all", "insert", "contentOnly"] as const) {
+    expect(canInsertChildren(canvas.view.state, position(canvas, `nested-${lock}`))).toBe(false);
+    expect(canRemoveBlock(canvas.view.state, position(canvas, `leaf-${lock}`))).toBe(false);
+  }
+  expect(canMoveBlock(canvas.view.state, position(canvas, "leaf-all"))).toBe(false);
+  expect(canMoveBlock(canvas.view.state, position(canvas, "leaf-insert"))).toBe(true);
+  select(canvas, "content");
+  expect(run(canvas, insertParagraph("after"))).toBe(true);
+  const inserted = canvas.getTree().blocks[1]!.children![1]!;
+  expect(inserted.type).toBe("core/paragraph");
+  select(canvas, "content");
+  expect(run(canvas, transformBlock(canvas.codec, "core/heading"))).toBe(true);
+  canvas.view.dispatch(canvas.view.state.tr.setSelection(SiblingSelection.betweenBlocks(
+    canvas.view.state.doc, position(canvas, "content"), position(canvas, inserted.id!),
+  )));
+  canvas.view.focus();
+  expect(key("g", { ctrlKey: true }).defaultPrevented).toBe(true);
+  const wrapper = canvas.getTree().blocks[1]!.children![0]!;
+  expect(wrapper.type).toBe("core/group");
+  expect(wrapper.children![0]!.id).toBe("content");
+  expect(wrapper.children![1]!.id).toBe(inserted.id);
+  expect(mirror.view.state).toBe(canvas.view.state);
+  expect(exitDesignEditing(mirror.view.state, mirror.view.dispatch, mirror.view)).toBe(true);
+  expect(editedSectionId(canvas.view.state)).toBeNull();
+  const designed = canvas.getTree();
+  canvas.setTree(designed);
+  expect(canvas.getTree()).toEqual(designed);
+  expect(editedSectionId(canvas.view.state)).toBeNull();
+  expect(undoDepth(canvas.view.state)).toBe(0);
+
+  // 删除唯一根时补默认段落；撤销重做恢复正文但不复活设计模式。
+  const single = canvasOf([section]);
+  const singleTree = single.getTree();
+  expect(run(single, enterDesignEditing("section"))).toBe(true);
+  select(single, "section");
+  expect(run(single, removeBlocks)).toBe(true);
+  expect(single.getTree().blocks).toHaveLength(1);
+  expect(single.getTree().blocks[0]!.type).toBe("core/paragraph");
+  expect(editedSectionId(single.view.state)).toBeNull();
+  expect(undoDepth(single.view.state)).toBe(1);
+  expect(run(single, undo)).toBe(true);
+  expect(single.getTree()).toEqual(singleTree);
+  expect(editedSectionId(single.view.state)).toBeNull();
+  expect(run(single, redo)).toBe(true);
+  expect(editedSectionId(single.view.state)).toBeNull();
+  single.setTree({ v: 1, blocks: [{ ...paragraph("typed-section", "可转换的区段"), attrs: { text: "可转换的区段", templateLock: "contentOnly" } }] });
+  const typedTree = single.getTree();
+  expect(run(single, enterDesignEditing("typed-section"))).toBe(true);
+  select(single, "typed-section");
+  expect(run(single, transformBlock(single.codec, "core/heading"))).toBe(true);
+  expect(single.getTree().blocks[0]!.type).toBe("core/heading");
+  expect(single.getTree().blocks[0]!.id).toBe("typed-section");
+  expect(editedSectionId(single.view.state)).toBeNull();
+  expect(run(single, undo)).toBe(true);
+  expect(single.getTree()).toEqual(typedTree);
+  expect(editedSectionId(single.view.state)).toBeNull();
+  expect(run(single, redo)).toBe(true);
+  expect(single.getTree().blocks[0]!.type).toBe("core/heading");
+  expect(editedSectionId(single.view.state)).toBeNull();
+
+  // 样板元数据只在非隔离编辑器形成隐式区段；未注册的模板部件保留未知块数据。
+  const pattern: Block = { id: "pattern", type: "core/group", attrs: { metadata: { patternName: "site/banner" } }, children: [paragraph("pattern-text", "样板正文")] };
+  const normal = canvasOf([pattern, { id: "part", type: "core/template-part", attrs: { slug: "header" } }]);
+  expect(blockEditingMode(normal.view.state, position(normal, "pattern-text"))).toBe("contentOnly");
+  expect(normal.getTree().blocks[1]).toEqual({ id: "part", type: "core/template-part", attrs: { slug: "header" } });
+  expect(editingSection(normal.view.state, position(normal, "part"))).toBeNull();
+  expect(run(normal, enterDesignEditing("part"))).toBe(false);
+  expect(run(normal, enterDesignEditing("pattern"))).toBe(true);
+  expect(run(normal, exitDesignEditing)).toBe(true);
+  const isolated = canvasOf([pattern, section], { isIsolatedEditor: true });
+  expect(blockEditingMode(isolated.view.state, position(isolated, "pattern-text"))).toBe("default");
+  expect(editingSection(isolated.view.state, position(isolated, "pattern-text"))).toBeNull();
+  expect(run(isolated, enterDesignEditing("pattern"))).toBe(false);
+  expect(blockEditingMode(isolated.view.state, position(isolated, "content"))).toBe("contentOnly");
+  expect(run(isolated, enterDesignEditing("section"))).toBe(true);
+}

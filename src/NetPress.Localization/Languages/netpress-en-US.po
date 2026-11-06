@@ -25548,3 +25548,543 @@ msgstr "Shortcode text"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/shortcode.ts
 msgid "Shortcode.Placeholder"
 msgstr "Write shortcode here…"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Add"
+msgstr "Add custom field"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.AddNew"
+msgstr "Add new custom field:"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Delete"
+msgstr "Delete"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Help"
+msgstr "Custom fields add extra information to a post. Updating, deleting, or adding a field saves only custom fields and keeps other unsaved content."
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.InvalidName"
+msgstr "Enter a field name. Protected fields beginning with an underscore cannot be edited here."
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Name"
+msgstr "Name"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Saved"
+msgstr "Custom fields saved."
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Title"
+msgstr "Custom fields"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Update"
+msgstr "Update"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Value"
+msgstr "Value"
+
+#: client/editor/src/inserter/InserterLibrary.tsx
+msgid "InserterLibrary.MostUsed"
+msgstr "Most used"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Accessibility"
+msgstr "Accessibility"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Advanced"
+msgstr "Advanced"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.AlwaysListView"
+msgstr "Always open List View"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.AlwaysListViewHelp"
+msgstr "Opens the List View panel by default."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Appearance"
+msgstr "Appearance"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.AppearanceHelp"
+msgstr "Customize the editor interface to suit your needs."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.BlockVisibility"
+msgstr "Manage block visibility"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.BlockVisibilityHelp"
+msgstr "Disable blocks that you don’t want to appear in the inserter. They can always be toggled back on later."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Blocks"
+msgstr "Blocks"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Breadcrumbs"
+msgstr "Show block breadcrumbs"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.BreadcrumbsHelp"
+msgstr "Display the block hierarchy trail at the bottom of the editor."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ContainCaret"
+msgstr "Contain text cursor inside block"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ContainCaretHelp"
+msgstr "Keep the text cursor within the current block when using arrow keys, preventing it from moving to other blocks."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Discussion"
+msgstr "Discussion"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.DocumentSettings"
+msgstr "Document settings"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.DocumentSettingsHelp"
+msgstr "Select what settings are shown in the document panel."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Editor"
+msgstr "Editor"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.General"
+msgstr "General"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.HideReload"
+msgstr "Hide & Reload Page"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.IconLabels"
+msgstr "Show button text labels"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.IconLabelsHelp"
+msgstr "Show text instead of icons on buttons across the interface."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Inserter"
+msgstr "Inserter"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Interface"
+msgstr "Interface"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.MostUsed"
+msgstr "Show most used blocks"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.MostUsedHelp"
+msgstr "Adds a category with the most frequently used blocks in the inserter."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Navigation"
+msgstr "Navigation"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.NoBlocks"
+msgstr "No blocks found."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.PublishChecks"
+msgstr "Enable pre-publish checks"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.PublishChecksHelp"
+msgstr "Review settings, such as visibility and tags."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Publishing"
+msgstr "Publishing"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ReloadHelp"
+msgstr "Changing this setting requires a page reload. Save any unsaved content first."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.RightClick"
+msgstr "Allow right-click contextual menus"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.RightClickHelp"
+msgstr "Allows contextual List View menus via right-click, overriding browser defaults."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.SearchBlocks"
+msgstr "Search blocks"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ShowReload"
+msgstr "Show & Reload Page"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.StarterPatterns"
+msgstr "Show starter patterns"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.StarterPatternsHelp"
+msgstr "Pick from starter content when creating a new page."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ThemeStyles"
+msgstr "Use theme styles"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ThemeStylesHelp"
+msgstr "Use the current theme’s styles in the editor."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Title"
+msgstr "Preferences"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.WelcomeGuide"
+msgstr "Welcome guide"
+
+#: client/editor/src/app/header/StarterPatterns.tsx
+msgid "StarterPatterns.AlwaysShow"
+msgstr "Always show starter patterns for new pages"
+
+#: client/editor/src/app/header/StarterPatterns.tsx
+msgid "StarterPatterns.Choose"
+msgstr "Choose a pattern"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Customize"
+msgstr "Customize each block"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.CustomizeHelp"
+msgstr "Each block has its own settings. Select a block and adjust it with the toolbar and settings sidebar."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Editor"
+msgstr "Welcome to the editor"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.EditorHelp"
+msgstr "Each paragraph, image, and video is a block. Build your content with blocks."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Explore"
+msgstr "Explore all blocks"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.ExploreHelp"
+msgstr "Open the block inserter to discover text, media, design blocks, and patterns for your content."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.HelpLink"
+msgstr "Learn how to use the block editor"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Learn"
+msgstr "Learn more"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.LearnHelp"
+msgstr "Ready to get started? You can reopen this guide from the Options menu at any time."
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Next"
+msgstr "Next"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Page"
+msgstr "Page {0} of {1}"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Previous"
+msgstr "Previous"
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Start"
+msgstr "Get started"
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.CollapseOtherListItems"
+msgstr "Collapse all other items in the List view, keeping the first target's ancestors visible."
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.GroupMultipleBlocks"
+msgstr "Group the selected blocks."
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.NextRegion"
+msgstr "Navigate to the next part of the editor."
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.NonBreakingSpace"
+msgstr "Insert a non-breaking space in the content."
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.PostLinkAutocomplete"
+msgstr "Type [[ in the content to insert a link to a post or page."
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.PreviousRegion"
+msgstr "Navigate to the previous part of the editor."
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Add"
+msgstr "Add note"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.AllNotes"
+msgstr "All notes"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Close"
+msgstr "Close Notes"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Update"
+msgstr "Update"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Edit"
+msgstr "Edit"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Resolve"
+msgstr "Resolve"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Reopen"
+msgstr "Reopen"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ReopenReply"
+msgstr "Reopen & Reply"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Reply"
+msgstr "Reply"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Resolved"
+msgstr "Marked as resolved"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Reopened"
+msgstr "Reopened"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.DeleteReply"
+msgstr "Are you sure you want to delete this reply?"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.DeleteThread"
+msgstr "Are you sure you want to delete this note? This will also delete all of this note’s replies."
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.GoToBlock"
+msgstr "Go to block"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.DeletedBlock"
+msgstr "Original block deleted."
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Empty"
+msgstr "No notes yet."
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Loading"
+msgstr "Loading notes…"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Failed"
+msgstr "Could not save the note. Please try again."
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Refresh"
+msgstr "Refresh notes"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Conflict"
+msgstr "This note was changed by someone else. The list has been refreshed. Your input is preserved; review it before retrying."
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Detached"
+msgstr "The note was added, but could not be associated with the original block. View it in All notes."
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.SaveBody"
+msgstr "Note saved. Block associations and text markers will be stored when you save the post."
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Actions"
+msgstr "Note actions"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.BodyNotUpdated"
+msgstr "The note status was updated, but its body association was not updated. Please review the original block."
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.DeletedBodyNotUpdated"
+msgstr "The note was deleted, but its body association was not updated. Please review the original block."
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.ContentMissing"
+msgstr "The content for this note does not exist."
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Unsupported"
+msgstr "This content type does not support editor notes."
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Missing"
+msgstr "This note does not exist."
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Invalid"
+msgstr "The note status is invalid or the content is too long."
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.ReplyUnavailable"
+msgstr "You cannot reply to a missing or resolved note."
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.ReopenBeforeEditing"
+msgstr "Reopen the note before editing it."
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Empty"
+msgstr "A note cannot be empty."
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.AuthorInvalid"
+msgstr "The note author is invalid."
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.RootStatusOnly"
+msgstr "Only a root note can be resolved or reopened."
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Conflict"
+msgstr "Another editor changed this note. Reload the notes."
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.ResolvedReplyCannotBeDeleted"
+msgstr "Reopen the note before deleting a reply."
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.StatusRecordCannotBeDeleted"
+msgstr "A note status record cannot be deleted separately."
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.StatusRecordCannotBeEdited"
+msgstr "A note status record cannot be edited."
+
+#: client/editor/src/toolbar/BlockTools.tsx
+msgid "DesignSection.EditPattern"
+msgstr "Edit pattern"
+
+#: client/editor/src/toolbar/BlockTools.tsx
+msgid "DesignSection.ExitPattern"
+msgstr "Exit pattern"
+
+#: client/editor/src/toolbar/BlockTools.tsx
+msgid "DesignSection.ExitPatternInCanvas"
+msgstr "Exit pattern editing when the canvas is focused"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ShowMore"
+msgstr "Show more"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ShowLess"
+msgstr "Show less"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Unresolved"
+msgstr "Unresolved notes"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ResolvedGroup"
+msgstr "Resolved"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ViewNotes"
+msgstr "View notes"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.BackToBlock"
+msgstr "Back to block"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.AddReply"
+msgstr "Add new reply"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.MoreReplies"
+msgstr "More replies"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.NewNote"
+msgstr "New note"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Pin"
+msgstr "Pin to toolbar"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Unpin"
+msgstr "Unpin from toolbar"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Formatting"
+msgstr "Note formatting"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Bold"
+msgstr "Bold"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Italic"
+msgstr "Italic"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Link"
+msgstr "Link"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Code"
+msgstr "Inline code"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ApplyLink"
+msgstr "Apply link"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Mentions"
+msgstr "Mention a user"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.AddPlaceholder"
+msgstr "Add a note or @ mention"
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ReplyPlaceholder"
+msgstr "Reply or @ mention"
+
+#: src/NetPress.Api/Endpoints/EditorNoteEndpoints.cs
+msgid "EditorNotes.InvalidSearch"
+msgstr "The mention search text is too long."

@@ -26,13 +26,13 @@ export function imageToCover(id: string): Command {
     if (
       (!src && !node.attrs.media) ||
       Object.keys(bindingsOf(node)).length ||
-      !canRemoveBlock(state.doc, pos)
+      !canRemoveBlock(state, pos)
     )
       return false;
     const at = state.doc.resolve(pos);
     if (
       !allowsBlockTypes(at.parent, [cover]) ||
-      !canInsertChildren(state.doc, at.depth ? at.before() : null) ||
+      !canInsertChildren(state, at.depth ? at.before() : null) ||
       !at.parent.canReplaceWith(at.index(), at.index() + 1, cover)
     )
       return false;
@@ -79,7 +79,7 @@ export function setCoverBackground(id: string, patch: Readonly<Record<string, un
           patch.useFeaturedImage ||
           patch.overlayColor ||
           patch.customOverlayColor) &&
-        canInsertChildren(state.doc, pos)
+        canInsertChildren(state, pos)
       ) {
         const paragraph = state.schema.nodes[nodeName("core/paragraph")];
         if (paragraph)

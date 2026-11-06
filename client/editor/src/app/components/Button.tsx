@@ -4,8 +4,10 @@
  * 纯图标按钮悬停 700ms 出提示（WP 的 Tooltip：深底白字 12px），读屏用 aria-label。
  */
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { WpIcon } from "@netpress/editor-sdk";
+
+import { IconLabelsContext } from "../ui";
 
 export interface ButtonProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
@@ -54,13 +56,17 @@ export function Button(props: ButtonProps) {
     target,
     ...rest
   } = props;
-  const hasText = children !== undefined && children !== null && children !== false;
+  const textLabels = useContext(IconLabelsContext);
+  const visibleLabel = textLabels && icon && label && (children === undefined || children === null || children === false);
+  const displayIcon = visibleLabel ? undefined : icon;
+  const content = visibleLabel ? label : children;
+  const hasText = content !== undefined && content !== null && content !== false;
   const classes = [
     "npe-c-button",
     variant ? `is-${variant}` : "",
     size === "compact" ? "is-compact" : size === "small" ? "is-small" : "",
-    icon ? "has-icon" : "",
-    icon && hasText ? "has-text" : "",
+    displayIcon ? "has-icon" : "",
+    displayIcon && hasText ? "has-text" : "",
     pressed ? "is-pressed" : "",
     destructive ? "is-destructive" : "",
     busy ? "is-busy" : "",
@@ -69,7 +75,7 @@ export function Button(props: ButtonProps) {
     .filter(Boolean)
     .join(" ");
   const softDisabled = Boolean(disabled) && Boolean(accessibleWhenDisabled);
-  const tooltip = (showTooltip ?? (Boolean(icon) && !hasText)) && label ? label : null;
+  const tooltip = !visibleLabel && (showTooltip ?? (Boolean(icon) && !hasText)) && label ? label : null;
   const [tip, setTip] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -104,8 +110,8 @@ export function Button(props: ButtonProps) {
           "href" | "target" | "role"
         >)}
       >
-        {icon && <WpIcon name={icon} size={iconSize} />}
-        {children}
+        {displayIcon && <WpIcon name={displayIcon} size={iconSize} />}
+        {content}
         {tipNode}
       </a>
     );
@@ -125,8 +131,8 @@ export function Button(props: ButtonProps) {
       onBlur={tooltip ? hide : undefined}
       {...rest}
     >
-      {icon && <WpIcon name={icon} size={iconSize} />}
-      {children}
+      {displayIcon && <WpIcon name={displayIcon} size={iconSize} />}
+      {content}
       {tipNode}
     </button>
   );

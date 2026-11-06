@@ -87,6 +87,8 @@ internal sealed record WxrComment
     public long Parent { get; init; }
 
     public long UserId { get; init; }
+
+    public IReadOnlyList<WxrMeta> Meta { get; init; } = [];
 }
 
 /// <summary><c>item</c>。</summary>
@@ -234,6 +236,8 @@ internal sealed record WxrDocument
                 Type = Text(c.Element(wp + "comment_type")?.Value) ?? "",
                 Parent = Long(c.Element(wp + "comment_parent")?.Value),
                 UserId = Long(c.Element(wp + "comment_user_id")?.Value),
+                Meta = c.Elements(wp + "commentmeta").Select(m => new WxrMeta(
+                    m.Element(wp + "meta_key")?.Value ?? "", m.Element(wp + "meta_value")?.Value ?? "")).ToList(),
             }).ToList();
 
             items.Add(new WxrItem

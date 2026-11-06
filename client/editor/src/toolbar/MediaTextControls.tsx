@@ -107,6 +107,7 @@ export function MediaTextControls(props: SegmentProps) {
   return (
     <>
       <Sep />
+      {!props.contentOnly && <>
       <ToolbarMenu
         label={__("Common.VerticalAlignment")}
         icon="position-center"
@@ -135,6 +136,7 @@ export function MediaTextControls(props: SegmentProps) {
           onClick={() => props.run(patch({ mediaPosition: value }))}
         />
       ))}
+      </>}
       {attrs.mediaType === "image" && !attrs.useFeaturedImage && (
         <MediaTextLinkControl key={id} props={props} />
       )}

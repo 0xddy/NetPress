@@ -6,6 +6,7 @@ using NetPress.Contents;
 using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.Sites;
+using NetPress.Users;
 
 namespace NetPress.Admin.Services;
 
@@ -69,6 +70,8 @@ public static class BlockEditorPage
         (ContentFeature.FeaturedImage, "featuredImage"),
         (ContentFeature.Revisions, "revisions"),
         (ContentFeature.Comments, "comments"),
+        (ContentFeature.CustomFields, "customFields"),
+        (ContentFeature.EditorNotes, "editorNotes"),
         (ContentFeature.Hierarchy, "hierarchy"),
         (ContentFeature.Ordering, "ordering"),
         (ContentFeature.Author, "author"),
@@ -144,6 +147,7 @@ public static class BlockEditorPage
         var basePath = id is { } existingId ? AdminPaths.ContentEdit(type.Name, existingId) : AdminPaths.ContentNew(type.Name);
         var data = new JsonObject
         {
+            ["preferenceScope"] = $"{input.Site.Url}|{admin.Principal.GetUserId()}",
             ["type"] = new JsonObject
             {
                 ["name"] = type.Name,

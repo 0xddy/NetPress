@@ -1,3 +1,4 @@
+import { blockEditingMode, editedSectionId, editingSection } from "../canvas/editing-mode";
 import { FileSettingsPanel } from "./FileSettingsPanel";
 import { FiniteDetailsName, FiniteSettingsPanel } from "./FiniteSettingsPanel";
 import { FINITE_NAMES } from "../schema/finite-definitions";
@@ -227,9 +228,9 @@ export function BlockPanel({
   const definition = definitionOf(codec, node.type);
   if (!definition) return <Empty title={__("BlockPanel.NoBlockSelected")} variant={variant} />;
   const imageSidebar = sidebar && definition.name === "core/image";
-  const imageTab = imageTabState.id === node.attrs.id ? imageTabState.tab : "content";
+  const imageTab = blockEditingMode(state, target.pos) !== "default" ? "content" : imageTabState.id === node.attrs.id ? imageTabState.tab : "content";
   const imageContent = !imageSidebar || imageTab === "content";
-  const imageSettings = !imageSidebar || imageTab === "settings";
+  const imageSettings = blockEditingMode(state, target.pos) === "default" && (!imageSidebar || imageTab === "settings");
   const zoomGroup = sidebar && section === "zoom" && definition.name === "core/group";
   const dateVariation = definition.name === "core/post-date" ? postDateVariation(node) : null;
   const termsVariation = activeBlockVariation(definition, node);
@@ -249,7 +250,13 @@ export function BlockPanel({
   const prefix = `npe-${String(node.attrs.id ?? target.pos)}`;
   const plugins = store.canvas.plugins;
   const module = useModule(store, definition);
-  const autoInspector = module?.autoInspector !== false;
+  const mode = blockEditingMode(state, target.pos);
+  const sectionRoot = editingSection(state, target.pos);
+  const defaultEditing = mode === "default" && (!sectionRoot || editedSectionId(state) === sectionRoot.id);
+  if (mode === "disabled") return <BlockCard icon={definition.icon} title={title} name={blockName(node)} description={description} />;
+  // 原生 InspectorControls 的内容模式只接 content/list 两组；各设置面板属于默认组。
+  const contentInspector = definition.name === "core/image" || ["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(definition.name);
+  const autoInspector = module?.autoInspector !== false && (defaultEditing || contentInspector);
   // 改属性：看不见的那几类（对齐、样式、间距、开关）顺手播一句
   const setAttrs = (patch: Readonly<Record<string, unknown>>, separateHistory = false) => {
     if (!view.editable) return;
@@ -286,8 +293,9 @@ export function BlockPanel({
     if (said) announce(said);
   };
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
-  const menu = typeMenuItems(codec, target, run, can);
+  const menu = defaultEditing ? typeMenuItems(codec, target, run, can) : [];
   const dedicatedAttributes = [
+    ...(!defaultEditing ? Object.keys(definition.attributes).filter(name => definition.attributes[name]?.role !== "content") : []),
     ...(["core/table", "core/columns", "core/column", "core/pattern-ref", "core/post-featured-image", "core/post-template", "core/html"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/post-content" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/icon" ? Object.keys(definition.attributes) : []),
@@ -431,10 +439,10 @@ export function BlockPanel({
       : []),
   ];
   const attributes = zoomGroup ? [] : editableAttributes(definition, node, dedicatedAttributes);
-  const queryPanel = sidebar && definition.name === "core/query";
-  const listPanel = sidebar && definition.name === "core/list";
+  const queryPanel = defaultEditing && sidebar && definition.name === "core/query";
+  const listPanel = defaultEditing && sidebar && definition.name === "core/list";
   const paginationPanel =
-    sidebar &&
+    defaultEditing && sidebar &&
     (definition.name === "core/query-pagination" ||
       definition.name === "core/query-pagination-numbers");
 
@@ -492,7 +500,7 @@ export function BlockPanel({
           )}
         </div>
       )}
-      {imageSidebar && (
+      {imageSidebar && defaultEditing && (
         <div class="npe-cover-tabs" role="tablist" aria-label={__("Inspector.Sidebar")}>
           {(["content", "settings", "styles"] as const).map((tab) => (
             <button
@@ -567,7 +575,7 @@ export function BlockPanel({
             )}
           </Box>
         )}
-        {definition.name === "core/icon" && <IconPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} />}
+        {defaultEditing && definition.name === "core/icon" && <IconPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} />}
         {listPanel && (
           <ListInspector
             key={prefix}
@@ -605,6 +613,7 @@ export function BlockPanel({
         ) &&
           autoInspector && (
             <NavigationSettingsPanel
+              contentOnly={!defaultEditing}
               key={prefix}
               store={store}
               node={node}
@@ -792,7 +801,7 @@ export function BlockPanel({
               />
             </Box>
           )}
-        {imageSettings && !zoomGroup && module?.inspector && plugins && (
+        {defaultEditing && imageSettings && !zoomGroup && module?.inspector && plugins && (
           <div class="npe-insp__module">
             <ModuleSlot
               support={plugins}
@@ -810,7 +819,7 @@ export function BlockPanel({
             />
           </div>
         )}
-        {(!imageSidebar || imageTab !== "content") &&
+        {defaultEditing && (!imageSidebar || imageTab !== "content") &&
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&

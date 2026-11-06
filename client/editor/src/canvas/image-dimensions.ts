@@ -1,3 +1,4 @@
+import { blockEditingMode } from "./editing-mode";
 import type { Node } from "prosemirror-model";
 import { closeHistory, isHistoryTransaction } from "prosemirror-history";
 import { Plugin, PluginKey, type Command, type EditorState, type Transaction } from "prosemirror-state";
@@ -63,7 +64,7 @@ export function setImageDimensions(
       target.node.type.name !== "core_image" ||
       view?.editable === false ||
       target.node.attrs.lock?.editing === true ||
-      target.node.attrs.templateLock === "contentOnly" ||
+      blockEditingMode(state, target.pos) !== "default" ||
       JSON.stringify(bindingsOf(target.node)) !== signature
     )
       return false;
@@ -120,7 +121,7 @@ export function setImageResolution(
       view?.editable === false ||
       host?.view.editable === false ||
       target.node.attrs.lock?.editing === true ||
-      target.node.attrs.templateLock === "contentOnly" ||
+      blockEditingMode(state, target.pos) !== "default" ||
       target.node.attrs.media !== item.id ||
       JSON.stringify(bindingsOf(target.node)) !== signature ||
       !["thumbnail", "medium", "large", "full"].includes(size)

@@ -39,6 +39,12 @@ public enum ContentFeature
 
     /// <summary>可置顶（WordPress 的 sticky，只有文章有）。</summary>
     Sticky = 1 << 9,
+
+    /// <summary>编辑器可管理作者自定义的文本键值字段。</summary>
+    CustomFields = 1 << 10,
+
+    /// <summary>编辑器私有批注及线程。</summary>
+    EditorNotes = 1 << 11,
 }
 
 /// <summary>内容状态。状态本身也是注册表（阶段 3），这里是核心预置的几个。</summary>

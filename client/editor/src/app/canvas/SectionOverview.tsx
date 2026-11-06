@@ -146,7 +146,7 @@ export function SectionOverview({
           }}
           aria-label={definitionOf(codec, section.node.type)?.title ?? section.node.type.name}
           aria-pressed={section.node.attrs.id === selected}
-          draggable={view.editable && !lockAt(state.doc, section.pos).move}
+          draggable={view.editable && !lockAt(state, section.pos).move}
           onClick={() => select(section)}
           onDblClick={() => edit(section)}
           onDragStart={(event) => {
@@ -166,7 +166,7 @@ export function SectionOverview({
           }}
         />
       ))}
-      {(active || !sections.length) && view.editable && canInsertChildren(state.doc, root.pos) && (
+      {(active || !sections.length) && view.editable && canInsertChildren(state, root.pos) && (
         <Button
           class="npe-overview-pattern"
           icon="plus"

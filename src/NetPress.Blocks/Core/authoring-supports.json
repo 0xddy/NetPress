@@ -5,6 +5,11 @@
     ],
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
     }
   },
   "core/heading": {
@@ -13,6 +18,11 @@
     ],
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
     }
   },
   "core/list": {
@@ -21,6 +31,11 @@
     ],
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "ordered": "content",
+      "values": "content"
     }
   },
   "core/list-item": {
@@ -64,6 +79,11 @@
     "anchor": true,
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
     }
   },
   "core/quote": {
@@ -73,6 +93,12 @@
     ],
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "value": "content",
+      "citation": "content",
+      "text": "content"
     }
   },
   "core/pullquote": {
@@ -81,6 +107,12 @@
     ],
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "value": "content",
+      "citation": "content",
+      "text": "content"
     }
   },
   "core/verse": {
@@ -89,6 +121,11 @@
     ],
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
     }
   },
   "core/footnotes": {
@@ -97,7 +134,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/media-text": {
     "elementColors": [
@@ -106,6 +144,14 @@
     ],
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "mediaAlt": "content",
+      "mediaId": "content",
+      "mediaUrl": "content",
+      "href": "content",
+      "mediaType": "content"
     }
   },
   "core/cover": {
@@ -156,6 +202,10 @@
     },
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "url": "content"
     }
   },
   "core/columns": {
@@ -212,7 +262,8 @@
     },
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/column": {
     "elementColors": [
@@ -263,7 +314,8 @@
     },
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/group": {
     "elementColors": [
@@ -318,7 +370,8 @@
     },
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/query-pagination": {
     "elementColors": [
@@ -360,7 +413,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/query-no-results": {
     "elementColors": [
@@ -398,7 +452,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/post-template": {
     "elementColors": [
@@ -450,7 +505,8 @@
     },
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/post-title": {
     "elementColors": [
@@ -503,6 +559,14 @@
     },
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "isLink": "content",
+      "rel": "content",
+      "linkTarget": "content",
+      "target": "content",
+      "link": "content"
     }
   },
   "core/post-date": {
@@ -511,6 +575,12 @@
     ],
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "datetime": "content",
+      "isLink": "content",
+      "link": "content"
     }
   },
   "core/post-excerpt": {
@@ -561,6 +631,10 @@
     },
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "moreText": "content"
     }
   },
   "core/post-author": {
@@ -609,6 +683,13 @@
     },
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "isLink": "content",
+      "linkTarget": "content",
+      "target": "content",
+      "link": "content"
     }
   },
   "core/site-title": {
@@ -655,6 +736,13 @@
     "anchor": true,
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "isLink": "content",
+      "linkTarget": "content",
+      "target": "content",
+      "link": "content"
     }
   },
   "core/page-list": {
@@ -663,7 +751,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": true
   },
   "core/categories": {
     "elementColors": [
@@ -671,6 +760,10 @@
     ],
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content"
     }
   },
   "core/latest-posts": {
@@ -679,7 +772,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/term-template": {
     "elementColors": [
@@ -687,7 +781,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/term-name": {
     "elementColors": [
@@ -695,7 +790,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/term-description": {
     "elementColors": [
@@ -703,7 +799,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/post-author-biography": {
     "elementColors": [
@@ -711,7 +808,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/post-terms": {
     "elementColors": [
@@ -719,6 +817,11 @@
     ],
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "prefix": "content",
+      "suffix": "content"
     }
   },
   "core/post-comments-link": {
@@ -727,14 +830,16 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/post-comments-form": {
     "elementColors": [
       "link",
       "heading"
     ],
-    "interactivity": false
+    "interactivity": false,
+    "contentRole": false
   },
   "core/post-navigation-link": {
     "elementColors": [
@@ -742,6 +847,10 @@
     ],
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content"
     }
   },
   "core/loginout": {
@@ -750,7 +859,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/archives": {
     "elementColors": [
@@ -758,7 +868,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/calendar": {
     "elementColors": [
@@ -766,7 +877,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/breadcrumbs": {
     "elementColors": [
@@ -774,14 +886,16 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/comments": {
     "elementColors": [
       "link",
       "heading"
     ],
-    "interactivity": false
+    "interactivity": false,
+    "contentRole": false
   },
   "core/comment-author-name": {
     "elementColors": [
@@ -789,7 +903,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/comment-date": {
     "elementColors": [
@@ -797,13 +912,15 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/comment-content": {
     "elementColors": [
       "link"
     ],
-    "interactivity": false
+    "interactivity": false,
+    "contentRole": false
   },
   "core/comment-edit-link": {
     "elementColors": [
@@ -811,13 +928,15 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/comment-reply-link": {
     "elementColors": [
       "link"
     ],
-    "interactivity": false
+    "interactivity": false,
+    "contentRole": false
   },
   "core/comments-pagination": {
     "elementColors": [
@@ -825,7 +944,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/latest-comments": {
     "elementColors": [
@@ -833,7 +953,8 @@
     ],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/rss": {
     "elementColors": [
@@ -841,18 +962,32 @@
     ],
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "feedURL": "content"
     }
   },
   "core/playlist": {
     "elementColors": [
       "link"
     ],
-    "interactivity": true
+    "interactivity": true,
+    "contentRole": false
   },
   "core/button": {
     "shadow": true,
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "url": "content",
+      "title": "content",
+      "text": "content",
+      "linkTarget": "content",
+      "rel": "content",
+      "target": "content"
     }
   },
   "core/image": {
@@ -862,7 +997,19 @@
       "width",
       "radius"
     ],
-    "interactivity": true
+    "interactivity": true,
+    "contentRole": true,
+    "attributeRoles": {
+      "blob": "local",
+      "url": "content",
+      "alt": "content",
+      "caption": "content",
+      "title": "content",
+      "href": "content",
+      "id": "content",
+      "src": "content",
+      "media": "content"
+    }
   },
   "core/post-featured-image": {
     "shadow": true,
@@ -873,6 +1020,14 @@
     ],
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "isLink": "content",
+      "rel": "content",
+      "linkTarget": "content",
+      "target": "content",
+      "link": "content"
     }
   },
   "core/buttons": {
@@ -921,7 +1076,8 @@
     "anchor": true,
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": true
   },
   "core/site-tagline": {
     "fontSize": true,
@@ -963,7 +1119,8 @@
     "anchor": true,
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": true
   },
   "core/video": {
     "margin": [
@@ -979,6 +1136,15 @@
     "anchor": true,
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "caption": "content",
+      "id": "content",
+      "blob": "local",
+      "src": "content",
+      "tracks": "content",
+      "media": "content"
     }
   },
   "core/embed": {
@@ -996,6 +1162,15 @@
     "anchor": true,
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "url": "content",
+      "caption": "content",
+      "type": "content",
+      "providerNameSlug": "content",
+      "responsive": "content",
+      "previewable": "content"
     }
   },
   "core/gallery": {
@@ -1031,6 +1206,10 @@
     },
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "caption": "content"
     }
   },
   "core/table": {
@@ -1082,6 +1261,11 @@
     },
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "caption": "content",
+      "rows": "content"
     }
   },
   "core/query": {
@@ -1108,7 +1292,8 @@
     ],
     "defaultControls": {},
     "elementColors": [],
-    "interactivity": true
+    "interactivity": true,
+    "contentRole": false
   },
   "core/query-pagination-previous": {
     "fontSize": true,
@@ -1139,7 +1324,8 @@
     "elementColors": [],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/query-pagination-numbers": {
     "fontSize": true,
@@ -1170,7 +1356,8 @@
     "elementColors": [],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/query-pagination-next": {
     "fontSize": true,
@@ -1201,7 +1388,8 @@
     "elementColors": [],
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/post-author-name": {
     "elementColors": [
@@ -1250,6 +1438,13 @@
     },
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "isLink": "content",
+      "linkTarget": "content",
+      "target": "content",
+      "link": "content"
     }
   },
   "core/post-content": {
@@ -1303,7 +1498,8 @@
     "blockGap": true,
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/accordion": {
     "interactivity": true,
@@ -1348,7 +1544,8 @@
         "style",
         "width"
       ]
-    }
+    },
+    "contentRole": true
   },
   "core/accordion-item": {
     "interactivity": true,
@@ -1390,7 +1587,8 @@
         "style",
         "width"
       ]
-    }
+    },
+    "contentRole": true
   },
   "core/accordion-heading": {
     "interactivity": true,
@@ -1433,6 +1631,10 @@
         "style",
         "width"
       ]
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "title": "content"
     }
   },
   "core/accordion-panel": {
@@ -1476,55 +1678,77 @@
         "style",
         "width"
       ]
-    }
+    },
+    "contentRole": true
   },
   "core/avatar": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/audio": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "blob": "local",
+      "src": "content",
+      "caption": "content",
+      "id": "content",
+      "media": "content"
     }
   },
   "core/freeform": {
-    "interactivity": false
+    "interactivity": false,
+    "contentRole": false
   },
   "core/code": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
     }
   },
   "core/comment-author-avatar": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/comment-template": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/comments-pagination-previous": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/comments-pagination-next": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/comments-pagination-numbers": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/comments-title": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/details": {
     "interactivity": {
@@ -1573,6 +1797,10 @@
         "fontSize"
       ],
       "spacing": []
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "summary": "content"
     }
   },
   "core/file": {
@@ -1615,154 +1843,252 @@
         "width",
         "style"
       ]
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "blob": "local",
+      "href": "content",
+      "fileName": "content",
+      "textLinkHref": "content",
+      "downloadButtonText": "content"
     }
   },
   "core/form": {
-    "interactivity": false
+    "interactivity": false,
+    "contentRole": false
   },
   "core/form-input": {
-    "interactivity": false
+    "interactivity": false,
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content",
+      "placeholder": "content"
+    }
   },
   "core/form-submit-button": {
-    "interactivity": false
+    "interactivity": false,
+    "contentRole": false
   },
   "core/form-submission-notification": {
-    "interactivity": false
+    "interactivity": false,
+    "contentRole": false
   },
   "core/home-link": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content"
     }
   },
   "core/html": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": false,
+    "attributeRoles": {
+      "content": "local",
+      "text": "local"
     }
   },
   "core/icon": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "icon": "content"
     }
   },
   "core/math": {
-    "interactivity": false
+    "interactivity": false,
+    "contentRole": true,
+    "attributeRoles": {
+      "latex": "content"
+    }
   },
   "core/missing": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/more": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "customText": "content"
     }
   },
   "core/navigation": {
-    "interactivity": true
+    "interactivity": true,
+    "contentRole": true
   },
   "core/navigation-link": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content",
+      "url": "content"
     }
   },
   "core/navigation-submenu": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content",
+      "url": "content"
     }
   },
   "core/nextpage": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/navigation-overlay-close": {
-    "interactivity": false
+    "interactivity": false,
+    "contentRole": false
   },
   "core/pattern": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/page-list-item": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/playlist-track": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": false,
+    "attributeRoles": {
+      "blob": "local"
     }
   },
   "core/post-comment": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/post-comments-count": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/post-time-to-read": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/preformatted": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
     }
   },
   "core/query-title": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/query-total": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/block": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/read-more": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
     }
   },
   "core/search": {
-    "interactivity": true
+    "interactivity": true,
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content",
+      "placeholder": "content",
+      "buttonText": "content"
+    }
   },
   "core/separator": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/shortcode": {
-    "interactivity": false
+    "interactivity": false,
+    "contentRole": true,
+    "attributeRoles": {
+      "text": "content"
+    }
   },
   "core/site-logo": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "isLink": "content",
+      "linkTarget": "content",
+      "target": "content",
+      "link": "content"
     }
   },
   "core/social-link": {
     "interactivity": {
       "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "url": "content",
+      "label": "content"
     }
   },
   "core/social-links": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": true
   },
   "core/spacer": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/tab-panel": {
     "interactivity": false,
@@ -1795,7 +2121,8 @@
         "fontSize",
         "fontFamily"
       ]
-    }
+    },
+    "contentRole": false
   },
   "core/tab-panels": {
     "interactivity": false,
@@ -1832,12 +2159,14 @@
         "background",
         "text"
       ]
-    }
+    },
+    "contentRole": false
   },
   "core/table-of-contents": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/tab-list": {
     "interactivity": false,
@@ -1875,7 +2204,8 @@
         "padding",
         "blockGap"
       ]
-    }
+    },
+    "contentRole": false
   },
   "core/tabs": {
     "interactivity": true,
@@ -1915,30 +2245,39 @@
         "text",
         "background"
       ]
+    },
+    "contentRole": false,
+    "attributeRoles": {
+      "editorActiveTabIndex": "local"
     }
   },
   "core/tag-cloud": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/template-part": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/term-count": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/terms-query": {
-    "interactivity": true
+    "interactivity": true,
+    "contentRole": false
   },
   "core/text-columns": {
     "interactivity": {
       "clientNavigation": true
-    }
+    },
+    "contentRole": false
   },
   "core/pattern-ref": {
     "interactivity": {

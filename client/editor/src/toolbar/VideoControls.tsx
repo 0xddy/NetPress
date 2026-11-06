@@ -137,11 +137,11 @@ export function VideoControls(props: SegmentProps) {
   return (
     <>
       <Sep />
-      <CaptionButton
+      {!props.contentOnly && <CaptionButton
         visible={hasCaption}
         disabled={!target.node.inlineContent || !!binding.caption}
         onClick={toggleCaption}
-      />
+      />}
       <VideoTracks {...props} />
       <div ref={host} class="npe-wbt__menu">
         <ToolbarButton

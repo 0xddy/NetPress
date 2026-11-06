@@ -467,7 +467,7 @@ export class EmbedView implements NodeView {
       !this.view.editable ||
       !safeAddress(url, true) ||
       hasBindings(target.node) ||
-      !canRemoveBlock(this.view.state.doc, target.pos)
+      !canRemoveBlock(this.view.state, target.pos)
     )
       return null;
     const { schema } = this.view.state;

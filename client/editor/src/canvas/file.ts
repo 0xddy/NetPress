@@ -12,6 +12,7 @@ import { parseInline } from "../serialize/inline";
 import { blockTarget } from "./blocks";
 import { finiteBlocked } from "./finite";
 import { safeAddress } from "./figure-html";
+import { blockEditingMode } from "./editing-mode";
 
 /** 相同数字附件 ID 在不同媒体服务中不代表同一附件。 */
 export const fileMedia = new WeakMap<MediaService, Map<number, MediaInfo>>();
@@ -23,9 +24,8 @@ export function rememberFileMedia(service: MediaService, info: MediaInfo): void 
 export const isPdf = (href: unknown, mime?: string) => mime === "application/pdf" || (typeof href === "string" && /\.pdf(?:[?#]|$)/i.test(href));
 export function fileWritable(view: EditorView, node: Node, keys: readonly string[], settings = false): boolean {
   const found = typeof node.attrs.id === "string" ? findById(view.state.doc, node.attrs.id) : null;
-  if (!found || found.node.type.name !== "core_file" || !view.editable || view.isDestroyed || finiteBlocked(view.state.doc, found.pos)) return false;
-  const $pos = view.state.doc.resolve(found.pos + 1);
-  if (settings) for (let d = $pos.depth; d > 0; d--) if ($pos.node(d).attrs.templateLock === "contentOnly") return false;
+  if (!found || found.node.type.name !== "core_file" || !view.editable || view.isDestroyed || finiteBlocked(view.state, found.pos)) return false;
+  if (settings && blockEditingMode(view.state, found.pos) !== "default") return false;
   return !keys.some(key => bindingsOf(found.node)[key]);
 }
 export function fileUpdate(id: string, patch: Record<string, unknown>, label?: string): Command {
@@ -79,7 +79,7 @@ export function filePlugin(): Plugin {
           const binding = bindingsOf(node);
           node.forEach((child, offset, index) => items.push(Decoration.node(pos + offset + 1, pos + offset + 1 + child.nodeSize, {
             "data-placeholder": __(index ? "FileBlock.AddText" : "FileBlock.WriteName"),
-            ...(binding[index ? "downloadButtonText" : "fileName"] || finiteBlocked(state.doc, pos) ? { contenteditable: "false" } : {}),
+            ...(binding[index ? "downloadButtonText" : "fileName"] || finiteBlocked(state, pos) ? { contenteditable: "false" } : {}),
             ...(index ? { "aria-describedby": node.firstChild?.content.size ? node.attrs.fileId || "" : "", href: safeAddress(node.attrs.href) ? node.attrs.href : "", ...(node.attrs.showDownloadButton === false ? { hidden: "" } : {}) } : { id: node.attrs.fileId || "", ...(node.attrs.textLinkTarget === "_blank" ? { target: "_blank", rel: "noreferrer noopener" } : {}), href: safeAddress(node.attrs.textLinkHref || node.attrs.href) ? node.attrs.textLinkHref || node.attrs.href : "" }),
           })));
           return false;
@@ -100,7 +100,7 @@ export function filePlugin(): Plugin {
         const next = findById(tr.doc, node.attrs.id)?.node;
         if (!next || next.type !== node.type) return;
         node.forEach((child, _offset, index) => {
-          if (!next.maybeChild(index)?.eq(child) && (finiteBlocked(state.doc, pos) || bindingsOf(node)[index ? "downloadButtonText" : "fileName"])) allowed = false;
+          if (!next.maybeChild(index)?.eq(child) && (finiteBlocked(state, pos) || bindingsOf(node)[index ? "downloadButtonText" : "fileName"])) allowed = false;
         });
         return false;
       });

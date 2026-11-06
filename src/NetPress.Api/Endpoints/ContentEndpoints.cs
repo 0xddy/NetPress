@@ -486,6 +486,7 @@ public static class ContentEndpoints
         Excerpt = body.Excerpt ?? draft.Excerpt,
         Body = body.Body ?? (body.Text is { } text ? BlockTree.FromText(text) : draft.Body),
         Fields = body.Fields is { } fields ? JsonFields.ToDictionary(fields) : draft.Fields,
+        CustomFields = body.CustomFields is { } customFields ? customFields.ToDictionary(static pair => pair.Key, static pair => (IReadOnlyList<string>)pair.Value, StringComparer.Ordinal) : draft.CustomFields,
         Terms = ApplyTerms(draft, body),
         Format = body.Format,
         FeaturedMediaId = body.FeaturedMediaId ?? draft.FeaturedMediaId,
@@ -511,6 +512,7 @@ public static class ContentEndpoints
             Excerpt = body.Excerpt ?? draft.Excerpt,
             Body = body.Body ?? (body.Text is { } text ? BlockTree.FromText(text) : draft.Body),
             Fields = body.Fields is { } fields ? JsonFields.ToDictionary(fields) : draft.Fields,
+            CustomFields = body.CustomFields is { } customFields ? customFields.ToDictionary(static pair => pair.Key, static pair => (IReadOnlyList<string>)pair.Value, StringComparer.Ordinal) : draft.CustomFields,
         };
     }
 

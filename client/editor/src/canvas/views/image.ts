@@ -31,6 +31,8 @@ import { bindingsOf } from "../../bindings/service";
 import type { ViewContext } from "./types";
 import { imagePlaceholder, imageEmptyCard } from "./image-placeholder";
 import { attachImageResize } from "./image-resize";
+import { blockEditingMode, type BlockEditingMode } from "../editing-mode";
+import { finiteBlocked } from "../finite";
 import type { MediaInfo } from "../../media/service";
 
 type ImageState = "empty" | "uploading" | "missing" | "ready";
@@ -48,6 +50,11 @@ export class ImageView implements NodeView {
   private checked: { id: number; found: boolean; info: MediaInfo | null } | null = null;
   private readonly input: HTMLInputElement;
   private stopResize: (() => void) | undefined;
+  private mode: BlockEditingMode = "default";
+  private currentMode(): BlockEditingMode {
+    const pos = this.getPos();
+    return pos === undefined ? "disabled" : blockEditingMode(this.view.state, pos);
+  }
 
   constructor(
     node: Node,
@@ -98,7 +105,7 @@ export class ImageView implements NodeView {
 
   update(node: Node): boolean {
     if (node.type !== this.node.type) return false;
-    const changed = node.attrs !== this.node.attrs && !sameAttrs(node.attrs, this.node.attrs);
+    const changed = node.attrs !== this.node.attrs && !sameAttrs(node.attrs, this.node.attrs) || this.currentMode() !== this.mode;
     this.node = node;
     this.updateCaption();
     if (changed) this.render();
@@ -147,6 +154,7 @@ export class ImageView implements NodeView {
   }
 
   private render(): void {
+    this.mode = this.currentMode();
     this.stopResize?.();
     this.stopResize = undefined;
     const state = this.state();
@@ -344,7 +352,8 @@ export class ImageView implements NodeView {
   /** 选择器返回时再次检查绑定，避免异步替换覆盖绑定原文。 */
   private canReplace(): boolean {
     const bindings = bindingsOf(this.node);
-    return this.view.editable && !bindings.src && !bindings.media;
+    const pos = this.getPos();
+    return pos !== undefined && this.view.editable && !finiteBlocked(this.view.state, pos) && !bindings.src && !bindings.media;
   }
 
   private async pick(emptyOnly = false): Promise<void> {

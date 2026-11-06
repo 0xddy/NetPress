@@ -36,6 +36,7 @@ public sealed class WxrExporter : IWxrExporter
     private readonly TimeProvider _time;
     private readonly ILogger<WxrExporter> _logger;
     private readonly IRichTextSanitizer? _richText;
+    private readonly IEditorNoteStore? _editorNotes;
 
     /// <summary>创建导出器。</summary>
     /// <param name="contents">内容存储。</param>
@@ -51,7 +52,8 @@ public sealed class WxrExporter : IWxrExporter
     /// <param name="comments">评论存储；评论模块没启用时没有。</param>
     /// <param name="media">媒体库；没有媒体子系统时附件只有内容行。</param>
     /// <param name="richText">现有富文本清洗器；独立调用未提供时脚注按字面编码。</param>
-    public WxrExporter(IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, IBlockRenderer blocks, IPermalinkRouter router, ISiteInfo site, TimeProvider time, ILogger<WxrExporter> logger, ICommentStore? comments = null, IMediaLibrary? media = null, IRichTextSanitizer? richText = null)
+    /// <param name="editorNotes">私有编辑批注；与普通评论分开读取，导出仍用原生 note 类型。</param>
+    public WxrExporter(IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, IBlockRenderer blocks, IPermalinkRouter router, ISiteInfo site, TimeProvider time, ILogger<WxrExporter> logger, ICommentStore? comments = null, IMediaLibrary? media = null, IRichTextSanitizer? richText = null, IEditorNoteStore? editorNotes = null)
     {
         ArgumentNullException.ThrowIfNull(contents);
         ArgumentNullException.ThrowIfNull(terms);
@@ -76,6 +78,7 @@ public sealed class WxrExporter : IWxrExporter
         _comments = comments;
         _media = media;
         _richText = richText;
+        _editorNotes = editorNotes;
     }
 
     /// <inheritdoc />
@@ -86,10 +89,35 @@ public sealed class WxrExporter : IWxrExporter
         var site = _site.Current;
         var zone = TimeZones.Resolve(site.TimeZone);
         var items = await LoadAsync(options, zone, cancellationToken);
+        var editorNotes = new Dictionary<long, List<Comment>>();
+        if (_editorNotes is not null)
+        {
+            foreach (var content in items)
+            {
+                for (var page = 1; ; page++)
+                {
+                    var notes = await _editorNotes.QueryAsync(content.Id, page, CommentQuery.MaxPageSize, cancellationToken);
+                    if (notes.Items.Count > 0)
+                    {
+                        if (!editorNotes.TryGetValue(content.Id, out var entries))
+                        {
+                            editorNotes[content.Id] = entries = [];
+                        }
+                        entries.AddRange(notes.Items);
+                    }
+                    if (notes.Items.Count < notes.PageSize)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
         var avatarUsers = items.SelectMany(static content => content.Body.Flatten()).Where(static block => block.Type == "core/avatar")
             .Select(AvatarTransfer.UserId).Where(static id => id is > 0).Select(static id => id!.Value);
         var queries = items.SelectMany(static content => content.Body.Flatten()).Where(static block => block.Type == "core/query").ToArray();
-        var authorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Concat(avatarUsers).Concat(queries.SelectMany(QueryTransfer.ReferencedAuthors)).Distinct().ToList();
+        var authorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Concat(avatarUsers).Concat(queries.SelectMany(QueryTransfer.ReferencedAuthors))
+            .Concat(editorNotes.Values.SelectMany(static notes => notes).Where(static note => note.UserId.HasValue).Select(static note => note.UserId!.Value))
+            .Concat(editorNotes.Values.SelectMany(static notes => notes).SelectMany(static note => EditorNoteTransfer.MentionedUsers(note.Body))).Distinct().ToList();
         var authors = authorIds.Count == 0 ? new Dictionary<long, User>() : await _users.ForIdsAsync(authorIds, cancellationToken);
         var termsByContent = items.Count == 0 ? new Dictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>>() : await _terms.ForContentsAsync([.. items.Select(static c => c.Id)], cancellationToken);
         var terms = await TermsToExportAsync(options, termsByContent, cancellationToken);
@@ -189,7 +217,7 @@ public sealed class WxrExporter : IWxrExporter
             foreach (var content in items)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await WriteItemAsync(writer, content, authors, termsByContent.GetValueOrDefault(content.Id), media.GetValueOrDefault(content.Id), site, zone, cancellationToken);
+                await WriteItemAsync(writer, content, authors, termsByContent.GetValueOrDefault(content.Id), media.GetValueOrDefault(content.Id), site, zone, editorNotes.GetValueOrDefault(content.Id) ?? [], cancellationToken);
             }
 
             await writer.WriteEndElementAsync();   // channel
@@ -307,7 +335,7 @@ public sealed class WxrExporter : IWxrExporter
         return [.. terms.Values.OrderBy(static t => t.ParentId is null ? 0 : 1).ThenBy(static t => t.Taxonomy, StringComparer.Ordinal).ThenBy(static t => t.Id)];
     }
 
-    private async Task WriteItemAsync(XmlWriter writer, Content content, IReadOnlyDictionary<long, User> authors, IReadOnlyDictionary<string, IReadOnlyList<Term>>? terms, MediaItem? media, SiteInfo site, TimeZoneInfo zone, CancellationToken cancellationToken)
+    private async Task WriteItemAsync(XmlWriter writer, Content content, IReadOnlyDictionary<long, User> authors, IReadOnlyDictionary<string, IReadOnlyList<Term>>? terms, MediaItem? media, SiteInfo site, TimeZoneInfo zone, IReadOnlyList<Comment> editorNotes, CancellationToken cancellationToken)
     {
         var isMedia = content.Type == MediaContentType.Name;
         var published = content.PublishedAt ?? content.CreatedAt;
@@ -433,6 +461,14 @@ public sealed class WxrExporter : IWxrExporter
         }
 
 
+        foreach (var (key, values) in content.CustomFields)
+        {
+            if (!WxrPublicFields.IsPublic(key))
+                continue;
+            foreach (var value in values)
+                await MetaAsync(writer, key, WxrMetaValues.WriteString(value));
+        }
+
         if (_comments is not null && !isMedia)
         {
             for (var page = 1; ; page++)
@@ -440,20 +476,7 @@ public sealed class WxrExporter : IWxrExporter
                 var comments = await _comments.QueryAsync(new CommentQuery { ContentId = content.Id, Page = page, PageSize = CommentQuery.MaxPageSize, Order = CommentOrder.OldestFirst }, cancellationToken);
                 foreach (var comment in comments.Items)
                 {
-                    await writer.WriteStartElementAsync("wp", "comment", null);
-                    await Wp(writer, "comment_id", comment.Id.ToString(CultureInfo.InvariantCulture));
-                    await WpCData(writer, "comment_author", comment.AuthorName);
-                    await WpCData(writer, "comment_author_email", comment.AuthorEmail ?? "");
-                    await WpCData(writer, "comment_author_url", comment.AuthorUrl ?? "");
-                    await WpCData(writer, "comment_author_IP", comment.AuthorIp ?? "");
-                    await WpCData(writer, "comment_date", Local(comment.CreatedAt, zone));
-                    await WpCData(writer, "comment_date_gmt", Utc(comment.CreatedAt));
-                    await WpCData(writer, "comment_content", comment.Body);
-                    await WpCData(writer, "comment_approved", comment.Status switch { CommentStatus.Approved => "1", CommentStatus.Spam => "spam", CommentStatus.Trashed => "trash", _ => "0" });
-                    await WpCData(writer, "comment_type", "comment");
-                    await Wp(writer, "comment_parent", (comment.ParentId ?? 0).ToString(CultureInfo.InvariantCulture));
-                    await Wp(writer, "comment_user_id", (comment.UserId ?? 0).ToString(CultureInfo.InvariantCulture));
-                    await writer.WriteEndElementAsync();
+                    await WriteCommentAsync(writer, comment, zone, false);
                 }
 
                 if (comments.Items.Count < CommentQuery.MaxPageSize)
@@ -463,6 +486,37 @@ public sealed class WxrExporter : IWxrExporter
             }
         }
 
+        foreach (var note in editorNotes)
+        {
+            await WriteCommentAsync(writer, note, zone, true);
+        }
+
+        await writer.WriteEndElementAsync();
+    }
+
+    private static async Task WriteCommentAsync(XmlWriter writer, Comment comment, TimeZoneInfo zone, bool editorNote)
+    {
+        await writer.WriteStartElementAsync("wp", "comment", null);
+        await Wp(writer, "comment_id", comment.Id.ToString(CultureInfo.InvariantCulture));
+        await WpCData(writer, "comment_author", comment.AuthorName);
+        await WpCData(writer, "comment_author_email", comment.AuthorEmail ?? "");
+        await WpCData(writer, "comment_author_url", comment.AuthorUrl ?? "");
+        await WpCData(writer, "comment_author_IP", comment.AuthorIp ?? "");
+        await WpCData(writer, "comment_date", Local(comment.CreatedAt, zone));
+        await WpCData(writer, "comment_date_gmt", Utc(comment.CreatedAt));
+        await WpCData(writer, "comment_content", comment.Body);
+        await WpCData(writer, "comment_approved", comment.Status switch { CommentStatus.Approved => "1", CommentStatus.Spam => "spam", CommentStatus.Trashed => "trash", _ => "0" });
+        await WpCData(writer, "comment_type", editorNote ? "note" : "comment");
+        await Wp(writer, "comment_parent", (comment.ParentId ?? 0).ToString(CultureInfo.InvariantCulture));
+        await Wp(writer, "comment_user_id", (comment.UserId ?? 0).ToString(CultureInfo.InvariantCulture));
+        if (editorNote && comment.Fields.TryGetValue("_wp_note_status", out var action)
+            && action.ValueKind == JsonValueKind.String && action.GetString() is "resolved" or "reopen")
+        {
+            await writer.WriteStartElementAsync("wp", "commentmeta", null);
+            await WpCData(writer, "meta_key", "_wp_note_status");
+            await WpCData(writer, "meta_value", action.GetString()!);
+            await writer.WriteEndElementAsync();
+        }
         await writer.WriteEndElementAsync();
     }
 
@@ -934,7 +988,7 @@ public sealed class WxrExporter : IWxrExporter
     }
 
     private static string? SavedAttributes(Block block, string? attributes) =>
-        BindingTransfer.Export(block, GridSpanTransfer.Export(block, attributes));
+        EditorNoteTransfer.ExportMetadata(block, BindingTransfer.Export(block, GridSpanTransfer.Export(block, attributes)));
 
     // WordPress 将绑定声明写入注释，保存 HTML 只由原始属性生成。
     private static Block SavedLeaf(Block block) => block.Bindings is not { Count: > 0 } ? block :

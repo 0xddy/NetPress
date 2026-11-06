@@ -10,22 +10,24 @@ interface SearchHit {
 }
 
 /** 输入停顿后搜索，改词或卸载时取消同一个请求。 */
-export function useContentSearch(context: MountContext | null, query: string) {
-  const [hits, setHits] = useState<(SearchHit & { readonly url: string })[]>([]);
+export function useContentSearch(context: MountContext | null, query: string, options?: { readonly suggestions?: boolean; readonly scope?: unknown }) {
+  const suggestions = options?.suggestions === true;
+  const scope = options?.scope;
+  const [result, setResult] = useState<{ context: MountContext; query: string; suggestions: boolean; scope: unknown; hits: (SearchHit & { readonly url: string })[] } | null>(null);
 
   useLayoutEffect(() => {
-    setHits([]);
-    if (!context || query === "") return;
+    setResult(null);
+    if (!context || query === "" && !suggestions) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void apiFetch<{ items: SearchHit[] }>(
         context,
-        `${context.apiBase}/search?q=${encodeURIComponent(query)}`,
+        `${context.apiBase}/search?q=${encodeURIComponent(query)}${suggestions ? "&suggestions=true" : ""}`,
         { signal: controller.signal },
       ).then(
         ({ items }) => {
           if (controller.signal.aborted) return;
-          setHits(items.filter((hit): hit is SearchHit & { url: string } => Boolean(hit.url)));
+          setResult({ context, query, suggestions, scope, hits: items.filter((hit): hit is SearchHit & { url: string } => Boolean(hit.url)) });
         },
         () => {
           // 搜索不可用时仍可直接应用输入的网址。
@@ -36,7 +38,7 @@ export function useContentSearch(context: MountContext | null, query: string) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [context, query]);
+  }, [context, query, suggestions, scope]);
 
-  return hits;
+  return result?.query === query && result.context === context && result.suggestions === suggestions && result.scope === scope ? result.hits : [];
 }

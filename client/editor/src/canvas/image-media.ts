@@ -7,6 +7,7 @@ import { bindingsOf } from "../bindings/service";
 import { EXTRA_ATTRS } from "../schema/schema";
 import { findById } from "../serialize/ids";
 import { closeImageCaption } from "./image-caption";
+import { finiteBlocked } from "./finite";
 
 export type ImageMediaReset = "image" | "alt" | "decorative" | "all";
 
@@ -25,8 +26,7 @@ export function resetImageMedia(
       target.node.type.name !== "core_image" ||
       host?.view.editable === false ||
       view?.editable === false ||
-      target.node.attrs.lock?.editing === true ||
-      target.node.attrs.templateLock === "contentOnly" ||
+      finiteBlocked(state, target.pos) ||
       JSON.stringify(bindingsOf(target.node)) !== signature
     )
       return false;

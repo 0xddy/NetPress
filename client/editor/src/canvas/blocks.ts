@@ -3,6 +3,7 @@ import { __ } from "@netpress/editor-sdk";
 import { fileMedia, fileMediaScopes } from "./file";
 import { finiteBlocked } from "./finite";
 import { finiteTemplate } from "./finite";
+import { editingDocument, type EditingContext } from "./editing-mode";
 /**
  * 区块级操作（第 5 周）：当前区块（工具栏锚点）、同级多选范围、移动 / 重复 / 删除 / 变换 / 包进 / 在前后插入 / 插入新区块。
  * 全是纯 ProseMirror 命令（state, dispatch），界面在 ui/ 与 toolbar/ 里；界面层只负责把这些命令挂到按钮和快捷键上。
@@ -268,7 +269,7 @@ function shiftSelection(sel: Selection, doc: Node, delta: number): Selection {
 export function moveBlocks(dir: -1 | 1): Command {
   return (state, dispatch) => {
     const span = blockSpan(state);
-    if (!span || !canChangeBlocks(state.doc, span.from, span.to, "move")) return false;
+    if (!span || !canChangeBlocks(state, span.from, span.to, "move")) return false;
     const lastIndex = span.index + span.count - 1;
     if (dir < 0 ? span.index === 0 : lastIndex >= span.parent.childCount - 1) return false;
     const sibling = span.parent.child(dir < 0 ? span.index - 1 : lastIndex + 1);
@@ -293,7 +294,7 @@ export const duplicateBlocks: Command = (state, dispatch) => {
   const span = blockSpan(state);
   if (!span) return false;
   const $from = state.doc.resolve(span.from);
-  if (!canInsertChildren(state.doc, $from.depth > 0 ? $from.before() : null)) return false;
+  if (!canInsertChildren(state, $from.depth > 0 ? $from.before() : null)) return false;
   const content = state.doc.slice(span.from, span.to).content;
   const children: Node[] = [];
   content.forEach((node) => children.push(node));
@@ -312,7 +313,7 @@ export const duplicateBlocks: Command = (state, dispatch) => {
 /** 删除选中的区块；删光了容器会补一个空段落（schema 要求至少一个区块），光标落在前一块末尾。 */
 export const removeBlocks: Command = (state, dispatch) => {
   const span = blockSpan(state);
-  if (!span || !canChangeBlocks(state.doc, span.from, span.to, "remove")) return false;
+  if (!span || !canChangeBlocks(state, span.from, span.to, "remove")) return false;
   if (dispatch) {
     const tr = state.tr.delete(span.from, span.to);
     const pos = Math.min(span.from, tr.doc.content.size);
@@ -330,7 +331,7 @@ export function insertParagraph(where: "before" | "after"): Command {
     if (!span || !paragraph) return false;
     if (!allowsBlockTypes(span.parent, [paragraph])) return false;
     const $from = state.doc.resolve(span.from);
-    if (!canInsertChildren(state.doc, $from.depth > 0 ? $from.before() : null)) return false;
+    if (!canInsertChildren(state, $from.depth > 0 ? $from.before() : null)) return false;
     const index = where === "before" ? span.index : span.index + span.count;
     if (!span.parent.canReplaceWith(index, index, paragraph)) return false;
     if (dispatch) {
@@ -355,8 +356,8 @@ export function wrapBlocks(
     if (!span || !type) return false;
     const $from = state.doc.resolve(span.from);
     if (
-      !canChangeBlocks(state.doc, span.from, span.to, "remove") ||
-      !canInsertChildren(state.doc, $from.depth > 0 ? $from.before() : null)
+      !canChangeBlocks(state, span.from, span.to, "remove") ||
+      !canInsertChildren(state, $from.depth > 0 ? $from.before() : null)
     )
       return false;
     const content = state.doc.slice(span.from, span.to).content;
@@ -413,11 +414,11 @@ export const ungroupBlocks: Command = (state, dispatch) => {
   node.forEach((child) => children.push(child));
   if (
     children.length === 0 ||
-    !canRemoveBlock(state.doc, pos) ||
-    !canInsertChildren(state.doc, $pos.depth > 0 ? $pos.before() : null) ||
-    !canInsertChildren(state.doc, pos) ||
-    !canChangeBlocks(state.doc, pos + 1, pos + node.nodeSize - 1, "move") ||
-    !canChangeBlocks(state.doc, pos + 1, pos + node.nodeSize - 1, "remove") ||
+    !canRemoveBlock(state, pos) ||
+    !canInsertChildren(state, $pos.depth > 0 ? $pos.before() : null) ||
+    !canInsertChildren(state, pos) ||
+    !canChangeBlocks(state, pos + 1, pos + node.nodeSize - 1, "move") ||
+    !canChangeBlocks(state, pos + 1, pos + node.nodeSize - 1, "remove") ||
     !allowsBlockNodes($pos.parent, children) ||
     !$pos.parent.canReplace($pos.index(), $pos.index() + 1, node.content)
   )
@@ -587,7 +588,7 @@ export function transformBlock(
     const toDefinition = codec.definitions.get(toName);
     const fileTarget = blockTarget(state);
     if (fileTarget && toType && ((toName === "core/file" && ["core_audio", "core_video", "core_image"].includes(fileTarget.node.type.name)) || (fileTarget.node.type.name === "core_file" && ["core/audio", "core/video", "core/image"].includes(toName)))) {
-      if (!canRemoveBlock(state.doc, fileTarget.pos) || finiteBlocked(state.doc, fileTarget.pos, true) || Object.keys(bindingsOf(fileTarget.node)).length || !transformOptions(codec, fileTarget).some(option => option.name === toName)) return false;
+      if (!canRemoveBlock(state, fileTarget.pos) || finiteBlocked(state, fileTarget.pos, true) || Object.keys(bindingsOf(fileTarget.node)).length || !transformOptions(codec, fileTarget).some(option => option.name === toName)) return false;
       const source = fileTarget.node;
       const values = { ...source.attrs, ...attrs };
       let replacement: Node | null;
@@ -609,7 +610,7 @@ export function transformBlock(
       const source: Node[] = [];
       let allowed = allowsBlockTypes(audioSpan.parent, [toType]);
       forEachSelectedBlock(audioSpan, (node, pos) => {
-        if (node.type.name !== nodeName("core/audio") || Object.keys(bindingsOf(node)).length || !canRemoveBlock(state.doc, pos)) allowed = false;
+        if (node.type.name !== nodeName("core/audio") || Object.keys(bindingsOf(node)).length || !canRemoveBlock(state, pos)) allowed = false;
         source.push(node);
       });
       const trackType = codec.schema.nodes[nodeName("core/playlist-track")];
@@ -636,7 +637,7 @@ export function transformBlock(
         const tracks: Node[] = [];
         target.node.forEach(child => { if (child.type.name === nodeName("core/playlist-track")) tracks.push(child); });
         const track = tracks[0];
-        if (tracks.length !== 1 || !track || !canRemoveBlock(state.doc, target.pos) || Object.keys(bindingsOf(target.node)).length || Object.keys(bindingsOf(track)).length) return false;
+        if (tracks.length !== 1 || !track || !canRemoveBlock(state, target.pos) || Object.keys(bindingsOf(target.node)).length || Object.keys(bindingsOf(track)).length) return false;
         const common = ["id", "anchor", "align", "className", "lock", NAME_ATTR, VISIBILITY_ATTR, ...SPACING_ATTRIBUTES];
         const inherited = Object.fromEntries(common.filter(name => name in target.node.attrs).map(name => [name, target.node.attrs[name]]));
         const replacement = toType.create({ ...inherited, media: track.attrs.media, src: track.attrs.src, ...attrs }, target.node.lastChild?.content);
@@ -654,7 +655,7 @@ export function transformBlock(
       let first: Node | null = null;
       let allowed = true;
       forEachSelectedBlock(range, (node, pos) => {
-        if (node.type.name !== nodeName("core/paragraph") || Object.keys(bindingsOf(node)).length || !canRemoveBlock(state.doc, pos)) allowed = false;
+        if (node.type.name !== nodeName("core/paragraph") || Object.keys(bindingsOf(node)).length || !canRemoveBlock(state, pos)) allowed = false;
         if (!first) first = node;
         else parts.push(codec.schema.nodes.hard_break!.create());
         node.content.forEach((child) => parts.push(child));
@@ -672,7 +673,7 @@ export function transformBlock(
     if (!target || !toType || !toDefinition) return false;
     const fromDefinition = definitionOf(codec, target.node.type);
     if (fromDefinition?.name === "core/post-author" && ["core/post-author-name", "core/post-author-biography"].includes(toName)) {
-      if (!canRemoveBlock(state.doc, target.pos) || Object.keys(bindingsOf(target.node)).length || !allowsBlockTypes(target.parent, [toType])) return false;
+      if (!canRemoveBlock(state, target.pos) || Object.keys(bindingsOf(target.node)).length || !allowsBlockTypes(target.parent, [toType])) return false;
       const replacement = toType.createChecked({
         id: target.node.attrs.id, textAlign: target.node.attrs.textAlign,
         lock: target.node.attrs.lock, [NAME_ATTR]: target.node.attrs[NAME_ATTR],
@@ -686,7 +687,7 @@ export function transformBlock(
       return true;
     }
     if (fromDefinition?.name === "core/archives" && toName === "core/calendar") {
-      if (!canRemoveBlock(state.doc, target.pos) || !allowsBlockTypes(target.parent, [toType])) return false;
+      if (!canRemoveBlock(state, target.pos) || !allowsBlockTypes(target.parent, [toType])) return false;
       const replacement = toType.createChecked({
         id: target.node.attrs.id,
         lock: target.node.attrs.lock,
@@ -710,7 +711,7 @@ export function transformBlock(
       return true;
     }
 
-    if (!canRemoveBlock(state.doc, target.pos)) return false;
+    if (!canRemoveBlock(state, target.pos)) return false;
     if (!canFlatten(codec, target.node) || !allowsBlockTypes(target.parent, [toType])) return false;
 
     // 只允许把绑定带到同类属性，避免转换成列表后留下不再生效的动态文字。
@@ -857,9 +858,9 @@ export function setBlockMarkup(
  * 这里把整块选中的状态留住，检查器才不会因为改了一个值就跳到别的区块。
  */
 export function setBlockAttrs(patch: Readonly<Record<string, unknown>>): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
     const target = blockTarget(state);
-    if (!target) return false;
+    if (!target || view?.editable === false || finiteBlocked(state, target.pos)) return false;
     const bindings = bindingsOf(target.node);
     const editablePatch = Object.fromEntries(
       Object.entries(patch).filter(([name]) => {
@@ -1034,13 +1035,14 @@ export function createTableNode(
 }
 
 /** 某个位置能不能放这种节点（位置在父节点的两个孩子之间）。 */
-export function canInsertAt(doc: Node, pos: number, type: NodeType): boolean {
+export function canInsertAt(context: EditingContext, pos: number, type: NodeType): boolean {
+  const doc = editingDocument(context);
   if (!canAddBlockType(doc, type)) return false;
   if (!allowsAncestor(doc, pos, type)) return false;
   const $pos = doc.resolve(pos);
   const index = $pos.index();
   return (
-    canInsertChildren(doc, $pos.depth > 0 ? $pos.before() : null) &&
+    canInsertChildren(context, $pos.depth > 0 ? $pos.before() : null) &&
     allowsBlockTypes($pos.parent, [type]) &&
     $pos.parent.canReplaceWith(index, index, type)
   );
@@ -1099,7 +1101,7 @@ export function insertionPoint(state: DocState, at?: number): InsertionPoint {
     from = to = at;
   } else if (!target) {
     from = to = state.doc.content.size;
-  } else if (isEmptyParagraph(target.node) && canRemoveBlock(state.doc, target.pos)) {
+  } else if (isEmptyParagraph(target.node) && canRemoveBlock(state, target.pos)) {
     from = target.pos;
     to = target.end;
   } else {
@@ -1112,7 +1114,7 @@ export function insertionPoint(state: DocState, at?: number): InsertionPoint {
     to,
     parent: $from.parent,
     index: $from.index(),
-    allowed: canInsertChildren(state.doc, $from.depth > 0 ? $from.before() : null),
+    allowed: canInsertChildren(state, $from.depth > 0 ? $from.before() : null),
   };
 }
 

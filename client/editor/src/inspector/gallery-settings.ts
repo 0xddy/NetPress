@@ -21,8 +21,8 @@ export function gallerySourceCommand(id: string, source: unknown, media?: readon
   return (state, dispatch, view) => {
     const found = findById(state.doc, id);
     if (view?.editable === false || !found || found.node.type.name !== "core_gallery" || (expected && found.node !== expected) ||
-      Object.keys(bindingsOf(found.node)).length > 0 || !canRemoveBlock(state.doc, found.pos) || !canInsertChildren(state.doc, found.pos) ||
-      galleryImages(found.node).some(({ node, offset }) => Object.keys(bindingsOf(node)).length > 0 || !canRemoveBlock(state.doc, found.pos + 1 + offset))) return false;
+      Object.keys(bindingsOf(found.node)).length > 0 || !canRemoveBlock(state, found.pos) || !canInsertChildren(state, found.pos) ||
+      galleryImages(found.node).some(({ node, offset }) => Object.keys(bindingsOf(node)).length > 0 || !canRemoveBlock(state, found.pos + 1 + offset))) return false;
     const caption = found.node.lastChild;
     if (!caption || !state.schema.nodes.core_image) return false;
     const images = (media ?? []).filter(info => info.mimeType.startsWith("image/")).map(info => {

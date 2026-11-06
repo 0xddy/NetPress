@@ -80,7 +80,7 @@ export function preformattedPlugin(codec: Codec): Plugin {
               (leaf) => (leaf.type.name === "hard_break" ? "\n" : "\ufffc"),
             ) === "\n\n" &&
             paragraph &&
-            canInsertAt(state.doc, $from.after(), paragraph)
+            canInsertAt(state, $from.after(), paragraph)
           ) {
             const tr = closeHistory(state.tr).delete(end - 2, end);
             const after = tr.mapping.map($from.after());
@@ -108,8 +108,8 @@ export function preformattedPlugin(codec: Codec): Plugin {
         const rightPos = start + left.nodeSize;
         if (
           bound(neighbor) ||
-          !canRemoveBlock(state.doc, start) ||
-          !canRemoveBlock(state.doc, rightPos)
+          !canRemoveBlock(state, start) ||
+          !canRemoveBlock(state, rightPos)
         )
           return true;
         const merged = left.copy(

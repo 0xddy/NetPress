@@ -36,7 +36,7 @@ export function playlistMedia(id: string, chosen: readonly MediaInfo[], replace 
     }
     if (
       live.node.type.name !== nodeName("core/playlist") ||
-      !canInsertChildren(state.doc, live.pos)
+      !canInsertChildren(state, live.pos)
     )
       return false;
     const tracks: Node[] = [];
@@ -45,7 +45,7 @@ export function playlistMedia(id: string, chosen: readonly MediaInfo[], replace 
     });
     if (
       replace &&
-      tracks.some((child) => !canRemoveBlock(state.doc, findById(state.doc, child.attrs.id)!.pos))
+      tracks.some((child) => !canRemoveBlock(state, findById(state.doc, child.attrs.id)!.pos))
     )
       return false;
     const existing = new Set(replace ? [] : tracks.map((track) => track.attrs.media));
@@ -73,7 +73,7 @@ export function sortPlaylist(id: string, order: "asc" | "desc"): Command {
     live.node.forEach((child, offset) => {
       if (
         child.type.name === nodeName("core/playlist-track") &&
-        canMoveBlock(state.doc, live.pos + 1 + offset)
+        canMoveBlock(state, live.pos + 1 + offset)
       )
         tracks.push(child);
     });

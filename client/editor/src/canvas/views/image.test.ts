@@ -288,30 +288,47 @@ describe("图片节点视图", () => {
   });
 
   it("空图按实际可用宽度切换灰图与可操作卡片，恢复宽度不丢上传入口", () => {
-    let resize!: ResizeObserverCallback;
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        constructor(callback: ResizeObserverCallback) {
-          resize = callback;
-        }
-        observe() {}
-        disconnect() {}
-      },
-    );
+    const observers: MockResizeObserver[] = [];
+    class MockResizeObserver {
+      readonly targets = new Set<Element>();
+      disconnected = false;
+
+      constructor(readonly callback: ResizeObserverCallback) {
+        observers.push(this);
+      }
+
+      observe(target: Element) {
+        this.disconnected = false;
+        this.targets.add(target);
+      }
+
+      disconnect() {
+        this.disconnected = true;
+        this.targets.clear();
+      }
+    }
+    vi.stubGlobal("ResizeObserver", MockResizeObserver);
     const { figure, canvas } = setup({ height: 77 });
+    // 只通知当前图片节点的活跃观察器，避免命中其他节点或已销毁的旧视图。
+    const resize = () => {
+      const body = figure.querySelector(".npe-image__body")!;
+      const active = observers.filter((observer) => !observer.disconnected && observer.targets.has(body));
+      expect(active).toHaveLength(1);
+      const observer = active[0]!;
+      observer.callback([], observer as unknown as ResizeObserver);
+    };
     let width = 120;
     vi.spyOn(
       figure.querySelector<HTMLElement>(".npe-image__body")!,
       "getBoundingClientRect",
     ).mockImplementation(() => ({ width }) as DOMRect);
     try {
-      resize([], {} as ResizeObserver);
+      resize();
       expect(figure.hasAttribute("data-empty-compact")).toBe(true);
       expect(figure.dataset.emptySize).toBe("small");
       expect(figure.querySelector(".npe-image-empty-placeholder")).not.toBeNull();
       width = 400;
-      resize([], {} as ResizeObserver);
+      resize();
       expect(figure.hasAttribute("data-empty-compact")).toBe(false);
       expect(figure.querySelector(".npe-ph")?.textContent).toContain(
         __("ImagePlaceholder.MediaLibrary"),
@@ -325,7 +342,7 @@ describe("图片节点视图", () => {
         [480, "large"],
       ] as const) {
         width = nextWidth;
-        resize([], {} as ResizeObserver);
+        resize();
         expect(figure.dataset.emptySize).toBe(expected);
         // 中、大尺寸切换只改布局，不重建正在输入 URL 的卡片。
         expect(figure.querySelector(".npe-image-empty-card")).toBe(card);

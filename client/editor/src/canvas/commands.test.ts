@@ -1,4 +1,7 @@
-import { EditorState, NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
+import { enterDesignEditing } from "./editing-mode";
+import { attachNote, clearNote, mapNoteAnchor, noteIds, type NoteAnchor } from "./editor-notes";
+import { createStore } from "../ui/store";
+import { EditorState, Plugin, NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
 import type { Decoration } from "prosemirror-view";
 import { describe, expect, it } from "vitest";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
@@ -7,6 +10,8 @@ import { createCodec, docToTree, treeToDoc } from "../serialize/json";
 import { createCanvas } from "./create";
 import { splitHeadingToParagraph, toggleTopLevelBlockSelection } from "./commands";
 import { decorationsKey, decorationsPlugin, PLACEHOLDER } from "./decorations";
+import { SiblingSelection } from "./block-selection";
+import { undo } from "prosemirror-history";
 
 const schema = buildSchema(CORE_BLOCKS);
 const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
@@ -283,6 +288,115 @@ it("原生定位后的回车和列表退格使用最新文字选区，并能一�
     expect(forbidden.docChanged).toBe(true);
     view.dispatch(forbidden);
     expect(view.state.doc).toBe(protectedDoc);
+
+    // 点击既有列表时，DOM 文字光标可能先于 PM 的整块选区更新；外层限制不能吞掉 Enter。
+    canvas.setTree({ v: 1, blocks: [
+      { id: "outside", type: "core/paragraph", attrs: { text: "引用外正文" } },
+      { id: "limited", type: "core/quote", attrs: { allowedBlocks: ["core/paragraph"] }, children: [
+        { id: "existing-heading", type: "core/heading", attrs: { text: "既有标题", level: 3 } },
+        { id: "existing-code", type: "core/code", attrs: { text: "已有代码" } },
+        { id: "existing-list", type: "core/list", children: [
+          { id: "existing-item", type: "core/list-item", attrs: { text: "孙级列表项" } },
+        ] },
+      ] },
+    ] });
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+    view.focus();
+    const limitedText = view.dom.querySelector("li > p")!;
+    positionInDOM(limitedText.firstChild!, limitedText.textContent!.length);
+    const limitedBefore = canvas.getTree();
+    key("Enter", 13);
+    const limitedAfter = canvas.getTree();
+    expect(limitedAfter.blocks.find(block => block.id === "limited")?.children?.find(block => block.id === "existing-list")?.children).toHaveLength(2);
+    expect(limitedAfter.blocks).toHaveLength(2);
+    expect(limitedAfter.blocks[1]!.children!.slice(0, 2)).toEqual(limitedBefore.blocks[1]!.children!.slice(0, 2));
+    key("z", 90, true);
+    expect(canvas.getTree()).toEqual(limitedBefore);
+
+    // 快捷键只消费真正适用的范围；NBSP 保留格式，成组保留身份且一步撤销。
+    canvas.setTree({ v: 1, blocks: [
+      { id: "shortcut-a", type: "core/paragraph", attrs: { text: "甲" } },
+      { id: "shortcut-b", type: "core/paragraph", attrs: { text: "乙" } },
+    ] });
+    view.focus();
+    const shortcut = (name: string, shiftKey = false) => {
+      const event = new KeyboardEvent("keydown", { key: name, code: name === " " ? "Space" : "KeyG", ctrlKey: true, shiftKey, bubbles: true, cancelable: true });
+      view.dom.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)).setStoredMarks([view.state.schema.marks.strong!.create()]));
+    expect(shortcut(" ", true)).toBe(true);
+    expect(view.state.doc.firstChild!.textContent).toBe("甲\u00a0");
+    expect(view.state.doc.firstChild!.lastChild!.marks.some(mark => mark.type.name === "strong")).toBe(true);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.firstChild!.textContent).toBe("甲");
+    expect(shortcut("g")).toBe(false);
+    view.dispatch(view.state.tr.setSelection(SiblingSelection.betweenBlocks(view.state.doc, 0, 3)));
+    expect(shortcut("g")).toBe(true);
+    expect(canvas.getTree().blocks[0]?.type).toBe("core/group");
+    expect(canvas.getTree().blocks[0]?.children?.map(block => block.id)).toEqual(["shortcut-a", "shortcut-b"]);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(canvas.getTree().blocks.map(block => block.id)).toEqual(["shortcut-a", "shortcut-b"]);
+    // 批注关联与格式共存，解决保留关联，删除只移除该线程，一次撤销恢复。
+    canvas.setTree({ v: 1, blocks: [{ id: "note-p", type: "core/paragraph", attrs: {
+      text: "<strong>批注正文</strong>", metadata: { noteId: 11, custom: "保留" }, extraValue: "保留未知属性",
+    } }] });
+    const noteStore = createStore(canvas, null);
+    const noteAnchor: NoteAnchor = { blockId: "note-p", from: 1, to: 3, text: "批注", inline: true };
+    expect(noteIds([11, "11", -1, 0, 1.5, "12", null, 12, "unsafe", Number.MAX_SAFE_INTEGER + 1])).toEqual([11, 12]);
+    expect(noteIds("13")).toEqual([13]);
+    expect(attachNote(noteStore, noteAnchor, 12)).toBe(true);
+    expect(attachNote(noteStore, noteAnchor, 13)).toBe(true);
+    expect(canvas.getTree().blocks[0]?.attrs?.metadata).toEqual({ noteId: [11, 12, 13], custom: "保留" });
+    expect(canvas.getTree().blocks[0]?.attrs?.extraValue).toBe("保留未知属性");
+    expect(view.state.doc.firstChild!.firstChild!.marks.map(mark => mark.type.name)).toEqual(expect.arrayContaining(["strong", "note", "note"]));
+    expect(clearNote(noteStore, 12, false)).toBe(true);
+    expect(canvas.getTree().blocks[0]?.attrs?.metadata).toEqual({ noteId: [11, 12, 13], custom: "保留" });
+    expect(view.state.doc.firstChild!.firstChild!.marks.filter(mark => mark.type.name === "note").map(mark => mark.attrs.id)).toEqual([13]);
+    expect(clearNote(noteStore, 13, true)).toBe(true);
+    expect(canvas.getTree().blocks[0]?.attrs?.metadata).toEqual({ noteId: [11, 12], custom: "保留" });
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(canvas.getTree().blocks[0]?.attrs?.metadata).toEqual({ noteId: [11, 12, 13], custom: "保留" });
+    const pendingAnchor: NoteAnchor = { ...noteAnchor };
+    const lateTyping = view.state.tr.insertText("晚", 2);
+    mapNoteAnchor(pendingAnchor, lateTyping);
+    expect(pendingAnchor.inline).toBe(false);
+    view.dispatch(lateTyping);
+    expect(attachNote(noteStore, pendingAnchor, 14)).toBe(true);
+    expect(view.state.doc.textContent).toContain("晚");
+    expect(view.state.doc.firstChild!.firstChild!.marks.filter(mark => mark.type.name === "note").map(mark => mark.attrs.id)).not.toContain(14);
+    const roundTrip = canvas.getTree();
+    canvas.setTree(roundTrip);
+    expect(canvas.getTree()).toEqual(roundTrip);
+    // 事务过滤不能冒充写入成功；contentOnly 允许内容注解，显式编辑锁仍禁用。
+    const originalPlugins = view.state.plugins;
+    view.updateState(view.state.reconfigure({ plugins: [...originalPlugins, new Plugin({ filterTransaction: tr => !tr.docChanged })] }));
+    expect(attachNote(noteStore, { ...noteAnchor, inline: false }, 15)).toBe(false);
+    expect(clearNote(noteStore, 13, true)).toBe(false);
+    expect(canvas.getTree()).toEqual(roundTrip);
+    view.updateState(view.state.reconfigure({ plugins: originalPlugins }));
+    canvas.setTree({ v: 1, blocks: [{ id: "note-p", type: "core/paragraph", attrs: { text: "批注正文", templateLock: "contentOnly" } }] });
+    expect(attachNote(noteStore, noteAnchor, 15)).toBe(true);
+    expect(clearNote(noteStore, 15, true)).toBe(true);
+    // 全部批注面板解决同篇范围外的批注，只清注解，不解除设计编辑范围。
+    canvas.setTree({ v: 1, blocks: [
+      { id: "note-p", type: "core/paragraph", attrs: { text: '<mark class="wp-note" data-id="15">批注正文</mark>', metadata: { noteId: 15 } } },
+      { id: "note-scope", type: "core/group", attrs: { templateLock: "contentOnly" }, children: [{ id: "note-inner", type: "core/paragraph", attrs: { text: "范围内" } }] },
+    ] });
+    expect(enterDesignEditing("note-scope")(view.state, view.dispatch, view)).toBe(true);
+    expect(clearNote(noteStore, 15, true)).toBe(true);
+    expect(view.state.doc.firstChild!.textContent).toBe("批注正文");
+    canvas.setTree({ v: 1, blocks: [{ id: "note-p", type: "core/paragraph", attrs: { text: "批注正文", lock: { editing: true }, metadata: { noteId: "15", custom: "保留" } } }] });
+    expect(attachNote(noteStore, noteAnchor, 16)).toBe(false);
+    expect(clearNote(noteStore, 15, true)).toBe(false);
+    expect(canvas.getTree().blocks[0]?.attrs?.metadata).toEqual({ noteId: "15", custom: "保留" });
+    view.setProps({ editable: () => false });
+    expect(attachNote(noteStore, noteAnchor, 15)).toBe(false);
+    expect(clearNote(noteStore, 13, true)).toBe(false);
+    const readonlyDoc = view.state.doc;
+    expect(shortcut(" ", true)).toBe(false);
+    expect(shortcut("g")).toBe(false);
+    expect(view.state.doc).toBe(readonlyDoc);
   } finally {
     canvas.destroy();
     element.remove();

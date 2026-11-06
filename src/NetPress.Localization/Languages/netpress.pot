@@ -23308,3 +23308,543 @@ msgstr ""
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/shortcode.ts
 msgid "Shortcode.Placeholder"
 msgstr ""
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Add"
+msgstr ""
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.AddNew"
+msgstr ""
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Delete"
+msgstr ""
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Help"
+msgstr ""
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.InvalidName"
+msgstr ""
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Name"
+msgstr ""
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Saved"
+msgstr ""
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Title"
+msgstr ""
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Update"
+msgstr ""
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.Value"
+msgstr ""
+
+#: client/editor/src/inserter/InserterLibrary.tsx
+msgid "InserterLibrary.MostUsed"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Accessibility"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Advanced"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.AlwaysListView"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.AlwaysListViewHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Appearance"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.AppearanceHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.BlockVisibility"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.BlockVisibilityHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Blocks"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Breadcrumbs"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.BreadcrumbsHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ContainCaret"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ContainCaretHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Discussion"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.DocumentSettings"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.DocumentSettingsHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Editor"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.General"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.HideReload"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.IconLabels"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.IconLabelsHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Inserter"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Interface"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.MostUsed"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.MostUsedHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Navigation"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.NoBlocks"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.PublishChecks"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.PublishChecksHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Publishing"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ReloadHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.RightClick"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.RightClickHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.SearchBlocks"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ShowReload"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.StarterPatterns"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.StarterPatternsHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ThemeStyles"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.ThemeStylesHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.Title"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Preferences.WelcomeGuide"
+msgstr ""
+
+#: client/editor/src/app/header/StarterPatterns.tsx
+msgid "StarterPatterns.AlwaysShow"
+msgstr ""
+
+#: client/editor/src/app/header/StarterPatterns.tsx
+msgid "StarterPatterns.Choose"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Customize"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.CustomizeHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Editor"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.EditorHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Explore"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.ExploreHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.HelpLink"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Learn"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.LearnHelp"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Next"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Page"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Previous"
+msgstr ""
+
+#: client/editor/src/app/header/PreferencesModal.tsx
+msgid "Welcome.Start"
+msgstr ""
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.CollapseOtherListItems"
+msgstr ""
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.GroupMultipleBlocks"
+msgstr ""
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.NextRegion"
+msgstr ""
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.NonBreakingSpace"
+msgstr ""
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.PostLinkAutocomplete"
+msgstr ""
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.PreviousRegion"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Add"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.AllNotes"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Close"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Update"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Edit"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Resolve"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Reopen"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ReopenReply"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Reply"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Resolved"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Reopened"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.DeleteReply"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.DeleteThread"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.GoToBlock"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.DeletedBlock"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Empty"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Loading"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Failed"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Refresh"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Conflict"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Detached"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.SaveBody"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Actions"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.BodyNotUpdated"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.DeletedBodyNotUpdated"
+msgstr ""
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.ContentMissing"
+msgstr ""
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Unsupported"
+msgstr ""
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Missing"
+msgstr ""
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Invalid"
+msgstr ""
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.ReplyUnavailable"
+msgstr ""
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.ReopenBeforeEditing"
+msgstr ""
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Empty"
+msgstr ""
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.AuthorInvalid"
+msgstr ""
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.RootStatusOnly"
+msgstr ""
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.Conflict"
+msgstr ""
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.ResolvedReplyCannotBeDeleted"
+msgstr ""
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.StatusRecordCannotBeDeleted"
+msgstr ""
+
+#: src/NetPress.Content/Comments/EditorNoteStore.cs
+msgid "EditorNotes.StatusRecordCannotBeEdited"
+msgstr ""
+
+#: client/editor/src/toolbar/BlockTools.tsx
+msgid "DesignSection.EditPattern"
+msgstr ""
+
+#: client/editor/src/toolbar/BlockTools.tsx
+msgid "DesignSection.ExitPattern"
+msgstr ""
+
+#: client/editor/src/toolbar/BlockTools.tsx
+msgid "DesignSection.ExitPatternInCanvas"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ShowMore"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ShowLess"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Unresolved"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ResolvedGroup"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ViewNotes"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.BackToBlock"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.AddReply"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.MoreReplies"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.NewNote"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Pin"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Unpin"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Formatting"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Bold"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Italic"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Link"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Code"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ApplyLink"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.Mentions"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.AddPlaceholder"
+msgstr ""
+
+#: client/editor/src/app/notes/Notes.tsx
+msgid "Notes.ReplyPlaceholder"
+msgstr ""
+
+#: src/NetPress.Api/Endpoints/EditorNoteEndpoints.cs
+msgid "EditorNotes.InvalidSearch"
+msgstr ""

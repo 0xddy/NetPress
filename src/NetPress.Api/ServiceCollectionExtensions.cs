@@ -115,6 +115,7 @@ public static class ServiceCollectionExtensions
             {
                 var api = endpoints.MapGroup("/api/v1").AddEndpointFilter<DomainExceptionFilter>().AddEndpointFilter<CookieCsrfFilter>();
                 ContentEndpoints.Map(api);
+                EditorNoteEndpoints.Map(api);
                 TermEndpoints.Map(api);
                 MediaEndpoints.Map(api);
                 UserEndpoints.Map(api);

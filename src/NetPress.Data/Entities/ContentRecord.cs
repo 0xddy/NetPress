@@ -38,6 +38,9 @@ public sealed class ContentRecord : ITimestamped, IVersioned, IContentRow
     /// <summary>字段值 JSON 对象。</summary>
     public required string Fields { get; set; }
 
+    /// <summary>作者自定义文本字段 JSON 对象，值为有序字符串数组。</summary>
+    public string CustomFields { get; set; } = "{}";
+
     /// <summary>特色图的媒体 ID。</summary>
     public long? FeaturedMediaId { get; set; }
 

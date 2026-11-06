@@ -68,8 +68,8 @@ export class TermsQueryView implements NodeView {
       !this.view.isDestroyed &&
       this.view.editable &&
       findById(this.view.state.doc, String(this.node.attrs.id))?.node === this.node &&
-      canInsertChildren(this.view.state.doc, pos) &&
-      canChangeBlocks(this.view.state.doc, pos + 1, pos + this.node.nodeSize - 1, "remove")
+      canInsertChildren(this.view.state, pos) &&
+      canChangeBlocks(this.view.state, pos + 1, pos + this.node.nodeSize - 1, "remove")
     );
   }
   private choose = (count: boolean) => {

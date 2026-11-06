@@ -8,7 +8,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { TextSelection, type Command } from "prosemirror-state";
 import { __, WpIcon } from "@netpress/editor-sdk";
 import { isEmptyParagraph, selectBlockAt } from "../canvas/blocks";
-import { canRemoveBlock } from "../canvas/locks";
+import { canInsertChildren, canRemoveBlock } from "../canvas/locks";
 import { QuickInserter } from "../inserter/QuickInserter";
 import { nodeName } from "../schema/schema";
 import { px, relativeRect } from "../ui/position";
@@ -40,7 +40,7 @@ interface Spot {
 function appendParagraph(): Command {
   return (state, dispatch) => {
     const type = state.schema.nodes[nodeName("core/paragraph")];
-    if (!type) return false;
+    if (!type || !canInsertChildren(state, null)) return false;
     if (dispatch) {
       const at = state.doc.content.size;
       const tr = state.tr.insert(at, type.create());
@@ -58,7 +58,7 @@ function dropTrailingEmpty(): Command {
     if (doc.childCount < 2) return false;
     const last = doc.lastChild;
     if (!last || !isEmptyParagraph(last)) return false;
-    if (!canRemoveBlock(doc, doc.content.size - last.nodeSize)) return false;
+    if (!canRemoveBlock(state, doc.content.size - last.nodeSize)) return false;
     dispatch?.(state.tr.delete(doc.content.size - last.nodeSize, doc.content.size));
     return true;
   };
@@ -122,7 +122,7 @@ export function DefaultAppender({ store, container, onBrowseAll, announce }: Def
     return () => observer?.disconnect();
   }, [state, container, view]);
 
-  if (!spot) return null;
+  if (!spot || !view.editable || !canInsertChildren(state, null)) return null;
 
   const openQuick = () => {
     sizeBefore.current = view.state.doc.content.size;

@@ -153,6 +153,13 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     /// <summary>全局样式表（核心区块基础样式 + 三级样式编译结果 + 预设与对齐类）；基础样式总在，所以实际不会为 <see langword="null"/>。</summary>
     public string? StylesCss => Volatile.Read(ref _styles).StylesCss;
 
+    /// <summary>从同一快照分别读取画布的预设与主题规则，作者关闭主题样式时仍保留区块基础能力。</summary>
+    internal (string? Tokens, string? Theme, string? Presets) EditorStyleParts()
+    {
+        var snapshot = Volatile.Read(ref _styles);
+        return (snapshot.TokensCss, StyleCss.Compile(snapshot.Styles, snapshot.Settings), StyleCss.Presets(snapshot.Settings));
+    }
+
     /// <summary>全局样式表的内容哈希（地址 <c>/_themes/_styles/{hash}.css</c>）。</summary>
     public string? StylesHash => Volatile.Read(ref _styles).StylesHash;
 

@@ -234,12 +234,12 @@ export function convertPageList(
       view?.editable === false ||
       (expected && !found.node.eq(expected)) ||
       bindingsOf(found.node).parentPageID ||
-      !canRemoveBlock(state.doc, found.pos)
+      !canRemoveBlock(state, found.pos)
     )
       return false;
     const navigation = pageListNavigation(state.doc, found.pos);
     const resolved = state.doc.resolve(found.pos);
-    if (navigation === null || !canInsertChildren(state.doc, resolved.before(resolved.depth)))
+    if (navigation === null || !canInsertChildren(state, resolved.before(resolved.depth)))
       return false;
     const branches = pageBranches(pages, Number(found.node.attrs.parentPageID ?? 0));
     if (!branches.length) return false;

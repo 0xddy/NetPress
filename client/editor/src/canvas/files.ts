@@ -174,7 +174,7 @@ export function insertUploads(
   if (accepted.length > 1 && accepted.every((file) => fileKind(file) === "audio")) {
     const parent = state.schema.nodes[nodeName("core/playlist")];
     const track = state.schema.nodes[nodeName("core/playlist-track")];
-    if (!parent || !track || !canInsertAt(state.doc, pos, parent)) return true;
+    if (!parent || !track || !canInsertAt(state, pos, parent)) return true;
     const pending = accepted.map((file) => ({ file, id: newId(), preview: previewUrl(file) }));
     const node = parent.createAndFill({ id: newId() }, pending.map(item => track.create({ id: item.id, src: item.preview, title: item.file.name, type: "audio" })));
     if (!node) { pending.forEach(item => revoke(item.preview)); return true; }
@@ -187,7 +187,7 @@ export function insertUploads(
   if (
     accepted.some((file) => {
       const type = state.schema.nodes[NODE_OF[fileKind(file)!]];
-      return type && !canInsertAt(state.doc, pos, type);
+      return type && !canInsertAt(state, pos, type);
     })
   )
     return true;

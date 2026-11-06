@@ -172,8 +172,8 @@ export function convertNavigationSubmenuToLink(codec: Codec): Command {
     const definition = codec.definitions.get("core/navigation-link");
     if (!target || !type || !definition || view?.editable === false || blockRange(state) ||
         target.node.type.name !== nodeName("core/navigation-submenu") || !emptySubmenu(target.node) ||
-        !canRemoveBlock(state.doc, target.pos) ||
-        !canInsertChildren(state.doc, target.depth > 1 ? state.doc.resolve(target.pos).before() : null) ||
+        !canRemoveBlock(state, target.pos) ||
+        !canInsertChildren(state, target.depth > 1 ? state.doc.resolve(target.pos).before() : null) ||
         !allowsBlockTypes(target.parent, [type]) ||
         Object.keys(bindingsOf(target.node)).some((key) => !(key in definition.attributes))) return false;
     const $pos = state.doc.resolve(target.pos);

@@ -1,3 +1,4 @@
+import type { EditingContext } from "../canvas/editing-mode";
 /**
  * 样板的文档操作（纯 ProseMirror 命令）：插样板、把选中的区块换成同步样板、脱离同步。
  * 都是一个事务（撤销一步回去）；界面在 inserter/ 与 toolbar/ 里。
@@ -52,14 +53,14 @@ export function spanBlocks(codec: Codec, doc: Node, from: number, to: number): B
 }
 
 /** 把 [from, to)（同一父节点里的完整区块，或一个位置）换成这些节点，选中换进来的第一块。放不下给 false。 */
-function replaceRange(tr: Transaction, from: number, to: number, nodes: readonly Node[]): boolean {
+function replaceRange(context: EditingContext, tr: Transaction, from: number, to: number, nodes: readonly Node[]): boolean {
   if (nodes.length === 0) return false;
   const $from = tr.doc.resolve(from);
   const $to = tr.doc.resolve(to);
   if ($from.parent !== $to.parent) return false;
   if (
-    !canInsertChildren(tr.doc, $from.depth > 0 ? $from.before() : null) ||
-    (from !== to && !canChangeBlocks(tr.doc, from, to, "remove"))
+    !canInsertChildren(context, $from.depth > 0 ? $from.before() : null) ||
+    (from !== to && !canChangeBlocks(context, from, to, "remove"))
   )
     return false;
   const fragment = Fragment.from(nodes);
@@ -84,7 +85,7 @@ export function insertPattern(
     const point = allowOuter ? globalInsertionPoint(state, nodes, at) : insertionPoint(state, at);
     if (!point) return false;
     const tr = state.tr;
-    if (!replaceRange(tr, point.from, point.to, nodes)) return false;
+    if (!replaceRange(state, tr, point.from, point.to, nodes)) return false;
     dispatch?.(tr);
     return true;
   };
@@ -100,7 +101,7 @@ export function replaceWithPatternRef(
   return (state, dispatch) => {
     const node = patternRefNode(codec, ref);
     const tr = state.tr;
-    if (!node || !replaceRange(tr, from, to, [node])) return false;
+    if (!node || !replaceRange(state, tr, from, to, [node])) return false;
     dispatch?.(tr);
     return true;
   };
@@ -115,7 +116,7 @@ export function detachPatternRef(codec: Codec, pos: number, tree: BlockTree): Co
     const paragraph = codec.schema.nodes[nodeName("core/paragraph")];
     if (nodes.length === 0 && paragraph) nodes = [paragraph.create()];
     const tr = state.tr;
-    if (!replaceRange(tr, pos, pos + node.nodeSize, nodes)) return false;
+    if (!replaceRange(state, tr, pos, pos + node.nodeSize, nodes)) return false;
     dispatch?.(tr);
     return true;
   };

@@ -703,6 +703,37 @@ public sealed class ResourceApiTests
         var hits = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/search?q=Hello", cancellationToken: Ct));
         Assert.Equal(1, hits.GetProperty("total").GetInt32());
         Assert.Equal("/hello", hits.GetProperty("items")[0].GetProperty("url").GetString());
+        using (var suggestionsScope = site.CreateScope())
+        {
+            var suggestionContents = suggestionsScope.ServiceProvider.GetRequiredService<IContentStore>();
+            foreach (var status in new[] { ContentStatus.Published, ContentStatus.Draft, ContentStatus.Private })
+            {
+                Assert.False((await suggestionContents.SaveAsync(new ContentDraft("post")
+                {
+                    Title = "链接建议-" + status,
+                    Status = status,
+                    Password = status == ContentStatus.Published ? "link-secret" : null,
+                    Excerpt = "建议接口不能输出这段秘密摘要",
+                    Body = NetPress.Blocks.BlockTree.FromText("建议接口不能输出这段秘密正文"),
+                }, Ct)).Vetoed);
+            }
+        }
+        var suggestions = await ApiClient.GetAsync(site, "/api/v1/search?suggestions=true&q=&page=99&pageSize=200", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, suggestions.StatusCode);
+        var suggestionData = ApiClient.Json(suggestions);
+        Assert.Equal(1, suggestionData.GetProperty("page").GetInt32());
+        Assert.InRange(suggestionData.GetProperty("pageSize").GetInt32(), 1, 20);
+        Assert.DoesNotContain("建议接口不能输出", suggestions.Body, StringComparison.Ordinal);
+        Assert.Contains(suggestionData.GetProperty("items").EnumerateArray(), static hit => hit.GetProperty("title").GetString() == "链接建议-published");
+        Assert.All(suggestionData.GetProperty("items").EnumerateArray(), static hit =>
+        {
+            Assert.NotEqual("media", hit.GetProperty("type").GetString());
+            Assert.NotEqual("链接建议-draft", hit.GetProperty("title").GetString());
+            Assert.NotEqual("链接建议-private", hit.GetProperty("title").GetString());
+            Assert.True(!hit.TryGetProperty("excerpt", out var excerpt) || excerpt.ValueKind == JsonValueKind.Null);
+        });
+        var filteredSuggestions = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/search?suggestions=true&q=" + Uri.EscapeDataString("链接建议"), cancellationToken: Ct));
+        Assert.Equal(1, filteredSuggestions.GetProperty("total").GetInt32());
 
         // —— 步骤：用户 ——
         // 列表要 users:list；自己读自己带邮箱、读别人不带；创建要 users:create，给角色要 users:promote

@@ -135,7 +135,7 @@ export class PostTermsView implements NodeView {
     )
       return true;
     const after = live.pos + live.node.nodeSize;
-    if (!canInsertAt(this.view.state.doc, after, paragraph)) return true;
+    if (!canInsertAt(this.view.state, after, paragraph)) return true;
     const tr = closeHistory(this.view.state.tr).insert(after, paragraph.createAndFill()!);
     this.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView());
     this.view.dispatch(closeHistory(this.view.state.tr));

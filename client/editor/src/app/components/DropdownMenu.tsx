@@ -6,6 +6,7 @@
 import type { ComponentChildren } from "preact";
 import { Fragment } from "preact";
 import { useRef, useState } from "preact/hooks";
+import type { BlockContextMenuRequest } from "../../canvas/preferences";
 import { WpIcon } from "@netpress/editor-sdk";
 import { Button, type ButtonProps } from "./Button";
 import { Popover, type Placement, type PopoverProps } from "./Popover";
@@ -163,7 +164,23 @@ function MenuItemView({
   );
 }
 
+/** 指针菜单复用现有菜单内容、定位与焦点控制。 */
+export function ContextMenu({ request, groups, label, onClose }: {
+  readonly request: BlockContextMenuRequest;
+  readonly groups: readonly MenuGroup[];
+  readonly label: string;
+  readonly onClose: () => void;
+}) {
+  const close = () => { onClose(); request.returnFocus.focus({ preventScroll: true }); };
+  return <Popover anchor={null} anchorRect={() => new DOMRect(request.left, request.top, 0, 0)} placement="bottom-start" offset={0} label={label} role="menu" onEscape={close} onClose={close}>
+    <MenuContent groups={groups} onClose={close} />
+  </Popover>;
+}
+
 export interface DropdownMenuProps {
+  /** 外部右键请求只复用当前菜单项，不改变键盘打开行为。 */
+  readonly contextRequest?: BlockContextMenuRequest | null | undefined;
+  readonly onContextClose?: (() => void) | undefined;
   /** 开关按钮的图标与名字。 */
   readonly icon: string;
   readonly label: string;
@@ -181,6 +198,8 @@ export function DropdownMenu({
   icon,
   label,
   groups,
+  contextRequest,
+  onContextClose,
   placement = "bottom-end",
   popoverProps,
   toggleProps,
@@ -197,13 +216,14 @@ export function DropdownMenu({
         icon={icon}
         label={label}
         aria-haspopup="true"
-        aria-expanded={open}
+        aria-expanded={open || !!contextRequest}
         onClick={() => setOpen((value) => !value)}
         {...toggleProps}
       >
         {text}
       </Button>
-      {open && (
+      {contextRequest && <ContextMenu request={contextRequest} groups={typeof groups === "function" ? groups() : groups} label={label} onClose={() => onContextClose?.()} />}
+      {open && !contextRequest && (
         <Popover
           {...popoverProps}
           anchor={toggle.current?.querySelector("button") ?? null}

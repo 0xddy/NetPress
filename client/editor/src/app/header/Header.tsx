@@ -206,16 +206,21 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
         {!app.overlayRoot && <SavedState />}
         {!app.overlayRoot && <PreviewDropdown />}
         <ZoomToggle />
+        {ui.notesAvailable && ui.notesPinned && !app.overlayRoot && ui.mode === "visual" && !ui.distractionFree && <Button
+          size="compact" icon="comment" label={__("Notes.AllNotes")} pressed={ui.notesArea === "all"}
+          aria-expanded={ui.notesArea === "all"} onMouseDown={keep}
+          onClick={() => app.ui.set({ notesArea: ui.notesArea === "all" ? null : "all", sidebarOpen: false })}
+        />}
         <Button
           class="npe-header__sidebar-toggle"
           size="compact"
           icon="drawer-right"
           label={__("CommandPalette.Settings")}
           shortcut="Ctrl+Shift+,"
-          pressed={ui.sidebarOpen}
-          aria-expanded={ui.sidebarOpen}
+          pressed={ui.sidebarOpen && ui.notesArea === null}
+          aria-expanded={ui.sidebarOpen && ui.notesArea === null}
           onMouseDown={keep}
-          onClick={() => app.ui.set({ sidebarOpen: !ui.sidebarOpen })}
+          onClick={() => app.ui.set({ notesArea: null, sidebarOpen: ui.notesArea !== null || !ui.sidebarOpen })}
         />
         <PublishButton />
         {!app.overlayRoot && <MoreMenu />}

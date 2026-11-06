@@ -279,6 +279,8 @@ public sealed class BlockThemingTests
         Assert.Contains(".npe-canvas .np-column[style*=\"flex-basis\"]{flex-grow:0}", canvas, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-gallery__item img{", canvas, StringComparison.Ordinal);
         Assert.Contains("@media (min-width:782px){\n.npe-canvas .np-columns{flex-wrap:nowrap}", canvas, StringComparison.Ordinal);
+        Assert.Contains(".npe-canvas:where(:not([data-np-theme-styles=\"false\"])) .np-block-code{font-family:", canvas, StringComparison.Ordinal);
+        Assert.Contains(".npe-canvas .has-primary-color{", canvas, StringComparison.Ordinal);
 
         // —— 步骤：调色板读合并后的设置 ——
         var palette = site.Shell.Services.GetRequiredService<IThemePalette>();

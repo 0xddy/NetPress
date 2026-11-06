@@ -112,9 +112,9 @@ export function inInserter(definition: Pick<BlockDefinition, "supports">): boole
  * 能从插入器里直接插的区块：只能出现在特定父级里的（栏、列表项）不列，它们由所在容器的限定给出；
  * 声明了不进插入器的也不列。斜杠菜单用的是同一份目录。
  */
-export function buildCatalog(definitions: readonly BlockDefinition[]): CatalogItem[] {
+export function buildCatalog(definitions: readonly BlockDefinition[], hiddenBlockTypes: readonly string[] = []): CatalogItem[] {
   return definitions
-    .filter((d) => (!d.parent || d.parent.length === 0) && inInserter(d))
+    .filter((d) => (!d.parent || d.parent.length === 0) && inInserter(d) && !hiddenBlockTypes.includes(d.name))
     .flatMap((definition) => catalogItems(definition));
 }
 
@@ -165,6 +165,8 @@ export function groupCatalog(items: readonly CatalogItem[]): CatalogGroup[] {
 /** 最近使用：localStorage 里的目录项键（`定义名` 或 `定义名#变体名`）列表。 */
 export const RECENT_KEY = "npe.inserter.recent";
 export const RECENT_MAX = 5;
+const USAGE_KEY = "npe.inserter.usage";
+const scoped = (key: string, scope: string) => scope ? `${key}:${scope}` : key;
 
 function storage(): Storage | null {
   try {
@@ -175,9 +177,9 @@ function storage(): Storage | null {
 }
 
 /** 读最近使用的键（最近的在前）。 */
-export function loadRecent(store: Storage | null = storage()): string[] {
+export function loadRecent(store: Storage | null = storage(), scope = ""): string[] {
   try {
-    const raw = store?.getItem(RECENT_KEY);
+    const raw = store?.getItem(scoped(RECENT_KEY, scope));
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
   } catch {
@@ -186,14 +188,34 @@ export function loadRecent(store: Storage | null = storage()): string[] {
 }
 
 /** 记一次使用；返回新的列表。 */
-export function pushRecent(key: string, store: Storage | null = storage()): string[] {
-  const next = [key, ...loadRecent(store).filter((k) => k !== key)].slice(0, RECENT_MAX);
+export function pushRecent(key: string, store: Storage | null = storage(), scope = ""): string[] {
+  const next = [key, ...loadRecent(store, scope).filter((k) => k !== key)].slice(0, RECENT_MAX);
   try {
-    store?.setItem(RECENT_KEY, JSON.stringify(next));
+    store?.setItem(scoped(RECENT_KEY, scope), JSON.stringify(next));
+    const counts = loadUsage(store, scope);
+    counts[key] = Math.min((counts[key] ?? 0) + 1, Number.MAX_SAFE_INTEGER);
+    store?.setItem(scoped(USAGE_KEY, scope), JSON.stringify(counts));
   } catch {
     // 私密窗口 / 禁了存储：记不住就算了
   }
   return next;
+}
+
+function loadUsage(store: Storage | null, scope: string): Record<string, number> {
+  try {
+    const raw: unknown = JSON.parse(store?.getItem(scoped(USAGE_KEY, scope)) ?? "{}");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, number] => Number.isSafeInteger(entry[1]) && Number(entry[1]) > 0));
+  } catch { return {}; }
+}
+
+/** 使用频率优先；次数相同时按最近使用与原目录次序稳定排列。 */
+export function mostUsedItems(items: readonly CatalogItem[], store: Storage | null = storage(), scope = ""): CatalogItem[] {
+  const counts = loadUsage(store, scope);
+  const recent = loadRecent(store, scope);
+  const rank = (key: string) => recent.includes(key) ? recent.indexOf(key) : RECENT_MAX;
+  return items.filter((item) => (counts[item.key] ?? 0) > 0)
+    .sort((a, b) => (counts[b.key] ?? 0) - (counts[a.key] ?? 0) || rank(a.key) - rank(b.key)).slice(0, 9);
 }
 
 /** 最近使用对应的目录项（已经不存在的类型与变体跳过）。 */

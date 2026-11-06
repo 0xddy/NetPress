@@ -114,14 +114,14 @@ export function applyColumnsPreset(codec: Codec, preset: ColumnsPreset): Command
       if (index < count && bindingsOf(column).width) bound = true;
     });
     if (bound) return false;
-    if (count > found.node.childCount && !canInsertChildren(state.doc, found.pos)) return false;
+    if (count > found.node.childCount && !canInsertChildren(state, found.pos)) return false;
     let removable = true;
     found.node.forEach((_column, offset, index) => {
-      if (index >= count && !canRemoveBlock(state.doc, found.pos + 1 + offset)) removable = false;
+      if (index >= count && !canRemoveBlock(state, found.pos + 1 + offset)) removable = false;
       if (
         index === count - 1 &&
         count < found.node.childCount &&
-        !canInsertChildren(state.doc, found.pos + 1 + offset)
+        !canInsertChildren(state, found.pos + 1 + offset)
       )
         removable = false;
     });

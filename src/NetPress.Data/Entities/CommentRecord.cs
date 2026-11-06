@@ -9,6 +9,9 @@ public sealed class CommentRecord : ITimestamped, IVersioned
     /// <summary>所属内容。</summary>
     public long ContentId { get; set; }
 
+    /// <summary>编辑器私有批注；普通评论的全局查询过滤器始终排除此类记录。</summary>
+    public bool IsEditorNote { get; set; }
+
     /// <summary>回复的评论。</summary>
     public long? ParentId { get; set; }
 

@@ -75,9 +75,9 @@ export function outdentListItem(codec: Codec): Command {
         pos.parent.type !== item ||
         pos.node(pos.depth - 1).type !== list ||
         !target.node.lastChild ||
-        !canRemoveBlock(state.doc, target.pos) ||
-        !canInsertChildren(state.doc, pos.before(pos.depth - 1)) ||
-        !canChangeBlocks(state.doc, target.pos + 1, target.end - 1, "move")
+        !canRemoveBlock(state, target.pos) ||
+        !canInsertChildren(state, pos.before(pos.depth - 1)) ||
+        !canChangeBlocks(state, target.pos + 1, target.end - 1, "move")
       )
         return false;
       if (dispatch) {

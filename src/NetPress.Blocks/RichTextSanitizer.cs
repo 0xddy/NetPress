@@ -79,7 +79,7 @@ public sealed partial class RichTextSanitizer : IRichTextSanitizer
         var sanitizer = new HtmlSanitizer(new HtmlSanitizerOptions
         {
             AllowedTags = new HashSet<string>(tags, StringComparer.OrdinalIgnoreCase),
-            AllowedAttributes = new HashSet<string>(keepMore || blockInline ? [.. Attributes, "style", "data-fn"] : Attributes, StringComparer.OrdinalIgnoreCase),
+            AllowedAttributes = new HashSet<string>(keepMore || blockInline ? [.. Attributes, "style", "data-fn", "data-id"] : Attributes, StringComparer.OrdinalIgnoreCase),
             AllowedSchemes = new HashSet<string>(Schemes, StringComparer.OrdinalIgnoreCase),
             UriAttributes = new HashSet<string>(["href", "src"], StringComparer.OrdinalIgnoreCase),
             AllowedCssProperties = new HashSet<string>(keepMore || blockInline ? ["width"] : [], StringComparer.OrdinalIgnoreCase),
@@ -103,6 +103,19 @@ public sealed partial class RichTextSanitizer : IRichTextSanitizer
         };
         sanitizer.PostProcessNode += (_, e) =>
         {
+            if (e.Node is IElement note && note.GetAttribute("data-id") is { } noteId)
+            {
+                if (note.LocalName != "mark" || !note.ClassList.Contains("wp-note")
+                    || !long.TryParse(noteId, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsedNote)
+                    || parsedNote is <= 0 or > 9007199254740991)
+                {
+                    note.RemoveAttribute("data-id");
+                }
+                else
+                {
+                    note.SetAttribute("data-id", parsedNote.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
+            }
             if (e.Node is IElement footnote && footnote.GetAttribute("data-fn") is { } id)
             {
                 if (footnote.LocalName == "sup" && int.TryParse(footnote.TextContent, out var number) && BlockFootnotes.Reference(id, number) is { } reference)

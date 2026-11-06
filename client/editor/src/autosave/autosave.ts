@@ -27,7 +27,7 @@ export interface AutosaveOptions {
   readonly now?: (() => Date) | undefined;
   /** 标题与摘要从哪取（区块编辑页没有表单，由外壳给）；不给就读表单里的输入框。 */
   readonly getFields?:
-    (() => { readonly title?: string; readonly excerpt?: string | null }) | undefined;
+    (() => { readonly title?: string; readonly excerpt?: string | null; readonly customFields?: Readonly<Record<string, readonly string[]>> }) | undefined;
   /** 开始发 / 发完（外壳的「正在保存…」）。 */
   readonly onState?: ((saving: boolean, ok: boolean) => void) | undefined;
   /** 有尚未提交的编辑草稿时暂缓；不得在后台夺取输入焦点。 */
@@ -103,6 +103,7 @@ export function createAutosave(options: AutosaveOptions): Autosave {
         ? (given.excerpt ?? undefined)
         : (field(AUTOSAVE_SELECTORS.excerpt)?.value ?? undefined),
       body: options.getTree(),
+      ...(given?.customFields === undefined ? {} : { customFields: given.customFields }),
     };
   };
 

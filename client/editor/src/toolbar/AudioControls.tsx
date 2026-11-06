@@ -164,11 +164,11 @@ export function AudioControls(props: SegmentProps) {
   return (
     <>
       <Sep />
-      <CaptionButton
+      {!props.contentOnly && <CaptionButton
         visible={hasCaption}
         disabled={!view.editable || !target.node.inlineContent || !!binding.caption}
         onClick={toggleCaption}
-      />
+      />}
       <div ref={host} class="npe-wbt__menu">
         <ToolbarButton
           label={__("AudioControls.Replace")}

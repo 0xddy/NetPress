@@ -19,6 +19,7 @@ import {
   ToggleGroupControl,
 } from "../controls/controls";
 import { DateTimePicker } from "./DateTimePicker";
+import { useUi } from "../../ui";
 import { useEditorState } from "../../../ui/store";
 import {
   STATUS_INFO,
@@ -592,6 +593,7 @@ function RevisionsRow() {
 
 /** 这个类型支持的那几行（按 WP 的顺序）。 */
 export function PostRows({ app }: { readonly app: AppServices }) {
+  const { inactivePanels } = useUi(app.ui);
   const supports = app.data.type.supports;
   return (
     <div class="npe-post-rows">
@@ -600,7 +602,7 @@ export function PostRows({ app }: { readonly app: AppServices }) {
       {app.data.permalink && <SlugRow />}
       {supports.includes("author") && <AuthorRow />}
       {app.data.templates.length > 0 && <TemplateRow />}
-      {supports.includes("comments") && <DiscussionRow />}
+      {supports.includes("comments") && !inactivePanels.includes("discussion-panel") && <DiscussionRow />}
       <RevisionsRow />
       <PostFormatRow />
       {supports.includes("hierarchy") && (app.data.parents?.length ?? 0) > 0 && <ParentRow />}

@@ -80,7 +80,7 @@ export function CommandPalette({ onClose }: { readonly onClose: () => void }) {
       id: "settings",
       label: __("CommandPalette.Settings"),
       category: __("CommandPalette.Command"),
-      run: () => app.ui.set({ sidebarOpen: !ui.sidebarOpen }),
+      run: () => app.ui.set({ notesArea: null, sidebarOpen: ui.notesArea !== null || !ui.sidebarOpen }),
     },
     {
       id: "visual",

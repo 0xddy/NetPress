@@ -39,7 +39,7 @@ public sealed partial class CommentStore
         var direction = query.Order == CommentOrder.NewestFirst && !query.ChronologicalPages ? "DESC" : "ASC";
         var text = """
             WITH RECURSIVE visible AS (
-                SELECT id, parent_id, created_at FROM comments WHERE content_id = {0}
+                SELECT id, parent_id, created_at FROM comments WHERE content_id = {0} AND NOT is_editor_note
                 AND (status = {1} OR (status = {5} AND (({6} > 0 AND user_id = {6}) OR ({7} > 0 AND id = {7}))))
             ), roots(id) AS (
                 SELECT id FROM visible WHERE parent_id IS NULL OR NOT {4}

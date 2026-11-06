@@ -29,15 +29,15 @@ import type { PatternInfo } from "../patterns/service";
 import type { BlockDefinition } from "../schema/definitions";
 import { nodeName } from "../schema/schema";
 import { useEditorState, type EditorStore } from "../ui/store";
+import { canvasPreferences } from "../canvas/preferences";
 import { BlockTypesList, gridKeyDown } from "./BlockTypesList";
 import {
   buildCatalog,
   catalogItems,
   groupCatalog,
   inInserter,
-  loadRecent,
+  mostUsedItems,
   pushRecent,
-  recentItems,
   searchCatalog,
   type CatalogGroup,
   type CatalogItem,
@@ -122,13 +122,14 @@ export function InserterLibrary(props: InserterLibraryProps) {
   const search = useRef<HTMLInputElement>(null);
   const uid = useId();
 
-  const catalog = useMemo(() => buildCatalog([...codec.definitions.values()]), [codec]);
+  const preferences = canvasPreferences(state);
+  const catalog = useMemo(() => buildCatalog([...codec.definitions.values()], preferences.hiddenBlockTypes), [codec, preferences.hiddenBlockTypes]);
   const point: InsertionPoint = insertionPoint(state, at);
   const parentDefinition = definitionOf(codec, point.parent.type);
   const restricted = parentDefinition?.content.allowed ?? [];
   const allowedDefinitions: BlockDefinition[] = restricted
     .map((name) => codec.definitions.get(name))
-    .filter((d): d is BlockDefinition => d !== undefined && inInserter(d));
+    .filter((d): d is BlockDefinition => d !== undefined && inInserter(d) && !preferences.hiddenBlockTypes.includes(d.name));
   const allowedItems: CatalogItem[] = allowedDefinitions.flatMap((d) => catalogItems(d));
 
   const fits = (definition: BlockDefinition): boolean => {
@@ -196,19 +197,18 @@ export function InserterLibrary(props: InserterLibraryProps) {
       announce(sprintf(__("InserterLibrary.CannotBeInsertedHere"), item.title));
       return;
     }
-    pushRecent(item.key);
+    pushRecent(item.key, undefined, preferences.scope);
     setHovered(null);
     announce(sprintf(__("InserterLibrary.Inserted"), item.title));
     onInserted?.();
   };
 
   const startDrag = (item: CatalogItem, event: DragEvent) => {
-    if (!startInserterDrag(view, codec, item.definition, item.variation?.attributes, event)) {
+    if (!startInserterDrag(view, codec, item.definition, item.variation?.attributes, event, () => pushRecent(item.key, undefined, preferences.scope))) {
       event.preventDefault();
       return;
     }
     setHovered(null);
-    pushRecent(item.key);
   };
 
   const insertFromPatterns = (pattern: PatternInfo) => {
@@ -303,10 +303,10 @@ export function InserterLibrary(props: InserterLibraryProps) {
       },
     ];
   } else {
-    const recents = recentItems(catalog, loadRecent());
+    const suggested = preferences.mostUsedBlocks && catalog.length > 3 ? mostUsedItems(catalog, undefined, preferences.scope) : [];
     groups = [
-      ...(recents.length > 0
-        ? [{ key: "recent", label: __("InserterLibrary.RecentlyUsed"), items: recents }]
+      ...(suggested.length > 0
+        ? [{ key: "most-used", label: __("InserterLibrary.MostUsed"), items: suggested }]
         : []),
       ...groupCatalog(catalog),
     ];

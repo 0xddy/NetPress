@@ -149,7 +149,7 @@ function PrePublish() {
   const can = app.data.can.publish;
   const scheduling = isFuture(record.publishedAt);
   const busy = post.saving === "publish";
-  const [always, setAlways] = useState(prePublishEnabled());
+  const always = prePublishEnabled(app.ui);
   const action = !can
     ? __("PublishButton.SubmitForReview")
     : scheduling
@@ -266,8 +266,7 @@ function PrePublish() {
           label={__("PublishPanel.AlwaysShowPrePublishChecks")}
           checked={always}
           onChange={(checked) => {
-            setAlways(checked);
-            setPrePublishEnabled(checked);
+            setPrePublishEnabled(checked, app.ui);
           }}
         />
       </div>
