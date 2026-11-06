@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
@@ -84,7 +85,7 @@ public sealed class FrontController
     /// 「阅读」设置改写路由（同 WordPress 的 show_on_front / page_on_front / page_for_posts）：首页选了静态页面就把 <c>/</c> 变成那一页（仍算首页，模板先找 front-page）；
     /// 选了文章页的那一页变成文章归档（模板先找 home），分页 <c>/{slug}/page/2</c> 照常。
     /// </summary>
-    private async Task<RouteValues> ApplyReadingAsync(RouteValues route, ReadingSettings reading, CancellationToken cancellationToken)
+    private async Task<RouteValues> ApplyReadingAsync(RouteValues route, ReadingSettings reading, IQueryCollection query, CancellationToken cancellationToken)
     {
         if (reading.FrontPage != FrontPageMode.Page)
         {
@@ -94,7 +95,9 @@ public sealed class FrontController
         if (route.Kind == RouteKind.FrontPage && reading.FrontPageId is { } frontId)
         {
             var types = _types.All.Where(static t => t.IsPublic).Select(static t => t.Name).ToList();
-            return route with { Kind = RouteKind.Singular, ContentId = frontId, Slug = null, Types = types, StaticFrontPage = true };
+            // 路由器在尚不知道阅读设置时把根路径视为列表；静态首页改为单篇后恢复正文页码。
+            var page = int.TryParse(query["page"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var contentPage) && contentPage > 0 ? contentPage : route.Page;
+            return route with { Kind = RouteKind.Singular, ContentId = frontId, Slug = null, Types = types, StaticFrontPage = true, Page = page };
         }
 
         if (route.Kind == RouteKind.Singular && reading.PostsPageId is { } postsId && await _contents.GetAsync(postsId, cancellationToken) is { } postsPage && postsPage.IsPublished)
@@ -121,7 +124,7 @@ public sealed class FrontController
         // 1. 解析
         var route = _hooks.Apply(RequestHooks.Routing, _router.Match(http.Request.Path, http.Request.Query), http);
         var reading = _siteOptions is null ? new ReadingSettings() : await _siteOptions.ReadingAsync(cancellationToken);
-        route = await ApplyReadingAsync(route, reading, cancellationToken);
+        route = await ApplyReadingAsync(route, reading, http.Request.Query, cancellationToken);
 
         // 2. 主查询（术语归档先找术语、作者归档先找作者，找不到就是 404，不查内容）
         var contents = ContentPage.Empty;

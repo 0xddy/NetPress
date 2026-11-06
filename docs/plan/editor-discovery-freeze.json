@@ -3409,6 +3409,42 @@
         "inherited singular semantics and remaining E013/E023/E041 controls",
         "post-family complete native aliases and final unified browser/product gates"
       ]
+    },
+    "queryMainInheritanceDevelopment": {
+      "date": "2026-11-06",
+      "baselineCommit": "de12afbf",
+      "nativeEvidence": "cached query-authoring-native/post-template.php:55-77 selects global query for inherit without excluding singular, rewinds cloned main query when nested",
+      "implemented": [
+        "QueryBlock inherits resolved main request on singular, static front page and genuine 404; nested independent query cannot replace the main result",
+        "SDK IRequestContext.IsResolved default getter preserves existing implementers; real RequestContext marks resolved in SetMain, including 404",
+        "uninitialized blocks/render API remains an independent preview",
+        "FrontController restores positive query-string page only when Reading rewrites front-page list route to a static singular page; default list behavior unchanged"
+      ],
+      "checks": {
+        "queryLoopBindingTestsPassed": 1,
+        "failed": 0,
+        "newFactOrIt": 0,
+        "releaseZeroWarningProjects": [
+          "NetPress.Sdk",
+          "NetPress.Blocks",
+          "NetPress.Routing",
+          "affected Content.Tests dependencies"
+        ],
+        "ownedCsWhitespaceFiles": 5,
+        "sdkAccessorsAdded": 1
+      },
+      "verified": [
+        "real ordinary singular and static front page display body page two while inherited loop has exactly main content and no query pagination",
+        "independent sibling loop has separate pagination; nested inherited loop reads main page then restores outer post title",
+        "extra inherited query page parameter does not replace main result",
+        "real HTTP404 has no posts or query pagination and shows no-results",
+        "inherit=true blocks/render API previews independent selected posts and # pagination"
+      ],
+      "boundary": "core/post-content is not currently registered; real body pagination uses existing {{ content.body }} template entry, not a fake block; remaining native functionality stays in frozen E041/post-family queue",
+      "formalAssetsRebuilt": false,
+      "fullProductAcceptance": false,
+      "realHostBrowserAcceptance": false,
+      "nativeWordPressImportAcceptance": false
     }
   },
   "discoveryReconciliation": {

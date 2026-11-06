@@ -9,6 +9,9 @@ namespace NetPress.Routing;
 public sealed class RequestContext : IRequestContext
 {
     /// <inheritdoc />
+    public bool IsResolved { get; private set; }
+
+    /// <inheritdoc />
     public RouteValues Route { get; private set; } = RouteValues.NotFound("/");
 
     /// <inheritdoc />
@@ -96,6 +99,7 @@ public sealed class RequestContext : IRequestContext
         ArgumentNullException.ThrowIfNull(route);
         ArgumentNullException.ThrowIfNull(contents);
         Route = route;
+        IsResolved = true;
         Contents = contents;
         Content = route.Kind == RouteKind.Singular && contents.Items.Count > 0 ? contents.Items[0] : null;
         Term = route.Kind == RouteKind.TermArchive ? term : null;

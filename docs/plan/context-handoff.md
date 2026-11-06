@@ -33,11 +33,21 @@
 - 实测改postType=post后旧exclude仍回填为local23，证明guard漏了语义上下文；root修WxrImporter.QueryPostType + expected.postType。显式flatnull/blank按QueryBlock.Build默认post，不回退旧raw page。新增type-edited/type-null均不回填旧过滤并移除旧marker，负条件保留且报未解析；原字段守卫/同源回填不破坏。
 - 真实首方法1pass0fail0skip，Release依赖编译零警告；自有Importer/TransferTests两C# whitespace通过。机器checkpoint queryReferenceLifecycleDevelopment；冻结8段和15/30不变。没有新增Fact/it、全门禁或浏览器验收。
 
+## 当前主查询继承批（de12afbf之后）
+
+- 上一轮是实质进展de12afbf。本轮QueryBlock按request.IsResolved继承，不再排除单篇；原生证据缓存post-template.php55–77为直接global query，嵌套克隆rewind。SDK IRequestContext.IsResolved默认接口get=Route.Kind!=NotFound，兼容既有custom类；真实RequestContext初始化false/SetMain后true，404亦true。FromRoute单篇查询已有ID/slug/type,size1；分页结果仍用request.Contents，不混入正文页码。
+- 真实404与API未初始化区分：继承true的HTTP404空查询不退独立全站数据，有no-results；blocks/render API初始化false，仍独立预览及#链接。新增SDK公开get1，同步PublicAPI；Routing/Blocks/Sdk Release0警告。
+- Sol仅写原QueryLoopBindingTests单Fact，在VerifyPaginationAsync复用13post样本加nextpage简单page：普通single与静态首页都继承主page；独立兄弟分页；独立父loop里inherit读mainpage后返回父标题；末尾main标题不串。修改reading用finally恢复，专属single-page-slug模板不留front-page污染。真实body采用{{ content.body }}，core/post-content当前未登记，此边界沿E041/post-family，不伪造已实现。
+- 新场景复现静态首页?page=2仍第一页。root修FrontController.ApplyReadingAsync接收IQueryCollection，仅FrontPage被reading改写成Singular时恢复正整数query[page]，非法沿route.Page，不改列表首页。代理曾临时把静态期望降为第一页，root已拒绝并恢复原断言；最终实际1pass0fail零warn证明两种正文第二页，临时成功不是最终证据。
+- 5自有C#（SDKcontext/RequestContext/FrontController/QueryBlocks/QueryLoopTests）whitespace通过；没有全门禁/正式包/浏览器。机器checkpoint queryMainInheritanceDevelopment，八冻结段和15/30不变，整个目标未完成。
+
 ## 下一步明确入口
 
-1. 直接继续查询剩余原生语义：单篇inherit与独立查询、未解析引用公开投影、独立同taxonomy include AND不可直接投影的处理；保持真实WP查询含义，不以永久空或静默OR替代完整功能。现明确错误仍待处理，不造第三UI例外。
-2. E013/E023/E041仍有parents/formats等面板及post家族属性/控制，按已冻结源码证据补功能UI，不仅保存JSON。post-date已有专用PHP格式分支，勿通用覆盖；postexcerpt原生按词计数与NP按字符不同，勿假别名。
-3. 最终整轮冻结才完整前端/Debug+Release/analyzers/正式包/真实WP导入与宿主主题窄屏验收。当前未完成大目标，不标goalcomplete。接续前查gitstatus/log，保护33/AGENTS/CLAUDE/tmp/cache。
+1. 进入post-title/excerpt/author的原生属性、渲染/预览/作者面板/迁移。Terra post_leaf_native_contract_loci已只读查：cached query-authoring-native post-title/excerpt/author.json是真实定义；title level2/levelOptions/isLinkfalse/rel/linkTarget_self/placeholder；excerpt moreText/showMoreOnNewLine true/excerptLength55；author textAlign/avatarSize48/showAvatartrue/showBio/byline/isLinkfalse/linkTarget_self、inserterfalse、duotone目标avatar img。
+2. NP差距定位CoreBlocks.cs646–654/672–679/702–708和QueryBlocks.cs278–300/356–381/434–459：title缺rel/target；excerpt旧length120字符不是原生excerptLength别名；author仅prefix/isLink。前端尚无对应专用面板；只有PostDate/TimeToRead/Terms及LatestPosts可参照。converter333–335和Exporter619–633目前只动态声明，非完整属性迁移。
+3. 原生excerpt本地PHP块文件未缓存；已有artifacts/latest-posts-source/formatting.php4029 wp_trim_excerpt（空摘要从正文、去shortcodes/blocks/footnotes），4120 wp_trim_words按wp_get_word_count_type+UTF8决定字符或空白词，不能把NP length直接alias。JS block-library.js59008–59073已有编辑预览。Docker LinuxEngine在本轮docker ps实测离线（named pipe不存在）；后续按需要恢复本地Docker只读取现有私有参考容器PHP，不动共享WP、不新建/重装站点，也不把缓存JS当服务器完整证明。该外部状态不影响本轮独立场景成功。
+4. 公开迁移仍有独立同taxonomy include AND无法直接投影（当前明确抛错）、未解析引用公开投影；parents/formats等E013面板及E023/E041功能仍待；不以空结果/静默OR替代全部功能，不造第三UI例外。单篇继承已补针对性证明不重做。
+5. 最终整轮冻结才完整前端/Debug+Release/analyzers/正式包/真实WP导入与宿主主题窄屏验收。当前未完成大目标，不标goalcomplete。接续前查gitstatus/log，保护33/AGENTS/CLAUDE/tmp/cache。
 
 ## 上一查询家族核心准备
 

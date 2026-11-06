@@ -11,6 +11,9 @@ namespace NetPress.Routing;
 /// </summary>
 public interface IRequestContext
 {
+    /// <summary>主请求是否已经解析（包括真实的空查询与 404）；默认实现兼容既有自定义请求上下文。</summary>
+    bool IsResolved => Route.Kind != RouteKind.NotFound;
+
     /// <summary>路由值。</summary>
     RouteValues Route { get; }
 

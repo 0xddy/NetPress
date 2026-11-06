@@ -90,7 +90,7 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         var attrs = context.TypedAttrs ?? new QueryAttrs(null, null, null, null, null, null, null, null, null, null, null, null, null);
         var extra = new Dictionary<string, object?>(StringComparer.Ordinal);
         QueryPaginationState pagination;
-        if (attrs.Inherit == true && context.Services.GetService<IRequestContext>() is { } request && request.Route.Kind != RouteKind.NotFound && !request.IsSingular)
+        if (attrs.Inherit == true && context.Services.GetService<IRequestContext>() is { } request && request.IsResolved)
         {
             extra[InheritedKey] = request.Contents;
             extra[BlockContextKeys.Query] = ContentQuery.FromRoute(request.Route);

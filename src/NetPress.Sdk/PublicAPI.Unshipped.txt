@@ -3243,3 +3243,4 @@ NetPress.Contents.ContentQuery.ParentIds.get -> System.Collections.Generic.IRead
 NetPress.Contents.ContentQuery.ParentIds.init -> void
 NetPress.Contents.TermFilter.MatchUnassigned.get -> bool
 NetPress.Contents.TermFilter.MatchUnassigned.init -> void
+NetPress.Routing.IRequestContext.IsResolved.get -> bool

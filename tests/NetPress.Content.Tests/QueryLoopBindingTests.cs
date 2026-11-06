@@ -879,6 +879,110 @@ public sealed class QueryLoopBindingTests
             }
         }
 
+        // 单篇与静态首页继承全局主查询；正文分页不应变成查询分页，独立循环仍可自行翻页。
+        Content singularPage;
+        ReadingSettings previousReading;
+        await using (var scope = site.CreateScope())
+        {
+            var saved = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft("page")
+            {
+                Title = "单篇主查询继承宿主",
+                Slug = "pagination-inherited-page",
+                Status = ContentStatus.Published,
+                Body = new BlockTree { Blocks = [BlockTree.Paragraph("宿主第一页"), new Block { Type = "core/nextpage" }, BlockTree.Paragraph("宿主第二页")] },
+            }, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            singularPage = saved.Content!;
+            previousReading = await scope.ServiceProvider.GetRequiredService<ISiteOptions>().ReadingAsync(Ct);
+        }
+
+        var singularInherited = PaginationQuery(new { inherit = true, search = "不应命中", postType = "post", perPage = 100, pages = 1, offset = 999 }, "singular-inherited");
+        var singularSibling = PaginationQuery(new { search, perPage = 2, orderBy = "title", order = "asc", sticky = "ignore" }, "singular-sibling");
+        var singularOuter = PaginationQuery(new { search = posts[0].Title, perPage = 1 }, "singular-outer");
+        singularOuter.Children[0].Children =
+        [
+            new Block { Type = "core/post-title" },
+            PaginationQuery(new { inherit = true, search = "不应命中", perPage = 100, pages = 1 }, "singular-nested-inherited"),
+            new Block { Type = "core/post-title" },
+        ];
+        await using (var scope = site.CreateScope())
+        {
+            var tree = new BlockTree
+            {
+                Blocks = [singularInherited, singularSibling, singularOuter,
+                PaginationQuery(new { inherit = true, search = "不应命中", perPage = 100, pages = 1 }, "singular-after"), new Block { Type = "core/post-title" }]
+            };
+            var template = "<main>{% blocks '" + tree.ToJson() + "' %}<section class=\"singular-body\">{{ content.body }}</section></main>";
+            var saved = await scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>().SaveAsync("aurora", "templates/single-page-" + singularPage.Slug + ".liquid", template, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        }
+        try
+        {
+            foreach (var staticHome in new[] { false, true })
+            {
+                if (staticHome)
+                {
+                    await using var scope = site.CreateScope();
+                    await scope.ServiceProvider.GetRequiredService<ISiteOptions>().SaveReadingAsync(previousReading with { FrontPage = FrontPageMode.Page, FrontPageId = singularPage.Id }, Ct);
+                }
+
+                var path = staticHome ? "/" : "/" + singularPage.Slug;
+                var singularFirst = await ReadAsync(path);
+                var singularLoops = Elements(singularFirst, "np-query");
+                Assert.Equal(5, singularLoops.Length);
+                var siblingNext = Href(singularLoops[1], "np-query-pagination-next");
+                var siblingParameter = PageParameter(siblingNext);
+                var inheritedParameter = siblingParameter.Replace("singular-sibling-1-page", "singular-inherited-0-page", StringComparison.Ordinal);
+                Assert.NotEqual(siblingParameter, inheritedParameter);
+                // 循环页码与正文页码并存，只有独立兄弟查询受自己的页码影响。
+                var secondPath = QueryHelpers.AddQueryString(siblingNext, "page", "2");
+                secondPath = QueryHelpers.AddQueryString(secondPath, inheritedParameter, "99");
+                foreach (var (html, secondPage) in new[] { (singularFirst, false), (await ReadAsync(secondPath), true) })
+                {
+                    singularLoops = Elements(html, "np-query");
+                    foreach (var index in new[] { 0, 3, 4 })
+                    {
+                        Assert.Equal([singularPage.Title], Titles(singularLoops[index]));
+                        Assert.Empty(Elements(singularLoops[index], "np-query-pagination"));
+                        Assert.Empty(Elements(singularLoops[index], "np-query-no-results"));
+                    }
+
+                    Assert.Equal(secondPage ? [posts[1].Title, posts[2].Title] : new[] { search + " 00", posts[0].Title }, Titles(singularLoops[1]));
+                    Assert.Single(Elements(singularLoops[1], "np-query-pagination"));
+                    Assert.Equal([posts[0].Title, singularPage.Title, posts[0].Title], Titles(singularLoops[2]));
+                    Assert.Empty(Elements(singularLoops[2], "np-query-pagination"));
+                    Assert.Equal(singularPage.Title, Titles(html)[^1]);
+                    var body = Assert.Single(Elements(html, "singular-body"));
+                    Assert.Equal(secondPage ? "宿主第二页" : "宿主第一页", Assert.Single(body.Elements("p")).Value);
+                    Assert.Single(Elements(body, "page-links"));
+                }
+            }
+        }
+        finally
+        {
+            await using var scope = site.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<ISiteOptions>().SaveReadingAsync(previousReading, Ct);
+        }
+
+        // 已解析的真实 404 主查询为空；不能退回作者的独立筛选而列出文章。
+        await SetTemplateAsync("404", PaginationQuery(new { inherit = true, search, perPage = 1 }, "missing-inherited"));
+        var missing = await site.SendAsync("/pagination-inheritance-missing", Ct);
+        Assert.Equal(StatusCodes.Status404NotFound, missing.StatusCode);
+        var missingLoop = Assert.Single(Elements(XElement.Parse(missing.Body), "np-query"));
+        Assert.Empty(Titles(missingLoop));
+        Assert.Empty(Elements(missingLoop, "np-post-template"));
+        Assert.Empty(Elements(missingLoop, "np-query-pagination"));
+        Assert.Single(Elements(missingLoop, "np-query-no-results"));
+
+        var inheritedPreview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new
+        {
+            block = PaginationQuery(new { inherit = true, search, perPage = 2, orderBy = "title", order = "asc", sticky = "ignore" }),
+        }, admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, inheritedPreview.StatusCode);
+        var inheritedPreviewRoot = XElement.Parse(ApiClient.Json(inheritedPreview).GetProperty("html").GetString()!);
+        Assert.Equal([search + " 00", posts[0].Title], Titles(inheritedPreviewRoot));
+        Assert.All(inheritedPreviewRoot.Descendants("a"), static link => Assert.Equal("#", (string?)link.Attribute("href")));
+
         var router = site.Services.GetRequiredService<IPermalinkRouter>();
         foreach (var route in new (RouteValues Values, string First, string Second)[]
         {
