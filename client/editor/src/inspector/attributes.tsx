@@ -141,7 +141,7 @@ export function AttributeControl(props: {
           onChange={props.onChange}
           min={schema.min}
           max={schema.max}
-          step={schema.type === "integer" ? 1 : undefined}
+          step={schema.type === "integer" ? 1 : "any"}
         />
       );
     case "boolean":

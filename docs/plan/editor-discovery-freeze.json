@@ -587,50 +587,37 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 94,
     "latestDevelopmentScope": {
-      "component": "Shared ordinary media-library and picker audio/video preview",
+      "component": "Shared SDK NumberControl commit, keyboard and pointer lifecycle",
       "state": "implemented-development-verified-pending-unified-acceptance",
-      "frontendFiles": 3,
-      "frontendUniqueChecksPassed": 24,
+      "frontendFiles": 1,
+      "frontendUniqueChecksPassed": 5,
       "newFrontendConcentratedScenarios": 1,
-      "backendUniqueScenariosPassed": 3,
-      "backendFilter": "--filter-class NetPress.Admin.Tests.MediaLibraryTests",
-      "backendMethodFilterFirstRanZeroAndWasNotPassed": true,
-      "npuiTypesPassed": true,
-      "changedTsEslintFiles": 7,
-      "ownedCssStylelintFiles": 3,
-      "sdkReleaseBuildZeroWarnings": true,
-      "i18nKeysAdded": 10,
-      "i18nCompiledEntries": 4803,
-      "nativeRuntimeChineseLabelsCompared": true,
-      "upstreamAssetsMatched": 3,
-      "upstreamComparisonIncludesOnlyDocumentedWhitespaceAndLocalLineEndings": true,
-      "sourceLicenseNoticesPresent": true,
-      "onlyFixedVendorJsCssLintExcluded": true,
-      "schemaMigrationChanged": false,
+      "sdkBuildPassed": true,
+      "sdkTypecheckPassed": true,
+      "editorTypecheckPassed": true,
+      "changedTsEslintFiles": 4,
+      "changedTsPrettierFiles": 4,
       "newSdkCSharpPublicSymbols": 0,
       "browserAcceptance": false,
-      "actualPlaybackAccepted": false,
       "fullProductAcceptance": false,
       "servedAssetsRebuilt": false,
-      "fixedLifecycleCases": [
-        "close before dynamic import completes never constructs",
-        "same media in connected document moves without recreation",
-        "original media and clone restored beside original player container release src/source",
-        "single preview disposal keeps existing siblings in shared container",
-        "fallback native controls survive load/constructor failure",
-        "late media detail response cannot reopen closed/replaced modal"
+      "implemented": [
+        "Optional empty remains null; required empty commits from zero and clamps.",
+        "Blur/Enter step/min-offset precision then clamp; rejected controlled draft is repaired without duplicate callback.",
+        "Shift keyboard and drag share native overridden step grid; IME Enter is ignored.",
+        "10px directional pointer threshold is subtracted before incremental movement; horizontal RTL supported.",
+        "Pointer end/cancel/window blur/disable/unmount release document listeners and cursor/selection state.",
+        "Generic number schema uses step=any; integer uses step=1 to preserve fractional plugin attributes."
       ],
+      "nativeCallerCorrection": "TagCloud RangeControl required=true applies to slider, not its child NumberControl. Actual child required=false; clear then blur remains empty and persisted numberOfTags stays45; fraction1.4 commits1; ShiftUp45 commits51 with min1. Do not force required or disable dragging for Range children.",
+      "nativeReferenceTransportLimitation": "Private reference canvas delivered byte-identical native generated HTML over same-origin HTTP; not default blob delivery acceptance.",
       "remaining": [
-        "classic UI default-description metadata integration",
-        "full MIME/codec/year/track/genre and cover WXR dependency work",
-        "E005 accordion/details/file/shortcode/tabs",
-        "shared NumberControl and author-capability contracts",
-        "whole-round formal assets/local SDK packages/real playback/host/CLI/visitor/theme/narrow/Debug/Release/format acceptance"
+        "Whole-round formal assets/local SDK package and actual NetPress host/browser/read-only/binding/history/save/narrow acceptance.",
+        "Shared author-capability/support and plugin callback warning E027 contracts next; no issue-group closure from this subtask."
       ],
       "evidence": {
-        "media-preview-lifecycle-repair.json": "c84894fd35dbd53cf1157d73fc126193a9ef3081688fdea83df152ec7edfef84",
-        "media-preview-assets-review.json": "c1dfe044fd5f0d7bb6120db662360ab49cfce0bec903971c82d3589ad360f78b",
-        "media-preview-native-zh-labels.json": "14b0742f060cf4f3c1dd85519c6566e5a67b926e0dfaf7c1d8f2e79882b2be70"
+        "native-number-control-ui.json": "9573ea538d4fe5ba6d5c1464dfbae0c29a234e22ec0f29dd00f65ce68f83f066",
+        "native-number-control-ui.png": "e5a4e7cd707f55a277d792879cc61c7b24c5682fac0cfe02ded59c22d0a99e10"
       }
     },
     "partialComponents": {
@@ -2267,6 +2254,40 @@
         "media-preview-lifecycle-repair.json": "c84894fd35dbd53cf1157d73fc126193a9ef3081688fdea83df152ec7edfef84",
         "media-preview-assets-review.json": "c1dfe044fd5f0d7bb6120db662360ab49cfce0bec903971c82d3589ad360f78b",
         "media-preview-native-zh-labels.json": "14b0742f060cf4f3c1dd85519c6566e5a67b926e0dfaf7c1d8f2e79882b2be70"
+      }
+    },
+    "numberControlDevelopmentScope": {
+      "component": "Shared SDK NumberControl commit, keyboard and pointer lifecycle",
+      "state": "implemented-development-verified-pending-unified-acceptance",
+      "frontendFiles": 1,
+      "frontendUniqueChecksPassed": 5,
+      "newFrontendConcentratedScenarios": 1,
+      "sdkBuildPassed": true,
+      "sdkTypecheckPassed": true,
+      "editorTypecheckPassed": true,
+      "changedTsEslintFiles": 4,
+      "changedTsPrettierFiles": 4,
+      "newSdkCSharpPublicSymbols": 0,
+      "browserAcceptance": false,
+      "fullProductAcceptance": false,
+      "servedAssetsRebuilt": false,
+      "implemented": [
+        "Optional empty remains null; required empty commits from zero and clamps.",
+        "Blur/Enter step/min-offset precision then clamp; rejected controlled draft is repaired without duplicate callback.",
+        "Shift keyboard and drag share native overridden step grid; IME Enter is ignored.",
+        "10px directional pointer threshold is subtracted before incremental movement; horizontal RTL supported.",
+        "Pointer end/cancel/window blur/disable/unmount release document listeners and cursor/selection state.",
+        "Generic number schema uses step=any; integer uses step=1 to preserve fractional plugin attributes."
+      ],
+      "nativeCallerCorrection": "TagCloud RangeControl required=true applies to slider, not its child NumberControl. Actual child required=false; clear then blur remains empty and persisted numberOfTags stays45; fraction1.4 commits1; ShiftUp45 commits51 with min1. Do not force required or disable dragging for Range children.",
+      "nativeReferenceTransportLimitation": "Private reference canvas delivered byte-identical native generated HTML over same-origin HTTP; not default blob delivery acceptance.",
+      "remaining": [
+        "Whole-round formal assets/local SDK package and actual NetPress host/browser/read-only/binding/history/save/narrow acceptance.",
+        "Shared author-capability/support and plugin callback warning E027 contracts next; no issue-group closure from this subtask."
+      ],
+      "evidence": {
+        "native-number-control-ui.json": "9573ea538d4fe5ba6d5c1464dfbae0c29a234e22ec0f29dd00f65ce68f83f066",
+        "native-number-control-ui.png": "e5a4e7cd707f55a277d792879cc61c7b24c5682fac0cfe02ded59c22d0a99e10"
       }
     }
   },

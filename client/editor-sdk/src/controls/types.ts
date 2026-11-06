@@ -65,11 +65,17 @@ export interface TextControlProps extends ControlProps<string> {
   readonly multiline?: boolean | undefined;
 }
 
-/** 数字：integer / number 属性；清空给 null。 */
+/** 数字：可空值清空给 null；必填值在提交时按步长及边界规范化。 */
 export interface NumberControlProps extends ControlProps<number | null> {
   readonly min?: number | undefined;
   readonly max?: number | undefined;
-  readonly step?: number | undefined;
+  readonly step?: number | "any" | undefined;
+  readonly required?: boolean | undefined;
+  /** 默认允许拖动；范围滑块旁的数字框可单独关闭。 */
+  readonly isDragEnabled?: boolean | undefined;
+  readonly dragDirection?: "n" | "e" | "s" | "w" | undefined;
+  readonly isShiftStepEnabled?: boolean | undefined;
+  readonly shiftStep?: number | undefined;
 }
 
 /** 开关：boolean。 */
