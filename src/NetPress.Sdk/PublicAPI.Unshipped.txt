@@ -3225,3 +3225,5 @@ static NetPress.Blocks.BlockShadow.Stored(string? value) -> string?
 NetPress.Blocks.BlockSupports.Shadow.get -> bool
 NetPress.Blocks.BlockSupports.Shadow.init -> void
 NetPress.Themes.IThemePalette.Shadows.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Blocks.BlockSupports.BorderControls.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockSupports.BorderControls.init -> void

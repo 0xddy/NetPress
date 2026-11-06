@@ -5,6 +5,9 @@ import { parseInline, serializeInline } from "../serialize/inline";
 import type { Codec } from "../serialize/json";
 import { onlyAttributes, safeAddress, structuralChildren, supportedInline } from "./figure-html";
 import { imageDimension, imageDimensionStyle, readImageDimensions } from "../schema/dimensions";
+import { imageEffects, readImageEffects } from "../schema/image-effects";
+import { BORDER_ATTRIBUTES, BORDER_CORNERS, borderRecord } from "../schema/border";
+import { definitionOf } from "./blocks";
 
 // HTML 数值属性保留旧整数写法；px/auto 通过安全的内联样式保存。
 const MAX_DIMENSION = 2_147_483_647;
@@ -48,7 +51,10 @@ export function imageHtmlSource(codec: Codec, node: PmNode): string {
         ) && !(part.startsWith("height:") && dimensionSource(node.attrs.height) !== null),
     )
     .join(";");
-  if (style) img.setAttribute("style", style);
+  const effects = imageEffects(node.attrs, definitionOf(codec, node.type));
+  if (effects.className) img.setAttribute("class", effects.className);
+  const combined = [style, effects.style].filter(Boolean).join(";");
+  if (combined) img.setAttribute("style", combined);
   const link = imageAnchor(node.attrs);
   if (link) {
     const anchor = inert.createElement("a");
@@ -88,10 +94,15 @@ export function parseImageHtml(codec: Codec, node: PmNode, root: Element): PmNod
   if (
     img.localName !== "img" ||
     img.childNodes.length ||
-    !onlyAttributes(img, ["src", "alt", "title", "width", "height", "role", "style"])
+    !onlyAttributes(img, ["src", "alt", "title", "width", "height", "role", "style", "class"])
   )
     return null;
   const caption = children[1];
+  const effects = readImageEffects(img);
+  if (!effects) return null;
+  const expectedClasses = imageEffects(effects).className.split(" ").filter(Boolean);
+  const classes = [...img.classList];
+  if (classes.some((name) => !expectedClasses.includes(name))) return null;
   const dimensions = readImageDimensions(img as HTMLElement);
   const styles: Readonly<Record<string, string>> = {
     width: "width",
@@ -107,6 +118,7 @@ export function parseImageHtml(codec: Codec, node: PmNode, root: Element): PmNod
     const parts = declaration.split(":");
     const name = parts[0]?.trim().toLowerCase() ?? "";
     const key = styles[name];
+    if (name === "box-shadow" || name.startsWith("border-")) continue;
     if (
       parts.length !== 2 ||
       !key ||
@@ -136,6 +148,36 @@ export function parseImageHtml(codec: Codec, node: PmNode, root: Element): PmNod
   const src = img.getAttribute("src") ?? "";
   if (src !== "" && !safeAddress(src)) return null;
   const attrs = { ...node.attrs };
+  // CSSOM 的空白、颜色格式变化不能把原有作者属性改写成浏览器的表示。
+  const canonical = (values: Record<string, unknown>) => {
+    const style = document
+      .createElement("template")
+      .content.ownerDocument.createElement("img").style;
+    style.cssText = imageEffects(values).style ?? "";
+    return style.cssText;
+  };
+  for (const name of [...BORDER_ATTRIBUTES, "shadow"]) {
+    if (name === "shadow") {
+      if (canonical({ shadow: effects.shadow }) !== canonical({ shadow: attrs.shadow }))
+        attrs.shadow = effects.shadow ?? null;
+      continue;
+    }
+    const next = { ...borderRecord(attrs[name]) };
+    const incoming = borderRecord(effects[name]);
+    for (const key of name === "borderRadius"
+      ? ["all", ...BORDER_CORNERS]
+      : ["color", "style", "width"]) {
+      if (
+        canonical({ [name]: { [key]: next[key] } }) ===
+        canonical({ [name]: { [key]: incoming[key] } })
+      )
+        continue;
+      if (incoming[key] === undefined) delete next[key];
+      else next[key] = incoming[key];
+    }
+    if (JSON.stringify(next) !== JSON.stringify(borderRecord(attrs[name])))
+      attrs[name] = Object.keys(next).length ? next : null;
+  }
   if (decorative) attrs.isDecorative = true;
   else if (node.attrs.isDecorative === true) attrs.isDecorative = null;
   if (src !== imageSource(node.attrs)) {

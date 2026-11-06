@@ -10,11 +10,28 @@ namespace NetPress.Transfer.Html;
 /// <summary>图片双色与灯箱设置只写入 WordPress 注释，不把运行时控件与滤镜地址存进静态内容。</summary>
 internal static partial class ImageTransfer
 {
+    private static readonly HashSet<string> MappedAttributes = new(StringComparer.Ordinal)
+    {
+        "media", "id", "src", "url", "alt", "title", "caption", "text", "size", "sizeSlug", "width", "height", "align", "blockWidth",
+        "link", "linkTarget", "linkDestination", "rel", "linkClass", "isDecorative", "aspectRatio", "scale", "focalPoint", "lightbox", "duotone", "duotonePreset",
+        "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius", "borderColor", "shadow",
+    };
     internal static long MediaId(Block block) => block.Attrs is { ValueKind: JsonValueKind.Object } attrs &&
         attrs.TryGetProperty("media", out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var id) ? id : 0;
 
     internal static void Import(JsonObject target, JsonObject? source, IElement? image = null, IElement? anchor = null)
     {
+        if (image is not null)
+        {
+            foreach (var field in ContextualBlockTransfer.Import(source, navigation: false, regularAlign: true))
+            {
+                if (!MappedAttributes.Contains(field.Key))
+                    target[field.Key] = field.Value?.DeepClone();
+            }
+        }
+        TextBlockTransfer.ImportBorders(target, source, (source?["style"] as JsonObject)?["border"] as JsonObject, image, image?.ClassList.ToArray() ?? []);
+        if (BlockShadow.Stored(Text(source?["shadow"]) ?? Text((source?["style"] as JsonObject)?["shadow"]) ?? Css(image, "box-shadow")) is { } shadow)
+            target["shadow"] = shadow;
         // 这些属性由 WordPress 从实际链接读取；父图库和注释均不能覆盖单图链接。
         var linkTarget = anchor?.GetAttribute("target") == "_blank" ? "_blank" : null;
         if (linkTarget is not null)
@@ -78,7 +95,14 @@ internal static partial class ImageTransfer
 
     internal static JsonObject Attributes(Block block)
     {
-        var result = new JsonObject();
+        var result = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        foreach (var key in MappedAttributes)
+            result.Remove(key);
+        if (result["style"] is JsonObject originalStyle)
+        {
+            originalStyle.Remove("border");
+            originalStyle.Remove("shadow");
+        }
         if (block.GetString("linkDestination") is ("none" or "media" or "attachment" or "custom") and var destination)
             result["linkDestination"] = destination;
         if (MediaId(block) is > 0 and var id)
@@ -106,9 +130,35 @@ internal static partial class ImageTransfer
         var duotone = ExportDuotone(native);
         if (duotone is not null)
         {
-            result["style"] = new JsonObject { ["color"] = new JsonObject { ["duotone"] = duotone } };
+            var style = result["style"] as JsonObject ?? new JsonObject();
+            var color = style["color"] as JsonObject ?? new JsonObject();
+            color["duotone"] = duotone;
+            if (style["color"] is null)
+                style["color"] = color;
+            if (result["style"] is null)
+                result["style"] = style;
         }
+        WriteEffects(block, result, [], []);
         return result;
+    }
+
+    /// <summary>只使用作者平面属性的安全投影，不能从遗留原生 style 复活已经清除的效果。</summary>
+    private static void WriteEffects(Block block, JsonObject attributes, List<string> classes, List<string> declarations)
+    {
+        var native = block.Attrs is { } attrs ? JsonNode.Parse(attrs.GetRawText()) as JsonObject : null;
+        var normalized = new JsonObject();
+        TextBlockTransfer.ImportBorders(normalized, native, null, null, []);
+        var border = TextBlockTransfer.ExportBorders(normalized, attributes, classes, declarations);
+        var style = attributes["style"] as JsonObject ?? new JsonObject();
+        if (border.Count > 0)
+            style["border"] = border;
+        if (BlockShadow.Stored(block.GetString("shadow")) is { } shadow)
+        {
+            style["shadow"] = shadow;
+            declarations.Add("box-shadow:" + BlockShadow.Css(shadow)!.Replace("--np-shadow-", "--wp--preset--shadow--", StringComparison.Ordinal));
+        }
+        if (attributes["style"] is null && style.Count > 0)
+            attributes["style"] = style;
     }
 
     internal static JsonNode? ExportDuotone(JsonObject? native) =>
@@ -121,11 +171,23 @@ internal static partial class ImageTransfer
         var attributes = Attributes(block);
         var width = Text(attributes["width"]);
         var height = Text(attributes["height"]);
+        var imageClasses = new List<string>();
+        var effects = new List<string>();
+        WriteEffects(block, attributes, imageClasses, effects);
         figure.SetAttribute("class", "wp-block-image" +
             (Text(attributes["align"]) is { } align ? " align" + align : "") +
             (Text(attributes["sizeSlug"]) is { } size ? " size-" + size : "") +
-            (width is not null || height is not null ? " is-resized" : ""));
+            (Text(attributes["className"]) is { Length: > 0 } authorClasses ? " " + authorClasses : "") +
+            (width is not null || height is not null ? " is-resized" : "") +
+            (imageClasses.Count > 0 || effects.Any(static value => value.StartsWith("border-", StringComparison.Ordinal)) ? " has-custom-border" : ""));
         figure.RemoveAttribute("style");
+        if (Text(attributes["anchor"]) is { Length: > 0 } anchorId)
+            figure.SetAttribute("id", anchorId);
+        else
+            figure.RemoveAttribute("id");
+        var margins = TextBlockTransfer.MarginDeclarations(block.Attrs is { } sourceAttrs ? JsonNode.Parse(sourceAttrs.GetRawText()) as JsonObject : null);
+        if (margins.Length > 0)
+            figure.SetAttribute("style", margins);
         foreach (var element in figure.QuerySelectorAll("*").Prepend(figure))
         {
             foreach (var attribute in element.Attributes.Where(static a => a.Name.StartsWith("data-", StringComparison.Ordinal)).ToArray())
@@ -141,7 +203,7 @@ internal static partial class ImageTransfer
             image.RemoveAttribute("src");
         image.RemoveAttribute("width");
         image.RemoveAttribute("height");
-        var styles = new List<string>();
+        var styles = new List<string>(effects);
         if (Text(attributes["aspectRatio"]) is { } ratio)
             styles.Add("aspect-ratio:" + ratio);
         if (width is not null)
@@ -164,7 +226,11 @@ internal static partial class ImageTransfer
         image.RemoveAttribute("loading");
         image.RemoveAttribute("decoding");
         if (MediaId(block) is > 0 and var id)
-            image.SetAttribute("class", "wp-image-" + id.ToString(CultureInfo.InvariantCulture));
+            imageClasses.Add("wp-image-" + id.ToString(CultureInfo.InvariantCulture));
+        if (imageClasses.Count > 0)
+            image.SetAttribute("class", string.Join(' ', imageClasses));
+        else
+            image.RemoveAttribute("class");
         if (block.GetString("title") is { } title)
             image.SetAttribute("title", title);
         if (figure.QuerySelector("figcaption") is { } caption)

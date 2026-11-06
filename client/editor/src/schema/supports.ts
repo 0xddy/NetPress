@@ -8,7 +8,7 @@ import { blockCssDeclarations, isBlockCssScopeClass, scopedBlockCss } from "./bl
 import { colorAttrs } from "./colors";
 import { backgroundStyle } from "./background";
 import { elementTextColor, scopedElements } from "./elements";
-import { borderDeclarations } from "./border";
+import { borderAttributes, borderDeclarations } from "./border";
 import { shadowCss } from "./shadow";
 import { spacingAttributes, spacingAttrs } from "./spacing";
 import { dimensionAttributes, dimensionStyle } from "./dimensions";
@@ -53,6 +53,7 @@ export function supportAttributes(definition: BlockDefinition): string[] {
   const names: string[] = [];
   if (supports?.elementColors?.length) names.push("elements");
   if (supports?.shadow) names.push("shadow");
+  if (supports?.borderControls?.length) names.push(...borderAttributes(definition));
   if (!("align" in definition.attributes) && supports?.align && supports.align.length > 0)
     names.push("align");
   if (supports?.backgroundColor) names.push("backgroundColor", "customBackgroundColor");
@@ -112,9 +113,12 @@ export function wrapperAttrs(
         CLASS_TOKEN.test(token)
       )
         classes.push(token);
-  const border = definition.attributes.border ? borderDeclarations(attrs) : {};
+  const imageTarget =
+    definition.name === "core/image" || definition.name === "core/post-featured-image";
+  const border = borderAttributes(definition).length ? borderDeclarations(attrs) : {};
+  if (imageTarget && Object.keys(border).length) classes.push("has-custom-border");
   const borderColor = border["border-color"];
-  if (borderColor) {
+  if (borderColor && !imageTarget) {
     classes.push("has-border-color");
     const preset = /^var\(--np-color-([a-z0-9][a-z0-9-]*)\)$/.exec(borderColor);
     if (preset) classes.push(`has-${preset[1]}-border-color`);
@@ -134,7 +138,7 @@ export function wrapperAttrs(
     style:
       [
         typographyStyle(definition, attrs),
-        supports?.shadow && shadowCss(attrs.shadow)
+        !imageTarget && supports?.shadow && shadowCss(attrs.shadow)
           ? `box-shadow:${shadowCss(attrs.shadow)}`
           : null,
         colors.style,
@@ -144,7 +148,7 @@ export function wrapperAttrs(
         flexItemStyle(attrs.flexItem),
         childGap !== null ? `--np-child-block-gap:${childGap}` : null,
         definition.name === "core/buttons" ? buttonGapStyle(attrs.buttonGap) : null,
-        Object.entries(border)
+        Object.entries(imageTarget ? {} : border)
           .map(([property, value]) => `${property}:${value}`)
           .join(";"),
         css,

@@ -1,4 +1,4 @@
-/** 文字区块的边框与圆角；显示模式只改本地状态，用户修改数值后才生成属性补丁。 */
+/** 按区块能力显示边框与圆角；显示模式只改本地状态，用户修改数值后才生成属性补丁。 */
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
 import { __, sprintf } from "@netpress/editor-sdk";
@@ -32,12 +32,16 @@ function EdgeColor({
   value,
   palette,
   disabled,
+  colorEnabled,
+  styleEnabled,
   onChange,
 }: {
   id: string;
   value: Record<string, unknown>;
   palette: ThemePalette;
   disabled: boolean;
+  colorEnabled: boolean;
+  styleEnabled: boolean;
   onChange: (patch: Record<string, string | null>) => void;
 }) {
   const anchor = useRef<HTMLButtonElement>(null);
@@ -63,11 +67,17 @@ function EdgeColor({
         type="button"
         class="npe-border__color"
         disabled={disabled}
-        aria-label={sprintf(
-          __("Border.ColorStylePicker"),
-          color ?? __("ColorControl.None"),
-          style || __("Common.Default"),
-        )}
+        aria-label={
+          colorEnabled && styleEnabled
+            ? sprintf(
+                __("Border.ColorStylePicker"),
+                color ?? __("ColorControl.None"),
+                style || __("Common.Default"),
+              )
+            : colorEnabled
+              ? `${__("ColorRow.Color")}: ${color ?? __("ColorControl.None")}`
+              : __("Border.Style")
+        }
         aria-haspopup="dialog"
         aria-expanded={open && !disabled}
         onClick={() => setOpen(!open)}
@@ -95,49 +105,66 @@ function EdgeColor({
           }
           class="npe-border__popover"
           role="dialog"
-          label={__("Border.ColorStyle")}
+          label={
+            colorEnabled && styleEnabled
+              ? __("Border.ColorStyle")
+              : colorEnabled
+                ? __("ColorRow.Color")
+                : __("Border.Style")
+          }
           trapFocus
           onClose={() => setOpen(false)}
         >
-          <ColorRow
-            inline
-            hideClear
-            id={`${id}-color`}
-            preset={slug}
-            custom={slug ? null : color}
-            palette={palette.colors}
-            disabled={disabled}
-            onChange={(preset, custom) =>
-              onChange({ color: preset ? `var:preset|color|${preset}` : custom })
-            }
-          />
-          <h3 class="npe-border__style-label">{__("Border.Style")}</h3>
-          <div role="group" aria-label={__("Border.Style")} class="npe-border__styles">
-            {["solid", "dashed", "dotted"].map((line) => (
-              <button
-                type="button"
-                key={line}
-                aria-label={
-                  (
-                    {
-                      solid: __("Border.solid"),
-                      dashed: __("Border.dashed"),
-                      dotted: __("Border.dotted"),
-                    } as Record<string, string>
-                  )[line]
-                }
-                aria-pressed={style === line}
-                onClick={() => onChange({ style: style === line ? null : line })}
-              >
-                <span style={{ borderTopStyle: line }} />
-              </button>
-            ))}
-          </div>
+          {colorEnabled && (
+            <ColorRow
+              inline
+              hideClear
+              id={`${id}-color`}
+              preset={slug}
+              custom={slug ? null : color}
+              palette={palette.colors}
+              disabled={disabled}
+              onChange={(preset, custom) =>
+                onChange({ color: preset ? `var:preset|color|${preset}` : custom })
+              }
+            />
+          )}
+          {styleEnabled && (
+            <>
+              <h3 class="npe-border__style-label">{__("Border.Style")}</h3>
+              <div role="group" aria-label={__("Border.Style")} class="npe-border__styles">
+                {["solid", "dashed", "dotted"].map((line) => (
+                  <button
+                    type="button"
+                    key={line}
+                    aria-label={
+                      (
+                        {
+                          solid: __("Border.solid"),
+                          dashed: __("Border.dashed"),
+                          dotted: __("Border.dotted"),
+                        } as Record<string, string>
+                      )[line]
+                    }
+                    aria-pressed={style === line}
+                    onClick={() => onChange({ style: style === line ? null : line })}
+                  >
+                    <span style={{ borderTopStyle: line }} />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <Button
             class="npe-border__reset"
             variant="tertiary"
-            disabled={!color && !style}
-            onClick={() => onChange({ color: null, style: null })}
+            disabled={!(colorEnabled && color) && !(styleEnabled && style)}
+            onClick={() =>
+              onChange({
+                ...(colorEnabled ? { color: null } : {}),
+                ...(styleEnabled ? { style: null } : {}),
+              })
+            }
           >
             {__("ColorRow.Reset")}
           </Button>
@@ -162,9 +189,17 @@ export function BorderPanel({
   onChange: (patch: Readonly<Record<string, unknown>>, separateHistory?: boolean) => void;
 }) {
   const names = borderAttributes(definition);
+  const flags = definition.supports?.borderControls;
+  const enabled = (name: string) => !flags?.length || flags.includes(name);
   const attrs = node.attrs;
+  const zeroSelections = useRef<Record<string, { color: unknown; style: unknown }>>({});
   const bindings = bindingsOf(node);
-  const defaultVisible = definition.name === "core/quote" || definition.name === "core/button";
+  const defaultVisible = [
+    "core/quote",
+    "core/button",
+    "core/image",
+    "core/post-featured-image",
+  ].includes(definition.name);
   const [visibility, setVisibility] = useState<Record<string, boolean>>({});
   const [separate, setSeparate] = useState(() =>
     EDGES.slice(1).some((name) => Object.keys(borderRecord(attrs[name])).length > 0),
@@ -204,7 +239,9 @@ export function BorderPanel({
             Object.entries(borderRecord(attrs[name])).filter(
               ([key]) =>
                 !(
-                  name === "borderRadius" ? ["all", ...BORDER_CORNERS] : ["color", "style", "width"]
+                  name === "borderRadius"
+                    ? ["all", ...BORDER_CORNERS]
+                    : ["color", "style", "width"].filter(enabled)
                 ).includes(key),
             ),
           );
@@ -226,12 +263,17 @@ export function BorderPanel({
     };
     const changes: Record<string, unknown> = {};
     if (name === "border") {
-      changes.border = updated(edgeValue(name));
+      // 隐藏的能力字段保持原位；例如仅调颜色不能抹掉插件的每边宽度。
+      const fields = ["width", "style", "color"].filter(enabled);
+      changes.border = updated({
+        ...borderRecord(attrs.border),
+        ...Object.fromEntries(
+          Object.entries(borderRecord(attrs.borderTop)).filter(([key]) => fields.includes(key)),
+        ),
+      });
       for (const key of EDGES.slice(1)) {
         const unknown = Object.fromEntries(
-          Object.entries(borderRecord(attrs[key])).filter(
-            ([field]) => !["width", "style", "color"].includes(field),
-          ),
+          Object.entries(borderRecord(attrs[key])).filter(([field]) => !fields.includes(field)),
         );
         changes[key] = Object.keys(unknown).length ? unknown : null;
       }
@@ -345,23 +387,53 @@ export function BorderPanel({
             return (
               <div key={name} class="npe-border__edge">
                 {separate && <label for={`${prefix}-${name}`}>{edgeLabels[name]}</label>}
-                <div class="npe-border__width">
-                  <EdgeColor
-                    id={`${prefix}-${name}`}
-                    value={value}
-                    palette={palette}
-                    disabled={disabled}
-                    onChange={(patch) => updateEdge(name, patch)}
-                  />
-                  <LengthControl
-                    id={`${prefix}-${name}`}
-                    label={separate ? edgeLabels[name]! : __("Border.Width")}
-                    value={isBorderLength(value.width) ? value.width : ""}
-                    disabled={disabled}
-                    allowedUnits={UNITS}
-                    rangeDefault={0}
-                    onChange={(width) => updateEdge(name, { width })}
-                  />
+                <div
+                  class={`npe-border__width ${enabled("color") || enabled("style") ? "has-picker" : ""}`}
+                >
+                  {(enabled("color") || enabled("style")) && (
+                    <EdgeColor
+                      id={`${prefix}-${name}`}
+                      value={value}
+                      palette={palette}
+                      disabled={disabled}
+                      colorEnabled={enabled("color")}
+                      styleEnabled={enabled("style")}
+                      onChange={(patch) => updateEdge(name, patch)}
+                    />
+                  )}
+                  {enabled("width") && (
+                    <LengthControl
+                      id={`${prefix}-${name}`}
+                      label={separate ? edgeLabels[name]! : __("Border.Width")}
+                      value={isBorderLength(value.width) ? value.width : ""}
+                      disabled={disabled}
+                      allowedUnits={UNITS}
+                      rangeDefault={0}
+                      onChange={(width) => {
+                        const zero = (input: unknown) =>
+                          typeof input === "string" && Number.parseFloat(input) === 0;
+                        const patch: Record<string, string | null> = { width };
+                        const selectionKey = `${String(attrs.id)}-${name}`;
+                        if (zero(width) && !zero(value.width)) {
+                          zeroSelections.current[selectionKey] = {
+                            color: value.color,
+                            style: value.style,
+                          };
+                          patch.color = null;
+                          patch.style = "none";
+                        } else if (!zero(width) && zero(value.width)) {
+                          const previous = zeroSelections.current[selectionKey];
+                          if (value.color === undefined)
+                            patch.color =
+                              typeof previous?.color === "string" ? previous.color : null;
+                          if (value.style === "none")
+                            patch.style =
+                              typeof previous?.style === "string" ? previous.style : null;
+                        }
+                        updateEdge(name, patch);
+                      }}
+                    />
+                  )}
                 </div>
               </div>
             );

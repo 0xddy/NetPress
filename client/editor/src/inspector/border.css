@@ -48,7 +48,7 @@
 .npe-border .npe-typography__length.has-slider > .npe-typography__unit-input {
   width: 100%;
 }
-.npe-border__width .npe-typography__unit-input {
+.npe-border__width.has-picker .npe-typography__unit-input {
   border-left: 0;
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;

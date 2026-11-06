@@ -591,95 +591,92 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 94,
     "latestDevelopmentScope": {
-      "component": "E017 button shadow control and E039 shared shadow preset foundation",
+      "component": "E039 image and featured-image border/shadow projection, fine-grained author controls and public transfer",
       "state": "implemented-development-verified-pending-unified-acceptance",
-      "fullyImplementedIssueIdsPendingUnifiedAcceptance": [
-        "E-017"
-      ],
       "frontendFiles": 6,
-      "frontendUniqueChecksPassed": 16,
-      "backendUniqueScenariosPassed": 2,
+      "frontendUniqueChecksPassed": 17,
+      "backendUniqueScenariosPassed": 4,
       "newConcentratedScenarios": {
         "frontend": 1,
         "backend": 1
       },
       "frontendChecks": {
+        "canvas/image-effects.test.tsx": 1,
+        "canvas/shadow.test.tsx": 1,
+        "inspector/BlockPanel.test.tsx targeted borders": 3,
         "schema/supports.test.ts": 7,
         "canvas/styles.test.ts": 3,
-        "canvas/shared-authoring.test.tsx": 1,
-        "i18n.test.tsx": 1,
-        "canvas/shadow.test.tsx": 1,
-        "inspector/BlockPanel.test.tsx targeted existing border scenarios": 3
+        "canvas/blocks.test.ts two existing image source/decorative scenarios": 2
       },
-      "unselectedExistingInspectorTests": 45,
       "backendChecks": [
-        "BlockShadowTests: one whole-site scenario",
-        "ThemeStyleTests: existing layered token and global style method"
+        "BlockImageEffectsTests whole site",
+        "BlockShadowTests existing shared shadows",
+        "CoreBlockRendererHtmlTests existing media render method",
+        "TransferTests existing complete WXR roundtrip method"
       ],
-      "registeredCoreShadowBlocks": [
-        "core/button",
-        "core/column",
-        "core/columns",
-        "core/cover",
-        "core/group"
-      ],
-      "nativeOnlyFamiliesNotEnabled": [
-        "core/accordion",
-        "core/accordion-heading",
-        "core/accordion-item",
-        "core/accordion-panel"
-      ],
-      "imageTargetsDeferred": [
-        "core/image",
-        "core/post-featured-image"
+      "coreBlockRegistrations": 94,
+      "coreShadowCapabilities": 7,
+      "imageBorderControls": [
+        "color",
+        "width",
+        "radius"
       ],
       "implemented": [
-        "Default-off SDK support, manifest boolean/object, REST mapping and implicit shadow attribute; five registered non-image core blocks opt in via shared metadata.",
-        "Five native defaults, translated source labels and theme shadow.presets slug overrides; hiding defaults removes options while retaining CSS variables for existing content.",
-        "Shadow-only or combined Border & Shadow tools panel; default hidden optional control, four-column presets, Unset none vs Clear null, toggle off and reset with one history action.",
-        "Read-only and binding changes close popovers, block updates and retain unrelated editable borders; reset preserves extension fields; translated custom theme names remain authoritative.",
-        "Literal legacy values select matching presets without rewriting stored attributes; scoped canvas variables follow theme changes and remain isolated; actual style paste respects capability and binding.",
-        "Runtime wrapper renders only safe shadow for supported definitions; malicious multi-declarations/resource values remain authored data but never CSS.",
-        "Public WXR emits style.shadow and WP preset variables, group whitelist preserves it; public/private imports with custom-CSS permission on/off verified."
+        "Default-empty SDK BorderControls, four boolean manifest __experimentalBorder fields and explicit REST mapping; known flags provide six implicit border records, legacy explicit records remain compatible.",
+        "Image and post-featured-image support color/width/radius with optional shadow; line-style UI is absent for these targets. Internal zero-width none is valid without inventing solid author data.",
+        "Server image and featured-image, editor ImageView, gallery child views and schema toDOM apply border classes/declarations/shadow to img; figure retains layout/margin/author classes and has-custom-border only.",
+        "Native common CSS fallback border-style solid for color or width selection and border-box are applied to these image targets, preserving explicit inline none and theme overrides.",
+        "Fine-grained sidebars support color-only/width-only/radius-only plugins, zero/restore, binding and readonly, unknown extensions and single-step history.",
+        "Image HTML source projects safe classes/styles, parses modeled effects strictly, preserves CSSOM-equivalent author values and extension fields, protects dimensions/link/caption and rejects unknown or dangerous CSS/classes.",
+        "Public ImageTransfer shares safe border conversion and standard shadow variables, preserves author className/metadata/margins/unknown fields, keeps media identity mapping separate and outer margin distinct from img effects.",
+        "FeaturedImageTransfer preserves dynamic self-closing identity and maps size to sizeSlug; importer and exporter routing wired instead of exporting a frozen rendered picture.",
+        "Private JSON exact and public/private WXR with custom-CSS permission on/off pass actual media/post/preview/visitor/gallery/featured scenarios."
       ],
       "developmentFailuresResolved": [
-        "Shadow metadata initially used native universe; removed four unregistered accordion entries after strict registry test, kept actual five capabilities. Accordion remains E005.",
-        "Fixture now reads TokensCss for variables, StylesCss endpoint only for rules.",
-        "Group public WXR whitelist dropped shadow; product whitelist fixed rather than weakening assertions."
+        "Missing required decorative alt fixture made exact body assertion fail; fixture now follows existing empty-alt normalization, semantic JSON compares avoid ordering noise.",
+        "Public image author className/margin/metadata retention fixed from source review before their strong assertions.",
+        "Featured image had no public WXR route; added native dynamic route and preserved size/isLink.",
+        "Shared CoverTransfer called ImageTransfer.Import without img; copying raw common fields overwrote normalized cover height. Restricted author-field copy to actual image imports; full existing WXR scene then passed."
+      ],
+      "verificationCommandFailuresExcluded": [
+        "Windows pnpm forwarding lost regex pipe quoting before any tests; reran two actual source scenarios separately.",
+        "Stylelint is editor package dependency, reran through editor filter."
       ],
       "editorTypecheckPassed": true,
       "changedTsEslintFiles": 12,
-      "newCssStylelintFiles": 1,
-      "changedCsWhitespaceVerifyFiles": 16,
+      "changedCssStylelintFiles": 2,
+      "changedCsWhitespaceVerifyFiles": 19,
       "releaseBuildZeroWarnings": [
         "NetPress.Blocks",
-        "NetPress.Theming",
         "NetPress.Api",
-        "NetPress.Transfer"
+        "NetPress.Transfer",
+        "NetPress.Theming"
       ],
-      "sdkPublicSymbolsAdded": 7,
-      "i18nKeysAdded": 9,
+      "sdkPublicSymbolsAdded": 2,
       "i18nCompiledEntries": 4825,
+      "i18nKeysAdded": 0,
       "wpGlyphCount": 191,
       "wpGlyphsUnchanged": true,
       "sourceEvidence": [
-        "artifacts/editor-next-query-source/wp-core-theme.json",
-        "artifacts/editor-next-query-source/shadow-native-labels.json",
-        "artifacts/editor-next-query-source/shadow-native-presets-labels.json",
-        "artifacts/admin-wp-remaining/editor-full-audit/wordpress-026/shared-style-85485f6d-wordpress-18-shadow-preset-clear-history.shared-style-step.json"
+        "artifacts/editor-next-query-source/native-shared-supports.json",
+        "artifacts/editor-next-query-source/wp-image-style.css",
+        "artifacts/editor-next-query-source/wp-block-common.css",
+        "artifacts/wp-source/wp-includes/js/dist/block-library.js:38064-38095",
+        "artifacts/wp-source/wp-includes/js/dist/components.js:33771-33792"
+      ],
+      "remaining": [
+        "Other E039 declaration gaps: gradients, typography, spacing, aspect/layout and parent author capabilities",
+        "E026 remaining featured-image dedicated controls and theme/global effect semantics remain separate",
+        "E023 remaining local API failure fallbacks and other unknown/public metadata cases",
+        "Whole repair freeze, formal assets/SDK packages, full gates and actual host/theme/narrow UI acceptance"
       ],
       "fullProductAcceptance": false,
       "formalAssetsRebuilt": false,
       "actualHostBrowserAcceptance": false,
-      "currentIssueGroupCounts": {
+      "issueGroupCountsUnchanged": {
         "fixedPendingUnifiedAcceptance": 15,
         "unfinished": 30
-      },
-      "remaining": [
-        "E039 image/featured-image border and shadow on img, remaining dimensions/layout/typography and parent author capabilities",
-        "E005 five native families including accordion/tabs remain independent",
-        "Whole repair freeze followed by formal assets, SDK packages, full gates and real host/theme/narrow acceptance"
-      ]
+      }
     },
     "partialComponents": {
       "E-045.latestPosts": {
@@ -2771,6 +2768,94 @@
       "discoveryCloseoutCountsAreHistorical": true,
       "originalRepairQueuePreserved": true,
       "productAcceptance": false
+    },
+    "imageEffectsDevelopmentScope": {
+      "component": "E039 image and featured-image border/shadow projection, fine-grained author controls and public transfer",
+      "state": "implemented-development-verified-pending-unified-acceptance",
+      "frontendFiles": 6,
+      "frontendUniqueChecksPassed": 17,
+      "backendUniqueScenariosPassed": 4,
+      "newConcentratedScenarios": {
+        "frontend": 1,
+        "backend": 1
+      },
+      "frontendChecks": {
+        "canvas/image-effects.test.tsx": 1,
+        "canvas/shadow.test.tsx": 1,
+        "inspector/BlockPanel.test.tsx targeted borders": 3,
+        "schema/supports.test.ts": 7,
+        "canvas/styles.test.ts": 3,
+        "canvas/blocks.test.ts two existing image source/decorative scenarios": 2
+      },
+      "backendChecks": [
+        "BlockImageEffectsTests whole site",
+        "BlockShadowTests existing shared shadows",
+        "CoreBlockRendererHtmlTests existing media render method",
+        "TransferTests existing complete WXR roundtrip method"
+      ],
+      "coreBlockRegistrations": 94,
+      "coreShadowCapabilities": 7,
+      "imageBorderControls": [
+        "color",
+        "width",
+        "radius"
+      ],
+      "implemented": [
+        "Default-empty SDK BorderControls, four boolean manifest __experimentalBorder fields and explicit REST mapping; known flags provide six implicit border records, legacy explicit records remain compatible.",
+        "Image and post-featured-image support color/width/radius with optional shadow; line-style UI is absent for these targets. Internal zero-width none is valid without inventing solid author data.",
+        "Server image and featured-image, editor ImageView, gallery child views and schema toDOM apply border classes/declarations/shadow to img; figure retains layout/margin/author classes and has-custom-border only.",
+        "Native common CSS fallback border-style solid for color or width selection and border-box are applied to these image targets, preserving explicit inline none and theme overrides.",
+        "Fine-grained sidebars support color-only/width-only/radius-only plugins, zero/restore, binding and readonly, unknown extensions and single-step history.",
+        "Image HTML source projects safe classes/styles, parses modeled effects strictly, preserves CSSOM-equivalent author values and extension fields, protects dimensions/link/caption and rejects unknown or dangerous CSS/classes.",
+        "Public ImageTransfer shares safe border conversion and standard shadow variables, preserves author className/metadata/margins/unknown fields, keeps media identity mapping separate and outer margin distinct from img effects.",
+        "FeaturedImageTransfer preserves dynamic self-closing identity and maps size to sizeSlug; importer and exporter routing wired instead of exporting a frozen rendered picture.",
+        "Private JSON exact and public/private WXR with custom-CSS permission on/off pass actual media/post/preview/visitor/gallery/featured scenarios."
+      ],
+      "developmentFailuresResolved": [
+        "Missing required decorative alt fixture made exact body assertion fail; fixture now follows existing empty-alt normalization, semantic JSON compares avoid ordering noise.",
+        "Public image author className/margin/metadata retention fixed from source review before their strong assertions.",
+        "Featured image had no public WXR route; added native dynamic route and preserved size/isLink.",
+        "Shared CoverTransfer called ImageTransfer.Import without img; copying raw common fields overwrote normalized cover height. Restricted author-field copy to actual image imports; full existing WXR scene then passed."
+      ],
+      "verificationCommandFailuresExcluded": [
+        "Windows pnpm forwarding lost regex pipe quoting before any tests; reran two actual source scenarios separately.",
+        "Stylelint is editor package dependency, reran through editor filter."
+      ],
+      "editorTypecheckPassed": true,
+      "changedTsEslintFiles": 12,
+      "changedCssStylelintFiles": 2,
+      "changedCsWhitespaceVerifyFiles": 19,
+      "releaseBuildZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Api",
+        "NetPress.Transfer",
+        "NetPress.Theming"
+      ],
+      "sdkPublicSymbolsAdded": 2,
+      "i18nCompiledEntries": 4825,
+      "i18nKeysAdded": 0,
+      "wpGlyphCount": 191,
+      "wpGlyphsUnchanged": true,
+      "sourceEvidence": [
+        "artifacts/editor-next-query-source/native-shared-supports.json",
+        "artifacts/editor-next-query-source/wp-image-style.css",
+        "artifacts/editor-next-query-source/wp-block-common.css",
+        "artifacts/wp-source/wp-includes/js/dist/block-library.js:38064-38095",
+        "artifacts/wp-source/wp-includes/js/dist/components.js:33771-33792"
+      ],
+      "remaining": [
+        "Other E039 declaration gaps: gradients, typography, spacing, aspect/layout and parent author capabilities",
+        "E026 remaining featured-image dedicated controls and theme/global effect semantics remain separate",
+        "E023 remaining local API failure fallbacks and other unknown/public metadata cases",
+        "Whole repair freeze, formal assets/SDK packages, full gates and actual host/theme/narrow UI acceptance"
+      ],
+      "fullProductAcceptance": false,
+      "formalAssetsRebuilt": false,
+      "actualHostBrowserAcceptance": false,
+      "issueGroupCountsUnchanged": {
+        "fixedPendingUnifiedAcceptance": 15,
+        "unfinished": 30
+      }
     }
   },
   "discoveryReconciliation": {

@@ -335,6 +335,8 @@ public static class BlockManifestReader
         BackgroundColor = supports.Color?.Background ?? false,
         TextColor = supports.Color?.Text ?? false,
         Shadow = supports.Shadow?.ValueKind is JsonValueKind.True or JsonValueKind.Object,
+        BorderControls = new[] { supports.Border?.Color == true ? "color" : null, supports.Border?.Width == true ? "width" : null, supports.Border?.Style == true ? "style" : null, supports.Border?.Radius == true ? "radius" : null }
+            .OfType<string>().ToArray(),
         ElementColors = new[] { supports.Color?.Link == true ? "link" : null, supports.Color?.Heading == true ? "heading" : null, supports.Color?.Button == true ? "button" : null }
             .OfType<string>().ToArray(),
         FontSize = supports.Typography?.FontSize ?? false,

@@ -114,8 +114,12 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         }
 
         html.Append("<img src=\"").Append(Html.Escape(source)).Append("\" alt=\"").Append(decorative ? "" : Html.Escape(alt)).Append('"');
+        var effects = ImageEffects.Build(context.Definition, context.Attrs);
+        var imageClasses = effects.Classes.ToList();
         if (context.Block.Bindings?.ContainsKey("media") == true && attrs?.Media is > 0 and var boundId)
-            html.Append(" class=\"wp-image-").Append(boundId.ToString(CultureInfo.InvariantCulture)).Append('"');
+            imageClasses.Add("wp-image-" + boundId.ToString(CultureInfo.InvariantCulture));
+        if (imageClasses.Count > 0)
+            html.Append(new BlockWrapperAttributes(imageClasses, null).ToAttributes());
         if (context.Block.GetString("title") is { } title)
             html.Append(" title=\"").Append(Html.Escape(title)).Append('"');
         var ratio = ImageDimensions.Ratio(attrs?.AspectRatio);
@@ -124,6 +128,8 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         var scale = attrs?.Scale is "cover" or "contain" ? attrs.Scale : null;
         var position = scale is null ? null : ImageDimensions.Position(attrs?.FocalPoint);
         var styles = new List<string>();
+        if (effects.Style is not null)
+            styles.Add(effects.Style);
         if (filterId is not null)
             styles.Add("filter:url(#" + filterId + ")");
         if (ratio is not null)

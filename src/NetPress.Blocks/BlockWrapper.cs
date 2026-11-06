@@ -73,7 +73,7 @@ public static partial class BlockWrapper
 
         var id = supports.Anchor && Text(attrs, "anchor") is { } anchor && Anchor().IsMatch(anchor) ? anchor : null;
         var inlineStyle = BlockTypography.Build(supports, attrs);
-        if (supports.Shadow && BlockShadow.Css(Text(attrs, "shadow")) is { } shadow)
+        if (!ImageEffects.TargetsImage(definition.Name) && supports.Shadow && BlockShadow.Css(Text(attrs, "shadow")) is { } shadow)
             inlineStyle = inlineStyle is null ? "box-shadow:" + shadow : inlineStyle + ";box-shadow:" + shadow;
         if (BlockLayout.FlexItemCss(attrs) is { } flex)
             inlineStyle = inlineStyle is null ? flex : inlineStyle + ";" + flex;
@@ -105,7 +105,12 @@ public static partial class BlockWrapper
         }
         if (definition.Name == "core/buttons" && BlockLayout.ButtonGaps(attrs) is { } buttonGaps)
             inlineStyle = inlineStyle is null ? buttonGaps : inlineStyle + ";" + buttonGaps;
-        if (definition.Attribute("border") is not null)
+        if (ImageEffects.TargetsImage(definition.Name))
+        {
+            if (ImageEffects.SupportsBorder(definition) && BlockBorder.Declarations(attrs).Count > 0 && !classes.Contains("has-custom-border", StringComparer.Ordinal))
+                classes.Add("has-custom-border");
+        }
+        else if (ImageEffects.SupportsBorder(definition))
         {
             var border = BlockBorder.Declarations(attrs);
             if (border.TryGetValue("border-color", out var color))

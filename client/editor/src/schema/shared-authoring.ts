@@ -3,7 +3,14 @@ import source from "../../../../src/NetPress.Blocks/Core/authoring-supports.json
 import type { BlockDefinition } from "./definitions";
 
 const declarations = source as Readonly<
-  Record<string, { readonly elementColors?: readonly string[]; readonly shadow?: boolean }>
+  Record<
+    string,
+    {
+      readonly elementColors?: readonly string[];
+      readonly shadow?: boolean;
+      readonly borderControls?: readonly string[];
+    }
+  >
 >;
 
 export function sharedAuthoring(definition: BlockDefinition): BlockDefinition {

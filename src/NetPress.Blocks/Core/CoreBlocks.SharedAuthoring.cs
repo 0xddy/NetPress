@@ -29,9 +29,13 @@ internal static partial class CoreBlocks
                 : definition.Supports.ElementColors;
             var hasShadow = entry.TryGetProperty("shadow", out var shadow)
                 ? shadow.ValueKind == System.Text.Json.JsonValueKind.True : definition.Supports.Shadow;
+            var borderControls = entry.TryGetProperty("borderControls", out var border)
+                ? border.EnumerateArray().Select(static value => value.GetString()!)
+                    .Where(static value => value is "color" or "width" or "style" or "radius").Distinct(StringComparer.Ordinal).ToArray()
+                : definition.Supports.BorderControls;
             definition = definition with
             {
-                Supports = definition.Supports with { ElementColors = colors, Shadow = hasShadow },
+                Supports = definition.Supports with { ElementColors = colors, Shadow = hasShadow, BorderControls = borderControls },
                 Attributes = colors.Count > 0 && definition.Attribute("elements") is null
                     ? [.. definition.Attributes, BlockAttributeDefinition.Record("elements")]
                     : definition.Attributes,

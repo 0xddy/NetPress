@@ -72,6 +72,12 @@
   text-align: center;
 }
 
+.npe-canvas :where(.npe-image, .np-post-featured-image) img {
+  box-sizing: border-box;
+}
+.npe-canvas :where(.npe-image, .np-post-featured-image) img:where(.has-border-color, [style^="border-color"], [style*=";border-color"], [style*="; border-color"], [style^="border-width"], [style*=";border-width"], [style*="; border-width"]) {
+  border-style: solid;
+}
 .npe-image img {
   max-width: 100%;
   height: auto;

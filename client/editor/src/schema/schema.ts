@@ -34,6 +34,7 @@ import { readVideoTrack } from "../canvas/video-tracks";
 import { isAnchor, supportAttributes, wrapperAttrs } from "./supports";
 import { buttonWidthStyle } from "./layout";
 import { imageDimensionStyle, readImageDimensions } from "./dimensions";
+import { imageEffects, readImageEffects } from "./image-effects";
 import { linkRel } from "./link-rel";
 import { imageAnchor, readImageAnchor } from "./image-link";
 import { listDomAttrs, listNumberStyle } from "./list";
@@ -392,6 +393,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => {
         const src = imageSource(node.attrs);
         const anchor = imageAnchor(node.attrs);
+        const effects = imageEffects(node.attrs, definition);
         // ProseMirror 的 style 字符串经 cssText 会丢弃负宽高和改写单位。
         // 在惰性文档中设置已校验的原始属性，复制时也保留作者尺寸。
         const img = document.createElement("template").content.ownerDocument.createElement("img");
@@ -400,7 +402,8 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
           alt: node.attrs.isDecorative === true ? "" : text(node.attrs.alt),
           title: typeof node.attrs.title === "string" ? node.attrs.title : null,
           role: node.attrs.isDecorative === true ? "none" : null,
-          style: imageDimensionStyle(node.attrs),
+          class: effects.className || null,
+          style: [effects.style, imageDimensionStyle(node.attrs)].filter(Boolean).join(";") || null,
           draggable: "false",
         })) {
           if (value !== null) img.setAttribute(name, value);
@@ -822,6 +825,7 @@ function imageAttrs(img: Element): Record<string, unknown> {
       ? readImageAnchor(anchor)
       : {}),
     ...readImageDimensions(img as HTMLElement),
+    ...(readImageEffects(img) ?? {}),
     alt: img.getAttribute("role") === "none" ? "" : (img.getAttribute("alt") ?? ""),
     ...(img.getAttribute("role") === "none" ? { isDecorative: true } : {}),
   };

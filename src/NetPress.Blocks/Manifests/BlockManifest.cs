@@ -161,6 +161,10 @@ public sealed class BlockManifestSupports
     /// <summary>阴影；true 或配置对象表示启用。</summary>
     public JsonElement? Shadow { get; set; }
 
+    /// <summary>明确开放的边框子控件，与 WordPress 清单命名一致。</summary>
+    [JsonPropertyName("__experimentalBorder")]
+    public BlockManifestBorderSupport? Border { get; set; }
+
     /// <summary>锚点。</summary>
     public bool? Anchor { get; set; }
 
@@ -178,6 +182,22 @@ public sealed class BlockManifestSupports
 
     /// <summary>是否提供内部区块的模板锁定。</summary>
     public bool? TemplateLock { get; set; }
+}
+
+/// <summary>清单中明确开放的边框子控件。</summary>
+public sealed class BlockManifestBorderSupport
+{
+    /// <summary>颜色。</summary>
+    public bool? Color { get; set; }
+
+    /// <summary>宽度。</summary>
+    public bool? Width { get; set; }
+
+    /// <summary>线型。</summary>
+    public bool? Style { get; set; }
+
+    /// <summary>圆角。</summary>
+    public bool? Radius { get; set; }
 }
 
 /// <summary><c>supports.color</c>。</summary>

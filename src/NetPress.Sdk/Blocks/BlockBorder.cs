@@ -19,7 +19,7 @@ public static partial class BlockBorder
     public static bool IsLength(string? value) => value is { Length: > 0 and <= 64 } && Length().IsMatch(value);
 
     /// <summary>参考站边框弹层提供的线型。</summary>
-    public static bool IsLineStyle(string? value) => value is "solid" or "dashed" or "dotted";
+    public static bool IsLineStyle(string? value) => value is "solid" or "dashed" or "dotted" or "none";
 
     /// <summary>把有效十六进制色或主题预设整理为本站 CSS 值。</summary>
     public static string? Color(string? value)

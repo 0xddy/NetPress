@@ -11,6 +11,7 @@ import { galleryImageSettingsAttrs } from "../../inspector/gallery-settings";
 import { parseInline } from "../../serialize/inline";
 import { canInsertChildren, canMoveBlock, canRemoveBlock } from "../locks";
 import { ImageView } from "./image";
+import type { BlockDefinition } from "../../schema/definitions";
 import { canvasPalette } from "./image-duotone";
 import {
   button,
@@ -308,8 +309,9 @@ class GalleryImageView extends ImageView {
     private readonly galleryView: EditorView,
     private readonly imagePos: () => number | undefined,
     private readonly galleryContext: ViewContext,
+    definition?: BlockDefinition,
   ) {
-    super(node, galleryView, imagePos, galleryContext);
+    super(node, galleryView, imagePos, galleryContext, definition);
     this.dom.classList.add("npe-gallery__item");
     this.actions = el("span", "npe-gallery__acts");
     this.actions.contentEditable = "false";
@@ -434,12 +436,12 @@ export function galleryView(context: ViewContext) {
 }
 
 /** 同一图片节点在图库内也保留独立的 NodeView 和编辑选区。 */
-export function galleryAwareImageView(context: ViewContext) {
+export function galleryAwareImageView(context: ViewContext, definition?: BlockDefinition) {
   return (node: Node, view: EditorView, getPos: () => number | undefined) => {
     const pos = getPos();
     return pos !== undefined &&
       view.state.doc.resolve(pos).parent.type.name === nodeName("core/gallery")
-      ? new GalleryImageView(node, view, getPos, context)
-      : new ImageView(node, view, getPos, context);
+      ? new GalleryImageView(node, view, getPos, context, definition)
+      : new ImageView(node, view, getPos, context, definition);
   };
 }

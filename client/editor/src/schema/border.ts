@@ -35,6 +35,14 @@ export function borderColor(value: unknown): string | null {
   return preset ? `var(--np-color-${preset[1] ?? preset[2]})` : null;
 }
 export function borderAttributes(definition: BlockDefinition): BorderAttribute[] {
+  const controls = definition.supports?.borderControls;
+  if (controls?.length)
+    return [
+      ...(controls.some((name) => ["color", "width", "style"].includes(name))
+        ? BORDER_ATTRIBUTES.slice(0, 5)
+        : []),
+      ...(controls.includes("radius") ? (["borderRadius"] as const) : []),
+    ];
   return BORDER_ATTRIBUTES.filter((name) => definition.attributes[name]?.type === "object");
 }
 export function borderBindingBlocked(
@@ -57,7 +65,7 @@ export function safeBorderRecord(name: string, value: unknown): Record<string, s
       (key === "color" && borderColor(entry)) ||
       (key === "style" &&
         typeof entry === "string" &&
-        ["solid", "dashed", "dotted"].includes(entry)) ||
+        ["solid", "dashed", "dotted", "none"].includes(entry)) ||
       ((key === "width" || name === "borderRadius") && isBorderLength(entry))
     )
       result[key] = entry as string;

@@ -25,6 +25,8 @@ import {
 } from "./chrome";
 import { imageSource } from "../../schema/schema";
 import { imageDimension, imageDimensionStyle } from "../../schema/dimensions";
+import { imageEffects } from "../../schema/image-effects";
+import type { BlockDefinition } from "../../schema/definitions";
 import { bindingsOf } from "../../bindings/service";
 import type { ViewContext } from "./types";
 import { imagePlaceholder, imageEmptyCard } from "./image-placeholder";
@@ -52,6 +54,7 @@ export class ImageView implements NodeView {
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
     private readonly context: ViewContext,
+    private readonly definition?: BlockDefinition,
   ) {
     this.node = node;
     this.dom = el("figure", "npe-image np-image");
@@ -233,7 +236,9 @@ export class ImageView implements NodeView {
     const { alt } = this.node.attrs;
     const src = imageSource(this.node.attrs);
     if (src) img.src = src;
-    const dimensions = imageDimensionStyle(this.node.attrs);
+    const effects = imageEffects(this.node.attrs, this.definition);
+    if (effects.className) img.className = effects.className;
+    const dimensions = [effects.style, imageDimensionStyle(this.node.attrs)].filter(Boolean).join(";");
     if (dimensions) img.style.cssText = dimensions;
     // 同服务端图片：HTML 尺寸以作者整数像素优先，其余回退到媒体档位。
     // 负宽高被 CSSOM 忽略时仍保留固有尺寸，不把回退写进作者属性。
@@ -428,9 +433,9 @@ function sameAttrs(a: Record<string, unknown>, b: Record<string, unknown>): bool
 }
 
 /** 工厂（给 nodeViews 表）。 */
-export function imageView(context: ViewContext) {
+export function imageView(context: ViewContext, definition?: BlockDefinition) {
   return (node: Node, view: EditorView, getPos: () => number | undefined) =>
-    new ImageView(node, view, getPos, context);
+    new ImageView(node, view, getPos, context, definition);
 }
 
 export { button };

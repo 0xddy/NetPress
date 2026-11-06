@@ -245,5 +245,21 @@
   },
   "core/button": {
     "shadow": true
+  },
+  "core/image": {
+    "shadow": true,
+    "borderControls": [
+      "color",
+      "width",
+      "radius"
+    ]
+  },
+  "core/post-featured-image": {
+    "shadow": true,
+    "borderControls": [
+      "color",
+      "width",
+      "radius"
+    ]
   }
 }

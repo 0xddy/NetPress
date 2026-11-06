@@ -315,6 +315,22 @@ internal static partial class TextBlockTransfer
         return result;
     }
 
+    /// <summary>图片外层只承接已经通过通用样式校验的四边外距，不混入 img 的效果。</summary>
+    internal static string MarginDeclarations(JsonObject? attrs)
+    {
+        var normalized = Import(attrs, null, "", heading: false, quote: true);
+        var declarations = new List<string>();
+        foreach (var side in Sides)
+        {
+            var suffix = char.ToUpperInvariant(side[0]) + side[1..];
+            if (Text(normalized, "margin" + suffix) is { } preset)
+                declarations.Add("margin-" + side + ":var(--wp--preset--spacing--" + preset + ")");
+            else if (Text(normalized, "customMargin" + suffix) is { } margin)
+                declarations.Add("margin-" + side + ":" + margin);
+        }
+        return string.Join(';', declarations);
+    }
+
     /// <summary>动态区块复用外观投影时，显式保留其自身的合法样式名，不受投影原型的样式白名单限制。</summary>
     internal static void PreserveStyle(Block block, JsonObject attrs)
     {
@@ -690,7 +706,7 @@ internal static partial class TextBlockTransfer
     private static string? Text(JsonObject? attrs, string name) => attrs?[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     /// <summary>将 WordPress、旧属性及保存 HTML 的边框收敛到 SDK 的安全记录。</summary>
-    private static void ImportBorders(JsonObject result, JsonObject? attrs, JsonObject? wp, IElement? element, string[] tokens)
+    internal static void ImportBorders(JsonObject result, JsonObject? attrs, JsonObject? wp, IElement? element, string[] tokens)
     {
         foreach (var side in new[] { "", "top", "right", "bottom", "left" })
         {
@@ -734,7 +750,7 @@ internal static partial class TextBlockTransfer
     }
 
     /// <summary>复用 SDK 的声明白名单和顺序，再改写 WordPress 的预设引用。</summary>
-    private static JsonObject ExportBorders(JsonObject normalized, JsonObject wp, List<string> classes, List<string> declarations)
+    internal static JsonObject ExportBorders(JsonObject normalized, JsonObject wp, List<string> classes, List<string> declarations)
     {
         using var json = JsonDocument.Parse(normalized.ToJsonString());
         var css = BlockBorder.Declarations(json.RootElement);

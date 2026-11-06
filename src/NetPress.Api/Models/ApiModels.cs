@@ -1108,6 +1108,9 @@ public sealed class BlockSupportsResponse
     /// <summary>主题阴影预设。</summary>
     public bool Shadow { get; set; }
 
+    /// <summary>明确开放的边框控件。</summary>
+    public IReadOnlyList<string> BorderControls { get; set; } = [];
+
     /// <summary>字号预设与自定义字号。</summary>
     public bool FontSize { get; set; }
 

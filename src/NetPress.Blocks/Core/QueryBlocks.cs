@@ -360,6 +360,7 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
         var source = variant is null ? item.Url : library.UrlFor(item, size);
         var image = new StringBuilder(160);
         image.Append("<img src=\"").Append(Html.Escape(source)).Append("\" alt=\"").Append(Html.Escape(item.Alt)).Append('"');
+        image.Append(ImageEffects.Build(context.Definition, context.Attrs).ToAttributes());
         if ((variant?.Width ?? item.Width) is { } width && width > 0)
         {
             image.Append(" width=\"").Append(width.ToString(CultureInfo.InvariantCulture)).Append('"');
