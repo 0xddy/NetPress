@@ -24,6 +24,7 @@ public static partial class BlockWrapper
     {
         ArgumentNullException.ThrowIfNull(definition);
         var supports = definition.Supports;
+        var table = definition.Name == "core/table";
         var supportsCss = definition.Attribute("customCss") is not null;
         var classes = new List<string>();
         if (BlockTypography.Fits(supports, attrs))
@@ -50,7 +51,7 @@ public static partial class BlockWrapper
         if (hasWidth)
             classes.Add("align" + width);
 
-        var colors = BlockColors.Build(definition, attrs, classes);
+        var colors = table ? null : BlockColors.Build(definition, attrs, classes);
 
         var spacing = BlockSpacing.Build(supports, attrs, classes);
 
@@ -114,7 +115,7 @@ public static partial class BlockWrapper
             if (ImageEffects.SupportsBorder(definition) && BlockBorder.Declarations(attrs).Count > 0 && !classes.Contains("has-custom-border", StringComparer.Ordinal))
                 classes.Add("has-custom-border");
         }
-        else if (ImageEffects.SupportsBorder(definition))
+        else if (!table && ImageEffects.SupportsBorder(definition))
         {
             var border = BlockBorder.Declarations(attrs);
             if (border.TryGetValue("border-color", out var color))
@@ -138,7 +139,7 @@ public static partial class BlockWrapper
             if (BlockElements.Scoped(elements) is { } scopedElements)
                 classes.Add(scopedElements.ClassName);
         }
-        var rawCss = supportsCss ? Text(attrs, "customCss") : null;
+        var rawCss = supportsCss && !table ? Text(attrs, "customCss") : null;
         if (BlockCss.Declarations(rawCss) is { } css)
         {
             if (!classes.Contains("has-custom-css"))

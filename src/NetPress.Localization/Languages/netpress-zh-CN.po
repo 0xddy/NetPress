@@ -24951,3 +24951,8 @@ msgstr "阴影"
 #: client/editor/src/inspector/BorderPanel.tsx
 msgid "Shadow.BorderAndShadow"
 msgstr "边框和阴影"
+
+#: src/NetPress.Blocks/BlockStyleRegistry.cs:125
+#: client/editor/src/schema/definitions.ts
+msgid "Table.Stripes"
+msgstr "条纹"

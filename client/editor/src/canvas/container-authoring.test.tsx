@@ -1,3 +1,4 @@
+import { DOMParser, DOMSerializer } from "prosemirror-model";
 import { __ } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
@@ -5,6 +6,7 @@ import { closeHistory, undo, undoDepth } from "prosemirror-history";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { expect, it, vi } from "vitest";
 import { SupportsPanels } from "../inspector/supports";
+import { AdditionalBlockCss } from "../inspector/BlockAdvanced";
 import { CoverInspector } from "../inspector/CoverInspector";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { BINDINGS_ATTR } from "../schema/schema";
@@ -16,7 +18,7 @@ import { createStore } from "../ui/store";
 import { blockTarget, definitionOf, setBlockAttrs } from "./blocks";
 import { createCanvas } from "./create";
 
-it("容器及六类同根共享作者整场景：默认提示、双轴兼容、比例高度历史、布局隔离及真实样式往返", async () => {
+it("容器、八类共享作者与图库表格目标整场景：默认提示、双轴兼容、比例高度历史、布局隔离及真实样式往返", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   const sidebar = document.body.appendChild(document.createElement("div"));
   const toolbar = document.body.appendChild(document.createElement("div"));
@@ -36,7 +38,9 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
     supports: { aspectRatio: true },
   };
   const canvas = createCanvas(host, {
-    definitions: [...CORE_BLOCKS, plugin, ratioOnly],
+    definitions: [...CORE_BLOCKS.map((definition) => definition.name === "core/gallery" ? {
+      ...definition, styles: [...(definition.styles ?? []), { name: "host-gallery", label: "Host gallery" }],
+    } : definition), plugin, ratioOnly],
     tree: {
       v: 1,
       blocks: [
@@ -94,6 +98,19 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
           type: "core/embed",
           attrs: { url: "https://example.com/watch", provider: "example" },
         },
+        {
+          id: "gallery", type: "core/gallery", attrs: { caption: "Gallery caption", columns: 2, style: "host-gallery" },
+          children: [
+            { id: "gallery-image", type: "core/image", attrs: { src: "/gallery.jpg", caption: "Image caption" } },
+            { id: "gallery-image-two", type: "core/image", attrs: { src: "/gallery-two.jpg" } },
+          ],
+        },
+        {
+          id: "table", type: "core/table", attrs: {
+            rows: [{ cells: ["Heading", "Value"] }, { cells: ["Cell", "<strong>2</strong>"] }],
+            hasHeader: true, caption: "Table <strong>caption</strong>",
+          },
+        },
         { id: "title", type: "core/site-title" },
         { id: "tagline", type: "core/site-tagline" },
         { id: "plugin", type: plugin.name, children: [] },
@@ -102,7 +119,11 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
       ],
     },
   });
-  const store = createStore(canvas, null);
+  const store = createStore(canvas, {
+    apiBase: "/api", csrf: { header: "X-CSRF", token: "test" },
+    user: { id: 1, name: "Author", capabilities: ["html:unfiltered"] },
+    locale: "zh-CN", page: { url: "/editor", title: "Editor", pluginId: "test" },
+  });
   store.setPalette({
     colors: [{ slug: "primary", name: "Primary", value: "#123456" }],
     gradients: [{ slug: "dawn", name: "Dawn", value: "linear-gradient(90deg,#123456,#ffffff)" }],
@@ -136,6 +157,7 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
           announce={() => {}}
         />
       ) : (
+        <>
         <SupportsPanels
           store={store}
           sidebar
@@ -148,6 +170,11 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
           onChangeMany={patch}
           announce={() => {}}
         />
+        {section === "advanced" && ["gallery", "table"].includes(selected) && (
+          <AdditionalBlockCss store={store} node={found().node} prefix="container"
+            onChange={(name, value) => patch({ [name]: value })} />
+        )}
+        </>
       ),
       sidebar,
     );
@@ -193,7 +220,7 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
     });
   const menu = async (selector: string) =>
     click(sidebar.querySelector(`${selector} .npe-c-dropdown button`));
-  const change = async (element: HTMLInputElement | HTMLSelectElement, value: string) => {
+  const change = async (element: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, value: string) => {
     expect(element).toBeTruthy();
     await act(() => {
       element.value = value;
@@ -407,7 +434,7 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
       canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(found().pos, BINDINGS_ATTR, {}));
     });
     await refresh();
-    // 六类沿用同一画布和真实属性命令，逐个验证菜单、根样式与往返。
+    // 八类沿用同一画布和真实属性命令，逐个验证菜单、根样式与往返。
     const root = () => canvas.view.nodeDOM(found().pos) as HTMLElement;
     const toggle = async (panel: string, label: string) => {
       await menu(panel);
@@ -442,15 +469,28 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
       }
     };
     const snapshots = new Map<string, Record<string, unknown>>();
-    for (const id of ["item", "buttons", "video", "embed", "title", "tagline"]) {
+    for (const id of ["item", "buttons", "video", "embed", "title", "tagline", "gallery", "table"]) {
       await select(id);
-      const rich = !["video", "embed"].includes(id);
+      const rich = !["video", "embed", "gallery"].includes(id);
+      const appearance = () => id === "table" ? root().querySelector<HTMLElement>("table")! : root();
       const site = ["title", "tagline"].includes(id);
+      const imageDOM = id === "gallery" ? canvas.view.nodeDOM(found("gallery-image").pos) : null;
+      if (id === "table") {
+        const choices = () => [...sidebar.querySelectorAll<HTMLInputElement>('input[name="container-style"]')];
+        expect(choices().map((choice) => choice.value)).toEqual(["", "stripes"]);
+        expect(choices()[0]!.checked).toBe(true);
+        await click(choices()[1]!);
+        expect(attrs().style).toBe("stripes");
+        expect(root().classList.contains("is-style-stripes")).toBe(true);
+        await click(choices()[0]!);
+        expect(attrs().style).toBeNull();
+        expect(root().classList.contains("is-style-stripes")).toBe(false);
+      }
       expect(sidebar.querySelector(".npe-layout"), id).toBeNull();
       expect(!!sidebar.querySelector("#container-fontSize"), id).toBe(rich);
       expect(sidebar.querySelector("#container-lineHeight"), id).toBeNull();
-      expect(!!sidebar.querySelector(".npe-border__edges"), id).toBe(id === "buttons");
-      expect(!!sidebar.querySelector(".npe-border__radius"), id).toBe(id === "buttons");
+      expect(!!sidebar.querySelector(".npe-border__edges"), id).toBe(["buttons", "gallery", "table"].includes(id));
+      expect(!!sidebar.querySelector(".npe-border__radius"), id).toBe(["buttons", "gallery"].includes(id));
       const spacing = (kind: string) =>
         sidebar.querySelector<HTMLElement>(
           `.npe-spacing-control[aria-label="${__(kind === "padding" ? "Announce.Padding" : "DimensionsPanel.Margin")}"]`,
@@ -464,6 +504,23 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
         expect(attrs().buttonGap).toEqual({ top: "6px", left: "9px" });
         expect(attrs().blockGap).toBeUndefined();
         expect(sidebar.querySelector("#container-textColor")).toBeNull();
+      }
+      if (id === "gallery") {
+        expect(gapRows()).toHaveLength(2);
+        expect(attrs().blockGap).toBeNull();
+        expect(attrs().customBlockGap).toBeNull();
+        expect(root().style.rowGap).toBe("");
+        expect(sidebar.querySelector("#container-backgroundColor")).toBeNull();
+        expect(sidebar.querySelector("#container-gradient")).toBeNull();
+        expect(sidebar.querySelector("#container-textColor")).toBeNull();
+        await change(gapRows()[0]!, "6");
+        await change(gapRows()[1]!, "9");
+        expect(attrs().blockGap).toEqual({ top: "6px", left: "9px" });
+        expect(root().style.rowGap).toBe("6px");
+        expect(root().style.columnGap).toBe("9px");
+        expect.soft(root().className).toContain("is-style-host-gallery");
+        expect(root().dataset.columns).toBe("2");
+        expect(root().classList.contains("is-cropped")).toBe(true);
       }
       if (rich) {
         const typography = [
@@ -516,29 +573,29 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
         expect(attrs().textDecoration).toBe("underline");
         expect(attrs().textTransform).toBe("uppercase");
         if (site) expect(attrs().writingMode).toBe("vertical-rl");
+      }
+      if (rich || id === "gallery") {
         await toggle('[aria-labelledby="container-background-heading"]', "GradientRow.Gradient");
         await click(sidebar.querySelector("#container-gradient"));
         await click(document.querySelector('[aria-label="Dawn"]'));
         await escape();
         expect(attrs().gradient).toBe("dawn");
-        if (id === "item")
+        if (["item", "gallery"].includes(id))
           await toggle('[aria-labelledby="container-background-heading"]', "ColorRow.Color");
         await click(sidebar.querySelector("#container-backgroundColor"));
         await click(paletteOption());
         await escape();
         expect(attrs().backgroundColor).toBe("primary");
-        if (id !== "buttons") {
+        if (!["buttons", "gallery"].includes(id)) {
           await click(sidebar.querySelector("#container-textColor"));
           await click(paletteOption());
           await escape();
           expect(attrs().textColor).toBe("primary");
         }
-        if (id !== "buttons") {
-          await toggle(".npe-border", "Border.Title");
-          await toggle(".npe-border", "Border.Corners");
-        }
+        if (!["buttons", "table"].includes(id)) await toggle(".npe-border", "Border.Title");
+        if (!["buttons", "gallery", "table"].includes(id)) await toggle(".npe-border", "Border.Corners");
         await change(sidebar.querySelector<HTMLInputElement>("#container-border")!, "3");
-        await change(sidebar.querySelector<HTMLInputElement>("#container-radius-all")!, "5");
+        if (id !== "table") await change(sidebar.querySelector<HTMLInputElement>("#container-radius-all")!, "5");
         await click(sidebar.querySelector(".npe-border__color"));
         await click(paletteOption());
         await click(document.querySelector(`[aria-label="${__("Border.dashed")}"]`));
@@ -548,7 +605,8 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
           color: "var:preset|color|primary",
           style: "dashed",
         });
-        expect(attrs().borderRadius).toEqual({ all: "5px" });
+        if (id !== "table") expect(attrs().borderRadius).toEqual({ all: "5px" });
+        else expect(attrs().borderRadius).toBeUndefined();
       } else {
         expect(sidebar.querySelector(".npe-typography-panels .npe-typography")).toBeNull();
         expect(sidebar.querySelector(".npe-border")).toBeNull();
@@ -590,6 +648,21 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
       await click(advanced.querySelector("summary"));
       await change(sidebar.querySelector<HTMLInputElement>("#container-anchor")!, `anchor-${id}`);
       expect.soft(root().id, `${id}/anchor`).toBe(`anchor-${id}`);
+      if (["gallery", "table"].includes(id)) {
+        await change(sidebar.querySelector<HTMLInputElement>("#container-class")!, `author-${id}`);
+        await change(sidebar.querySelector<HTMLTextAreaElement>("#container-custom-css")!, "opacity:.8");
+        expect.soft(appearance().style.opacity, `${id}/css`).toBe("0.8");
+        expect.soft(appearance().className, `${id}/css-class`).toContain("has-custom-css");
+        expect.soft(root().className).toContain(`author-${id}`);
+        if (id === "table") {
+          expect.soft(root().style.opacity).toBe("");
+          expect.soft(root().className).not.toContain("has-custom-css");
+          expect.soft(appearance().className).not.toContain("author-table");
+          await act(() => patch({ align: "wide" }, true));
+          expect.soft(root().className).toContain("alignwide");
+          expect.soft(appearance().className).not.toContain("alignwide");
+        }
+      }
       section = "styles";
       await refresh();
       const before = attrs().customMarginTop;
@@ -611,13 +684,13 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
         if (site) expect(root().style.writingMode).toBe("vertical-rl");
         expect(root().style.lineHeight).toBe("1.8");
         expect(root().style.letterSpacing).toBe("2px");
-        expect(root().style.borderWidth).toBe("3px");
-        expect(root().style.borderStyle).toBe("dashed");
-        expect(root().style.borderRadius).toBe("5px");
-        expect(root().className).toContain("has-primary-border-color");
-        expect(root().className).toContain("has-dawn-gradient-background");
-        expect(root().className).toContain("has-primary-background-color");
-        if (id !== "buttons") expect(root().className).toContain("has-primary-color");
+        expect(appearance().style.borderWidth).toBe("3px");
+        expect(appearance().style.borderStyle).toBe("dashed");
+        expect(appearance().style.borderRadius).toBe(id === "table" ? "" : "5px");
+        expect(appearance().className).toContain("has-primary-border-color");
+        expect(appearance().className).toContain("has-dawn-gradient-background");
+        expect(appearance().className).toContain("has-primary-background-color");
+        if (id !== "buttons") expect(appearance().className).toContain("has-primary-color");
         await toggle(
           '[aria-labelledby="container-typography-heading"]',
           "TypographyPanel.LineHeight",
@@ -629,7 +702,7 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
           "TypographyPanel.LineHeight",
         );
         await change(sidebar.querySelector<HTMLInputElement>("#container-lineHeight")!, "1.8");
-        if (site) {
+        if (site || id === "table") {
           await click(
             sidebar.querySelector(`[aria-label="${__("TypographyPanel.SetCustomSize")}"]`),
           );
@@ -644,7 +717,7 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
       }
       // 作者值留在当前根；嵌套列表、按钮、媒体和动态标题不重复写样式。
       for (const child of root().querySelectorAll<HTMLElement>(
-        "li, .np-button, video, figcaption, h1, .np-site-tagline",
+        "li, .np-button, video, figcaption, h1, .np-site-tagline, .npe-gallery__item, .npe-gallery__item img",
       )) {
         expect(child.style.marginTop, `${id}/${child.localName}`).toBe("");
         expect(child.style.paddingTop, `${id}/${child.localName}`).toBe("");
@@ -664,9 +737,56 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
         expect(attrs().elements.link.color.text).toBe("var:preset|color|primary");
         expect(attrs("nested-item").elements).toBeNull();
       }
+      if (id === "table") {
+        expect.soft(root().localName).toBe("figure");
+        for (const property of ["color", "background-color", "border-width"])
+          expect.soft(root().style.getPropertyValue(property), `table/outer/${property}`).toBe("");
+        for (const property of ["font-size", "font-family", "font-weight", "font-style", "line-height", "letter-spacing", "text-decoration", "text-transform"]) {
+          expect.soft(appearance().style.getPropertyValue(property), `table/inner/${property}`).toBe("");
+          expect.soft(root().querySelector<HTMLElement>("figcaption")!.style.getPropertyValue(property), `table/caption/${property}`).toBe("");
+        }
+        for (const property of ["color", "background-color", "border-color", "border-width", "border-style"])
+          expect.soft(root().querySelector<HTMLElement>("figcaption")!.style.getPropertyValue(property), `table/caption/${property}`).toBe("");
+        expect.soft(root().style.fontSize).toBe("2em");
+        expect.soft(root().querySelectorAll('[style*="font-size: 2em"]')).toHaveLength(0);
+        expect.soft(appearance().style.marginTop).toBe("");
+        expect.soft(appearance().style.paddingTop).toBe("");
+        expect.soft(appearance().id).toBe("");
+        expect.soft(root().querySelector("figcaption")?.innerHTML).toBe("Table <strong>caption</strong>");
+        await act(() => patch({ caption: '<img src="x" onerror="alert(1)"><script>alert(1)</script>Safe' }, true));
+        expect.soft(root().querySelector("figcaption img, figcaption script")).toBeNull();
+        await history();
+        expect.soft(attrs().caption).toBe("Table <strong>caption</strong>");
+        const dom = document.createElement("div");
+        dom.appendChild(DOMSerializer.fromSchema(canvas.view.state.schema).serializeNode(found().node));
+        const parsed = DOMParser.fromSchema(canvas.view.state.schema).parse(dom).firstChild!;
+        expect.soft(parsed.attrs.hasHeader).toBe(true);
+        expect.soft(parsed.attrs.caption).toBe("Table <strong>caption</strong>");
+        expect.soft(parsed.childCount).toBe(2);
+        expect.soft(parsed.textContent).toBe("HeadingValueCell2");
+        const legacy = document.createElement("div");
+        legacy.innerHTML = '<table><caption>Legacy <em>caption</em></caption><thead><tr><th>Header</th></tr></thead><tbody><tr><td>Cell</td></tr></tbody></table>';
+        const old = DOMParser.fromSchema(canvas.view.state.schema).parse(legacy).firstChild!;
+        expect.soft(old.attrs.caption).toBe("Legacy <em>caption</em>");
+        expect.soft(old.attrs.hasHeader).toBe(true);
+        expect.soft(old.childCount).toBe(2);
+        expect.soft(old.textContent).toBe("HeaderCell");
+      }
+      if (id === "gallery") {
+        expect.soft(root().className).toContain("has-dawn-gradient-background");
+        expect.soft(root().className).toContain("has-primary-background-color");
+        expect.soft(root().className).toContain("has-primary-border-color");
+        expect.soft(root().style.borderWidth).toBe("3px");
+        expect.soft(root().style.borderRadius).toBe("5px");
+        expect.soft(attrs("gallery-image").src).toBe("/gallery.jpg");
+        expect.soft(root().querySelectorAll(".npe-gallery__item")).toHaveLength(2);
+        expect.soft(canvas.view.nodeDOM(found("gallery-image").pos)).toBe(imageDOM);
+        expect.soft(root().classList.contains("ProseMirror-selectednode")).toBe(true);
+      }
       snapshots.set(id, { ...attrs() });
       await copyStyles(store, [{ ...found(), id }], () => {});
       const styleNames = [
+        "customCss",
         "fontSize",
         "customFontSize",
         "fontFamily",
@@ -687,6 +807,8 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
         "borderRadius",
         "elements",
         "buttonGap",
+        "blockGap",
+        "customBlockGap",
         ...["Padding", "Margin"].flatMap((kind) =>
           ["Top", "Bottom", "Left", "Right"].map((side) => `custom${kind}${side}`),
         ),
@@ -700,9 +822,23 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
         ),
       );
       expect.soft(root().style.marginTop, `${id}/marginTop`).toBe("");
+      if (["gallery", "table"].includes(id)) {
+        expect.soft(appearance().style.opacity).toBe("");
+        expect.soft(appearance().className).not.toContain("has-custom-css");
+        if (id === "gallery") {
+          expect.soft(root().style.rowGap).toBe("");
+          expect.soft(root().style.columnGap).toBe("");
+        }
+        await act(() => pasteStyles(createStore(canvas, null), [{ ...found(), id }], () => {}));
+        expect.soft(attrs().customCss).toBeNull();
+      }
       await act(() => pasteStyles(store, [{ ...found(), id }], () => {}));
       await refresh();
       expect(attrs()).toEqual(snapshots.get(id));
+      if (["gallery", "table"].includes(id)) {
+        expect.soft(appearance().style.opacity).toBe("0.8");
+        expect.soft(appearance().className).toContain("has-custom-css");
+      }
     }
     const savedSix = JSON.stringify(canvas.getTree());
     await act(() => canvas.setTree(JSON.parse(savedSix)));
@@ -713,14 +849,33 @@ it("容器及六类同根共享作者整场景：默认提示、双轴兼容、�
       expect.soft(root().id, `${id}/anchor`).toBe(`anchor-${id}`);
       expect.soft(root().style.marginTop, `${id}/marginTop`).toBe("11px");
       checkRootSpacing(id);
-      if (!["video", "embed"].includes(id)) {
+      if (["gallery", "table"].includes(id)) {
+        const inner = id === "table" ? root().querySelector<HTMLElement>("table")! : root();
+        expect.soft(inner.style.opacity).toBe("0.8");
+        expect.soft(root().className).toContain(`author-${id}`);
+        if (id === "gallery") {
+          expect.soft(root().style.rowGap).toBe("6px");
+          expect.soft(root().style.columnGap).toBe("9px");
+          expect.soft(attrs("gallery-image").src).toBe("/gallery.jpg");
+        } else {
+          expect.soft(root().style.opacity).toBe("");
+          expect.soft(root().className).toContain("alignwide");
+          expect.soft(root().querySelector("figcaption")?.innerHTML).toBe("Table <strong>caption</strong>");
+        }
+      }
+      if (!["video", "embed", "gallery"].includes(id)) {
+        const appearance = () => id === "table" ? root().querySelector<HTMLElement>("table")! : root();
         expect(root().style.fontSize).toBe(
-          ["title", "tagline"].includes(id) ? "2em" : "var(--np-font-size-large)",
+          ["title", "tagline", "table"].includes(id) ? "2em" : "var(--np-font-size-large)",
         );
-        expect(root().style.borderWidth).toBe("3px");
-        expect(root().style.borderStyle).toBe("dashed");
-        expect(root().style.borderRadius).toBe("5px");
-        expect(root().className).toContain("has-dawn-gradient-background");
+        if (id === "table") {
+          expect.soft(appearance().style.fontSize).toBe("");
+          expect.soft(root().querySelectorAll('[style*="font-size: 2em"]')).toHaveLength(0);
+        }
+        expect(appearance().style.borderWidth).toBe("3px");
+        expect(appearance().style.borderStyle).toBe("dashed");
+        expect(appearance().style.borderRadius).toBe(id === "table" ? "" : "5px");
+        expect(appearance().className).toContain("has-dawn-gradient-background");
       }
     }
     await select("g");

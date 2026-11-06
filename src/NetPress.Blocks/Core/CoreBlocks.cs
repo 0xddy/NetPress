@@ -368,6 +368,7 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("sizeSlug", defaultValue: "large"))
             .Attribute(BlockAttributeDefinition.Text("aspectRatio", defaultValue: "auto"))
             .Content(BlockContent.Blocks("core/image"))
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .Supports(new BlockSupports { Align = AllAligns, Anchor = true })
             .RendersChildren()
             .RenderWith<GalleryBlock>());
@@ -512,6 +513,7 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.List("rows", BlockAttributeType.Record, I18n.Mark("Common.Rows")))
             .Attribute(BlockAttributeDefinition.Boolean("hasHeader", I18n.Mark("Common.HeaderRow")))
             .Attribute(BlockAttributeDefinition.RichText("caption", I18n.Mark("Common.Description")))
+            .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .Content(BlockContent.None)
             .RenderWith<TableBlock>());
 

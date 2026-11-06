@@ -778,6 +778,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     icon: "gallery",
     supports: { align: ["none", "left", "center", "right", "wide", "full"], anchor: true },
     attributes: {
+      customCss: { type: "string", maxLength: 8192 },
       items: {
         type: "array",
         get title() {
@@ -1229,7 +1230,11 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     },
     category: "text",
     icon: "table",
+    styles: [
+      { name: "stripes", get label() { return __("Table.Stripes"); } },
+    ],
     attributes: {
+      customCss: { type: "string", maxLength: 8192 },
       rows: {
         type: "array",
         get title() {

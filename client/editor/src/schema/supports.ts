@@ -82,6 +82,7 @@ export function wrapperAttrs(
   attrs: Readonly<Record<string, unknown>>,
 ): { readonly class: string | null; readonly id: string | null; readonly style: string | null } {
   const supports = definition.supports;
+  const table = definition.name === "core/table";
   const classes: string[] = [];
   const supportsElements = !!definition.attributes.elements || !!supports?.elementColors?.length;
   if (supports?.fitText && attrs.fitText === true) classes.push("has-fit-text");
@@ -100,7 +101,7 @@ export function wrapperAttrs(
     (attrs.blockWidth === "wide" || attrs.blockWidth === "full") &&
     definition.attributes.blockWidth?.values?.includes(attrs.blockWidth);
   if (hasWidth) classes.push(`align${attrs.blockWidth}`);
-  const colors = colorAttrs(definition, attrs);
+  const colors = table ? { classes: [], style: null } : colorAttrs(definition, attrs);
   classes.push(...colors.classes);
   const spacing = spacingAttrs(definition, attrs);
   classes.push(...spacing.classes);
@@ -124,13 +125,13 @@ export function wrapperAttrs(
   const border = borderAttributes(definition).length ? borderDeclarations(attrs) : {};
   if (imageTarget && Object.keys(border).length) classes.push("has-custom-border");
   const borderColor = border["border-color"];
-  if (borderColor && !imageTarget) {
+  if (borderColor && !imageTarget && !table) {
     classes.push("has-border-color");
     const preset = /^var\(--np-color-([a-z0-9][a-z0-9-]*)\)$/.exec(borderColor);
     if (preset) classes.push(`has-${preset[1]}-border-color`);
   }
-  const css = definition.attributes.customCss ? blockCssDeclarations(attrs.customCss) : null;
-  const scoped = definition.attributes.customCss ? scopedBlockCss(attrs.customCss) : null;
+  const css = !table && definition.attributes.customCss ? blockCssDeclarations(attrs.customCss) : null;
+  const scoped = !table && definition.attributes.customCss ? scopedBlockCss(attrs.customCss) : null;
   if ((css || scoped) && !classes.includes("has-custom-css")) classes.push("has-custom-css");
   if (scoped) classes.push(scoped.className);
   const elements = supportsElements ? scopedElements(attrs.elements) : null;
@@ -155,7 +156,7 @@ export function wrapperAttrs(
         childGap !== null ? `--np-child-block-gap:${childGap}` : null,
         supports?.blockGap && supports.blockGapAxes ? blockGapAxesStyle(attrs) : null,
         definition.name === "core/buttons" ? buttonGapStyle(attrs.buttonGap) : null,
-        Object.entries(imageTarget ? {} : border)
+        Object.entries(imageTarget || table ? {} : border)
           .map(([property, value]) => `${property}:${value}`)
           .join(";"),
         css,

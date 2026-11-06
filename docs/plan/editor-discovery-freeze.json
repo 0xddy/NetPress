@@ -591,19 +591,15 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 94,
     "latestDevelopmentScope": {
-      "component": "E039 shared root authoring for list-item, buttons, video, embed, site-title and site-tagline",
+      "component": "E039 gallery and table authoring with native author/theme target separation and public transfer",
       "state": "implemented-development-verified-pending-unified-acceptance",
-      "rootTypes": [
-        "core/list-item",
-        "core/buttons",
-        "core/video",
-        "core/embed",
-        "core/site-title",
-        "core/site-tagline"
+      "blockTypes": [
+        "core/gallery",
+        "core/table"
       ],
-      "frontendFiles": 5,
-      "frontendUniqueChecksPassed": 38,
-      "backendUniqueScenariosPassed": 3,
+      "frontendFiles": 8,
+      "frontendUniqueChecksPassed": 51,
+      "backendUniqueScenariosPassed": 5,
       "newConcentratedScenarios": {
         "frontend": 0,
         "backend": 0
@@ -614,50 +610,88 @@
       },
       "frontendChecks": {
         "canvas/container-authoring.test.tsx": 1,
+        "canvas/table.test.ts": 36,
+        "canvas/blocks-dom.test.ts existing core/table snapshot only": 1,
         "schema/supports.test.ts": 7,
-        "canvas/blocks-dom.test.ts existing site identity method": 1,
-        "canvas/views/video.test.ts and embed.test.ts": 29
+        "canvas/image-effects.test.tsx": 1,
+        "canvas/shadow.test.tsx": 1,
+        "i18n.test.tsx": 1,
+        "inspector/BlockPanel.test.tsx existing border cases": 3
       },
       "backendChecks": [
-        "BlockContainerAuthoringTests: existing whole-site aggregate scenario extended to six roots",
+        "BlockContainerAuthoringTests: existing aggregate site scene extended",
         "CoreBlockRendererHtmlTests: existing structure/text method",
-        "TransferTests: existing full WXR roundtrip method"
+        "TransferTests: existing full WXR roundtrip method",
+        "CssScopeTests: existing selector scoping scene",
+        "ThemeStyleTests: existing layered token/style compile method"
       ],
       "coreBlockRegistrations": 94,
       "nativeDedicatedEntriesWired": 27,
       "implemented": [
-        "Canonical metadata backs eight typography fields, native gradient/color/border and per-type spacing/default-control hints; six roots support anchors. Buttons keep their existing flex/buttonGap controls and do not gain duplicate generic layout/gap UI.",
-        "Site title/tagline support writingMode with existing dynamic data and public self-closing transfer. Author typography is computed on the editor wrapper once; inner headings inherit authored properties to avoid relative font-size multiplication.",
-        "Video/embed node views apply actual host definitions to wrapper classes/style/id. Embed style-only changes paint the wrapper without rebuilding forms, restarting resolution or moving focus.",
-        "RootAuthoringTransfer projects safe native li/div/figure wrappers and WP style comments. List inline rich text and nested identity/order survive; media tracks/caption/flags survive. Embed saves editable URL/provider without rendering/fixing remote HTML during WXR export.",
-        "Import covers comment blocks and classic list/video/buttons/embed shells, removes generated structural classes, and retains modeled author styles, metadata and alignment. Public controls:true may normalize to the native default; controls:false remains explicit. Private JSON remains exact.",
-        "Manifest accepts blockGap arrays alongside bool/object declarations, keeps old bool C# source compatibility and recognizes native WritingMode alias with plain-flag precedence. Spacing default-control missing keys fall back true; prior four-container margin hints corrected without applying this rule to border/typography/color."
+        "Canonical gallery flags enable native background/gradient, all-edge spacing, border4, two-axis gap and per-category default hints, keeping its fixed layout. Actual host definition reaches GalleryView; root styles/id/classes retain selected state and child image DOM identity. Editor grid inherits root gaps; native default gap is CSS only.",
+        "Table flags enable eight typography fields, colors/gradient, all-edge spacing, border color/style/width, anchor and alignment. Explicit customCss declarations added for gallery/table on server and fallback, instead of accepting fields with no rendering support.",
+        "Native save source reconciled author versus theme selectors: author typography/spacing/identity belong to figure; color/border/custom CSS belong to inner table. Caption is separate. TableAppearance on both sides does not repeat relative font sizes. Theme rules target inner table while theme spacing targets figure; gallery theme selector also corrected.",
+        "Table schema keeps tableRole/TableMap and original row/cell model inside figure/table/tbody. Captions are rebuilt by inline schema rather than mounted raw. Old naked tables and new figures parse with header/caption preserved. Existing structural edit and merge/split checks pass.",
+        "Public transfer retains gallery parent author styles, gap pairs and nested image identity/order/metadata. Table transfer emits figure/table/figcaption with per-target styles, preserves sanitized row content/alignment/spans and imports plain HTML outer typography with old inner fallback.",
+        "WordPress fixed layout defaults true while current NetPress table behavior is automatic width: public comments explicitly set hasFixedLayout:false without changing NP author attrs. Cell alignment emits both class and data-align as native save requires. E015 fixed-width/footer controls remain unfinished.",
+        "Native border default solid comes from CSS for color/width shorthand and edges, never inserted into author JSON; explicit none wins. Table color/style/width inheritance reaches rows/cells. Missing stripes runtime style registration fixed, fallback mirrored and one translated label compiled. Default remains the implicit normal choice; native regular imports normalize to empty default, avoiding a duplicate default menu or non-native is-style-default.",
+        "One existing site/Fact and one canvas/it cover API/reopen/preview/visitor, cold/warm cache, four private/custom-CSS permission migrations, original author JSON exact per permission, public modeled fields exact, native comment/plain-HTML inputs, relative typography, style copy/paste, safe caption/cells, gap/alignment variants and actual stylesheet selector matches."
       ],
-      "developmentFailuresResolved": [
-        "CA1861 on repeated spacing constant array fixed with static readonly data, without warning suppression.",
-        "Aggregate frontend scene found video/embed node views were missing root author attributes; applied actual wrapper state, then split embed paint out of URL-only render updates.",
-        "Root and inner site heading repeated relative typography; inner authored properties now inherit computed wrapper values.",
-        "Standalone jsdom/cssstyle reproduction confirmed four-side declarations are incorrectly reordered. Scene strictly checks original per-side CSS declarations and authored attributes, using a fixed reference element only for emulator CSSOM equivalence. Real browser edge geometry remains final acceptance."
+      "developmentReconciliation": [
+        "Initial target map incorrectly extended theme selectors.root to author typography. Native table save/edit source showed useBlockProps typography on figure and manual color/border on table; product and concentrated assertions were corrected before acceptance.",
+        "Aggregate live-site test found stripes absent because runtime style registry did not register it. Added default/stripes and Table.Stripes label, not a relaxed assertion.",
+        "Public CSS may use legal background shorthand for a gradient; original color/gradient values and native style slots remain strictly checked. Table span fixtures use canonical null/omitted empty arrays; no generalized loose field comparison.",
+        "Existing exact renderer snapshots now require figure/table/figcaption. Only core/table frontend DOM snapshot changed; unrelated samples/known full-inventory guard were not bulk updated.",
+        "Native block.json names the default regular. Registering a second explicit default would duplicate the toolbar default; retained only stripes, normalized default aliases on transfer, and verified the actual two-choice UI and native regular import in existing aggregate scenes.",
+        "Native table CSS places explicit border inheritance after stripe defaults. Moved generated table inheritance rules after base/stripe rules and asserted actual stylesheet ordering in the same aggregate scene so equal-specificity stripe rules cannot erase authored border colors."
       ],
       "editorTypecheckPassed": true,
-      "changedTsEslintFiles": 5,
-      "changedCssStylelintFiles": 0,
-      "changedCsWhitespaceVerifyFiles": 7,
+      "changedTsEslintFiles": 8,
+      "changedCssStylelintFiles": 1,
+      "changedCsWhitespaceVerifyFiles": 15,
+      "generatedSourceMessagesVerifiedByI18nCompile": true,
       "releaseBuildZeroWarnings": [
         "NetPress.Transfer",
+        "NetPress.Theming",
         "NetPress.Api"
       ],
       "sdkPublicSymbolsAdded": 0,
-      "i18nKeysAdded": 0,
+      "i18nKeysAdded": 1,
+      "translationResourceCount": 4826,
+      "nativeGlyphCount": 191,
+      "sourceSnapshots": [
+        {
+          "path": "artifacts/editor-next-query-source/native-table-style.css",
+          "sha256": "a386d9d775c2c00b8ea7208ec2df1d4de91aa5a658be975da0770af7bce006b4"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/native-gallery-style.css",
+          "sha256": "dd8019ecc5e869d571ee5dd8251fd1f183e3dd3532ecb78008cb1e59d8592d79"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/native-common-style.css",
+          "sha256": "6350c324a7353af289b87b9629e19f285b4c28b1dd5d3e4fd78e32d005e674cf"
+        },
+        {
+          "path": "artifacts/wp-source/wp-includes/js/dist/block-library.js",
+          "sha256": "c86641cf66fcbffd08dac0350db2ee17e1c9aa9ecec89669e217a0b71ef2e85c"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/native-table-block.json",
+          "sha256": "40a9197d177d02d46143b84453e057afbaf7d9d4898fe4592329b64d6babd06f"
+        }
+      ],
+      "sourceAccess": "Existing private WordPress container inspected running; source CSS read only, no reference setup/write/recreation.",
       "formalAssetsRebuilt": false,
       "formalSdkPackagesBuilt": false,
       "realHostBrowserAcceptance": false,
+      "nativeWordPressImportAcceptance": false,
       "fullProductAcceptance": false,
       "remaining": [
-        "E039 other root/inner support targets and parent-child exposed controls/contentOnly/reusable",
-        "E037 inherited/global/theme styles including nested list border selectors",
-        "E007/E008/E010 and other dedicated inspector work",
-        "Whole-repair freeze followed by full gates, formal packages, real host/theme/narrow browser acceptance"
+        "Other E039 query/post/navigation root and inner capabilities in editor-remaining-shared-targets.md",
+        "E015 table footer/fixed-width and dedicated settings; gallery dedicated inspector interactions",
+        "E037 full theme/global/inherited styles, parent-child exposure/contentOnly/reusable",
+        "Full repair freeze followed by complete gates, formal packages and real WordPress/NetPress host/theme/narrow acceptance"
       ]
     },
     "partialComponents": {
@@ -2994,6 +3028,110 @@
         "E037 inherited/global/theme styles including nested list border selectors",
         "E007/E008/E010 and other dedicated inspector work",
         "Whole-repair freeze followed by full gates, formal packages, real host/theme/narrow browser acceptance"
+      ]
+    },
+    "galleryTableDevelopmentScope": {
+      "component": "E039 gallery and table authoring with native author/theme target separation and public transfer",
+      "state": "implemented-development-verified-pending-unified-acceptance",
+      "blockTypes": [
+        "core/gallery",
+        "core/table"
+      ],
+      "frontendFiles": 8,
+      "frontendUniqueChecksPassed": 51,
+      "backendUniqueScenariosPassed": 5,
+      "newConcentratedScenarios": {
+        "frontend": 0,
+        "backend": 0
+      },
+      "existingConcentratedScenariosExtended": {
+        "frontend": 1,
+        "backend": 1
+      },
+      "frontendChecks": {
+        "canvas/container-authoring.test.tsx": 1,
+        "canvas/table.test.ts": 36,
+        "canvas/blocks-dom.test.ts existing core/table snapshot only": 1,
+        "schema/supports.test.ts": 7,
+        "canvas/image-effects.test.tsx": 1,
+        "canvas/shadow.test.tsx": 1,
+        "i18n.test.tsx": 1,
+        "inspector/BlockPanel.test.tsx existing border cases": 3
+      },
+      "backendChecks": [
+        "BlockContainerAuthoringTests: existing aggregate site scene extended",
+        "CoreBlockRendererHtmlTests: existing structure/text method",
+        "TransferTests: existing full WXR roundtrip method",
+        "CssScopeTests: existing selector scoping scene",
+        "ThemeStyleTests: existing layered token/style compile method"
+      ],
+      "coreBlockRegistrations": 94,
+      "nativeDedicatedEntriesWired": 27,
+      "implemented": [
+        "Canonical gallery flags enable native background/gradient, all-edge spacing, border4, two-axis gap and per-category default hints, keeping its fixed layout. Actual host definition reaches GalleryView; root styles/id/classes retain selected state and child image DOM identity. Editor grid inherits root gaps; native default gap is CSS only.",
+        "Table flags enable eight typography fields, colors/gradient, all-edge spacing, border color/style/width, anchor and alignment. Explicit customCss declarations added for gallery/table on server and fallback, instead of accepting fields with no rendering support.",
+        "Native save source reconciled author versus theme selectors: author typography/spacing/identity belong to figure; color/border/custom CSS belong to inner table. Caption is separate. TableAppearance on both sides does not repeat relative font sizes. Theme rules target inner table while theme spacing targets figure; gallery theme selector also corrected.",
+        "Table schema keeps tableRole/TableMap and original row/cell model inside figure/table/tbody. Captions are rebuilt by inline schema rather than mounted raw. Old naked tables and new figures parse with header/caption preserved. Existing structural edit and merge/split checks pass.",
+        "Public transfer retains gallery parent author styles, gap pairs and nested image identity/order/metadata. Table transfer emits figure/table/figcaption with per-target styles, preserves sanitized row content/alignment/spans and imports plain HTML outer typography with old inner fallback.",
+        "WordPress fixed layout defaults true while current NetPress table behavior is automatic width: public comments explicitly set hasFixedLayout:false without changing NP author attrs. Cell alignment emits both class and data-align as native save requires. E015 fixed-width/footer controls remain unfinished.",
+        "Native border default solid comes from CSS for color/width shorthand and edges, never inserted into author JSON; explicit none wins. Table color/style/width inheritance reaches rows/cells. Missing stripes runtime style registration fixed, fallback mirrored and one translated label compiled. Default remains the implicit normal choice; native regular imports normalize to empty default, avoiding a duplicate default menu or non-native is-style-default.",
+        "One existing site/Fact and one canvas/it cover API/reopen/preview/visitor, cold/warm cache, four private/custom-CSS permission migrations, original author JSON exact per permission, public modeled fields exact, native comment/plain-HTML inputs, relative typography, style copy/paste, safe caption/cells, gap/alignment variants and actual stylesheet selector matches."
+      ],
+      "developmentReconciliation": [
+        "Initial target map incorrectly extended theme selectors.root to author typography. Native table save/edit source showed useBlockProps typography on figure and manual color/border on table; product and concentrated assertions were corrected before acceptance.",
+        "Aggregate live-site test found stripes absent because runtime style registry did not register it. Added default/stripes and Table.Stripes label, not a relaxed assertion.",
+        "Public CSS may use legal background shorthand for a gradient; original color/gradient values and native style slots remain strictly checked. Table span fixtures use canonical null/omitted empty arrays; no generalized loose field comparison.",
+        "Existing exact renderer snapshots now require figure/table/figcaption. Only core/table frontend DOM snapshot changed; unrelated samples/known full-inventory guard were not bulk updated.",
+        "Native block.json names the default regular. Registering a second explicit default would duplicate the toolbar default; retained only stripes, normalized default aliases on transfer, and verified the actual two-choice UI and native regular import in existing aggregate scenes.",
+        "Native table CSS places explicit border inheritance after stripe defaults. Moved generated table inheritance rules after base/stripe rules and asserted actual stylesheet ordering in the same aggregate scene so equal-specificity stripe rules cannot erase authored border colors."
+      ],
+      "editorTypecheckPassed": true,
+      "changedTsEslintFiles": 8,
+      "changedCssStylelintFiles": 1,
+      "changedCsWhitespaceVerifyFiles": 15,
+      "generatedSourceMessagesVerifiedByI18nCompile": true,
+      "releaseBuildZeroWarnings": [
+        "NetPress.Transfer",
+        "NetPress.Theming",
+        "NetPress.Api"
+      ],
+      "sdkPublicSymbolsAdded": 0,
+      "i18nKeysAdded": 1,
+      "translationResourceCount": 4826,
+      "nativeGlyphCount": 191,
+      "sourceSnapshots": [
+        {
+          "path": "artifacts/editor-next-query-source/native-table-style.css",
+          "sha256": "a386d9d775c2c00b8ea7208ec2df1d4de91aa5a658be975da0770af7bce006b4"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/native-gallery-style.css",
+          "sha256": "dd8019ecc5e869d571ee5dd8251fd1f183e3dd3532ecb78008cb1e59d8592d79"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/native-common-style.css",
+          "sha256": "6350c324a7353af289b87b9629e19f285b4c28b1dd5d3e4fd78e32d005e674cf"
+        },
+        {
+          "path": "artifacts/wp-source/wp-includes/js/dist/block-library.js",
+          "sha256": "c86641cf66fcbffd08dac0350db2ee17e1c9aa9ecec89669e217a0b71ef2e85c"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/native-table-block.json",
+          "sha256": "40a9197d177d02d46143b84453e057afbaf7d9d4898fe4592329b64d6babd06f"
+        }
+      ],
+      "sourceAccess": "Existing private WordPress container inspected running; source CSS read only, no reference setup/write/recreation.",
+      "formalAssetsRebuilt": false,
+      "formalSdkPackagesBuilt": false,
+      "realHostBrowserAcceptance": false,
+      "nativeWordPressImportAcceptance": false,
+      "fullProductAcceptance": false,
+      "remaining": [
+        "Other E039 query/post/navigation root and inner capabilities in editor-remaining-shared-targets.md",
+        "E015 table footer/fixed-width and dedicated settings; gallery dedicated inspector interactions",
+        "E037 full theme/global/inherited styles, parent-child exposure/contentOnly/reusable",
+        "Full repair freeze followed by complete gates, formal packages and real WordPress/NetPress host/theme/narrow acceptance"
       ]
     }
   },

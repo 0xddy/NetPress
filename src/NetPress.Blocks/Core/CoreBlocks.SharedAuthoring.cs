@@ -50,6 +50,7 @@ internal static partial class CoreBlocks
                     LetterSpacing = Flag(entry, "letterSpacing", definition.Supports.LetterSpacing),
                     WritingMode = Flag(entry, "writingMode", definition.Supports.WritingMode),
                     Anchor = Flag(entry, "anchor", definition.Supports.Anchor),
+                    Align = SupportNames(entry, "align", definition.Supports.Align),
                     BackgroundColor = Flag(entry, "backgroundColor", definition.Supports.BackgroundColor),
                     TextColor = Flag(entry, "textColor", definition.Supports.TextColor),
                     Gradients = Flag(entry, "gradients", definition.Supports.Gradients),

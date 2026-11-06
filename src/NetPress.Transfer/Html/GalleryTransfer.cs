@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AngleSharp.Html.Parser;
 using NetPress.Blocks;
 
 namespace NetPress.Transfer.Html;
@@ -10,7 +11,8 @@ internal static class GalleryTransfer
 {
     internal static (string? Attributes, string Html) Export(Block block, string children, string? caption)
     {
-        var attrs = new JsonObject();
+        var saved = RootAuthoringTransfer.Export(block, "");
+        var attrs = saved.Attributes is null ? new JsonObject() : JsonNode.Parse(saved.Attributes)!.AsObject();
         var source = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
         foreach (var key in new[] { "columns", "linkTo", "linkTarget", "navigationButtonType", "imageCrop", "randomOrder", "fixedHeight", "sizeSlug", "aspectRatio", "align" })
         {
@@ -20,10 +22,15 @@ internal static class GalleryTransfer
 
         var columns = source?["columns"] is JsonValue number && number.TryGetValue<int>(out var count) && count is >= 1 and <= 8
             ? count.ToString(CultureInfo.InvariantCulture) : "default";
-        var align = block.GetString("align") is "left" or "center" or "right" or "wide" or "full" ? " align" + block.GetString("align") : "";
         var cropped = source?["imageCrop"] is not JsonValue flag || !flag.TryGetValue<bool>(out var crop) || crop;
+        using var document = new HtmlParser().ParseDocument(saved.Html);
+        var shell = document.Body!.FirstElementChild!;
+        shell.ClassList.Add("has-nested-images", "columns-" + columns);
+        if (cropped)
+            shell.ClassList.Add("is-cropped");
+        var html = shell.OuterHtml;
         return (attrs.Count == 0 ? null : attrs.ToJsonString(),
-            "<figure class=\"wp-block-gallery" + align + " has-nested-images columns-" + columns + (cropped ? " is-cropped" : "") + "\">" + children +
+            html[..(html.IndexOf('>') + 1)] + children +
             (string.IsNullOrEmpty(caption) ? "" : "<figcaption class=\"blocks-gallery-caption wp-element-caption\">" + caption + "</figcaption>") + "</figure>");
     }
 }

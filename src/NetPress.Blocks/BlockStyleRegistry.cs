@@ -122,6 +122,7 @@ internal sealed class BlockStyleRegistryContributor : IShellRegistryContributor
         styles.AddDefault("core/separator", "wide", NetPress.Localization.I18n.Mark("Separator.Wide"));
         styles.AddDefault("core/separator", "dots", NetPress.Localization.I18n.Mark("Separator.Dots"));
         styles.AddDefault("core/list", "checkmark-list", NetPress.Localization.I18n.Mark("ListInspector.Checkmark"));
+        styles.AddDefault("core/table", "stripes", NetPress.Localization.I18n.Mark("Table.Stripes"));
         styles.AddDefault("core/quote", "default", NetPress.Localization.I18n.Mark("Common.Default"));
         styles.AddDefault("core/quote", "plain", NetPress.Localization.I18n.Mark("Quote.Plain"));
         styles.AddDefault("core/button", "fill", NetPress.Localization.I18n.Mark("Button.Fill"));

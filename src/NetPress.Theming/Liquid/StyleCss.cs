@@ -42,6 +42,8 @@ public static class StyleCss
         ["core/group"] = ".np-group",
         ["core/columns"] = ".np-columns",
         ["core/column"] = ".np-column",
+        ["core/gallery"] = ".np-gallery",
+        ["core/table"] = ".np-block-table>table",
     };
 
     private static readonly (string Key, string Property)[] BlockProperties = [
@@ -173,6 +175,13 @@ public static class StyleCss
                         if (block.Value.TryGetProperty(key, out var axis) && axis.ValueKind == JsonValueKind.String && BlockGlobalStyles.Accepts(key, axis.GetString()))
                             declarations.Add(property + ":" + axis.GetString());
                     }
+                }
+                if (block.Name == "core/table")
+                {
+                    // 表格的主题间距仍属于外壳，不能随文字/颜色落进 table 或图注。
+                    var spacing = declarations.Where(static declaration => declaration.StartsWith("margin", StringComparison.Ordinal) || declaration.StartsWith("padding", StringComparison.Ordinal)).ToList();
+                    AppendRule(css, ".np-block-table", spacing);
+                    declarations.RemoveAll(static declaration => declaration.StartsWith("margin", StringComparison.Ordinal) || declaration.StartsWith("padding", StringComparison.Ordinal));
                 }
                 AppendRule(css, selector, declarations);
                 if (block.Name == "core/button" && block.Value.TryGetProperty("width", out var width) && width.ValueKind == JsonValueKind.String &&

@@ -4209,6 +4209,7 @@ internal static class SourceMessages
         ["Table.ColumnsAnnouncement"] = ["\u5217\u6570\uFF1A{0} \u5217"],
         ["Table.MergeCells"] = ["\u5408\u5E76\u5355\u5143\u683C"],
         ["Table.SplitCell"] = ["\u62C6\u5206\u5355\u5143\u683C"],
+        ["Table.Stripes"] = ["\u6761\u7EB9"],
         ["TagCloud.Description"] = ["\u70ED\u95E8\u5173\u952E\u8BCD\u4E91\uFF0C\u6BCF\u4E2A\u5173\u952E\u8BCD\u7684\u5927\u5C0F\u53D6\u51B3\u4E8E\u5176\u51FA\u73B0\u7684\u9891\u7387\u3002"],
         ["TagCloud.Empty"] = ["\u6B64\u5904\u5C1A\u6CA1\u6709\u53EF\u663E\u793A\u7684\u5185\u5BB9\u3002"],
         ["TagCloud.FontSize"] = ["\u5B57\u4F53\u5927\u5C0F"],

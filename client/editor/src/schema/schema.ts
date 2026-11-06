@@ -4,6 +4,7 @@ import { spacerStyle } from "./layout";
  * 每种区块是一种节点，属性是节点属性，子区块是子节点；编辑器不认识的类型是一个原子节点 `np_unknown`，原样保留 JSON。
  * 画布侧另有两处「展开」（见 ./canvas.ts）：图片 / 图集的说明是节点内容（figcaption 就地编辑），表格的 rows 是行 / 格节点。
  */
+import { tableAppearanceAttrs } from "./table-authoring";
 import { coverDOM } from "./cover";
 import { mediaTextDOM, mediaTextDomAttrs } from "./media-text";
 import { __ } from "@netpress/editor-sdk";
@@ -268,6 +269,24 @@ function quoteCitationDOM(node: Node): HTMLElement | null {
   return cite;
 }
 
+/** 图注经行内 schema 重新构建，作者 HTML 不直接挂入画布。 */
+function tableCaptionDOM(node: Node): HTMLElement | null {
+  if (!node.attrs.caption) return null;
+  const caption = document.createElement("figcaption");
+  caption.className = "npe-caption";
+  const template = document.createElement("template");
+  template.innerHTML = text(node.attrs.caption);
+  const paragraph = node.type.schema.nodes[nodeName("core/paragraph")];
+  if (paragraph && Array.from(template.content.childNodes).every(supportedInline)) {
+    const content = PmDOMParser.fromSchema(node.type.schema).parse(template.content, {
+      topNode: paragraph.create(),
+      preserveWhitespace: "full",
+    }).content;
+    caption.appendChild(DOMSerializer.fromSchema(node.type.schema).serializeFragment(content));
+  } else caption.textContent = inlineLiteralText(template.content);
+  return caption;
+}
+
 /**
  * 画布里的 DOM 与前台同一套类名（np-*），再加编辑器自己的（npe-*）。
  * 图片 / 图集 / 视频 / 嵌入在画布里由节点视图接管（canvas/views），这里的 toDOM 供剪贴板、序列化与测试用。
@@ -511,11 +530,20 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         text(node.attrs.url) || __("Embed.Embed"),
       ];
     case "core/table":
-      return (node) => [
-        "table",
-        { class: "npe-table np-table", "data-header": node.attrs.hasHeader === true ? "" : null },
-        ["tbody", 0],
-      ];
+      return (node) => {
+        const appearance = tableAppearanceAttrs(definition, node.attrs);
+        const caption = tableCaptionDOM(node);
+        return [
+          "figure",
+          { class: "np-block-table" },
+          ["table", {
+            class: `npe-table np-table${appearance.class ? ` ${appearance.class}` : ""}`,
+            style: appearance.style,
+            "data-header": node.attrs.hasHeader === true ? "" : null,
+          }, ["tbody", 0]],
+          ...(caption ? [caption] : []),
+        ];
+      };
     case "core/spacer":
       return (node) => ["div", { class: "np-block-spacer", "aria-hidden": "true", style: spacerStyle(node.attrs) }];
     case "core/separator":
@@ -805,15 +833,26 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
         },
         { tag: "img[src]", getAttrs: (dom) => imageAttrs(dom) },
       ];
-    case "core/table":
+    case "core/table": {
+      const getAttrs = (dom: HTMLElement) => {
+        const table = dom.localName === "table" ? dom : dom.querySelector("table");
+        if (!table) return false;
+        const caption = dom.querySelector(":scope > figcaption") ?? table.querySelector(":scope > caption");
+        return {
+          hasHeader: table.hasAttribute("data-header") || table.querySelector("thead th, tr:first-child th") !== null,
+          ...(caption ? { caption: caption.innerHTML } : {}),
+        };
+      };
+      const contentElement = (dom: HTMLElement) => {
+        const table = (dom.localName === "table" ? dom : dom.querySelector("table")!).cloneNode(true) as HTMLElement;
+        table.querySelectorAll("caption").forEach((caption) => caption.remove());
+        return table;
+      };
       return [
-        {
-          tag: "table",
-          getAttrs: (dom) => ({
-            hasHeader: dom.querySelector("thead th, tr:first-child th") !== null,
-          }),
-        },
+        { tag: "figure:is(.np-block-table,.wp-block-table)", priority: 70, getAttrs, contentElement },
+        { tag: "table", getAttrs, contentElement },
       ];
+    }
     default:
       return undefined;
   }

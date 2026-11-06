@@ -21,7 +21,7 @@ public sealed record TableRow(IReadOnlyList<string>? Cells)
 public sealed record TableAttrs(IReadOnlyList<TableRow>? Rows, bool? HasHeader, string? Caption);
 
 /// <summary>
-/// <c>core/table</c> 的渲染器：<c>&lt;table class="np-table"&gt;</c> + 可选 <c>&lt;caption&gt;</c>，
+/// <c>core/table</c> 的渲染器：figure 外壳、内层 table 与可选 figcaption，
 /// <c>hasHeader</c> 为真时第一行进 <c>&lt;thead&gt;</c>（<c>&lt;th&gt;</c>），其余进 <c>&lt;tbody&gt;</c>。
 /// </summary>
 /// <remarks>
@@ -44,11 +44,8 @@ public sealed class TableBlock : BlockRenderer<TableAttrs>
 
         var hasHeader = context.TypedAttrs.HasHeader == true;
         var html = new StringBuilder(128 + (rows.Count * 64));
-        html.Append("<table").Append(context.Wrapper("np-table")).Append('>');
-        if (context.TypedAttrs.Caption is { Length: > 0 } caption)
-        {
-            html.Append("<caption>").Append(caption).Append("</caption>");
-        }
+        html.Append("<figure").Append(context.Wrapper("np-block-table")).Append("><table")
+            .Append(TableAppearance.Build(context.Definition, context.Attrs).ToAttributes("np-table")).Append('>');
 
         html.Append('\n');
         if (hasHeader)
@@ -64,7 +61,10 @@ public sealed class TableBlock : BlockRenderer<TableAttrs>
             AppendRow(html, rows[i], "td", rows.Count - i);
         }
 
-        html.Append("</tbody>\n</table>\n");
+        html.Append("</tbody>\n</table>");
+        if (context.TypedAttrs.Caption is { Length: > 0 } caption)
+            html.Append("<figcaption>").Append(caption).Append("</figcaption>");
+        html.Append("</figure>\n");
         return ValueTask.FromResult(new Html(html.ToString()));
     }
 

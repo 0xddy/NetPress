@@ -614,5 +614,85 @@
       ]
     },
     "anchor": true
+  },
+  "core/gallery": {
+    "anchor": true,
+    "backgroundColor": true,
+    "textColor": false,
+    "gradients": true,
+    "padding": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "blockGap": true,
+    "blockGapAxes": true,
+    "layout": false,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "spacing": [
+        "blockGap"
+      ],
+      "border": [
+        "color",
+        "radius"
+      ],
+      "color": []
+    }
+  },
+  "core/table": {
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "anchor": true,
+    "align": [
+      "left",
+      "center",
+      "right",
+      "wide",
+      "full"
+    ],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "padding": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background",
+        "text"
+      ],
+      "border": [
+        "color",
+        "width",
+        "style"
+      ],
+      "spacing": []
+    }
   }
 }

@@ -15,6 +15,47 @@ namespace NetPress.Theming.Liquid;
 /// </remarks>
 public static class BlockBaseCss
 {
+    private static string BorderDefaultsCss()
+    {
+        var css = ":where(.has-border-color){border-style:solid}\n";
+        foreach (var side in new[] { "", "-top", "-right", "-bottom", "-left" })
+        {
+            foreach (var value in new[] { "color", "width" })
+            {
+                var property = "border" + side + "-" + value;
+                css += ":where([style^=\"" + property + "\"],[style*=\";" + property + "\"],[style*=\"; " + property + "\"]){border" + side + "-style:solid}\n";
+            }
+        }
+        return css;
+    }
+
+    private static string TableBorderCss()
+    {
+        var css = ".np-block-table .has-border-color>*,.np-block-table .has-border-color tr,.np-block-table .has-border-color th,.np-block-table .has-border-color td{border-color:inherit}\n";
+        foreach (var property in new[] { "style", "width" })
+        {
+            var table = ".np-block-table table[style*=border-" + property + "]";
+            css += table + ">*," + table + " tr," + table + " th," + table + " td{border-" + property + ":inherit" + (property == "width" ? ";border-style:inherit" : "") + "}\n";
+        }
+        foreach (var side in new[] { "top", "right", "bottom", "left" })
+        {
+            var table = ".np-block-table table[style*=border-" + side + "-color]";
+            var edge = "border-" + side + "-color";
+            if (side is "top" or "bottom")
+            {
+                var row = side == "top" ? ":first-child" : ":last-child";
+                css += table + ">*," + table + " tr" + row + "," + table + ">* th," + table + ">* td," + table + " tr" + row + " th," + table + " tr" + row + " td{" + edge + ":inherit}\n";
+                css += table + " tr:not(" + row + "){" + edge + ":currentColor}\n";
+            }
+            else
+            {
+                var cell = side == "left" ? ":first-child" : ":last-child";
+                css += table + ">*," + table + " tr," + table + " th," + table + " td" + cell + "{" + edge + ":inherit}\n";
+            }
+        }
+        return css;
+    }
+
     private static string SocialLinksCss()
     {
         using var stream = typeof(BlockBaseCss).Assembly.GetManifestResourceStream("NetPress.Theming.SocialLinks.css")!;
@@ -23,7 +64,7 @@ public static class BlockBaseCss
     }
 
     /// <summary>基础样式表（一行一条规则，与 <see cref="StyleCss.Presets"/> 的风格一致）。</summary>
-    public static string Css { get; } = SocialLinksCss() + """
+    public static string Css { get; } = SocialLinksCss() + BorderDefaultsCss() + """
         .wp-block-social-links .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
         .wp-block-rss{box-sizing:border-box;list-style:none;padding:0}
         ul.wp-block-rss.alignleft{margin-right:2em}ul.wp-block-rss.alignright{margin-left:2em}
@@ -209,7 +250,7 @@ public static class BlockBaseCss
         @media (max-width:781px){
         .np-column{flex-basis:100%!important}
         }
-        .np-gallery{display:grid;gap:.75rem;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+        .np-gallery{display:grid;gap:var(--np-gallery-gap-default,var(--np-style-block-gap,.5em));grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
         .np-gallery[data-columns="1"]{grid-template-columns:repeat(1,minmax(0,1fr))}
         .np-gallery[data-columns="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
         .np-gallery[data-columns="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -250,10 +291,15 @@ public static class BlockBaseCss
         .np-button.has-text-align-center{text-align:center}
         .np-button.has-text-align-right{text-align:right}
         .np-button:where(.is-style-outline){background:transparent;border:2px solid currentColor;color:var(--np-color-primary,#111)}
+        .np-block-table{overflow-x:auto;margin:0}
         .np-table{width:100%;border-collapse:collapse}
-        .np-table th,.np-table td{padding:.5em .75em;border:1px solid color-mix(in srgb,currentColor 20%,transparent);text-align:left;vertical-align:top}
-        .np-table th{font-weight:600}
+        .np-table thead{border-bottom:3px solid}
+        .np-table th,.np-table td{padding:.5em;border:1px solid}
+        .np-block-table.alignleft,.np-block-table.aligncenter,.np-block-table.alignright{display:table;width:auto}
+        .np-block-table.is-style-stripes tbody tr:nth-child(odd){background-color:#f0f0f0}
+        .np-block-table.is-style-stripes th,.np-block-table.is-style-stripes td{border-color:transparent}
         .np-table caption{caption-side:bottom;margin-top:.5em;font-size:.875em;opacity:.8}
+        .np-block-table>figcaption{margin-top:.5em;font-size:.875em;opacity:.8}
         .np-embed{margin:0}
         .np-embed iframe{display:block;width:100%;aspect-ratio:16/9;border:0}
         .np-separator{border:0;border-bottom:1px solid currentColor;height:0}
@@ -339,5 +385,5 @@ public static class BlockBaseCss
         @media(min-width:782px){.np-navigation__submenu-list .np-navigation-submenu--interactive>.np-navigation__submenu-list{inset-block-start:-1px;inset-inline-start:100%}.np-navigation__submenu-list .np-navigation__toggle>span{transform:rotate(-90deg)}}
         .np-navigation__overlay-content .np-navigation-submenu--interactive>.np-navigation__submenu-list{inset-inline-start:0;inset-inline-end:auto}
 
-        """;
+        """ + TableBorderCss();
 }

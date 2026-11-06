@@ -497,9 +497,9 @@ public sealed class CoreBlockRendererHtmlTests
 
         // —— 步骤：表格的表头、说明与单元格 ——
         Assert.Equal(
-            "<table class=\"np-table\"><caption>季度</caption>\n"
+            "<figure class=\"np-block-table\"><table class=\"np-table\">\n"
             + "<thead>\n<tr><th class=\"has-text-align-left\">甲</th><th>乙</th></tr>\n</thead>\n"
-            + "<tbody>\n<tr><td>1</td><td class=\"has-text-align-right\"><strong>2</strong></td></tr>\n<tr></tr>\n</tbody>\n</table>\n",
+            + "<tbody>\n<tr><td>1</td><td class=\"has-text-align-right\"><strong>2</strong></td></tr>\n<tr></tr>\n</tbody>\n</table><figcaption>季度</figcaption></figure>\n",
             (await RenderAsync("""
                 {
                   "type": "core/table",
@@ -514,7 +514,7 @@ public sealed class CoreBlockRendererHtmlTests
 
         // 没有表头时第一行也进 tbody；一行都没有时不输出
         Assert.Equal(
-            "<table class=\"np-table\">\n<tbody>\n<tr><td>甲</td></tr>\n</tbody>\n</table>\n",
+            "<figure class=\"np-block-table\"><table class=\"np-table\">\n<tbody>\n<tr><td>甲</td></tr>\n</tbody>\n</table></figure>\n",
             (await RenderAsync("""{ "type": "core/table", "attrs": { "rows": [ { "cells": ["甲"] } ] } }""")).Html.Value);
         Assert.True((await RenderAsync("""{ "type": "core/table", "attrs": { "rows": [] } }""")).Html.IsEmpty);
 

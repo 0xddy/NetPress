@@ -709,6 +709,11 @@ public sealed class WxrExporter : IWxrExporter
                 }
                 wpBlock = GalleryTransfer.Export(block, await RenderAsync(new BlockTree { Blocks = children }, cancellationToken, audioMedia: audioMedia), caption);
             }
+            else if (block.Type == "core/table")
+            {
+                using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);
+                wpBlock = TableTransfer.Export(block, document.Body?.QuerySelector("table"));
+            }
             else if (block.Type == "core/media-text")
             {
                 using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, null, cancellationToken)).Html.Value);

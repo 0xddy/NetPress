@@ -76,7 +76,7 @@ export function createNodeViews(
     [nodeName("core/pullquote")]: (node, view, getPos) => new QuoteCitationView(node, view, getPos),
     [nodeName("core/site-logo")]: (node, view, getPos) => new SiteLogoView(node, view, getPos, context),
     [nodeName("core/image")]: galleryAwareImageView(context, definitions.find(item => item.name === "core/image")),
-    [nodeName("core/gallery")]: galleryView(context),
+    [nodeName("core/gallery")]: galleryView(context, definitions.find((item) => item.name === "core/gallery")),
     [nodeName("core/video")]: videoView(context, definitions.find((item) => item.name === "core/video")),
     [nodeName("core/audio")]: audioView(context),
     [nodeName("core/playlist")]: playlistView(context),

@@ -644,7 +644,8 @@
 .npe-gallery__grid {
   display: grid;
   grid-template-columns: repeat(var(--npe-columns, 3), minmax(0, 1fr));
-  gap: var(--npa-sp-2);
+  row-gap: inherit;
+  column-gap: inherit;
 }
 
 .npe-gallery[data-columns="1"] {

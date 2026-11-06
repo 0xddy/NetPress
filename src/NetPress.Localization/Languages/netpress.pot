@@ -22711,3 +22711,8 @@ msgstr ""
 #: client/editor/src/inspector/BorderPanel.tsx
 msgid "Shadow.BorderAndShadow"
 msgstr ""
+
+#: src/NetPress.Blocks/BlockStyleRegistry.cs:125
+#: client/editor/src/schema/definitions.ts
+msgid "Table.Stripes"
+msgstr ""

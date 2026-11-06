@@ -11,7 +11,8 @@ import { galleryImageSettingsAttrs } from "../../inspector/gallery-settings";
 import { parseInline } from "../../serialize/inline";
 import { canInsertChildren, canMoveBlock, canRemoveBlock } from "../locks";
 import { ImageView } from "./image";
-import type { BlockDefinition } from "../../schema/definitions";
+import { CORE_BLOCKS, type BlockDefinition } from "../../schema/definitions";
+import { wrapperAttrs } from "../../schema/supports";
 import { canvasPalette } from "./image-duotone";
 import {
   button,
@@ -90,6 +91,7 @@ export class GalleryView implements NodeView {
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
     private readonly context: ViewContext,
+    private readonly definition: BlockDefinition = CORE_BLOCKS.find((item) => item.name === "core/gallery")!,
   ) {
     this.node = node;
     this.dom = el("figure", "npe-gallery np-gallery");
@@ -146,6 +148,12 @@ export class GalleryView implements NodeView {
   }
 
   private render(): void {
+    const attrs = wrapperAttrs(this.definition, this.node.attrs);
+    const selected = this.dom.classList.contains("ProseMirror-selectednode");
+    this.dom.className = `npe-gallery np-gallery ${attrs.class ?? ""}${selected ? " ProseMirror-selectednode" : ""}`;
+    this.dom.style.cssText = attrs.style ?? "";
+    this.dom.id = attrs.id ?? "";
+    this.dom.dataset.block = this.definition.name;
     const empty = this.node.childCount <= 1 && this.pending.length === 0;
     this.dom.dataset.state = empty ? "empty" : "ready";
     this.dom.dataset.columns = String(
@@ -430,9 +438,9 @@ class GalleryImageView extends ImageView {
   }
 }
 
-export function galleryView(context: ViewContext) {
+export function galleryView(context: ViewContext, definition?: BlockDefinition) {
   return (node: Node, view: EditorView, getPos: () => number | undefined) =>
-    new GalleryView(node, view, getPos, context);
+    new GalleryView(node, view, getPos, context, definition);
 }
 
 /** 同一图片节点在图库内也保留独立的 NodeView 和编辑选区。 */

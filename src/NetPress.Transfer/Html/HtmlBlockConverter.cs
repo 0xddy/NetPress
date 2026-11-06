@@ -451,7 +451,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/table":
             {
                 var table = body.QuerySelector("table");
-                return table is null ? [] : [Table(table, body.QuerySelector("figcaption")?.InnerHtml.Trim())];
+                return table is null ? [] : [Table(table, body.QuerySelector("figcaption")?.InnerHtml.Trim(), attrs)];
             }
 
             case "core/html":
@@ -973,6 +973,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
         if (source?["imageCrop"] is null && shell is not null && !shell.ClassList.Contains("is-cropped"))
             attrs["imageCrop"] = false;
+        foreach (var field in RootAuthoringTransfer.Import("core/gallery", source, shell))
+            attrs[field.Key] = field.Value?.DeepClone();
         return Make("core/gallery", attrs, children);
     }
 
@@ -1048,7 +1050,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         return Make("core/embed", appearance);
     }
 
-    private static Block Table(IElement table, string? caption)
+    private static Block Table(IElement table, string? caption, JsonObject? source = null)
     {
         var rows = new JsonArray();
         var hasHeader = false;
@@ -1108,7 +1110,14 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             }
         }
 
-        return Make("core/table", Attrs(("rows", rows), ("hasHeader", hasHeader ? true : null), ("caption", string.IsNullOrWhiteSpace(caption) ? null : caption)));
+        var attrs = TableTransfer.Import(source, table);
+        attrs["rows"] = rows;
+        if (hasHeader)
+            attrs["hasHeader"] = true;
+        caption ??= table.QuerySelector("caption")?.InnerHtml;
+        if (!string.IsNullOrWhiteSpace(caption))
+            attrs["caption"] = caption;
+        return Make("core/table", attrs);
     }
 
     private static int ReadSpan(IElement cell, string attribute, int maximum)

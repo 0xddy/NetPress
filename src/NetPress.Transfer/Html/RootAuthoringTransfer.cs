@@ -7,14 +7,15 @@ using NetPress.Blocks;
 
 namespace NetPress.Transfer.Html;
 
-/// <summary>列表项、按钮组及媒体外壳的同根作者样式，按实际支持范围投影。</summary>
+/// <summary>文本、媒体及结构外壳的作者样式，按实际支持范围投影。</summary>
 internal static class RootAuthoringTransfer
 {
     internal static JsonObject Import(string type, JsonObject? source, IElement? shell)
     {
         var result = TextBlockTransfer.Import(source, shell, "", heading: false);
         var blockWidth = result["blockWidth"]?.DeepClone();
-        var text = type is "core/list-item" or "core/buttons";
+        var text = type is "core/list-item" or "core/buttons" or "core/table";
+        var gallery = type == "core/gallery";
         var allowed = new HashSet<string>(StringComparer.Ordinal) { "anchor", "className", "style", "customCss" };
         foreach (var side in new[] { "Top", "Right", "Bottom", "Left" })
         {
@@ -31,11 +32,18 @@ internal static class RootAuthoringTransfer
         }
         if (type != "core/embed")
             allowed.Add("padding");
-        if (text)
+        if (text || gallery)
         {
-            foreach (var field in new[] { "fontSize", "customFontSize", "fontFamily", "fontWeight", "fontStyle", "lineHeight", "textTransform", "textDecoration", "letterSpacing", "backgroundColor", "customBackgroundColor", "gradient", "customGradient", "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius" })
+            foreach (var field in new[] { "backgroundColor", "customBackgroundColor", "gradient", "customGradient", "border", "borderTop", "borderRight", "borderBottom", "borderLeft" })
                 allowed.Add(field);
-            if (type == "core/list-item")
+            if (type != "core/table")
+                allowed.Add("borderRadius");
+            if (text)
+            {
+                foreach (var field in new[] { "fontSize", "customFontSize", "fontFamily", "fontWeight", "fontStyle", "lineHeight", "textTransform", "textDecoration", "letterSpacing" })
+                    allowed.Add(field);
+            }
+            if (type is "core/list-item" or "core/table")
             {
                 allowed.Add("textColor");
                 allowed.Add("customTextColor");
@@ -43,6 +51,9 @@ internal static class RootAuthoringTransfer
         }
         foreach (var field in result.Select(static item => item.Key).Where(key => !allowed.Contains(key)).ToArray())
             result.Remove(field);
+        // 原生常规表格样式名为 regular；本站空值即默认，避免产生非原生 is-style-default。
+        if (type == "core/table" && QuoteTransfer.Text(result, "style") is "regular" or "default")
+            result.Remove("style");
         if (source?["metadata"] is JsonObject metadata)
             result["metadata"] = metadata.DeepClone();
         if (type == "core/list-item" && (source?["elements"] ?? (source?["style"] as JsonObject)?["elements"]) is { } elements &&
@@ -52,7 +63,7 @@ internal static class RootAuthoringTransfer
         }
         if (type != "core/list-item" && blockWidth is not null)
             result["align"] = blockWidth;
-        if (type is "core/video" or "core/embed")
+        if (type is "core/video" or "core/embed" or "core/gallery" or "core/table")
         {
             var align = QuoteTransfer.Text(source, "align") ?? shell?.ClassList.FirstOrDefault(static token => token is "alignleft" or "alignright" or "aligncenter")?[5..];
             if (align is "left" or "right" or "center")
@@ -65,12 +76,23 @@ internal static class RootAuthoringTransfer
             if (HtmlBlockConverter.ButtonGap(source?["buttonGap"] ?? ((source?["style"] as JsonObject)?["spacing"] as JsonObject)?["blockGap"]) is { } gap)
                 result["buttonGap"] = gap;
         }
+        if (gallery)
+        {
+            var container = TextBlockTransfer.ImportGroup(source, shell);
+            foreach (var field in new[] { "blockGap", "customBlockGap" })
+            {
+                if (container[field] is { } gap)
+                    result[field] = gap.DeepClone();
+            }
+        }
         if (QuoteTransfer.Text(result, "className") is { } classes)
         {
             var custom = string.Join(' ', classes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(static token =>
                 token is not ("wp-block-list-item" or "np-list-item" or "np-block-list-item" or "wp-block-buttons" or "np-buttons" or "np-block-buttons" or "npe-buttons" or "wp-block-video" or "np-video" or "np-block-video" or "wp-block-embed" or "np-embed" or "np-block-embed" or "has-link-color" or "alignleft" or "alignright" or "aligncenter") &&
                 !token.StartsWith("np-embed--", StringComparison.Ordinal) && !token.StartsWith("wp-block-embed-", StringComparison.Ordinal) &&
                 !token.StartsWith("is-layout-", StringComparison.Ordinal) && !token.StartsWith("wp-container-", StringComparison.Ordinal) && !token.StartsWith("np-layout-", StringComparison.Ordinal)));
+            if (type is "core/gallery" or "core/table")
+                custom = string.Join(' ', custom.Split(' ').Where(static token => token is not ("wp-block-gallery" or "np-gallery" or "npe-gallery" or "np-block-gallery" or "has-nested-images" or "is-cropped" or "wp-block-table" or "np-table" or "npe-table" or "np-block-table") && !token.StartsWith("columns-", StringComparison.Ordinal)));
             if (custom.Length == 0)
                 result.Remove("className");
             else
@@ -87,7 +109,7 @@ internal static class RootAuthoringTransfer
         var group = new Block { Type = "core/group", Attrs = JsonSerializer.SerializeToElement(appearance) };
         var saved = TextBlockTransfer.Export(group, groupContent: "");
         var attrs = saved.Attributes is null ? new JsonObject() : JsonNode.Parse(saved.Attributes)!.AsObject();
-        var regularAlign = block.Type is "core/video" or "core/embed" && QuoteTransfer.Text(appearance, "align") is ("left" or "right" or "center") and var align ? align : null;
+        var regularAlign = block.Type is "core/video" or "core/embed" or "core/gallery" or "core/table" && QuoteTransfer.Text(appearance, "align") is ("left" or "right" or "center") and var align ? align : null;
         if (regularAlign is not null)
             attrs["align"] = regularAlign;
         if (block.Type == "core/buttons")
