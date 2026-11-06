@@ -2228,10 +2228,10 @@
     "existingUncommittedProductChangesRetained": true,
     "fullProductAcceptance": false,
     "pendingVerification": [
-      "完整原生管线的播放列表网址轨道保存语义，局部函数重放不算完整证据",
-      "音频依赖：默认描述、原生格式/标签边界与封面迁移预期及验收条件集中分列",
-      "条件控件：区分缺证的发现、明确功能缺口及缺入口后的验收前置",
-      "G09详情/G33搜索原生内部操作：先核后续证据，缺证再补采；B20表格拆分与B23查询刷新已有后续证据，不重复旧待办。"
+      "音频经典/REST实际上传入口对应及明确标签变体；六种已验样本复用，不重复全测。",
+      "条件控件：区分缺证的发现、明确功能缺口及缺入口后的验收前置。",
+      "G09详情/G33搜索原生子按钮：后续类型索引未找到明确实操，新独立站blob画布空白，改用正常画布路径补采；B20表格/B23查询后续证据复用。",
+      "WXR手改音频资料与显式封面关系的实际下载复现，两个附件顺序及重复导入；代码缺处理已明确。"
     ],
     "recordedFailure": {
       "scope": "普通媒体预览工作区集中场景",
@@ -2241,6 +2241,83 @@
       "handoff": "artifacts/editor-next-query-source/media-preview-ui-handoff.md"
     },
     "resumeRepairWhen": "模块覆盖行都有明确结论，可检查的待核实项已核定，受阻项记录原因及关联问题，再按共享依赖集中施工。",
-    "verificationPolicy": "发现不跑全量；开发只必要编译/类型/受影响检查；整轮修复冻结后统一验收，返修按影响范围。"
+    "verificationPolicy": "发现不跑全量；开发只必要编译/类型/受影响检查；整轮修复冻结后统一验收，返修按影响范围。",
+    "nativePlaylistUrlFinding": {
+      "state": "confirmed-native-id-loss; NetPress compatibility strategy remains for concentrated repair",
+      "version": "7.1.4",
+      "originalPackagesComparedToCurrentReference": 47,
+      "packageHashMatches": true,
+      "runtimeUsesRealCoreRegistrationAndSerializeParse": true,
+      "liveUiSteps": [
+        "代码编辑器输入一个URL字符串ID轨道和一个数字42对照",
+        "切回可视化，原生模型缺网址ID",
+        "原生列表菜单创建副本触发正文更新",
+        "保存草稿",
+        "重载并从代码编辑器及真实store只读确认"
+      ],
+      "liveUiInput": "<!-- wp:playlist -->\n<figure class=\"wp-block-playlist\"><ol class=\"wp-block-playlist__tracklist wp-block-playlist__tracklist-show-numbers\"><!-- wp:playlist-track {\"id\":\"https://example.test/audio.mp3\",\"src\":\"https://example.test/audio.mp3\",\"title\":\"URL track\"} /-->\n\n<!-- wp:playlist-track {\"id\":42,\"src\":\"https://example.test/audio.mp3\",\"title\":\"Numeric control\"} /--></ol></figure>\n<!-- /wp:playlist -->",
+      "liveUiReopenedContent": "<!-- wp:playlist -->\n<figure class=\"wp-block-playlist\"><ol class=\"wp-block-playlist__tracklist wp-block-playlist__tracklist-show-numbers\"><!-- wp:playlist-track {\"src\":\"https://example.test/audio.mp3\",\"title\":\"URL track\"} /-->\n\n<!-- wp:playlist-track {\"id\":42,\"src\":\"https://example.test/audio.mp3\",\"title\":\"Numeric control\"} /--></ol></figure>\n<!-- /wp:playlist -->\n\n<!-- wp:playlist -->\n<figure class=\"wp-block-playlist\"><ol class=\"wp-block-playlist__tracklist wp-block-playlist__tracklist-show-numbers\"><!-- wp:playlist-track {\"src\":\"https://example.test/audio.mp3\",\"title\":\"URL track\"} /-->\n\n<!-- wp:playlist-track {\"id\":42,\"src\":\"https://example.test/audio.mp3\",\"title\":\"Numeric control\"} /--></ol></figure>\n<!-- /wp:playlist -->",
+      "parsedUrlTrackPhpOutput": "",
+      "rendererSha256": "b82d048642d23593728ad73a19de15a3118a2aaac28ce9b3c61fe1ff3068b8dd",
+      "evidenceDirectory": "artifacts/editor-next-query-source/playlist-url-replay",
+      "evidenceSha256": {
+        "full-runtime.cjs": "4c967696b0519619a7c0964341750a50b7d34058296f20b51a2de1218cae71a1",
+        "full-runtime.json": "8e41ede2a176b3a3e4c369fed7927f795db785dcdf4424326fa233a521ba0824",
+        "verify-reference.py": "85845665b24f600a62e4a6b495d108040222da3812f2698e8e6f07d6d2cff63a",
+        "reference-verification.json": "2247ab79016374904f2b7c44e44026ef9e6d5328a2998d15e5be5007fd2178d3",
+        "live-ui.json": "ace1bb66858cb62fd25c967f409b86fa13b1e29c76fbdd08caaec47dda750b91",
+        "native-reopened-code.png": "adedb2f16ebd842b8b2fa3179d36ba7e0c2398bfbbdcd399e4bc035059537db8",
+        "canvas-failure.json": "04faa2641db19854d46e1412129247e4f5ee4f4f2afecb33afdc213eaf6bb23b"
+      },
+      "cacheCorrection": "旧block-serialization-default-parser.js不匹配；复制当前原文件到自有current-reference后重放，未改冻结旧缓存。",
+      "limits": [
+        "原生网址插入弹窗与音频播放未操作",
+        "jsdom有9条CSS解析诊断，不当视觉证据",
+        "真实页面默认blob画布空白，代码模式/列表菜单/保存链已完成，不冒充详情与搜索画布验收"
+      ]
+    },
+    "audioDependencyFindings": {
+      "evidence": "artifacts/editor-next-query-source/audio-dependency-discovery.json",
+      "evidenceSha256": "a20bbde3183f611e20845763c28ffdcd70f06789ab7fb17c36b6e1d2e28432fe",
+      "actualNativeAllowedAudioRules": {
+        "mp3|m4a|m4b": "audio/mpeg",
+        "aac": "audio/aac",
+        "ra|ram": "audio/x-realaudio",
+        "wav|x-wav": "audio/wav",
+        "ogg|oga": "audio/ogg",
+        "flac": "audio/flac",
+        "mid|midi": "audio/midi",
+        "wma": "audio/x-ms-wma",
+        "wax": "audio/x-ms-wax",
+        "mka": "audio/x-matroska"
+      },
+      "nativeFunctionsSha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c",
+      "unsupportedDefaultMimeFamilies": [
+        "audio/x-realaudio",
+        "audio/midi",
+        "audio/x-ms-wma",
+        "audio/x-ms-wax",
+        "audio/x-matroska"
+      ],
+      "confirmedCodeGaps": [
+        "经典上传默认Description（不能套用REST）及年份/曲目/流派未提取",
+        "有效媒体导出跳过FieldsMeta和ThumbnailMeta；附件导入不进入普通内容特色图映射",
+        "自动封面哈希复用与独立图片WXR importKey查找不同，未证实两顺序及复导去重"
+      ],
+      "reusedEvidence": "audio-media-observations.json / audio-scene-test-final.log 1/1；六种真实样本相关四源码与91a85193一致",
+      "noNewProductTests": true,
+      "actualDecoderOrFiveNewFormatsUploadAcceptance": false
+    },
+    "detailsSearchEvidence": {
+      "path": "artifacts/editor-next-query-source/details-search-discovery.json",
+      "sha256": "d4f97a17856b25d9d96c3581fee64d6a878a5ed3af79d1996ab8ff1ef49d9fcd",
+      "laterTypeIndexedInteractionEvidenceConfirmed": false,
+      "indexSearchIsNotProofOfAbsoluteAbsence": true,
+      "freshNativeBrowserCanvas": "iframe src为blob，但实际contentDocument为about:blank，body/head空；设施故障，非产品失败结论",
+      "pending": [
+        "详情默认打开/name/摘要/内部内容/保存重开",
+        "搜索标签/四按钮位置/图标/宽度单位/文字/样式/保存重开"
+      ]
+    }
   }
 }

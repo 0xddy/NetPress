@@ -1,0 +1,17 @@
+# 音频与播放列表开发记录归档（2026-11-06）
+
+历史产品提交5154f156，当前阶段以context-handoff.md为准；以下开发检查不代表全产品统一验收。
+
+## 本批audio/playlist：已落地契约、证据与注意点
+
+- CoreBlocks.AudioPlaylist.cs注册core/audio、playlist、playlist-track；内部媒体引用叫media（long），**不能叫id，PM id是UUID**。Audio content none但canvas caption展开inline；playlist children只track，末PLAYLIST_CAPTION是独立画布辅助行，codec转回attrs.caption，不入JSON children。
+- AudioBlock保存src优先；只有media时从库audio取URL，controls常有，autoplay/loop按true，preload仅明确none/metadata/auto时出；空或不安全源不出。Audio/Playlist渲染caption经SanitizeBlockInline，保安全行内富文本/图片。Audio支持原生五项对齐；None只在toolbar显示并清null，不能扩schema为none（独立native契约测试拦住过）。
+- PlaylistBlock/TrackBlock用保存的title/artist/album/src/image/imageAlt/length快照，不在SSR查媒体标签，也不回写媒体。media缺失/0的track不出，全部空不出；showImages context按bool或JsonElement.False识别，showArtists/length/list/numbers按原生ol class。独立每容器runtime data经安全JSON/HTML编码，六shape和waveform色/梯度在data传给原生helper。
+- 新media/native-waveform/{player.js,player.css,player.d.ts,extract.py,README.md,THIRD-PARTY-NOTICES.txt}。从参考playlist/view.js第4–1623行(按marker)提colord/ArrayPress WaveformPlayer/WordPress utils，去WP interactivity与window.WaveformPlayer赋值，导出initWaveformPlayer。编辑器import ESM；C#AudioPlaylistAssets嵌同文件，仅换末export并在私有IIFE接Core/playlist.js，按请求一次CSS/JS，preview不排。原生JS/CSS分别SHA256 89d22c5483834034d886afa9dd0d80776f6af8f64da8375c7d5a2b58b83d3478 / 7381ded6525cac9aa42bae9a93df55aa6fff95c0bac6fa1edd618862819fe3f5，复生不变。目录共约122KB，不依赖artifacts构建。
+- 原生播放器实际fetch音频/Web Audio解码；失败沿原生placeholder，不拿它冒充分析结果。访客adapter切轨销毁旧player，ended含代次/连接守卫，尾轨回首；MutationObserver插入初始化，移动保留，删除销毁，多实例隔离。**适配器DOM测试用可控原生窄handle，不是实际浏览器/Web Audio已验**；重复脚本注入/客户端导航及更完整seek读屏语义留最终真实宿主核对。
+- 原生库/colord两MIT原文通过官方GitHub API取出，WordPress GPL从只读容器license.txt复制，归属和完整许可随THIRD-PARTY-NOTICES嵌程序集/打包。只读API非Git；本批无外部Git。ESLint/Prettier只排除原样vendor player.js/css，根自有TS和两自有CSS仍lint。
+- audio叶子audio.ts/AudioUrlButton/AudioControls/AudioSettingsPanel/css；playlist叶子父子view/PlaylistTools/PlaylistPanel/media/playlist helpers。已真实默认createCanvas+BlockTools+BlockPanel测；入口索引、segments、dedicated attrs、支持面板和toolbar媒体对齐由root接线。六toggle/六shape/色渐变/排序/说明/快照文字、本地历史、锁/绑定/readonly、删除/选区变化迟到均覆盖。父控件暴露给子/contentOnly/reusable继续E037/E039，不宣称全共享模式已等价。
+- root files.ts扩单audio上传caption(保绑定/选区)、多audio原生drop自动playlist/track，media/audio.ts统一Unknown与duration/artwork快照并清audio.svg占位。上传完成按UUID/type/旧preview/media/绑定/readonly/destroy守卫，旧响应不改后来换的资源。blocks.ts单/多audio→playlist按序与首caption；单track反向仅common/spacing，不漏父color/font/border；多track不能反向。真实toolbar转换、对齐wide/full→None、SiblingSelection、drop上传乱序、保存重开均过。
+- AudioPlaylistTransfer + HtmlBlockConverter接原生audio HTML、[audio] shortcode、playlist figure/ol与动态selfclosing tracks；除运行态blob，不输出playerdata。Contextual样式+id/media、URL映射保unknown/future与wide/full和authored class。WxrExporter RenderAsync media-only audio先批量ForIds，递归传同map，不逐audio查询；只导post时音频与封面合计2次media_files SQL。私有WXR既有RemapMediaIds处理media可复用。
+- **最终本批检查**：AudioPlaylistTests一个Site/Fact精确1/1（6.149s整体，不是DB延迟）；前端8文件105唯一检查=audio/playlist/visitor三集中3+文件/schema/codec52+旧转换50；workspace含samples types0、23TS ESLint0、后补对齐两TS lint0、2自有CSS0；相关Release0warning、10C#定向format verify0。原始未保存失败有caption直渲染、shortcode CA1861及测试request-scope队列设施，修后过；schema误增none的失败原log保存audio-playlist-alignment-contract-failure.log。
+- 证据artifacts/editor-next-query-source/audio-playlist-observations.json；最终audio-playlist-{core-build,transfer-build,scene-build,scene-test,editor-final,shared-regression,transform-regression,workspace-types,eslint,alignment-lint,i18n,root-format-verify}.log；叶子audio-block-editor-*/playlist-editor-*/playlist-runtime-*。最新公共/私有WXR新增wide/full/custom class往返仍1/1过。
