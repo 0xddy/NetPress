@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "freezeId": "editor-discovery-001",
-  "phase": "concentrated-repair",
+  "phase": "unified-acceptance-after-repair-freeze",
   "productAcceptance": false,
   "productBaselineCommit": "249f8051",
   "repositoryHeadBeforeDocumentationCommit": "fb87930a",
@@ -5032,6 +5032,411 @@
         "WXR片段含文章/菜单/目标页，不含附件；导入后通过SDK恢复媒体上下文再核动态特色图访客，不冒充完整附件迁移。",
         "水平受限居中保留现有auto规则；特色图横向外边距核保存声明，纵向及padding核计算值。",
         "E002仍未获优先级答复；未修改100ms要求或原生动效。"
+      ]
+    },
+    "unifiedAcceptance20261107": {
+      "date": "2026-11-07",
+      "frozenProductCommit": "76ced1f0a5f3cc81866467ceea125bc6e7d6907f",
+      "phase": "collect-all-gates-before-grouped-repair",
+      "collectionInProgress": true,
+      "evidenceDirectory": "artifacts/editor-unified-acceptance-20261107",
+      "discoveryReopened": false,
+      "originalIssueGroups": 45,
+      "implementedPendingUnifiedAcceptance": 44,
+      "unfinishedIssueIds": [
+        "E-002"
+      ],
+      "productAcceptance": false,
+      "frontend": {
+        "gates": [
+          {
+            "gate": "install-frozen-offline",
+            "exitCode": 0,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\frontend-install-frozen-offline.log"
+          },
+          {
+            "gate": "lint",
+            "exitCode": 0,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\frontend-lint.log"
+          },
+          {
+            "gate": "editor-css-lint",
+            "exitCode": 2,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\frontend-editor-css-lint.log"
+          },
+          {
+            "gate": "types",
+            "exitCode": 0,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\frontend-types.log"
+          },
+          {
+            "gate": "editor-tests",
+            "exitCode": 1,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\frontend-editor-tests.log"
+          },
+          {
+            "gate": "npui-tests",
+            "exitCode": 0,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\frontend-npui-tests.log"
+          },
+          {
+            "gate": "build",
+            "exitCode": 0,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\frontend-build.log"
+          }
+        ],
+        "editorTests": {
+          "files": 155,
+          "passedFiles": 147,
+          "failedFiles": 8,
+          "tests": 958,
+          "passed": 941,
+          "failed": 17,
+          "failedSnapshots": 5,
+          "failedCases": [
+            "src/canvas/blocks-dom.test.ts > 核心区块的画布 DOM > core/buttons",
+            "src/canvas/blocks-dom.test.ts > 核心区块的画布 DOM > core/cover",
+            "src/canvas/blocks-dom.test.ts > 核心区块的画布 DOM > core/columns",
+            "src/canvas/blocks-dom.test.ts > 核心区块的画布 DOM > core/table",
+            "src/canvas/blocks-dom.test.ts > 核心区块的画布 DOM > core/navigation",
+            "src/canvas/blocks-dom.test.ts > 核心区块的画布 DOM > 核心区块都在镜像里",
+            "src/canvas/container-authoring.test.tsx > 容器、八类共享作者、图库表格与查询七块整场景：默认提示、双轴兼容、比例高度历史、布局隔离及真实样式往返",
+            "src/canvas/image-bindings.test.tsx > 图片尺寸与分辨率拒绝非法成组补丁、锁定、只读和过期绑定身份而不产生历史",
+            "src/canvas/post-comments-form.test.tsx > 评论表单整场景：原生只读示意、讨论历史、共用样式与查询文章隔离",
+            "src/canvas/post-terms.test.tsx > 文章术语整场景：动态变体、稳定富文本、只读关联、版本刷新、循环隔离与历史守卫",
+            "src/inserter/InserterLibrary.test.tsx > 引用的全局禁项可父外回退，局部快速插入器不提供该候选（quick=false）",
+            "src/inserter/InserterLibrary.test.tsx > 区块库 > 三个页签、搜索框自动聚焦、按分类分组；点一项插入、记最近使用，面板不关",
+            "src/inserter/InserterLibrary.test.tsx > 区块库 > 拖出变体保留属性与当前选区，结束清理且不重复插入（快速插入器 false）",
+            "src/inserter/InserterLibrary.test.tsx > 区块库 > 拖出变体保留属性与当前选区，结束清理且不重复插入（快速插入器 true）",
+            "src/inserter/InserterLibrary.test.tsx > 区块库 > 媒体页签：分类来自媒体库，点一张图插图片区块",
+            "src/inserter/slash.test.ts > 斜杠菜单 > 空段落里输入 / 开始筛选，边打边筛",
+            "src/toolbar/BlockTools.lock.test.tsx > 新外壳区块工具栏的锁定入口 > 只锁移动仍能剪切、删除、组合与类型变换"
+          ]
+        },
+        "npuiTests": {
+          "files": 32,
+          "passed": 245,
+          "failed": 0
+        },
+        "editorCssLint": {
+          "errors": 72,
+          "file": "client/editor/src/media/native-waveform/player.css"
+        }
+      },
+      "sdkIndependentConsumer": {
+        "exitCode": 0,
+        "evidence": "artifacts/editor-sdk-release/smoke-d29df29685f84ebcaadbb7be8d84938d",
+        "externalPublication": false
+      },
+      "restore": {
+        "proxyAttemptExitCode": 1,
+        "proxyListenerAvailable": false,
+        "directNormalAuditExitCode": 0,
+        "auditDisabled": false,
+        "repositoryOrGlobalProxyChanged": false
+      },
+      "rules": [
+        "Collect complete gate and host results before product repairs",
+        "Group stale assertions, test facilities and product faults separately",
+        "Keep original E definitions and counts",
+        "Repeat failed and affected checks after grouped repair; do not repeat already green full suites without evidence"
+      ],
+      "dotnet": {
+        "gates": [
+          {
+            "gate": "format",
+            "exitCode": 2,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\format.log"
+          },
+          {
+            "gate": "release-build",
+            "exitCode": 0,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\release-build.log"
+          },
+          {
+            "gate": "release-tests",
+            "exitCode": 2,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\release-tests.log"
+          },
+          {
+            "gate": "release-pack",
+            "exitCode": 0,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\release-pack.log"
+          },
+          {
+            "gate": "debug-build",
+            "exitCode": 0,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\debug-build.log"
+          },
+          {
+            "gate": "debug-tests",
+            "exitCode": 2,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\debug-tests.log"
+          }
+        ],
+        "tests": {
+          "release": {
+            "projects": [
+              {
+                "project": "NetPress.Admin.Tests_net10.0_x64",
+                "total": 94,
+                "passed": 92,
+                "failed": 1,
+                "skipped": 1
+              },
+              {
+                "project": "NetPress.Architecture.Tests_net10.0_x64",
+                "total": 56,
+                "passed": 54,
+                "failed": 2,
+                "skipped": 0
+              },
+              {
+                "project": "NetPress.Cli.Tests_net10.0_x64",
+                "total": 14,
+                "passed": 12,
+                "failed": 2,
+                "skipped": 0
+              },
+              {
+                "project": "NetPress.Content.Tests_net10.0_x64",
+                "total": 346,
+                "passed": 322,
+                "failed": 21,
+                "skipped": 3
+              },
+              {
+                "project": "NetPress.E2E.Tests_net10.0_x64",
+                "total": 53,
+                "passed": 0,
+                "failed": 0,
+                "skipped": 53
+              },
+              {
+                "project": "NetPress.Integration.Tests_net10.0_x64",
+                "total": 11,
+                "passed": 11,
+                "failed": 0,
+                "skipped": 0
+              },
+              {
+                "project": "NetPress.Kernel.Tests_net10.0_x64",
+                "total": 156,
+                "passed": 156,
+                "failed": 0,
+                "skipped": 0
+              },
+              {
+                "project": "NetPress.UI.Tests_net10.0_x64",
+                "total": 85,
+                "passed": 85,
+                "failed": 0,
+                "skipped": 0
+              }
+            ],
+            "total": 815,
+            "passed": 732,
+            "failed": 26,
+            "skipped": 57,
+            "failedCases": [
+              "NetPress.Architecture.Tests.LocalizationTests.源码稳定键全部存在于中英文资源中",
+              "NetPress.Architecture.Tests.LocalizationTests.界面文案没有漏网的写死中文",
+              "NetPress.Cli.Tests.DocsReferenceTests.生成的参考与仓库里的一字不差",
+              "NetPress.Cli.Tests.I18nExtractTests.提取出的原文清单与仓库里的一字不差",
+              "NetPress.Contents.Tests.BlockBindingEditorTests.编辑器选择绑定并预览未保存内容且不能越权读取或写入存储",
+              "NetPress.Contents.Tests.CoreBlockRendererHtmlTests.结构与文本类区块表格按钮分组对齐原始HTML栏宽与多列",
+              "NetPress.Contents.Tests.AudioPlaylistTests.音频与播放列表遵守原生快照上下文安全和可编辑迁移契约",
+              "NetPress.Contents.Tests.BlockSharedAuthoringTests.元素颜色从核心与插件清单贯穿保存渲染缓存和公私迁移",
+              "NetPress.Admin.Tests.MediaLibraryTests.上传多个文件进库并报结果",
+              "NetPress.Contents.Tests.BlockDimensionsTests.最小尺寸在一个站点经能力投影保存修改清空修订恢复和前台预览遵守契约",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"not-found\", path: \"/nope\")",
+              "NetPress.Contents.Tests.BlockShadowTests.阴影从真实预设和清单贯穿保存预览访客及四种迁移",
+              "NetPress.Contents.Tests.BlockImageEffectsTests.图片效果从清单贯穿真实媒体文章预览访客和公私迁移",
+              "NetPress.Contents.Tests.CoreBlockRendererTests.核心区块渲染成HTML与纯文本正文的段落编码",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"search\", path: \"/search?q=Hello\")",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"home\", path: \"/\")",
+              "NetPress.Contents.Tests.CoreBlockDefinitionTests.核心区块的定义与编辑器镜像一致",
+              "NetPress.Contents.Tests.SearchBlockTests.搜索四种布局提交真实查询且动态迁移不固化运行时状态",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"category\", path: \"/category/tech\")",
+              "NetPress.Contents.Tests.BlockLayoutTests.容器布局在一个站点往返修订并隔离嵌套间距且缓存命中重放全部样式",
+              "NetPress.Contents.Tests.BlockSpacingTests.四边间距在完整站点保存修订预览前台遵守能力预设覆盖与安全契约",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"login\", path: \"/account/login\")",
+              "NetPress.Contents.Tests.IconBlockTests.图标目录安全冻结且权限筛选渲染和两种迁移保持可编辑配置",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"single\", path: \"/hello-world\")",
+              "NetPress.Contents.Tests.BlocksApiTests.区块定义要登录按契约序列化并带强ETag",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"page\", path: \"/about\")"
+            ]
+          },
+          "debug": {
+            "projects": [
+              {
+                "project": "NetPress.Admin.Tests_net10.0_x64",
+                "total": 94,
+                "passed": 92,
+                "failed": 1,
+                "skipped": 1
+              },
+              {
+                "project": "NetPress.Architecture.Tests_net10.0_x64",
+                "total": 56,
+                "passed": 54,
+                "failed": 2,
+                "skipped": 0
+              },
+              {
+                "project": "NetPress.Cli.Tests_net10.0_x64",
+                "total": 14,
+                "passed": 12,
+                "failed": 2,
+                "skipped": 0
+              },
+              {
+                "project": "NetPress.Content.Tests_net10.0_x64",
+                "total": 346,
+                "passed": 322,
+                "failed": 21,
+                "skipped": 3
+              },
+              {
+                "project": "NetPress.E2E.Tests_net10.0_x64",
+                "total": 53,
+                "passed": 0,
+                "failed": 0,
+                "skipped": 53
+              },
+              {
+                "project": "NetPress.Integration.Tests_net10.0_x64",
+                "total": 11,
+                "passed": 11,
+                "failed": 0,
+                "skipped": 0
+              },
+              {
+                "project": "NetPress.Kernel.Tests_net10.0_x64",
+                "total": 156,
+                "passed": 156,
+                "failed": 0,
+                "skipped": 0
+              },
+              {
+                "project": "NetPress.UI.Tests_net10.0_x64",
+                "total": 85,
+                "passed": 85,
+                "failed": 0,
+                "skipped": 0
+              }
+            ],
+            "total": 815,
+            "passed": 732,
+            "failed": 26,
+            "skipped": 57,
+            "failedCases": [
+              "NetPress.Cli.Tests.DocsReferenceTests.生成的参考与仓库里的一字不差",
+              "NetPress.Architecture.Tests.LocalizationTests.源码稳定键全部存在于中英文资源中",
+              "NetPress.Cli.Tests.I18nExtractTests.提取出的原文清单与仓库里的一字不差",
+              "NetPress.Architecture.Tests.LocalizationTests.界面文案没有漏网的写死中文",
+              "NetPress.Contents.Tests.CoreBlockRendererHtmlTests.结构与文本类区块表格按钮分组对齐原始HTML栏宽与多列",
+              "NetPress.Contents.Tests.BlockDimensionsTests.最小尺寸在一个站点经能力投影保存修改清空修订恢复和前台预览遵守契约",
+              "NetPress.Contents.Tests.BlockSpacingTests.四边间距在完整站点保存修订预览前台遵守能力预设覆盖与安全契约",
+              "NetPress.Contents.Tests.CoreBlockRendererTests.核心区块渲染成HTML与纯文本正文的段落编码",
+              "NetPress.Contents.Tests.BlockImageEffectsTests.图片效果从清单贯穿真实媒体文章预览访客和公私迁移",
+              "NetPress.Contents.Tests.BlockBindingEditorTests.编辑器选择绑定并预览未保存内容且不能越权读取或写入存储",
+              "NetPress.Admin.Tests.MediaLibraryTests.上传多个文件进库并报结果",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"search\", path: \"/search?q=Hello\")",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"category\", path: \"/category/tech\")",
+              "NetPress.Contents.Tests.SearchBlockTests.搜索四种布局提交真实查询且动态迁移不固化运行时状态",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"page\", path: \"/about\")",
+              "NetPress.Contents.Tests.IconBlockTests.图标目录安全冻结且权限筛选渲染和两种迁移保持可编辑配置",
+              "NetPress.Contents.Tests.CoreBlockDefinitionTests.核心区块的定义与编辑器镜像一致",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"single\", path: \"/hello-world\")",
+              "NetPress.Contents.Tests.BlockLayoutTests.容器布局在一个站点往返修订并隔离嵌套间距且缓存命中重放全部样式",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"login\", path: \"/account/login\")",
+              "NetPress.Contents.Tests.BlocksApiTests.区块定义要登录按契约序列化并带强ETag",
+              "NetPress.Contents.Tests.BlockShadowTests.阴影从真实预设和清单贯穿保存预览访客及四种迁移",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"not-found\", path: \"/nope\")",
+              "NetPress.Contents.Tests.ThemeSnapshotTests.典型页面快照(name: \"home\", path: \"/\")",
+              "NetPress.Contents.Tests.AudioPlaylistTests.音频与播放列表遵守原生快照上下文安全和可编辑迁移契约",
+              "NetPress.Contents.Tests.BlockSharedAuthoringTests.元素颜色从核心与插件清单贯穿保存渲染缓存和公私迁移"
+            ]
+          }
+        },
+        "uniqueFailedCases": 26,
+        "postgresqlActualPassedPerConfiguration": 5,
+        "sqliteAndPostgresqlIntegrationPassedPerConfiguration": 11,
+        "formatImportOrderFiles": 12,
+        "packagedNupkgCount": 40,
+        "e2eGateSkippedPerConfiguration": 53,
+        "skippedCountIsNotPassed": true
+      },
+      "templateConsumer": {
+        "exitCode": 0,
+        "log": "artifacts/editor-unified-acceptance-20261107/template-smoke.log",
+        "checks": [
+          "generated plugin build/test/pack",
+          "PluginReference exported contracts only",
+          "negative CS0234 or CS0246",
+          "negative NP1005",
+          "generated theme"
+        ],
+        "temporaryConsumer": "C:/Users/DING/AppData/Local/Temp/netpress-template-981ee67f212c41ceb04e5f88376cba53",
+        "cleanup": "retained: automatic approval rejected removal with blocked by policy; no retry or bypass"
+      },
+      "host": {
+        "phase": "running",
+        "enabled": true,
+        "plannedTests": 53,
+        "configuration": "Release",
+        "sectionFilters": [],
+        "frontendSpikeBuilt": true,
+        "sessionId": 69160,
+        "log": "artifacts/editor-unified-acceptance-20261107/host-enabled-tests.log",
+        "knownFailuresArePartial": true,
+        "knownFailedCases": [
+          "NetPress.E2E.Tests.EditorSpikeTests.输入法合成_输入规则建列表撤销重做_快捷键加粗_拖把手移动_副本拿到新id",
+          "NetPress.E2E.Tests.EditorRenameTests.区块重命名取消保存清空撤销_键盘及副本保留名称_保存重开与发布不泄漏名称"
+        ]
+      },
+      "repairFamilies": [
+        {
+          "scope": "frontend",
+          "family": "DOM snapshots and registry coverage",
+          "facts": "5 changed snapshots and legacy sample/count expectations; compare approved layout/default capability contracts before updating"
+        },
+        {
+          "scope": "frontend",
+          "family": "inserter search, preference and drag",
+          "facts": "new matching candidates, most-used preference and scoped recent storage require separate assertions; parent fallback and drag remain to verify"
+        },
+        {
+          "scope": "frontend",
+          "family": "editing locks, heading colors and scenario duration",
+          "facts": "image command mode semantics and comment heading background capability need verification; one long scenario exceeded default timeout"
+        },
+        {
+          "scope": "css",
+          "family": "native WordPress player snapshot",
+          "facts": "72 errors in one frozen upstream CSS file; preserve reference bytes and scope any rule exception to that file"
+        },
+        {
+          "scope": "dotnet",
+          "family": "generated resources and extraction",
+          "facts": "2 architecture and 2 CLI checks fail; each language 289 unknown and 4 missing keys; invalid CommentsBlock. prefix; 155 unknown keys have quoted source literals, remaining 134 may be dynamic and must not be bulk deleted"
+        },
+        {
+          "scope": "dotnet",
+          "family": "capability assertions and HTML snapshots",
+          "facts": "12 scenarios stop at registry/count/capability assertions; 7 theme snapshots and 2 renderer scenarios require contract review; one media upload assertion remains to verify"
+        },
+        {
+          "scope": "format",
+          "family": "using order",
+          "facts": "12 IMPORTS diagnostics; no warnings in either full build"
+        },
+        {
+          "scope": "host",
+          "family": "collect before repair",
+          "facts": "full enabled run still in progress; first legacy spike handle locator timeout recorded, further failures not yet complete"
+        }
       ]
     }
   },
