@@ -577,10 +577,12 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Enum("sticky", ["", "ignore", "exclude", "only"], I18n.Mark("Rows.Sticky"), ""))
             .Attribute(BlockAttributeDefinition.Boolean("inherit", I18n.Mark("CoreBlocks.InheritQueryFromTemplate")))
             .Attribute(BlockAttributeDefinition.Boolean("excludeCurrent", I18n.Mark("CoreBlocks.ExcludeCurrentContent")))
+            .Attribute(BlockAttributeDefinition.Boolean("enhancedPagination", defaultValue: false))
+            .Attribute(BlockAttributeDefinition.Record("layout"))
             .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "section", "main", "aside"], I18n.Mark("QueryPanel.Tag"), "div"))
             .Content(BlockContent.Blocks())
             .ProvidesContext(BlockContextKeys.Query)
-            .Supports(new BlockSupports { Align = WideAligns, Anchor = true })
+            .Supports(new BlockSupports { Align = WideAligns, Anchor = true, Layout = true })
             .RendersChildren()
             .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .RenderWith<QueryBlock>());
@@ -650,6 +652,9 @@ internal static partial class CoreBlocks
             .Parent("core/query")
             .UsesContext(BlockContextKeys.Query)
             .ProvidesContext(PostContext)
+            .Attribute(BlockAttributeDefinition.Record("layout"))
+            .Attribute(BlockAttributeDefinition.Enum("align", ["none", "wide", "full"], defaultValue: "none"))
+            .Supports(new BlockSupports { Layout = true, Align = WideAligns })
             .RendersChildren()
             .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .RenderWith<PostTemplateBlock>());
@@ -784,17 +789,19 @@ internal static partial class CoreBlocks
 
         registry.AddCore("core/navigation", b => b
             .Title(I18n.Mark("CommandPalette.Navigation")).Category(BlockCategories.Theme).Icon("menu")
-            .Attribute(BlockAttributeDefinition.Record("layout", I18n.Mark("LayoutPanel.Layout")))
+            .Attribute(BlockAttributeDefinition.Record("layout", I18n.Mark("LayoutPanel.Layout")) with { Default = JsonSerializer.SerializeToElement(new { type = "flex" }) })
             .Attribute(BlockAttributeDefinition.Text("ariaLabel", I18n.Mark("MenuItemRows.NavigationLabel"), defaultValue: null))
             .Attribute(BlockAttributeDefinition.Boolean("showSubmenuIcon", defaultValue: true))
             .Attribute(BlockAttributeDefinition.Enum("submenuVisibility", ["hover", "click", "always"], defaultValue: "hover"))
             .Attribute(BlockAttributeDefinition.Boolean("openSubmenusOnClick") with { Default = null })
             .Attribute(BlockAttributeDefinition.Text("overlay", I18n.Mark("Navigation.OverlayTemplate"), defaultValue: null))
             .Attribute(BlockAttributeDefinition.Enum("overlayMenu", ["never", "mobile", "always"], I18n.Mark("Navigation.OverlayVisibility"), "mobile"))
+            .Attribute(BlockAttributeDefinition.Boolean("hasIcon", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Enum("icon", ["handle", "menu"], defaultValue: "handle"))
             .Attribute(BlockAttributeDefinition.WholeNumber("ref", min: 0))
             .Content(BlockContent.Blocks("core/navigation-link", "core/navigation-submenu", "core/page-list"))
             .RendersChildren()
-            .Supports(Typography with { Anchor = true })
+            .Supports(Typography with { Anchor = true, Layout = true })
             .RenderWith<NavigationBlock>());
         registry.AddCore("core/navigation-link", b => NavigationItem(b, submenu: false));
         registry.AddCore("core/navigation-submenu", b => NavigationItem(b, submenu: true));

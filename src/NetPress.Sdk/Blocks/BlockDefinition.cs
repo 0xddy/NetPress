@@ -381,6 +381,9 @@ public sealed record BlockContent
 /// <summary>通用能力（相当于 WordPress 的 <c>supports</c>）：声明了的，核心自动生成编辑控件并在渲染时包上 class / style。</summary>
 public sealed record BlockSupports
 {
+    /// <summary>原生交互能力声明；true 或含 clientNavigation=true 的对象允许查询局部导航。</summary>
+    public JsonElement? Interactivity { get; init; }
+
     /// <summary>允许的对齐：<c>left</c> / <c>center</c> / <c>right</c> / <c>wide</c> / <c>full</c>；空表示不支持对齐。</summary>
     public IReadOnlyList<string> Align { get; init; } = [];
 

@@ -38,6 +38,7 @@ internal static partial class CoreBlocks
                 Supports = definition.Supports with
                 {
                     ElementColors = colors,
+                    Interactivity = entry.TryGetProperty("interactivity", out var interactivity) ? interactivity.Clone() : definition.Supports.Interactivity,
                     Shadow = hasShadow,
                     BorderControls = borderControls,
                     FontSize = Flag(entry, "fontSize", definition.Supports.FontSize),

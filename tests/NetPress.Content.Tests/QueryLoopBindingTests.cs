@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Assets;
 using NetPress.Blocks;
 using NetPress.Contents.Taxonomies;
 using NetPress.Media;
@@ -16,6 +17,7 @@ using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.Testing;
 using NetPress.Themes;
+using NetPress.Theming.Assets;
 using NetPress.Users;
 using EventsSample = NetPress.Samples.Events.EventsPlugin;
 
@@ -1704,7 +1706,7 @@ public sealed class QueryLoopBindingTests
             Assert.True(definition.GetProperty("attributes").TryGetProperty("customCss", out _));
         }
 
-        var authored = PaginationQuery(new { search, perPage = 1, tagName = "section" }, "author-query");
+        var authored = PaginationQuery(new { search, perPage = 1, tagName = "section", enhancedPagination = true, layout = new { type = "constrained", contentSize = "600px", wideSize = "900px" } }, "author-query");
         Block[] targets = [authored, authored.Children[0], authored.Children[1], .. authored.Children[1].Children, authored.Children[2]];
         foreach (var (block, index) in targets.Select((block, index) => (block, index)))
         {
@@ -1724,7 +1726,7 @@ public sealed class QueryLoopBindingTests
         }
         var empty = PaginationQuery(new { search = search + " missing" }, "author-empty");
         empty.Children[2].Attrs = authored.Children[2].Attrs;
-        var plain = PaginationQuery(new { search, perPage = 1 }, "author-plain");
+        var plain = PaginationQuery(new { search, perPage = 1, enhancedPagination = true }, "author-plain");
         var tree = new BlockTree { Blocks = [authored, empty, plain] };
         var expected = tree.ToJson();
         var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/page", new { title = "查询作者场景", slug = "query-authoring-scene", status = "published", body = tree }, admin, cancellationToken: Ct);
@@ -1741,6 +1743,12 @@ public sealed class QueryLoopBindingTests
         var first = await site.SendAsync(authorPath, Ct);
         Assert.Equal(StatusCodes.Status200OK, first.StatusCode);
         using var firstDocument = new HtmlParser().ParseDocument(first.Body);
+        var enhanced = firstDocument.QuerySelectorAll("[data-np-query-enhanced='true']");
+        Assert.Equal(2, enhanced.Length);
+        var keys = enhanced.Select(static item => item.GetAttribute("data-np-query-key")).ToArray();
+        Assert.Equal(2, keys.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(enhanced, static item => Assert.Equal(PageParameter(item.QuerySelector(".np-query-pagination-next")!.GetAttribute("href")!), item.GetAttribute("data-np-query-parameter")));
+        Assert.Single(firstDocument.QuerySelectorAll("script"), static script => script.TextContent.Contains("netpress.query-navigation", StringComparison.Ordinal));
         var next = firstDocument.QuerySelector(".author-query .np-query-pagination-next")!.GetAttribute("href")!;
         var parameter = PageParameter(next);
         var middlePath = QueryHelpers.AddQueryString(authorPath, parameter, "7");
@@ -1751,10 +1759,12 @@ public sealed class QueryLoopBindingTests
         var previewJson = ApiClient.Json(preview);
         CheckRendered(visitor.Body, null, preview: false);
         CheckRendered(previewJson.GetProperty("html").GetString()!, string.Join('\n', previewJson.GetProperty("styles").EnumerateArray().Select(static item => item.GetString())), preview: true);
+        using (var visitorDocument = new HtmlParser().ParseDocument(visitor.Body))
+            Assert.Equal(keys, visitorDocument.QuerySelectorAll("[data-np-query-enhanced='true']").Select(static item => item.GetAttribute("data-np-query-key")));
         Assert.Equal(expected, tree.ToJson());
 
         // 分页默认值在缺省和 null 下均为 flex；文章模板默认 flow，裸 grid 与显式三列分开检查。
-        foreach (var mode in new[] { "missing", "null", "grid", "grid3" })
+        foreach (var mode in new[] { "missing", "null", "grid", "grid3", "legacy", "list", "wide", "full", "none" })
         {
             var variant = PaginationQuery(new { search, perPage = 1 }, "layout-query");
             if (mode == "null")
@@ -1764,6 +1774,17 @@ public sealed class QueryLoopBindingTests
                 variant.Children[0].Attrs = mode == "grid"
                     ? JsonSerializer.SerializeToElement(new { layout = new { type = "grid" } })
                     : JsonSerializer.SerializeToElement(new { layout = new { type = "grid", columnCount = 3 }, customBlockGap = "31px" });
+            }
+            if (mode is "legacy" or "list")
+            {
+                variant.Children[0].Attrs = mode == "legacy"
+                    ? JsonSerializer.SerializeToElement(new { className = "is-grid author-class" })
+                    : JsonSerializer.SerializeToElement(new { className = "is-grid author-class", layout = new { type = "default" } });
+            }
+            if (mode is "wide" or "full" or "none")
+            {
+                variant.Attrs = JsonSerializer.SerializeToElement(new { search, perPage = 1, layout = new { type = "constrained", contentSize = "600px", wideSize = "900px" } });
+                variant.Children[0].Attrs = JsonSerializer.SerializeToElement(new { align = mode, layout = new { type = "grid", columnCount = 2 } });
             }
             var variantTree = new BlockTree { Blocks = [variant] };
             var before = variantTree.ToJson();
@@ -1776,21 +1797,65 @@ public sealed class QueryLoopBindingTests
             foreach (var (html, styles) in new[] { (page.Body, (string?)null), (result.GetProperty("html").GetString()!, string.Join('\n', result.GetProperty("styles").EnumerateArray().Select(static item => item.GetString()))) })
             {
                 using var document = new HtmlParser().ParseDocument(html);
+                Assert.Empty(document.QuerySelectorAll("[data-np-query-enhanced]"));
                 var css = styles ?? string.Join('\n', document.QuerySelectorAll("style").Select(static item => item.TextContent));
                 Assert.Contains("is-layout-flex", document.QuerySelector("nav.np-query-pagination")!.ClassList);
                 AssertLayout(document.QuerySelector("nav.np-query-pagination")!, css, "display:flex");
                 var list = document.QuerySelector("ul.np-post-template")!;
-                Assert.Contains(mode is "grid" or "grid3" ? "is-layout-grid" : "is-layout-flow", list.ClassList);
+                Assert.Contains(mode is "grid" or "grid3" or "legacy" or "wide" or "full" or "none" ? "is-layout-grid" : "is-layout-flow", list.ClassList);
+                if (mode is "wide" or "full" or "none")
+                {
+                    Assert.Equal(mode == "wide", list.ClassList.Contains("alignwide"));
+                    Assert.Equal(mode == "full", list.ClassList.Contains("alignfull"));
+                    Assert.DoesNotContain("alignnone", list.ClassList);
+                    AssertLayout(document.QuerySelector(".np-query")!, css, "--np-parent-wide:900px");
+                }
+                if (mode is "legacy" or "list")
+                    Assert.Contains("author-class", list.ClassList);
                 AssertLayout(list, css, mode switch
                 {
-                    "grid" => "grid-template-columns:repeat(auto-fill,minmax(min(12rem,100%),1fr))",
+                    "grid" => "grid-template-columns:repeat(3,minmax(0,1fr))",
                     "grid3" => "display:grid;gap:31px;grid-template-columns:repeat(3,minmax(0,1fr))",
+                    "legacy" => "grid-template-columns:repeat(auto-fill,minmax(min(14rem,100%),1fr))",
+                    "wide" or "full" or "none" => "grid-template-columns:repeat(2,minmax(0,1fr))",
                     _ => "--np-parent-block-gap:1.25em",
                 });
                 if (mode == "grid")
                     AssertLayout(list, css, "gap:1.25em");
             }
             Assert.Equal(before, variantTree.ToJson());
+        }
+
+        // 真值与对象能力均可启用；即使不兼容块藏在模板内部也必须关闭，且预览不排局部翻页资源。
+        foreach (var candidate in new[] { "true", "object", "false", "object-false", "null", "missing", "core/freeform", "core/shortcode", "vendor/unknown" })
+        {
+            await using var scope = site.CreateScope();
+            var services = scope.ServiceProvider;
+            var renderer = services.GetRequiredService<IBlockRenderer>();
+            var queue = Assert.IsType<AssetQueue>(services.GetRequiredService<IAssetQueue>());
+            var scripts = queue.InlineScripts.Count;
+            var block = PaginationQuery(new { search, perPage = 1, enhancedPagination = true }, "compatibility-query");
+            block.Children[0].Children = [new Block { Type = "core/group", Children = [new Block { Type = candidate.Contains('/') ? candidate : "tests/navigation-" + candidate }] }];
+            var before = new BlockTree { Blocks = [block] }.ToJson();
+            var accessor = services.GetRequiredService<IHttpContextAccessor>();
+            var previous = accessor.HttpContext;
+            accessor.HttpContext = new DefaultHttpContext { RequestServices = services };
+            try
+            {
+                var previewResult = await renderer.RenderBlockAsync(block, new BlockRenderOptions { Preview = true }, Ct);
+                Assert.DoesNotContain("data-np-query-enhanced", previewResult.Html.Value, StringComparison.Ordinal);
+                Assert.Equal(scripts, queue.InlineScripts.Count);
+                var visitorResult = await renderer.RenderBlockAsync(block, cancellationToken: Ct);
+                Assert.Equal(candidate is "true" or "object", visitorResult.Html.Value.Contains("data-np-query-enhanced=\"true\"", StringComparison.Ordinal));
+                Assert.Equal(scripts + (candidate is "true" or "object" ? 1 : 0), queue.InlineScripts.Count);
+                await renderer.RenderBlockAsync(block, cancellationToken: Ct);
+                Assert.Equal(scripts + (candidate is "true" or "object" ? 1 : 0), queue.InlineScripts.Count);
+                Assert.Equal(before, new BlockTree { Blocks = [block] }.ToJson());
+            }
+            finally
+            {
+                accessor.HttpContext = previous;
+            }
         }
 
         async Task SaveAuthorTemplateAsync(BlockTree body)
@@ -1803,6 +1868,7 @@ public sealed class QueryLoopBindingTests
         void CheckRendered(string html, string? styles, bool preview)
         {
             using var document = new HtmlParser().ParseDocument(html);
+            Assert.Equal(preview ? 0 : 2, document.QuerySelectorAll("[data-np-query-enhanced='true']").Length);
             var css = styles ?? string.Join('\n', document.QuerySelectorAll("style").Select(static item => item.TextContent));
             string[] tags = ["SECTION", "UL", "NAV", "A", "DIV", "A", "DIV"];
             foreach (var (type, index) in types.Select((type, index) => (type, index)))
@@ -1841,6 +1907,7 @@ public sealed class QueryLoopBindingTests
                 }
             }
             AssertLayout(document.QuerySelector(".author-post-template")!, css, "--np-parent-block-gap:27px");
+            AssertLayout(document.QuerySelector(".author-query")!, css, "--np-parent-content:600px");
             AssertLayout(document.QuerySelector(".author-query-pagination")!, css, "display:flex");
             var sibling = document.QuerySelectorAll(".np-query")[2];
             Assert.Empty(sibling.QuerySelectorAll("[class*='np-custom-css-']"));
@@ -1853,7 +1920,7 @@ public sealed class QueryLoopBindingTests
         static void AssertLayout(AngleSharp.Dom.IElement element, string css, string declaration)
         {
             var key = Assert.Single(element.ClassList, static value => value.StartsWith("np-layout-", StringComparison.Ordinal));
-            var start = css.IndexOf("." + key + (element.ClassList.Contains("is-layout-flow") ? ">*" : "") + "{", StringComparison.Ordinal);
+            var start = css.IndexOf("." + key + (element.ClassList.Contains("is-layout-flow") || element.ClassList.Contains("is-layout-constrained") ? ">*" : "") + "{", StringComparison.Ordinal);
             Assert.True(start >= 0, "真实目标必须引用输出的布局规则：" + key);
             Assert.Contains(declaration, css[start..css.IndexOf('}', start)], StringComparison.Ordinal);
         }
@@ -1915,6 +1982,19 @@ public sealed class QueryLoopBindingTests
                 .Content(BlockContent.Blocks())
                 .Cache(new BlockCache { Vary = ["attrs"] })
                 .RenderWith<CachedQueryWrapper>());
+            foreach (var (name, flag) in new (string Name, JsonElement? Flag)[]
+            {
+                ("true", JsonSerializer.SerializeToElement(true)),
+                ("object", JsonSerializer.SerializeToElement(new { clientNavigation = true })),
+                ("false", JsonSerializer.SerializeToElement(false)),
+                ("object-false", JsonSerializer.SerializeToElement(new { clientNavigation = false })),
+                ("null", JsonSerializer.SerializeToElement<object?>(null)),
+                ("missing", null),
+            })
+            {
+                shell.Blocks.Add("tests/navigation-" + name, block => block.Title("局部翻页能力探针")
+                    .Supports(new BlockSupports { Interactivity = flag }).RenderWith<CachedQueryWrapper>());
+            }
             shell.Bindings.Add(new BlockBindingSource { Name = "tests/weather", Label = "天气", GetValue = static _ => ValueTask.FromResult<BlockBindingValue?>(BlockBindingValue.Text("晴")) });
             shell.Bindings.Add(new BlockBindingSource { Name = "tests/date", Label = "日期探针", GetValue = static context => ValueTask.FromResult<BlockBindingValue?>(context.Binding.Arg("value") is { } value ? BlockBindingValue.Text(value) : null) });
             try

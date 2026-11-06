@@ -1,4 +1,7 @@
 /** 导航树保留每个子项的节点视图与富文本编辑边界。 */
+import { h, render } from "preact";
+import { NavigationOverlayPreview } from "../../inspector/NavigationOverlayPreview";
+import { layoutStyle } from "../../schema/layout";
 import { __, previewKey } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { NodeSelection } from "prosemirror-state";
@@ -18,6 +21,8 @@ export class NavigationMenuView implements NodeView {
   private readonly appendButton: HTMLButtonElement | null;
   private classes: string[] = [];
   private preview: NavigationPreview | null = null;
+  private readonly trigger = el("div");
+  private selected = false;
 
   constructor(
     private node: Node,
@@ -38,6 +43,10 @@ export class NavigationMenuView implements NodeView {
       link ? "span" : "div",
       link ? "npe-navigation-label" : "npe-navigation-items",
     );
+    if (menu && context.plugins?.host.contentType !== "navigation-overlay") {
+      this.trigger.contentEditable = "false";
+      this.dom.append(this.trigger);
+    }
     this.dom.append(this.contentDOM);
     if (link) this.contentDOM.dataset.placeholder = __("Navigation.LinkPlaceholder");
     this.appendButton = link
@@ -73,7 +82,9 @@ export class NavigationMenuView implements NodeView {
   private paint(): void {
     this.dom.classList.remove(...this.classes);
     const attrs = wrapperAttrs(this.definition, this.node.attrs);
-    this.classes = attrs.class?.split(/\s+/).filter(Boolean) ?? [];
+    const layout = this.definition.name === "core/navigation" ? layoutStyle(this.definition, this.node.attrs) : null;
+    this.classes = (attrs.class?.split(/\s+/).filter(Boolean) ?? [])
+      .filter((name) => !layout || (name !== layout.className && name !== `is-layout-${layout.mode}`));
     this.dom.classList.add(...this.classes);
     if (attrs.id) this.dom.id = attrs.id;
     else this.dom.removeAttribute("id");
@@ -82,8 +93,12 @@ export class NavigationMenuView implements NodeView {
         ? this.node.childCount === 1
         : this.node.content.size === 0,
     );
-    if (this.definition.name === "core/navigation")
-      this.contentDOM.className = ["npe-navigation-items", ...flexLayoutClasses(this.node.attrs.layout)].join(" ");
+    if (this.definition.name === "core/navigation") {
+      this.contentDOM.className = ["npe-navigation-items", ...flexLayoutClasses(this.node.attrs.layout),
+        ...(layout ? [`is-layout-${layout.mode}`, layout.className] : [])].join(" ");
+      this.paintTrigger();
+      this.dom.dataset.submenuIcon = String(this.node.attrs.showSubmenuIcon !== false);
+    }
     this.contentDOM.dataset.empty = String(this.node.content.size === 0);
     if (this.dom.tagName === "NAV")
       this.dom.setAttribute(
@@ -109,7 +124,14 @@ export class NavigationMenuView implements NodeView {
         !this.view.editable || !addNavigationLink(this.node.attrs.id ?? undefined)(this.view.state);
   }
 
+  private paintTrigger(): void {
+    if (this.trigger.parentElement) render(h(NavigationOverlayPreview, { node: this.node, view: this.view, selected: this.selected }), this.trigger);
+  }
+  selectNode(): void { this.selected = true; this.dom.classList.add("ProseMirror-selectednode"); this.paintTrigger(); }
+  deselectNode(): void { this.selected = false; this.dom.classList.remove("ProseMirror-selectednode"); this.paintTrigger(); }
+
   stopEvent(event: Event): boolean {
+    if (this.trigger.contains(event.target as globalThis.Node)) return true;
     if (this.preview?.dom.contains(event.target as globalThis.Node)) this.preview.stopEvent(event);
     return !!this.appendButton?.contains(event.target as globalThis.Node);
   }
@@ -123,6 +145,7 @@ export class NavigationMenuView implements NodeView {
     );
   }
   destroy(): void {
+    render(null, this.trigger);
     this.preview?.destroy();
   }
 }
@@ -202,22 +225,34 @@ class NavigationPreview {
 export class SharedNavigationView implements NodeView {
   readonly dom = el("nav", "npe-navigation npe-navigation-shared");
   private readonly preview: NavigationPreview;
+  private readonly trigger = el("div");
+  private selected = false;
 
   constructor(
     private node: Node,
     context: ViewContext,
     codec: Codec,
+    private readonly view?: EditorView,
   ) {
     this.dom.dataset.block = "core/navigation";
     this.dom.contentEditable = "false";
     this.preview = new NavigationPreview(node, context, codec);
+    if (context.plugins?.host.contentType !== "navigation-overlay") this.dom.append(this.trigger);
     this.dom.append(this.preview.dom);
+    this.paintTrigger();
   }
+
+  private paintTrigger(): void {
+    if (this.view && this.trigger.parentElement) render(h(NavigationOverlayPreview, { node: this.node, view: this.view, selected: this.selected }), this.trigger);
+  }
+  selectNode(): void { this.selected = true; this.dom.classList.add("ProseMirror-selectednode"); this.paintTrigger(); }
+  deselectNode(): void { this.selected = false; this.dom.classList.remove("ProseMirror-selectednode"); this.paintTrigger(); }
 
   update(node: Node): boolean {
     if (node.type !== this.node.type || !isSharedNavigation(node)) return false;
     this.node = node;
     this.preview.update(node);
+    this.paintTrigger();
     return true;
   }
 
@@ -226,10 +261,11 @@ export class SharedNavigationView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
-    return this.preview.stopEvent(event);
+    return this.trigger.contains(event.target as globalThis.Node) || this.preview.stopEvent(event);
   }
 
   destroy(): void {
+    render(null, this.trigger);
     this.preview.destroy();
   }
 }

@@ -25112,3 +25112,75 @@ msgstr "Convert to static"
 #: client/editor/src/inspector/gallery-settings.ts
 msgid "Gallery.AttachedImagesFailed"
 msgstr "Could not load attached images. Please try again."
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.Submenus"
+msgstr "Submenus"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.ShowSubmenuIcon"
+msgstr "Show arrow"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.OpenSubmenusOnClick"
+msgstr "Open on Click"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.ConvertToLink"
+msgstr "Convert to Link"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.OverlayMenuControls"
+msgstr "Overlay menu controls"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.Menu"
+msgstr "Menu"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.ShowIconButton"
+msgstr "Show icon button"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.ShowIconButtonHelp"
+msgstr "Configure the visual appearance of the button that toggles the overlay menu."
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.Icon"
+msgstr "Icon"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.HandleIcon"
+msgstr "handle"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.MenuIcon"
+msgstr "menu"
+
+#: client/editor/src/inspector/query/QueryPanel.tsx
+msgid "QueryPanel.ReloadFullPage"
+msgstr "Reload full page"
+
+#: client/editor/src/inspector/query/QueryPanel.tsx
+msgid "QueryPanel.ReloadFullPageHelp"
+msgstr "Reload the full page—instead of just the posts list—when visitors navigate between pages."
+
+#: client/editor/src/inspector/query/QueryPanel.tsx
+msgid "QueryPanel.ClientNavigationUnsupported"
+msgstr "Enhancement disabled because there are non-compatible blocks inside the Query block."
+
+#: client/editor/src/toolbar/PostTemplateControls.tsx
+msgid "PostTemplate.ListView"
+msgstr "List view"
+
+#: client/editor/src/toolbar/PostTemplateControls.tsx
+msgid "PostTemplate.GridView"
+msgstr "Grid view"
+
+#: src/NetPress.Blocks/Core/QueryBlocks.cs
+msgid "QueryNavigation.Loading"
+msgstr "Loading page, please wait."
+
+#: src/NetPress.Blocks/Core/QueryBlocks.cs
+msgid "QueryNavigation.Loaded"
+msgstr "Page loaded."

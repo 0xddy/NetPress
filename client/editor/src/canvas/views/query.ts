@@ -5,6 +5,7 @@ import { NodeSelection } from "prosemirror-state";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
 import { blockOf, type Codec } from "../../serialize/json";
 import { wrapperAttrs } from "../../schema/supports";
+import { effectiveLayout } from "../../schema/layout";
 import { nodeName } from "../../schema/schema";
 import { queryContext, queryContextItems, queryPreviewBlock, queryPreviewKey } from "../query";
 import { el } from "./chrome";
@@ -75,6 +76,8 @@ export class PostTemplateView implements NodeView {
 
   private refresh(): void {
     const attrs = wrapperAttrs(this.codec.definitions.get(this.templateName)!, this.node.attrs);
+    const layout = effectiveLayout(this.codec.definitions.get(this.templateName)!, this.node.attrs);
+    this.list.dataset.layout = String(layout?.type ?? "default");
     this.list.className = `${this.templateName === "core/term-template" ? "np-term-template" : "np-post-template"} npe-query-template__list ${attrs.class ?? ""}`.trim();
     if (attrs.id) this.list.id = attrs.id;
     else this.list.removeAttribute("id");

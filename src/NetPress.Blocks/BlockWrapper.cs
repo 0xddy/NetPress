@@ -33,7 +33,7 @@ public static partial class BlockWrapper
             classes.Add("has-aspect-ratio");
         if (BlockLayout.ReadSpan(attrs) is { } gridSpan)
             classes.Add(gridSpan.ClassName);
-        if (definition.Name != "core/cover" && BlockLayout.Build(definition, attrs) is { } layout)
+        if (definition.Name is not ("core/cover" or "core/navigation") && BlockLayout.Build(definition, attrs) is { } layout)
         {
             classes.Add("is-layout-" + layout.Mode);
             classes.Add(layout.ClassName);

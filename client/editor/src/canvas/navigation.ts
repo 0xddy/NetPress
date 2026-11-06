@@ -4,6 +4,7 @@
  * Backspace / Delete 删掉整块；打字不会把选中的区块整个替换掉。点别处、改了选区就退出。
  * 多选时 Esc 先把多选清掉（同 WP 的「清除所选内容」）。
  */
+import type { EditorView } from "prosemirror-view";
 import type { Node, ResolvedPos } from "prosemirror-model";
 import {
   NodeSelection,
@@ -15,6 +16,12 @@ import {
   type EditorState,
   type Transaction,
 } from "prosemirror-state";
+import { closeHistory, isHistoryTransaction } from "prosemirror-history";
+import { bindingsOf } from "../bindings/service";
+import { blockOf, blocksToNodes, type Codec } from "../serialize/json";
+import { findById } from "../serialize/ids";
+import { allowsBlockTypes } from "./allowed-blocks";
+import { canInsertChildren, canRemoveBlock } from "./locks";
 import { nodeName } from "../schema/schema";
 import { blockRange, blockTarget, isFreeContainer, removeBlocks } from "./blocks";
 import { isSharedNavigation } from "./navigation-menu";
@@ -149,8 +156,45 @@ export const removeSelectedBlock: Command = (state, dispatch) => {
   return removeBlocks(state, dispatch);
 };
 
+/** 空子菜单可以还原为链接，标签载体不属于菜单子项。 */
+function emptySubmenu(node: Node): boolean {
+  if (node.childCount === 1) return true;
+  const child = node.maybeChild(1);
+  return node.childCount === 2 && child?.type.name === nodeName("core/navigation-link") &&
+    !child.content.size && !child.attrs.label && !Object.keys(bindingsOf(child)).length;
+}
+
+/** 只转换当前子菜单；编解码器保留身份、名称、元数据及未知作者属性。 */
+export function convertNavigationSubmenuToLink(codec: Codec): Command {
+  return (state, dispatch, view) => {
+    const target = blockTarget(state);
+    const type = state.schema.nodes[nodeName("core/navigation-link")];
+    const definition = codec.definitions.get("core/navigation-link");
+    if (!target || !type || !definition || view?.editable === false || blockRange(state) ||
+        target.node.type.name !== nodeName("core/navigation-submenu") || !emptySubmenu(target.node) ||
+        !canRemoveBlock(state.doc, target.pos) ||
+        !canInsertChildren(state.doc, target.depth > 1 ? state.doc.resolve(target.pos).before() : null) ||
+        !allowsBlockTypes(target.parent, [type]) ||
+        Object.keys(bindingsOf(target.node)).some((key) => !(key in definition.attributes))) return false;
+    const $pos = state.doc.resolve(target.pos);
+    for (let depth = 1; depth <= $pos.depth; depth++)
+      if (isSharedNavigation($pos.node(depth))) return false;
+    const block = blockOf(codec, target.node);
+    const convertedBlock = { ...block, type: "core/navigation-link" };
+    delete convertedBlock.children;
+    const replacement = blocksToNodes(codec, [convertedBlock])[0];
+    if (!replacement || !target.parent.canReplaceWith(target.index, target.index + 1, type)) return false;
+    if (dispatch) {
+      const tr = closeHistory(state.tr).replaceWith(target.pos, target.end, replacement);
+      dispatch(tr.setSelection(NodeSelection.create(tr.doc, target.pos)).scrollIntoView());
+    }
+    return true;
+  };
+}
+
 /** 导航模式的插件：状态、按键（打字不替换整块）、画布上的 class。 */
-export function navigationPlugin(): Plugin<boolean> {
+export function navigationPlugin(codec?: Codec): Plugin<boolean> {
+  let editorView: EditorView | null = null;
   return new Plugin<boolean>({
     key: navigationKey,
     state: {
@@ -161,6 +205,24 @@ export function navigationPlugin(): Plugin<boolean> {
         // 选区不再是整块（点进了文字、按了方向键）就退出；删掉整块后新选区还是整块，继续留在导航模式
         return value && next.selection instanceof NodeSelection;
       },
+    },
+    view(view) { editorView = view; return { destroy() { editorView = null; } }; },
+    appendTransaction(transactions, old, state) {
+      if (editorView?.editable === false || !codec || !transactions.some((tr) => tr.docChanged) || transactions.some(isHistoryTransaction)) return null;
+      let tr = state.tr;
+      state.doc.descendants((node, pos) => {
+        if (node.type.name !== nodeName("core/navigation-submenu") || node.childCount !== 1 || !node.attrs.id) return;
+        const before = findById(old.doc, String(node.attrs.id));
+        if (!before || before.node.type !== node.type || before.node.childCount <= 1) return;
+        // 仅处理真实删除后的非空到空；导入的空子菜单不会被擅自改写。
+        const mapped = tr.mapping.map(pos);
+        const selectedState = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
+        convertNavigationSubmenuToLink(codec)(selectedState, (converted) => {
+          const replacement = converted.doc.nodeAt(pos);
+          if (replacement) tr = tr.replaceWith(mapped, mapped + node.nodeSize, replacement);
+        });
+      });
+      return tr.docChanged ? tr : null;
     },
     props: {
       attributes: (state): Record<string, string> =>

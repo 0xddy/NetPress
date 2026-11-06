@@ -16,7 +16,7 @@ export const QUERY_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
     name: "core/query", get title() { return __("QueryStarter.QueryLoop"); },
     get description() { return __("CoreBlocks.AnAdvancedBlockThatAllowsDisplayingPostTypesBasedOn"); },
     category: "theme", icon: "loop", providesContext: queryContext, render: "renderer",
-    content: { kind: "blocks" },
+    content: { kind: "blocks" }, supports: { layout: true, align: ["wide", "full"], anchor: true },
     attributes: {
       postType: text(() => __("CoreBlocks.ContentType"), { default: "post" }),
       perPage: number(() => __("CoreBlocks.PostsPerPage"), 10, 1, 100),
@@ -36,6 +36,8 @@ export const QUERY_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
       sticky: text(() => __("Rows.Sticky"), { type: "enum", values: ["", "ignore", "exclude", "only"] }),
       inherit: { type: "boolean", default: false, get title() { return __("CoreBlocks.InheritQueryFromTemplate"); } },
       excludeCurrent: { type: "boolean", default: false, get title() { return __("CoreBlocks.ExcludeCurrentContent"); } },
+      enhancedPagination: { type: "boolean", default: false },
+      layout: { type: "object" },
       tagName: text(() => __("QueryPanel.Tag"), { type: "enum", values: ["div", "section", "main", "aside"], default: "div" }),
       customCss: css,
     },
@@ -83,6 +85,7 @@ export const QUERY_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
     get description() { return __("CoreBlocks.ContainsTheBlockElementsUsedToRenderAPostLike"); },
     category: "theme", icon: "posts", parent: ["core/query"], usesContext: queryContext,
     providesContext: ["contentId", "contentType", "contentRef"], render: "renderer",
-    content: { kind: "blocks" }, attributes: { customCss: css },
+    content: { kind: "blocks" }, attributes: { customCss: css, layout: { type: "object" }, align: { type: "enum", values: ["none", "wide", "full"], default: "none" } },
+    supports: { layout: true, align: ["wide", "full"] },
   },
 ];

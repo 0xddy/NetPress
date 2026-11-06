@@ -1,5 +1,6 @@
 import { postTitleLevels } from "../inspector/PostLeafSettingsPanel";
 import { SocialLinksTools } from "./SocialLinksTools";
+import { postTemplateAllowsWidth } from "../canvas/query-navigation";
 import { IconToolbar } from "./IconToolbar";
 import { POST_COMMENTS, transformPostComments } from "../canvas/post-comments";
 import { activeBlockVariation } from "../canvas/names";
@@ -885,7 +886,7 @@ function SingleBlockTools(props: SingleProps) {
     quote
       ? ["none", ...(definition?.supports?.align ?? []).filter((value) => value !== "center")]
       : (align?.values ?? (media ? definition?.supports?.align : undefined) ?? [])
-  ).filter((value) => value in aligns);
+  ).filter((value) => value in aligns && (definition?.name !== "core/post-template" || value === "none" || postTemplateAllowsWidth(view.state, target.pos, codec)));
   const defaultAlign = textAlign ? "left" : "none";
   const nativeAudioAlign = definition?.name === "core/audio" || definition?.name === "core/playlist";
   if (nativeAudioAlign && !values.includes("none")) values.unshift("none");

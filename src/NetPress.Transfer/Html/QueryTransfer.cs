@@ -229,6 +229,9 @@ internal static class QueryTransfer
         var appearance = Appearance(block.Type, source);
         var common = TextBlockTransfer.Export(new Block { Type = "core/group", Attrs = JsonSerializer.SerializeToElement(appearance) }, groupContent: "", preserveGroupTypography: true);
         var attrs = common.Attributes is null ? new JsonObject() : JsonNode.Parse(common.Attributes)!.AsObject();
+        // HTML/CSS 仍经安全规范化；注释中的布局扩展数据不能被通用 Group 二次投影丢弃。
+        if (appearance["layout"] is JsonObject layout)
+            attrs["layout"] = layout.DeepClone();
         if (block.Type is "core/query-pagination" or "core/query-no-results" && QuoteTransfer.Text(source, "align") is ("left" or "center" or "right") and var align)
             attrs["align"] = align;
         foreach (var field in block.Type switch
@@ -303,6 +306,19 @@ internal static class QueryTransfer
     private static JsonObject Appearance(string type, JsonObject source)
     {
         var normalized = TextBlockTransfer.ImportGroup(source, null, preserveTypography: true);
+        if (source["layout"] is JsonObject rawLayout && normalized["layout"] is JsonObject layout)
+        {
+            var known = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "type", "contentSize", "wideSize", "justifyContent", "orientation", "verticalAlignment", "flexWrap",
+                "columnCount", "rowCount", "minimumColumnWidth", "autoFit", "isManualPlacement",
+            };
+            foreach (var field in rawLayout)
+            {
+                if (!known.Contains(field.Key))
+                    layout[field.Key] = field.Value?.DeepClone();
+            }
+        }
         var allowed = new HashSet<string>(StringComparer.Ordinal) { "anchor", "className", "style", "customCss", "metadata" };
         if (type is "core/query" or "core/query-pagination" or "core/post-template")
             allowed.Add("layout");

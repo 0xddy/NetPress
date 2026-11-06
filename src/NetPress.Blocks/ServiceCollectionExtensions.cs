@@ -29,6 +29,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<IBlockPatterns, Patterns.BlockPatternCatalog>();
             shell.AddScoped<ImageLightboxAssets>();
             shell.AddScoped<NavigationAssets>();
+            shell.AddScoped<QueryNavigationAssets>();
             shell.AddScoped<CategoriesAssets>();
             shell.AddScoped<SearchAssets>();
             shell.AddScoped<FitTextAssets>();

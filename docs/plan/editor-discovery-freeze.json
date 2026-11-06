@@ -561,6 +561,7 @@
       "E-007",
       "E-008",
       "E-009",
+      "E-010",
       "E-011",
       "E-012",
       "E-014",
@@ -569,7 +570,9 @@
       "E-017",
       "E-018",
       "E-021",
+      "E-022",
       "E-024",
+      "E-025",
       "E-026",
       "E-028",
       "E-029",
@@ -579,6 +582,8 @@
       "E-033",
       "E-034",
       "E-035",
+      "E-036",
+      "E-040",
       "E-042",
       "E-043",
       "E-044",
@@ -602,13 +607,13 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 96,
     "latestDevelopmentScope": {
-      "component": "B1区块内部设置、样板与媒体整批实施；接续B2导航查询",
-      "state": "B1新增9组实施待统一验，B1共11组全部已实施；其余19组未闭合",
-      "checkpoint": "b1BatchDevelopment",
+      "component": "B2导航、模板布局与查询局部翻页整批实施；接续B3原生入口、嵌入与迁移",
+      "state": "B2五组已实施，统一产品验收仍待整个修复冻结",
+      "checkpoint": "b2BatchDevelopment",
       "coreBlockRegistrations": 96,
       "fallbackDefinitions": 94,
-      "implementedPendingUnifiedAcceptance": 26,
-      "unfinished": 19,
+      "implementedPendingUnifiedAcceptance": 31,
+      "unfinished": 14,
       "fullProductAcceptance": false
     },
     "partialComponents": {
@@ -2664,27 +2669,22 @@
       ]
     },
     "currentRepairProgress": {
-      "fixedPendingUnifiedAcceptance": 26,
-      "unfinished": 19,
+      "fixedPendingUnifiedAcceptance": 31,
+      "unfinished": 14,
       "remainingIssueIds": [
         "E-001",
         "E-002",
         "E-004",
         "E-005",
         "E-006",
-        "E-010",
         "E-013",
         "E-019",
         "E-020",
-        "E-022",
         "E-023",
-        "E-025",
         "E-027",
-        "E-036",
         "E-037",
         "E-038",
         "E-039",
-        "E-040",
         "E-041"
       ],
       "discoveryCloseoutCountsAreHistorical": true,
@@ -3936,8 +3936,8 @@
       "reason": "用户再次要求集中发现、成批修复、最后统一测试；纠正过细拆分和长期未核销的进度汇报。",
       "phase": "concentrated-repair",
       "discoveryReopened": false,
-      "activeBatch": "B2",
-      "implementationReconciliation": "B1 completed in one product batch and concentrated checks; 26 implemented pending unified acceptance, 19 unfinished. Original discovery definitions remain frozen.",
+      "activeBatch": "B3",
+      "implementationReconciliation": "B1 and B2 completed as bounded product batches with concentrated development checks. 31 implemented pending unified product acceptance; 14 unfinished.",
       "batchCount": 5,
       "recordedRemainingGroups": 30,
       "countsPendingEvidenceReconciliation": false,
@@ -3995,17 +3995,17 @@
             "E-036",
             "E-040"
           ],
-          "status": "active-batch",
+          "status": "implemented-pending-unified-acceptance",
           "issueGroupCount": 5,
-          "implementedPendingUnifiedAcceptance": [],
-          "remainingIssueIds": [
+          "implementedPendingUnifiedAcceptance": [
             "E-010",
             "E-022",
             "E-025",
             "E-036",
             "E-040"
           ],
-          "remainingCount": 5
+          "remainingIssueIds": [],
+          "remainingCount": 0
         },
         {
           "id": "B3",
@@ -4017,7 +4017,7 @@
             "E-023",
             "E-041"
           ],
-          "status": "queued",
+          "status": "active-batch",
           "issueGroupCount": 5,
           "implementedPendingUnifiedAcceptance": [],
           "remainingIssueIds": [
@@ -4072,8 +4072,8 @@
           "remainingCount": 2
         }
       ],
-      "currentRemainingGroups": 19,
-      "currentImplementedPendingUnifiedAcceptance": 26,
+      "currentRemainingGroups": 14,
+      "currentImplementedPendingUnifiedAcceptance": 31,
       "numberingCorrections": {
         "E-041": "嵌入说明与本站文章嵌入预览；不是模板多实体会话",
         "E-037": "额外排版可选控件；不是共享预览过滤",
@@ -4197,6 +4197,87 @@
       ],
       "nextBatch": "B2",
       "newDiscoveryOpened": false
+    },
+    "b2BatchDevelopment": {
+      "date": "2026-11-06",
+      "baselineCommit": "33f609e7",
+      "issueIds": [
+        "E-010",
+        "E-022",
+        "E-025",
+        "E-036",
+        "E-040"
+      ],
+      "allBatchIssuesImplemented": true,
+      "productAcceptance": false,
+      "nativeEvidence": [
+        "artifacts/wp-source/wp-includes/js/dist/block-library.js:45334-45374 default registered overlay pattern",
+        "block-library.js:45724-45825 overlay button preview/icons",
+        "block-library.js:50984-51006,51085-51119 submenu conversion",
+        "block-library.js:60460-60750 post-template layout",
+        "block-library.js:63446-63512,64573-64585 enhanced pagination compatibility/reset",
+        "artifacts/editor-next-query-source/block-library-zh-CN.json"
+      ],
+      "scope": {
+        "E-010": "按当前注册core/navigation-overlay设计创建完整可用内容，无设计才空段落；不臆加源导航ref或改现有手工模板",
+        "E-022": "真实UL布局、子菜单图标/点击开关及空子菜单转链接，删除后转换保历史及锁/绑定",
+        "E-025": "列表/网格、原生range与数字列数、默认三列、旧is-grid兼容、父查询constrained下宽幅/全幅",
+        "E-036": "后代兼容声明、自动回退及提示，访客实际局部fetch/URL/前后退/焦点/滚动/多查询隔离；CSP资源与动态脚本节点生命周期",
+        "E-040": "本体选中时的覆盖触发预览、两种精确图标与文字模式、回焦及内层/never排除"
+      },
+      "frontend": {
+        "files": 10,
+        "passed": 151,
+        "existingScenesExtendedOnly": true,
+        "workspaceTypecheck": true,
+        "changedTsEslintFiles": 24,
+        "changedCssStylelintFiles": 3,
+        "nativeVisitorScriptsSyntaxPassed": 3
+      },
+      "backend": {
+        "passed": 3,
+        "scenes": [
+          "QueryLoopBindingTests.首页查询循环列出分类最新三篇且段落绑到活动地点",
+          "TransferTests.最新文章保留动态筛选全文样式和公开WXR的原站身份映射",
+          "ThemingTests.导航覆盖层主题文件按子父继承且隔离越界路径与危险正文"
+        ],
+        "releaseBuildZeroWarnings": true,
+        "ownedCSharpWhitespaceFiles": 18,
+        "ownedCSharpWhitespacePassed": true
+      },
+      "runtimeScene": [
+        "two queries preserve each other URL parameters",
+        "late response cannot replace latest query",
+        "popstate restores both query results and scroll",
+        "focus moves to new results",
+        "new submenu bound once and old image ResizeObserver targets released",
+        "response author styles/scripts without valid queued CSP nonce are not elevated",
+        "missing query or failed HTML falls back to full navigation"
+      ],
+      "localization": {
+        "newKeys": 18,
+        "compiledResources": 4883,
+        "fullLocalizationGateKnownFailures": 2
+      },
+      "sdkChanges": [
+        "BlockSupports.Interactivity JsonElement? (2 public API symbols)",
+        "manifest supports.interactivity boolean/object retained"
+      ],
+      "nativeInteractivityDeclarations": 121,
+      "reviewFixes": [
+        "initial compatibility check sends no empty transaction for unaffected documents",
+        "public query layout preserves unknown extension fields while CSS values retain normalization",
+        "resource test uses actual HTTP RequestServices scope instead of unrelated queue",
+        "post-template explicit grid defaults to three columns without author-data writeback"
+      ],
+      "deferredUnifiedAcceptance": [
+        "complete Debug/Release and frontend gates",
+        "formal editor/SDK assets and standalone plugin package checks",
+        "host browser/theme/narrow and save-reopen visitor acceptance",
+        "real devices and external providers"
+      ],
+      "newDiscoveryOpened": false,
+      "nextBatch": "B3"
     }
   },
   "discoveryReconciliation": {

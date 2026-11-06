@@ -93,8 +93,10 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         var attrs = context.TypedAttrs ?? new QueryAttrs(null, null, null, null, null, null, null, null, null, null, null, null, null);
         var extra = new Dictionary<string, object?>(StringComparer.Ordinal);
         QueryPaginationState pagination;
+        var inheritedQuery = false;
         if (attrs.Inherit == true && context.Services.GetService<IRequestContext>() is { } request && request.IsResolved)
         {
+            inheritedQuery = true;
             extra[InheritedKey] = request.Contents;
             extra[BlockContextKeys.Query] = ContentQuery.FromRoute(request.Route);
             pagination = QueryPaginationState.Inherited(context, request);
@@ -145,7 +147,19 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         extra[QueryPaginationState.ContextKey] = pagination;
         var tag = attrs.TagName is { } name && Tags.Contains(name, StringComparer.Ordinal) ? name : "div";
         var inner = await context.RenderChildrenAsync(extra).ConfigureAwait(false);
-        return new Html($"<{tag}{context.Wrapper("np-query")}>\n{inner.Value}</{tag}>\n");
+        var navigation = "";
+        if (!context.Options.Preview && context.Block.GetBoolean("enhancedPagination") &&
+            context.Services.GetService<IBlockRegistry>() is { } registry && QueryNavigationAssets.Compatible(context.Block, registry))
+        {
+            context.Services.GetService<QueryNavigationAssets>()?.Enqueue();
+            var key = QueryPaginationState.Parameter(context.Inner);
+            var translator = PostData.Translator(context.Services);
+            navigation = " data-np-query-enhanced=\"true\" data-np-query-key=\"" + Html.Escape(key) +
+                "\" data-np-query-parameter=\"" + Html.Escape(inheritedQuery ? "page" : key) +
+                "\" data-np-query-loading=\"" + Html.Escape(translator["QueryNavigation.Loading"].Value) +
+                "\" data-np-query-loaded=\"" + Html.Escape(translator["QueryNavigation.Loaded"].Value) + "\"";
+        }
+        return new Html($"<{tag}{context.Wrapper("np-query")}{navigation}>\n{inner.Value}</{tag}>\n");
     }
 
     /// <summary>属性 → 查询。</summary>

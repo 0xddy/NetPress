@@ -13,6 +13,7 @@ import { FieldFrame, TextControl, ToggleControl } from "./controls";
 import { Box } from "./supports";
 import { navigationLabel, navigationSettingsCommand } from "./navigation-settings";
 import "./NavigationSettingsPanel.css";
+import { LayoutPanel } from "./layout/LayoutPanel";
 import { SharedNavigationControl } from "./SharedNavigationControl";
 import { NavigationOverlayControl } from "./NavigationOverlayControl";
 
@@ -21,11 +22,13 @@ export function NavigationSettingsPanel({
   node,
   prefix,
   sidebar,
+  announce = () => {},
 }: {
   readonly store: EditorStore;
   readonly node: Node;
   readonly prefix: string;
   readonly sidebar: boolean;
+  readonly announce?: (text: string) => void;
 }) {
   const anchor = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState(false);
@@ -257,6 +260,17 @@ export function NavigationSettingsPanel({
   return (
     <>
       {isParent && <SharedNavigationControl store={store} node={node} />}
+      {isParent && <LayoutPanel definition={store.canvas.codec.definitions.get("core/navigation")!}
+        node={node} prefix={prefix} disabled={disabled} onChange={(patch) => change(patch)} announce={announce} />}
+      {isParent && <Box title={__("Navigation.Submenus")} sidebar={sidebar}>
+        <ToggleControl id={`${prefix}-showSubmenuIcon`} label={__("Navigation.ShowSubmenuIcon")}
+          value={node.attrs.showSubmenuIcon !== false} disabled={disabled || !!bindings.showSubmenuIcon}
+          onChange={(showSubmenuIcon) => change({ showSubmenuIcon })} />
+        <ToggleControl id={`${prefix}-openSubmenusOnClick`} label={__("Navigation.OpenSubmenusOnClick")}
+          value={typeof node.attrs.openSubmenusOnClick === "boolean" ? node.attrs.openSubmenusOnClick : node.attrs.submenuVisibility === "click"}
+          disabled={disabled || !!bindings.openSubmenusOnClick || !!bindings.submenuVisibility}
+          onChange={(openSubmenusOnClick) => change({ openSubmenusOnClick, submenuVisibility: openSubmenusOnClick ? "click" : "hover" })} />
+      </Box>}
       {isParent && (
         <Box title={__("Navigation.Overlay")} sidebar={sidebar}>
           <fieldset class="npe-navigation-overlay" disabled={disabled || !!bindings.overlayMenu}>

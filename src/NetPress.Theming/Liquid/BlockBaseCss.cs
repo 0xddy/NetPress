@@ -348,7 +348,7 @@ public static class BlockBaseCss
         .np-post-template{list-style:none;margin:0;padding:0;display:block}
         .np-post-template:is(.is-layout-flow,.is-layout-constrained)>li{margin-block-start:var(--np-parent-block-gap,1.25em);margin-block-end:0}
         .np-post-template:is(.is-layout-flow,.is-layout-constrained)>li:first-child{margin-block-start:0}
-        .np-post-template.is-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))}
+        .np-post-template.is-grid:not(.is-layout-flow,.is-layout-constrained,.is-layout-grid){display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))}
         .np-post-template__item{margin:0}
         .np-query-pagination{display:flex;flex-wrap:wrap;align-items:center;gap:var(--np-style-block-gap,1.2rem)}
         .np-query-pagination>*{margin:0}

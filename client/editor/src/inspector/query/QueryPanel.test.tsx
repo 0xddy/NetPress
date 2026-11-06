@@ -3,7 +3,7 @@ import { act } from "preact/test-utils";
 import { NodeSelection } from "prosemirror-state";
 import { closeHistory, redo, undo } from "prosemirror-history";
 import { afterEach, expect, it, vi } from "vitest";
-import { setTranslations } from "@netpress/editor-sdk";
+import { __, setTranslations } from "@netpress/editor-sdk";
 import { setBlockAttrs } from "../../canvas/blocks";
 import { createCanvas, type Canvas } from "../../canvas/create";
 import type { MountContext } from "../../context";
@@ -19,6 +19,7 @@ const query: BlockDefinition = {
   icon: "list",
   attributes: {
     inherit: { type: "boolean", default: false },
+    enhancedPagination: { type: "boolean", default: false },
     postType: { type: "string", default: "post" },
     orderBy: { type: "enum", values: ["date", "title", "modified", "menu_order"], default: "date" },
     order: { type: "enum", values: ["desc", "asc"], default: "desc" },
@@ -454,6 +455,13 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   expect(ui.textContent).toContain("当前全部选项已隐藏");
 
   click(button(ui, "高级"));
+  const reload = () => byLabel<HTMLInputElement>(ui, __("QueryPanel.ReloadFullPage"));
+  expect(reload().checked).toBe(true);
+  expect(reload().disabled).toBe(false);
+  click(reload());
+  expect(attrs().enhancedPagination).toBe(true);
+  click(reload());
+  expect(attrs().enhancedPagination).toBe(false);
   edit(byLabel<HTMLSelectElement>(ui, "HTML 元素"), "section");
   edit(byLabel<HTMLInputElement>(ui, "HTML 锚点"), "books");
   edit(byLabel<HTMLInputElement>(ui, "额外的 CSS 类"), "catalog");

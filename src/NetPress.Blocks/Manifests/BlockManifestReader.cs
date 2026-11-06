@@ -353,6 +353,7 @@ public static class BlockManifestReader
 
     private static BlockSupports ReadSupports(BlockManifestSupports supports) => new()
     {
+        Interactivity = supports.Interactivity,
         Align = supports.Align is { Count: > 0 } align ? [.. align] : [],
         BackgroundColor = supports.Color?.Background ?? false,
         TextColor = supports.Color?.Text ?? false,

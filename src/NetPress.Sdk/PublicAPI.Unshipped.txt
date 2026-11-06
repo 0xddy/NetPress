@@ -1,4 +1,6 @@
 #nullable enable
+NetPress.Blocks.BlockSupports.Interactivity.get -> System.Text.Json.JsonElement?
+NetPress.Blocks.BlockSupports.Interactivity.init -> void
 NetPress.Media.MediaQuery.OrderByTitle.get -> bool
 NetPress.Media.MediaQuery.OrderByTitle.init -> void
 NetPress.Media.MediaQuery.Ascending.get -> bool

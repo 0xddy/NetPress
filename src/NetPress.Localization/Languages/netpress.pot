@@ -22872,3 +22872,75 @@ msgstr ""
 #: client/editor/src/inspector/gallery-settings.ts
 msgid "Gallery.AttachedImagesFailed"
 msgstr ""
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.Submenus"
+msgstr ""
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.ShowSubmenuIcon"
+msgstr ""
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.OpenSubmenusOnClick"
+msgstr ""
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.ConvertToLink"
+msgstr ""
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.OverlayMenuControls"
+msgstr ""
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.Menu"
+msgstr ""
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.ShowIconButton"
+msgstr ""
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.ShowIconButtonHelp"
+msgstr ""
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.Icon"
+msgstr ""
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.HandleIcon"
+msgstr ""
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.MenuIcon"
+msgstr ""
+
+#: client/editor/src/inspector/query/QueryPanel.tsx
+msgid "QueryPanel.ReloadFullPage"
+msgstr ""
+
+#: client/editor/src/inspector/query/QueryPanel.tsx
+msgid "QueryPanel.ReloadFullPageHelp"
+msgstr ""
+
+#: client/editor/src/inspector/query/QueryPanel.tsx
+msgid "QueryPanel.ClientNavigationUnsupported"
+msgstr ""
+
+#: client/editor/src/toolbar/PostTemplateControls.tsx
+msgid "PostTemplate.ListView"
+msgstr ""
+
+#: client/editor/src/toolbar/PostTemplateControls.tsx
+msgid "PostTemplate.GridView"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/QueryBlocks.cs
+msgid "QueryNavigation.Loading"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/QueryBlocks.cs
+msgid "QueryNavigation.Loaded"
+msgstr ""

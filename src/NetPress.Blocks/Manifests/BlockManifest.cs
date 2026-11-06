@@ -140,6 +140,9 @@ public sealed class BlockManifestContent
 /// <summary><c>block.json</c> 里的 <c>supports</c>。</summary>
 public sealed class BlockManifestSupports
 {
+    /// <summary>原生交互能力，保留布尔或对象声明。</summary>
+    public JsonElement? Interactivity { get; set; }
+
     /// <summary>允许的对齐。</summary>
     public List<string>? Align { get; set; }
 

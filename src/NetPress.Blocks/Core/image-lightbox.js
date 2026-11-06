@@ -1,10 +1,42 @@
 // 原生 dialog 提供模态与背景惰性；每张独立图片只打开自己的原件。
 (() => {
+  const runtime = Symbol.for("netpress.image-lightbox");
+  if (window[runtime]) return;
+  window[runtime] = true;
   let activeDialog;
+  let activeSource;
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const triggers = document.querySelectorAll("figure.np-image > button.np-image__enlarge");
+  const triggers = new Set();
   const groups = new Map();
   const format = (pattern, ...values) => pattern.replace(/\{(\d+)\}/g, (_, index) => values[index]);
+  const positionTrigger = (trigger) => {
+    const image = trigger.parentElement.querySelector(":scope > img");
+    if (!image) return;
+    const figure = trigger.parentElement.getBoundingClientRect();
+    const bounds = image.getBoundingClientRect();
+    trigger.style.top = `${bounds.top - figure.top + 16}px`;
+    trigger.style.left = `${bounds.right - figure.left - 36}px`;
+  };
+  const observer = new ResizeObserver(() => triggers.forEach(positionTrigger));
+  const refresh = () => {
+  for (const trigger of triggers) {
+    if (trigger.isConnected) continue;
+    const image = trigger.parentElement?.querySelector(":scope > img");
+    if (image) observer.unobserve(image);
+    if (trigger.parentElement) observer.unobserve(trigger.parentElement);
+    triggers.delete(trigger);
+  }
+  for (const trigger of document.querySelectorAll("figure.np-image > button.np-image__enlarge")) {
+    if (triggers.has(trigger)) continue;
+    const image = trigger.parentElement.querySelector(":scope > img");
+    if (!image) continue;
+    triggers.add(trigger);
+    image.addEventListener("load", () => positionTrigger(trigger));
+    observer.observe(image);
+    observer.observe(trigger.parentElement);
+    positionTrigger(trigger);
+  }
+  groups.clear();
   for (const trigger of triggers) {
     const gallery = trigger.closest("figure[data-np-gallery-nav]");
     if (!gallery) continue;
@@ -15,23 +47,10 @@
     if (buttons.length < 2) continue;
     buttons.forEach((button, index) => button.setAttribute("aria-label", format(gallery.dataset.enlargeLabel, index + 1, buttons.length)));
   }
-  const positionTrigger = (trigger) => {
-    const image = trigger.parentElement.querySelector(":scope > img");
-    if (!image) return;
-    const figure = trigger.parentElement.getBoundingClientRect();
-    const bounds = image.getBoundingClientRect();
-    trigger.style.top = `${bounds.top - figure.top + 16}px`;
-    trigger.style.left = `${bounds.right - figure.left - 36}px`;
+  if (activeDialog && !activeSource?.isConnected) activeDialog.close();
   };
-  const observer = new ResizeObserver(() => triggers.forEach(positionTrigger));
-  triggers.forEach((trigger) => {
-    const image = trigger.parentElement.querySelector(":scope > img");
-    if (!image) return;
-    image.addEventListener("load", () => positionTrigger(trigger));
-    observer.observe(image);
-    observer.observe(trigger.parentElement);
-    positionTrigger(trigger);
-  });
+  refresh();
+  document.addEventListener("netpress:content-updated", refresh);
 
   document.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
@@ -45,6 +64,7 @@
     let current = slides.indexOf(source);
     const dialog = document.createElement("dialog");
     activeDialog = dialog;
+    activeSource = source;
     dialog.className = "np-image-lightbox";
     dialog.tabIndex = -1;
     dialog.setAttribute("aria-label", source.dataset.dialogLabel);
@@ -196,8 +216,11 @@
       else root.style.removeProperty("padding-right");
       dialog.remove();
       activeDialog = null;
-      source.focus({ preventScroll: true });
-      window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
+      activeSource = null;
+      if (source.isConnected) {
+        source.focus({ preventScroll: true });
+        window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
+      }
     }, { once: true });
   });
 })();

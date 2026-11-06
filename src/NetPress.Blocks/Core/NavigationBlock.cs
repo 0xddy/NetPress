@@ -69,16 +69,22 @@ public sealed class NavigationBlock : BlockRenderer
                 overlay = $"<div class=\"np-navigation__overlay-content\">{document.Body?.InnerHtml}</div>";
             }
             var closeButton = customClose ? "" : $"<button type=\"button\" class=\"np-navigation__close\" aria-label=\"{close}\">{NavigationOverlayCloseBlock.Icon}</button>";
-            controls = $"<button type=\"button\" class=\"np-navigation__open\" hidden aria-label=\"{open}\" aria-haspopup=\"dialog\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M3 7h18v1.5H3zm0 8h18v1.5H3z\" fill=\"currentColor\"/></svg></button>"
+            var trigger = !context.Block.GetBoolean("hasIcon", true) ? Html.Escape(translator["Navigation.Menu"].Value)
+                : context.Block.GetString("icon") == "menu" ? MenuIcon : HandleIcon;
+            controls = $"<button type=\"button\" class=\"np-navigation__open\" hidden aria-label=\"{open}\" aria-haspopup=\"dialog\">{trigger}</button>"
                 + $"<dialog class=\"np-navigation__dialog\" aria-label=\"{dialog}\" aria-modal=\"true\">{closeButton}{overlay}</dialog>";
         }
-        var listClass = BlockLayout.FlexClasses(context.Attrs) is { } layout ? "np-navigation__list " + layout : "np-navigation__list";
+        var layout = BlockLayout.Build(context.Definition, context.Attrs);
+        var listClass = "np-navigation__list" + (layout is null ? "" : " is-layout-" + layout.Mode + " " + layout.ClassName)
+            + (BlockLayout.FlexClasses(context.Attrs) is { } flex ? " " + flex : "");
         return new Html($"<nav{context.Wrapper("np-navigation")}{aria} data-np-overlay=\"{mode}\">{controls}<ul class=\"{listClass}\">{items.Value}</ul></nav>\n");
     }
 
     private const string OverlayContext = "netpress.insideNavigationOverlay";
     internal const string SubmenuVisibility = "netpress.navigation.submenuVisibility";
     internal const string SubmenuIcons = "netpress.navigation.submenuIcons";
+    private const string HandleIcon = "<svg fill=\"currentColor\" aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"7.5\" width=\"16\" height=\"1.5\"/><rect x=\"4\" y=\"15\" width=\"16\" height=\"1.5\"/></svg>";
+    private const string MenuIcon = "<svg fill=\"currentColor\" aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M5 5v1.5h14V5H5zm0 7.8h14v-1.5H5v1.5zM5 19h14v-1.5H5V19z\"/></svg>";
 
     private static async Task<string> RenderOverlayAsync(BlockRenderContext context)
     {

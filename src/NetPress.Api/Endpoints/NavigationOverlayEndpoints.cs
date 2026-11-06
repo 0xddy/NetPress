@@ -60,7 +60,13 @@ internal static class NavigationOverlayEndpoints
     {
         if (descriptor.Theme != theme)
             return Results.NotFound();
-        return await CreateRecordAsync(theme, translator["Navigation.OverlayTemplateTitle"].Value, new BlockTree { Blocks = [new Block { Type = "core/paragraph" }] }, contents, http, cancellationToken);
+        var patterns = http.RequestServices.GetService<IBlockPatterns>();
+        var pattern = patterns is null ? null : (await patterns.ListAsync(cancellationToken: cancellationToken))
+            .FirstOrDefault(static item => item.Name == "core/navigation-overlay");
+        // 与原生创建流程一致，使用当前站点注册的默认设计；没有设计时才回落空段落。
+        var body = pattern is null ? new BlockTree { Blocks = [new Block { Type = "core/paragraph" }] }
+            : BlockTree.Parse(pattern.Content.ToJson());
+        return await CreateRecordAsync(theme, translator["Navigation.OverlayTemplateTitle"].Value, body, contents, http, cancellationToken);
     }
 
     private static async Task<IResult> CreateRecordAsync(string theme, string title, BlockTree body, IContentStore contents, HttpContext http, CancellationToken cancellationToken)

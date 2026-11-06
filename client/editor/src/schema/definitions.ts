@@ -76,6 +76,7 @@ export function allowedChildren(content: ContentModel): readonly string[] | unde
 
 /** 通用能力（服务端 BlockSupports）：声明了的，检查器自动给控件，渲染与画布都包上 class。 */
 export interface BlockSupportsModel {
+  readonly interactivity?: boolean | { readonly clientNavigation?: boolean } | null;
   readonly multiple?: boolean;
   /** 允许的对齐：left / center / right / wide / full；空表示不支持。 */
   readonly align?: readonly string[];
@@ -1346,16 +1347,18 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     icon: "menu",
     attributes: {
       ariaLabel: { type: "string" },
-      layout: { type: "object", get title() { return __("LayoutPanel.Layout"); } },
+      layout: { type: "object", default: { type: "flex" }, get title() { return __("LayoutPanel.Layout"); } },
       ref: { type: "integer", min: 1 },
       overlayMenu: { type: "enum", values: ["never", "mobile", "always"], default: "mobile" },
+      hasIcon: { type: "boolean", default: true },
+      icon: { type: "enum", values: ["handle", "menu"], default: "handle" },
       showSubmenuIcon: { type: "boolean", default: true },
       submenuVisibility: { type: "enum", values: ["hover", "click", "always"], default: "hover" },
       openSubmenusOnClick: { type: "boolean" },
       overlay: { type: "string" },
     },
     content: { kind: "blocks", allowed: ["core/navigation-link", "core/navigation-submenu", "core/page-list"] },
-    supports: { ...TYPOGRAPHY, anchor: true },
+    supports: { ...TYPOGRAPHY, anchor: true, layout: true },
   },
   {
     name: "core/read-more",

@@ -1,6 +1,11 @@
 // 渐进增强：脚本未运行时按钮保持 hidden，所有子项按普通嵌套列表可访问。
 (() => {
+  const runtime = Symbol.for("netpress.navigation");
+  if (window[runtime]) return;
+  window[runtime] = true;
   const menus = new Map();
+  const initialized = new WeakSet();
+  const overlays = new Map();
   let nextId = 0;
   const isOpen = (menu) => menu.click || menu.hover || menu.focus;
   const render = (menu) => {
@@ -18,10 +23,13 @@
     menu.click = menu.hover = menu.focus = false;
     render(menu);
   };
+  const initializeSubmenus = () => {
   for (const button of document.querySelectorAll(".np-navigation .np-navigation__toggle[hidden]")) {
+    if (initialized.has(button)) continue;
     const item = button.parentElement;
     const list = button.nextElementSibling;
     if (!item.matches(".np-navigation-submenu") || !list?.matches(".np-navigation__submenu-list")) continue;
+    initialized.add(button);
     const menu = { item, button, list, click: false, hover: false, focus: false };
     menus.set(item, menu);
     if (!list.id) {
@@ -70,6 +78,7 @@
     render(menu);
     button.hidden = false;
   }
+  };
   document.addEventListener("click", (event) => {
     if (!(event.target instanceof Node)) return;
     for (const menu of menus.values()) {
@@ -103,7 +112,9 @@
     }
     savedOverflow = undefined;
   };
+  const initializeOverlays = () => {
   for (const nav of document.querySelectorAll(".np-navigation[data-np-overlay]")) {
+    if (initialized.has(nav)) continue;
     if (!["mobile", "always"].includes(nav.dataset.npOverlay)) continue;
     const opener = nav.querySelector(":scope > .np-navigation__open[hidden]");
     const dialog = nav.querySelector(":scope > .np-navigation__dialog");
@@ -111,6 +122,7 @@
     const content = dialog?.querySelector(":scope > .np-navigation__overlay-content");
     const closers = dialog ? [...dialog.querySelectorAll("button.np-navigation__close,button.np-navigation__custom-close")] : [];
     if (!opener || !dialog || !list || !closers.length || typeof dialog.showModal !== "function") continue;
+    initialized.add(nav);
     let active = false;
     let available = true;
     let previousMenus = [];
@@ -142,7 +154,7 @@
       opener.setAttribute("aria-expanded", "false");
       unlockScroll(dialog);
       update();
-      if (returnFocus) (visible(opener) ? opener : focusable(list)[0])?.focus({ preventScroll: true });
+      if (returnFocus && opener.isConnected) (visible(opener) ? opener : focusable(list)[0])?.focus({ preventScroll: true });
     };
     const dismiss = () => {
       if (!active) return;
@@ -196,6 +208,23 @@
       }
     });
     mobile.addEventListener("change", update);
+    overlays.set(nav, () => {
+      if (dialog.open) dialog.close();
+      restore(false);
+      mobile.removeEventListener("change", update);
+    });
     update();
   }
+  };
+  const refresh = () => {
+    for (const [nav, dispose] of overlays) {
+      if (nav.isConnected) continue;
+      dispose(); overlays.delete(nav);
+    }
+    for (const [item] of menus) if (!item.isConnected) menus.delete(item);
+    initializeSubmenus();
+    initializeOverlays();
+  };
+  refresh();
+  document.addEventListener("netpress:content-updated", refresh);
 })();

@@ -10,6 +10,12 @@
 
 .npe-query-template__list > li {
   margin: 0;
+  min-width: 0;
+}
+
+/* 显式列表布局优先于作者保留的旧 is-grid 类。 */
+.npe-app .npe-query-template .npe-query-template__list[data-layout="default"] {
+  display: block;
 }
 
 .npe-query-template__preview,

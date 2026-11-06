@@ -84,6 +84,11 @@ export function effectiveLayout(
   attrs: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> | null {
   const value = attrs.layout ?? definition.attributes.layout?.default;
+  if (definition.name === "core/post-template" && value == null &&
+      typeof attrs.className === "string" && attrs.className.split(/\s+/).includes("is-grid"))
+    return { type: "grid", minimumColumnWidth: "14rem" };
+  if (definition.name === "core/post-template" && object(value) && value.type === "grid" && value.columnCount === undefined)
+    return { ...value, columnCount: 3 };
   if (definition.name === "core/buttons")
     return value == null ? { type: "flex" } : object(value) ? { type: "flex", ...value } : null;
   return value == null ? {} : object(value) ? value : null;

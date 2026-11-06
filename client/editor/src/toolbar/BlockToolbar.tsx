@@ -1,4 +1,5 @@
 import { SocialLinksTools } from "./SocialLinksTools";
+import { postTemplateAllowsWidth } from "../canvas/query-navigation";
 /**
  * 区块工具栏（E3）：浮在当前区块左上方——类型（点开变换 / 包进）、上移下移、对齐 / 宽度、选项。
  * 多选时换成多选条（E1）：数量、上移下移、组合、创建新样板、删除。
@@ -332,7 +333,7 @@ function SingleToolbar({
 
   // 对齐 / 宽度（定义里有 align 属性才有）
   const align: AttributeSchema | undefined = definition?.attributes.align;
-  const alignValues = align?.values ?? [];
+  const alignValues = (align?.values ?? []).filter(value => definition?.name !== "core/post-template" || value === "none" || postTemplateAllowsWidth(view.state, target.pos, codec));
   const current = String(target.node.attrs.align ?? align?.default ?? "");
   const alignItems: MenuItem[] = alignValues
     .filter((value) => value in ALIGN_LABELS)

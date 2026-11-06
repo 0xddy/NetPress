@@ -112,6 +112,18 @@ internal static partial class BlockLayout
     internal static JsonElement EffectiveLayout(BlockDefinition definition, JsonElement attrs)
     {
         var layout = attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty("layout", out var value) ? value : default;
+        if (layout.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined && definition.Name == "core/post-template"
+            && (Text(attrs, "className") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("is-grid", StringComparer.Ordinal))
+        {
+            return JsonSerializer.SerializeToElement(new { type = "grid", minimumColumnWidth = "14rem" });
+        }
+        if (definition.Name == "core/post-template" && layout.ValueKind == JsonValueKind.Object && Text(layout, "type") == "grid"
+            && !layout.TryGetProperty("columnCount", out _))
+        {
+            var fields = layout.EnumerateObject().ToDictionary(static property => property.Name, static property => property.Value);
+            fields["columnCount"] = JsonSerializer.SerializeToElement(3);
+            return JsonSerializer.SerializeToElement(fields);
+        }
         return layout.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined && definition.Attribute("layout")?.Default is { ValueKind: JsonValueKind.Object } fallback
             ? fallback : layout;
     }

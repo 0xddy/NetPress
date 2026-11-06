@@ -17,6 +17,8 @@ import type { BlockDefinition } from "../../schema/definitions";
 import { isAnchor, supportsClassName } from "../../schema/supports";
 import type { EditorStore } from "../../ui/store";
 import { SupportsPanels } from "../supports";
+import { bindingsOf } from "../../bindings/service";
+import { querySupportsClientNavigation } from "../../canvas/query-navigation";
 import { QueryAuthorPicker, QueryTermPicker, type QueryTermSelection } from "./QueryTermPicker";
 import "./query.css";
 
@@ -387,6 +389,7 @@ export function QueryPanel({
   ];
   const tabPrefix = `${prefix}-query`;
   const tag = text("tagName", "div");
+  const clientNavigationCompatible = querySupportsClientNavigation(node, store.canvas.codec);
   const tags = [...(definition.attributes.tagName?.values ?? ["div", "section", "main", "aside"])];
   if (!tags.includes(tag)) tags.push(tag);
   return (
@@ -648,6 +651,16 @@ export function QueryPanel({
               class="npe-query__advanced"
             >
               <div class="npe-query__fields">
+                <ToggleControl
+                  label={__("QueryPanel.ReloadFullPage")}
+                  checked={node.attrs.enhancedPagination !== true}
+                  disabled={!clientNavigationCompatible || !store.canvas.view.editable || Object.hasOwn(bindingsOf(node), "enhancedPagination")}
+                  help={__(clientNavigationCompatible ? "QueryPanel.ReloadFullPageHelp" : "QueryPanel.ClientNavigationUnsupported")}
+                  onChange={(value) => {
+                    if (clientNavigationCompatible && store.canvas.view.editable && !Object.hasOwn(bindingsOf(node), "enhancedPagination"))
+                      onChange({ enhancedPagination: !value });
+                  }}
+                />
                 <SelectControl
                   label={__("QueryPanel.HTMLElement")}
                   value={tag}

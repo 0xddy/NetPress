@@ -519,6 +519,7 @@ public sealed class TransferTests
         await VerifyAuthorNameTransferAsync(services, writer, admin);
         await VerifyPostContentTransferAsync(services, writer, admin);
         await VerifyB1ContainerTransferAsync(services, writer, admin);
+        await VerifyQueryLayoutNavigationTransferAsync(services, writer, admin);
 
         void SetQueryItem(XElement sourceItem, long sourceId, string slug, long target)
         {
@@ -624,6 +625,90 @@ public sealed class TransferTests
         async Task<Content> Save(string title, string slug, long author, long term, string status, BlockTree contentBody, string? excerpt = null, string? password = null) =>
             (await store.SaveAsync(new ContentDraft("post") { Title = title, Slug = slug, AuthorId = author, Status = status, Body = contentBody, Excerpt = excerpt, Password = password, FeaturedMediaId = image.Id, Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [term] } }, Ct)).Content!;
         static AngleSharp.Dom.IDocument Parse(string html) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+    }
+
+    /// <summary>同站聚合验证文章模板布局与局部翻页配置的公私有 WXR，查询结果永不进入保存串。</summary>
+    private static async Task VerifyQueryLayoutNavigationTransferAsync(IServiceProvider services, long authorId, long fallbackAuthorId)
+    {
+        var converter = new HtmlBlockConverter();
+        var store = services.GetRequiredService<IContentStore>();
+        var variants = new[]
+        {
+            """{"align":"wide","layout":{"type":"grid","columnCount":5,"future":"保留"},"className":"author-grid"}""",
+            """{"align":"full","layout":{"type":"grid"}}""",
+            """{"className":"is-grid author-legacy"}""",
+            """{"align":"wide","className":"is-grid author-list","layout":{"type":"default"}}""",
+            """{}""",
+        };
+        var loops = variants.Select((attrs, index) => new Block
+        {
+            Type = "core/query",
+            Attrs = JsonSerializer.SerializeToElement(new { enhancedPagination = index % 2 == 0, search = "查询配置不得固化命中", perPage = 2, layout = new { type = "constrained", contentSize = "620px", wideSize = "980px" } }),
+            Children = [new Block { Type = "core/post-template", Attrs = JsonSerializer.Deserialize<JsonElement>(attrs), Children = [new Block { Type = "core/post-title" }] }],
+        }).ToArray();
+        var body = new BlockTree { Blocks = loops };
+        var saved = await store.SaveAsync(new ContentDraft("page") { Title = "查询布局翻页迁移", Slug = "query-layout-navigation-export", AuthorId = authorId, Body = body }, Ct);
+        Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        var owner = saved.Content!;
+        var before = owner.Body.ToJson();
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "page" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == owner.Slug);
+        exported.Descendants("item").Where(entry => entry != item).Remove();
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.DoesNotContain("<ul", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("<li", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-query-", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-post-template__item", markup, StringComparison.Ordinal);
+        var savedTemplates = System.Text.RegularExpressions.Regex.Matches(markup, @"<!-- wp:post-template (?<attrs>\{.*?\}) -->")
+            .Select(static match => JsonNode.Parse(match.Groups["attrs"].Value)!.AsObject()).ToArray();
+        Assert.Equal(variants.Length, savedTemplates.Length);
+        Assert.False(savedTemplates[1]["layout"]!.AsObject().ContainsKey("columnCount"));
+        Assert.False(savedTemplates[2].ContainsKey("layout"));
+        Assert.Equal("is-grid author-list", savedTemplates[3]["className"]!.GetValue<string>());
+        Assert.Equal("default", savedTemplates[3]["layout"]!["type"]!.GetValue<string>());
+        AssertConfiguration(converter.Convert(markup));
+        foreach (var privateBackup in new[] { true, false })
+        {
+            if (!privateBackup)
+                item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+            item.Element(wp + "post_id")!.Value = privateBackup ? "9810061" : "9810062";
+            var slug = privateBackup ? "query-layout-navigation-private" : "query-layout-navigation-public";
+            item.Element(wp + "post_name")!.Value = slug;
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+            var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(input, new WxrImportOptions { FallbackAuthorId = fallbackAuthorId }, Ct);
+            Assert.Equal(1, report.Contents);
+            Assert.Empty(report.Problems);
+            var restored = (await store.FindAsync("page", slug, Ct))!.Body;
+            AssertConfiguration(restored);
+            if (privateBackup)
+                Assert.Equal(before, restored.ToJson());
+        }
+        Assert.Equal(before, (await store.GetAsync(owner.Id, Ct))!.Body.ToJson());
+
+        void AssertConfiguration(BlockTree tree)
+        {
+            Assert.Equal(variants.Length, tree.Blocks.Count);
+            for (var index = 0; index < variants.Length; index++)
+            {
+                var query = tree.Blocks[index];
+                Assert.Equal("core/query", query.Type);
+                Assert.Equal(index % 2 == 0, query.GetBoolean("enhancedPagination"));
+                Assert.Equal("查询配置不得固化命中", query.GetString("search"));
+                Assert.True(JsonNode.DeepEquals(JsonNode.Parse(loops[index].Attrs!.Value.GetRawText())!["layout"], JsonNode.Parse(query.Attrs!.Value.GetRawText())!["layout"]));
+                var template = Assert.Single(query.Children);
+                Assert.Equal("core/post-template", template.Type);
+                var expected = JsonNode.Parse(variants[index])!.AsObject();
+                var actual = template.Attrs is { } templateAttrs ? JsonNode.Parse(templateAttrs.GetRawText())!.AsObject() : new JsonObject();
+                foreach (var key in new[] { "align", "layout", "className" })
+                    Assert.True(JsonNode.DeepEquals(expected[key], actual[key]), "模板配置未往返：" + index.ToString(CultureInfo.InvariantCulture) + "/" + key);
+                Assert.Equal("core/post-title", Assert.Single(template.Children).Type);
+                Assert.Empty(template.Children[0].Children);
+            }
+        }
     }
 
     /// <summary>同站聚合验证 B1 表格分组、分栏设置和动态媒体的公私有保存，不固化查询结果。</summary>

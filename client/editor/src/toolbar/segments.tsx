@@ -7,6 +7,7 @@
  * 对齐 / 宽度与「选项」由外层工具栏提供，这里复用统一的按钮与菜单。
  */
 import { __, sprintf } from "@netpress/editor-sdk";
+import { PostTemplateControls } from "./PostTemplateControls";
 import { bindingsOf } from "../bindings/service";
 import { bindingControl, stageBindingValue } from "../bindings/control";
 import { BEFORE_BODY_HISTORY } from "../bindings/field-edits";
@@ -17,6 +18,7 @@ import type { MenuEntry, MenuGroup } from "../app/components/DropdownMenu";
 import { blockTarget, setBlockAttrs, type BlockTarget } from "../canvas/blocks";
 import { CLASSIC_EDIT_EVENT } from "../canvas/views/classic-block";
 import { convertClassic } from "../canvas/classic-convert";
+import { convertNavigationSubmenuToLink } from "../canvas/navigation";
 import { addButton } from "../canvas/buttons";
 import {
   addNavigationLink,
@@ -115,6 +117,8 @@ export const CODE_LANGUAGES: readonly { readonly id: string; readonly label: str
 /** 中间那一段；没有的区块给 null。 */
 export function BlockSegment(props: SegmentProps) {
   switch (props.definition.name) {
+    case "core/post-template":
+      return <PostTemplateControls store={props.store} node={props.target.node} definition={props.definition} announce={props.announce} />;
     case "core/site-logo":
       return <SiteLogoSegment {...props} />;
     case "core/comments-title":
@@ -573,6 +577,7 @@ function NavigationSegment(props: SegmentProps) {
   const menu = props.definition.name === "core/navigation";
   const link = props.definition.name === "core/navigation-link";
   const edit = navigationLinkEdit(props.store, props.target, props.run);
+  const convert = convertNavigationSubmenuToLink(props.store.canvas.codec);
   return (
     <>
       <Sep />
@@ -585,6 +590,14 @@ function NavigationSegment(props: SegmentProps) {
           disabled={!!bindingsOf(props.target.node).url}
           onClick={() => props.openLink(edit)}
         />
+      )}
+      {!menu && !link && (
+        <ToolbarButton label={__("Navigation.ConvertToLink")}
+          disabled={!props.can(convert)} onClick={() => props.run(convert)}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="m13.955 20.748 8-17.5-.91-.416L19.597 6H13.5v1.5h5.411l-1.6 3.5H13.5v1.5h3.126l-1.6 3.5H13.5l.028 1.5h.812l-1.295 2.832.91.416ZM17.675 16l-.686 1.5h4.539L21.5 16h-3.825Zm2.286-5-.686 1.5H21.5V11h-1.54ZM2 12c0 3.58 2.42 5.5 6 5.5h.5V19l3-2.5-3-2.5v2H8c-2.48 0-4.5-1.52-4.5-4S5.52 7.5 8 7.5h3.5V6H8c-3.58 0-6 2.42-6 6Z" />
+          </svg>
+        </ToolbarButton>
       )}
       {link ? (
         <IconButton

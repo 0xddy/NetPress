@@ -61,6 +61,7 @@ import { footnotesPlugin, syncFootnotes } from "./footnotes";
 import { visibilityPlugin } from "./visibility";
 import { layoutPlugin, syncGridLayout } from "./layout";
 import { queryPreviewPlugin } from "./query";
+import { createQueryCompatibilityPlugin, queryCompatibilityKey } from "./query-navigation";
 import { filesPlugin } from "./files";
 import { dragCopies } from "./inserter-drag";
 import { animateMove, captureMove, moveBlocksAnimated } from "./move";
@@ -495,6 +496,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       bindingForm: options.bindingForm,
     }, codec, options.definitions,
   );
+  let activeView: EditorView | undefined;
   const plugins = () => [
     nativeSelectionPlugin(),
     readMorePlugin(codec),
@@ -505,7 +507,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     emptyGroupAppenderPlugin(),
     socialLinksAppenderPlugin(codec),
     socialColorsPlugin(),
-    navigationPlugin(),
+    navigationPlugin(codec),
     buildInputRules(schema),
     // 表格里的 Tab / Enter 先于通用键位
     tableKeymap(),
@@ -529,6 +531,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     visibilityPlugin(codec),
     layoutPlugin(codec),
     queryPreviewPlugin(),
+    createQueryCompatibilityPlugin(codec, () => !!activeView && !activeView.isDestroyed && activeView.editable),
     ancestorPlugin(),
     blockMarksPlugin(),
     // 文件先于文本粘贴：剪贴板里有图就上传
@@ -569,6 +572,9 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
         transaction.steps.length > 1;
       const before = moved ? captureMove(view) : null;
       view.updateState(next);
+      const compatibility = queryCompatibilityKey.getState(next);
+      if (compatibility?.reset.length && compatibility !== queryCompatibilityKey.getState(previous))
+        announce(__("QueryPanel.ClientNavigationUnsupported"));
       for (const mirror of mirrors) mirror.view.updateState(view.state);
       if (before) animateMove(view, before);
       if (next === previous) return;
@@ -588,11 +594,12 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       }
       options.onTransaction?.(transaction);
       // 初次计算已有公式的派生 MathML 不标脏；后续用户编辑仍序列化这份最新文档。
-      if (transaction.docChanged && !isInitialMathProjection(transaction) && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(codec, transaction)) emitChange();
+      if (next.doc !== previous.doc && !isInitialMathProjection(transaction) && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(codec, transaction)) emitChange();
     },
   });
   // 输入法合成期间 ProseMirror 把候选文字镜像进文档：这时不往外发，合成结束再发一次
   let changePending = false;
+  activeView = view;
   const emitChange = () => {
     if (!options.onChange) return;
     if (view.composing || [...mirrors].some(mirror => mirror.view.composing)) {
@@ -675,6 +682,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       return mirror;
     },
     destroy() {
+      activeView = undefined;
       for (const mirror of [...mirrors]) mirror.destroy();
       detachMenus();
       view.destroy();

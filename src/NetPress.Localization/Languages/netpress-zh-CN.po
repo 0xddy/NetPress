@@ -25112,3 +25112,75 @@ msgstr "转换为静态"
 #: client/editor/src/inspector/gallery-settings.ts
 msgid "Gallery.AttachedImagesFailed"
 msgstr "无法读取附加图片，请重试。"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.Submenus"
+msgstr "子菜单"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.ShowSubmenuIcon"
+msgstr "显示箭头"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.OpenSubmenusOnClick"
+msgstr "点击时打开"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.ConvertToLink"
+msgstr "转换为链接"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.OverlayMenuControls"
+msgstr "覆盖菜单控件"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.Menu"
+msgstr "菜单"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.ShowIconButton"
+msgstr "显示图标按钮"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.ShowIconButtonHelp"
+msgstr "配置用于开启覆层菜单的按钮的视觉外观。"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.Icon"
+msgstr "图标"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.HandleIcon"
+msgstr "处理器"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.MenuIcon"
+msgstr "菜单"
+
+#: client/editor/src/inspector/query/QueryPanel.tsx
+msgid "QueryPanel.ReloadFullPage"
+msgstr "重新加载全页"
+
+#: client/editor/src/inspector/query/QueryPanel.tsx
+msgid "QueryPanel.ReloadFullPageHelp"
+msgstr "当访客在页面之间导航时，重新加载整个页面，而不仅仅是文章列表。"
+
+#: client/editor/src/inspector/query/QueryPanel.tsx
+msgid "QueryPanel.ClientNavigationUnsupported"
+msgstr "由于查询区块内有不兼容的区块，增强功能已禁用。"
+
+#: client/editor/src/toolbar/PostTemplateControls.tsx
+msgid "PostTemplate.ListView"
+msgstr "列表视图"
+
+#: client/editor/src/toolbar/PostTemplateControls.tsx
+msgid "PostTemplate.GridView"
+msgstr "网格视图"
+
+#: src/NetPress.Blocks/Core/QueryBlocks.cs
+msgid "QueryNavigation.Loading"
+msgstr "页面加载中，请稍候。"
+
+#: src/NetPress.Blocks/Core/QueryBlocks.cs
+msgid "QueryNavigation.Loaded"
+msgstr "页面已加载。"

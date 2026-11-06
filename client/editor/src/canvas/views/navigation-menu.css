@@ -3,24 +3,12 @@
   min-height: 40px;
 }
 
-.npe-doc .npe-navigation > .npe-navigation-items {
+/* 布局插件为菜单列表生成主轴、对齐与间距，外层 nav 保持普通流。 */
+.npe-doc .npe-navigation > .npe-navigation-items:not(.is-layout-flex) {
   display: flex;
-  align-items: flex-start;
   flex-wrap: wrap;
   gap: 24px;
 }
-
-/* 导航画布采用作者指定的主轴与排列方向。 */
-.npe-doc .npe-navigation-items.is-vertical { flex-direction: column; }
-.npe-doc .npe-navigation-items.is-nowrap { flex-wrap: nowrap; }
-.npe-doc .npe-navigation-items.is-content-justification-left { justify-content: flex-start; }
-.npe-doc .npe-navigation-items.is-content-justification-center { justify-content: center; }
-.npe-doc .npe-navigation-items.is-content-justification-right { justify-content: flex-end; }
-.npe-doc .npe-navigation-items.is-content-justification-space-between { justify-content: space-between; }
-.npe-doc .npe-navigation-items.are-vertically-aligned-top { align-items: flex-start; }
-.npe-doc .npe-navigation-items.are-vertically-aligned-center { align-items: center; }
-.npe-doc .npe-navigation-items.are-vertically-aligned-bottom { align-items: flex-end; }
-.npe-doc .npe-navigation-items.are-vertically-aligned-stretch { align-items: stretch; }
 
 .npe-doc .npe-navigation-link {
   display: inline-block;
@@ -43,7 +31,7 @@
   margin: 0;
 }
 
-.npe-doc .npe-navigation-submenu > .npe-navigation-items > p:first-child::after {
+.npe-doc .npe-navigation:not([data-submenu-icon="false"]) .npe-navigation-submenu > .npe-navigation-items > p:first-child::after {
   content: "⌄";
   margin-inline-start: 8px;
 }

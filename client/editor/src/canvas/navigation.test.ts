@@ -2,7 +2,11 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it } from "vitest";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { createCanvas, type Canvas } from "./create";
-import { isNavigationMode } from "./navigation";
+import { convertNavigationSubmenuToLink, isNavigationMode } from "./navigation";
+import { undo, redo } from "prosemirror-history";
+import { findById } from "../serialize/ids";
+import { blockOf } from "../serialize/json";
+import { removeBlocks } from "./blocks";
 
 const TREE = {
   v: 1 as const,
@@ -124,6 +128,51 @@ describe("导航模式", () => {
     key(canvas, { key: "Escape" });
     key(canvas, { key: "Backspace" });
     expect(view.state.doc.childCount).toBe(2);
+
+    // 导航结构删除与还原共用一次历史，显式转换不能丢弃真实子项。
+    canvas.setTree({ v: 1, blocks: [{ id: "nav", type: "core/navigation", children: [{
+      id: "sub", type: "core/navigation-submenu", name: "自定义名称",
+      attrs: { label: "<strong>栏目</strong>", url: "/section", rel: "external", vendor: { keep: true } },
+      bindings: { url: { source: "core/content", args: { key: "url" } } },
+      children: [{ id: "child", type: "core/navigation-link", attrs: { label: "子项", url: "/child" } }],
+    }] }] });
+    const selectId = (id: string) => {
+      const found = findById(view.state.doc, id)!;
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, found.pos)));
+    };
+    const convert = convertNavigationSubmenuToLink(canvas.codec);
+    selectId("sub");
+    const original = view.state.doc;
+    expect(convert(view.state)).toBe(false);
+    selectId("child");
+    expect(removeBlocks(view.state, view.dispatch)).toBe(true);
+    let converted = findById(view.state.doc, "sub")!.node;
+    expect(converted.type.name).toBe("core_navigation_link");
+    expect(blockOf(canvas.codec, converted)).toMatchObject({ id: "sub", name: "自定义名称",
+      attrs: { label: "<strong>栏目</strong>", url: "/section", rel: "external", vendor: { keep: true } },
+      bindings: { url: { source: "core/content" } } });
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.eq(original)).toBe(true);
+    expect(redo(view.state, view.dispatch)).toBe(true);
+    expect(findById(view.state.doc, "sub")!.node.type.name).toBe("core_navigation_link");
+    canvas.setTree({ v: 1, blocks: [{ id: "nav", type: "core/navigation", children: [{
+      id: "sub", type: "core/navigation-submenu", attrs: { label: "空栏目" },
+      children: [{ id: "placeholder", type: "core/navigation-link" }],
+    }] }] });
+    selectId("sub");
+    const placeholderTree = view.state.doc;
+    expect(convert(view.state, view.dispatch, view)).toBe(true);
+    converted = findById(view.state.doc, "sub")!.node;
+    expect(converted.type.name).toBe("core_navigation_link");
+    expect(converted.textContent).toBe("空栏目");
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.eq(placeholderTree)).toBe(true);
+    view.setProps({ editable: () => false });
+    expect(convert(view.state, view.dispatch, view)).toBe(false);
+    view.setProps({ editable: () => true });
+    const parent = findById(view.state.doc, "nav")!;
+    view.dispatch(view.state.tr.setNodeMarkup(parent.pos, undefined, { ...parent.node.attrs, templateLock: "insert" }));
+    expect(convert(view.state)).toBe(false);
   });
 
   it("多选时 Esc 先清掉多选（同 WP 的「清除所选内容」）", () => {

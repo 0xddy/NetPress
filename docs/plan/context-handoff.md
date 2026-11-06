@@ -1,3 +1,12 @@
+# B2整批接续（2026-11-06；优先于下方历史）
+
+- B1提交33f609e7；B2五组E010/E022/E025/E036/E040已整批实施，当前31实施待统一验/14未闭合，96核心/94唯一后备不变。下一批B3：E005/E013/E019/E023/E041（嵌入说明与本站文章预览，不是模板多实体）。B4七组、B5两组随后，完整验收尚未开始。
+- B2开发门禁：10前端文件151项（仅复跑2失败文件）；3个原后端Fact（QueryLoop/Transfer首条/Theming覆盖层）通过；workspace types、24TS/3CSS lint、18C#whitespace、相关Release0warn、3个真实访客JS语法、18键compile4883通过。无新增Fact/it；Core兼容标识从缓存原生metadata投影121项，不是121核心登记。
+- 原生源码与实施详机器b2BatchDevelopment。overlay按getPatternBySlug同义当前注册core/navigation-overlay复制，无pattern才空段落，原生创建没取当前ref/inline。navigation布局投到UL；hasIcon/icon精确glyph。post-template显式grid默认3仅呈现，旧is-grid14rem兼容，宽幅只在最近query constrained时提供；query本身layout已补。
+- enhancedPagination真实引擎query-navigation.js：fetch/稳定query-key/当前其它查询参数合并/代际拒旧/前后退与滚动/焦点/读屏/错误全页回退。仅新响应CSP匹配nonce的队列脚本与style用当前nonce加载；不提升作者style/script。navigation/image-lightbox按netpress:content-updated释放旧监听/observer并接新根，其它原运行时已委托或观察DOM。
+- 初载兼容检查仅实际不兼容时发事务，防止改变无关画布state身份；插件附加变更也需emitChange。QueryTransfer保安全已知layout值，并保未知扩展JSON，不能删未来字段断言。资源去重测试须真实HttpContext.RequestServices，不读无HTTP renderer自己新scope之外的queue。
+- 正式资产/SDK包、全Debug/Release/前端、宿主浏览器/主题/窄屏/保存重开待最终冻结；Localization旧2失败待B5/最终门禁处理。保护33/AGENTS/CLAUDE/tmp/__pycache__，无push/npm。没有主动压缩工具，本记录保存后供系统压缩接续，勿假称已手动压缩。
+
 # B1整批接续（2026-11-06；优先于下方历史）
 
 - B1全部11组已实施；本批新增E007/E008/E011/E012/E014/E015/E026/E029/E042，E031/E032此前核销。当前96核心/94唯一后备，26组实施待统一验、19组未闭合。下一批B2：E010/E022/E025/E036/E040，不再单独扩模板API设计。

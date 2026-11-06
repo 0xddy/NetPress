@@ -129,6 +129,117 @@ public sealed class ThemingTests
             Assert.Contains("子级正文", fallback.Html.Value, StringComparison.Ordinal);
             Assert.DoesNotContain("未发布的正文", fallback.Html.Value, StringComparison.Ordinal);
 
+            // 新建覆盖层使用当前站注册的设计副本，不复制或改写既有手工模板与共享菜单。
+            var renderer = scope.ServiceProvider.GetRequiredService<IBlockRenderer>();
+            var menuResult = await contents.SaveAsync(new ContentDraft(NavigationContent.Type)
+            {
+                Title = "保留的原菜单",
+                Slug = "overlay-source-menu",
+                Status = ContentStatus.Published,
+                Body = new BlockTree { Blocks = [new Block { Type = "core/navigation-link", Attrs = JsonSerializer.SerializeToElement(new { label = "原菜单链接", url = "/original-menu" }) }] },
+            }, Ct);
+            Assert.False(menuResult.Vetoed);
+            var originalMenu = menuResult.Content!;
+            var originalMenuJson = originalMenu.Body.ToJson();
+            var originalTemplate = (await contents.GetAsync(stored.Id, Ct))!;
+            var originalTemplateJson = originalTemplate.Body.ToJson();
+            var originalTemplateVersion = originalTemplate.Version;
+            var pattern = Assert.Single(await scope.ServiceProvider.GetRequiredService<IBlockPatterns>().ListAsync(cancellationToken: Ct),
+                static item => item.Name == "core/navigation-overlay");
+            var patternJson = pattern.Content.ToJson();
+            var created = await ApiClient.SendAsync(site, "POST", "/api/v1/admin/themes/child/navigation-overlays", user: admin, cancellationToken: Ct);
+            Assert.Equal(201, created.StatusCode);
+            var createdRecord = ApiClient.Json(created);
+            var createdSlug = createdRecord.GetProperty("slug").GetString()!;
+            var createdRoute = "/api/v1/admin/themes/child/navigation-overlays/" + createdSlug;
+            var createdBody = BlockTree.Parse(createdRecord.GetProperty("body").GetRawText());
+            var designCopy = BlockTree.Parse(createdBody.ToJson());
+            foreach (var block in designCopy.Flatten())
+                block.Id = null;
+            Assert.Equal(patternJson, designCopy.ToJson());
+            Assert.DoesNotContain("原菜单链接", createdBody.ToJson(), StringComparison.Ordinal);
+            var designedGroup = Assert.Single(createdBody.Blocks);
+            Assert.Equal("core/group", designedGroup.Type);
+            Assert.Equal("core/group", designedGroup.Children[0].Type);
+            Assert.Equal("right", designedGroup.Children[0].Attrs!.Value.GetProperty("layout").GetProperty("justifyContent").GetString());
+            Assert.Equal("core/navigation-overlay-close", Assert.Single(designedGroup.Children[0].Children).Type);
+            var designedNavigation = designedGroup.Children[1];
+            Assert.Equal("core/navigation", designedNavigation.Type);
+            Assert.Equal("vertical", designedNavigation.Attrs!.Value.GetProperty("layout").GetProperty("orientation").GetString());
+            Assert.Empty(designedNavigation.Children);
+            var savedDesign = await ApiClient.SendAsync(site, "PUT", createdRoute,
+                new { title = "新设计副本", body = createdBody, version = createdRecord.GetProperty("version").GetInt32() }, admin, cancellationToken: Ct);
+            Assert.Equal(200, savedDesign.StatusCode);
+            var reopenedDesign = await ApiClient.GetAsync(site, createdRoute, admin, cancellationToken: Ct);
+            Assert.Equal(200, reopenedDesign.StatusCode);
+            Assert.Equal(createdBody.ToJson(), BlockTree.Parse(ApiClient.Json(reopenedDesign).GetProperty("body").GetRawText()).ToJson());
+            Assert.Equal(patternJson, pattern.Content.ToJson());
+            var menuAfter = (await contents.GetAsync(originalMenu.Id, Ct))!;
+            Assert.Equal(originalMenu.Version, menuAfter.Version);
+            Assert.Equal(originalMenuJson, menuAfter.Body.ToJson());
+            var templateAfter = (await contents.GetAsync(stored.Id, Ct))!;
+            Assert.Equal(originalTemplateVersion, templateAfter.Version);
+            Assert.Equal(originalTemplateJson, templateAfter.Body.ToJson());
+
+            // 布局实际施于列表，覆盖层的打开/关闭按钮与内层纵向菜单共同形成可运行初始结构。
+            static Block Navigation(object attrs) => new()
+            {
+                Type = "core/navigation",
+                Attrs = JsonSerializer.SerializeToElement(attrs),
+                Children = [new Block { Type = "core/navigation-submenu", Attrs = JsonSerializer.SerializeToElement(new { label = "栏目", url = "/section" }),
+                    Children = [new Block { Type = "core/navigation-link", Attrs = JsonSerializer.SerializeToElement(new { label = "子项", url = "/child" }) }] }],
+            };
+            var navigation = Navigation(new { overlay = createdSlug, overlayMenu = "always", layout = new { type = "flex", orientation = "vertical", justifyContent = "center" }, showSubmenuIcon = false, submenuVisibility = "hover", openSubmenusOnClick = true });
+            var rendered = await renderer.RenderBlockAsync(navigation, cancellationToken: Ct);
+            using var renderedDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(rendered.Html.Value);
+            var outerNavigation = renderedDocument.QuerySelector("nav.np-navigation")!;
+            Assert.Equal("always", outerNavigation.GetAttribute("data-np-overlay"));
+            Assert.DoesNotContain("is-layout-flex", outerNavigation.ClassList);
+            var list = Assert.Single(outerNavigation.Children, static element => element.LocalName == "ul");
+            Assert.Contains("is-layout-flex", list.ClassList);
+            Assert.Contains("is-vertical", list.ClassList);
+            var layoutClass = Assert.Single(list.ClassList, static name => name.StartsWith("np-layout-", StringComparison.Ordinal));
+            Assert.Contains(rendered.Styles, css => css.Contains("." + layoutClass, StringComparison.Ordinal) && css.Contains("flex-direction:column", StringComparison.Ordinal));
+            var trigger = Assert.Single(outerNavigation.Children, static element => element.ClassList.Contains("np-navigation__open"));
+            Assert.Equal("dialog", trigger.GetAttribute("aria-haspopup"));
+            Assert.True(trigger.HasAttribute("hidden"));
+            var handleRects = trigger.QuerySelectorAll("svg rect");
+            Assert.Equal(2, handleRects.Length);
+            Assert.Equal(["7.5", "15"], handleRects.Select(static rectangle => rectangle.GetAttribute("y")));
+            Assert.All(handleRects, static rectangle =>
+            {
+                Assert.Equal("4", rectangle.GetAttribute("x"));
+                Assert.Equal("16", rectangle.GetAttribute("width"));
+                Assert.Equal("1.5", rectangle.GetAttribute("height"));
+            });
+            var dialog = Assert.Single(outerNavigation.Children, static element => element.LocalName == "dialog");
+            Assert.Equal("true", dialog.GetAttribute("aria-modal"));
+            Assert.False(dialog.HasAttribute("open"));
+            Assert.Single(dialog.QuerySelectorAll("button.np-navigation__custom-close"));
+            Assert.Empty(dialog.QuerySelectorAll("button.np-navigation__close, button.np-navigation__open"));
+            Assert.NotNull(dialog.QuerySelector("nav[data-np-overlay='never'] > ul.is-vertical"));
+            var submenuToggle = list.QuerySelector("button.np-navigation__toggle")!;
+            Assert.Equal("click", submenuToggle.GetAttribute("data-trigger"));
+            Assert.Equal("none", submenuToggle.GetAttribute("data-indicator"));
+            var menuIcon = await renderer.RenderBlockAsync(Navigation(new { overlayMenu = "mobile", icon = "menu", hasIcon = true }), cancellationToken: Ct);
+            using var iconDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(menuIcon.Html.Value);
+            Assert.Equal("mobile", iconDocument.QuerySelector("nav")!.GetAttribute("data-np-overlay"));
+            Assert.NotNull(iconDocument.QuerySelector("nav > ul.np-navigation__list.is-layout-flex"));
+            Assert.Equal("M5 5v1.5h14V5H5zm0 7.8h14v-1.5H5v1.5zM5 19h14v-1.5H5V19z", iconDocument.QuerySelector(".np-navigation__open svg path")!.GetAttribute("d"));
+            var textTrigger = await renderer.RenderBlockAsync(Navigation(new { overlayMenu = "always", hasIcon = false }), cancellationToken: Ct);
+            using var textDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(textTrigger.Html.Value);
+            var textButton = textDocument.QuerySelector(".np-navigation__open")!;
+            Assert.Null(textButton.QuerySelector("svg"));
+            Assert.Equal(scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer>()["Navigation.Menu"].Value, textButton.TextContent);
+            Assert.NotEqual("Navigation.Menu", textButton.TextContent);
+            var never = await renderer.RenderBlockAsync(Navigation(new { overlayMenu = "never", submenuVisibility = "always" }), cancellationToken: Ct);
+            using var neverDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(never.Html.Value);
+            Assert.Null(neverDocument.QuerySelector(".np-navigation__open, dialog, .np-navigation__toggle"));
+            var legacyHover = await renderer.RenderBlockAsync(Navigation(new { overlayMenu = "never", submenuVisibility = "click", openSubmenusOnClick = false }), cancellationToken: Ct);
+            using var hoverDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(legacyHover.Html.Value);
+            Assert.Null(hoverDocument.QuerySelector(".np-navigation__toggle")!.GetAttribute("data-trigger"));
+            Assert.Null(hoverDocument.QuerySelector(".np-navigation__toggle")!.GetAttribute("data-indicator"));
+
             // 没有 Transfer 时依然能通过 DI 验证并列出目录，正文不会绕过解析和清洗。
             var services = new ServiceCollection();
             services.AddSingleton(site.Shell.Services.GetRequiredService<ThemeDirectory>());

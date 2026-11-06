@@ -3,6 +3,7 @@ import { PatternRefPanel } from "./PatternRefPanel";
 import { TableSettingsPanel } from "./TableSettingsPanel";
 import { ColumnsSettingsPanel } from "./ColumnsSettingsPanel";
 import { PostFeaturedImagePanel } from "./PostFeaturedImagePanel";
+import { PostTemplatePanel } from "./PostTemplatePanel";
 import { SocialLinksPanel } from "./SocialLinksPanel";
 import { AudioSettingsPanel } from "./AudioSettingsPanel";
 import { PlaylistPanel } from "./PlaylistPanel";
@@ -283,7 +284,7 @@ export function BlockPanel({
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
-    ...(["core/table", "core/columns", "core/column", "core/pattern-ref", "core/post-featured-image"].includes(definition.name) ? Object.keys(definition.attributes) : []),
+    ...(["core/table", "core/columns", "core/column", "core/pattern-ref", "core/post-featured-image", "core/post-template"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/post-content" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/icon" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/math" ? ["latex", "mathML"] : []),
@@ -605,6 +606,7 @@ export function BlockPanel({
               node={node}
               prefix={prefix}
               sidebar={sidebar}
+              announce={announce}
             />
           )}
         {definition.name === "core/page-list" && autoInspector && (
@@ -651,6 +653,7 @@ export function BlockPanel({
         )}
         {POST_LEAVES.includes(definition.name) && autoInspector && <PostLeafSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/post-featured-image" && autoInspector && <PostFeaturedImagePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
+        {definition.name === "core/post-template" && autoInspector && <PostTemplatePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/pattern-ref" && autoInspector && <PatternRefPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/table" && autoInspector && <TableSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {["core/columns", "core/column"].includes(definition.name) && autoInspector && <ColumnsSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
@@ -819,7 +822,8 @@ export function BlockPanel({
                       : "advanced"
                     : undefined
               }
-              definition={definition}
+              definition={definition.name === "core/navigation" || definition.name === "core/post-template"
+                ? { ...definition, supports: { ...definition.supports, layout: false } } : definition}
               node={node}
               palette={store.palette}
               prefix={prefix}
