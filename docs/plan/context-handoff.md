@@ -26,22 +26,23 @@
 - **画布采集已恢复**：IAB的blob iframe曾about:blank；读取原生生成HTML，私有站同源HTTP交付，逐字节相同，原生JS/控件/CSS未改。仅临时采集站传输适配，不声称默认blob交付已验，也不修改项目产品。
 - 26条观测冻结在artifacts/editor-next-query-source/native-controls-details-search-ui.json，native-controls-evidence-review.json含hash与范围；活动journal是native-controls-concentrated-ui.json，可追加，不覆盖26条冻结快照。两张图在native-controls-http-frame/details-search-{saved,reopened}.png。
 - 详情：摘要/内部正文、showContent、name、高级入口、Enter开闭、同名两个详情互斥、单项/全部重置、undo/redo；搜索：标签/占位/按钮文字、4个buttonPosition、显示标签、图标、px/%、手输和25/50/75/100宽度、width+unit重置、全部重置保文案、undo/redo及样式入口。保存重开正文逐字相同，first详情默认true、second false，name均audit-details，正文保留。
-- 快速连续宽度预设+重置被原生合并历史，undo回65而非最后100；保留原模型，不插sleep强求每click一历史。26观测不是26产品测试；访客搜索提交/仅按钮开闭焦点Escape、全样式/主题/窄屏仍未验。
+- 快速连续宽度预设+重置被原生合并历史，undo回65而非最后100；保留原模型，不插sleep强求每click一历史。26观测不是26产品测试；访客搜索提交/仅按钮开闭焦点Escape后续已补证；全样式/主题/窄屏仍未验。
 - B20表格拆分/撤销NP013已成、B23真实响应+DOM NP012及后续有限残项已成，别按旧轮次待办再采。其他命名或未索引的历史证据不能用搜索无命中证明绝对不存在。
 
-## 直接下一批：同一私有草稿补其余四入口，再收口发现
+## 本批新增发现与直接接续
 
-- 先补**accordion/tabs/file/shortcode**实际专有按钮/内部操作/有限保存与迁移边界，不再重复详情/搜索成功链。原生12块85份小资源一次复制到artifacts/editor-next-query-source/wp-finite-blocks/；source-manifest.json。accordion/tabs脚本模块另核与当前共享参考hash相同，frontend-current-hashes.json。
-- 下一批一次合并：Accordion级别/加项/默认开/自动关闭/图标显隐位置/重置及标题Enter；Tabs标签与面板/添加删除最少一项/键盘与激活历史；File实际PDF上传替换/文件名与链接/下载/预览及高度；Shortcode原文编辑/转换/未知标签与执行边界。记录全部新事实后统一保存，不逐字段跑全门禁。
-- 源码库存accordion-tabs-inventory.json、details-file-shortcode-inventory.json已有控件/模型/前台/保存骨架，仍如实列未决，不算UI已验。两个Terra各续查一次完成库存，跨SDK/WXR设计由root接手，不再让代理只定位即结束。
-- Accordion父只容item；item锁heading+panel。父headingLevel默认3/autoclose=false/showIcon=true/iconPosition=right；item openByDefault。Tabs父锁tab-list+tab-panels；panels只容tab-panel；activeTabIndex持久默认0，editorActiveTabIndex是local。选择面板/同步标签的非持久改动不应污染撤销。Tabs前台Left/Right只移动焦点不激活，Home/End端点，hash初始化；vertical/RTL尚未在该模块找到，别捏造控件。
-- File原生id:number要映射本站media，PM节点id是UUID；另有fileId字符串、href、fileName富文本、textLinkHref/Target、showDownloadButton=true、downloadButtonText、displayPreview、previewHeight=600。PDF实际上传/替换/下载/内嵌/尺寸待采，私有上传目录现已正确就绪。
-- 简码块只有PlainText和RawHTML保存，源码未见预览按钮。当前原生7标签wp_caption/caption/gallery/playlist/audio/video/embed；全局the_content先do_blocks(9)，后do_shortcode(11)，块回调仅wpautop。SDK未找到登记/运行契约；现HTML转换caption/audio/gallery/embed并非运行时能力，显式core/shortcode调用ConvertClassic还丢块身份。参考shortcode-native-source/runtime-boundary.json，先真实能力后UI，不加空按钮。
-- 文件依赖新增file-mime-discovery.json：原生96条扩展规则、本站16个默认MIME，口径不同；Office/ODF ZIP包现识别为通用ZIP，文本/旧Office等缺处理。HTML/JS为原生unfiltered_html条件项；上传、元数据、预览/解码分别列有限矩阵，不能无授权统一放行。
-- 音频入口映射已核：原生编辑器media-utils REST；本站editor/media/service.ts显式filename title已匹配，NPUI库/选择器不传title匹配经典tag title；默认Description差异限定经典UI，不全局套给SDK/REST。年份/曲目/流派未提取，RealAudio/MIDI/WMA/WAX/MKA五类缺支持；六既有真实样本及损坏/预算证据源码与91a85193一致，复用1/1，不全测重演。
-- WXR代码缺口已列：有效media导出走AttachedFile/Alt，跳过FieldsMeta/ThumbnailMeta；附件导入不进普通内容特色图映射。手改Artist/Album、显式封面关系、自动封面与独立附件两顺序/复导未实现/未验。相关audio-dependency-discovery.json已root补，先记录再统一修。
-- playlist URL原生丢字符串ID已由47完整包+PHP+真实私有页面代码输入→可视化→原生创建副本→save/reload证实，42数字对照保留；原代码raw可暂保ID但模型已丢，别重演。playlist-url-replay/下full-runtime/reference-verification/live-ui/evidence-manifest；本站兼容策略待集中修复核定，未测URL插入弹窗/播放。
-- 条件控件/共享E037/E039、全部修复与最终门禁仍在原队列。不能因两个原生块补证完成就恢复边查边修；可检查的有限项核齐，受阻项有具体原因后统一施工。
+- **四块真实专有操作已完成有限补证，不重演**：`native-controls-four-blocks-ui.json`冻结54条原生编辑观测，`native-four-blocks-evidence-review.json`有26项离线断言；9条访客、4条仅按钮搜索观测。四块保存重载正文逐字一致，真实下载PDF与上传字节相同。均非产品测试/统一验收。
+- Accordion默认一项/父列表-设置-样式三页签；级别继承、加删、默认开、图标/自动关闭、重置历史已采。标题Enter不加项；隐藏图标重置位置right；父reset保headingLevel及孩子。本站局部列表和追加仅core/list，缺Accordion接线，归E005/E039；源码root已抽核，不新开问题组。
+- Tabs默认两空标题；标题Enter/工具栏添加，最少一项禁删；标题和面板正文成对移动/撤销；ariaLabel单项重置。切换编辑页只改editorActiveTabIndex(local)，persistent activeTabIndex仍0，保存正文相同。访客左右/End移焦点，Enter/Space激活，末项向右回首项。
+- File自有PDF A/B各1659bytes，ReportLab生成、pypdf核文本、Poppler渲染查看；路径tmp/pdfs/netpress-editor-discovery。上传A→自定义名称/下载文字/附件链接/新窗/高度420→替换B，原生**覆盖名称为preview-b、链接为新文件URL**，保下载文字/高度/新窗。开关隐藏保值；分组重置和清空/undo已采。内嵌当前浏览器仍暗色，不能称视觉解码通过。自有下载C:/Users/DING/Downloads/preview-b.pdf字节已比对；不删除用户Downloads目录。
+- Shortcode原生纯文本，无预览按钮；未知多行原样保存，识别gallery需显式转换且undo恢复身份。访客未知标签为文字但全局texturize会改引号。原生7内置标签/执行管线及本站SDK缺登记运行、显式导入丢身份见shortcode-native-source/runtime-boundary.json；HTML转换能力不等于简码运行。
+- 条件控件32观测+3焦点观测冻结native-conditional-controls-ui.json/native-shortcuts-focus.json，native-conditional-controls-review.json有16项离线断言。ShiftAltN/P切区域、双括号异步文章建议Enter插链接、CtrlShiftSpace NBSP、CtrlG多选成组/单段不组、CtrlAltM打开批注再取消、AltL折全部并展开祖先均实采。其他区域别名未分别按，不外推。
+- Escape条件已核：原生代码编辑器将现有Group设templateLock=contentOnly→父编辑样板→设计编辑；工具栏Escape不结束，从画布Escape才结束，父工具栏回编辑样板且正文相同。勿按不精确旧label认定第一次已结束。原生handler61022等、本站未找到专用绑定的定位在conditional-discovery-remainder.json。
+- Welcome四页next/previous/页码跳转/完成回选项已采。自定义字段enable+重载→元框separator ArrowUp展开→加键值/改键和值/保存重载持久→折叠/展开→disable+重载恢复偏好。字段**未删除**，私有草稿9仍有np_audit_field_2=集中值二。本站已有声明Fields元框解析读写与高度偏好，不等于任意键值CRUD；未找到对应开关/重载或欢迎实现，归E004/E037/E039。Help href/target/noopener已核，不访问外部帮助文章。
+- 证据去重：原生047全局样式入口已成，旧台账428待核过时；双色调036–049、B20/B23直接复用。HTML执行/低权/源码保存B21/E013、逐值样式E039及手机菜单E009/E010仍是明确缺口后验收前置，勿称已运行。所有可检查待核项先核定再冻结队列，不恢复边查边修。
+- **直接下一项：原生经典上传带标签音频的默认Description实采**，复用tests/NetPress.Content.Tests/Fixtures/audio/tone.mp3（2722bytes，SHA256 b3bcc8ff67b9dbaf6929e59bc2de955b98c6d40abf5971507bbe7b20a4e650c7）；既有预期音频场景/测试艺术家/原创测试专辑（AudioMediaTests.cs:94）。六样本均无YEAR/TRACK/GENRE，若核这三项需单个有来源派生样本，不能声称旧矩阵已覆盖。不要重跑六格式矩阵。REST vs classic映射/证据复用见audio-dependency-discovery.json；不要把经典默认描述统一套所有SDK/REST。
+- 文件MIME96扩展规则 vs NP16默认MIME单位不同；Office/ODF包误genericZIP、文本/旧Office及五音频族缺处理已入账；HTML/JS为unfiltered_html条件。WXR FieldsMeta/ThumbnailMeta、附件封面映射/两顺序/复导缺处理已证实，真实往返留集中修复后，别重复文章快照证明附件全成。playlist字符串ID丢失47包+PHP+原生UI已证实，不重演。
+- 当前阶段仍discovery-reconciliation，14待统一验/31未完、94核心/27入口不变；本批未改产品、未全门禁。完成最后可采项后固定共享契约→叶子修复队列，整轮代码冻结再统一验收。旧详情/搜索接续细节已归档context-archive-details-search-2026-11-06.md。
 
 ## 正在使用的私有采集环境与工具
 
@@ -49,8 +50,8 @@
 - **web容器已换为7ec410ca20c1ce6e93becd62f5414357423e68be0bdd483c8fc109b8ba2b3364**，旧c4bbe2...已按归属检查删除；私有DB/network/端口/凭据和草稿保留，WP代码/config/MU只读，uploads为128MiB mode1777私有tmpfs，Cron禁。新站只读apiFetch已确认草稿9仍可编辑读取。不要按旧容器ID操作。
 - 私有fixture账号navprobe；仅本地测试口令在native-controls-ui-setup.ps1，不是用户凭据，不拿去其他站。用后root核全ID/名称/单网络/DB tmpfs/共享只读挂载，再清精确owned资源；共享wp-reference-*不动。当前保留用于自动下一轮，不是定时任务。
 - 设施native-controls-http-frame/：prepare-http.py --current为新owned web重加精确静态Alias，refresh-http.py只更新frame-current.html且HTTP逐字节核对。docker cp不能stat该/tmp tmpfs，写自有小文件用docker exec -i tee，内容走stdin不拼shell。
-- CUA当前IAB browser2/tab1，nativeTab/nativeCdp/discoveryFiles绑定；画布已在同源HTTP正常显示，post9已保存。observeNative已换成可复用observer.mjs，只采集不操作UI；重置后通过file:///G:/Development/Project/NetPress/artifacts/editor-next-query-source/native-controls-http-frame/observer.mjs导入createNativeObserver，传(nativeTab,nativeCdp,discoveryFiles,nodeRepl)，读取活动journal续写，保留冻结26快照。
-- 若跨turn旧绑定报browser.user unavailable：已知一次js_reset→仅cua.getState()→getTab('1',{browser:'2'})可恢复；读本轮CDP capability docs后再send。别重复select浏览器。Cua所有UI操作，CLI不启动Playwright控制浏览器。
+- CUA当前IAB browser2/tab1，nativeTab/nativeCdp/discoveryFiles绑定；画布已在同源HTTP正常显示，post9已保存；现含测试Group(contentOnly)包裹仅按钮搜索和快捷键段落，不能拿当前草稿替代早先冻结的四块保存快照。访客页nativeVisitor为browser2/tab3。活动journal现113条，旧26+四块54+条件32分别冻结，另1条搜索fixture。observeNative已换成可复用observer.mjs，只采集不操作UI；重置后通过file:///G:/Development/Project/NetPress/artifacts/editor-next-query-source/native-controls-http-frame/observer.mjs导入createNativeObserver，传(nativeTab,nativeCdp,discoveryFiles,nodeRepl)，读取活动journal续写，保留冻结26快照。
+- 若跨turn旧绑定报browser.user unavailable：js_reset后第一调用仅getTab('1',{browser:'2'})可恢复；读本轮CDP capability docs后再send。别重复select浏览器。Cua所有UI操作，CLI不启动Playwright控制浏览器。
 - 若reload或代码/可视化切换重建blob iframe：CDP只读fetch实际iframe.src原文→写frame-current.html；root运行refresh-http.py核同源字节；CDP仅对本私有origin/name=editor-canvas且原src是blob的iframe，将src设同源/np-audit-frame-20261106.html，等新DOM实际出现再操作。此测试传输差异写明，不改原生控件行为；不把空白或dummy音频URL错误算产品缺陷。
 - Windows Firefox上轮已启动，但工具以URL策略不支持强制终止，**不再操作或用别的方式绕过该受限路径**。窗口可能仍在，未读用户页面。IAB路径现已正常，无需重试Firefox。
 
@@ -60,3 +61,5 @@
 - context-archive-audio-playlist-2026-11-06.md：5154f156音频/播放列表开发、资产hash许可与定向结果。
 - context-archive-social-and-audio-media-2026-11-06.md：社交与音频元数据核心、安全预算/封面/回滚/保存队列。
 - context-archive-before-social-2026-11-06.md：评论本人待审/孤儿/十万两库、日期/周/数学/图标/RSS。
+
+- context-archive-details-search-2026-11-06.md：60d55阶段完整接续；当前54+32观测以后续本摘要为准。
