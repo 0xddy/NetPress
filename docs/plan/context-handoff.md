@@ -2,7 +2,7 @@
 
 ## 目标、当前真相与边界
 
-- Goal active/unlimited：连续完成仓库内计划，不等提醒、不定时、不push；npm发布暂缓。week4-editor，G:/Development/Project/NetPress。元素颜色提交183ba683；阴影本批已通过定向检查，待提交。不能结束整个目标。
+- Goal active/unlimited：连续完成仓库内计划，不等提醒、不定时、不push；npm发布暂缓。week4-editor，G:/Development/Project/NetPress。元素颜色提交183ba683，阴影提交f8453dd1；两批均已通过定向检查。不能结束整个目标。
 - 全模块发现已收口，phase=concentrated-repair。权威45-editor-issue-audit.html、editor-discovery-freeze.json、32-progress.html。原45定义/12证据hash、44原核心/42候选/7交叉结论保持不变；不是潜在缺陷穷尽证明。当前94核心，27专用入口；新E017实施完列待统一验，现15组待统一验/30组未完。discoveryCloseout原14/31及31项队列是历史快照，不删除原队列；最新currentRepairProgress明确当前30项。
 - 当前inProgress E005/E019/E027/E037/E039。按原依赖顺序共享E027/E037/E039→内容媒体迁移E005/E019/E013/E023/E041→检查器（E017已移待验）→外壳/输入/性能。现继续E039图片边框/阴影实际目标，不重新全模块发现。
 - 开发仅必要compile/type/lint/受影响场景；整轮代码冻结后统一全前端、Debug/Release、完整format/analyzers、正式JS/SDK包、真实宿主/CLI/访客/主题/窄屏。旧成功浏览器链、6音频格式、PG十万噪声不重跑；失败按影响复测。全部formal-assets/browser/full-product acceptance仍false。
@@ -30,7 +30,7 @@
 
 ## 立即下一项
 
-- 先提交本批自有文件（保护33/AGENTS/CLAUDE/pycache/tmp，不push），然后继续E039图片边框和阴影。原生Image save在artifacts/wp-source/wp-includes/js/dist/block-library.js:38064–38090：border classes/styles、shadow、aspectRatio在img，figure has-custom-border。NP ImageBlock.cs:93 figure wrapper、116–143 img尺寸/filter；editor canvas/views/image.ts:232 img同缺。特色图QueryBlocks.cs:344–377也figure+img。不能只开放入口就算完成。
+- 本批已提交f8453dd1（保护33/AGENTS/CLAUDE/pycache/tmp，不push），直接继续E039图片边框和阴影。原生Image save在artifacts/wp-source/wp-includes/js/dist/block-library.js:38064–38090：border classes/styles、shadow、aspectRatio在img，figure has-custom-border。NP ImageBlock.cs:93 figure wrapper、116–143 img尺寸/filter；editor canvas/views/image.ts:232 img同缺。特色图QueryBlocks.cs:344–377也figure+img。不能只开放入口就算完成。
 - 现有helper SDK BlockBorder.Declarations、TS schema/border.ts:67；BlockWrapper.cs:106（新shadow插入后会移行）默认投影到wrapper，TS supports同。后续需通用明确目标/细粒度能力，image原生border有color/radius/width无style，避免把所有边框入口一并误开。图像源码canvas/image-html.ts及schema/schema.ts的image toDOM、WXR ImageTransfer也一起核正确投影/保作者字段。
 - 原生metadata现成native-shared-supports.json；30行缺口shared-author-supports-evidence-review-039-v2.json及shared-support-repair-reconciliation.json仅基线快照，不重新全模块采集。其余布局/aspect/排版/父子contentOnly/reusable/全局主题样式能力仍E037/E039；不要把本阴影基础当全组完成。
 - 每批保存此接续摘要；无主动压缩工具，不宣称已压缩，等系统压缩后依此继续，不因等待而停止工作。
