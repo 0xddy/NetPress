@@ -2228,8 +2228,8 @@
     "existingUncommittedProductChangesRetained": true,
     "fullProductAcceptance": false,
     "pendingVerification": [
-      "音频经典上传默认Description的真实带标签文件UI表现；入口调用链已核，六种既有样本和源码直接复用。",
-      "HTML执行/低权/源码保存、逐值样式和手机菜单的可执行范围继续逐项核明；确因缺入口受阻的组合关联E013/E039/E009/E010修复验收，不宣称已测。",
+      "原生HTML的CSS/JavaScript实际执行、隔离预览及低权条件：仍可在私有站补采，先核定后冻结；本站缺弹窗并不是原生发现受阻原因。",
+      "逐值样式和手机菜单：既有明确差异关联E039/E009/E010修复验收；当前主题条件与已采证据去重，不把静态映射当实际操作。",
       "WXR手改音频资料与显式封面关系的真实下载、两个附件顺序及重复导入：代码缺处理已明确，修复后集中验证。",
       "全部主题/样式/窄屏与完整NetPress统一验收；实际手机/中文IME及读屏条件如实保留。"
     ],
@@ -2467,6 +2467,37 @@
         "native-shortcuts-focus.json": "eddea7614f5eccdb589952b796397b8e046d93de45c52336410a8cc99a50105f",
         "native-controls-http-frame/conditional-controls-final.png": "6e93c53534fa4e65e8596e3c8c853389223f7e1bcbdcff5fd36f56ac306770bd"
       }
+    },
+    "classicAudioDefaultDescriptionUi": {
+      "realClassicUploads": 1,
+      "reloads": 1,
+      "offlineEvidenceAssertions": 10,
+      "offlineEvidenceAssertionsPassed": true,
+      "productAcceptance": false,
+      "oldSixFormatMatrixNotReplayed": true,
+      "oldFixturesContainYearTrackGenre": false,
+      "singleMetadataOnlyDerivativeAudioPacketsUnchanged": true,
+      "derivedFixtureBytes": 2800,
+      "derivedFixtureSha256": "281563aa47f31e7e9a10e646bb79099db676ef908d3bbf30345bc2990776c627",
+      "nativeDefaultTitle": "音频场景",
+      "nativeDefaultZhCnDescription": "《音频场景》，来自 测试艺术家 的 原创测试专辑。 发行于：2004。 音轨 3。 流派：Test Jazz。",
+      "captionEmpty": true,
+      "embeddedCoverAssigned": true,
+      "generatedFieldsPersistAfterReload": true,
+      "scope": "Classic UI entry only; REST/default explicit title mapping unchanged; not all missing-tag, locale or playback combinations.",
+      "frozenEvidenceHashes": {
+        "classic-audio-fixture.json": "5b178540aa22e3d59c799b41777039bae4e91351a133b99110b0562c2d975218",
+        "native-classic-audio-ui.json": "ad25038ebc36a3e16c83ac84f6a8d0aa46728c81c4e7bc92018fa7e05fd5b3a3",
+        "native-classic-audio-evidence-review.json": "bd3d692fe968e5be84a2e98097fb810f0f5b3a7e52a04e8d079552f427b2f3e2",
+        "native-controls-http-frame/classic-audio-description.png": "128c5295918fb6fe1fd0c0e33e27659a8aefeeb8fcd796925db0cce5068482ef"
+      }
+    },
+    "nativeHtmlFiniteDiscovery": {
+      "sourceInventory": "artifacts/editor-next-query-source/html-native-source/inventory.json",
+      "sourceInventorySha256": "003baa87196b84dec6906da7f1355d4e13b1942bbedfa63c6c12d2c30e274137",
+      "actualExecutionEvidenceStillPending": true,
+      "sourceFinding": "Current core/html innerContent persists source; CSS/JS availability/save gated by __experimentalCanUserUseUnfilteredHTML; iframe permits scripts without same-origin.",
+      "sourceDoesNotProveUiExecution": true
     }
   }
 }

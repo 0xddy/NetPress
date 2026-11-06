@@ -39,8 +39,9 @@
 - 条件控件32观测+3焦点观测冻结native-conditional-controls-ui.json/native-shortcuts-focus.json，native-conditional-controls-review.json有16项离线断言。ShiftAltN/P切区域、双括号异步文章建议Enter插链接、CtrlShiftSpace NBSP、CtrlG多选成组/单段不组、CtrlAltM打开批注再取消、AltL折全部并展开祖先均实采。其他区域别名未分别按，不外推。
 - Escape条件已核：原生代码编辑器将现有Group设templateLock=contentOnly→父编辑样板→设计编辑；工具栏Escape不结束，从画布Escape才结束，父工具栏回编辑样板且正文相同。勿按不精确旧label认定第一次已结束。原生handler61022等、本站未找到专用绑定的定位在conditional-discovery-remainder.json。
 - Welcome四页next/previous/页码跳转/完成回选项已采。自定义字段enable+重载→元框separator ArrowUp展开→加键值/改键和值/保存重载持久→折叠/展开→disable+重载恢复偏好。字段**未删除**，私有草稿9仍有np_audit_field_2=集中值二。本站已有声明Fields元框解析读写与高度偏好，不等于任意键值CRUD；未找到对应开关/重载或欢迎实现，归E004/E037/E039。Help href/target/noopener已核，不访问外部帮助文章。
-- 证据去重：原生047全局样式入口已成，旧台账428待核过时；双色调036–049、B20/B23直接复用。HTML执行/低权/源码保存B21/E013、逐值样式E039及手机菜单E009/E010仍是明确缺口后验收前置，勿称已运行。所有可检查待核项先核定再冻结队列，不恢复边查边修。
-- **直接下一项：原生经典上传带标签音频的默认Description实采**，复用tests/NetPress.Content.Tests/Fixtures/audio/tone.mp3（2722bytes，SHA256 b3bcc8ff67b9dbaf6929e59bc2de955b98c6d40abf5971507bbe7b20a4e650c7）；既有预期音频场景/测试艺术家/原创测试专辑（AudioMediaTests.cs:94）。六样本均无YEAR/TRACK/GENRE，若核这三项需单个有来源派生样本，不能声称旧矩阵已覆盖。不要重跑六格式矩阵。REST vs classic映射/证据复用见audio-dependency-discovery.json；不要把经典默认描述统一套所有SDK/REST。
+- 证据去重：原生047全局样式入口已成，旧台账428待核过时；双色调036–049、B20/B23直接复用。逐值样式E039及手机菜单E009/E010仍是明确缺口后验收前置；HTML原生CSS/JS/低权仍可采，已明确接续，勿称已运行。所有可检查待核项先核定再冻结队列，不恢复边查边修。
+- **经典音频默认描述已实采，不重跑**：复用tone.mp3（2722bytes/hash b3bcc8ff...），FFmpeg stream-copy派生classic-all-tags.mp3仅加date2004/track3/9/genreTest Jazz；2800bytes，hash281563aa47f31e7e9a10e646bb79099db676ef908d3bbf30345bc2990776c627，压缩音频包相同。路径tmp/audio/netpress-editor-discovery。真实经典media-new上传→附件15编辑→reload，默认title音频场景，description《音频场景》，来自 测试艺术家 的 原创测试专辑。 发行于：2004。 音轨 3。 流派：Test Jazz。；caption空、内嵌封面自动关联，艺术家/相册字段有值。native-classic-audio-ui.json及native-classic-audio-evidence-review.json含10离线断言+截图。旧六样本无YEAR/TRACK/GENRE，不能称旧矩阵已覆盖。REST/经典入口映射仍有效，不全局套描述。
+- **直接下一项：原生HTML CSS/JS实际执行、隔离预览及低权条件**。这些原生项可操作，不能因NP缺代码弹窗全部后移。Terra已准备html-native-source/inventory.json（属性、权限、UI标签和最小admin/投稿者矩阵，带hash；实现共享bundle，专用目录无index.min.js/render.php）。current content在innerContent，旧content local-only；CSS/JS由__experimentalCanUserUseUnfilteredHTML控制；默认iframe允许scripts不允许same-origin。只读源码不是执行证据。先完成此有限补证，再按覆盖结论固定共享契约→叶子修复队列。
 - 文件MIME96扩展规则 vs NP16默认MIME单位不同；Office/ODF包误genericZIP、文本/旧Office及五音频族缺处理已入账；HTML/JS为unfiltered_html条件。WXR FieldsMeta/ThumbnailMeta、附件封面映射/两顺序/复导缺处理已证实，真实往返留集中修复后，别重复文章快照证明附件全成。playlist字符串ID丢失47包+PHP+原生UI已证实，不重演。
 - 当前阶段仍discovery-reconciliation，14待统一验/31未完、94核心/27入口不变；本批未改产品、未全门禁。完成最后可采项后固定共享契约→叶子修复队列，整轮代码冻结再统一验收。旧详情/搜索接续细节已归档context-archive-details-search-2026-11-06.md。
 
@@ -63,3 +64,5 @@
 - context-archive-before-social-2026-11-06.md：评论本人待审/孤儿/十万两库、日期/周/数学/图标/RSS。
 
 - context-archive-details-search-2026-11-06.md：60d55阶段完整接续；当前54+32观测以后续本摘要为准。
+
+- 原生经典媒体页classicMediaTab为browser2/tab4，附件15；已markHandoff。当前采集资源保留，未删除音频/封面/测试字段。最新文档提交以git log为准（本批先有fd1ba123，音频证据随后提交）。
