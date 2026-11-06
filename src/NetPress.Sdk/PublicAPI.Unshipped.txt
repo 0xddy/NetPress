@@ -3244,3 +3244,4 @@ NetPress.Contents.ContentQuery.ParentIds.init -> void
 NetPress.Contents.TermFilter.MatchUnassigned.get -> bool
 NetPress.Contents.TermFilter.MatchUnassigned.init -> void
 NetPress.Routing.IRequestContext.IsResolved.get -> bool
+NetPress.Themes.ITemplateOverrideStore.TrySaveAsync(string! themeId, string! path, string! content, int? expectedVersion, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.TemplateSaveResult?>!

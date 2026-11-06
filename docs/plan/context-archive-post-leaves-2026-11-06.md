@@ -73,3 +73,11 @@
 - Sol仅写原QueryLoopBindingTests单Fact，在VerifyPaginationAsync复用13post样本加nextpage简单page：普通single与静态首页都继承主page；独立兄弟分页；独立父loop里inherit读mainpage后返回父标题；末尾main标题不串。修改reading用finally恢复，专属single-page-slug模板不留front-page污染。真实body采用{{ content.body }}，core/post-content当前未登记，此边界沿E041/post-family，不伪造已实现。
 - 新场景复现静态首页?page=2仍第一页。root修FrontController.ApplyReadingAsync接收IQueryCollection，仅FrontPage被reading改写成Singular时恢复正整数query[page]，非法沿route.Page，不改列表首页。代理曾临时把静态期望降为第一页，root已拒绝并恢复原断言；最终实际1pass0fail零warn证明两种正文第二页，临时成功不是最终证据。
 - 5自有C#（SDKcontext/RequestContext/FrontController/QueryBlocks/QueryLoopTests）whitespace通过；没有全门禁/正式包/浏览器。机器checkpoint queryMainInheritanceDevelopment，八冻结段和15/30不变，整个目标未完成。
+
+## 正文专用画布与实体会话基础（8a9ad9dc之后）
+
+- 原生实证修正假设：独立模板及“编辑模板”无文章上下文；文章“显示模板”嵌入实际可编辑正文；文章改动跨模式撤销/重做不丢，两个实体勾选保存后文章4与single模板分别落库，文章5未改。原生tagName选择不改变编辑画布固定div，影响保存/访客。证据及同字节交付限制见契约与新manifest，旧私有站未重建。
+- Root Canvas.createMirror共享唯一EditorState，输入/实体文字/保存/历史同步；独立事件总线及主题palette，防旧正文事务/readonly/卸载写入。现有mount首场景扩充实际两个镜像，未加it。Sol专用PostContentView与离线定义、共享设置，现有post-terms唯一it扩集中helper；Root审查保留被动SVG/Math及安全CSS背景/局部filter URL，禁止整类移除。固定div直接子结构保布局，背景UI与minHeight/后端tagName Enum补齐。
+- Root新增SDK TrySaveAsync可空期望版本及EF实现：null=无覆盖、已有0是合法版本；默认接口不做无版本退化。初版0混淆由Admin真实集中场景发现，改正后新建/旧创建/旧替换/校验拒绝/负版本与前台缓存失效全断言通过。兼容无版本接口原成功链仍在同一Fact。未接多实体前端入口，正式SDK包待最终验收。
+- 本批开发检查：前端既有集中场景2实际通过；Admin模板与Transfer首Fact各1通过，Release依赖编译零警告，4个自有C#whitespace、types/9TS lint/CSS通过，compile4854；未新增Fact/it。历史全Localization两失败仍在，正式包、完整门禁与本站浏览器验收false。机器新checkpoint与currentCoreBlocks=96/current93后备已更新，原八冻结段和15/30不变。
+- E041仍完整模板实体UI/跨文档历史/保存队列；Liquid来源不能假解析成BlockTree。共享query父预览cloneNode无被动过滤已记录，按共享预览批处理，不宣称专用正文过滤涵盖父行；E019背景附件映射不插队。无主动压缩工具，已整理接续，继续下一项。

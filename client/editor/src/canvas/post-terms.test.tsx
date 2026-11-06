@@ -278,6 +278,7 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
   try {
     await flush();
     expect(fetcher).toHaveBeenCalledTimes(1);
+    await postContentScenario();
     // 同一画布覆盖原生文章叶：真实预览、专用面板、内联历史、循环及失败占位。
     expect(root("leaf-title").querySelector("p a .npe-post-leaf__entity")?.textContent).toBe("实际文章标题");
     // 真实宿主端口、父历史和多个文章叶共享字段，草稿文字不进入正文。
@@ -739,4 +740,131 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
     toolbar.remove();
     vi.unstubAllGlobals();
   }
-}, 15000);
+}, 25000);
+
+/** 同一场景集中核对正文原语；独立画布不改变文章叶的宿主与历史证明。 */
+async function postContentScenario() {
+  const mount = document.body.appendChild(document.createElement("div"));
+  const sidebar = document.body.appendChild(document.createElement("div"));
+  const definition = CORE_BLOCKS.find(item => item.name === "core/post-content")!;
+  expect(CORE_BLOCKS).toHaveLength(93);
+  expect(new Set(CORE_BLOCKS.map(item => item.name)).size).toBe(93);
+  expect(definition.content.kind).toBe("none");
+  expect(definition.attributes).not.toHaveProperty("textAlign");
+  expect(definition.attributes).not.toHaveProperty("linkTarget");
+  expect(definition.supports?.layout).toBe(true);
+  expect(definition.supports?.minHeight).toBe(true);
+  expect(definition.attributes.backgroundImage?.type).toBe("object");
+  let context: PreviewContext = { contentId: 3, contentType: "post", contentVersion: 1 };
+  const listeners = new Set<() => void>();
+  const pending: { resolve: (result: PreviewResult) => void; reject: (error: Error) => void; signal: AbortSignal | undefined }[] = [];
+  let deferred = false;
+  const content = (text: string) => `<article class="np-post-content"><p>${text}</p><a href="javascript:alert(1)" onclick="alert(1)">链接</a><form action="/submit"><button type="submit">提交</button><input autofocus></form><script>alert(1)</script><iframe src="/frame"></iframe><p contenteditable="true" onmouseover="alert(1)">只读</p><math><mi>公式甲</mi><mo>+</mo><mn>1</mn></math><svg viewBox="0 0 24 24"><title>图标甲</title><path d="M1 1h10v10z"/><script>alert(1)</script><foreignObject><p>主动外来内容</p></foreignObject><animate attributeName="href" values="javascript:alert(1)"/><a href="javascript:alert(1)" onmouseover="alert(1)"><text>图标文字</text></a></svg></article>`;
+  const shown = (text: string) => content(text).replace("</article>", '<p class="safe-background" style="background-image:url(/body-bg.jpg);filter:url(#body-effect)">背景图片</p></article>');
+  const result = (text: string): PreviewResult => ({ html: `<ul class="np-post-template"><li>${shown(`${text}甲`)}</li><li>${shown(`${text}乙`)}</li></ul>`, styles: [".np-post-content{--content-test:1}"], cacheTags: [] });
+  const renderPreview = vi.fn((block: Block, signal?: AbortSignal): Promise<PreviewResult> => {
+    // 仅截获专用叶的请求，父查询模板的预览继续独立完成。
+    const leaf = block.type === "core/query" && block.children?.[0]?.id === "query-preview-template" && block.children[0].children?.[0]?.type === "core/post-content";
+    if (!leaf) return Promise.resolve({ html: '<ul class="np-post-template"><li><p>父模板甲</p></li><li><p>父模板乙</p></li></ul>', cacheTags: [] });
+    if (deferred)
+      return new Promise((resolve, reject) => pending.push({ resolve, reject, signal }));
+    return Promise.resolve(result(String(context.draft?.fields?.bodyText ?? `正文${context.contentVersion}`)));
+  });
+  const plugins = {
+    preview: { render: renderPreview, getContext: () => context, subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; } },
+    modules: createModuleRegistry(),
+    host: { apiBase: "/api/post-content-test", csrf: { header: "X", token: "t" }, locale: "zh-CN", user: { id: 1, name: "作者", capabilities: [] }, contentId: 3, contentType: "post" },
+  };
+  const canvas = createCanvas(mount, { definitions: CORE_BLOCKS, plugins, tree: { v: 1, blocks: [
+    { id: "content-placeholder", type: "core/post-content", attrs: { tagName: "section", align: "wide", padding: "12px", minHeight: "120px", layout: { type: "flex" }, backgroundImage: { url: "/body.jpg" }, backgroundSize: "cover", elements: { link: { color: { text: "#123456" } } } } },
+    { id: "content-query", type: "core/query", children: [{ id: "content-template", type: "core/post-template", children: [{ id: "content-loop", type: "core/post-content" }] }] },
+  ] } });
+  const store = createStore(canvas, null);
+  const view = canvas.view;
+  const found = (id: string) => findById(view.state.doc, id)!;
+  const root = (id = "content-loop") => view.nodeDOM(found(id).pos) as HTMLElement;
+  const flush = async (ms = 330) => { await act(() => new Promise(resolve => setTimeout(resolve, ms))); };
+  const refresh = () => { context = { ...context, contentVersion: (context.contentVersion ?? 0) + 1 }; listeners.forEach(listener => listener()); };
+  let recursiveCanvas: ReturnType<typeof createCanvas> | undefined;
+  const port = new PostTextPort("content-owner", () => ({ contentId: 3, contentType: "post", title: "文章", excerpt: "", editableTitle: true, editableExcerpt: true }), () => {});
+  const recursiveMount = document.body.appendChild(document.createElement("div"));
+  try {
+    await flush(0);
+    const placeholder = root("content-placeholder");
+    expect(placeholder.tagName).toBe("DIV");
+    expect(placeholder.style.minHeight).toBe("120px");
+    expect(placeholder.style.backgroundImage).toContain("/body.jpg");
+    expect(placeholder.classList.contains("is-layout-flex")).toBe(true);
+    expect(placeholder.querySelectorAll("p")).toHaveLength(3);
+    for (const key of ["PostContent.Placeholder", "PostContent.PlaceholderComposition", "PostContent.PlaceholderCustomTypes"]) expect(placeholder.textContent).toContain(__(key));
+    expect(renderPreview.mock.calls.some(([block]) => block.type === "core/post-content")).toBe(false);
+    expect(root().textContent).toContain("正文1甲");
+    expect(root().querySelector(":scope > p")?.textContent).toBe("正文1甲");
+    expect(root().querySelector("style")?.textContent).toContain("--content-test:1");
+    expect(root().querySelector("script,iframe,form,[onclick],[onmouseover],[contenteditable=true]")).toBeNull();
+    expect(root().querySelector("math mi")?.textContent).toBe("公式甲");
+    expect(root().querySelector("svg title")?.textContent).toBe("图标甲");
+    expect(root().querySelector("svg path")?.getAttribute("d")).toBe("M1 1h10v10z");
+    expect(root().querySelector("svg script,svg foreignObject,svg animate")).toBeNull();
+    expect(root().querySelector("svg a")?.hasAttribute("href")).toBe(false);
+    expect(root().querySelector<HTMLElement>(".safe-background")?.style.backgroundImage).toContain("/body-bg.jpg");
+    expect(root().querySelector<HTMLElement>(".safe-background")?.style.filter).toBe('url("#body-effect")');
+    expect(root().querySelector("a")?.hasAttribute("href")).toBe(false);
+    expect(root().querySelector("button")?.disabled).toBe(true);
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    root().querySelector("a")!.dispatchEvent(click); expect(click.defaultPrevented).toBe(true);
+    root().querySelector("p")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+    expect((view.state.selection as NodeSelection).node.attrs.id).toBe("content-loop");
+    const tree = canvas.getTree();
+    expect(JSON.stringify(tree)).not.toContain("正文1");
+    expect(found("content-loop").node.childCount).toBe(0);
+    expect(tree.blocks[0]?.attrs).toMatchObject({ tagName: "section", align: "wide", padding: "12px" });
+    canvas.setTree(tree);
+    expect(canvas.getTree()).toEqual(tree);
+    // 高级语义标签直接沿共享面板出现，不增加专有设置页签。
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, found("content-placeholder").pos)));
+    await act(() => render(<BlockPanel store={store} variant="sidebar" announce={() => {}} />, sidebar));
+    const tag = sidebar.querySelector<HTMLSelectElement>('[id$="-tag"]')!;
+    expect(tag).not.toBeNull();
+    expect(Array.from(tag.options).map(option => option.value)).toEqual(["div", "main", "section", "article"]);
+    expect(sidebar.querySelector('[role="tablist"]')).toBeNull();
+    tag.value = "article"; await act(() => { tag.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(found("content-placeholder").node.attrs.tagName).toBe("article");
+    expect(root("content-placeholder").tagName).toBe("DIV");
+    view.dispatch(view.state.tr.setMeta(queryPreviewKey, { pos: found("content-query").pos, index: 1 }));
+    await flush(); expect(root().textContent).toContain("正文1乙");
+    context = { ...context, draft: { title: "", excerpt: null, fields: {}, body: { v: 1, blocks: [{ id: "draft-content", type: "core/paragraph", attrs: { text: "草稿正文变化" } }] } } };
+    const calls = renderPreview.mock.calls.length;
+    view.dom.dispatchEvent(new Event("npe:layout")); await flush();
+    expect(renderPreview.mock.calls.length).toBeGreaterThan(calls);
+    // 正文里的绑定可只依赖实体字段；body 未变时也必须刷新实际输出。
+    context = { ...context, draft: { ...context.draft!, fields: { bodyText: "正文绑定已改" } } };
+    listeners.forEach(listener => listener()); await flush();
+    expect(root().textContent).toContain("正文绑定已改乙");
+    context = { ...context, draft: { ...context.draft!, fields: {} } };
+    refresh(); await flush(); expect(root().textContent).toContain("正文2乙");
+    // 旧身份回包与旧失败均不能覆盖更新后的正文；卸载取消剩余请求。
+    deferred = true; refresh(); await flush();
+    const stale = pending.at(-1)!;
+    context = { ...context, contentId: 99 }; refresh(); await flush();
+    expect(stale.signal?.aborted).toBe(true);
+    pending.at(-1)!.resolve(result("新身份正文")); await flush(0);
+    stale.resolve(result("陈旧正文")); await flush(0);
+    expect(root().textContent).toContain("新身份正文乙");
+    expect(root().textContent).not.toContain("陈旧正文");
+    refresh(); await flush(); const oldFailure = pending.at(-1)!;
+    refresh(); await flush(); pending.at(-1)!.resolve(result("恢复正文")); await flush(0);
+    oldFailure.reject(new Error("old offline")); await flush(0); expect(root().textContent).toContain("恢复正文乙");
+    refresh(); await flush(); pending.at(-1)!.reject(new Error("offline")); await flush(0);
+    expect(root().dataset.state).toBe("placeholder");
+    recursiveCanvas = createCanvas(recursiveMount, { definitions: CORE_BLOCKS, plugins, postText: port, tree: { v: 1, blocks: [{ id: "recursive-content", type: "core/post-content" }] } });
+    expect(recursiveMount.textContent).toContain(__("PostContent.Recursive"));
+    expect(renderPreview.mock.calls.some(([block]) => block.type === "core/post-content")).toBe(false);
+    refresh(); await flush(); const unmounted = pending.at(-1)!;
+    canvas.destroy(); expect(unmounted.signal?.aborted).toBe(true);
+    unmounted.resolve(result("卸载正文")); await flush(0);
+  } finally {
+    render(null, sidebar); canvas.destroy(); recursiveCanvas?.destroy(); port.destroy();
+    mount.remove(); sidebar.remove(); recursiveMount.remove();
+  }
+}

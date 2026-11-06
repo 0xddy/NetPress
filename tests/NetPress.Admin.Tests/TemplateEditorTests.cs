@@ -183,6 +183,39 @@ public sealed partial class TemplateEditorTests
         }
 
         Assert.DoesNotContain("Ajax 覆盖", (await site.Site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+
+        // —— 版本化实体保存：无覆盖为 null，已有覆盖的零版本不能与其混淆 ——
+        await using var firstScope = site.Site.CreateScope();
+        await using var secondScope = site.Site.CreateScope();
+        var firstStore = firstScope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
+        var secondStore = secondScope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
+        Assert.Null(await firstStore.GetAsync("aurora", path, Ct));
+        Assert.Null(await secondStore.GetAsync("aurora", path, Ct));
+        Assert.Null(await firstStore.TrySaveAsync("aurora", path, "<p>不存在的版本不能创建</p>", 1, Ct));
+        Assert.Null(await firstStore.GetAsync("aurora", path, Ct));
+        var created = await firstStore.TrySaveAsync("aurora", path, "{% layout 'base' %}<p>版本化模板初稿</p>", null, Ct);
+        Assert.NotNull(created?.Override);
+        var version = created.Override.Version;
+        Assert.Equal(0, version);
+        Assert.Contains("版本化模板初稿", (await site.Site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        Assert.Null(await secondStore.TrySaveAsync("aurora", path, "<p>陈旧的创建</p>", null, Ct));
+        var secondOpened = await secondStore.GetAsync("aurora", path, Ct);
+        Assert.Equal(version, secondOpened!.Version);
+        var updated = await firstStore.TrySaveAsync("aurora", path, "{% layout 'base' %}<p>版本化模板新稿</p>", version, Ct);
+        Assert.NotNull(updated?.Override);
+        Assert.Equal(version + 1, updated.Override.Version);
+        Assert.Null(await secondStore.TrySaveAsync("aurora", path, "<p>陈旧的替换</p>", secondOpened.Version, Ct));
+        var afterConflict = await secondStore.GetAsync("aurora", path, Ct);
+        Assert.Equal(updated.Override, afterConflict);
+        Assert.Contains("版本化模板新稿", (await site.Site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        var invalid = await secondStore.TrySaveAsync("aurora", path, "{% if %}", updated.Override.Version, Ct);
+        Assert.NotNull(invalid);
+        Assert.True(invalid.Vetoed);
+        Assert.NotEmpty(invalid.Messages);
+        Assert.Equal(afterConflict, await secondStore.GetAsync("aurora", path, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => firstStore.TrySaveAsync("aurora", path, "<p>负版本</p>", -1, Ct));
+        Assert.True(await firstStore.DeleteAsync("aurora", path, Ct));
+        Assert.DoesNotContain("版本化模板", (await site.Site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
     }
 
     private static Task<AdminSite> CreateAsync() =>

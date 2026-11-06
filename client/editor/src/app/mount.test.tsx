@@ -15,6 +15,7 @@ import { startApp, type MountedApp } from "./mount";
 import { emptyPost } from "./post";
 import { blockGlobals, hasGlobalStyleChanges } from "./block-global";
 import { setElementTextColor, elementTextColor } from "../schema/elements";
+import { canvasPalette } from "../canvas/views/image-duotone";
 
 const context: MountContext = {
   apiBase: "/api/v1",
@@ -141,7 +142,72 @@ it("旧数学公式自动投影不标脏，正文撤销回到干净状态且标�
   ] });
   expect(app.post.isDirty()).toBe(false);
   await verifyPostTextHost();
+  await verifySharedBodyViews();
 });
+
+/** 模板正文槽使用同一实体的视图：两个位置输入、标题、历史与保存均由原宿主拥有。 */
+async function verifySharedBodyViews() {
+  await act(async () => {
+    mounted.destroy();
+    mounted = startApp(host, context, { ...data, type: { ...data.type, supports: ["body", "title", "excerpt"] } }, CORE_BLOCKS,
+      { ...emptyPost("posts"), id: 7, version: 12, title: "原始标题", body: { v: 1, blocks: [
+        { id: "body", type: "core/paragraph", attrs: { text: "正文基线" } },
+      ] } });
+  });
+  const app = mounted.services, canvas = app.store.canvas, owner = canvas.view;
+  const firstHost = document.body.appendChild(document.createElement("div"));
+  const secondHost = document.body.appendChild(document.createElement("div"));
+  const first = canvas.createMirror(firstHost), second = canvas.createMirror(secondHost);
+  try {
+    expect(first.view.state).toBe(owner.state);
+    expect(second.events).not.toBe(first.events);
+    app.store.setPalette({ ...app.store.palette, supportsStickyPosition: true,
+      shadows: [{ slug: "shared", name: "共同阴影", value: "2px 3px 4px #000" }] });
+    expect(first.view.dom.classList.contains("supports-sticky-position")).toBe(true);
+    expect(second.view.dom.style.getPropertyValue("--np-shadow-shared")).toBe("2px 3px 4px #000");
+    expect(canvasPalette(first.events)).toBe(app.store.palette);
+    // 镜像不维护自己的撤销栈，真实事务进入原文章并同步所有位置。
+    await act(async () => first.view.dispatch(first.view.state.tr.setSelection(TextSelection.create(first.view.state.doc, 1)).insertText("模板内")));
+    expect(canvas.getTree().blocks[0]?.attrs?.text).toBe("模板内正文基线");
+    expect(second.view.state).toBe(owner.state);
+    expect(app.post.get().bodyDirty).toBe(true);
+    const stale = second.view.state.tr.insertText("陈旧");
+    await act(async () => { expect(editPostText(second.view, canvas.postText, "title", "镜像标题")).toBe(true); });
+    await act(async () => { expect(undo(first.view.state, first.view.dispatch)).toBe(true); });
+    expect(app.post.current().title).toBe("原始标题");
+    expect(canvas.getTree().blocks[0]?.attrs?.text).toBe("模板内正文基线");
+    await act(async () => { expect(undo(second.view.state, second.view.dispatch)).toBe(true); });
+    expect(app.post.isDirty()).toBe(false);
+    await act(async () => { expect(redo(owner.state, owner.dispatch)).toBe(true); });
+    await act(async () => second.view.dispatch(stale));
+    expect(canvas.getTree().blocks[0]?.attrs?.text).toBe("模板内正文基线");
+    await act(async () => { expect((await app.post.save("save")).ok).toBe(true); });
+    expect(requests.at(-1)?.body).toMatchObject({ version: 12, body: canvas.getTree() });
+    expect(app.post.isDirty()).toBe(false);
+    expect(first.view.state).toBe(owner.state);
+    await act(async () => first.view.dispatch(first.view.state.tr.insertText("保存后")));
+    await act(async () => { expect(undo(second.view.state, second.view.dispatch)).toBe(true); });
+    expect(app.post.isDirty()).toBe(false);
+    // 原宿主的权限与文档替换同样适用于镜像，销毁后不能继续派发。
+    owner.setProps({ editable: () => false });
+    const saved = canvas.getTree();
+    await act(async () => first.view.dispatch(first.view.state.tr.insertText("只读拒绝")));
+    expect(canvas.getTree()).toEqual(saved);
+    owner.setProps({ editable: () => true });
+    canvas.setTree({ v: 1, blocks: [{ id: "next", type: "core/paragraph", attrs: { text: "替换正文" } }] });
+    expect(first.view.state).toBe(owner.state);
+    expect(second.view.dom.textContent).toBe("替换正文");
+    const oldTransaction = first.view.state.tr.insertText("已卸载");
+    first.destroy(); first.destroy();
+    first.view.dispatch(oldTransaction);
+    expect(canvas.getTree().blocks[0]?.attrs?.text).toBe("替换正文");
+    mounted.destroy();
+    expect(second.view.isDestroyed).toBe(true);
+    expect(() => canvas.createMirror(firstHost)).toThrow("destroyed canvas");
+  } finally {
+    first.destroy(); second.destroy(); firstHost.remove(); secondHost.remove();
+  }
+}
 
 /** 同一宿主贯通文章文字、正文、版本保存与首次创建的历史。 */
 async function verifyPostTextHost() {

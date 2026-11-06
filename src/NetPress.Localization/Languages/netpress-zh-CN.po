@@ -25047,7 +25047,7 @@ msgstr "内容"
 
 #: src/NetPress.Blocks/Core/CoreBlocks.cs
 msgid "PostContent.Description"
-msgstr "显示文章或页面的内容。"
+msgstr "显示文章的或页面的内容。"
 
 #: src/NetPress.Blocks/Core/PostContentBlock.cs
 msgid "PostContent.Placeholder"

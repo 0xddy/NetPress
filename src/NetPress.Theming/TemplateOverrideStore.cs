@@ -53,6 +53,18 @@ public sealed class TemplateOverrideStore : ITemplateOverrideStore
     /// <inheritdoc />
     public async Task<TemplateSaveResult> SaveAsync(string themeId, string path, string content, CancellationToken cancellationToken = default)
     {
+        return (await SaveCoreAsync(themeId, path, content, null, false, cancellationToken))!;
+    }
+
+    /// <inheritdoc />
+    public Task<TemplateSaveResult?> TrySaveAsync(string themeId, string path, string content, int? expectedVersion, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(expectedVersion.GetValueOrDefault());
+        return SaveCoreAsync(themeId, path, content, expectedVersion, true, cancellationToken);
+    }
+
+    private async Task<TemplateSaveResult?> SaveCoreAsync(string themeId, string path, string content, int? expectedVersion, bool checkVersion, CancellationToken cancellationToken)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         ArgumentNullException.ThrowIfNull(content);
         var normalized = LayeredFileProvider.Normalize(path ?? "");
@@ -63,6 +75,14 @@ public sealed class TemplateOverrideStore : ITemplateOverrideStore
         }
 
         var row = await _db.ThemeTemplates.SingleOrDefaultAsync(t => t.ThemeId == themeId && t.Path == normalized, cancellationToken);
+        if (checkVersion && expectedVersion != row?.Version)
+        {
+            if (row is not null)
+                _db.Entry(row).State = EntityState.Detached;
+            return null;
+        }
+
+        var creating = row is null;
         if (row is null)
         {
             row = new ThemeTemplateRecord { ThemeId = themeId, Path = normalized, Content = content };
@@ -73,7 +93,23 @@ public sealed class TemplateOverrideStore : ITemplateOverrideStore
             row.Content = content;
         }
 
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException) when (checkVersion)
+        {
+            _db.Entry(row).State = EntityState.Detached;
+            return null;
+        }
+        catch (DbUpdateException) when (checkVersion && creating)
+        {
+            _db.Entry(row).State = EntityState.Detached;
+            // 两个客户端同时从主题文件建立覆盖时，唯一键竞争也属于版本冲突。
+            if (await _db.ThemeTemplates.AsNoTracking().AnyAsync(t => t.ThemeId == themeId && t.Path == normalized, cancellationToken))
+                return null;
+            throw;
+        }
         _db.Entry(row).State = EntityState.Detached;
         await RefreshRuntimeAsync(themeId, cancellationToken);
         ThemingLog.TemplateOverrideSaved(_logger, themeId, normalized);

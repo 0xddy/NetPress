@@ -449,7 +449,7 @@ function TypographySession({
   const supports = definition.supports;
   const hasGradient = supportsGradient(definition);
   const hasImage =
-    definition.name === "core/quote" && !!definition.attributes.backgroundImage && !!store;
+    ["core/quote", "core/post-content"].includes(definition.name) && !!definition.attributes.backgroundImage && !!store;
   const supported = typographyAttributes(definition);
   const dropCap =
     definition.name === "core/paragraph" && definition.attributes.dropCap?.type === "boolean";

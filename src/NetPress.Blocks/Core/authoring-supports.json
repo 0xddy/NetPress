@@ -1131,6 +1131,7 @@
       "wide",
       "full"
     ],
+    "minHeight": true,
     "layout": true,
     "blockGap": true
   }

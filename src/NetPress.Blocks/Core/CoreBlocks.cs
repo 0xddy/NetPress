@@ -646,7 +646,7 @@ internal static partial class CoreBlocks
         registry.AddCore("core/post-content", b => b
             .Title(I18n.Mark("PostContent.Title")).Description(I18n.Mark("PostContent.Description"))
             .Category(BlockCategories.Theme).Icon("post-content")
-            .Attribute(BlockAttributeDefinition.Text("tagName", defaultValue: "div", maxLength: 256))
+            .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "main", "section", "article"], defaultValue: "div"))
             .Attribute(BlockAttributeDefinition.Record("elements"))
             .Attribute(BlockAttributeDefinition.Record("layout"))
             .Attribute(BlockAttributeDefinition.Record("backgroundImage"))

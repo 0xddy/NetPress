@@ -185,7 +185,7 @@ export function SupportsPanels({
   const hasAdvanced = !!advancedContent ||
     supports?.anchor === true ||
     supportsClassName(definition) ||
-    (definition.name === "core/group" && !!definition.attributes.tagName?.values?.length);
+    (["core/group", "core/post-content"].includes(definition.name) && !!definition.attributes.tagName?.values?.length);
   const currentAlign =
     text(node, "align") || (definition.attributes.align?.default as string) || "none";
   const dedicatedStyles =
@@ -527,7 +527,7 @@ export function SupportsPanels({
               onChange={(value) => onChange("tagName", value)}
             />
           )}
-          {definition.name === "core/group" && (
+          {["core/group", "core/post-content"].includes(definition.name) && (
             <GroupHTMLElementControl
               store={store}
               definition={definition}

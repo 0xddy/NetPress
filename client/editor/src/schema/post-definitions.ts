@@ -5,6 +5,9 @@ import type { BlockDefinition } from "./definitions";
 const appearance = { elements: { type: "object" as const }, textAlign: { type: "enum" as const, values: ["left", "center", "right", "justify"] }, customCss: { type: "string" as const, default: null, maxLength: 8192 } };
 const link = { isLink: { type: "boolean" as const, default: false }, linkTarget: { type: "string" as const, default: "_self" } };
 export const POST_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
+  { name: "core/post-content", get title() { return __("PostContent.Title"); }, get description() { return __("PostContent.Description"); }, category: "theme", icon: "post-content", usesContext: ["contentId", "contentType"], render: "renderer", content: { kind: "none" },
+    attributes: { tagName: { type: "enum", values: ["div", "main", "section", "article"], default: "div" }, customCss: { type: "string", default: null, maxLength: 8192 }, elements: { type: "object" }, layout: { type: "object" }, backgroundImage: { type: "object" },
+      backgroundSize: { type: "string", default: null, maxLength: 64 }, backgroundPosition: { type: "string", default: null, maxLength: 64 }, backgroundRepeat: { type: "enum", values: ["repeat", "no-repeat"], default: null } } },
   { name: "core/post-author-name", get title() { return __("PostAuthorName.Title"); }, get description() { return __("PostAuthorName.Description"); }, category: "theme", icon: "post-author", usesContext: ["contentId", "contentType"], render: "renderer", content: { kind: "none" },
     attributes: { ...appearance, ...link } },
   { name: "core/post-title", get title() { return __("Decorations.Title"); }, category: "theme", icon: "heading", usesContext: ["contentId", "contentType"], render: "renderer", content: { kind: "none" },

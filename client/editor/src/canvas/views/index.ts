@@ -1,4 +1,5 @@
 import { PostLeafView } from "./post-leaf";
+import { PostContentView } from "./post-content";
 import { SocialLinksView, SocialLinkView } from "./social-links";
 import { audioView } from "./audio";
 import { playlistView, playlistTrackView } from "./playlist";
@@ -150,6 +151,8 @@ export function createNodeViews(
       views[name] = loginoutView(context, codec, definition);
     else if (["core/post-title", "core/post-excerpt", "core/post-author", "core/post-author-name"].includes(definition.name))
       views[name] = (node, view, getPos) => new PostLeafView(node, view, getPos, definition, context, codec);
+    else if (definition.name === "core/post-content")
+      views[name] = (node, view, getPos) => new PostContentView(node, view, getPos, definition, context, codec);
     else if (definition.name === "core/post-terms")
       views[name] = (node, view, getPos) => new PostTermsView(node, view, getPos, definition, context, codec);
     else if (definition.name === "core/post-comments-form")
@@ -219,7 +222,7 @@ export function createNodeViews(
   }
   for (const definition of definitions) {
     if (
-      ["core/post-terms", "core/post-title", "core/post-excerpt", "core/post-author", "core/post-author-name"].includes(definition.name) ||
+      ["core/post-content", "core/post-terms", "core/post-title", "core/post-excerpt", "core/post-author", "core/post-author-name"].includes(definition.name) ||
       // 原生表单没有可绑定作者字段；未知导入绑定保留且禁写，不能把其只读示意换成任意服务端 HTML。
       (definition.name === "core/post-comments-form" && !Object.values(definition.attributes).some((attribute) => attribute.bindable)) ||
       definition.content.kind === "blocks" ||

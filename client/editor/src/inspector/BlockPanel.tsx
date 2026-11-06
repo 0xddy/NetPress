@@ -279,6 +279,7 @@ export function BlockPanel({
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(definition.name === "core/post-content" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/icon" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/math" ? ["latex", "mathML"] : []),
     ...(definition.name === "core/spacer" ? ["height", "width"] : []),

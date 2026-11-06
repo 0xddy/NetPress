@@ -94,6 +94,9 @@ import type { RelatedDiscussions } from "../related-discussions";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
 import { fitTextPlugin } from "./fit-text";
+import { canvasPalette, duotonePaletteChanged, setCanvasPalette } from "./views/image-duotone";
+import { setButtonWidths } from "./views/button";
+import { setShadowPalette } from "../schema/shadow";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
@@ -124,6 +127,14 @@ export interface CanvasOptions {
   readonly patterns?: PatternService | undefined;
 }
 
+/** 同一正文的附加视图，不另建文档与撤销栈。 */
+export interface CanvasMirror {
+  /** 同一正文的另一处视图；事务仍由原画布提交，保存与历史没有副本。 */
+  readonly view: EditorView;
+  readonly events: EventTarget;
+  destroy(): void;
+}
+
 /** 画布句柄。 */
 export interface Canvas {
   readonly postText?: PostTextEditor | undefined;
@@ -149,6 +160,8 @@ export interface Canvas {
   getTree(): BlockTree;
   /** 换一棵树（撤销历史清空）。 */
   setTree(tree: BlockTree | null): void;
+  /** 在模板正文槽内显示同一份文档，调用方负责核对实体归属与递归边界。 */
+  createMirror(element: HTMLElement): CanvasMirror;
   destroy(): void;
 }
 
@@ -472,6 +485,16 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   const patterns = options.patterns ?? nullPatternService;
   const announce = options.announce ?? (() => {});
   const events = new EventTarget();
+  const mirrors = new Set<CanvasMirror>();
+  const nodeViews = (viewEvents: EventTarget) => createNodeViews(
+    {
+      media, postText: options.postText, discussion: options.discussion,
+      queryDiscussion: options.queryDiscussion, relatedDiscussions: options.relatedDiscussions,
+      siteIdentity: options.siteIdentity, announce, events: viewEvents,
+      plugins: options.plugins, patterns, featuredMediaId: options.featuredMediaId,
+      bindingForm: options.bindingForm,
+    }, codec, options.definitions,
+  );
   const plugins = () => [
     nativeSelectionPlugin(),
     readMorePlugin(codec),
@@ -525,24 +548,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   const view = new EditorView(element, {
     state,
     dragCopies,
-    nodeViews: createNodeViews(
-      {
-        media,
-        postText: options.postText,
-        discussion: options.discussion,
-        queryDiscussion: options.queryDiscussion,
-        relatedDiscussions: options.relatedDiscussions,
-        siteIdentity: options.siteIdentity,
-        announce,
-        events,
-        plugins: options.plugins,
-        patterns,
-        featuredMediaId: options.featuredMediaId,
-        bindingForm: options.bindingForm,
-      },
-      codec,
-      options.definitions,
-    ),
+    nodeViews: nodeViews(events),
     attributes: {
       class: "npe-doc",
       role: "textbox",
@@ -563,6 +569,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
         transaction.steps.length > 1;
       const before = moved ? captureMove(view) : null;
       view.updateState(next);
+      for (const mirror of mirrors) mirror.view.updateState(view.state);
       if (before) animateMove(view, before);
       if (next === previous) return;
       if (options.bindingForm)
@@ -588,7 +595,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   let changePending = false;
   const emitChange = () => {
     if (!options.onChange) return;
-    if (view.composing) {
+    if (view.composing || [...mirrors].some(mirror => mirror.view.composing)) {
       changePending = true;
       return;
     }
@@ -623,8 +630,52 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
           view.editable,
         ),
       );
+      for (const mirror of mirrors) mirror.view.updateState(view.state);
+    },
+    createMirror(host) {
+      if (view.isDestroyed) throw new Error("Cannot mirror a destroyed canvas");
+      const mirrorEvents = new EventTarget();
+      host.classList.add("npe-canvas");
+      const mirrorView = new EditorView(host, {
+        ...view.props,
+        state: view.state,
+        nodeViews: nodeViews(mirrorEvents),
+        editable: () => !view.isDestroyed && view.editable,
+        dispatchTransaction(transaction) {
+          // 已卸载或旧状态的回调不能改到新正文；只读镜像只允许移动选区。
+          if (view.isDestroyed || mirrorView.isDestroyed || transaction.before !== view.state.doc ||
+            (transaction.docChanged && !view.editable)) return;
+          view.dispatch(transaction);
+        },
+      });
+      mirrorView.dom.addEventListener("compositionend", () => {
+        if (changePending) queueMicrotask(emitChange);
+      });
+      const refreshPalette = () => {
+        const palette = canvasPalette(events);
+        if (!palette || mirrorView.isDestroyed) return;
+        mirrorView.dom.classList.toggle("supports-sticky-position", palette.supportsStickyPosition === true);
+        setButtonWidths(mirrorView, palette.buttonWidths);
+        setShadowPalette(mirrorView.dom, palette.shadows);
+        setCanvasPalette(mirrorEvents, palette);
+      };
+      events.addEventListener(duotonePaletteChanged, refreshPalette);
+      refreshPalette();
+      const mirror: CanvasMirror = {
+        view: mirrorView,
+        events: mirrorEvents,
+        destroy() {
+          if (!mirrors.delete(mirror)) return;
+          events.removeEventListener(duotonePaletteChanged, refreshPalette);
+          mirrorView.destroy();
+          host.classList.remove("npe-canvas");
+        },
+      };
+      mirrors.add(mirror);
+      return mirror;
     },
     destroy() {
+      for (const mirror of [...mirrors]) mirror.destroy();
       detachMenus();
       view.destroy();
       element.classList.remove("npe-canvas");

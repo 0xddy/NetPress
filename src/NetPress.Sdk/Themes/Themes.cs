@@ -86,6 +86,17 @@ public interface ITemplateOverrideStore
     /// <returns>结果。</returns>
     Task<TemplateSaveResult> SaveAsync(string themeId, string path, string content, CancellationToken cancellationToken = default);
 
+    /// <summary>按打开时的版本保存模板；版本不符时不写入。旧存储须显式实现，不能降级为无版本覆盖。</summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="path">相对路径。</param>
+    /// <param name="content">模板内容。</param>
+    /// <param name="expectedVersion">期望版本；<see langword="null"/> 表示尚无数据库覆盖，零是已有覆盖的合法初始版本。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>保存或校验结果；版本冲突为 <see langword="null"/>。</returns>
+    /// <exception cref="NotSupportedException">存储未实现版本化保存。</exception>
+    Task<TemplateSaveResult?> TrySaveAsync(string themeId, string path, string content, int? expectedVersion, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
     /// <summary>删除覆盖（恢复主题文件）。</summary>
     /// <param name="themeId">主题 ID。</param>
     /// <param name="path">相对路径。</param>
