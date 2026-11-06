@@ -28,6 +28,7 @@ const query: BlockDefinition = {
     pages: { type: "integer", min: 0, default: 0 },
     search: { type: "string" },
     author: { type: "integer", min: 1 },
+    authors: { type: "array", items: "integer", default: [] },
     excludeCurrent: { type: "boolean", default: false },
     taxonomy: { type: "string" },
     terms: { type: "string" },
@@ -99,7 +100,11 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   const fetcher = vi.fn(async (input: string | Request) => ({
     ok: true,
     json: async () =>
-      String(input).includes("/terms/")
+      String(input).includes("/users")
+        ? (/\/users\/7$/u.test(String(input)) ? { id: 7, displayName: "作者七" }
+          : /\/users\/8$/u.test(String(input)) ? { id: 8, displayName: "作者八" }
+          : { items: [{ id: 7, name: "作者七" }, { id: 8, name: "作者八" }] })
+        : String(input).includes("/terms/")
         ? {
             items: [
               { id: 21, name: "小说", slug: "fiction", parentId: null },
@@ -163,7 +168,7 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
     act(() => {
       render(
         <BlockPanel
-          store={hosted ? store : { ...store, context: null }}
+          store={hosted ? store : { ...store, get state() { return store.state; }, context: null }}
           variant={sidebar ? "sidebar" : "inspector"}
           announce={() => {}}
         />,
@@ -366,9 +371,22 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   expect(attrs().excludeCurrent).toBe(true);
   expect(ui.textContent).toContain("从查询中排除当前的 图书。");
 
+  patch({ author: null, authors: [7, 8] });
+  await vi.waitFor(() => expect(byLabel<HTMLInputElement>(ui, "作者").parentElement!.textContent).toContain("作者八"));
+  const hostedAuthor = byLabel<HTMLInputElement>(ui, "作者");
+  expect(hostedAuthor.parentElement!.textContent).toContain("作者七");
+  click(hostedAuthor.parentElement!.querySelector<HTMLButtonElement>("button")!);
+  expect(attrs()).toMatchObject({ author: 8, authors: [] });
+  act(() => hostedAuthor.focus());
+  await vi.waitFor(() => expect([...ui.querySelectorAll('[role="option"]')].some((item) => item.textContent === "作者七")).toBe(true));
+  click([...ui.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent === "作者七")!);
+  expect(attrs()).toMatchObject({ author: null, authors: [8, 7] });
+  filterMenu("作者");
+  expect(attrs()).toMatchObject({ author: null, authors: [] });
+
   patch({ author: 7, taxonomy: "genre", terms: "fiction", offset: 3, orderBy: "modified" });
-  expect(ui.querySelector("#npe-query-author")!.textContent).toContain("#7");
-  click(button(ui, "清除"));
+  expect(ui.querySelector("#npe-query-author")!.parentElement!.textContent).toContain("#7");
+  click(ui.querySelector("#npe-query-author")!.parentElement!.querySelector<HTMLButtonElement>("button")!);
   expect(attrs().author).toBeNull();
   expect(ui.querySelector("#npe-query-author")).not.toBeNull();
   expect(byLabel<HTMLSelectElement>(ui, "排序").value).toBe("modified/desc");
@@ -468,8 +486,25 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   expect(button(ui, "页面")).toBeTruthy();
   expect(attrs().postType).toBe("book");
   filterMenu("作者");
-  edit(byLabel<HTMLInputElement>(ui, "作者（ID）"), "9");
-  expect(attrs().author).toBe(9);
+  const authorInput = byLabel<HTMLInputElement>(ui, "作者");
+  edit(authorInput, "9");
+  act(() => { authorInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  expect(attrs()).toMatchObject({ author: 9, authors: [] });
+  expect(authorInput.isConnected).toBe(true);
+  expect(authorInput.parentElement!.textContent).toContain("#9");
+  edit(authorInput, "10");
+  act(() => { authorInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  expect(attrs()).toMatchObject({ author: null, authors: [9, 10] });
+  expect(authorInput.parentElement!.textContent).toContain("#9");
+  expect(authorInput.parentElement!.textContent).toContain("#10");
+  click(authorInput.parentElement!.querySelector<HTMLButtonElement>("button")!);
+  expect(attrs()).toMatchObject({ author: 10, authors: [] });
+  filterMenu("作者");
+  expect(attrs()).toMatchObject({ author: null, authors: [] });
+  patch({ author: null, authors: [9, 10] });
+  expect(byLabel<HTMLInputElement>(ui, "作者").parentElement!.textContent).toContain("#10");
+  filterMenu("重置全部");
+  expect(attrs()).toMatchObject({ author: null, authors: [] });
   mount(false, false);
   expect(ui.querySelector(".npe-query")).toBeNull();
   expect(ui.querySelector("#npe-query-perPage")).not.toBeNull();

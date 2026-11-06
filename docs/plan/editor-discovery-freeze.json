@@ -3334,6 +3334,51 @@
         "Native plural-author/parent/format execution and other E013 support; non-subset independent same-taxonomy include conditions still cannot be represented by native query and currently report an explicit projection error",
         "Complete post-family native property aliases and author controls, then final unified product/host/theme/narrow/native-import acceptance"
       ]
+    },
+    "queryNativeImportExecutionDevelopment": {
+      "date": "2026-11-06",
+      "baselineCommit": "25d3022e",
+      "scope": "query native import, plural execution, default/reset persistence and WXR dependencies; development checks only",
+      "implemented": [
+        "SDK AuthorIds/ParentIds and TermFilter.MatchUnassigned with EF/cache keys/tags and six public accessors",
+        "query authors/parents/exclude/formats execution; raw perPage=null uses site setting; old scalar author precedence and excludeCurrent union",
+        "seven query imports preserve recursive original templates, native configuration and appearance; bridge compared before source ID mapping",
+        "private raw-only native fields materialized without overriding explicit flat null/empty/default",
+        "WXR exclude/parents forward refill with origin/expected guard and missing/ambiguous IDs unresolved; no local same-ID fallback",
+        "editor author token multiselect uses author-options endpoint; explicit query flat clears/defaults preserved in codec",
+        "limited-content WXR exports query author and term/ancestor dependencies"
+      ],
+      "checks": {
+        "frontend": {
+          "files": 3,
+          "uniqueTests": 33,
+          "typecheck": true
+        },
+        "backend": {
+          "queryIdentityCache": 1,
+          "queryLoopBinding": 1,
+          "transferMethod": 1,
+          "dependencyDirection": 48
+        },
+        "releaseCompilationZeroWarnings": true,
+        "newFactOrIt": 0
+      },
+      "verifiedWxr": [
+        "actual public exported page import retains five query templates and seven-family structure, unknown native fields, custom CSS and metadata extensions",
+        "converter maps distinct source author/term IDs; edited native query bypasses stale metadata",
+        "public and private raw-only plural authors, perPage=null, forward parents/excludes map to different local target IDs and remove resolved marker"
+      ],
+      "remaining": [
+        "missing/ambiguous content-reference and guarded reimport/edit scenarios need targeted proof",
+        "independent non-subset same-taxonomy include AND still cannot be projected natively; explicit error remains",
+        "unresolved-reference public export projection, inherited singular semantics and remaining E013/E023/E041 behavior",
+        "complete post-family native aliases and controls, full unified host/native import/theme/narrow acceptance"
+      ],
+      "dynamicQueryPublicTransferComplete": false,
+      "formalAssetsRebuilt": false,
+      "nativeWordPressImportAcceptance": false,
+      "realHostBrowserAcceptance": false,
+      "fullProductAcceptance": false
     }
   },
   "discoveryReconciliation": {

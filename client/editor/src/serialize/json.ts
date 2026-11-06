@@ -39,6 +39,9 @@ import { LAYOUT_ATTRIBUTES } from "../schema/layout";
 import { isId, newId } from "./ids";
 import { codeInlineFragment, parseInline, serializeInline } from "./inline";
 
+// 原生查询同时保存 raw 配置和扁平编辑值；显式重置不能被省略后回退到旧 raw 值。
+const QUERY_VALUES = new Set(["postType", "perPage", "offset", "pages", "orderBy", "order", "author", "authors", "search", "sticky", "inherit", "excludeCurrent", "taxonomy", "terms", "termFilters", "parents", "exclude", "formats"]);
+
 /** 序列化上下文：schema 与定义表。 */
 export interface Codec {
   readonly schema: Schema;
@@ -328,6 +331,10 @@ function nodeToBlock(codec: Codec, node: Node): Block {
           ids.push(media);
       });
       if (ids.length) attrs.items = ids;
+      continue;
+    }
+    if (definition.name === "core/query" && node.attrs[EXTRA_ATTRS]?.query && QUERY_VALUES.has(name)) {
+      if (value !== undefined) attrs[name] = value;
       continue;
     }
     if (value === undefined || value === null) continue;

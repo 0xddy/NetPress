@@ -188,7 +188,7 @@ public sealed class TransferTests
         Assert.True(bounded.Value.Length < 10000);
         Assert.Contains("A 筛选文章", bounded.Value, StringComparison.Ordinal);
 
-        // 查询出口独立用页面承载，复用本站作者和术语；此阶段只验公开保存结构，不做查询导入。
+        // 查询出口独立用页面承载，复用本站作者和术语；同时核对公开保存与导入结构。
         var queryAlignments = new[] { "left", "center", "right", "wide", "full" };
         var queries = Enumerable.Range(0, queryAlignments.Length).Select(QueryFixture).ToArray();
         var queryTree = new BlockTree
@@ -352,6 +352,75 @@ public sealed class TransferTests
             {
                 Assert.All(comments, static saved => Assert.False(saved["showAvatar"]!.GetValue<bool>()));
             }
+        }
+
+        // 同一场景继续导入公开动态模板；不依赖私有正文，不把已导出的页面当作已有项跳过。
+        queryItem.Element(wp + "post_id")!.Value = "9400001";
+        queryItem.Element(wp + "post_name")!.Value = "query-public-import";
+        using var queryIncoming = new MemoryStream(Encoding.UTF8.GetBytes(queryExport.ToString()));
+        var queryReport = await services.GetRequiredService<IWxrImporter>().ImportAsync(queryIncoming, new WxrImportOptions { FallbackAuthorId = admin, AllowCustomCss = true }, Ct);
+        Assert.Equal(1, queryReport.Contents);
+        Assert.Empty(queryReport.Problems);
+        var importedQuery = (await store.FindAsync("page", "query-public-import", Ct))!;
+        var importedLoops = importedQuery.Body.Flatten().Where(static block => block.Type == "core/query").ToArray();
+        Assert.Equal(5, importedLoops.Length);
+        Assert.Equal(writer, importedLoops[0].Attrs!.Value.GetProperty("author").GetInt64());
+        Assert.Equal(category.Slug, importedLoops[0].GetString("terms"));
+        Assert.Equal("color: red;", importedLoops[0].GetString("customCss"));
+        Assert.True(importedLoops[0].Attrs!.Value.GetProperty("query").GetProperty("futureNative").GetProperty("flag").GetBoolean());
+        foreach (var name in new[] { "post-template", "query-pagination", "query-no-results", "query-pagination-previous", "query-pagination-numbers", "query-pagination-next" })
+            Assert.Equal(queryPage.Body.Flatten().Count(block => block.Type == "core/" + name), importedQuery.Body.Flatten().Count(block => block.Type == "core/" + name));
+
+        // 快照未改时恢复本站扩展；原生修改查询后必须采用新查询，并在源身份比较之后映射。
+        var pristine = savedQueries[0].DeepClone().AsObject();
+        var mapping = new HtmlConvertOptions { MapAuthorId = id => id == writer ? 950001 : null, MapTermId = (_, id) => id == category.Id ? 950002 : id == childCategory.Id ? 950003 : null };
+        var intact = converter.Convert("<!-- wp:query " + pristine.ToJsonString() + " /-->", mapping).Blocks[0];
+        Assert.Equal(950001, intact.Attrs!.Value.GetProperty("author").GetInt64());
+        Assert.Equal(category.Slug, intact.GetString("terms"));
+        pristine["query"]!["search"] = "原生后来编辑";
+        var edited = converter.Convert("<!-- wp:query " + pristine.ToJsonString() + " /-->", mapping).Blocks[0];
+        Assert.Equal("原生后来编辑", edited.GetString("search"));
+        Assert.Equal("", edited.GetString("terms"));
+        Assert.False(edited.Attrs!.Value.GetProperty("termFilters")[0].GetProperty("includeChildren").GetBoolean());
+        Assert.Equal(new long[] { 950002, 950003 }.Order(), edited.Attrs.Value.GetProperty("termFilters")[0].GetProperty("ids").EnumerateArray().Select(static id => id.GetInt64()).Order());
+
+        // 当前项早于目标页面；公开和私有原生配置都必须在登记全部内容后回填，不能沿用本地同号。
+        foreach (var privateBody in new[] { false, true })
+        {
+            var referenceExport = new XDocument(queryExport);
+            var referenceItem = Assert.Single(referenceExport.Descendants("item"));
+            referenceItem.Parent!.Add(new XElement(exported.Descendants(wp + "author").Single(element => element.Element(wp + "author_id")?.Value == admin.ToString(CultureInfo.InvariantCulture))));
+            var sourceId = privateBody ? 9400011L : 9400021L;
+            var targetId = sourceId + 1;
+            var nativeAttrs = new JsonObject { ["query"] = new JsonObject { ["postType"] = "page", ["inherit"] = false, ["perPage"] = null, ["author"] = new JsonArray(writer, admin), ["parents"] = new JsonArray(0, targetId), ["exclude"] = new JsonArray(targetId) } };
+            referenceItem.Element(wp + "post_id")!.Value = sourceId.ToString(CultureInfo.InvariantCulture);
+            var slug = privateBody ? "query-reference-private" : "query-reference-public";
+            referenceItem.Element(wp + "post_name")!.Value = slug;
+            referenceItem.Element(content + "encoded")!.Value = "<!-- wp:query " + nativeAttrs.ToJsonString() + " --><!-- wp:post-template --><!-- wp:post-title /--><!-- /wp:post-template --><!-- /wp:query -->";
+            if (privateBody)
+            {
+                var privateBodyTree = new BlockTree { Blocks = [new Block { Type = "core/query", Attrs = JsonSerializer.SerializeToElement(nativeAttrs), Children = [new Block { Type = "core/post-template", Children = [new Block { Type = "core/post-title" }] }] }] };
+                referenceItem.Add(new XElement(wp + "postmeta", new XElement(wp + "meta_key", "_netpress_blocks"), new XElement(wp + "meta_value", privateBodyTree.ToJson())));
+            }
+            var targetItem = new XElement(referenceItem);
+            targetItem.Element(wp + "post_id")!.Value = targetId.ToString(CultureInfo.InvariantCulture);
+            targetItem.Element(wp + "post_name")!.Value = slug + "-target";
+            targetItem.Element(content + "encoded")!.Value = "<!-- wp:paragraph --><p>前向目标</p><!-- /wp:paragraph -->";
+            targetItem.Elements(wp + "postmeta").Remove();
+            referenceItem.Parent!.Add(targetItem);
+            using var referenceIncoming = new MemoryStream(Encoding.UTF8.GetBytes(referenceExport.ToString()));
+            var referenceReport = await services.GetRequiredService<IWxrImporter>().ImportAsync(referenceIncoming, new WxrImportOptions { FallbackAuthorId = admin }, Ct);
+            Assert.Equal(2, referenceReport.Contents);
+            Assert.Empty(referenceReport.Problems);
+            var targetContent = (await store.FindAsync("page", slug + "-target", Ct))!;
+            var referenceLoop = (await store.FindAsync("page", slug, Ct))!.Body.Blocks[0];
+            var mapped = referenceLoop.Attrs!.Value;
+            Assert.Equal(new[] { writer, admin }.Order(), mapped.GetProperty("authors").EnumerateArray().Select(static id => id.GetInt64()).Order());
+            Assert.Equal(new[] { 0L, targetContent.Id }, mapped.GetProperty("parents").EnumerateArray().Select(static id => id.GetInt64()));
+            Assert.Equal(targetContent.Id, mapped.GetProperty("exclude")[0].GetInt64());
+            Assert.Equal(targetContent.Id, mapped.GetProperty("query").GetProperty("exclude")[0].GetInt64());
+            Assert.False(mapped.TryGetProperty("wpPendingQueryTargets", out _));
+            Assert.Equal(JsonValueKind.Null, mapped.GetProperty("perPage").ValueKind);
         }
 
         JsonObject[] QueryComments(string name, bool selfClosing = false) =>

@@ -31,6 +31,9 @@ public sealed record HtmlConvertOptions
 
     /// <summary>按原站用户 ID 映射作者筛选；空表示保留 ID。</summary>
     public Func<long, long?>? MapAuthorId { get; init; }
+
+    /// <summary>WXR 在所有内容登记后再回填查询内容引用；普通转换仍立即使用映射回调。</summary>
+    internal bool DeferQueryContentReferences { get; init; }
 }
 
 /// <summary>
@@ -327,6 +330,9 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/post-featured-image":
                 return [Make(frame.Name, FeaturedImageTransfer.Import(attrs))];
             case "core/post-navigation-link":
+            case "core/post-title":
+            case "core/post-excerpt":
+            case "core/post-author":
             case "core/query-title":
             case "core/loginout":
             case "core/search":
@@ -352,6 +358,15 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/term-count":
             case "core/term-description":
                 return [Make(frame.Name, TermsQueryTransfer.Import(frame.Name, attrs, options), frame.Children)];
+
+            case "core/query":
+            case "core/query-pagination":
+            case "core/query-pagination-previous":
+            case "core/query-pagination-numbers":
+            case "core/query-pagination-next":
+            case "core/query-no-results":
+            case "core/post-template":
+                return [Make(frame.Name, QueryTransfer.Import(frame.Name, attrs, options), frame.Children)];
 
             case "core/code":
             {

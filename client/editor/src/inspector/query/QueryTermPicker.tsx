@@ -22,20 +22,36 @@ interface Token {
   readonly slug?: string;
 }
 
-/** 循环查询的现有术语多选；解析名称只更新界面，用户增删才写回筛选值。 */
-export function QueryTermPicker({
-  context,
-  taxonomy,
-  id,
-  label,
-  value,
-  unavailable,
-  onChange,
-}: {
+interface QueryPickerProps {
   readonly context: MountContext | undefined;
-  readonly taxonomy: string;
   readonly id: string;
   readonly label: string;
+}
+
+/** 循环查询的现有术语多选；解析名称只更新界面，用户增删才写回筛选值。 */
+export function QueryTermPicker(props: QueryPickerProps & {
+  readonly taxonomy: string;
+  readonly value: QueryTermSelection;
+  readonly unavailable?: QueryTermSelection;
+  readonly onChange: (value: QueryTermSelection) => void;
+}) {
+  return <QueryReferencePicker {...props} resource="terms" />;
+}
+
+/** 作者沿用原生令牌多选交互，名称解析不修改文档。 */
+export function QueryAuthorPicker(props: QueryPickerProps & {
+  readonly value: readonly number[];
+  readonly onChange: (value: readonly number[]) => void;
+}) {
+  return <QueryReferencePicker {...props} resource="users" taxonomy=""
+    value={{ ids: props.value, slugs: [] }} onChange={(value) => props.onChange(value.ids)} />;
+}
+
+function QueryReferencePicker({
+  context, taxonomy, id, label, value, unavailable, onChange, resource,
+}: QueryPickerProps & {
+  readonly resource: "terms" | "users";
+  readonly taxonomy: string;
   readonly value: QueryTermSelection;
   readonly unavailable?: QueryTermSelection;
   readonly onChange: (value: QueryTermSelection) => void;
@@ -45,7 +61,9 @@ export function QueryTermPicker({
   const slugsKey = JSON.stringify(value.slugs);
   const ids = useMemo(() => [...new Set(value.ids)], [idsKey]);
   const slugs = useMemo(() => [...new Set(value.slugs)], [slugsKey]);
-  const base = `${context?.apiBase.replace(/\/$/u, "")}/terms/${encodeURIComponent(taxonomy)}`;
+  const base = `${context?.apiBase.replace(/\/$/u, "")}/${resource}${resource === "terms" ? `/${encodeURIComponent(taxonomy)}` : ""}`;
+  const read = (row: Term & { displayName?: string; userName?: string }): Term =>
+    resource === "terms" ? row : { ...row, name: row.displayName || row.userName || row.name || `#${row.id}`, slug: "", parentId: null };
   const [names, setNames] = useState<{ base: string; terms: readonly Term[] }>({ base, terms: [] });
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -65,14 +83,14 @@ export function QueryTermPicker({
     setQuery("");
     setOpen(false);
     setActiveId(null);
-  }, [context, taxonomy]);
+  }, [context, taxonomy, resource]);
 
   useEffect(() => {
     if (!context) return;
     const controller = new AbortController();
     const options = { signal: controller.signal };
     const requests: Promise<readonly Term[]>[] = ids.map((termId) =>
-      apiFetch<Term>(context, `${base}/${termId}`, options).then((term) => [term]),
+      apiFetch<Term>(context, `${base}/${termId}`, options).then((term) => [read(term)]),
     );
     if (slugs.length > 0)
       requests.push(
@@ -110,12 +128,12 @@ export function QueryTermPicker({
     const timer = window.setTimeout(() => {
       void apiFetch<{ items: readonly Term[] }>(
         context,
-        `${base}?search=${encodeURIComponent(query.trim())}&pageSize=20`,
+        `${base}${resource === "users" ? "/authors" : ""}?search=${encodeURIComponent(query.trim())}&pageSize=20`,
         { signal: controller.signal },
       )
         .then((page) => {
           if (!controller.signal.aborted)
-            setResult({ key: searchKey, terms: page.items, failed: false });
+            setResult({ key: searchKey, terms: page.items.map(read), failed: false });
         })
         .catch(() => {
           if (!controller.signal.aborted) setResult({ key: searchKey, terms: [], failed: true });
@@ -138,7 +156,7 @@ export function QueryTermPicker({
   const tokens: Token[] = ids.map((termId) => ({
     key: `id-${termId}`,
     id: termId,
-    name: known.get(termId)?.name ?? sprintf(__("QueryTermPicker.Label"), termId),
+    name: known.get(termId)?.name ?? (resource === "users" ? `#${termId}` : sprintf(__("QueryTermPicker.Label"), termId)),
   }));
   for (const slug of slugs) {
     const term = bySlug.get(slug);
@@ -195,6 +213,12 @@ export function QueryTermPicker({
           ? (index + 1) % candidates.length
           : (index <= 0 ? candidates.length : index) - 1;
       setActiveId(candidates[next]?.id ?? null);
+    } else if (event.key === "Enter" && !context && resource === "users" && /^[1-9]\d*$/u.test(query)) {
+      const id = Number(query);
+      if (Number.isSafeInteger(id) && !tokens.some((token) => token.id === id)) {
+        event.preventDefault();
+        add({ id, name: `#${id}`, slug: "", parentId: null });
+      }
     } else if (event.key === "Enter" && expanded) {
       event.preventDefault();
       const term = active ?? candidates[0];

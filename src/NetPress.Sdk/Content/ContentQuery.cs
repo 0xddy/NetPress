@@ -78,6 +78,9 @@ public sealed record TermFilter(string Taxonomy, IReadOnlyList<string> Slugs, IR
 {
     /// <summary>排除命中任一术语的内容；未解析到术语时不排除任何内容。缺省为只保留命中的内容。</summary>
     public bool Exclude { get; init; }
+
+    /// <summary>同时匹配该分类法未关联任何术语的内容；与术语命中做或运算，再应用排除开关。</summary>
+    public bool MatchUnassigned { get; init; }
 }
 
 /// <summary>排序。</summary>
@@ -133,8 +136,14 @@ public sealed record ContentQuery
     /// <summary>父内容；<see langword="null"/> 不限。</summary>
     public long? ParentId { get; init; }
 
+    /// <summary>匹配任一父内容；空不限制，零匹配无父内容，与 <see cref="ParentId"/> 叠加。</summary>
+    public IReadOnlyList<long> ParentIds { get; init; } = [];
+
     /// <summary>作者；<see langword="null"/> 不限。</summary>
     public long? AuthorId { get; init; }
+
+    /// <summary>匹配任一作者；空不限制，与 <see cref="AuthorId"/> 叠加。</summary>
+    public IReadOnlyList<long> AuthorIds { get; init; } = [];
 
     /// <summary>仅把私密状态限制为该作者；其他状态不受影响。空为不限，调用方仍须结合状态及权限决定查询范围。</summary>
     public long? PrivateAuthorId { get; init; }

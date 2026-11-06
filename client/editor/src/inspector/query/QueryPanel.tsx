@@ -16,9 +16,8 @@ import {
 import type { BlockDefinition } from "../../schema/definitions";
 import { isAnchor, supportsClassName } from "../../schema/supports";
 import type { EditorStore } from "../../ui/store";
-import { RefControl } from "../controls";
 import { SupportsPanels } from "../supports";
-import { QueryTermPicker, type QueryTermSelection } from "./QueryTermPicker";
+import { QueryAuthorPicker, QueryTermPicker, type QueryTermSelection } from "./QueryTermPicker";
 import "./query.css";
 
 export interface QueryPanelProps {
@@ -191,7 +190,8 @@ export function QueryPanel({
   const perPage = Number(node.attrs.perPage ?? 10);
   const offset = Number(node.attrs.offset ?? 0);
   const pages = Number(node.attrs.pages ?? 0);
-  const author = typeof node.attrs.author === "number" ? node.attrs.author : null;
+  const author = typeof node.attrs.author === "number" && node.attrs.author !== 0 ? node.attrs.author : null;
+  const authors = author !== null ? [author] : ((node.attrs.authors ?? []) as readonly number[]);
   const termFilters = [...((node.attrs.termFilters ?? []) as readonly QueryTermFilter[])];
   const legacyTaxonomy = text("taxonomy");
   const legacySlugs = text("terms")
@@ -258,7 +258,7 @@ export function QueryPanel({
           },
         ]
       : []),
-    { name: "author", label: __("Rows.Author"), active: author !== null, reset: null },
+    { name: "author", label: __("Rows.Author"), active: authors.length > 0, reset: null },
     { name: "search", label: __("QueryPanel.Keyword"), active: text("search") !== "", reset: "" },
     {
       name: "excludeCurrent",
@@ -272,7 +272,7 @@ export function QueryPanel({
   // 编辑已保存的筛选项时保留入口，清空值后仍可继续输入。
   const changeFilter = (name: Filter, value: unknown) => {
     setVisible((current) => (current.includes(name) ? current : [...current, name]));
-    onChange({ [name]: value });
+    onChange({ [name]: value, ...(name === "author" ? { authors: [] } : {}) });
   };
   const changeTermFilter = (index: number, filter: QueryTermFilter, value: QueryTermSelection) => {
     const next = [...termFilters];
@@ -304,6 +304,7 @@ export function QueryPanel({
             onChange({
               [filter.name]: filter.reset,
               ...(filter.name === "termFilters" ? { taxonomy: "", terms: "" } : {}),
+              ...(filter.name === "author" ? { authors: [] } : {}),
             });
           } else setVisible([...visible, filter.name]);
         },
@@ -319,6 +320,7 @@ export function QueryPanel({
             setVisible([]);
             onChange({
               author: null,
+              authors: [],
               search: "",
               excludeCurrent: false,
               termFilters: [],
@@ -611,13 +613,15 @@ export function QueryPanel({
                       }),
                     )}
                   {shown("author") && (
-                    <RefControl
+                    <QueryAuthorPicker
                       id={`${prefix}-author`}
                       label={__("Rows.Author")}
-                      to="user"
-                      apiBase={apiBase}
-                      value={author}
-                      onChange={(value) => changeFilter("author", value)}
+                      context={store.context ?? undefined}
+                      value={authors}
+                      onChange={(value) => {
+                        setVisible((current) => current.includes("author") ? current : [...current, "author"]);
+                        onChange({ author: value.length === 1 ? value[0] : null, authors: value.length > 1 ? value : [] });
+                      }}
                     />
                   )}
                   {shown("search") && (

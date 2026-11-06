@@ -10,6 +10,7 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Media;
 using NetPress.Modules.Posts;
 using NetPress.Routing;
+using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.Testing;
 using NetPress.Themes;
@@ -325,6 +326,7 @@ public sealed class QueryLoopBindingTests
 
         Assert.Equal(["重复"], WeatherBindingPlugin.Refused);
 
+        await VerifyNativeQueryExecutionAsync(site, users, RenderQueryTitlesAsync);
         await VerifyDatesAsync(site, users.Admin, factory.Fixture.Clock, postId);
         await VerifyPaginationAsync(site, users.Admin);
 
@@ -346,6 +348,93 @@ public sealed class QueryLoopBindingTests
             Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
             var html = ApiClient.Json(response).GetProperty("html").GetString()!;
             return XDocument.Parse(html).Descendants("h2").Select(static heading => heading.Value).ToArray();
+        }
+    }
+
+    /// <summary>同站点用简单正文验证原生查询导入后的筛选与站点每页设置。</summary>
+    private static async Task VerifyNativeQueryExecutionAsync(TestSite site, TestUsers users, Func<object, long?, Task<string[]>> render)
+    {
+        const string search = "NativeQueryRuntimeRegression";
+        var author = users.Author.GetUserId()!.Value;
+        var editor = users.Editor.GetUserId()!.Value;
+        var admin = users.Admin.GetUserId()!.Value;
+        Content rootA;
+        Content rootB;
+        Content childA;
+        Content childB;
+        Content grandchild;
+        Content standard;
+        Content gallery;
+        Content quote;
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            rootA = await SaveAsync("page", "A", author);
+            rootB = await SaveAsync("page", "B", editor);
+            childA = await SaveAsync("page", "C", admin, rootA.Id);
+            childB = await SaveAsync("page", "D", author, rootB.Id);
+            grandchild = await SaveAsync("page", "E", author, childA.Id);
+            standard = await SaveAsync("post", "Standard", author, format: PostFormats.Standard);
+            gallery = await SaveAsync("post", "Gallery", editor, format: "gallery");
+            quote = await SaveAsync("post", "Quote", admin, format: "quote");
+            Assert.False(standard.Terms.ContainsKey(PostFormats.Taxonomy));
+            Assert.Single(gallery.Terms[PostFormats.Taxonomy]);
+
+            async Task<Content> SaveAsync(string type, string suffix, long authorId, long? parentId = null, string? format = null)
+            {
+                var saved = await store.SaveAsync(new ContentDraft(type)
+                {
+                    Title = search + " " + suffix,
+                    Slug = "native-query-runtime-" + suffix.ToLowerInvariant(),
+                    Status = ContentStatus.Published,
+                    Body = BlockTree.FromText("独立查询样本正文"),
+                    AuthorId = authorId,
+                    ParentId = parentId,
+                    Format = format,
+                }, Ct);
+                Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+                return saved.Content!;
+            }
+        }
+
+        // 多作者取并集；旧单作者优先，清空多作者恢复不限制。
+        Assert.Equal([rootA.Title, rootB.Title, childB.Title, grandchild.Title], await RenderAsync(new { authors = new[] { author, editor } }));
+        Assert.Equal([childA.Title], await RenderAsync(new { author = admin, authors = new[] { author, editor } }));
+        Assert.Equal([rootA.Title, rootB.Title, childA.Title, childB.Title, grandchild.Title], await RenderAsync(new { authors = Array.Empty<long>() }));
+        // 父内容列表是直接父级的并集，零同时保留根节点，不把孙辈算作命中。
+        Assert.Equal([childA.Title, childB.Title], await RenderAsync(new { parents = new[] { rootA.Id, rootB.Id } }));
+        Assert.Equal([rootA.Title, rootB.Title, childA.Title], await RenderAsync(new { parents = new[] { 0L, rootA.Id } }));
+        Assert.Empty(await RenderAsync(new { parents = new[] { -1L } }));
+        // 非层级文章类型忽略父条件；格式 standard 与 gallery 同时命中，quote 留作反例。
+        Assert.Equal([gallery.Title, quote.Title, standard.Title], await RenderAsync(new { postType = "post", parents = new[] { rootA.Id } }));
+        Assert.Equal([standard.Title], await RenderAsync(new { postType = "post", formats = new[] { "standard" } }));
+        Assert.Equal([gallery.Title], await RenderAsync(new { postType = "post", formats = new[] { "gallery" } }));
+        Assert.Equal([gallery.Title, standard.Title], await RenderAsync(new { postType = "post", formats = new[] { "standard", "gallery" } }));
+        Assert.Equal([standard.Title], await RenderAsync(new { postType = "post", exclude = new[] { gallery.Id }, excludeCurrent = true }, quote.Id));
+        Assert.Empty(await RenderAsync(new { postType = "post", exclude = new[] { -1L } }));
+
+        // 原生空每页读取站点设置；旧本站省略值仍为十，显式每页值优先于原生原文。
+        await using var settingsScope = site.CreateScope();
+        var options = settingsScope.ServiceProvider.GetRequiredService<ISiteOptions>();
+        var reading = await options.ReadingAsync(Ct);
+        await options.SaveReadingAsync(reading with { PostsPerPage = 2 }, Ct);
+        try
+        {
+            Assert.Equal([rootA.Title, rootB.Title], await RenderAsync(new { perPage = (int?)null, query = new { perPage = (int?)null } }));
+            Assert.Equal([rootA.Title, rootB.Title, childA.Title, childB.Title, grandchild.Title], await RenderAsync(new { }));
+            Assert.Equal([rootA.Title], await RenderAsync(new { perPage = 1, query = new { perPage = (int?)null } }));
+        }
+        finally
+        {
+            await options.SaveReadingAsync(reading, Ct);
+        }
+
+        Task<string[]> RenderAsync(object changes, long? currentId = null)
+        {
+            var attrs = JsonSerializer.SerializeToNode(new { postType = "page", search, orderBy = "title", order = "asc", sticky = "ignore" })!.AsObject();
+            foreach (var property in JsonSerializer.SerializeToElement(changes).EnumerateObject())
+                attrs[property.Name] = JsonNode.Parse(property.Value.GetRawText());
+            return render(attrs, currentId);
         }
     }
 

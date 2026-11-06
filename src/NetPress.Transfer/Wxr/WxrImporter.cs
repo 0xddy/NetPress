@@ -470,6 +470,7 @@ public sealed partial class WxrImporter : IWxrImporter
             MapContentId = id => state.ContentIds.TryGetValue(id, out var mapped) ? mapped : null,
             MapTermId = (taxonomy, id) => state.NavigationTerms.TryGetValue((taxonomy, id), out var mapped) ? mapped : null,
             MapAuthorId = id => state.UsersByWordPressId.TryGetValue(id, out var mapped) ? mapped : null,
+            DeferQueryContentReferences = true,
         };
 
         // 样板先导：别的内容里的同步样板引用（wp:block 的 ref）要换成本站样板的 ID
@@ -502,6 +503,7 @@ public sealed partial class WxrImporter : IWxrImporter
             var status = StatusOf(item.Status);
             var body = BodyOf(item, convertOptions, state);
             var hasForwardLinks = RemapNavigation(body, state, origin);
+            RemapQueryContents(body, state, origin);
             var fields = FieldsOf(item, type, out var references);
             var draft = new ContentDraft(type.Name)
             {
@@ -555,6 +557,12 @@ public sealed partial class WxrImporter : IWxrImporter
                 state.PageIds[source.Id] = existing.Id;
             if (existing.Body.Flatten().Any(block => PendingNavigationId(block, origin).HasValue))
                 state.PendingNavigation.Add((existing.Id, origin));
+            if (existing.Body.Flatten().Any(block => block.Type == "core/query" && block.Attrs is { ValueKind: JsonValueKind.Object } attrs &&
+                attrs.TryGetProperty(PendingQueryAttribute, out var marker) && marker.ValueKind == JsonValueKind.Object &&
+                marker.TryGetProperty("origin", out var savedOrigin) && savedOrigin.ValueKind == JsonValueKind.String && savedOrigin.GetString() == origin))
+            {
+                state.PendingQueries.Add((existing.Id, origin));
+            }
         }
 
         async Task<bool> AlreadyCreatedAsync(PendingCreation member)
@@ -676,6 +684,8 @@ public sealed partial class WxrImporter : IWxrImporter
                 state.PageIds[Item.Id] = created.Id;
             if (ForwardLinks)
                 state.PendingNavigation.Add((created.Id, Origin));
+            if (created.Body.Flatten().Any(static block => block.Type == "core/query"))
+                state.PendingQueries.Add((created.Id, Origin));
             if (Item.Parent > 0)
                 state.PendingParents.Add((created.Id, Item.Parent));
         }
@@ -692,15 +702,26 @@ public sealed partial class WxrImporter : IWxrImporter
                 RemapPatternRefs(tree, state);
                 foreach (var block in tree.Flatten())
                 {
-                    if (block.Type is not ("core/latest-posts" or "core/terms-query" or "core/avatar") || block.Attrs is not { ValueKind: JsonValueKind.Object } attrs)
+                    if (block.Type is not ("core/latest-posts" or "core/terms-query" or "core/avatar" or "core/query") || block.Attrs is not { ValueKind: JsonValueKind.Object } attrs)
                         continue;
                     var values = JsonNode.Parse(attrs.GetRawText())!.AsObject();
                     if (block.Type == "core/latest-posts")
+                    {
                         LatestPostsTransfer.RemapFilters(values, convertOptions);
+                    }
                     else if (block.Type == "core/avatar")
+                    {
                         AvatarTransfer.RemapUser(values, convertOptions);
+                    }
+                    else if (block.Type == "core/query")
+                    {
+                        QueryTransfer.FillMissingNativeFields(values);
+                        QueryTransfer.RemapFilters(values, convertOptions);
+                    }
                     else
+                    {
                         TermsQueryTransfer.RemapFilters(values, convertOptions);
+                    }
                     block.Attrs = JsonSerializer.SerializeToElement(values);
                 }
                 return tree;
@@ -749,6 +770,71 @@ public sealed partial class WxrImporter : IWxrImporter
 
     // 未解析的引用保持为零（页面列表为 -1，避免扩大成根列表），不读取同号本地内容；来源供中断后重试。
     private const string PendingNavigationAttribute = "wpPendingNavigationTarget";
+
+    private const string PendingQueryAttribute = "wpPendingQueryTargets";
+    private static readonly (string Key, bool Native, string Field)[] QuerySlots =
+    [
+        ("exclude", false, "exclude"), ("parents", false, "parents"),
+        ("nativeExclude", true, "exclude"), ("nativeParents", true, "parents"),
+    ];
+
+    private static JsonNode? QuerySlot(JsonObject attrs, bool native, string field) => native ? (attrs["query"] as JsonObject)?[field] : attrs[field];
+
+    private static void SetQuerySlot(JsonObject attrs, bool native, string field, JsonNode? value)
+    {
+        if (native && attrs["query"] is JsonObject query)
+            query[field] = value;
+        else if (!native)
+            attrs[field] = value;
+    }
+
+    private static JsonArray MapQueryIds(JsonArray source, ImportState state, string? parentType)
+    {
+        var mapped = (JsonArray)source.DeepClone();
+        for (var index = 0; index < mapped.Count; index++)
+        {
+            if (mapped[index] is JsonValue value && value.TryGetValue<long>(out var id) && id > 0)
+                mapped[index] = state.QueryContentId(id, parentType) ?? -1;
+        }
+        return mapped;
+    }
+
+    private static void RemapQueryContents(BlockTree tree, ImportState state, string origin)
+    {
+        foreach (var block in tree.Flatten())
+        {
+            if (block.Type != "core/query" || block.Attrs is not { ValueKind: JsonValueKind.Object } source)
+                continue;
+            var attrs = JsonNode.Parse(source.GetRawText())!.AsObject();
+            // 导出站标记不能成为本站回填授权；只按本轮实际源配置重新生成。
+            attrs.Remove(PendingQueryAttribute);
+            var original = new JsonObject();
+            var expected = new JsonObject();
+            var pending = false;
+            var postType = QuoteTransfer.Text(attrs, "postType") ?? QuoteTransfer.Text(attrs["query"] as JsonObject, "postType") ?? "post";
+            foreach (var (key, native, field) in QuerySlots)
+            {
+                if (QuerySlot(attrs, native, field) is not JsonArray array)
+                    continue;
+                original[key] = array.DeepClone();
+                var mapped = MapQueryIds(array, state, field == "parents" ? postType : null);
+                pending |= mapped.OfType<JsonValue>().Any(static value => value.TryGetValue<long>(out var id) && id < 0);
+                expected[key] = mapped.DeepClone();
+                SetQuerySlot(attrs, native, field, mapped);
+            }
+            if (pending)
+                attrs[PendingQueryAttribute] = new JsonObject { ["origin"] = origin, ["source"] = original, ["expected"] = expected };
+            block.Attrs = JsonSerializer.SerializeToElement(attrs);
+        }
+    }
+
+    private static bool HasMissingQueryFilter(JsonObject attrs)
+    {
+        static bool Missing(JsonNode? value) => value is JsonValue scalar && scalar.TryGetValue<long>(out var id) && id < 0 ||
+            value is JsonArray array && array.OfType<JsonValue>().Any(static item => item.TryGetValue<long>(out var id) && id < 0);
+        return Missing(attrs["author"]) || Missing(attrs["authors"]) || Missing(attrs["exclude"]) || Missing(attrs["parents"]) ||
+            attrs["termFilters"] is JsonArray filters && filters.OfType<JsonObject>().Any(filter => Missing(filter["ids"]));
+    }
 
     private static bool RemapNavigation(BlockTree tree, ImportState state, string origin)
     {
@@ -1058,6 +1144,58 @@ public sealed partial class WxrImporter : IWxrImporter
                     state.Problem($"「{content.Title}」导航引用回填失败：{string.Join("；", result.Messages)}");
             }
         }
+        foreach (var (contentId, origin) in state.PendingQueries.Distinct())
+        {
+            if (await _contents.GetAsync(contentId, cancellationToken) is not { } content)
+                continue;
+            var changed = false;
+            foreach (var block in content.Body.Flatten())
+            {
+                if (block.Type != "core/query" || block.Attrs is not { ValueKind: JsonValueKind.Object } source)
+                    continue;
+                var attrs = JsonNode.Parse(source.GetRawText())!.AsObject();
+                var before = attrs.ToJsonString();
+                if (attrs[PendingQueryAttribute] is JsonObject marker && QuoteTransfer.Text(marker, "origin") == origin &&
+                    marker["source"] is JsonObject originals && marker["expected"] is JsonObject expected)
+                {
+                    var editable = QuerySlots.All(slot => !expected.ContainsKey(slot.Key) || JsonNode.DeepEquals(QuerySlot(attrs, slot.Native, slot.Field), expected[slot.Key]));
+                    if (editable)
+                    {
+                        var pending = false;
+                        var postType = QuoteTransfer.Text(attrs, "postType") ?? QuoteTransfer.Text(attrs["query"] as JsonObject, "postType") ?? "post";
+                        foreach (var (key, native, field) in QuerySlots)
+                        {
+                            if (originals[key] is not JsonArray ids)
+                                continue;
+                            var mapped = MapQueryIds(ids, state, field == "parents" ? postType : null);
+                            pending |= mapped.OfType<JsonValue>().Any(static value => value.TryGetValue<long>(out var id) && id < 0);
+                            expected[key] = mapped.DeepClone();
+                            SetQuerySlot(attrs, native, field, mapped);
+                        }
+                        if (!pending)
+                            attrs.Remove(PendingQueryAttribute);
+                    }
+                    else
+                    {
+                        // 保存后的条件被作者或插件改过，不复活旧源条件。
+                        attrs.Remove(PendingQueryAttribute);
+                    }
+                }
+                if (HasMissingQueryFilter(attrs))
+                    state.Problem($"「{content.Title}」的查询筛选含缺失或歧义的原站引用，已保留未解析标记，未使用本站同号记录。");
+                if (before != attrs.ToJsonString())
+                {
+                    block.Attrs = JsonSerializer.SerializeToElement(attrs);
+                    changed = true;
+                }
+            }
+            if (changed)
+            {
+                var result = await _contents.SaveAsync(content.ToDraft() with { AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
+                if (result.Vetoed)
+                    state.Problem($"「{content.Title}」查询引用回填失败：{string.Join("；", result.Messages)}");
+            }
+        }
         foreach (var (contentId, oldParent) in state.PendingParents)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -1205,8 +1343,13 @@ public sealed partial class WxrImporter : IWxrImporter
 
         public Dictionary<(string Taxonomy, long SourceId), long> NavigationTerms { get; } = [];
         public List<(long ContentId, string Origin)> PendingNavigation { get; } = [];
+        public List<(long ContentId, string Origin)> PendingQueries { get; } = [];
 
         public Dictionary<long, long> ContentIds { get; } = [];
+        private Dictionary<long, string> ContentTypes { get; } = [];
+
+        public long? QueryContentId(long sourceId, string? parentType) => sourceId > 0 && !_ambiguousIds.Contains(sourceId) &&
+            ContentIds.TryGetValue(sourceId, out var mapped) && (parentType is null || ContentTypes.GetValueOrDefault(sourceId) == parentType) ? mapped : null;
         public Dictionary<long, ContentLink> FieldTargets { get; } = [];
         public List<(Content Created, List<WxrReferenceField> References)> PendingFields { get; } = [];
 
@@ -1219,6 +1362,7 @@ public sealed partial class WxrImporter : IWxrImporter
         public void MapContent(long sourceId, long id, string type)
         {
             ContentIds[sourceId] = id;
+            ContentTypes[sourceId] = type;
             if (CanMapFieldTarget(sourceId))
                 FieldTargets[sourceId] = new ContentLink { Id = id, Type = type };
         }

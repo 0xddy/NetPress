@@ -87,10 +87,28 @@ public sealed class WxrExporter : IWxrExporter
         var items = await LoadAsync(options, zone, cancellationToken);
         var avatarUsers = items.SelectMany(static content => content.Body.Flatten()).Where(static block => block.Type == "core/avatar")
             .Select(AvatarTransfer.UserId).Where(static id => id is > 0).Select(static id => id!.Value);
-        var authorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Concat(avatarUsers).Distinct().ToList();
+        var queries = items.SelectMany(static content => content.Body.Flatten()).Where(static block => block.Type == "core/query").ToArray();
+        var authorIds = items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Concat(avatarUsers).Concat(queries.SelectMany(QueryTransfer.ReferencedAuthors)).Distinct().ToList();
         var authors = authorIds.Count == 0 ? new Dictionary<long, User>() : await _users.ForIdsAsync(authorIds, cancellationToken);
         var termsByContent = items.Count == 0 ? new Dictionary<long, IReadOnlyDictionary<string, IReadOnlyList<Term>>>() : await _terms.ForContentsAsync([.. items.Select(static c => c.Id)], cancellationToken);
         var terms = await TermsToExportAsync(options, termsByContent, cancellationToken);
+        // 受限类型导出也携带查询筛选依赖，不要求这些术语恰好关联宿主页面。
+        var exportedTerms = terms.ToDictionary(static term => term.Id);
+        foreach (var query in queries)
+        {
+            foreach (var id in await QueryTransfer.ReferencedTermsAsync(query, _terms, cancellationToken).ConfigureAwait(false))
+            {
+                var current = id;
+                while (!exportedTerms.ContainsKey(current) && await _terms.GetAsync(current, cancellationToken).ConfigureAwait(false) is { } term)
+                {
+                    exportedTerms[term.Id] = term;
+                    if (term.ParentId is not { } parent)
+                        break;
+                    current = parent;
+                }
+            }
+        }
+        terms = [.. exportedTerms.Values.OrderBy(static term => term.ParentId is null ? 0 : 1).ThenBy(static term => term.Taxonomy, StringComparer.Ordinal).ThenBy(static term => term.Id)];
         var mediaIds = items.Where(static c => c.Type == MediaContentType.Name).Select(static c => c.Id).ToList();
         var media = _media is null || mediaIds.Count == 0 ? new Dictionary<long, MediaItem>() : await _media.ForIdsAsync(mediaIds, cancellationToken);
 

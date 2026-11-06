@@ -300,6 +300,16 @@ describe("区块树 ↔ 文档", () => {
     const reloaded = docToTree(upgraded, treeToDoc(upgraded, saved));
     expect(reloaded.blocks[0]!.attrs?.placeholder).toBeUndefined();
     expect(reloaded.blocks[0]!.attrs?.extension).toEqual(tree.blocks[0]!.attrs?.extension);
+
+    // 导入查询携带原始配置时，清空和缺省值也必须显式保存，不能被旧条件恢复。
+    const queryTree: BlockTree = { v: 1, blocks: [{ id: "imported-query", type: "core/query", attrs: {
+      query: { perPage: 30, inherit: true, author: [7, 8], search: "旧条件", futureNative: true },
+      perPage: null, inherit: false, author: null, authors: [], parents: [], exclude: [], formats: [],
+      search: "", termFilters: [], taxonomy: "", terms: "", offset: 0, pages: 0, postType: "post",
+    } }] };
+    const queryRoundtrip = docToTree(codec, treeToDoc(codec, queryTree));
+    expect(queryRoundtrip.blocks[0]!.attrs).toMatchObject(queryTree.blocks[0]!.attrs!);
+    expect(docToTree(codec, treeToDoc(codec, queryRoundtrip))).toEqual(queryRoundtrip);
   });
 
   it("接口形状的定义（parent 是空数组、attribute 是 null）也能生成 schema 并填出段落", () => {

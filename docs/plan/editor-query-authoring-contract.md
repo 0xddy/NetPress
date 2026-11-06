@@ -37,3 +37,18 @@
 - 接下来的导入与编辑器接线必须保留显式 null、false、空数组及与本站 schema 默认值相同的平铺值；否则 raw query 或 metadata 的旧值可能在清空/重置后复活。先完成此契约，再做查询公共往返与跨站验收。
 
 状态：f23fd7fe 的核心准备开发检查已通过；公开出口基础已编译通过，正在扩既有单站场景。导入、扩展元数据校验、跨站作者/术语/内容引用及前向回填、原生属性完整对应与集中往返尚未完成，本批及 E-039 均不能标为完成。
+
+## 导入与执行契约（25d3022e 后接续）
+
+- 核心先补 `ContentQuery.AuthorIds`、`ParentIds`（`IReadOnlyList<long>`，空不限制，与旧单值条件叠加），以及 `TermFilter.MatchUnassigned`（默认 false，匹配该分类法无关联的内容，与既有术语命中做 OR，再按 Exclude 决定取反）。ParentIds 中 0 表示无父内容，负数不匹配实际目标；不删改原单值公开契约，不需要表结构迁移。EF 表达式、作者缓存标签、手写查询缓存键与 PublicAPI 同步。
+- 原生 standard 格式是没有 post-format 关联，其他格式是 post-format-{slug} 术语。MatchUnassigned 用于正确执行 standard 与其他格式并列的 OR，不以只查询某一格式或返回空结果替代。内容层级由 `ContentFeature.Hierarchy` 判断；不是没有相应类型能力。
+- 查询内部平铺补 authors、parents、exclude、formats 列表；旧 author 单值优先于 authors，便于旧调用方和现有检查器修改。公共出口反投影为原生 author、parents、exclude、format。原生 perPage=null 在查询运行时读取 `ISiteOptions.ReadingAsync().PostsPerPage`；不改旧 NP 缺省每页10的语义。
+- 导入先比较原始 query 与 metadata.netpressQuery.nativeQuery，确认未被原生改动才恢复 NP 平铺扩展；恢复后映射源 ID，不能先映射再比较。public/private 路径分别映射一次，内容前向引用另按源身份留标记并在所有目标登记后回填；歧义和缺失不使用本站同号记录。编辑器在含 raw query 的节点中保存显式 null、false、空数组和默认值，避免旧条件复活。
+- 编译通过后才扩既有单站查询/缓存/WXR和单canvas场景；完整门禁、正式资产与真实页面验收仍留整轮冻结后。此处是待实施的具体契约，不是完成声明。
+
+
+## 导入与执行开发检查记录
+
+以上契约已接入并通过针对性检查：既有缓存、查询运行、WXR各一条场景；前端3文件33用例；SDK依赖方向48项；类型和Release编译零警告。没有新增Fact/it。WXR验证实际公开五查询导入、未改元数据恢复/原生修改拒绝旧快照、不同作者/术语ID映射，以及public/private原生多作者和内容前向引用回填。受限页面出口缺少查询术语依赖已修复，作者/术语/父术语随包输出。编辑器作者沿原生令牌多选，并使用现有受权限约束的authors候选接口；无宿主保留数字引用输入。
+
+本记录仅为集中修复开发检查：缺失/歧义内容引用和编辑后重导守卫尚需场景证据；独立非包含术语AND、未解析引用公开投影、单篇继承和post家族完整原生对应继续。整个迁移、E-039、正式资产和真实WP/NP统一验收均未完成。

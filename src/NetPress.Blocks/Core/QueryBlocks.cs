@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
@@ -35,6 +36,21 @@ public sealed record QueryAttrs(string? PostType, int? PerPage, int? Offset, str
 
     /// <summary>独立查询最多显示几页；零或未设置表示不限。</summary>
     public int? Pages { get; set; }
+
+    /// <summary>多个作者；旧的 author 单值设置优先。</summary>
+    public IReadOnlyList<long>? Authors { get; set; }
+
+    /// <summary>原生父内容筛选，零表示无父内容；仅对层级类型生效。</summary>
+    public IReadOnlyList<long>? Parents { get; set; }
+
+    /// <summary>排除指定内容；负数表示导入中尚未解析的排除引用。</summary>
+    public IReadOnlyList<long>? Exclude { get; set; }
+
+    /// <summary>文章形式，包含 standard 时也匹配无形式关联的文章。</summary>
+    public IReadOnlyList<string>? Formats { get; set; }
+
+    /// <summary>原生配置原文，用于区分原生空每页设置与旧本站默认值。</summary>
+    public JsonElement? Query { get; set; }
 }
 
 /// <summary>循环查询中的一条分类法条件，同一条件内命中任一术语即匹配。</summary>
@@ -82,17 +98,26 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         }
         else
         {
+            if (attrs.PerPage is null && attrs.Query is { ValueKind: JsonValueKind.Object } native &&
+                native.TryGetProperty("perPage", out var perPage) && perPage.ValueKind == JsonValueKind.Null &&
+                context.Services.GetService<ISiteOptions>() is { } options)
+            {
+                attrs = attrs with { PerPage = (await options.ReadingAsync(context.CancellationToken).ConfigureAwait(false)).PostsPerPage };
+            }
             var query = Build(attrs);
             if (context.Services.GetService<IContentTypeRegistry>()?.Find(query.Types[0]) is { } contentType
                 && context.Services.GetService<ITaxonomyRegistry>() is { } taxonomies)
             {
                 var names = taxonomies.ForContentType(contentType).Select(static taxonomy => taxonomy.Name).ToHashSet(StringComparer.Ordinal);
-                query = query with { TermFilters = [.. query.TermFilters.Where(filter => names.Contains(filter.Taxonomy))] };
+                var accepted = query.TermFilters.Where(filter => attrs.Query.HasValue ? taxonomies.Find(filter.Taxonomy) is not null : names.Contains(filter.Taxonomy)).ToArray();
+                query = query with { TermFilters = accepted, Ids = attrs.Query.HasValue && accepted.Length != query.TermFilters.Count ? [-1] : query.Ids };
+                if (!contentType.Supports.HasFlag(ContentFeature.Hierarchy))
+                    query = query with { ParentIds = [] };
             }
 
             if (attrs.ExcludeCurrent == true && PostData.ContentId(context.Context) is { } current)
             {
-                query = query with { ExcludeIds = [current] };
+                query = query with { ExcludeIds = [.. query.ExcludeIds, current] };
             }
 
             var parameter = QueryPaginationState.Parameter(context);
@@ -131,6 +156,7 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
             "menu_order" => ContentOrder.SortOrder,
             _ => attrs.Order == "asc" ? ContentOrder.PublishedAscending : ContentOrder.PublishedDescending,
         });
+        query = query with { ParentIds = attrs.Parents ?? [], ExcludeIds = attrs.Exclude ?? [] };
         if (attrs.Taxonomy is { Length: > 0 } taxonomy && attrs.Terms is { Length: > 0 } terms)
         {
             var slugs = terms.Split([',', '，'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);  // i18n: ignore
@@ -150,10 +176,33 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
             };
         }
 
-        if (attrs.Author is { } author && author > 0)
+        if (attrs.Author is { } author && author != 0)
         {
             query = query with { AuthorId = author };
         }
+        else if (attrs.Authors is { Count: > 0 } authors)
+        {
+            query = query with { AuthorIds = authors };
+        }
+
+        if (attrs.Formats is { Count: > 0 } formats)
+        {
+            var accepted = formats.Where(format => format == PostFormats.Standard || PostFormats.All.Contains(format, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToArray();
+            if (accepted.Length > 0)
+            {
+                query = query with
+                {
+                    TermFilters = [.. query.TermFilters, new TermFilter(PostFormats.Taxonomy, [.. accepted.Where(static format => format != PostFormats.Standard).Select(static format => "post-format-" + format)], [], IncludeChildren: false)
+                    {
+                        MatchUnassigned = accepted.Contains(PostFormats.Standard, StringComparer.Ordinal),
+                    }],
+                };
+            }
+        }
+
+        // 未解析的排除条件不能退化为不排除任何内容；源引用回填后自动恢复实际查询。
+        if (attrs.Exclude?.Any(static id => id < 0) == true || attrs.TermFilters?.Any(static filter => filter.Exclude && filter.Ids?.Any(static id => id < 0) == true) == true)
+            query = query with { Ids = [-1] };
 
         if (attrs.Search is { Length: > 0 } search)
         {

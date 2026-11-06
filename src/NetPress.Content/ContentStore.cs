@@ -507,6 +507,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             tags.Add(CacheTags.Author(authorId));
         }
 
+        tags.AddRange(query.AuthorIds.Distinct().Select(CacheTags.Author));
+
         tags.AddRange(termIds.SelectMany(static ids => ids).Distinct().Select(CacheTags.Term));
         var dateScope = query.Year is not null ? $"zone:{SiteTimeZone()}:{SiteTime.Version}:" : "";
         return await _cache.GetOrCreateAsync(keyPrefix + dateScope + QueryCacheKey(query, user), ct => new ValueTask<T>(execute(query, user, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
@@ -569,9 +571,22 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             rows = rows.Where(c => c.ParentId == parentId);
         }
 
+        if (query.ParentIds.Count > 0)
+        {
+            var parents = query.ParentIds;
+            var unparented = parents.Contains(0);
+            rows = rows.Where(c => c.ParentId.HasValue ? parents.Contains(c.ParentId.Value) : unparented);
+        }
+
         if (query.AuthorId is { } authorId)
         {
             rows = rows.Where(c => c.AuthorId == authorId);
+        }
+
+        if (query.AuthorIds.Count > 0)
+        {
+            var authors = query.AuthorIds;
+            rows = rows.Where(c => c.AuthorId.HasValue && authors.Contains(c.AuthorId.Value));
         }
 
         if (query.Sticky is { } sticky)
@@ -657,7 +672,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
         for (var i = 0; i < termIds.Count; i++)
         {
-            rows = ApplyTermFilter(rows, termIds[i], query.TermFilters[i].Exclude);
+            rows = ApplyTermFilter(rows, termIds[i], query.TermFilters[i]);
         }
 
         rows = _hooks.Apply(ContentQueryHooks.Expression, rows, new QueryExpressionArgs(query, user)) ?? throw new ContentException("Query.Expression 钩子返回了 null");
@@ -777,6 +792,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         text.AppendJoin(',', query.ExcludeIds.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         text.Append(query.ParentId?.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.AuthorId?.ToString(CultureInfo.InvariantCulture)).Append('|');
+        text.AppendJoin(',', query.ParentIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
+        text.AppendJoin(',', query.AuthorIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         text.Append(query.Search).Append('|');
         text.Append(query.Page.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.PageSize.ToString(CultureInfo.InvariantCulture)).Append('|');
@@ -798,7 +815,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         text.Append('|');
         foreach (var filter in query.TermFilters)
         {
-            text.Append(filter.Taxonomy).Append(':').AppendJoin(',', filter.Slugs).Append(':').AppendJoin(',', filter.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append(':').Append(filter.IncludeChildren ? '1' : '0').Append(':').Append(filter.Exclude ? '1' : '0').Append(';');
+            text.Append(filter.Taxonomy).Append(':').AppendJoin(',', filter.Slugs).Append(':').AppendJoin(',', filter.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append(':').Append(filter.IncludeChildren ? '1' : '0').Append(':').Append(filter.Exclude ? '1' : '0').Append(':').Append(filter.MatchUnassigned ? '1' : '0').Append(';');
         }
 
         text.Append('|').Append(query.PublishedBefore?.UtcTicks.ToString(CultureInfo.InvariantCulture));
@@ -1285,8 +1302,18 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     }
 
     /// <summary>术语过滤翻译成关联表的 EXISTS / NOT EXISTS 子查询。</summary>
-    private IQueryable<IContentRow> ApplyTermFilter(IQueryable<IContentRow> rows, IReadOnlyList<long> ids, bool exclude)
+    private IQueryable<IContentRow> ApplyTermFilter(IQueryable<IContentRow> rows, IReadOnlyList<long> ids, TermFilter filter)
     {
+        var exclude = filter.Exclude;
+        if (filter.MatchUnassigned)
+        {
+            var taxonomy = filter.Taxonomy;
+            var assigned = _db.ContentTerms.Join(_db.Terms.Where(term => term.Taxonomy == taxonomy), static link => link.TermId, static term => term.Id, static (link, term) => link.ContentId);
+            var matching = _db.ContentTerms.Where(link => ids.Contains(link.TermId)).Select(static link => link.ContentId);
+            return exclude
+                ? rows.Where(row => assigned.Contains(row.Id) && !matching.Contains(row.Id))
+                : rows.Where(row => !assigned.Contains(row.Id) || matching.Contains(row.Id));
+        }
         if (ids.Count == 0)
         {
             return exclude ? rows : rows.Where(static c => false);

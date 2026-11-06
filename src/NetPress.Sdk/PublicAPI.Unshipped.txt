@@ -3237,3 +3237,9 @@ NetPress.Blocks.BlockSupports.BlockGapAxes.get -> bool
 NetPress.Blocks.BlockSupports.BlockGapAxes.init -> void
 NetPress.Blocks.BlockSupports.DefaultControls.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>?
 NetPress.Blocks.BlockSupports.DefaultControls.init -> void
+NetPress.Contents.ContentQuery.AuthorIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Contents.ContentQuery.AuthorIds.init -> void
+NetPress.Contents.ContentQuery.ParentIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Contents.ContentQuery.ParentIds.init -> void
+NetPress.Contents.TermFilter.MatchUnassigned.get -> bool
+NetPress.Contents.TermFilter.MatchUnassigned.init -> void
