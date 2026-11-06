@@ -19,6 +19,8 @@ internal static partial class TextBlockTransfer
         if (heading)
             result["level"] = Math.Clamp(level, 1, 6);
         var style = attrs?["style"] as JsonObject;
+        if (BlockShadow.Stored(Text(attrs, "shadow") ?? Text(style, "shadow") ?? Css(element, "box-shadow")) is { } shadow)
+            result["shadow"] = shadow;
         var tokens = ((Text(attrs, "className") ?? "") + " " + element?.ClassName).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var wpAlign = Text(attrs, "align");
         var width = Text(attrs, "blockWidth") ?? (wpAlign is "wide" or "full" ? wpAlign : null) ??
@@ -222,7 +224,7 @@ internal static partial class TextBlockTransfer
             "anchor", "className", "style", "customCss", "blockWidth", "textColor", "customTextColor", "backgroundColor", "customBackgroundColor",
             "padding", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "customPaddingTop", "customPaddingRight", "customPaddingBottom", "customPaddingLeft",
             "marginTop", "marginBottom", "customMarginTop", "customMarginBottom", "minHeight", "blockGap", "customBlockGap", "lineHeight", "elements",
-            "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius",
+            "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius", "shadow",
         };
         if (preserveTypography)
         {
@@ -350,6 +352,11 @@ internal static partial class TextBlockTransfer
         var classes = new List<string>();
         var declarations = new List<string>();
         var style = new JsonObject();
+        if (BlockShadow.Stored(Text(normalized, "shadow")) is { } shadow)
+        {
+            style["shadow"] = shadow;
+            declarations.Add("box-shadow:" + BlockShadow.Css(shadow)!.Replace("--np-shadow-", "--wp--preset--shadow--", StringComparison.Ordinal));
+        }
         var colors = new JsonObject();
         var typography = new JsonObject();
         if (group)

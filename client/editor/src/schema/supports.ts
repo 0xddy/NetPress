@@ -9,6 +9,7 @@ import { colorAttrs } from "./colors";
 import { backgroundStyle } from "./background";
 import { elementTextColor, scopedElements } from "./elements";
 import { borderDeclarations } from "./border";
+import { shadowCss } from "./shadow";
 import { spacingAttributes, spacingAttrs } from "./spacing";
 import { dimensionAttributes, dimensionStyle } from "./dimensions";
 import {
@@ -51,6 +52,7 @@ export function supportAttributes(definition: BlockDefinition): string[] {
   const supports = definition.supports;
   const names: string[] = [];
   if (supports?.elementColors?.length) names.push("elements");
+  if (supports?.shadow) names.push("shadow");
   if (!("align" in definition.attributes) && supports?.align && supports.align.length > 0)
     names.push("align");
   if (supports?.backgroundColor) names.push("backgroundColor", "customBackgroundColor");
@@ -123,8 +125,7 @@ export function wrapperAttrs(
   if (scoped) classes.push(scoped.className);
   const elements = supportsElements ? scopedElements(attrs.elements) : null;
   if (elements) classes.push(elements.className);
-  if (supportsElements && elementTextColor(attrs.elements, "link"))
-    classes.push("has-link-color");
+  if (supportsElements && elementTextColor(attrs.elements, "link")) classes.push("has-link-color");
   const anchor = text(attrs, "anchor");
   const id = supports?.anchor && anchor && ANCHOR.test(anchor) ? anchor : null;
   return {
@@ -133,6 +134,9 @@ export function wrapperAttrs(
     style:
       [
         typographyStyle(definition, attrs),
+        supports?.shadow && shadowCss(attrs.shadow)
+          ? `box-shadow:${shadowCss(attrs.shadow)}`
+          : null,
         colors.style,
         backgroundStyle(definition, attrs),
         spacing.style,

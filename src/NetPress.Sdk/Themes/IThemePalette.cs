@@ -25,6 +25,9 @@ public interface IThemePalette
     /// <summary>主题声明的渐变，旧主题默认没有渐变预设。</summary>
     IReadOnlyList<ThemePreset> Gradients => [];
 
+    /// <summary>主题允许选择的阴影，旧主题服务使用核心默认预设。</summary>
+    IReadOnlyList<ThemePreset> Shadows => NetPress.Blocks.BlockShadow.Defaults;
+
     /// <summary>主题允许选择的双色过滤器。</summary>
     IReadOnlyList<ThemeDuotonePreset> Duotones => [];
 

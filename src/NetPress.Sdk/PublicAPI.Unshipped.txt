@@ -3218,3 +3218,10 @@ static NetPress.Blocks.BlockTextFlow.IsWritingMode(string? value) -> bool
 static NetPress.Blocks.BlockTextFlow.ParseColumns(string? value) -> int?
 NetPress.Blocks.BlockSupports.ElementColors.get -> System.Collections.Generic.IReadOnlyList<string!>!
 NetPress.Blocks.BlockSupports.ElementColors.init -> void
+NetPress.Blocks.BlockShadow
+static NetPress.Blocks.BlockShadow.Defaults.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+static NetPress.Blocks.BlockShadow.Css(string? value) -> string?
+static NetPress.Blocks.BlockShadow.Stored(string? value) -> string?
+NetPress.Blocks.BlockSupports.Shadow.get -> bool
+NetPress.Blocks.BlockSupports.Shadow.init -> void
+NetPress.Themes.IThemePalette.Shadows.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!

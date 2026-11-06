@@ -158,6 +158,9 @@ public sealed class BlockManifestSupports
     /// <summary>容器布局；<c>true</c> 或配置对象表示启用。</summary>
     public JsonElement? Layout { get; set; }
 
+    /// <summary>阴影；true 或配置对象表示启用。</summary>
+    public JsonElement? Shadow { get; set; }
+
     /// <summary>锚点。</summary>
     public bool? Anchor { get; set; }
 

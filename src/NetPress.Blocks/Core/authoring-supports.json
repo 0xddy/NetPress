@@ -49,28 +49,32 @@
   "core/cover": {
     "elementColors": [
       "heading"
-    ]
+    ],
+    "shadow": true
   },
   "core/columns": {
     "elementColors": [
       "link",
       "heading",
       "button"
-    ]
+    ],
+    "shadow": true
   },
   "core/column": {
     "elementColors": [
       "link",
       "heading",
       "button"
-    ]
+    ],
+    "shadow": true
   },
   "core/group": {
     "elementColors": [
       "link",
       "heading",
       "button"
-    ]
+    ],
+    "shadow": true
   },
   "core/query-pagination": {
     "elementColors": [
@@ -238,5 +242,8 @@
     "elementColors": [
       "link"
     ]
+  },
+  "core/button": {
+    "shadow": true
   }
 }

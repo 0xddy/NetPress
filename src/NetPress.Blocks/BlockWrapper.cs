@@ -73,6 +73,8 @@ public static partial class BlockWrapper
 
         var id = supports.Anchor && Text(attrs, "anchor") is { } anchor && Anchor().IsMatch(anchor) ? anchor : null;
         var inlineStyle = BlockTypography.Build(supports, attrs);
+        if (supports.Shadow && BlockShadow.Css(Text(attrs, "shadow")) is { } shadow)
+            inlineStyle = inlineStyle is null ? "box-shadow:" + shadow : inlineStyle + ";box-shadow:" + shadow;
         if (BlockLayout.FlexItemCss(attrs) is { } flex)
             inlineStyle = inlineStyle is null ? flex : inlineStyle + ";" + flex;
         if (stickyPosition && Text(attrs, "position") == "sticky")

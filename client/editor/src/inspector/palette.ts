@@ -8,6 +8,7 @@ interface PaletteResponse {
   readonly duotones?: ThemePalette["duotones"];
   readonly supportsCustomDuotone?: boolean;
   readonly gradients?: readonly ThemePreset[];
+  readonly shadows?: readonly ThemePreset[];
   readonly colors?: readonly ThemePreset[];
   readonly fontSizes?: readonly ThemePreset[];
   readonly fontFamilies?: readonly ThemePreset[];
@@ -52,6 +53,7 @@ export async function loadPalette(
       ...(body.imageLightboxEnabled === true ? { imageLightboxEnabled: true } : {}),
       ...(body.canEditImageLightbox === false ? { canEditImageLightbox: false } : {}),
       ...(body.gradients ? { gradients: presets(body.gradients) } : {}),
+      ...(body.shadows ? { shadows: presets(body.shadows) } : {}),
       fontSizes: presets(body.fontSizes),
       fontFamilies: presets(body.fontFamilies),
       spacing: presets(body.spacing),

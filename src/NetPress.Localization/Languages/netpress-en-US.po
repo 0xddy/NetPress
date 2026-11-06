@@ -24915,3 +24915,39 @@ msgstr "Decrement"
 #: client/editor/src/inspector/ElementsPanel.tsx
 msgid "Elements.Button"
 msgstr "Button"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Natural"
+msgstr "Natural"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Deep"
+msgstr "Deep"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Sharp"
+msgstr "Sharp"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Outlined"
+msgstr "Outlined"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Crisp"
+msgstr "Crisp"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Shadow.Title"
+msgstr "Shadow"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Shadow.DropShadow"
+msgstr "Drop shadow"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Shadow.DropShadows"
+msgstr "Drop shadows"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Shadow.BorderAndShadow"
+msgstr "Border & Shadow"

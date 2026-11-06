@@ -80,6 +80,7 @@ export interface BlockSupportsModel {
   readonly backgroundColor?: boolean;
   readonly textColor?: boolean;
   readonly elementColors?: readonly string[];
+  readonly shadow?: boolean;
   readonly fontSize?: boolean;
   readonly fontFamily?: boolean;
   readonly fontWeight?: boolean;

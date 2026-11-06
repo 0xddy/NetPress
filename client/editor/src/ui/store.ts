@@ -8,6 +8,7 @@ import type { Canvas } from "../canvas/create";
 import type { MountContext } from "../context";
 import { setCanvasPalette } from "../canvas/views/image-duotone";
 import { setButtonWidths } from "../canvas/views/button";
+import { setShadowPalette } from "../schema/shadow";
 import { EMPTY_PALETTE, type ThemePalette } from "../inspector/controls/types";
 import { nullMediaService, type MediaService } from "../media/service";
 
@@ -55,6 +56,7 @@ export function createStore(
         next.supportsStickyPosition === true,
       );
       setButtonWidths(canvas.view, next.buttonWidths);
+      setShadowPalette(canvas.view.dom, next.shadows);
       setCanvasPalette(canvas.events, next);
       for (const listener of listeners) listener();
     },

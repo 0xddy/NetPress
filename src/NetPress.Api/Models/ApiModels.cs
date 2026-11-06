@@ -1105,6 +1105,9 @@ public sealed class BlockSupportsResponse
     /// <summary>可编辑的内部元素颜色目标。</summary>
     public IReadOnlyList<string> ElementColors { get; set; } = [];
 
+    /// <summary>主题阴影预设。</summary>
+    public bool Shadow { get; set; }
+
     /// <summary>字号预设与自定义字号。</summary>
     public bool FontSize { get; set; }
 
@@ -1363,6 +1366,9 @@ public sealed class BlockPaletteResponse
 
     /// <summary>渐变。</summary>
     public IReadOnlyList<ThemePresetResponse> Gradients { get; set; } = [];
+
+    /// <summary>可选择的主题阴影预设。</summary>
+    public IReadOnlyList<ThemePresetResponse> Shadows { get; set; } = [];
 
     /// <summary>字体。</summary>
     public IReadOnlyList<ThemePresetResponse> FontFamilies { get; set; } = [];

@@ -432,6 +432,7 @@ export function SupportsPanels({
           node={node}
           palette={palette}
           prefix={prefix}
+          disabled={store ? !store.canvas.view.editable : false}
           onChange={onChangeMany}
         />
       )}

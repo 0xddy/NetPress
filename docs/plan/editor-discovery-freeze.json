@@ -560,6 +560,7 @@
       "E-003",
       "E-009",
       "E-016",
+      "E-017",
       "E-018",
       "E-021",
       "E-024",
@@ -590,79 +591,95 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 94,
     "latestDevelopmentScope": {
-      "component": "E039 shared element colors foundation across core declarations, manifest, authoring, runtime and transfer",
+      "component": "E017 button shadow control and E039 shared shadow preset foundation",
       "state": "implemented-development-verified-pending-unified-acceptance",
-      "frontendFiles": 7,
-      "frontendUniqueChecksPassed": 18,
+      "fullyImplementedIssueIdsPendingUnifiedAcceptance": [
+        "E-017"
+      ],
+      "frontendFiles": 6,
+      "frontendUniqueChecksPassed": 16,
       "backendUniqueScenariosPassed": 2,
       "newConcentratedScenarios": {
         "frontend": 1,
         "backend": 1
       },
-      "canonicalCoreElementDeclarations": 46,
-      "backendCoreRegistrations": 94,
-      "localFallbackDefinitions": 81,
-      "apiFailureFallbackMissingDefinitions": 13,
+      "frontendChecks": {
+        "schema/supports.test.ts": 7,
+        "canvas/styles.test.ts": 3,
+        "canvas/shared-authoring.test.tsx": 1,
+        "i18n.test.tsx": 1,
+        "canvas/shadow.test.tsx": 1,
+        "inspector/BlockPanel.test.tsx targeted existing border scenarios": 3
+      },
+      "unselectedExistingInspectorTests": 45,
+      "backendChecks": [
+        "BlockShadowTests: one whole-site scenario",
+        "ThemeStyleTests: existing layered token and global style method"
+      ],
+      "registeredCoreShadowBlocks": [
+        "core/button",
+        "core/column",
+        "core/columns",
+        "core/cover",
+        "core/group"
+      ],
+      "nativeOnlyFamiliesNotEnabled": [
+        "core/accordion",
+        "core/accordion-heading",
+        "core/accordion-item",
+        "core/accordion-panel"
+      ],
+      "imageTargetsDeferred": [
+        "core/image",
+        "core/post-featured-image"
+      ],
+      "implemented": [
+        "Default-off SDK support, manifest boolean/object, REST mapping and implicit shadow attribute; five registered non-image core blocks opt in via shared metadata.",
+        "Five native defaults, translated source labels and theme shadow.presets slug overrides; hiding defaults removes options while retaining CSS variables for existing content.",
+        "Shadow-only or combined Border & Shadow tools panel; default hidden optional control, four-column presets, Unset none vs Clear null, toggle off and reset with one history action.",
+        "Read-only and binding changes close popovers, block updates and retain unrelated editable borders; reset preserves extension fields; translated custom theme names remain authoritative.",
+        "Literal legacy values select matching presets without rewriting stored attributes; scoped canvas variables follow theme changes and remain isolated; actual style paste respects capability and binding.",
+        "Runtime wrapper renders only safe shadow for supported definitions; malicious multi-declarations/resource values remain authored data but never CSS.",
+        "Public WXR emits style.shadow and WP preset variables, group whitelist preserves it; public/private imports with custom-CSS permission on/off verified."
+      ],
+      "developmentFailuresResolved": [
+        "Shadow metadata initially used native universe; removed four unregistered accordion entries after strict registry test, kept actual five capabilities. Accordion remains E005.",
+        "Fixture now reads TokensCss for variables, StylesCss endpoint only for rules.",
+        "Group public WXR whitelist dropped shadow; product whitelist fixed rather than weakening assertions."
+      ],
       "editorTypecheckPassed": true,
-      "changedTsEslintPassed": true,
-      "existingElementsCssStylelintPassed": true,
-      "changedCsWhitespaceVerifyFiles": 18,
+      "changedTsEslintFiles": 12,
+      "newCssStylelintFiles": 1,
+      "changedCsWhitespaceVerifyFiles": 16,
       "releaseBuildZeroWarnings": [
         "NetPress.Blocks",
+        "NetPress.Theming",
         "NetPress.Api",
         "NetPress.Transfer"
       ],
-      "sdkPublicSymbolsAdded": 2,
-      "i18nKeysAdded": 1,
-      "i18nCompiledEntries": 4816,
+      "sdkPublicSymbolsAdded": 7,
+      "i18nKeysAdded": 9,
+      "i18nCompiledEntries": 4825,
       "wpGlyphCount": 191,
-      "implemented": [
-        "Single embedded JSON capability source applied to core registrations and local fallback only; API/theme/plugin definitions remain authoritative, translated getters survive cloning.",
-        "Manifest color.link/heading/button and REST elementColors support implicit elements attribute; legacy explicit attributes still render.",
-        "Declared element targets control shared inspector; button base text/background/gradient, link Default/Hover text, headings including per-level colors.",
-        "Reset affects modeled declared colors only, preserving unknown author extensions; permissions, bindings, stale popup closure, undo and actual style paste to flag-only plugins covered.",
-        "Shared CSS covers root and descendant links, excludes all three button classes; visitor/preview, scoped isolation and cached descendant collection verified.",
-        "Public WXR fallback removes transient generated scope classes with DOM parsing; private body remains exact; public/private imports with custom-CSS permission on/off verified."
-      ],
-      "frontendChecks": {
-        "canvas/shared-authoring.test.tsx": 1,
-        "canvas/post-comments.test.tsx": 1,
-        "schema/supports.test.ts": 7,
-        "canvas/layout.test.ts + i18n.test.tsx + app/i18n.test.ts": 6,
-        "canvas/styles.test.ts": 3
-      },
-      "backendChecks": [
-        "BlockSharedAuthoringTests: one whole-site scenario",
-        "CoreBlockRendererHtmlTests: existing elements renderer scenario"
-      ],
-      "developmentFailuresResolved": [
-        "Core partial static initialization order fixed using nested data type",
-        "Source fixtures corrected without weakening product checks",
-        "Public plugin fallback generated class leak fixed",
-        "Translation test now locates paragraph semantically rather than old array index"
-      ],
-      "verificationToolLimits": [
-        "Two incorrect method/class selections ran zero tests, excluded from passed totals; final fully qualified method ran one and passed",
-        "dotnet test forwarded --help triggered CLI failure; direct test executable help established fully qualified method syntax"
-      ],
-      "remaining": [
-        "E039 shadow/border/media img targeting/aspect/layout/remaining typography and parent author capabilities",
-        "E023 thirteen API-only local fallback definitions and broader unknown/plugin public appearance semantics",
-        "Formal assets and SDK packages; full gates and real host/visitor/theme/narrow acceptance"
-      ],
-      "nativeImageTargetFact": "Native image border styles/classes, shadow and aspect ratio apply to img, figure retains has-custom-border. Next repair must implement both editor and server projection before declaring support.",
+      "wpGlyphsUnchanged": true,
       "sourceEvidence": [
-        "artifacts/editor-next-query-source/native-shared-supports.json",
-        "artifacts/editor-next-query-source/shared-support-repair-reconciliation.json",
-        "artifacts/editor-next-query-source/elements-native-button-label.json"
+        "artifacts/editor-next-query-source/wp-core-theme.json",
+        "artifacts/editor-next-query-source/shadow-native-labels.json",
+        "artifacts/editor-next-query-source/shadow-native-presets-labels.json",
+        "artifacts/admin-wp-remaining/editor-full-audit/wordpress-026/shared-style-85485f6d-wordpress-18-shadow-preset-clear-history.shared-style-step.json"
       ],
       "fullProductAcceptance": false,
       "formalAssetsRebuilt": false,
       "actualHostBrowserAcceptance": false,
-      "issueGroupCountsUnchanged": {
-        "fixedPendingUnifiedAcceptance": 14,
-        "unfinished": 31
-      }
+      "currentIssueGroupCounts": {
+        "fixedPendingUnifiedAcceptance": 15,
+        "unfinished": 30
+      },
+      "remaining": [
+        "E039 image/featured-image border and shadow on img, remaining dimensions/layout/typography and parent author capabilities",
+        "E005 five native families including accordion/tabs remain independent",
+        "Whole repair freeze followed by formal assets, SDK packages, full gates and real host/theme/narrow acceptance"
+      ]
     },
     "partialComponents": {
       "E-045.latestPosts": {
@@ -2624,6 +2641,136 @@
         "fixedPendingUnifiedAcceptance": 14,
         "unfinished": 31
       }
+    },
+    "shadowDevelopmentScope": {
+      "component": "E017 button shadow control and E039 shared shadow preset foundation",
+      "state": "implemented-development-verified-pending-unified-acceptance",
+      "fullyImplementedIssueIdsPendingUnifiedAcceptance": [
+        "E-017"
+      ],
+      "frontendFiles": 6,
+      "frontendUniqueChecksPassed": 16,
+      "backendUniqueScenariosPassed": 2,
+      "newConcentratedScenarios": {
+        "frontend": 1,
+        "backend": 1
+      },
+      "frontendChecks": {
+        "schema/supports.test.ts": 7,
+        "canvas/styles.test.ts": 3,
+        "canvas/shared-authoring.test.tsx": 1,
+        "i18n.test.tsx": 1,
+        "canvas/shadow.test.tsx": 1,
+        "inspector/BlockPanel.test.tsx targeted existing border scenarios": 3
+      },
+      "unselectedExistingInspectorTests": 45,
+      "backendChecks": [
+        "BlockShadowTests: one whole-site scenario",
+        "ThemeStyleTests: existing layered token and global style method"
+      ],
+      "registeredCoreShadowBlocks": [
+        "core/button",
+        "core/column",
+        "core/columns",
+        "core/cover",
+        "core/group"
+      ],
+      "nativeOnlyFamiliesNotEnabled": [
+        "core/accordion",
+        "core/accordion-heading",
+        "core/accordion-item",
+        "core/accordion-panel"
+      ],
+      "imageTargetsDeferred": [
+        "core/image",
+        "core/post-featured-image"
+      ],
+      "implemented": [
+        "Default-off SDK support, manifest boolean/object, REST mapping and implicit shadow attribute; five registered non-image core blocks opt in via shared metadata.",
+        "Five native defaults, translated source labels and theme shadow.presets slug overrides; hiding defaults removes options while retaining CSS variables for existing content.",
+        "Shadow-only or combined Border & Shadow tools panel; default hidden optional control, four-column presets, Unset none vs Clear null, toggle off and reset with one history action.",
+        "Read-only and binding changes close popovers, block updates and retain unrelated editable borders; reset preserves extension fields; translated custom theme names remain authoritative.",
+        "Literal legacy values select matching presets without rewriting stored attributes; scoped canvas variables follow theme changes and remain isolated; actual style paste respects capability and binding.",
+        "Runtime wrapper renders only safe shadow for supported definitions; malicious multi-declarations/resource values remain authored data but never CSS.",
+        "Public WXR emits style.shadow and WP preset variables, group whitelist preserves it; public/private imports with custom-CSS permission on/off verified."
+      ],
+      "developmentFailuresResolved": [
+        "Shadow metadata initially used native universe; removed four unregistered accordion entries after strict registry test, kept actual five capabilities. Accordion remains E005.",
+        "Fixture now reads TokensCss for variables, StylesCss endpoint only for rules.",
+        "Group public WXR whitelist dropped shadow; product whitelist fixed rather than weakening assertions."
+      ],
+      "editorTypecheckPassed": true,
+      "changedTsEslintFiles": 12,
+      "newCssStylelintFiles": 1,
+      "changedCsWhitespaceVerifyFiles": 16,
+      "releaseBuildZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Theming",
+        "NetPress.Api",
+        "NetPress.Transfer"
+      ],
+      "sdkPublicSymbolsAdded": 7,
+      "i18nKeysAdded": 9,
+      "i18nCompiledEntries": 4825,
+      "wpGlyphCount": 191,
+      "wpGlyphsUnchanged": true,
+      "sourceEvidence": [
+        "artifacts/editor-next-query-source/wp-core-theme.json",
+        "artifacts/editor-next-query-source/shadow-native-labels.json",
+        "artifacts/editor-next-query-source/shadow-native-presets-labels.json",
+        "artifacts/admin-wp-remaining/editor-full-audit/wordpress-026/shared-style-85485f6d-wordpress-18-shadow-preset-clear-history.shared-style-step.json"
+      ],
+      "fullProductAcceptance": false,
+      "formalAssetsRebuilt": false,
+      "actualHostBrowserAcceptance": false,
+      "currentIssueGroupCounts": {
+        "fixedPendingUnifiedAcceptance": 15,
+        "unfinished": 30
+      },
+      "remaining": [
+        "E039 image/featured-image border and shadow on img, remaining dimensions/layout/typography and parent author capabilities",
+        "E005 five native families including accordion/tabs remain independent",
+        "Whole repair freeze followed by formal assets, SDK packages, full gates and real host/theme/narrow acceptance"
+      ]
+    },
+    "currentRepairProgress": {
+      "fixedPendingUnifiedAcceptance": 15,
+      "unfinished": 30,
+      "remainingIssueIds": [
+        "E-001",
+        "E-002",
+        "E-004",
+        "E-005",
+        "E-006",
+        "E-007",
+        "E-008",
+        "E-010",
+        "E-011",
+        "E-012",
+        "E-013",
+        "E-014",
+        "E-015",
+        "E-019",
+        "E-020",
+        "E-022",
+        "E-023",
+        "E-025",
+        "E-026",
+        "E-027",
+        "E-029",
+        "E-031",
+        "E-032",
+        "E-036",
+        "E-037",
+        "E-038",
+        "E-039",
+        "E-040",
+        "E-041",
+        "E-042"
+      ],
+      "discoveryCloseoutCountsAreHistorical": true,
+      "originalRepairQueuePreserved": true,
+      "productAcceptance": false
     }
   },
   "discoveryReconciliation": {

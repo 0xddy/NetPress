@@ -24915,3 +24915,39 @@ msgstr "递减"
 #: client/editor/src/inspector/ElementsPanel.tsx
 msgid "Elements.Button"
 msgstr "按钮"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Natural"
+msgstr "自然"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Deep"
+msgstr "深邃"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Sharp"
+msgstr "锐利"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Outlined"
+msgstr "轮廓"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Crisp"
+msgstr "清爽"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Shadow.Title"
+msgstr "阴影"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Shadow.DropShadow"
+msgstr "阴影"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Shadow.DropShadows"
+msgstr "阴影"
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Shadow.BorderAndShadow"
+msgstr "边框和阴影"

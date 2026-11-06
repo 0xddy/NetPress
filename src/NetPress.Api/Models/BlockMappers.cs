@@ -52,6 +52,7 @@ internal static class BlockMappers
                 BackgroundColor = definition.Supports.BackgroundColor,
                 TextColor = definition.Supports.TextColor,
                 ElementColors = definition.Supports.ElementColors,
+                Shadow = definition.Supports.Shadow,
                 FontSize = definition.Supports.FontSize,
                 FontFamily = definition.Supports.FontFamily,
                 FontWeight = definition.Supports.FontWeight,

@@ -393,6 +393,9 @@ public sealed record BlockSupports
     /// <summary>允许编辑内部元素颜色的目标：link、heading（含各级标题）、button；空表示不提供入口。</summary>
     public IReadOnlyList<string> ElementColors { get; init; } = [];
 
+    /// <summary>允许作者选择主题阴影预设。</summary>
+    public bool Shadow { get; init; }
+
     /// <summary>字号预设与自定义字号。</summary>
     public bool FontSize { get; init; }
 

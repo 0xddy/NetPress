@@ -334,6 +334,7 @@ public static class BlockManifestReader
         Align = supports.Align is { Count: > 0 } align ? [.. align] : [],
         BackgroundColor = supports.Color?.Background ?? false,
         TextColor = supports.Color?.Text ?? false,
+        Shadow = supports.Shadow?.ValueKind is JsonValueKind.True or JsonValueKind.Object,
         ElementColors = new[] { supports.Color?.Link == true ? "link" : null, supports.Color?.Heading == true ? "heading" : null, supports.Color?.Button == true ? "button" : null }
             .OfType<string>().ToArray(),
         FontSize = supports.Typography?.FontSize ?? false,

@@ -1,44 +1,39 @@
 # NetPress 接续记录（2026-11-06）
 
-## 当前目标与执行边界
+## 目标、当前真相与边界
 
-- Goal active/unlimited：连续完成仓库内总计划，不等提醒、不定时、不push；npm发布暂缓。week4-editor，G:/Development/Project/NetPress。上一轮9d0704c1为段落排版；当前元素颜色基础已通过定向检查，待本批提交，不能标整个目标完成。
-- 整模块发现已收口：phase=concentrated-repair。权威45-editor-issue-audit.html、editor-discovery-freeze.json、32-progress.html。原45问题定义/12证据hash、44原核心/42候选/7交叉的冻结结论不改；发现完整不保证潜在缺陷穷尽。现94核心、27专用入口；14组已修待统一验/31组未完不变，接通入口不当全验。
-- 固定31项队列：共享E027/E037/E039；内容媒体运行迁移E005/E019/E013/E023/E041；检查器E007/E008/E010/E011/E012/E014/E015/E017/E022/E025/E026/E029/E031/E032/E036/E038/E040/E042；外壳输入性能E001/E002/E004/E006/E020。当前inProgress含E005/E019/E027/E037/E039，开发子范围完成不等全组最终验收。
-- 只保两项用户例外：手机图片链接可用宽度；删当前导航覆盖层返回原文章并保引用。不得称第三例外已批准。
-- 开发只必要compile/type/lint/受影响场景；整轮代码冻结后再全前端、Debug/Release、完整format、正式资产/SDK包、真实宿主/CLI/访客/主题/窄屏统一验。旧成功链/6格式/PG十万噪声不重复；失败按实际影响复测。
-- 先读agent.md。root做SDK/存储/内核/主题/安全/跨系统核心且先编译；Terra只读gpt-6.1-terra，Sol独立叶子gpt-6.1-sol high，fork none，单写者，最多两轮返修。中文XML/提交；TimeProvider禁UtcNow；模块仅SDK；C# API同步PublicAPI.Unshipped；JSON DTO用set；新测试一站一集中场景。
-- 保护用户dirty docs/plan/33-collaboration.html、AGENTS.md、CLAUDE.md、client/npui/icons/wp-icons/__pycache__/。tmp/为临时施工脚本，不整体stage/delete。旧artifacts/cache批删被自动审批拒绝，不重试/绕过；共享wp-reference-wordpress-1/db-1只读。外部Git每命令先proxy http://127.0.0.1:10886，不改全局配置。
-- pnpm.cmd须在client工作目录；MTP精确--filter-class且0测试不是通过。rg --files先找路径；PowerShell不对原生工具传src/foo/*这种目录通配（用-g）；避免大JS sourcemap/rawDOM巨行，定点40–80行。commentary中文≤60秒；无主动压缩工具，保存摘要后续做，不声称已手动压缩。
+- Goal active/unlimited：连续完成仓库内计划，不等提醒、不定时、不push；npm发布暂缓。week4-editor，G:/Development/Project/NetPress。元素颜色提交183ba683；阴影本批已通过定向检查，待提交。不能结束整个目标。
+- 全模块发现已收口，phase=concentrated-repair。权威45-editor-issue-audit.html、editor-discovery-freeze.json、32-progress.html。原45定义/12证据hash、44原核心/42候选/7交叉结论保持不变；不是潜在缺陷穷尽证明。当前94核心，27专用入口；新E017实施完列待统一验，现15组待统一验/30组未完。discoveryCloseout原14/31及31项队列是历史快照，不删除原队列；最新currentRepairProgress明确当前30项。
+- 当前inProgress E005/E019/E027/E037/E039。按原依赖顺序共享E027/E037/E039→内容媒体迁移E005/E019/E013/E023/E041→检查器（E017已移待验）→外壳/输入/性能。现继续E039图片边框/阴影实际目标，不重新全模块发现。
+- 开发仅必要compile/type/lint/受影响场景；整轮代码冻结后统一全前端、Debug/Release、完整format/analyzers、正式JS/SDK包、真实宿主/CLI/访客/主题/窄屏。旧成功浏览器链、6音频格式、PG十万噪声不重跑；失败按影响复测。全部formal-assets/browser/full-product acceptance仍false。
+- 两项用户例外：手机图片链接保可用宽度；删当前导航覆盖层返回原文章并保引用。不得造第三项例外。
+- 先读agent.md：root负责SDK/存储/内核/主题/安全/跨系统核心且先Release编译，Terra只读gpt-6.1-terra，Sol独立叶子gpt-6.1-sol/high，fork none、精确单写者、最多返修2轮。中文注释/提交、TimeProvider、模块SDK边界、SDK公开清单、JSON DTO set、一站一集中场景。
+- 保护用户dirty docs/plan/33-collaboration.html、未跟踪AGENTS.md/CLAUDE.md、client/npui/icons/wp-icons/__pycache__，不提交/不删；tmp只本轮helper不bulk stage。此前批量artifacts/cache删除自动审查拒绝已报告，不重试绕过。共享WP readonly；外部Git每命令http://127.0.0.1:10886代理，不改global。
+- pnpm.cmd cwd client。rg先查真实路径，不传Windows原生目录glob；一次读40–80行，不输出sourcemap/rawDOM/整个partialComponents。MTP --filter-method必须完整namespace.class.method；零测试不算过；--help转发dotnet曾崩，直接测试exe --help。dotnet format只自有文件whitespace，完整analyzers最后统一，日志重定向避免巨大CRLF输出。
 
-## 本轮四项排版已做及证据
+## 本批共享阴影（E017及E039子范围）
 
-- 早先产品6ead24fa数字控件、b187c108三处插件局部异常、cd72ae2c媒体预览；50d87025保存排版原生契约。本轮提交见git log；只提交自有源码/测试/文档，用户文件未碰。此前细节在context-archive-number-and-plugin-2026-11-06.md，不重跑5/9/24+3旧通过链。
-- E037四项默认关闭的SDK/manifest/REST字段TextIndent/TextColumns/WritingMode/FitText，仅段落开启。flat attrs textIndent、textColumns、writingMode、fitText。新BlockTextFlow公共安全校验；12个新SDK符号已同步（4flag×get/init+class/3方法）。API DTO和BlockMappers显式新字段已补，初始真实场景抓到漏投影并修复。
-- 面板TextIndentControl复用SDK NumberControl：px步1，em/rem/ch .01，%/vw/vh .1；slider px0–100、relative0–10步.1；空切单位本地保留，旧负缩进仍正确显示并blur按min0提交。栏目min1 max6自定义上下按钮；方向horizontal-tb/vertical-rl、RTL vertical-lr，再点取消。只有已确认段落支持，不盲目开放全部核心块。
-- fit开清预设/自定义字号，关/reset为null，显式字号同patch退出fit；绑定/只读含重置菜单。fittedFontSize仅给小于12px警告，单次出现播一次，恢复后再次变小可再播。11键全来自原生中文包，4815资源；两glyph text-horizontal/text-vertical，191总数，原189项逐值未改。
-- 共享src/NetPress.Blocks/Core/fit-text.js通过Symbol.for("netpress.fit-text")注册内部measure供编辑器，访客观察器排除.ProseMirror。算法ownerDocument Range宽度/scroll/client/flex父容器、padding和已有可滚高度，整数二分0..2400；resize/content/class/move/remove重算，取消时恢复原font-size/priority并断开RO。源非正式打包资产，不把实测px写attrs。
-- canvas/fit-text.ts插件把像素放metadata Decoration，测量期间临时style结束恢复，装饰用原生important优先级；doc变化保上次map直到重测，避免先清样式造成重建/闪动。当前节点与父RO随doc变化刷新，close取消帧并disconnect；跨owner document测量可用共享主window算法。root集中场景mock几何验证，不能外推真实字体/竖排视觉/窄屏。
-- FitTextAssets按请求扫描一次节点引用并去重，缓存父树也可发现fit后代；CoreBlockRenderer.Rendered入口覆盖冷/暖/接管，预览不排。公共WXR前三style.typography、fitText顶层及has-fit-text，丢弃测量字号；私有JSON原样，公私×AllowCustomCss两值四组合实际往返。旧安全负缩进/正整数9栏仍可呈现（1–6是UI范围）。
-- 验证：5前端文件66唯一项（typography2、fit-text1、supports7、blocks/colors合56）；后台BlockTypographyTests精确类2整站Fact；新增前端2、后台1集中场景。editor type、11TS ESLint、新CSS、14个C#定向whitespace verify、Transfer/Blocks/Api相关Release零警告通过。初次format发现CRLF/空格，已仅格式化自有14文件后verify过；完整format analyzer gate仍留末轮。已有supports.test最小高度库存遗漏pullquote/verse已对照原声明补齐，不改其产品能力。
-- 检查点artifacts/editor-next-query-source/text-flow-development-checkpoint.json，机器typographyDevelopmentScope/latestDevelopmentScope；源hash含wp-paragraph-block.json、wp-typography.php、wp-fit-text-frontend.js、typography-native-zh-labels.json。原生field/单位/重置源码事实在typography-contract-source-inventory.json及机器typographyContractPreparation；旧prep未冒充实现。正式JS/SDK包、实际NP宿主/访客/保存重开/历史/绑定/只读/主题/真实尺寸/窄屏未统一验，所有acceptance=false。
+- SDK BlockShadow.Css/Stored/Defaults，supports.Shadow默认false、manifest true|object、REST显式映射、IThemePalette.Shadows向后兼容默认5预设；7公开符号同步。五种native shadow实值wp-core-theme.json，中文名来自只读zh_CN.mo的Shadow name上下文，面板文案原生JSON；9键已编译4825，WP图标191未变。
+- canonical authoring-supports.json只5个实际核心开shadow：button/column/columns/cover/group，元素颜色46条不变。最初误把原生accordion4当94注册交集，严格测试抓到后已删除死元数据；accordion属E005未实现，不是E045。image/featured暂不开，必须后续实现img承载。
+- ThemePalette settings.shadow.presets按slug覆盖并接受shadow/value别名；defaultPresets=false仅隐藏默认选项，TokenCss forStyles仍保5变量供旧正文。ReadShadows只在settings.shadow对象存在时处理；CoreTheme已默认开启，独立无shadow的TokenCss输入行为保持。API翻译theme默认名，主题自定义同slug名称优先保留。
+- 画布shadow隐含attrs和wrapper安全CSS；store.setPalette只写本画布--np-shadow-*，换主题清旧变量；样式复制走storedShadow并守bindings。helper显式拒分号防多声明，拒资源；精确预设才转WP存储值，带fallback自定义var保原。作者未知/非法值保存但不投影。
+- BorderPanel按能力/有效预设显示Shadow或Border & Shadow，shadow默认隐藏（值存在则显示）。ShadowControl原生40px入口/26px预设/4列/弹层清除，Unset=none与Clear=null分开、同项取消、RTL键盘/ownerDocument焦点、绑定/只读变化收层；Reset保扩展字段、可编辑border不被绑定shadow阻断。旧literal等于preset实值可选中且打开不改正文。
+- TextBlockTransfer公有style.shadow及WP变量，group whitelist漏shadow已修；私有JSON exact。新1站Fact覆盖默认/主题覆盖/隐藏、真实API/saveGET/preview/visitor、安全值及公私×AllowCustomCss四组合。fixture误读StylesCss已改为TokensCss/访客；StylesCss端点仍实际200。所有产品断言抵达通过。
+- 本批6前端文件16唯一：supports7、styles3、既有元素1、i18n1、新shadow1、既有BlockPanel边框定向3（45未选不计）；后台新BlockShadowTests1+旧ThemeStyleTests.分层合并令牌编译与全局样式表三级规则1。editor type、12TS ESLint、新CSS Stylelint、16C# whitespace verify，Blocks/Theming/Api/Transfer Release零警告通过。没有全门禁/正式资产/实际新宿主验收。
+- checkpoint artifacts/editor-next-query-source/shadow-development-checkpoint.json，机器shadowDevelopmentScope/latest/currentRepairProgress、HTML45/32已更新。原冻结issues/ledger/inventory/evidenceIndices/servedProductFreeze/approvedExceptions/reconciliation/closeout与183ba683逐值相同。E017是待统一验，不是最终关闭。
+- 两施工均完成无活跃写者：shadow_authoring_ui完成，shadow_site_scenario返修2轮后过；root后续修改接手。不存在待用户确认事项。
 
-## 当前共享元素颜色检查点（E039子范围）
+## 前批索引（不重复读取成功细节）
 
-- 46核心声明统一src/NetPress.Blocks/Core/authoring-supports.json，经AddCore保94注册/顺序；嵌套SharedAuthoringData避免partial静态Default初始化顺序NRE。前端81后备经sharedAuthoring保getter，绝不覆盖API/主题/插件。13个API专有后备缺项留E023，非正常运行缺块。
-- SDK ElementColors默认[]、manifest Color Link/Heading/Button、API显式映射，2个新公开符号同步；隐含能力无elements attr插件可编辑/渲染/复制样式。link Default/Hover文字，heading+h1..h6与button基础文字/背景/渐变；无button hover。普通链接排除三button类并含根a。旧quote/form attr兼容。
-- 面板按声明targets；重置只清已建模颜色/hover，未知属性/目标保留；只读绑定及权限变化关闭旧弹层，reset一次历史。canvas/styles.ts显式attr OR flag修复真实样式粘贴，不只测整块剪贴板。
-- 公有WXR fallback用AngleSharp仅移除BlockCss.IsScopeClass的临时类，作者类/正文保留，私有JSON原样；未知插件公开完整语义仍E023。新整站场景已覆盖manifest/API/saveGET/preview/访客、四种公私×安全模式导入、缓存冷暖和深层样式去重。原旧引用元素场景更新选择器通过。
-- 7前端文件18唯一检查、后台2实际场景通过；editor type、12TS lint、既有ElementsPanel.css stylelint、18C# whitespace verify通过，Blocks/Api/Transfer Release零警告。1新键Elements.Button编译4816，图标191不改。i18n旧测试用数组0误认paragraph，改语义查找并保持同对象getter切换断言。两次零测试筛选不计，--filter-method必须完整namespace.class.method；转发--help触发dotnet CLI错误，直接exe --help查明格式。
-- 证据elements-development-checkpoint.json、机器elementsDevelopmentScope/latestDevelopmentScope；HTML45/32已更新仍14/31。原45定义、冻结hash和全部acceptance=false保留。正式资产/SDK包和全门禁/实际宿主/窄屏未做，不外推像素一致。
-- 当前只有root写者；elements_authoring_ui和shared_elements_site_scenario已完成（各返修1/2）；下一地图shadow_contract_inventory Terra只读进行中。不要重新全模块发现。
+- 183ba683共享元素颜色：46核心link/heading/button同一JSON，经AddCore保94顺序，嵌套类型避免partial静态初始化NRE；81本地后备保翻译getter，API/主题/插件定义不覆盖。13个API专有后备留E023（不等正常运行缺块）。SDK/manifest/REST/侧栏/作用域CSS/真实样式粘贴已接通，link根a+后代排三button类，button无hover，重置保未知。公有fallback用DOM仅去临时scope类，私有exact；7前端18、后台2检查过。完整细节见context-archive-text-flow-elements-2026-11-06.md。
+- 9d0704c1段落四排版、b187c108插件回调隔离、6ead24fa数字控件、cd72ae2c媒体预览均已定向过，正式整轮验收留后。旧媒体/Number/plugin细节见context-archive-number-and-plugin-2026-11-06.md。
 
-## 直接下一项
+## 立即下一项
 
-- 延续E039阴影/图片边框及剩余30块能力。先收shadow_contract_inventory：主题预设→CSS/API/store路径、Border helper与img投影，基于已冻结证据和本地native-shared-supports.json，不开新发现轮。
-- 原生image save在block-library.js:38064–38090把border class/style、shadow、aspectRatio放img，figure has-custom-border；NP ImageBlock.cs:93 figure wrapper、116–143img暂缺border/shadow；editor views/image.ts:232 img同缺。不要只声明能力就计完成。
-- 新阴影主题/SDK核心由root先实施并Release编译，再派叶子面板。现无共享ShadowPanel。可复用原生E017按钮深邃选择/清除证据与现有主题预设处理，不把duotone.shadow当投影。完整layout/其他排版/父子contentOnly/reusable仍待修。
-- 提交仅自有文件，不带docs/plan/33-collaboration.html、AGENTS.md、CLAUDE.md、pycache、tmp/。无推送。批次记录后继续，不等待提醒。无主动压缩工具，只保存此接续摘要，等系统压缩。
+- 先提交本批自有文件（保护33/AGENTS/CLAUDE/pycache/tmp，不push），然后继续E039图片边框和阴影。原生Image save在artifacts/wp-source/wp-includes/js/dist/block-library.js:38064–38090：border classes/styles、shadow、aspectRatio在img，figure has-custom-border。NP ImageBlock.cs:93 figure wrapper、116–143 img尺寸/filter；editor canvas/views/image.ts:232 img同缺。特色图QueryBlocks.cs:344–377也figure+img。不能只开放入口就算完成。
+- 现有helper SDK BlockBorder.Declarations、TS schema/border.ts:67；BlockWrapper.cs:106（新shadow插入后会移行）默认投影到wrapper，TS supports同。后续需通用明确目标/细粒度能力，image原生border有color/radius/width无style，避免把所有边框入口一并误开。图像源码canvas/image-html.ts及schema/schema.ts的image toDOM、WXR ImageTransfer也一起核正确投影/保作者字段。
+- 原生metadata现成native-shared-supports.json；30行缺口shared-author-supports-evidence-review-039-v2.json及shared-support-repair-reconciliation.json仅基线快照，不重新全模块采集。其余布局/aspect/排版/父子contentOnly/reusable/全局主题样式能力仍E037/E039；不要把本阴影基础当全组完成。
+- 每批保存此接续摘要；无主动压缩工具，不宣称已压缩，等系统压缩后依此继续，不因等待而停止工作。
 
 ## 私有参考环境与按需历史
 

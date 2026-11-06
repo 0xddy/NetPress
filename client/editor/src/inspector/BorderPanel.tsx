@@ -1,5 +1,5 @@
 /** 文字区块的边框与圆角；显示模式只改本地状态，用户修改数值后才生成属性补丁。 */
-import { useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
 import { __, sprintf } from "@netpress/editor-sdk";
 import { Button } from "../app/components/Button";
@@ -16,6 +16,8 @@ import {
   isBorderLength,
   type BorderAttribute,
 } from "../schema/border";
+import { shadowCss } from "../schema/shadow";
+import { ShadowControl } from "./ShadowControl";
 import type { BlockDefinition } from "../schema/definitions";
 import type { ThemePalette } from "./controls/types";
 import { SpacingIcon } from "./spacing/SpacingIcon";
@@ -40,6 +42,9 @@ function EdgeColor({
 }) {
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  useLayoutEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
   const color = borderColor(value.color);
   const preset =
     typeof value.color === "string"
@@ -146,8 +151,10 @@ export function BorderPanel({
   node,
   palette,
   prefix,
+  disabled = false,
   onChange,
 }: {
+  disabled?: boolean;
   definition: BlockDefinition;
   node: Node;
   palette: ThemePalette;
@@ -165,15 +172,44 @@ export function BorderPanel({
   const [corners, setCorners] = useState(() =>
     BORDER_CORNERS.some((name) => name in borderRecord(attrs.borderRadius)),
   );
-  if (!names.length) return null;
+  const shadows = definition.supports?.shadow
+    ? (palette.shadows ?? []).filter(
+        (item) => /^[a-z0-9][a-z0-9-]*$/.test(item.slug) && shadowCss(item.value),
+      )
+    : [];
+  const hasShadow = shadows.length > 0;
+  if (!names.length && !hasShadow) return null;
+  const title = hasShadow
+    ? names.length
+      ? __("Shadow.BorderAndShadow")
+      : __("Shadow.Title")
+    : __("Border.Title");
+  const controls = [
+    ...(names.some((name) => EDGES.includes(name)) ? ["border"] : []),
+    ...(names.includes("borderRadius") ? ["borderRadius"] : []),
+    ...(hasShadow ? ["shadow"] : []),
+  ];
   const visible = (id: string) =>
-    defaultVisible ||
-    (visibility[id] ??
-      (id === "border" ? EDGES.some((name) => !!attrs[name]) : !!attrs.borderRadius));
-  const blocked = (name: string) => borderBindingBlocked(name, bindings);
+    (id !== "shadow" && defaultVisible) ||
+    (visibility[id] ?? (id === "border" ? EDGES.some((name) => !!attrs[name]) : !!attrs[id]));
+  const blocked = (name: string) =>
+    disabled || (name === "shadow" ? !!bindings.shadow : borderBindingBlocked(name, bindings));
   const reset = (fields: readonly string[]) => {
     const patch = Object.fromEntries(
-      fields.filter((name) => !blocked(name)).map((name) => [name, null]),
+      fields
+        .filter((name) => !blocked(name))
+        .map((name) => {
+          // 重置已知边框值时保留插件扩展字段。
+          const rest = Object.fromEntries(
+            Object.entries(borderRecord(attrs[name])).filter(
+              ([key]) =>
+                !(
+                  name === "borderRadius" ? ["all", ...BORDER_CORNERS] : ["color", "style", "width"]
+                ).includes(key),
+            ),
+          );
+          return [name, name === "shadow" || !Object.keys(rest).length ? null : rest];
+        }),
     );
     if (Object.keys(patch).length) onChange(patch, true);
   };
@@ -229,34 +265,46 @@ export function BorderPanel({
   return (
     <section class="npe-border npe-typography" aria-labelledby={`${prefix}-border-heading`}>
       <div class="npe-typography__heading">
-        <h2 id={`${prefix}-border-heading`}>{__("Border.Title")}</h2>
+        <h2 id={`${prefix}-border-heading`}>{title}</h2>
         <DropdownMenu
-          toggleProps={{ size: "small" }}
-          icon={!visible("border") && !visible("borderRadius") ? "plus" : "more-vertical"}
-          label={__("Border.Options")}
+          key={disabled ? "disabled" : "editable"}
+          toggleProps={{ size: "small", disabled }}
+          icon={!controls.some(visible) ? "plus" : "more-vertical"}
+          label={sprintf(__("QueryPanel.Options"), title)}
           groups={[
             {
-              items: ["border", "borderRadius"].map((id) => ({
+              items: controls.map((id) => ({
                 id,
-                label: id === "border" ? __("Border.Title") : __("Border.Corners"),
+                label:
+                  id === "shadow"
+                    ? __("Shadow.Title")
+                    : id === "border"
+                      ? __("Border.Title")
+                      : __("Border.Corners"),
                 checked:
+                  id !== "shadow" &&
                   defaultVisible &&
                   (id === "border" ? EDGES : ["borderRadius"]).some((name) => attrs[name])
                     ? undefined
                     : visible(id),
                 disabled:
-                  defaultVisible &&
-                  !(id === "border" ? EDGES : ["borderRadius"]).some(
-                    (name) => attrs[name] && !blocked(name),
-                  ),
+                  disabled ||
+                  (id === "shadow"
+                    ? blocked("shadow")
+                    : (id === "border" ? EDGES : ["borderRadius"]).every(blocked) ||
+                      (defaultVisible &&
+                        !(id === "border" ? EDGES : ["borderRadius"]).some(
+                          (name) => attrs[name] && !blocked(name),
+                        ))),
                 closeOnSelect: false,
                 onSelect: () => {
-                  if (defaultVisible) {
+                  if (disabled || (id === "shadow" && blocked("shadow"))) return;
+                  if (id !== "shadow" && defaultVisible) {
                     reset(id === "border" ? EDGES : ["borderRadius"]);
                     return;
                   }
                   setVisibility({ ...visibility, [id]: !visible(id) });
-                  if (visible(id)) reset(id === "border" ? EDGES : ["borderRadius"]);
+                  if (visible(id)) reset(id === "border" ? EDGES : [id]);
                 },
               })),
             },
@@ -265,15 +313,17 @@ export function BorderPanel({
                 {
                   id: "reset",
                   label: __("BindingsPanel.ResetAll"),
-                  disabled: !names.some((name) => attrs[name] && !blocked(name)),
-                  onSelect: () => reset(names),
+                  disabled: ![...names, ...(hasShadow ? ["shadow"] : [])].some(
+                    (name) => attrs[name] && !blocked(name),
+                  ),
+                  onSelect: () => reset([...names, ...(hasShadow ? ["shadow"] : [])]),
                 },
               ],
             },
           ]}
         />
       </div>
-      {visible("border") && (
+      {controls.includes("border") && visible("border") && (
         <div class={`npe-border__edges ${separate ? "is-separated" : "is-unified"}`}>
           <div class="npe-border__label">
             <span class={separate ? undefined : "npe-sb-visually-hidden"}>
@@ -282,6 +332,7 @@ export function BorderPanel({
             <Button
               size="small"
               label={separate ? __("DimensionsPanel.LinkSides") : __("DimensionsPanel.UnlinkSides")}
+              disabled={disabled || EDGES.every(blocked)}
               aria-pressed={!separate}
               onClick={() => setSeparate(!separate)}
             >
@@ -317,13 +368,14 @@ export function BorderPanel({
           })}
         </div>
       )}
-      {visible("borderRadius") && (
+      {controls.includes("borderRadius") && visible("borderRadius") && (
         <div class={`npe-border__radius ${corners ? "is-separated" : "is-unified"}`}>
           <div class="npe-border__label">
             <span>{__("Border.Corners")}</span>
             <Button
               size="small"
               label={corners ? __("Border.UnifiedCorners") : __("Border.IndividualCorners")}
+              disabled={blocked("borderRadius")}
               aria-pressed={!corners}
               onClick={() => setCorners(!corners)}
             >
@@ -367,6 +419,17 @@ export function BorderPanel({
             </div>
           ))}
         </div>
+      )}
+      {hasShadow && visible("shadow") && (
+        <ShadowControl
+          value={attrs.shadow}
+          presets={shadows}
+          disabled={blocked("shadow")}
+          prefix={prefix}
+          onChange={(shadow) => {
+            if (!blocked("shadow")) onChange({ shadow }, true);
+          }}
+        />
       )}
     </section>
   );

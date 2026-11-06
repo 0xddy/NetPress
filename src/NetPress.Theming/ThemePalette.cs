@@ -57,6 +57,24 @@ public sealed class ThemePalette : IThemePalette
     /// <inheritdoc />
     public IReadOnlyList<ThemePreset> Gradients => ReadGradients(_runtime.Settings);
 
+    /// <inheritdoc />
+    public IReadOnlyList<ThemePreset> Shadows => ReadShadows(_runtime.Settings);
+
+    internal static IReadOnlyList<ThemePreset> ReadShadows(JsonElement? settings, bool forStyles = false)
+    {
+        if (StyleMerge.Get(settings, "shadow") is not { ValueKind: JsonValueKind.Object })
+            return [];
+        var defaults = forStyles || StyleMerge.Get(settings, "shadow.defaultPresets")?.ValueKind != JsonValueKind.False;
+        var slots = defaults ? NetPress.Blocks.BlockShadow.Defaults.ToDictionary(static preset => preset.Slug, StringComparer.Ordinal)
+            : new Dictionary<string, ThemePreset>(StringComparer.Ordinal);
+        foreach (var preset in Read(settings, "shadow.presets", "shadow"))
+        {
+            if (NetPress.Blocks.BlockShadow.Css(preset.Value) is { } css)
+                slots[preset.Slug] = preset with { Value = css };
+        }
+        return [.. slots.Values];
+    }
+
     // WordPress 隐藏默认色板时仍输出这些 CSS 变量，已有文章中的预设类可以继续使用。
     private static readonly ThemePreset[] DefaultGradients =
     [

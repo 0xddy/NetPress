@@ -82,6 +82,8 @@ public static class TokenCss
         }
 
         var gradients = ThemePalette.ReadGradients(settings, forStyles: true);
+        foreach (var preset in ThemePalette.ReadShadows(settings, forStyles: true))
+            tokens["shadow-" + preset.Slug] = preset.Value;
         if (tokens.Count == 0 && gradients.Count == 0)
         {
             return null;

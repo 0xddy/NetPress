@@ -3,7 +3,7 @@ import source from "../../../../src/NetPress.Blocks/Core/authoring-supports.json
 import type { BlockDefinition } from "./definitions";
 
 const declarations = source as Readonly<
-  Record<string, { readonly elementColors: readonly string[] }>
+  Record<string, { readonly elementColors?: readonly string[]; readonly shadow?: boolean }>
 >;
 
 export function sharedAuthoring(definition: BlockDefinition): BlockDefinition {
@@ -16,13 +16,15 @@ export function sharedAuthoring(definition: BlockDefinition): BlockDefinition {
   ) as BlockDefinition;
   Object.defineProperties(result, {
     supports: {
-      value: { ...definition.supports, elementColors: defaults.elementColors },
+      value: { ...definition.supports, ...defaults },
       enumerable: true,
     },
     attributes: {
       value: {
         ...definition.attributes,
-        elements: definition.attributes.elements ?? { type: "object" },
+        ...(defaults.elementColors?.length
+          ? { elements: definition.attributes.elements ?? { type: "object" } }
+          : {}),
       },
       enumerable: true,
     },

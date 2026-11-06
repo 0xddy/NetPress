@@ -11,6 +11,7 @@ public static class CoreTheme
     /// </summary>
     public const string SettingsJson = """
         {
+          "shadow": { "defaultPresets": true },
           "color": {
             "defaultGradients": false,
             "palette": [

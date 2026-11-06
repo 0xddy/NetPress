@@ -21,14 +21,18 @@ internal static partial class CoreBlocks
         var builder = new BlockDefinitionBuilder(name);
         configure(builder);
         var definition = builder.Build();
-        if (SharedAuthoringData.Value.TryGetProperty(name, out var entry) && entry.TryGetProperty("elementColors", out var targets))
+        if (SharedAuthoringData.Value.TryGetProperty(name, out var entry))
         {
-            var colors = targets.EnumerateArray().Select(static value => value.GetString()!)
-                .Where(static value => value is "link" or "heading" or "button").Distinct(StringComparer.Ordinal).ToArray();
+            var colors = entry.TryGetProperty("elementColors", out var targets)
+                ? targets.EnumerateArray().Select(static value => value.GetString()!)
+                    .Where(static value => value is "link" or "heading" or "button").Distinct(StringComparer.Ordinal).ToArray()
+                : definition.Supports.ElementColors;
+            var hasShadow = entry.TryGetProperty("shadow", out var shadow)
+                ? shadow.ValueKind == System.Text.Json.JsonValueKind.True : definition.Supports.Shadow;
             definition = definition with
             {
-                Supports = definition.Supports with { ElementColors = colors },
-                Attributes = definition.Attribute("elements") is null
+                Supports = definition.Supports with { ElementColors = colors, Shadow = hasShadow },
+                Attributes = colors.Count > 0 && definition.Attribute("elements") is null
                     ? [.. definition.Attributes, BlockAttributeDefinition.Record("elements")]
                     : definition.Attributes,
             };

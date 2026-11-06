@@ -12,6 +12,7 @@ import { isSupportedBlockCss, isBlockCssScopeClass } from "../schema/block-css";
 import { SPACING_ATTRIBUTES, spacingBindingBlocked } from "../schema/spacing";
 import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
 import { normalizeElements } from "../schema/elements";
+import { storedShadow } from "../schema/shadow";
 import {
   backgroundAttributes,
   backgroundSetting,
@@ -43,6 +44,7 @@ const STYLE_ATTRIBUTES = new Set([
   "align",
   "className",
   "style",
+  "shadow",
 ]);
 
 function textAlign(definition: BlockDefinition): boolean {
@@ -144,6 +146,7 @@ export function pasteBlockStyles(
           if (name === "textAlign" && (from.name !== "core/quote" || to.name !== "core/quote"))
             continue;
           let value: unknown = source.attrs?.[name] ?? from.attributes[name]?.default ?? null;
+          if (name === "shadow") value = storedShadow(value);
           if (name === "buttonGap") {
             value = buttonGapRecord(value);
             if (JSON.stringify(target.node.attrs[name]) !== JSON.stringify(value))

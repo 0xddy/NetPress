@@ -22,6 +22,8 @@ export interface ThemePalette {
   }[];
   readonly supportsCustomDuotone?: boolean;
   readonly gradients?: readonly ThemePreset[];
+  /** 主题允许选择的阴影预设。 */
+  readonly shadows?: readonly ThemePreset[];
   readonly colors: readonly ThemePreset[];
   readonly fontSizes: readonly ThemePreset[];
   readonly fontFamilies?: readonly ThemePreset[];

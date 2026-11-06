@@ -22675,3 +22675,39 @@ msgstr ""
 #: client/editor/src/inspector/ElementsPanel.tsx
 msgid "Elements.Button"
 msgstr ""
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Natural"
+msgstr ""
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Deep"
+msgstr ""
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Sharp"
+msgstr ""
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Outlined"
+msgstr ""
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "ShadowPreset.Crisp"
+msgstr ""
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Shadow.Title"
+msgstr ""
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Shadow.DropShadow"
+msgstr ""
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Shadow.DropShadows"
+msgstr ""
+
+#: client/editor/src/inspector/BorderPanel.tsx
+msgid "Shadow.BorderAndShadow"
+msgstr ""
