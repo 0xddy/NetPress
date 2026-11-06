@@ -2228,10 +2228,11 @@
     "existingUncommittedProductChangesRetained": true,
     "fullProductAcceptance": false,
     "pendingVerification": [
-      "音频经典/REST实际上传入口对应及明确标签变体；六种已验样本复用，不重复全测。",
-      "条件控件：区分缺证的发现、明确功能缺口及缺入口后的验收前置。",
-      "G09详情/G33搜索原生子按钮：后续类型索引未找到明确实操，新独立站blob画布空白，改用正常画布路径补采；B20表格/B23查询后续证据复用。",
-      "WXR手改音频资料与显式封面关系的实际下载复现，两个附件顺序及重复导入；代码缺处理已明确。"
+      "accordion/tabs/file/shortcode实际专用按钮与保存流程集中补采，当前同源原生画布和私有上传目录已就绪。",
+      "音频经典上传默认Description的真实带标签文件UI表现；入口调用链已核，六种既有样本和源码直接复用。",
+      "条件控件：区分未采发现、明确功能缺口及缺入口后的验收前置。",
+      "WXR手改音频资料与显式封面关系的真实下载、两个附件顺序及重复导入；代码缺处理已明确。",
+      "访客搜索提交、仅按钮开闭/焦点/Escape，全部主题/样式/窄屏条件在对应范围验收。"
     ],
     "recordedFailure": {
       "scope": "普通媒体预览工作区集中场景",
@@ -2278,7 +2279,7 @@
     },
     "audioDependencyFindings": {
       "evidence": "artifacts/editor-next-query-source/audio-dependency-discovery.json",
-      "evidenceSha256": "a20bbde3183f611e20845763c28ffdcd70f06789ab7fb17c36b6e1d2e28432fe",
+      "evidenceSha256": "07c3683c963e5b5f641a1f74e9ccea69d4db31ae986c68ff28ff6afef08c32a1",
       "actualNativeAllowedAudioRules": {
         "mp3|m4a|m4b": "audio/mpeg",
         "aac": "audio/aac",
@@ -2306,18 +2307,96 @@
       ],
       "reusedEvidence": "audio-media-observations.json / audio-scene-test-final.log 1/1；六种真实样本相关四源码与91a85193一致",
       "noNewProductTests": true,
-      "actualDecoderOrFiveNewFormatsUploadAcceptance": false
+      "actualDecoderOrFiveNewFormatsUploadAcceptance": false,
+      "uploadEntryMappingConfirmed": true,
+      "descriptionRepairScope": "NPUI library/picker classic defaults; editor explicit filename title matches native REST path; do not globally impose classic description on SDK/REST."
     },
     "detailsSearchEvidence": {
       "path": "artifacts/editor-next-query-source/details-search-discovery.json",
       "sha256": "d4f97a17856b25d9d96c3581fee64d6a878a5ed3af79d1996ab8ff1ef49d9fcd",
       "laterTypeIndexedInteractionEvidenceConfirmed": false,
       "indexSearchIsNotProofOfAbsoluteAbsence": true,
-      "freshNativeBrowserCanvas": "iframe src为blob，但实际contentDocument为about:blank，body/head空；设施故障，非产品失败结论",
+      "freshNativeBrowserCanvas": "Resolved in private collection fixture: exact original generated iframe document over same-origin HTTP; WordPress scripts/styles unchanged; not a test of default blob delivery.",
       "pending": [
-        "详情默认打开/name/摘要/内部内容/保存重开",
-        "搜索标签/四按钮位置/图标/宽度单位/文字/样式/保存重开"
+        "visitor search submission and button-only open/focus/Escape",
+        "all theme/style/narrow combinations",
+        "full NetPress unified acceptance"
+      ],
+      "latestEvidence": "artifacts/editor-next-query-source/native-controls-evidence-review.json",
+      "latestEvidenceSha256": "09ae2202c58104bdb4e151e19fd30dfc446d82538668c58747fc616d2c28a569",
+      "nativeObservationCount": 26,
+      "notProductTests": true,
+      "frozenUiSnapshot": "artifacts/editor-next-query-source/native-controls-details-search-ui.json",
+      "frozenEvidenceHashes": {
+        "native-controls-details-search-ui.json": "bb1c381b666ccc22739584acb963c498517df58ab47a0b15e912cc17ce205833",
+        "native-controls-http-frame/details-search-reopened.png": "fcda6d71dd5e96095fb0ce397a34468766cb5490fc8862bb543fb2fd35740928",
+        "native-controls-http-frame/details-search-frame.html": "f1849a52f2f498bee1ac06a70f39afea85f1f2a682cd1af38965047184f58f57",
+        "native-controls-http-frame/details-search-http-proof.json": "da4bb2cf3dbec3fedd96a927f6ae23f43b80b8071aa8bf8053f594701cea57e5",
+        "wp-finite-blocks/source-manifest.json": "9deedba21ddd2da772f34842da1e92ae389fe514816f188f9ced1fd033baa251",
+        "file-mime-discovery.json": "2a818e81520206eaa989aa864fb8cb68054c0142c484de84a213a0b072889ad8",
+        "shortcode-native-source/runtime-boundary.json": "93d91beb1220a21efead59562a2b30b5befefdee8239c4189fc55f095a9206b5"
+      },
+      "contentExactBeforeAndAfterReload": true,
+      "latestNativeUiInteractionEvidenceConfirmed": true,
+      "historicalIndexSearchMeaning": "Earlier summary/review type search found no confirmed later interaction; new26-state native UI evidence is separate."
+    },
+    "finiteBlockInventory": {
+      "source": "artifacts/editor-next-query-source/wp-finite-blocks/source-manifest.json",
+      "blockCount": 12,
+      "copiedFiles": 85,
+      "sourceSha256": "9deedba21ddd2da772f34842da1e92ae389fe514816f188f9ced1fd033baa251",
+      "accordionTabsInventory": "artifacts/editor-next-query-source/accordion-tabs-inventory.json",
+      "detailsFileShortcodeInventory": "artifacts/editor-next-query-source/details-file-shortcode-inventory.json",
+      "currentFrontendModulesMatchReference": true,
+      "sourceInventoryDoesNotProveUiExecution": true
+    },
+    "fileAndShortcodeDependencies": {
+      "mimeEvidence": "artifacts/editor-next-query-source/file-mime-discovery.json",
+      "mimeEvidenceSha256": "2a818e81520206eaa989aa864fb8cb68054c0142c484de84a213a0b072889ad8",
+      "nativeExtensionRules": 96,
+      "netPressDefaultMimeTypes": 16,
+      "countsHaveDifferentUnits": true,
+      "confirmedCodeGaps": [
+        "Office/ODF ZIP packages currently classified as generic ZIP; ordinary text and legacy Office lack corresponding handling",
+        "explicit core/shortcode imports use ConvertClassic rather than retaining block identity",
+        "no shortcode registration/runtime contract found in SDK; existing caption/audio/gallery/embed transfer conversions are not runtime execution"
+      ],
+      "nativePrivilegedExtensions": [
+        "htm|html",
+        "js"
+      ],
+      "nativeShortcodeRuntime": "artifacts/editor-next-query-source/shortcode-native-source/runtime-boundary.json",
+      "nativeDefaultShortcodes": [
+        "wp_caption",
+        "caption",
+        "gallery",
+        "playlist",
+        "audio",
+        "video",
+        "embed"
+      ],
+      "nativeContentPriorities": {
+        "do_blocks": 9,
+        "do_shortcode": 11
+      },
+      "uiStillPending": [
+        "file",
+        "shortcode"
       ]
+    },
+    "collectionFacility": {
+      "scope": "owned private WordPress fixture only",
+      "wordpressVersion": "7.1.4",
+      "sameOriginHttpByteIdenticalFrame": true,
+      "nativeScriptsStylesRewritten": false,
+      "sharedReferenceWritten": false,
+      "privateUploadsTmpfs": true,
+      "webContainerReplacedButDbPortSessionPreserved": true,
+      "environmentManifest": "artifacts/admin-wp-remaining/editor-full-audit/native-controls-ui-20261106-01/environment.json",
+      "httpEvidence": "artifacts/editor-next-query-source/native-controls-http-frame/http-proof.json",
+      "uploadEvidence": "artifacts/editor-next-query-source/native-controls-http-frame/private-uploads-proof.json",
+      "windowsBrowserPolicyRejectedEarlier": true,
+      "windowsBrowserPathNotRetried": true
     }
   }
 }
