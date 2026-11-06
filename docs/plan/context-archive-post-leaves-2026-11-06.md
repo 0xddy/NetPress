@@ -1,5 +1,12 @@
 # 文章动态叶集中修复接续（2026-11-06）
 
+## 后续：动态正文核心与迁移
+
+- 3abd69e3之后补core/post-content backend与动态公开WXR（ContextualBlockTransfer特殊保原生align）。PostContentBlock动态读取快照，Run.ContentRenderer内部为其执行正文锚点/BodyProjection/根钩子、动态子树gridSpan样式及现有资源/tags，公开SDK签名未改。不可变祖先ID集合防同ID/跨query循环，根正文入口预标当前ID；兄弟显示保留。真实HTTP目标CanEdit才能Preview密码原稿，query data-editable=false；访客admin/author也走密码cookie门，无HTTP默认不放行。Body钩子前处理]]>，空正文可填，Preview保根身份，tag白名单。
+- 已有QueryLoopBinding集中Fact和Transfer首Fact各实际1pass，Release零警告。API草稿/身份/兄弟/嵌套/循环、真实子树grid样式、根BlockHook和BodyFilter、原始渲染器的]]>、缓存A-B-A、真实访客/作者/管理员/错误与正确密码cookie、single/首页more/nextpage均有定向证据。迁移首次发现wide被引用通用投影剥掉，Root限定post-content为regularAlign+export保align，原完整外观/unknown断言复测过，未放宽。
+- 10个C#whitespace、editor type过；7键actualextract/POT/zh/en/compile4854（前端出处待UI接线），准确原生post-content glyph191→192且旧191项逐项相同。PHP/style.css只读cp既有stopped私有WP；整合editor.css仅内存读取并存451字节选择器摘录，没有复制完整大CSS。实际原生style是display:flow-root，已同步基础样式。无新Fact/SDK公开API，无正式资产/包/浏览器/全量。
+- 96核心/92后备、原27固定入口及15待统一验/30未完保持；此为核心准备，专用NodeView、设置、模板预览归属、真实实体正文编辑与多实体版本化保存仍待。Terra证明现无对应port/provider，模板页目前Liquid文件编辑器、区域store缺文章上下文，不能以HTML编辑或children副本冒充。下一批先Root真实归属/保存契约，UI前补原生对应页面证据；保护33/AGENTS/CLAUDE/tmp/cache、8冻结段，无主动压缩工具，接续已保存。
+
 ## 后续：post-title过滤与状态装饰
 
 - 70c4caa5之后接post-title DisplayTitle：原生get_the_title118–174先密码/私密再the_title，直接复用SDK ContentHooks.Title和ContentRef，字符串标题按原约定安全转义。原生中文l10n实际为“密码保护：%s”“私密：%s”，产品后端格式用.NET{0}。当前草稿port仍读原始值，预览保空根身份；仅访客在过滤后空/字符串0时不输出。PHP密码0不加保护前缀的显示规则保留，访问密码门未改。

@@ -19,7 +19,7 @@ KEEP = {
     "chevron-left-small", "chevron-right-small", "drawer-left", "drawer-right", "desktop", "tablet", "mobile", "more-vertical",
     "check", "external", "search", "cog", "styles", "help", "keyboard", "copy", "trash", "lock", "lock-small", "lock-outline", "unlock", "info",
     "arrow-left", "arrow-right", "arrow-up", "arrow-down", "drag-handle", "funnel", "seen", "unseen", "pencil", "edit",
-    "post", "page", "post-featured-image", "post-title", "post-date", "post-excerpt", "post-author", "post-list", "loop", "layout",
+    "post", "page", "post-featured-image", "post-title", "post-content", "post-date", "post-excerpt", "post-author", "post-list", "loop", "layout",
     "symbol", "symbol-filled", "pin", "home", "file", "media", "audio", "video", "upload", "settings", "plugins", "reset", "rotate-left",
     # 区块
     "query-pagination", "query-pagination-previous", "query-pagination-numbers", "query-pagination-next",

@@ -52,6 +52,7 @@ public static class StyleCss
         ["core/query-no-results"] = ".np-query-no-results",
         ["core/post-template"] = ".np-post-template",
         ["core/post-author-name"] = ".np-post-author-name",
+        ["core/post-content"] = ".np-post-content",
     };
 
     private static readonly (string Key, string Property)[] BlockProperties = [

@@ -170,6 +170,8 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             _owner = owner;
             Options = options;
             Context = new Dictionary<string, object?>(options.Context, StringComparer.Ordinal) { [PostTermsReadScope.Key] = new PostTermsReadScope([]), [PostAuthorReadScope.Key] = new PostAuthorReadScope([]), [PostReadingScope.Key] = new PostReadingScope(), [PostCommentsData.Key] = new PostCommentsData([]), [PostNavigationReadScope.Key] = new PostNavigationReadScope(), [AvatarReadScope.Key] = new AvatarReadScope() };
+            if (options.HookAnchor == BlockHookAnchors.PostContent && PostData.ContentId(Context) is { } contentId)
+                ((Dictionary<string, object?>)Context)[PostContentBlock.RenderingKey] = new HashSet<long>(Context.GetValueOrDefault(PostContentBlock.RenderingKey) as IReadOnlySet<long> ?? new HashSet<long>()) { contentId };
             _cancellationToken = cancellationToken;
             if (owner._http?.HttpContext?.RequestServices is { } request)
             {
@@ -356,7 +358,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
 
         // 查询依赖请求页码和实时结果；同步样板也可能含查询。父 HTML 缓存不能跳过这些子树，数据查询仍走自身缓存。
         private static bool ContainsQuery(Block block)
-            => block.Type is "core/query" or "core/terms-query" or "core/term-template" or "core/term-name" or "core/term-count" or "core/term-description" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography" or "core/post-author-name" or "core/post-title" or "core/post-time-to-read" or "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/avatar" or "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/comments" or "core/comment-template" or "core/comments-title" or "core/comment-author-name" or "core/comment-date" or "core/comment-content" or "core/comment-edit-link" or "core/comment-reply-link" or "core/comments-pagination" or "core/comments-pagination-previous" or "core/comments-pagination-next" or "core/comments-pagination-numbers" or "core/latest-comments" or "core/rss" or "core/social-links" or "core/social-link" or "core/icon" or "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" or "core/page-list" or "core/categories" or "core/latest-posts" or PatternContent.RefBlock || block.Children.Any(ContainsQuery);
+            => block.Type is "core/query" or "core/terms-query" or "core/term-template" or "core/term-name" or "core/term-count" or "core/term-description" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography" or "core/post-author-name" or "core/post-title" or "core/post-content" or "core/post-time-to-read" or "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/avatar" or "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/comments" or "core/comment-template" or "core/comments-title" or "core/comment-author-name" or "core/comment-date" or "core/comment-content" or "core/comment-edit-link" or "core/comment-reply-link" or "core/comments-pagination" or "core/comments-pagination-previous" or "core/comments-pagination-next" or "core/comments-pagination-numbers" or "core/latest-comments" or "core/rss" or "core/social-links" or "core/social-link" or "core/icon" or "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" or "core/page-list" or "core/categories" or "core/latest-posts" or PatternContent.RefBlock || block.Children.Any(ContainsQuery);
 
         /// <summary>
         /// 6. 过滤（<see cref="BlockHooks.Rendered"/>）+ 7. 资源：区块出现在前台页面上就把它的样式表与交互模块排进本次请求的队列。
@@ -415,7 +417,12 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 wrapper = wrapper with { Classes = [scopeClass, .. wrapper.Classes] };
             var context = new BlockRenderContext(ready, definition, children, childContext, _services, _cancellationToken, wrapper, Options)
             {
-                ContentRenderer = (tree, extra) => RenderContentAsync(tree, childContext, extra, styles),
+                ContentRenderer = (tree, extra) =>
+                {
+                    if (definition.Name == "core/post-content")
+                        RegisterStyles(BlockStyles(definition, ready.Attrs ?? default, tree.Blocks), styles);
+                    return RenderContentAsync(tree, childContext, extra, styles, definition.Name == "core/post-content" ? BlockHookAnchors.PostContent : null);
+                },
                 ChildRenderer = definition.RendersChildren ? extra => RenderChildrenAsync(ready.Children, childContext, extra, styles,
                     ready.Type == "core/gallery" && ready.GetBoolean("randomOrder") && !Options.Preview) : null,
             };
@@ -455,7 +462,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             return new CachedBlock(html, [.. tags], [.. styles.Order(StringComparer.Ordinal)]);
         }
 
-        private ValueTask<Html> RenderContentAsync(BlockTree tree, IReadOnlyDictionary<string, object?> context, IReadOnlyDictionary<string, object?>? extra, HashSet<string> styles)
+        private async ValueTask<Html> RenderContentAsync(BlockTree tree, IReadOnlyDictionary<string, object?> context, IReadOnlyDictionary<string, object?>? extra, HashSet<string> styles, string? hookAnchor)
         {
             var merged = new Dictionary<string, object?>(context, StringComparer.Ordinal);
             if (extra is not null)
@@ -463,8 +470,11 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                 foreach (var (key, value) in extra)
                     merged[key] = value;
             }
-            var expanded = HookedBlocks.Expand(tree, _owner.HookIndex(), _owner._registry, _hooks, Options with { Context = merged, HookAnchor = null });
-            return RenderChildrenAsync(expanded.Blocks, merged, null, styles, randomOrder: false);
+            var options = Options with { Context = merged, HookAnchor = hookAnchor };
+            var projection = await ContentBodyProjection.CreateAsync(tree, options, _services, _cancellationToken).ConfigureAwait(false);
+            var expanded = HookedBlocks.Expand(projection.Tree, _owner.HookIndex(), _owner._registry, _hooks, options);
+            var rendered = await RenderChildrenAsync(expanded.Blocks, merged, null, styles, randomOrder: false).ConfigureAwait(false);
+            return new Html(rendered.Value + projection.Suffix);
         }
 
         /// <summary>按需渲染子区块（<see cref="BlockDefinition.RendersChildren"/>）：在上下文之上另加 <paramref name="extra"/>。</summary>

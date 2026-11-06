@@ -358,6 +358,7 @@ public static class BlockBaseCss
         .np-post-excerpt__more-text{margin-top:var(--np-style-block-gap);margin-bottom:0}
         .np-post-excerpt__more-link{display:inline-block}
         .np-post-author-name{box-sizing:border-box}
+        .np-post-content{display:flow-root}
         .np-post-author{display:flex;flex-wrap:wrap;box-sizing:border-box}
         .np-post-author__byline{width:100%;margin-top:0;margin-bottom:0;font-size:.5em}
         .np-post-author__avatar{margin-right:1em}

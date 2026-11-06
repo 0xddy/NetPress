@@ -353,6 +353,7 @@ public sealed class QueryLoopBindingTests
         await VerifyPaginationAsync(site, users.Admin);
         await VerifyAuthorNameAsync(site, users, postId);
         await VerifyTitleDisplayAsync(site, users, postId);
+        await VerifyPostContentAsync(site, users, postId);
 
         async Task<string[]> RenderQueryTitlesAsync(object attrs, long? currentId = null)
         {
@@ -758,6 +759,154 @@ public sealed class QueryLoopBindingTests
         using (var document = new HtmlParser().ParseDocument((await renderer.RenderAsync(new BlockTree { Blocks = [nested] }, cancellationToken: Ct)).Value))
             Assert.Equal(new[] { author.DisplayName, editor.DisplayName, author.DisplayName }, document.QuerySelectorAll(".np-post-author-name").Select(static item => item.TextContent));
 
+        static Block Query(string search, IReadOnlyList<Block> children, int count) => new() { Type = "core/query", Attrs = JsonSerializer.SerializeToElement(new { search, perPage = count, sticky = "ignore", orderBy = "title", order = "asc" }), Children = [new Block { Type = "core/post-template", Children = children }] };
+    }
+
+    /// <summary>同站验证动态正文的实体身份、递归、正文入口、权限和公开访客输出。</summary>
+    private static async Task VerifyPostContentAsync(TestSite site, TestUsers principals, long postId)
+    {
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var store = services.GetRequiredService<IContentStore>();
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var original = (await store.GetAsync(postId, Ct))!;
+        var leaf = new Block { Type = "core/post-content" };
+        var plain = original with { Password = null, Body = BlockTree.FromText("动态正文甲") };
+        var parent = new Block { Type = "tests/cached-query-wrapper", Children = [leaf] };
+        foreach (var text in new[] { "动态正文甲", "动态正文乙", "动态正文甲" })
+        {
+            var result = await RenderAsync(parent, plain with { Body = BlockTree.FromText(text) });
+            Assert.Contains("<p>" + text + "</p>", result.Html.Value, StringComparison.Ordinal);
+            Assert.DoesNotContain("data-np-content-", result.Html.Value, StringComparison.Ordinal);
+            Assert.Contains("content:" + original.Id, result.CacheTags);
+        }
+        foreach (var tag in new[] { "div", "MAIN", "section", "article", "script" })
+        {
+            var block = new Block { Type = leaf.Type, Attrs = JsonSerializer.SerializeToElement(new { tagName = tag, layout = new { type = "grid", columnCount = 2 }, customFontSize = "23px", padding = new { top = "11px" } }) };
+            var body = new BlockTree { Blocks = [new Block { Type = "core/paragraph", Attrs = JsonSerializer.SerializeToElement(new { text = "跨列正文", gridSpan = new { columnSpan = 2 } }) }] };
+            var result = await RenderAsync(block, plain with { Body = body });
+            using var document = new HtmlParser().ParseDocument(result.Html.Value);
+            var root = document.QuerySelector(".np-post-content")!;
+            Assert.Equal(tag == "script" ? "DIV" : tag.ToUpperInvariant(), root.TagName);
+            Assert.Contains("font-size:23px", root.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains(result.Styles, static style => style.Contains("grid-column:span 2", StringComparison.Ordinal));
+        }
+        var self = plain with { Body = new BlockTree { Blocks = [BlockTree.Paragraph("递归边界"), leaf] } };
+        using (var visitor = new HtmlParser().ParseDocument((await RenderAsync(leaf, self)).Html.Value))
+            Assert.Single(visitor.QuerySelectorAll(".np-post-content"));
+        Assert.Contains("data-np-content-recursive=\"true\"", (await RenderAsync(leaf, self, true)).Html.Value, StringComparison.Ordinal);
+        var rootSelf = await renderer.RenderDocumentAsync(self.Body, new BlockRenderOptions { Context = PostData.ContextFor(self), HookAnchor = BlockHookAnchors.PostContent }, Ct);
+        Assert.DoesNotContain("np-post-content", rootSelf.Html.Value, StringComparison.Ordinal);
+        var siblings = await renderer.RenderDocumentAsync(new BlockTree { Blocks = [leaf, leaf] }, new BlockRenderOptions { Context = PostData.ContextFor(plain) }, Ct);
+        using (var document = new HtmlParser().ParseDocument(siblings.Html.Value))
+            Assert.Equal(2, document.QuerySelectorAll(".np-post-content").Length);
+        Assert.Equal("", (await renderer.RenderBlockAsync(leaf, cancellationToken: Ct)).Html.Value);
+        using (var placeholder = new HtmlParser().ParseDocument((await renderer.RenderBlockAsync(leaf, new BlockRenderOptions { Preview = true }, Ct)).Html.Value))
+            Assert.Equal(3, placeholder.QuerySelectorAll(".np-post-content > p").Length);
+        Assert.Equal("", (await RenderAsync(leaf, plain with { Body = BlockTree.Empty })).Html.Value);
+        Assert.Contains("np-post-content", (await RenderAsync(leaf, plain with { Body = BlockTree.Empty }, true)).Html.Value, StringComparison.Ordinal);
+
+        // 过滤器可填空正文，并能确认转义发生在现有 Body 钩子之前。
+        var hooked = plain with { Id = TitleFillContentId, Body = BlockTree.Empty };
+        Assert.Contains("正文过滤填空", (await RenderAsync(leaf, hooked)).Html.Value, StringComparison.Ordinal);
+        var rawBody = new BlockTree { Blocks = [new Block { Type = "tests/post-content-root-hook", Attrs = JsonSerializer.SerializeToElement(new { raw = "]]>" }) }] };
+        Assert.Contains("正文过滤已转义", (await RenderAsync(leaf, hooked with { Body = rawBody })).Html.Value, StringComparison.Ordinal);
+        var hookContext = new Dictionary<string, object?>(PostData.ContextFor(plain)) { ["tests/post-content-hooks"] = true };
+        var hooks = await renderer.RenderBlockAsync(leaf, new BlockRenderOptions { Context = hookContext }, Ct);
+        Assert.Contains("正文根钩子", hooks.Html.Value, StringComparison.Ordinal);
+
+        // API 预览只读取请求草稿，正文存储不被动态叶子改写。
+        var response = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = leaf, context = new { contentId = original.Id, contentType = original.Type, draft = new { body = BlockTree.FromText("请求正文草稿") } } }, principals.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        Assert.Contains("请求正文草稿", ApiClient.Json(response).GetProperty("html").GetString(), StringComparison.Ordinal);
+        Assert.Equal(original.Body.ToJson(), (await store.GetAsync(original.Id, Ct))!.Body.ToJson());
+
+        var a = await SaveAsync("PostContentScope A", "post-content-a", principals.Author.GetUserId()!.Value, BlockTree.FromText("实体正文甲"));
+        var b = await SaveAsync("PostContentScope B", "post-content-b", principals.Admin.GetUserId()!.Value, BlockTree.FromText("实体正文乙"));
+        var loop = Query("PostContentScope", [leaf], 2);
+        using (var document = new HtmlParser().ParseDocument((await renderer.RenderBlockAsync(loop, cancellationToken: Ct)).Html.Value))
+            Assert.Equal(new[] { "实体正文甲", "实体正文乙" }, document.QuerySelectorAll(".np-post-content").Select(static item => item.TextContent.Trim()));
+        var nested = Query(a.Title, [leaf, Query(b.Title, [leaf], 1), leaf], 1);
+        using (var document = new HtmlParser().ParseDocument((await renderer.RenderBlockAsync(nested, cancellationToken: Ct)).Html.Value))
+            Assert.Equal(new[] { "实体正文甲", "实体正文乙", "实体正文甲" }, document.QuerySelectorAll(".np-post-content").Select(static item => item.TextContent.Trim()));
+        a = (await store.SaveAsync(a.ToDraft() with { Body = new BlockTree { Blocks = [BlockTree.Paragraph("循环甲"), Query(b.Title, [leaf], 1)] } }, Ct)).Content!;
+        b = (await store.SaveAsync(b.ToDraft() with { Body = new BlockTree { Blocks = [BlockTree.Paragraph("循环乙"), Query(a.Title, [leaf], 1)] } }, Ct)).Content!;
+        var cycle = await RenderAsync(leaf, a);
+        Assert.Equal(1, cycle.Html.Value.Split("循环甲", StringSplitOptions.None).Length - 1);
+        Assert.Equal(1, cycle.Html.Value.Split("循环乙", StringSplitOptions.None).Length - 1);
+        Assert.Contains("data-np-content-recursive=\"true\"", (await RenderAsync(leaf, a, true)).Html.Value, StringComparison.Ordinal);
+
+        var secret = await SaveAsync("PostContentSecret", "post-content-secret", principals.Admin.GetUserId()!.Value, BlockTree.FromText("受保护正文秘密"), "body-secret");
+        foreach (var user in new[] { principals.Author, principals.Admin })
+        {
+            var root = user == principals.Admin ? secret : a;
+            var previewBlock = user == principals.Admin ? leaf : Query(secret.Title, [leaf], 1);
+            var preview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = previewBlock, context = new { contentId = root.Id, contentType = "post" } }, user, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+            var html = ApiClient.Json(preview).GetProperty("html").GetString()!;
+            if (user == principals.Admin)
+                Assert.Contains("受保护正文秘密", html, StringComparison.Ordinal);
+            else
+                Assert.DoesNotContain("受保护正文秘密", html, StringComparison.Ordinal);
+        }
+        Assert.DoesNotContain("受保护正文秘密", (await RenderAsync(leaf, secret, true)).Html.Value, StringComparison.Ordinal);
+        var ownSecret = await SaveAsync("PostContentOwnSecret", "post-content-own-secret", principals.Author.GetUserId()!.Value, BlockTree.FromText("作者自己的密码正文"), "own-secret");
+        var ownPreview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = leaf, context = new { contentId = ownSecret.Id, contentType = "post" } }, principals.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, ownPreview.StatusCode);
+        Assert.Contains("作者自己的密码正文", ApiClient.Json(ownPreview).GetProperty("html").GetString(), StringComparison.Ordinal);
+        Assert.Contains("data-np-content-editable=\"true\"", ApiClient.Json(ownPreview).GetProperty("html").GetString(), StringComparison.Ordinal);
+        var adminQuery = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = Query(secret.Title, [leaf], 1), context = new { contentId = ownSecret.Id, contentType = "post" } }, principals.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, adminQuery.StatusCode);
+        Assert.Contains("受保护正文秘密", ApiClient.Json(adminQuery).GetProperty("html").GetString(), StringComparison.Ordinal);
+        Assert.Contains("data-np-content-editable=\"false\"", ApiClient.Json(adminQuery).GetProperty("html").GetString(), StringComparison.Ordinal);
+        var template = "{% blocks '" + new BlockTree { Blocks = [leaf] }.ToJson() + "' %}";
+        Assert.False((await services.GetRequiredService<ITemplateOverrideStore>().SaveAsync("aurora", "templates/single-post-" + secret.Slug + ".liquid", template, Ct)).Vetoed);
+        foreach (var user in new[] { principals.Author, principals.Admin })
+        {
+            var locked = await ApiClient.GetAsync(site, "/" + secret.Slug, user, cancellationToken: Ct);
+            Assert.Contains("post-password-form", locked.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("受保护正文秘密", locked.Body, StringComparison.Ordinal);
+        }
+        var anonymous = await ApiClient.GetAsync(site, "/" + secret.Slug, cancellationToken: Ct);
+        using (var document = new HtmlParser().ParseDocument(anonymous.Body))
+        {
+            var token = document.QuerySelector("input[name='__RequestVerificationToken']")!.GetAttribute("value")!;
+            foreach (var password in new[] { "wrong", "body-secret" })
+            {
+                var unlocked = await ApiClient.FormAsync(site, ContentPassword.FormAction, new Dictionary<string, string> { ["password"] = password, ["returnUrl"] = "/" + secret.Slug, ["__RequestVerificationToken"] = token }, ApiClient.Headers(("Cookie", ApiClient.Cookie(anonymous, "np_csrf"))), Ct);
+                Assert.Equal(StatusCodes.Status302Found, unlocked.StatusCode);
+                var page = await ApiClient.GetAsync(site, "/" + secret.Slug, headers: ApiClient.Headers(("Cookie", ApiClient.Cookie(unlocked, ContentPassword.CookieName))), cancellationToken: Ct);
+                Assert.Equal(password == "body-secret", page.Body.Contains("受保护正文秘密", StringComparison.Ordinal));
+                Assert.DoesNotContain("data-np-content-", page.Body, StringComparison.Ordinal);
+            }
+        }
+
+        // 同一个真实模板入口按单篇页码切片；归档查询只展示 more 之前的正文。
+        var paged = await SaveAsync("PostContentPaged", "post-content-paged", principals.Admin.GetUserId()!.Value,
+            new BlockTree { Blocks = [BlockTree.Paragraph("动态第一页摘要"), new Block { Type = "core/more" }, BlockTree.Paragraph("动态第一页全文"), new Block { Type = "core/nextpage" }, BlockTree.Paragraph("动态第二页")] });
+        Assert.False((await services.GetRequiredService<ITemplateOverrideStore>().SaveAsync("aurora", "templates/single-post-" + paged.Slug + ".liquid", template, Ct)).Vetoed);
+        var firstPage = (await site.SendAsync("/" + paged.Slug, Ct)).Body;
+        var secondPage = (await site.SendAsync("/" + paged.Slug + "?page=2", Ct)).Body;
+        Assert.Contains("动态第一页全文", firstPage, StringComparison.Ordinal);
+        Assert.DoesNotContain("动态第二页", firstPage, StringComparison.Ordinal);
+        Assert.Contains("动态第二页", secondPage, StringComparison.Ordinal);
+        Assert.DoesNotContain("动态第一页摘要", secondPage, StringComparison.Ordinal);
+        Assert.Contains("page-links", secondPage, StringComparison.Ordinal);
+        var archiveTree = new BlockTree { Blocks = [Query(paged.Title, [leaf], 1)] };
+        Assert.False((await services.GetRequiredService<ITemplateOverrideStore>().SaveAsync("aurora", "templates/index.liquid", "{% blocks '" + archiveTree.ToJson() + "' %}", Ct)).Vetoed);
+        var archive = (await site.SendAsync("/", Ct)).Body;
+        Assert.Contains("动态第一页摘要", archive, StringComparison.Ordinal);
+        Assert.Contains("more-link", archive, StringComparison.Ordinal);
+        Assert.DoesNotContain("动态第一页全文", archive, StringComparison.Ordinal);
+        Assert.DoesNotContain("动态第二页", archive, StringComparison.Ordinal);
+
+        async Task<Content> SaveAsync(string title, string slug, long author, BlockTree body, string? password = null)
+        {
+            var saved = await store.SaveAsync(new ContentDraft("post") { Title = title, Slug = slug, AuthorId = author, Body = body, Status = ContentStatus.Published, Password = password }, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            return saved.Content!;
+        }
+        async Task<BlockRenderResult> RenderAsync(Block block, Content content, bool preview = false) => await renderer.RenderBlockAsync(block, new BlockRenderOptions { Context = PostData.ContextFor(content), Preview = preview }, Ct);
         static Block Query(string search, IReadOnlyList<Block> children, int count) => new() { Type = "core/query", Attrs = JsonSerializer.SerializeToElement(new { search, perPage = count, sticky = "ignore", orderBy = "title", order = "asc" }), Children = [new Block { Type = "core/post-template", Children = children }] };
     }
 
@@ -1675,6 +1824,10 @@ public sealed class QueryLoopBindingTests
         {
             ArgumentNullException.ThrowIfNull(shell);
             Refused.Clear();
+            shell.Hooks.Filter(ContentHooks.Body.For("post"), static (body, content) => content.Id != TitleFillContentId ? body
+                : new Html(body.Value.Length == 0 ? "正文过滤填空" : body.Value.Contains("]]&gt;", StringComparison.Ordinal) ? "正文过滤已转义" : "正文过滤未转义"), id: "post-content-body-probe");
+            shell.Blocks.Add("tests/post-content-root-hook", b => b.Title("正文根探针").Attribute(BlockAttributeDefinition.Text("raw", defaultValue: null)).Hook(BlockHookAnchors.PostContent, BlockHookPosition.After).RenderWith<PostContentHookProbe>());
+            shell.Hooks.Filter(BlockHooks.Hooked, static (names, args) => args.Options.Context.ContainsKey("tests/post-content-hooks") ? names : [.. names.Where(static name => name != "tests/post-content-root-hook")], id: "post-content-root-probe-only");
             shell.Hooks.Filter(ContentHooks.Title.For("post"), static (title, content) => content.Id == TitleFillContentId ? "空标题由过滤器填入"
                 : title == "标题过滤置空" ? "" : title.Contains("标题过滤探针", StringComparison.Ordinal) ? title + " <b>过滤</b> &尾" : title, id: "post-title-display");
             shell.Blocks.Add("tests/cached-query-wrapper", block => block.Title("缓存查询容器")
@@ -1702,5 +1855,11 @@ public sealed class QueryLoopBindingTests
             ArgumentNullException.ThrowIfNull(context);
             return ValueTask.FromResult(new Html("<section>" + context.ChildrenHtml.Value + "</section>"));
         }
+    }
+
+    /// <summary>只在显式正文探针上下文启用的根钩子。</summary>
+    public sealed class PostContentHookProbe : BlockRenderer
+    {
+        public override ValueTask<Html> RenderAsync(BlockRenderContext context) => ValueTask.FromResult(new Html(context.Block.GetString("raw") ?? "<span>正文根钩子</span>"));
     }
 }

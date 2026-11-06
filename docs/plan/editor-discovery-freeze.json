@@ -3707,6 +3707,81 @@
       "realHostBrowserAcceptance": false,
       "nativeWordPressImportAcceptance": false,
       "fullProductAcceptance": false
+    },
+    "postContentRuntimeDevelopment": {
+      "date": "2026-11-06",
+      "baselineCommit": "3abd69e3",
+      "phase": "concentrated-repair",
+      "state": "core-runtime-and-transfer-verified; editor-entity-body-pending",
+      "contract": "docs/plan/editor-post-content-contract.md",
+      "implemented": [
+        "Dynamic core/post-content reads the actual current content snapshot, with div/main/section/article whitelist and complete native shared appearance/layout/background configuration.",
+        "Same Run ContentRenderer applies body projection and PostContent hook anchor, reuses assets/styles/tags and computes grid-span styles from actual dynamic body children; existing SDK API unchanged.",
+        "Immutable ancestor IDs prevent direct and A-B-A body cycles; body root marks its content ID, siblings remain independent. Visitor cycle stops; Preview reports recursion.",
+        "Protected Preview raw body requires actual HTTP user CanEdit on the target, not merely on root article. Admin query may read but query remains non-editable. Visitor admin/author require password cookie; no HTTP defaults to protected.",
+        "Existing ContentHooks.Body receives ContentRef after CDATA closing marker replacement; empty can be filled. Preview-only identity/permission metadata never enters visitor or saved block tree.",
+        "Native dynamic self-closing WXR preserves complete appearance/layout/background/metadata/unknown attributes; no body copy and no irrelevant linkTarget. Native wide/full align preserved only for the added type.",
+        "Native post-content icon extracted; 191 to 192 entries and all prior 191 glyphs unchanged. Native base CSS is display:flow-root; explicit theme selector added."
+      ],
+      "checks": {
+        "queryLoopBindingReleasePassed": 1,
+        "wxrTransferMethodPassed": 1,
+        "editorTypecheck": true,
+        "ownedCsWhitespaceFiles": 10,
+        "releaseCompilationZeroWarnings": [
+          "NetPress.Blocks",
+          "NetPress.Transfer",
+          "NetPress.Theming",
+          "affected Content.Tests dependencies"
+        ],
+        "newFactOrIt": 0,
+        "sdkPublicApiAdded": false,
+        "i18nNewKeysExtractedAndInPotZhEn": 7,
+        "i18nCompileResourceCount": 4854,
+        "nativeIconCount": 192,
+        "previous191IconsUnchanged": true,
+        "architectureLocalizationPassed": false
+      },
+      "resolvedDuringChecks": "Public WXR initially dropped native wide alignment via generic contextual quote projection. Added post-content to regularAlign import and align-preserving export exceptions, retaining strict original assertions; failed method passed on rerun.",
+      "inventory": {
+        "backendCoreRegistrations": 96,
+        "offlineFallbackDefinitions": 92,
+        "postContentFallbackAdded": false,
+        "postContentDedicatedViewAdded": false,
+        "originalDedicatedEntrypointLedger": 27,
+        "groupsPendingUnifiedAcceptance": 15,
+        "unfinishedGroups": 30
+      },
+      "pendingEditorContractFacts": [
+        "Existing template editor edits Liquid files; region store persists its own body and mount sets article preview identity to null.",
+        "No entity-body editor port, recursion provider, template preview-article picker or multi-entity versioned save queue was found in current reviewed frontend.",
+        "Implement actual ownership/save integration, then dedicated editor view and controls. Do not replace native entity-body editing with contenteditable HTML or duplicated block children.",
+        "Native post-content page evidence not found among existing reviewed snapshots; acquire the corresponding private reference page before UI implementation."
+      ],
+      "sourceSnapshots": [
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-content.php",
+          "sha256": "55fae43510a197b1fb3730a70dddaf6a2876bb9e095ffd533a47a7716c143d8f"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-content.css",
+          "sha256": "4a95959fb196e41d1fbdcc7e21bace395eda401e928c2064e3751408fe324ba2"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-content-editor-source.json",
+          "sha256": "0dda3e5d60251a99cd324cef99f65843ffc149f0ee8a8921504f95c1cf20d335"
+        }
+      ],
+      "sourceAccess": "Read-only docker cp from stopped private 7ec410ca20c1 only; combined editor CSS read in memory, saved 451-byte selector excerpt; no site start/setup/recreation/shared write/browser interaction.",
+      "featureComplete": false,
+      "formalAssetsRebuilt": false,
+      "formalSdkPackagesBuilt": false,
+      "realHostBrowserAcceptance": false,
+      "nativeWordPressImportAcceptance": false,
+      "fullProductAcceptance": false,
+      "sharedTransferRemaining": [
+        "Existing E019: RemapMediaIds currently handles media/video tracks/items, not attachment IDs inside backgroundImage descriptors. Public appearance-only WXR proof is not cross-site background attachment identity acceptance. Record for the shared media-transfer batch; do not silently claim equivalent IDs."
+      ]
     }
   },
   "discoveryReconciliation": {

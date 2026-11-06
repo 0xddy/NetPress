@@ -25040,3 +25040,31 @@ msgstr "密码保护：{0}"
 #: src/NetPress.Blocks/Core/QueryBlocks.cs
 msgid "PostTitle.Private"
 msgstr "私密：{0}"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "PostContent.Title"
+msgstr "内容"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "PostContent.Description"
+msgstr "显示文章或页面的内容。"
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.Placeholder"
+msgstr "这是内容区块，它会显示单篇文章或页面上的全部区块。"
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.PlaceholderComposition"
+msgstr "这可以是博客文章中连续段落的简单排列，或是包含图库、视频、表格、分栏以及任何其他任何区块类型的精心组合。"
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.PlaceholderCustomTypes"
+msgstr "如果您的站点存在已经注册的自定义文章类型，文章内容区块也可以显示这些项目的内容。"
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.Recursive"
+msgstr "区块不能在其内部渲染。"
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.Protected"
+msgstr "此内容受密码保护。"

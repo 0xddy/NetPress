@@ -517,6 +517,7 @@ public sealed class TransferTests
 
         await VerifyPostLeafTransferAsync(services, writer, admin);
         await VerifyAuthorNameTransferAsync(services, writer, admin);
+        await VerifyPostContentTransferAsync(services, writer, admin);
 
         void SetQueryItem(XElement sourceItem, long sourceId, string slug, long target)
         {
@@ -622,6 +623,52 @@ public sealed class TransferTests
         async Task<Content> Save(string title, string slug, long author, long term, string status, BlockTree contentBody, string? excerpt = null, string? password = null) =>
             (await store.SaveAsync(new ContentDraft("post") { Title = title, Slug = slug, AuthorId = author, Status = status, Body = contentBody, Excerpt = excerpt, Password = password, FeaturedMediaId = image.Id, Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [term] } }, Ct)).Content!;
         static AngleSharp.Dom.IDocument Parse(string html) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+    }
+
+    /// <summary>动态正文公开出口只保存配置；删去私有备份后依然保留外观与未知字段。</summary>
+    private static async Task VerifyPostContentTransferAsync(IServiceProvider services, long authorId, long fallbackAuthorId)
+    {
+        var attrs = JsonNode.Parse("""
+            {"tagName":"ARTICLE","align":"wide","anchor":"body-anchor","className":"body-extra","fontFamily":"serif","fontSize":"large","textColor":"primary","backgroundColor":"secondary","gradient":"sunset","layout":{"type":"grid","columnCount":2},"metadata":{"name":"动态正文","future":{"keep":7}},"future":{"keep":8},"style":{"typography":{"fontSize":"23px","lineHeight":"1.7","fontWeight":"650","fontStyle":"italic","letterSpacing":"2px","textDecoration":"underline","textTransform":"uppercase"},"color":{"text":"#123456","background":"#abcdef","gradient":"linear-gradient(30deg,#112233,#aabbcc)"},"elements":{"link":{"color":{"text":"#aabbcc"}},"heading":{"color":{"text":"#112233"}}},"spacing":{"padding":{"top":"11px","right":"12px","bottom":"13px","left":"14px"},"margin":{"top":"1px","right":"2px","bottom":"3px","left":"4px"},"blockGap":"17px"},"dimensions":{"minHeight":"120px"},"background":{"backgroundImage":{"url":"https://example.test/body.png","id":7},"backgroundSize":"cover","backgroundPosition":"center center","backgroundRepeat":"no-repeat"},"border":{"width":"2px","style":"solid","color":"#123456","radius":"9px","left":{"width":"3px","color":"#abcdef","style":"dashed"}},"future":{"keep":9}}}
+            """)!.AsObject();
+        var converter = new HtmlBlockConverter();
+        var block = Assert.Single(converter.Convert("<!-- wp:post-content " + attrs.ToJsonString() + " /-->").Blocks);
+        var defaults = Assert.Single(converter.Convert("<!-- wp:post-content /-->").Blocks);
+        Assert.Equal("core/post-content", block.Type);
+        Assert.Empty(block.Children);
+        Assert.Null(defaults.GetString("linkTarget"));
+        var store = services.GetRequiredService<IContentStore>();
+        var saved = await store.SaveAsync(new ContentDraft("page") { Title = "动态正文公开出口", Slug = "post-content-export", AuthorId = authorId, Status = ContentStatus.Published, Body = new BlockTree { Blocks = [block, defaults] } }, Ct);
+        Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "page" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == saved.Content!.Slug);
+        var markup = item.Element(content + "encoded")!.Value;
+        var comments = System.Text.RegularExpressions.Regex.Matches(markup, @"<!-- wp:post-content(?: (.*?))? /-->");
+        Assert.Equal(2, comments.Count);
+        Assert.Equal("", System.Text.RegularExpressions.Regex.Replace(markup, @"<!-- wp:post-content(?: .*?)? /-->", "").Trim());
+        Assert.DoesNotContain("np-post-content", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("linkTarget", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("netpressPost", markup, StringComparison.Ordinal);
+        var publicAttrs = JsonNode.Parse(comments[0].Groups[1].Value)!.AsObject();
+        foreach (var pair in attrs)
+            Assert.True(JsonNode.DeepEquals(pair.Value, publicAttrs[pair.Key]), "公开正文配置不一致：" + pair.Key + "；实际：" + publicAttrs.ToJsonString());
+        exported.Descendants("item").Where(entry => entry != item).Remove();
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        item.Element(wp + "post_id")!.Value = "9800012";
+        item.Element(wp + "post_name")!.Value = "post-content-public";
+        using var incoming = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(incoming, new WxrImportOptions { FallbackAuthorId = fallbackAuthorId }, Ct);
+        Assert.Equal(1, report.Contents);
+        Assert.Empty(report.Problems);
+        var restored = (await store.FindAsync("page", "post-content-public", Ct))!;
+        Assert.Equal(2, restored.Body.Blocks.Count);
+        Assert.Equal(block.Attrs!.Value.GetRawText(), restored.Body.Blocks[0].Attrs!.Value.GetRawText());
+        Assert.Equal(defaults.Attrs?.GetRawText(), restored.Body.Blocks[1].Attrs?.GetRawText());
+        Assert.All(restored.Body.Blocks, static leaf => { Assert.Equal("core/post-content", leaf.Type); Assert.Empty(leaf.Children); Assert.Null(leaf.GetString("text")); Assert.Null(leaf.GetString("linkTarget")); });
     }
 
     /// <summary>独立作者名称只公开动态配置，完整外观和未知原生字段不依赖私有备份。</summary>

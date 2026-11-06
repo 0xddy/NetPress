@@ -53,7 +53,7 @@ internal static partial class CoreBlocks
         "core/more", "core/nextpage", "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
-        "core/post-template", "core/post-title", "core/post-date", "core/post-excerpt", "core/read-more", "core/post-featured-image", "core/post-author", "core/post-author-name",
+        "core/post-template", "core/post-content", "core/post-title", "core/post-date", "core/post-excerpt", "core/read-more", "core/post-featured-image", "core/post-author", "core/post-author-name",
         "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
         "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list", "core/categories", "core/latest-posts",
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
@@ -642,6 +642,20 @@ internal static partial class CoreBlocks
             .RendersChildren()
             .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .RenderWith<PostTemplateBlock>());
+
+        registry.AddCore("core/post-content", b => b
+            .Title(I18n.Mark("PostContent.Title")).Description(I18n.Mark("PostContent.Description"))
+            .Category(BlockCategories.Theme).Icon("post-content")
+            .Attribute(BlockAttributeDefinition.Text("tagName", defaultValue: "div", maxLength: 256))
+            .Attribute(BlockAttributeDefinition.Record("elements"))
+            .Attribute(BlockAttributeDefinition.Record("layout"))
+            .Attribute(BlockAttributeDefinition.Record("backgroundImage"))
+            .Attribute(BlockAttributeDefinition.Text("backgroundSize", defaultValue: null, maxLength: 64))
+            .Attribute(BlockAttributeDefinition.Text("backgroundPosition", defaultValue: null, maxLength: 64))
+            .Attribute(BlockAttributeDefinition.Enum("backgroundRepeat", ["repeat", "no-repeat"]) with { Default = null })
+            .TextAppearance(WideAligns).Content(BlockContent.None).UsesContext(PostContext)
+            .Supports(Typography with { Anchor = true, Align = WideAligns, MinHeight = true, Layout = true, BlockGap = true })
+            .RenderWith<PostContentBlock>());
 
         registry.AddCore("core/post-title", b => b
             .Title(I18n.Mark("Decorations.Title")).Category(BlockCategories.Theme).Icon("heading")

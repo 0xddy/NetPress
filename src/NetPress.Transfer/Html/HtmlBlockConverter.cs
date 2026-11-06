@@ -335,6 +335,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/post-author-name":
                 return [Make(frame.Name, PostLeafTransfer.Import(frame.Name, attrs))];
             case "core/post-navigation-link":
+            case "core/post-content":
             case "core/query-title":
             case "core/loginout":
             case "core/search":
@@ -342,7 +343,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/calendar":
             case "core/breadcrumbs":
             case "core/rss":
-                return [Make(frame.Name, ContextualBlockTransfer.Import(attrs, frame.Name == "core/post-navigation-link", regularAlign: frame.Name is "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/rss"))];
+                return [Make(frame.Name, ContextualBlockTransfer.Import(attrs, frame.Name == "core/post-navigation-link", regularAlign: frame.Name is "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/rss" or "core/post-content"))];
             case "core/post-author-biography":
                 return [Make(frame.Name, PostAuthorBiographyTransfer.Import(attrs))];
             case "core/avatar":

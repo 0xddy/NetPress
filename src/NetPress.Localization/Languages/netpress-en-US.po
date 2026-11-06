@@ -25040,3 +25040,31 @@ msgstr "Protected: {0}"
 #: src/NetPress.Blocks/Core/QueryBlocks.cs
 msgid "PostTitle.Private"
 msgstr "Private: {0}"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "PostContent.Title"
+msgstr "Content"
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "PostContent.Description"
+msgstr "Displays the contents of a post or page."
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.Placeholder"
+msgstr "This is the Content block, it will display all the blocks in any single post or page."
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.PlaceholderComposition"
+msgstr "That might be a simple arrangement like consecutive paragraphs in a blog post, or a more elaborate composition that includes image galleries, videos, tables, columns, and any other block types."
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.PlaceholderCustomTypes"
+msgstr "If there are any Custom Post Types registered at your site, the Content block can display the contents of those entries as well."
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.Recursive"
+msgstr "Block cannot be rendered inside itself."
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.Protected"
+msgstr "This content is password protected."

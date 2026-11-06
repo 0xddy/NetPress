@@ -22800,3 +22800,31 @@ msgstr ""
 #: src/NetPress.Blocks/Core/QueryBlocks.cs
 msgid "PostTitle.Private"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "PostContent.Title"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CoreBlocks.cs
+msgid "PostContent.Description"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.Placeholder"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.PlaceholderComposition"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.PlaceholderCustomTypes"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.Recursive"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/PostContentBlock.cs
+msgid "PostContent.Protected"
+msgstr ""
