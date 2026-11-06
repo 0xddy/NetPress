@@ -22,7 +22,7 @@ export function isCustomColor(value: unknown): value is string {
 }
 
 export function supportsGradient(definition: BlockDefinition): boolean {
-  return definition.supports?.backgroundColor === true && !!definition.attributes.customGradient;
+  return definition.supports?.gradients === true || (definition.supports?.backgroundColor === true && !!definition.attributes.customGradient);
 }
 
 /** 同一颜色的两个字段共同受动态绑定控制。 */

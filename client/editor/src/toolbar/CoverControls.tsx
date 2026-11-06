@@ -22,6 +22,7 @@ import { ToolbarButton } from "./ToolbarParts";
 import { Sep } from "./parts";
 import type { SegmentProps } from "./segments";
 import "./CoverControls.css";
+import { containerAspectRatio } from "../schema/dimensions";
 
 export function coverPatch(
   id: string,
@@ -38,10 +39,12 @@ export function coverPatch(
     )
       return false;
     const bindings = bindingsOf(found.node);
-    if (Object.keys(patch).some((key) => !(key in found.node.attrs) || bindings[key])) return false;
+    const nextPatch = "minHeight" in patch && patch.minHeight != null && "aspectRatio" in found.node.attrs
+      ? { ...patch, aspectRatio: null } : patch;
+    if (Object.keys(nextPatch).some((key) => !(key in found.node.attrs) || bindings[key])) return false;
     if (dispatch)
       dispatch(
-        setBlockMarkup(closeHistory(state.tr), found.pos, { ...found.node.attrs, ...patch }),
+        setBlockMarkup(closeHistory(state.tr), found.pos, { ...found.node.attrs, ...nextPatch }),
       );
     return true;
   };
@@ -253,7 +256,9 @@ export function CoverSegment(props: SegmentProps) {
   const previousHeight = useRef<unknown>(null);
   const [open, setOpen] = useState(false);
   const patch = (value: Record<string, unknown>) => coverPatch(id, value);
-  const full = attrs.minHeight === "100vh";
+  const ratio = containerAspectRatio(attrs.aspectRatio);
+  const full = attrs.minHeight === "100vh" && (ratio === null || ratio === "auto");
+  const restoredHeight = previousHeight.current === "100vh" ? null : previousHeight.current;
   const hasMedia = !!(imageSource(attrs) || attrs.media);
   const image = attrs.backgroundType === "image" && !attrs.useFeaturedImage;
   const [videoDialog, setVideoDialog] = useState(false);
@@ -336,11 +341,11 @@ export function CoverSegment(props: SegmentProps) {
         pressed={full}
         disabled={
           !props.store.canvas.view.editable ||
-          !props.can(patch({ minHeight: full ? previousHeight.current : "100vh" }))
+          !props.can(patch({ minHeight: full ? restoredHeight : "100vh" }))
         }
         onClick={() => {
           if (!full) previousHeight.current = attrs.minHeight;
-          props.run(patch({ minHeight: full ? previousHeight.current : "100vh" }));
+          props.run(patch({ minHeight: full ? restoredHeight : "100vh" }));
         }}
       >
         <span aria-hidden="true">↕</span>

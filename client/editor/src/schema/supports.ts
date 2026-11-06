@@ -11,9 +11,10 @@ import { elementTextColor, scopedElements } from "./elements";
 import { borderAttributes, borderDeclarations } from "./border";
 import { shadowCss } from "./shadow";
 import { spacingAttributes, spacingAttrs } from "./spacing";
-import { dimensionAttributes, dimensionStyle } from "./dimensions";
+import { containerAspectRatio, dimensionAttributes, dimensionStyle } from "./dimensions";
 import {
   blockGapValue,
+  blockGapAxesStyle,
   flexItemStyle,
   buttonGapStyle,
   layoutAttributes,
@@ -54,6 +55,8 @@ export function supportAttributes(definition: BlockDefinition): string[] {
   if (supports?.elementColors?.length) names.push("elements");
   if (supports?.shadow) names.push("shadow");
   if (supports?.borderControls?.length) names.push(...borderAttributes(definition));
+  if (supports?.gradients) names.push("gradient", "customGradient");
+  if (supports?.aspectRatio) names.push("aspectRatio");
   if (!("align" in definition.attributes) && supports?.align && supports.align.length > 0)
     names.push("align");
   if (supports?.backgroundColor) names.push("backgroundColor", "customBackgroundColor");
@@ -82,10 +85,13 @@ export function wrapperAttrs(
   const classes: string[] = [];
   const supportsElements = !!definition.attributes.elements || !!supports?.elementColors?.length;
   if (supports?.fitText && attrs.fitText === true) classes.push("has-fit-text");
+  const ratio = supports?.aspectRatio ? containerAspectRatio(attrs.aspectRatio) : null;
+  if (ratio !== null && ratio !== "auto") classes.push("has-aspect-ratio");
   const gridSpan = readGridSpan(attrs.gridSpan, attrs.gridPosition);
   if (gridSpan) classes.push(gridSpan.className);
-  const layout = layoutStyle(definition, attrs);
-  const childGap = supports?.blockGap && !supports.layout ? blockGapValue(attrs) : null;
+  const layout = definition.name !== "core/cover" ? layoutStyle(definition, attrs) : null;
+  const childGap =
+    supports?.blockGap && !supports.layout && !supports.blockGapAxes ? blockGapValue(attrs) : null;
   if (layout) classes.push(`is-layout-${layout.mode}`, layout.className);
   const align = text(attrs, "align");
   if (align && align !== "none" && supports?.align?.includes(align) && SLUG.test(align))
@@ -147,6 +153,7 @@ export function wrapperAttrs(
         dimensionStyle(definition, attrs),
         flexItemStyle(attrs.flexItem),
         childGap !== null ? `--np-child-block-gap:${childGap}` : null,
+        supports?.blockGap && supports.blockGapAxes ? blockGapAxesStyle(attrs) : null,
         definition.name === "core/buttons" ? buttonGapStyle(attrs.buttonGap) : null,
         Object.entries(imageTarget ? {} : border)
           .map(([property, value]) => `${property}:${value}`)

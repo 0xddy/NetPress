@@ -1111,6 +1111,12 @@ public sealed class BlockSupportsResponse
     /// <summary>明确开放的边框控件。</summary>
     public IReadOnlyList<string> BorderControls { get; set; } = [];
 
+    /// <summary>各类作者控件的默认显示项。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>>? DefaultControls { get; set; }
+
+    /// <summary>背景渐变。</summary>
+    public bool Gradients { get; set; }
+
     /// <summary>字号预设与自定义字号。</summary>
     public bool FontSize { get; set; }
 
@@ -1159,11 +1165,20 @@ public sealed class BlockSupportsResponse
     /// <summary>最小宽度。</summary>
     public bool MinWidth { get; set; }
 
+    /// <summary>根容器宽高比例。</summary>
+    public bool AspectRatio { get; set; }
+
     /// <summary>普通流与内容宽度布局。</summary>
     public bool Layout { get; set; }
 
+    /// <summary>布局面板的内容对齐入口。</summary>
+    public bool LayoutJustification { get; set; } = true;
+
     /// <summary>布局容器的相邻子区块间距。</summary>
     public bool BlockGap { get; set; }
+
+    /// <summary>横纵独立的区块间距。</summary>
+    public bool BlockGapAxes { get; set; }
 
     /// <summary>锚点。</summary>
     public bool Anchor { get; set; }

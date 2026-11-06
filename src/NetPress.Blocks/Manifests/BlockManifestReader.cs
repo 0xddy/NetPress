@@ -329,24 +329,37 @@ public static class BlockManifestReader
         }
     }
 
+    private static Dictionary<string, IReadOnlyList<string>>? ReadDefaultControls(BlockManifestSupports supports)
+    {
+        var result = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (var (category, controls) in new[] { ("border", supports.Border?.DefaultControls), ("color", supports.Color?.DefaultControls), ("typography", supports.Typography?.DefaultControls), ("spacing", supports.Spacing?.DefaultControls) })
+        {
+            if (controls is not null)
+                result[category] = controls.Where(static item => item.Value).Select(static item => item.Key).ToArray();
+        }
+        return result.Count > 0 ? result : null;
+    }
+
     private static BlockSupports ReadSupports(BlockManifestSupports supports) => new()
     {
         Align = supports.Align is { Count: > 0 } align ? [.. align] : [],
         BackgroundColor = supports.Color?.Background ?? false,
         TextColor = supports.Color?.Text ?? false,
+        Gradients = supports.Color?.Gradients ?? false,
+        DefaultControls = ReadDefaultControls(supports),
         Shadow = supports.Shadow?.ValueKind is JsonValueKind.True or JsonValueKind.Object,
         BorderControls = new[] { supports.Border?.Color == true ? "color" : null, supports.Border?.Width == true ? "width" : null, supports.Border?.Style == true ? "style" : null, supports.Border?.Radius == true ? "radius" : null }
             .OfType<string>().ToArray(),
         ElementColors = new[] { supports.Color?.Link == true ? "link" : null, supports.Color?.Heading == true ? "heading" : null, supports.Color?.Button == true ? "button" : null }
             .OfType<string>().ToArray(),
         FontSize = supports.Typography?.FontSize ?? false,
-        FontFamily = supports.Typography?.FontFamily ?? false,
-        FontWeight = supports.Typography?.FontWeight ?? false,
-        FontStyle = supports.Typography?.FontStyle ?? false,
+        FontFamily = supports.Typography?.FontFamily ?? supports.Typography?.NativeFontFamily ?? false,
+        FontWeight = supports.Typography?.FontWeight ?? supports.Typography?.NativeFontWeight ?? false,
+        FontStyle = supports.Typography?.FontStyle ?? supports.Typography?.NativeFontStyle ?? false,
         LineHeight = supports.Typography?.LineHeight ?? false,
-        LetterSpacing = supports.Typography?.LetterSpacing ?? false,
-        TextDecoration = supports.Typography?.TextDecoration ?? false,
-        TextTransform = supports.Typography?.TextTransform ?? false,
+        LetterSpacing = supports.Typography?.LetterSpacing ?? supports.Typography?.NativeLetterSpacing ?? false,
+        TextDecoration = supports.Typography?.TextDecoration ?? supports.Typography?.NativeTextDecoration ?? false,
+        TextTransform = supports.Typography?.TextTransform ?? supports.Typography?.NativeTextTransform ?? false,
         TextIndent = supports.Typography?.TextIndent ?? false,
         TextColumns = supports.Typography?.TextColumns ?? false,
         WritingMode = supports.Typography?.WritingMode ?? false,
@@ -355,8 +368,11 @@ public static class BlockManifestReader
         Margin = supports.Spacing?.Margin is { Count: > 0 } margin ? [.. margin] : [],
         MinHeight = supports.Dimensions?.MinHeight ?? false,
         MinWidth = supports.Dimensions?.MinWidth ?? false,
+        AspectRatio = supports.Dimensions?.AspectRatio ?? false,
         Layout = supports.Layout is { ValueKind: JsonValueKind.True or JsonValueKind.Object },
+        LayoutJustification = !(supports.Layout is { ValueKind: JsonValueKind.Object } layout && layout.TryGetProperty("allowJustification", out var allow) && allow.ValueKind == JsonValueKind.False),
         BlockGap = supports.Spacing?.BlockGap ?? false,
+        BlockGapAxes = supports.Spacing?.BlockGapValue is { ValueKind: JsonValueKind.Object } gap && gap.TryGetProperty("sides", out var sides) && sides.ValueKind == JsonValueKind.Array && sides.EnumerateArray().Any(static side => side.ValueKind == JsonValueKind.String && side.GetString() == "horizontal") && sides.EnumerateArray().Any(static side => side.ValueKind == JsonValueKind.String && side.GetString() == "vertical"),
         Anchor = supports.Anchor ?? false,
         ClassName = supports.ClassName ?? true,
         Lock = supports.Lock ?? true,

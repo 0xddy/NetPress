@@ -47,7 +47,10 @@ public sealed class CoverBlock : BlockRenderer
         var html = new StringBuilder();
         var classes = "np-cover has-position-" + position!.Replace(' ', '-') + (block.GetBoolean("isDark", true) ? " is-dark" : " is-light");
         var palette = context.Services.GetService<IThemePalette>();
-        if (palette?.FontSizes.Any(preset => preset.Slug == "large") != true)
+        var selectedSize = block.GetString("fontSize");
+        var hasSelectedSize = palette?.FontSizes.Any(preset => preset.Slug == selectedSize) == true
+            || context.WrapperAttributes.Style?.Split(';').Any(static declaration => declaration.StartsWith("font-size:", StringComparison.Ordinal)) == true;
+        if (palette?.FontSizes.Any(preset => preset.Slug == "large") != true && !hasSelectedSize)
             classes += " has-default-cover-font";
         html.Append('<').Append(tag).Append(context.Wrapper(classes)).Append('>');
         var filter = video || embedVideo ? null : ImageDuotone.AppendDefinition(html, block, context.Services);
@@ -102,7 +105,9 @@ public sealed class CoverBlock : BlockRenderer
         html.Append("<span aria-hidden=\"true\" class=\"np-cover__overlay\" style=\"opacity:").Append(opacity.ToString(CultureInfo.InvariantCulture));
         if (BlockDuotone.TryColor(overlay, out var color))
             html.Append(";background-color:").Append(CultureInfo.InvariantCulture, $"#{color.R:x2}{color.G:x2}{color.B:x2}{color.A:x2}");
-        html.Append("\"></span><div class=\"np-cover__inner\">").Append(context.ChildrenHtml.Value).Append("</div></").Append(tag).Append(">\n");
+        var layout = BlockLayout.Build(context.Definition, context.Attrs);
+        var innerClasses = layout is null ? "np-cover__inner" : "np-cover__inner is-layout-" + layout.Mode + " " + layout.ClassName;
+        html.Append("\"></span><div class=\"").Append(innerClasses).Append("\">").Append(context.ChildrenHtml.Value).Append("</div></").Append(tag).Append(">\n");
         return new Html(html.ToString());
     }
 

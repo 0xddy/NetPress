@@ -59,6 +59,9 @@ function TypographySelect({ id, label, value, options, disabled, onChange }: Cho
       (current ?? first)?.focus();
     }
   }, [open]);
+  useLayoutEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
   return (
     <>
       <button
@@ -242,7 +245,12 @@ export function LengthControl({
           onKeyDown={(event) => {
             if (disabled || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
             event.preventDefault();
-            const next = Math.round((Number(quantity || 0) + (event.key === "ArrowUp" ? 1 : -1) * step * (event.shiftKey ? 10 : 1)) * 100) / 100;
+            const next =
+              Math.round(
+                (Number(quantity || 0) +
+                  (event.key === "ArrowUp" ? 1 : -1) * step * (event.shiftKey ? 10 : 1)) *
+                  100,
+              ) / 100;
             onChange(`${spacing ? next : Math.max(0, next)}${unit}`);
           }}
           onInput={(event) => {
@@ -488,9 +496,38 @@ function TypographySession({
       ),
     }))
     .filter((item) => item.attrs.length > 0);
+  const defaults = supports?.defaultControls?.typography;
+  const defaultVisible = (id: string, names: readonly string[]) =>
+    defaults?.some((key) => key === id || names.includes(key)) ?? false;
   const visible = (item: (typeof optional)[number]) =>
-    visibility[item.id] ??
-    item.attrs.some((name) => (name === "dropCap" ? node.attrs[name] === true : !!text(name)));
+    defaultVisible(item.id, item.attrs) ||
+    (visibility[item.id] ??
+      item.attrs.some((name) => (name === "dropCap" ? node.attrs[name] === true : !!text(name))));
+  const hintedVisible = (id: string, category: string, names: readonly string[]) =>
+    (supports?.defaultControls?.[category]?.includes(id === "gradient" ? "background" : id) ??
+      true) ||
+    (visibility[id] ?? names.some((name) => !!text(name)));
+  const hintedItem = (
+    id: string,
+    label: string,
+    category: string,
+    names: readonly string[],
+  ): MenuEntry => ({
+    id,
+    label,
+    checked: hintedVisible(id, category, names),
+    disabled:
+      bound(names) ||
+      (supports?.defaultControls?.[category]?.includes(id === "gradient" ? "background" : id) ??
+        true),
+    closeOnSelect: false,
+    onSelect: () => {
+      if (bound(names)) return;
+      const show = !hintedVisible(id, category, names);
+      setVisibility((current) => ({ ...current, [id]: show }));
+      if (!show) reset(names);
+    },
+  });
   const reset = (names: readonly string[]) => {
     if (readOnly) return;
     const entries = names
@@ -503,14 +540,14 @@ function TypographySession({
   };
   const fixed: MenuEntry[] = [];
   if (supports?.textColor)
-    fixed.push({ id: "textColor", label: __("ColorRow.Color"), checked: true, disabled: true });
+    fixed.push(hintedItem("text", __("ColorRow.Color"), "color", ["textColor", "customTextColor"]));
   if (supports?.fontSize)
-    fixed.push({
-      id: "fontSize",
-      label: __("DimensionsPanel.Size"),
-      checked: true,
-      disabled: true,
-    });
+    fixed.push(
+      hintedItem("fontSize", __("DimensionsPanel.Size"), "typography", [
+        "fontSize",
+        "customFontSize",
+      ]),
+    );
   const hasTypography = fixed.length > 0 || optional.length > 0;
   if (!hasTypography && !supports?.backgroundColor && !hasGradient && !hasImage) return null;
 
@@ -786,7 +823,8 @@ function TypographySession({
           <div class="npe-typography__heading">
             <h2 id={`${prefix}-typography-heading`}>{__("BlockPanel.Typography")}</h2>
             <DropdownMenu
-              toggleProps={{ size: "small" }}
+              key={readOnly ? "disabled" : "editable"}
+              toggleProps={{ size: "small", disabled: readOnly }}
               icon="more-vertical"
               label={__("TypographyPanel.TypographyOptions")}
               groups={[
@@ -802,9 +840,17 @@ function TypographySession({
                         item.label,
                       ),
                       checked: visible(item),
-                      disabled: bound(item.attrs),
+                      disabled:
+                        bound(item.attrs) ||
+                        (defaultVisible(item.id, item.attrs) &&
+                          !item.attrs.some((name) => !!text(name))),
                       closeOnSelect: false,
                       onSelect: () => {
+                        if (bound(item.attrs)) return;
+                        if (defaultVisible(item.id, item.attrs)) {
+                          reset(item.attrs);
+                          return;
+                        }
                         const show = !visible(item);
                         setVisibility((current) => ({ ...current, [item.id]: show }));
                         if (show) announce(sprintf(__("LayoutPanel.IsNowVisible"), item.label));
@@ -840,34 +886,36 @@ function TypographySession({
             />
           </div>
           <div class="npe-typography__grid">
-            {supports?.textColor && (
-              <ColorRow
-                id={`${prefix}-textColor`}
-                preset={node.attrs.textColor ?? null}
-                custom={node.attrs.customTextColor ?? null}
-                palette={palette.colors}
-                disabled={bound(["textColor", "customTextColor"])}
-                onChange={(preset, custom) =>
-                  onChange({ textColor: preset, customTextColor: custom })
-                }
-              />
-            )}
-            {supports?.fontSize && (
-              <FontSizeControl
-                node={node}
-                palette={palette}
-                prefix={prefix}
-                disabled={bound(["fontSize", "customFontSize"])}
-                onChange={(patch, separateHistory) => {
-                  const changesSize = !!patch.fontSize || !!patch.customFontSize;
-                  if (changesSize && supports?.fitText && bound(["fitText"])) return;
-                  onChange(
-                    changesSize && supports?.fitText ? { ...patch, fitText: null } : patch,
-                    separateHistory,
-                  );
-                }}
-              />
-            )}
+            {supports?.textColor &&
+              hintedVisible("text", "color", ["textColor", "customTextColor"]) && (
+                <ColorRow
+                  id={`${prefix}-textColor`}
+                  preset={node.attrs.textColor ?? null}
+                  custom={node.attrs.customTextColor ?? null}
+                  palette={palette.colors}
+                  disabled={bound(["textColor", "customTextColor"])}
+                  onChange={(preset, custom) =>
+                    onChange({ textColor: preset, customTextColor: custom })
+                  }
+                />
+              )}
+            {supports?.fontSize &&
+              hintedVisible("fontSize", "typography", ["fontSize", "customFontSize"]) && (
+                <FontSizeControl
+                  node={node}
+                  palette={palette}
+                  prefix={prefix}
+                  disabled={bound(["fontSize", "customFontSize"])}
+                  onChange={(patch, separateHistory) => {
+                    const changesSize = !!patch.fontSize || !!patch.customFontSize;
+                    if (changesSize && supports?.fitText && bound(["fitText"])) return;
+                    onChange(
+                      changesSize && supports?.fitText ? { ...patch, fitText: null } : patch,
+                      separateHistory,
+                    );
+                  }}
+                />
+              )}
             {smallFit && (
               <div class="npe-typography__full npe-typography__warning" role="status">
                 {__("TypographyPanel.FitTextSmallWarning")}
@@ -907,7 +955,8 @@ function TypographySession({
           <div class="npe-typography__heading">
             <h2 id={`${prefix}-background-heading`}>{__("Supports.Background")}</h2>
             <DropdownMenu
-              toggleProps={{ size: "small" }}
+              key={readOnly ? "disabled" : "editable"}
+              toggleProps={{ size: "small", disabled: readOnly }}
               icon="more-vertical"
               label={__("TypographyPanel.BackgroundOptions")}
               groups={[
@@ -926,22 +975,18 @@ function TypographySession({
                       : []),
                     ...(supports?.backgroundColor
                       ? [
-                          {
-                            id: "backgroundColor",
-                            label: __("ColorRow.Color"),
-                            checked: true,
-                            disabled: true,
-                          },
+                          hintedItem("background", __("ColorRow.Color"), "color", [
+                            "backgroundColor",
+                            "customBackgroundColor",
+                          ]),
                         ]
                       : []),
                     ...(hasGradient
                       ? [
-                          {
-                            id: "gradient",
-                            label: __("GradientRow.Gradient"),
-                            checked: true,
-                            disabled: true,
-                          },
+                          hintedItem("gradient", __("GradientRow.Gradient"), "color", [
+                            "gradient",
+                            "customGradient",
+                          ]),
                         ]
                       : []),
                   ],
@@ -977,19 +1022,20 @@ function TypographySession({
           {hasImage && (
             <BackgroundImageRow store={store!} node={node} prefix={prefix} onChange={onChange} />
           )}
-          {supports?.backgroundColor && (
-            <ColorRow
-              id={`${prefix}-backgroundColor`}
-              preset={node.attrs.backgroundColor ?? null}
-              custom={node.attrs.customBackgroundColor ?? null}
-              palette={palette.colors}
-              disabled={bound(["backgroundColor", "customBackgroundColor"])}
-              onChange={(preset, custom) =>
-                onChange({ backgroundColor: preset, customBackgroundColor: custom })
-              }
-            />
-          )}
-          {hasGradient && (
+          {supports?.backgroundColor &&
+            hintedVisible("background", "color", ["backgroundColor", "customBackgroundColor"]) && (
+              <ColorRow
+                id={`${prefix}-backgroundColor`}
+                preset={node.attrs.backgroundColor ?? null}
+                custom={node.attrs.customBackgroundColor ?? null}
+                palette={palette.colors}
+                disabled={bound(["backgroundColor", "customBackgroundColor"])}
+                onChange={(preset, custom) =>
+                  onChange({ backgroundColor: preset, customBackgroundColor: custom })
+                }
+              />
+            )}
+          {hasGradient && hintedVisible("gradient", "color", ["gradient", "customGradient"]) && (
             <GradientRow
               id={`${prefix}-gradient`}
               preset={node.attrs.gradient ?? null}

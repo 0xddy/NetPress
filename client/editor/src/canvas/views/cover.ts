@@ -6,6 +6,7 @@ import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view"
 import type { MediaInfo } from "../../media/service";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
+import { layoutStyle } from "../../schema/layout";
 import { coverBackground, coverOverlay, coverPosition, coverTag } from "../../schema/cover";
 import { setCoverBackground } from "../cover";
 import { el, fileInput, placeholderBox } from "./chrome";
@@ -23,6 +24,7 @@ export class CoverView implements NodeView {
   private embedSource = "";
   private frame: HTMLIFrameElement | null = null;
   private wrapperClasses: string[] = [];
+  private innerLayoutClasses: string[] = [];
   private generation = 0;
   private destroyed = false;
 
@@ -145,9 +147,17 @@ export class CoverView implements NodeView {
     else this.dom.removeAttribute("id");
     if (wrapper.style) this.dom.style.cssText = wrapper.style;
     else this.dom.removeAttribute("style");
+    const layout = layoutStyle(this.definition, a);
+    this.contentDOM.classList.remove(...this.innerLayoutClasses);
+    this.innerLayoutClasses = layout ? [`is-layout-${layout.mode}`, layout.className] : [];
+    this.contentDOM.classList.add(...this.innerLayoutClasses);
+    const sizes = canvasPalette(this.context.events)?.fontSizes;
+    const hasSize =
+      sizes?.some((preset) => preset.slug === a.fontSize) ||
+      wrapper.style?.split(";").some((declaration) => declaration.startsWith("font-size:"));
     this.dom.classList.toggle(
       "has-default-cover-font",
-      !canvasPalette(this.context.events)?.fontSizes.some((p) => p.slug === "large"),
+      !sizes?.some((p) => p.slug === "large") && !hasSize,
     );
     this.dom.classList.toggle("is-empty-cover", this.empty);
     this.dom.classList.toggle("is-dark", a.isDark !== false);

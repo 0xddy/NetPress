@@ -10,7 +10,7 @@ internal static partial class BlockColors
     {
         var supports = definition.Supports;
         var separator = definition.Name == "core/separator" && supports.BackgroundColor;
-        var supportsGradient = supports.BackgroundColor && definition.Attribute("customGradient") is not null;
+        var supportsGradient = supports.Gradients || supports.BackgroundColor && definition.Attribute("customGradient") is not null;
         var presetGradient = supportsGradient && Text(attrs, "gradient") is { } preset && Slug().IsMatch(preset) ? preset : null;
         var rawGradient = supportsGradient && presetGradient is null && BlockGradient.IsValid(Text(attrs, "customGradient")) ? Text(attrs, "customGradient") : null;
         var declarations = new List<string>();

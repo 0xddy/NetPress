@@ -216,7 +216,7 @@ internal static partial class TextBlockTransfer
     }
 
     /// <summary>分组复用通用样式校验，只投影当前容器支持的属性。</summary>
-    internal static JsonObject ImportGroup(JsonObject? attrs, IElement? element, bool preserveTypography = false)
+    internal static JsonObject ImportGroup(JsonObject? attrs, IElement? element, bool preserveTypography = true)
     {
         var result = Import(attrs, element, "", heading: false, quote: true);
         var allowed = new HashSet<string>(StringComparer.Ordinal)
@@ -224,7 +224,7 @@ internal static partial class TextBlockTransfer
             "anchor", "className", "style", "customCss", "blockWidth", "textColor", "customTextColor", "backgroundColor", "customBackgroundColor",
             "padding", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "customPaddingTop", "customPaddingRight", "customPaddingBottom", "customPaddingLeft",
             "marginTop", "marginBottom", "customMarginTop", "customMarginBottom", "minHeight", "blockGap", "customBlockGap", "lineHeight", "elements",
-            "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius", "shadow",
+            "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius", "shadow", "gradient", "customGradient", "aspectRatio",
         };
         if (preserveTypography)
         {
@@ -233,6 +233,26 @@ internal static partial class TextBlockTransfer
         }
         foreach (var key in result.Select(static pair => pair.Key).Where(key => !allowed.Contains(key)).ToArray())
             result.Remove(key);
+        if (attrs?["metadata"] is JsonObject metadata)
+            result["metadata"] = metadata.DeepClone();
+        var ratio = Text(attrs, "aspectRatio") ?? Text((attrs?["style"] as JsonObject)?["dimensions"] as JsonObject, "aspectRatio") ?? Css(element, "aspect-ratio");
+        if (ratio == "auto" || ImageTransfer.Ratio(ratio) is not null)
+            result["aspectRatio"] = ratio;
+        var sourcePair = attrs?["blockGap"] as JsonObject ?? ((attrs?["style"] as JsonObject)?["spacing"] as JsonObject)?["blockGap"] as JsonObject;
+        if (sourcePair is not null)
+        {
+            var spacingPair = new JsonObject();
+            foreach (var axis in new[] { "top", "left" })
+            {
+                var value = Text(sourcePair, axis);
+                if (Preset(value, "spacing") is { } slug && Slug().IsMatch(slug))
+                    spacingPair[axis] = "var:preset|spacing|" + slug;
+                else if (value is not null && Length().IsMatch(value))
+                    spacingPair[axis] = value;
+            }
+            if (spacingPair.Count > 0)
+                result["blockGap"] = spacingPair;
+        }
         if (result["blockWidth"] is { } width)
         {
             result["align"] = width.DeepClone();
@@ -343,7 +363,7 @@ internal static partial class TextBlockTransfer
         attrs["className"] = string.Join(' ', classes);
     }
 
-    internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null, string? listItems = null, string? quoteContent = null, IElement? buttonLink = null, string? groupContent = null, bool preserveGroupTypography = false)
+    internal static (string? Attributes, string Html) Export(Block block, string? renderedCode = null, string? listItems = null, string? quoteContent = null, IElement? buttonLink = null, string? groupContent = null, bool preserveGroupTypography = true, bool includeAspectRatio = false)
     {
         var heading = block.Type == "core/heading";
         var code = block.Type == "core/code";
@@ -356,7 +376,7 @@ internal static partial class TextBlockTransfer
         var normalized = group ? ImportGroup(attrs, null, preserveGroupTypography) : button ? ImportButton(attrs, null, null, block.GetString("text") ?? "") : quote ? QuoteTransfer.Import(attrs, null, pullquote: pullquote) : list ? ImportList(attrs, null) : code ? ImportCode(attrs, null, null, block.GetString("text") ?? "") :
             Import(attrs, null, block.GetString("text") ?? "", heading, block.GetInt32("level", 2));
         var wp = new JsonObject();
-        if (pullquote && attrs?["metadata"] is JsonObject metadata)
+        if ((pullquote || group) && attrs?["metadata"] is JsonObject metadata)
             wp["metadata"] = metadata.DeepClone();
         if (button)
         {
@@ -555,7 +575,9 @@ internal static partial class TextBlockTransfer
         if (quote || group)
         {
             // WordPress 只在注释属性中保存容器的子块间距，不把本站运行时变量写进保存 HTML。
-            if (Text(normalized, "blockGap") is { } gapPreset)
+            if (normalized["blockGap"] is JsonObject pair)
+                spacing["blockGap"] = pair.DeepClone();
+            else if (Text(normalized, "blockGap") is { } gapPreset)
                 spacing["blockGap"] = "var:preset|spacing|" + gapPreset;
             else if (Text(normalized, "customBlockGap") is { } blockGap)
                 spacing["blockGap"] = blockGap;
@@ -574,6 +596,27 @@ internal static partial class TextBlockTransfer
             if (style["dimensions"] is null)
                 style["dimensions"] = dimensions;
             declarations.Add("min-width:" + minWidth);
+        }
+        if (includeAspectRatio)
+        {
+            var ratio = Text(normalized, "aspectRatio");
+            if (ratio == "auto" || ImageTransfer.Ratio(ratio) is not null)
+            {
+                var dimensions = style["dimensions"] as JsonObject ?? new JsonObject();
+                dimensions["aspectRatio"] = ratio;
+                if (style["dimensions"] is null)
+                    style["dimensions"] = dimensions;
+                declarations.Add("aspect-ratio:" + ratio);
+                if (ratio != "auto")
+                {
+                    classes.Add("has-aspect-ratio");
+                    declarations.RemoveAll(static declaration => declaration.StartsWith("min-height:", StringComparison.Ordinal));
+                    declarations.Add("min-height:unset");
+                    declarations.Add("height:unset");
+                }
+            }
+            if ((ratio is null or "auto") && Text(normalized, "minHeight") is not null)
+                declarations.Add("aspect-ratio:unset");
         }
         if (Text(normalized, "fontFamily") is { } fontFamily)
         {

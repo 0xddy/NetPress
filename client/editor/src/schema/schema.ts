@@ -32,7 +32,7 @@ import {
 import { allowedChildren, contentAttribute, type BlockDefinition } from "./definitions";
 import { readVideoTrack } from "../canvas/video-tracks";
 import { isAnchor, supportAttributes, wrapperAttrs } from "./supports";
-import { buttonWidthStyle } from "./layout";
+import { buttonWidthStyle, layoutStyle } from "./layout";
 import { imageDimensionStyle, readImageDimensions } from "./dimensions";
 import { imageEffects, readImageEffects } from "./image-effects";
 import { linkRel } from "./link-rel";
@@ -597,7 +597,10 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         0,
       ];
     case "core/cover":
-      return (node) => coverDOM(node.attrs);
+      return (node) => {
+        const layout = layoutStyle(definition, node.attrs);
+        return coverDOM(node.attrs, layout ? `is-layout-${layout.mode} ${layout.className}` : "");
+      };
     case "core/media-text":
       return (node) => mediaTextDOM(node.attrs);
     case "core/group":

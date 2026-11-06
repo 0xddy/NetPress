@@ -16,12 +16,27 @@ export function dimensionStyle(
   attrs: Readonly<Record<string, unknown>>,
 ): string | null {
   const declarations: string[] = [];
+  const ratio = definition.supports?.aspectRatio ? containerAspectRatio(attrs.aspectRatio) : null;
+  if (ratio !== null && ratio !== "auto")
+    declarations.push(`aspect-ratio:${ratio}`, "min-height:unset", "height:unset");
   for (const name of dimensionAttributes(definition)) {
+    if (name === "minHeight" && ratio !== null && ratio !== "auto") continue;
     const value = attrs[name];
     if (typeof value === "string" && value === value.trim() && LENGTH.test(value))
       declarations.push(`${name === "minHeight" ? "min-height" : "min-width"}:${value}`);
   }
+  if (definition.supports?.aspectRatio && !(ratio !== null && ratio !== "auto")) {
+    if (declarations.some((value) => value.startsWith("min-height:")))
+      declarations.push("aspect-ratio:unset");
+    else if (ratio === "auto") declarations.push("aspect-ratio:auto");
+  }
   return declarations.join(";") || null;
+}
+
+/** 通用容器的显式自动比例与有效数值比例。 */
+export function containerAspectRatio(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 64) return null;
+  return value.replace(/\s+/g, "") === "auto" ? "auto" : imageAspectRatio(value);
 }
 /** 图片区块接受的 WordPress 比例；不把未知样式值交给浏览器。 */
 export const IMAGE_ASPECT_RATIOS: readonly string[] = [

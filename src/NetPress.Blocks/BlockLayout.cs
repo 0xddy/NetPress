@@ -226,14 +226,24 @@ internal static partial class BlockLayout
             return null;
         var row = Spacing(Text(gap, "top"));
         var column = Spacing(Text(gap, "left"));
-        return (row, column) switch
-        {
-            (not null, not null) => $"row-gap:{row};column-gap:{column}",
-            (not null, null) => "row-gap:" + row,
-            (null, not null) => "column-gap:" + column,
-            _ => null,
-        };
+        return Pair(row, column);
     }
+
+    internal static string? GapAxes(JsonElement attrs)
+    {
+        if (attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty("blockGap", out var gap) && gap.ValueKind == JsonValueKind.Object)
+            return Pair(Spacing(Text(gap, "top")), Spacing(Text(gap, "left")));
+        var scalar = Gap(attrs);
+        return Pair(scalar, scalar);
+    }
+
+    private static string? Pair(string? row, string? column) => (row, column) switch
+    {
+        (not null, not null) => $"row-gap:{row};column-gap:{column}",
+        (not null, null) => "row-gap:" + row,
+        (null, not null) => "column-gap:" + column,
+        _ => null,
+    };
 
     internal static string? Spacing(string? value)
     {

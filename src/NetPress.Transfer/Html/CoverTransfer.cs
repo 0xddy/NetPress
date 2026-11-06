@@ -24,7 +24,7 @@ internal static partial class CoverTransfer
         var result = TextBlockTransfer.ImportGroup(native, null);
         if (Text(native["align"]) is ("left" or "center" or "right" or "wide" or "full") and var align)
             result["align"] = align;
-        foreach (var key in new[] { "position", "layout", "minWidth", "blockGap", "customBlockGap", "textColor", "customTextColor", "backgroundColor", "customBackgroundColor" })
+        foreach (var key in new[] { "position", "minWidth", "backgroundColor", "customBackgroundColor", "gradient", "customGradient" })
             result.Remove(key);
         var mediaElement = shell?.Children.FirstOrDefault(static element => element.ClassList.Contains("wp-block-cover__image-background") || element.ClassList.Contains("wp-block-cover__video-background"));
         var embed = Text(source?["backgroundType"]) == "embed-video" || mediaElement?.ClassList.Contains("wp-block-cover__embed-background") == true;
@@ -93,7 +93,7 @@ internal static partial class CoverTransfer
         var native = Import(raw, null, HtmlConvertOptions.Default);
         // 通用样式沿用分组的白名单投影，再替换为封面自己的外壳。
         var group = HtmlBlockConverter.Make("core/group", native);
-        var saved = TextBlockTransfer.Export(group, groupContent: "");
+        var saved = TextBlockTransfer.Export(group, groupContent: "", includeAspectRatio: true);
         var wp = saved.Attributes is null ? new JsonObject() : JsonNode.Parse(saved.Attributes)!.AsObject();
         using var document = new HtmlParser().ParseDocument(saved.Html);
         var shell = document.Body!.FirstElementChild!;

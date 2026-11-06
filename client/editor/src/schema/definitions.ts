@@ -82,6 +82,8 @@ export interface BlockSupportsModel {
   readonly elementColors?: readonly string[];
   readonly shadow?: boolean;
   readonly borderControls?: readonly string[];
+  readonly defaultControls?: Readonly<Record<string, readonly string[]>> | null;
+  readonly gradients?: boolean;
   readonly fontSize?: boolean;
   readonly fontFamily?: boolean;
   readonly fontWeight?: boolean;
@@ -99,8 +101,11 @@ export interface BlockSupportsModel {
   readonly margin?: readonly string[];
   readonly minHeight?: boolean;
   readonly minWidth?: boolean;
+  readonly aspectRatio?: boolean;
   readonly layout?: boolean;
+  readonly layoutJustification?: boolean;
   readonly blockGap?: boolean;
+  readonly blockGapAxes?: boolean;
   readonly anchor?: boolean;
   readonly className?: boolean;
   /** false：不进插入器与斜杠菜单（同步样板的 core/pattern-ref 由「样板」页签插）；没有表示 true。 */

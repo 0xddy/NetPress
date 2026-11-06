@@ -29,7 +29,7 @@ const positions = ["left", "center", "right"] as const;
 export function LayoutPanel(props: LayoutPanelProps) {
   if (!props.definition.supports?.layout) return null;
   const layout = layoutRecord(props.node.attrs.layout);
-  const disabled = layoutBindingBlocked("layout", bindingsOf(props.node));
+  const disabled = props.disabled || layoutBindingBlocked("layout", bindingsOf(props.node));
   return (
     <>
       {props.definition.name === "core/group" && (
@@ -65,7 +65,14 @@ export function LayoutPanel(props: LayoutPanelProps) {
   );
 }
 
-function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
+function LayoutSession({
+  definition,
+  disabled: readOnly = false,
+  node,
+  prefix,
+  onChange,
+  announce,
+}: LayoutPanelProps) {
   const labels = {
     contentSize: __("LayoutPanel.ContentWidth"),
     wideSize: __("LayoutPanel.WideWidth"),
@@ -80,9 +87,12 @@ function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
   const layout: Record<string, unknown> =
     raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const constrained = layout.type === "constrained";
-  const disabled = layoutBindingBlocked("layout", bindingsOf(node));
+  const disabled = readOnly || layoutBindingBlocked("layout", bindingsOf(node));
+  const justification = definition.supports?.layoutJustification !== false;
   const [visibility, setVisibility] = useState<Partial<Record<Field, boolean>>>({});
-  const visible = (field: Field) => visibility[field] ?? layout[field] != null;
+  const fields = FIELDS.filter((field) => field !== "justifyContent" || justification);
+  const visible = (field: Field) =>
+    (field !== "justifyContent" || justification) && (visibility[field] ?? layout[field] != null);
   const patch = (value: Parameters<typeof layoutPatch>[1], separateHistory?: boolean) => {
     if (!disabled) onChange({ layout: layoutPatch(raw, value) }, separateHistory);
   };
@@ -92,19 +102,20 @@ function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
         type: checked ? "constrained" : "default",
         contentSize: null,
         wideSize: null,
-        justifyContent: null,
+        ...(justification ? { justifyContent: null } : {}),
       },
       separateHistory,
     );
-  const changed = constrained || FIELDS.some((field) => layout[field] != null);
+  const changed = constrained || fields.some((field) => layout[field] != null);
   return (
     <section class="npe-layout" aria-labelledby={`${prefix}-layout-heading`}>
       <div class="npe-layout__heading">
         <h2 id={`${prefix}-layout-heading`}>{__("LayoutPanel.Layout")}</h2>
         <DropdownMenu
+          key={disabled ? "disabled" : "editable"}
           icon="more-vertical"
           label={__("LayoutPanel.LayoutOptions")}
-          toggleProps={{ size: "small" }}
+          toggleProps={{ size: "small", disabled }}
           groups={[
             {
               label: __("LayoutPanel.Layout"),
@@ -121,7 +132,7 @@ function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
                   closeOnSelect: false,
                   onSelect: () => toggle(false, true),
                 },
-                ...FIELDS.map((field) => ({
+                ...fields.map((field) => ({
                   id: field,
                   label: labels[field],
                   ariaLabel: sprintf(
@@ -146,7 +157,7 @@ function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
                 {
                   id: "reset",
                   label: __("BindingsPanel.ResetAll"),
-                  disabled: disabled || (!changed && !FIELDS.some(visible)),
+                  disabled: disabled || (!changed && !fields.some(visible)),
                   closeOnSelect: false,
                   onSelect: () => {
                     toggle(false, true);
@@ -230,10 +241,27 @@ function LayoutSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
 }
 
 /** flex 可选字段的显隐状态不写入文档；隐藏和重置单独进入撤销历史。 */
-function FlexSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
+function FlexSession({
+  definition,
+  disabled: readOnly = false,
+  node,
+  prefix,
+  onChange,
+  announce,
+}: LayoutPanelProps) {
   const layout = layoutRecord(node.attrs.layout);
   const vertical = layout.orientation === "vertical";
-  const disabled = layoutBindingBlocked("layout", bindingsOf(node));
+  const directed = (column: boolean) => {
+    const next = directionLayout(layout, column) ?? {};
+    if (
+      definition.supports?.layoutJustification === false &&
+      Object.hasOwn(layout, "justifyContent")
+    )
+      next.justifyContent = layout.justifyContent;
+    return next;
+  };
+  const disabled = readOnly || layoutBindingBlocked("layout", bindingsOf(node));
+  const justification = definition.supports?.layoutJustification !== false;
   const [visibility, setVisibility] = useState<Partial<Record<string, boolean>>>({});
   const fields = [
     { name: "justifyContent", label: __("Announce.Alignment"), initial: true },
@@ -244,9 +272,10 @@ function FlexSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
       initial: layout.verticalAlignment != null,
     },
     { name: "flexWrap", label: __("GroupLayout.Wrap"), initial: layout.flexWrap === "wrap" },
-  ];
+  ].filter((field) => field.name !== "justifyContent" || justification);
   const visible = (name: string) =>
-    visibility[name] ?? fields.find((field) => field.name === name)!.initial;
+    (name !== "justifyContent" || justification) &&
+    (visibility[name] ?? fields.find((field) => field.name === name)?.initial);
   const patch = (value: Parameters<typeof layoutPatch>[1], separate = false) => {
     if (!disabled) onChange({ layout: layoutPatch(layout, value) }, separate);
   };
@@ -296,9 +325,10 @@ function FlexSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
       <div class="npe-layout__heading">
         <h2 id={`${prefix}-layout-heading`}>{__("LayoutPanel.Layout")}</h2>
         <DropdownMenu
+          key={disabled ? "disabled" : "editable"}
           icon="more-vertical"
           label={__("LayoutPanel.LayoutOptions")}
-          toggleProps={{ size: "small" }}
+          toggleProps={{ size: "small", disabled }}
           groups={[
             {
               label: __("LayoutPanel.Layout"),
@@ -318,7 +348,7 @@ function FlexSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
                   setVisibility((current) => ({ ...current, [field.name]: show }));
                   if (show) announce(sprintf(__("LayoutPanel.IsNowVisible"), field.label));
                   else if (field.name === "orientation")
-                    onChange({ layout: directionLayout(layout, false) }, true);
+                    onChange({ layout: directed(false) }, true);
                   else patch({ [field.name]: field.name === "flexWrap" ? "nowrap" : null }, true);
                 },
               })),
@@ -335,7 +365,7 @@ function FlexSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
                     onChange(
                       {
                         layout: layoutPatch(layout, {
-                          justifyContent: null,
+                          ...(justification ? { justifyContent: null } : {}),
                           verticalAlignment: null,
                           flexWrap: vertical ? null : "nowrap",
                           orientation: vertical ? "vertical" : null,
@@ -373,7 +403,7 @@ function FlexSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
                   disabled={disabled}
                   onClick={() => {
                     if (!disabled && vertical !== column)
-                      onChange({ layout: directionLayout(layout, column) }, true);
+                      onChange({ layout: directed(column) }, true);
                   }}
                   onKeyDown={(event) => {
                     if (
@@ -381,7 +411,7 @@ function FlexSession({ node, prefix, onChange, announce }: LayoutPanelProps) {
                       ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
                     ) {
                       event.preventDefault();
-                      onChange({ layout: directionLayout(layout, !column) }, true);
+                      onChange({ layout: directed(!column) }, true);
                       (
                         event.currentTarget.parentElement?.children[
                           column ? 0 : 1

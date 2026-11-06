@@ -35,12 +35,53 @@ internal static partial class CoreBlocks
                 : definition.Supports.BorderControls;
             definition = definition with
             {
-                Supports = definition.Supports with { ElementColors = colors, Shadow = hasShadow, BorderControls = borderControls },
+                Supports = definition.Supports with
+                {
+                    ElementColors = colors,
+                    Shadow = hasShadow,
+                    BorderControls = borderControls,
+                    FontSize = Flag(entry, "fontSize", definition.Supports.FontSize),
+                    FontFamily = Flag(entry, "fontFamily", definition.Supports.FontFamily),
+                    FontWeight = Flag(entry, "fontWeight", definition.Supports.FontWeight),
+                    FontStyle = Flag(entry, "fontStyle", definition.Supports.FontStyle),
+                    LineHeight = Flag(entry, "lineHeight", definition.Supports.LineHeight),
+                    TextTransform = Flag(entry, "textTransform", definition.Supports.TextTransform),
+                    TextDecoration = Flag(entry, "textDecoration", definition.Supports.TextDecoration),
+                    LetterSpacing = Flag(entry, "letterSpacing", definition.Supports.LetterSpacing),
+                    BackgroundColor = Flag(entry, "backgroundColor", definition.Supports.BackgroundColor),
+                    TextColor = Flag(entry, "textColor", definition.Supports.TextColor),
+                    Gradients = Flag(entry, "gradients", definition.Supports.Gradients),
+                    Padding = Flag(entry, "padding", definition.Supports.Padding),
+                    Margin = SupportNames(entry, "margin", definition.Supports.Margin),
+                    BlockGap = Flag(entry, "blockGap", definition.Supports.BlockGap),
+                    BlockGapAxes = Flag(entry, "blockGapAxes", definition.Supports.BlockGapAxes),
+                    Layout = Flag(entry, "layout", definition.Supports.Layout),
+                    LayoutJustification = Flag(entry, "layoutJustification", definition.Supports.LayoutJustification),
+                    AspectRatio = Flag(entry, "aspectRatio", definition.Supports.AspectRatio),
+                    DefaultControls = Defaults(entry, definition.Supports.DefaultControls),
+                },
                 Attributes = colors.Count > 0 && definition.Attribute("elements") is null
                     ? [.. definition.Attributes, BlockAttributeDefinition.Record("elements")]
                     : definition.Attributes,
             };
         }
         registry.Add(definition);
+    }
+
+    private static bool Flag(System.Text.Json.JsonElement entry, string key, bool fallback) =>
+        entry.TryGetProperty(key, out var value) && value.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False ? value.GetBoolean() : fallback;
+
+    private static IReadOnlyList<string> SupportNames(System.Text.Json.JsonElement entry, string key, IReadOnlyList<string> fallback) =>
+        entry.TryGetProperty(key, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? value.EnumerateArray().Where(static item => item.ValueKind == System.Text.Json.JsonValueKind.String).Select(static item => item.GetString()!).ToArray() : fallback;
+
+    private static IReadOnlyDictionary<string, IReadOnlyList<string>>? Defaults(System.Text.Json.JsonElement entry, IReadOnlyDictionary<string, IReadOnlyList<string>>? fallback)
+    {
+        if (!entry.TryGetProperty("defaultControls", out var value) || value.ValueKind != System.Text.Json.JsonValueKind.Object)
+            return fallback;
+        var controls = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (var category in value.EnumerateObject())
+            controls[category.Name] = SupportNames(value, category.Name, []);
+        return controls;
     }
 }

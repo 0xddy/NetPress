@@ -84,7 +84,7 @@ export function coverBackground(attrs: Attrs, url: unknown, alt: string): DOMOut
   return ["img", { class: className, src: safe, alt, style: "object-position:" + point }];
 }
 
-export function coverDOM(attrs: Attrs): DOMOutputSpec {
+export function coverDOM(attrs: Attrs, innerClasses = ""): DOMOutputSpec {
   const media = attrs.useFeaturedImage
     ? null
     : coverBackground(attrs, attrs.src, typeof attrs.alt === "string" ? attrs.alt : "");
@@ -99,6 +99,6 @@ export function coverDOM(attrs: Attrs): DOMOutputSpec {
     },
     ...(media ? [media] : []),
     ["span", { class: "np-cover__overlay", "aria-hidden": "true", style: coverOverlay(attrs) }],
-    ["div", { class: "np-cover__inner" }, 0],
+    ["div", { class: "np-cover__inner" + (innerClasses ? ` ${innerClasses}` : "") }, 0],
   ];
 }

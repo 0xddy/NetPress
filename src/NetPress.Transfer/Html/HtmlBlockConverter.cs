@@ -426,10 +426,10 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             }
 
             case "core/columns":
-                return frame.Children.Count == 0 ? [] : [Make("core/columns", Attrs(("verticalAlign", attrs?["verticalAlignment"]?.GetValue<string>())), frame.Children)];
+                return [Make("core/columns", ColumnsTransfer.Import(attrs, body.FirstElementChild), frame.Children)];
 
             case "core/column":
-                return [Make("core/column", Attrs(("width", attrs?["width"]?.GetValue<string>())), frame.Children)];
+                return [Make("core/column", ColumnsTransfer.Import(attrs, body.FirstElementChild), frame.Children)];
 
             case "core/media-text":
             {

@@ -10,7 +10,7 @@ import { COLOR_ATTRIBUTES, colorCounterpart, supportsGradient } from "../schema/
 import { borderAttributes, borderBindingBlocked, safeBorderRecord } from "../schema/border";
 import { isSupportedBlockCss, isBlockCssScopeClass } from "../schema/block-css";
 import { SPACING_ATTRIBUTES, spacingBindingBlocked } from "../schema/spacing";
-import { MINIMUM_DIMENSIONS } from "../schema/dimensions";
+import { containerAspectRatio, MINIMUM_DIMENSIONS } from "../schema/dimensions";
 import { normalizeElements } from "../schema/elements";
 import { storedShadow } from "../schema/shadow";
 import {
@@ -45,6 +45,7 @@ const STYLE_ATTRIBUTES = new Set([
   "className",
   "style",
   "shadow",
+  "aspectRatio",
 ]);
 
 function textAlign(definition: BlockDefinition): boolean {
@@ -147,6 +148,14 @@ export function pasteBlockStyles(
             continue;
           let value: unknown = source.attrs?.[name] ?? from.attributes[name]?.default ?? null;
           if (name === "shadow") value = storedShadow(value);
+          if (name === "aspectRatio") value = containerAspectRatio(value);
+          if (name === "blockGap" && value !== null && typeof value === "object") {
+            if (!to.supports?.blockGapAxes) continue;
+            value = buttonGapRecord(value);
+            if (JSON.stringify(target.node.attrs[name]) !== JSON.stringify(value))
+              tr.setNodeAttribute(target.pos, name, value);
+            continue;
+          }
           if (name === "buttonGap") {
             value = buttonGapRecord(value);
             if (JSON.stringify(target.node.attrs[name]) !== JSON.stringify(value))
@@ -180,7 +189,7 @@ export function pasteBlockStyles(
             continue;
           }
           if (name === "layout") {
-            value = copiedLayout(target.node.attrs.layout, value);
+            value = copiedLayout(target.node.attrs.layout, value, to.supports?.layoutJustification !== false);
             if (JSON.stringify(target.node.attrs.layout) !== JSON.stringify(value))
               tr.setNodeAttribute(target.pos, name, value);
             continue;

@@ -50,7 +50,47 @@
     "elementColors": [
       "heading"
     ],
-    "shadow": true
+    "shadow": true,
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "padding": true,
+    "blockGap": true,
+    "backgroundColor": false,
+    "textColor": true,
+    "layout": true,
+    "aspectRatio": true,
+    "layoutJustification": false,
+    "margin": [
+      "top",
+      "bottom"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": [
+        "padding",
+        "blockGap"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ]
+    }
   },
   "core/columns": {
     "elementColors": [
@@ -58,7 +98,51 @@
       "heading",
       "button"
     ],
-    "shadow": true
+    "shadow": true,
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "padding": true,
+    "blockGap": true,
+    "backgroundColor": true,
+    "textColor": true,
+    "layout": false,
+    "gradients": true,
+    "blockGapAxes": true,
+    "margin": [
+      "top",
+      "bottom"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": [
+        "padding",
+        "blockGap"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ],
+      "color": [
+        "background",
+        "text"
+      ]
+    }
   },
   "core/column": {
     "elementColors": [
@@ -66,7 +150,46 @@
       "heading",
       "button"
     ],
-    "shadow": true
+    "shadow": true,
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "padding": true,
+    "blockGap": true,
+    "backgroundColor": true,
+    "textColor": true,
+    "layout": true,
+    "gradients": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": [
+        "padding",
+        "blockGap"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ],
+      "color": [
+        "background",
+        "text"
+      ]
+    }
   },
   "core/group": {
     "elementColors": [
@@ -74,7 +197,50 @@
       "heading",
       "button"
     ],
-    "shadow": true
+    "shadow": true,
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "padding": true,
+    "blockGap": true,
+    "backgroundColor": true,
+    "textColor": true,
+    "layout": true,
+    "gradients": true,
+    "margin": [
+      "top",
+      "bottom"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": [
+        "padding",
+        "blockGap"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ],
+      "color": [
+        "background",
+        "text"
+      ]
+    }
   },
   "core/query-pagination": {
     "elementColors": [

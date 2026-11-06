@@ -1,17 +1,8 @@
 /** 核心作者能力的共同声明；仅用于本地后备定义，不覆盖宿主的主题或插件声明。 */
 import source from "../../../../src/NetPress.Blocks/Core/authoring-supports.json";
-import type { BlockDefinition } from "./definitions";
+import type { BlockDefinition, BlockSupportsModel } from "./definitions";
 
-const declarations = source as Readonly<
-  Record<
-    string,
-    {
-      readonly elementColors?: readonly string[];
-      readonly shadow?: boolean;
-      readonly borderControls?: readonly string[];
-    }
-  >
->;
+const declarations = source as Readonly<Record<string, Partial<BlockSupportsModel>>>;
 
 export function sharedAuthoring(definition: BlockDefinition): BlockDefinition {
   const defaults = declarations[definition.name];

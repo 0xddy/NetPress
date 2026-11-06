@@ -18,8 +18,14 @@ import {
   type SpacingSide,
   type SpacingValue,
 } from "../../schema/spacing";
-import { dimensionAttributes, type MinimumDimension } from "../../schema/dimensions";
 import {
+  containerAspectRatio,
+  IMAGE_ASPECT_RATIOS,
+  dimensionAttributes,
+  type MinimumDimension,
+} from "../../schema/dimensions";
+import {
+  blockGapAxisValues,
   buttonGapValue,
   buttonWidthValue,
   DEFAULT_BUTTON_WIDTHS,
@@ -50,6 +56,7 @@ function sideLabel(side: RowSide) {
 type DimensionKind =
   | SpacingKind
   | MinimumDimension
+  | "aspectRatio"
   | "blockGap"
   | "buttonGap"
   | "buttonWidth"
@@ -70,10 +77,12 @@ export function SpacingRow({
   presets,
   disabled,
   onChange,
+  placeholder,
 }: {
+  readonly placeholder?: string;
   readonly side?: RowSide;
   readonly label?: string;
-  readonly kind: Exclude<DimensionKind, "gridSpan" | "flexItem">;
+  readonly kind: Exclude<DimensionKind, "gridSpan" | "flexItem" | "aspectRatio">;
   readonly value: SpacingValue;
   readonly presets: readonly ThemePreset[];
   readonly disabled: boolean;
@@ -187,6 +196,7 @@ export function SpacingRow({
               type="number"
               aria-label={label}
               value={quantity}
+              placeholder={placeholder}
               min={nonnegative ? 0 : undefined}
               step={step}
               disabled={disabled}
@@ -411,6 +421,7 @@ function SpacingControl({
           class="npe-spacing-control__link"
           size="small"
           label={separated ? __("DimensionsPanel.LinkSides") : __("DimensionsPanel.UnlinkSides")}
+          disabled={disabled}
           onClick={() => setSeparated(!separated)}
         >
           <SpacingIcon name={separated ? "unlink" : "link"} />
@@ -466,6 +477,9 @@ function DimensionsSession({
   const image = useImageDimensions(store, node, prefix);
   const minimums = dimensionAttributes(definition);
   const gap = !!definition.supports?.blockGap;
+  const gapAxes = !!definition.supports?.blockGapAxes;
+  const ratioSupported = !!definition.supports?.aspectRatio;
+  const ratio = ratioSupported ? containerAspectRatio(node.attrs.aspectRatio) : null;
   const buttonGap = definition.name === "core/buttons" && !!definition.attributes.buttonGap;
   const iconWidth = definition.name === "core/icon";
   const buttonWidth = definition.name === "core/button" && !!definition.attributes.buttonWidth;
@@ -477,6 +491,7 @@ function DimensionsSession({
     ...(buttonGap ? ["buttonGap"] : []),
     ...(buttonWidth ? ["buttonWidth"] : []),
     ...minimums,
+    ...(ratioSupported ? ["aspectRatio"] : []),
     ...(grid ? ["gridSpan"] : []),
     ...(flex ? ["flexItem"] : []),
   ];
@@ -503,6 +518,9 @@ function DimensionsSession({
     ...(buttonWidth
       ? [{ kind: "buttonWidth" as const, label: __("Common.Width"), sides: [] }]
       : []),
+    ...(ratioSupported
+      ? [{ kind: "aspectRatio" as const, label: __("GallerySettings.AspectRatio"), sides: [] }]
+      : []),
     ...minimums.map((kind) => ({ kind, label: minimumLabel(kind), sides: [] })),
     ...(grid
       ? [{ kind: "gridSpan" as const, label: __("DimensionsPanel.GridSpan"), sides: [] }]
@@ -517,7 +535,13 @@ function DimensionsSession({
         ]
       : []),
   ];
+  const spacingDefaults = definition.supports?.defaultControls?.spacing;
   const defaultVisible = (kind: DimensionKind) =>
+    (definition.name === "core/cover" && kind === "minHeight") ||
+    (spacingDefaults !== undefined && ["padding", "margin", "blockGap"].includes(kind)
+      ? spacingDefaults.includes(kind)
+      : legacyDefaultVisible(kind));
+  const legacyDefaultVisible = (kind: DimensionKind) =>
     (iconWidth && kind === "width") ||
     (image.names.length > 0 && kind === "margin") ||
     (defaultsVisible && (kind === "padding" || kind === "margin" || kind === "blockGap")) ||
@@ -528,6 +552,8 @@ function DimensionsSession({
     (["core/separator", "core/spacer"].includes(definition.name) && kind === "margin");
   const blocked = (name: string) =>
     disabled ||
+    (name === "minHeight" && ratioSupported && !!bindings.aspectRatio) ||
+    (name === "aspectRatio" && !!bindings.aspectRatio) ||
     (image.names.some((key) => key === name) && Object.hasOwn(bindings, name)) ||
     (name === "flexItem" || name === "buttonGap" || name === "buttonWidth" || name === "gridSpan"
       ? Object.hasOwn(bindings, name)
@@ -555,7 +581,17 @@ function DimensionsSession({
     );
   const reset = (names: readonly string[]) => {
     const entries = names.filter((name) => !blocked(name)).map((name) => [name, null]);
-    if (entries.length) onChange(Object.fromEntries(entries), true);
+    const patch = Object.fromEntries(entries);
+    if (gapAxes && Object.hasOwn(patch, "blockGap")) {
+      const current = node.attrs.blockGap;
+      const rest =
+        current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
+      delete rest.top;
+      delete rest.left;
+      patch.blockGap = Object.keys(rest).length ? rest : null;
+      patch.customBlockGap = null;
+    }
+    if (entries.length) onChange(patch, true);
   };
   if (!groups.length && !image.names.length) return null;
   const empty = !image.names.length && !groups.some(({ kind }) => visible(kind));
@@ -564,6 +600,7 @@ function DimensionsSession({
       <div class="npe-dimensions__heading">
         <h2 id={`${prefix}-dimensions-heading`}>{__("DimensionsPanel.Size")}</h2>
         <DropdownMenu
+          key={disabled ? "disabled" : "editable"}
           icon={empty ? "plus" : "more-vertical"}
           label={__("DimensionsPanel.DimensionsOptions")}
           placement={imageMenu && !mobile ? "left-start" : "bottom-end"}
@@ -574,6 +611,7 @@ function DimensionsSession({
           }
           toggleProps={{
             size: "small",
+            disabled,
             "aria-describedby": empty ? `${prefix}-dimensions-empty` : undefined,
           }}
           groups={[
@@ -589,8 +627,10 @@ function DimensionsSession({
                       ? undefined
                       : visible(kind),
                   disabled:
-                    defaultVisible(kind) &&
-                    !namesFor(kind).some((name) => node.attrs[name] != null && !blocked(name)),
+                    disabled ||
+                    namesFor(kind).every(blocked) ||
+                    (defaultVisible(kind) &&
+                      !namesFor(kind).some((name) => node.attrs[name] != null && !blocked(name))),
                   shortcut:
                     defaultVisible(kind) && namesFor(kind).some((name) => node.attrs[name] != null)
                       ? __("ColorRow.Reset")
@@ -605,6 +645,7 @@ function DimensionsSession({
                         label,
                       ),
                   onSelect: () => {
+                    if (disabled || namesFor(kind).every(blocked)) return;
                     if (defaultVisible(kind)) {
                       reset(namesFor(kind));
                       return;
@@ -626,9 +667,11 @@ function DimensionsSession({
                   label: __("BindingsPanel.ResetAll"),
                   closeOnSelect: false,
                   disabled:
-                    !groups.some(({ kind }) => !defaultVisible(kind) && visible(kind)) &&
-                    !supported.some((name) => node.attrs[name] != null && !blocked(name)),
+                    disabled ||
+                    (!groups.some(({ kind }) => !defaultVisible(kind) && visible(kind)) &&
+                      !supported.some((name) => node.attrs[name] != null && !blocked(name))),
                   onSelect: () => {
+                    if (disabled) return;
                     reset(supported);
                     setVisibility({
                       padding: false,
@@ -638,6 +681,7 @@ function DimensionsSession({
                       buttonWidth: false,
                       minHeight: false,
                       minWidth: false,
+                      aspectRatio: false,
                     });
                     announce(__("LayoutPanel.AllOptionsReset"));
                   },
@@ -655,7 +699,40 @@ function DimensionsSession({
       {groups
         .filter(({ kind }) => visible(kind))
         .map(({ kind, sides }) =>
-          kind === "width" ? (
+          kind === "aspectRatio" ? (
+            <label key={kind} for={`${prefix}-container-ratio`}>
+              <span>{__("GallerySettings.AspectRatio")}</span>
+              <select
+                id={`${prefix}-container-ratio`}
+                value={ratio ?? "auto"}
+                disabled={blocked(kind)}
+                onChange={(event) => {
+                  const value = containerAspectRatio(event.currentTarget.value);
+                  if (!blocked(kind) && value) onChange({ aspectRatio: value }, true);
+                }}
+              >
+                <option value="auto">{__("GallerySettings.Original")}</option>
+                {IMAGE_ASPECT_RATIOS.map((value, index) => (
+                  <option key={value} value={value}>
+                    {__(
+                      [
+                        "ImageDialog.AspectSquare",
+                        "ImageDialog.AspectStandard",
+                        "ImageDialog.AspectPortrait",
+                        "ImageDialog.AspectClassic",
+                        "ImageDialog.AspectClassicPortrait",
+                        "ImageDialog.AspectWide",
+                        "ImageDialog.AspectTall",
+                      ][index]!,
+                    )}
+                  </option>
+                ))}
+                {ratio && ratio !== "auto" && !IMAGE_ASPECT_RATIOS.includes(ratio) && (
+                  <option value={ratio}>{__("ImageDimensions.Custom")}</option>
+                )}
+              </select>
+            </label>
+          ) : kind === "width" ? (
             <fieldset key={kind} class="npe-spacing-control" aria-label={__("Common.Width")}>
               <legend>{__("Common.Width")}</legend>
               <SpacingRow
@@ -811,6 +888,64 @@ function DimensionsSession({
                 })}
               </div>
             </fieldset>
+          ) : kind === "blockGap" && gapAxes ? (
+            <fieldset
+              key={kind}
+              class="npe-spacing-control npe-gap-control"
+              aria-label={__("DimensionsPanel.BlockSpacing")}
+            >
+              <legend>{__("DimensionsPanel.BlockSpacing")}</legend>
+              <div class="npe-spacing-control__rows">
+                {(
+                  [
+                    ["top", "vertical"],
+                    ["left", "horizontal"],
+                  ] as const
+                ).map(([axis, side]) => {
+                  const values = blockGapAxisValues(node.attrs);
+                  const raw = values?.[axis];
+                  const preset =
+                    typeof raw === "string"
+                      ? (/^var:preset\|spacing\|([a-z0-9][a-z0-9-]*)$/.exec(raw)?.[1] ?? null)
+                      : null;
+                  return (
+                    <SpacingRow
+                      key={axis}
+                      kind={kind}
+                      side={side}
+                      presets={palette.spacing}
+                      placeholder="2em"
+                      disabled={blocked(kind)}
+                      value={{ preset, custom: preset === null ? (raw ?? null) : null }}
+                      onChange={(value) => {
+                        if (blocked(kind)) return;
+                        const current = node.attrs.blockGap;
+                        const next = {
+                          ...(current && typeof current === "object" && !Array.isArray(current)
+                            ? current
+                            : {}),
+                          ...values,
+                        };
+                        const raw =
+                          value.preset !== null
+                            ? `var:preset|spacing|${value.preset}`
+                            : value.custom;
+                        if (raw === null) delete next[axis];
+                        else if (buttonGapValue(raw) !== null) next[axis] = raw;
+                        else return;
+                        onChange(
+                          {
+                            blockGap: Object.keys(next).length ? next : null,
+                            customBlockGap: null,
+                          },
+                          true,
+                        );
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </fieldset>
           ) : kind === "blockGap" ? (
             <fieldset
               key={kind}
@@ -849,7 +984,12 @@ function DimensionsSession({
                   kind={kind}
                   value={{
                     preset: null,
-                    custom: typeof node.attrs[kind] === "string" ? node.attrs[kind] : null,
+                    custom:
+                      kind === "minHeight" && ratio && ratio !== "auto"
+                        ? null
+                        : typeof node.attrs[kind] === "string"
+                          ? node.attrs[kind]
+                          : null,
                   }}
                   presets={[]}
                   disabled={blocked(kind)}

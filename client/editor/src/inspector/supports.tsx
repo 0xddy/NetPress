@@ -176,6 +176,7 @@ export function SupportsPanels({
     supports?.padding === true || SPACING_SIDES.some((side) => supports?.margin?.includes(side));
   const hasDimensions =
     definition.name === "core/image" ||
+    supports?.aspectRatio === true ||
     supports?.minHeight === true ||
     supports?.minWidth === true ||
     supports?.blockGap === true ||
@@ -321,6 +322,7 @@ export function SupportsPanels({
       )}
       {appearance && sidebar && supports?.layout && (
         <LayoutPanel
+          disabled={store?.canvas.view.editable === false}
           announce={announce}
           definition={definition}
           node={node}

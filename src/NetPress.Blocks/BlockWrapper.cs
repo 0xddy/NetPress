@@ -28,9 +28,11 @@ public static partial class BlockWrapper
         var classes = new List<string>();
         if (BlockTypography.Fits(supports, attrs))
             classes.Add("has-fit-text");
+        if (supports.AspectRatio && BlockDimensions.Ratio(attrs) is { } ratio && ratio != "auto")
+            classes.Add("has-aspect-ratio");
         if (BlockLayout.ReadSpan(attrs) is { } gridSpan)
             classes.Add(gridSpan.ClassName);
-        if (BlockLayout.Build(definition, attrs) is { } layout)
+        if (definition.Name != "core/cover" && BlockLayout.Build(definition, attrs) is { } layout)
         {
             classes.Add("is-layout-" + layout.Mode);
             classes.Add(layout.ClassName);
@@ -98,7 +100,9 @@ public static partial class BlockWrapper
             inlineStyle = inlineStyle is null ? dimensions : inlineStyle + ";" + dimensions;
         }
 
-        if (supports.BlockGap && !supports.Layout && BlockLayout.Gap(attrs) is { } gap)
+        if (supports.BlockGap && supports.BlockGapAxes && BlockLayout.GapAxes(attrs) is { } gaps)
+            inlineStyle = inlineStyle is null ? gaps : inlineStyle + ";" + gaps;
+        if (supports.BlockGap && !supports.BlockGapAxes && !supports.Layout && BlockLayout.Gap(attrs) is { } gap)
         {
             var declaration = "--np-child-block-gap:" + gap;
             inlineStyle = inlineStyle is null ? declaration : inlineStyle + ";" + declaration;

@@ -9,10 +9,16 @@ import { layoutRecord } from "./group-layout";
 import type { LayoutPanelProps } from "./types";
 
 const WIDTH = /^(\d+(?:\.\d+)?|\.\d+)(px|rem|em)$/;
-export function GridLayoutPanel({ node, prefix, onChange, announce }: LayoutPanelProps) {
+export function GridLayoutPanel({
+  disabled: readOnly = false,
+  node,
+  prefix,
+  onChange,
+  announce,
+}: LayoutPanelProps) {
   const layout = layoutRecord(node.attrs.layout);
   const manual = layout.isManualPlacement === true;
-  const disabled = layoutBindingBlocked("layout", bindingsOf(node));
+  const disabled = readOnly || layoutBindingBlocked("layout", bindingsOf(node));
   const [showFill, setShowFill] = useState<boolean | null>(null);
   const [emptyUnit, setEmptyUnit] = useState("rem");
   const fillVisible = !manual && (showFill ?? layout.autoFit != null);
@@ -88,9 +94,10 @@ export function GridLayoutPanel({ node, prefix, onChange, announce }: LayoutPane
       <div class="npe-layout__heading">
         <h2 id={`${prefix}-layout-heading`}>{__("LayoutPanel.Layout")}</h2>
         <DropdownMenu
+          key={disabled ? "disabled" : "editable"}
           icon="more-vertical"
           label={__("LayoutPanel.LayoutOptions")}
-          toggleProps={{ size: "small" }}
+          toggleProps={{ size: "small", disabled }}
           groups={[
             {
               label: __("LayoutPanel.Layout"),

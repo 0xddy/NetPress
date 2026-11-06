@@ -399,6 +399,12 @@ public sealed record BlockSupports
     /// <summary>明确开放的边框控件：color、width、style、radius；空列表沿用显式边框属性的旧能力。</summary>
     public IReadOnlyList<string> BorderControls { get; init; } = [];
 
+    /// <summary>按类别声明默认显示的作者控件；缺少类别沿用旧行为，显式空列表表示默认收起。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>>? DefaultControls { get; init; }
+
+    /// <summary>允许选择背景渐变；旧显式渐变属性仍保持兼容。</summary>
+    public bool Gradients { get; init; }
+
     /// <summary>字号预设与自定义字号。</summary>
     public bool FontSize { get; init; }
 
@@ -447,11 +453,20 @@ public sealed record BlockSupports
     /// <summary>自定义最小宽度。</summary>
     public bool MinWidth { get; init; }
 
+    /// <summary>允许为根容器设置宽高比例。</summary>
+    public bool AspectRatio { get; init; }
+
     /// <summary>容器的普通流与内容宽度布局；属性为 <c>layout</c>。</summary>
     public bool Layout { get; init; }
 
+    /// <summary>布局面板是否开放内容对齐；缺省保留既有入口。</summary>
+    public bool LayoutJustification { get; init; } = true;
+
     /// <summary>相邻子区块之间的间距，可独立于布局编辑启用。</summary>
     public bool BlockGap { get; init; }
+
+    /// <summary>使用独立的纵向和横向区块间距。</summary>
+    public bool BlockGapAxes { get; init; }
 
     /// <summary>锚点（<c>id</c>）。</summary>
     public bool Anchor { get; init; }

@@ -710,15 +710,16 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Equal("<div class=\"x\"><b>y</b></div>\n", (await RenderAsync("""{ "type": "core/html", "attrs": { "html": "<b>y</b>", "className": "x" } }""")).Html.Value);
 
         // —— 步骤：栏宽只在是安全值时输出 flex-basis ——
-        // 百分比、px、rem、em：进 style
+        const string columnClass = "np-column is-layout-flow np-layout-ZGVmYXVsdHx8fGNlbnRlcnx2YXIoLS1ucC1zdHlsZS1ibG9jay1nYXAsMS4ycmVtKXwwcHh8MHB4";
+        // 百分比、px、rem、em：进 style；单栏现在沿原生提供默认流布局。
         Assert.Equal(
-            "<div class=\"np-column\" style=\"flex-basis:33.3%\">\n</div>\n",
+            $"<div class=\"{columnClass}\" style=\"flex-basis:33.3%\">\n</div>\n",
             (await RenderAsync("""{ "type": "core/column", "attrs": { "width": "33.3%" } }""")).Html.Value);
         Assert.Equal(
-            "<div class=\"np-column\" style=\"flex-basis:240px\">\n</div>\n",
+            $"<div class=\"{columnClass}\" style=\"flex-basis:240px\">\n</div>\n",
             (await RenderAsync("""{ "type": "core/column", "attrs": { "width": "240px" } }""")).Html.Value);
         Assert.Equal(
-            "<div class=\"np-column\" style=\"flex-basis:20rem\">\n</div>\n",
+            $"<div class=\"{columnClass}\" style=\"flex-basis:20rem\">\n</div>\n",
             (await RenderAsync("""{ "type": "core/column", "attrs": { "width": "20rem" } }""")).Html.Value);
 
         // 空、没单位、带函数或引号的值：一律不输出（style 里只放自己可控的值）
@@ -726,7 +727,7 @@ public sealed class CoreBlockRendererHtmlTests
         {
             var json = System.Text.Json.JsonSerializer.Serialize(width);
             Assert.Equal(
-                "<div class=\"np-column\">\n</div>\n",
+                $"<div class=\"{columnClass}\">\n</div>\n",
                 (await RenderAsync($$"""{ "type": "core/column", "attrs": { "width": {{json}} } }""")).Html.Value);
         }
 

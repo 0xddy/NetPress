@@ -115,6 +115,21 @@ export function blockGapValue(attrs: Readonly<Record<string, unknown>>): string 
     : length(attrs.customBlockGap);
 }
 
+/** 双轴布局沿用原生 top/left 命名，旧单值仍同时作用于两轴。 */
+export function blockGapAxisValues(
+  attrs: Readonly<Record<string, unknown>>,
+): Record<string, string> | null {
+  if (object(attrs.blockGap)) return buttonGapRecord(attrs.blockGap);
+  const value = slug(attrs.blockGap)
+    ? `var:preset|spacing|${attrs.blockGap}`
+    : length(attrs.customBlockGap);
+  return value ? { top: value, left: value } : null;
+}
+
+export function blockGapAxesStyle(attrs: Readonly<Record<string, unknown>>): string | null {
+  return buttonGapStyle(blockGapAxisValues(attrs)) || null;
+}
+
 /** 只修改用户明确选择的布局字段，保留插件扩展字段。null 表示清空。 */
 export function layoutPatch(
   current: unknown,
@@ -129,7 +144,7 @@ export function layoutPatch(
 }
 
 /** 复制已支持的布局字段；目标的未知扩展不被来源覆盖。 */
-export function copiedLayout(current: unknown, source: unknown): unknown {
+export function copiedLayout(current: unknown, source: unknown, allowJustification = true): unknown {
   if (
     source != null &&
     (!object(source) ||
@@ -143,7 +158,7 @@ export function copiedLayout(current: unknown, source: unknown): unknown {
   return layoutPatch(
     current,
     Object.fromEntries(
-      LAYOUT_FIELDS.map((key) => [key, object(source) ? (source[key] ?? null) : null]),
+      LAYOUT_FIELDS.filter((key) => allowJustification || key !== "justifyContent").map((key) => [key, object(source) ? (source[key] ?? null) : null]),
     ),
   );
 }
@@ -260,7 +275,8 @@ export function layoutStyle(
     const wrap = layout.flexWrap === "nowrap" ? "nowrap" : "wrap";
     const gap =
       (definition.supports.blockGap ? blockGapValue(attrs) : null) ??
-      defaultGap ?? "var(--np-style-block-gap,.5em)";
+      defaultGap ??
+      "var(--np-style-block-gap,.5em)";
     const rules = `display:flex;flex-direction:${column ? "column" : "row"};flex-wrap:${wrap};align-items:${column ? across : down};justify-content:${column ? down : across};gap:${gap}`;
     const className = layoutClassName(
       ["flex", column ? "column" : "row", wrap, across, down, gap].join("|"),
@@ -274,7 +290,8 @@ export function layoutStyle(
     const placement = layout.autoFit === true ? "auto-fit" : "auto-fill";
     const gap =
       (definition.supports.blockGap ? blockGapValue(attrs) : null) ??
-      defaultGap ?? "var(--np-style-block-gap,1.2rem)";
+      defaultGap ??
+      "var(--np-style-block-gap,1.2rem)";
     let track = `min(${minimum ?? "12rem"},100%)`;
     if (count > 0 && minimum != null)
       track = `max(${track},(100% - (${gap} * ${count - 1})) / ${count})`;
@@ -306,7 +323,8 @@ export function layoutStyle(
   const right = padding("Right");
   const gap =
     (definition.supports.blockGap ? blockGapValue(attrs) : null) ??
-    defaultGap ?? "var(--np-style-block-gap,1.2rem)";
+    defaultGap ??
+    "var(--np-style-block-gap,1.2rem)";
   const signature = [mode, content ?? "", wide ?? "", justify, gap, left, right].join("|");
   const className = layoutClassName(signature);
   let css = `.${className}>*{--np-parent-block-gap:${gap};`;
@@ -329,12 +347,17 @@ export function flexItemStyle(value: unknown): string | null {
   if (!object(value)) return null;
   if (value.selfStretch === "fill") return "flex-grow:1";
   const basis = buttonGapValue(value.flexSize);
-  if (!["fixed", "fixedNoShrink"].includes(String(value.selfStretch)) || basis === null) return null;
+  if (!["fixed", "fixedNoShrink"].includes(String(value.selfStretch)) || basis === null)
+    return null;
   return `flex-basis:${basis};box-sizing:border-box${value.selfStretch === "fixedNoShrink" ? ";flex-shrink:0" : ""}`;
 }
 
 export function spacerStyle(attrs: Readonly<Record<string, unknown>>): string {
   const mode = object(attrs.flexItem) ? attrs.flexItem.selfStretch : null;
-  return [mode === "fit" || mode === "fill" ? null : `height:${buttonGapValue(attrs.height) ?? "100px"}`,
-    buttonGapValue(attrs.width) !== null ? `width:${buttonGapValue(attrs.width)}` : null].filter(Boolean).join(";");
+  return [
+    mode === "fit" || mode === "fill" ? null : `height:${buttonGapValue(attrs.height) ?? "100px"}`,
+    buttonGapValue(attrs.width) !== null ? `width:${buttonGapValue(attrs.width)}` : null,
+  ]
+    .filter(Boolean)
+    .join(";");
 }

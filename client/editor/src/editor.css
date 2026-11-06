@@ -36,7 +36,7 @@
 
 .npe-columns {
   display: flex;
-  gap: var(--npa-sp-4);
+  gap: 2em;
 }
 
 .npe-column {

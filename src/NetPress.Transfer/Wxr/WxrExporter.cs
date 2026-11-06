@@ -728,6 +728,10 @@ public sealed class WxrExporter : IWxrExporter
             {
                 wpBlock = TextBlockTransfer.Export(block, groupContent: await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken, audioMedia: audioMedia));
             }
+            else if (block.Type is "core/columns" or "core/column")
+            {
+                wpBlock = ColumnsTransfer.Export(block, await RenderAsync(new BlockTree { Blocks = block.Children }, cancellationToken, audioMedia: audioMedia));
+            }
             else if (block.Type == "core/buttons")
             {
                 var buttonAttributes = new JsonObject();

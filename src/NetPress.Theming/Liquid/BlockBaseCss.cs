@@ -198,7 +198,7 @@ public static class BlockBaseCss
         .is-layout-constrained>:where(:not(.alignleft):not(.alignright):not(.alignfull)){max-width:var(--np-parent-content,var(--np-layout-content,none));margin-left:var(--np-parent-margin-left,auto)!important;margin-right:var(--np-parent-margin-right,auto)!important}
         .is-layout-constrained>.alignwide{max-width:var(--np-parent-wide,var(--np-layout-wide,none))}
         .is-layout-constrained>.alignfull{width:auto;max-width:none;margin-left:calc(var(--np-parent-padding-left,0px)*-1)!important;margin-right:calc(var(--np-parent-padding-right,0px)*-1)!important}
-        .np-columns{display:flex;flex-wrap:wrap;gap:2rem}
+        .np-columns{display:flex;flex-wrap:wrap;gap:2em}
         .np-column{flex:1 1 0;min-width:0;box-sizing:border-box}
         .np-column[style*="flex-basis"]{flex-grow:0}
         .np-columns.is-vertically-aligned-center{align-items:center}

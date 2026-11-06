@@ -591,84 +591,83 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 94,
     "latestDevelopmentScope": {
-      "component": "E039 image and featured-image border/shadow projection, fine-grained author controls and public transfer",
+      "component": "E039 shared authoring for group, columns, column and cover with full container transfer",
       "state": "implemented-development-verified-pending-unified-acceptance",
-      "frontendFiles": 6,
-      "frontendUniqueChecksPassed": 17,
-      "backendUniqueScenariosPassed": 4,
+      "containerTypes": [
+        "core/group",
+        "core/columns",
+        "core/column",
+        "core/cover"
+      ],
+      "frontendFiles": 9,
+      "frontendUniqueChecksPassed": 22,
+      "backendUniqueScenariosPassed": 3,
       "newConcentratedScenarios": {
         "frontend": 1,
         "backend": 1
       },
       "frontendChecks": {
-        "canvas/image-effects.test.tsx": 1,
+        "canvas/container-authoring.test.tsx": 1,
+        "inspector/BlockPanel.test.tsx existing border cases": 3,
         "canvas/shadow.test.tsx": 1,
-        "inspector/BlockPanel.test.tsx targeted borders": 3,
+        "canvas/image-effects.test.tsx": 1,
         "schema/supports.test.ts": 7,
+        "canvas/layout.test.ts": 4,
         "canvas/styles.test.ts": 3,
-        "canvas/blocks.test.ts two existing image source/decorative scenarios": 2
+        "i18n.test.tsx": 1,
+        "toolbar/segments.test.tsx existing cover transform/full-height case": 1
       },
       "backendChecks": [
-        "BlockImageEffectsTests whole site",
-        "BlockShadowTests existing shared shadows",
-        "CoreBlockRendererHtmlTests existing media render method",
-        "TransferTests existing complete WXR roundtrip method"
+        "BlockContainerAuthoringTests: one whole-site aggregate scenario",
+        "CoreBlockRendererHtmlTests: existing structure/text method",
+        "TransferTests: existing full WXR roundtrip method"
       ],
       "coreBlockRegistrations": 94,
-      "coreShadowCapabilities": 7,
-      "imageBorderControls": [
-        "color",
-        "width",
-        "radius"
-      ],
+      "nativeDedicatedEntriesWired": 27,
       "implemented": [
-        "Default-empty SDK BorderControls, four boolean manifest __experimentalBorder fields and explicit REST mapping; known flags provide six implicit border records, legacy explicit records remain compatible.",
-        "Image and post-featured-image support color/width/radius with optional shadow; line-style UI is absent for these targets. Internal zero-width none is valid without inventing solid author data.",
-        "Server image and featured-image, editor ImageView, gallery child views and schema toDOM apply border classes/declarations/shadow to img; figure retains layout/margin/author classes and has-custom-border only.",
-        "Native common CSS fallback border-style solid for color or width selection and border-box are applied to these image targets, preserving explicit inline none and theme overrides.",
-        "Fine-grained sidebars support color-only/width-only/radius-only plugins, zero/restore, binding and readonly, unknown extensions and single-step history.",
-        "Image HTML source projects safe classes/styles, parses modeled effects strictly, preserves CSSOM-equivalent author values and extension fields, protects dimensions/link/caption and rejects unknown or dangerous CSS/classes.",
-        "Public ImageTransfer shares safe border conversion and standard shadow variables, preserves author className/metadata/margins/unknown fields, keeps media identity mapping separate and outer margin distinct from img effects.",
-        "FeaturedImageTransfer preserves dynamic self-closing identity and maps size to sizeSlug; importer and exporter routing wired instead of exporting a frozen rendered picture.",
-        "Private JSON exact and public/private WXR with custom-CSS permission on/off pass actual media/post/preview/visitor/gallery/featured scenarios."
+        "Canonical metadata opts four roots into eight supported typography fields, padding, border controls and gap; gradients/colors for group/columns/column, text only for cover. API/theme/plugin definitions remain authoritative over fallback.",
+        "Ten additive SDK symbols: Gradients, AspectRatio, BlockGapAxes, LayoutJustification and category-scoped DefaultControls. Missing control category remains legacy; explicit empty list is distinct. Gradients flag also supports gradient-only plugins.",
+        "Manifest supports native default controls, six experimental typography aliases with explicit plain flags taking precedence, aspect ratio and two-axis gap config. Existing C# BlockGap bool property remains source-compatible through raw BlockGapValue transport.",
+        "Columns use native 2em CSS default and top/left pair with preset or safe length; legacy scalar gap applies both axes, unknown records and bindings are protected during authored edits.",
+        "Column flow and cover inner layout are backed by scoped CSS, including cold/warm parent cache collection. Media/overlay/outer cover do not receive layout classes.",
+        "ContainerBlockRenderer merges renderer-specific ExtraStyle into one style attribute, keeping column flex-basis alongside new author styles.",
+        "Cover explicit ratio sets min-height/height unset while preserving underlying authored height. Height input and toolbar full-height clear ratio in one patch; reset ratio can restore height. Custom/available preset font size is not doubled by default-cover fallback.",
+        "Default/optional typography, color hints within current structure, border and spacing controls; ratio-only plugins reach dimensions, justification restrictions and read-only state cover child panels. Full color grouping remains E010.",
+        "Group import/export retains typography, gradients, metadata and gap pairs. ColumnsTransfer adds native columns/column wrappers and comments, widths/alignment/empty children, and removes generated structural classes from author className.",
+        "Private JSON exact and public/private custom-CSS permission combinations preserve complete modeled fields. Invalid authored JSON may remain in non-CSS comment data; rendered styles, style resources and native WP CSS slots are checked separately."
       ],
       "developmentFailuresResolved": [
-        "Missing required decorative alt fixture made exact body assertion fail; fixture now follows existing empty-alt normalization, semantic JSON compares avoid ordering noise.",
-        "Public image author className/margin/metadata retention fixed from source review before their strong assertions.",
-        "Featured image had no public WXR route; added native dynamic route and preserved size/isLink.",
-        "Shared CoverTransfer called ImageTransfer.Import without img; copying raw common fields overwrote normalized cover height. Restricted author-field copy to actual image imports; full existing WXR scene then passed."
-      ],
-      "verificationCommandFailuresExcluded": [
-        "Windows pnpm forwarding lost regex pipe quoting before any tests; reran two actual source scenarios separately.",
-        "Stylelint is editor package dependency, reran through editor filter."
+        "Root helper name collided with CoreBlocks.Names; renamed and fixed required braces/concrete private return type, no warning suppression.",
+        "Initial test CSS-ban incorrectly covered ordinary authored JSON comment data; calibrated to actual HTML/styles/native CSS slots while retaining private exact and public field assertions.",
+        "All public author-field mismatches aggregated: generated columns and column/alignment classes polluted className. Fixed import normalization once for both public modes.",
+        "Existing exact column snapshots updated for new native flow layout; cover height snapshot includes native aspect-ratio:unset override. Assertions remain exact.",
+        "Windows Python default newline conversion changed C# raw string fixture line endings; normalized only owned files to repository LF, then existing full WXR method passed."
       ],
       "editorTypecheckPassed": true,
-      "changedTsEslintFiles": 12,
-      "changedCssStylelintFiles": 2,
-      "changedCsWhitespaceVerifyFiles": 19,
+      "changedTsEslintFiles": 19,
+      "changedCssStylelintFiles": 1,
+      "changedCsWhitespaceVerifyFiles": 21,
       "releaseBuildZeroWarnings": [
         "NetPress.Blocks",
         "NetPress.Api",
         "NetPress.Transfer",
         "NetPress.Theming"
       ],
-      "sdkPublicSymbolsAdded": 2,
-      "i18nCompiledEntries": 4825,
+      "sdkPublicSymbolsAdded": 10,
       "i18nKeysAdded": 0,
+      "i18nCompiledEntries": 4825,
       "wpGlyphCount": 191,
       "wpGlyphsUnchanged": true,
       "sourceEvidence": [
-        "artifacts/editor-next-query-source/native-shared-supports.json",
-        "artifacts/editor-next-query-source/wp-image-style.css",
-        "artifacts/editor-next-query-source/wp-block-common.css",
-        "artifacts/wp-source/wp-includes/js/dist/block-library.js:38064-38095",
-        "artifacts/wp-source/wp-includes/js/dist/components.js:33771-33792"
+        "artifacts/editor-next-query-source/native-shared-supports.json four container entries",
+        "artifacts/wp-source/wp-includes/js/dist/block-editor.js:94506-94532",
+        "artifacts/wp-source/wp-includes/js/dist/block-library.js:21675-21695,21919,22185-22212"
       ],
       "remaining": [
-        "Other E039 declaration gaps: gradients, typography, spacing, aspect/layout and parent author capabilities",
-        "E026 remaining featured-image dedicated controls and theme/global effect semantics remain separate",
-        "E023 remaining local API failure fallbacks and other unknown/public metadata cases",
-        "Whole repair freeze, formal assets/SDK packages, full gates and actual host/theme/narrow UI acceptance"
+        "Other frozen E039 rows including list-item, buttons, gallery/video/embed/table, site identities and query/post families",
+        "Theme/global inherited style behavior and parent controls/contentOnly/reusable capabilities remain E037/E039",
+        "Cover overlay and other dedicated controls remain E007; remaining columns-specific controls remain E008",
+        "Formal assets/SDK packages, full gates and actual host/theme/narrow acceptance after whole repair freeze"
       ],
       "fullProductAcceptance": false,
       "formalAssetsRebuilt": false,
@@ -1493,7 +1492,7 @@
       "targetedWhitespaceCsFiles": 12,
       "browserAcceptance": false
     },
-    "nativeEntryWiringCount": 26,
+    "nativeEntryWiringCount": 27,
     "postCommentsFormDevelopmentScope": {
       "component": "core/post-comments-form (partial native implementation)",
       "frontendFiles": 10,
@@ -2848,6 +2847,93 @@
         "E026 remaining featured-image dedicated controls and theme/global effect semantics remain separate",
         "E023 remaining local API failure fallbacks and other unknown/public metadata cases",
         "Whole repair freeze, formal assets/SDK packages, full gates and actual host/theme/narrow UI acceptance"
+      ],
+      "fullProductAcceptance": false,
+      "formalAssetsRebuilt": false,
+      "actualHostBrowserAcceptance": false,
+      "issueGroupCountsUnchanged": {
+        "fixedPendingUnifiedAcceptance": 15,
+        "unfinished": 30
+      }
+    },
+    "containerAuthoringDevelopmentScope": {
+      "component": "E039 shared authoring for group, columns, column and cover with full container transfer",
+      "state": "implemented-development-verified-pending-unified-acceptance",
+      "containerTypes": [
+        "core/group",
+        "core/columns",
+        "core/column",
+        "core/cover"
+      ],
+      "frontendFiles": 9,
+      "frontendUniqueChecksPassed": 22,
+      "backendUniqueScenariosPassed": 3,
+      "newConcentratedScenarios": {
+        "frontend": 1,
+        "backend": 1
+      },
+      "frontendChecks": {
+        "canvas/container-authoring.test.tsx": 1,
+        "inspector/BlockPanel.test.tsx existing border cases": 3,
+        "canvas/shadow.test.tsx": 1,
+        "canvas/image-effects.test.tsx": 1,
+        "schema/supports.test.ts": 7,
+        "canvas/layout.test.ts": 4,
+        "canvas/styles.test.ts": 3,
+        "i18n.test.tsx": 1,
+        "toolbar/segments.test.tsx existing cover transform/full-height case": 1
+      },
+      "backendChecks": [
+        "BlockContainerAuthoringTests: one whole-site aggregate scenario",
+        "CoreBlockRendererHtmlTests: existing structure/text method",
+        "TransferTests: existing full WXR roundtrip method"
+      ],
+      "coreBlockRegistrations": 94,
+      "nativeDedicatedEntriesWired": 27,
+      "implemented": [
+        "Canonical metadata opts four roots into eight supported typography fields, padding, border controls and gap; gradients/colors for group/columns/column, text only for cover. API/theme/plugin definitions remain authoritative over fallback.",
+        "Ten additive SDK symbols: Gradients, AspectRatio, BlockGapAxes, LayoutJustification and category-scoped DefaultControls. Missing control category remains legacy; explicit empty list is distinct. Gradients flag also supports gradient-only plugins.",
+        "Manifest supports native default controls, six experimental typography aliases with explicit plain flags taking precedence, aspect ratio and two-axis gap config. Existing C# BlockGap bool property remains source-compatible through raw BlockGapValue transport.",
+        "Columns use native 2em CSS default and top/left pair with preset or safe length; legacy scalar gap applies both axes, unknown records and bindings are protected during authored edits.",
+        "Column flow and cover inner layout are backed by scoped CSS, including cold/warm parent cache collection. Media/overlay/outer cover do not receive layout classes.",
+        "ContainerBlockRenderer merges renderer-specific ExtraStyle into one style attribute, keeping column flex-basis alongside new author styles.",
+        "Cover explicit ratio sets min-height/height unset while preserving underlying authored height. Height input and toolbar full-height clear ratio in one patch; reset ratio can restore height. Custom/available preset font size is not doubled by default-cover fallback.",
+        "Default/optional typography, color hints within current structure, border and spacing controls; ratio-only plugins reach dimensions, justification restrictions and read-only state cover child panels. Full color grouping remains E010.",
+        "Group import/export retains typography, gradients, metadata and gap pairs. ColumnsTransfer adds native columns/column wrappers and comments, widths/alignment/empty children, and removes generated structural classes from author className.",
+        "Private JSON exact and public/private custom-CSS permission combinations preserve complete modeled fields. Invalid authored JSON may remain in non-CSS comment data; rendered styles, style resources and native WP CSS slots are checked separately."
+      ],
+      "developmentFailuresResolved": [
+        "Root helper name collided with CoreBlocks.Names; renamed and fixed required braces/concrete private return type, no warning suppression.",
+        "Initial test CSS-ban incorrectly covered ordinary authored JSON comment data; calibrated to actual HTML/styles/native CSS slots while retaining private exact and public field assertions.",
+        "All public author-field mismatches aggregated: generated columns and column/alignment classes polluted className. Fixed import normalization once for both public modes.",
+        "Existing exact column snapshots updated for new native flow layout; cover height snapshot includes native aspect-ratio:unset override. Assertions remain exact.",
+        "Windows Python default newline conversion changed C# raw string fixture line endings; normalized only owned files to repository LF, then existing full WXR method passed."
+      ],
+      "editorTypecheckPassed": true,
+      "changedTsEslintFiles": 19,
+      "changedCssStylelintFiles": 1,
+      "changedCsWhitespaceVerifyFiles": 21,
+      "releaseBuildZeroWarnings": [
+        "NetPress.Blocks",
+        "NetPress.Api",
+        "NetPress.Transfer",
+        "NetPress.Theming"
+      ],
+      "sdkPublicSymbolsAdded": 10,
+      "i18nKeysAdded": 0,
+      "i18nCompiledEntries": 4825,
+      "wpGlyphCount": 191,
+      "wpGlyphsUnchanged": true,
+      "sourceEvidence": [
+        "artifacts/editor-next-query-source/native-shared-supports.json four container entries",
+        "artifacts/wp-source/wp-includes/js/dist/block-editor.js:94506-94532",
+        "artifacts/wp-source/wp-includes/js/dist/block-library.js:21675-21695,21919,22185-22212"
+      ],
+      "remaining": [
+        "Other frozen E039 rows including list-item, buttons, gallery/video/embed/table, site identities and query/post families",
+        "Theme/global inherited style behavior and parent controls/contentOnly/reusable capabilities remain E037/E039",
+        "Cover overlay and other dedicated controls remain E007; remaining columns-specific controls remain E008",
+        "Formal assets/SDK packages, full gates and actual host/theme/narrow acceptance after whole repair freeze"
       ],
       "fullProductAcceptance": false,
       "formalAssetsRebuilt": false,

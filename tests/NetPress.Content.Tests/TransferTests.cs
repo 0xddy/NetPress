@@ -2227,7 +2227,7 @@ public sealed class TransferTests
         Assert.DoesNotContain("src=\"https://www.youtube.com", html, StringComparison.Ordinal);
         Assert.Equal(1, CountOf(html, "<!-- wp:group"));
         Assert.Contains("\"minHeight\":100,\"minHeightUnit\":\"vh\"", html, StringComparison.Ordinal);
-        Assert.Contains("style=\"min-height:100vh\"", html, StringComparison.Ordinal);
+        Assert.Contains("style=\"min-height:100vh;aspect-ratio:unset\"", html, StringComparison.Ordinal);
         Assert.Contains("has-custom-content-position is-position-top-left", html, StringComparison.Ordinal);
         Assert.Contains("data-object-position=\"25% 80%\"/>", html, StringComparison.Ordinal);
         Assert.Contains("has-background-dim-0 has-background-dim", html, StringComparison.Ordinal);

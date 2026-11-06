@@ -187,6 +187,10 @@ public sealed class BlockManifestSupports
 /// <summary>清单中明确开放的边框子控件。</summary>
 public sealed class BlockManifestBorderSupport
 {
+    /// <summary>默认显示的作者控件。</summary>
+    [JsonPropertyName("__experimentalDefaultControls")]
+    public Dictionary<string, bool>? DefaultControls { get; set; }
+
     /// <summary>颜色。</summary>
     public bool? Color { get; set; }
 
@@ -203,6 +207,13 @@ public sealed class BlockManifestBorderSupport
 /// <summary><c>supports.color</c>。</summary>
 public sealed class BlockManifestColorSupport
 {
+    /// <summary>背景渐变。</summary>
+    public bool? Gradients { get; set; }
+
+    /// <summary>默认显示的作者控件。</summary>
+    [JsonPropertyName("__experimentalDefaultControls")]
+    public Dictionary<string, bool>? DefaultControls { get; set; }
+
     /// <summary>背景色。</summary>
     public bool? Background { get; set; }
 
@@ -222,6 +233,34 @@ public sealed class BlockManifestColorSupport
 /// <summary><c>supports.typography</c>。</summary>
 public sealed class BlockManifestTypographySupport
 {
+    /// <summary>WordPress 清单中的排版能力别名。</summary>
+    [JsonPropertyName("__experimentalFontFamily")]
+    public bool? NativeFontFamily { get; set; }
+
+    /// <summary>WordPress 清单中的排版能力别名。</summary>
+    [JsonPropertyName("__experimentalFontWeight")]
+    public bool? NativeFontWeight { get; set; }
+
+    /// <summary>WordPress 清单中的排版能力别名。</summary>
+    [JsonPropertyName("__experimentalFontStyle")]
+    public bool? NativeFontStyle { get; set; }
+
+    /// <summary>WordPress 清单中的排版能力别名。</summary>
+    [JsonPropertyName("__experimentalTextTransform")]
+    public bool? NativeTextTransform { get; set; }
+
+    /// <summary>WordPress 清单中的排版能力别名。</summary>
+    [JsonPropertyName("__experimentalTextDecoration")]
+    public bool? NativeTextDecoration { get; set; }
+
+    /// <summary>WordPress 清单中的排版能力别名。</summary>
+    [JsonPropertyName("__experimentalLetterSpacing")]
+    public bool? NativeLetterSpacing { get; set; }
+
+    /// <summary>默认显示的作者控件。</summary>
+    [JsonPropertyName("__experimentalDefaultControls")]
+    public Dictionary<string, bool>? DefaultControls { get; set; }
+
     /// <summary>字号预设与自定义字号。</summary>
     public bool? FontSize { get; set; }
 
@@ -262,8 +301,21 @@ public sealed class BlockManifestTypographySupport
 /// <summary><c>supports.spacing</c>。</summary>
 public sealed class BlockManifestSpacingSupport
 {
+    /// <summary>默认显示的作者控件。</summary>
+    [JsonPropertyName("__experimentalDefaultControls")]
+    public Dictionary<string, bool>? DefaultControls { get; set; }
+
     /// <summary>布局容器的相邻子区块间距。</summary>
-    public bool? BlockGap { get; set; }
+    [JsonIgnore]
+    public bool? BlockGap
+    {
+        get => BlockGapValue?.ValueKind switch { JsonValueKind.True or JsonValueKind.Object => true, JsonValueKind.False => false, _ => null };
+        set => BlockGapValue = value.HasValue ? JsonSerializer.SerializeToElement(value.Value) : null;
+    }
+
+    /// <summary>原生清单的区块间距布尔值或双轴配置；保留旧布尔属性的源代码兼容性。</summary>
+    [JsonPropertyName("blockGap")]
+    public JsonElement? BlockGapValue { get; set; }
 
     /// <summary>内边距。</summary>
     public bool? Padding { get; set; }
@@ -275,6 +327,9 @@ public sealed class BlockManifestSpacingSupport
 /// <summary><c>supports.dimensions</c>。</summary>
 public sealed class BlockManifestDimensionsSupport
 {
+    /// <summary>宽高比例。</summary>
+    public bool? AspectRatio { get; set; }
+
     /// <summary>最小高度。</summary>
     public bool? MinHeight { get; set; }
 

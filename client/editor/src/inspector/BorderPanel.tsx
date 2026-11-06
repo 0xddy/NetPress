@@ -194,7 +194,8 @@ export function BorderPanel({
   const attrs = node.attrs;
   const zeroSelections = useRef<Record<string, { color: unknown; style: unknown }>>({});
   const bindings = bindingsOf(node);
-  const defaultVisible = [
+  const defaults = definition.supports?.defaultControls?.border;
+  const legacyDefaultVisible = [
     "core/quote",
     "core/button",
     "core/image",
@@ -224,8 +225,14 @@ export function BorderPanel({
     ...(names.includes("borderRadius") ? ["borderRadius"] : []),
     ...(hasShadow ? ["shadow"] : []),
   ];
+  const defaultVisible = (id: string) =>
+    defaults === undefined
+      ? id !== "shadow" && legacyDefaultVisible
+      : id === "border"
+        ? ["color", "style", "width"].some((key) => defaults.includes(key) && enabled(key))
+        : defaults.includes(id === "borderRadius" ? "radius" : id);
   const visible = (id: string) =>
-    (id !== "shadow" && defaultVisible) ||
+    defaultVisible(id) ||
     (visibility[id] ?? (id === "border" ? EDGES.some((name) => !!attrs[name]) : !!attrs[id]));
   const blocked = (name: string) =>
     disabled || (name === "shadow" ? !!bindings.shadow : borderBindingBlocked(name, bindings));
@@ -325,7 +332,7 @@ export function BorderPanel({
                       : __("Border.Corners"),
                 checked:
                   id !== "shadow" &&
-                  defaultVisible &&
+                  defaultVisible(id) &&
                   (id === "border" ? EDGES : ["borderRadius"]).some((name) => attrs[name])
                     ? undefined
                     : visible(id),
@@ -334,14 +341,14 @@ export function BorderPanel({
                   (id === "shadow"
                     ? blocked("shadow")
                     : (id === "border" ? EDGES : ["borderRadius"]).every(blocked) ||
-                      (defaultVisible &&
+                      (defaultVisible(id) &&
                         !(id === "border" ? EDGES : ["borderRadius"]).some(
                           (name) => attrs[name] && !blocked(name),
                         ))),
                 closeOnSelect: false,
                 onSelect: () => {
                   if (disabled || (id === "shadow" && blocked("shadow"))) return;
-                  if (id !== "shadow" && defaultVisible) {
+                  if (defaultVisible(id)) {
                     reset(id === "border" ? EDGES : ["borderRadius"]);
                     return;
                   }
