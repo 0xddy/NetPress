@@ -3387,6 +3387,8 @@ internal static class SourceMessages
         ["PostTimeToRead.WordCountDescription"] = ["\u663E\u793A\u6587\u7AE0\u7684\u5B57\u6570\u3002"],
         ["PostTimeToRead.WordCountTitle"] = ["\u5B57\u6570"],
         ["PostTimeToRead.Words"] = ["{0} \u5B57", "{0} \u5B57"],
+        ["PostTitle.Private"] = ["\u79C1\u5BC6\uFF1A{0}"],
+        ["PostTitle.Protected"] = ["\u5BC6\u7801\u4FDD\u62A4\uFF1A{0}"],
         ["PostsPlugin.AddNewPattern"] = ["\u65B0\u5EFA\u6837\u677F"],
         ["PostsPlugin.AddNewPost"] = ["\u5199\u6587\u7AE0"],
         ["PostsPlugin.EditASyncedPatternOnceAndEveryPlaceThatUses"] = ["\u540C\u6B65\u6837\u677F\u6539\u4E00\u5904\uFF0C\u6240\u6709\u7528\u5230\u5B83\u7684\u5730\u65B9\u4E00\u8D77\u53D8\uFF1B\u4E0D\u540C\u6B65\u7684\u6837\u677F\u63D2\u8FDB\u53BB\u662F\u4E00\u4EFD\u526F\u672C\u3002"],

@@ -1,5 +1,11 @@
 # 文章动态叶集中修复接续（2026-11-06）
 
+## 后续：post-title过滤与状态装饰
+
+- 70c4caa5之后接post-title DisplayTitle：原生get_the_title118–174先密码/私密再the_title，直接复用SDK ContentHooks.Title和ContentRef，字符串标题按原约定安全转义。原生中文l10n实际为“密码保护：%s”“私密：%s”，产品后端格式用.NET{0}。当前草稿port仍读原始值，预览保空根身份；仅访客在过滤后空/字符串0时不输出。PHP密码0不加保护前缀的显示规则保留，访问密码门未改。
+- 3个C#（QueryBlocks/CoreBlockRenderer/QueryLoopBindingTests）变更，post-title加入动态父缓存名单。既有集中Fact新增helper，不新增Fact：双语/状态优先/0/过滤空↔非空/转义/草稿隔离/缓存A-B-A均过，Release实际1pass零警告，3文件whitespace通过；2键extract+POT/zh/en/compile4847。更新历史分类的受保护标题预期，没有去前缀削弱断言。
+- 详见editor-post-title-display-contract.md与checkpoint postTitleDisplayDevelopment；95核心/92后备/15待统一验30未完不变。原生私密/保护格式专用钩子、其他标题读者、post-content、多实体、语言旧失败及最终全套/正式资产/页面主题窄屏仍待，不能以本项宣布全部完成。核心原生源码及377612字节中文l10n只读复制；无浏览器验收。
+
 ## 后续：独立作者名称
 
 - 6fb9801e之后补core/post-author-name，原生PHP/CSS两文件只读取得，已有wordpress-007/276页面复用，不重开模块巡检。后端动态来源/批读缓存/安全姓名与链接/归档及缺作者/不支持类型；动态公开自闭合配置不固化姓名，无组合作者legacy桥接。95核心/92后备定义，原27入口/15待统一验30未完不变。

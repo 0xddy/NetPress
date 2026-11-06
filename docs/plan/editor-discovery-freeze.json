@@ -3659,6 +3659,54 @@
       "realHostBrowserAcceptance": false,
       "nativeWordPressImportAcceptance": false,
       "fullProductAcceptance": false
+    },
+    "postTitleDisplayDevelopment": {
+      "date": "2026-11-06",
+      "baselineCommit": "70c4caa5",
+      "phase": "concentrated-repair",
+      "contract": "docs/plan/editor-post-title-display-contract.md",
+      "implemented": [
+        "post-title localized protected/private display decoration precedes existing keyed ContentHooks.Title filter and ContentRef; current-post raw draft remains unchanged.",
+        "Check visitor empty/zero after filtering; Preview retains empty identifiable root for current-post editor. Escaped string hook output preserves existing SDK trust contract.",
+        "Dynamic parent cache bypass includes post-title; query and direct contexts retain current content identity."
+      ],
+      "checks": {
+        "queryLoopBindingReleasePassed": 1,
+        "releaseCompilationZeroWarnings": true,
+        "ownedCsWhitespaceFiles": 3,
+        "i18nNewKeysExtractedAndInPotZhEn": 2,
+        "i18nCompileResourceCount": 4847,
+        "newFactOrIt": 0,
+        "sdkPublicApiAdded": false,
+        "frontendSuiteReplayed": false,
+        "architectureLocalizationPassed": false
+      },
+      "nativeSources": [
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-template-title-functions.php",
+          "sha256": "9cb15c0f7fc9bb52bd6d0211e544f84dd3b05e150b2a046c7cbdb3350e1eec70"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/zh_CN-title-source.l10n.php",
+          "sha256": "3ed94cb09bde8ab5f496f33fd9749cb91463651e80bf3f24e3a80682485fe1ef"
+        }
+      ],
+      "remaining": [
+        "Other title readers and native protected/private format-specific hook projections are not changed by this post-title scope.",
+        "core/post-content, non-query multi-entity ownership, whole global-style apply-to-all and other frozen groups remain.",
+        "Existing language catalog/extractor failures; final unified whole frontend/Debug/Release/analyzers/assets/packages/native-host-theme-narrow checks remain."
+      ],
+      "inventoryUnchanged": {
+        "core": 95,
+        "fallbackDefinitions": 92,
+        "groupsPendingUnifiedAcceptance": 15,
+        "unfinishedGroups": 30
+      },
+      "formalAssetsRebuilt": false,
+      "formalSdkPackagesBuilt": false,
+      "realHostBrowserAcceptance": false,
+      "nativeWordPressImportAcceptance": false,
+      "fullProductAcceptance": false
     }
   },
   "discoveryReconciliation": {

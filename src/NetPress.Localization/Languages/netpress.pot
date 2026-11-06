@@ -22792,3 +22792,11 @@ msgstr ""
 #: src/NetPress.Blocks/Core/PostAuthorNameBlock.cs
 msgid "PostAuthorName.UnsupportedType"
 msgstr ""
+
+#: src/NetPress.Blocks/Core/QueryBlocks.cs
+msgid "PostTitle.Protected"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/QueryBlocks.cs
+msgid "PostTitle.Private"
+msgstr ""

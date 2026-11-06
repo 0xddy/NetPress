@@ -8,6 +8,7 @@ using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
+using NetPress.Hooks;
 using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Routing;
@@ -292,14 +293,17 @@ public sealed class PostTitleBlock : BlockRenderer<PostTitleAttrs>
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostTitleAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content || (!context.Options.Preview && string.IsNullOrWhiteSpace(content.Title)))
+        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
         {
             return Html.Empty;
         }
 
+        var displayTitle = PostData.DisplayTitle(context.Inner, content);
+        if (!context.Options.Preview && (displayTitle.Length == 0 || displayTitle == "0"))
+            return Html.Empty;
         var level = Math.Clamp(context.TypedAttrs?.Level ?? 2, 0, 6);
         var tag = level == 0 ? "p" : "h" + level.ToString(CultureInfo.InvariantCulture);
-        var title = Html.Escape(content.Title);
+        var title = Html.Escape(displayTitle);
         if (context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url)
         {
             var target = context.TypedAttrs.LinkTarget ?? "_self";
@@ -539,6 +543,18 @@ internal static partial class PostData
 {
     /// <summary>没写摘要时从正文截的字数（同 Liquid 的 <c>excerpt</c>）。</summary>
     internal const int DefaultExcerptLength = 120;
+
+    /// <summary>显示标题先加原生密码/私密装饰，再交给现有标题钩子；不改变原始草稿。</summary>
+    internal static string DisplayTitle(BlockRenderContext context, Content content)
+    {
+        var translator = Translator(context.Services);
+        var title = content.Title;
+        if (!string.IsNullOrEmpty(content.Password) && content.Password != "0")
+            title = translator["PostTitle.Protected", title].Value;
+        else if (content.Status == ContentStatus.Private)
+            title = translator["PostTitle.Private", title].Value;
+        return context.Services.GetService<IHooks>()?.Apply(ContentHooks.Title.For(content.Type), title, content.Ref) ?? title;
+    }
 
     /// <summary>只读预览携带实际文章身份，供编辑器核对宿主归属；不进入访客或作者数据。</summary>
     internal static string PreviewIdentity(BlockRenderContext context, Content content) => context.Options.Preview

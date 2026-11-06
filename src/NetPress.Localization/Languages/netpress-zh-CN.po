@@ -25032,3 +25032,11 @@ msgstr "作者名称。"
 #: src/NetPress.Blocks/Core/PostAuthorNameBlock.cs
 msgid "PostAuthorName.UnsupportedType"
 msgstr "此文章类型（{0}）不支持作者。"
+
+#: src/NetPress.Blocks/Core/QueryBlocks.cs
+msgid "PostTitle.Protected"
+msgstr "密码保护：{0}"
+
+#: src/NetPress.Blocks/Core/QueryBlocks.cs
+msgid "PostTitle.Private"
+msgstr "私密：{0}"

@@ -31,6 +31,7 @@ namespace NetPress.Contents.Tests;
 /// </summary>
 public sealed class QueryLoopBindingTests
 {
+    private const long TitleFillContentId = long.MaxValue - 42;
     private const string Loop = """{"v":1,"blocks":[{"type":"core/query","attrs":{"taxonomy":"category","terms":"news","perPage":3},"children":[{"type":"core/post-template","children":[{"type":"core/post-title","attrs":{"level":3,"isLink":true}},{"type":"core/post-date"},{"type":"core/post-excerpt"},{"type":"core/post-featured-image","attrs":{"size":"full"}},{"type":"core/post-author","attrs":{"prefix":"作者："}},{"type":"core/cover","attrs":{"useFeaturedImage":true,"src":"/stale-background.mp4","backgroundType":"video","dimRatio":50},"children":[{"type":"core/paragraph","attrs":{"text":"特色封面正文"}}]}]}]}]}""";
 
     private const string Inherit = """{"v":1,"blocks":[{"type":"core/query","attrs":{"inherit":true},"children":[{"type":"core/post-template","children":[{"type":"core/post-title"}]}]}]}""";
@@ -270,7 +271,7 @@ public sealed class QueryLoopBindingTests
 
         // 分类模板沿用主查询：四篇新闻都在，别的分类不在
         var category = (await site.SendAsync("/category/news", Ct)).Body;
-        Assert.All((string[])["新闻一", "新闻二", "新闻三", "新闻四"], title => Assert.Contains($"<h2 class=\"np-post-title\">{title}</h2>", category, StringComparison.Ordinal));
+        Assert.All((string[])["新闻一", "密码保护：新闻二", "新闻三", "新闻四"], title => Assert.Contains($"<h2 class=\"np-post-title\">{title}</h2>", category, StringComparison.Ordinal));
         Assert.DoesNotContain("杂谈", category, StringComparison.Ordinal);
 
         // 编辑器预览：单块预览带上下文就是那一篇
@@ -351,6 +352,7 @@ public sealed class QueryLoopBindingTests
         await VerifyPostLeavesAsync(site, users, postId);
         await VerifyPaginationAsync(site, users.Admin);
         await VerifyAuthorNameAsync(site, users, postId);
+        await VerifyTitleDisplayAsync(site, users, postId);
 
         async Task<string[]> RenderQueryTitlesAsync(object attrs, long? currentId = null)
         {
@@ -572,6 +574,73 @@ public sealed class QueryLoopBindingTests
         static Block Leaf(string name, object attrs) => new() { Type = "core/" + name, Version = 2, Attrs = JsonSerializer.SerializeToElement(attrs) };
         static BlockRenderOptions Options(Content content) => new() { Context = PostData.ContextFor(content) };
         async Task<AngleSharp.Dom.IDocument> RenderAsync(Block block, Content content) => new HtmlParser().ParseDocument((await renderer.RenderBlockAsync(block, Options(content), Ct)).Html.Value);
+    }
+
+    /// <summary>标题装饰先于既有过滤器，预览草稿和访客显示不写回原值。</summary>
+    private static async Task VerifyTitleDisplayAsync(TestSite site, TestUsers principals, long postId)
+    {
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var store = services.GetRequiredService<IContentStore>();
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var original = (await store.GetAsync(postId, Ct))!;
+        var http = services.GetRequiredService<IHttpContextAccessor>();
+        var previous = http.HttpContext;
+        var block = new Block { Type = "core/post-title", Attrs = JsonSerializer.SerializeToElement(new { level = 3, isLink = true }) };
+        const string raw = "标题过滤探针";
+        const string filtered = " <b>过滤</b> &尾";
+        try
+        {
+            foreach (var locale in new[] { "zh-CN", "en-US" })
+            {
+                http.HttpContext = new DefaultHttpContext();
+                http.HttpContext.Features.Set<IRequestCultureFeature>(new RequestCultureFeature(new RequestCulture(locale), null));
+                var protectedTitle = locale == "zh-CN" ? "密码保护：" + raw : "Protected: " + raw;
+                var privateTitle = locale == "zh-CN" ? "私密：" + raw : "Private: " + raw;
+                foreach (var sample in new[]
+                {
+                    (Password: (string?)null, Status: ContentStatus.Published, Expected: raw),
+                    (Password: "secret", Status: ContentStatus.Published, Expected: protectedTitle),
+                    (Password: (string?)null, Status: ContentStatus.Private, Expected: privateTitle),
+                    (Password: "secret", Status: ContentStatus.Private, Expected: protectedTitle),
+                    (Password: "0", Status: ContentStatus.Published, Expected: raw),
+                    (Password: "0", Status: ContentStatus.Private, Expected: privateTitle),
+                })
+                {
+                    var current = original with { Title = raw, Password = sample.Password, Status = sample.Status };
+                    foreach (var preview in new[] { false, true })
+                    {
+                        var result = await renderer.RenderBlockAsync(block, new BlockRenderOptions { Context = PostData.ContextFor(current), Preview = preview }, Ct);
+                        using var document = new HtmlParser().ParseDocument(result.Html.Value);
+                        var title = Assert.Single(document.QuerySelectorAll("h3.np-post-title a"));
+                        Assert.Equal(sample.Expected + filtered, title.TextContent);
+                        Assert.Null(title.QuerySelector("b"));
+                        Assert.Equal(raw, current.Title);
+                        Assert.Contains("content:" + original.Id, result.CacheTags);
+                    }
+                }
+            }
+        }
+        finally { http.HttpContext = previous; }
+        var blank = original with { Id = TitleFillContentId, Title = "", Password = null };
+        using (var filled = await RenderAsync(blank, block))
+            Assert.Equal("空标题由过滤器填入", filled.QuerySelector("a")!.TextContent);
+        var erased = original with { Title = "标题过滤置空", Password = null };
+        using (var empty = await RenderAsync(erased, block))
+            Assert.Null(empty.QuerySelector("h3"));
+        var parent = new Block { Type = "tests/cached-query-wrapper", Children = [block] };
+        foreach (var title in new[] { "缓存标题甲", "缓存标题乙", "缓存标题甲" })
+        {
+            using var document = await RenderAsync(original with { Title = title }, parent);
+            Assert.Equal(title, document.QuerySelector("a")!.TextContent);
+        }
+        var response = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block, context = new { contentId = original.Id, contentType = "post", draft = new { title = raw } } }, principals.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        using (var document = new HtmlParser().ParseDocument(ApiClient.Json(response).GetProperty("html").GetString()!))
+            Assert.Equal(raw + filtered, document.QuerySelector("a")!.TextContent);
+        Assert.Equal(original.Title, (await store.GetAsync(postId, Ct))!.Title);
+
+        async Task<AngleSharp.Dom.IDocument> RenderAsync(Content content, Block current) => new HtmlParser().ParseDocument((await renderer.RenderBlockAsync(current, new BlockRenderOptions { Context = PostData.ContextFor(content) }, Ct)).Html.Value);
     }
 
     /// <summary>同站点验证独立作者名称的动态身份、预览、归档和查询共享读取。</summary>
@@ -1606,6 +1675,8 @@ public sealed class QueryLoopBindingTests
         {
             ArgumentNullException.ThrowIfNull(shell);
             Refused.Clear();
+            shell.Hooks.Filter(ContentHooks.Title.For("post"), static (title, content) => content.Id == TitleFillContentId ? "空标题由过滤器填入"
+                : title == "标题过滤置空" ? "" : title.Contains("标题过滤探针", StringComparison.Ordinal) ? title + " <b>过滤</b> &尾" : title, id: "post-title-display");
             shell.Blocks.Add("tests/cached-query-wrapper", block => block.Title("缓存查询容器")
                 .Content(BlockContent.Blocks())
                 .Cache(new BlockCache { Vary = ["attrs"] })
