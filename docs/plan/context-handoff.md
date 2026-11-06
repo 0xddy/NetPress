@@ -4,7 +4,7 @@
 
 - Goal active/unlimited：连续完成仓库内计划，不等提醒、不定时、不push；npm发布暂缓。仓库G:/Development/Project/NetPress，branch week4-editor。f23fd7fe为查询七类核心准备；查询导入/筛选/引用/主查询继承与文章三叶已有开发检查；跨实体编辑、其余功能和最终验收仍待做，最新提交看Git log。整个目标未完成。
 - 用户要求整模块先发现并记录、冻结、集中修复、最后统一验收。当前phase=concentrated-repair，不重启全模块巡检。权威45-editor-issue-audit.html、editor-discovery-freeze.json、32-progress.html；前六类映射editor-shared-root-repair.md，当前剩余16类映射editor-remaining-shared-targets.md。
-- 当前96核心、93唯一后备定义（post-content专用前端与正文多视图基础已补，完整模板会话仍待）、原27/27固定专用入口；15组实施待统一验/30组未完，E005/E019/E027/E037/E039进行中。原45问题/44原核心/42候选/7交叉结论、原12证据hash和8个冻结段不改。discoveryCloseout原14/31及原31队列是历史；当前currentRepairProgress为15/30。不能把部分共享块或入口接线当整组完成。
+- 当前96核心、93唯一后备定义（post-content专用前端与正文多视图基础已补，完整模板会话仍待）、原27/27固定专用入口；17组实施待统一验/28组未闭合（原15/30已核销E031/E032），E005/E019/E027/E037/E039进行中。原45问题/44原核心/42候选/7交叉结论、原12证据hash和8个冻结段不改。discoveryCloseout原14/31及原31队列是历史；当前currentRepairProgress为17/28。不能把部分共享块或入口接线当整组完成。
 - 顺序仍共享E027/E037/E039→E005/E019/E013/E023/E041→其余检查器→E001/E002/E004/E006/E020。每批仅必要compile/type/lint/受影响场景；整轮代码冻结后统一全前端、Debug/Release、完整format/analyzers、正式JS/SDK包、真实宿主/CLI/访客/主题/窄屏。旧成功链与音频格式/PG十万噪声不重跑；全部formal/browser/full-product acceptance=false。
 - 两项用户例外仅手机图片链接可用宽度、删当前导航覆盖层返回原文章并保引用；不得造第三项例外。
 
@@ -24,6 +24,9 @@
 - 最新证明：前端80独立pass（json31+post-terms1+BlockPanel48）、typecheck/CSS过；后端既有2场景各1pass，10自有C#whitespace及受影响Release0warn；14新词条compile/extract+POT/zh/en一致。LocalizationTests仍2failed，既有动态键/旧资源和两旧字串待处理，不能声称门禁全绿。正式资产/全套/浏览器均false。SDK无新公开符号（只有生成词表14键）。
 
 ## 下一步明确入口
+
+**用户最新纠偏（优先于下方历史接续）**：不要继续逐个基础能力提交；从机器repairCheckpoint.executionBatches固定五批执行。B1先核销原问题已实现证据，再集中补区块内部设置/样板/媒体控件；之后B2导航查询、B3原生入口与嵌入/迁移、B4外壳权限、B5共享外观。30只是旧台账未核销组数，不能冒充30全新开发任务；已按原定义核销E031/E032，当前17待统一验/28未闭合；B1余9组。Terra repair_batch_status_reconcile完成只读对账；E007/012/014/015/026/029不能按已有局部实现冒充整组完成。暂停未落代码的模板API独立设计扩张，归回有明确验收要求的适用批次（不是暂停整个目标）。
+编号归属存在历史错误：E041原定义是嵌入说明/本站文章嵌入预览，E037是额外排版控件，不能继续称模板多实体/共享预览；新增模板后端能力已提交fc35f3ed，保留事实但不据错误编号扩范围。每批用完成ID/剩余ID报告，不再用登记块数/提交次数汇报完成度。发现已关闭，不重开全模块巡检；批量改完再集中检查、整轮最后完整验收。原33/AGENTS/CLAUDE/tmp/cache仍保护，外发暂缓。
 
 共享迁移残项已归现有E019：WxrImporter.RemapMediaIds只处理media/视频tracks/items，未映射背景图描述的附件id。post-content本批公开样式配置往返没有附件迁移证明；后续媒体迁移批统一补真实附件与背景ID，不能以URL仍可显示冒充附件身份等价，不插队另开逐项发现/修复循环。
 

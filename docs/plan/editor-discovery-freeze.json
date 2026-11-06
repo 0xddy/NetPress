@@ -566,6 +566,8 @@
       "E-024",
       "E-028",
       "E-030",
+      "E-031",
+      "E-032",
       "E-033",
       "E-034",
       "E-035",
@@ -591,13 +593,13 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 96,
     "latestDevelopmentScope": {
-      "component": "E041 first-class JSON page templates and version-safe cache foundation",
-      "state": "first-class-json-page-templates-and-invalidation-verified; visual-template-api-and-document-sessions-pending",
-      "checkpoint": "blockTemplateRuntimeDevelopment",
-      "contract": "docs/plan/editor-post-content-contract.md",
+      "component": "固定五批集中修复；B1区块内部设置优先",
+      "state": "2 original issue groups reconciled; B1 remaining 9, total remaining 28",
+      "checkpoint": "executionBatches",
       "coreBlockRegistrations": 96,
       "fallbackDefinitions": 93,
-      "nativeDedicatedEntriesWired": 27,
+      "implementedPendingUnifiedAcceptance": 17,
+      "unfinished": 28,
       "fullProductAcceptance": false
     },
     "partialComponents": {
@@ -2653,8 +2655,8 @@
       ]
     },
     "currentRepairProgress": {
-      "fixedPendingUnifiedAcceptance": 15,
-      "unfinished": 30,
+      "fixedPendingUnifiedAcceptance": 17,
+      "unfinished": 28,
       "remainingIssueIds": [
         "E-001",
         "E-002",
@@ -2677,8 +2679,6 @@
         "E-026",
         "E-027",
         "E-029",
-        "E-031",
-        "E-032",
         "E-036",
         "E-037",
         "E-038",
@@ -3929,6 +3929,201 @@
       "formalSdkPackagesBuilt": false,
       "realHostBrowserAcceptance": false,
       "nativeWordPressImportAcceptance": false,
+      "fullProductAcceptance": false
+    },
+    "executionBatches": {
+      "date": "2026-11-06",
+      "reason": "用户再次要求集中发现、成批修复、最后统一测试；纠正过细拆分和长期未核销的进度汇报。",
+      "phase": "concentrated-repair",
+      "discoveryReopened": false,
+      "activeBatch": "B1",
+      "implementationReconciliation": "E031/E032 verified against original definitions and existing implementation/checks; other groups retain partial/unresolved status",
+      "batchCount": 5,
+      "recordedRemainingGroups": 30,
+      "countsPendingEvidenceReconciliation": false,
+      "newTemplateApiDesign": "not implemented; no product WIP. Defer to a concrete original issue or project-plan acceptance requirement in the applicable batch, not an independent endless prerequisite stream.",
+      "rules": [
+        "Reuse frozen native evidence and existing successful concentrated scenes. Do not repeat full discovery.",
+        "Reconcile original issue definitions and attached scope; move fully implemented groups to pending unified acceptance when proven.",
+        "Finish all product changes in one bounded batch before running its concentrated checks; compile/type checks remain necessary during core work.",
+        "Run full Debug/Release, full frontend, formal assets/packages, host/browser/theme/narrow acceptance once after repair freeze, then failed/affected-only repair checks.",
+        "Report completed/remaining issue IDs and causes per batch; commits and block registration counts do not substitute for task completion.",
+        "Keep external npm publication deferred and real-device/production external acceptance separate."
+      ],
+      "batches": [
+        {
+          "id": "B1",
+          "title": "区块内部设置、样板与媒体控件",
+          "issueIds": [
+            "E-007",
+            "E-008",
+            "E-011",
+            "E-012",
+            "E-014",
+            "E-015",
+            "E-026",
+            "E-029",
+            "E-031",
+            "E-032",
+            "E-042"
+          ],
+          "status": "active-batch; 2 implemented, 9 unresolved groups remain",
+          "issueGroupCount": 11,
+          "implementedPendingUnifiedAcceptance": [
+            "E-031",
+            "E-032"
+          ],
+          "remainingIssueIds": [
+            "E-007",
+            "E-008",
+            "E-011",
+            "E-012",
+            "E-014",
+            "E-015",
+            "E-026",
+            "E-029",
+            "E-042"
+          ],
+          "remainingCount": 9
+        },
+        {
+          "id": "B2",
+          "title": "导航、模板布局与查询交互",
+          "issueIds": [
+            "E-010",
+            "E-022",
+            "E-025",
+            "E-036",
+            "E-040"
+          ],
+          "status": "queued",
+          "issueGroupCount": 5,
+          "implementedPendingUnifiedAcceptance": [],
+          "remainingIssueIds": [
+            "E-010",
+            "E-022",
+            "E-025",
+            "E-036",
+            "E-040"
+          ],
+          "remainingCount": 5
+        },
+        {
+          "id": "B3",
+          "title": "原生功能入口、嵌入及迁移关联项",
+          "issueIds": [
+            "E-005",
+            "E-013",
+            "E-019",
+            "E-023",
+            "E-041"
+          ],
+          "status": "queued",
+          "issueGroupCount": 5,
+          "implementedPendingUnifiedAcceptance": [],
+          "remainingIssueIds": [
+            "E-005",
+            "E-013",
+            "E-019",
+            "E-023",
+            "E-041"
+          ],
+          "remainingCount": 5
+        },
+        {
+          "id": "B4",
+          "title": "外壳、快捷键、权限与错误处理",
+          "issueIds": [
+            "E-001",
+            "E-002",
+            "E-004",
+            "E-006",
+            "E-020",
+            "E-027",
+            "E-038"
+          ],
+          "status": "queued",
+          "issueGroupCount": 7,
+          "implementedPendingUnifiedAcceptance": [],
+          "remainingIssueIds": [
+            "E-001",
+            "E-002",
+            "E-004",
+            "E-006",
+            "E-020",
+            "E-027",
+            "E-038"
+          ],
+          "remainingCount": 7
+        },
+        {
+          "id": "B5",
+          "title": "共享排版与样式声明收尾",
+          "issueIds": [
+            "E-037",
+            "E-039"
+          ],
+          "status": "queued",
+          "issueGroupCount": 2,
+          "implementedPendingUnifiedAcceptance": [],
+          "remainingIssueIds": [
+            "E-037",
+            "E-039"
+          ],
+          "remainingCount": 2
+        }
+      ],
+      "currentRemainingGroups": 28,
+      "currentImplementedPendingUnifiedAcceptance": 17,
+      "numberingCorrections": {
+        "E-041": "嵌入说明与本站文章嵌入预览；不是模板多实体会话",
+        "E-037": "额外排版可选控件；不是共享预览过滤",
+        "postContentAndJsonTemplates": "新增功能事实保留，关联B3原生入口/项目既有模板范围；不得据其扩大其它原问题的关闭条件"
+      }
+    },
+    "statusReconciliation20261106": {
+      "basis": "原冻结问题定义、当前实现与已通过的集中场景；不重复全模块发现或重跑成功场景。",
+      "before": {
+        "implementedPendingUnifiedAcceptance": 15,
+        "unfinished": 30
+      },
+      "after": {
+        "implementedPendingUnifiedAcceptance": 17,
+        "unfinished": 28
+      },
+      "promoted": [
+        {
+          "id": "E-031",
+          "definition": "文章标题链接的新窗口与关系设置",
+          "implementationCommit": "181cb91f",
+          "evidence": [
+            "client/editor/src/inspector/PostLeafSettingsPanel.tsx 条件target/rel控件",
+            "src/NetPress.Blocks/Core/QueryBlocks.cs 标题链接渲染",
+            "tests/NetPress.Content.Tests/QueryLoopBindingTests.cs target/rel转义及非链接分支",
+            "client/editor/src/canvas/post-terms.test.tsx 既有文章叶集中场景"
+          ],
+          "acceptance": "implemented; unified browser/save-reopen/visitor acceptance pending"
+        },
+        {
+          "id": "E-032",
+          "definition": "摘要更多链接的同段/新行选择",
+          "implementationCommit": "181cb91f",
+          "evidence": [
+            "PostLeafSettingsPanel showMoreOnNewLine开关/重置",
+            "post-definitions.ts及QueryBlocks.cs 行内/独立段落分支",
+            "QueryLoopBindingTests与post-terms既有集中场景/公开迁移"
+          ],
+          "acceptance": "implemented; unified browser/save-reopen/visitor acceptance pending"
+        }
+      ],
+      "retainedUnfinished": {
+        "E-007": "旧作者重新创建等操作未有完整证据",
+        "E-012": "已有样式/迁移不能替代页脚与定宽入口",
+        "E-014": "专用栏数/移动堆叠/单栏对齐/vw-vh需闭合",
+        "E-015": "方向/换行专用操作仍待",
+        "E-026": "特色图专用设置未闭合",
+        "E-029": "实际BackgroundImageRow仍只允许quote/post-content，Group入口未接"
+      },
       "fullProductAcceptance": false
     }
   },
