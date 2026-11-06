@@ -1,0 +1,47 @@
+# 文章动态叶集中修复接续（2026-11-06）
+
+本批范围、语义与门禁见editor-post-authoring-contract.md和机器checkpoint postLeafAuthoringDevelopment；最新提交以git log为准。整个goal及E013/E039/E041未完成。
+
+## 已落实现
+
+- Root：CoreBlocks新title链接/级别属性；excerptLength/showMoreOnNewLine；author头像/byline/bio/target。canonical支持typo8、渐变/link色、border4/spacing4，SharedAuthoring补TextColumns投影。TextAppearance本身提供customCss，初次运行暴露重复声明已修，不把仅编译当注册表成功。
+- Version2迁移：excerpt缺新字段设null（保旧length120字符），author旧缺showAvatar设false；新节点schema55/true。codec读旧v1时保null/false，存新节点时明确写默认值，v2缺字段取原生默认；原生导入显式物化55/true避免误当旧模式。
+- PostExcerptBlock原生按locale切分ASCII空白词或Unicode码点，手写和自动均截断，0/空/ellipsis与moreText='0'沿PHP语义；更多文字RichText存储与安全行内渲染，可同段或独立段。旧length路径保留。PostTitleBlock补level0、rel/target/textAlign。组合作者补头像、byline/bio与作者归档仅无postId回退；用户/媒体/讨论设置共用现有batch scope，头像双色调不污染根。
+- PostLeafTransfer动态3类声明/外观/未知metadata，title wide不再被generic丢；avatar映射style.color.duotone。metadata.netpressPost按规范化nativeState对比保旧length/prefix；用户采用native设置后每次出口重建/清除旧桥接，改回55默认也不复活旧模式。旧字符模式公开WP投影55只能保NP往返，不能称WP渲染等价。
+- 编辑器3fallback（实际运行CORE_BLOCKS.length=91且unique91）、PostLeafSettingsPanel/NodeView/toolbar/duotone。excerpt native滑块10–100；author根据source为24/48/96与已保存值Select；ToolsPanel隐藏/重置有作用。moreText非交互marks、byline安全inline使用QuoteInlineEditor，undo/readOnly/失焦与循环上下文隔离。title/摘要正文跨实体编辑未实现，不伪写attrs。
+- BlockBaseCss对照cp来的3个native CSS接真实root/子目标，去author旧.875em/opacity.8，avatar右margin1em与编辑器body flex避免双gap；title链接继承排版、excerpt段落margin和more独立行一致。attributes.tsx隐藏已有elementColors专用UI的elements原始JSON，未声明能力的插件自定义对象保留。
+- 14新PostLeafSettings稳定键：PO/POT与i18n compile生成SDK/TS；不要手改生成文件。新调用条件表达式改成各自literal __以保证extractor可见。
+
+## 本批证据与未过门禁
+
+- 前端json31+canvas/post-terms1+BlockPanel48=80独立检查；moreText改RichText后再复核前两文件32通过，不叠加为112。typecheck和post-leaf CSS lint过。
+- Backend QueryLoopBinding原Fact1pass、Transfer首方法1pass，最终RichText/快照清理后Transfer仍1pass0fail零警告。Query真实两locale手写/自动0/2/4/100/Unicode、空/0更多、作者归档失效ID、讨论开关及组合+独立avatar4posts共享User.ForIds1/Get0、Media.ForIds1/Get0、Discussion1。
+- WXR同Fact真实公开三叶完整外观/native默认/legacy桥接改后失效；后续native55重新出口无旧netpressPost，原前缀不复活。10自有C#whitespace过，受影响Blocks/Transfer/Theming/Content.Tests编译0warnings。新Fact/it=0。
+- Architecture.Localization两检查仍失败，不能报全绿：动态CommentsBlock.部分键、旧资源未知键以及未动的AudioPlaylistAssets.cs16内部异常和DateWidgets.cs229月份字串。仅14新键实际extract后与POT/zh/en集合一致单独证明，i18n compile4840成功；完整语言catalog/extractor清理待集中处理。
+- Docker Desktop已恢复。原私有WP/DB仍Exited，仅读docker cp六源（PHP/CSS <12KB），未start/setup/recreate。共享WP/DB随原restart策略Up，未在其中执行命令/写入。无浏览器/正式包/全门禁；八冻结段和15/30不动。
+
+## 前三轮查询接续历史
+
+## 当前查询导入与执行开发检查（尚非整组完成）
+
+- 25d3022e后SDK新增AuthorIds/ParentIds与TermFilter.MatchUnassigned，六个PublicAPI accessor；EF/cache keys/tags同步，无迁移。QueryAttrs新增set列表，authors/parents/exclude/formats实际执行；层级能力限制parents，standard无关联与其他格式OR，excludeCurrent合并，raw perPage=null读取站点设置。原NP缺省10不变。
+- QueryTransfer新增七类递归Import；保raw未知成员和appearance。先比较source.query与metadata.netpressQuery.nativeQuery，没改才恢复flat扩展；再映射作者/术语。private FillMissingNativeFields只补缺少flat，显式null/[]/false优先。post-date专用分支保持，post-title/excerpt/author完整别名仍后续。
+- WXR public DeferQueryContentReferences；private先补flat、映射filters；RemapQueryContents保存wpPendingQueryTargets={origin,source,expected}四槽（flat/native parents/exclude）；ImportState单独QueryContentId排歧义，parent匹配类型。末尾只在expected未编辑时回填；缺失-1不使用本地同号。PendingQueries新建和既有同origin标记登记。生命周期后续证据见下节。
+- WXR真实往返发现page-only出口漏查询分类依赖；WxrExporter现收查询作者、QueryTransfer.ReferencedTermsAsync的术语IDs并补父链。该helper复用ExportTaxonomiesAsync（仍有独立include AND不能投影的明确错误）。Query保存shell不执行query的完整委托guard保留。
+- 前端作者复用QueryTermPicker内部ReferencePicker令牌UI，选名来自/users/authors（name），selected /users/id（displayName），非UsersList受限列表；支持多作者可见/增删/隐藏重置/全重置。离线数字+Enter仍可用。codec raw query存在时保显式flat null/false/[]及schema默认；raw老值不复活。测试offline store clone补动态state getter，旧spread会截住state导致多步测试失真，非产品改动。
+- 开发证据：既有QueryIdentityCacheTests真实1pass、QueryLoopBindingTests真实1pass、TransferTests首方法真实1pass；DependencyDirectionTests48pass；前端json/QueryPanel/QueryTermPicker3文件33独立测试pass（作者在线API形状补验后单panel再次pass）、typecheck pass；Transfer/依赖编译Release0warnings。自有C#whitespace格式通过。新Fact/it=0，未跑全套/正式包/浏览器。freeze8段/15待统一验30未完保持；机器新checkpoint queryNativeImportExecutionDevelopment。
+- 原TransferTests首Fact新增：实际public页面导入5query与7家族树，CSS/未知raw/元数据扩展；converter不同source作者术语IDs+原生query修改拒stale；public/private raw-only两page先宿主后target，authors并列/perPage null/parents0+target/exclude在末尾改成localID，resolved marker移除。private/public fixture新增admin引用时需channel真实author声明（复用同站原post export），不可把缺source记录当成功。
+
+## 查询引用生命周期后续（b29a263b之后）
+
+- 上一goal轮是实质进展b29a263b；本轮既有TransferTests首Fact扩生命周期：来源目标ID故意等于本站queryPage.Id但文件缺该目标，两个filter均-1且实际renderer不输出模板项；随后同源加迟到target并重导，未编辑页面回填新localID，清空parents/exclude的不复活、marker移除；foreign origin保持未解；duplicate源ID两个独立title/slug，均不任选。
+- 实测改postType=post后旧exclude仍回填为local23，证明guard漏了语义上下文；root修WxrImporter.QueryPostType + expected.postType。显式flatnull/blank按QueryBlock.Build默认post，不回退旧raw page。新增type-edited/type-null均不回填旧过滤并移除旧marker，负条件保留且报未解析；原字段守卫/同源回填不破坏。
+- 真实首方法1pass0fail0skip，Release依赖编译零警告；自有Importer/TransferTests两C# whitespace通过。机器checkpoint queryReferenceLifecycleDevelopment；冻结8段和15/30不变。没有新增Fact/it、全门禁或浏览器验收。
+
+## 当前主查询继承批（de12afbf之后）
+
+- 上一轮是实质进展de12afbf。本轮QueryBlock按request.IsResolved继承，不再排除单篇；原生证据缓存post-template.php55–77为直接global query，嵌套克隆rewind。SDK IRequestContext.IsResolved默认接口get=Route.Kind!=NotFound，兼容既有custom类；真实RequestContext初始化false/SetMain后true，404亦true。FromRoute单篇查询已有ID/slug/type,size1；分页结果仍用request.Contents，不混入正文页码。
+- 真实404与API未初始化区分：继承true的HTTP404空查询不退独立全站数据，有no-results；blocks/render API初始化false，仍独立预览及#链接。新增SDK公开get1，同步PublicAPI；Routing/Blocks/Sdk Release0警告。
+- Sol仅写原QueryLoopBindingTests单Fact，在VerifyPaginationAsync复用13post样本加nextpage简单page：普通single与静态首页都继承主page；独立兄弟分页；独立父loop里inherit读mainpage后返回父标题；末尾main标题不串。修改reading用finally恢复，专属single-page-slug模板不留front-page污染。真实body采用{{ content.body }}，core/post-content当前未登记，此边界沿E041/post-family，不伪造已实现。
+- 新场景复现静态首页?page=2仍第一页。root修FrontController.ApplyReadingAsync接收IQueryCollection，仅FrontPage被reading改写成Singular时恢复正整数query[page]，非法沿route.Page，不改列表首页。代理曾临时把静态期望降为第一页，root已拒绝并恢复原断言；最终实际1pass0fail零warn证明两种正文第二页，临时成功不是最终证据。
+- 5自有C#（SDKcontext/RequestContext/FrontController/QueryBlocks/QueryLoopTests）whitespace通过；没有全门禁/正式包/浏览器。机器checkpoint queryMainInheritanceDevelopment，八冻结段和15/30不变，整个目标未完成。

@@ -1,0 +1,89 @@
+/** 动态文章叶的原生设置；文字槽位由画布编辑，外观仍交给共享能力面板。 */
+import { __, sprintf } from "@netpress/editor-sdk";
+import { useState } from "preact/hooks";
+import type { Node } from "prosemirror-model";
+import { closeHistory } from "prosemirror-history";
+import { bindingsOf } from "../bindings/service";
+import { blockTarget, setBlockAttrs } from "../canvas/blocks";
+import type { BlockDefinition } from "../schema/definitions";
+import { findById } from "../serialize/ids";
+import type { EditorStore } from "../ui/store";
+import { ImageDuotoneControl } from "../toolbar/ImageDuotoneControl";
+import { NumberControl, SelectControl, TextControl, ToggleControl } from "./controls";
+import { QuerySection } from "./query/QueryPanel";
+
+export const POST_LEAVES = ["core/post-title", "core/post-excerpt", "core/post-author"];
+export function postTitleLevels(node: Node): number[] {
+  const configured: unknown = node.attrs.levelOptions;
+  return Array.isArray(configured)
+    ? [...new Set(configured.filter((value): value is number => Number.isInteger(value) && value >= 0 && value <= 6))]
+    : [1, 2, 3, 4, 5, 6, 0];
+}
+
+export function PostLeafSettingsPanel({ store, node, definition, prefix, announce }: {
+  readonly store: EditorStore; readonly node: Node; readonly definition: BlockDefinition;
+  readonly prefix: string; readonly announce: (text: string) => void;
+}) {
+  const [hidden, setHidden] = useState<readonly string[]>([]);
+  const shown = (key: string) => !hidden.includes(key);
+  const view = store.canvas.view;
+  const can = (key: string) => !view.isDestroyed && view.editable
+    && findById(view.state.doc, String(node.attrs.id))?.node === node
+    && blockTarget(view.state)?.node === node && key in node.attrs && !bindingsOf(node)[key];
+  const change = (patch: Record<string, unknown>) => {
+    if (!Object.keys(patch).every(can)) return;
+    setBlockAttrs(patch)(view.state, tr => view.dispatch(closeHistory(tr)));
+    view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
+  };
+  const toggle = (key: string, label: string, fallback = false) => shown(key) && <ToggleControl id={`${prefix}-${key}`} label={label}
+    value={node.attrs[key] ?? fallback} disabled={!can(key)} onChange={value => change({ [key]: value })} />;
+  const title = definition.name === "core/post-title";
+  const excerpt = definition.name === "core/post-excerpt";
+  const target = blockTarget(view.state);
+  const defaults: Record<string, unknown> = excerpt ? { excerptLength: 55, showMoreOnNewLine: true }
+    : title ? { isLink: false, linkTarget: "_self", rel: "" }
+    : { showAvatar: true, avatarSize: 48, showBio: false, isLink: false, linkTarget: "_self" };
+  const labels: Record<string, string> = { excerptLength: __("PostLeafSettings.MaxWords"), showMoreOnNewLine: __("PostLeafSettings.NewLine"),
+    showAvatar: __("PostLeafSettings.ShowAvatar"), avatarSize: __("Avatar.Size"), showBio: __("PostLeafSettings.ShowBio"),
+    isLink: title ? __("PostLeafSettings.LinkTitle") : __("PostLeafSettings.LinkAuthor"), linkTarget: __("ImageLink.OpenInNewWindow"), rel: __("PostLeafSettings.Rel") };
+  const keys = Object.keys(defaults).filter(key => (key !== "linkTarget" && key !== "rel" || node.attrs.isLink)
+    && (key !== "avatarSize" || node.attrs.showAvatar));
+  return <QuerySection title={__("Cover.Settings")} menu={[
+    { items: keys.map(key => ({ id: key, label: labels[key]!, checked: shown(key), disabled: !can(key),
+      onSelect: () => { if (shown(key)) change({ [key]: defaults[key] }); setHidden(shown(key) ? [...hidden, key] : hidden.filter(item => item !== key)); } })) },
+    { items: [{ id: "reset-all", label: __("GallerySettings.ResetAll"), disabled: !Object.keys(defaults).every(can),
+      onSelect: () => { change(defaults); setHidden([]); } }] },
+  ]}>
+    {excerpt ? <>
+      {node.attrs.excerptLength === null && <p class="npe-sb-help">{sprintf(__("PostLeafSettings.LegacyExcerpt"), node.attrs.length)}</p>}
+      {shown("excerptLength") && <>
+      <label for={`${prefix}-excerptLength-range`}>{__("PostLeafSettings.MaxWords")}</label>
+      <input id={`${prefix}-excerptLength-range`} type="range" min="10" max="100" step="1" value={node.attrs.excerptLength ?? 55}
+        disabled={!can("excerptLength")} onInput={event => change({ excerptLength: Number(event.currentTarget.value) })} />
+      <NumberControl id={`${prefix}-excerptLength`} label={__("PostLeafSettings.MaxWords")}
+        value={node.attrs.excerptLength ?? 55} min={10} max={100} step={1} disabled={!can("excerptLength")}
+        onChange={value => change({ excerptLength: Math.min(100, Math.max(10, Number(value) || 10)) })} />
+      </>}
+      {toggle("showMoreOnNewLine", __("PostLeafSettings.NewLine"), true)}
+    </> : <>
+      {!title && <>
+        {toggle("showAvatar", __("PostLeafSettings.ShowAvatar"), true)}
+        {node.attrs.showAvatar && shown("avatarSize") && <SelectControl id={`${prefix}-avatarSize`} label={__("Avatar.Size")}
+          value={String(node.attrs.avatarSize ?? 48)} segmented={false} disabled={!can("avatarSize")}
+          options={[...new Set([24, 48, 96, Number(node.attrs.avatarSize ?? 48)])].sort((a, b) => a - b).map(size => ({ value: String(size), label: `${size} × ${size}` }))}
+          onChange={value => change({ avatarSize: Number(value) })} />}
+        {toggle("showBio", __("PostLeafSettings.ShowBio"))}
+      </>}
+      {toggle("isLink", title ? __("PostLeafSettings.LinkTitle") : __("PostLeafSettings.LinkAuthor"))}
+      {node.attrs.isLink && <>
+        {shown("linkTarget") && <ToggleControl id={`${prefix}-linkTarget`} label={__("ImageLink.OpenInNewWindow")} value={node.attrs.linkTarget === "_blank"}
+          disabled={!can("linkTarget")} onChange={value => change({ linkTarget: value ? "_blank" : "_self" })} />}
+        {title && shown("rel") && <TextControl id={`${prefix}-rel`} label={__("PostLeafSettings.Rel")} value={node.attrs.rel ?? ""}
+          disabled={!can("rel")} onChange={value => change({ rel: value })} />}
+      </>}
+      {!title && node.attrs.showAvatar && target && <ImageDuotoneControl props={{ store, target, definition, announce,
+        openLink: () => {}, can: command => view.editable && command(view.state),
+        run: command => { if (view.editable) command(view.state, view.dispatch); } }} />}
+    </>}
+  </QuerySection>;
+}

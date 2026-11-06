@@ -329,10 +329,11 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return [Make(frame.Name, PostTimeToReadTransfer.Import(attrs))];
             case "core/post-featured-image":
                 return [Make(frame.Name, FeaturedImageTransfer.Import(attrs))];
-            case "core/post-navigation-link":
             case "core/post-title":
             case "core/post-excerpt":
             case "core/post-author":
+                return [Make(frame.Name, PostLeafTransfer.Import(frame.Name, attrs))];
+            case "core/post-navigation-link":
             case "core/query-title":
             case "core/loginout":
             case "core/search":

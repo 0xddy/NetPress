@@ -3445,6 +3445,101 @@
       "fullProductAcceptance": false,
       "realHostBrowserAcceptance": false,
       "nativeWordPressImportAcceptance": false
+    },
+    "postLeafAuthoringDevelopment": {
+      "date": "2026-11-06",
+      "baselineCommit": "5dde928d",
+      "phase": "concentrated-repair",
+      "scope": [
+        "core/post-title",
+        "core/post-excerpt",
+        "core/post-author"
+      ],
+      "implemented": [
+        "canonical typography8/color/gradient/link/border4/all-edge spacing and actual wrapper targets; excerpt textColumns projected in shared reader",
+        "title levelOptions/linkTarget/rel/text alignment and toolbar",
+        "excerpt native locale-aware count, authored and automatic text, 0/empty/ellipsis and inline/separate safe more text",
+        "author avatar/bio/byline/linkTarget/alignment and author-archive fallback, shared user/media/discussion caches, image-only duotone",
+        "version2 migrations preserve legacy UTF16 character excerpt and missing-avatar display; codec persists native defaults and legacy null without reviving schema defaults",
+        "three dedicated editor settings/NodeViews with inline moreText/byline, undo/read-only/query isolation and ToolsPanel hiding/reset",
+        "three dynamic public migrations with complete appearance/native defaults, guarded legacy metadata and removal of stale bridge on native-mode re-export",
+        "native base CSS on actual visitor/editor targets; original author opacity/font-size override removed",
+        "shared element-color capability owns elements UI instead of generic JSON textarea"
+      ],
+      "inventory": {
+        "backendFrozenCoreCount": 94,
+        "offlineFallbackRuntimeCount": 91,
+        "offlineFallbackUniqueNames": 91,
+        "newFallbacks": 3,
+        "originalDedicatedEntrypointLedger": 27,
+        "additionalPostLeafSettingsAndViews": 3,
+        "implementationGroupsPendingUnifiedAcceptance": 15,
+        "unfinishedGroups": 30
+      },
+      "checks": {
+        "frontendFiles": 3,
+        "frontendUniqueTestsPassed": 80,
+        "typecheck": true,
+        "newCssStylelint": true,
+        "queryLoopBindingPassed": 1,
+        "wxrTransferMethodPassed": 1,
+        "releaseCompilationZeroWarnings": [
+          "NetPress.Blocks",
+          "NetPress.Transfer",
+          "NetPress.Theming",
+          "affected Content.Tests dependencies"
+        ],
+        "ownedCsWhitespaceFiles": 10,
+        "newFactOrIt": 0,
+        "i18nNewKeysExtractedAndInPotZhEn": 14,
+        "i18nCompile": true,
+        "architectureLocalizationPassed": false
+      },
+      "localizationGateOutstanding": [
+        "existing dynamic key extraction yields invalid partial CommentsBlock. and orphan resource errors in current scanned catalog",
+        "unchanged AudioPlaylistAssets.cs:16 internal exception and DateWidgets.cs:229 localized month literal are reported by untranslated-text check",
+        "new PostLeafSettings keys changed from conditional arguments to separately extractable literal calls; all 14 independently verified in actual extracted POT and both PO catalogs; do not report whole language gate green"
+      ],
+      "remaining": [
+        "title and excerpt-body cross-entity editing need host/entity service contract; do not write fake title/excerpt block attributes",
+        "native Author Name primitive and other frozen E041 functions remain; deprecated combined author hidden from inserter matches native, not proof of replacement feature completeness",
+        "legacy character excerpt has no equivalent native word-count setting; public native projection55 with metadata preserves NP roundtrip, not equivalent WordPress rendering",
+        "post-title get_the_title filter/decorations and theme/global/narrow behavior still require final native fidelity verification",
+        "independent same-taxonomy include AND and unresolved-query-reference public projection, query parents/formats panels and other E013/E023/E041 remain",
+        "whole language catalog/extractor cleanup before unified final gates"
+      ],
+      "formalAssetsRebuilt": false,
+      "formalSdkPackagesBuilt": false,
+      "realHostBrowserAcceptance": false,
+      "nativeWordPressImportAcceptance": false,
+      "fullProductAcceptance": false,
+      "sourceAccess": "Docker Desktop restored; docker cp only from existing stopped private reference container 7ec410ca20c1. No private site start/setup/recreation or shared reference command/write. Six source files total under 12KB; no browser acceptance.",
+      "sourceSnapshots": [
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-title.php",
+          "sha256": "eadc66b7efdcfbf26c921a3dc03d121676efa3a95567cfb28183751f550461e3"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-title.css",
+          "sha256": "1ab285b72f9f05f4bd6b0fc77ae17359df17b7f75c351d337d052853da737bab"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-excerpt.php",
+          "sha256": "3e6ca9a5eaf99f058e1b35e5b3ba5e68b50d713282a038d1914f12c16e3e1d06"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-excerpt.css",
+          "sha256": "1abd3ef89a38a5048b2ee79ee26a17c538b8906e81efaac73a9d1c10a251fdaa"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-author.php",
+          "sha256": "4739f8dc21799ce0d93b8d867312c3f50df0ddeb2f8984a8de36086543c17eae"
+        },
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/post-author.css",
+          "sha256": "29c743c6d57a11ba64d6b347bd8b4d696c29f38eaa1548d5410663a99716aac9"
+        }
+      ]
     }
   },
   "discoveryReconciliation": {

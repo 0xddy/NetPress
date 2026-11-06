@@ -130,6 +130,11 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     const value = block.attrs?.[name];
     attrs[name] = value === undefined ? (definition.attributes[name]?.default ?? null) : value;
   }
+  // 旧正文缺少原生模式字段时保留旧显示；新插入节点仍采用 schema 的原生缺省。
+  if (definition.name === "core/post-excerpt" && block.attrs?.excerptLength === undefined && (block.v ?? 1) < 2)
+    attrs.excerptLength = null;
+  if (definition.name === "core/post-author" && block.attrs?.showAvatar === undefined && (block.v ?? 1) < 2)
+    attrs.showAvatar = false;
   for (const name of supportAttributes(definition)) {
     const value = block.attrs?.[name];
     attrs[name] = value === undefined ? null : value;
@@ -334,6 +339,11 @@ function nodeToBlock(codec: Codec, node: Node): Block {
       continue;
     }
     if (definition.name === "core/query" && node.attrs[EXTRA_ATTRS]?.query && QUERY_VALUES.has(name)) {
+      if (value !== undefined) attrs[name] = value;
+      continue;
+    }
+    if ((definition.name === "core/post-excerpt" && name === "excerptLength") ||
+        (definition.name === "core/post-author" && name === "showAvatar")) {
       if (value !== undefined) attrs[name] = value;
       continue;
     }

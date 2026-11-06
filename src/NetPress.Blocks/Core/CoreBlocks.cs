@@ -648,6 +648,12 @@ internal static partial class CoreBlocks
             .Description(I18n.Mark("CoreBlocks.DisplayTheTitleOfAPostPageOrAnyOther"))
             .Attribute(BlockAttributeDefinition.WholeNumber("level", I18n.Mark("Common.Level"), 2, 0, 6))
             .Attribute(BlockAttributeDefinition.Boolean("isLink", I18n.Mark("CoreBlocks.LinkToPost")))
+            .Attribute(BlockAttributeDefinition.Text("rel", defaultValue: ""))
+            .Attribute(BlockAttributeDefinition.Text("linkTarget", defaultValue: "_self"))
+            .Attribute(BlockAttributeDefinition.List("levelOptions", BlockAttributeType.WholeNumber) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("placeholder", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Record("elements")).TextAppearance(WideAligns)
             .Content(BlockContent.None)
             .UsesContext(PostContext)
             .Supports(new BlockSupports { TextColor = true, Anchor = true })
@@ -670,10 +676,20 @@ internal static partial class CoreBlocks
             .RenderWith<PostDateBlock>());
 
         registry.AddCore("core/post-excerpt", b => b
+            .Version(2).Migrate(static (attrs, _) =>
+            {
+                if (!attrs.ContainsKey("excerptLength"))
+                    attrs["excerptLength"] = null;
+                return attrs;
+            })
             .Title(I18n.Mark("PostSummary.Excerpt")).Category(BlockCategories.Theme).Icon("paragraph")
             .Description(I18n.Mark("CoreBlocks.DisplayThePostExcerpt"))
             .Attribute(BlockAttributeDefinition.WholeNumber("length", I18n.Mark("CoreBlocks.ExcerptLength"), 120, 1, 1000))
-            .Attribute(BlockAttributeDefinition.Text("moreText", I18n.Mark("CoreBlocks.ReadMoreText")))
+            .Attribute(BlockAttributeDefinition.RichText("moreText", I18n.Mark("CoreBlocks.ReadMoreText")))
+            .Attribute(BlockAttributeDefinition.WholeNumber("excerptLength", defaultValue: 55, min: 0, max: 100))
+            .Attribute(BlockAttributeDefinition.Boolean("showMoreOnNewLine", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Record("elements")).TextAppearance()
             .Content(BlockContent.None)
             .UsesContext(PostContext)
             .RenderWith<PostExcerptBlock>());
@@ -700,9 +716,26 @@ internal static partial class CoreBlocks
             .RenderWith<PostFeaturedImageBlock>());
 
         registry.AddCore("core/post-author", b => b
-            .Title(I18n.Mark("Rows.Author")).Category(BlockCategories.Theme).Icon("user")
+            .Version(2).Migrate(static (attrs, _) =>
+            {
+                if (!attrs.ContainsKey("showAvatar"))
+                    attrs["showAvatar"] = System.Text.Json.Nodes.JsonValue.Create(false);
+                return attrs;
+            })
+            .Title(I18n.Mark("PostLeafSettings.AuthorDeprecated"))
+            .Description(I18n.Mark("PostLeafSettings.AuthorDeprecatedDescription")).Category(BlockCategories.Theme).Icon("user")
             .Attribute(BlockAttributeDefinition.Text("prefix", I18n.Mark("AccountPage.Prefix")))
             .Attribute(BlockAttributeDefinition.Boolean("isLink", I18n.Mark("CoreBlocks.LinkToAuthorArchive")))
+            .Attribute(BlockAttributeDefinition.WholeNumber("avatarSize", defaultValue: 48, min: 1, max: 512))
+            .Attribute(BlockAttributeDefinition.Boolean("showAvatar", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Boolean("showBio"))
+            .Attribute(BlockAttributeDefinition.RichText("byline") with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("linkTarget", defaultValue: "_self"))
+            .Attribute(BlockAttributeDefinition.Enum("textAlign", TextAligns) with { Default = null })
+            .Attribute(BlockAttributeDefinition.List("duotone", BlockAttributeType.Text) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("duotonePreset", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Record("elements")).TextAppearance()
+            .Supports(Typography with { Inserter = false })
             .Content(BlockContent.None)
             .UsesContext(PostContext)
             .RenderWith<PostAuthorBlock>());

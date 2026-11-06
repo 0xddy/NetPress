@@ -310,6 +310,23 @@ describe("区块树 ↔ 文档", () => {
     const queryRoundtrip = docToTree(codec, treeToDoc(codec, queryTree));
     expect(queryRoundtrip.blocks[0]!.attrs).toMatchObject(queryTree.blocks[0]!.attrs!);
     expect(docToTree(codec, treeToDoc(codec, queryRoundtrip))).toEqual(queryRoundtrip);
+
+    // 新插入的原生默认必须保存；旧正文加载则保留字符模式及旧的无头像显示。
+    for (const [name, field, nativeValue, legacyValue] of [
+      ["core/post-excerpt", "excerptLength", 55, null],
+      ["core/post-author", "showAvatar", true, false],
+    ] as const) {
+      const old = treeToDoc(codec, { v: 1, blocks: [{ id: "legacy-post-leaf", type: name }] });
+      expect(old.firstChild!.attrs[field]).toBe(legacyValue);
+      const savedOld = docToTree(codec, old);
+      expect(savedOld.blocks[0]!.attrs?.[field]).toBe(legacyValue);
+      expect(treeToDoc(codec, savedOld).firstChild!.attrs[field]).toBe(legacyValue);
+      const fresh = schema.nodes.doc!.create(null, schema.nodes[nodeName(name)]!.create({ id: "new-post-leaf" }));
+      const savedFresh = docToTree(codec, fresh);
+      expect(savedFresh.blocks[0]!.attrs?.[field]).toBe(nativeValue);
+      expect(treeToDoc(codec, savedFresh).firstChild!.attrs[field]).toBe(nativeValue);
+      expect(treeToDoc(codec, { v: 1, blocks: [{ id: "native-post-leaf", type: name, v: 2 }] }).firstChild!.attrs[field]).toBe(nativeValue);
+    }
   });
 
   it("接口形状的定义（parent 是空数组、attribute 是 null）也能生成 schema 并填出段落", () => {

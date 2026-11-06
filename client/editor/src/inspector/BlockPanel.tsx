@@ -1,3 +1,4 @@
+import { PostLeafSettingsPanel, POST_LEAVES } from "./PostLeafSettingsPanel";
 import { SocialLinksPanel } from "./SocialLinksPanel";
 import { AudioSettingsPanel } from "./AudioSettingsPanel";
 import { PlaylistPanel } from "./PlaylistPanel";
@@ -297,7 +298,7 @@ export function BlockPanel({
     ...(definition.name === "core/more" ? ["customText", "noTeaser"] : []),
     ...(definition.name === "core/read-more" ? Object.keys(definition.attributes) : []),
     ...(["core/categories", "core/archives", "core/calendar", "core/breadcrumbs"].includes(definition.name) ? Object.keys(definition.attributes) : []),
-    ...(["core/search", "core/post-terms", "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar"].includes(definition.name) ? Object.keys(definition.attributes) : []),
+    ...([...POST_LEAVES, "core/search", "core/post-terms", "core/post-navigation-link", "core/query-title", "core/loginout", "core/avatar"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(["core/post-time-to-read", "core/post-author-biography", "core/post-comments-count", "core/post-comments-link", "core/post-comments-form"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...((definition.name === "core/comments" || definition.name.startsWith("core/comment") || definition.name === "core/latest-comments") ? Object.keys(definition.attributes) : []),
     ...(["core/latest-posts", "core/rss", "core/social-links", "core/social-link", "core/audio", "core/playlist", "core/playlist-track"].includes(definition.name) ? Object.keys(definition.attributes) : []),
@@ -642,6 +643,7 @@ export function BlockPanel({
           <LoginOutPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
+        {POST_LEAVES.includes(definition.name) && autoInspector && <PostLeafSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/post-terms" && autoInspector && (
           <PostTermsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />

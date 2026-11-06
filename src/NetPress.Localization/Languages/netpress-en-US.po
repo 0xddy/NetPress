@@ -24956,3 +24956,59 @@ msgstr "Border & Shadow"
 #: client/editor/src/schema/definitions.ts
 msgid "Table.Stripes"
 msgstr "Stripes"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.LegacyExcerpt"
+msgstr "This excerpt currently uses a limit of %s characters. Changing the limit below applies the site's word-count rules."
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.NewLine"
+msgstr "Show link on a new line"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.ShowAvatar"
+msgstr "Show avatar"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.ShowBio"
+msgstr "Show biography"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.LinkTitle"
+msgstr "Make title a link"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.LinkAuthor"
+msgstr "Link to author archive"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Rel"
+msgstr "Link relation (rel)"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.MoreText"
+msgstr "Add read more link text"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Byline"
+msgstr "Byline"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Level"
+msgstr "Heading level"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Paragraph"
+msgstr "Paragraph"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.MaxWords"
+msgstr "Max number of words"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.AuthorDeprecated"
+msgstr "Author (deprecated)"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.AuthorDeprecatedDescription"
+msgstr "This block is deprecated. Please use the Avatar block, the Author Name block, and the Author Biography block instead."

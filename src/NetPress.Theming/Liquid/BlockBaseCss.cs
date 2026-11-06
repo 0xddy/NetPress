@@ -350,7 +350,19 @@ public static class BlockBaseCss
         .np-query-pagination .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
         .np-post-featured-image{margin:0 0 .75em}
         .np-post-featured-image img{display:block;max-width:100%;height:auto}
-        .np-post-date,.np-post-author{font-size:.875em;opacity:.8}
+        .np-post-date{font-size:.875em;opacity:.8}
+        .np-post-title{word-break:break-word;box-sizing:border-box}
+        .np-post-title :where(a){display:inline-block;font-family:inherit;font-size:inherit;font-style:inherit;font-weight:inherit;letter-spacing:inherit;line-height:inherit;text-decoration:inherit}
+        :where(.np-post-excerpt){box-sizing:border-box;margin-top:var(--np-style-block-gap);margin-bottom:var(--np-style-block-gap)}
+        .np-post-excerpt__excerpt{margin-top:0;margin-bottom:0}
+        .np-post-excerpt__more-text{margin-top:var(--np-style-block-gap);margin-bottom:0}
+        .np-post-excerpt__more-link{display:inline-block}
+        .np-post-author{display:flex;flex-wrap:wrap;box-sizing:border-box}
+        .np-post-author__byline{width:100%;margin-top:0;margin-bottom:0;font-size:.5em}
+        .np-post-author__avatar{margin-right:1em}
+        .np-post-author__bio{margin-bottom:.7em;font-size:.7em}
+        .np-post-author__content{flex-grow:1;flex-basis:0}
+        .np-post-author__name{margin:0}
         .np-navigation{position:relative}
         .np-navigation>.np-navigation__open[hidden],.np-navigation>.np-navigation__list[hidden],.np-navigation>.np-navigation__dialog:not([open]){display:none!important}
         .np-navigation>.np-navigation__open,.np-navigation__dialog>.np-navigation__close{display:flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;cursor:pointer}

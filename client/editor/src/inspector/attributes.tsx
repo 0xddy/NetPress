@@ -50,6 +50,8 @@ export function isEditableAttribute(definition: BlockDefinition, name: string): 
   if (name === contentAttribute(definition.content)) return false;
   if (name === consumedAttribute(definition)) return false;
   if (name === "align") return false;
+  // 已有元素色专用控件时不再暴露同一配置的原始 JSON。
+  if (name === "elements" && (definition.supports?.elementColors?.length ?? 0) > 0) return false;
   if (CANVAS_EDITED[definition.name]?.includes(name)) return false;
   return true;
 }

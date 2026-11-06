@@ -515,6 +515,8 @@ public sealed class TransferTests
         Assert.Equal(-1, ambiguousAttrs.GetProperty("exclude")[0].GetInt64());
         Assert.Equal(-1, ambiguousAttrs.GetProperty("parents")[0].GetInt64());
 
+        await VerifyPostLeafTransferAsync(services, writer, admin);
+
         void SetQueryItem(XElement sourceItem, long sourceId, string slug, long target)
         {
             sourceItem.Element(wp + "post_id")!.Value = sourceId.ToString(CultureInfo.InvariantCulture);
@@ -619,6 +621,160 @@ public sealed class TransferTests
         async Task<Content> Save(string title, string slug, long author, long term, string status, BlockTree contentBody, string? excerpt = null, string? password = null) =>
             (await store.SaveAsync(new ContentDraft("post") { Title = title, Slug = slug, AuthorId = author, Status = status, Body = contentBody, Excerpt = excerpt, Password = password, FeaturedMediaId = image.Id, Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [term] } }, Ct)).Content!;
         static AngleSharp.Dom.IDocument Parse(string html) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+    }
+
+    /// <summary>沿用本站作者验证三类动态叶子的公开样式、原生默认和旧配置快照失效。</summary>
+    private static async Task VerifyPostLeafTransferAsync(IServiceProvider services, long authorId, long fallbackAuthorId)
+    {
+        var converter = new HtmlBlockConverter();
+        var store = services.GetRequiredService<IContentStore>();
+        var common = JsonNode.Parse("""
+            {"textAlign":"right","className":"leaf-extra","textColor":"primary","fontSize":"large","metadata":{"name":"动态文章叶子","future":{"keep":7},"bindings":{"futureSlot":{"source":"vendor/leaf","args":{"key":"opaque"}}}},"future":{"keep":8},"style":{"typography":{"fontSize":"23px","lineHeight":"1.7"},"color":{"background":"#abcdef"},"spacing":{"padding":{"top":"11px"},"margin":{"bottom":"13px"}},"border":{"width":"2px","style":"solid","color":"#123456","radius":"9px"},"future":{"keep":9}}}
+            """)!.AsObject();
+        var nativeBlocks = new List<Block>();
+        foreach (var name in new[] { "post-title", "post-excerpt", "post-author" })
+        {
+            var attrs = common.DeepClone().AsObject();
+            if (name == "post-title")
+            {
+                attrs["level"] = 0;
+                attrs["isLink"] = true;
+                attrs["linkTarget"] = "_blank";
+                attrs["rel"] = "author & friend";
+                attrs["align"] = "wide";
+                attrs["levelOptions"] = new JsonArray(0, 2, 4);
+                attrs["placeholder"] = "动态标题占位";
+            }
+            else if (name == "post-excerpt")
+            {
+                attrs["excerptLength"] = 0;
+                attrs["moreText"] = "<em>继续阅读</em>";
+                attrs["showMoreOnNewLine"] = false;
+            }
+            else
+            {
+                attrs["showAvatar"] = true;
+                attrs["showBio"] = true;
+                attrs["avatarSize"] = 72;
+                attrs["byline"] = "<strong>撰稿</strong>";
+                attrs["isLink"] = true;
+                attrs["linkTarget"] = "_blank";
+                attrs["style"]!["color"]!["duotone"] = new JsonArray("#123456", "#abcdef");
+            }
+            nativeBlocks.Add(Assert.Single(converter.Convert("<!-- wp:" + name + " " + attrs.ToJsonString() + " /-->").Blocks));
+        }
+        var legacyExcerpt = new Block { Type = "core/post-excerpt", Version = 1, Attrs = JsonSerializer.SerializeToElement(new { length = 7, moreText = "旧更多" }) };
+        var legacyAuthor = new Block { Type = "core/post-author", Version = 1, Attrs = JsonSerializer.SerializeToElement(new { prefix = "旧署名：" }) };
+        var pageResult = await store.SaveAsync(new ContentDraft("page") { Title = "动态叶子公开出口", Slug = "post-leaf-export", Status = ContentStatus.Published, AuthorId = authorId, Body = new BlockTree { Blocks = [.. nativeBlocks, legacyExcerpt, legacyAuthor] } }, Ct);
+        Assert.False(pageResult.Vetoed, string.Join("；", pageResult.Messages));
+        var page = pageResult.Content!;
+        var registry = services.GetRequiredService<IBlockRegistry>();
+        var migratedExcerpt = BlockSchema.Migrate(registry.Find("core/post-excerpt")!, page.Body.Blocks[3]);
+        var migratedAuthor = BlockSchema.Migrate(registry.Find("core/post-author")!, page.Body.Blocks[4]);
+        Assert.Equal(2, migratedExcerpt.Version);
+        Assert.Equal(JsonValueKind.Null, migratedExcerpt.Attrs!.Value.GetProperty("excerptLength").ValueKind);
+        Assert.Equal(2, migratedAuthor.Version);
+        Assert.False(migratedAuthor.Attrs!.Value.GetProperty("showAvatar").GetBoolean());
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "page" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single(element => element.Element(wp + "post_name")?.Value == page.Slug);
+        exported.Descendants("item").Where(element => element != item).Remove();
+        var markup = item.Element(content + "encoded")!.Value;
+        using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup))
+            Assert.Empty(document.Body!.Children);
+        Assert.DoesNotContain("<!-- /wp:", markup, StringComparison.Ordinal);
+        var comments = System.Text.RegularExpressions.Regex.Matches(markup, @"<!-- wp:(?<name>post-title|post-excerpt|post-author) (?<attrs>\{.*?\}) /-->")
+            .Select(static match => (Name: match.Groups["name"].Value, Attrs: JsonNode.Parse(match.Groups["attrs"].Value)!.AsObject())).ToArray();
+        Assert.Equal(5, comments.Length);
+        for (var index = 0; index < 3; index++)
+        {
+            var attrs = comments[index].Attrs;
+            Assert.Equal("right", attrs["textAlign"]!.GetValue<string>());
+            Assert.Equal("动态文章叶子", attrs["metadata"]!["name"]!.GetValue<string>());
+            Assert.Equal(7, attrs["metadata"]!["future"]!["keep"]!.GetValue<int>());
+            Assert.Equal("vendor/leaf", attrs["metadata"]!["bindings"]!["futureSlot"]!["source"]!.GetValue<string>());
+            Assert.Equal(8, attrs["future"]!["keep"]!.GetValue<int>());
+            Assert.Equal(9, attrs["style"]!["future"]!["keep"]!.GetValue<int>());
+            Assert.Equal("23px", attrs["style"]!["typography"]!["fontSize"]!.GetValue<string>());
+            Assert.Equal("#abcdef", attrs["style"]!["color"]!["background"]!.GetValue<string>());
+            Assert.Equal("11px", attrs["style"]!["spacing"]!["padding"]!["top"]!.GetValue<string>());
+            Assert.Equal("13px", attrs["style"]!["spacing"]!["margin"]!["bottom"]!.GetValue<string>());
+            Assert.Equal("2px", attrs["style"]!["border"]!["width"]!.GetValue<string>());
+            Assert.Equal("9px", attrs["style"]!["border"]!["radius"]!.GetValue<string>());
+        }
+        Assert.Equal("wide", comments[0].Attrs["align"]!.GetValue<string>());
+        Assert.Equal(0, comments[0].Attrs["level"]!.GetValue<int>());
+        Assert.Equal("author & friend", comments[0].Attrs["rel"]!.GetValue<string>());
+        Assert.Equal("_blank", comments[0].Attrs["linkTarget"]!.GetValue<string>());
+        Assert.Equal(new[] { 0, 2, 4 }, comments[0].Attrs["levelOptions"]!.AsArray().Select(static value => value!.GetValue<int>()));
+        Assert.Equal(0, comments[1].Attrs["excerptLength"]!.GetValue<int>());
+        Assert.False(comments[1].Attrs["showMoreOnNewLine"]!.GetValue<bool>());
+        Assert.Equal("<em>继续阅读</em>", comments[1].Attrs["moreText"]!.GetValue<string>());
+        Assert.Equal(72, comments[2].Attrs["avatarSize"]!.GetValue<int>());
+        Assert.True(comments[2].Attrs["showAvatar"]!.GetValue<bool>());
+        Assert.True(comments[2].Attrs["showBio"]!.GetValue<bool>());
+        Assert.Equal("<strong>撰稿</strong>", comments[2].Attrs["byline"]!.GetValue<string>());
+        Assert.Equal("#123456", comments[2].Attrs["style"]!["color"]!["duotone"]![0]!.GetValue<string>());
+        Assert.Equal(55, comments[3].Attrs["excerptLength"]!.GetValue<int>());
+        Assert.NotNull(comments[3].Attrs["metadata"]!["netpressPost"]);
+        Assert.Equal("旧署名：", comments[4].Attrs["byline"]!.GetValue<string>());
+        Assert.False(comments[4].Attrs["showAvatar"]!.GetValue<bool>());
+
+        // 仅公开内容导入；旧字符长度与前缀只有原生语义未改时才从桥接恢复。
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        item.Element(wp + "post_id")!.Value = "9800001";
+        item.Element(wp + "post_name")!.Value = "post-leaf-public";
+        using var incoming = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(incoming, new WxrImportOptions { FallbackAuthorId = fallbackAuthorId }, Ct);
+        Assert.Equal(1, report.Contents);
+        Assert.Empty(report.Problems);
+        var restored = (await store.FindAsync("page", "post-leaf-public", Ct))!.Body.Blocks;
+        Assert.Equal(5, restored.Count);
+        Assert.Equal("wide", restored[0].GetString("align"));
+        Assert.Equal("23px", restored[0].GetString("customFontSize"));
+        Assert.Equal(0, restored[1].Attrs!.Value.GetProperty("excerptLength").GetInt32());
+        Assert.Equal(72, restored[2].Attrs!.Value.GetProperty("avatarSize").GetInt32());
+        Assert.Equal(7, restored[3].Attrs!.Value.GetProperty("length").GetInt32());
+        Assert.Equal(JsonValueKind.Null, restored[3].Attrs!.Value.GetProperty("excerptLength").ValueKind);
+        Assert.Equal("旧署名：", restored[4].GetString("prefix"));
+        Assert.Null(restored[4].GetString("byline"));
+        var changedExcerpt = comments[3].Attrs.DeepClone().AsObject();
+        changedExcerpt["excerptLength"] = 3;
+        Assert.Equal(3, Import("post-excerpt", changedExcerpt).Attrs!.Value.GetProperty("excerptLength").GetInt32());
+        var changedAuthor = comments[4].Attrs.DeepClone().AsObject();
+        changedAuthor["byline"] = "原生新署名";
+        changedAuthor["showAvatar"] = true;
+        var editedAuthor = Import("post-author", changedAuthor);
+        Assert.Equal("原生新署名", editedAuthor.GetString("byline"));
+        Assert.Null(editedAuthor.GetString("prefix"));
+        Assert.True(editedAuthor.Attrs!.Value.GetProperty("showAvatar").GetBoolean());
+        Assert.Equal(55, Import("post-excerpt", new JsonObject()).Attrs!.Value.GetProperty("excerptLength").GetInt32());
+        var defaultAuthor = Import("post-author", new JsonObject());
+        Assert.True(defaultAuthor.Attrs!.Value.GetProperty("showAvatar").GetBoolean());
+        Assert.Equal(48, defaultAuthor.Attrs.Value.GetProperty("avatarSize").GetInt32());
+        // 用户采用原生设置后又选回默认值，旧桥接不能在下一次公开出口中复活。
+        changedExcerpt["excerptLength"] = 55;
+        var adoptedPage = (await store.SaveAsync(new ContentDraft("page")
+        {
+            Title = "已采用原生摘要与署名",
+            Slug = "post-leaf-adopted-native",
+            Status = ContentStatus.Published,
+            AuthorId = authorId,
+            Body = new BlockTree { Blocks = [new Block { Type = "core/post-excerpt", Version = 2, Attrs = JsonSerializer.SerializeToElement(changedExcerpt) }, new Block { Type = "core/post-author", Version = 2, Attrs = JsonSerializer.SerializeToElement(changedAuthor) }] },
+        }, Ct)).Content!;
+        using var adoptedOutput = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(adoptedOutput, new WxrExportOptions { Content = "page" }, Ct);
+        var adoptedExport = XDocument.Parse(Encoding.UTF8.GetString(adoptedOutput.ToArray()));
+        var adoptedMarkup = adoptedExport.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == adoptedPage.Slug).Element(content + "encoded")!.Value;
+        Assert.DoesNotContain("netpressPost", adoptedMarkup, StringComparison.Ordinal);
+        var adoptedBlocks = converter.Convert(adoptedMarkup).Blocks;
+        Assert.Equal(55, adoptedBlocks[0].Attrs!.Value.GetProperty("excerptLength").GetInt32());
+        Assert.Equal("原生新署名", adoptedBlocks[1].GetString("byline"));
+        Assert.Null(adoptedBlocks[1].GetString("prefix"));
+        Block Import(string name, JsonObject attrs) => Assert.Single(converter.Convert("<!-- wp:" + name + " " + attrs.ToJsonString() + " /-->").Blocks);
     }
 
     [Fact]

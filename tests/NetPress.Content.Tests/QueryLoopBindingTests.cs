@@ -1,8 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Reflection;
 using System.Xml.Linq;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
@@ -77,7 +79,7 @@ public sealed class QueryLoopBindingTests
         // —— 步骤：首页的查询循环 ——
         var home = (await site.SendAsync("/", Ct)).Body;
         Assert.Single(new HtmlParser().ParseDocument(home).QuerySelectorAll("ul.np-post-template.is-layout-flow"));
-        Assert.Contains("<h3 class=\"np-post-title\"><a href=\"/news-4\">新闻四</a></h3>", home, StringComparison.Ordinal);
+        Assert.Contains("<h3 class=\"np-post-title\"><a href=\"/news-4\" target=\"_self\">新闻四</a></h3>", home, StringComparison.Ordinal);
         Assert.True(home.IndexOf("新闻四", StringComparison.Ordinal) < home.IndexOf("新闻三", StringComparison.Ordinal) && home.IndexOf("新闻三", StringComparison.Ordinal) < home.IndexOf("新闻二", StringComparison.Ordinal));
         Assert.DoesNotContain("新闻一", home, StringComparison.Ordinal);   // 只要最新三篇
         Assert.DoesNotContain("杂谈", home, StringComparison.Ordinal);     // 别的分类
@@ -328,6 +330,7 @@ public sealed class QueryLoopBindingTests
 
         await VerifyNativeQueryExecutionAsync(site, users, RenderQueryTitlesAsync);
         await VerifyDatesAsync(site, users.Admin, factory.Fixture.Clock, postId);
+        await VerifyPostLeavesAsync(site, users, postId);
         await VerifyPaginationAsync(site, users.Admin);
 
         async Task<string[]> RenderQueryTitlesAsync(object attrs, long? currentId = null)
@@ -348,6 +351,190 @@ public sealed class QueryLoopBindingTests
             Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
             var html = ApiClient.Json(response).GetProperty("html").GetString()!;
             return XDocument.Parse(html).Descendants("h2").Select(static heading => heading.Value).ToArray();
+        }
+    }
+
+    /// <summary>同站点贯通标题链接、两种摘要模式与组合作者的动态资料和头像设置。</summary>
+    private static async Task VerifyPostLeavesAsync(TestSite site, TestUsers principals, long postId)
+    {
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var contents = services.GetRequiredService<IContentStore>();
+        var users = services.GetRequiredService<IUserDirectory>();
+        var original = (await contents.GetAsync(postId, Ct))!;
+        var author = (await users.GetAsync(principals.Author.GetUserId()!.Value, Ct))!;
+        var media = services.GetRequiredService<IMediaLibrary>();
+        var image = (await media.UploadAsync(new MediaUpload { FileName = "combined-author.png", Content = new MemoryStream(ApiClient.Pixel), Alt = "组合作者头像" }, Ct)).Item!;
+        var saved = await users.SaveAsync(author.ToDraft() with { AvatarMediaId = image.Id, Bio = "<strong>动态介绍</strong><script>danger()</script><img src=x onerror=\"danger()\">" }, cancellationToken: Ct);
+        Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        author = saved.User!;
+        var title = Leaf("post-title", new { level = 0, isLink = true, linkTarget = "_blank", rel = "author & friend", textAlign = "right" });
+        using (var document = await RenderAsync(title, original with { Title = "标题 <&>" }))
+        {
+            var paragraph = Assert.Single(document.QuerySelectorAll("p.np-post-title.has-text-align-right"));
+            var link = paragraph.QuerySelector("a")!;
+            Assert.Equal("标题 <&>", link.TextContent);
+            Assert.Equal("/news-4", link.GetAttribute("href"));
+            Assert.Equal("_blank", link.GetAttribute("target"));
+            Assert.Equal("author & friend", link.GetAttribute("rel"));
+            Assert.Null(paragraph.QuerySelector("script"));
+        }
+        using (var document = await RenderAsync(Leaf("post-title", new { level = 6, isLink = false, linkTarget = "_blank", rel = "ignored" }), original))
+            Assert.Null(Assert.Single(document.QuerySelectorAll("h6.np-post-title")).QuerySelector("a"));
+
+        // 请求语言走真实本地化器；手写和自动摘要均按同一原生规则处理。
+        var http = services.GetRequiredService<IHttpContextAccessor>();
+        var previous = http.HttpContext;
+        try
+        {
+            foreach (var locale in new[] { "zh-CN", "en-US" })
+            {
+                http.HttpContext = new DefaultHttpContext();
+                http.HttpContext.Features.Set<IRequestCultureFeature>(new RequestCultureFeature(new RequestCulture(locale), null));
+                var text = locale == "zh-CN" ? "甲😀乙丙" : "one\ttwo\nthree\r four";
+                foreach (var manual in new[] { false, true })
+                {
+                    var content = original with { Excerpt = manual ? "<strong>" + text + "</strong>" : null, Body = BlockTree.FromText(text) };
+                    foreach (var length in new[] { 0, 2, 4, 100 })
+                    {
+                        foreach (var separate in new[] { false, true })
+                        {
+                            using var document = await RenderAsync(Leaf("post-excerpt", new { excerptLength = length, moreText = "<em>继续</em><script>danger()</script><img src=x onerror=\"danger()\">", showMoreOnNewLine = separate, textAlign = "center" }), content);
+                            var root = document.QuerySelector(".np-post-excerpt.has-text-align-center")!;
+                            var paragraph = root.QuerySelector(".np-post-excerpt__excerpt")!;
+                            var expected = length == 0 ? "…" : locale == "zh-CN" ? length == 2 ? "甲😀…" : text : length == 2 ? "one two…" : "one two three four";
+                            // 行内更多文字属于同段，摘要本身取第一个文本节点。
+                            Assert.Equal(expected, paragraph.FirstChild!.TextContent.TrimEnd());
+                            Assert.Equal(separate ? 2 : 1, root.QuerySelectorAll("p").Length);
+                            var link = root.QuerySelector(".np-post-excerpt__more-link")!;
+                            Assert.Equal("继续", link.QuerySelector("em")!.TextContent);
+                            Assert.Equal("/news-4", link.GetAttribute("href"));
+                            Assert.Null(root.QuerySelector("script, img, [onerror]"));
+                        }
+                    }
+                }
+                using (var empty = await RenderAsync(Leaf("post-excerpt", new { excerptLength = 55, moreText = "继续" }), original with { Excerpt = null, Body = BlockTree.Empty }))
+                {
+                    Assert.Equal("", empty.QuerySelector(".np-post-excerpt__excerpt")!.TextContent);
+                    Assert.Equal("继续", empty.QuerySelector(".np-post-excerpt__more-link")!.TextContent);
+                }
+                using (var zeroMore = await RenderAsync(Leaf("post-excerpt", new { excerptLength = 55, moreText = "0" }), original))
+                    Assert.Null(zeroMore.QuerySelector(".np-post-excerpt__more-link"));
+            }
+        }
+        finally { http.HttpContext = previous; }
+        using (var legacy = await RenderAsync(new Block { Type = "core/post-excerpt", Version = 1, Attrs = JsonSerializer.SerializeToElement(new { length = 2 }) }, original with { Excerpt = "旧手写摘要不截断" }))
+            Assert.Equal("旧手写摘要不截断", legacy.QuerySelector(".np-post-excerpt__excerpt")!.TextContent);
+
+        var combined = Leaf("post-author", new { showAvatar = true, avatarSize = 64, showBio = true, byline = "<em>撰稿</em><script>danger()</script>", isLink = true, linkTarget = "_blank", textAlign = "center", duotone = new[] { "#123456", "#abcdef" } });
+        var rendered = await renderer.RenderBlockAsync(combined, Options(original), Ct);
+        using (var document = new HtmlParser().ParseDocument(rendered.Html.Value))
+        {
+            var root = document.QuerySelector(".np-post-author.has-text-align-center")!;
+            Assert.Equal("撰稿", root.QuerySelector(".np-post-author__byline em")!.TextContent);
+            Assert.Equal("动态介绍", root.QuerySelector(".np-post-author__bio strong")!.TextContent);
+            Assert.Null(root.QuerySelector("script, [onerror]"));
+            var link = root.QuerySelector(".np-post-author__name a")!;
+            Assert.Equal(author.DisplayName, link.TextContent);
+            Assert.Equal("/author/" + author.Slug, link.GetAttribute("href"));
+            Assert.Equal("_blank", link.GetAttribute("target"));
+            var avatar = root.QuerySelector(".np-post-author__avatar img")!;
+            Assert.Equal("64", avatar.GetAttribute("width"));
+            Assert.Equal("64", avatar.GetAttribute("height"));
+            Assert.Equal(media.UrlFor(image), avatar.GetAttribute("src"));
+            Assert.Contains("filter:url(#", avatar.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.DoesNotContain("filter:", root.GetAttribute("style") ?? "", StringComparison.Ordinal);
+        }
+        Assert.Contains("user:" + author.Id, rendered.CacheTags);
+        Assert.Contains("media:" + image.Id, rendered.CacheTags);
+        Assert.Contains("settings:" + DiscussionSettings.Key, rendered.CacheTags);
+        using (var legacy = await RenderAsync(new Block { Type = "core/post-author", Version = 1, Attrs = JsonSerializer.SerializeToElement(new { prefix = "旧署名：" }) }, original))
+        {
+            Assert.Null(legacy.QuerySelector("img"));
+            Assert.Equal("旧署名：", legacy.QuerySelector(".np-post-author__prefix")!.TextContent);
+        }
+        var settings = services.GetRequiredService<ISiteOptions>();
+        var discussion = await settings.DiscussionAsync(Ct);
+        try
+        {
+            await settings.SaveDiscussionAsync(discussion with { ShowAvatars = false }, Ct);
+            using var hidden = await RenderAsync(combined, original);
+            Assert.Null(hidden.QuerySelector("img"));
+            Assert.NotNull(hidden.QuerySelector(".np-post-author__name"));
+        }
+        finally { await settings.SaveDiscussionAsync(discussion, Ct); }
+        using (var restored = await RenderAsync(combined, original))
+            Assert.NotNull(restored.QuerySelector("img"));
+        using (var hidden = await RenderAsync(Leaf("post-author", new { showAvatar = false, showBio = false, byline = "0", isLink = false }), original))
+            Assert.Null(hidden.QuerySelector("img, a, .np-post-author__byline, .np-post-author__bio"));
+        using (var other = await RenderAsync(combined, original with { AuthorId = principals.Editor.GetUserId()!.Value }))
+            Assert.DoesNotContain("动态介绍", other.Body!.TextContent, StringComparison.Ordinal);
+        foreach (var id in new long?[] { null, long.MaxValue })
+        {
+            using (var missing = await RenderAsync(combined, original with { AuthorId = id }))
+                Assert.Null(missing.QuerySelector(".np-post-author"));
+        }
+
+        // 无文章作者归档可回退请求作者；显式失效文章不能借此换人。
+        var archiveTree = new BlockTree { Blocks = [combined] };
+        Assert.False((await services.GetRequiredService<ITemplateOverrideStore>().SaveAsync("aurora", "templates/author.liquid", "<main>{% blocks '" + archiveTree.ToJson() + "' %}</main>", Ct)).Vetoed);
+        using (var archive = new HtmlParser().ParseDocument((await site.SendAsync("/author/" + author.Slug, Ct)).Body))
+            Assert.Equal(author.DisplayName, archive.QuerySelector("main .np-post-author__name")!.TextContent);
+
+        var request = new RequestContext();
+        request.SetMain(new RouteValues { Kind = RouteKind.AuthorArchive, Path = "/author/" + author.Slug, Author = author.Slug }, ContentPage.Empty, author: author);
+        var archiveRenderer = new CoreBlockRenderer(services.GetRequiredService<IBlockRegistry>(), new LeafServices(services, new Dictionary<Type, object> { [typeof(IRequestContext)] = request }));
+        Assert.Contains(author.DisplayName, (await archiveRenderer.RenderBlockAsync(combined, cancellationToken: Ct)).Html.Value, StringComparison.Ordinal);
+        var invalidOptions = new BlockRenderOptions { Context = new Dictionary<string, object?> { [BlockContextKeys.ContentId] = long.MaxValue, [BlockContextKeys.ContentType] = "post" } };
+        Assert.Equal("", (await archiveRenderer.RenderBlockAsync(combined, invalidOptions, Ct)).Html.Value);
+
+        // 组合作者和独立头像混排时继续共用查询页的用户、媒体及讨论设置读取范围。
+        var countedUsers = System.Reflection.DispatchProxy.Create<IUserDirectory, LeafReadProbe>();
+        var userProbe = (LeafReadProbe)countedUsers;
+        userProbe.Inner = users;
+        var countedMedia = System.Reflection.DispatchProxy.Create<IMediaLibrary, LeafReadProbe>();
+        var mediaProbe = (LeafReadProbe)countedMedia;
+        mediaProbe.Inner = media;
+        var countedSettings = System.Reflection.DispatchProxy.Create<ISiteOptions, LeafReadProbe>();
+        var settingsProbe = (LeafReadProbe)countedSettings;
+        settingsProbe.Inner = settings;
+        var counted = new CoreBlockRenderer(services.GetRequiredService<IBlockRegistry>(), new LeafServices(services, new Dictionary<Type, object> { [typeof(IUserDirectory)] = countedUsers, [typeof(IMediaLibrary)] = countedMedia, [typeof(ISiteOptions)] = countedSettings }));
+        var loop = new BlockTree { Blocks = [new Block { Type = "core/query", Attrs = JsonSerializer.SerializeToElement(new { taxonomy = "category", terms = "news", perPage = 4, sticky = "ignore" }), Children = [new Block { Type = "core/post-template", Children = [combined, Leaf("avatar", new { size = 64 })] }] }] };
+        using (var document = new HtmlParser().ParseDocument((await counted.RenderAsync(loop, cancellationToken: Ct)).Value))
+        {
+            Assert.Equal(4, document.QuerySelectorAll(".np-post-template > li").Length);
+            Assert.Equal(8, document.QuerySelectorAll("img").Length);
+        }
+        Assert.Equal(1, userProbe.Calls.GetValueOrDefault("ForIdsAsync"));
+        Assert.Equal(0, userProbe.Calls.GetValueOrDefault("GetAsync"));
+        Assert.Equal(1, mediaProbe.Calls.GetValueOrDefault("ForIdsAsync"));
+        Assert.Equal(0, mediaProbe.Calls.GetValueOrDefault("GetAsync"));
+        Assert.Equal(1, settingsProbe.Calls.GetValueOrDefault("DiscussionAsync"));
+
+        static Block Leaf(string name, object attrs) => new() { Type = "core/" + name, Version = 2, Attrs = JsonSerializer.SerializeToElement(attrs) };
+        static BlockRenderOptions Options(Content content) => new() { Context = PostData.ContextFor(content) };
+        async Task<AngleSharp.Dom.IDocument> RenderAsync(Block block, Content content) => new HtmlParser().ParseDocument((await renderer.RenderBlockAsync(block, Options(content), Ct)).Html.Value);
+    }
+
+    private sealed class LeafServices(IServiceProvider services, IReadOnlyDictionary<Type, object> replacements) : IServiceProvider
+    {
+        public object? GetService(Type type) => replacements.GetValueOrDefault(type) ?? (type == typeof(IServiceScopeFactory) || type == typeof(IHttpContextAccessor) ? null : services.GetService(type));
+    }
+
+    /// <summary>委托真实站点服务，仅计数组合作者共享范围内的资料读取。</summary>
+    public class LeafReadProbe : DispatchProxy
+    {
+        /// <summary>真实站点服务。</summary>
+        public object Inner { get; set; } = null!;
+        /// <summary>各方法的读取次数。</summary>
+        public Dictionary<string, int> Calls { get; } = [];
+        /// <inheritdoc />
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            ArgumentNullException.ThrowIfNull(targetMethod);
+            Calls[targetMethod.Name] = Calls.GetValueOrDefault(targetMethod.Name) + 1;
+            return targetMethod.Invoke(Inner, args);
         }
     }
 

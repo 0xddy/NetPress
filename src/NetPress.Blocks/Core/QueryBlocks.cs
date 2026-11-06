@@ -1,3 +1,4 @@
+using AngleSharp.Html.Parser;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -12,6 +13,7 @@ using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Sites;
+using NetPress.Users;
 
 namespace NetPress.Blocks;
 
@@ -275,7 +277,13 @@ public sealed class PostTemplateBlock : BlockRenderer
 /// <summary>文章标题的属性。</summary>
 /// <param name="Level">标题级别（0 为段落，1–6，缺省 2）。</param>
 /// <param name="IsLink">链到这篇。</param>
-public sealed record PostTitleAttrs(int? Level, bool? IsLink);
+public sealed record PostTitleAttrs(int? Level, bool? IsLink)
+{
+    /// <summary>链接打开目标。</summary>
+    public string? LinkTarget { get; set; }
+    /// <summary>作者设置的链接关系。</summary>
+    public string? Rel { get; set; }
+}
 
 /// <summary>文章标题（<c>core/post-title</c>）：当前内容的标题。</summary>
 public sealed class PostTitleBlock : BlockRenderer<PostTitleAttrs>
@@ -294,10 +302,13 @@ public sealed class PostTitleBlock : BlockRenderer<PostTitleAttrs>
         var title = Html.Escape(content.Title);
         if (context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url)
         {
-            title = $"<a href=\"{Html.Escape(url)}\">{title}</a>";
+            var target = context.TypedAttrs.LinkTarget ?? "_self";
+            var rel = context.TypedAttrs.Rel is { Length: > 0 } relationship ? " rel=\"" + Html.Escape(relationship) + "\"" : "";
+            title = $"<a href=\"{Html.Escape(url)}\" target=\"{Html.Escape(target)}\"{rel}>{title}</a>";
         }
 
-        return new Html($"<{tag}{context.Wrapper("np-post-title")}>{title}</{tag}>\n");
+        var classes = "np-post-title" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
+        return new Html($"<{tag}{context.Wrapper(classes)}>{title}</{tag}>\n");
     }
 }
 
@@ -353,7 +364,13 @@ public sealed class PostDateBlock : BlockRenderer<PostDateAttrs>
 /// <summary>文章摘要的属性。</summary>
 /// <param name="Length">没写摘要时从正文截多少字（缺省 120）。</param>
 /// <param name="MoreText">「阅读更多」链接的文字；空为不出。</param>
-public sealed record PostExcerptAttrs(int? Length, string? MoreText);
+public sealed record PostExcerptAttrs(int? Length, string? MoreText)
+{
+    /// <summary>原生摘要计数；缺少此字段的旧本站正文仍沿字符模式。</summary>
+    public int? ExcerptLength { get; set; }
+    /// <summary>更多链接独占段落，缺省为是。</summary>
+    public bool? ShowMoreOnNewLine { get; set; }
+}
 
 /// <summary>文章摘要（<c>core/post-excerpt</c>）：写了摘要用摘要，没写从正文截；受密码保护的不给。</summary>
 public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
@@ -367,20 +384,41 @@ public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
             return Html.Empty;
         }
 
-        var text = PostData.Excerpt(content, Math.Clamp(context.TypedAttrs?.Length ?? PostData.DefaultExcerptLength, 1, 1000), PostData.Translator(context.Services));
-        if (text.Length == 0)
+        var translator = PostData.Translator(context.Services);
+        var native = context.TypedAttrs?.ExcerptLength is not null;
+        var text = PostData.Excerpt(content, native ? int.MaxValue / 4 : Math.Clamp(context.TypedAttrs?.Length ?? PostData.DefaultExcerptLength, 1, 1000), translator);
+        if (native)
         {
+            using var document = new HtmlParser().ParseDocument(text);
+            text = NativeExcerpt(document.Body?.TextContent ?? "", Math.Clamp(context.TypedAttrs!.ExcerptLength!.Value, 0, 100), translator["LatestPosts.WordCountType"].Value);
+        }
+        if (!native && text.Length == 0)
             return Html.Empty;
-        }
-
-        var html = new StringBuilder(256);
-        html.Append("<div").Append(context.Wrapper("np-post-excerpt")).Append("><p class=\"np-post-excerpt__excerpt\">").Append(Html.Escape(text)).Append("</p>");
-        if (context.TypedAttrs?.MoreText is { Length: > 0 } more && PostData.Permalink(context, content) is { } url)
+        var more = "";
+        if (context.TypedAttrs?.MoreText is { Length: > 0 } label && label != "0" && PostData.Permalink(context, content) is { } url)
         {
-            html.Append("<p class=\"np-post-excerpt__more\"><a href=\"").Append(Html.Escape(url)).Append("\">").Append(Html.Escape(more)).Append("</a></p>");
+            var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+            more = "<a class=\"np-post-excerpt__more-link\" href=\"" + Html.Escape(url) + "\">" + QuoteBlock.SanitizeCitation(label, sanitizer) + "</a>";
         }
+        var classes = "np-post-excerpt" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
+        var html = new StringBuilder("<div").Append(context.Wrapper(classes)).Append("><p class=\"np-post-excerpt__excerpt\">").Append(Html.Escape(text));
+        if (more.Length > 0 && context.TypedAttrs?.ShowMoreOnNewLine != false)
+            html.Append("</p><p class=\"np-post-excerpt__more np-post-excerpt__more-text\">").Append(more);
+        else if (more.Length > 0)
+            html.Append(' ').Append(more);
+        return new Html(html.Append("</p></div>\n").ToString());
+    }
 
-        return new Html(html.Append("</div>\n").ToString());
+    private static string NativeExcerpt(string text, int length, string countType)
+    {
+        text = System.Text.RegularExpressions.Regex.Replace(text, "[\\n\\r\\t ]+", " ", RegexOptions.CultureInvariant).Trim(' ');
+        if (countType.StartsWith("characters", StringComparison.Ordinal))
+        {
+            var characters = text.EnumerateRunes().Take(length + 1).ToArray();
+            return string.Concat(characters.Take(length).Select(static character => character.ToString())) + (characters.Length > length ? "…" : "");
+        }
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return string.Join(' ', words.Take(length)) + (words.Length > length ? "…" : "");
     }
 }
 
@@ -431,7 +469,19 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
 /// <summary>作者的属性。</summary>
 /// <param name="IsLink">链到作者归档。</param>
 /// <param name="Prefix">名字前的文字（如「作者：」）。</param>
-public sealed record PostAuthorAttrs(bool? IsLink, string? Prefix);
+public sealed record PostAuthorAttrs(bool? IsLink, string? Prefix)
+{
+    /// <summary>头像尺寸。</summary>
+    public int? AvatarSize { get; set; }
+    /// <summary>显示头像；旧版本迁移显式保留关闭状态。</summary>
+    public bool? ShowAvatar { get; set; }
+    /// <summary>显示作者介绍。</summary>
+    public bool? ShowBio { get; set; }
+    /// <summary>原生作者署名前言。</summary>
+    public string? Byline { get; set; }
+    /// <summary>姓名链接打开目标。</summary>
+    public string? LinkTarget { get; set; }
+}
 
 /// <summary>作者（<c>core/post-author</c>）：当前内容作者的显示名。</summary>
 public sealed class PostAuthorBlock : BlockRenderer<PostAuthorAttrs>
@@ -440,23 +490,40 @@ public sealed class PostAuthorBlock : BlockRenderer<PostAuthorAttrs>
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostAuthorAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { AuthorId: { } authorId })
+        var content = await PostData.CurrentAsync(context.Inner).ConfigureAwait(false);
+        if (content is not null && context.Services.GetService<IContentTypeRegistry>()?.Find(content.Type) is { } type && !type.Supports.HasFlag(ContentFeature.Author))
             return Html.Empty;
-        var scope = context.Context.GetValueOrDefault(PostAuthorReadScope.Key) as PostAuthorReadScope ?? new PostAuthorReadScope([]);
-        if (await scope.ReadAsync(context.Inner, authorId).ConfigureAwait(false) is not { } author)
+        User? author;
+        if (content?.AuthorId is { } authorId)
         {
-            return Html.Empty;
+            var scope = context.Context.GetValueOrDefault(PostAuthorReadScope.Key) as PostAuthorReadScope ?? new PostAuthorReadScope([]);
+            author = await scope.ReadAsync(context.Inner, authorId).ConfigureAwait(false);
         }
-
-        context.Inner.AddCacheTag("user:" + authorId.ToString(CultureInfo.InvariantCulture));
+        else
+        {
+            author = PostData.ContentId(context.Context) is null && context.Services.GetService<IRequestContext>() is { IsAuthorArchive: true } request ? request.Author : null;
+        }
+        if (author is null)
+            return Html.Empty;
+        context.Inner.AddCacheTag("user:" + author.Id.ToString(CultureInfo.InvariantCulture));
         var name = Html.Escape(author.DisplayName);
         if (context.TypedAttrs?.IsLink == true && context.Services.GetService<IPermalinkRouter>() is { } router)
-        {
-            name = $"<a href=\"{Html.Escape(router.AuthorArchiveFor(author.Slug))}\">{name}</a>";
-        }
-
-        var prefix = context.TypedAttrs?.Prefix is { Length: > 0 } text ? $"<span class=\"np-post-author__prefix\">{Html.Escape(text)}</span>" : "";
-        return new Html($"<div{context.Wrapper("np-post-author")}>{prefix}<span class=\"np-post-author__name\">{name}</span></div>\n");
+            name = "<a href=\"" + Html.Escape(router.AuthorArchiveFor(author.Slug)) + "\" target=\"" + Html.Escape(context.TypedAttrs.LinkTarget ?? "_self") + "\">" + name + "</a>";
+        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        var attrs = context.TypedAttrs;
+        var classes = "np-post-author" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
+        var html = new StringBuilder("<div").Append(context.Wrapper(classes)).Append('>');
+        if (attrs?.ShowAvatar == true)
+            html.Append("<div class=\"np-post-author__avatar\">").Append(await AvatarBlock.RenderUserImageAsync(context.Inner, author, Math.Clamp(attrs.AvatarSize ?? 48, 1, 512)).ConfigureAwait(false)).Append("</div>");
+        html.Append("<div class=\"np-post-author__content\">");
+        if (attrs?.Byline is { Length: > 0 } byline && byline != "0")
+            html.Append("<p class=\"np-post-author__byline\">").Append(QuoteBlock.SanitizeCitation(byline, sanitizer)).Append("</p>");
+        else if (attrs?.Byline is null && attrs?.Prefix is { Length: > 0 } prefix)
+            html.Append("<span class=\"np-post-author__prefix\">").Append(Html.Escape(prefix)).Append("</span>");
+        html.Append("<p class=\"np-post-author__name\">").Append(name).Append("</p>");
+        if (attrs?.ShowBio == true && author.Bio is { Length: > 0 } bio && bio != "0")
+            html.Append("<p class=\"np-post-author__bio\">").Append(QuoteBlock.SanitizeCitation(bio, sanitizer)).Append("</p>");
+        return new Html(html.Append("</div></div>\n").ToString());
     }
 }
 

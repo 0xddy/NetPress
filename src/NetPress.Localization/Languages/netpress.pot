@@ -22716,3 +22716,59 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts
 msgid "Table.Stripes"
 msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.LegacyExcerpt"
+msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.NewLine"
+msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.ShowAvatar"
+msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.ShowBio"
+msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.LinkTitle"
+msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.LinkAuthor"
+msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Rel"
+msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.MoreText"
+msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Byline"
+msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Level"
+msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Paragraph"
+msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.MaxWords"
+msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.AuthorDeprecated"
+msgstr ""
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.AuthorDeprecatedDescription"
+msgstr ""

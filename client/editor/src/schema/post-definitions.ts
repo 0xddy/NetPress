@@ -1,0 +1,14 @@
+/** 文章动态叶的离线定义；真实宿主定义优先，作者能力由共同声明投影。 */
+import { __ } from "@netpress/editor-sdk";
+import type { BlockDefinition } from "./definitions";
+
+const appearance = { elements: { type: "object" as const }, textAlign: { type: "enum" as const, values: ["left", "center", "right", "justify"] }, customCss: { type: "string" as const, default: null, maxLength: 8192 } };
+const link = { isLink: { type: "boolean" as const, default: false }, linkTarget: { type: "string" as const, default: "_self" } };
+export const POST_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
+  { name: "core/post-title", get title() { return __("Decorations.Title"); }, category: "theme", icon: "heading", usesContext: ["contentId", "contentType"], render: "renderer", content: { kind: "none" },
+    attributes: { ...appearance, ...link, level: { type: "integer", default: 2, min: 0, max: 6 }, levelOptions: { type: "array", items: "integer", default: null }, placeholder: { type: "string", default: null }, rel: { type: "string", default: "" } } },
+  { name: "core/post-excerpt", get title() { return __("PostSummary.Excerpt"); }, version: 2, category: "theme", icon: "paragraph", usesContext: ["contentId", "contentType"], render: "renderer", content: { kind: "none" },
+    attributes: { ...appearance, length: { type: "integer", default: 120, min: 1, max: 1000 }, excerptLength: { type: "integer", default: 55, min: 0, max: 100 }, showMoreOnNewLine: { type: "boolean", default: true }, moreText: { type: "richtext", default: "" } } },
+  { name: "core/post-author", get title() { return __("PostLeafSettings.AuthorDeprecated"); }, version: 2, category: "theme", icon: "user", usesContext: ["contentId", "contentType"], render: "renderer", content: { kind: "none" }, supports: { inserter: false },
+    attributes: { ...appearance, ...link, prefix: { type: "string", default: "" }, byline: { type: "richtext", default: null }, avatarSize: { type: "integer", default: 48, min: 1, max: 512 }, showAvatar: { type: "boolean", default: true }, showBio: { type: "boolean", default: false }, duotone: { type: "array", items: "string", default: null }, duotonePreset: { type: "string", default: null } } },
+];

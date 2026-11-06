@@ -630,7 +630,8 @@ public sealed class WxrExporter : IWxrExporter
                     "core/avatar" => AvatarTransfer.Export(block),
                     "core/post-time-to-read" => PostTimeToReadTransfer.Export(block),
                     "core/post-featured-image" => FeaturedImageTransfer.Export(block),
-                    "core/post-title" or "core/post-excerpt" or "core/post-author" or "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/rss" => ContextualBlockTransfer.Export(block),
+                    "core/post-title" or "core/post-excerpt" or "core/post-author" => PostLeafTransfer.Export(block),
+                    "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/rss" => ContextualBlockTransfer.Export(block),
                     "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" => PostCommentsTransfer.Export(block),
                     _ => LatestPostsTransfer.Export(block),
                 };

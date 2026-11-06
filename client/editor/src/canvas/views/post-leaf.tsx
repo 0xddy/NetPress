@@ -1,0 +1,194 @@
+/** 文章动态叶：服务端读取当前循环项，安全行内槽复用父文档历史。 */
+import { __, PREVIEW_DEBOUNCE, previewKey } from "@netpress/editor-sdk";
+import type { Node } from "prosemirror-model";
+import { NodeSelection } from "prosemirror-state";
+import type { EditorView, NodeView } from "prosemirror-view";
+import { bindingsOf } from "../../bindings/service";
+import type { BlockDefinition } from "../../schema/definitions";
+import { wrapperAttrs } from "../../schema/supports";
+import { typographyStyle } from "../../schema/typography";
+import { serializeInline } from "../../serialize/inline";
+import { blockOf, type Codec } from "../../serialize/json";
+import { safeAddress } from "../figure-html";
+import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
+import { QuoteInlineEditor } from "../quote-inline";
+import { duotonePaletteChanged, imageDuotone } from "./image-duotone";
+import type { ViewContext } from "./types";
+import "./post-leaf.css";
+
+export class PostLeafView implements NodeView {
+  readonly dom = document.createElement("div");
+  private readonly body = document.createElement("div");
+  private readonly styles = document.createElement("style");
+  private readonly slot = document.createElement("span");
+  private readonly editor?: QuoteInlineEditor;
+  private readonly attribute: "moreText" | "byline" | null;
+  private key = "";
+  private controller?: AbortController;
+  private timer?: ReturnType<typeof setTimeout>;
+  private unsubscribe: (() => void) | undefined;
+  private filter: SVGSVGElement | null = null;
+  private destroyed = false;
+  constructor(private node: Node, private readonly view: EditorView,
+    private readonly getPos: () => number | undefined, private readonly definition: BlockDefinition,
+    private readonly context: ViewContext, private readonly codec: Codec) {
+    this.dom.contentEditable = "false";
+    this.dom.dataset.block = definition.name;
+    this.body.className = "npe-post-leaf__body";
+    this.dom.append(this.styles, this.body);
+    this.attribute = definition.name === "core/post-excerpt" ? "moreText" : definition.name === "core/post-author" ? "byline" : null;
+    if (this.attribute) {
+      const label = (this.attribute === "moreText" ? __("PostLeafSettings.MoreText") : __("PostLeafSettings.Byline"));
+      this.slot.className = `npe-post-leaf__inline np-${definition.name.slice(5)}__${this.attribute === "moreText" ? "more-link" : "byline"}`;
+      this.slot.dataset.placeholder = label;
+      this.slot.setAttribute("aria-label", label);
+      this.editor = new QuoteInlineEditor(this.slot, view, node, () => this.focus(), () => this.write(), undefined,
+        { attribute: this.attribute, label, withoutInteractiveFormatting: this.attribute === "moreText",
+          allowedMarks: ["strong", "em", "strike", "mark", ...(this.attribute === "byline" ? ["link"] : [])], allowMath: false, allowFootnotes: false });
+    }
+    this.dom.addEventListener("click", event => {
+      if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
+    });
+    this.body.addEventListener("mousedown", event => {
+      if (event.button !== 0 || this.slot.contains(event.target as globalThis.Node)) return;
+      event.preventDefault(); this.focus(); this.view.focus();
+    });
+    this.unsubscribe = context.plugins?.preview.subscribe?.(this.paint);
+    view.dom.addEventListener("npe:layout", this.paint);
+    context.events.addEventListener(duotonePaletteChanged, this.paintFilter);
+    this.paint();
+  }
+  private live() {
+    const pos = this.getPos();
+    if (pos === undefined || this.view.isDestroyed) return null;
+    const node = this.view.state.doc.nodeAt(pos);
+    return node?.type === this.node.type && node.attrs.id === this.node.attrs.id ? { pos, node } : null;
+  }
+  private focus() {
+    const live = this.live();
+    if (live) this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, live.pos)).setMeta("addToHistory", false));
+  }
+  private write() {
+    const live = this.live(), attribute = this.attribute;
+    if (!live || !attribute || !this.editor || !this.view.editable || bindingsOf(live.node)[attribute]) return;
+    const value = serializeInline(this.editor.view.state.schema, this.editor.view.state.doc.content);
+    if (value === live.node.attrs[attribute]) return;
+    const tr = this.view.state.tr.setNodeAttribute(live.pos, attribute, value);
+    this.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, live.pos)));
+  }
+  update(node: Node) {
+    if (node.type !== this.node.type || node.attrs.id !== this.node.attrs.id) return false;
+    this.node = node; this.paint(); return true;
+  }
+  selectNode() { this.paint(); }
+  deselectNode() { this.paint(); }
+  stopEvent() { return true; }
+  ignoreMutation() { return true; }
+  private readonly paint = () => {
+    if (this.destroyed) return;
+    const attrs = wrapperAttrs(this.definition, this.node.attrs);
+    const selected = this.view.state.selection instanceof NodeSelection && this.view.state.selection.node.attrs.id === this.node.attrs.id;
+    this.dom.className = `npe-post-leaf np-${this.definition.name.slice(5)} ${attrs.class ?? ""}`;
+    this.dom.classList.toggle("ProseMirror-selectednode", selected);
+    this.dom.id = attrs.id ?? "";
+    this.dom.style.cssText = `${attrs.style ?? ""};${typographyStyle(this.definition, this.node.attrs) ?? ""}`;
+    this.dom.style.textAlign = this.node.attrs.textAlign ?? "";
+    this.editor?.update(this.node);
+    this.paintPrefix();
+    this.slot.hidden = !selected && !this.node.attrs[this.attribute ?? ""];
+    this.slot.setAttribute("aria-readonly", String(!this.view.editable || !!bindingsOf(this.node)[this.attribute ?? ""]));
+    const client = this.context.plugins?.preview;
+    const ctx = client?.getContext?.() ?? this.context.plugins?.host;
+    const query = queryContext(this.view.state, this.getPos());
+    const raw = blockOf(this.codec, this.node);
+    const block = query ? queryPreviewBlock(this.codec, query, raw) : raw;
+    const indices: number[] = [];
+    for (let current = query; current; current = current.parent) indices.push(current.index);
+    const stableRaw = { ...raw, attrs: { ...raw.attrs, ...(this.attribute ? { [this.attribute]: "" } : {}) } };
+    const stableBlock = query ? queryPreviewBlock(this.codec, query, stableRaw) : stableRaw;
+    const draft = ctx && "draft" in ctx ? ctx.draft : undefined;
+    const key = JSON.stringify([previewKey(stableBlock), indices, ctx?.contentId, ctx?.contentType,
+      ctx && "contentVersion" in ctx ? ctx.contentVersion : undefined, draft?.title, draft?.excerpt]);
+    if (key === this.key) return;
+    const first = !this.key;
+    this.key = key;
+    this.controller?.abort(); clearTimeout(this.timer);
+    if (first) this.placeholder();
+    // 作者归档可由服务端上下文解析；其他叶没有文章上下文时只显示原生名称。
+    if (!client || (!query && !(ctx?.contentId && ctx.contentType) && this.definition.name !== "core/post-author")) { this.placeholder(); return; }
+    const controller = new AbortController(); this.controller = controller;
+    const run = () => { void client.render(block, controller.signal).then(result => {
+      if (controller.signal.aborted || this.destroyed) return;
+      let html = result.html;
+      if (query) {
+        const items = queryContextItems(html, query);
+        html = items[Math.min(query.index, items.length - 1)]?.innerHTML ?? "";
+      }
+      const template = document.createElement("template"); template.innerHTML = html;
+      const root = template.content.querySelector<HTMLElement>(`.np-${this.definition.name.slice(5)}`);
+      if (!root) { this.placeholder(); return; }
+      // 预览只接受显示标签；链接地址复用画布的安全地址规则。
+      for (const element of Array.from(root.querySelectorAll("*"))) {
+        if (!["A", "IMG", "SPAN", "DIV", "P", "STRONG", "EM", "S", "MARK", "BR"].includes(element.tagName)) { element.remove(); continue; }
+        for (const attr of Array.from(element.attributes))
+          if (attr.name.startsWith("on") || attr.name === "srcdoc" || ((attr.name === "href" || attr.name === "src") && !safeAddress(attr.value, true))) element.removeAttribute(attr.name);
+      }
+      this.styles.textContent = result.styles?.join("\n") ?? "";
+      this.body.replaceChildren();
+      if (this.definition.name === "core/post-title") {
+        const level = Number(this.node.attrs.level);
+        const heading = document.createElement(level >= 1 && level <= 6 ? `h${level}` : "p");
+        heading.append(...Array.from(root.childNodes));
+        // 显式文字外观从区块根继承，未设置时仍使用当前标题级别的默认字形。
+        for (const name of ["font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing", "text-transform", "text-decoration"])
+          if (this.dom.style.getPropertyValue(name)) heading.style.setProperty(name, "inherit");
+        this.body.append(heading);
+      } else this.body.append(...Array.from(root.childNodes));
+      this.attachSlot(); this.paintPrefix(); this.paintFilter();
+    }, () => { if (!controller.signal.aborted && !this.destroyed) this.placeholder(); }); };
+    if (first) run(); else this.timer = setTimeout(run, PREVIEW_DEBOUNCE);
+  };
+  private placeholder() {
+    this.styles.textContent = "";
+    const label = document.createElement("span"); label.className = "npe-post-leaf__placeholder";
+    label.textContent = this.definition.title;
+    this.body.replaceChildren(label); this.attachSlot();
+  }
+  private attachSlot() {
+    if (!this.attribute) return;
+    if (this.attribute === "byline") {
+      this.body.querySelector(".np-post-author__byline")?.remove();
+      if (this.node.attrs.byline) this.body.querySelector(".np-post-author__prefix")?.remove();
+      (this.body.querySelector(".np-post-author__content") ?? this.body).prepend(this.slot);
+    } else {
+      this.body.querySelector(".np-post-excerpt__more-link")?.remove();
+      const parent = this.node.attrs.showMoreOnNewLine === false
+        ? this.body.querySelector(".np-post-excerpt__excerpt")
+        : this.body.querySelector(".np-post-excerpt__more");
+      if (parent) parent.append(this.slot);
+      else { const more = document.createElement(this.node.attrs.showMoreOnNewLine === false ? "span" : "p"); more.append(this.slot); this.body.append(more); }
+    }
+  }
+  private paintPrefix() {
+    if (this.attribute !== "byline") return;
+    const content = this.body.querySelector(".np-post-author__content");
+    if (!content) return;
+    const existing = content.querySelector(".np-post-author__prefix");
+    if (this.node.attrs.byline || !this.node.attrs.prefix) { existing?.remove(); return; }
+    if (!existing) {
+      const prefix = document.createElement("span"); prefix.className = "np-post-author__prefix";
+      prefix.textContent = String(this.node.attrs.prefix);
+      content.querySelector(".np-post-author__name")?.before(prefix);
+    }
+  }
+  private readonly paintFilter = () => {
+    this.filter?.remove(); this.filter = null;
+    const img = this.body.querySelector<HTMLImageElement>(".np-post-author__avatar img");
+    if (img) { img.style.filter = ""; this.filter = imageDuotone(img, this.node.attrs, this.context.events); if (this.filter) this.dom.append(this.filter); }
+  };
+  destroy() {
+    this.destroyed = true; this.controller?.abort(); clearTimeout(this.timer); this.unsubscribe?.(); this.editor?.destroy();
+    this.view.dom.removeEventListener("npe:layout", this.paint);
+    this.context.events.removeEventListener(duotonePaletteChanged, this.paintFilter);
+  }
+}

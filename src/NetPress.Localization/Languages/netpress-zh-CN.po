@@ -24956,3 +24956,59 @@ msgstr "边框和阴影"
 #: client/editor/src/schema/definitions.ts
 msgid "Table.Stripes"
 msgstr "条纹"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.LegacyExcerpt"
+msgstr "当前摘要按 %s 个字符截取。修改下方数量后，将按站点语言的字数规则截取。"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.NewLine"
+msgstr "在新行显示链接"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.ShowAvatar"
+msgstr "显示头像"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.ShowBio"
+msgstr "显示简介"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.LinkTitle"
+msgstr "将标题设为链接"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.LinkAuthor"
+msgstr "链接到作者归档"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Rel"
+msgstr "链接关系（rel）"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.MoreText"
+msgstr "添加“阅读更多”链接文字"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Byline"
+msgstr "作者署名"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Level"
+msgstr "标题级别"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Paragraph"
+msgstr "段落"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.MaxWords"
+msgstr "最大字数"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.AuthorDeprecated"
+msgstr "作者（已弃用）"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.AuthorDeprecatedDescription"
+msgstr "此区块已弃用。请改用头像、作者姓名和作者简介区块。"

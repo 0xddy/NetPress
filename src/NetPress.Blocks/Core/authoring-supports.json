@@ -407,7 +407,52 @@
   "core/post-title": {
     "elementColors": [
       "link"
-    ]
+    ],
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "textColor": true,
+    "backgroundColor": true,
+    "gradients": true,
+    "anchor": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "padding": true,
+    "align": [
+      "wide",
+      "full"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background",
+        "text",
+        "link"
+      ],
+      "border": [
+        "color",
+        "width",
+        "style",
+        "radius"
+      ]
+    }
   },
   "core/post-date": {
     "elementColors": [
@@ -417,12 +462,94 @@
   "core/post-excerpt": {
     "elementColors": [
       "link"
-    ]
+    ],
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "textColor": true,
+    "backgroundColor": true,
+    "gradients": true,
+    "anchor": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "padding": true,
+    "textColumns": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background",
+        "text",
+        "link"
+      ],
+      "border": [
+        "color",
+        "width",
+        "style",
+        "radius"
+      ]
+    }
   },
   "core/post-author": {
     "elementColors": [
       "link"
-    ]
+    ],
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "textColor": true,
+    "backgroundColor": true,
+    "gradients": true,
+    "anchor": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "padding": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background",
+        "text"
+      ],
+      "border": [
+        "color",
+        "width",
+        "style",
+        "radius"
+      ]
+    }
   },
   "core/site-title": {
     "elementColors": [

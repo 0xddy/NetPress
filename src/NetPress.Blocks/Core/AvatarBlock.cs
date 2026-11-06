@@ -90,6 +90,28 @@ public sealed class AvatarBlock : BlockRenderer
         return new Html(html.Append("</div>\n").ToString());
     }
 
+    /// <summary>组合作者块复用同一头像来源、设置与批量媒体缓存；双色调只加到图片。</summary>
+    internal static async ValueTask<string> RenderUserImageAsync(BlockRenderContext context, User user, int size)
+    {
+        var scope = context.Context.GetValueOrDefault(AvatarReadScope.Key) as AvatarReadScope ?? new AvatarReadScope();
+        context.AddCacheTag(CacheTags.Settings(DiscussionSettings.Key));
+        if (!await scope.ShowAsync(context).ConfigureAwait(false))
+            return "";
+        var media = await scope.MediaAsync(context, user).ConfigureAwait(false);
+        var hash = WordPressAvatarHash(user.Email);
+        var source = (media is null ? null : MediaSource(context, media, size)) ?? Gravatar(hash, size);
+        var retina = (media is null ? null : MediaSource(context, media, (long)size * 2)) ?? Gravatar(hash, (long)size * 2);
+        var html = new StringBuilder();
+        var filter = ImageDuotone.AppendDefinition(html, context.Block, context.Services);
+        html.Append("<img class=\"avatar np-post-author__avatar-image\" src=\"").Append(Html.Escape(source))
+            .Append("\" srcset=\"").Append(Html.Escape(retina)).Append(" 2x\" alt=\"")
+            .Append(Html.Escape(PostData.Translator(context.Services)["Avatar.ForName", user.DisplayName].Value))
+            .Append("\" width=\"").Append(size.ToString(CultureInfo.InvariantCulture)).Append("\" height=\"").Append(size.ToString(CultureInfo.InvariantCulture)).Append('"');
+        if (filter is not null)
+            html.Append(" style=\"filter:url(#").Append(filter).Append(")\"");
+        return html.Append(" loading=\"lazy\" decoding=\"async\">").ToString();
+    }
+
     private static async Task<AvatarSubject?> ReadSubjectAsync(BlockRenderContext context, AvatarReadScope scope, bool commentContext)
     {
         var authors = context.Context.GetValueOrDefault(PostAuthorReadScope.Key) as PostAuthorReadScope ?? new PostAuthorReadScope([]);

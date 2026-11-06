@@ -1,3 +1,4 @@
+import { postTitleLevels } from "../inspector/PostLeafSettingsPanel";
 import { SocialLinksTools } from "./SocialLinksTools";
 import { IconToolbar } from "./IconToolbar";
 import { POST_COMMENTS, transformPostComments } from "../canvas/post-comments";
@@ -863,7 +864,7 @@ function SingleBlockTools(props: SingleProps) {
     ["core/post-time-to-read", "core/post-navigation-link", "core/social-link"].includes(definition?.name ?? "") || transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
-  const separateTextAlign = ["core/comments-title", "core/comment-author-name", "core/comment-date", "core/comment-content", "core/comment-edit-link", "core/comment-reply-link", "core/post-navigation-link", "core/query-title", "core/site-title", "core/site-tagline", "core/verse", "core/term-name", "core/term-description", "core/post-author-biography", "core/post-time-to-read", "core/post-comments-form", ...POST_COMMENTS].includes(definition?.name ?? "");
+  const separateTextAlign = ["core/post-title", "core/post-excerpt", "core/post-author", "core/comments-title", "core/comment-author-name", "core/comment-date", "core/comment-content", "core/comment-edit-link", "core/comment-reply-link", "core/post-navigation-link", "core/query-title", "core/site-title", "core/site-tagline", "core/verse", "core/term-name", "core/term-description", "core/post-author-biography", "core/post-time-to-read", "core/post-comments-form", ...POST_COMMENTS].includes(definition?.name ?? "");
   const media =
     quote ||
     separateTextAlign ||
@@ -1001,6 +1002,12 @@ function SingleBlockTools(props: SingleProps) {
         <>
           <ToolbarGroup class="npe-wbt__group--controls">
             <ButtonGroupLayout store={store} target={target} run={run} />
+            {definition?.name === "core/post-title" && <ToolbarMenu label={__("PostLeafSettings.Level")} icon="heading"
+              groups={[{ items: postTitleLevels(target.node).map(level => ({ id: `post-level:${level}`,
+                label: level ? `H${level}` : __("PostLeafSettings.Paragraph"), radio: true, checked: target.node.attrs.level === level,
+                disabled: !can(setBlockAttr("level", level)), onSelect: () => run(setBlockAttr("level", level)),
+              })) }]} onClose={focus} />}
+
             {hasTextWidth && (
               <ToolbarMenu
                 label={__("Announce.Alignment")}

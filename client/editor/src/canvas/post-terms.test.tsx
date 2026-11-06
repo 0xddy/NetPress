@@ -61,15 +61,17 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
     pending: ((value: { html: string; styles: string[]; cacheTags: string[] }) => void) | undefined;
   const markup = (name: string) =>
     `<div class="np-post-terms"><a rel="tag" href="/terms/one">${name}</a><span>, </span><a rel="tag" href="/terms/two">第二项</a></div>`;
+  const leafMarkup = (title: string) => `<h2 class="np-post-title"><a href="/post">${title}</a></h2><div class="np-post-excerpt"><p class="np-post-excerpt__excerpt">正文摘要</p><p class="np-post-excerpt__more"><a class="np-post-excerpt__more-link" href="/post">更多</a></p></div><div class="np-post-author"><div class="np-post-author__avatar"><img src="/avatar.png" width="48" height="48"></div><div class="np-post-author__content"><p class="np-post-author__byline">服务端署名</p><p class="np-post-author__name"><a href="/author">真实作者</a></p><p class="np-post-author__bio">作者简介</p></div></div>`;
   const preview = vi.fn(async (block: Block): Promise<PreviewResult> => {
     if (fail) throw new Error("offline");
+    if (["core/post-title", "core/post-excerpt", "core/post-author"].includes(block.type)) return { html: leafMarkup("实际文章标题"), cacheTags: [] };
     if (block.attrs?.term === "tag")
       return new Promise<{ html: string; styles: string[]; cacheTags: string[] }>((resolve) => {
         pending = resolve;
       });
     const html =
       block.type === "core/query"
-        ? `<div class="np-post-template"><li class="post-11">${markup("循环甲")}</li><li class="post-12">${markup("循环乙")}</li></div>`
+        ? `<div class="np-post-template"><li class="post-11">${markup("循环甲")}${leafMarkup("循环标题甲")}</li><li class="post-12">${markup("循环乙")}${leafMarkup("循环标题乙")}</li></div>`
         : empty
           ? ""
           : markup("关联分类");
@@ -159,6 +161,9 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
           attrs: { term: "category", className: "retained" },
         },
         { id: "after", type: "core/paragraph", attrs: { text: "后文" } },
+        { id: "leaf-title", type: "core/post-title", attrs: { level: 0, levelOptions: [0, 2, 4], isLink: true } },
+        { id: "leaf-excerpt", type: "core/post-excerpt", attrs: { length: 120 } },
+        { id: "leaf-author", type: "core/post-author", attrs: { showAvatar: true, byline: "<strong>撰写</strong>" } },
         {
           id: "query",
           type: "core/query",
@@ -166,7 +171,8 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
             {
               id: "template",
               type: "core/post-template",
-              children: [{ id: "loop", type: "core/post-terms", attrs: { term: "category" } }],
+              children: [{ id: "loop", type: "core/post-terms", attrs: { term: "category" } },
+                { id: "loop-title", type: "core/post-title" }],
             },
           ],
         },
@@ -256,6 +262,68 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
   try {
     await flush();
     expect(fetcher).toHaveBeenCalledTimes(1);
+    // 同一画布覆盖原生文章叶：真实预览、专用面板、内联历史、循环及失败占位。
+    expect(root("leaf-title").querySelector("p a")?.textContent).toBe("实际文章标题");
+    const leafLink = root("leaf-title").querySelector("a")!;
+    expect(leafLink.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))).toBe(false);
+    expect(found("leaf-excerpt").node.attrs.excerptLength).toBeNull();
+    select("leaf-excerpt"); await showPanel();
+    expect(sidebar.textContent).toContain(__("PostLeafSettings.LegacyExcerpt").split("%s")[0]);
+    expect(sidebar.querySelector('[id$="-moreText"]')).toBeNull();
+    const length = sidebar.querySelector<HTMLInputElement>('[id$="-excerptLength"]')!;
+    expect(length.min).toBe("10"); expect(length.max).toBe("100");
+    length.value = "32"; await act(() => { length.dispatchEvent(new Event("input", { bubbles: true })); });
+    expect(found("leaf-excerpt").node.attrs.excerptLength).toBe(32);
+    const range = sidebar.querySelector<HTMLInputElement>('[id$="-excerptLength-range"]')!;
+    range.value = "41"; await act(() => { range.dispatchEvent(new Event("input", { bubbles: true })); });
+    expect(found("leaf-excerpt").node.attrs.excerptLength).toBe(41);
+    const settingsMenu = () => sidebar.querySelector<HTMLButtonElement>(".npe-query__heading button")!;
+    await act(() => settingsMenu().click());
+    const maxWordsItem = () => Array.from(document.body.querySelectorAll<HTMLButtonElement>(".npe-c-menu__item")).find(button => button.textContent?.includes(__("PostLeafSettings.MaxWords")))!;
+    await act(() => maxWordsItem().click());
+    expect(found("leaf-excerpt").node.attrs.excerptLength).toBe(55);
+    expect(sidebar.querySelector('[id$="-excerptLength"]')).toBeNull();
+    await act(() => settingsMenu().click()); await act(() => maxWordsItem().click());
+    expect(sidebar.querySelector('[id$="-excerptLength"]')).not.toBeNull();
+    const more = quoteInlineView(root("leaf-excerpt").querySelector(".npe-post-leaf__inline")!)!;
+    expect(more.state.schema.marks.link).toBeUndefined();
+    more.dispatch(more.state.tr.insertText("继续阅读"));
+    expect(found("leaf-excerpt").node.attrs.moreText).toBe("继续阅读");
+    expect(quoteInlineView(root("leaf-excerpt").querySelector(".npe-post-leaf__inline")!)).toBe(more);
+    select("leaf-author"); await showPanel();
+    expect(sidebar.querySelector('[id$="-showAvatar"]')).not.toBeNull();
+    expect(sidebar.querySelector('[id$="-byline"]')).toBeNull();
+    expect(sidebar.querySelector('[id$="-avatarSize"]')?.tagName).toBe("SELECT");
+    patch("duotone", ["#112233", "#eeddcc"], "leaf-author"); await flush(330);
+    expect(root("leaf-author").querySelector<HTMLImageElement>(".np-post-author__avatar img")?.style.filter).toContain("#np-duotone-");
+    expect(root("leaf-author").style.filter).toBe("");
+    const byline = quoteInlineView(root("leaf-author").querySelector(".npe-post-leaf__inline")!)!;
+    expect(byline.state.doc.textContent).toBe("撰写");
+    view.dispatch(closeHistory(view.state.tr));
+    byline.dispatch(byline.state.tr.insertText("作者："));
+    expect(found("leaf-author").node.attrs.byline).toContain("作者：");
+    undo(view.state, view.dispatch); expect(byline.state.doc.textContent).toBe("撰写");
+    redo(view.state, view.dispatch); expect(byline.state.doc.textContent).toContain("作者：");
+    patch(BINDINGS_ATTR, { byline: { source: "core/site", args: { key: "name" } } }, "leaf-author");
+    const savedByline = found("leaf-author").node.attrs.byline;
+    byline.dispatch(byline.state.tr.insertText("禁止")); expect(found("leaf-author").node.attrs.byline).toBe(savedByline);
+    patch(BINDINGS_ATTR, null, "leaf-author");
+    select("leaf-title");
+    await act(async () => render(<BlockTools store={store} container={mount} fixed announce={() => {}} />, toolbar));
+    const levels = Array.from(toolbar.querySelectorAll<HTMLButtonElement>("button")).find(button => button.getAttribute("aria-label") === __("PostLeafSettings.Level"))!;
+    expect(levels).toBeDefined(); await act(() => levels.click());
+    expect(document.body.querySelector('[role="menu"]')?.textContent).toContain("H2"); expect(document.body.querySelector('[role="menu"]')?.textContent).toContain("H4"); expect(document.body.querySelector('[role="menu"]')?.textContent).not.toContain("H3");
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(root("loop-title").textContent).toContain("循环标题甲");
+    view.dispatch(view.state.tr.setMeta(queryPreviewKey, { pos: found("query").pos, index: 1 })); await flush(330);
+    expect(root("loop-title").textContent).toContain("循环标题乙");
+    expect(root("loop-title").textContent).not.toContain("实际文章标题");
+    view.dispatch(view.state.tr.setMeta(queryPreviewKey, { pos: found("query").pos, index: 0 }));
+    fail = true; refresh(); await flush(330);
+    expect(root("leaf-title").textContent).toContain(CORE_BLOCKS.find(item => item.name === "core/post-title")!.title);
+    fail = false; refresh(); await flush(330);
+    render(null, toolbar);
+
     expect(root().querySelectorAll("a[rel=tag]")).toHaveLength(2);
     expect(root().querySelector("style")?.textContent).toContain("--test");
     select("after");
