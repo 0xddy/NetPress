@@ -2350,6 +2350,97 @@
         "Whole-round formal assets/local SDK packages and actual host/browser/narrow/read-only/binding/history/save/GET/reopen acceptance.",
         "E037 typography contract implementation next; E039 shared declaration and author capability work remains."
       ]
+    },
+    "typographyContractPreparation": {
+      "state": "source-contract-prepared-not-implemented",
+      "issues": [
+        "E-037",
+        "E-039"
+      ],
+      "nativeMetadata": "wp-paragraph-block.json, copied readonly from current private WP container",
+      "fields": {
+        "textIndent": {
+          "native": "style.typography.textIndent",
+          "kind": "CSS length",
+          "units": [
+            "px",
+            "em",
+            "rem",
+            "ch",
+            "%",
+            "vw",
+            "vh"
+          ],
+          "inputMin": 0,
+          "reset": "delete",
+          "source": "block-editor.js:75572-75650,76889-76920"
+        },
+        "textColumns": {
+          "native": "style.typography.textColumns",
+          "kind": "numeric value; raw NumberControl input may be string",
+          "min": 1,
+          "max": 6,
+          "reset": "delete",
+          "source": "block-editor.js:76526-76527,76923-76939,77277-77293"
+        },
+        "writingMode": {
+          "native": "style.typography.writingMode",
+          "values": [
+            "horizontal-tb",
+            "vertical-rl",
+            "vertical-lr"
+          ],
+          "verticalChoiceFollowsUiRtl": true,
+          "canDeselectSameValue": true,
+          "reset": "delete",
+          "source": "block-editor.js:66739-66766,76988-77011"
+        },
+        "fitText": {
+          "native": "top-level fitText boolean",
+          "defaultAttribute": "absent",
+          "defaultControl": false,
+          "enableClears": [
+            "fontSize",
+            "style.typography.fontSize"
+          ],
+          "disableAndReset": "delete",
+          "savedClass": "has-fit-text",
+          "source": "block-editor.js:82513-82527,82644-82724"
+        }
+      },
+      "scopeCorrections": [
+        "Indent all paragraphs toggle is global-styles-only (block-editor.js:77250); do not invent this extra per-block control.",
+        "Paragraph metadata has adjacent-paragraph selector for textIndent, but per-block PHP support emits inline text-indent (wp-typography.php:231-255); do not apply global sibling-selector rule blindly to local block attributes.",
+        "TextColumns is text flow, writingMode is orientation, not columns block or language ltr/rtl."
+      ],
+      "nativeFitRuntime": {
+        "frontendSource": "wp-fit-text-frontend.js:5-84",
+        "algorithm": "Binary search integer font size0..2400; Range width plus scroll/client dimensions, flex-parent reference and padding; preserve existing scrollable-height condition.",
+        "lifecycle": "Initial measurement then ResizeObserver on element and parent; observer disconnect on Interactivity cleanup/client navigation.",
+        "server": "wp-typography.php:306-324 enqueues @wordpress/block-editor/utils/fit-text-frontend, adds context/init/style directives outside admin; does not serialize measured px size."
+      },
+      "netPressPaths": [
+        "src/NetPress.Sdk/Blocks/BlockDefinition.cs:382 BlockSupports",
+        "src/NetPress.Blocks/Core/CoreBlocks.cs:32,112 Typography and paragraph registration",
+        "client/editor/src/schema/typography.ts typographyAttributes/typographyStyle",
+        "client/editor/src/inspector/typography/TypographyPanel.tsx:443 controls",
+        "src/NetPress.Blocks/BlockWrapper.cs:73 -> BlockTypography.Build",
+        "src/NetPress.Transfer/Html/TextBlockTransfer.cs:64,545,783 and ContextualBlockTransfer.cs:98"
+      ],
+      "stillNeedsRootDesign": [
+        "SDK flat attribute mapping and support flags",
+        "length/enum/number security validation",
+        "private migration exact path",
+        "author and visitor fit-text lifecycle integration",
+        "translation and icon contract",
+        "concentrated affected scenario"
+      ],
+      "sourceCacheHashes": {
+        "wp-paragraph-block.json": "32cfcf0f2807231efc69dc34d32a40584ad49fed8cea3082214da9bf7a51ef6a",
+        "wp-typography.php": "17145568af3183691e7aa6d9ae290ccd5fa73ec7eae0b52ee73179e772340027",
+        "wp-fit-text-frontend.js": "732eb39e0b1f578b99cae8548588a2422d2692ea3b3d6469af363531aa0be6ec"
+      },
+      "productAcceptance": false
     }
   },
   "discoveryReconciliation": {
