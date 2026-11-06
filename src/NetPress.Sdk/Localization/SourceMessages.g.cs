@@ -3324,6 +3324,8 @@ internal static class SourceMessages
         ["PostLeafSettings.MaxWords"] = ["\u6700\u5927\u5B57\u6570"],
         ["PostLeafSettings.MoreText"] = ["\u6DFB\u52A0\u201C\u9605\u8BFB\u66F4\u591A\u201D\u94FE\u63A5\u6587\u5B57"],
         ["PostLeafSettings.NewLine"] = ["\u5728\u65B0\u884C\u663E\u793A\u94FE\u63A5"],
+        ["PostLeafSettings.NoExcerpt"] = ["\u672A\u627E\u5230\u6458\u8981"],
+        ["PostLeafSettings.NoTitle"] = ["\uFF08\u65E0\u6807\u9898\uFF09"],
         ["PostLeafSettings.Paragraph"] = ["\u6BB5\u843D"],
         ["PostLeafSettings.Rel"] = ["\u94FE\u63A5\u5173\u7CFB\uFF08rel\uFF09"],
         ["PostLeafSettings.ShowAvatar"] = ["\u663E\u793A\u5934\u50CF"],

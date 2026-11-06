@@ -4,6 +4,7 @@
  * 聚焦时设置栏切回「文章」标签。
  */
 import { __ } from "@netpress/editor-sdk";
+import { editPostText, closePostTextHistory, postTextHistoryKey } from "../../canvas/post-text";
 import { TextSelection } from "prosemirror-state";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { isEmptyParagraph } from "../../canvas/blocks";
@@ -20,19 +21,26 @@ export function PostTitle() {
   usePost(app.post);
   const title = app.post.current().title;
   const element = useRef<HTMLHeadingElement>(null);
+  const composing = useRef(false);
 
-  // 外面改了标题（代码编辑器、恢复修订）且不在编辑时，把 DOM 对齐
+  // 草稿同步和共同历史撤销需要对齐 DOM；合成输入期间保留浏览器候选。
   useLayoutEffect(() => {
     const el = element.current;
-    if (!el || document.activeElement === el) return;
-    if (el.textContent !== title) el.textContent = title;
+    if (!el || composing.current) return;
+    if (el.textContent !== title) {
+      const focused = document.activeElement === el;
+      el.textContent = title;
+      if (focused) document.getSelection()?.collapse(el, el.childNodes.length);
+    }
   }, [title]);
 
   const onInput = () => {
     const el = element.current;
-    if (!el) return;
+    if (!el || composing.current) return;
     const text = clean(el.textContent ?? "");
-    app.post.edit({ title: text });
+    const canvas = app.store.canvas;
+    if (canvas.postText) editPostText(canvas.view, canvas.postText, "title", text);
+    else app.post.edit({ title: text });
     app.autosave.current?.markChanged();
   };
 
@@ -50,6 +58,7 @@ export function PostTitle() {
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (app.store.canvas.postText && postTextHistoryKey(app.store.canvas.view, event)) return;
     if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
       toFirstBlock();
@@ -74,9 +83,11 @@ export function PostTitle() {
         data-placeholder={__("CodeEditor.AddTitle")}
         spellcheck
         onInput={onInput}
+        onCompositionStart={() => { composing.current = true; }}
+        onCompositionEnd={() => { composing.current = false; onInput(); }}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
-        onFocus={() => app.ui.set({ sidebarTab: "post" })}
+        onFocus={() => { closePostTextHistory(app.store.canvas.view); app.ui.set({ sidebarTab: "post" }); }}
       />
     </div>
   );

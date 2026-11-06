@@ -281,7 +281,25 @@ public sealed class QueryLoopBindingTests
         }
 
         var preview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = new { type = "core/post-title" }, context = new { contentId = postId, contentType = "post" } }, users.Author, cancellationToken: Ct);
-        Assert.Equal("<h2 class=\"np-post-title\">新闻四</h2>", ApiClient.Json(preview).GetProperty("html").GetString()!.Trim());
+        using (var previewDocument = new HtmlParser().ParseDocument(ApiClient.Json(preview).GetProperty("html").GetString()!))
+        {
+            var previewTitle = Assert.Single(previewDocument.QuerySelectorAll("h2.np-post-title"));
+            Assert.Equal("新闻四", previewTitle.TextContent);
+            Assert.Equal(postId.ToString(System.Globalization.CultureInfo.InvariantCulture), previewTitle.GetAttribute("data-np-post-id"));
+            Assert.Equal("post", previewTitle.GetAttribute("data-np-post-type"));
+        }
+        var excerptPreview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block = new { type = "core/post-excerpt", attrs = new { excerptLength = 2 } }, context = new { contentId = postId, contentType = "post" } }, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, excerptPreview.StatusCode);
+        using (var previewDocument = new HtmlParser().ParseDocument(ApiClient.Json(excerptPreview).GetProperty("html").GetString()!))
+        {
+            var previewExcerpt = Assert.Single(previewDocument.QuerySelectorAll(".np-post-excerpt"));
+            Assert.Equal(postId.ToString(System.Globalization.CultureInfo.InvariantCulture), previewExcerpt.GetAttribute("data-np-post-id"));
+            Assert.Equal("post", previewExcerpt.GetAttribute("data-np-post-type"));
+            Assert.Equal("新闻四的正文。", previewExcerpt.GetAttribute("data-np-excerpt-source"));
+        }
+        Assert.DoesNotContain("data-np-post-id", home, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-post-type", home, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-excerpt-source", home, StringComparison.Ordinal);
 
         // —— 步骤：绑定：经 REST 存一篇活动，正文的段落绑到「地点」字段 ——
         var body = new
@@ -383,6 +401,18 @@ public sealed class QueryLoopBindingTests
         using (var document = await RenderAsync(Leaf("post-title", new { level = 6, isLink = false, linkTarget = "_blank", rel = "ignored" }), original))
             Assert.Null(Assert.Single(document.QuerySelectorAll("h6.np-post-title")).QuerySelector("a"));
 
+        var emptyTitleContent = original with { Title = "" };
+        var emptyTitleOptions = new BlockRenderOptions { Preview = true, Context = PostData.ContextFor(emptyTitleContent) };
+        using (var emptyTitle = new HtmlParser().ParseDocument((await renderer.RenderBlockAsync(Leaf("post-title", new { level = 2 }), emptyTitleOptions, Ct)).Html.Value))
+        {
+            var root = Assert.Single(emptyTitle.QuerySelectorAll("h2.np-post-title"));
+            Assert.Equal("", root.TextContent);
+            Assert.Equal(original.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), root.GetAttribute("data-np-post-id"));
+            Assert.Equal(original.Type, root.GetAttribute("data-np-post-type"));
+        }
+        using (var emptyTitleVisitor = await RenderAsync(Leaf("post-title", new { level = 2 }), emptyTitleContent))
+            Assert.Null(emptyTitleVisitor.QuerySelector(".np-post-title"));
+
         // 请求语言走真实本地化器；手写和自动摘要均按同一原生规则处理。
         var http = services.GetRequiredService<IHttpContextAccessor>();
         var previous = http.HttpContext;
@@ -413,6 +443,32 @@ public sealed class QueryLoopBindingTests
                             Assert.Null(root.QuerySelector("script, img, [onerror]"));
                         }
                     }
+                }
+                // 预览初值最多 101 个本地化词或码点，显示长度不影响初值；访客不带私有来源。
+                var longText = locale == "zh-CN" ? string.Concat(Enumerable.Repeat("😀", 105)) : string.Join(' ', Enumerable.Range(1, 105).Select(static number => "word" + number));
+                var sourceExpected = locale == "zh-CN" ? string.Concat(Enumerable.Repeat("😀", 101)) + "…" : string.Join(' ', Enumerable.Range(1, 101).Select(static number => "word" + number)) + "…";
+                foreach (var password in new string?[] { null, "protected" })
+                {
+                    var content = original with { Excerpt = null, Body = BlockTree.FromText(longText), Password = password };
+                    var block = Leaf("post-excerpt", new { excerptLength = 2 });
+                    var previewOptions = new BlockRenderOptions { Preview = true, Context = PostData.ContextFor(content) };
+                    var result = await renderer.RenderBlockAsync(block, previewOptions, Ct);
+                    using var sourceDocument = new HtmlParser().ParseDocument(result.Html.Value);
+                    var root = sourceDocument.QuerySelector(".np-post-excerpt")!;
+                    Assert.Equal(original.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), root.GetAttribute("data-np-post-id"));
+                    Assert.Equal(original.Type, root.GetAttribute("data-np-post-type"));
+                    if (password is null)
+                    {
+                        Assert.Equal(sourceExpected, root.GetAttribute("data-np-excerpt-source"));
+                    }
+                    else
+                    {
+                        Assert.DoesNotContain("😀", result.Html.Value, StringComparison.Ordinal);
+                        Assert.DoesNotContain("word1", result.Html.Value, StringComparison.Ordinal);
+                        Assert.False(string.IsNullOrEmpty(root.GetAttribute("data-np-excerpt-source")));
+                    }
+                    using var visitor = await RenderAsync(block, content);
+                    Assert.Null(visitor.QuerySelector("[data-np-post-id], [data-np-post-type], [data-np-excerpt-source]"));
                 }
                 using (var empty = await RenderAsync(Leaf("post-excerpt", new { excerptLength = 55, moreText = "继续" }), original with { Excerpt = null, Body = BlockTree.Empty }))
                 {

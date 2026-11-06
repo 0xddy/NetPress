@@ -88,6 +88,7 @@ import {
   writeFieldEdits,
 } from "../bindings/field-edits";
 import { createPastePlugin } from "../paste";
+import type { PostTextEditor } from "../post-text";
 import type { PostDiscussionEditor } from "../post-discussion";
 import type { RelatedDiscussions } from "../related-discussions";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
@@ -96,6 +97,7 @@ import { fitTextPlugin } from "./fit-text";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
+  readonly postText?: PostTextEditor | undefined;
   readonly relatedDiscussions?: RelatedDiscussions | undefined;
   readonly discussion?: PostDiscussionEditor | undefined;
   readonly queryDiscussion?: PostDiscussionEditor | undefined;
@@ -124,6 +126,7 @@ export interface CanvasOptions {
 
 /** 画布句柄。 */
 export interface Canvas {
+  readonly postText?: PostTextEditor | undefined;
   readonly discussion?: PostDiscussionEditor | undefined;
   readonly relatedDiscussions?: RelatedDiscussions | undefined;
   readonly bindingForm?: HTMLFormElement | null | undefined;
@@ -525,6 +528,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     nodeViews: createNodeViews(
       {
         media,
+        postText: options.postText,
         discussion: options.discussion,
         queryDiscussion: options.queryDiscussion,
         relatedDiscussions: options.relatedDiscussions,
@@ -570,6 +574,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
         );
       for (const step of transaction.steps) {
         if (!(step instanceof FieldEdit)) continue;
+        step.writePost(options.postText);
         step.writeSite(options.siteIdentity);
         step.writeDiscussion(options.discussion ?? options.queryDiscussion);
         step.writeRelatedDiscussion(options.relatedDiscussions);
@@ -595,6 +600,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   });
   const detachMenus = options.plugins ? navigationMenus(options.plugins.host).attach(view, codec) : () => {};
   return {
+    postText: options.postText,
     siteIdentity: options.siteIdentity,
     discussion: options.discussion,
     bindingForm: options.bindingForm,

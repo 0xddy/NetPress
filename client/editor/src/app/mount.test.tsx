@@ -3,6 +3,7 @@ import { __, type MediaChoice } from "@netpress/editor-sdk";
 import { undo, redo } from "prosemirror-history";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { editPostText, closePostTextHistory } from "../canvas/post-text";
 import { toggleBlockHtml } from "../canvas/inline-html";
 import { setImageDimensions } from "../canvas/image-dimensions";
 import type { MountContext } from "../context";
@@ -139,7 +140,172 @@ it("旧数学公式自动投影不标脏，正文撤销回到干净状态且标�
     { type: "core/paragraph" },
   ] });
   expect(app.post.isDirty()).toBe(false);
+  await verifyPostTextHost();
 });
+
+/** 同一宿主贯通文章文字、正文、版本保存与首次创建的历史。 */
+async function verifyPostTextHost() {
+  const initialBody = { v: 1 as const, blocks: [{ id: "text", type: "core/paragraph", attrs: { text: "正文基线" } }] };
+  const restart = async (id: number | null = 7, region = false) => {
+    await act(async () => {
+      mounted.destroy();
+      mounted = startApp(host, context, {
+        ...data, contentId: id, type: { ...data.type, supports: ["body", "title", "excerpt"] },
+        ...(region ? { region: { theme: "aurora", themeName: "Aurora", name: "header", label: "页头", apiPath: "/regions/header", saved: true, defaultBody: null } } : {}),
+      }, CORE_BLOCKS, { ...emptyPost("posts"), id, title: "标题基线", excerpt: null, version: 12, body: initialBody });
+    });
+    const app = mounted.services, canvas = app.store.canvas, view = canvas.view;
+    const port = canvas.postText!;
+    const edit = async (field: "title" | "excerpt", value: string) => act(async () => {
+      expect(editPostText(view, port, field, value)).toBe(true);
+    });
+    const history = async (command: typeof undo) => act(async () => { expect(command(view.state, view.dispatch)).toBe(true); });
+    return { app, canvas, view, port, edit, history };
+  };
+  let scene = await restart();
+  const baseline = scene.view.state.doc;
+  const title = () => host.querySelector<HTMLElement>(".npe-post-title")!;
+  const typeTitle = async (value: string) => act(async () => {
+    title().textContent = value;
+    title().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const titleKey = async (key: string) => act(async () => {
+    title().dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: true, bubbles: true, cancelable: true }));
+  });
+  await act(async () => title().focus());
+  for (const value of ["标", "标题", "标题改动"]) await typeTitle(value);
+  expect(scene.app.post.current().title).toBe("标题改动");
+  expect(scene.view.state.doc).toBe(baseline);
+  expect(scene.app.post.get().bodyDirty).toBe(false);
+  await titleKey("z");
+  expect(scene.app.post.current().title).toBe("标题基线");
+  expect(scene.app.post.isDirty()).toBe(false);
+  await titleKey("y");
+  expect(scene.app.post.current().title).toBe("标题改动");
+  expect(scene.app.post.isDirty()).toBe(true);
+  await titleKey("z");
+  // 候选文字在合成结束前不能写入草稿。
+  await act(async () => { title().dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })); });
+  await typeTitle("合成标题");
+  expect(scene.app.post.current().title).toBe("标题基线");
+  await act(async () => { title().dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })); });
+  expect(scene.app.post.current().title).toBe("合成标题");
+  await titleKey("z");
+  expect(scene.app.post.isDirty()).toBe(false);
+  // 侧栏摘要使用真实输入入口及共同键盘历史，null 基线归一为空串。
+  await act(async () => { scene.app.ui.set({ sidebarOpen: true, sidebarTab: "post" }); });
+  await act(async () => host.querySelector<HTMLButtonElement>(".npe-post-excerpt button")!.click());
+  const excerpt = document.querySelector<HTMLTextAreaElement>(".npe-sb-popover-body textarea")!;
+  expect(excerpt).not.toBeNull();
+  await act(async () => { excerpt.focus(); excerpt.value = "手写摘要"; excerpt.dispatchEvent(new Event("input", { bubbles: true })); });
+  expect(scene.port.get()?.excerpt).toBe("手写摘要");
+  await act(async () => { excerpt.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true })); });
+  expect(scene.port.get()?.excerpt).toBe("");
+  expect(scene.app.post.isDirty()).toBe(false);
+  await act(async () => { excerpt.dispatchEvent(new KeyboardEvent("keydown", { key: "y", ctrlKey: true, bubbles: true })); });
+  expect(scene.app.post.current().excerpt).toBe("手写摘要");
+  await scene.history(undo);
+  // 字段切换、正文事务、选区与显式焦点边界各自隔离历史。
+  await scene.edit("title", "第一标题");
+  await scene.edit("excerpt", "第一摘要");
+  await act(async () => scene.view.dispatch(scene.view.state.tr.setSelection(TextSelection.create(scene.view.state.doc, 1)).insertText("新增")));
+  await scene.edit("title", "第二标题");
+  await scene.history(undo);
+  expect(scene.app.post.current().title).toBe("第一标题");
+  expect(scene.canvas.getTree().blocks[0]!.attrs!.text).toBe("新增正文基线");
+  await scene.history(undo);
+  expect(scene.canvas.getTree()).toEqual(initialBody);
+  expect(scene.app.post.current().excerpt).toBe("第一摘要");
+  await scene.history(undo);
+  expect(scene.port.get()?.excerpt).toBe("");
+  await scene.history(undo);
+  expect(scene.app.post.isDirty()).toBe(false);
+  await scene.edit("title", "焦点前");
+  closePostTextHistory(scene.view);
+  await scene.edit("title", "焦点后");
+  await scene.history(undo);
+  expect(scene.app.post.current().title).toBe("焦点前");
+  await scene.history(undo);
+  await scene.edit("title", "选区前");
+  await act(async () => scene.view.dispatch(scene.view.state.tr.setSelection(TextSelection.create(scene.view.state.doc, 2))));
+  await scene.edit("title", "选区后");
+  await scene.history(undo);
+  expect(scene.app.post.current().title).toBe("选区前");
+  await scene.history(undo);
+  expect(scene.app.post.isDirty()).toBe(false);
+  await scene.edit("title", "超时前");
+  await act(async () => { await vi.advanceTimersByTimeAsync(501); });
+  await scene.edit("title", "超时后");
+  await scene.history(undo);
+  expect(scene.app.post.current().title).toBe("超时前");
+  await scene.history(undo);
+  expect(scene.app.post.isDirty()).toBe(false);
+  const key = scene.port.key;
+  expect(scene.port.write("title", "陈旧写入", "错误原值", key)).toBe(false);
+  expect(scene.port.write("title", "其他会话", "标题基线", key + "old")).toBe(false);
+  expect(scene.app.post.isDirty()).toBe(false);
+  await scene.edit("title", "保存标题");
+  await scene.edit("excerpt", "保存摘要");
+  await act(async () => scene.view.dispatch(scene.view.state.tr.setSelection(TextSelection.create(scene.view.state.doc, 1)).insertText("一起保存")));
+  const savedBody = scene.canvas.getTree();
+  expect(savedBody.blocks[0]!.attrs!.text).toBe("一起保存正文基线");
+  await act(async () => { expect((await scene.app.post.save("save")).ok).toBe(true); });
+  expect(requests.at(-1)?.body).toMatchObject({ title: "保存标题", excerpt: "保存摘要", version: 12, body: savedBody });
+  expect(scene.canvas.getTree()).toEqual(savedBody);
+  expect(scene.app.post.isDirty()).toBe(false);
+  // 冲突保留草稿与版本，不得报告成功。
+  await scene.edit("title", "冲突标题");
+  const originalFetch = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementationOnce(async () => new Response("{}", { status: 412 }));
+  await act(async () => { expect((await scene.app.post.save("save")).ok).toBe(false); });
+  expect(scene.app.post.get().conflict).toBe(true);
+  expect(scene.app.post.current().title).toBe("冲突标题");
+  expect(scene.app.post.isDirty()).toBe(true);
+  // 在途改回基线也必须保留为相对新记录的待存改动。
+  scene = await restart();
+  await scene.edit("title", "发送标题");
+  await scene.edit("excerpt", "发送摘要");
+  let finish!: () => void;
+  vi.mocked(fetch).mockImplementation((url, init) => init?.method === "PUT" ? new Promise<Response>(resolve => {
+    const sent = JSON.parse(String(init.body));
+    finish = () => resolve(new Response(JSON.stringify({ ...emptyPost("posts"), id: 7, ...sent, version: 13 })));
+  }) : originalFetch(url, init));
+  let saving!: ReturnType<typeof scene.app.post.save>;
+  await act(async () => { saving = scene.app.post.save("save"); });
+  await scene.edit("title", "标题基线");
+  await scene.edit("excerpt", "");
+  await act(async () => { finish(); expect((await saving).ok).toBe(true); });
+  expect(scene.app.post.get().record).toMatchObject({ title: "发送标题", excerpt: "发送摘要", version: 13 });
+  expect(scene.app.post.current()).toMatchObject({ title: "标题基线", excerpt: null });
+  expect(scene.port.get()?.excerpt).toBe("");
+  expect(scene.app.post.isDirty()).toBe(true);
+  expect(scene.app.post.get().bodyDirty).toBe(false);
+  vi.mocked(fetch).mockImplementation(originalFetch);
+  // 首次保存取得 ID 后，端口身份与历史仍指向同一个草稿，自动保存包含字段及正文。
+  scene = await restart(null);
+  const newKey = scene.port.key;
+  await scene.edit("title", "新文章标题");
+  await scene.edit("excerpt", "新文章摘要");
+  expect(scene.app.autosave.current).toBeNull();
+  await act(async () => { expect((await scene.app.post.save("draft")).ok).toBe(true); });
+  expect(scene.port.get()?.contentId).toBe(7);
+  expect(scene.port.key).toBe(newKey);
+  await scene.edit("excerpt", "创建后摘要");
+  await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+  expect(requests.at(-1)?.url).toContain("/autosave");
+  expect(requests.at(-1)?.body).toMatchObject({ title: "新文章标题", excerpt: "创建后摘要", body: initialBody });
+  await scene.history(undo);
+  expect(scene.app.post.current().excerpt).toBe("新文章摘要");
+  const closedPort = scene.port;
+  await restart();
+  expect(closedPort.get()).toBeNull();
+  expect(closedPort.write("title", "卸载后", "新文章标题", newKey)).toBe(false);
+  expect(mounted.services.post.isDirty()).toBe(false);
+  scene = await restart(7, true);
+  expect(scene.canvas.postText).toBeUndefined();
+  expect(editPostText(scene.view, scene.canvas.postText, "title", "区域不可写")).toBe(false);
+  expect(scene.app.post.current().title).toBe("标题基线");
+}
 
 /** 发送真实 change 事件，让各组件独立订阅同一个视口宽度。 */
 function viewport(initialWidth: number) {

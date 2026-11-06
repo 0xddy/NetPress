@@ -25,7 +25,7 @@
 
 ## 下一步明确入口
 
-1. 主会话接跨实体title/摘要正文编辑契约（E041/E005/E019），不能虚写block.attrs.title/excerpt。Terra已回事实坐标：PostSummary.tsx194 app.post.edit({excerpt})；app/post.ts119–126接口、308–331保存title/version、383–419 edit/dirty/rebase；app/mount.ts87–92 preview draft/version、144–151 autosave、183–186 flush；views/types.ts21/25 host BlockEditContext，post-leaf.tsx101 preview.getContext回退host。未找到跨文章entity store/save队列。取路径抽样验证后root设计SDK/宿主核心，编译后再派叶子。
+1. 当前文章title/摘要正文编辑已实施并通过开发检查，见editor-post-entity-contract.md及机器checkpoint postEntityTextDevelopment（本批待提交时最新HEAD181cb91f，以git log为准）。内部PostTextPort+FieldEdit目标post、500ms空映射历史分组、主标题/侧栏/画布共用草稿；首次保存scope不换，版本冲突/在途回基线/自动保存通过。实际Preview身份方可编辑，core/query祖先全部正文只读（原生源码如此），moreText/byline属性独立。摘要HTML转义/原值撤销，回包保焦点选区，IME延后。3既有前端场景、1后端Fact、types/13TS lint/CSS/2C#whitespace与受影响Release零警告、2键提取/compile4842均过；完整语言旧失败及正式全量/浏览器验收未闭。不要重做此成功链；其他非query实体和模板多实体保存仍E041，不以当前文章端口冒充全支持。
 2. 补原生Author Name等替代原语（组合author现按native弃用隐藏inserter，不等于替代功能完成）、post-content原生入口与get_the_title过滤/保护或私密标题修饰。旧length字符模式公开WP词数不能等价，只保NP往返；须明确处理而非假alias。post-date已有独立PHP格式专用分支不可generic覆盖。
 3. 查询仍有独立同taxonomy include AND不可直接native投影（当前明确throw）、未解析引用公开投影、parents/formats等E013面板和E023/E041其余功能，不把空结果或静默OR当完整支持。单篇/404和跨源回填已证明不重做。
 4. 完整语言资源/extractor清理集中列账后修：Localization2测试目前确实失败，日志类别见归档；14新PostLeafSettings键均正确可提取，仅本批keys绿不能替代整个gate。后续完整门禁前必须处理。

@@ -36,3 +36,18 @@
 .npe-post-leaf .np-post-author__avatar img {
   max-width: none;
 }
+
+.npe-post-leaf__entity {
+  min-width: 1em;
+  white-space: pre-wrap;
+}
+
+.npe-post-leaf__entity:empty::before,
+.npe-post-leaf__entity:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  color: var(--npa-wp-text-muted);
+  content: attr(data-placeholder);
+}
+
+.npe-post-leaf__entity[hidden] {
+  display: none;
+}

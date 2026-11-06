@@ -2,7 +2,7 @@
 import { toggleMark } from "prosemirror-commands";
 import { closeHistory, redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
-import { Schema, Slice, type Fragment, type Node } from "prosemirror-model";
+import { Schema, Slice, Fragment, type Node } from "prosemirror-model";
 import { EditorState, TextSelection, type Command } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { bindingsOf } from "../bindings/service";
@@ -39,6 +39,11 @@ export class QuoteInlineEditor {
     private readonly options?: {
       readonly attribute: string;
       readonly label: string;
+      /** 文章字段仅收纯文本；值来自宿主草稿，不由区块属性承载。 */
+      readonly plainText?: boolean;
+      readonly singleLine?: boolean;
+      readonly readText?: () => string;
+      readonly editable?: () => boolean;
       readonly withoutInteractiveFormatting?: boolean;
       readonly allowedMarks?: readonly string[];
       readonly allowMath?: boolean;
@@ -47,18 +52,19 @@ export class QuoteInlineEditor {
   ) {
     this.node = node;
     const pullquote = node.type.name === nodeName("core/pullquote") || !!options;
-    const math = options?.allowMath !== false;
-    const footnotes = !options?.withoutInteractiveFormatting && options?.allowFootnotes !== false;
+    const plain = options?.plainText === true;
+    const math = !plain && options?.allowMath !== false;
+    const footnotes = !plain && !options?.withoutInteractiveFormatting && options?.allowFootnotes !== false;
     let marks = owner.state.schema.spec.marks;
     if (options?.withoutInteractiveFormatting) marks = marks.remove("link");
-    if (options?.allowedMarks) {
+    if (plain || options?.allowedMarks) {
       for (const name of Object.keys(owner.state.schema.marks))
-        if (!options.allowedMarks.includes(name)) marks = marks.remove(name);
+        if (plain || !options?.allowedMarks?.includes(name)) marks = marks.remove(name);
     }
     const schema = new Schema<string, string>({
       nodes: {
         doc: {
-          content: `(text ${pullquote ? "| hard_break" : ""} | ${INLINE_IMAGE} ${math ? `| ${INLINE_MATH}` : ""} ${footnotes ? `| ${FOOTNOTE}` : ""})*`,
+          content: plain ? "(text | hard_break)*" : `(text ${pullquote ? "| hard_break" : ""} | ${INLINE_IMAGE} ${math ? `| ${INLINE_MATH}` : ""} ${footnotes ? `| ${FOOTNOTE}` : ""})*`,
           whitespace: "pre",
         },
         text: {},
@@ -68,7 +74,7 @@ export class QuoteInlineEditor {
           parseDOM: [{ tag: "br" }],
           toDOM: () => ["br"],
         },
-        [INLINE_IMAGE]: inlineImageSpec,
+        ...(!plain ? { [INLINE_IMAGE]: inlineImageSpec } : {}),
         ...(math ? { [INLINE_MATH]: inlineMathSpec } : {}),
         ...(footnotes ? { [FOOTNOTE]: footnoteSpec } : {}),
       },
@@ -112,6 +118,7 @@ export class QuoteInlineEditor {
                   state.selection.to === state.doc.content.size
                 )
                   return this.onSplitAtEnd();
+                if (plain && options?.singleLine) return true;
                 if (pullquote) {
                   dispatch?.(state.tr.replaceSelectionWith(schema.nodes.hard_break!.create()));
                   return true;
@@ -120,6 +127,7 @@ export class QuoteInlineEditor {
                 return true;
               },
               "Shift-Enter": (state, dispatch) => {
+                if (plain && options?.singleLine) return true;
                 if (!pullquote) return false;
                 dispatch?.(state.tr.replaceSelectionWith(schema.nodes.hard_break!.create()));
                 return true;
@@ -129,17 +137,21 @@ export class QuoteInlineEditor {
             }),
           ],
         }),
-        editable: () => owner.editable && !bindingsOf(this.node)[this.options?.attribute ?? "citation"],
-        attributes: { role: "textbox", "aria-multiline": "true" },
+        editable: () => this.editable(),
+        attributes: { role: "textbox", "aria-multiline": options?.singleLine ? "false" : "true" },
         dispatchTransaction: (tr) => {
           if ((!owner.editable || !this.view.editable) && (tr.docChanged || tr.storedMarksSet))
             return;
           const previous = this.view.state.doc;
           this.view.updateState(this.view.state.apply(tr));
-          if (!this.view.state.doc.eq(previous)) this.onChange();
+          if (!this.view.state.doc.eq(previous) && !(plain && this.view.composing)) this.onChange();
           this.notify("selection");
         },
         handleDOMEvents: {
+          compositionend: () => {
+            if (plain) setTimeout(() => { if (!this.view.isDestroyed) this.onChange(); }, 0);
+            return false;
+          },
           keydown: (_view, event) => {
             this.readSelection();
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k")
@@ -167,6 +179,11 @@ export class QuoteInlineEditor {
           },
         },
         handlePaste: (view, event) => {
+          if (plain) {
+            const text = event.clipboardData?.getData("text/plain") ?? "";
+            view.dispatch(view.state.tr.insertText(options?.singleLine ? text.replace(/[\r\n]+/gu, " ") : text));
+            return true;
+          }
           const html = event.clipboardData?.getData("text/html") ?? "";
           if (footnotes) importFootnoteClipboard(owner, html);
           const template = document.createElement("template");
@@ -190,7 +207,8 @@ export class QuoteInlineEditor {
           return true;
         },
         handleDrop: (view, event) => {
-          view.dispatch(view.state.tr.insertText(event.dataTransfer?.getData("text/plain") ?? ""));
+          const text = event.dataTransfer?.getData("text/plain") ?? "";
+          view.dispatch(view.state.tr.insertText(plain && options?.singleLine ? text.replace(/[\r\n]+/gu, " ") : text));
           return true;
         },
       },
@@ -200,7 +218,18 @@ export class QuoteInlineEditor {
     dom.ownerDocument.addEventListener("pointerdown", this.pointerDown);
   }
 
+  private editable(): boolean {
+    return this.owner.editable && !bindingsOf(this.node)[this.options?.attribute ?? "citation"] && (this.options?.editable?.() ?? true);
+  }
+
   private fragment(schema: Schema): Fragment {
+    if (this.options?.plainText) {
+      const text = this.options.readText?.() ?? "";
+      const lines = (this.options.singleLine ? text.replace(/[\r\n]+/gu, " ") : text.replace(/\r\n?/gu, "\n")).split("\n");
+      return Fragment.fromArray(lines.flatMap((line, index) => [
+        ...(index ? [schema.nodes.hard_break!.create()] : []), ...(line ? [schema.text(line)] : []),
+      ]));
+    }
     if (this.options || this.node.type.name === nodeName("core/pullquote"))
       return parseInline(
         schema,
@@ -233,11 +262,12 @@ export class QuoteInlineEditor {
       );
       view.updateState(view.state.apply(tr));
     }
-    view.setProps({ editable: () => this.owner.editable && !bindingsOf(this.node)[this.options?.attribute ?? "citation"] });
+    view.setProps({ editable: () => this.editable() });
     if (!view.editable || this.dom.hidden) this.notify("close");
   }
 
   private notify(action: "selection" | "link" | "close"): void {
+    if (this.options?.plainText) return;
     if (this.view.isDestroyed || (action !== "close" && !this.view.editable)) return;
     if (action === "close" && !this.shown) return;
     this.shown = action !== "close";

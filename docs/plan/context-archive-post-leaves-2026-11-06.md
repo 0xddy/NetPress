@@ -1,5 +1,13 @@
 # 文章动态叶集中修复接续（2026-11-06）
 
+## 后续：当前文章实体文字接线
+
+- 181cb91f之后的当前文章编辑契约见editor-post-entity-contract.md；checkpoint postEntityTextDevelopment。原生JS59012/61632确认queryId有限时正文不可编辑，因此没有新增循环内跨文章PUT。其他非query提供者与模板多实体保存仍E041。
+- 私有PostTextPort接PostStore草稿、FieldEdit post目标与父历史，不改SDK公开API、不把title/excerpt塞区块属性。新建到首次ID保持scope；主标题/侧栏/多个叶同步，500ms输入组和正文/焦点/选区边界；undo归基线clean。原先版本化保存/冲突/在途修改对账和自动保存路径保持。
+- Preview才输出data-np-post-id/type及摘要source，实际身份匹配才开放已有实例；source经密码保护后按本地词/码点封顶101。纯文本槽禁格式/图片/数学；摘要HTML按字面转义，undo保原始HTML。回包保选区/焦点，IME中延期应用，销毁/绑定/外部身份拒写。
+- Sol两叶各只写约定文件；既有mount集中it1pass/19skip、post-terms1pass、pullquote1pass，QueryLoopBinding Release1Fact通过零警告；type、13TS lint、CSS、2C#whitespace通过，无新增it/Fact。2新键真实extract+POT/zh/en齐备，compile4842。Root额外修摘要尖括号/ampersand并复跑post-terms通过；未重复整套。
+- 94核心/91后备/27固定入口及15待统一验/30未完不变。完整语言旧失败仍在；正式资产/包/全量/真实WP导入/宿主主题窄屏false。8个冻结段原样保留；保护33/AGENTS/CLAUDE/tmp/pycache，无手动压缩工具，接续已更新。
+
 本批范围、语义与门禁见editor-post-authoring-contract.md和机器checkpoint postLeafAuthoringDevelopment；最新提交以git log为准。整个goal及E013/E039/E041未完成。
 
 ## 已落实现

@@ -16,6 +16,7 @@ import { isInitialMathProjection } from "../canvas/math-projection";
 import { SiteIdentityStore } from "../site-identity";
 import { isNavigationMenuOnly } from "../navigation-menus";
 import { isFieldEditOnly } from "../bindings/field-edits";
+import { PostTextPort } from "../post-text";
 import { POST_DISCUSSION_CHANGED } from "../post-discussion";
 import { RelatedDiscussions } from "../related-discussions";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
@@ -100,10 +101,22 @@ export function startApp(
       },
     });
   };
+  const postText = data.region ? undefined : new PostTextPort(newId(), () => {
+    if (!post) return null;
+    const current = post.current();
+    const editable = !canvas.view.isDestroyed && canvas.view.editable;
+    return { contentId: current.id, contentType: current.type, title: current.title, excerpt: current.excerpt ?? "",
+      editableTitle: editable && data.type.supports.includes("title"),
+      editableExcerpt: editable && (current.type === "page" || data.type.supports.includes("excerpt")) };
+  }, (field, value) => {
+    post?.edit({ [field]: value });
+    autosave.current?.markChanged();
+  });
   const siteIdentity = new SiteIdentityStore(context);
   const relatedDiscussions = new RelatedDiscussions(context);
   const discussionChanges = new EventTarget();
   const canvas = createCanvas(canvasHost, {
+    postText,
     ...(navigationDocument ? { topLevelBlocks: ["core/navigation-link", "core/navigation-submenu", "core/page-list"] } : {}),
     siteIdentity,
     relatedDiscussions,
@@ -238,6 +251,7 @@ export function startApp(
   }
   let featured = record.featuredMediaId;
   const unsubscribePreview = post.subscribe(() => {
+    postText?.notify();
     discussionChanges.dispatchEvent(new Event(POST_DISCUSSION_CHANGED));
     canvas.events.dispatchEvent(new Event(POST_DISCUSSION_CHANGED));
     const next = post!.current().featuredMediaId;
@@ -286,6 +300,7 @@ export function startApp(
       relatedDiscussions.dispose();
       globals.destroy();
       unsubscribePreview();
+      postText?.destroy();
       if (previewTimer !== null) clearTimeout(previewTimer);
       autosave.current?.destroy();
       render(null, root);

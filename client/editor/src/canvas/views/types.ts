@@ -9,6 +9,7 @@ import type { MediaService } from "../../media/service";
 import type { SiteIdentityStore } from "../../site-identity";
 import type { PatternService } from "../../patterns/service";
 import type { ModuleRegistry } from "../../plugins/modules";
+import type { PostTextEditor } from "../../post-text";
 import type { PostDiscussionEditor } from "../../post-discussion";
 import type { RelatedDiscussions } from "../../related-discussions";
 import type { createBindingModules } from "../../plugins/binding-modules";
@@ -23,6 +24,7 @@ export interface PluginSupport {
 
 /** 节点视图拿到的依赖。 */
 export interface ViewContext {
+  readonly postText?: PostTextEditor | undefined;
   readonly discussion?: PostDiscussionEditor | undefined;
   /** 模板编辑器仅向查询后代提供外层文章端口，不影响无文章上下文的表单。 */
   readonly queryDiscussion?: PostDiscussionEditor | undefined;

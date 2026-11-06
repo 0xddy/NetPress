@@ -22772,3 +22772,11 @@ msgstr ""
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx
 msgid "PostLeafSettings.AuthorDeprecatedDescription"
 msgstr ""
+
+#: client/editor/src/canvas/views/post-leaf.tsx
+msgid "PostLeafSettings.NoTitle"
+msgstr ""
+
+#: client/editor/src/canvas/views/post-leaf.tsx
+msgid "PostLeafSettings.NoExcerpt"
+msgstr ""

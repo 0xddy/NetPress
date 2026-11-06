@@ -3540,6 +3540,62 @@
           "sha256": "29c743c6d57a11ba64d6b347bd8b4d696c29f38eaa1548d5410663a99716aac9"
         }
       ]
+    },
+    "postEntityTextDevelopment": {
+      "date": "2026-11-06",
+      "baselineCommit": "181cb91f",
+      "phase": "concentrated-repair",
+      "contract": "docs/plan/editor-post-entity-contract.md",
+      "nativeSource": {
+        "path": "artifacts/wp-source/wp-includes/js/dist/block-library.js",
+        "sha256": "c86641cf66fcbffd08dac0350db2ee17e1c9aa9ecec89669e217a0b71ef2e85c",
+        "excerptEditLine": 59012,
+        "titleEditLine": 61632,
+        "finding": "Native query-loop title/excerpt body is readonly; do not invent cross-post writes."
+      },
+      "implemented": [
+        "Private scoped current-post text port uses real PostStore drafts and existing versioned save/autosave; no SDK API and no fake block attributes.",
+        "Field-only parent history for title/excerpt, 500ms typing groups, field/focus/selection/body boundaries, clean on undo and null/empty excerpt baseline normalization.",
+        "Main title, sidebar excerpt and multiple block instances synchronize; first save retains stable session identity; stale/closed writes rejected.",
+        "Saved block instances require actual preview content-id/type proof; core/query, bindings and foreign entities remain readonly while moreText/byline attrs remain editable.",
+        "Preview-only identity and protected-safe automatic excerpt source capped at 101 localized words/codepoints; empty preview title remains identifiable; visitor has none of the private metadata.",
+        "Plain-text slots reject formatting/image/math; excerpt literal markup escaped as RichText HTML and undo retains original raw HTML; preview responses preserve focused selections and defer during IME composition."
+      ],
+      "checks": {
+        "frontendExistingScenariosPassed": 3,
+        "mountPassed": 1,
+        "mountSkipped": 19,
+        "postTermsPassed": 1,
+        "pullquotePassed": 1,
+        "queryLoopBindingReleasePassed": 1,
+        "typecheck": true,
+        "targetedTsLintFiles": 13,
+        "cssStylelint": true,
+        "ownedCsWhitespaceFiles": 2,
+        "newFactOrIt": 0,
+        "i18nNewKeysExtractedAndInPotZhEn": 2,
+        "i18nCompileResourceCount": 4842,
+        "releaseZeroWarnings": true,
+        "architectureLocalizationPassed": false
+      },
+      "inventoryUnchanged": {
+        "core": 94,
+        "offlineFallbacks": 91,
+        "originalDedicatedEntrypointLedger": 27,
+        "groupsPendingUnifiedAcceptance": 15,
+        "unfinishedGroups": 30
+      },
+      "remaining": [
+        "Other non-query entity providers and template multi-entity save ownership remain E041; current-post port is not complete multi-entity support.",
+        "Author Name primitive, post-content and title filtering/decorations remain in frozen post-family scope.",
+        "Previous language-catalog/extractor failures and other frozen groups remain unresolved.",
+        "Full frontend, Debug/Release, analyzers, formal assets/packages and real native/host/theme/narrow acceptance only after whole repair freeze."
+      ],
+      "formalAssetsRebuilt": false,
+      "formalSdkPackagesBuilt": false,
+      "realHostBrowserAcceptance": false,
+      "nativeWordPressImportAcceptance": false,
+      "fullProductAcceptance": false
     }
   },
   "discoveryReconciliation": {

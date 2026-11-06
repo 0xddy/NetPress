@@ -382,6 +382,8 @@ export function createPostStore(options: PostStoreOptions): PostStore {
     current,
     edit(edits) {
       const next = { ...state.edits, ...edits };
+      if (next.title === state.record.title) delete next.title;
+      if (next.excerpt !== undefined && (next.excerpt ?? "") === (state.record.excerpt ?? "")) delete next.excerpt;
       if (next.format === state.record.format) delete next.format;
       if (next.commentsOpen === state.record.commentsOpen) delete next.commentsOpen;
       set({ edits: next });

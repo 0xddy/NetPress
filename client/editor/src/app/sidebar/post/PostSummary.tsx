@@ -1,3 +1,4 @@
+import { editPostText, closePostTextHistory, postTextHistoryKey } from "../../../canvas/post-text";
 /**
  * 「文章」标签上半（照 WordPress 的 PostSummary）：文章卡（类型图标 + 标题 + ⋮）、特色图片、摘要、
  * 「28 字，阅读时间 1 分钟。」「上次编辑 4 分钟 前。」，再是状态 / 发布 / 别名…… 那几行与「移至回收站」。
@@ -184,14 +185,19 @@ function Excerpt() {
           label={__("PostSummary.Excerpt")}
           onClose={() => setOpen(false)}
         >
-          <div class="npe-sb-popover-body">
+          <div class="npe-sb-popover-body" onFocusCapture={() => closePostTextHistory(app.store.canvas.view)}
+            onKeyDown={event => { if (app.store.canvas.postText) postTextHistoryKey(app.store.canvas.view, event); }}>
             <PopoverHeader title={__("PostSummary.Excerpt")} onClose={() => setOpen(false)} />
             <TextControl
               label={__("PostSummary.Excerpt")}
               hideLabel
               multiline
               value={excerpt}
-              onChange={(value) => app.post.edit({ excerpt: value })}
+              onChange={(value) => {
+                const canvas = app.store.canvas;
+                if (canvas.postText) editPostText(canvas.view, canvas.postText, "excerpt", value);
+                else app.post.edit({ excerpt: value });
+              }}
             />
           </div>
         </Popover>

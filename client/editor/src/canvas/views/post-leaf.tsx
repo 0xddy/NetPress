@@ -4,11 +4,15 @@ import type { Node } from "prosemirror-model";
 import { NodeSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { bindingsOf } from "../../bindings/service";
+import type { PostTextField } from "../../post-text";
+import { nodeName } from "../../schema/schema";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
 import { typographyStyle } from "../../schema/typography";
 import { serializeInline } from "../../serialize/inline";
 import { blockOf, type Codec } from "../../serialize/json";
+import { insertParagraph } from "../blocks";
+import { closePostTextHistory, editPostText } from "../post-text";
 import { safeAddress } from "../figure-html";
 import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
 import { QuoteInlineEditor } from "../quote-inline";
@@ -23,6 +27,14 @@ export class PostLeafView implements NodeView {
   private readonly slot = document.createElement("span");
   private readonly editor?: QuoteInlineEditor;
   private readonly attribute: "moreText" | "byline" | null;
+  private readonly entitySlot = document.createElement("span");
+  private readonly entityEditor?: QuoteInlineEditor;
+  private readonly field: PostTextField | null;
+  private unsubscribeText: (() => void) | undefined;
+  private identityKey = "";
+  private identity: { id: number; type: string } | null = null;
+  private excerptSource = "";
+  private entityTarget: HTMLElement | undefined;
   private key = "";
   private controller?: AbortController;
   private timer?: ReturnType<typeof setTimeout>;
@@ -46,11 +58,28 @@ export class PostLeafView implements NodeView {
         { attribute: this.attribute, label, withoutInteractiveFormatting: this.attribute === "moreText",
           allowedMarks: ["strong", "em", "strike", "mark", ...(this.attribute === "byline" ? ["link"] : [])], allowMath: false, allowFootnotes: false });
     }
+    this.field = definition.name === "core/post-title" ? "title" : definition.name === "core/post-excerpt" ? "excerpt" : null;
+    if (this.field) {
+      const label = this.field === "title" ? __("PostLeafSettings.NoTitle") : __("PostLeafSettings.NoExcerpt");
+      this.entitySlot.className = "npe-post-leaf__entity";
+      this.entitySlot.dataset.placeholder = label;
+      this.entitySlot.setAttribute("aria-label", label);
+      this.entityEditor = new QuoteInlineEditor(this.entitySlot, view, node,
+        () => { closePostTextHistory(view); this.focus(); }, () => this.writeEntity(),
+        this.field === "title" ? () => {
+          if (!this.canEditEntity()) return false;
+          this.focus();
+          return insertParagraph("after")(view.state, view.dispatch, view);
+        } : undefined,
+        { attribute: this.field, label, plainText: true, singleLine: this.field === "title",
+          readText: () => this.entityText(), editable: () => this.canEditEntity() });
+      this.unsubscribeText = context.postText?.subscribe(this.paint);
+    }
     this.dom.addEventListener("click", event => {
       if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
     });
     this.body.addEventListener("mousedown", event => {
-      if (event.button !== 0 || this.slot.contains(event.target as globalThis.Node)) return;
+      if (event.button !== 0 || (this.slot.contains(event.target as globalThis.Node) || this.entitySlot.contains(event.target as globalThis.Node))) return;
       event.preventDefault(); this.focus(); this.view.focus();
     });
     this.unsubscribe = context.plugins?.preview.subscribe?.(this.paint);
@@ -75,6 +104,54 @@ export class PostLeafView implements NodeView {
     if (value === live.node.attrs[attribute]) return;
     const tr = this.view.state.tr.setNodeAttribute(live.pos, attribute, value);
     this.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, live.pos)));
+  }
+  /** 每次输入重新核对实际节点、宿主和服务端身份，循环选择不能沿用旧证明。 */
+  private canEditEntity(): boolean {
+    const live = this.live(), state = this.context.postText?.get(), field = this.field;
+    if (!live || this.destroyed || !this.view.editable || !state || !field || bindingsOf(live.node)[field] ||
+      !state[field === "title" ? "editableTitle" : "editableExcerpt"]) return false;
+    const ctx = this.context.plugins?.preview.getContext?.() ?? this.context.plugins?.host;
+    if (ctx?.contentId !== state.contentId || ctx?.contentType !== state.contentType) return false;
+    const resolved = this.view.state.doc.resolve(live.pos);
+    for (let depth = 1; depth <= resolved.depth; depth++) {
+      const ancestor = resolved.node(depth);
+      if (ancestor.type.name === nodeName("core/query")) return false;
+      if (state.contentId === null) {
+        const definition = [...this.codec.definitions.values()].find(item => nodeName(item.name) === ancestor.type.name);
+        if (ancestor.attrs.contentId != null || ancestor.attrs.contentType != null ||
+          definition?.providesContext?.some(name => name === "contentId" || name === "contentType")) return false;
+      }
+    }
+    if (state.contentId === null) return !queryContext(this.view.state, live.pos);
+    return this.identity?.id === state.contentId && this.identity.type === state.contentType;
+  }
+  private entityText(): string {
+    const raw = this.field && this.context.postText?.get()?.[this.field];
+    if (this.field === "title") return raw || "";
+    if (!raw) return this.excerptSource;
+    // 摘要是无格式 RichText；历史仍保留宿主原始值，显示不回写规范化结果。
+    const template = document.createElement("template"); template.innerHTML = raw;
+    template.content.querySelectorAll("br").forEach(br => br.replaceWith("\n"));
+    return template.content.textContent ?? "";
+  }
+  private writeEntity() {
+    if (!this.canEditEntity() || !this.entityEditor || !this.field) return;
+    const value = this.entityEditor.view.state.doc.textBetween(0, this.entityEditor.view.state.doc.content.size, "\n", "\n");
+    if (value === this.entityText()) return;
+    const stored = this.field === "excerpt"
+      ? serializeInline(this.entityEditor.view.state.schema, this.entityEditor.view.state.doc.content)
+      : value;
+    editPostText(this.view, this.context.postText, this.field, stored);
+  }
+  private attachEntity() {
+    if (!this.entityEditor || !this.entityTarget) return;
+    const selected = this.view.state.selection instanceof NodeSelection && this.view.state.selection.node.attrs.id === this.node.attrs.id;
+    const show = this.canEditEntity() && (this.field === "title" || selected);
+    this.entityEditor.update(this.node);
+    this.entitySlot.setAttribute("aria-readonly", String(!this.canEditEntity()));
+    this.entityTarget.hidden = show;
+    if (show && this.entitySlot.parentElement !== this.entityTarget.parentElement) this.entityTarget.after(this.entitySlot);
+    this.entitySlot.hidden = !show;
   }
   update(node: Node) {
     if (node.type !== this.node.type || node.attrs.id !== this.node.attrs.id) return false;
@@ -109,6 +186,9 @@ export class PostLeafView implements NodeView {
     const draft = ctx && "draft" in ctx ? ctx.draft : undefined;
     const key = JSON.stringify([previewKey(stableBlock), indices, ctx?.contentId, ctx?.contentType,
       ctx && "contentVersion" in ctx ? ctx.contentVersion : undefined, draft?.title, draft?.excerpt]);
+    const identityKey = JSON.stringify([previewKey(stableBlock), indices, ctx?.contentId, ctx?.contentType]);
+    if (identityKey !== this.identityKey) { this.identityKey = identityKey; this.identity = null; this.excerptSource = ""; }
+    this.attachEntity();
     if (key === this.key) return;
     const first = !this.key;
     this.key = key;
@@ -118,41 +198,80 @@ export class PostLeafView implements NodeView {
     if (!client || (!query && !(ctx?.contentId && ctx.contentType) && this.definition.name !== "core/post-author")) { this.placeholder(); return; }
     const controller = new AbortController(); this.controller = controller;
     const run = () => { void client.render(block, controller.signal).then(result => {
-      if (controller.signal.aborted || this.destroyed) return;
-      let html = result.html;
-      if (query) {
-        const items = queryContextItems(html, query);
-        html = items[Math.min(query.index, items.length - 1)]?.innerHTML ?? "";
-      }
-      const template = document.createElement("template"); template.innerHTML = html;
-      const root = template.content.querySelector<HTMLElement>(`.np-${this.definition.name.slice(5)}`);
-      if (!root) { this.placeholder(); return; }
-      // 预览只接受显示标签；链接地址复用画布的安全地址规则。
-      for (const element of Array.from(root.querySelectorAll("*"))) {
-        if (!["A", "IMG", "SPAN", "DIV", "P", "STRONG", "EM", "S", "MARK", "BR"].includes(element.tagName)) { element.remove(); continue; }
-        for (const attr of Array.from(element.attributes))
-          if (attr.name.startsWith("on") || attr.name === "srcdoc" || ((attr.name === "href" || attr.name === "src") && !safeAddress(attr.value, true))) element.removeAttribute(attr.name);
-      }
-      this.styles.textContent = result.styles?.join("\n") ?? "";
-      this.body.replaceChildren();
-      if (this.definition.name === "core/post-title") {
-        const level = Number(this.node.attrs.level);
-        const heading = document.createElement(level >= 1 && level <= 6 ? `h${level}` : "p");
-        heading.append(...Array.from(root.childNodes));
-        // 显式文字外观从区块根继承，未设置时仍使用当前标题级别的默认字形。
-        for (const name of ["font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing", "text-transform", "text-decoration"])
-          if (this.dom.style.getPropertyValue(name)) heading.style.setProperty(name, "inherit");
-        this.body.append(heading);
-      } else this.body.append(...Array.from(root.childNodes));
-      this.attachSlot(); this.paintPrefix(); this.paintFilter();
+      const apply = () => {
+        if (controller.signal.aborted || this.destroyed || !this.live() || key !== this.key) return;
+        // 输入法期间保持原 DOM；回包只在组合输入结束后应用。
+        if (this.entityEditor?.view.composing || this.editor?.view.composing) { this.timer = setTimeout(apply, 50); return; }
+        const activeEditor = this.entitySlot.contains(document.activeElement) ? this.entityEditor?.view
+          : this.slot.contains(document.activeElement) ? this.editor?.view : undefined;
+        let html = result.html;
+        if (query) {
+          const items = queryContextItems(html, query);
+          html = items[Math.min(query.index, items.length - 1)]?.innerHTML ?? "";
+        }
+        const template = document.createElement("template"); template.innerHTML = html;
+        const root = template.content.querySelector<HTMLElement>(`.np-${this.definition.name.slice(5)}`);
+        if (!root) { this.placeholder(); return; }
+        const id = Number(root.dataset.npPostId), type = root.dataset.npPostType;
+        this.identity = root.hasAttribute("data-np-post-id") && Number.isFinite(id) && type ? { id, type } : null;
+        this.excerptSource = root.dataset.npExcerptSource ?? "";
+        // 预览只接受显示标签；链接地址复用画布的安全地址规则。
+        for (const element of Array.from(root.querySelectorAll("*"))) {
+          if (!["A", "IMG", "SPAN", "DIV", "P", "STRONG", "EM", "S", "MARK", "BR"].includes(element.tagName)) { element.remove(); continue; }
+          for (const attr of Array.from(element.attributes))
+            if (attr.name.startsWith("on") || attr.name === "srcdoc" || ((attr.name === "href" || attr.name === "src") && !safeAddress(attr.value, true))) element.removeAttribute(attr.name);
+        }
+        this.styles.textContent = result.styles?.join("\n") ?? "";
+        this.body.replaceChildren(); this.entityTarget = undefined;
+        if (this.definition.name === "core/post-title") {
+          const level = Number(this.node.attrs.level);
+          const heading = document.createElement(level >= 1 && level <= 6 ? `h${level}` : "p");
+          const content = document.createElement("span");
+          content.append(...Array.from(root.childNodes));
+          if (!content.textContent) content.textContent = __("PostLeafSettings.NoTitle");
+          const link = content.querySelector<HTMLElement>("a");
+          this.entityTarget = document.createElement("span");
+          this.entityTarget.append(...Array.from((link ?? content).childNodes));
+          (link ?? content).append(this.entityTarget);
+          heading.append(content);
+          // 显式文字外观从区块根继承，未设置时仍使用当前标题级别的默认字形。
+          for (const name of ["font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing", "text-transform", "text-decoration"])
+            if (this.dom.style.getPropertyValue(name)) heading.style.setProperty(name, "inherit");
+          this.body.append(heading);
+        } else {
+          this.body.append(...Array.from(root.childNodes));
+          if (this.field === "excerpt") {
+            const excerpt = this.body.querySelector<HTMLElement>(".np-post-excerpt__excerpt");
+            if (excerpt) {
+              this.entityTarget = document.createElement("span");
+              this.entityTarget.append(...Array.from(excerpt.childNodes));
+              if (!this.entityTarget.textContent) this.entityTarget.textContent = __("PostLeafSettings.NoExcerpt");
+              excerpt.append(this.entityTarget);
+            }
+          }
+        }
+        this.attachEntity(); this.attachSlot(); this.paintPrefix(); this.paintFilter();
+        if (activeEditor?.editable && activeEditor.dom.isConnected) activeEditor.focus();
+      };
+      apply();
     }, () => { if (!controller.signal.aborted && !this.destroyed) this.placeholder(); }); };
     if (first) run(); else this.timer = setTimeout(run, PREVIEW_DEBOUNCE);
   };
   private placeholder() {
+    this.identity = null; this.entityTarget = undefined; this.entitySlot.remove();
     this.styles.textContent = "";
     const label = document.createElement("span"); label.className = "npe-post-leaf__placeholder";
     label.textContent = this.definition.title;
-    this.body.replaceChildren(label); this.attachSlot();
+    this.body.replaceChildren(label);
+    // 新草稿没有可请求的 ID，仍可编辑宿主已拥有的同类型文字字段。
+    if (this.context.postText?.get()?.contentId === null && this.canEditEntity()) {
+      const level = Number(this.node.attrs.level);
+      const container = document.createElement(this.field === "title" && level >= 1 && level <= 6 ? `h${level}` : "p");
+      if (this.field === "excerpt") container.className = "np-post-excerpt__excerpt";
+      this.entityTarget = document.createElement("span"); container.append(this.entityTarget);
+      this.body.replaceChildren(container); this.attachEntity();
+    }
+    this.attachSlot();
   }
   private attachSlot() {
     if (!this.attribute) return;
@@ -187,7 +306,7 @@ export class PostLeafView implements NodeView {
     if (img) { img.style.filter = ""; this.filter = imageDuotone(img, this.node.attrs, this.context.events); if (this.filter) this.dom.append(this.filter); }
   };
   destroy() {
-    this.destroyed = true; this.controller?.abort(); clearTimeout(this.timer); this.unsubscribe?.(); this.editor?.destroy();
+    this.destroyed = true; this.controller?.abort(); clearTimeout(this.timer); this.unsubscribe?.(); this.unsubscribeText?.(); this.editor?.destroy(); this.entityEditor?.destroy();
     this.view.dom.removeEventListener("npe:layout", this.paint);
     this.context.events.removeEventListener(duotonePaletteChanged, this.paintFilter);
   }

@@ -12,6 +12,7 @@ import { createModuleRegistry } from "../plugins/modules";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { BINDINGS_ATTR } from "../schema/schema";
 import { findById } from "../serialize/ids";
+import { PostTextPort, type PostTextState } from "../post-text";
 import { createStore } from "../ui/store";
 import { createCanvas } from "./create";
 import { queryPreviewKey } from "./query";
@@ -61,7 +62,13 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
     pending: ((value: { html: string; styles: string[]; cacheTags: string[] }) => void) | undefined;
   const markup = (name: string) =>
     `<div class="np-post-terms"><a rel="tag" href="/terms/one">${name}</a><span>, </span><a rel="tag" href="/terms/two">第二项</a></div>`;
-  const leafMarkup = (title: string) => `<h2 class="np-post-title"><a href="/post">${title}</a></h2><div class="np-post-excerpt"><p class="np-post-excerpt__excerpt">正文摘要</p><p class="np-post-excerpt__more"><a class="np-post-excerpt__more-link" href="/post">更多</a></p></div><div class="np-post-author"><div class="np-post-author__avatar"><img src="/avatar.png" width="48" height="48"></div><div class="np-post-author__content"><p class="np-post-author__byline">服务端署名</p><p class="np-post-author__name"><a href="/author">真实作者</a></p><p class="np-post-author__bio">作者简介</p></div></div>`;
+  let foreignLeaf = false;
+  let postState: PostTextState = { contentId: 3, contentType: "post", title: "实际文章标题", excerpt: "", editableTitle: true, editableExcerpt: true };
+  const postWrites = vi.fn((field: "title" | "excerpt", value: string) => {
+    postState = { ...postState, [field]: value }; postText.notify();
+  });
+  const postText = new PostTextPort("owned-draft", () => postState, postWrites);
+  const leafMarkup = (title: string, id = foreignLeaf ? 999 : postState.contentId ?? 3) => `<h2 class="np-post-title" data-np-post-id="${id}" data-np-post-type="post"><a href="/post">${title}</a></h2><div class="np-post-excerpt" data-np-post-id="${id}" data-np-post-type="post" data-np-excerpt-source="自动摘要初值"><p class="np-post-excerpt__excerpt">正文摘要</p><p class="np-post-excerpt__more"><a class="np-post-excerpt__more-link" href="/post">更多</a></p></div><div class="np-post-author"><div class="np-post-author__avatar"><img src="/avatar.png" width="48" height="48"></div><div class="np-post-author__content"><p class="np-post-author__byline">服务端署名</p><p class="np-post-author__name"><a href="/author">真实作者</a></p><p class="np-post-author__bio">作者简介</p></div></div>`;
   const preview = vi.fn(async (block: Block): Promise<PreviewResult> => {
     if (fail) throw new Error("offline");
     if (["core/post-title", "core/post-excerpt", "core/post-author"].includes(block.type)) return { html: leafMarkup("实际文章标题"), cacheTags: [] };
@@ -71,7 +78,7 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
       });
     const html =
       block.type === "core/query"
-        ? `<div class="np-post-template"><li class="post-11">${markup("循环甲")}${leafMarkup("循环标题甲")}</li><li class="post-12">${markup("循环乙")}${leafMarkup("循环标题乙")}</li></div>`
+        ? `<div class="np-post-template"><li class="post-11">${markup("循环甲")}${leafMarkup("循环标题甲", 11)}</li><li class="post-12">${markup("循环乙")}${leafMarkup("循环标题乙", 12)}</li></div>`
         : empty
           ? ""
           : markup("关联分类");
@@ -151,6 +158,7 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
   ];
   const canvas = createCanvas(mount, {
     definitions,
+    postText,
     tree: {
       v: 1,
       blocks: [
@@ -162,6 +170,7 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
         },
         { id: "after", type: "core/paragraph", attrs: { text: "后文" } },
         { id: "leaf-title", type: "core/post-title", attrs: { level: 0, levelOptions: [0, 2, 4], isLink: true } },
+        { id: "leaf-title-copy", type: "core/post-title" },
         { id: "leaf-excerpt", type: "core/post-excerpt", attrs: { length: 120 } },
         { id: "leaf-author", type: "core/post-author", attrs: { showAvatar: true, byline: "<strong>撰写</strong>" } },
         {
@@ -172,7 +181,8 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
               id: "template",
               type: "core/post-template",
               children: [{ id: "loop", type: "core/post-terms", attrs: { term: "category" } },
-                { id: "loop-title", type: "core/post-title" }],
+                { id: "loop-title", type: "core/post-title" },
+                { id: "loop-excerpt", type: "core/post-excerpt" }],
             },
           ],
         },
@@ -263,7 +273,107 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
     await flush();
     expect(fetcher).toHaveBeenCalledTimes(1);
     // 同一画布覆盖原生文章叶：真实预览、专用面板、内联历史、循环及失败占位。
-    expect(root("leaf-title").querySelector("p a")?.textContent).toBe("实际文章标题");
+    expect(root("leaf-title").querySelector("p a .npe-post-leaf__entity")?.textContent).toBe("实际文章标题");
+    // 真实宿主端口、父历史和多个文章叶共享字段，草稿文字不进入正文。
+    const entity = (id: string) => quoteInlineView(root(id).querySelector(".npe-post-leaf__entity")!)!;
+    const titleEditor = entity("leaf-title");
+    const copyEditor = entity("leaf-title-copy");
+    const replaceEntity = (editor: typeof titleEditor, text: string) => editor.dispatch(editor.state.tr.insertText(text, 0, editor.state.doc.content.size));
+    expect(Object.keys(titleEditor.state.schema.marks)).toEqual([]);
+    expect(titleEditor.state.schema.nodes.inlineImage).toBeUndefined();
+    expect(titleEditor.state.schema.nodes.inlineMath).toBeUndefined();
+    expect(titleEditor.dom.dispatchEvent(new MouseEvent("mousedown", { button: 0, bubbles: true, cancelable: true }))).toBe(true);
+    titleEditor.dom.dispatchEvent(new FocusEvent("focus", { bubbles: false }));
+    expect(view.state.selection instanceof NodeSelection && view.state.selection.node.attrs.id).toBe("leaf-title");
+    view.dispatch(closeHistory(view.state.tr));
+    replaceEntity(titleEditor, "<b>纯文本标题</b>");
+    expect(postState.title).toBe("<b>纯文本标题</b>");
+    expect(copyEditor.state.doc.textContent).toBe("<b>纯文本标题</b>");
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(postState.title).toBe("实际文章标题");
+    expect(redo(view.state, view.dispatch)).toBe(true);
+    expect(postState.title).toBe("<b>纯文本标题</b>");
+    undo(view.state, view.dispatch);
+    // 服务端回包替换显示结构后恢复真实焦点和 PM 选区，IME 中则延后应用。
+    titleEditor.focus();
+    titleEditor.dispatch(titleEditor.state.tr.setSelection(TextSelection.create(titleEditor.state.doc, 1, 3)));
+    refresh(); await flush(330);
+    expect(document.activeElement).toBe(titleEditor.dom);
+    expect(titleEditor.state.selection.from).toBe(1); expect(titleEditor.state.selection.to).toBe(3);
+    const paste = { clipboardData: { getData: (kind: string) => kind === "text/plain" ? "粘贴纯文本" : '<strong>错误富文本</strong><img src="/x">' } } as unknown as ClipboardEvent;
+    titleEditor.dispatch(titleEditor.state.tr.setSelection(TextSelection.create(titleEditor.state.doc, 0, titleEditor.state.doc.content.size)));
+    titleEditor.someProp("handlePaste", handler => handler(titleEditor, paste, null as never));
+    expect(postState.title).toBe("粘贴纯文本");
+    expect(titleEditor.dom.querySelector("strong,img")).toBeNull();
+    undo(view.state, view.dispatch);
+    titleEditor.dom.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    replaceEntity(titleEditor, "输入法提交");
+    expect(postState.title).toBe("实际文章标题");
+    refresh(); await flush(330);
+    expect(document.activeElement).toBe(titleEditor.dom);
+    expect(titleEditor.state.doc.textContent).toBe("输入法提交");
+    titleEditor.dom.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    await flush(70);
+    expect(document.activeElement).toBe(titleEditor.dom);
+    expect(postState.title).toBe("输入法提交");
+    undo(view.state, view.dispatch);
+    await flush(550);
+    select("leaf-title");
+    titleEditor.dispatch(titleEditor.state.tr.setSelection(TextSelection.create(titleEditor.state.doc, titleEditor.state.doc.content.size)));
+    expect(titleEditor.composing).toBe(false);
+    expect(titleEditor.editable).toBe(true);
+    expect(titleEditor.state.selection.to).toBe(titleEditor.state.doc.content.size);
+    const beforeTitleEnter = view.state.doc.childCount;
+    titleEditor.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(view.state.doc.childCount).toBe(beforeTitleEnter + 1);
+    expect(view.state.selection instanceof TextSelection).toBe(true);
+    undo(view.state, view.dispatch); expect(view.state.doc.childCount).toBe(beforeTitleEnter);
+    select("leaf-excerpt");
+    const excerptEditor = entity("leaf-excerpt");
+    expect(excerptEditor.state.doc.textContent).toBe("自动摘要初值");
+    expect(postState.excerpt).toBe("");
+    view.dispatch(closeHistory(view.state.tr));
+    replaceEntity(excerptEditor, "手写摘要");
+    expect(postState.excerpt).toBe("手写摘要");
+    expect(found("leaf-excerpt").node.attrs.excerpt).toBeUndefined();
+    undo(view.state, view.dispatch); expect(postState.excerpt).toBe("");
+    redo(view.state, view.dispatch); expect(postState.excerpt).toBe("手写摘要");
+    postState = { ...postState, excerpt: "<strong>原始摘要</strong>" }; postText.notify();
+    expect(excerptEditor.state.doc.textContent).toBe("原始摘要");
+    view.dispatch(closeHistory(view.state.tr));
+    replaceEntity(excerptEditor, "字面 <b>文字</b> & 符号");
+    expect(postState.excerpt).toBe("字面 &lt;b&gt;文字&lt;/b&gt; &amp; 符号");
+    expect(excerptEditor.state.doc.textContent).toBe("字面 <b>文字</b> & 符号");
+    undo(view.state, view.dispatch); expect(postState.excerpt).toBe("<strong>原始摘要</strong>");
+    expect(excerptEditor.state.doc.textContent).toBe("原始摘要");
+    select("after");
+    expect(root("leaf-excerpt").textContent).toContain("正文摘要");
+    expect(root("leaf-excerpt").querySelector<HTMLElement>(".npe-post-leaf__entity")?.hidden).toBe(true);
+    // 外部实体身份、原生查询及只读宿主都不能写拥有的草稿，属性槽保持独立。
+    const beforeReadonly = postWrites.mock.calls.length;
+    expect(root("loop-title").querySelector(".npe-post-leaf__entity")).toBeNull();
+    select("loop-excerpt");
+    const loopMore = quoteInlineView(root("loop-excerpt").querySelector(".npe-post-leaf__inline")!)!;
+    loopMore.dispatch(loopMore.state.tr.insertText("循环更多"));
+    expect(found("loop-excerpt").node.attrs.moreText).toBe("循环更多");
+    foreignLeaf = true; refresh(); await flush(330);
+    replaceEntity(titleEditor, "外部文章禁止");
+    expect(postWrites.mock.calls.length).toBe(beforeReadonly);
+    foreignLeaf = false; refresh(); await flush(330);
+    view.setProps({ editable: () => false });
+    replaceEntity(titleEditor, "只读禁止");
+    expect(postWrites.mock.calls.length).toBe(beforeReadonly);
+    view.setProps({ editable: () => true });
+    patch(BINDINGS_ATTR, { title: { source: "unknown", args: {} } }, "leaf-title");
+    replaceEntity(titleEditor, "未知绑定禁止");
+    expect(postWrites.mock.calls.length).toBe(beforeReadonly);
+    patch(BINDINGS_ATTR, null, "leaf-title");
+    const copy = found("leaf-title-copy");
+    view.dispatch(view.state.tr.delete(copy.pos, copy.pos + copy.node.nodeSize));
+    expect(copyEditor.isDestroyed).toBe(true);
+    expect(JSON.stringify(canvas.getTree())).not.toContain("输入法提交");
+    expect(JSON.stringify(canvas.getTree())).not.toContain("原始摘要");
+    expect(found("leaf-title").node.attrs.title).toBeUndefined();
     const leafLink = root("leaf-title").querySelector("a")!;
     expect(leafLink.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))).toBe(false);
     expect(found("leaf-excerpt").node.attrs.excerptLength).toBeNull();
@@ -503,6 +613,20 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
     patch("suffix", "");
     select("after");
     expect((root().querySelector(".np-post-terms__suffix") as HTMLElement).hidden).toBe(true);
+    // 同一端口在新建、首次获得 ID 后继续共享历史；无预览证明时暂不开放已有文章。
+    postState = { ...postState, contentId: null, title: "新草稿", excerpt: "" };
+    context = { contentId: null, contentType: "post" }; postText.notify();
+    listeners.forEach((listener) => listener());
+    const newTitle = entity("leaf-title");
+    expect(newTitle.state.doc.textContent).toBe("新草稿");
+    view.dispatch(closeHistory(view.state.tr)); replaceEntity(newTitle, "首次保存前");
+    expect(postState.title).toBe("首次保存前");
+    postState = { ...postState, contentId: 30 };
+    context = { contentId: 30, contentType: "post" }; postText.notify();
+    listeners.forEach((listener) => listener()); await flush(330);
+    expect(entity("leaf-title").state.doc.textContent).toBe("首次保存前");
+    undo(view.state, view.dispatch); expect(postState.title).toBe("新草稿");
+    redo(view.state, view.dispatch); expect(postState.title).toBe("首次保存前");
     context = { contentId: null, contentType: null };
     listeners.forEach((listener) => listener());
     expect(root().textContent).toContain("Genres");
@@ -516,9 +640,10 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
     render(null, sidebar);
     render(null, toolbar);
     canvas.destroy();
+    postText.destroy();
     mount.remove();
     sidebar.remove();
     toolbar.remove();
     vi.unstubAllGlobals();
   }
-}, 10000);
+}, 15000);

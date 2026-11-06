@@ -25012,3 +25012,11 @@ msgstr "作者（已弃用）"
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx
 msgid "PostLeafSettings.AuthorDeprecatedDescription"
 msgstr "此区块已弃用。请改用头像、作者姓名和作者简介区块。"
+
+#: client/editor/src/canvas/views/post-leaf.tsx
+msgid "PostLeafSettings.NoTitle"
+msgstr "（无标题）"
+
+#: client/editor/src/canvas/views/post-leaf.tsx
+msgid "PostLeafSettings.NoExcerpt"
+msgstr "未找到摘要"

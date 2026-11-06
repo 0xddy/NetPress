@@ -25012,3 +25012,11 @@ msgstr "Author (deprecated)"
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx
 msgid "PostLeafSettings.AuthorDeprecatedDescription"
 msgstr "This block is deprecated. Please use the Avatar block, the Author Name block, and the Author Biography block instead."
+
+#: client/editor/src/canvas/views/post-leaf.tsx
+msgid "PostLeafSettings.NoTitle"
+msgstr "(no title)"
+
+#: client/editor/src/canvas/views/post-leaf.tsx
+msgid "PostLeafSettings.NoExcerpt"
+msgstr "No excerpt found"

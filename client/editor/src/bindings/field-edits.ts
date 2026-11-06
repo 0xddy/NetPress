@@ -4,6 +4,7 @@ import { Step, StepResult } from "prosemirror-transform";
 import type { Transaction } from "prosemirror-state";
 import type { SiteIdentityStore } from "../site-identity";
 import type { PostDiscussionEditor } from "../post-discussion";
+import type { PostTextEditor } from "../post-text";
 import type { RelatedDiscussions } from "../related-discussions";
 
 export function readableTextField(form: HTMLFormElement | null | undefined, key: string) {
@@ -163,7 +164,7 @@ export class FieldEdit extends Step {
     readonly key: string,
     readonly before: FieldValue,
     readonly after: FieldValue,
-    readonly target: "field" | "site" | "discussion" | "relatedDiscussion" = "field",
+    readonly target: "field" | "site" | "discussion" | "relatedDiscussion" | "post" = "field",
     readonly beforeEmpty = target === "field" && before === "",
     readonly afterEmpty = target === "field" && after === "",
   ) {
@@ -192,14 +193,15 @@ export class FieldEdit extends Step {
       typeof data.key !== "string" ||
       (typeof data.before !== "string" && !(data.target !== "site" && data.before === null)) ||
       (typeof data.after !== "string" && !(data.target !== "site" && data.after === null)) ||
-      (data.target !== undefined && data.target !== "field" && data.target !== "site" && data.target !== "discussion" && data.target !== "relatedDiscussion")
+      (data.target !== undefined && data.target !== "field" && data.target !== "site" && data.target !== "discussion" && data.target !== "relatedDiscussion" && data.target !== "post")
+      || (data.target === "post" && (!/^.+:(title|excerpt)$/u.test(data.key) || typeof data.before !== "string" || typeof data.after !== "string"))
       || ((data.target === "discussion" || data.target === "relatedDiscussion") &&
         ((data.target === "discussion" && data.key !== "commentsOpen") || !["open", "closed"].includes(String(data.before)) || !["open", "closed"].includes(String(data.after))))
       || (data.beforeEmpty !== undefined && (typeof data.beforeEmpty !== "boolean" || (data.beforeEmpty && data.before !== "")))
       || (data.afterEmpty !== undefined && (typeof data.afterEmpty !== "boolean" || (data.afterEmpty && data.after !== "")))
     )
       throw new RangeError("Invalid npFieldEdit");
-    return new FieldEdit(data.key, data.before, data.after, data.target === "site" || data.target === "discussion" || data.target === "relatedDiscussion" ? data.target : "field",
+    return new FieldEdit(data.key, data.before, data.after, data.target === "site" || data.target === "discussion" || data.target === "relatedDiscussion" || data.target === "post" ? data.target : "field",
       data.beforeEmpty as boolean | undefined, data.afterEmpty as boolean | undefined);
   }
 
@@ -217,6 +219,14 @@ export class FieldEdit extends Step {
     if (this.target !== "discussion" || this.key !== "commentsOpen" || !store?.get().supportsComments) return;
     if (!["open", "closed"].includes(String(this.before)) || !["open", "closed"].includes(String(this.after))) return;
     if (store.get().commentsOpen === (this.before === "open")) store.setOpen(this.after === "open");
+  }
+
+  writePost(store: PostTextEditor | undefined) {
+    if (this.target !== "post" || !store || this.before === null || this.after === null) return;
+    const split = this.key.lastIndexOf(":");
+    const field = this.key.slice(split + 1);
+    if (field === "title" || field === "excerpt")
+      store.write(field, this.after, this.before, this.key.slice(0, split));
   }
 
   writeRelatedDiscussion(store: RelatedDiscussions | undefined) {

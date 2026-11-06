@@ -292,7 +292,7 @@ public sealed class PostTitleBlock : BlockRenderer<PostTitleAttrs>
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostTitleAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content || string.IsNullOrWhiteSpace(content.Title))
+        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content || (!context.Options.Preview && string.IsNullOrWhiteSpace(content.Title)))
         {
             return Html.Empty;
         }
@@ -308,7 +308,7 @@ public sealed class PostTitleBlock : BlockRenderer<PostTitleAttrs>
         }
 
         var classes = "np-post-title" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
-        return new Html($"<{tag}{context.Wrapper(classes)}>{title}</{tag}>\n");
+        return new Html($"<{tag}{context.Wrapper(classes)}{PostData.PreviewIdentity(context.Inner, content)}>{title}</{tag}>\n");
     }
 }
 
@@ -400,8 +400,15 @@ public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
             var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
             more = "<a class=\"np-post-excerpt__more-link\" href=\"" + Html.Escape(url) + "\">" + QuoteBlock.SanitizeCitation(label, sanitizer) + "</a>";
         }
+        var sourceAttribute = "";
+        if (context.Options.Preview)
+        {
+            using var sourceDocument = new HtmlParser().ParseDocument(PostData.Excerpt(content, int.MaxValue / 4, translator));
+            var sourceText = NativeExcerpt(sourceDocument.Body?.TextContent ?? "", 101, translator["LatestPosts.WordCountType"].Value);
+            sourceAttribute = " data-np-excerpt-source=\"" + Html.Escape(sourceText) + "\"";
+        }
         var classes = "np-post-excerpt" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
-        var html = new StringBuilder("<div").Append(context.Wrapper(classes)).Append("><p class=\"np-post-excerpt__excerpt\">").Append(Html.Escape(text));
+        var html = new StringBuilder("<div").Append(context.Wrapper(classes)).Append(PostData.PreviewIdentity(context.Inner, content)).Append(sourceAttribute).Append("><p class=\"np-post-excerpt__excerpt\">").Append(Html.Escape(text));
         if (more.Length > 0 && context.TypedAttrs?.ShowMoreOnNewLine != false)
             html.Append("</p><p class=\"np-post-excerpt__more np-post-excerpt__more-text\">").Append(more);
         else if (more.Length > 0)
@@ -532,6 +539,10 @@ internal static partial class PostData
 {
     /// <summary>没写摘要时从正文截的字数（同 Liquid 的 <c>excerpt</c>）。</summary>
     internal const int DefaultExcerptLength = 120;
+
+    /// <summary>只读预览携带实际文章身份，供编辑器核对宿主归属；不进入访客或作者数据。</summary>
+    internal static string PreviewIdentity(BlockRenderContext context, Content content) => context.Options.Preview
+        ? " data-np-post-id=\"" + content.Id.ToString(CultureInfo.InvariantCulture) + "\" data-np-post-type=\"" + Html.Escape(content.Type) + "\"" : "";
 
     /// <summary>上下文里放查询循环当前那篇（<see cref="Content"/>）的键，免得每个区块再查一次。</summary>
     internal const string ContentKey = BlockContextKeys.Content;
