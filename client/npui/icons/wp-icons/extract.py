@@ -32,7 +32,7 @@ KEEP = {
     "format-bold", "format-italic", "link", "link-off", "format-strikethrough", "format-underline", "superscript", "subscript",
     "code-inline", "keyboard-return", "align-left", "align-center", "align-right", "align-justify", "align-none", "position-left",
     "position-center", "position-right", "stretch-wide", "stretch-full-width", "justify-left", "justify-center", "justify-right",
-    "justify-space-between", "text-color", "color", "typography", "border", "shadow", "aspect-ratio",
+    "justify-space-between", "text-color", "color", "typography", "border", "shadow", "aspect-ratio", "text-horizontal", "text-vertical",
     # 其他
     "category", "tag", "comment", "people", "archive", "calendar", "scheduled", "published", "pending", "drafts", "not-allowed", "backup",
     "icon", "flip-horizontal", "flip-vertical", "rotate-right", "breadcrumbs", "rss", "playlist", "playlist-track", "share",

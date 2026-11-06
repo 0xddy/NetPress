@@ -70,6 +70,16 @@ internal static partial class TextBlockTransfer
         Put("fontFamily", family, Slug());
         foreach (var (key, property, pattern) in TypographyRules)
             Put(key, Text(attrs, key) ?? Text(style?["typography"] as JsonObject, key) ?? Css(element, property), pattern);
+        var columns = BlockTextFlow.ParseColumns(attrs?["textColumns"]?.ToString() ?? (style?["typography"] as JsonObject)?["textColumns"]?.ToString() ?? Css(element, "column-count"));
+        if (columns is not null)
+            result["textColumns"] = columns.Value;
+        var fitText = attrs?["fitText"] is JsonValue fit && fit.TryGetValue<bool>(out var active) ? active : tokens.Contains("has-fit-text", StringComparer.Ordinal);
+        if (fitText)
+        {
+            result["fitText"] = true;
+            result.Remove("fontSize");
+            result.Remove("customFontSize");
+        }
         var padding = Text(attrs, "padding") ?? Preset(Text(style?["spacing"] as JsonObject, "padding") ?? Css(element, "padding"), "spacing") ??
             tokens.FirstOrDefault(static token => token.StartsWith("has-padding-", StringComparison.Ordinal) && !Sides.Any(side => token.StartsWith("has-padding-" + side + "-", StringComparison.Ordinal)))?[12..];
         Put("padding", padding, Slug());
@@ -419,6 +429,11 @@ internal static partial class TextBlockTransfer
                 classes.Add("has-text-align-" + align);
             }
         }
+        if (normalized["fitText"]?.GetValue<bool>() == true)
+        {
+            wp["fitText"] = true;
+            classes.Add("has-fit-text");
+        }
         if (normalized["dropCap"] is not null)
         {
             wp["dropCap"] = true;
@@ -561,6 +576,11 @@ internal static partial class TextBlockTransfer
                 typography[key] = value;
                 declarations.Add(property + ":" + value);
             }
+        }
+        if (BlockTextFlow.ParseColumns(normalized["textColumns"]?.ToString()) is { } columns)
+        {
+            typography["textColumns"] = columns;
+            declarations.Add("column-count:" + columns.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
         if (colors.Count > 0)
             style["color"] = colors;
@@ -772,7 +792,7 @@ internal static partial class TextBlockTransfer
             value?.StartsWith(np, StringComparison.Ordinal) == true && value.EndsWith(')') ? value[np.Length..^1] : null;
     }
 
-    private static bool Generated(string token) => BlockCss.IsScopeClass(token) || token is "wp-block-button" or "wp-block-button__link" or "wp-element-button" or "np-button" or "np-block-button" or "has-custom-font-size" || token is "alignwide" or "alignfull" or "wp-block-heading" or "wp-block-code" or "wp-block-list" or "np-list" or "np-block-list" or "np-code" or "np-block-code" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
+    private static bool Generated(string token) => BlockCss.IsScopeClass(token) || token is "has-fit-text" or "wp-block-button" or "wp-block-button__link" or "wp-element-button" or "np-button" or "np-block-button" or "has-custom-font-size" || token is "alignwide" or "alignfull" or "wp-block-heading" or "wp-block-code" or "wp-block-list" or "np-list" or "np-block-list" or "np-code" or "np-block-code" or "np-paragraph" or "np-heading" or "np-block-paragraph" or "np-block-heading" or "has-custom-css" or "has-text-color" or "has-background" or "has-drop-cap" ||
         token.StartsWith("is-style-", StringComparison.Ordinal) || token.StartsWith("has-text-align-", StringComparison.Ordinal) ||
         token.StartsWith("has-margin-", StringComparison.Ordinal) || token.StartsWith("has-padding-", StringComparison.Ordinal) || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-gradient-background", StringComparison.Ordinal) || token.EndsWith("-font-size", StringComparison.Ordinal) || token.EndsWith("-font-family", StringComparison.Ordinal));
 
@@ -783,6 +803,8 @@ internal static partial class TextBlockTransfer
         ("letterSpacing", "letter-spacing", LetterSpacing()), ("lineHeight", "line-height", Number()),
         ("textDecoration", "text-decoration", Decoration()),
         ("textTransform", "text-transform", Transform()),
+        ("textIndent", "text-indent", TextIndent()),
+        ("writingMode", "writing-mode", WritingMode()),
     ];
 
     [GeneratedRegex(@"\A[A-Za-z_][A-Za-z0-9_-]*\z")]
@@ -811,6 +833,10 @@ internal static partial class TextBlockTransfer
     private static partial Regex Decoration();
     [GeneratedRegex(@"\A(?:none|uppercase|lowercase|capitalize)\z")]
     private static partial Regex Transform();
+    [GeneratedRegex(@"\A(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|ch|%|vw|vh))\z")]
+    private static partial Regex TextIndent();
+    [GeneratedRegex(@"\A(?:horizontal-tb|vertical-rl|vertical-lr)\z")]
+    private static partial Regex WritingMode();
     [GeneratedRegex(@"\A(?:\d+(?:\.\d+)?|\.\d+)\z")]
     private static partial Regex Number();
 }

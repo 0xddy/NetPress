@@ -76,6 +76,7 @@ export function wrapperAttrs(
 ): { readonly class: string | null; readonly id: string | null; readonly style: string | null } {
   const supports = definition.supports;
   const classes: string[] = [];
+  if (supports?.fitText && attrs.fitText === true) classes.push("has-fit-text");
   const gridSpan = readGridSpan(attrs.gridSpan, attrs.gridPosition);
   if (gridSpan) classes.push(gridSpan.className);
   const layout = layoutStyle(definition, attrs);
@@ -100,6 +101,7 @@ export function wrapperAttrs(
     for (const token of custom.trim().split(/\s+/))
       if (
         !(hasWidth && (token === "alignwide" || token === "alignfull")) &&
+        token !== "has-fit-text" &&
         !(definition.attributes.customCss && token === "has-custom-css") &&
         !(definition.attributes.elements && token === "has-link-color") &&
         !isBlockCssScopeClass(token) &&

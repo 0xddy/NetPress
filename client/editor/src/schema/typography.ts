@@ -11,6 +11,10 @@ export const TYPOGRAPHY_ATTRIBUTES = [
   "letterSpacing",
   "textDecoration",
   "textTransform",
+  "textIndent",
+  "textColumns",
+  "writingMode",
+  "fitText",
 ] as const;
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -33,7 +37,7 @@ export function typographyStyle(
   const declarations: string[] = [];
   const text = (name: string) => (typeof attrs[name] === "string" ? (attrs[name] as string) : "");
   const accepts = (pattern: RegExp, value: string) => pattern.test(value) && !value.includes("\n");
-  if (supports?.fontSize) {
+  if (supports?.fontSize && !(supports.fitText && attrs.fitText === true)) {
     const custom = text("customFontSize"),
       preset = text("fontSize");
     if (accepts(LENGTH, custom)) declarations.push(`font-size:${custom}`);
@@ -65,5 +69,21 @@ export function typographyStyle(
   add(supports?.textTransform, "textTransform", "text-transform", (value) =>
     ["none", "uppercase", "lowercase", "capitalize"].includes(value),
   );
+  add(supports?.textIndent, "textIndent", "text-indent", (value) =>
+    accepts(/^(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|ch|%|vw|vh))$/, value),
+  );
+  add(supports?.writingMode, "writingMode", "writing-mode", (value) =>
+    ["horizontal-tb", "vertical-rl", "vertical-lr"].includes(value),
+  );
+  const columns = attrs.textColumns;
+  if (
+    supports?.textColumns &&
+    (typeof columns === "number" || typeof columns === "string") &&
+    /^\d+$/.test(String(columns)) &&
+    Number.isInteger(Number(columns)) &&
+    Number(columns) > 0 &&
+    Number(columns) <= 2147483647
+  )
+    declarations.push(`column-count:${Number(columns)}`);
   return declarations.length ? declarations.join(";") : null;
 }

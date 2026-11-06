@@ -24867,3 +24867,47 @@ msgstr "全屏"
 #: client/editor/src/plugins/ModuleSlot.tsx
 msgid "Plugin.BlockCannotBePreviewed"
 msgstr "此区块遇到了一个错误，不能被预览。"
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.LineIndent"
+msgstr "行缩进"
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.TextColumns"
+msgstr "栏目"
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.Orientation"
+msgstr "方向"
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.FitText"
+msgstr "适应文本"
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.Horizontal"
+msgstr "水平"
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.Vertical"
+msgstr "垂直"
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.FitTextHelp"
+msgstr "文本将调整大小以适应其容器。"
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.FitTextResetHelp"
+msgstr "文本将调整大小以适应其容器，同时重置其他字体大小设置。"
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.FitTextSmallWarning"
+msgstr "文本可能太小而无法阅读。请考虑使用更大的容器或更少的文本。"
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.IncreaseColumns"
+msgstr "递增"
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.DecreaseColumns"
+msgstr "递减"

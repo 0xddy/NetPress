@@ -2,7 +2,7 @@
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
-import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
+import { __, currentLocale, NumberControl, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../../app/components/Button";
 import { DropdownMenu, type MenuEntry } from "../../app/components/DropdownMenu";
 import { Popover } from "../../app/components/Popover";
@@ -17,6 +17,8 @@ import type { ThemePalette } from "../controls/types";
 import "../../tokens/wp-typography.css";
 import "./typography.css";
 import type { EditorStore } from "../../ui/store";
+import { fittedFontSize } from "../../canvas/fit-text";
+import { TextIndentControl } from "./TextIndentControl";
 import { BackgroundImageRow } from "../BackgroundImageRow";
 
 interface TypographyPanelProps {
@@ -445,7 +447,21 @@ function TypographySession({
     definition.name === "core/paragraph" && definition.attributes.dropCap?.type === "boolean";
   const bindings = bindingsOf(node);
   const text = (name: string): string => node.attrs[name] ?? "";
-  const bound = (names: readonly string[]) => names.some((name) => !!bindings[name]);
+  const readOnly = store?.canvas.view.editable === false;
+  const bound = (names: readonly string[]) => readOnly || names.some((name) => !!bindings[name]);
+  const [, setMeasurementTick] = useState(0);
+  const warned = useRef(false);
+  useLayoutEffect(() => store?.subscribe(() => setMeasurementTick((tick) => tick + 1)), [store]);
+  const measuredSize = store ? fittedFontSize(store.state, String(node.attrs.id)) : null;
+  const smallFit =
+    node.attrs.fitText === true && measuredSize !== null && measuredSize > 0 && measuredSize < 12;
+  useLayoutEffect(() => {
+    if (!smallFit) warned.current = false;
+    if (smallFit && !warned.current) {
+      warned.current = true;
+      announce(__("TypographyPanel.FitTextSmallWarning"));
+    }
+  }, [smallFit, announce]);
   const [visibility, setVisibility] = useState<Readonly<Record<string, boolean>>>({});
 
   const optional = [
@@ -459,6 +475,10 @@ function TypographySession({
     { id: "letterSpacing", label: __("TypographyPanel.LetterSpacing"), attrs: ["letterSpacing"] },
     { id: "textDecoration", label: __("TypographyPanel.Decoration"), attrs: ["textDecoration"] },
     { id: "textTransform", label: __("TypographyPanel.LetterCase"), attrs: ["textTransform"] },
+    { id: "textIndent", label: __("TypographyPanel.LineIndent"), attrs: ["textIndent"] },
+    { id: "textColumns", label: __("TypographyPanel.TextColumns"), attrs: ["textColumns"] },
+    { id: "writingMode", label: __("TypographyPanel.Orientation"), attrs: ["writingMode"] },
+    { id: "fitText", label: __("TypographyPanel.FitText"), attrs: ["fitText"] },
     { id: "dropCap", label: __("TypographyPanel.DropCap"), attrs: ["dropCap"] },
   ]
     .map((item) => ({
@@ -472,6 +492,7 @@ function TypographySession({
     visibility[item.id] ??
     item.attrs.some((name) => (name === "dropCap" ? node.attrs[name] === true : !!text(name)));
   const reset = (names: readonly string[]) => {
+    if (readOnly) return;
     const entries = names
       .filter((name) => {
         const counterpart = colorCounterpart(name);
@@ -644,6 +665,103 @@ function TypographySession({
             ]}
           />
         );
+      case "textIndent":
+        return (
+          <TextIndentControl
+            id={id}
+            label={item.label}
+            value={text(item.id)}
+            disabled={disabled}
+            onChange={change}
+          />
+        );
+      case "textColumns":
+        return (
+          <div class="npe-typography__columns">
+            <NumberControl
+              id={id}
+              label={item.label}
+              value={node.attrs.textColumns ?? null}
+              min={1}
+              max={6}
+              step={1}
+              disabled={disabled}
+              onChange={(value) => onChange({ textColumns: value })}
+            />
+            <span class="npe-typography__column-steppers">
+              {([1, -1] as const).map((direction) => (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  aria-label={__(
+                    direction === 1
+                      ? "TypographyPanel.IncreaseColumns"
+                      : "TypographyPanel.DecreaseColumns",
+                  )}
+                  onClick={(event) => {
+                    document.getElementById(id)?.dispatchEvent(
+                      new KeyboardEvent("keydown", {
+                        key: direction === 1 ? "ArrowUp" : "ArrowDown",
+                        shiftKey: event.shiftKey,
+                        bubbles: true,
+                      }),
+                    );
+                  }}
+                >
+                  <WpIcon name={direction === 1 ? "chevron-up" : "chevron-down"} size={18} />
+                </button>
+              ))}
+            </span>
+          </div>
+        );
+      case "writingMode": {
+        const direction = document.documentElement.dir || document.body.dir;
+        const rtl = direction
+          ? direction === "rtl"
+          : /^(ar|fa|he|ur|ps|sd|ug|yi)(-|_|$)/i.test(currentLocale());
+        return (
+          <TypographyChoices
+            icons
+            id={id}
+            label={item.label}
+            value={text(item.id)}
+            disabled={disabled}
+            onChange={(value) => change(value || null)}
+            options={[
+              {
+                value: "horizontal-tb",
+                label: __("TypographyPanel.Horizontal"),
+                content: <WpIcon name="text-horizontal" />,
+              },
+              {
+                value: rtl ? "vertical-lr" : "vertical-rl",
+                label: __("TypographyPanel.Vertical"),
+                content: <WpIcon name="text-vertical" />,
+              },
+            ]}
+          />
+        );
+      }
+      case "fitText":
+        return (
+          <ToggleControl
+            label={item.label}
+            checked={node.attrs.fitText === true}
+            disabled={
+              disabled || (node.attrs.fitText !== true && bound(["fontSize", "customFontSize"]))
+            }
+            help={__(
+              node.attrs.fitText === true
+                ? "TypographyPanel.FitTextHelp"
+                : "TypographyPanel.FitTextResetHelp",
+            )}
+            onChange={(value) =>
+              onChange(
+                value ? { fitText: true, fontSize: null, customFontSize: null } : { fitText: null },
+              )
+            }
+          />
+        );
       case "dropCap":
         return (
           <ToggleControl
@@ -684,6 +802,7 @@ function TypographySession({
                         item.label,
                       ),
                       checked: visible(item),
+                      disabled: bound(item.attrs),
                       closeOnSelect: false,
                       onSelect: () => {
                         const show = !visible(item);
@@ -700,11 +819,12 @@ function TypographySession({
                       id: "reset",
                       label: __("BindingsPanel.ResetAll"),
                       disabled:
-                        !optional.some(visible) &&
-                        ![
-                          ...supported,
-                          ...(supports?.textColor ? ["textColor", "customTextColor"] : []),
-                        ].some((name) => !!text(name)),
+                        readOnly ||
+                        (!optional.some(visible) &&
+                          ![
+                            ...supported,
+                            ...(supports?.textColor ? ["textColor", "customTextColor"] : []),
+                          ].some((name) => !!text(name) && !bound([name]))),
                       onSelect: () => {
                         reset([
                           ...supported,
@@ -738,8 +858,20 @@ function TypographySession({
                 palette={palette}
                 prefix={prefix}
                 disabled={bound(["fontSize", "customFontSize"])}
-                onChange={onChange}
+                onChange={(patch, separateHistory) => {
+                  const changesSize = !!patch.fontSize || !!patch.customFontSize;
+                  if (changesSize && supports?.fitText && bound(["fitText"])) return;
+                  onChange(
+                    changesSize && supports?.fitText ? { ...patch, fitText: null } : patch,
+                    separateHistory,
+                  );
+                }}
               />
+            )}
+            {smallFit && (
+              <div class="npe-typography__full npe-typography__warning" role="status">
+                {__("TypographyPanel.FitTextSmallWarning")}
+              </div>
             )}
             {optional.filter(visible).map((item) => (
               <div
@@ -751,12 +883,15 @@ function TypographySession({
                     "textDecoration",
                     "textTransform",
                     "dropCap",
+                    "textIndent",
+                    "writingMode",
+                    "fitText",
                   ].includes(item.id)
                     ? "npe-typography__full"
                     : "npe-typography__field"
                 }
               >
-                {item.id !== "dropCap" && (
+                {!["dropCap", "fitText", "textColumns"].includes(item.id) && (
                   <label class="npe-typography__label" for={`${prefix}-${item.id}`}>
                     {item.label}
                   </label>
@@ -816,15 +951,17 @@ function TypographySession({
                     {
                       id: "reset",
                       label: __("BindingsPanel.ResetAll"),
-                      disabled: ![
-                        "backgroundColor",
-                        "customBackgroundColor",
-                        "gradient",
-                        "customGradient",
-                      ].some(
-                        (name) =>
-                          !!node.attrs[name] && !bound([name, colorCounterpart(name) ?? name]),
-                      ),
+                      disabled:
+                        readOnly ||
+                        ![
+                          "backgroundColor",
+                          "customBackgroundColor",
+                          "gradient",
+                          "customGradient",
+                        ].some(
+                          (name) =>
+                            !!node.attrs[name] && !bound([name, colorCounterpart(name) ?? name]),
+                        ),
                       onSelect: () =>
                         reset([
                           "backgroundColor",

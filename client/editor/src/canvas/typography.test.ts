@@ -1,3 +1,9 @@
+import { h, render } from "preact";
+import { act } from "preact/test-utils";
+import { __ } from "@netpress/editor-sdk";
+import { TypographyPanel } from "../inspector/typography/TypographyPanel";
+import { createStore } from "../ui/store";
+import { BINDINGS_ATTR } from "../schema/schema";
 import type { Block, BlockTree } from "@netpress/editor-sdk";
 import { closeHistory, redo, undo, undoDepth } from "prosemirror-history";
 import { NodeSelection, type Command } from "prosemirror-state";
@@ -323,4 +329,247 @@ it("主题排版在真实画布中修改、撤销、跨类型复制与重开，�
   });
   expect(dom("source").classList.contains("has-drop-cap")).toBe(false);
   expect(onChange).toHaveBeenLastCalledWith(cleared);
+});
+
+
+it("段落四项排版在真实面板中显隐、编辑、互斥、撤销及重开，并保护绑定与只读", () => {
+  const host = document.createElement("div");
+  const panel = document.createElement("div");
+  document.body.append(host, panel);
+  canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: {
+      v: 1,
+      blocks: [
+        {
+          id: "paragraph",
+          type: "core/paragraph",
+          attrs: { text: "保留正文", customFontSize: "20px" },
+        },
+      ],
+    },
+  });
+  const store = createStore(canvas, null);
+  const definition = CORE_BLOCKS.find((item) => item.name === "core/paragraph")!;
+  const node = () => canvas.view.state.doc.firstChild!;
+  const announce = vi.fn();
+  const patches = vi.fn();
+  const draw = () =>
+    render(
+      h(TypographyPanel, {
+        store,
+        definition,
+        node: node(),
+        palette: {
+          colors: [],
+          fontSizes: [{ slug: "body", name: "正文", value: "18px" }],
+          spacing: [],
+        },
+        prefix: "four",
+        announce,
+        onChange: (patch) => {
+          patches(patch);
+          canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+          setBlockAttrs(patch)(canvas.view.state, canvas.view.dispatch);
+          draw();
+        },
+      }),
+      panel,
+    );
+  canvas.view.dispatch(
+    canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+  );
+  act(draw);
+  const button = (label: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+      (item) => item.getAttribute("aria-label") === label || item.textContent === label,
+    )!;
+  const menu = () => act(() => button(__("TypographyPanel.TypographyOptions")).click());
+  const option = (key: string) =>
+    [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')].find((item) =>
+      item.textContent?.includes(__(key)),
+    )!;
+  const show = (key: string) => act(() => option(key).click());
+  const input = (name: string) => panel.querySelector<HTMLInputElement>(`#four-${name}`)!;
+  const edit = (name: string, value: string) =>
+    act(() => {
+      input(name).value = value;
+      input(name).dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const key = (name: string, value: string, shiftKey = false) =>
+    act(() => {
+      input(name).dispatchEvent(
+        new KeyboardEvent("keydown", { key: value, shiftKey, bubbles: true }),
+      );
+    });
+  expect(input("textIndent")).toBeNull();
+  menu();
+  for (const name of ["LineIndent", "TextColumns", "Orientation", "FitText"])
+    show(`TypographyPanel.${name}`);
+  menu();
+  expect(input("textIndent")).not.toBeNull();
+  const unit = () => panel.querySelector<HTMLSelectElement>(".npe-typography__indent select")!;
+  const changeUnit = (value: string) =>
+    act(() => {
+      unit().value = value;
+      unit().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  // 旧文档的安全负缩进保持可见，提交时才应用 UI 的非负边界。
+  act(() => {
+    canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(0, "textIndent", "-2ch"));
+    draw();
+  });
+  expect(input("textIndent").value).toBe("-2");
+  expect(unit().value).toBe("ch");
+  act(() => {
+    input("textIndent").dispatchEvent(new FocusEvent("blur", { bubbles: true }));
+  });
+  expect(node().attrs.textIndent).toBe("0ch");
+  edit("textIndent", "");
+  const beforeUnit = patches.mock.calls.length;
+  changeUnit("ch");
+  expect(patches).toHaveBeenCalledTimes(beforeUnit);
+  edit("textIndent", "1.23");
+  expect(node().attrs.textIndent).toBe("1.23ch");
+  key("textIndent", "ArrowUp");
+  expect(node().attrs.textIndent).toBe("1.24ch");
+  changeUnit("%");
+  expect(node().attrs.textIndent).toBe("1.24%");
+  edit("textIndent", "");
+  expect(node().attrs.textIndent).toBeNull();
+  changeUnit("em");
+  edit("textIndent", "2.25");
+  expect(node().attrs.textIndent).toBe("2.25em");
+  expect(panel.querySelector<HTMLInputElement>(".npe-typography__indent [type=range]")!.step).toBe(
+    "0.1",
+  );
+  edit("textColumns", "2");
+  key("textColumns", "ArrowUp");
+  expect(node().attrs.textColumns).toBe(3);
+  key("textColumns", "ArrowUp", true);
+  expect(node().attrs.textColumns).toBe(6);
+  act(() => button(__("TypographyPanel.DecreaseColumns")).click());
+  expect(node().attrs.textColumns).toBe(5);
+  edit("textColumns", "");
+  expect(node().attrs.textColumns).toBeNull();
+  edit("textColumns", "2");
+  act(() => button(__("TypographyPanel.Horizontal")).click());
+  expect(node().attrs.writingMode).toBe("horizontal-tb");
+  act(() => button(__("TypographyPanel.Horizontal")).click());
+  expect(node().attrs.writingMode).toBeNull();
+  document.documentElement.dir = "rtl";
+  act(draw);
+  act(() => button(__("TypographyPanel.Vertical")).click());
+  expect(node().attrs.writingMode).toBe("vertical-lr");
+  document.documentElement.dir = "ltr";
+  act(draw);
+  act(() => button(__("TypographyPanel.Vertical")).click());
+  expect(node().attrs.writingMode).toBe("vertical-rl");
+  const fit = () => panel.querySelector<HTMLInputElement>('[role="switch"]')!;
+  act(() => fit().click());
+  expect(patches).toHaveBeenLastCalledWith({ fitText: true, fontSize: null, customFontSize: null });
+  expect(node().attrs.customFontSize).toBeNull();
+  act(() => {
+    undo(canvas.view.state, canvas.view.dispatch);
+    draw();
+  });
+  expect(node().attrs.customFontSize).toBe("20px");
+  expect(node().attrs.fitText).toBeNull();
+  act(() => fit().click());
+  // 测量状态只用于提示，不能混入存储或复制属性。
+  const fitPlugin = canvas.view.state.plugins.find(
+    (plugin) => plugin.getState(canvas.view.state) instanceof Map,
+  )!;
+  act(() => {
+    canvas.view.dispatch(canvas.view.state.tr.setMeta(fitPlugin, new Map([["paragraph", 10]])));
+    store.notify();
+  });
+  expect(panel.textContent).toContain(__("TypographyPanel.FitTextSmallWarning"));
+  expect(
+    announce.mock.calls.filter(
+      ([message]) => message === __("TypographyPanel.FitTextSmallWarning"),
+    ),
+  ).toHaveLength(1);
+  act(() => store.notify());
+  expect(
+    announce.mock.calls.filter(
+      ([message]) => message === __("TypographyPanel.FitTextSmallWarning"),
+    ),
+  ).toHaveLength(1);
+  act(() => {
+    canvas.view.dispatch(canvas.view.state.tr.setMeta(fitPlugin, new Map([["paragraph", 14]])));
+    store.notify();
+  });
+  expect(panel.querySelector(".npe-typography__warning")).toBeNull();
+  act(() => {
+    canvas.view.dispatch(canvas.view.state.tr.setMeta(fitPlugin, new Map([["paragraph", 10]])));
+    store.notify();
+  });
+  expect(panel.textContent).toContain(__("TypographyPanel.FitTextSmallWarning"));
+  expect(
+    announce.mock.calls.filter(
+      ([message]) => message === __("TypographyPanel.FitTextSmallWarning"),
+    ),
+  ).toHaveLength(2);
+  const saved = canvas.getTree();
+  expect(saved.blocks[0]!.attrs).toEqual({
+    text: "保留正文",
+    textIndent: "2.25em",
+    textColumns: 2,
+    writingMode: "vertical-rl",
+    fitText: true,
+  });
+  const copied = parseBlockClipboard(
+    blockClipboardText(canvas.codec, canvas.view.state.selection.content()),
+  );
+  expect(copied?.blocks[0]?.attrs).toEqual(saved.blocks[0]!.attrs);
+  canvas.setTree(JSON.parse(JSON.stringify(saved)));
+  act(draw);
+  expect(canvas.getTree()).toEqual(saved);
+  edit("fontSize", "24");
+  expect(patches).toHaveBeenLastCalledWith({
+    customFontSize: "24px",
+    fontSize: null,
+    fitText: null,
+  });
+  act(() => fit().click());
+  act(() => fit().click());
+  expect(patches).toHaveBeenLastCalledWith({ fitText: null });
+  act(() => fit().click());
+  menu();
+  act(() => button(__("BindingsPanel.ResetAll")).click());
+  for (const name of ["fitText", "textIndent", "textColumns", "writingMode"])
+    expect(node().attrs[name]).toBeNull();
+  expect(panel.querySelector('[role="switch"]')).toBeNull();
+  menu();
+  for (const name of ["LineIndent", "TextColumns", "FitText"]) show(`TypographyPanel.${name}`);
+  menu();
+  edit("textIndent", "1");
+  act(() => {
+    canvas.view.dispatch(
+      canvas.view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, {
+        customFontSize: { source: "theme/value", args: {} },
+      }),
+    );
+    draw();
+  });
+  expect(fit().disabled).toBe(true);
+  menu();
+  show("TypographyPanel.LineIndent");
+  expect(node().attrs.textIndent).toBeNull();
+  show("TypographyPanel.LineIndent");
+  menu();
+  act(() => {
+    canvas.view.setProps({ editable: () => false });
+    draw();
+  });
+  expect(input("textIndent").disabled).toBe(true);
+  expect(input("textColumns").disabled).toBe(true);
+  expect(fit().disabled).toBe(true);
+  menu();
+  expect(option("TypographyPanel.LineIndent").getAttribute("aria-disabled")).toBe("true");
+  expect(button(__("BindingsPanel.ResetAll")).getAttribute("aria-disabled")).toBe("true");
+  menu();
+  act(() => render(null, panel));
+  document.documentElement.removeAttribute("dir");
 });

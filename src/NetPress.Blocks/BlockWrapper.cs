@@ -26,6 +26,8 @@ public static partial class BlockWrapper
         var supports = definition.Supports;
         var supportsCss = definition.Attribute("customCss") is not null;
         var classes = new List<string>();
+        if (BlockTypography.Fits(supports, attrs))
+            classes.Add("has-fit-text");
         if (BlockLayout.ReadSpan(attrs) is { } gridSpan)
             classes.Add(gridSpan.ClassName);
         if (BlockLayout.Build(definition, attrs) is { } layout)
@@ -61,7 +63,7 @@ public static partial class BlockWrapper
             {
                 if (hasWidth && token is "alignwide" or "alignfull")
                     continue;
-                if (!(supportsCss && token == "has-custom-css") && !(definition.Attribute("elements") is not null && token == "has-link-color") &&
+                if (token != "has-fit-text" && !(supportsCss && token == "has-custom-css") && !(definition.Attribute("elements") is not null && token == "has-link-color") &&
                     !BlockCss.IsScopeClass(token) && ClassToken().IsMatch(token) && !classes.Contains(token, StringComparer.Ordinal))
                 {
                     classes.Add(token);

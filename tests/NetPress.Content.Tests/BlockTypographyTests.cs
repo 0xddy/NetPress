@@ -1,14 +1,20 @@
 using System.Security.Claims;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Xml.Linq;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Assets;
 using NetPress.Blocks;
 using NetPress.Modules.Posts;
 using NetPress.Testing;
 using NetPress.Themes;
+using NetPress.Theming.Assets;
+using NetPress.Transfer;
+using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
@@ -26,7 +32,7 @@ public sealed class BlockTypographyTests
           "name":"tests/typography-enabled","title":"排版卡片",
           "attributes":{"text":{"type":"richtext"}},"content":{"kind":"inline","attribute":"text"},
           "supports":{"typography":{"fontSize":true,"fontFamily":true,"fontWeight":true,"fontStyle":true,
-            "lineHeight":true,"letterSpacing":true,"textDecoration":true,"textTransform":true}}
+            "lineHeight":true,"letterSpacing":true,"textDecoration":true,"textTransform":true,"textIndent":true,"textColumns":true,"writingMode":true,"fitText":true}}
         }
         """,
         """
@@ -291,6 +297,200 @@ public sealed class BlockTypographyTests
         Assert.Equal(" style=\"font-family:&quot;A&amp;B&quot;\"", wrapper.ToAttributes());
     }
 
+    [Fact]
+    public async Task 文本流四属性贯穿能力保存安全渲染缓存脚本与公开私有迁移()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(TypographyPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var definitions = (await RequestAsync(site, "GET", "/api/v1/blocks", users.Admin)).GetProperty("items");
+        var capabilities = new (string Name, Func<BlockSupports, bool> Read)[]
+        {
+            ("textIndent", static value => value.TextIndent), ("textColumns", static value => value.TextColumns),
+            ("writingMode", static value => value.WritingMode), ("fitText", static value => value.FitText),
+        };
+        var registry = site.Services.GetRequiredService<IBlockRegistry>();
+        var body = BlockTree.Parse("""
+            {"v":1,"future":{"keep":[null,1,"未知"]},"blocks":[
+              {"id":"flow","name":"文本流名称","v":7,"type":"core/paragraph",
+               "bindings":{"subtitle":{"source":"tests/extra","args":{"keep":true}}},
+               "visibility":{"future":{"keep":[1,true]}},
+               "attrs":{"text":"适应正文","className":"flow-main","fontSize":"large","customFontSize":"91px",
+                 "textIndent":"-2ch","textColumns":3,"writingMode":"vertical-rl","fitText":true,
+                 "metadata":{"plugin":{"keep":["扩展",null,3]}}}},
+              {"type":"core/paragraph","attrs":{"text":"旧栏数","className":"flow-old","textIndent":"12%","textColumns":9,"writingMode":"horizontal-tb"}},
+              {"type":"core/paragraph","attrs":{"text":"另一方向","className":"flow-left","textIndent":".5rem","textColumns":"2","writingMode":"vertical-lr"}},
+              {"type":"core/paragraph","attrs":{"text":"无效注入","className":"flow-invalid has-fit-text","textIndent":"1ch;position:fixed","textColumns":0,"writingMode":"vertical-rl;position:fixed","fitText":"true"}},
+              {"type":"core/heading","attrs":{"text":"标题未开启","className":"flow-heading has-fit-text","textIndent":"2ch","textColumns":2,"writingMode":"vertical-rl","fitText":true}},
+              {"type":"tests/typography-default","attrs":{"text":"插件未开启","className":"flow-disabled has-fit-text","textIndent":"2ch","textColumns":2,"writingMode":"vertical-rl","fitText":true}},
+              {"type":"tests/typography-enabled","attrs":{"text":"插件已开启","className":"flow-enabled","textIndent":"1em","textColumns":2,"writingMode":"vertical-lr","fitText":true}}
+            ]}
+            """);
+        var created = await RequestAsync(site, "POST", "/api/v1/content/post", users.Admin,
+            new { title = "文本流场景", slug = "block-text-flow", status = "published", body }, StatusCodes.Status201Created);
+        var path = $"/api/v1/content/post/{created.GetProperty("id").GetInt64()}";
+        var reopened = await RequestAsync(site, "GET", path, users.Admin);
+        var preview = await RequestAsync(site, "POST", "/api/v1/blocks/render", users.Admin, new { tree = body });
+        var page = await site.SendAsync("/block-text-flow", Ct);
+        IReadOnlyList<(string Js, bool InHead)> previewScripts;
+        await using (var previewScope = site.CreateScope())
+        {
+            await previewScope.ServiceProvider.GetRequiredService<IBlockRenderer>().RenderDocumentAsync(body,
+                new BlockRenderOptions { Preview = true }, Ct);
+            previewScripts = Assert.IsType<AssetQueue>(previewScope.ServiceProvider.GetRequiredService<IAssetQueue>()).InlineScripts.ToArray();
+        }
+
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var store = services.GetRequiredService<IContentStore>();
+        var stored = (await store.GetAsync(created.GetProperty("id").GetInt64(), Ct))!;
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single(element => element.Element(wp + "post_name")?.Value == "block-text-flow");
+        exported.Descendants("item").Where(element => element != item).Remove();
+        var markup = item.Element(content + "encoded")!.Value;
+        var backup = item.Elements(wp + "postmeta").Single(meta => meta.Element(wp + "meta_key")?.Value == "_netpress_blocks").Element(wp + "meta_value")!.Value;
+        var imports = new List<(bool Private, bool AllowCss, WxrImportReport Report, BlockTree Body)>();
+        foreach (var usePrivate in new[] { true, false })
+        {
+            foreach (var allowCss in new[] { true, false })
+            {
+                var incoming = new XDocument(exported);
+                var incomingItem = incoming.Descendants("item").Single();
+                var slug = $"flow-{usePrivate}-{allowCss}".ToLowerInvariant();
+                incomingItem.Element(wp + "post_id")!.Value = "0";
+                incomingItem.Element(wp + "post_name")!.Value = slug;
+                if (!usePrivate)
+                    incomingItem.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+                using var stream = new MemoryStream(Encoding.UTF8.GetBytes(incoming.ToString()));
+                var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(stream,
+                    new WxrImportOptions { FallbackAuthorId = users.Admin.GetUserId()!.Value, AllowCustomCss = allowCss }, Ct);
+                var restored = await store.FindAsync("post", slug, Ct);
+                Assert.NotNull(restored);
+                imports.Add((usePrivate, allowCss, report, restored.Body));
+            }
+        }
+
+        // 收集完整 API、前台与迁移结果后统一核对能力和无损边界。
+        foreach (var name in new[] { "core/paragraph", "core/heading", EnabledType, DisabledType, PartialType })
+        {
+            var enabled = name is "core/paragraph" or EnabledType;
+            var definition = registry.Find(name)!;
+            var support = definitions.EnumerateArray().Single(value => value.GetProperty("name").GetString() == name).GetProperty("supports");
+            foreach (var (key, read) in capabilities)
+            {
+                Assert.Equal(enabled, read(definition.Supports));
+                Assert.True(support.TryGetProperty(key, out var flag), $"{name} REST supports 缺少 {key}");
+                Assert.Equal(enabled, flag.GetBoolean());
+                Assert.False(read(new BlockSupports()));
+                Assert.False(read(BlockSupports.None));
+            }
+        }
+        AssertBody(body, created);
+        AssertBody(body, reopened);
+        Assert.Equal(body.ToJson(), stored.Body.ToJson());
+        Assert.Equal(body.ToJson(), backup);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        foreach (var html in new[] { page.Body, preview.GetProperty("html").GetString()! })
+        {
+            using var document = new HtmlParser().ParseDocument(html);
+            AssertStyle(document, ".flow-main", "text-indent:-2ch;writing-mode:vertical-rl;column-count:3");
+            AssertStyle(document, ".flow-old", "text-indent:12%;writing-mode:horizontal-tb;column-count:9");
+            AssertStyle(document, ".flow-left", "text-indent:.5rem;writing-mode:vertical-lr;column-count:2");
+            AssertStyle(document, ".flow-enabled", "text-indent:1em;writing-mode:vertical-lr;column-count:2");
+            foreach (var selector in new[] { ".flow-invalid", ".flow-heading", ".flow-disabled" })
+            {
+                AssertStyle(document, selector, null);
+                Assert.False(document.QuerySelector(selector)!.ClassList.Contains("has-fit-text"));
+            }
+            Assert.True(document.QuerySelector(".flow-main")!.ClassList.Contains("has-fit-text"));
+            Assert.True(document.QuerySelector(".flow-enabled")!.ClassList.Contains("has-fit-text"));
+        }
+        AssertFitScript(page.Body);
+        Assert.DoesNotContain(previewScripts, script => script.Js.Contains("netpress.fit-text", StringComparison.Ordinal));
+        Assert.DoesNotContain("netpress.fit-text", preview.GetProperty("html").GetString()!, StringComparison.Ordinal);
+        var commentStart = markup.IndexOf('{', StringComparison.Ordinal);
+        var commentEnd = markup.IndexOf(" -->", commentStart, StringComparison.Ordinal);
+        var publicAttrs = JsonNode.Parse(markup[commentStart..commentEnd])!;
+        Assert.Equal("-2ch", publicAttrs["style"]!["typography"]!["textIndent"]!.GetValue<string>());
+        Assert.Equal(3, publicAttrs["style"]!["typography"]!["textColumns"]!.GetValue<int>());
+        Assert.Equal("vertical-rl", publicAttrs["style"]!["typography"]!["writingMode"]!.GetValue<string>());
+        Assert.True(publicAttrs["fitText"]!.GetValue<bool>());
+        Assert.Null(publicAttrs["style"]!["typography"]!["fitText"]);
+        using var publicDocument = new HtmlParser().ParseDocument(markup);
+        Assert.True(publicDocument.QuerySelector(".flow-main")!.ClassList.Contains("has-fit-text"));
+        Assert.Contains("\"textIndent\":\"-2ch\"", markup, StringComparison.Ordinal);
+        Assert.Contains("\"textColumns\":3", markup, StringComparison.Ordinal);
+        Assert.Contains("\"writingMode\":\"vertical-rl\"", markup, StringComparison.Ordinal);
+        Assert.Contains("\"fitText\":true", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("91px", markup, StringComparison.Ordinal);
+        foreach (var imported in imports)
+        {
+            Assert.Equal(1, imported.Report.Contents);
+            Assert.Empty(imported.Report.Problems);
+            if (imported.Private)
+                Assert.Equal(body.ToJson(), imported.Body.ToJson());
+            var attrs = imported.Body.Blocks[0].Attrs!.Value;
+            Assert.Equal("-2ch", attrs.GetProperty("textIndent").GetString());
+            Assert.Equal(3, attrs.GetProperty("textColumns").GetInt32());
+            Assert.Equal("vertical-rl", attrs.GetProperty("writingMode").GetString());
+            Assert.True(attrs.GetProperty("fitText").GetBoolean());
+            if (!imported.Private)
+            {
+                Assert.False(attrs.TryGetProperty("customFontSize", out _));
+                Assert.False(attrs.TryGetProperty("fontSize", out _));
+            }
+        }
+
+        // 深层子块在缓存父 HTML 中仍触发每请求一次的带 nonce 访客脚本。
+        var cached = new BlockTree { Blocks = [new Block { Type = "tests/typography-cached", Children = [new Block { Type = "core/group", Children = [body.Blocks[0], body.Blocks[6]] }] }] };
+        await RequestAsync(site, "PUT", path, users.Admin, new { body = cached });
+        var calls = FlowContainer.Calls;
+        var cold = await site.SendAsync("/block-text-flow", Ct);
+        var afterCold = FlowContainer.Calls;
+        var warm = await site.SendAsync("/block-text-flow", Ct);
+        Assert.Equal(calls + 1, afterCold);
+        Assert.Equal(afterCold, FlowContainer.Calls);
+        foreach (var response in new[] { cold, warm })
+        {
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            AssertFitScript(response.Body);
+        }
+
+        // 重置保存 null 后，保留原手工字号与未知分支，测量器没有向正文写入临时 px。
+        var reset = BlockTree.Parse(body.ToJson());
+        foreach (var block in reset.Blocks)
+        {
+            var attrs = JsonNode.Parse(block.Attrs!.Value.GetRawText())!.AsObject();
+            foreach (var (key, _) in capabilities)
+                attrs[key] = null;
+            block.Attrs = JsonSerializer.SerializeToElement(attrs);
+        }
+        var updated = await RequestAsync(site, "PUT", path, users.Admin, new { body = reset });
+        var resetRead = await RequestAsync(site, "GET", path, users.Admin);
+        var resetPreview = await RequestAsync(site, "POST", "/api/v1/blocks/render", users.Admin, new { tree = reset });
+        var resetPage = await site.SendAsync("/block-text-flow", Ct);
+        AssertBody(reset, updated);
+        AssertBody(reset, resetRead);
+        foreach (var html in new[] { resetPreview.GetProperty("html").GetString()!, resetPage.Body })
+        {
+            using var document = new HtmlParser().ParseDocument(html);
+            AssertStyle(document, ".flow-main", "font-size:91px");
+            Assert.Empty(document.QuerySelectorAll(".has-fit-text"));
+            Assert.DoesNotContain("netpress.fit-text", html, StringComparison.Ordinal);
+        }
+    }
+
+    private static void AssertFitScript(string html)
+    {
+        using var document = new HtmlParser().ParseDocument(html);
+        var script = Assert.Single(document.QuerySelectorAll("script"), element => element.TextContent.Contains("netpress.fit-text", StringComparison.Ordinal));
+        Assert.False(string.IsNullOrEmpty(script.GetAttribute("nonce")));
+    }
+
     private static void AssertStyle(IDocument document, string selector, string? expected) =>
         Assert.Equal(expected, Assert.Single(document.QuerySelectorAll(selector)).GetAttribute("style"));
 
@@ -318,10 +518,27 @@ public sealed class BlockTypographyTests
         public override void Configure(IShellBuilder shell)
         {
             ArgumentNullException.ThrowIfNull(shell);
+            shell.Blocks.Add("tests/typography-cached", builder => builder.Title("文本流缓存容器").Content(BlockContent.Blocks())
+                .Cache(new BlockCache()).RenderWith<FlowContainer>());
             foreach (var manifest in Manifests)
             {
                 shell.Blocks.Add(BlockManifestReader.Read(manifest, null) with { Render = BlockRender.With<ParagraphBlock>() });
             }
         }
     }
+    /// <summary>记录父容器缓存实际执行次数。</summary>
+    public sealed class FlowContainer : BlockRenderer
+    {
+        private static int _calls;
+        /// <summary>实际渲染次数。</summary>
+        public static int Calls => Volatile.Read(ref _calls);
+        /// <inheritdoc />
+        public override ValueTask<Html> RenderAsync(BlockRenderContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            Interlocked.Increment(ref _calls);
+            return ValueTask.FromResult(new Html($"<section>{context.ChildrenHtml.Value}</section>"));
+        }
+    }
+
 }

@@ -92,6 +92,7 @@ import type { PostDiscussionEditor } from "../post-discussion";
 import type { RelatedDiscussions } from "../related-discussions";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
+import { fitTextPlugin } from "./fit-text";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
@@ -495,6 +496,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     bindingsPlugin(codec),
     imageCaptionPlugin(),
     decorationsPlugin(),
+    fitTextPlugin(codec),
     blockHtmlPlugin(codec),
     quoteCitationPlugin(),
     footnotesPlugin(),

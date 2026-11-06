@@ -3204,3 +3204,15 @@ override NetPress.Media.MediaArtwork.GetHashCode() -> int
 override NetPress.Media.MediaArtwork.ToString() -> string!
 static NetPress.Media.MediaArtwork.operator !=(NetPress.Media.MediaArtwork? left, NetPress.Media.MediaArtwork? right) -> bool
 static NetPress.Media.MediaArtwork.operator ==(NetPress.Media.MediaArtwork? left, NetPress.Media.MediaArtwork? right) -> bool
+NetPress.Blocks.BlockSupports.TextIndent.get -> bool
+NetPress.Blocks.BlockSupports.TextIndent.init -> void
+NetPress.Blocks.BlockSupports.TextColumns.get -> bool
+NetPress.Blocks.BlockSupports.TextColumns.init -> void
+NetPress.Blocks.BlockSupports.WritingMode.get -> bool
+NetPress.Blocks.BlockSupports.WritingMode.init -> void
+NetPress.Blocks.BlockSupports.FitText.get -> bool
+NetPress.Blocks.BlockSupports.FitText.init -> void
+NetPress.Blocks.BlockTextFlow
+static NetPress.Blocks.BlockTextFlow.IsIndent(string? value) -> bool
+static NetPress.Blocks.BlockTextFlow.IsWritingMode(string? value) -> bool
+static NetPress.Blocks.BlockTextFlow.ParseColumns(string? value) -> int?

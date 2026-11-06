@@ -109,7 +109,7 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, I18n.Mark("Announce.Alignment")) with { Default = null })
             .Attribute(BlockAttributeDefinition.Boolean("dropCap", I18n.Mark("TypographyPanel.DropCap")))
             .Content(BlockContent.Inline("text"))
-            .Supports(Typography with { Anchor = true })
+            .Supports(Typography with { Anchor = true, TextIndent = true, TextColumns = true, WritingMode = true, FitText = true })
             .RenderWith<ParagraphBlock>());
 
         registry.Add("core/heading", b => b

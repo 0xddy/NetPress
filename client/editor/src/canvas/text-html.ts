@@ -31,6 +31,9 @@ const typography = {
   letterSpacing: "letter-spacing",
   textDecoration: "text-decoration",
   textTransform: "text-transform",
+  textIndent: "text-indent",
+  textColumns: "column-count",
+  writingMode: "writing-mode",
 } as const;
 const pairs = [
   ["textColor", "customTextColor"],
@@ -41,7 +44,7 @@ const pairs = [
     SPACING_SIDES.map((side) => spacingNames(kind, side)),
   ),
 ] as const;
-type Projection = Record<string, string | boolean | null>;
+type Projection = Record<string, string | number | boolean | null>;
 const borderFields = [
   ...["color", "style", "width"].map((field) => ["border", field, `border-${field}`] as const),
   ...["all", "topLeft", "topRight", "bottomLeft", "bottomRight"].map(
@@ -86,6 +89,7 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
       : [];
   const align = button ? a.textAlign : a.align;
   if (!code && ["left", "center", "right"].includes(align)) classes.push(`has-text-align-${align}`);
+  if (definition.supports?.fitText && a.fitText === true) classes.push("has-fit-text");
   if (definition.name === "core/paragraph" && a.dropCap) classes.push("has-drop-cap");
   const gradient = isColorSlug(a.gradient) ? a.gradient : null;
   const customGradient = !gradient && parseGradient(a.customGradient) ? a.customGradient : null;
@@ -102,7 +106,7 @@ export function textHtmlSource(codec: Codec, node: PmNode, definition: BlockDefi
     classes.push(
       ...extraClasses.filter(
         (name) =>
-          name !== "has-custom-css" &&
+          name !== "has-custom-css" && name !== "has-fit-text" &&
           !isWidth(name) &&
           !(borderColor && (name === "has-border-color" || /^has-.+-border-color$/.test(name))) &&
           !((gradient || customGradient) && /^has-.+-gradient-background$/.test(name)) &&
@@ -211,6 +215,7 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
     customCss: null,
     style: null,
   };
+  next.fitText = definition.supports?.fitText && take("has-fit-text") ? true : null;
   if (next.anchor !== null && !isAnchor(next.anchor as string)) return null;
   const aligns = ["left", "center", "right"].filter((align) => take(`has-text-align-${align}`));
   if (aligns.length > 1) return null;
@@ -327,7 +332,8 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
   next.fontSize = sizes[0]?.slice(4, -10) ?? null;
   if (next.fontSize && !isColorSlug(next.fontSize)) return null;
   if (sizes[0]) take(sizes[0]);
-  const customSize = consume("font-size");
+  const measuredSize = consume("font-size");
+  const customSize = next.fitText ? null : measuredSize;
   if (button && take("has-custom-font-size") !== !!customSize) return null;
   if (
     customSize &&
@@ -343,7 +349,7 @@ function read(root: Element, node: PmNode, definition: BlockDefinition): Project
   if (families[0]) take(families[0]);
   for (const [name, property] of Object.entries(typography)) {
     const value = consume(property);
-    next[name] = name === "fontFamily" ? family : value;
+    next[name] = name === "fontFamily" ? family : name === "textColumns" && value ? Number(value) : value;
     if (!value) continue;
     if (name === "fontFamily") {
       const slug = /^var\(--wp--preset--font-family--([a-z0-9][a-z0-9-]*)\)$/.exec(value)?.[1];

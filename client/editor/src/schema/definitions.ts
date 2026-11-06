@@ -86,6 +86,10 @@ export interface BlockSupportsModel {
   readonly letterSpacing?: boolean;
   readonly textDecoration?: boolean;
   readonly textTransform?: boolean;
+  readonly textIndent?: boolean;
+  readonly textColumns?: boolean;
+  readonly writingMode?: boolean;
+  readonly fitText?: boolean;
   readonly padding?: boolean;
   /** 允许的外边距方向：top / bottom / left / right。 */
   readonly margin?: readonly string[];
@@ -281,7 +285,7 @@ export const CORE_BLOCKS: readonly BlockDefinition[] = [
       },
     },
     content: { kind: "inline", attribute: "text" },
-    supports: { ...TYPOGRAPHY, anchor: true },
+    supports: { ...TYPOGRAPHY, anchor: true, textIndent: true, textColumns: true, writingMode: true, fitText: true },
   },
   {
     name: "core/heading",

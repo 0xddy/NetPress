@@ -590,49 +590,82 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 94,
     "latestDevelopmentScope": {
-      "component": "E027 shared plugin callback crash isolation across edit, inspector and toolbar",
+      "component": "E037 paragraph line indent, text columns, writing mode and fit text through authoring/runtime/transfer",
       "state": "implemented-development-verified-pending-unified-acceptance",
-      "frontendFiles": 2,
-      "frontendUniqueChecksPassed": 9,
-      "newFrontendConcentratedScenarios": 1,
-      "rootRepeatedSlotsChecksAfterStrongerLabelAssertions": 6,
-      "rootRepeatedChecksNotAddedToUniqueTotal": true,
+      "frontendFiles": 5,
+      "frontendUniqueChecksPassed": 66,
+      "backendUniqueSiteScenariosPassed": 2,
+      "newConcentratedScenarios": {
+        "frontend": 2,
+        "backend": 1
+      },
+      "frontendChecks": {
+        "canvas/typography.test.ts": 2,
+        "canvas/fit-text.test.ts": 1,
+        "schema/supports.test.ts": 7,
+        "canvas/blocks.test.ts + canvas/colors.test.ts": 56
+      },
       "editorTypecheckPassed": true,
-      "changedTsEslintFiles": 6,
-      "changedTsPrettierPassedFiles": 4,
-      "preexistingWholeFilePrettierFailuresKeptOutsideScope": [
-        "client/editor/src/inspector/BlockPanel.tsx",
-        "client/editor/src/toolbar/segments.tsx"
-      ],
+      "changedTsEslintFiles": 11,
       "newCssStylelintFiles": 1,
-      "sdkReleaseBuildZeroWarnings": true,
-      "i18nKeysAdded": 1,
-      "i18nCompiledEntries": 4804,
-      "newSdkCSharpPublicSymbols": 0,
-      "browserAcceptance": false,
-      "fullProductAcceptance": false,
-      "servedAssetsRebuilt": false,
+      "changedCsWhitespaceVerifyFiles": 14,
+      "releaseBuildZeroWarnings": [
+        "NetPress.Transfer",
+        "NetPress.Blocks",
+        "NetPress.Api"
+      ],
+      "sdkPublicSymbolsAdded": 12,
+      "i18nKeysAdded": 11,
+      "i18nCompiledEntries": 4815,
+      "wpGlyphCount": 191,
+      "wpGlyphsAdded": [
+        "text-horizontal",
+        "text-vertical"
+      ],
+      "allPreviousGlyphsUnchanged": true,
       "implemented": [
-        "Internal ModuleSlot owns callback hooks and catches callback, nested component and render lifecycle errors.",
-        "Transient failure shared by editor support + block id + module identity; warning appears once in corresponding canvas block; failed module slots hide while automatic settings and common toolbar remain.",
-        "Repeated selection and attribute rendering do not reexecute failed callbacks; other instances of the same module stay editable.",
-        "Destroy/id change clear transient failure; same support and module can reopen; new editor/module is isolated.",
-        "Warning uses exact native Chinese/English text, does not expose exception text; source CSS matches native message font/line/border/radius/padding and replaces placeholder chrome."
+        "SDK and manifest four opt-in support flags, REST DTO/mapping and paragraph mirror; other blocks are not blindly enabled.",
+        "Indent unit/step/slider and empty-unit draft; columns custom spinner; deselectable orientation with RTL vertical-lr; optional/reset menus respect binding/read-only.",
+        "Fit enable clears manual/preset size in one patch, explicit size disables fit, reset deletes flag; native small-size warning announces once per episode.",
+        "One shared owner-document Range/flex/scroll measurement algorithm for visitor and editor, integer binary search0..2400; runtime sizes never stored.",
+        "Editor font size is metadata decoration, retains previous size until next frame, restores measurement styles, follows current nodes and disconnects at close.",
+        "Visitor ResizeObserver and MutationObserver handle resize/content/class/move/removal; editor subtree excluded; original inline size/priority restored on removal.",
+        "Request resource scan also covers cached parent trees, visits a block once, queues one nonce script; preview does not queue visitor script.",
+        "Shared safe validators support ch/% and safe legacy negative indent/positive columns beyond UI1..6, exactly three writing modes; unsupported/invalid data does not activate rendering.",
+        "Public WXR maps style.typography plus top-level fitText/has-fit-text, drops measured pixels; private WXR and safe-mode round trips preserve source metadata."
       ],
-      "nativeEvidenceReusedWithoutReplaying": [
-        "artifacts/admin-wp-remaining/editor-full-audit/native-callback-boundary-evidence-review-043.json",
-        "artifacts/admin-wp-remaining/editor-full-audit/plugin-callback-evidence-review-032-033.json"
+      "resolvedDevelopmentFailures": [
+        "New SDK flags initially absent from explicit REST DTO/map; actual site scenario found it and both projections were added.",
+        "jsdom layout stubs on old paragraph DOM did not apply after legitimate ProseMirror replacement; fixture now reads current DOM and tests old observer cleanup. Production map also retains previous decoration until remeasurement to avoid needless style churn.",
+        "Affected supports test retained a stale quote/cover-only min-height inventory; verified existing pullquote/verse declarations and corrected existing expectation without changing their product support.",
+        "Initial format verification found whitespace and CRLF; exact14 owned C# files formatted and whitespace verification then passed. Whole analyzer/format gate remains final-round work."
       ],
-      "targetedScenarios": [
-        "One concentrated multi-block scene triggers all three callback errors, including hooks and a nested component throw.",
-        "Each bad canvas block has exactly one localized warning; inspector/toolbar do not duplicate it or expose raw exception.",
-        "Healthy same-module instance edits through all three slots; adjacent paragraph edits and document serialization retain failed blocks.",
-        "Freeze counts stable on repeated selection; same-host reopen and new editor/module recover.",
-        "Existing autoInspector and plugin preview/import fallback scenarios remain passing."
+      "backendFilter": "--filter-class NetPress.Contents.Tests.BlockTypographyTests",
+      "backendCoverage": [
+        "manifest/REST",
+        "post save/GET/preview/real HTTP",
+        "invalid CSS and unsupported capability",
+        "cached parent cold/warm nonce script",
+        "null reset",
+        "public/private WXR x AllowCustomCss true/false"
       ],
+      "nativeEvidenceReused": true,
+      "sourceHashes": {
+        "wp-paragraph-block.json": "32cfcf0f2807231efc69dc34d32a40584ad49fed8cea3082214da9bf7a51ef6a",
+        "wp-typography.php": "17145568af3183691e7aa6d9ae290ccd5fa73ec7eae0b52ee73179e772340027",
+        "wp-fit-text-frontend.js": "732eb39e0b1f578b99cae8548588a2422d2692ea3b3d6469af363531aa0be6ec",
+        "typography-native-zh-labels.json": "8093f74453356abae65d521d6d2b54bbb7f23f756826b0c8c179ff9df1ce651c"
+      },
+      "sharedRuntimeSourceSha256": "587999f6a5a2bf0d367f5a8377fda97b3759a2a8db71b4f96d0e1bf703c84613",
+      "browserAcceptance": false,
+      "servedAssetsRebuilt": false,
+      "formalSdkPackagesRebuilt": false,
+      "fullProductAcceptance": false,
+      "measurementLimit": "Layout in the concentrated frontend scenario is deliberately mocked; real font metrics/vertical text/responsive visuals are not browser acceptance.",
       "remaining": [
-        "Whole-round formal assets/local SDK packages and actual host/browser/narrow/read-only/binding/history/save/GET/reopen acceptance.",
-        "E037 typography contract implementation next; E039 shared declaration and author capability work remains."
+        "E039 per-block shared support declarations and parent/child author capability",
+        "whole-round actual host/visitor/theme/narrow/history/binding/save and real fit-text sizing",
+        "whole-round full frontend Debug/Release format formal-assets SDK-package acceptance"
       ]
     },
     "partialComponents": {
@@ -2441,6 +2474,85 @@
         "wp-fit-text-frontend.js": "732eb39e0b1f578b99cae8548588a2422d2692ea3b3d6469af363531aa0be6ec"
       },
       "productAcceptance": false
+    },
+    "typographyDevelopmentScope": {
+      "component": "E037 paragraph line indent, text columns, writing mode and fit text through authoring/runtime/transfer",
+      "state": "implemented-development-verified-pending-unified-acceptance",
+      "frontendFiles": 5,
+      "frontendUniqueChecksPassed": 66,
+      "backendUniqueSiteScenariosPassed": 2,
+      "newConcentratedScenarios": {
+        "frontend": 2,
+        "backend": 1
+      },
+      "frontendChecks": {
+        "canvas/typography.test.ts": 2,
+        "canvas/fit-text.test.ts": 1,
+        "schema/supports.test.ts": 7,
+        "canvas/blocks.test.ts + canvas/colors.test.ts": 56
+      },
+      "editorTypecheckPassed": true,
+      "changedTsEslintFiles": 11,
+      "newCssStylelintFiles": 1,
+      "changedCsWhitespaceVerifyFiles": 14,
+      "releaseBuildZeroWarnings": [
+        "NetPress.Transfer",
+        "NetPress.Blocks",
+        "NetPress.Api"
+      ],
+      "sdkPublicSymbolsAdded": 12,
+      "i18nKeysAdded": 11,
+      "i18nCompiledEntries": 4815,
+      "wpGlyphCount": 191,
+      "wpGlyphsAdded": [
+        "text-horizontal",
+        "text-vertical"
+      ],
+      "allPreviousGlyphsUnchanged": true,
+      "implemented": [
+        "SDK and manifest four opt-in support flags, REST DTO/mapping and paragraph mirror; other blocks are not blindly enabled.",
+        "Indent unit/step/slider and empty-unit draft; columns custom spinner; deselectable orientation with RTL vertical-lr; optional/reset menus respect binding/read-only.",
+        "Fit enable clears manual/preset size in one patch, explicit size disables fit, reset deletes flag; native small-size warning announces once per episode.",
+        "One shared owner-document Range/flex/scroll measurement algorithm for visitor and editor, integer binary search0..2400; runtime sizes never stored.",
+        "Editor font size is metadata decoration, retains previous size until next frame, restores measurement styles, follows current nodes and disconnects at close.",
+        "Visitor ResizeObserver and MutationObserver handle resize/content/class/move/removal; editor subtree excluded; original inline size/priority restored on removal.",
+        "Request resource scan also covers cached parent trees, visits a block once, queues one nonce script; preview does not queue visitor script.",
+        "Shared safe validators support ch/% and safe legacy negative indent/positive columns beyond UI1..6, exactly three writing modes; unsupported/invalid data does not activate rendering.",
+        "Public WXR maps style.typography plus top-level fitText/has-fit-text, drops measured pixels; private WXR and safe-mode round trips preserve source metadata."
+      ],
+      "resolvedDevelopmentFailures": [
+        "New SDK flags initially absent from explicit REST DTO/map; actual site scenario found it and both projections were added.",
+        "jsdom layout stubs on old paragraph DOM did not apply after legitimate ProseMirror replacement; fixture now reads current DOM and tests old observer cleanup. Production map also retains previous decoration until remeasurement to avoid needless style churn.",
+        "Affected supports test retained a stale quote/cover-only min-height inventory; verified existing pullquote/verse declarations and corrected existing expectation without changing their product support.",
+        "Initial format verification found whitespace and CRLF; exact14 owned C# files formatted and whitespace verification then passed. Whole analyzer/format gate remains final-round work."
+      ],
+      "backendFilter": "--filter-class NetPress.Contents.Tests.BlockTypographyTests",
+      "backendCoverage": [
+        "manifest/REST",
+        "post save/GET/preview/real HTTP",
+        "invalid CSS and unsupported capability",
+        "cached parent cold/warm nonce script",
+        "null reset",
+        "public/private WXR x AllowCustomCss true/false"
+      ],
+      "nativeEvidenceReused": true,
+      "sourceHashes": {
+        "wp-paragraph-block.json": "32cfcf0f2807231efc69dc34d32a40584ad49fed8cea3082214da9bf7a51ef6a",
+        "wp-typography.php": "17145568af3183691e7aa6d9ae290ccd5fa73ec7eae0b52ee73179e772340027",
+        "wp-fit-text-frontend.js": "732eb39e0b1f578b99cae8548588a2422d2692ea3b3d6469af363531aa0be6ec",
+        "typography-native-zh-labels.json": "8093f74453356abae65d521d6d2b54bbb7f23f756826b0c8c179ff9df1ce651c"
+      },
+      "sharedRuntimeSourceSha256": "587999f6a5a2bf0d367f5a8377fda97b3759a2a8db71b4f96d0e1bf703c84613",
+      "browserAcceptance": false,
+      "servedAssetsRebuilt": false,
+      "formalSdkPackagesRebuilt": false,
+      "fullProductAcceptance": false,
+      "measurementLimit": "Layout in the concentrated frontend scenario is deliberately mocked; real font metrics/vertical text/responsive visuals are not browser acceptance.",
+      "remaining": [
+        "E039 per-block shared support declarations and parent/child author capability",
+        "whole-round actual host/visitor/theme/narrow/history/binding/save and real fit-text sizing",
+        "whole-round full frontend Debug/Release format formal-assets SDK-package acceptance"
+      ]
     }
   },
   "discoveryReconciliation": {

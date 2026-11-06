@@ -1126,6 +1126,18 @@ public sealed class BlockSupportsResponse
     /// <summary>字母大小写。</summary>
     public bool TextTransform { get; set; }
 
+    /// <summary>首行缩进。</summary>
+    public bool TextIndent { get; set; }
+
+    /// <summary>文本流分栏。</summary>
+    public bool TextColumns { get; set; }
+
+    /// <summary>横排与竖排。</summary>
+    public bool WritingMode { get; set; }
+
+    /// <summary>按容器适应文字大小。</summary>
+    public bool FitText { get; set; }
+
     /// <summary>内边距。</summary>
     public bool Padding { get; set; }
 

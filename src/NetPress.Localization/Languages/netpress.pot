@@ -22627,3 +22627,47 @@ msgstr ""
 #: client/editor/src/plugins/ModuleSlot.tsx
 msgid "Plugin.BlockCannotBePreviewed"
 msgstr ""
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.LineIndent"
+msgstr ""
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.TextColumns"
+msgstr ""
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.Orientation"
+msgstr ""
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.FitText"
+msgstr ""
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.Horizontal"
+msgstr ""
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.Vertical"
+msgstr ""
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.FitTextHelp"
+msgstr ""
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.FitTextResetHelp"
+msgstr ""
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.FitTextSmallWarning"
+msgstr ""
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.IncreaseColumns"
+msgstr ""
+
+#: client/editor/src/inspector/typography/TypographyPanel.tsx
+msgid "TypographyPanel.DecreaseColumns"
+msgstr ""

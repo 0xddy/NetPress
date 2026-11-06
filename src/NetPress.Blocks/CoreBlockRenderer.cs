@@ -385,6 +385,8 @@ public sealed class CoreBlockRenderer : IBlockRenderer
 
             if (!Options.Preview)
             {
+                if (!string.IsNullOrEmpty(html.Value))
+                    _services.GetService<FitTextAssets>()?.EnqueueFor(args.Block, _owner._registry);
                 if (!_visibilityStyleQueued && _queue is not null && BlockVisibilitySupport.NeedsStyle(args.Block, _owner._registry))
                 {
                     _queue.AddInlineStyle(BlockVisibilitySupport.Css);

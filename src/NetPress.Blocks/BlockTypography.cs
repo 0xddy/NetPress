@@ -9,7 +9,7 @@ internal static partial class BlockTypography
     internal static string? Build(BlockSupports supports, JsonElement attrs)
     {
         var declarations = new List<string>();
-        if (supports.FontSize)
+        if (supports.FontSize && !Fits(supports, attrs))
         {
             if (Text(attrs, "customFontSize") is { } size && Length().IsMatch(size))
             {
@@ -32,6 +32,13 @@ internal static partial class BlockTypography
         Add(supports.LetterSpacing, "letterSpacing", "letter-spacing", Spacing().IsMatch);
         Add(supports.TextDecoration, "textDecoration", "text-decoration", static value => value is "none" or "underline" or "line-through");
         Add(supports.TextTransform, "textTransform", "text-transform", static value => value is "none" or "uppercase" or "lowercase" or "capitalize");
+        Add(supports.TextIndent, "textIndent", "text-indent", BlockTextFlow.IsIndent);
+        Add(supports.WritingMode, "writingMode", "writing-mode", BlockTextFlow.IsWritingMode);
+        if (supports.TextColumns && attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty("textColumns", out var columns) &&
+            BlockTextFlow.ParseColumns(columns.ToString()) is { } count)
+        {
+            declarations.Add("column-count:" + count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
         return declarations.Count == 0 ? null : string.Join(';', declarations);
 
         void Add(bool supported, string name, string property, Func<string, bool> accepts)
@@ -42,6 +49,9 @@ internal static partial class BlockTypography
             }
         }
     }
+
+    internal static bool Fits(BlockSupports supports, JsonElement attrs) => supports.FitText &&
+        attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty("fitText", out var enabled) && enabled.ValueKind == JsonValueKind.True;
 
     private static string? Text(JsonElement attrs, string name) =>
         attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;

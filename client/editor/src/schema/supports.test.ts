@@ -249,6 +249,10 @@ describe("supports 的隐含属性", () => {
       "letterSpacing",
       "textDecoration",
       "textTransform",
+      "textIndent",
+      "textColumns",
+      "writingMode",
+      "fitText",
       "padding",
       "paddingTop",
       "customPaddingTop",
@@ -281,11 +285,13 @@ describe("supports 的隐含属性", () => {
       supports: { align: ["wide"] },
     };
     expect(supportAttributes(image)).not.toContain("align");
-    // 组支持两个最小尺寸，引用只支持高度。
+    // 组支持两个最小尺寸；引用、引文、诗歌和封面支持高度。
     const coreGroup = CORE_BLOCKS.find((d) => d.name === "core/group")!;
     expect(coreGroup.supports).toMatchObject({ minHeight: true, minWidth: true });
     for (const definition of CORE_BLOCKS.filter((d) => d.name !== "core/group")) {
-      const supportsHeight = ["core/quote", "core/cover"].includes(definition.name);
+      const supportsHeight = ["core/quote", "core/pullquote", "core/verse", "core/cover"].includes(
+        definition.name,
+      );
       expect(definition.supports?.minHeight ?? false, definition.name).toBe(supportsHeight);
       expect(definition.supports?.minWidth ?? false, definition.name).toBe(false);
       expect(supportAttributes(definition).includes("minHeight")).toBe(supportsHeight);
@@ -296,7 +302,16 @@ describe("supports 的隐含属性", () => {
     expect(supportAttributes(withoutSupports)).not.toContain("minHeight");
     expect(supportAttributes(withoutSupports)).not.toContain("minWidth");
     expect(supportAttributes({ ...group, supports: { minHeight: true, minWidth: false } })).toEqual(
-      ["minHeight", "className", "style", "lock", "templateLock", "gridSpan", "gridPosition", "flexItem"],
+      [
+        "minHeight",
+        "className",
+        "style",
+        "lock",
+        "templateLock",
+        "gridSpan",
+        "gridPosition",
+        "flexItem",
+      ],
     );
     const schema = buildSchema(CORE_BLOCKS);
     expect(schema.nodes[nodeName("core/group")]!.spec.attrs).toMatchObject({

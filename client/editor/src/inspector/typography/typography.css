@@ -326,3 +326,90 @@
   color: var(--npa-wp-text-disabled);
   cursor: default;
 }
+
+/* 原生缩进的数字框与滑块并排。 */
+.npe-typography__indent {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.npe-typography__indent > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.npe-typography__indent .npe-typography__range {
+  margin: 0;
+}
+
+.npe-typography__indent .np-field,
+.npe-typography__columns .np-field {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.npe-typography__indent .np-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.npe-typography__indent .np-input {
+  height: 38px;
+  box-shadow: none;
+}
+
+.npe-typography__columns {
+  position: relative;
+}
+
+.npe-typography__columns .np-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: var(--npa-wp-fs-xs);
+  font-weight: 600;
+}
+
+.npe-typography__columns input {
+  width: 100%;
+  height: 40px;
+  padding-inline-end: 28px;
+  appearance: textfield;
+}
+
+.npe-typography__columns input::-webkit-inner-spin-button,
+.npe-typography__columns input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.npe-typography__column-steppers {
+  position: absolute;
+  inset-inline-end: 4px;
+  bottom: 2px;
+  display: flex;
+  flex-direction: column;
+}
+
+.npe-typography__column-steppers button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--npa-wp-text);
+  cursor: pointer;
+}
+
+.npe-typography__warning {
+  padding: 12px;
+  border-inline-start: 4px solid var(--npa-warning-line);
+  background: var(--npa-warning-bg);
+}

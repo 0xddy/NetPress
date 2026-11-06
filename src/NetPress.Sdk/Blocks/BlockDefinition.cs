@@ -414,6 +414,18 @@ public sealed record BlockSupports
     /// <summary>字母大小写。</summary>
     public bool TextTransform { get; init; }
 
+    /// <summary>段落首行缩进。</summary>
+    public bool TextIndent { get; init; }
+
+    /// <summary>文本流的分栏数量，不改变区块布局。</summary>
+    public bool TextColumns { get; init; }
+
+    /// <summary>横排与竖排书写方向。</summary>
+    public bool WritingMode { get; init; }
+
+    /// <summary>按容器尺寸动态适应文字大小；不持久化测量字号。</summary>
+    public bool FitText { get; init; }
+
     /// <summary>整体预设及四边独立的预设、自定义内边距。</summary>
     public bool Padding { get; init; }
 
