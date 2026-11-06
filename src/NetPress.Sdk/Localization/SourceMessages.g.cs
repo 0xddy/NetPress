@@ -2990,6 +2990,7 @@ internal static class SourceMessages
         ["Playlist.waveformColor"] = ["\u6CE2\u5F62\u4E0E\u64AD\u653E\u6309\u94AE"],
         ["Playlist.waveformGradient"] = ["\u6CE2\u5F62\u6E10\u53D8"],
         ["Playlist.waveformStyle"] = ["\u5F62\u72B6"],
+        ["Plugin.BlockCannotBePreviewed"] = ["\u6B64\u533A\u5757\u9047\u5230\u4E86\u4E00\u4E2A\u9519\u8BEF\uFF0C\u4E0D\u80FD\u88AB\u9884\u89C8\u3002"],
         ["Plugin.LoadingTheEditorModule"] = ["\u6B63\u5728\u52A0\u8F7D\u7F16\u8F91\u6A21\u5757\u2026"],
         ["Plugin.Plugin"] = ["{0} \u00B7 \u63D2\u4EF6"],
         ["PluginAction.AutoUpdatesTurnedOff"] = ["\u5DF2\u5173\u95ED\u81EA\u52A8\u66F4\u65B0\u3002"],

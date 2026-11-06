@@ -1,0 +1,31 @@
+/* 对齐原生 BlockCrashWarning；不让主题正文排版覆盖局部提示。 */
+.npe-module-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 16px;
+  border: 1px solid var(--npa-wp-text);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  font-family: var(--npa-wp-font-components);
+}
+
+/* 原生警告取代编辑内容，不再叠加插件占位的边框和名称浮签。 */
+.npe-plugin:has(.npe-module-error) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.npe-plugin:has(.npe-module-error) > .npe-plugin__tag {
+  display: none;
+}
+
+.npe-module-error > p {
+  min-height: auto;
+  margin: 0;
+  color: var(--npa-wp-text);
+  font-family: var(--npa-wp-font-components);
+  font-size: var(--npa-wp-fs-md);
+  line-height: 1.4;
+}

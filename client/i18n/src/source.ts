@@ -1500,6 +1500,7 @@ export const sourceMessages: Record<string, string> = {
   "PatternsPanel.ThemesAndPlugins": "\u4E3B\u9898\u4E0E\u63D2\u4EF6",
   "PatternsPanel.Type": "\u7C7B\u578B",
   "PatternsPanel.User": "\u7528\u6237",
+  "Plugin.BlockCannotBePreviewed": "\u6B64\u533A\u5757\u9047\u5230\u4E86\u4E00\u4E2A\u9519\u8BEF\uFF0C\u4E0D\u80FD\u88AB\u9884\u89C8\u3002",
   "Plugin.LoadingTheEditorModule": "\u6B63\u5728\u52A0\u8F7D\u7F16\u8F91\u6A21\u5757\u2026",
   "Plugin.Plugin": "{0} \u00B7 \u63D2\u4EF6",
   "Plugininstall.InstallationFailed": "\u5B89\u88C5\u5931\u8D25",

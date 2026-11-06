@@ -42,6 +42,7 @@ import { DropMenu } from "../ui/menu";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { blockEditProps } from "../plugins/props";
 import { useModule } from "../plugins/useModule";
+import { ModuleSlot } from "../plugins/ModuleSlot";
 import { attributeSaid } from "./announce";
 import { AttributeControls, editableAttributes } from "./attributes";
 import { Box, SupportsPanels } from "./supports";
@@ -776,8 +777,11 @@ export function BlockPanel({
           )}
         {imageSettings && !zoomGroup && module?.inspector && plugins && (
           <div class="npe-insp__module">
-            {module.inspector(
-              blockEditProps({
+            <ModuleSlot
+              support={plugins}
+              module={module}
+              slot="inspector"
+              editProps={blockEditProps({
                 codec,
                 view,
                 plugins,
@@ -785,8 +789,8 @@ export function BlockPanel({
                 node,
                 pos: () => blockTarget(view.state)?.pos,
                 selected: true,
-              }),
-            )}
+              })}
+            />
           </div>
         )}
         {sidebar && definition.name === "core/post-comments-link" && (

@@ -574,7 +574,10 @@
     ],
     "inProgress": [
       "E-019",
-      "E-005"
+      "E-005",
+      "E-027",
+      "E-037",
+      "E-039"
     ],
     "fullProductAcceptance": false,
     "servedAssetsRebuilt": false,
@@ -587,38 +590,50 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 94,
     "latestDevelopmentScope": {
-      "component": "Shared SDK NumberControl commit, keyboard and pointer lifecycle",
+      "component": "E027 shared plugin callback crash isolation across edit, inspector and toolbar",
       "state": "implemented-development-verified-pending-unified-acceptance",
-      "frontendFiles": 1,
-      "frontendUniqueChecksPassed": 5,
+      "frontendFiles": 2,
+      "frontendUniqueChecksPassed": 9,
       "newFrontendConcentratedScenarios": 1,
-      "sdkBuildPassed": true,
-      "sdkTypecheckPassed": true,
+      "rootRepeatedSlotsChecksAfterStrongerLabelAssertions": 6,
+      "rootRepeatedChecksNotAddedToUniqueTotal": true,
       "editorTypecheckPassed": true,
-      "changedTsEslintFiles": 4,
-      "changedTsPrettierFiles": 4,
+      "changedTsEslintFiles": 6,
+      "changedTsPrettierPassedFiles": 4,
+      "preexistingWholeFilePrettierFailuresKeptOutsideScope": [
+        "client/editor/src/inspector/BlockPanel.tsx",
+        "client/editor/src/toolbar/segments.tsx"
+      ],
+      "newCssStylelintFiles": 1,
+      "sdkReleaseBuildZeroWarnings": true,
+      "i18nKeysAdded": 1,
+      "i18nCompiledEntries": 4804,
       "newSdkCSharpPublicSymbols": 0,
       "browserAcceptance": false,
       "fullProductAcceptance": false,
       "servedAssetsRebuilt": false,
       "implemented": [
-        "Optional empty remains null; required empty commits from zero and clamps.",
-        "Blur/Enter step/min-offset precision then clamp; rejected controlled draft is repaired without duplicate callback.",
-        "Shift keyboard and drag share native overridden step grid; IME Enter is ignored.",
-        "10px directional pointer threshold is subtracted before incremental movement; horizontal RTL supported.",
-        "Pointer end/cancel/window blur/disable/unmount release document listeners and cursor/selection state.",
-        "Generic number schema uses step=any; integer uses step=1 to preserve fractional plugin attributes."
+        "Internal ModuleSlot owns callback hooks and catches callback, nested component and render lifecycle errors.",
+        "Transient failure shared by editor support + block id + module identity; warning appears once in corresponding canvas block; failed module slots hide while automatic settings and common toolbar remain.",
+        "Repeated selection and attribute rendering do not reexecute failed callbacks; other instances of the same module stay editable.",
+        "Destroy/id change clear transient failure; same support and module can reopen; new editor/module is isolated.",
+        "Warning uses exact native Chinese/English text, does not expose exception text; source CSS matches native message font/line/border/radius/padding and replaces placeholder chrome."
       ],
-      "nativeCallerCorrection": "TagCloud RangeControl required=true applies to slider, not its child NumberControl. Actual child required=false; clear then blur remains empty and persisted numberOfTags stays45; fraction1.4 commits1; ShiftUp45 commits51 with min1. Do not force required or disable dragging for Range children.",
-      "nativeReferenceTransportLimitation": "Private reference canvas delivered byte-identical native generated HTML over same-origin HTTP; not default blob delivery acceptance.",
+      "nativeEvidenceReusedWithoutReplaying": [
+        "artifacts/admin-wp-remaining/editor-full-audit/native-callback-boundary-evidence-review-043.json",
+        "artifacts/admin-wp-remaining/editor-full-audit/plugin-callback-evidence-review-032-033.json"
+      ],
+      "targetedScenarios": [
+        "One concentrated multi-block scene triggers all three callback errors, including hooks and a nested component throw.",
+        "Each bad canvas block has exactly one localized warning; inspector/toolbar do not duplicate it or expose raw exception.",
+        "Healthy same-module instance edits through all three slots; adjacent paragraph edits and document serialization retain failed blocks.",
+        "Freeze counts stable on repeated selection; same-host reopen and new editor/module recover.",
+        "Existing autoInspector and plugin preview/import fallback scenarios remain passing."
+      ],
       "remaining": [
-        "Whole-round formal assets/local SDK package and actual NetPress host/browser/read-only/binding/history/save/narrow acceptance.",
-        "Shared author-capability/support and plugin callback warning E027 contracts next; no issue-group closure from this subtask."
-      ],
-      "evidence": {
-        "native-number-control-ui.json": "9573ea538d4fe5ba6d5c1464dfbae0c29a234e22ec0f29dd00f65ce68f83f066",
-        "native-number-control-ui.png": "e5a4e7cd707f55a277d792879cc61c7b24c5682fac0cfe02ded59c22d0a99e10"
-      }
+        "Whole-round formal assets/local SDK packages and actual host/browser/narrow/read-only/binding/history/save/GET/reopen acceptance.",
+        "E037 typography contract implementation next; E039 shared declaration and author capability work remains."
+      ]
     },
     "partialComponents": {
       "E-045.latestPosts": {
@@ -2289,6 +2304,52 @@
         "native-number-control-ui.json": "9573ea538d4fe5ba6d5c1464dfbae0c29a234e22ec0f29dd00f65ce68f83f066",
         "native-number-control-ui.png": "e5a4e7cd707f55a277d792879cc61c7b24c5682fac0cfe02ded59c22d0a99e10"
       }
+    },
+    "pluginCallbackDevelopmentScope": {
+      "component": "E027 shared plugin callback crash isolation across edit, inspector and toolbar",
+      "state": "implemented-development-verified-pending-unified-acceptance",
+      "frontendFiles": 2,
+      "frontendUniqueChecksPassed": 9,
+      "newFrontendConcentratedScenarios": 1,
+      "rootRepeatedSlotsChecksAfterStrongerLabelAssertions": 6,
+      "rootRepeatedChecksNotAddedToUniqueTotal": true,
+      "editorTypecheckPassed": true,
+      "changedTsEslintFiles": 6,
+      "changedTsPrettierPassedFiles": 4,
+      "preexistingWholeFilePrettierFailuresKeptOutsideScope": [
+        "client/editor/src/inspector/BlockPanel.tsx",
+        "client/editor/src/toolbar/segments.tsx"
+      ],
+      "newCssStylelintFiles": 1,
+      "sdkReleaseBuildZeroWarnings": true,
+      "i18nKeysAdded": 1,
+      "i18nCompiledEntries": 4804,
+      "newSdkCSharpPublicSymbols": 0,
+      "browserAcceptance": false,
+      "fullProductAcceptance": false,
+      "servedAssetsRebuilt": false,
+      "implemented": [
+        "Internal ModuleSlot owns callback hooks and catches callback, nested component and render lifecycle errors.",
+        "Transient failure shared by editor support + block id + module identity; warning appears once in corresponding canvas block; failed module slots hide while automatic settings and common toolbar remain.",
+        "Repeated selection and attribute rendering do not reexecute failed callbacks; other instances of the same module stay editable.",
+        "Destroy/id change clear transient failure; same support and module can reopen; new editor/module is isolated.",
+        "Warning uses exact native Chinese/English text, does not expose exception text; source CSS matches native message font/line/border/radius/padding and replaces placeholder chrome."
+      ],
+      "nativeEvidenceReusedWithoutReplaying": [
+        "artifacts/admin-wp-remaining/editor-full-audit/native-callback-boundary-evidence-review-043.json",
+        "artifacts/admin-wp-remaining/editor-full-audit/plugin-callback-evidence-review-032-033.json"
+      ],
+      "targetedScenarios": [
+        "One concentrated multi-block scene triggers all three callback errors, including hooks and a nested component throw.",
+        "Each bad canvas block has exactly one localized warning; inspector/toolbar do not duplicate it or expose raw exception.",
+        "Healthy same-module instance edits through all three slots; adjacent paragraph edits and document serialization retain failed blocks.",
+        "Freeze counts stable on repeated selection; same-host reopen and new editor/module recover.",
+        "Existing autoInspector and plugin preview/import fallback scenarios remain passing."
+      ],
+      "remaining": [
+        "Whole-round formal assets/local SDK packages and actual host/browser/narrow/read-only/binding/history/save/GET/reopen acceptance.",
+        "E037 typography contract implementation next; E039 shared declaration and author capability work remains."
+      ]
     }
   },
   "discoveryReconciliation": {

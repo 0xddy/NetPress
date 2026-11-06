@@ -22623,3 +22623,7 @@ msgstr ""
 #. Classic audio and video preview
 msgid "MediaPreview.Fullscreen"
 msgstr ""
+
+#: client/editor/src/plugins/ModuleSlot.tsx
+msgid "Plugin.BlockCannotBePreviewed"
+msgstr ""

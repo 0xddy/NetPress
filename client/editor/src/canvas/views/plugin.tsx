@@ -13,6 +13,8 @@ import type { Node } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { isPluginBlock } from "../../inserter/catalog";
 import { blockEditProps } from "../../plugins/props";
+import { ModuleSlot } from "../../plugins/ModuleSlot";
+import { forgetModuleFailure } from "../../plugins/module-errors";
 import { CORE_BLOCKS, type BlockDefinition } from "../../schema/definitions";
 import type { Codec } from "../../serialize/json";
 import { el, inChrome } from "./chrome";
@@ -95,6 +97,8 @@ export class PluginBlockView implements NodeView {
 
   update(node: Node): boolean {
     if (node.type !== this.node.type) return false;
+    if (node.attrs.id !== this.node.attrs.id && this.context.plugins)
+      forgetModuleFailure(this.context.plugins, String(this.node.attrs.id));
     this.node = node;
     this.renderTag();
     this.render();
@@ -131,6 +135,7 @@ export class PluginBlockView implements NodeView {
     this.unsubscribe();
     this.unsubscribeTag();
     render(null, this.body);
+    if (this.context.plugins) forgetModuleFailure(this.context.plugins, String(this.node.attrs.id));
   }
 
   private tagText(): string {
@@ -170,8 +175,15 @@ export class PluginBlockView implements NodeView {
     const plugins = this.context.plugins;
     if (state === "static" || !plugins) {
       const initialHtml = this.options.initialHtml?.(this.node);
-      render(initialHtml ? h("div", { class: "npe-plugin__static", dangerouslySetInnerHTML: { __html: initialHtml } })
-        : h("div", { class: "npe-plugin__static" }, this.definition.title), this.body);
+      render(
+        initialHtml
+          ? h("div", {
+              class: "npe-plugin__static",
+              dangerouslySetInnerHTML: { __html: initialHtml },
+            })
+          : h("div", { class: "npe-plugin__static" }, this.definition.title),
+        this.body,
+      );
       return;
     }
     if (state === "loading") {
@@ -197,16 +209,17 @@ export class PluginBlockView implements NodeView {
       initialHtml: this.options.initialHtml?.(this.node),
     });
     const module = this.module;
-    render(module ? h(ModuleEdit, { module, props }) : props.preview(), this.body);
+    render(
+      module
+        ? h(
+            "div",
+            { class: "npe-plugin__edit" },
+            h(ModuleSlot, { support: plugins, module, slot: "edit", editProps: props }),
+          )
+        : props.preview(),
+      this.body,
+    );
   }
-}
-
-/** 模块的 edit() 包一层组件，让 hooks 有归属。 */
-function ModuleEdit(props: {
-  readonly module: BlockEditorDefinition;
-  readonly props: ReturnType<typeof blockEditProps>;
-}) {
-  return h("div", { class: "npe-plugin__edit" }, props.module.edit(props.props));
 }
 
 /** 要不要用插件视图：插件的原子区块，或任何带编辑模块的原子区块。 */

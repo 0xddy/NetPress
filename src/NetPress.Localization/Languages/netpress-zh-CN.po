@@ -24863,3 +24863,7 @@ msgstr "时间轴"
 #. Classic audio and video preview
 msgid "MediaPreview.Fullscreen"
 msgstr "全屏"
+
+#: client/editor/src/plugins/ModuleSlot.tsx
+msgid "Plugin.BlockCannotBePreviewed"
+msgstr "此区块遇到了一个错误，不能被预览。"

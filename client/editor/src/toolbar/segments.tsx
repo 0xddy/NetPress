@@ -41,6 +41,7 @@ import { detachPatternRef, findPatternRef } from "../patterns/commands";
 import { PATTERN_REF, patternEditUrl } from "../patterns/service";
 import { blockEditProps } from "../plugins/props";
 import { useModule } from "../plugins/useModule";
+import { ModuleSlot } from "../plugins/ModuleSlot";
 import type { BlockDefinition } from "../schema/definitions";
 import { clampColumns, imageSource } from "../schema/schema";
 import type { EditorStore } from "../ui/store";
@@ -234,8 +235,11 @@ function ModuleSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
-      {module.toolbar(
-        blockEditProps({
+      <ModuleSlot
+        support={plugins}
+        module={module}
+        slot="toolbar"
+        editProps={blockEditProps({
           codec,
           view,
           plugins,
@@ -243,8 +247,8 @@ function ModuleSegment(props: SegmentProps) {
           node: target.node,
           pos: () => target.pos,
           selected: true,
-        }),
-      )}
+        })}
+      />
     </>
   );
 }
