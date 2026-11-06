@@ -53,7 +53,13 @@ export function fitTextPlugin(codec: Codec): Plugin<ReadonlyMap<string, number>>
       let frame: number | null = null;
       let destroyed = false;
       let elements: { element: HTMLElement; id: string }[] = [];
-      const observer = window.ResizeObserver ? new window.ResizeObserver(() => schedule()) : null;
+      const boxes = new WeakMap<HTMLElement, string>();
+      const dimensions = (element: HTMLElement) => `${element.clientWidth}x${element.clientHeight}`;
+      const unchanged = (element: HTMLElement | null) => !element || boxes.get(element) === dimensions(element);
+      const observer = window.ResizeObserver ? new window.ResizeObserver(() => {
+        // 测量中的临时字号也会触发观察器；最终尺寸相同就不再启动下一轮测量。
+        if (elements.some(({ element }) => !unchanged(element) || !unchanged(element.parentElement))) schedule();
+      }) : null;
       const request =
         window.requestAnimationFrame?.bind(window) ??
         ((callback: FrameRequestCallback) => window.setTimeout(callback, 0));
@@ -83,6 +89,10 @@ export function fitTextPlugin(codec: Codec): Plugin<ReadonlyMap<string, number>>
           [...sizes].some(([id, size]) => previous?.get(id) !== size)
         )
           view.dispatch(view.state.tr.setMeta(key, sizes).setMeta("addToHistory", false));
+        for (const { element } of elements) {
+          boxes.set(element, dimensions(element));
+          if (element.parentElement) boxes.set(element.parentElement, dimensions(element.parentElement));
+        }
       }
       function schedule() {
         if (!destroyed && frame === null) frame = request(measure);

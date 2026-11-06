@@ -1,72 +1,66 @@
-# NetPress 接续记录 · 2026-11-07 B4收尾
+# NetPress 接续记录 · 2026-11-07 B5收尾
 
 ## 用户约束
 
-- 持续完成仓库内总计划；自动接续，不设定时、不等用户提醒。不 push，npm 正式发布暂缓。
-- 整个目标模块一次盘点→问题入账/冻结→批量实施→集中测试→收集全部失败再返修。不要逐按钮重开WP或重跑全套。
-- WP页面、内部子按钮、交互和UI均须对齐。两项已授权例外：手机图片URL保持可用宽度；删除当前导航覆盖层返回原文章并保留引用。
-- 每批后更新此摘要。没有主动压缩工具，不能声称手动压缩；系统压缩后按本页接续。
+- 持续完成仓库内总计划，自动接续；不设定时、不 push，npm 正式发布暂缓。
+- 全模块集中发现并冻结→整批实施→集中测试→归并失败后返修；不逐按钮重开WordPress，不重复成功全套。
+- 页面、内部按钮、交互和UI按WP核对。已授权例外仅两项：手机图片URL保留可用宽度；删除当前导航覆盖层返回原文章并保留模板引用。
+- 每批整理此摘要。环境没有主动压缩工具，不宣称已手动压缩；系统压缩后按本页继续。
 
-## 仓库与目标状态
+## 当前状态
 
-- 分支 `week4-editor`。本次B4提交标题：`feat(editor): 补齐外壳偏好、私有批注和设计编辑`；实际hash以 `git log -1` 为准。此前B1 `33f609e7`、B2 `bd6d2292`、B3 `b611a475`。
-- 冻结45组，当前 **42组已实施待统一验收，3组未闭合**：E002、E037、E039。不是项目整体剩余数，更非45个崩溃。
-- B4六组 E001/E004/E006/E020/E027/E038 已核销到待统一验收；E002保留未达/待优先级答复。独立继续B5 E037/E039有明确依据，不等外部回复阻塞其他工作。
-- 机器台账 `docs/plan/editor-discovery-freeze.json` 的 repairCheckpoint/currentRepairProgress、executionBatches、b4BatchDevelopment、b5BatchDevelopment 为当前状态；原发现定义/证据不修改。两页32/45顶部已更新42/3。
-- 保护用户改动 `docs/plan/33-collaboration.html`，以及未跟踪AGENTS.md、CLAUDE.md、tmp/、client/npui/icons/wp-icons/__pycache__/。本次只暂存186个自有文件，未暂存这些路径。
-- 按agent.md：Root负责核心/SDK/存储/查询/安全/主题/迁移。明确独立只读任务用 Terra `gpt-6.1-terra`，独立施工用 Sol `gpt-6.1-sol` high，fork none。核心先编译再发叶子。原代理最多返修2次，notes UI原Sol已用满，之后Root接手。
-- 当前无活跃exec/test/施工/探查句柄。旧 query_wxr_import_scene pending_init 不干预。goal保持active，不在总目标未达成时标complete。
+- 分支 `week4-editor`；B5提交标题 `feat(editor): 补齐共享样式和真实排版链路`，实际hash以 `git log -1` 为准。此前 B4 `4d484632`、B3 `b611a475`、B2 `bd6d2292`、B1 `33f609e7`。
+- 冻结45组：**44组已实施待统一验收，1组未闭合 E-002**。包含原生功能/界面/交互/迁移差异，不是45个崩溃或整个项目剩余数。
+- B5 E-037/E-039已核销；下一步是整轮统一验收，E-002优先级答复仍待。不要重新开始发现或编造新的基础批次。
+- 当前机器状态看 `docs/plan/editor-discovery-freeze.json` 的 repairCheckpoint/currentRepairProgress、executionBatches、executionReview20261107、b5BatchDevelopment。原始发现定义、覆盖及证据不改。
+- 用户改动须保护：`docs/plan/33-collaboration.html`；未跟踪 AGENTS.md、CLAUDE.md、tmp/、client/npui/icons/wp-icons/__pycache__/。本批不暂存、不删除这些路径。
+- Root负责核心/SDK/存储/查询/认证/主题/迁移；按agent.md独立只读用Terra，独立施工用Sol high，fork none。B5两个Sol均已用满两轮返修并交回，剩余由Root实施，当前无在跑施工。
+- 旧 `query_wxr_import_scene` pending_init 不干预。当前无exec/test句柄。总goal保持active；本批完成不等于总目标完成。
 
-## 待答复问题
+## E-002待答复
 
-E002异步问题仍待用户答复：保留WP完整动效时，冻结参考首次可点击p95约191ms、本站215ms；已测sub100ms方案路径漂移277.2px。选项为“保留WP动效，以原生对齐为准”或“严格100ms，允许调整动效”。未回复不等于批准，不偷偷改门槛或动效。
-证据/脚本：`artifacts/inserter-first-action/{probe.cjs,analyze.cjs}`，`run-dfd01f9fd5ad488e8e50a2761fdc2765/`。Chromium153/200段/每组21次；20%位移82.5ms但漂移不接受。
+已发异步问题：保留WP完整动效时，冻结参考首次可点击p95约191ms、本站215ms；sub100ms方案路径漂移277.2px。选项为“保留WP动效，以原生对齐为准”或“严格100ms，允许调整动效”。没有答复不等于同意，未放宽100ms要求或改变动效。
+证据 `artifacts/inserter-first-action/{probe.cjs,analyze.cjs}`，run-dfd01f9fd5ad488e8e50a2761fdc2765。原基准Chromium153、200段落、每组21次；本批浏览器Chrome156，未重测性能或宣称同环境比较。
 
-## 本次B4交付
+## B5实际交付
 
-- E004：四页偏好/欢迎、原生自定义字段面板及独立CustomFields契约，完整存储/修订/REST/WXR/UI；隐藏块、成功插入频次、主题样式、边界光标、右键菜单、起始样板接真实运行时。偏好按siteURL|userID隔离。
-- E006：区域循环/成组/NBSP/[[文章建议/列表折叠；私有批注完整后端与WXR、原生浮动栏+全部批注侧栏、提及/真实头像、富文本/事件/版本/错误状态；内容角色和设计编辑/退出/disabled/Inspector/toolbar/ListView接线。
-- CustomFields SDK增7符号；EditorNotes增6；Role/ContentRole增4；UserQuery.PublicNameSearch增2，共19新增符号。源码资源5109。当前实际编译CoreBlockCatalog107项，勿混成原生元数据120/候选44或问题组数。
-- 批注同comments表 IsEditorNote 全局EF排除，普通recursive SQL也排除；仅私有store限note绕过滤。mentions先按公开名/slug查询再分页，不暴露邮箱。状态事件保持根正文与原作者；WXR源ID/引用/提及按新文章作用域映射，跳过/歧义/缺根不误连本机ID。
-- 双库迁移：CustomFields PG20261106183031/SQLite20261106183034；EditorNotes PG20261106193037/SQLite20261106193044。没有应用开发数据库；真实宿主验收为新建临时SQLite。PG迁移/完整门禁仍留统一验收。
-- E020 required密码与空POST保护已实测。E027原三个module slot错误边界；E038实际实体canEdit控制样板编辑入口，补核均通过。
+- 复用冻结30行219项；当前107个实际Core登记中声明219/219，原六缺口全部补齐：日期边框/渐变、特色图片padding/margin、导航gap/align。登记数不等于原生metadata数量。
+- 日期和导航父块沿共享样式迁移，保PHP日期/默认自闭合和未知元数据；特色图片/导航公有出口保wide/full。
+- 主题增加三块真实选择器、文字流安全校验与nested typography；显式flat值（包括null）优先；导航主题gap只作内层默认，局部作者值优先。
+- 导航画布根/列表有canonical类；隐含supports.align接入真实工具栏，none清除；侧栏菜单卡片CSS限定button，避免同名样式串入画布。浏览器核display:flex、row、同排和实际28px距离。
+- 行缩进移除重复关联标签；尺寸重置后aria-disabled菜单项保留焦点，Escape可关闭并返回开关。
+- 适应文本修复真实测量/应用：测量暂用pre保显式换行与空白，避免折行误判900px；原生未绑定NodeView忽略fitText临时style记录，测量不回写作者内容；ResizeObserver最终尺寸相同不反复测量。画布645→270px时字号75→31px，访客1440/640两视口真实通过。
+- B4通用metadata补全会复活专用post叶出口已删/重建的netpressPost，已修复。无关vendor保留。
+- 原综合场景的旧表格footerRowCount/hasFixedLayout和CSS背景简写、主题条件/链接选择器预期集中校正。完整正文含实时embed会绕过父缓存，另测静态子树命中及样式恢复。
+- WXR同站四组合带文章/导航/目标页三实体闭包，独立来源避免幂等跳过。片段不含附件，明确通过SDK恢复媒体上下文核动态特色图访客，不冒充附件完整迁移。
+- 三动态块没登记customCss，该未知惰性属性按数据保留；实际CSS权限由旧容器四组合场景验证。特色图横向外边距保已有受限auto居中，核外壳保存声明；padding和纵向margin核计算值。
+- 无新增SDK API、语言键、迁移、Fact/it或测试文件。实际测量字号仅临时DOM/状态，不存正文/历史。
 
-## E001与本轮宿主修复
+## 通过的开发检查（不是最终全验）
 
-- 已稳定复现一种同症状缺口：原生DOM光标在受限引用既有列表文字，PM仍是旧NodeSelection；nativeSelectionPlugin原先只同步Text/AllSelection，Enter会操作旧位置。
-- create.ts仅当DOM是折叠Text光标时允许从旧NodeSelection同步；真正节点边界、CellSelection/SiblingSelection、输入法、其他编辑器保留原处理。commands原it扩展未增数。
-- 修复前失败 `b4-e001-reproduction.log`；修复后commands/navigation/bindings/locks **4文件24项通过** `b4-e001-affected-fixed.log`；editor typecheck及2TS lint通过。
-- 原历史那一次失败未记录完整trace，不能声称恢复其确切状态。依据为新的确定性失败/修复及真实原路径，不是只靠后来幸运通过；最终回归保留观察。
-- E2E原firstFact可设 `NETPRESS_E2E_EDITOR_SECTION=quote` 只运行既有引用大子场景，独立上传2张真实图片用于替换。默认完整顺序不变；不得把这个scope称为整个outer Fact全部验收。
-- 原引用8个helper已统一聚合异常，失败单独截图、重载已保存同篇继续下一子场景；不增加Fact/文件。CheckAllowed原click→End→DOM断言→Enter顺序无新增等待，轻量记录DOM/PM/dispatch到 `artifacts/quote-enter-e2e/<GUID>/events.json`。
-- 原路径/保存/访客通过；trace `4088c642264b4119aad9c400364c4c8c/events.json`。集中8流程最初仅quote-elements低对比度入口失败。
-- 真根因是新主题样式偏好 `.npe-canvas:not([data-np-theme-styles=false])` 提高了CSS权重，覆盖作者局部浅色链接。EditorStylesPipeline改为 `:where(:not(...))`，不增加权重，BlockThemingTests原断言同步。
-- 最终主题 **3/3** `b4-theme-cascade-check.log`；真实引用 **8/8子流程，1/1 Fact** `b4-quote-cascade-closeout-host.log`，含外观、允许列表、背景、元素色、语言、图片、公式和脚注。Host/CLI/E2E Release零警告 `b4-quote-cascade-closeout-build.log`。
-- editor/vendor/SDK/revisions/classic为真实宿主构建过一次 `b4-e001-runtime-assets.log`，不是独立包或全轮验收。
+- 前端去重10文件68项核销，首轮50项48过2败，分组修复后受影响复查通过；没有一次次重跑全套。
+- 主要日志均在 `artifacts/editor-next-query-source/`：b5-collected-frontend.log、b5-affected-frontend-fixed.log、b5-controls-tail-closeout.log、b5-final-fit-regression.log（3文件13项）、b5-binding-view-affected.log（7项）。
+- 后端去重37项：首轮34过3败，三个失败各受影响核销。最终 b5-backend-final-collected.log（完整容器/三目标/迁移Fact1过）、b5-final-typography-backend.log（2过）；主题失败在b5-backend-tail-closeout.log中通过，post迁移失败在b5-grouped-backend-repair.log中通过。
+- `b5-backend-tail-check.log`曾混用filter-class与filter-method导致零测试，未算通过；已用同类filter-method重跑有效范围。
+- 原一个E2E Fact聚合三个独立流程，默认全跑；`NETPRESS_E2E_TYPOGRAPHY_SECTION=original,paragraph-native,theme-blocks`可选失败子流程，不接受未知值或零场景。
+- original流程在b5-grouped-host-repair.log中明确通过（当时其余两流程失败，不冒称整个Fact通过）；native最终b5-final-native-browser.log 1/1过；theme最终b5-final-theme-browser.log 1/1过。三流程尚未在最终整轮一起重跑，此项留统一验收。
+- 新主题截图 `artifacts/block-typography/run-8110d78bc77143db817d265d458b7722/`；native最终截图 run-212ab53f25354569826423e362f2ba26。之后仅增加截图滚到fit段落，不重跑已过业务补图。
+- b5-final-types-verified.log、b5-final-lint-verified.log（12TS）、b5-navigation-css-lint.log（1CSS）、b5-final-format-verified.log（11C#）通过。format有通用工作区加载警告；实际Release构建零警告。
+- 最新宿主/CLI/E2E Release：b5-navigation-css-host-build.log；Content及资源副本：b5-final-core-resource-build.log。实际运行资产 b5-navigation-css-assets.log 构建通过，不等于独立SDK包验收。
+- 完整状态/复查记录：b5-developer-closeout.json、b5-collected-failure-review.json；声明前后：b5-effective-core-supports*.json、b5-frozen-support-reconciliation*.json、b5-support-source-manifest*.json。before不覆盖，after保最新编译源hash。
 
-## 集中测试证据（均在 artifacts/editor-next-query-source）
+## 下一步直接执行
 
-- 首轮 `b4-concentrated-editor.log` 16文件145项137过8失败；`b4-concentrated-backend.log`17项13过4失败。请求12类过滤不等于12类都证明覆盖。
-- 收集12项及尾部后统一修：Mappers可编辑投影不再依赖IsProtected；useUi layout订阅；WXR跳过已存在正文的普通评论；手机新批注取消解除inert后恢复焦点；上述CSS权重。
-- 测试前提修正：锁与绑定只读解耦、未知templatepart不假装已登记、完整标题目录/快速搜索/实际按钮无障碍名、ResizeObserver活跃目标、每次新Response、空密码无cookie、越界评论空页、WXR正确text属性/按源ID、提及等待异步结果。
-- 受影响前端 `b4-grouped-editor-repair.log`75项74过，notes尾部 `b4-notes-tail-closeout.log`20/20；后端 `b4-grouped-backend-repair.log`10项9过，WXR尾部+原完整迁移 `b4-transfer-tail-closeout.log`2/2。
-- 插槽/样板service `b4-slots-permission-closeout.log`7/7；真实PatternTests `b4-permission-closeout.log`1/1。
-- workspace类型 `b4-grouped-workspace-types.log`；115TS lint `b4-grouped-final-ts-lint.log`；5CSS `b4-grouped-final-css-lint.log`。E001额外type/lint上述通过。
-- C#56文件format verify0 `b4-grouped-format-verify.log`，新增E2E与最终CSS相关3文件verify0 `b4-e001-cascade-format-verify.log`。format有通用workspace加载警告，相关Release构建确实0警告；不要混淆。
-- 所有变更原场景Fact/it数与HEAD一致，git diff --check通过。没有新测试文件/Fact/it，不累计重复跑的数量当新增覆盖。
-- 宿主首跑旧restore图漏ATL导致媒体上传500。正常restore已先用10886代理但NU1900在线漏洞索引失败；本次仅命令级 `-p:NuGetAudit=false` 用本机缓存刷新依赖，Host ATL已正确随包，零警告构建。未改repo/global配置；最终正常在线audit未验证，要单列/重试，不能冒充通过。
+1. B5闭环后进入一次整轮Debug/Release、全前端、format/架构/资源门禁、正式资产及SDK独立插件包验收，集中记录全部失败，再一并修；不要重新逐个发现。
+2. 集中宿主/主题/窄屏/原生导入/保存重开与访问权限验收。复用可靠旧证据，当前三新增E2E流程需在整轮默认模式一起核对。
+3. E-002待用户优先级，不默认为同意；可独立完成的统一检查及其他仓库总计划继续。npm发布暂缓，不push。
+4. 每批更新计划和本摘要、中文提交；总目标未完成不得标goal complete。
 
-## 下一批B5的精确入口
+## 执行注意
 
-- 不重新发现或把旧30行都当未实现。已通过PowerShell .NET10加载实际Host里的Sdk+Blocks，`CoreBlockCatalog.All`导出107实际定义。
-- `b5-effective-core-supports.json` 是补6项之前快照；`b5-frozen-support-reconciliation.json` 对冻结30源行219能力，**213已声明、6缺失**；`b5-support-source-manifest.json`记录源/DLL/hash。后续用新after文件，不覆盖before。
-- 原冻结源 `artifacts/admin-wp-remaining/editor-full-audit/shared-author-supports-evidence-review-039-v2.json`；原生能力 `artifacts/editor-next-query-source/native-shared-supports.json` 已完整含3块supports/selector，直接复用。
-- 仅缺：`core/post-date` BorderControls/Gradients；`core/post-featured-image` Padding/Margin；`core/navigation` BlockGap/Align。它们现有metadata分别只有elementColors、shadow/border、contentRole等。
-- 不只开flags。核心 AddCore共同投影 `CoreBlocks.SharedAuthoring.cs`，共享JSON前端后备 `schema/shared-authoring.ts`。CoreBlocks.cs登记日期697、特色图743、navigation795；日期/特色图renderer QueryBlocks.cs340/472都用Wrapper；NavigationBlock.cs77布局class到ul、Wrapper在nav。应同时核作者attrs、画布/访客正确根/内层目标和公开WXR。
-- `NavigationTransfer.cs`当前ParentAttributes白名单只ref/aria/overlay/anchor/className/layout，需合入共享RootAuthoring投影而不丢菜单引用；PostDateTransfer只管格式，实际HtmlBlockConverter/WxrExporter另有分支。特色图借FeaturedImageTransfer已有图像效果出口，新增间距作用figure，不改img边框/阴影承载。
-- E037段落四flags TextIndent/TextColumns/WritingMode/FitText实际true，SDK/UI/schema/canvas/fit-text与访客/WXR已做。`BlockTypographyTests`原两个Facts（第二“文本流四属性贯穿…”）覆盖正负缩进、旧栏数/安全性、四组合迁移。`TypographyPanel`已有四控件；剩余核主题继承/parent/contentOnly/真实字体等全链证据，不能把源码存在直接当全完成。
-- B5批量补完后集中跑原 shared-authoring/typography/styles/各3块原场景及后端相应整站。核心先编译再派独立UI/测试叶子。当前没有派发中的代理。
-
-## 全轮仍未完成
-
-B5两组/E002选择后处理；然后完整Debug/Release/frontend/format、正式资产与独立SDK本地包、CLI/宿主/主题/窄屏/原生导入/保存重开统一验收。旧Localization两条曾失败的记录需按当前源码/正式门禁核实，不凭旧结论改代码；旧日志未找到原失败，不宣称当前仍恰好2项。外部npm发布继续暂缓。
+- 外部Git每命令先用代理 http://127.0.0.1:10886，不改全局或remote。
+- 无并发.NET build/test共享产物；先核心编译，再叶子/集中检查。pnpm在client运行，editor过滤名@netpress/editor；eslint路径从client用editor/src/…。
+- MTP用 --filter-class 或同类多个 --filter-method（OR），不同类过滤器是AND，不能混用再把零项算通过。
+- Root必须先rg --files定位真实路径，不把PowerShell通配符传给rg文件参数；不要重复猜错路径。
+- Host assets曾漏ATL；标准在线restore受NU1900阻断。B4仅逐命令 -p:NuGetAudit=false 用缓存restore后重建；没有改repo/global配置。当前build --no-restore。正常在线NuGet漏洞审核仍未验证，留最终门禁。
+- B4详细证据仍在机器台账b4BatchDevelopment。E001确定性DOM折叠Text光标/旧NodeSelection分支已修且真实引用8子流程通过；历史确切一次性现场trace不完整，勿夸大。

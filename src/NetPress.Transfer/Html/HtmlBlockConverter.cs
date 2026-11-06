@@ -287,9 +287,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return [Make(frame.Name, SiteIdentityTransfer.Import(frame.Name, attrs, body.QuerySelector("h1,h2,h3,h4,h5,h6,p")))];
 
             case "core/post-date":
-                return [Make(frame.Name, Attrs(("datetime", QuoteTransfer.Text(attrs, "datetime")), ("textAlign", QuoteTransfer.Text(attrs, "textAlign")), ("wpDateFormat", QuoteTransfer.Text(attrs, "format")),
-                    ("isLink", Bool(attrs, "isLink") ? (bool?)true : null), ("displayType", QuoteTransfer.Text(attrs, "displayType")),
-                    ("className", QuoteTransfer.Text(attrs, "className")), ("anchor", QuoteTransfer.Text(attrs, "anchor"))))];
+                return [Make(frame.Name, PostDateTransfer.Import(attrs))];
 
             case "core/footnotes":
                 return [Make("core/footnotes", new JsonObject { ["notes"] = new JsonArray() })];

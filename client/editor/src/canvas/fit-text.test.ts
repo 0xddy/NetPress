@@ -82,11 +82,14 @@ it("同一测量器支持访客迁移释放与画布临时字号，测量不写�
     visitor.textContent = "abcde";
     visitor.className = "has-fit-text";
     visitor.style.setProperty("font-size", "11px", "important");
+    visitor.style.setProperty("white-space", "pre-wrap", "important");
     layout(visitor, () => width);
     parent.append(visitor);
     document.body.append(parent);
     await settle();
     expect(visitor.style.fontSize).toBe("20px");
+    expect(visitor.style.whiteSpace).toBe("pre-wrap");
+    expect(visitor.style.getPropertyPriority("white-space")).toBe("important");
     const visitorObserver = observers.find((observer) => observer.targets.has(visitor))!;
     expect(visitorObserver.targets.has(parent)).toBe(true);
     width = 60;
@@ -145,6 +148,8 @@ it("同一测量器支持访客迁移释放与画布临时字号，测量不写�
     ]);
     expect(first.style.fontSize).toBe("10px");
     expect(first.style.getPropertyPriority("font-size")).toBe("important");
+    observers.find((observer) => observer.targets.has(first))!.fire();
+    expect(frames.size).toBe(0);
     expect(first.style.textIndent).toBe("2ch");
     expect(first.style.columnCount).toBe("2");
     expect(JSON.stringify(canvas.getTree())).toBe(saved);

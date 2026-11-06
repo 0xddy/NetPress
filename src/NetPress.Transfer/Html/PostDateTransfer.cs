@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Nodes;
 using NetPress.Blocks;
 
 namespace NetPress.Transfer.Html;
@@ -6,6 +7,35 @@ namespace NetPress.Transfer.Html;
 /// <summary>将日期区块保留的 PHP 格式或可表达的旧 .NET 格式写入 WordPress。</summary>
 internal static class PostDateTransfer
 {
+    /// <summary>日期仍为动态配置；共享作者外观与原生 PHP 日期格式一起导入。</summary>
+    /// <param name="source">原生日期区块属性。</param>
+    /// <returns>保留作者外观与日期配置的本站属性。</returns>
+    internal static JsonObject Import(JsonObject? source)
+    {
+        var attrs = ContextualBlockTransfer.Import(source, navigation: false);
+        attrs.Remove("format");
+        if (QuoteTransfer.Text(source, "format") is { } format)
+        {
+            attrs["wpDateFormat"] = format;
+        }
+        return attrs;
+    }
+
+    /// <summary>保留共享作者样式，只将实际可表达的日期格式写入原生字段。</summary>
+    /// <param name="block">待导出的日期区块。</param>
+    /// <returns>原生属性 JSON；无属性时返回空以保留默认自闭合形式。</returns>
+    internal static string? Export(Block block)
+    {
+        var attrs = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
+        attrs.Remove("wpDateFormat");
+        attrs.Remove("format");
+        if (ExportFormat(block) is { } format)
+        {
+            attrs["format"] = format;
+        }
+        return attrs.Count > 0 ? attrs.ToJsonString() : null;
+    }
+
     /// <summary>优先保留显式 PHP 格式；旧格式无法安全表达时交由目标站点采用默认格式。</summary>
     internal static string? ExportFormat(Block block)
     {

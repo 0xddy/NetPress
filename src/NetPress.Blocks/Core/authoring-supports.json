@@ -581,6 +581,26 @@
       "datetime": "content",
       "isLink": "content",
       "link": "content"
+    },
+    "gradients": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "border": [
+        "radius",
+        "color",
+        "width",
+        "style"
+      ],
+      "color": [
+        "background",
+        "text",
+        "link"
+      ]
     }
   },
   "core/post-excerpt": {
@@ -1028,7 +1048,14 @@
       "linkTarget": "content",
       "target": "content",
       "link": "content"
-    }
+    },
+    "padding": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ]
   },
   "core/buttons": {
     "layout": true,
@@ -1925,7 +1952,17 @@
   },
   "core/navigation": {
     "interactivity": true,
-    "contentRole": true
+    "contentRole": true,
+    "blockGap": true,
+    "align": [
+      "wide",
+      "full"
+    ],
+    "defaultControls": {
+      "spacing": [
+        "blockGap"
+      ]
+    }
   },
   "core/navigation-link": {
     "interactivity": {

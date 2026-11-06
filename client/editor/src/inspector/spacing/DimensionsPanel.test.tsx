@@ -289,7 +289,8 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
     attrs = { id: "buttons", buttonGap: { top: "var:preset|spacing|20", left: "16px" } };
     currentPalette = palette;
     await show();
-    expect(host.querySelectorAll("fieldset")).toHaveLength(1);
+    expect([...host.querySelectorAll("fieldset legend")].map((item) => item.textContent))
+      .toEqual(["内边距", "外边距", "区块间距"]);
     expect(row("垂直 区块间距").querySelector("input")!.getAttribute("aria-valuetext")).toBe("小");
     await key(row("垂直 区块间距").querySelector("input")!, "End");
     expect(attrs.buttonGap).toEqual({ top: "var:preset|spacing|30", left: "16px" });
@@ -308,7 +309,7 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
     await show();
     change.mockClear();
     expect(
-      [...host.querySelectorAll<HTMLInputElement>(".npe-spacing-row input")].every(
+      [...row("垂直 区块间距").closest("fieldset")!.querySelectorAll<HTMLInputElement>("input")].every(
         (item) => item.disabled,
       ),
     ).toBe(true);
@@ -357,6 +358,25 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
     change.mockClear();
     await key(row("宽度").querySelector("input")!, "End");
     expect(change).not.toHaveBeenCalled();
+
+    // 保持展开的重置菜单在变为不可用后仍保留焦点，Escape 才能退出并返回开关。
+    definition = group;
+    attrs = { id: "reset-focus", customPaddingTop: "17px" };
+    disabled = false;
+    await show();
+    const resetToggle = button("尺寸 选项");
+    await click(resetToggle);
+    const resetItem = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((item) => item.textContent === "重置全部")!;
+    resetItem.focus();
+    await click(resetItem);
+    await show();
+    expect(resetItem.disabled).toBe(false);
+    expect(resetItem.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(resetItem);
+    await key(resetItem, "Escape");
+    expect(document.querySelector(".npe-c-popover")).toBeNull();
+    expect(document.activeElement).toBe(resetToggle);
 
     // 图片菜单在窗口切换时重定位；普通区块继续使用原有弹层尺寸和位置。
     const media = Object.assign(new EventTarget(), { matches: false });

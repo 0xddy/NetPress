@@ -592,7 +592,9 @@
       "E-034",
       "E-035",
       "E-036",
+      "E-037",
       "E-038",
+      "E-039",
       "E-040",
       "E-041",
       "E-042",
@@ -601,9 +603,7 @@
       "E-045"
     ],
     "inProgress": [
-      "E-002",
-      "E-037",
-      "E-039"
+      "E-002"
     ],
     "fullProductAcceptance": false,
     "servedAssetsRebuilt": true,
@@ -616,13 +616,13 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 107,
     "latestDevelopmentScope": {
-      "component": "B3原生功能入口、HTML、媒体/简码、嵌入及迁移整批实施；接续B4外壳与错误处理",
-      "state": "B3五组已实施，统一产品验收待整个修复冻结",
-      "checkpoint": "b3BatchDevelopment",
+      "component": "B5共享作者样式与四项排版整批实施；接续整轮统一验收",
+      "state": "B5两组已实施待统一验收；E002指标优先级待答复",
+      "checkpoint": "b5BatchDevelopment",
       "coreBlockRegistrations": 107,
       "fallbackDefinitions": 105,
-      "implementedPendingUnifiedAcceptance": 36,
-      "unfinished": 9,
+      "implementedPendingUnifiedAcceptance": 44,
+      "unfinished": 1,
       "fullProductAcceptance": false
     },
     "partialComponents": {
@@ -2677,12 +2677,10 @@
       ]
     },
     "currentRepairProgress": {
-      "fixedPendingUnifiedAcceptance": 42,
-      "unfinished": 3,
+      "fixedPendingUnifiedAcceptance": 44,
+      "unfinished": 1,
       "remainingIssueIds": [
-        "E-002",
-        "E-037",
-        "E-039"
+        "E-002"
       ],
       "discoveryCloseoutCountsAreHistorical": true,
       "originalRepairQueuePreserved": true,
@@ -3931,12 +3929,12 @@
     "executionBatches": {
       "date": "2026-11-06",
       "reason": "用户再次要求集中发现、成批修复、最后统一测试；纠正过细拆分和长期未核销的进度汇报。",
-      "phase": "concentrated-repair",
+      "phase": "unified-acceptance-after-repair-freeze",
       "discoveryReopened": false,
-      "activeBatch": "B5",
-      "implementationReconciliation": "B1/B2/B3完成；B4六组已实施待统一验收，E002指标优先级待用户答复；当前42组待统一验收、3组未闭合。先继续独立B5两组，不把待答复当同意。",
+      "activeBatch": "unified-acceptance",
+      "implementationReconciliation": "B1/B2/B3、B4六组及B5两组已实施待统一验收，44/1。E002仍待动效与100ms指标优先级答复；其余进入一次整轮门禁与集中宿主验收，不重启全模块发现。",
       "batchCount": 5,
-      "recordedRemainingGroups": 3,
+      "recordedRemainingGroups": 1,
       "countsPendingEvidenceReconciliation": false,
       "newTemplateApiDesign": "not implemented; no product WIP. Defer to a concrete original issue or project-plan acceptance requirement in the applicable batch, not an independent endless prerequisite stream.",
       "rules": [
@@ -4060,18 +4058,18 @@
             "E-037",
             "E-039"
           ],
-          "status": "active-batch",
+          "status": "implemented-pending-unified-acceptance",
           "issueGroupCount": 2,
-          "implementedPendingUnifiedAcceptance": [],
-          "remainingIssueIds": [
+          "implementedPendingUnifiedAcceptance": [
             "E-037",
             "E-039"
           ],
-          "remainingCount": 2
+          "remainingIssueIds": [],
+          "remainingCount": 0
         }
       ],
-      "currentRemainingGroups": 9,
-      "currentImplementedPendingUnifiedAcceptance": 36,
+      "currentRemainingGroups": 1,
+      "currentImplementedPendingUnifiedAcceptance": 44,
       "numberingCorrections": {
         "E-041": "嵌入说明与本站文章嵌入预览；不是模板多实体会话",
         "E-037": "额外排版可选控件；不是共享预览过滤",
@@ -4584,12 +4582,11 @@
     "executionReview20261107": {
       "userRequirement": "Use the frozen full-module issue inventory, batch fixes, then concentrated tests. Do not restart per-control discovery or full gates.",
       "frozenIssueGroups": 45,
-      "implementedPendingUnifiedAcceptance": 42,
-      "unfinished": 3,
-      "activeBatch": "B5",
+      "implementedPendingUnifiedAcceptance": 44,
+      "unfinished": 1,
+      "activeBatch": "unified-acceptance",
       "remainingBatches": [
-        "B4",
-        "B5"
+        "B4"
       ],
       "scopeMeaning": "Groups include missing native features, UI/interaction differences and transfer compatibility; not45 independent crashes and not the project-wide remaining count.",
       "newFindingsPolicy": "Collect concrete review or regression findings under existing issue groups, repair together, and rerun failed/affected checks. Do not expand discovery for speculative differences.",
@@ -4599,7 +4596,7 @@
         "Keep finite public WXR names/visibility/ignored-hook metadata and locks",
         "Roundtrip supported Details summary/Accordion heading field bindings"
       ],
-      "reviewFixStatus": "B4六组集中实施/返修核销，E001确定性缺口与真实引用8子流程通过；E002保留未达及待优先级答复。B5核销219声明剩6项于3块，42/3。",
+      "reviewFixStatus": "B5两组集中实施并核销219声明、四项排版及三块真实链路；集中检查/分组返修通过，44/1。E002优先级未答复，完整门禁和统一产品验收仍待。",
       "fullAcceptance": false
     },
     "b4BatchDevelopment": {
@@ -4933,8 +4930,8 @@
       }
     },
     "b5BatchDevelopment": {
-      "state": "active-batch-core-contract-preparation",
-      "reasonForIndependentPreparation": "B4 E001 host check progressing; E002 performance/native-motion priority awaits user response. Reconcile frozen B5 rows rather than rediscover them.",
+      "state": "implemented-pending-unified-acceptance",
+      "reasonForIndependentPreparation": "B4六组已核销；E002性能与原生动效优先级待答复。沿冻结B5清单集中施工和复查，不重开发现。",
       "issueIds": [
         "E-037",
         "E-039"
@@ -4945,8 +4942,24 @@
       "declarationReconciliation": "artifacts/editor-next-query-source/b5-frozen-support-reconciliation.json",
       "frozenRows": 30,
       "frozenCapabilities": 219,
-      "declared": 213,
-      "missingDeclarations": {
+      "declared": 219,
+      "missingDeclarations": {},
+      "e037Existing": "原四项SDK/UI/画布/访客/迁移能力复用；补主题nested/flat/null继承、实际字体与双视口、原生测量空白/临时样式/观察器生命周期，真实操作及保存重开访客通过。",
+      "scopeCaution": "Declarations alone do not prove controls, correct wrapper/inner styles, transfer or product acceptance. Complete all six existing gaps through actual registered attrs/UI/canvas/visitor/WXR before batch checks.",
+      "concentratedImplementation": {
+        "declarations": "冻结三块六项全部补齐，219/219声明；实际后端与浏览器链路通过。",
+        "projection": "主题真实选择器、嵌套排版及安全校验；导航内层布局/外层宽度、隐含对齐与清除、侧栏样式隔离；特色图间距在外壳，边框阴影在图片。",
+        "transfer": "日期和导航父块改用共享作者样式迁移；保持PHP格式及默认动态日期，特色图片/导航宽幅对齐不再在公有出口丢失。",
+        "scenePolicy": "扩展原有场景，保留每站一条Fact及原it数量；后台、公私迁移和真实浏览器子流程集中收集，代码齐备后一次执行受影响检查，失败集中返修。",
+        "compile": "相关Release零警告；编辑器类型、12个TS lint、1个CSS lint、11个C#空白verify及正式宿主运行资产通过。"
+      },
+      "productAcceptance": false,
+      "issueGroupsPromoted": [
+        "E-037",
+        "E-039"
+      ],
+      "declaredBefore": 213,
+      "missingDeclarationsBefore": {
         "core/post-date": [
           "border-entry",
           "gradient-entry"
@@ -4960,10 +4973,66 @@
           "block-align-entry"
         ]
       },
-      "e037Existing": "TextIndent/TextColumns/WritingMode/FitText are true on actual compiled paragraph; SDK/UI/canvas/visitor/public+private transfer already exist. Theme inheritance and full behavioral acceptance still need reconciliation.",
-      "scopeCaution": "Declarations alone do not prove controls, correct wrapper/inner styles, transfer or product acceptance. Complete all six existing gaps through actual registered attrs/UI/canvas/visitor/WXR before batch checks.",
-      "productAcceptance": false,
-      "issueGroupsPromoted": []
+      "declarationReconciliationAfter": "artifacts/editor-next-query-source/b5-frozen-support-reconciliation-after.json",
+      "developerChecks": {
+        "frontend": {
+          "files": 10,
+          "uniqueTestsPassed": 68,
+          "countMeaning": "去重核销，含首轮通过及失败/受影响复查；不是单次重复全套",
+          "initialLog": "b5-collected-frontend.log",
+          "affectedLogs": [
+            "b5-affected-frontend-fixed.log",
+            "b5-controls-tail-closeout.log",
+            "b5-final-fit-regression.log",
+            "b5-binding-view-affected.log"
+          ]
+        },
+        "backend": {
+          "uniqueTestsPassed": 37,
+          "initialLog": "b5-collected-backend.log",
+          "failedAndAffectedLogs": [
+            "b5-grouped-backend-repair.log",
+            "b5-backend-tail-closeout.log",
+            "b5-backend-final-collected.log",
+            "b5-final-typography-backend.log"
+          ],
+          "zeroTestRunNotCounted": "b5-backend-tail-check.log"
+        },
+        "browser": {
+          "chrome": "156.0.8078.80",
+          "existingFactCount": 1,
+          "independentSubflowsPassed": 3,
+          "defaultCombinedFactAllGreenInOneRun": false,
+          "originalPassedWithinMixedFailureRun": "b5-grouped-host-repair.log",
+          "nativeFinal": "b5-final-native-browser.log",
+          "themeFinal": "b5-final-theme-browser.log",
+          "coverage": "真实UI改值/显隐/reset/undo/redo/保存重开/发布访客；主题global/nested/flat/null；编辑器1440/1000、访客1440/640实际字体几何；导航同排且实际间距28px"
+        },
+        "types": "b5-final-types-verified.log",
+        "typescriptLint": "b5-final-lint-verified.log",
+        "cssLint": "b5-navigation-css-lint.log",
+        "format": "b5-final-format-verified.log",
+        "hostBuild": "b5-navigation-css-host-build.log",
+        "runtimeAssets": "b5-navigation-css-assets.log",
+        "fullUnifiedGatesPassed": false,
+        "addedFactOrItCount": 0,
+        "addedTestFiles": 0
+      },
+      "repairsCollected": [
+        "修正旧菜单/只读/短代码顺序/表格默认字段及主题条件选择器预期；保留严格数据比较。",
+        "公开文章叶子的旧netpressPost快照由专用出口重建，通用元数据不能补回；无关vendor数据保留。",
+        "行缩进只关联一个标签；尺寸重置保持可聚焦的aria-disabled项，Escape恢复开关焦点。",
+        "导航supports.align生成真实工具栏入口，none清除属性；侧栏按钮样式限定button，避免画布菜单成为满宽边框卡片。",
+        "适应文本先按不自动折行的实际文本测量，保显式换行/空白；临时style不重新解析为作者内容；最终尺寸未变不反复测量。",
+        "缓存场景同时核实时embed绕过及静态作者子树命中/样式恢复；迁移三实体闭包、独立来源和幂等语义。"
+      ],
+      "boundaries": [
+        "全部Debug/Release/前端、独立SDK包、主题/窄屏/原生导入和整轮保存重开统一验收待执行。",
+        "三动态目标未登记customCss，未知惰性字段按数据保留；CSS权限由原容器四组合场景验证。",
+        "WXR片段含文章/菜单/目标页，不含附件；导入后通过SDK恢复媒体上下文再核动态特色图访客，不冒充完整附件迁移。",
+        "水平受限居中保留现有auto规则；特色图横向外边距核保存声明，纵向及padding核计算值。",
+        "E002仍未获优先级答复；未修改100ms要求或原生动效。"
+      ]
     }
   },
   "discoveryReconciliation": {

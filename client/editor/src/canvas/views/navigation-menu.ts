@@ -36,7 +36,7 @@ export class NavigationMenuView implements NodeView {
     const link = definition.name === "core/navigation-link";
     this.dom = el(
       menu ? "nav" : "div",
-      menu ? "npe-navigation" : link ? "npe-navigation-link" : "npe-navigation-submenu",
+      menu ? "npe-navigation np-navigation" : link ? "npe-navigation-link" : "npe-navigation-submenu",
     );
     this.dom.dataset.block = definition.name;
     this.contentDOM = el(
@@ -94,7 +94,7 @@ export class NavigationMenuView implements NodeView {
         : this.node.content.size === 0,
     );
     if (this.definition.name === "core/navigation") {
-      this.contentDOM.className = ["npe-navigation-items", ...flexLayoutClasses(this.node.attrs.layout),
+      this.contentDOM.className = ["npe-navigation-items", "np-navigation__list", ...flexLayoutClasses(this.node.attrs.layout),
         ...(layout ? [`is-layout-${layout.mode}`, layout.className] : [])].join(" ");
       this.paintTrigger();
       this.dom.dataset.submenuIcon = String(this.node.attrs.showSubmenuIcon !== false);

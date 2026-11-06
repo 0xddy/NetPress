@@ -745,10 +745,7 @@ public sealed class WxrExporter : IWxrExporter
             if (block.Type is "core/footnotes" or "core/post-date")
             {
                 html.Append("<!-- wp:").Append(block.Type.AsSpan("core/".Length));
-                var dateAttrs = block.Type == "core/post-date" ? HtmlBlockConverter.Attrs(("datetime", block.GetString("datetime")),
-                    ("format", PostDateTransfer.ExportFormat(block)), ("textAlign", block.GetString("textAlign")), ("isLink", block.GetBoolean("isLink") ? (bool?)true : null),
-                    ("displayType", block.GetString("displayType") == "modified" ? "modified" : null),
-                    ("className", block.GetString("className")), ("anchor", block.GetString("anchor")))?.ToJsonString() : null;
+                var dateAttrs = block.Type == "core/post-date" ? PostDateTransfer.Export(block) : null;
                 if (SavedAttributes(block, dateAttrs) is { } dynamicAttrs)
                     html.Append(' ').Append(dynamicAttrs.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
                 html.Append(" /-->\n\n");

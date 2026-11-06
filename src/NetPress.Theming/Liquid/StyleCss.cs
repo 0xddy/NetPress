@@ -53,6 +53,9 @@ public static class StyleCss
         ["core/post-template"] = ".np-post-template",
         ["core/post-author-name"] = ".np-post-author-name",
         ["core/post-content"] = ".np-post-content",
+        ["core/post-date"] = ".np-post-date",
+        ["core/post-featured-image"] = ".np-post-featured-image",
+        ["core/navigation"] = ".np-navigation",
     };
 
     private static readonly (string Key, string Property)[] BlockProperties = [
@@ -78,6 +81,9 @@ public static class StyleCss
         ["textDecoration"] = ("text-decoration", null),
         ["textTransform"] = ("text-transform", null),
         ["textAlign"] = ("text-align", null),
+        ["textIndent"] = ("text-indent", null),
+        ["textColumns"] = ("column-count", null),
+        ["writingMode"] = ("writing-mode", null),
         ["border"] = ("border", "color"),
         ["borderTop"] = ("border-top", "color"),
         ["borderRight"] = ("border-right", "color"),
@@ -159,6 +165,21 @@ public static class StyleCss
 
                 var declarations = new List<string>();
                 AppendDeclarations(declarations, block.Value, tokens, null);
+                if (block.Name == "core/navigation")
+                {
+                    var navigationGap = block.Value.TryGetProperty("blockGap", out var directGap) ? directGap : StyleMerge.Get(block.Value, "spacing.blockGap");
+                    if (navigationGap is { ValueKind: JsonValueKind.String } suppliedGap)
+                    {
+                        var rawGap = suppliedGap.GetString()!;
+                        const string nativePreset = "var:preset|spacing|";
+                        var resolvedGap = Resolve(rawGap.StartsWith(nativePreset, StringComparison.Ordinal) ? rawGap[nativePreset.Length..] : rawGap, "spacing", tokens);
+                        if (BlockGlobalStyles.Accepts("blockGap", resolvedGap))
+                        {
+                            // 布局的默认值引用此变量；局部作者间距仍由自身布局规则覆盖。
+                            declarations.Add("--np-style-block-gap:" + resolvedGap);
+                        }
+                    }
+                }
                 if (BlockGlobalStyles.Supports(block.Name))
                 {
                     foreach (var (key, property) in BlockProperties)
@@ -334,7 +355,10 @@ public static class StyleCss
 
     private static void AppendDeclarations(List<string> declarations, JsonElement element, Dictionary<string, HashSet<string>> tokens, Dictionary<string, string>? aliases)
     {
-        foreach (var property in element.EnumerateObject())
+        // 原生块级 typography 对象与本站既有平面字段并存，显式平面值（含 null）优先。
+        IEnumerable<JsonProperty> nested = element.TryGetProperty("typography", out var typography) && typography.ValueKind == JsonValueKind.Object
+            ? typography.EnumerateObject().Where(property => !element.TryGetProperty(property.Name, out _)) : [];
+        foreach (var property in nested.Concat(element.EnumerateObject()))
         {
             var name = aliases is not null && aliases.TryGetValue(property.Name, out var alias) ? alias : property.Name;
             if (!Properties.TryGetValue(name, out var known))
@@ -349,6 +373,12 @@ public static class StyleCss
                 _ => null,
             };
             if (string.IsNullOrWhiteSpace(raw))
+            {
+                continue;
+            }
+            if (name == "textIndent" && !BlockTextFlow.IsIndent(raw)
+                || name == "textColumns" && BlockTextFlow.ParseColumns(raw) is null
+                || name == "writingMode" && !BlockTextFlow.IsWritingMode(raw))
             {
                 continue;
             }

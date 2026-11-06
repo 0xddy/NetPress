@@ -320,6 +320,26 @@ describe("区块工具栏（WordPress 式）", () => {
       "b",
     ]);
     expect(said).toContain("已下移");
+
+    // 只有 supports.align 的导航也显示真实宽度操作，清除后恢复普通流且保留子项。
+    canvas.setTree({ v: 1, blocks: [{ id: "implicit-nav", type: "core/navigation", children: [
+      { id: "implicit-link", type: "core/navigation-link", attrs: { label: "保留链接", url: "/target" } },
+    ] }] });
+    canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)));
+    await flush();
+    const navigationBefore = canvas.getTree();
+    for (const [label, value] of [[__("LayoutPanel.WideWidth"), "wide"], [__("BlockTools.FullWidth"), "full"], [__("BlockToolbar.AlignNone"), null]] as const) {
+      click(ui, __("BlockTools.ChangeAlignment"));
+      await flush();
+      const choices = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
+      const choice = choices.find((item) => item.textContent === label)!;
+      expect(choice).toBeDefined();
+      choice.click();
+      await flush();
+      expect(canvas.view.state.doc.firstChild!.attrs.align).toBe(value);
+      expect(canvas.getTree().blocks[0]!.children).toEqual(navigationBefore.blocks[0]!.children);
+    }
+    expect(canvas.getTree()).toEqual(navigationBefore);
   });
 
   it("选项菜单按 WP 的分组列出，带快捷键", async () => {

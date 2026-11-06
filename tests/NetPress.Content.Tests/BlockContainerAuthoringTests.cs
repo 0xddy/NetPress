@@ -12,6 +12,7 @@ using NetPress.Data;
 using NetPress.Blocks;
 using NetPress.Modules.Posts;
 using NetPress.Testing;
+using NetPress.Themes;
 using NetPress.Transfer;
 using NetPress.Transfer.Html;
 using NetPress.Theming.Liquid;
@@ -98,6 +99,18 @@ public sealed class BlockContainerAuthoringTests
         var cold = await site.SendAsync("/container-authoring", Ct);
         var afterCold = CachedContainer.Calls;
         var warm = await site.SendAsync("/container-authoring", Ct);
+        var afterWarm = CachedContainer.Calls;
+        // 完整正文包含实时 embed，父 HTML 按既定契约绕过缓存；静态样式子树另核命中。
+        var cacheableBody = new BlockTree
+        {
+            Blocks = [new Block { Type = "tests/container-cache", Children = body.Blocks.Where(static block => block.Type != "core/embed").ToArray() }],
+        };
+        await RequestAsync(site, "PUT", path, users.Admin, new { body = cacheableBody });
+        var beforeStatic = CachedContainer.Calls;
+        var staticCold = await site.SendAsync("/container-authoring", Ct);
+        var afterStaticCold = CachedContainer.Calls;
+        var staticWarm = await site.SendAsync("/container-authoring", Ct);
+        var afterStaticWarm = CachedContainer.Calls;
         var resetBody = JsonNode.Parse(body.ToJson())!;
         var coverAttrs = resetBody["blocks"]![2]!["attrs"]!.AsObject();
         coverAttrs["aspectRatio"] = "auto";
@@ -108,7 +121,7 @@ public sealed class BlockContainerAuthoringTests
         coverAttrs["fontSize"] = "xl";
         var presetPreview = await RequestAsync(site, "POST", "/api/v1/blocks/render", users.Admin, new { tree = BlockTree.Parse(resetBody.ToJsonString()) });
 
-        Assert.Equal(94, registry.All.Count(static definition => definition.Name.StartsWith("core/", StringComparison.Ordinal)));
+        Assert.Equal(107, registry.All.Count(static definition => definition.Name.StartsWith("core/", StringComparison.Ordinal)));
         Assert.Null(new BlockSupports().DefaultControls);
         Assert.Null(BlockSupports.None.DefaultControls);
         foreach (var name in new[] { "core/group", "core/columns", "core/column", "core/cover" })
@@ -137,8 +150,11 @@ public sealed class BlockContainerAuthoringTests
                 Assert.Equal(new[] { "background", "text" }, supports.DefaultControls["color"]);
             Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(supports.DefaultControls), rest.GetProperty("defaultControls")));
         }
-        AssertRootSupports(registry, definitions);
-        var sharedChecks = new List<Action> { () => AssertGalleryTableSupports(registry, definitions) };
+        var sharedChecks = new List<Action>
+        {
+            () => AssertRootSupports(registry, definitions),
+            () => AssertGalleryTableSupports(registry, definitions),
+        };
         var plugin = registry.Find("tests/container-manifest")!.Supports;
         Assert.True(plugin.Gradients && plugin.AspectRatio && plugin.BlockGapAxes && plugin.Layout && !plugin.LayoutJustification);
         Assert.True(plugin.FontFamily && plugin.FontWeight && plugin.FontStyle && plugin.TextTransform && plugin.TextDecoration && plugin.LetterSpacing);
@@ -184,7 +200,22 @@ public sealed class BlockContainerAuthoringTests
         Assert.Equal(StatusCodes.Status200OK, cold.StatusCode);
         Assert.Equal(StatusCodes.Status200OK, warm.StatusCode);
         Assert.Equal(before + 1, afterCold);
-        Assert.Equal(afterCold, CachedContainer.Calls);
+        Assert.Equal(afterCold + 1, afterWarm);
+        Assert.Equal(beforeStatic + 1, afterStaticCold);
+        Assert.Equal(afterStaticCold, afterStaticWarm);
+        sharedChecks.Add(() =>
+        {
+            foreach (var response in new[] { staticCold, staticWarm })
+            {
+                Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+                using var document = new HtmlParser().ParseDocument(response.Body);
+                foreach (var selector in new[] { ".containers-group", ".containers-column" })
+                {
+                    var layoutClass = document.QuerySelector(selector)!.ClassList.Single(value => value.StartsWith("np-layout-", StringComparison.Ordinal));
+                    Assert.Matches(Regex.Escape("." + layoutClass) + @"(?:>\*)?\{", response.Body);
+                }
+            }
+        });
         foreach (var result in new[] { autoPreview, resetPreview })
         {
             using var document = new HtmlParser().ParseDocument(result.GetProperty("html").GetString()!);
@@ -235,7 +266,350 @@ public sealed class BlockContainerAuthoringTests
         migrationChecks.Add(() => AssertGalleryTablePublic(markup));
         migrationChecks.Add(() => AssertRootPublic(markup));
         migrationChecks.Add(() => AssertPublicProjection(markup));
-        Assert.Multiple(sharedChecks.Concat(migrationChecks).ToArray());
+        // 原场景的缓存计数与整站导出先核完，再创建追加文章，避免夹具相互污染。
+        var remainingChecks = await VerifyRemainingSharedTargetsAsync(site, users.Admin);
+        Assert.Multiple(sharedChecks.Concat(migrationChecks).Concat(remainingChecks).ToArray());
+    }
+
+    /// <summary>沿同一站点补齐动态日期、特色图、导航与主题文本流的真实作者链。</summary>
+    /// <param name="site">复用当前集中验收站点。</param>
+    /// <param name="author">执行作者请求的已授权用户。</param>
+    /// <returns>交由原场景集中执行的断言。</returns>
+    private static async Task<List<Action>> VerifyRemainingSharedTargetsAsync(TestSite site, ClaimsPrincipal author)
+    {
+        var checks = new List<Action>();
+        var definitions = (await RequestAsync(site, "GET", "/api/v1/blocks", author)).GetProperty("items");
+        foreach (var name in new[] { "core/post-date", "core/post-featured-image", "core/navigation" })
+        {
+            var supports = site.Services.GetRequiredService<IBlockRegistry>().Find(name)!.Supports;
+            var rest = definitions.EnumerateArray().Single(value => value.GetProperty("name").GetString() == name).GetProperty("supports");
+            checks.Add(() =>
+            {
+                var defaults = rest.TryGetProperty("defaultControls", out var value) ? value : JsonSerializer.SerializeToElement<object?>(null);
+                Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(supports.DefaultControls), defaults));
+            });
+            if (name == "core/post-date")
+            {
+                checks.Add(() => Assert.True(rest.GetProperty("gradients").GetBoolean()));
+                checks.Add(() => Assert.Equal(new[] { "color", "width", "style", "radius" }, supports.BorderControls));
+                checks.Add(() => Assert.Equal(new[] { "radius", "color", "width", "style" }, supports.DefaultControls!["border"]));
+            }
+            else if (name == "core/post-featured-image")
+            {
+                checks.Add(() => Assert.True(rest.GetProperty("padding").GetBoolean()));
+                checks.Add(() => Assert.Equal(new[] { "top", "right", "bottom", "left" }, supports.Margin));
+                checks.Add(() => Assert.True(supports.Shadow));
+                checks.Add(() => Assert.Equal(new[] { "top", "right", "bottom", "left" }, rest.GetProperty("margin").EnumerateArray().Select(static value => value.GetString())));
+            }
+            else
+            {
+                checks.Add(() => Assert.True(rest.GetProperty("blockGap").GetBoolean()));
+                checks.Add(() => Assert.Equal(new[] { "wide", "full" }, supports.Align));
+                checks.Add(() => Assert.Equal(new[] { "wide", "full" }, rest.GetProperty("align").EnumerateArray().Select(static value => value.GetString())));
+                checks.Add(() => Assert.Equal(new[] { "blockGap" }, supports.DefaultControls!["spacing"]));
+            }
+        }
+
+        // 上传真实 PNG；特色图沿当前文章上下文解析，不在动态块中硬塞静态 img。
+        var (uploadBody, uploadType) = ApiClient.Multipart("file", "remaining-targets.png", ApiClient.Pixel, "image/png", ("alt", "特色图真实替代文字"));
+        var upload = await site.SendAsync(new TestRequest("/api/v1/media") { Method = "POST", RawBody = uploadBody, ContentType = uploadType, User = author }, Ct);
+        checks.Add(() => Assert.Equal(StatusCodes.Status201Created, upload.StatusCode));
+        var mediaId = ApiClient.Json(upload).GetProperty("id").GetInt64();
+        await using var scope = site.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var menu = (await store.SaveAsync(new ContentDraft(NavigationContent.Type)
+        {
+            Title = "共享导航原件",
+            Slug = "remaining-shared-menu",
+            Status = ContentStatus.Published,
+            AuthorId = author.GetUserId(),
+            Body = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/navigation-link","id":"shared-menu-link","attrs":{"label":"共享菜单链接","url":"/shared-target"}}]}"""),
+        }, Ct)).Content!;
+        var linkTarget = (await store.SaveAsync(new ContentDraft("page")
+        {
+            Title = "导航真实目标页",
+            Slug = "remaining-link-target",
+            Status = ContentStatus.Published,
+            AuthorId = author.GetUserId(),
+            Body = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/paragraph","attrs":{"text":"导航目标页"}}]}"""),
+        }, Ct)).Content!;
+        var json = JsonNode.Parse("""
+            {"v":1,"future":{"keep":[null,"动态未知"]},"blocks":[
+              {"type":"core/post-date","id":"remaining-date-id","attrs":{"anchor":"remaining-date","className":"remaining-date","wpDateFormat":"Y-m-d","customGradient":"linear-gradient(90deg,#123456,#abcdef)","borderTop":{"width":"2px","style":"solid","color":"#123456"},"borderRight":{"width":"3px","style":"dashed","color":"#234567"},"borderBottom":{"width":"4px","style":"dotted","color":"#345678"},"borderLeft":{"width":"5px","style":"solid","color":"#456789"},"borderRadius":{"topLeft":"6px","topRight":"7px","bottomRight":"8px","bottomLeft":"9px"},"customCss":"&{opacity:0.81}","metadata":{"vendor":{"keep":[true,"日期"]}}},"bindings":{"datetime":{"source":"netpress/content","args":{"key":"date"}}}},
+              {"type":"core/post-date"},
+              {"type":"core/post-featured-image","attrs":{"anchor":"remaining-image-wide","className":"remaining-image-wide","align":"wide","size":"full","isLink":true,"border":{"width":"3px","color":"#345678"},"borderRadius":{"all":"10px"},"shadow":"1px 2px 3px #123456","customCss":"&{opacity:0.82}","metadata":{"vendor":{"keep":[true,"图片"]}}}},
+              {"type":"core/post-featured-image","attrs":{"anchor":"remaining-image-full","className":"remaining-image-full","align":"full","size":"full"}},
+              {"type":"core/navigation","id":"remaining-nav-id","attrs":{"anchor":"remaining-nav-wide","align":"wide","overlayMenu":"never","blockGap":"small","customBlockGap":"21px","layout":{"type":"flex","orientation":"horizontal","justifyContent":"right","flexWrap":"nowrap"},"customCss":"&{opacity:0.83}","metadata":{"vendor":{"keep":[true,"导航"]}}},"children":[{"type":"core/navigation-link","id":"remaining-link-id","attrs":{"label":"内联导航链接","url":"/inline-target","kind":"custom","anchor":"remaining-link","description":"身份不变"}},{"type":"core/navigation-submenu","attrs":{"label":"子菜单","url":"/submenu"},"children":[{"type":"core/navigation-link","attrs":{"label":"内层链接","url":"/nested-target"}}]}]},
+              {"type":"core/navigation","attrs":{"anchor":"remaining-nav-full","align":"full","overlayMenu":"never","layout":{"type":"flex"}}},
+              {"type":"core/paragraph","attrs":{"anchor":"remaining-inherited","text":"主题文本流继承"}},
+              {"type":"core/paragraph","attrs":{"anchor":"remaining-local","text":"局部覆盖主题","textIndent":"3em","textColumns":2,"writingMode":"horizontal-tb"}}
+            ]}
+            """)!;
+        // 本站绑定常量与导入后的公共声明使用相同来源，不依赖硬编码别名。
+        json["blocks"]![0]!["bindings"]!["datetime"]!["source"] = BlockBindingSources.Content;
+        json["blocks"]![5]!["attrs"]!["ref"] = menu.Id;
+        json["blocks"]![4]!["children"]![0]!["attrs"]!["targetId"] = linkTarget.Id;
+        json["blocks"]![4]!["children"]![0]!["attrs"]!["entityType"] = "page";
+        json["blocks"]![4]!["children"]![0]!["attrs"]!["kind"] = "post-type";
+        json["blocks"]![4]!["children"]![0]!["attrs"]!["url"] = "/" + linkTarget.Slug;
+        foreach (var index in new[] { 2, 3 })
+        {
+            var attrs = json["blocks"]![index]!["attrs"]!.AsObject();
+            foreach (var (side, value) in new[] { ("Top", "11px"), ("Right", "12px"), ("Bottom", "13px"), ("Left", "14px") })
+            {
+                attrs["customPadding" + side] = value;
+                attrs["customMargin" + side] = value;
+            }
+        }
+        var body = BlockTree.Parse(json.ToJsonString());
+        var created = await RequestAsync(site, "POST", "/api/v1/content/post", author,
+            new { title = "剩余共享作者链", slug = "remaining-shared-targets", status = "published", featuredMediaId = mediaId, publishedAt = "2025-06-18T04:05:06Z", body }, StatusCodes.Status201Created);
+        var id = created.GetProperty("id").GetInt64();
+        var reopened = await RequestAsync(site, "GET", $"/api/v1/content/post/{id}", author);
+        var stored = (await store.GetAsync(id, Ct))!;
+        foreach (var result in new[] { created, reopened })
+            checks.Add(() => Assert.Equal(body.ToJson(), BlockTree.Parse(result.GetProperty("body").GetRawText()).ToJson()));
+        checks.Add(() => Assert.Equal(body.ToJson(), stored.Body.ToJson()));
+        checks.Add(() => Assert.Equal(mediaId, stored.FeaturedMediaId));
+        var preview = await RequestAsync(site, "POST", "/api/v1/blocks/render", author, new { tree = body, context = new { contentId = id, contentType = "post" } });
+        var visitor = await site.SendAsync("/remaining-shared-targets", Ct);
+        foreach (var html in new[] { PreviewHtml(preview), visitor.Body })
+            AddRemainingRenderedChecks(checks, html);
+
+        // 设置经过真实存储和主题运行时；nested typography 与显式平面值/null 的优先级都留证据。
+        var theme = JsonSerializer.Deserialize<JsonElement>("""
+            {"styles":{"typography":{"textIndent":"1em","textColumns":3,"writingMode":"vertical-rl"},"blocks":{
+              "core/paragraph":{"typography":{"textIndent":"2em","textColumns":4,"writingMode":"vertical-lr"},"textIndent":"1.5em","textColumns":null},
+              "core/post-date":{"typography":{"textIndent":"4px","writingMode":"vertical-rl"}},
+              "core/post-featured-image":{"margin":"16px"},
+              "core/navigation":{"blockGap":"26px"},
+              "core/heading":{"textIndent":"url(/unsafe-flow)","textColumns":0,"writingMode":"sideways-unsafe"}
+            }}}
+            """);
+        var savedTheme = await scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>().SaveAsync("aurora", new ThemeSettings { Styles = theme }, Ct);
+        checks.Add(() => Assert.False(savedTheme.Vetoed, string.Join("；", savedTheme.Messages)));
+        var themedVisitor = await site.SendAsync("/remaining-shared-targets", Ct);
+        using (var themedDocument = new HtmlParser().ParseDocument(themedVisitor.Body))
+        {
+            var css = await site.SendAsync(themedDocument.QuerySelector("link#np-styles")!.GetAttribute("href")!, Ct);
+            checks.Add(() => Assert.Equal(StatusCodes.Status200OK, css.StatusCode));
+            checks.Add(() => Assert.Contains("text-indent:1em", css.Body, StringComparison.Ordinal));
+            checks.Add(() => Assert.Contains("column-count:3", css.Body, StringComparison.Ordinal));
+            checks.Add(() => Assert.Contains("writing-mode:vertical-rl", css.Body, StringComparison.Ordinal));
+            checks.Add(() => Assert.Contains(".np-post-date{text-indent:4px;writing-mode:vertical-rl}", css.Body, StringComparison.Ordinal));
+            checks.Add(() => Assert.Contains(".np-post-featured-image{margin:16px}", css.Body, StringComparison.Ordinal));
+            checks.Add(() => Assert.Contains(".np-navigation{--np-style-block-gap:26px}", css.Body, StringComparison.Ordinal));
+            checks.Add(() =>
+            {
+                var rule = Regex.Match(css.Body, @"(?m)^\.np-block-paragraph\{([^}]+)\}").Groups[1].Value;
+                Assert.Contains("text-indent:1.5em", rule, StringComparison.Ordinal);
+                Assert.Contains("writing-mode:vertical-lr", rule, StringComparison.Ordinal);
+                Assert.DoesNotContain("column-count", rule, StringComparison.Ordinal);
+                Assert.DoesNotContain("text-indent:2em", rule, StringComparison.Ordinal);
+            });
+            foreach (var unsafeValue in new[] { "unsafe-flow", "column-count:0", "sideways-unsafe" })
+                checks.Add(() => Assert.DoesNotContain(unsafeValue, css.Body, StringComparison.Ordinal));
+            var inherited = themedDocument.QuerySelector("#remaining-inherited")!.GetAttribute("style") ?? "";
+            var local = themedDocument.QuerySelector("#remaining-local")!.GetAttribute("style") ?? "";
+            checks.Add(() => Assert.DoesNotContain("text-indent", inherited, StringComparison.Ordinal));
+            foreach (var declaration in new[] { "text-indent:3em", "column-count:2", "writing-mode:horizontal-tb" })
+                checks.Add(() => Assert.Contains(declaration, local, StringComparison.Ordinal));
+        }
+
+        using var output = new MemoryStream();
+        await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions(), Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single(element => element.Element(wp + "post_name")?.Value == stored.Slug);
+        var selectedSlugs = new HashSet<string>(StringComparer.Ordinal) { stored.Slug, menu.Slug, linkTarget.Slug };
+        exported.Descendants("item").Where(element => !selectedSlugs.Contains(element.Element(wp + "post_name")?.Value ?? "")).Remove();
+        var markup = item.Element(content + "encoded")!.Value;
+        checks.Add(() => Assert.DoesNotContain("<time", markup, StringComparison.Ordinal));
+        checks.Add(() => Assert.DoesNotContain("<img", markup, StringComparison.Ordinal));
+        checks.Add(() => Assert.Contains("<!-- wp:post-date /-->", markup, StringComparison.Ordinal));
+        var publicTree = new HtmlBlockConverter().Convert(markup);
+        checks.Add(() => Assert.Equal(body.Blocks.Count, publicTree.Blocks.Count));
+        foreach (var index in new[] { 0, 2, 3, 4, 5 })
+        {
+            var original = body.Blocks[index];
+            var nativeMatch = Regex.Matches(markup, @"<!-- wp:[\w-]+ (?<attrs>\{.*?\}) /-->").Cast<Match>()
+                .FirstOrDefault(match => match.Groups["attrs"].Value.Contains(original.GetString("anchor")!, StringComparison.Ordinal));
+            if (index != 4)
+                checks.Add(() => Assert.NotNull(nativeMatch));
+        }
+        // 直接核原生 style JSON，防止以本站平面私有字段冒充公共投影。
+        var dateComment = Regex.Match(markup, @"<!-- wp:post-date (?<attrs>\{.*?\}) /-->").Groups["attrs"].Value;
+        checks.Add(() =>
+        {
+            var attrs = JsonSerializer.Deserialize<JsonElement>(dateComment);
+            Assert.Equal("Y-m-d", attrs.GetProperty("format").GetString());
+            Assert.Equal("linear-gradient(90deg,#123456,#abcdef)", attrs.GetProperty("style").GetProperty("color").GetProperty("gradient").GetString());
+            Assert.Equal("2px", attrs.GetProperty("style").GetProperty("border").GetProperty("top").GetProperty("width").GetString());
+            Assert.True(attrs.GetProperty("metadata").GetProperty("bindings").TryGetProperty("datetime", out _));
+        });
+        var imageComment = Regex.Match(markup, @"<!-- wp:post-featured-image (?<attrs>\{.*?\}) /-->").Groups["attrs"].Value;
+        checks.Add(() =>
+        {
+            var attrs = JsonSerializer.Deserialize<JsonElement>(imageComment);
+            Assert.Equal("wide", attrs.GetProperty("align").GetString());
+            Assert.Equal("11px", attrs.GetProperty("style").GetProperty("spacing").GetProperty("padding").GetProperty("top").GetString());
+            Assert.Equal("14px", attrs.GetProperty("style").GetProperty("spacing").GetProperty("margin").GetProperty("left").GetString());
+        });
+        foreach (var usePrivate in new[] { true, false })
+        {
+            foreach (var allowCss in new[] { true, false })
+            {
+                var incoming = new XDocument(exported);
+                var incomingItem = incoming.Descendants("item").Single(element => element.Element(wp + "post_name")?.Value == stored.Slug);
+                var slug = $"remaining-{usePrivate}-{allowCss}".ToLowerInvariant();
+                // 四个权限/格式组合是独立来源；相同来源 ID 的重复导入应按产品契约幂等跳过。
+                incoming.Root!.Element("channel")!.Element(wp + "base_site_url")!.Value = $"https://{slug}.example.test";
+                incomingItem.Element(wp + "post_name")!.Value = slug;
+                incoming.Descendants("item").Single(element => element.Element(wp + "post_name")?.Value == menu.Slug).Element(wp + "post_name")!.Value = slug + "-menu";
+                incoming.Descendants("item").Single(element => element.Element(wp + "post_name")?.Value == linkTarget.Slug).Element(wp + "post_name")!.Value = slug + "-target";
+                if (!usePrivate)
+                    incoming.Descendants(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+                using var stream = new MemoryStream(Encoding.UTF8.GetBytes(incoming.ToString()));
+                var report = await scope.ServiceProvider.GetRequiredService<IWxrImporter>().ImportAsync(stream,
+                    new WxrImportOptions { FallbackAuthorId = author.GetUserId()!.Value, AllowCustomCss = allowCss }, Ct);
+                var imported = await store.FindAsync("post", slug, Ct);
+                checks.Add(() => Assert.Empty(report.Problems));
+                checks.Add(() => Assert.NotNull(imported));
+                if (imported is null)
+                    continue;
+                var importedMenu = (await store.FindAsync(NavigationContent.Type, slug + "-menu", Ct))!;
+                var importedTarget = (await store.FindAsync("page", slug + "-target", Ct))!;
+                var expectedJson = JsonNode.Parse(body.ToJson())!;
+                expectedJson["blocks"]![5]!["attrs"]!["ref"] = importedMenu.Id;
+                expectedJson["blocks"]![4]!["children"]![0]!["attrs"]!["targetId"] = importedTarget.Id;
+                var expectedBody = BlockTree.Parse(expectedJson.ToJsonString());
+                // 三个动态块未登记 customCss，它是惰性的未知属性；实际 CSS 权限仍由上方已登记容器场景验证。
+                if (usePrivate)
+                {
+                    checks.Add(() => Assert.True(JsonElement.DeepEquals(JsonSerializer.Deserialize<JsonElement>(expectedBody.ToJson()), JsonSerializer.Deserialize<JsonElement>(imported.Body.ToJson())),
+                        $"完整私有迁移 AllowCustomCss={allowCss}：预期 {expectedBody.ToJson()}；实际 {imported.Body.ToJson()}"));
+                }
+                else
+                {
+                    AddRemainingMigrationChecks(checks, expectedBody, imported.Body);
+                }
+                var importedPreview = await RequestAsync(site, "POST", "/api/v1/blocks/render", author,
+                    new { tree = imported.Body, context = new { contentId = imported.Id, contentType = "post", draft = new { featuredMediaId = mediaId } } });
+                AddRemainingRenderedChecks(checks, PreviewHtml(importedPreview));
+                // 当前片段携带文章、导航和目标页，不携带附件；恢复媒体上下文后核动态特色图访客结果。
+                await store.SaveAsync(imported.ToDraft() with { FeaturedMediaId = mediaId }, Ct);
+                var importedVisitor = await site.SendAsync("/" + slug, Ct);
+                AddRemainingRenderedChecks(checks, importedVisitor.Body);
+                checks.Add(() => Assert.Equal(StatusCodes.Status200OK, importedVisitor.StatusCode));
+            }
+        }
+        return checks;
+    }
+
+    /// <summary>分别收集共享目标断言，单个边界失败不遮蔽其他区块。</summary>
+    /// <param name="checks">原场景的集中断言收集器。</param>
+    /// <param name="html">实际预览或访客页面的渲染结果。</param>
+    private static void AddRemainingRenderedChecks(List<Action> checks, string html)
+    {
+        checks.Add(() =>
+        {
+            using var document = new HtmlParser().ParseDocument(html);
+            var date = document.QuerySelector("#remaining-date")!;
+            Assert.Equal("2025-06-18", date.QuerySelector("time")!.TextContent);
+            var style = date.GetAttribute("style")!;
+            foreach (var declaration in new[] { "background-image:linear-gradient(90deg,#123456,#abcdef)", "border-top-width:2px", "border-right-width:3px", "border-bottom-width:4px", "border-left-width:5px", "border-top-left-radius:6px" })
+                Assert.Contains(declaration, style, StringComparison.Ordinal);
+        });
+        foreach (var width in new[] { "wide", "full" })
+        {
+            checks.Add(() =>
+            {
+                using var document = new HtmlParser().ParseDocument(html);
+                var image = document.QuerySelector(".remaining-image-" + width)!;
+                Assert.Equal("FIGURE", image.TagName);
+                Assert.Contains("align" + width, image.ClassList);
+                var outer = image.GetAttribute("style")!;
+                foreach (var declaration in new[] { "padding-top:11px", "padding-right:12px", "padding-bottom:13px", "padding-left:14px", "margin-top:11px", "margin-right:12px", "margin-bottom:13px", "margin-left:14px" })
+                    Assert.Contains(declaration, outer, StringComparison.Ordinal);
+                var inner = image.QuerySelector("img")!;
+                Assert.Equal("特色图真实替代文字", inner.GetAttribute("alt"));
+                Assert.DoesNotContain("padding", inner.GetAttribute("style") ?? "", StringComparison.Ordinal);
+                Assert.DoesNotContain("margin", inner.GetAttribute("style") ?? "", StringComparison.Ordinal);
+                if (width == "wide")
+                {
+                    Assert.Contains("border-width:3px", inner.GetAttribute("style")!, StringComparison.Ordinal);
+                    Assert.Contains("box-shadow:1px 2px 3px #123456", inner.GetAttribute("style")!, StringComparison.Ordinal);
+                    Assert.DoesNotContain("box-shadow", outer, StringComparison.Ordinal);
+                    Assert.DoesNotContain("border-width", outer, StringComparison.Ordinal);
+                }
+            });
+            checks.Add(() =>
+            {
+                using var document = new HtmlParser().ParseDocument(html);
+                var nav = document.QuerySelector("#remaining-nav-" + width)!;
+                Assert.Equal("NAV", nav.TagName);
+                Assert.Contains("align" + width, nav.ClassList);
+                Assert.DoesNotContain("is-layout-flex", nav.ClassList);
+                var list = nav.QuerySelector("ul")!;
+                Assert.Contains("is-layout-flex", list.ClassList);
+                Assert.Equal(width == "wide" ? "内联导航链接" : "共享菜单链接", list.QuerySelector("a .np-navigation-item__label")!.TextContent);
+                Assert.DoesNotContain("gap:", nav.GetAttribute("style") ?? "", StringComparison.Ordinal);
+                var layoutClass = list.ClassList.Single(value => value.StartsWith("np-layout-", StringComparison.Ordinal));
+                var rule = Regex.Match(html, Regex.Escape("." + layoutClass) + @"\{([^}]+)\}").Groups[1].Value;
+                Assert.Contains(width == "wide" ? "gap:var(--np-spacing-small)" : "gap:var(--np-style-block-gap,.5em)", rule, StringComparison.Ordinal);
+                if (width == "wide")
+                {
+                    Assert.Contains("justify-content:flex-end", rule, StringComparison.Ordinal);
+                    Assert.Contains("flex-wrap:nowrap", rule, StringComparison.Ordinal);
+                    Assert.DoesNotContain("gap:21px", rule, StringComparison.Ordinal);
+                }
+            });
+        }
+    }
+
+    /// <summary>公共 WXR 按动态配置核对，未知元数据、绑定和导航身份一并保留。</summary>
+    /// <param name="checks">原场景的集中断言收集器。</param>
+    /// <param name="expected">迁移前的完整作者区块树。</param>
+    /// <param name="actual">公共 WXR 导入后的区块树。</param>
+    private static void AddRemainingMigrationChecks(List<Action> checks, BlockTree expected, BlockTree actual)
+    {
+        checks.Add(() => Assert.Equal(expected.Blocks.Count, actual.Blocks.Count));
+        foreach (var index in new[] { 0, 2, 3, 4, 5 })
+        {
+            var before = expected.Blocks[index];
+            var after = actual.Blocks[index];
+            checks.Add(() => Assert.Equal(before.GetString("anchor"), after.GetString("anchor")));
+            checks.Add(() => Assert.Equal(before.GetString("align"), after.GetString("align")));
+            if (index is 0 or 2 or 4)
+            {
+                checks.Add(() => Assert.True(JsonElement.DeepEquals(before.Attrs!.Value.GetProperty("metadata").GetProperty("vendor"), after.Attrs!.Value.GetProperty("metadata").GetProperty("vendor"))));
+                checks.Add(() => Assert.Equal(before.GetString("customCss"), after.GetString("customCss")));
+            }
+            if (index is 2 or 3)
+            {
+                foreach (var side in new[] { "Top", "Right", "Bottom", "Left" })
+                {
+                    foreach (var spacing in new[] { "Padding", "Margin" })
+                    {
+                        var key = "custom" + spacing + side;
+                        checks.Add(() => Assert.Equal(before.GetString(key), after.GetString(key)));
+                    }
+                }
+            }
+        }
+        checks.Add(() => Assert.Equal("Y-m-d", actual.Blocks[0].GetString("wpDateFormat")));
+        checks.Add(() => Assert.Equal(BlockBindingSources.Content, actual.Blocks[0].Bindings!["datetime"].Source));
+        checks.Add(() => Assert.Equal("date", actual.Blocks[0].Bindings!["datetime"].Args!.Value.GetProperty("key").GetString()));
+        checks.Add(() => Assert.Equal(expected.Blocks[5].Attrs!.Value.GetProperty("ref").GetInt64(), actual.Blocks[5].Attrs!.Value.GetProperty("ref").GetInt64()));
+        checks.Add(() => Assert.True(JsonElement.DeepEquals(expected.Blocks[4].Attrs!.Value.GetProperty("layout"), actual.Blocks[4].Attrs!.Value.GetProperty("layout"))));
+        checks.Add(() => Assert.Equal(expected.Blocks[4].Children[0].GetString("anchor"), actual.Blocks[4].Children[0].GetString("anchor")));
+        checks.Add(() => Assert.Equal("post-type", actual.Blocks[4].Children[0].GetString("kind")));
+        checks.Add(() => Assert.Equal("page", actual.Blocks[4].Children[0].GetString("entityType")));
+        checks.Add(() => Assert.Equal(expected.Blocks[4].Children[0].Attrs!.Value.GetProperty("targetId").GetInt64(), actual.Blocks[4].Children[0].Attrs!.Value.GetProperty("targetId").GetInt64()));
+        checks.Add(() => Assert.Equal("small", actual.Blocks[4].GetString("blockGap")));
+        checks.Add(() => Assert.Equal("内联导航链接", actual.Blocks[4].Children[0].GetString("label")));
+        checks.Add(() => Assert.Equal("/nested-target", actual.Blocks[4].Children[1].Children[0].GetString("url")));
     }
 
     private static BlockTree CreateBody()
@@ -447,11 +821,13 @@ public sealed class BlockContainerAuthoringTests
             Assert.Equal(supports.WritingMode, rest.GetProperty("writingMode").GetBoolean());
             Assert.True(supports.Anchor);
             Assert.True(rest.GetProperty("anchor").GetBoolean());
-            Assert.False(supports.Layout);
+            // B1 按原生证据启用按钮组布局；间距仍由专用 buttonGap 承载，共享间距能力保持关闭。
+            Assert.Equal(type == "buttons", supports.Layout);
             Assert.False(supports.BlockGap);
             Assert.False(supports.BlockGapAxes);
-            foreach (var flag in new[] { "layout", "blockGap", "blockGapAxes" })
-                Assert.False(rest.GetProperty(flag).GetBoolean());
+            Assert.Equal(type == "buttons", rest.GetProperty("layout").GetBoolean());
+            Assert.False(rest.GetProperty("blockGap").GetBoolean());
+            Assert.False(rest.GetProperty("blockGapAxes").GetBoolean());
             Assert.Equal(type == "buttons" ? new[] { "top", "bottom" } : new[] { "top", "right", "bottom", "left" }, supports.Margin);
             Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(supports.Margin), rest.GetProperty("margin")));
             Assert.Equal(text ? new[] { "color", "width", "style", "radius" } : [], supports.BorderControls);
@@ -471,9 +847,12 @@ public sealed class BlockContainerAuthoringTests
         var checks = new List<Action>();
         if (expected.Type == "core/table")
         {
-            var expectedFields = expected.Attrs!.Value.EnumerateObject().Select(static field => field.Name).Where(field => allowCss || field != "customCss").Order(StringComparer.Ordinal);
+            var expectedFields = expected.Attrs!.Value.EnumerateObject().Select(static field => field.Name).Where(field => allowCss || field != "customCss")
+                .Append("footerRowCount").Append("hasFixedLayout").Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
             var actualFields = actual.Attrs!.Value.EnumerateObject().Select(static field => field.Name).Order(StringComparer.Ordinal);
             checks.Add(() => Assert.Equal(expectedFields, actualFields));
+            checks.Add(() => Assert.Equal(expected.GetInt32("footerRowCount"), actual.GetInt32("footerRowCount")));
+            checks.Add(() => Assert.Equal(expected.GetBoolean("hasFixedLayout"), actual.GetBoolean("hasFixedLayout")));
         }
         if (expected.Attrs is { } attrs)
         {
@@ -930,7 +1309,7 @@ public sealed class BlockContainerAuthoringTests
             <figure class="wp-block-table alignwide native-classic is-style-stripes" id="native-classic-table" style="font-size:2em;line-height:1.8;margin-top:9px;padding-left:10px"><table style="color:#123456;border-color:#345678;border-width:3px;border-style:dashed"><tbody><tr><td>经典<strong>正文</strong></td></tr></tbody></table><figcaption>经典<em>图注</em></figcaption></figure>
             """);
         var expectedClassic = BlockTree.Parse("""
-            {"v":1,"blocks":[{"type":"core/table","attrs":{"anchor":"native-classic-table","align":"wide","className":"native-classic","style":"stripes","customFontSize":"2em","lineHeight":"1.8","customMarginTop":"9px","customPaddingLeft":"10px","customTextColor":"#123456","border":{"color":"#345678","width":"3px","style":"dashed"},"rows":[{"cells":["经典<strong>正文</strong>"]}],"caption":"经典<em>图注</em>"}}]}
+            {"v":1,"blocks":[{"type":"core/table","attrs":{"anchor":"native-classic-table","align":"wide","className":"native-classic","style":"stripes","customFontSize":"2em","lineHeight":"1.8","customMarginTop":"9px","customPaddingLeft":"10px","customTextColor":"#123456","border":{"color":"#345678","width":"3px","style":"dashed"},"hasFixedLayout":true,"rows":[{"cells":["经典<strong>正文</strong>"]}],"caption":"经典<em>图注</em>"}}]}
             """);
         AssertRootMigration(Assert.Single(expectedClassic.Blocks), Assert.Single(classic.Blocks), true);
         var tree = reader.Convert("""

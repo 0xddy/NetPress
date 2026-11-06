@@ -932,11 +932,12 @@ function SingleBlockTools(props: SingleProps) {
   const values = (
     quote
       ? ["none", ...(definition?.supports?.align ?? []).filter((value) => value !== "center")]
-      : (align?.values ?? (media ? definition?.supports?.align : undefined) ?? [])
+      : (align?.values ?? definition?.supports?.align ?? [])
   ).filter((value) => value in aligns && (definition?.name !== "core/post-template" || value === "none" || postTemplateAllowsWidth(view.state, target.pos, codec)));
   const defaultAlign = textAlign ? "left" : "none";
   const nativeAudioAlign = definition?.name === "core/audio" || definition?.name === "core/playlist";
-  if (nativeAudioAlign && !values.includes("none")) values.unshift("none");
+  const implicitAlign = !align?.values && !!definition?.supports?.align?.length;
+  if ((nativeAudioAlign || implicitAlign) && !values.includes("none")) values.unshift("none");
   const current =
     String(target.node.attrs[alignAttr] ?? align?.default ?? defaultAlign) || defaultAlign;
   const alignItem = (value: string) => ({
@@ -955,7 +956,7 @@ function SingleBlockTools(props: SingleProps) {
       run(
         setBlockAttr(
           alignAttr,
-          (nativeAudioAlign && value === "none") || (((textAlign && !button) || quote) &&
+          ((nativeAudioAlign || implicitAlign) && value === "none") || (((textAlign && !button) || quote) &&
             (value === "none" || target.node.attrs[alignAttr] === value))
             ? null
             : value,

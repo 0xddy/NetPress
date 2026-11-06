@@ -64,7 +64,7 @@ internal static class EditorNoteTransfer
     internal static string? ExportMetadata(Block block, string? attributes)
     {
         if (block.Attrs is not { ValueKind: JsonValueKind.Object } raw || !raw.TryGetProperty("metadata", out var metadata)
-            || metadata.ValueKind != JsonValueKind.Object || !metadata.EnumerateObject().Any(static field => !Projected(field.Name)))
+            || metadata.ValueKind != JsonValueKind.Object || !metadata.EnumerateObject().Any(field => Exported(block.Type, field.Name)))
         {
             return attributes;
         }
@@ -75,7 +75,7 @@ internal static class EditorNoteTransfer
             result["metadata"] = target = new JsonObject();
         }
 
-        foreach (var field in metadata.EnumerateObject().Where(static field => !Projected(field.Name)))
+        foreach (var field in metadata.EnumerateObject().Where(field => Exported(block.Type, field.Name)))
         {
             if (!target.ContainsKey(field.Name))
             {
@@ -86,6 +86,10 @@ internal static class EditorNoteTransfer
     }
 
     private static bool Projected(string key) => key is "bindings" or "name" or "blockVisibility" or "ignoredHookedBlocks";
+
+    // 文章叶子出口已经按当前模式重建兼容快照，通用元数据补全不能复活旧桥接。
+    private static bool Exported(string type, string key) => !Projected(key)
+        && (key != "netpressPost" || type is not ("core/post-title" or "core/post-excerpt" or "core/post-author"));
 
     internal static bool Remap(BlockTree tree, IReadOnlyDictionary<long, long> ids, IBlockRegistry? registry)
     {

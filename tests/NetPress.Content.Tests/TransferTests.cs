@@ -1768,6 +1768,7 @@ public sealed class TransferTests
         Assert.Equal(48, defaultAuthor.Attrs.Value.GetProperty("avatarSize").GetInt32());
         // 用户采用原生设置后又选回默认值，旧桥接不能在下一次公开出口中复活。
         changedExcerpt["excerptLength"] = 55;
+        changedExcerpt["metadata"]!["vendor"] = new JsonObject { ["keep"] = true };
         var adoptedPage = (await store.SaveAsync(new ContentDraft("page")
         {
             Title = "已采用原生摘要与署名",
@@ -1783,6 +1784,7 @@ public sealed class TransferTests
         Assert.DoesNotContain("netpressPost", adoptedMarkup, StringComparison.Ordinal);
         var adoptedBlocks = converter.Convert(adoptedMarkup).Blocks;
         Assert.Equal(55, adoptedBlocks[0].Attrs!.Value.GetProperty("excerptLength").GetInt32());
+        Assert.True(adoptedBlocks[0].Attrs!.Value.GetProperty("metadata").GetProperty("vendor").GetProperty("keep").GetBoolean());
         Assert.Equal("原生新署名", adoptedBlocks[1].GetString("byline"));
         Assert.Null(adoptedBlocks[1].GetString("prefix"));
         Block Import(string name, JsonObject attrs) => Assert.Single(converter.Convert("<!-- wp:" + name + " " + attrs.ToJsonString() + " /-->").Blocks);

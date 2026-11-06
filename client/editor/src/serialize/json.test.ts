@@ -630,7 +630,8 @@ describe("纯文本区块源码", () => {
       plain: true,
       default: "",
     });
-    expect(CORE_BLOCKS[CORE_BLOCKS.indexOf(definition) - 1]!.name).toBe("core/code");
+    expect(CORE_BLOCKS.slice(CORE_BLOCKS.indexOf(definition) - 2, CORE_BLOCKS.indexOf(definition) + 1)
+      .map((block) => block.name)).toEqual(["core/code", "core/shortcode", "core/markdown"]);
   });
 
   it("源码 pre 的 DOM 往返保留文本，普通 pre 仍属于代码区块", () => {

@@ -8,14 +8,13 @@ namespace NetPress.Transfer.Html;
 internal static class NavigationTransfer
 {
     private static readonly string[] ItemAttributes = ["label", "url", "opensInNewTab", "description", "title", "rel", "kind", "anchor", "className"];
-    private static readonly string[] ParentAttributes = ["ref", "ariaLabel", "overlay", "overlayMenu", "openSubmenusOnClick", "showSubmenuIcon", "submenuVisibility", "anchor", "className", "layout"];
 
     internal static JsonObject? Import(string type, JsonObject? attributes, HtmlConvertOptions options)
     {
         if (attributes is null)
             return null;
         var parent = type == "core/navigation";
-        var result = Copy(attributes, parent);
+        var result = parent ? ContextualBlockTransfer.Import(attributes, navigation: false, regularAlign: true) : Copy(attributes);
         if (!parent)
         {
             if (attributes["id"] is JsonValue id && id.TryGetValue<long>(out var number))
@@ -34,7 +33,7 @@ internal static class NavigationTransfer
             return null;
         var source = JsonNode.Parse(attrs.GetRawText())!.AsObject();
         var parent = block.Type == "core/navigation";
-        var result = Copy(source, parent);
+        var result = parent ? JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject() : Copy(source);
         if (!parent)
         {
             result[block.Type == "core/navigation-submenu" ? "isTopLevelItem" : "isTopLevelLink"] = topLevel;
@@ -46,10 +45,10 @@ internal static class NavigationTransfer
         return result.Count > 0 ? result.ToJsonString() : null;
     }
 
-    private static JsonObject Copy(JsonObject source, bool parent)
+    private static JsonObject Copy(JsonObject source)
     {
         var result = new JsonObject();
-        foreach (var name in parent ? ParentAttributes : ItemAttributes)
+        foreach (var name in ItemAttributes)
         {
             if (source[name] is { } value)
                 result[name] = value.DeepClone();

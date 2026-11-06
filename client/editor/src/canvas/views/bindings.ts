@@ -49,6 +49,12 @@ export function bindingView(
           current = next;
           return true;
         },
+        // 自适应测量临时改写外壳样式；不能把这些测量记录重新解析成作者正文。
+        ignoreMutation(record) {
+          return (!dom.contentDOM && record.type !== "selection") || record.type === "attributes" && record.attributeName === "style"
+            && record.target === dom.dom && definition.supports?.fitText === true
+            && current.attrs.fitText === true;
+        },
       };
     };
     const base = original?.(node, view, getPos, decorations, innerDecorations) ?? native();

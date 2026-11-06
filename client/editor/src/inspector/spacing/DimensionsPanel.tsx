@@ -663,7 +663,7 @@ function DimensionsSession({
               items: [
                 {
                   id: "reset",
-                  accessibleWhenDisabled: image.names.length > 0,
+                  accessibleWhenDisabled: true,
                   label: __("BindingsPanel.ResetAll"),
                   closeOnSelect: false,
                   disabled:

@@ -27,7 +27,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         "fontSize", "customFontSize", "fontFamily", "fontWeight", "fontStyle",
         "lineHeight", "letterSpacing", "textDecoration", "textTransform",
     ];
-    private static readonly string[] OptionalLabels = ["字体", "外观", "行高", "字间距", "装饰", "字母实例", "首字下沉"];
+    private static readonly string[] OptionalLabels = ["字体", "外观", "行高", "字间距", "装饰", "字母实例", "行缩进", "栏目", "方向", "适应文本", "首字下沉"];
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly List<string> _accessibilityFailures = [];
 
@@ -51,15 +51,42 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         page.SetDefaultTimeout(Timeout);
         page.PageError += static (_, error) => Console.WriteLine("[block-typography 页面错误] " + error);
         Console.WriteLine("[block-typography Chrome] " + browser.Version);
-        try
+        var failures = new List<Exception>();
+        var scenarios = new (string Name, Func<Task> Run)[]
         {
-            await RunScenarioAsync(page, browser);
-        }
-        catch
+            ("original", () => RunScenarioAsync(page, browser)),
+            ("paragraph-native", () => CheckNativeTypographyAsync(page, browser)),
+            ("theme-blocks", () => CheckThemeBlockStylesAsync(page, browser)),
+        };
+        // 默认跑完整场景；返修只复跑失败子流程，避免重复已通过的宿主操作。
+        var sections = (Environment.GetEnvironmentVariable("NETPRESS_E2E_TYPOGRAPHY_SECTION") ?? "")
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        foreach (var section in sections)
+            Assert.Contains(scenarios, scenario => scenario.Name == section);
+        foreach (var (name, run) in scenarios)
         {
-            await ScreenshotAsync(page, "failure-editor");
-            throw;
+            if (sections.Length > 0 && !sections.Contains(name, StringComparer.Ordinal))
+                continue;
+            try
+            {
+                await run();
+                Console.WriteLine("[block-typography " + name + "] 通过");
+            }
+            catch (Exception exception)
+            {
+                failures.Add(new InvalidOperationException(name, exception));
+                try
+                {
+                    await ScreenshotAsync(page, "failure-" + name);
+                }
+                catch (Exception screenshotException)
+                {
+                    failures.Add(new InvalidOperationException(name + " 截图", screenshotException));
+                }
+            }
         }
+        if (failures.Count > 0)
+            throw new AggregateException("排版子流程集中检查失败", failures);
     }
 
     /// <summary>用代码编辑器准备含未知属性和锁定信息的正文，所有后续变更都走可见控件。</summary>
@@ -86,7 +113,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await OpenPanelsAsync(page);
         await SelectTopLevelBlockAsync(page, 0);
         var panel = Typography(page);
-        await Assertions.Expect(page.Locator(".npe-typography > .npe-typography__heading > h2")).ToHaveTextAsync(["排版", "背景", "边框"]);
+        await Assertions.Expect(page.Locator(".npe-typography > .npe-typography__heading > h2")).ToHaveTextAsync(["排版", "背景", "边框", "元素"]);
         await Assertions.Expect(page.Locator(".npe-typography details, .npe-typography summary")).ToHaveCountAsync(0);
         await Assertions.Expect(panel.GetByRole(AriaRole.Button, new() { Name = "颜色", Exact = true })).ToHaveCountAsync(1);
         await Assertions.Expect(panel.GetByRole(AriaRole.Combobox)).ToHaveCountAsync(0);
@@ -147,7 +174,14 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(fixedItem).ToBeDisabledAsync();
             await Assertions.Expect(fixedItem).ToHaveAttributeAsync("aria-checked", "true");
         }
+        await Assertions.Expect(menu.GetByRole(AriaRole.Menuitemcheckbox)).ToHaveCountAsync(13);
         foreach (var label in OptionalLabels)
+        {
+            await Assertions.Expect(menu.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 " + label, Exact = true }))
+                .ToHaveAttributeAsync("aria-checked", "false");
+        }
+        // 原八项场景继续保持原有可见控件，新增四项在独立流程覆盖。
+        foreach (var label in OptionalLabels.Where(label => label is not ("行缩进" or "栏目" or "方向" or "适应文本")))
         {
             await menu.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 " + label, Exact = true }).ClickAsync();
             await Assertions.Expect(menu.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "隐藏并重置 " + label, Exact = true }))
@@ -368,6 +402,460 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         }
 
         Assert.Empty(_accessibilityFailures);
+    }
+
+    /// <summary>只在准备阶段创建文章；此后的属性修改均来自可见作者控件。</summary>
+    /// <param name="page">作者页面。</param>
+    /// <param name="body">初始正文 JSON。</param>
+    /// <param name="mediaId">真实特色图媒体编号。</param>
+    private static async Task<long> PrepareRemainingAsync(IPage page, string body, long? mediaId = null)
+    {
+        await OpenBlockEditorAsync(page);
+        var id = await page.EvaluateAsync<long>("""
+            async ({body,mediaId}) => {
+              const ctx=JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+              const response=await fetch(ctx.apiBase+'/content/post',{method:'POST',
+                headers:{'Content-Type':'application/json',[ctx.csrf.header]:ctx.csrf.token},
+                body:JSON.stringify({title:'B5 作者控件 '+crypto.randomUUID(),status:'draft',featuredMediaId:mediaId,body:JSON.parse(body)})});
+              if(!response.ok) throw Error(await response.text());
+              return (await response.json()).id;
+            }
+            """, new { body, mediaId });
+        await page.GotoAsync($"/admin/content/post/{id}?editor=block");
+        await ExpectVisibleAsync(page.Locator(".npe-doc[contenteditable=true]"));
+        await OpenPanelsAsync(page);
+        return id;
+    }
+
+    /// <summary>主题设置夹具整体保存并严格检查响应，供 finally 恢复原设置使用。</summary>
+    /// <param name="page">已认证的作者页面。</param>
+    /// <param name="url">当前站点主题设置接口。</param>
+    /// <param name="body">完整主题设置 JSON。</param>
+    private static async Task WriteTypographyThemeAsync(IPage page, string url, string body) =>
+        Assert.True(await page.EvaluateAsync<bool>("""
+            async ({url,body}) => {
+              const ctx=JSON.parse(document.querySelector('script[data-np-ctx]').textContent);
+              const response=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json',[ctx.csrf.header]:ctx.csrf.token},body});
+              if(!response.ok) throw Error(await response.text());
+              return true;
+            }
+            """, new { url, body }));
+
+    /// <summary>原生主题排版、作者覆盖和隐藏重置，以及真实字体下的自适应测量。</summary>
+    /// <param name="page">作者页面。</param>
+    /// <param name="browser">用于访客验证的浏览器。</param>
+    private async Task CheckNativeTypographyAsync(IPage page, IBrowser browser)
+    {
+        const string body = """
+            {"v":1,"blocks":[
+              {"id":"native01","type":"core/paragraph","attrs":{"text":"Native typography 保留<strong>正文</strong>","anchor":"native-type","futureattr":{"keep":7}}},
+              {"id":"native02","type":"core/paragraph","attrs":{"text":"Fit typography text","anchor":"native-fit","textColumns":1,"textIndent":"0px"}},
+              {"id":"native03","type":"core/heading","attrs":{"text":"Global typography inheritance","anchor":"native-global"}}
+            ]}
+            """;
+        var id = await PrepareRemainingAsync(page, body);
+        var expected = JsonNode.Parse(body)!;
+        var baseline = JsonNode.Parse(await (await page.APIRequest.GetAsync("/api/v1/admin/themes/active/block-styles")).TextAsync())!;
+        var themeUrl = $"/api/v1/admin/themes/{baseline["theme"]!.GetValue<string>()}/settings";
+        var previous = await (await page.APIRequest.GetAsync(themeUrl)).TextAsync();
+        var theme = JsonNode.Parse(previous)!;
+        theme["styles"] ??= new JsonObject();
+        theme["styles"]!["styles"] = JsonNode.Parse("""
+            {"typography":{"textIndent":"9px","writingMode":"horizontal-tb"},
+             "blocks":{"core/paragraph":{"typography":{"textIndent":"13px","textColumns":2,"writingMode":"horizontal-tb"}}}}
+            """);
+        try
+        {
+            // 同一块的显式平面值及 null 必须优先于旧嵌套 typography。
+            theme["styles"]!["styles"]!["blocks"]!["core/paragraph"]!["textIndent"] = "17px";
+            await WriteTypographyThemeAsync(page, themeUrl, theme.ToJsonString());
+            await page.ReloadAsync();
+            await Assertions.Expect(page.Locator("#native-type")).ToHaveCSSAsync("text-indent", "17px");
+            theme["styles"]!["styles"]!["blocks"]!["core/paragraph"]!["textIndent"] = null;
+            await WriteTypographyThemeAsync(page, themeUrl, theme.ToJsonString());
+            await page.ReloadAsync();
+            await Assertions.Expect(page.Locator("#native-type")).ToHaveCSSAsync("text-indent", "9px");
+            theme["styles"]!["styles"]!["blocks"]!["core/paragraph"]!.AsObject().Remove("textIndent");
+            await WriteTypographyThemeAsync(page, themeUrl, theme.ToJsonString());
+            await page.ReloadAsync();
+            await OpenPanelsAsync(page);
+            await SelectTopLevelBlockAsync(page, 0);
+            var paragraph = page.Locator("#native-type");
+            await AssertNativeCssAsync(paragraph, "13px", "2", "horizontal-tb");
+            await Assertions.Expect(page.Locator("h2#native-global")).ToHaveCSSAsync("text-indent", "9px");
+            foreach (var label in new[] { "行缩进", "栏目", "方向", "适应文本" })
+            {
+                var menu = await OpenTypographyMenuAsync(page);
+                await menu.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 " + label, Exact = true }).ClickAsync();
+                await Assertions.Expect(menu.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "隐藏并重置 " + label, Exact = true }))
+                    .ToHaveAttributeAsync("aria-checked", "true");
+                await CloseMenuAsync(page);
+            }
+            await SaveAndAssertAsync(page, id, expected);
+            await Typography(page).GetByRole(AriaRole.Spinbutton, new() { Name = "行缩进", Exact = true }).FillAsync("24");
+            BlockAttrs(expected, 0)["textIndent"] = "24px";
+            await SaveAndAssertAsync(page, id, expected);
+            await UndoEditorAsync(page);
+            await Assertions.Expect(paragraph).ToHaveCSSAsync("text-indent", "13px");
+            await RedoTypographyAsync(page);
+            await Assertions.Expect(paragraph).ToHaveCSSAsync("text-indent", "24px");
+            await Typography(page).GetByRole(AriaRole.Spinbutton, new() { Name = "栏目", Exact = true }).FillAsync("3");
+            BlockAttrs(expected, 0)["textColumns"] = 3;
+            await SaveAndAssertAsync(page, id, expected);
+            await UndoEditorAsync(page);
+            await Assertions.Expect(paragraph).ToHaveCSSAsync("column-count", "2");
+            await RedoTypographyAsync(page);
+            await Choice(Typography(page), "方向", "垂直").ClickAsync();
+            BlockAttrs(expected, 0)["writingMode"] = "vertical-rl";
+            await SaveAndAssertAsync(page, id, expected);
+            await UndoEditorAsync(page);
+            await Assertions.Expect(paragraph).ToHaveCSSAsync("writing-mode", "horizontal-tb");
+            await RedoTypographyAsync(page);
+            await AssertNativeCssAsync(paragraph, "24px", "3", "vertical-rl");
+            var styled = expected.DeepClone();
+            foreach (var (label, attribute) in new[] { ("行缩进", "textIndent"), ("栏目", "textColumns"), ("方向", "writingMode"), ("适应文本", "fitText") })
+            {
+                var menu = await OpenTypographyMenuAsync(page);
+                await menu.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "隐藏并重置 " + label, Exact = true }).ClickAsync();
+                await Assertions.Expect(menu.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 " + label, Exact = true }))
+                    .ToHaveAttributeAsync("aria-checked", "false");
+                await CloseMenuAsync(page);
+                BlockAttrs(expected, 0).Remove(attribute);
+            }
+            await SaveAndAssertAsync(page, id, expected);
+            await AssertNativeCssAsync(paragraph, "13px", "2", "horizontal-tb");
+            // 重新选择使本地显隐状态按恢复的作者属性重建。
+            await SelectTopLevelBlockAsync(page, 1);
+            await SelectTopLevelBlockAsync(page, 0);
+            var resetMenu = await OpenTypographyMenuAsync(page);
+            await resetMenu.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 行缩进", Exact = true }).ClickAsync();
+            await CloseMenuAsync(page);
+            await Typography(page).GetByRole(AriaRole.Spinbutton, new() { Name = "行缩进", Exact = true }).FillAsync("24");
+            BlockAttrs(expected, 0)["textIndent"] = styled["blocks"]![0]!["attrs"]!["textIndent"]!.DeepClone();
+            var restoreMenu = await OpenTypographyMenuAsync(page);
+            foreach (var label in new[] { "栏目", "方向" })
+                await restoreMenu.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 " + label, Exact = true }).ClickAsync();
+            await CloseMenuAsync(page);
+            await Typography(page).GetByRole(AriaRole.Spinbutton, new() { Name = "栏目", Exact = true }).FillAsync("3");
+            await Choice(Typography(page), "方向", "垂直").ClickAsync();
+            BlockAttrs(expected, 0)["textColumns"] = 3;
+            BlockAttrs(expected, 0)["writingMode"] = "vertical-rl";
+            await SaveAndAssertAsync(page, id, expected);
+            await SelectTopLevelBlockAsync(page, 1);
+            var fitMenu = await OpenTypographyMenuAsync(page);
+            await fitMenu.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 适应文本", Exact = true }).ClickAsync();
+            await CloseMenuAsync(page);
+            var fit = Typography(page).GetByRole(AriaRole.Switch, new() { Name = "适应文本", Exact = true });
+            await fit.CheckAsync();
+            BlockAttrs(expected, 1)["fitText"] = true;
+            await SaveAndAssertAsync(page, id, expected);
+            await UndoEditorAsync(page);
+            await Assertions.Expect(fit).Not.ToBeCheckedAsync();
+            await RedoTypographyAsync(page);
+            await Assertions.Expect(fit).ToBeCheckedAsync();
+            await AssertResponsiveFitAsync(page, "#native-fit");
+            var hideFit = await OpenTypographyMenuAsync(page);
+            await hideFit.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "隐藏并重置 适应文本", Exact = true }).ClickAsync();
+            await CloseMenuAsync(page);
+            BlockAttrs(expected, 1).Remove("fitText");
+            await SaveAndAssertAsync(page, id, expected);
+            await UndoEditorAsync(page);
+            BlockAttrs(expected, 1)["fitText"] = true;
+            await SaveAndAssertAsync(page, id, expected);
+            await page.ReloadAsync();
+            await OpenPanelsAsync(page);
+            await SelectTopLevelBlockAsync(page, 0);
+            await AssertNativeCssAsync(page.Locator("#native-type"), "24px", "3", "vertical-rl");
+            await SelectTopLevelBlockAsync(page, 1);
+            await Assertions.Expect(Typography(page).GetByRole(AriaRole.Switch, new() { Name = "适应文本", Exact = true })).ToBeCheckedAsync();
+            await page.Locator("#native-fit").ScrollIntoViewIfNeededAsync();
+            await ScreenshotAsync(page, "09-native-authored");
+            await PublishAsync(page);
+            await using var guest = await browser.NewContextAsync(new() { BaseURL = Host.BaseUrl, ViewportSize = new() { Width = 1440, Height = 1100 } });
+            var front = await guest.NewPageAsync();
+            await front.GotoAsync(await PermalinkAsync(page, id));
+            await AssertNativeCssAsync(front.Locator("#native-type"), "24px", "3", "vertical-rl");
+            await Assertions.Expect(front.Locator("h2#native-global")).ToHaveCSSAsync("text-indent", "9px");
+            await AssertResponsiveFitAsync(front, "#native-fit", 640);
+            await Assertions.Expect(front.Locator("#native-type strong")).ToHaveTextAsync("正文");
+            await front.Locator("#native-fit").ScrollIntoViewIfNeededAsync();
+            await ScreenshotAsync(front, "09-native-published");
+            AssertJson(expected, JsonNode.Parse(await FetchBodyAsync(page, id))!);
+        }
+        finally
+        {
+            await WriteTypographyThemeAsync(page, themeUrl, previous);
+            await page.SetViewportSizeAsync(1440, 1100);
+        }
+    }
+
+    /// <summary>对画布和访客共用原生排版计算样式断言。</summary>
+    /// <param name="block">实际渲染的区块根。</param>
+    /// <param name="indent">预期缩进。</param>
+    /// <param name="columns">预期栏目数。</param>
+    /// <param name="mode">预期书写方向。</param>
+    private static async Task AssertNativeCssAsync(ILocator block, string indent, string columns, string mode)
+    {
+        await Assertions.Expect(block).ToHaveCSSAsync("text-indent", indent);
+        await Assertions.Expect(block).ToHaveCSSAsync("column-count", columns);
+        await Assertions.Expect(block).ToHaveCSSAsync("writing-mode", mode);
+    }
+
+    /// <summary>顶栏一步重做，避开输入框自身的历史栈。</summary>
+    /// <param name="page">作者页面。</param>
+    private static Task RedoTypographyAsync(IPage page) => page.Locator(".npe-app__header")
+        .GetByRole(AriaRole.Button, new() { Name = "重做", Exact = true }).ClickAsync();
+
+    /// <summary>等待真实字体和响应式布局，比较两种容器宽度下的字号及实际文字边界。</summary>
+    /// <param name="page">作者或访客页面。</param>
+    /// <param name="selector">自适应文字根元素的选择器。</param>
+    /// <param name="narrowWidth">使当前页面的真实内容容器缩小的视口宽度。</param>
+    private static async Task AssertResponsiveFitAsync(IPage page, string selector, int narrowWidth = 1000)
+    {
+        await page.EvaluateAsync("() => document.fonts.ready.then(() => undefined)");
+        var measurements = new List<double[]>();
+        foreach (var width in new[] { 1440, narrowWidth })
+        {
+            await page.SetViewportSizeAsync(width, 1100);
+            await page.WaitForFunctionAsync("""
+                selector => {
+                  const e=document.querySelector(selector); if(!e) return false;
+                  const s=getComputedStyle(e); const r=document.createRange(); r.selectNodeContents(e);
+                  const b=r.getBoundingClientRect();
+                  return document.fonts.status==='loaded' && parseFloat(s.fontSize)>0 && b.width>0 && b.width<=e.clientWidth+2;
+                }
+                """, selector);
+            var values = await page.Locator(selector).EvaluateAsync<double[]>("""
+                async e => {
+                  let previous='', stable=0, result;
+                  for(let frame=0;frame<180;frame++){
+                    await new Promise(requestAnimationFrame);
+                    const s=getComputedStyle(e),r=document.createRange();r.selectNodeContents(e);
+                    result=[parseFloat(s.fontSize),e.clientWidth,r.getBoundingClientRect().width,e.getBoundingClientRect().width];
+                    const current=JSON.stringify(result);stable=current===previous?stable+1:0;previous=current;
+                    if(stable>=3) return result;
+                  }
+                  throw Error('适应文本的真实几何未稳定');
+                }
+                """);
+            Assert.InRange(values[2], 1, values[1] + 2);
+            measurements.Add(values);
+            Console.WriteLine($"[fit-text {width}] {JsonSerializer.Serialize(values)}");
+        }
+        Assert.True(measurements[0][1] > measurements[1][1], "缩小视口必须缩小真实容器");
+        Assert.True(measurements[0][0] > measurements[1][0], "适应文本必须按真实容器宽度调整字号：" + JsonSerializer.Serialize(measurements));
+        await page.SetViewportSizeAsync(1440, 1100);
+    }
+
+    /// <summary>日期、特色图与内联导航通过作者控件修改，重开和访客核对真实根元素。</summary>
+    /// <param name="page">作者页面。</param>
+    /// <param name="browser">用于访客验证的浏览器。</param>
+    private async Task CheckThemeBlockStylesAsync(IPage page, IBrowser browser)
+    {
+        await OpenBlockEditorAsync(page);
+        var media = await UploadEditorImageAsync(page, "b5-featured", alt: "B5 真实特色图");
+        const string body = """
+            {"v":1,"blocks":[
+              {"id":"themed01","type":"core/post-date","attrs":{"wpDateFormat":"Y/m/d","datetime":"2026-10-08T08:00:00Z","className":"b5-date","futureattr":{"keep":"date"}}},
+              {"id":"themed02","type":"core/post-featured-image","attrs":{"className":"b5-featured","border":{"width":"2px","style":"solid","color":"#123456"},"shadow":"2px 3px 4px #123456","futureattr":{"keep":"image"}}},
+              {"id":"themed03","type":"core/navigation","attrs":{"ariaLabel":"B5 作者导航","overlayMenu":"never","className":"b5-navigation","layout":{"type":"flex"},"futureattr":{"keep":"navigation"}},"children":[
+                {"id":"themed04","type":"core/navigation-link","attrs":{"label":"首页保留","url":"/","kind":"custom"}},
+                {"id":"themed05","type":"core/navigation-link","attrs":{"label":"文章保留","url":"/archives","kind":"custom"}}
+              ]}
+            ]}
+            """;
+        var id = await PrepareRemainingAsync(page, body, media.GetProperty("id").GetInt64());
+        var expected = JsonNode.Parse(body)!;
+        var date = page.Locator(".npe-doc .np-post-date.b5-date");
+        var image = page.Locator(".npe-doc .np-post-featured-image.b5-featured");
+        var navigation = page.Locator(".npe-doc nav.b5-navigation");
+        await Assertions.Expect(date).ToHaveTextAsync("2026/10/08");
+        await Assertions.Expect(date.Locator("a")).ToHaveCountAsync(0);
+        await Assertions.Expect(image.Locator("img")).ToHaveAttributeAsync("alt", "B5 真实特色图");
+        await SelectTopLevelBlockAsync(page, 0);
+        var border = page.GetByRole(AriaRole.Region, new() { Name = "边框", Exact = true });
+        if (await border.GetByRole(AriaRole.Spinbutton, new() { Name = "边框宽度", Exact = true }).CountAsync() == 0)
+        {
+            await page.GetByRole(AriaRole.Button, new() { Name = "边框 选项", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "边框", Exact = true }).ClickAsync();
+            await CloseMenuAsync(page);
+        }
+        await border.GetByRole(AriaRole.Spinbutton, new() { Name = "边框宽度", Exact = true }).FillAsync("3");
+        BlockAttrs(expected, 0)["border"] = new JsonObject { ["width"] = "3px" };
+        await SaveAndAssertAsync(page, id, expected);
+        await border.Locator(".npe-border__color").ClickAsync();
+        await page.GetByRole(AriaRole.Group, new() { Name = "样式", Exact = true })
+            .GetByRole(AriaRole.Button, new() { Name = "虚线", Exact = true }).ClickAsync();
+        await page.Keyboard.PressAsync("Escape");
+        BlockAttrs(expected, 0)["border"]!["style"] = "dashed";
+        await SaveAndAssertAsync(page, id, expected);
+        await Assertions.Expect(date).ToHaveCSSAsync("border-top-width", "3px");
+        await Assertions.Expect(date).ToHaveCSSAsync("border-top-style", "dashed");
+        await UndoEditorAsync(page);
+        BlockAttrs(expected, 0)["border"]!.AsObject().Remove("style");
+        await SaveAndAssertAsync(page, id, expected);
+        await RedoTypographyAsync(page);
+        BlockAttrs(expected, 0)["border"]!["style"] = "dashed";
+        await page.GetByRole(AriaRole.Region, new() { Name = "背景", Exact = true })
+            .GetByRole(AriaRole.Button, new() { Name = "梯度", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = "梯度", Exact = true })
+            .Locator(".npe-gradient__angle input[type=number]").FillAsync("90");
+        await page.Keyboard.PressAsync("Escape");
+        BlockAttrs(expected, 0)["customGradient"] = "linear-gradient(90deg,rgb(6,147,227) 0%,rgb(155,81,224) 100%)";
+        await SaveAndAssertAsync(page, id, expected);
+        var dateStyled = expected.DeepClone();
+        await page.GetByRole(AriaRole.Button, new() { Name = "背景 选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "重置全部", Exact = true }).ClickAsync();
+        BlockAttrs(expected, 0).Remove("customGradient");
+        await SaveAndAssertAsync(page, id, expected);
+        await Assertions.Expect(date).ToHaveCSSAsync("background-image", "none");
+        await UndoEditorAsync(page);
+        expected = dateStyled.DeepClone();
+        await SaveAndAssertAsync(page, id, expected);
+        await page.GetByRole(AriaRole.Button, new() { Name = "边框 选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "重置全部", Exact = true }).ClickAsync();
+        BlockAttrs(expected, 0).Remove("border");
+        await SaveAndAssertAsync(page, id, expected);
+        await UndoEditorAsync(page);
+        expected = dateStyled.DeepClone();
+        await SaveAndAssertAsync(page, id, expected);
+
+        await SelectTopLevelBlockAsync(page, 1);
+        foreach (var (label, kind, value) in new[] { ("内边距", "Padding", "16"), ("外边距", "Margin", "20") })
+        {
+            await ShowDimensionsAsync(page, label);
+            var group = page.GetByRole(AriaRole.Group, new() { Name = label, Exact = true });
+            foreach (var (axis, sides) in new[] { ("垂直", new[] { "Top", "Bottom" }), ("水平", new[] { "Left", "Right" }) })
+            {
+                var row = group.Locator(".npe-spacing-row").Filter(new() { Has = page.GetByRole(AriaRole.Slider, new() { Name = axis + " " + label, Exact = true }) });
+                await row.GetByRole(AriaRole.Button, new() { Name = "设置自定义值", Exact = true }).ClickAsync();
+                await row.GetByRole(AriaRole.Spinbutton, new() { Name = axis + " " + label, Exact = true }).FillAsync(value);
+                foreach (var side in sides)
+                    BlockAttrs(expected, 1)["custom" + kind + side] = value + "px";
+            }
+            await SaveAndAssertAsync(page, id, expected);
+        }
+        var imageStyled = expected.DeepClone();
+        await page.GetByRole(AriaRole.Button, new() { Name = "尺寸 选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "重置全部", Exact = true }).ClickAsync();
+        await CloseMenuAsync(page);
+        foreach (var kind in new[] { "Padding", "Margin" })
+        {
+            foreach (var side in new[] { "Top", "Right", "Bottom", "Left" })
+                BlockAttrs(expected, 1).Remove("custom" + kind + side);
+        }
+        await SaveAndAssertAsync(page, id, expected);
+        await UndoEditorAsync(page);
+        expected = imageStyled.DeepClone();
+        await SaveAndAssertAsync(page, id, expected);
+        await SelectTopLevelBlockAsync(page, 2);
+        await ShowDimensionsAsync(page, "区块间距");
+        var gapRow = page.Locator(".npe-dimensions .npe-spacing-row").Filter(new() { Has = page.GetByRole(AriaRole.Slider, new() { Name = "区块间距", Exact = true }) });
+        await gapRow.GetByRole(AriaRole.Button, new() { Name = "设置自定义值", Exact = true }).ClickAsync();
+        await gapRow.GetByRole(AriaRole.Spinbutton, new() { Name = "区块间距", Exact = true }).FillAsync("28");
+        BlockAttrs(expected, 2)["customBlockGap"] = "28px";
+        await SaveAndAssertAsync(page, id, expected);
+        var list = navigation.Locator(".np-navigation__list");
+        await Assertions.Expect(list).ToHaveCSSAsync("display", "flex");
+        await Assertions.Expect(list).ToHaveCSSAsync("flex-direction", "row");
+        await Assertions.Expect(list).ToHaveCSSAsync("gap", "28px");
+        var items = list.Locator(":scope > .npe-navigation-link, :scope > .np-navigation-item");
+        await Assertions.Expect(items).ToHaveCountAsync(2);
+        var first = (await items.Nth(0).BoundingBoxAsync())!;
+        var second = (await items.Nth(1).BoundingBoxAsync())!;
+        Assert.InRange(Math.Abs(second.Y - first.Y), 0f, 1f);
+        Assert.InRange(second.X - first.X - first.Width, 27f, 29f);
+        await UndoEditorAsync(page);
+        BlockAttrs(expected, 2).Remove("customBlockGap");
+        await SaveAndAssertAsync(page, id, expected);
+        await RedoTypographyAsync(page);
+        BlockAttrs(expected, 2)["customBlockGap"] = "28px";
+        await SaveAndAssertAsync(page, id, expected);
+        var gapStyled = expected.DeepClone();
+        await page.GetByRole(AriaRole.Button, new() { Name = "尺寸 选项", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "重置全部", Exact = true }).ClickAsync();
+        await CloseMenuAsync(page);
+        BlockAttrs(expected, 2).Remove("customBlockGap");
+        await SaveAndAssertAsync(page, id, expected);
+        await UndoEditorAsync(page);
+        expected = gapStyled.DeepClone();
+        await SaveAndAssertAsync(page, id, expected);
+        var widths = new List<float>();
+        foreach (var (label, align) in new[] { ("宽幅", "wide"), ("全宽", "full") })
+        {
+            await page.GetByRole(AriaRole.Button, new() { Name = "更改对齐方式", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitemradio, new() { NameRegex = new Regex("^" + label) }).ClickAsync();
+            BlockAttrs(expected, 2)["align"] = align;
+            await SaveAndAssertAsync(page, id, expected);
+            await Assertions.Expect(navigation).ToHaveClassAsync(new Regex(@"\balign" + align + @"\b"));
+            widths.Add((await navigation.BoundingBoxAsync())!.Width);
+        }
+        Assert.True(widths[1] >= widths[0], "全宽导航必须至少与宽幅导航等宽");
+        await AssertThemeBlocksCssAsync(date, image, navigation);
+        await page.ReloadAsync();
+        await ExpectVisibleAsync(page.Locator(".npe-doc[contenteditable=true]"));
+        await AssertThemeBlocksCssAsync(date, image, navigation);
+        await ScreenshotAsync(page, "10-theme-blocks-authored");
+        await PublishAsync(page);
+        AssertJson(expected, JsonNode.Parse(await FetchBodyAsync(page, id))!);
+        await using var guest = await browser.NewContextAsync(new() { BaseURL = Host.BaseUrl, ViewportSize = new() { Width = 1440, Height = 1100 } });
+        var front = await guest.NewPageAsync();
+        await front.GotoAsync(await PermalinkAsync(page, id));
+        await AssertThemeBlocksCssAsync(front.Locator(".np-post-date.b5-date"), front.Locator("figure.b5-featured"), front.Locator("nav.b5-navigation"));
+        await ScreenshotAsync(front, "10-theme-blocks-published");
+    }
+
+    /// <summary>只在隐藏时展开尺寸入口，显示操作本身不写入属性。</summary>
+    /// <param name="page">作者页面。</param>
+    /// <param name="label">尺寸入口的可见名称。</param>
+    private static async Task ShowDimensionsAsync(IPage page, string label)
+    {
+        await page.GetByRole(AriaRole.Button, new() { Name = "尺寸 选项", Exact = true }).ClickAsync();
+        var show = page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 " + label, Exact = true });
+        if (await show.CountAsync() > 0)
+            await show.ClickAsync();
+        await CloseMenuAsync(page);
+    }
+
+    /// <summary>样式分别落在日期根、特色图 figure 与导航内部 flex，保留图片效果和正文。</summary>
+    /// <param name="date">日期区块根。</param>
+    /// <param name="image">特色图 figure。</param>
+    /// <param name="navigation">导航根。</param>
+    private static async Task AssertThemeBlocksCssAsync(ILocator date, ILocator image, ILocator navigation)
+    {
+        await Assertions.Expect(date).ToHaveTextAsync("2026/10/08");
+        await Assertions.Expect(date.Locator("a")).ToHaveCountAsync(0);
+        await Assertions.Expect(date).ToHaveCSSAsync("border-top-width", "3px");
+        await Assertions.Expect(date).ToHaveCSSAsync("border-top-style", "dashed");
+        await Assertions.Expect(date).ToHaveCSSAsync("background-image", "linear-gradient(90deg, rgb(6, 147, 227) 0%, rgb(155, 81, 224) 100%)");
+        foreach (var side in new[] { "top", "right", "bottom", "left" })
+        {
+            await Assertions.Expect(image).ToHaveCSSAsync("padding-" + side, "16px");
+            if (side is "top" or "bottom")
+            {
+                await Assertions.Expect(image).ToHaveCSSAsync("margin-" + side, "20px");
+            }
+            else
+            {
+                // 受限画布的水平 auto 外边距负责居中；作者声明仍须落在外壳并持久化。
+                Assert.Equal("20px", await image.EvaluateAsync<string>("(element,side) => element.style.getPropertyValue('margin-'+side)", side));
+            }
+        }
+        await Assertions.Expect(image).ToHaveCSSAsync("border-top-width", "0px");
+        await Assertions.Expect(image).ToHaveCSSAsync("box-shadow", "none");
+        await Assertions.Expect(image.Locator("img")).ToHaveCSSAsync("border-top-width", "2px");
+        await Assertions.Expect(image.Locator("img")).ToHaveCSSAsync("box-shadow", "rgb(18, 52, 86) 2px 3px 4px 0px");
+        await Assertions.Expect(image.Locator("img")).ToHaveAttributeAsync("alt", "B5 真实特色图");
+        await Assertions.Expect(navigation).ToHaveClassAsync(new Regex(@"\balignfull\b"));
+        await Assertions.Expect(navigation.Locator(".np-navigation__list")).ToHaveCSSAsync("display", "flex");
+        await Assertions.Expect(navigation.Locator(".np-navigation__list")).ToHaveCSSAsync("gap", "28px");
+        // 画布保留可编辑标签，访客输出真实链接；正文整树另行验证 URL 与内联子项不变。
+        await Assertions.Expect(navigation.Locator(".npe-navigation-label, a")).ToHaveTextAsync(["首页保留", "文章保留"]);
+        if (await navigation.Locator("a").CountAsync() > 0)
+        {
+            await Assertions.Expect(navigation.Locator("a").Nth(0)).ToHaveAttributeAsync("href", "/");
+            await Assertions.Expect(navigation.Locator("a").Nth(1)).ToHaveAttributeAsync("href", "/archives");
+        }
     }
 
     /// <summary>取得当前区块的静态排版区域。</summary>

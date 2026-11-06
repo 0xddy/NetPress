@@ -24,7 +24,7 @@ export function TextIndentControl({
       <div class="npe-typography__unit-input">
         <NumberControl
           id={id}
-          label={label}
+          label=""
           value={quantity}
           min={0}
           step={unit === "px" ? 1 : ["em", "rem", "ch"].includes(unit) ? 0.01 : 0.1}

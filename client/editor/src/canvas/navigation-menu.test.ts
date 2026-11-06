@@ -4,11 +4,12 @@ import { closeHistory, redo, undo } from "prosemirror-history";
 import { NodeSelection, TextSelection, type Command } from "prosemirror-state";
 import { expect, it, vi } from "vitest";
 import { CORE_BLOCKS } from "../schema/definitions";
+import { layoutStyle } from "../schema/layout";
 import { BINDINGS_ATTR, nodeName } from "../schema/schema";
 import { findById } from "../serialize/ids";
 import { buildTree } from "../list-view/tree";
 import { dragSource, insertPos, moveTransaction } from "../list-view/drag";
-import { blockTarget, insertBlock, moveBlocks } from "./blocks";
+import { blockTarget, insertBlock, moveBlocks, setBlockAttrs } from "./blocks";
 import { createCanvas } from "./create";
 import { enterNavigationMode, selectFirstChildBlock, selectParentBlock } from "./navigation";
 import { addNavigationSubmenu, setNavigationLink } from "./navigation-menu";
@@ -142,6 +143,32 @@ it("空导航插入真实链接、富文本和地址编辑、子菜单转换与�
       "neighbor",
       id,
     ]);
+    // 作者间距属于内层布局；外层只承接区块对齐，历史与重开不能改变菜单身份。
+    const styledBefore = canvas.getTree();
+    view.dispatch(closeHistory(view.state.tr).setSelection(NodeSelection.create(view.state.doc, 0)));
+    run(setBlockAttrs({ align: "wide", customBlockGap: "17px" }));
+    view.dispatch(closeHistory(view.state.tr));
+    const styled = canvas.getTree();
+    const definition = codec.definitions.get("core/navigation")!;
+    const checkLayout = () => {
+      const layout = layoutStyle(definition, view.state.doc.firstChild!.attrs)!;
+      const root = host.querySelector<HTMLElement>(".npe-navigation.np-navigation")!;
+      const inner = root.querySelector<HTMLElement>(".npe-navigation-items.np-navigation__list")!;
+      expect.soft(root.classList.contains("alignwide")).toBe(true);
+      expect.soft(root.classList.contains(layout.className)).toBe(false);
+      expect.soft(inner.classList.contains(layout.className)).toBe(true);
+      expect.soft(layout.css).toContain("gap:17px");
+    };
+    expect.soft(styled.blocks[0]!.children).toEqual(styledBefore.blocks[0]!.children);
+    checkLayout();
+    run(undo);
+    expect(canvas.getTree()).toEqual(styledBefore);
+    run(redo);
+    expect(canvas.getTree()).toEqual(styled);
+    checkLayout();
+    canvas.setTree(JSON.parse(JSON.stringify(styled)));
+    expect(canvas.getTree()).toEqual(styled);
+    checkLayout();
   } finally {
     canvas.destroy();
     host.remove();

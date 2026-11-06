@@ -3,8 +3,21 @@
   const key = Symbol.for("netpress.fit-text");
   if (window[key]) return;
 
-  /** 按原生文本范围、溢出及 flex 父容器约束，寻找 0–2400 的整数字号。 */
+  /** 测量时保留显式换行和空白，避免自动折行把过大的字号误判为适合容器。 */
   function measure(element, apply) {
+    const whiteSpace = element.style.getPropertyValue("white-space");
+    const priority = element.style.getPropertyPriority("white-space");
+    try {
+      element.style.setProperty("white-space", "pre", "important");
+      return measureContent(element, apply);
+    } finally {
+      if (whiteSpace) element.style.setProperty("white-space", whiteSpace, priority);
+      else element.style.removeProperty("white-space");
+    }
+  }
+
+  /** 按文本范围、溢出及 flex 父容器约束，寻找 0–2400 的整数字号。 */
+  function measureContent(element, apply) {
     const view = element.ownerDocument.defaultView;
     if (!view || !element.isConnected) return 0;
     apply(0);
