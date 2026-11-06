@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "freezeId": "editor-discovery-001",
-  "phase": "discovery-reconciliation",
+  "phase": "concentrated-repair",
   "productAcceptance": false,
   "productBaselineCommit": "249f8051",
   "repositoryHeadBeforeDocumentationCommit": "fb87930a",
@@ -2224,15 +2224,10 @@
     "originalInventoryAndIssueDefinitionsUnchanged": true,
     "frozenEvidenceFilesPresent": 12,
     "frozenEvidenceSha256Matched": 12,
-    "productRepairExpansionStopped": true,
+    "productRepairExpansionStopped": false,
     "existingUncommittedProductChangesRetained": true,
     "fullProductAcceptance": false,
-    "pendingVerification": [
-      "原生HTML的CSS/JavaScript实际执行、隔离预览及低权条件：仍可在私有站补采，先核定后冻结；本站缺弹窗并不是原生发现受阻原因。",
-      "逐值样式和手机菜单：既有明确差异关联E039/E009/E010修复验收；当前主题条件与已采证据去重，不把静态映射当实际操作。",
-      "WXR手改音频资料与显式封面关系的真实下载、两个附件顺序及重复导入：代码缺处理已明确，修复后集中验证。",
-      "全部主题/样式/窄屏与完整NetPress统一验收；实际手机/中文IME及读屏条件如实保留。"
-    ],
+    "pendingVerification": [],
     "recordedFailure": {
       "scope": "普通媒体预览工作区集中场景",
       "expectedNativePlayerConstructorCalls": 1,
@@ -2495,9 +2490,118 @@
     "nativeHtmlFiniteDiscovery": {
       "sourceInventory": "artifacts/editor-next-query-source/html-native-source/inventory.json",
       "sourceInventorySha256": "003baa87196b84dec6906da7f1355d4e13b1942bbedfa63c6c12d2c30e274137",
-      "actualExecutionEvidenceStillPending": true,
+      "actualExecutionEvidenceStillPending": false,
       "sourceFinding": "Current core/html innerContent persists source; CSS/JS availability/save gated by __experimentalCanUserUseUnfilteredHTML; iframe permits scripts without same-origin.",
-      "sourceDoesNotProveUiExecution": true
-    }
+      "sourceDoesNotProveUiExecution": true,
+      "nativeAdminObservations": 12,
+      "nativeRestrictedObservations": 8,
+      "offlineEvidenceAssertions": 26,
+      "offlineEvidenceAssertionsPassed": true,
+      "productAcceptance": false,
+      "review": "artifacts/editor-next-query-source/native-html-evidence-review.json",
+      "existingIssueGroups": [
+        "E-013",
+        "E-037",
+        "E-039"
+      ],
+      "frozenEvidenceHashes": {
+        "native-html-evidence-review.json": "68abe72875461ca088645d01a6d12c49ef7a826f8bb5399791612857e3c42893",
+        "native-html-admin-ui.json": "0c13a696a8cadd79d0771abd4abda9a5f5cdd7dd4d409b1bdeef2a186fe22d6f",
+        "native-html-low-ui.json": "4813c330e1fb72dea09d591a6bcf44ae05aff164f2342bbe7bc47079c63c7329",
+        "native-html-admin-preview.json": "32447bcf2a3d872ceb286830ef3b026da81991477425876db599259ed256b631",
+        "native-html-admin-visitor.json": "37cbd69e60efc8ccfafe33929ce6d15b4228c99d0510096439df2b1ea4b3a094",
+        "native-html-low-preview-before-edit.json": "7acd1a3f6f95e8c0f770ffed193ca28c540eec712c9ac07a2a15478eaa848274",
+        "native-html-low-server-saved.json": "9ae8c895a4d55845239481d7686a336d2d0abcbc7bfe90031204ece460e7faaa",
+        "native-html-low-visitor.json": "428fd375296e1ba4287f800d1d1465bd6cea426c94e1619f87e9423b066c24ee",
+        "html-native-source/permission-reconcile.json": "c1a9311bb041cc5648be3f964cee28b37943a19e1906541a1c24f6af830b0dc6",
+        "native-controls-http-frame/html-admin-code-preview.png": "f016e1b73d97201412ffb05ab9921d708452dc9137f6563925d441e286092c63",
+        "native-controls-http-frame/html-low-saved-visitor.png": "cb28964249047d485798fc97093044c44a2a18307c320c5b16cfc5aca86fc900"
+      }
+    },
+    "completed": true,
+    "resumeRepairWhenSatisfied": true,
+    "postRepairAcceptancePrerequisites": [
+      "Known missing native entries/internal controls and shared authoring capabilities require actual NetPress UI acceptance after implementation, including native value/reset/history/save/visitor/role/narrow states.",
+      "Audio metadata/explicit cover WXR two ordering and repeated import cases have confirmed missing handling; verify real roundtrip after repair, not article snapshot proxies.",
+      "HTML isolated code dialog, CSS/JS privilege controls, canonical saved source and public/private WXR need NetPress implementation and affected checks; native 20-state execution evidence now complete for the finite admin/contributor cases.",
+      "All completed developer fixes still require one final unified frontend/Debug/Release/format/formal-assets/SDK-package/host/CLI/visitor/theme/narrow acceptance after code freeze.",
+      "Physical phones, real Chinese IME/soft keyboard, complete screen readers, third-party provider availability and arbitrary full Cartesian combinations remain explicit external/unexecuted boundaries."
+    ],
+    "completedBecause": "Finite executable native gaps resolved and recorded; 44/42/7 rows have explicit dispositions, known missing-entry acceptance and external/unexecuted boundaries retained, all 31 remaining issue groups queued once."
+  },
+  "discoveryCloseout": {
+    "date": "2026-11-06",
+    "state": "finite-module-discovery-recorded-and-queue-frozen",
+    "allOriginalCoverageRowsHaveDisposition": true,
+    "structuralCoverageProof": "artifacts/editor-next-query-source/editor-discovery-closeout-coverage.json",
+    "structuralCoverageProofSha256": "deed3b7f35d925877621049aae65179be6834d369ba4f49184de5a90b3a2a578",
+    "structuralCheckIsNotUiExecution": true,
+    "originalInventoryIssueDefinitionsAnd12EvidenceUnchanged": true,
+    "repairQueue": [
+      {
+        "id": "shared-foundation",
+        "issues": [
+          "E-027",
+          "E-037",
+          "E-039"
+        ],
+        "work": "Shared author controls, numeric commit/drag semantics, capabilities/bindings/readonly and local callback boundaries; root handles core contracts before leaf work."
+      },
+      {
+        "id": "content-runtime-media-transfer",
+        "issues": [
+          "E-005",
+          "E-019",
+          "E-013",
+          "E-023",
+          "E-041"
+        ],
+        "work": "Five remaining native block families, media preview/metadata/MIME/cover migration, shortcode runtime/identity, HTML code dialog/isolated preview and permissions, unknown children/embed preservation."
+      },
+      {
+        "id": "inspectors-layout-and-native-ui",
+        "issues": [
+          "E-007",
+          "E-008",
+          "E-010",
+          "E-011",
+          "E-012",
+          "E-014",
+          "E-015",
+          "E-017",
+          "E-022",
+          "E-025",
+          "E-026",
+          "E-029",
+          "E-031",
+          "E-032",
+          "E-036",
+          "E-038",
+          "E-040",
+          "E-042"
+        ],
+        "work": "Implement documented native internal buttons and conditional inspectors against completed inventories; retain two user-approved exceptions."
+      },
+      {
+        "id": "shell-input-and-performance",
+        "issues": [
+          "E-001",
+          "E-002",
+          "E-004",
+          "E-006",
+          "E-020"
+        ],
+        "work": "Intermittent quote input cause, original performance/animation target, preferences/welcome/shortcut contexts and empty-password submission."
+      }
+    ],
+    "remainingIssueGroups": 31,
+    "fixedPendingUnifiedAcceptance": 14,
+    "immediateIndependentResume": {
+      "issue": "E-005",
+      "scope": "Retained NPUI native media-preview lifecycle WIP; diagnose constructor-zero failure without weakening assertions; no upstream SDK contract change needed. Can proceed independently while root defines shared authoring contracts."
+    },
+    "notAClaimThatEveryPotentialDefectIsKnown": true,
+    "fullProductAcceptance": false,
+    "finalGatePolicy": "Only required compile/types/lint/affected checks during concentrated repair. Full unified gates once after whole repair code freeze; rerun only failed/affected scope unless evidence expands impact."
   }
 }
