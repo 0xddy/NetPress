@@ -799,6 +799,12 @@ public sealed partial class WxrImporter : IWxrImporter
         return mapped;
     }
 
+    private static string QueryPostType(JsonObject attrs)
+    {
+        var type = attrs.ContainsKey("postType") ? QuoteTransfer.Text(attrs, "postType") : QuoteTransfer.Text(attrs["query"] as JsonObject, "postType");
+        return string.IsNullOrWhiteSpace(type) ? "post" : type.Trim();
+    }
+
     private static void RemapQueryContents(BlockTree tree, ImportState state, string origin)
     {
         foreach (var block in tree.Flatten())
@@ -811,7 +817,8 @@ public sealed partial class WxrImporter : IWxrImporter
             var original = new JsonObject();
             var expected = new JsonObject();
             var pending = false;
-            var postType = QuoteTransfer.Text(attrs, "postType") ?? QuoteTransfer.Text(attrs["query"] as JsonObject, "postType") ?? "post";
+            var postType = QueryPostType(attrs);
+            expected["postType"] = postType;
             foreach (var (key, native, field) in QuerySlots)
             {
                 if (QuerySlot(attrs, native, field) is not JsonArray array)
@@ -1158,11 +1165,13 @@ public sealed partial class WxrImporter : IWxrImporter
                 if (attrs[PendingQueryAttribute] is JsonObject marker && QuoteTransfer.Text(marker, "origin") == origin &&
                     marker["source"] is JsonObject originals && marker["expected"] is JsonObject expected)
                 {
-                    var editable = QuerySlots.All(slot => !expected.ContainsKey(slot.Key) || JsonNode.DeepEquals(QuerySlot(attrs, slot.Native, slot.Field), expected[slot.Key]));
+                    // 内容类型也决定父引用的解释，作者改类型后不能按旧来源继续回填。
+                    var editable = (!expected.ContainsKey("postType") || QuoteTransfer.Text(expected, "postType") == QueryPostType(attrs)) &&
+                        QuerySlots.All(slot => !expected.ContainsKey(slot.Key) || JsonNode.DeepEquals(QuerySlot(attrs, slot.Native, slot.Field), expected[slot.Key]));
                     if (editable)
                     {
                         var pending = false;
-                        var postType = QuoteTransfer.Text(attrs, "postType") ?? QuoteTransfer.Text(attrs["query"] as JsonObject, "postType") ?? "post";
+                        var postType = QueryPostType(attrs);
                         foreach (var (key, native, field) in QuerySlots)
                         {
                             if (originals[key] is not JsonArray ids)

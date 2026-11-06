@@ -3379,6 +3379,36 @@
       "nativeWordPressImportAcceptance": false,
       "realHostBrowserAcceptance": false,
       "fullProductAcceptance": false
+    },
+    "queryReferenceLifecycleDevelopment": {
+      "date": "2026-11-06",
+      "baselineCommit": "b29a263b",
+      "scope": "query content-reference missing, ambiguity and guarded reimport within existing WXR scenario",
+      "verified": [
+        "missing source content never falls back to an existing local page with the same numeric ID; runtime yields no template items",
+        "same-source reimport resolves an untouched pending condition when its target arrives later",
+        "cleared flat parents/exclude stay cleared and their old marker is removed",
+        "foreign-origin marker does not authorize refill",
+        "duplicate source content IDs map neither parents nor excludes to either duplicate",
+        "changing postType or explicitly resetting it to null invalidates old reference refill"
+      ],
+      "fixed": "pending reference expected state now includes effective postType; explicit flat null/blank means post, matching query execution instead of falling back to stale raw query",
+      "checks": {
+        "existingTransferMethodPassed": 1,
+        "failed": 0,
+        "newFactOrIt": 0,
+        "releaseDependencyCompilationZeroWarnings": true,
+        "ownedCsWhitespaceFiles": 2
+      },
+      "fullProductAcceptance": false,
+      "nativeWordPressImportAcceptance": false,
+      "realHostBrowserAcceptance": false,
+      "remaining": [
+        "independent non-subset same-taxonomy include AND native projection",
+        "unresolved-reference public-export projection",
+        "inherited singular semantics and remaining E013/E023/E041 controls",
+        "post-family complete native aliases and final unified browser/product gates"
+      ]
     }
   },
   "discoveryReconciliation": {

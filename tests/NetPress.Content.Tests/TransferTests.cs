@@ -423,6 +423,113 @@ public sealed class TransferTests
             Assert.Equal(JsonValueKind.Null, mapped.GetProperty("perPage").ValueKind);
         }
 
+        // 首轮缺目标，即使本站有同号页面也不能误连；同一源重导才允许未编辑条件回填。
+        var pendingExport = new XDocument(queryExport);
+        var pendingItem = Assert.Single(pendingExport.Descendants("item"));
+        var pendingTarget = queryPage.Id;
+        SetQueryItem(pendingItem, 9700001, "query-pending-untouched", pendingTarget);
+        var editedItem = new XElement(pendingItem);
+        SetQueryItem(editedItem, 9700002, "query-pending-edited", pendingTarget);
+        pendingItem.Parent!.Add(editedItem);
+        foreach (var (id, slug) in new[] { (9700003L, "query-pending-type-edited"), (9700004L, "query-pending-other-origin"), (9700005L, "query-pending-type-null") })
+        {
+            var variant = new XElement(pendingItem);
+            SetQueryItem(variant, id, slug, pendingTarget);
+            pendingItem.Parent.Add(variant);
+        }
+        var pendingReport = await ImportQueryDocument(pendingExport);
+        Assert.Equal(5, pendingReport.Contents);
+        Assert.Equal(5, pendingReport.Problems.Count);
+        foreach (var slug in new[] { "query-pending-untouched", "query-pending-edited" })
+        {
+            var pendingLoop = (await store.FindAsync("page", slug, Ct))!.Body.Blocks[0];
+            Assert.Equal(-1, pendingLoop.Attrs!.Value.GetProperty("exclude")[0].GetInt64());
+            Assert.True(pendingLoop.Attrs.Value.TryGetProperty("wpPendingQueryTargets", out _));
+            Assert.DoesNotContain("np-post-template__item", (await renderer.RenderAsync(new BlockTree { Blocks = [pendingLoop] }, cancellationToken: Ct)).Value, StringComparison.Ordinal);
+        }
+        var changedPage = (await store.FindAsync("page", "query-pending-edited", Ct))!;
+        var changedBody = BlockTree.Parse(changedPage.Body.ToJson());
+        var changedAttrs = JsonNode.Parse(changedBody.Blocks[0].Attrs!.Value.GetRawText())!.AsObject();
+        changedAttrs["exclude"] = new JsonArray();
+        changedAttrs["parents"] = new JsonArray();
+        changedBody.Blocks[0].Attrs = JsonSerializer.SerializeToElement(changedAttrs);
+        await store.SaveAsync(changedPage.ToDraft() with { Body = changedBody }, Ct);
+        foreach (var slug in new[] { "query-pending-type-edited", "query-pending-other-origin", "query-pending-type-null" })
+        {
+            var changed = (await store.FindAsync("page", slug, Ct))!;
+            var treeCopy = BlockTree.Parse(changed.Body.ToJson());
+            var attrsCopy = JsonNode.Parse(treeCopy.Blocks[0].Attrs!.Value.GetRawText())!.AsObject();
+            if (slug == "query-pending-type-edited")
+                attrsCopy["postType"] = "post";
+            else if (slug == "query-pending-type-null")
+                attrsCopy["postType"] = null;
+            else
+                attrsCopy["wpPendingQueryTargets"]!["origin"] = "https://different-source.invalid|9700004";
+            treeCopy.Blocks[0].Attrs = JsonSerializer.SerializeToElement(attrsCopy);
+            await store.SaveAsync(changed.ToDraft() with { Body = treeCopy }, Ct);
+        }
+        var pendingTargetItem = new XElement(pendingItem);
+        pendingTargetItem.Element(wp + "post_id")!.Value = pendingTarget.ToString(CultureInfo.InvariantCulture);
+        pendingTargetItem.Element(wp + "post_name")!.Value = "query-pending-target";
+        pendingTargetItem.Element("title")!.Value = "查询迟到的目标";
+        pendingTargetItem.Element(content + "encoded")!.Value = "<!-- wp:paragraph --><p>迟到的目标</p><!-- /wp:paragraph -->";
+        pendingItem.Parent!.Add(pendingTargetItem);
+        var refillReport = await ImportQueryDocument(pendingExport);
+        Assert.Equal(1, refillReport.Contents);
+        Assert.Equal(2, refillReport.Problems.Count);
+        var actualTarget = (await store.FindAsync("page", "query-pending-target", Ct))!;
+        Assert.NotEqual(pendingTarget, actualTarget.Id);
+        var untouchedAttrs = (await store.FindAsync("page", "query-pending-untouched", Ct))!.Body.Blocks[0].Attrs!.Value;
+        Assert.Equal(actualTarget.Id, untouchedAttrs.GetProperty("exclude")[0].GetInt64());
+        Assert.False(untouchedAttrs.TryGetProperty("wpPendingQueryTargets", out _));
+        var editedAttrs = (await store.FindAsync("page", "query-pending-edited", Ct))!.Body.Blocks[0].Attrs!.Value;
+        Assert.Empty(editedAttrs.GetProperty("exclude").EnumerateArray());
+        Assert.False(editedAttrs.TryGetProperty("wpPendingQueryTargets", out _));
+
+        var typeEditedAttrs = (await store.FindAsync("page", "query-pending-type-edited", Ct))!.Body.Blocks[0].Attrs!.Value;
+        Assert.Equal(-1, typeEditedAttrs.GetProperty("exclude")[0].GetInt64());
+        Assert.False(typeEditedAttrs.TryGetProperty("wpPendingQueryTargets", out _));
+        var typeResetAttrs = (await store.FindAsync("page", "query-pending-type-null", Ct))!.Body.Blocks[0].Attrs!.Value;
+        Assert.Equal(-1, typeResetAttrs.GetProperty("exclude")[0].GetInt64());
+        Assert.False(typeResetAttrs.TryGetProperty("wpPendingQueryTargets", out _));
+        var foreignAttrs = (await store.FindAsync("page", "query-pending-other-origin", Ct))!.Body.Blocks[0].Attrs!.Value;
+        Assert.Equal(-1, foreignAttrs.GetProperty("exclude")[0].GetInt64());
+        Assert.Equal("https://different-source.invalid|9700004", foreignAttrs.GetProperty("wpPendingQueryTargets").GetProperty("origin").GetString());
+
+        // 两条源记录同号时不能任选其一，包含与排除均保留未解析身份。
+        var ambiguousExport = new XDocument(queryExport);
+        var ambiguousQuery = Assert.Single(ambiguousExport.Descendants("item"));
+        SetQueryItem(ambiguousQuery, 9700010, "query-ambiguous", 9700011);
+        foreach (var suffix in new[] { "a", "b" })
+        {
+            var duplicate = new XElement(pendingTargetItem);
+            duplicate.Element(wp + "post_id")!.Value = "9700011";
+            duplicate.Element(wp + "post_name")!.Value = "query-duplicate-" + suffix;
+            duplicate.Element("title")!.Value = "重复来源 " + suffix;
+            ambiguousQuery.Parent!.Add(duplicate);
+        }
+        var ambiguousReport = await ImportQueryDocument(ambiguousExport);
+        Assert.Equal(3, ambiguousReport.Contents);
+        Assert.Contains(ambiguousReport.Problems, static problem => problem.Contains("歧义", StringComparison.Ordinal));
+        var ambiguousAttrs = (await store.FindAsync("page", "query-ambiguous", Ct))!.Body.Blocks[0].Attrs!.Value;
+        Assert.Equal(-1, ambiguousAttrs.GetProperty("exclude")[0].GetInt64());
+        Assert.Equal(-1, ambiguousAttrs.GetProperty("parents")[0].GetInt64());
+
+        void SetQueryItem(XElement sourceItem, long sourceId, string slug, long target)
+        {
+            sourceItem.Element(wp + "post_id")!.Value = sourceId.ToString(CultureInfo.InvariantCulture);
+            sourceItem.Element(wp + "post_name")!.Value = slug;
+            sourceItem.Element("title")!.Value = slug;
+            var attrs = new JsonObject { ["query"] = new JsonObject { ["postType"] = "page", ["inherit"] = false, ["exclude"] = new JsonArray(target), ["parents"] = new JsonArray(target) } };
+            sourceItem.Element(content + "encoded")!.Value = "<!-- wp:query " + attrs.ToJsonString() + " --><!-- wp:post-template --><!-- wp:post-title /--><!-- /wp:post-template --><!-- /wp:query -->";
+        }
+
+        async Task<WxrImportReport> ImportQueryDocument(XDocument sourceDocument)
+        {
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(sourceDocument.ToString()));
+            return await services.GetRequiredService<IWxrImporter>().ImportAsync(input, new WxrImportOptions { FallbackAuthorId = admin }, Ct);
+        }
+
         JsonObject[] QueryComments(string name, bool selfClosing = false) =>
             System.Text.RegularExpressions.Regex.Matches(queryMarkup, @"<!-- wp:" + name + @" (?<attrs>\{.*?\})" + (selfClosing ? " /-->" : " -->"))
                 .Select(static match => JsonNode.Parse(match.Groups["attrs"].Value)!.AsObject()).ToArray();
