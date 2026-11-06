@@ -14,7 +14,7 @@ internal static class GalleryTransfer
         var saved = RootAuthoringTransfer.Export(block, "");
         var attrs = saved.Attributes is null ? new JsonObject() : JsonNode.Parse(saved.Attributes)!.AsObject();
         var source = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText()) as JsonObject : null;
-        foreach (var key in new[] { "columns", "linkTo", "linkTarget", "navigationButtonType", "imageCrop", "randomOrder", "fixedHeight", "sizeSlug", "aspectRatio", "align" })
+        foreach (var key in new[] { "columns", "linkTo", "linkTarget", "navigationButtonType", "imageCrop", "randomOrder", "fixedHeight", "sizeSlug", "aspectRatio", "align", "dynamicContent" })
         {
             if (source?[key] is { } value)
                 attrs[key] = value.DeepClone();
@@ -23,6 +23,8 @@ internal static class GalleryTransfer
         var columns = source?["columns"] is JsonValue number && number.TryGetValue<int>(out var count) && count is >= 1 and <= 8
             ? count.ToString(CultureInfo.InvariantCulture) : "default";
         var cropped = source?["imageCrop"] is not JsonValue flag || !flag.TryGetValue<bool>(out var crop) || crop;
+        if (source?["dynamicContent"] is JsonObject dynamic && QuoteTransfer.Text(dynamic, "source") == "core/attached-media")
+            return (attrs.ToJsonString(), string.IsNullOrEmpty(caption) ? "" : "<figcaption class=\"blocks-gallery-caption wp-element-caption\">" + caption + "</figcaption>");
         using var document = new HtmlParser().ParseDocument(saved.Html);
         var shell = document.Body!.FirstElementChild!;
         shell.ClassList.Add("has-nested-images", "columns-" + columns);

@@ -11,6 +11,11 @@ internal static class TableTransfer
     internal static JsonObject Import(JsonObject? source, IElement table)
     {
         var attrs = RootAuthoringTransfer.Import("core/table", source, table);
+        attrs["footerRowCount"] = table.Children.FirstOrDefault(static child => child.LocalName == "tfoot")?.Children.Count(static child => child.LocalName == "tr") ?? 0;
+        var fixedLayout = true;
+        if (source?["hasFixedLayout"] is JsonValue fixedValue && fixedValue.TryGetValue<bool>(out var givenLayout))
+            fixedLayout = givenLayout;
+        attrs["hasFixedLayout"] = fixedLayout;
         if (table.ParentElement is { LocalName: "figure" } shell)
         {
             foreach (var field in RootAuthoringTransfer.Import("core/table", source, shell))
@@ -58,6 +63,11 @@ internal static class TableTransfer
         if (outerStyles.Count > 0)
             shell.SetAttribute("style", string.Join(';', outerStyles));
         var table = document.CreateElement("table");
+        if (block.GetBoolean("hasFixedLayout", false))
+        {
+            tableClasses.Add("has-fixed-layout");
+            innerStyles.Add("table-layout:fixed");
+        }
         if (tableClasses.Count > 0)
             table.SetAttribute("class", string.Join(' ', tableClasses));
         if (innerStyles.Count > 0)
@@ -71,7 +81,7 @@ internal static class TableTransfer
         }
         var attributes = saved.Attributes is null ? new JsonObject() : JsonNode.Parse(saved.Attributes)!.AsObject();
         // 本站既有表格采用自动列宽；WP 默认定宽，公开保存必须显式表达当前实际行为。
-        attributes["hasFixedLayout"] = false;
+        attributes["hasFixedLayout"] = block.GetBoolean("hasFixedLayout", false);
         var caption = rendered?.ParentElement?.Children.FirstOrDefault(static element => element.LocalName == "figcaption")?.InnerHtml;
         var html = shell.OuterHtml;
         return (attributes.ToJsonString(), html[..(html.IndexOf('>') + 1)] + table.OuterHtml +

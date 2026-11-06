@@ -70,8 +70,15 @@ public sealed class ColumnsBlock : ContainerBlockRenderer
     protected override string ClassName => "columns";
 
     /// <inheritdoc />
-    protected override string? ExtraClass(BlockRenderContext context) =>
-        StringAttr(context, "verticalAlign") is { } align && align is "center" or "bottom" ? "is-vertically-aligned-" + align : null;
+    protected override string? ExtraClass(BlockRenderContext context)
+    {
+        var classes = new List<string>();
+        if (StringAttr(context, "verticalAlign") is ("center" or "bottom") and var align)
+            classes.Add("is-vertically-aligned-" + align);
+        if (!context.Block.GetBoolean("isStackedOnMobile", true))
+            classes.Add("is-not-stacked-on-mobile");
+        return string.Join(' ', classes);
+    }
 }
 
 /// <summary>
@@ -85,12 +92,16 @@ public sealed partial class ColumnBlock : ContainerBlockRenderer
     protected override string ClassName => "column";
 
     /// <inheritdoc />
+    protected override string? ExtraClass(BlockRenderContext context) =>
+        StringAttr(context, "verticalAlign") is ("top" or "center" or "bottom" or "stretch") and var align ? "is-vertically-aligned-" + align : null;
+
+    /// <inheritdoc />
     protected override string? ExtraStyle(BlockRenderContext context) => WidthValue(StringAttr(context, "width")) is { } width ? "flex-basis:" + width : null;
 
     private static string? WidthValue(string? value) => value is { Length: > 0 and <= 64 } && Width().IsMatch(value) ? value : null;
 
     /// <summary>只认数字加 <c>%</c> / <c>px</c> / <c>rem</c> / <c>em</c>（百分比最常见）：进 style 的值必须自己可控。</summary>
-    [GeneratedRegex(@"\A\d+(\.\d+)?(%|px|rem|em)\z")]
+    [GeneratedRegex(@"\A\d+(\.\d+)?(%|px|rem|em|vw|vh)\z")]
     private static partial Regex Width();
 }
 

@@ -78,7 +78,7 @@ export function createNodeViews(
     [nodeName("core/pullquote")]: (node, view, getPos) => new QuoteCitationView(node, view, getPos),
     [nodeName("core/site-logo")]: (node, view, getPos) => new SiteLogoView(node, view, getPos, context),
     [nodeName("core/image")]: galleryAwareImageView(context, definitions.find(item => item.name === "core/image")),
-    [nodeName("core/gallery")]: galleryView(context, definitions.find((item) => item.name === "core/gallery")),
+    [nodeName("core/gallery")]: galleryView(context, definitions.find((item) => item.name === "core/gallery"), codec),
     [nodeName("core/video")]: videoView(context, definitions.find((item) => item.name === "core/video")),
     [nodeName("core/audio")]: audioView(context),
     [nodeName("core/playlist")]: playlistView(context),
@@ -149,7 +149,7 @@ export function createNodeViews(
       views[name] = avatarView(context, codec, definition);
     else if (definition.name === "core/loginout")
       views[name] = loginoutView(context, codec, definition);
-    else if (["core/post-title", "core/post-excerpt", "core/post-author", "core/post-author-name"].includes(definition.name))
+    else if (["core/post-featured-image", "core/post-title", "core/post-excerpt", "core/post-author", "core/post-author-name"].includes(definition.name))
       views[name] = (node, view, getPos) => new PostLeafView(node, view, getPos, definition, context, codec);
     else if (definition.name === "core/post-content")
       views[name] = (node, view, getPos) => new PostContentView(node, view, getPos, definition, context, codec);
@@ -222,7 +222,7 @@ export function createNodeViews(
   }
   for (const definition of definitions) {
     if (
-      ["core/post-content", "core/post-terms", "core/post-title", "core/post-excerpt", "core/post-author", "core/post-author-name"].includes(definition.name) ||
+      ["core/post-featured-image", "core/post-content", "core/post-terms", "core/post-title", "core/post-excerpt", "core/post-author", "core/post-author-name"].includes(definition.name) ||
       // 原生表单没有可绑定作者字段；未知导入绑定保留且禁写，不能把其只读示意换成任意服务端 HTML。
       (definition.name === "core/post-comments-form" && !Object.values(definition.attributes).some((attribute) => attribute.bindable)) ||
       definition.content.kind === "blocks" ||

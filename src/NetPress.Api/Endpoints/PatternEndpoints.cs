@@ -6,6 +6,8 @@ using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Blocks;
 using NetPress.Contents.Taxonomies;
+using NetPress.Contents;
+using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
 
@@ -39,6 +41,20 @@ public static class PatternEndpoints
         }
 
         var items = await patterns.ListAsync(string.IsNullOrWhiteSpace(type) ? null : type.Trim(), cancellationToken);
+        var editable = new HashSet<long>();
+        if (http.RequestServices.GetService<IContentStore>() is { } contents && http.RequestServices.GetService<IContentAuthorizer>() is { } authorizer)
+        {
+            var ids = items.Where(static item => item.Source == BlockPatternSource.User && item.ContentId is not null).Select(static item => item.ContentId!.Value).Distinct();
+            foreach (var batch in ids.Chunk(ContentQuery.MaxPageSize))
+            {
+                var page = await contents.QueryAsync(new ContentQuery { Types = [PatternContent.Type], Statuses = ContentStatus.All, Ids = batch, PageSize = batch.Length }, cancellationToken);
+                foreach (var item in page.Items)
+                {
+                    if (await authorizer.CanAsync(http.User, ContentOperation.Edit, item, cancellationToken))
+                        editable.Add(item.Id);
+                }
+            }
+        }
         var categories = (await patterns.CategoriesAsync(cancellationToken)).ToList();
         foreach (var name in items.SelectMany(static p => p.Categories).Distinct(StringComparer.Ordinal))
         {
@@ -79,6 +95,7 @@ public static class PatternEndpoints
                 },
                 Synced = p.Synced,
                 Id = p.ContentId,
+                CanEdit = p.ContentId is { } id && editable.Contains(id),
                 Content = p.Content,
             })],
             Categories = [.. categories.Select(c => new PatternCategoryResponse

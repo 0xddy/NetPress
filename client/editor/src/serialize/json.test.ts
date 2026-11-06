@@ -254,6 +254,31 @@ describe("区块树 ↔ 文档", () => {
     const back = docToTree(codec, doc);
     expect(JSON.stringify(back)).toBe(JSON.stringify(sample));
     expect(JSON.stringify(docToTree(codec, treeToDoc(codec, back)))).toBe(JSON.stringify(sample));
+    const grouped: BlockTree = { v: 1, blocks: [{ id: "table-sections", type: "core/table", attrs: {
+      rows: [{ cells: ["头"] }, { cells: ["体"] }, { cells: ["脚"], spans: [{ rowspan: 2 }] }, { cells: [] }],
+      hasHeader: true, footerRowCount: 2, hasFixedLayout: true,
+    } }] };
+    const tableDoc = treeToDoc(codec, grouped);
+    expect(docToTree(codec, tableDoc)).toEqual(grouped);
+    const shell = document.createElement("div");
+    shell.append(DOMSerializer.fromSchema(schema).serializeFragment(tableDoc.content));
+    const imported = DOMParser.fromSchema(schema).parse(shell);
+    expect(imported.firstChild!.attrs.footerRowCount).toBe(2);
+    expect(imported.firstChild!.attrs.hasFixedLayout).toBe(true);
+    expect(imported.firstChild!.child(2).firstChild!.attrs.rowspan).toBe(2);
+    shell.innerHTML = '<table><thead><tr><th>头</th></tr></thead><tbody><tr><td rowspan="5">体</td></tr></tbody><tfoot><tr><td rowspan="2">脚</td></tr><tr></tr></tfoot></table>';
+    const native = DOMParser.fromSchema(schema).parse(shell).firstChild!;
+    expect(native.attrs.footerRowCount).toBe(2);
+    expect(native.attrs.hasFixedLayout).toBe(true);
+    expect(native.child(1).firstChild!.attrs.rowspan).toBe(1);
+    expect(native.child(2).firstChild!.attrs.rowspan).toBe(2);
+    const oversized: BlockTree = { v: 1, blocks: [{ id: "clamp", type: "core/table", attrs: {
+      rows: [{ cells: ["头"], spans: [{ rowspan: 3 }] }, { cells: ["脚"] }], hasHeader: true, footerRowCount: 1001,
+    } }] };
+    const clamped = treeToDoc(codec, oversized).firstChild!;
+    expect(clamped.attrs.footerRowCount).toBe(1);
+    expect(clamped.firstChild!.firstChild!.attrs.rowspan).toBe(1);
+    expect(clamped.attrs.hasFixedLayout).toBe(false);
   });
 
   it("已知区块保留暂未注册的扩展属性，重新识别后仍遵循缺省值与编辑值", () => {

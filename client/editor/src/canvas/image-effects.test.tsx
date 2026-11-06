@@ -1,4 +1,4 @@
-import { __ } from "@netpress/editor-sdk";
+import { __, type Block } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { closeHistory, redo, undo } from "prosemirror-history";
@@ -14,6 +14,9 @@ import { createStore } from "../ui/store";
 import { definitionOf, setBlockAttrs } from "./blocks";
 import { createCanvas } from "./create";
 import { imageHtmlSource, parseImageHtml } from "./image-html";
+import { PostFeaturedImagePanel } from "../inspector/PostFeaturedImagePanel";
+import { createModuleRegistry } from "../plugins/modules";
+import { queryPreviewKey } from "./query";
 
 it("图片效果作者整场景：细粒度边框、图库继承、阴影历史、权限绑定、真实样式复制及源码往返", async () => {
   const host = document.body.appendChild(document.createElement("div"));
@@ -35,7 +38,7 @@ it("图片效果作者整场景：细粒度边框、图库继承、阴影历史�
     supports: { borderControls: ["color"] },
   };
   const definitions = [
-    ...CORE_BLOCKS.filter((item) => item.name !== image.name),
+    ...CORE_BLOCKS.filter((item) => item.name !== image.name && item.name !== featured.name),
     photo,
     featured,
     plugin,
@@ -161,6 +164,7 @@ it("图片效果作者整场景：细粒度边框、图库继承、阴影历史�
     },
   });
   try {
+    await featuredImageScenario();
     await select("image");
     expect(borderAttributes(featured)).toHaveLength(6);
     expect(input("-border")).toBeTruthy();
@@ -354,3 +358,59 @@ it("图片效果作者整场景：细粒度边框、图库继承、阴影历史�
     sidebar.remove();
   }
 });
+
+/** 特色图片沿当前文章端口刷新，所有作者值仍归动态叶配置。 */
+async function featuredImageScenario() {
+  const host = document.body.appendChild(document.createElement("div"));
+  const panel = document.body.appendChild(document.createElement("div"));
+  let featured = 41;
+  const renderPreview = vi.fn(async (block: Block) => ({ html: block.type === "core/query"
+    ? `<ul class="np-post-template"><li><figure class="np-post-featured-image" data-np-post-id="71" data-np-post-type="post"><img src="/query-featured-71.png"></figure></li><li><figure class="np-post-featured-image" data-np-post-id="72" data-np-post-type="post"><img src="/query-featured-72.png"></figure></li></ul>`
+    : featured ? `<figure class="np-post-featured-image" data-np-post-id="3" data-np-post-type="post"><a href="/post"><img src="/featured-${featured}.png" alt="特色图"></a></figure>` : "", cacheTags: [] }));
+  const definition = CORE_BLOCKS.find(item => item.name === "core/post-featured-image")!;
+  const canvas = createCanvas(host, { definitions: CORE_BLOCKS, featuredMediaId: () => featured || null,
+    tree: { v: 1, blocks: [{ id: "featured-real", type: definition.name, attrs: { aspectRatio: "4/3", width: "200px", height: "150px", scale: "cover", dimRatio: 20 } }] },
+    plugins: { preview: { render: renderPreview, getContext: () => ({ contentId: 3, contentType: "post" }) }, modules: createModuleRegistry(), host: { apiBase: "/api", csrf: { header: "X", token: "t" }, locale: "zh-CN", user: { id: 1, name: "作者", capabilities: [] }, contentId: 3, contentType: "post" } } });
+  const view = canvas.view, store = createStore(canvas, null);
+  const show = async () => { await act(() => render(<PostFeaturedImagePanel store={store} node={view.state.doc.firstChild!} definition={definition} prefix="featured" announce={() => {}} />, panel)); };
+  try {
+    await act(() => Promise.resolve());
+    expect(host.querySelector(".np-post-featured-image img")?.getAttribute("src")).toBe("/featured-41.png");
+    featured = 42; canvas.events.dispatchEvent(new Event("npe:featured-media")); await act(() => Promise.resolve());
+    expect(host.querySelector(".np-post-featured-image img")?.getAttribute("src")).toBe("/featured-42.png");
+    expect(JSON.stringify(canvas.getTree())).not.toContain("/featured-");
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+    await show();
+    const scaleInputs = () => panel.querySelectorAll<HTMLInputElement>('input[name="featured-scale"]');
+    expect(scaleInputs()).toHaveLength(2);
+    expect(Array.from(scaleInputs()).find(input => input.checked)?.value).toBe("cover");
+    const contain = panel.querySelector<HTMLInputElement>('input[name="featured-scale"][value="contain"]')!;
+    contain.checked = true;
+    await act(() => { contain.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(view.state.doc.firstChild?.attrs.scale).toBe("contain");
+    undo(view.state, view.dispatch); expect(view.state.doc.firstChild?.attrs.scale).toBe("cover");
+    view.dispatch(view.state.tr.setNodeAttribute(0, "aspectRatio", "auto").setNodeAttribute(0, "height", null).setMeta("addToHistory", false));
+    await show(); expect(scaleInputs()).toHaveLength(0);
+    view.dispatch(view.state.tr.setNodeAttribute(0, "height", "150px").setMeta("addToHistory", false));
+    await show(); expect(scaleInputs()).toHaveLength(2);
+    const opacity = panel.querySelector<HTMLInputElement>('[id="featured-dimRatio"]')!;
+    opacity.value = "65"; await act(() => { opacity.dispatchEvent(new Event("input", { bubbles: true })); });
+    expect(view.state.doc.firstChild?.attrs.dimRatio).toBe(65);
+    undo(view.state, view.dispatch); expect(view.state.doc.firstChild?.attrs.dimRatio).toBe(20);
+    view.setProps({ editable: () => false }); await show(); expect(panel.querySelector<HTMLInputElement>('[id="featured-dimRatio"]')?.disabled).toBe(true);
+    view.setProps({ editable: () => true });
+    view.dispatch(view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, { dimRatio: { source: "test", args: {} } }));
+    await show(); expect(panel.querySelector<HTMLInputElement>('[id="featured-dimRatio"]')?.disabled).toBe(true);
+    featured = 0; canvas.events.dispatchEvent(new Event("npe:featured-media")); await act(() => Promise.resolve());
+    expect(host.querySelector(".np-post-featured-image img")).toBeNull();
+    expect(host.textContent).toContain(definition.title);
+    canvas.setTree({ v: 1, blocks: [{ id: "featured-query", type: "core/query", children: [{ id: "featured-template", type: "core/post-template", children: [{ id: "featured-query-leaf", type: definition.name }] }] }] });
+    await act(() => Promise.resolve());
+    const queryRoot = () => view.nodeDOM(findById(view.state.doc, "featured-query-leaf")!.pos) as HTMLElement;
+    expect(queryRoot().querySelector("img")?.getAttribute("src")).toBe("/query-featured-71.png");
+    view.dispatch(view.state.tr.setMeta(queryPreviewKey, { pos: findById(view.state.doc, "featured-query")!.pos, index: 1 }));
+    await act(() => new Promise(resolve => setTimeout(resolve, 330)));
+    expect(queryRoot().querySelector("img")?.getAttribute("src")).toBe("/query-featured-72.png");
+    expect(JSON.stringify(canvas.getTree())).not.toContain("query-featured-72");
+  } finally { render(null, panel); canvas.destroy(); host.remove(); panel.remove(); }
+}

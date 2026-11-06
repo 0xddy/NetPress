@@ -980,7 +980,7 @@ export function createTableNode(
   const grid = Array.from({ length: Math.max(1, rows) }, () =>
     Array<string>(Math.max(1, cols)).fill(""),
   );
-  return type.create(attrs ?? null, tableRows(codec, grid));
+  return type.create({ hasFixedLayout: true, ...attrs }, tableRows(codec, grid));
 }
 
 /** 某个位置能不能放这种节点（位置在父节点的两个孩子之间）。 */

@@ -244,11 +244,16 @@ public static class BlockBaseCss
         .np-column[style*="flex-basis"]{flex-grow:0}
         .np-columns.is-vertically-aligned-center{align-items:center}
         .np-columns.is-vertically-aligned-bottom{align-items:flex-end}
+        .np-column.is-vertically-aligned-top{align-self:flex-start}
+        .np-column.is-vertically-aligned-center{align-self:center}
+        .np-column.is-vertically-aligned-bottom{align-self:flex-end}
+        .np-column.is-vertically-aligned-stretch{align-self:stretch}
+        .np-columns.is-not-stacked-on-mobile{flex-wrap:nowrap}
         @media (min-width:782px){
         .np-columns{flex-wrap:nowrap}
         }
         @media (max-width:781px){
-        .np-column{flex-basis:100%!important}
+        .np-columns:not(.is-not-stacked-on-mobile)>.np-column{flex-basis:100%!important}
         }
         .np-gallery{display:grid;gap:var(--np-gallery-gap-default,var(--np-style-block-gap,.5em));grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
         .np-gallery[data-columns="1"]{grid-template-columns:repeat(1,minmax(0,1fr))}
@@ -293,6 +298,8 @@ public static class BlockBaseCss
         .np-button:where(.is-style-outline){background:transparent;border:2px solid currentColor;color:var(--np-color-primary,#111)}
         .np-block-table{overflow-x:auto;margin:0}
         .np-table{width:100%;border-collapse:collapse}
+        .np-post-featured-image,.np-post-featured-image>a{position:relative}
+        .np-post-featured-image__overlay{position:absolute;inset:0;background:#000;pointer-events:none;border-radius:inherit}
         .np-table thead{border-bottom:3px solid}
         .np-table th,.np-table td{padding:.5em;border:1px solid}
         .np-block-table.alignleft,.np-block-table.aligncenter,.np-block-table.alignright{display:table;width:auto}

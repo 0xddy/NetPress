@@ -293,7 +293,7 @@ describe("supports 的隐含属性", () => {
     const coreGroup = CORE_BLOCKS.find((d) => d.name === "core/group")!;
     expect(coreGroup.supports).toMatchObject({ minHeight: true, minWidth: true });
     for (const definition of CORE_BLOCKS.filter((d) => d.name !== "core/group")) {
-      const supportsHeight = ["core/quote", "core/pullquote", "core/verse", "core/cover"].includes(
+      const supportsHeight = ["core/quote", "core/pullquote", "core/verse", "core/cover", "core/post-content"].includes(
         definition.name,
       );
       expect(definition.supports?.minHeight ?? false, definition.name).toBe(supportsHeight);

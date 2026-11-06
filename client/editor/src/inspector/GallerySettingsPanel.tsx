@@ -8,7 +8,9 @@ import { SelectControl, ToggleControl } from "../app/sidebar/controls/controls";
 import type { MediaInfo } from "../media/service";
 import type { EditorStore } from "../ui/store";
 import { GalleryNavigationControl } from "./GalleryNavigationControl";
-import { galleryImages, gallerySettingsCommand } from "./gallery-settings";
+import { attachedGallery, attachedGalleryMedia, gallerySourceCommand, galleryImages, gallerySettingsCommand } from "./gallery-settings";
+import { findById } from "../serialize/ids";
+import { Button } from "../app/components/Button";
 import "./GallerySettingsPanel.css";
 
 export function GallerySettingsPanel({
@@ -33,7 +35,8 @@ export function GallerySettingsPanel({
     };
   }, []);
   const id = String(node.attrs.id);
-  const count = galleryImages(node).length;
+  const dynamic = attachedGallery(node);
+  const count = dynamic ? 100 : galleryImages(node).length;
   const { view } = store.canvas;
   const can = (patch: Readonly<Record<string, unknown>>) =>
     !pending && view.editable && gallerySettingsCommand(id, patch)(view.state);
@@ -69,9 +72,31 @@ export function GallerySettingsPanel({
     )
       view.dispatch(closeHistory(view.state.tr));
   };
+  const convert = async () => {
+    if (!view.editable || !gallerySourceCommand(id, null, [], node)(view.state, undefined, view)) return;
+    const location = findById(view.state.doc, id);
+    const owner = location ? Number((view.nodeDOM(location.pos) as HTMLElement | null)?.dataset.npPostId) : 0;
+    const apiBase = store.context?.apiBase ?? store.canvas.plugins?.host.apiBase;
+    if (!owner || !apiBase) { setError(__("Gallery.AttachedImagesFailed")); return; }
+    const version = ++ticket.current;
+    setPending(true);
+    try {
+      const media = await attachedGalleryMedia(apiBase, owner, node);
+      if (!alive.current || version !== ticket.current || !view.editable || view.isDestroyed) return;
+      const current = findById(view.state.doc, id);
+      if (!current || Number((view.nodeDOM(current.pos) as HTMLElement | null)?.dataset.npPostId) !== owner) return;
+      gallerySourceCommand(id, null, media, node, store.palette.imageLightboxEnabled === true)(view.state, view.dispatch, view);
+      view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
+    } catch {
+      if (alive.current && version === ticket.current) setError(__("Gallery.AttachedImagesFailed"));
+    } finally { if (alive.current && version === ticket.current) setPending(false); }
+  };
+  const [error, setError] = useState("");
+  useLayoutEffect(() => { ticket.current++; setPending(false); setError(""); }, [id, node.attrs.dynamicContent]);
   if (count === 0) return null;
   const attrs = node.attrs;
   const defaults = {
+    ...(dynamic ? { dynamicContent: { source: "core/attached-media" } } : {}),
     columns: null,
     sizeSlug: "large",
     imageCrop: true,
@@ -87,6 +112,7 @@ export function GallerySettingsPanel({
     return override ? override.enabled === true : store.palette.imageLightboxEnabled === true;
   });
   const fields = [
+    ...(dynamic ? [{ key: "dynamicContent", label: __("QueryPanel.Order"), modified: !!attrs.dynamicContent?.args }] : []),
     ...(count > 1
       ? [
           {
@@ -186,6 +212,21 @@ export function GallerySettingsPanel({
         />
       </div>
       <div class="npe-gallery-settings__fields">
+        {dynamic && <>
+          <fieldset disabled={!can({ dynamicContent: node.attrs.dynamicContent })}>
+            <SelectControl label={__("QueryPanel.Order")} value={`${node.attrs.dynamicContent?.args?.orderBy || "date"}/${node.attrs.dynamicContent?.args?.order || "desc"}`}
+              options={[{ value: "date/desc", label: __("QueryPanel.NewestToOldest") }, { value: "date/asc", label: __("QueryPanel.OldestToNewest") }, { value: "title/asc", label: __("QueryPanel.AZ") }, { value: "title/desc", label: __("QueryPanel.ZA") }]}
+              onChange={value => {
+                const [orderBy, order] = value.split("/");
+                const args = { ...node.attrs.dynamicContent?.args }; delete args.orderBy; delete args.order;
+                if (value !== "date/desc") Object.assign(args, { orderBy, order });
+                const source = { ...node.attrs.dynamicContent }; delete source.args;
+                void apply({ dynamicContent: { ...source, ...(Object.keys(args).length ? { args } : {}) } });
+              }} />
+          </fieldset>
+          <Button variant="secondary" disabled={pending || !view.editable || !gallerySourceCommand(id, null, [], node)(view.state, undefined, view)} onClick={() => void convert()}>{__("Gallery.ConvertToStatic")}</Button>
+          {error && <p role="alert">{error}</p>}
+        </>}
         {count > 1 && (
           <div>
             <label class="npe-sb-label" for={`${prefix}-columns`}>

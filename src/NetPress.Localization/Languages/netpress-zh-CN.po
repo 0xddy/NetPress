@@ -25068,3 +25068,47 @@ msgstr "区块不能在其内部渲染。"
 #: src/NetPress.Blocks/Core/PostContentBlock.cs
 msgid "PostContent.Protected"
 msgstr "此内容受密码保护。"
+
+#: client/editor/src/inspector/TableSettingsPanel.tsx
+msgid "Table.FooterSection"
+msgstr "页脚部分"
+
+#: client/editor/src/inspector/TableSettingsPanel.tsx
+msgid "Table.FixedWidth"
+msgstr "固定宽度的表格单元格"
+
+#: client/editor/src/inspector/ColumnsSettingsPanel.tsx
+msgid "Columns.Count"
+msgstr "栏数"
+
+#: client/editor/src/inspector/ColumnsSettingsPanel.tsx
+msgid "Columns.StackOnMobile"
+msgstr "在移动设备上堆叠"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Recreate"
+msgstr "使用推荐区块重新创建"
+
+#: client/editor/src/patterns/DetachPatternDialog.tsx
+msgid "Pattern.DetachTitle"
+msgstr "拆分区块样板？"
+
+#: client/editor/src/patterns/DetachPatternDialog.tsx
+msgid "Pattern.DetachHelp"
+msgstr "拆分后，这些区块将不再与原始区块样板同步。"
+
+#: client/editor/src/patterns/DetachPatternDialog.tsx
+msgid "Pattern.DetachConfirm"
+msgstr "拆分"
+
+#: client/editor/src/canvas/views/gallery.ts
+msgid "Gallery.UseAttachedImages"
+msgstr "使用附加图片"
+
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
+msgid "Gallery.ConvertToStatic"
+msgstr "转换为静态"
+
+#: client/editor/src/inspector/gallery-settings.ts
+msgid "Gallery.AttachedImagesFailed"
+msgstr "无法读取附加图片，请重试。"

@@ -7,7 +7,7 @@ import { __ } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
-import { TABLE_CELL } from "../schema/canvas";
+import { TABLE_CELL, tableFooterCount } from "../schema/canvas";
 import { editingImageCaption } from "./image-caption";
 import { EXTRA_ATTRS, canvasKind, nodeName } from "../schema/schema";
 import {
@@ -114,6 +114,14 @@ function build(state: EditorState): DecorationSet {
   emptyParagraphs(doc, (node, pos) => mark(pos, node, null, placeholderFor(node, false)));
 
   const decorations: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    if (canvasKind(node.type) !== "table") return;
+    const start = node.childCount - tableFooterCount(node.attrs.footerRowCount, node.childCount, node.attrs.hasHeader === true);
+    node.forEach((row, offset, index) => {
+      if (index >= start) decorations.push(Decoration.node(pos + 1 + offset, pos + 1 + offset + row.nodeSize, { class: `npe-table__footer${index === start ? " npe-table__footer-start" : ""}` }));
+    });
+    return false;
+  });
   for (const [pos, entry] of marks)
     decorations.push(nodeDecoration(pos, entry.node, [...entry.classes], entry.placeholder));
   return DecorationSet.create(doc, decorations);

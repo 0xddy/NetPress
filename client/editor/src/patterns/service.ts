@@ -14,6 +14,8 @@ export type PatternSource = "theme" | "plugin" | "user";
 
 /** 列表里的一个样板（`GET /patterns` 的 items）。 */
 export interface PatternInfo {
+  /** 服务端针对当前用户和原样板对象确认的编辑权限；旧宿主缺省不开放入口。 */
+  readonly canEdit?: boolean;
   /** 唯一名：`主题/名字`、`user/{id}`。 */
   readonly name: string;
   readonly title: string;
@@ -133,6 +135,7 @@ export function readList(body: unknown): PatternList {
       keywords: strings(item.keywords),
       blockTypes: strings(item.blockTypes),
       source,
+      canEdit: source === "user" && id !== null && item.canEdit === true,
       synced: item.synced === true && source === "user" && id !== null,
       id,
       content: readTree(item.content),
@@ -302,6 +305,13 @@ export function createPatternService(
         id: created.id,
         content: tree.blocks.length > 0 ? tree : { v: 1, blocks: pattern.blocks },
       };
+      // 创建成功不等于有原文编辑权；对象授权以列表的独立结果为准，失败不重复创建。
+      try {
+        const query = options.contentType ? `?type=${encodeURIComponent(options.contentType)}` : "";
+        const verified = readList(await request<unknown>(`/patterns${query}`));
+        const own = findPattern(verified, created.id);
+        if (own) Object.assign(info, { canEdit: own.canEdit === true });
+      } catch { /* 创建已经成功；权限无法确认时保持隐藏。 */ }
       if (current) current = { ...current, items: [...current.items, info] };
       notify();
       return info;

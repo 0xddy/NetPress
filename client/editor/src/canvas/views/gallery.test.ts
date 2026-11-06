@@ -1,6 +1,9 @@
 import { EditorState, NodeSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { undo, redo } from "prosemirror-history";
+import { createCanvas } from "../create";
+import { attachedGalleryMedia, gallerySourceCommand } from "../../inspector/gallery-settings";
 import type { MediaInfo, MediaService, PickOptions } from "../../media/service";
 import { CORE_BLOCKS, indexDefinitions } from "../../schema/definitions";
 import { buildSchema } from "../../schema/schema";
@@ -8,6 +11,10 @@ import { createCodec, docToTree, treeToDoc } from "../../serialize/json";
 import { createNodeViews } from "./index";
 import { addGalleryImages } from "./gallery";
 import { GALLERY_CAPTION } from "../../schema/canvas";
+import { createModuleRegistry } from "../../plugins/modules";
+import { queryPreviewKey } from "../query";
+import { findById } from "../../serialize/ids";
+import type { PreviewResult } from "@netpress/editor-sdk";
 
 const schema = buildSchema(CORE_BLOCKS);
 const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
@@ -108,7 +115,7 @@ afterEach(() => {
 });
 
 describe("图集节点视图", () => {
-  it("空态：虚线框 + 选择图片 / 上传", () => {
+  it("空态：虚线框 + 选择图片 / 上传", async () => {
     const fake = fakeMedia(new Map());
     const { dom } = open({ items: [], columns: 3 }, fake);
     expect(dom.dataset.state).toBe("empty");
@@ -120,6 +127,7 @@ describe("图集节点视图", () => {
       "上传",
     ]);
     expect(dom.querySelector(".npe-ph__hint")?.textContent).toBe("也可以把几张图一起拖进来。");
+    await attachedMediaScenario();
   });
 
   it("空态且不能选也不能传：提示去检查器", () => {
@@ -435,3 +443,68 @@ describe("图集节点视图", () => {
     views.splice(views.indexOf(view), 1);
   });
 });
+
+/** 附加媒体只在转换时生成实体子块，整次转换由共同历史恢复。 */
+async function attachedMediaScenario() {
+  const host = document.body.appendChild(document.createElement("div"));
+  const canvas = createCanvas(host, { definitions: CORE_BLOCKS, tree: { v: 1, blocks: [{ id: "dynamic-gallery", type: "core/gallery", attrs: { caption: "总说明", sizeSlug: "large", aspectRatio: "4/3", linkTo: "media" }, children: [{ id: "original-image", type: "core/image", attrs: { src: "/original.png" } }] }] } });
+  const view = canvas.view;
+  const source = { source: "core/attached-media", args: { orderBy: "title", order: "asc" } };
+  try {
+    expect(gallerySourceCommand("dynamic-gallery", source)(view.state, view.dispatch, view)).toBe(true);
+    expect(canvas.getTree().blocks[0]?.children ?? []).toHaveLength(0);
+    expect(canvas.getTree().blocks[0]?.attrs).toMatchObject({ dynamicContent: source, caption: "总说明" });
+    undo(view.state, view.dispatch); expect(canvas.getTree().blocks[0]?.children?.[0]?.id).toBe("original-image");
+    redo(view.state, view.dispatch);
+    const dynamic = view.state.doc.firstChild!;
+    const media = info(19, { caption: "媒体说明", variants: { large: { url: "/large.png", width: 800, height: 600 } } });
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ items: [media] }));
+    vi.stubGlobal("fetch", fetcher);
+    const rows = await attachedGalleryMedia("/api", 73, dynamic);
+    const url = new URL(String(fetcher.mock.calls[0]?.[0]), "https://example.test");
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ attachedTo: "73", mime: "image/", orderBy: "title", order: "asc", pageSize: "100" });
+    view.setProps({ editable: () => false });
+    expect(gallerySourceCommand("dynamic-gallery", null, rows, dynamic)(view.state, view.dispatch, view)).toBe(false);
+    view.setProps({ editable: () => true });
+    expect(gallerySourceCommand("dynamic-gallery", null, rows, dynamic)(view.state, view.dispatch, view)).toBe(true);
+    const image = canvas.getTree().blocks[0]?.children?.[0];
+    expect(image?.attrs).toMatchObject({ media: 19, src: "/large.png", alt: "替代 19", caption: "媒体说明", aspectRatio: "4/3", scale: "cover" });
+    expect(JSON.stringify(canvas.getTree())).not.toContain("<figure");
+    undo(view.state, view.dispatch); expect(canvas.getTree().blocks[0]?.attrs?.dynamicContent).toEqual(source); expect(canvas.getTree().blocks[0]?.children ?? []).toHaveLength(0);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 403 })));
+    await expect(attachedGalleryMedia("/api", 73, view.state.doc.firstChild!)).rejects.toThrow();
+    expect(canvas.getTree().blocks[0]?.attrs?.dynamicContent).toEqual(source);
+    await attachedPreviewScenario();
+  } finally { canvas.destroy(); host.remove(); vi.unstubAllGlobals(); }
+}
+
+async function attachedPreviewScenario() {
+  const host = document.body.appendChild(document.createElement("div"));
+  const changes = new EventTarget();
+  const media = { ...fakeMedia(new Map()).media, changes };
+  let deferred = false;
+  const requests: { resolve: (value: PreviewResult) => void; signal: AbortSignal | undefined }[] = [];
+  const output = (prefix: string): PreviewResult => ({ html: `<ul class="np-post-template"><li><figure class="np-gallery" data-np-post-id="71"><figure><a href="javascript:alert(1)"><img src="/${prefix}-a.png" onerror="alert(1)"></a></figure></figure></li><li><figure class="np-gallery" data-np-post-id="72"><figure><img src="/${prefix}-b.png"></figure></figure></li></ul>`, cacheTags: [] });
+  const canvas = createCanvas(host, { definitions: CORE_BLOCKS, media,
+    tree: { v: 1, blocks: [{ id: "query-owner", type: "core/query", children: [{ id: "query-template", type: "core/post-template", children: [{ id: "query-gallery", type: "core/gallery", attrs: { dynamicContent: { source: "core/attached-media" } } }] }] }] },
+    plugins: { preview: { render: async (block, signal) => {
+      if (block.children?.[0]?.id !== "query-preview-template") return { html: '<ul class="np-post-template"><li></li><li></li></ul>', cacheTags: [] };
+      if (deferred) return new Promise(resolve => requests.push({ resolve, signal }));
+      return output("first");
+    }, getContext: () => ({ contentId: 3, contentType: "post" }) }, modules: createModuleRegistry(), host: { apiBase: "/api", csrf: { header: "X", token: "t" }, locale: "zh-CN", user: { id: 1, name: "作者", capabilities: [] }, contentId: 3, contentType: "post" } } });
+  const root = () => canvas.view.nodeDOM(findById(canvas.view.state.doc, "query-gallery")!.pos) as HTMLElement;
+  try {
+    await flush(8); expect(root().dataset.npPostId).toBe("71");
+    expect(root().querySelector(".npe-gallery__dynamic img")?.getAttribute("src")).toBe("/first-a.png");
+    expect(root().querySelector("[onerror],a[href^='javascript:']")).toBeNull();
+    canvas.view.dispatch(canvas.view.state.tr.setMeta(queryPreviewKey, { pos: findById(canvas.view.state.doc, "query-owner")!.pos, index: 1 }));
+    await flush(8); expect(root().dataset.npPostId).toBe("72");
+    expect(JSON.stringify(canvas.getTree())).not.toContain("first-b.png");
+    deferred = true; changes.dispatchEvent(new Event("change")); const old = requests.at(-1)!;
+    changes.dispatchEvent(new Event("change")); expect(old.signal?.aborted).toBe(true);
+    requests.at(-1)!.resolve(output("new")); await flush(8);
+    old.resolve(output("old")); await flush(8); expect(root().querySelector("img")?.getAttribute("src")).toBe("/new-b.png");
+    changes.dispatchEvent(new Event("change")); const late = requests.at(-1)!;
+    canvas.destroy(); expect(late.signal?.aborted).toBe(true); late.resolve(output("late")); await flush(8);
+  } finally { canvas.destroy(); host.remove(); }
+}

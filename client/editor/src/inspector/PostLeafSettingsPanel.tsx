@@ -4,6 +4,8 @@ import { useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
 import { bindingsOf } from "../bindings/service";
+import { recreatePostAuthor } from "../canvas/author-recreate";
+import { Button } from "../app/components/Button";
 import { blockTarget, setBlockAttrs } from "../canvas/blocks";
 import type { BlockDefinition } from "../schema/definitions";
 import { findById } from "../serialize/ids";
@@ -69,6 +71,11 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
       {toggle("showMoreOnNewLine", __("PostLeafSettings.NewLine"), true)}
     </> : <>
       {author && <>
+        <Button variant="secondary" disabled={!view.editable || view.isDestroyed || !recreatePostAuthor(store.canvas.codec)(view.state, undefined, view)}
+          onClick={() => {
+            if (!view.editable || view.isDestroyed || blockTarget(view.state)?.node !== node) return;
+            recreatePostAuthor(store.canvas.codec)(view.state, tr => view.dispatch(closeHistory(tr)), view);
+          }}>{__("PostLeafSettings.Recreate")}</Button>
         {toggle("showAvatar", __("PostLeafSettings.ShowAvatar"), true)}
         {node.attrs.showAvatar && shown("avatarSize") && <SelectControl id={`${prefix}-avatarSize`} label={__("Avatar.Size")}
           value={String(node.attrs.avatarSize ?? 48)} segmented={false} disabled={!can("avatarSize")}

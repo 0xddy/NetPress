@@ -367,7 +367,10 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         }
 
         var total = await source.CountAsync(cancellationToken);
-        var ids = await source.OrderByDescending(static x => x.Content.CreatedAt).ThenByDescending(static x => x.Content.Id).Skip((page - 1) * size).Take(size).Select(static x => x.Content.Id).ToListAsync(cancellationToken);
+        var ordered = query.OrderByTitle
+            ? query.Ascending ? source.OrderBy(static x => x.Content.Title).ThenBy(static x => x.Content.Id) : source.OrderByDescending(static x => x.Content.Title).ThenByDescending(static x => x.Content.Id)
+            : query.Ascending ? source.OrderBy(static x => x.Content.CreatedAt).ThenBy(static x => x.Content.Id) : source.OrderByDescending(static x => x.Content.CreatedAt).ThenByDescending(static x => x.Content.Id);
+        var ids = await ordered.Skip((page - 1) * size).Take(size).Select(static x => x.Content.Id).ToListAsync(cancellationToken);
         var items = await ForIdsAsync(ids, cancellationToken);
         return new MediaPage([.. ids.Where(items.ContainsKey).Select(id => items[id])], page, size, total);
     }

@@ -67,6 +67,13 @@ public sealed class PatternTests
         Assert.Equal(("theme", "欢迎横幅", "banner,featured"), (items["aurora/hero"].GetProperty("source").GetString(), items["aurora/hero"].GetProperty("title").GetString(), string.Join(',', items["aurora/hero"].GetProperty("categories").EnumerateArray().Select(static c => c.GetString()))));
         Assert.Equal(("user", true, footer, "contact"), (items[$"user/{footer}"].GetProperty("source").GetString(), items[$"user/{footer}"].GetProperty("synced").GetBoolean(), items[$"user/{footer}"].GetProperty("id").GetInt64(), items[$"user/{footer}"].GetProperty("categories")[0].GetString()));
         Assert.False(items[$"user/{tip}"].GetProperty("synced").GetBoolean());
+        Assert.All(items.Values, static item => Assert.False(item.GetProperty("canEdit").GetBoolean()));
+        foreach (var principal in new[] { users.Editor, users.Admin })
+        {
+            var editablePatterns = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/patterns", principal, cancellationToken: Ct)).GetProperty("items").EnumerateArray().ToArray();
+            Assert.True(editablePatterns.Single(item => item.GetProperty("id").ValueKind == JsonValueKind.Number && item.GetProperty("id").GetInt64() == footer).GetProperty("canEdit").GetBoolean());
+            Assert.All(editablePatterns.Where(static item => item.GetProperty("source").GetString() != "user"), static item => Assert.False(item.GetProperty("canEdit").GetBoolean()));
+        }
         Assert.Equal("小提示", items[$"user/{tip}"].GetProperty("content").GetProperty("blocks")[0].GetProperty("attrs").GetProperty("text").GetString());
         var categories = listed.GetProperty("categories").EnumerateArray().ToDictionary(static c => c.GetProperty("name").GetString()!);
         Assert.Equal(("联系", contact), (categories["contact"].GetProperty("label").GetString(), categories["contact"].GetProperty("termId").GetInt64()));   // 核心分类，有同名术语

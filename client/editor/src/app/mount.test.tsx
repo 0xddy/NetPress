@@ -1181,7 +1181,7 @@ it("元素全局审阅只移除所选默认文字叶子，撤销保留pending期
     const preview = [...document.head.querySelectorAll("style")]
       .map((style) => style.textContent)
       .join("\n");
-    expect(preview).toContain("a:where(:not(.np-button,.wp-element-button)){color:#123456}");
+    expect(preview).toContain("a:where(:not(.np-button,.wp-element-button,.wp-block-button__link)){color:#123456}");
     const updated = setElementTextColor(node().attrs.elements, "h2", "#eeeeee");
     store.canvas.view.dispatch(
       store.state.tr.setNodeAttribute(

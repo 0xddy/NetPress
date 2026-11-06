@@ -354,6 +354,7 @@ public sealed class QueryLoopBindingTests
         await VerifyAuthorNameAsync(site, users, postId);
         await VerifyTitleDisplayAsync(site, users, postId);
         await VerifyPostContentAsync(site, users, postId);
+        await VerifyB1MediaAsync(site, users);
 
         async Task<string[]> RenderQueryTitlesAsync(object attrs, long? currentId = null)
         {
@@ -373,6 +374,86 @@ public sealed class QueryLoopBindingTests
             Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
             var html = ApiClient.Json(response).GetProperty("html").GetString()!;
             return XDocument.Parse(html).Descendants("h2").Select(static heading => heading.Value).ToArray();
+        }
+    }
+
+    /// <summary>同站点集中验证特色图草稿与附加图库的真实查询、身份及变化刷新。</summary>
+    private static async Task VerifyB1MediaAsync(TestSite site, TestUsers users)
+    {
+        await using var scope = site.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var media = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+        var renderer = scope.ServiceProvider.GetRequiredService<IBlockRenderer>();
+        var owner = (await contents.SaveAsync(new ContentDraft("post") { Title = "B1 附加图库", Slug = "b1-attached-gallery", Status = ContentStatus.Published, AuthorId = users.Admin.GetUserId() }, Ct)).Content!;
+        var other = (await contents.SaveAsync(new ContentDraft("post") { Title = "B1 其他文章", Slug = "b1-other-media", Status = ContentStatus.Published }, Ct)).Content!;
+        var images = new List<MediaItem>();
+        foreach (var title in new[] { "Zulu", "Alpha", "Mike" })
+        {
+            var uploaded = await media.UploadAsync(new MediaUpload { FileName = title + ".png", Content = new MemoryStream(ApiClient.Pixel), Title = title, Alt = title, AttachedTo = owner.Id }, Ct);
+            Assert.False(uploaded.Vetoed);
+            images.Add(uploaded.Item!);
+        }
+        var gallery = new Block { Type = "core/gallery", Attrs = JsonSerializer.SerializeToElement(new { dynamicContent = new { source = "core/attached-media", args = new { orderBy = "title", order = "asc" } }, linkTo = "lightbox", navigationButtonType = "both", caption = "实时图库" }) };
+        var wrapper = new Block { Type = "core/group", Children = [gallery] };
+        Assert.Equal(["Alpha", "Mike", "Zulu"], await TitlesAsync(wrapper, owner));
+        var descending = new Block { Type = "core/gallery", Attrs = JsonSerializer.SerializeToElement(new { dynamicContent = new { source = "core/attached-media", args = new { orderBy = "title", order = "desc" } } }) };
+        Assert.Equal(["Zulu", "Mike", "Alpha"], await TitlesAsync(descending, owner));
+        var newest = new Block { Type = "core/gallery", Attrs = JsonSerializer.SerializeToElement(new { dynamicContent = new { source = "core/attached-media" } }) };
+        Assert.Equal(["Mike", "Alpha", "Zulu"], await TitlesAsync(newest, owner));
+        // 排序必须先于数据库分页，而非在默认第一页上重新排列。
+        var paged = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/media?attachedTo={owner.Id}&orderBy=title&order=asc&pageSize=1&page=2", users.Admin, cancellationToken: Ct));
+        Assert.Equal("Mike", Assert.Single(paged.GetProperty("items").EnumerateArray()).GetProperty("title").GetString());
+        var added = (await media.UploadAsync(new MediaUpload { FileName = "bravo.png", Content = new MemoryStream(ApiClient.Pixel), Title = "Bravo", Alt = "Bravo", AttachedTo = owner.Id }, Ct)).Item!;
+        Assert.Equal(["Alpha", "Bravo", "Mike", "Zulu"], await TitlesAsync(wrapper, owner));
+        await media.AttachAsync(images[0].Id, other.Id, Ct);
+        Assert.Equal(["Alpha", "Bravo", "Mike"], await TitlesAsync(wrapper, owner));
+        Assert.True(await media.DeleteAsync(added.Id, Ct));
+        Assert.Equal(["Alpha", "Mike"], await TitlesAsync(wrapper, owner));
+        var query = new Block { Type = "core/query", Attrs = JsonSerializer.SerializeToElement(new { search = other.Title, perPage = 1 }), Children = [new Block { Type = "core/post-template", Children = [gallery] }] };
+        using (var loop = await PreviewAsync(query, owner.Id))
+        {
+            var figure = Assert.Single(loop.QuerySelectorAll(".np-gallery"));
+            Assert.Equal(other.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), figure.GetAttribute("data-np-post-id"));
+            Assert.Equal("both", figure.GetAttribute("data-np-gallery-nav"));
+            Assert.Equal("Zulu", Assert.Single(figure.QuerySelectorAll("img")).GetAttribute("alt"));
+        }
+        await media.AttachAsync(images[0].Id, null, Ct);
+        using (var empty = await PreviewAsync(gallery, other.Id))
+        {
+            var figure = Assert.Single(empty.QuerySelectorAll(".np-gallery"));
+            Assert.Equal(other.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), figure.GetAttribute("data-np-post-id"));
+            Assert.Empty(figure.QuerySelectorAll("img"));
+        }
+        Assert.Equal("", (await renderer.RenderBlockAsync(gallery, new BlockRenderOptions { Context = PostData.ContextFor(other) }, Ct)).Html.Value);
+
+        var featured = new Block { Type = "core/post-featured-image", Attrs = JsonSerializer.SerializeToElement(new { isLink = true, size = "full", linkTarget = "_blank", rel = "opener nofollow", aspectRatio = "4/3", width = "32vw", height = "12rem", scale = "contain", dimRatio = 35 }) };
+        using (var preview = await PreviewAsync(featured, owner.Id, new { featuredMediaId = images[1].Id }))
+        {
+            Assert.Equal("Alpha", Assert.Single(preview.QuerySelectorAll("img")).GetAttribute("alt"));
+            var link = Assert.Single(preview.QuerySelectorAll("a"));
+            Assert.Equal("_blank", link.GetAttribute("target"));
+            Assert.Equal("nofollow noopener", link.GetAttribute("rel"));
+            var style = preview.QuerySelector("img")!.GetAttribute("style")!;
+            foreach (var declaration in new[] { "aspect-ratio:4/3", "width:32vw", "height:12rem", "object-fit:contain" })
+                Assert.Contains(declaration, style, StringComparison.Ordinal);
+            Assert.Equal("opacity:0.35", preview.QuerySelector(".np-post-featured-image__overlay")!.GetAttribute("style"));
+        }
+        using (var cleared = await PreviewAsync(featured, owner.Id, new { featuredMediaId = (long?)null }))
+            Assert.Empty(cleared.QuerySelectorAll("img"));
+        Assert.Null((await contents.GetAsync(owner.Id, Ct))!.FeaturedMediaId);
+
+        async Task<string[]> TitlesAsync(Block block, Content content)
+        {
+            var result = await renderer.RenderBlockAsync(block, new BlockRenderOptions { Context = PostData.ContextFor(content) }, Ct);
+            using var document = new HtmlParser().ParseDocument(result.Html.Value);
+            Assert.DoesNotContain("data-np-post-id", result.Html.Value, StringComparison.Ordinal);
+            return document.QuerySelectorAll("img").Select(static image => image.GetAttribute("alt")!).ToArray();
+        }
+        async Task<AngleSharp.Dom.IDocument> PreviewAsync(Block block, long id, object? draft = null)
+        {
+            var response = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new { block, context = new { contentId = id, contentType = "post", draft } }, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            return new HtmlParser().ParseDocument(ApiClient.Json(response).GetProperty("html").GetString()!);
         }
     }
 

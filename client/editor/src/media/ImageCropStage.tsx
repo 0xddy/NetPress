@@ -74,6 +74,8 @@ export function ImageCropStage({ asset, state, disabled, onChange }: CropStagePr
   const current = useRef(state);
   const keyChanged = useRef(false);
   const angleChanged = useRef(false);
+  const angleRange = useRef<HTMLInputElement>(null);
+  const rulerDrag = useRef<{ id: number; x: number; value: number } | null>(null);
   const [available, setAvailable] = useState({ width: 600, height: 400 });
   const instructions = useId();
   current.current = state;
@@ -116,6 +118,7 @@ export function ImageCropStage({ asset, state, disabled, onChange }: CropStagePr
       drag.current = null;
       keyChanged.current = false;
       angleChanged.current = false;
+      rulerDrag.current = null;
     }
   }, [disabled]);
 
@@ -323,18 +326,48 @@ export function ImageCropStage({ asset, state, disabled, onChange }: CropStagePr
         </div>
       </div>
       <div class="npe-image-stage__straighten">
-        <div class="npe-image-stage__ruler">
-          <div class="npe-image-stage__ticks" aria-hidden="true">
-            {[-45, -30, -15, 0, 15, 30, 45].map((angle) => (
-              <span
-                key={angle}
-                class={angle === Math.round(state.straighten / 15) * 15 ? "is-active" : ""}
-              >
-                {angle}°
-              </span>
-            ))}
+        <div class="npe-image-stage__ruler"
+          onPointerDown={event => {
+            if (disabled || event.button !== 0) return;
+            event.preventDefault();
+            event.stopPropagation();
+            angleRange.current?.focus();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            angleChanged.current = false;
+            rulerDrag.current = { id: event.pointerId, x: event.clientX, value: current.current.straighten };
+          }}
+          onPointerMove={event => {
+            const start = rulerDrag.current;
+            if (!start || start.id !== event.pointerId || disabled) return;
+            // 原生标尺每度六像素；移动刻度，指针始终留在中央。
+            angleInput(String(Math.round((start.value - (event.clientX - start.x) / 6) * 10) / 10));
+          }}
+          onPointerUp={event => {
+            if (rulerDrag.current?.id !== event.pointerId) return;
+            rulerDrag.current = null;
+            angleChanged.current = false;
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+          }}
+          onPointerCancel={() => { rulerDrag.current = null; angleChanged.current = false; }}
+          onLostPointerCapture={() => { rulerDrag.current = null; angleChanged.current = false; }}
+        >
+          <div class="npe-image-stage__strip" aria-hidden="true">
+            <svg class="npe-image-stage__ticks" width="540" height="32" viewBox="-270 0 540 32"
+              style={{ transform: `translateX(calc(-50% - ${state.straighten * 6}px))` }}>
+              {Array.from({ length: 91 }, (_, index) => index - 45).map(angle => {
+                const kind = angle % 15 === 0 ? "major" : angle % 5 === 0 ? "mid" : "minor";
+                const height = kind === "major" ? 14 : kind === "mid" ? 8 : 4;
+                return <line key={angle} class={`npe-image-stage__tick npe-image-stage__tick--${kind}`}
+                  x1={angle * 6} x2={angle * 6} y1={32 - height} y2={32} />;
+              })}
+              {[-45, -30, -15, 0, 15, 30, 45].map(angle => <text key={angle}
+                class="npe-image-stage__tick-label" x={angle * 6} y={11} text-anchor="middle">{angle}°</text>)}
+            </svg>
           </div>
+          <span class="npe-image-stage__active-angle" aria-hidden="true"><span>{state.straighten}°</span></span>
+          <span class="npe-image-stage__pointer" aria-hidden="true" />
           <input
+            ref={angleRange}
             type="range"
             min={-45}
             max={45}
@@ -355,6 +388,11 @@ export function ImageCropStage({ asset, state, disabled, onChange }: CropStagePr
             onInput={(event) => angleInput(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (!event.repeat) angleChanged.current = false;
+              if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+                event.preventDefault();
+                const direction = event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 1;
+                angleInput(String(Math.round((current.current.straighten + direction * 0.1) * 10) / 10));
+              }
               if (
                 [
                   "ArrowLeft",
@@ -377,25 +415,6 @@ export function ImageCropStage({ asset, state, disabled, onChange }: CropStagePr
             }}
           />
         </div>
-        <label class="npe-image-stage__angle">
-          <input
-            type="number"
-            min={-45}
-            max={45}
-            step={0.1}
-            value={state.straighten}
-            aria-label={__("ImageStage.Angle")}
-            disabled={disabled}
-            onInput={(event) => angleInput(event.currentTarget.value)}
-            onBlur={() => {
-              angleChanged.current = false;
-            }}
-            onKeyDown={(event) => {
-              if (event.key.startsWith("Arrow")) event.stopPropagation();
-            }}
-          />
-          °
-        </label>
       </div>
     </div>
   );

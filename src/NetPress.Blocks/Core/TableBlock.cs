@@ -18,7 +18,14 @@ public sealed record TableRow(IReadOnlyList<string>? Cells)
 /// <param name="Rows">行。</param>
 /// <param name="HasHeader">第一行是表头。</param>
 /// <param name="Caption">说明（行内富文本）。</param>
-public sealed record TableAttrs(IReadOnlyList<TableRow>? Rows, bool? HasHeader, string? Caption);
+public sealed record TableAttrs(IReadOnlyList<TableRow>? Rows, bool? HasHeader, string? Caption)
+{
+    /// <summary>末尾属于页脚的行数；旧文档为零，允许多个页脚行。</summary>
+    public int FooterRowCount { get; set; }
+
+    /// <summary>固定列宽；旧文档未声明时保持自动列宽。</summary>
+    public bool HasFixedLayout { get; set; }
+}
 
 /// <summary>
 /// <c>core/table</c> 的渲染器：figure 外壳、内层 table 与可选 figcaption，
@@ -43,9 +50,14 @@ public sealed class TableBlock : BlockRenderer<TableAttrs>
         }
 
         var hasHeader = context.TypedAttrs.HasHeader == true;
+        var footerRows = Math.Clamp(context.TypedAttrs.FooterRowCount, 0, rows.Count - (hasHeader ? 1 : 0));
+        var bodyEnd = rows.Count - footerRows;
+        var appearance = TableAppearance.Build(context.Definition, context.Attrs);
+        if (context.TypedAttrs.HasFixedLayout)
+            appearance = appearance with { Style = (appearance.Style is { Length: > 0 } current ? current + ";" : "") + "table-layout:fixed" };
         var html = new StringBuilder(128 + (rows.Count * 64));
         html.Append("<figure").Append(context.Wrapper("np-block-table")).Append("><table")
-            .Append(TableAppearance.Build(context.Definition, context.Attrs).ToAttributes("np-table")).Append('>');
+            .Append(appearance.ToAttributes(context.TypedAttrs.HasFixedLayout ? "np-table has-fixed-layout" : "np-table")).Append('>');
 
         html.Append('\n');
         if (hasHeader)
@@ -56,12 +68,20 @@ public sealed class TableBlock : BlockRenderer<TableAttrs>
         }
 
         html.Append("<tbody>\n");
-        for (var i = hasHeader ? 1 : 0; i < rows.Count; i++)
+        for (var i = hasHeader ? 1 : 0; i < bodyEnd; i++)
         {
-            AppendRow(html, rows[i], "td", rows.Count - i);
+            AppendRow(html, rows[i], "td", bodyEnd - i);
         }
 
-        html.Append("</tbody>\n</table>");
+        html.Append("</tbody>\n");
+        if (footerRows > 0)
+        {
+            html.Append("<tfoot>\n");
+            for (var i = bodyEnd; i < rows.Count; i++)
+                AppendRow(html, rows[i], "td", rows.Count - i);
+            html.Append("</tfoot>\n");
+        }
+        html.Append("</table>");
         if (context.TypedAttrs.Caption is { Length: > 0 } caption)
             html.Append("<figcaption>").Append(caption).Append("</figcaption>");
         html.Append("</figure>\n");

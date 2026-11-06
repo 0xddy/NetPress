@@ -1,3 +1,11 @@
+# B1整批接续（2026-11-06；优先于下方历史）
+
+- B1全部11组已实施；本批新增E007/E008/E011/E012/E014/E015/E026/E029/E042，E031/E032此前核销。当前96核心/94唯一后备，26组实施待统一验、19组未闭合。下一批B2：E010/E022/E025/E036/E040，不再单独扩模板API设计。
+- 开发检查17前端文件197项通过（原12文件113+受影响5文件84；仅复跑失败文件）；3个既有后端综合Fact通过（QueryLoopBinding、Transfer首条、Patterns）；workspace types、所有变更TS/CSS lint、21 C# whitespace、相关Release0警告、11新键compile4865通过。没有新增Fact/it。首次检查识别真实radio与旧菜单/作者能力断言不符已纠正，并补Group实际背景入口场景；不重跑全套成功链。
+- 9组实施范围与完整证据存机器repairCheckpoint.b1BatchDevelopment；发现清单8冻结段保持。正式资产/SDK包、全Debug/Release、全前端、宿主/主题/窄屏/保存重开仍待整个修复冻结后统一验收；Localization旧2失败待处理。不能声称产品验收完成。
+- 本批核心：SDK MediaQuery排序在DB分页前；预览草稿featuredMediaId区分省略/null，invalidate代际拒旧缓存，media.changes在宿主先清预览再刷新节点；图库真实query-owner身份（含空Preview），动态导出仅配置及caption，无附件快照。
+- 用户dirty docs/plan/33-collaboration.html和AGENTS/CLAUDE/tmp/__pycache__保护；禁止push/npm发布。没有主动压缩工具；本记录已落盘，系统压缩后接续B2，不能假称已手动压缩。
+
 # NetPress 接续记录（2026-11-06）
 
 ## 当前目标与执行阶段

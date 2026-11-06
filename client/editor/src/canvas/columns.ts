@@ -5,6 +5,8 @@
 import { __ } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { NodeSelection, type Command } from "prosemirror-state";
+import { bindingsOf } from "../bindings/service";
+import { newId } from "../serialize/ids";
 import { nodeName } from "../schema/schema";
 import type { Codec } from "../serialize/json";
 import { blockTarget } from "./blocks";
@@ -105,6 +107,13 @@ export function applyColumnsPreset(codec: Codec, preset: ColumnsPreset): Command
     const columnType = codec.schema.nodes[nodeName("core/column")];
     if (!found || !columnType) return false;
     const count = preset.widths.length;
+    if (count < 1 || count > 6 || preset.widths.some(width => !/^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|%|em|rem|vw|vh))$/.test(width))) return false;
+    // 预设会改所有保留栏的宽度；绑定值不可被结构入口间接覆盖。
+    let bound = false;
+    found.node.forEach((column, _offset, index) => {
+      if (index < count && bindingsOf(column).width) bound = true;
+    });
+    if (bound) return false;
     if (count > found.node.childCount && !canInsertChildren(state.doc, found.pos)) return false;
     let removable = true;
     found.node.forEach((_column, offset, index) => {
@@ -130,7 +139,7 @@ export function applyColumnsPreset(codec: Codec, preset: ColumnsPreset): Command
         for (const column of extra) content = content.append(column.content);
         kept[kept.length - 1] = last.copy(content);
       }
-      while (kept.length < count) kept.push(columnType.createAndFill()!);
+      while (kept.length < count) kept.push(columnType.createAndFill({ id: newId() })!);
       const columns = kept.map((column, index) =>
         column.type.create(
           { ...column.attrs, width: preset.widths[index] },

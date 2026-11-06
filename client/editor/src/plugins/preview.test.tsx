@@ -103,6 +103,19 @@ describe("服务端预览客户端", () => {
     pending[5]!.resolve(Response.json({ html: "", bindingValues: [{ ...bindingValues[0], blockId: "b" }] }));
     expect((await other).bindingValues?.[0]?.blockId).toBe("b");
     expect(calls).toHaveLength(6);
+    // 媒体库改变而文章上下文相同：新结果先返回，旧请求不得重新填入缓存。
+    client.setContext!({ ...client.getContext!(), draft: { title: "新标题", excerpt: null, fields: {}, featuredMediaId: 9 } });
+    const staleMedia = client.render(block);
+    client.invalidate!();
+    const freshMedia = client.render(block);
+    pending[7]!.resolve(Response.json({ html: "最新附件" }));
+    expect((await freshMedia).html).toBe("最新附件");
+    pending[6]!.resolve(Response.json({ html: "旧附件" }));
+    await staleMedia;
+    expect((await client.render(block)).html).toBe("最新附件");
+    expect(calls).toHaveLength(8);
+    expect(calls[7]).toMatchObject({ context: { draft: { featuredMediaId: 9 } } });
+    expect(changed).toBe(5);
     unsubscribe();
   });
 

@@ -31,6 +31,8 @@ it("音频资料经查询、上传、选择与缓存保留，忽略非法时长�
   };
   const fetcher = vi.fn(async () => new Response(JSON.stringify(audio), { status: 200 }));
   const service = createMediaService(context, fetcher);
+  const changed = vi.fn();
+  service.changes!.addEventListener("change", changed);
   const expected = { artist: "歌手", album: "专辑", durationSeconds: 125.5, artwork };
   expect(await service.get(7)).toMatchObject(expected);
   expect(await service.upload(new File(["audio"], "song.mp3"))).toMatchObject(expected);
@@ -44,6 +46,14 @@ it("音频资料经查询、上传、选择与缓存保留，忽略非法时长�
   expect(cached).toMatchObject({ ...expected, artist: "新歌手" });
   expect(cached?.display).toBeUndefined();
   expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(changed).toHaveBeenCalledTimes(2);
+  window.npui = { pickMedia: async () => null };
+  expect(await service.pick()).toBeNull();
+  expect(changed).toHaveBeenCalledTimes(3);
+  // 媒体窗口取消前可能已删改附件，原先选中的元数据也应重新查询。
+  expect((await service.get(7))?.artist).toBe("歌手");
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  window.npui = { pickMedia: async () => [{ ...audio, width: undefined, height: undefined, artist: "新歌手" }] };
   expect((await nullMediaService.pick())?.[0]).toMatchObject({ ...expected, artist: "新歌手" });
   for (const durationSeconds of [0, -1, NaN, Infinity]) {
     window.npui = {

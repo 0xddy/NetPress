@@ -1,4 +1,8 @@
 import { PostLeafSettingsPanel, POST_LEAVES } from "./PostLeafSettingsPanel";
+import { PatternRefPanel } from "./PatternRefPanel";
+import { TableSettingsPanel } from "./TableSettingsPanel";
+import { ColumnsSettingsPanel } from "./ColumnsSettingsPanel";
+import { PostFeaturedImagePanel } from "./PostFeaturedImagePanel";
 import { SocialLinksPanel } from "./SocialLinksPanel";
 import { AudioSettingsPanel } from "./AudioSettingsPanel";
 import { PlaylistPanel } from "./PlaylistPanel";
@@ -279,6 +283,7 @@ export function BlockPanel({
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
   const menu = typeMenuItems(codec, target, run, can);
   const dedicatedAttributes = [
+    ...(["core/table", "core/columns", "core/column", "core/pattern-ref", "core/post-featured-image"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/post-content" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/icon" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/math" ? ["latex", "mathML"] : []),
@@ -351,7 +356,7 @@ export function BlockPanel({
           "borderRadius",
         ]
       : []),
-    ...(["core/quote", "core/pullquote", "core/verse"].includes(definition.name)
+    ...(["core/quote", "core/pullquote", "core/verse", "core/group"].includes(definition.name)
       ? [
           "citation",
           "citationFormat",
@@ -645,6 +650,10 @@ export function BlockPanel({
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
         {POST_LEAVES.includes(definition.name) && autoInspector && <PostLeafSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
+        {definition.name === "core/post-featured-image" && autoInspector && <PostFeaturedImagePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
+        {definition.name === "core/pattern-ref" && autoInspector && <PatternRefPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
+        {definition.name === "core/table" && autoInspector && <TableSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
+        {["core/columns", "core/column"].includes(definition.name) && autoInspector && <ColumnsSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/post-terms" && autoInspector && (
           <PostTermsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
@@ -795,6 +804,7 @@ export function BlockPanel({
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&
+          !["core/table", "core/columns", "core/column"].includes(definition.name) &&
           definition.name !== "core/icon" && definition.name !== "core/search" && definition.name !== "core/avatar" && definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && definition.name !== "core/archives" && definition.name !== "core/breadcrumbs" && definition.name !== "core/post-terms" && definition.name !== "core/post-time-to-read" && definition.name !== "core/rss" && definition.name !== "core/social-links" && definition.name !== "core/social-link" && definition.name !== "core/latest-posts" && definition.name !== "core/tag-cloud" && !["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description", "core/playlist", "core/playlist-track"].includes(definition.name) && (
             <SupportsPanels
               store={store}

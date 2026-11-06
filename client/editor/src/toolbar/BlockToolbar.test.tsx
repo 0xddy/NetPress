@@ -1,5 +1,7 @@
 import { render } from "preact";
 import { __, type BlockTree } from "@netpress/editor-sdk";
+import { undo, redo } from "prosemirror-history";
+import { PatternRefPanel } from "../inspector/PatternRefPanel";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setBlockLock } from "../canvas/locks";
@@ -75,7 +77,8 @@ afterEach(() => {
 });
 
 function click(root: ParentNode, label: string): void {
-  const button = root.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+  const button = root.querySelector<HTMLElement>(`[aria-label="${label}"]`)
+    ?? [...root.querySelectorAll<HTMLElement>("button,a")].find(element => element.textContent === label);
   if (!button) throw new Error(`没有「${label}」`);
   button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 }
@@ -196,7 +199,7 @@ describe("区块工具栏", () => {
     await flush();
     expect(
       [...ui.querySelectorAll('[role="menuitemradio"]')].map((item) => item.textContent),
-    ).toEqual(["段落", "标题", "列表", "引用", "代码"]);
+    ).toEqual(["段落", "标题", "列表", "引用", "引文", "代码"]);
     ui.querySelector<HTMLButtonElement>('[role="menuitemradio"]')!.click();
     await flush();
     expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[1]!.type).toBe("core/paragraph");
@@ -307,7 +310,7 @@ describe("区块工具栏", () => {
     await flush();
     const menu = ui.querySelector('[role="menu"]')!;
     const items = [...menu.querySelectorAll('[role="menuitemradio"]')].map((i) => i.textContent);
-    expect(items).toEqual(["段落", "标题", "列表", "引用", "代码"]);
+    expect(items).toEqual(["段落", "标题", "列表", "引用", "引文", "代码"]);
     expect(menu.querySelector('[aria-checked="true"]')!.textContent).toBe("标题");
     expect(menu.textContent).toContain("包进");
     (menu.querySelector('[role="menuitemradio"]') as HTMLElement).dispatchEvent(
@@ -338,7 +341,7 @@ describe("区块工具栏", () => {
       nextId: 12,
       bodies: { 12: { v: 1, blocks: THREE.blocks.slice(0, 2) } },
     });
-    const { ui, canvas, said } = await setup(
+    const { ui, canvas, said, store } = await setup(
       (c) =>
         c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 1, 5))),
       patterns,
@@ -386,23 +389,76 @@ describe("区块工具栏", () => {
     expect(said).toContain("已创建同步样板「页脚」");
     expect(document.querySelector('.npe-pdlg[role="dialog"]')).toBeNull();
 
+    const sidebar = document.body.appendChild(document.createElement("div"));
+    mounts.push(sidebar);
+    const reference = canvas.view.state.doc.firstChild!;
+    const panel = (panelStore = store) => render(<PatternRefPanel store={panelStore} node={reference}
+      definition={PATTERN_REF_DEFINITION} prefix="pattern-test" announce={text => said.push(text)} />, sidebar);
+    panel(); await flush();
+    expect(sidebar.textContent).toContain("页脚");
+    expect(sidebar.querySelector('input[type="number"]')).toBeNull();
+    expect(sidebar.querySelector("a")).toBeNull();
+    const loaded = patterns.loaded()!;
+    const permitted = { ...loaded, items: loaded.items.map(item => ({ ...item, canEdit: true })) };
+    const allowedStore = { ...store, canvas: { ...canvas, patterns: { ...patterns, loaded: () => permitted, list: () => Promise.resolve(permitted) } } };
+    panel(allowedStore); await flush();
+    expect(sidebar.querySelector("a")?.getAttribute("href")).toBe("/admin/content/pattern/12");
+    panel(); await flush();
+    click(sidebar, __("Segments.Detach")); await flush();
+    expect(patterns.calls).not.toContain("read:12");
+    click(document.querySelector<HTMLElement>('.npe-pdlg[role="dialog"]')!, __("Common.Cancel")); await flush();
+    expect(patterns.calls).not.toContain("read:12");
+    render(null, sidebar);
+
     // 选中的是引用块：编辑原样板（新标签页）、脱离同步
     expect(ui.querySelector('[role="toolbar"]')!.getAttribute("aria-label")).toBe("同步样板");
-    const edit = [...ui.querySelectorAll<HTMLAnchorElement>("a")].find(
-      (a) => a.textContent === "编辑原样板",
-    )!;
-    expect(edit.getAttribute("href")).toBe("/admin/content/pattern/12");
-    expect(edit.target).toBe("_blank");
+    // 离线宿主没有对象级授权，不能从服务可用推断编辑原文权限。
+    expect([...ui.querySelectorAll("a")].some(a => a.textContent === "编辑原样板")).toBe(false);
     const detach = [...ui.querySelectorAll<HTMLButtonElement>("button")].find(
       (b) => b.textContent === "脱离同步",
     )!;
     detach.click();
     await flush();
+    expect(patterns.calls).not.toContain("read:12");
+    const detachDialog = () => document.querySelector<HTMLElement>('.npe-pdlg[role="dialog"]')!;
+    expect(detachDialog().getAttribute("aria-label")).toBe(__("Pattern.DetachTitle"));
+    click(detachDialog(), __("Common.Cancel"));
+    await flush();
+    expect(patterns.calls).not.toContain("read:12");
+    expect(types()).toEqual(["core/pattern-ref", "core/paragraph"]);
+    detach.click(); await flush();
+    const read = vi.spyOn(patterns, "read");
+    read.mockRejectedValueOnce(new Error("临时失败"));
+    click(detachDialog(), __("Pattern.DetachConfirm")); await flush();
+    expect(detachDialog().querySelector('[role="alert"]')?.textContent).toContain("临时失败");
+    expect(types()).toEqual(["core/pattern-ref", "core/paragraph"]);
+    const confirm = [...detachDialog().querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === __("Pattern.DetachConfirm"))!;
+    confirm.click(); confirm.click(); await flush();
+    expect(read).toHaveBeenCalledTimes(2);
     expect(patterns.calls).toContain("read:12");
     const blocks = docToTree(canvas.codec, canvas.view.state.doc).blocks;
     expect(blocks.map((b) => b.type)).toEqual(["core/paragraph", "core/heading", "core/paragraph"]);
     expect(blocks.map((b) => b.attrs?.text)).toEqual(["一", "二", "三"]);
     expect(said).toContain("已脱离同步，换成了 2 个区块");
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(types()).toEqual(["core/pattern-ref", "core/paragraph"]);
+    expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(docToTree(canvas.codec, canvas.view.state.doc).blocks).toEqual(blocks);
+    // 读回原文时换了引用，旧请求不能拆分新目标。
+    let resolveLate!: (tree: BlockTree) => void;
+    const lateService = fakePatternService();
+    const lateRead = vi.spyOn(lateService, "read").mockImplementation(() => new Promise(resolve => { resolveLate = resolve; }));
+    const late = await setup(c => c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))), lateService,
+      { tree: { v: 1, blocks: [{ id: "late-pattern", type: "core/pattern-ref", attrs: { ref: 12 } }] } });
+    click(late.ui, __("Segments.Detach")); await flush();
+    const lateDialog = document.querySelector<HTMLElement>('.npe-pdlg[role="dialog"]')!;
+    click(lateDialog, __("Pattern.DetachConfirm")); await flush();
+    expect(lateRead).toHaveBeenCalledTimes(1);
+    late.canvas.view.dispatch(late.canvas.view.state.tr.setNodeAttribute(0, "ref", 13));
+    await flush();
+    resolveLate({ v: 1, blocks: THREE.blocks }); await flush();
+    expect(late.canvas.view.state.doc.firstChild?.attrs.ref).toBe(13);
+    expect(document.querySelector('.npe-pdlg[role="dialog"]')).toBeNull();
   });
 
   it("原子只有静态类型标，没有变换菜单；选项里能删除", async () => {

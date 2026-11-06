@@ -12,7 +12,7 @@ import { bindingControl, stageBindingValue } from "../bindings/control";
 import { BEFORE_BODY_HISTORY } from "../bindings/field-edits";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
-import { useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { MenuEntry, MenuGroup } from "../app/components/DropdownMenu";
 import { blockTarget, setBlockAttrs, type BlockTarget } from "../canvas/blocks";
 import { CLASSIC_EDIT_EVENT } from "../canvas/views/classic-block";
@@ -37,7 +37,8 @@ import {
   toggleHeader,
 } from "../canvas/table";
 import { EMBED_EDIT_EVENT } from "../canvas/views";
-import { detachPatternRef, findPatternRef } from "../patterns/commands";
+import { canDetachPattern, DetachPatternDialog } from "../patterns/DetachPatternDialog";
+import { usePatternInfo } from "../inspector/PatternRefPanel";
 import { PATTERN_REF, patternEditUrl } from "../patterns/service";
 import { blockEditProps } from "../plugins/props";
 import { useModule } from "../plugins/useModule";
@@ -767,56 +768,20 @@ function ButtonsSegment(props: SegmentProps) {
 /** 同步样板：编辑原样板、脱离同步。 */
 function PatternRefSegment(props: SegmentProps) {
   const { store, target, announce } = props;
-  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const ref = target.node.attrs.ref;
+  useLayoutEffect(() => { setConfirming(false); }, [store, target.node.attrs.id, ref]);
+  // 原文入口仅信任真实列表条目的服务端对象级授权。
+  const pattern = usePatternInfo(store, typeof ref === "number" ? ref : 0);
   if (typeof ref !== "number" || !Number.isInteger(ref) || ref <= 0) return null;
-  const { patterns } = store.canvas;
-  const detach = async () => {
-    const { view, codec } = store.canvas;
-    const id: unknown = target.node.attrs.id;
-    const hint = target.pos;
-    setBusy(true);
-    try {
-      const tree = await patterns.read(ref);
-      // 读回来时文档可能变了：按原位置或区块 id 再找一次
-      const pos = findPatternRef(view.state.doc, id, ref, hint);
-      if (pos === null || !detachPatternRef(codec, pos, tree)(view.state, view.dispatch)) {
-        announce(__("Segments.CouldNotDetachFromSync"));
-        return;
-      }
-      view.focus();
-      const count = Math.max(1, tree.blocks.length);
-      announce(sprintf(__("Segments.DetachedFromSyncAndReplacedWithBlocks"), count));
-    } catch (error) {
-      announce(
-        sprintf(
-          __("Segments.CouldNotDetachThePattern"),
-          error instanceof Error
-            ? error.message
-            : __("Segments.CouldNotRetrieveTheOriginalPattern"),
-        ),
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <>
-      <Sep />
-      <ToolbarButton
-        label={__("Segments.EditOriginalPattern")}
-        href={patternEditUrl(ref)}
-        target="_blank"
-      >
-        {__("Segments.EditOriginalPattern")}
-      </ToolbarButton>
-      <TextButton
-        label={__("Segments.Detach")}
-        disabled={busy || !patterns.available}
-        onClick={() => void detach()}
-      />
-    </>
-  );
+  return <>
+    <Sep />
+    {pattern?.canEdit === true && <ToolbarButton label={__("Segments.EditOriginalPattern")} href={patternEditUrl(ref)} target="_blank">{__("Segments.EditOriginalPattern")}</ToolbarButton>}
+    <TextButton label={__("Segments.Detach")} disabled={!canDetachPattern(store, target.pos)}
+      onClick={() => setConfirming(true)} />
+    {confirming && <DetachPatternDialog key={`${String(target.node.attrs.id)}:${ref}`} store={store}
+      id={target.node.attrs.id} ref={ref} pos={target.pos} announce={announce} onClose={() => setConfirming(false)} />}
+  </>;
 }
 
 function CodeSegment(props: SegmentProps) {

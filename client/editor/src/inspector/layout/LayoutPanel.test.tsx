@@ -137,7 +137,8 @@ it("行布局可选项先显示再编辑，换向保留可用对齐并重置不�
   const host = document.createElement("div");
   document.body.append(host);
   const definition = CORE_BLOCKS.find((item) => item.name === "core/group")!;
-  const schema = buildSchema([definition]);
+  const schema = buildSchema(CORE_BLOCKS);
+  let activeDefinition = definition;
   let attrs: Record<string, unknown> = {
     id: "flex",
     layout: { type: "flex", flexWrap: "nowrap", extension: "keep" },
@@ -149,8 +150,8 @@ it("行布局可选项先显示再编辑，换向保留可用对齐并重置不�
     act(() =>
       render(
         <LayoutPanel
-          definition={definition}
-          node={schema.nodes[nodeName("core/group")]!.create(attrs)}
+          definition={activeDefinition}
+          node={schema.nodes[nodeName(activeDefinition.name)]!.create(attrs)}
           prefix="flex"
           onChange={change}
           announce={() => {}}
@@ -210,6 +211,27 @@ it("行布局可选项先显示再编辑，换向保留可用对齐并重置不�
     ).toBe(true);
     await click(__("GroupLayout.Row"));
     expect(change).not.toHaveBeenCalled();
+    activeDefinition = CORE_BLOCKS.find(item => item.name === "core/buttons")!;
+    attrs = { id: "buttons", layout: null };
+    change.mockClear();
+    await show();
+    expect(button(__("GroupLayout.Vertical"))).not.toBeNull();
+    expect(host.querySelector('[role="switch"]')).toBeNull();
+    expect(change).not.toHaveBeenCalled();
+    await click(__("GroupLayout.Vertical"));
+    expect(layout()).toMatchObject({ type: "flex", orientation: "vertical" });
+    await click("布局 选项");
+    await click(`显示 ${__("GroupLayout.Wrap")}`);
+    await click("布局 选项");
+    await act(() => host.querySelector<HTMLInputElement>('[role="switch"]')!.click());
+    await show();
+    expect(layout().flexWrap).toBe("nowrap");
+    await click("布局 选项");
+    const buttonsReset = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(item => item.textContent === "重置全部")!;
+    await act(() => buttonsReset.click());
+    await show();
+    expect(layout()).toMatchObject({ type: "flex", orientation: "vertical" });
+    expect(host.querySelector('[role="switch"]')).toBeNull();
   } finally {
     await act(() => render(null, host));
     host.remove();

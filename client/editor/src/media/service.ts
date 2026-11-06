@@ -56,6 +56,8 @@ export type UploadProgress = (fraction: number) => void;
 
 /** 媒体服务。 */
 export interface MediaService {
+  /** 上传或媒体窗口关闭后通知附件派生预览重新读取。 */
+  readonly changes?: EventTarget;
   /** 编辑页从站点媒体设置读取的默认图片尺寸；直接输入网址时使用。 */
   readonly defaultImageSize?: string;
   /** 能不能上传（有 media:upload 能力且有宿主）。 */
@@ -266,6 +268,7 @@ export function createMediaService(
 ): MediaService {
   const items = new Map<number, Promise<MediaInfo | null>>();
   const embeds = new Map<string, Promise<EmbedInfo | null>>();
+  const changes = new EventTarget();
   const headers = (extra: Record<string, string> = {}) => ({
     Accept: "application/json",
     [context.csrf.header]: context.csrf.token,
@@ -274,6 +277,7 @@ export function createMediaService(
   const canUpload = context.user.capabilities.includes(Capabilities.MediaUpload);
 
   return {
+    changes,
     defaultImageSize,
     canUpload,
     get canPick() {
@@ -325,6 +329,7 @@ export function createMediaService(
       const info = fromResponse((await response.json()) as MediaResponse);
       items.set(info.id, Promise.resolve(withoutDisplay(info)));
       onProgress?.(1);
+      changes.dispatchEvent(new Event("change"));
       return info;
     },
     resolveEmbed(url) {
@@ -369,9 +374,16 @@ export function createMediaService(
     async pick(options) {
       const pick = picker();
       if (!pick) return null;
-      const chosen = await pick(
-        attachedTo !== null && attachedTo > 0 ? { ...options, attachedTo } : options,
-      );
+      let chosen;
+      try {
+        chosen = await pick(
+          attachedTo !== null && attachedTo > 0 ? { ...options, attachedTo } : options,
+        );
+      } finally {
+        // 取消选择前也可能已上传、删除或修改附件，下一次读取必须看到实际媒体库。
+        items.clear();
+        changes.dispatchEvent(new Event("change"));
+      }
       if (!chosen) return null;
       const infos = chosen.map(fromChoice);
       // 缓存里不留这一次的「附件显示设置」：它是插入时的选择，不是媒体本身

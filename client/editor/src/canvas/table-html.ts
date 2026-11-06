@@ -1,5 +1,5 @@
 import type { Node as PmNode } from "prosemirror-model";
-import { TABLE_CELL, TABLE_ROW, tableCellAlignment } from "../schema/canvas";
+import { TABLE_CELL, TABLE_ROW, tableCellAlignment, tableFooterCount } from "../schema/canvas";
 import { parseInline, serializeInline } from "../serialize/inline";
 import type { Codec } from "../serialize/json";
 import { onlyAttributes, structuralChildren, supportedInline } from "./figure-html";
@@ -27,10 +27,12 @@ export function tableHtmlSource(codec: Codec, node: PmNode): string {
     });
     rows.push(`<tr>${cells.join("")}</tr>`);
   });
+  const footerCount = tableFooterCount(node.attrs.footerRowCount, node.childCount, node.attrs.hasHeader === true);
+  const foot = footerCount ? `<tfoot>${rows.splice(rows.length - footerCount).join("")}</tfoot>` : "";
   const head = node.attrs.hasHeader === true ? `<thead>${rows.shift() ?? ""}</thead>` : "";
   // 说明保持原始富文本值；这里拼接字符串，不把它放入会加载资源的活动 DOM。
   const caption = typeof node.attrs.caption === "string" ? node.attrs.caption : "";
-  return `<figure><table>${head}<tbody>${rows.join("")}</tbody></table>${caption ? `<figcaption>${caption}</figcaption>` : ""}</figure>`;
+  return `<figure><table>${head}<tbody>${rows.join("")}</tbody>${foot}</table>${caption ? `<figcaption>${caption}</figcaption>` : ""}</figure>`;
 }
 
 function span(element: Element, name: "colspan" | "rowspan", maximum: number): number | null {
@@ -114,9 +116,10 @@ export function parseTableHtml(codec: Codec, node: PmNode, root: Element): PmNod
   )
     return null;
   const sections = structuralChildren(table);
-  if (!sections || sections.length < 1 || sections.length > 2) return null;
+  if (!sections || sections.length < 1 || sections.length > 3) return null;
   const hasHeader = sections[0]!.localName === "thead";
-  if (sections.length !== (hasHeader ? 2 : 1)) return null;
+  const hasFooter = sections.at(-1)!.localName === "tfoot";
+  if (sections.length !== (hasHeader ? 2 : 1) + (hasFooter ? 1 : 0)) return null;
   const body = sections[hasHeader ? 1 : 0]!;
   if (body.localName !== "tbody" || body.attributes.length) return null;
   const bodyRows = structuralChildren(body);
@@ -128,7 +131,10 @@ export function parseTableHtml(codec: Codec, node: PmNode, root: Element): PmNod
     if (head.attributes.length || !content || content.length !== 1) return null;
     headerRows = content;
   }
-  const elements = [...headerRows, ...bodyRows];
+  const footer = hasFooter ? sections.at(-1)! : null;
+  const footerRows = footer ? structuralChildren(footer) : [];
+  if (!footerRows || (footer && (footer.attributes.length || footerRows.length === 0))) return null;
+  const elements = [...headerRows, ...bodyRows, ...footerRows];
   if (elements.length === 0 || elements.length > MAX_ROWS) return null;
   const rows: Cell[][] = [];
   for (let r = 0; r < elements.length; r++) {
@@ -139,7 +145,7 @@ export function parseTableHtml(codec: Codec, node: PmNode, root: Element): PmNod
     const header = hasHeader && r === 0;
     const row: Cell[] = [];
     for (const element of cells) {
-      const cell = readCell(element, header ? "th" : "td", header ? 1 : elements.length - r);
+      const cell = readCell(element, header ? "th" : "td", header ? 1 : r < headerRows.length + bodyRows.length ? headerRows.length + bodyRows.length - r : elements.length - r);
       if (!cell) return null;
       row.push(cell);
     }
@@ -150,7 +156,7 @@ export function parseTableHtml(codec: Codec, node: PmNode, root: Element): PmNod
   const rowType = codec.schema.nodes[TABLE_ROW];
   if (!cellType || !rowType) return null;
   const shell = cellType.create();
-  const attrs: Record<string, unknown> = { ...node.attrs, hasHeader };
+  const attrs: Record<string, unknown> = { ...node.attrs, hasHeader, footerRowCount: footerRows.length };
   // 比较惰性 DOM 的规范值，实体及引号的正常化不应重写未编辑的说明。
   const original = document.createElement("template");
   original.innerHTML = typeof node.attrs.caption === "string" ? node.attrs.caption : "";

@@ -10,6 +10,7 @@ export function tableAppearanceAttrs(
 ): { readonly class: string | null; readonly style: string | null } {
   const colors = colorAttrs(definition, attrs);
   const classes = [...colors.classes];
+  if (attrs.hasFixedLayout === true) classes.push("has-fixed-layout");
   const borders = borderAttributes(definition).length ? borderDeclarations(attrs) : {};
   const radius = borderAttributes(definition).includes("borderRadius");
   const border = Object.entries(borders).filter(([name]) => radius || !name.includes("radius"));
@@ -27,6 +28,7 @@ export function tableAppearanceAttrs(
     style:
       [
         colors.style,
+        attrs.hasFixedLayout === true ? "table-layout:fixed" : null,
         border.map(([name, value]) => `${name}:${value}`).join(";"),
         css,
       ]

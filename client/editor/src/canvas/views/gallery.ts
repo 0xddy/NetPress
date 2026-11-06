@@ -1,5 +1,5 @@
 /** 图库以真正的图片子区块编辑；总说明始终是最后一个富文本节点。 */
-import { __, sprintf } from "@netpress/editor-sdk";
+import { __, sprintf, previewKey } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { NodeSelection, type Command } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
@@ -7,7 +7,11 @@ import { imageAttrsFrom, type MediaInfo } from "../../media/service";
 import { nodeName, clampColumns } from "../../schema/schema";
 import { findById, newId } from "../../serialize/ids";
 import { galleryImageLinkAttrs } from "../../toolbar/gallery-links";
-import { galleryImageSettingsAttrs } from "../../inspector/gallery-settings";
+import { attachedGallery, gallerySourceCommand, galleryImageSettingsAttrs } from "../../inspector/gallery-settings";
+import { blockOf, type Codec } from "../../serialize/json";
+import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
+import { safeAddress } from "../figure-html";
+import "./gallery.css";
 import { parseInline } from "../../serialize/inline";
 import { canInsertChildren, canMoveBlock, canRemoveBlock } from "../locks";
 import { ImageView } from "./image";
@@ -46,6 +50,7 @@ export function addGalleryImages(
       !live ||
       live.node.type.name !== nodeName("core/gallery") ||
       !type ||
+      attachedGallery(live.node) ||
       !canInsertChildren(state.doc, live.pos)
     )
       return false;
@@ -85,6 +90,10 @@ export class GalleryView implements NodeView {
   private destroyed = false;
   private pickVersion = 0;
   private pending: Pending[] = [];
+  private readonly preview = el("div", "npe-gallery__dynamic");
+  private previewKey = "";
+  private previewController?: AbortController;
+  private readonly unsubscribe: (() => void) | undefined;
 
   constructor(
     node: Node,
@@ -92,6 +101,7 @@ export class GalleryView implements NodeView {
     private readonly getPos: () => number | undefined,
     private readonly context: ViewContext,
     private readonly definition: BlockDefinition = CORE_BLOCKS.find((item) => item.name === "core/gallery")!,
+    private readonly codec?: Codec,
   ) {
     this.node = node;
     this.dom = el("figure", "npe-gallery np-gallery");
@@ -99,7 +109,13 @@ export class GalleryView implements NodeView {
     this.chrome = el("div", "npe-gallery__media");
     this.chrome.contentEditable = "false";
     this.input = fileInput("image/*", true, (files) => this.upload(files));
-    this.dom.append(this.contentDOM, this.chrome, this.input);
+    this.preview.contentEditable = "false";
+    this.preview.addEventListener("click", event => event.preventDefault());
+    this.preview.addEventListener("mousedown", event => { event.preventDefault(); const pos = this.getPos(); if (pos !== undefined && !this.destroyed) this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos))); });
+    this.dom.append(this.preview, this.contentDOM, this.chrome, this.input);
+    this.unsubscribe = context.plugins?.preview.subscribe?.(this.refreshPreview);
+    context.media.changes?.addEventListener("change", this.mediaChanged);
+    view.dom.addEventListener("npe:layout", this.refreshPreview);
     // 先于画布的通用文件插件处理，避免把图库粘贴变成顶层图片。
     this.view.dom.addEventListener("paste", this.pasteFiles, true);
     this.dom.addEventListener("drop", this.receiveFiles, true);
@@ -126,6 +142,9 @@ export class GalleryView implements NodeView {
   destroy(): void {
     this.destroyed = true;
     this.pickVersion++;
+    this.previewController?.abort(); this.unsubscribe?.();
+    this.context.media.changes?.removeEventListener("change", this.mediaChanged);
+    this.view.dom.removeEventListener("npe:layout", this.refreshPreview);
     for (const entry of this.pending) entry.controller.abort();
     this.view.dom.removeEventListener("paste", this.pasteFiles, true);
     this.dom.removeEventListener("drop", this.receiveFiles, true);
@@ -144,7 +163,7 @@ export class GalleryView implements NodeView {
 
   private canAdd(): boolean {
     const live = this.live();
-    return !!live && canInsertChildren(this.view.state.doc, live.pos);
+    return !!live && !attachedGallery(live.node) && canInsertChildren(this.view.state.doc, live.pos);
   }
 
   private render(): void {
@@ -161,6 +180,11 @@ export class GalleryView implements NodeView {
     );
     this.dom.classList.toggle("is-cropped", this.node.attrs.imageCrop !== false);
     this.chrome.replaceChildren();
+    const dynamic = attachedGallery(this.node);
+    this.dom.dataset.dynamic = String(dynamic);
+    this.preview.hidden = !dynamic;
+    if (dynamic) { this.refreshPreview(); return; }
+    this.previewController?.abort(); this.previewKey = ""; this.preview.replaceChildren();
     if (empty) this.chrome.appendChild(this.emptyBox());
     else {
       for (const entry of this.pending) {
@@ -184,6 +208,11 @@ export class GalleryView implements NodeView {
   private emptyBox(): HTMLElement {
     const { media } = this.context;
     const actions = [];
+    const host = this.context.plugins?.preview.getContext?.() ?? this.context.plugins?.host;
+    if (host?.contentType) actions.push({ label: __("Gallery.UseAttachedImages"), onClick: () => {
+      const live = this.live();
+      if (live) gallerySourceCommand(String(live.node.attrs.id), { source: "core/attached-media" })(this.view.state, this.view.dispatch, this.view);
+    } });
     if (media.canPick)
       actions.push({
         label: __("Gallery.SelectImage"),
@@ -202,6 +231,41 @@ export class GalleryView implements NodeView {
       actions,
     });
   }
+
+  private readonly refreshPreview = () => {
+    if (this.destroyed || !attachedGallery(this.node) || !this.codec) return;
+    const client = this.context.plugins?.preview;
+    const ctx = client?.getContext?.() ?? this.context.plugins?.host;
+    const query = queryContext(this.view.state, this.getPos());
+    const raw = blockOf(this.codec, this.node), block = query ? queryPreviewBlock(this.codec, query, raw) : raw;
+    const indices: number[] = []; for (let item = query; item; item = item.parent) indices.push(item.index);
+    const key = JSON.stringify([previewKey(block), indices, ctx]);
+    if (key === this.previewKey) return;
+    this.previewKey = key; this.previewController?.abort();
+    this.preview.replaceChildren(); delete this.dom.dataset.npPostId;
+    if (!client) return;
+    const controller = new AbortController(); this.previewController = controller;
+    const valid = () => { const pos = this.getPos(); return !controller.signal.aborted && !this.destroyed && !this.view.isDestroyed && pos !== undefined && key === this.previewKey && this.view.state.doc.nodeAt(pos)?.attrs.id === this.node.attrs.id; };
+    void client.render(block, controller.signal).then(result => {
+      if (!valid()) return;
+      let html = result.html;
+      if (query) { const items = queryContextItems(html, query); html = items[Math.min(query.index, items.length - 1)]?.innerHTML ?? ""; }
+      const template = document.createElement("template"); template.innerHTML = html;
+      const gallery = template.content.querySelector<HTMLElement>(".np-gallery");
+      if (!gallery) return;
+      this.dom.dataset.npPostId = gallery.dataset.npPostId ?? "";
+      // 动态媒体只保留图片与说明，不安装服务端事件/交互。
+      for (const element of Array.from(gallery.querySelectorAll("*"))) {
+        if (!["FIGURE", "IMG", "A", "FIGCAPTION", "P", "SPAN", "STRONG", "EM", "BR"].includes(element.tagName)) { element.remove(); continue; }
+        for (const attr of Array.from(element.attributes)) if (attr.name.startsWith("on") || ["srcdoc", "srcset", "contenteditable", "target", "ping"].includes(attr.name) || (["href", "src"].includes(attr.name) && !safeAddress(attr.value, attr.name === "href"))) element.removeAttribute(attr.name);
+      }
+      gallery.querySelector(":scope > figcaption")?.remove();
+      this.preview.style.gridTemplateColumns = `repeat(${clampColumns(this.node.attrs.columns, gallery.querySelectorAll("img").length)}, minmax(0, 1fr))`;
+      const styles = document.createElement("style"); styles.textContent = result.styles?.join("\n") ?? "";
+      this.preview.replaceChildren(styles, ...Array.from(gallery.childNodes));
+    }, () => { if (valid()) this.preview.textContent = __("Gallery.AttachedImagesFailed"); });
+  };
+  private readonly mediaChanged = () => { this.previewKey = ""; this.refreshPreview(); };
 
   private addCell(): HTMLElement | null {
     const { media } = this.context;
@@ -438,9 +502,9 @@ class GalleryImageView extends ImageView {
   }
 }
 
-export function galleryView(context: ViewContext, definition?: BlockDefinition) {
+export function galleryView(context: ViewContext, definition?: BlockDefinition, codec?: Codec) {
   return (node: Node, view: EditorView, getPos: () => number | undefined) =>
-    new GalleryView(node, view, getPos, context, definition);
+    new GalleryView(node, view, getPos, context, definition, codec);
 }
 
 /** 同一图片节点在图库内也保留独立的 NodeView 和编辑选区。 */

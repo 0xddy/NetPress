@@ -741,6 +741,7 @@
     ]
   },
   "core/buttons": {
+    "layout": true,
     "fontSize": true,
     "fontFamily": true,
     "fontWeight": true,

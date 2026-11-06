@@ -1270,6 +1270,15 @@ public sealed class BlockRenderContextRequest
 /// <summary>预览使用的编辑中内容；标题、摘要和字段是当前完整值，正文不给时使用已保存的正文。</summary>
 public sealed class BlockPreviewContentRequest
 {
+    /// <summary>未保存的特色图；省略沿用存储值，显式空值清除。</summary>
+    public long? FeaturedMediaId
+    {
+        get;
+        set { field = value; HasFeaturedMediaId = true; }
+    }
+
+    internal bool HasFeaturedMediaId { get; private set; }
+
     /// <summary>未保存的父级；省略沿用存储值，显式空值清除父级。</summary>
     public long? ParentId
     {
@@ -1410,6 +1419,9 @@ public sealed class BlockPaletteResponse
 /// <summary>插入器里的一个样板。</summary>
 public sealed class PatternResponse
 {
+    /// <summary>当前请求用户能否编辑此原样板；由对象授权得出，不由服务可用性推断。</summary>
+    public bool CanEdit { get; set; }
+
     /// <summary>样板适配的区块或模板区域。</summary>
     public IReadOnlyList<string> BlockTypes { get; set; } = [];
 

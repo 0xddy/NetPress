@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
+import { tableHtmlSource, parseTableHtml } from "./table-html";
 import { insertBlock } from "./blocks";
 import {
   TABLE_NODE,
@@ -29,6 +30,8 @@ import {
   tableAt,
   tableKeymap,
   toggleHeader,
+  toggleFooter,
+  toggleFixedLayout,
 } from "./table";
 
 const schema = buildSchema(CORE_BLOCKS);
@@ -109,6 +112,50 @@ describe("表格往返", () => {
     const tree = JSON.parse(TABLE) as unknown;
     const doc = treeToDoc(codec, tree as never);
     expect(JSON.stringify(docToTree(codec, doc))).toBe(JSON.stringify(tree));
+    const grouped = JSON.stringify({ v: 1, blocks: [{ id: "t", type: "core/table", attrs: {
+      rows: [{ cells: ["头", "H"] }, { cells: ["体", "B"] }, { cells: ["脚一", "F1"] }, { cells: ["脚二", "F2"] }],
+      hasHeader: true, footerRowCount: 2, hasFixedLayout: true,
+    } }] });
+    const original = stateOf(grouped, inCell(2, 0));
+    const count = (value: EditorState) => value.doc.firstChild!.attrs.footerRowCount;
+    expect(count(original)).toBe(2);
+    expect(stateOf(TABLE).doc.firstChild!.attrs.hasFixedLayout).toBe(false);
+    expect(run(toggleFixedLayout, original)!.doc.firstChild!.attrs.hasFixedLayout).toBe(false);
+    expect(run(undo, run(toggleFixedLayout, original)!)!.doc.eq(original.doc)).toBe(true);
+    const added = run(addRow(-1), original)!;
+    expect(count(added)).toBe(3);
+    expect(cells(added)[2]).toEqual(["", ""]);
+    expect(count(run(removeRow, added)!)).toBe(2);
+    const whole = stateOf(grouped, doc => NodeSelection.create(doc, 0));
+    const bodyAdded = run(addRow(1), whole)!;
+    expect(count(bodyAdded)).toBe(2);
+    expect(cells(bodyAdded)).toEqual([["头", "H"], ["体", "B"], ["", ""], ["脚一", "F1"], ["脚二", "F2"]]);
+    const last = stateOf(grouped, inCell(3, 1));
+    expect(count(run(goToCell(1), last)!)).toBe(3);
+    expect(count(run(goToNextRow, last)!)).toBe(3);
+    expect(count(run(removeRow, original)!)).toBe(1);
+    expect(cells(run(addColumn(1), original)!).every(row => row.length === 3)).toBe(true);
+    expect(cells(run(removeColumn, original)!).every(row => row.length === 1)).toBe(true);
+    const off = run(toggleFooter, original)!;
+    expect(count(off)).toBe(0);
+    expect(cells(off)).toEqual([["头", "H"], ["体", "B"]]);
+    expect(run(undo, off)!.doc.eq(original.doc)).toBe(true);
+    expect(cells(run(toggleFooter, off)!)).toEqual([["头", "H"], ["体", "B"], ["", ""]]);
+    expect(mergeTableCells(stateOf(grouped, rectangleSelection(1, 0, 2, 1)))).toBe(false);
+    expect(mergeTableCells(stateOf(grouped, rectangleSelection(0, 0, 2, 1)))).toBe(false);
+    const merged = run(mergeTableCells, stateOf(grouped, rectangleSelection(2, 0, 3, 1)))!;
+    expectRectangle(merged, 2, 4);
+    expect(merged.doc.firstChild!.child(2).firstChild!.attrs.rowspan).toBe(2);
+    const source = tableHtmlSource(codec, merged.doc.firstChild!);
+    const root = document.createElement("template");
+    root.innerHTML = source;
+    expect(root.content.querySelectorAll("tfoot > tr")).toHaveLength(2);
+    expect(root.content.querySelectorAll("thead > tr")).toHaveLength(1);
+    expect(parseTableHtml(codec, merged.doc.firstChild!, root.content.firstElementChild!)!.eq(merged.doc.firstChild!)).toBe(true);
+    root.innerHTML = source.replace('rowspan="2"', 'rowspan="3"');
+    expect(parseTableHtml(codec, merged.doc.firstChild!, root.content.firstElementChild!)).toBeNull();
+    const saved = docToTree(codec, merged.doc);
+    expect(treeToDoc(codec, saved).eq(merged.doc)).toBe(true);
   });
 
   it("rows 缺省时给一行一格", () => {
@@ -387,6 +434,7 @@ describe("新建与粘贴", () => {
       ["", ""],
     ]);
     expect(at(next)).toEqual([0, 0]);
+    expect(next.doc.firstChild!.attrs.hasFixedLayout).toBe(true);
   });
 
   it("粘贴 HTML 表格：一个表格节点、2 行 2 格、有表头", () => {

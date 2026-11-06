@@ -21,14 +21,14 @@ internal static partial class ColumnsTransfer
         if (source?["text"] is null)
             attrs.Remove("text");
         var align = QuoteTransfer.Text(source, "verticalAlign") ?? QuoteTransfer.Text(source, "verticalAlignment");
-        if (align is "top" or "center" or "bottom")
+        if (align is "top" or "center" or "bottom" or "stretch")
             attrs["verticalAlign"] = align;
         attrs.Remove("verticalAlignment");
         if (QuoteTransfer.Text(attrs, "className") is { } classes)
         {
             var authorClasses = string.Join(' ', classes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(static token =>
                 token is not ("wp-block-columns" or "wp-block-column" or "np-columns" or "np-column" or "npe-columns" or "npe-column" or "np-block-columns" or "np-block-column"
-                    or "is-vertically-aligned-top" or "is-vertically-aligned-center" or "is-vertically-aligned-bottom")));
+                    or "is-vertically-aligned-top" or "is-vertically-aligned-center" or "is-vertically-aligned-bottom" or "is-vertically-aligned-stretch" or "is-not-stacked-on-mobile")));
             if (authorClasses.Length == 0)
                 attrs.Remove("className");
             else
@@ -47,14 +47,16 @@ internal static partial class ColumnsTransfer
         var attrs = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
         attrs.Remove("verticalAlign");
         var align = block.GetString("verticalAlign");
-        if (align is "top" or "center" or "bottom")
+        if (align is "top" or "center" or "bottom" or "stretch")
             attrs["verticalAlignment"] = align;
         using var document = new HtmlParser().ParseDocument(saved.Html);
         var shell = document.Body!.FirstElementChild!;
         var isColumn = block.Type == "core/column";
         var classes = shell.ClassList.Select(token => token == "wp-block-group" ? isColumn ? "wp-block-column" : "wp-block-columns" : token).ToList();
-        if (align is "center" or "bottom")
+        if (align is "top" or "center" or "bottom" or "stretch")
             classes.Add("is-vertically-aligned-" + align);
+        if (!isColumn && !block.GetBoolean("isStackedOnMobile", true))
+            classes.Add("is-not-stacked-on-mobile");
         shell.SetAttribute("class", string.Join(' ', classes));
         if (isColumn && block.GetString("width") is { Length: > 0 and <= 64 } width && Width().IsMatch(width))
         {
@@ -66,6 +68,6 @@ internal static partial class ColumnsTransfer
         return (attrs.Count > 0 ? attrs.ToJsonString() : null, html[..^6] + children + "</div>");
     }
 
-    [GeneratedRegex(@"\A\d+(\.\d+)?(%|px|rem|em)\z")]
+    [GeneratedRegex(@"\A\d+(\.\d+)?(%|px|rem|em|vw|vh)\z")]
     private static partial Regex Width();
 }

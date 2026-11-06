@@ -85,6 +85,8 @@ export class PostLeafView implements NodeView {
     this.unsubscribe = context.plugins?.preview.subscribe?.(this.paint);
     view.dom.addEventListener("npe:layout", this.paint);
     context.events.addEventListener(duotonePaletteChanged, this.paintFilter);
+    if (definition.name === "core/post-featured-image") context.events.addEventListener("npe:featured-media", this.featuredChanged);
+    if (definition.name === "core/post-featured-image") context.media.changes?.addEventListener("change", this.featuredChanged);
     this.paint();
   }
   private live() {
@@ -188,7 +190,8 @@ export class PostLeafView implements NodeView {
       ctx && "contentVersion" in ctx ? ctx.contentVersion : undefined, draft?.title, draft?.excerpt,
       this.definition.name === "core/post-author" || this.definition.name === "core/post-author-name" ? draft?.authorId : undefined,
       this.field === "excerpt" && !draft?.excerpt ? draft?.body : undefined,
-      raw.bindings && Object.keys(raw.bindings).length ? draft?.fields : undefined]);
+      raw.bindings && Object.keys(raw.bindings).length ? draft?.fields : undefined,
+      this.definition.name === "core/post-featured-image" && !query ? [this.context.featuredMediaId?.(), draft?.featuredMediaId] : undefined]);
     const identityKey = JSON.stringify([previewKey(stableBlock), indices, ctx?.contentId, ctx?.contentType]);
     if (identityKey !== this.identityKey) { this.identityKey = identityKey; this.identity = null; this.excerptSource = ""; }
     this.attachEntity();
@@ -257,7 +260,7 @@ export class PostLeafView implements NodeView {
         if (activeEditor?.editable && activeEditor.dom.isConnected) activeEditor.focus();
       };
       apply();
-    }, () => { if (!controller.signal.aborted && !this.destroyed) this.placeholder(); }); };
+    }, () => { if (!controller.signal.aborted && !this.destroyed && this.live() && key === this.key) this.placeholder(); }); };
     if (first) run(); else this.timer = setTimeout(run, PREVIEW_DEBOUNCE);
   };
   private placeholder() {
@@ -276,6 +279,7 @@ export class PostLeafView implements NodeView {
     }
     this.attachSlot();
   }
+  private readonly featuredChanged = () => { this.key = ""; this.paint(); };
   private attachSlot() {
     if (!this.attribute) return;
     if (this.attribute === "byline") {
@@ -312,5 +316,7 @@ export class PostLeafView implements NodeView {
     this.destroyed = true; this.controller?.abort(); clearTimeout(this.timer); this.unsubscribe?.(); this.unsubscribeText?.(); this.editor?.destroy(); this.entityEditor?.destroy();
     this.view.dom.removeEventListener("npe:layout", this.paint);
     this.context.events.removeEventListener(duotonePaletteChanged, this.paintFilter);
+    this.context.events.removeEventListener("npe:featured-media", this.featuredChanged);
+    this.context.media.changes?.removeEventListener("change", this.featuredChanged);
   }
 }

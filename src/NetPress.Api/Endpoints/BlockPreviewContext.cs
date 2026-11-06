@@ -90,6 +90,7 @@ internal static class BlockPreviewContext
                     Body = draft.Body ?? content.Body,
                     PublishedAt = draft.HasPublishedAt ? draft.PublishedAt : content.PublishedAt,
                     ParentId = draft.HasParentId ? draft.ParentId : content.ParentId,
+                    FeaturedMediaId = draft.HasFeaturedMediaId ? draft.FeaturedMediaId : content.FeaturedMediaId,
                     Terms = draft.Terms ?? content.Terms,
                 };
             }

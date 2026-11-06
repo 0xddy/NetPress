@@ -57,6 +57,8 @@ public static class MediaEndpoints
             MimePrefixes = mime.Count > 1 ? [.. mime.OfType<string>()] : null,
             AuthorId = authorId,
             AttachedTo = ContentEndpoints.Long(q["attachedTo"]),
+            OrderByTitle = q["orderBy"] == "title",
+            Ascending = q["order"] == "asc",
             Unattached = unattached,
             Year = year,
             Month = monthNumber,

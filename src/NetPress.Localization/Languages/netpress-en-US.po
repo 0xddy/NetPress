@@ -25068,3 +25068,47 @@ msgstr "Block cannot be rendered inside itself."
 #: src/NetPress.Blocks/Core/PostContentBlock.cs
 msgid "PostContent.Protected"
 msgstr "This content is password protected."
+
+#: client/editor/src/inspector/TableSettingsPanel.tsx
+msgid "Table.FooterSection"
+msgstr "Footer section"
+
+#: client/editor/src/inspector/TableSettingsPanel.tsx
+msgid "Table.FixedWidth"
+msgstr "Fixed width table cells"
+
+#: client/editor/src/inspector/ColumnsSettingsPanel.tsx
+msgid "Columns.Count"
+msgstr "Columns"
+
+#: client/editor/src/inspector/ColumnsSettingsPanel.tsx
+msgid "Columns.StackOnMobile"
+msgstr "Stack on mobile"
+
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+msgid "PostLeafSettings.Recreate"
+msgstr "Recreate with recommended blocks"
+
+#: client/editor/src/patterns/DetachPatternDialog.tsx
+msgid "Pattern.DetachTitle"
+msgstr "Detach pattern?"
+
+#: client/editor/src/patterns/DetachPatternDialog.tsx
+msgid "Pattern.DetachHelp"
+msgstr "These blocks will no longer be synced with the original pattern."
+
+#: client/editor/src/patterns/DetachPatternDialog.tsx
+msgid "Pattern.DetachConfirm"
+msgstr "Detach"
+
+#: client/editor/src/canvas/views/gallery.ts
+msgid "Gallery.UseAttachedImages"
+msgstr "Use attached images"
+
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
+msgid "Gallery.ConvertToStatic"
+msgstr "Convert to static"
+
+#: client/editor/src/inspector/gallery-settings.ts
+msgid "Gallery.AttachedImagesFailed"
+msgstr "Could not load attached images. Please try again."

@@ -1,4 +1,8 @@
 #nullable enable
+NetPress.Media.MediaQuery.OrderByTitle.get -> bool
+NetPress.Media.MediaQuery.OrderByTitle.init -> void
+NetPress.Media.MediaQuery.Ascending.get -> bool
+NetPress.Media.MediaQuery.Ascending.init -> void
 const NetPress.Blocks.BlockContextKeys.Comment = "netpress.comment" -> string!
 const NetPress.Blocks.BlockContextKeys.CommentId = "commentId" -> string!
 NetPress.Users.UserQuery.DisplayNameSearch.get -> string?

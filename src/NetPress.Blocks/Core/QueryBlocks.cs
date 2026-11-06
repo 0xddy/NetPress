@@ -436,7 +436,23 @@ public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
 /// <summary>特色图的属性。</summary>
 /// <param name="Size">尺寸：<c>thumbnail</c>、<c>medium</c>、<c>large</c>、<c>full</c>（缺省 <c>large</c>）。</param>
 /// <param name="IsLink">链到这篇。</param>
-public sealed record PostFeaturedImageAttrs(string? Size, bool? IsLink);
+public sealed record PostFeaturedImageAttrs(string? Size, bool? IsLink)
+{
+    /// <summary>链接目标与关系，非链接图像不输出。</summary>
+    public string? LinkTarget { get; set; }
+    /// <summary>链接关系。</summary>
+    public string? Rel { get; set; }
+    /// <summary>安全图像比例。</summary>
+    public string? AspectRatio { get; set; }
+    /// <summary>图像宽度。</summary>
+    public JsonElement? Width { get; set; }
+    /// <summary>图像高度。</summary>
+    public JsonElement? Height { get; set; }
+    /// <summary>裁切或包含。</summary>
+    public string? Scale { get; set; }
+    /// <summary>遮罩百分比。</summary>
+    public int DimRatio { get; set; }
+}
 
 /// <summary>特色图（<c>core/post-featured-image</c>）：当前内容的特色图；没有就不输出。</summary>
 public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttrs>
@@ -445,11 +461,13 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostFeaturedImageAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { FeaturedMediaId: { } mediaId } content
-            || context.Services.GetService<IMediaLibrary>() is not { } library
+        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
+            return Html.Empty;
+        if (content.FeaturedMediaId is not { } mediaId || context.Services.GetService<IMediaLibrary>() is not { } library
             || await library.GetAsync(mediaId, context.CancellationToken).ConfigureAwait(false) is not { } item)
         {
-            return Html.Empty;
+            return context.Inner.Options.Preview
+                ? new Html($"<figure{context.Wrapper("np-post-featured-image")}{PostData.PreviewIdentity(context.Inner, content)}></figure>\n") : Html.Empty;
         }
 
         context.Inner.AddCacheTag("media:" + mediaId.ToString(CultureInfo.InvariantCulture));
@@ -458,7 +476,24 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
         var source = variant is null ? item.Url : library.UrlFor(item, size);
         var image = new StringBuilder(160);
         image.Append("<img src=\"").Append(Html.Escape(source)).Append("\" alt=\"").Append(Html.Escape(item.Alt)).Append('"');
-        image.Append(ImageEffects.Build(context.Definition, context.Attrs).ToAttributes());
+        var effects = ImageEffects.Build(context.Definition, context.Attrs);
+        var styles = new List<string>();
+        if (effects.Style is { Length: > 0 } effectStyle)
+            styles.Add(effectStyle);
+        var ratio = ImageDimensions.Ratio(context.TypedAttrs?.AspectRatio);
+        var cssWidth = ImageDimensions.Length(context.TypedAttrs?.Width);
+        var cssHeight = ImageDimensions.Length(context.TypedAttrs?.Height);
+        if (ratio is not null)
+            styles.Add("aspect-ratio:" + ratio);
+        if (cssWidth is not null)
+            styles.Add("width:" + cssWidth);
+        if (cssHeight is not null)
+            styles.Add("height:" + cssHeight);
+        if (context.TypedAttrs?.Scale is ("contain" or "cover") and var scale)
+            styles.Add("object-fit:" + scale);
+        else if (ratio is not null || cssWidth is not null and not "auto" && cssHeight is not null and not "auto")
+            styles.Add("object-fit:cover");
+        image.Append((effects with { Style = styles.Count > 0 ? string.Join(';', styles) : null }).ToAttributes());
         if ((variant?.Width ?? item.Width) is { } width && width > 0)
         {
             image.Append(" width=\"").Append(width.ToString(CultureInfo.InvariantCulture)).Append('"');
@@ -470,10 +505,17 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
         }
 
         image.Append(" loading=\"lazy\" decoding=\"async\">");
+        var opacity = Math.Clamp(context.TypedAttrs?.DimRatio ?? 0, 0, 100);
+        if (opacity > 0)
+            image.Append("<span class=\"np-post-featured-image__overlay\" aria-hidden=\"true\" style=\"opacity:").Append((opacity / 100d).ToString("0.##", CultureInfo.InvariantCulture)).Append("\"></span>");
+        var newTab = context.TypedAttrs?.LinkTarget == "_blank";
+        var rel = context.TypedAttrs?.Rel ?? "";
+        if (newTab)
+            rel = string.Join(' ', rel.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Where(static token => !token.Equals("opener", StringComparison.OrdinalIgnoreCase)).Append("noopener").Distinct(StringComparer.OrdinalIgnoreCase));
         var inner = context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url
-            ? $"<a href=\"{Html.Escape(url)}\">{image}</a>"
+            ? $"<a href=\"{Html.Escape(url)}\"{(newTab ? " target=\"_blank\"" : "")}{(rel.Length > 0 ? " rel=\"" + Html.Escape(rel) + "\"" : "")}>{image}</a>"
             : image.ToString();
-        return new Html($"<figure{context.Wrapper("np-post-featured-image")}>{inner}</figure>\n");
+        return new Html($"<figure{context.Wrapper("np-post-featured-image")}{PostData.PreviewIdentity(context.Inner, content)}>{inner}</figure>\n");
     }
 }
 

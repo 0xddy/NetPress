@@ -2617,6 +2617,38 @@ describe("检查器 · 区块标签", () => {
     await flush();
     expect(attrs().backgroundImage.id).toBe(16);
     canvas.destroy();
+    render(null, ui);
+    // 组块经同一真实侧栏入口选择背景，不再落到通用 JSON 属性输入。
+    const groupBody = [{ id: "group-child", type: "core/paragraph", attrs: { text: "保留组正文" } }];
+    const group = setup({ v: 1, blocks: [{ id: "group-background", type: "core/group", children: groupBody }] },
+      c => c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+      { ...nullMediaService, canPick: true, pick });
+    pick.mockResolvedValueOnce([image]);
+    render(<BlockPanel variant="sidebar" store={group.store} announce={() => {}} />, group.ui);
+    const groupAttrs = () => group.canvas.view.state.doc.firstChild!.attrs;
+    const groupToggle = () => group.ui.querySelector<HTMLButtonElement>(".npe-background-image__toggle")!;
+    await click(groupToggle());
+    await click(mediaItem(__("InserterLibrary.OpenMediaLibrary")));
+    expect(groupAttrs().backgroundImage.id).toBe(image.id);
+    await click(groupToggle());
+    await click(radio("contain"));
+    await click(check(__("BackgroundImage.Fixed")));
+    await type(__("BackgroundImage.FocalLeft"), "25");
+    await type(__("BackgroundImage.FocalTop"), "75");
+    await click(check(__("BackgroundImage.Repeat")));
+    expect(groupAttrs()).toMatchObject({ backgroundSize: "contain", backgroundAttachment: "fixed", backgroundPosition: "25% 75%", backgroundRepeat: null });
+    expect(check(__("BackgroundImage.Repeat")).checked).toBe(true);
+    const groupDom = group.canvas.view.nodeDOM(0) as HTMLElement;
+    expect(groupDom.style.backgroundImage).toContain(image.url);
+    expect(groupDom.style.backgroundPosition).toBe("25% 75%");
+    const savedGroup = group.canvas.getTree();
+    expect(savedGroup.blocks[0]!.children).toEqual(groupBody);
+    await click(popover().querySelector<HTMLButtonElement>(".npe-background-image__attachment")!);
+    await click(mediaItem(__("ColorRow.Reset")));
+    expect(groupAttrs().backgroundImage).toBeNull();
+    expect(undo(group.canvas.view.state, group.canvas.view.dispatch)).toBe(true);
+    expect(group.canvas.getTree()).toEqual(savedGroup);
+    group.canvas.destroy();
   });
 
   it("允许的区块草稿按搜索分类选择，保留未知名称，应用独立撤销且取消不写入", async () => {

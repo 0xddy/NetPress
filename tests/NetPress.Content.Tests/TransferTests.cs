@@ -518,6 +518,7 @@ public sealed class TransferTests
         await VerifyPostLeafTransferAsync(services, writer, admin);
         await VerifyAuthorNameTransferAsync(services, writer, admin);
         await VerifyPostContentTransferAsync(services, writer, admin);
+        await VerifyB1ContainerTransferAsync(services, writer, admin);
 
         void SetQueryItem(XElement sourceItem, long sourceId, string slug, long target)
         {
@@ -623,6 +624,138 @@ public sealed class TransferTests
         async Task<Content> Save(string title, string slug, long author, long term, string status, BlockTree contentBody, string? excerpt = null, string? password = null) =>
             (await store.SaveAsync(new ContentDraft("post") { Title = title, Slug = slug, AuthorId = author, Status = status, Body = contentBody, Excerpt = excerpt, Password = password, FeaturedMediaId = image.Id, Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [term] } }, Ct)).Content!;
         static AngleSharp.Dom.IDocument Parse(string html) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+    }
+
+    /// <summary>同站聚合验证 B1 表格分组、分栏设置和动态媒体的公私有保存，不固化查询结果。</summary>
+    private static async Task VerifyB1ContainerTransferAsync(IServiceProvider services, long authorId, long fallbackAuthorId)
+    {
+        var converter = new HtmlBlockConverter();
+        const string tableHtml = "<figure class=\"wp-block-table\"><table><thead><tr><th>表头</th><th>H</th></tr></thead><tbody><tr><td>正文</td><td>B</td></tr></tbody><tfoot><tr><td rowspan=\"2\">页脚合并</td><td>F1</td></tr><tr><td>F2</td></tr></tfoot></table></figure>";
+        var native = Assert.Single(converter.Convert("<!-- wp:table -->" + tableHtml + "<!-- /wp:table -->").Blocks);
+        var explicitAuto = Assert.Single(converter.Convert("<!-- wp:table {\"hasFixedLayout\":false} -->" + tableHtml + "<!-- /wp:table -->").Blocks);
+        Assert.True(native.GetBoolean("hasFixedLayout"));
+        Assert.False(explicitAuto.GetBoolean("hasFixedLayout", true));
+        // 旧本站缺省仍自动列宽；越界跨度由渲染按头、体、脚分组夹取。
+        var legacy = new Block { Type = "core/table", Attrs = JsonSerializer.SerializeToElement(JsonNode.Parse("""
+            {"hasHeader":true,"footerRowCount":2,"rows":[{"cells":["表头","H"],"spans":[{"rowspan":4},null]},{"cells":["正文","B"],"spans":[{"rowspan":3},null]},{"cells":["页脚合并","F1"],"spans":[{"rowspan":2},null]},{"cells":["F2"]}]}
+            """)) };
+        Assert.False(legacy.GetBoolean("hasFixedLayout", false));
+        var columns = Assert.Single(converter.Convert("""
+            <!-- wp:columns {"isStackedOnMobile":false} --><div class="wp-block-columns is-not-stacked-on-mobile">
+            <!-- wp:column {"width":"25vw","verticalAlignment":"stretch"} --><div class="wp-block-column is-vertically-aligned-stretch" style="flex-basis:25vw"><!-- wp:paragraph --><p>视口宽栏</p><!-- /wp:paragraph --></div><!-- /wp:column -->
+            <!-- wp:column {"width":"40vh","verticalAlignment":"bottom"} --><div class="wp-block-column is-vertically-aligned-bottom" style="flex-basis:40vh"><!-- wp:paragraph --><p>视口高栏</p><!-- /wp:paragraph --></div><!-- /wp:column -->
+            </div><!-- /wp:columns -->
+            """).Blocks);
+        var featuredAttrs = JsonNode.Parse("""
+            {"isLink":true,"linkTarget":"_blank","rel":"nofollow sponsored","aspectRatio":"4/3","width":"240px","height":"180px","scale":"contain","dimRatio":35}
+            """)!.AsObject();
+        var featured = Assert.Single(converter.Convert("<!-- wp:post-featured-image " + featuredAttrs.ToJsonString() + " /-->").Blocks);
+        var dynamicAttrs = JsonNode.Parse("""
+            {"dynamicContent":{"source":"core/attached-media","args":{"orderBy":"title","order":"asc"}},"columns":2,"caption":"动态<strong>图库说明</strong>"}
+            """)!.AsObject();
+        var gallery = new Block { Type = "core/gallery", Attrs = JsonSerializer.SerializeToElement(dynamicAttrs) };
+        var body = new BlockTree { Blocks = [legacy, native, explicitAuto, columns, featured, gallery] };
+        var store = services.GetRequiredService<IContentStore>();
+        var saved = await store.SaveAsync(new ContentDraft("page") { Title = "B1 容器媒体迁移", Slug = "b1-container-export", AuthorId = authorId, Body = body }, Ct);
+        Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "page" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var item = exported.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == saved.Content!.Slug);
+        var markup = item.Element(content + "encoded")!.Value;
+        var tableComments = System.Text.RegularExpressions.Regex.Matches(markup, @"<!-- wp:table (.*?) -->");
+        Assert.Equal(3, tableComments.Count);
+        Assert.Equal(new[] { false, true, false }, tableComments.Select(static match => JsonNode.Parse(match.Groups[1].Value)!["hasFixedLayout"]!.GetValue<bool>()));
+        using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup))
+        {
+            var tables = document.QuerySelectorAll("table");
+            Assert.Equal(3, tables.Length);
+            foreach (var table in tables)
+            {
+                Assert.Single(table.QuerySelectorAll("thead > tr"));
+                Assert.Single(table.QuerySelectorAll("tbody > tr"));
+                Assert.Equal(2, table.QuerySelectorAll("tfoot > tr").Length);
+                Assert.Equal("2", table.QuerySelector("tfoot td")!.GetAttribute("rowspan"));
+                Assert.Null(table.QuerySelector("thead th")!.GetAttribute("rowspan"));
+                Assert.Null(table.QuerySelector("tbody td")!.GetAttribute("rowspan"));
+            }
+            Assert.False(tables[0].ClassList.Contains("has-fixed-layout"));
+            Assert.True(tables[1].ClassList.Contains("has-fixed-layout"));
+            Assert.False(tables[2].ClassList.Contains("has-fixed-layout"));
+            var columnShell = document.QuerySelector(".wp-block-columns")!;
+            Assert.True(columnShell.ClassList.Contains("is-not-stacked-on-mobile"));
+            Assert.Equal(2, columnShell.QuerySelectorAll(".wp-block-column").Length);
+            Assert.NotNull(columnShell.QuerySelector(".is-vertically-aligned-stretch"));
+            Assert.Contains("flex-basis:25vw", columnShell.Children[0].GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("flex-basis:40vh", columnShell.Children[1].GetAttribute("style"), StringComparison.Ordinal);
+        }
+        var featuredComment = Assert.Single(System.Text.RegularExpressions.Regex.Matches(markup, @"<!-- wp:post-featured-image (.*?) /-->"));
+        var publicFeatured = JsonNode.Parse(featuredComment.Groups[1].Value)!.AsObject();
+        foreach (var key in new[] { "linkTarget", "rel", "aspectRatio", "width", "height", "scale", "dimRatio" })
+            Assert.True(JsonNode.DeepEquals(featuredAttrs[key], publicFeatured[key]), "特色图公开配置：" + key);
+        var galleryComment = Assert.Single(System.Text.RegularExpressions.Regex.Matches(markup, @"<!-- wp:gallery (.*?) -->([\s\S]*?)<!-- /wp:gallery -->"));
+        var publicGallery = JsonNode.Parse(galleryComment.Groups[1].Value)!.AsObject();
+        Assert.True(JsonNode.DeepEquals(dynamicAttrs["dynamicContent"], publicGallery["dynamicContent"]));
+        Assert.False(publicGallery.ContainsKey("items"));
+        Assert.False(publicGallery.ContainsKey("children"));
+        using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(galleryComment.Groups[2].Value))
+        {
+            var caption = Assert.Single(document.Body!.Children);
+            Assert.Equal("figcaption", caption.LocalName);
+            Assert.Equal("动态<strong>图库说明</strong>", caption.InnerHtml);
+            Assert.Null(document.QuerySelector("img,figure"));
+        }
+        var publicTree = converter.Convert(markup);
+        AssertContainers(publicTree);
+        exported.Descendants("item").Where(entry => entry != item).Remove();
+        // 先走原始正文备份，再删去全部私有字段，确保公开路径独立成立。
+        foreach (var privateBackup in new[] { true, false })
+        {
+            if (!privateBackup)
+                item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+            item.Element(wp + "post_id")!.Value = privateBackup ? "9800091" : "9800092";
+            var slug = privateBackup ? "b1-container-private" : "b1-container-public";
+            item.Element(wp + "post_name")!.Value = slug;
+            using var incoming = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+            var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(incoming, new WxrImportOptions { FallbackAuthorId = fallbackAuthorId }, Ct);
+            Assert.Equal(1, report.Contents);
+            Assert.Empty(report.Problems);
+            var restored = (await store.FindAsync("page", slug, Ct))!.Body;
+            AssertContainers(restored);
+            if (privateBackup)
+                Assert.Equal(saved.Content!.Body.ToJson(), restored.ToJson());
+        }
+
+        void AssertContainers(BlockTree tree)
+        {
+            Assert.Equal(6, tree.Blocks.Count);
+            for (var index = 0; index < 3; index++)
+            {
+                var table = tree.Blocks[index];
+                Assert.Equal("core/table", table.Type);
+                Assert.Equal(2, table.GetInt32("footerRowCount"));
+                Assert.Equal(index == 1, table.GetBoolean("hasFixedLayout", false));
+                var rows = table.Attrs!.Value.GetProperty("rows");
+                Assert.Equal(4, rows.GetArrayLength());
+                Assert.Equal(2, rows[2].GetProperty("spans")[0].GetProperty("rowspan").GetInt32());
+            }
+            var restoredColumns = tree.Blocks[3];
+            Assert.False(restoredColumns.GetBoolean("isStackedOnMobile", true));
+            Assert.Equal("stretch", restoredColumns.Children[0].GetString("verticalAlign"));
+            Assert.Equal("25vw", restoredColumns.Children[0].GetString("width"));
+            Assert.Equal("40vh", restoredColumns.Children[1].GetString("width"));
+            var restoredFeatured = JsonNode.Parse(tree.Blocks[4].Attrs!.Value.GetRawText())!.AsObject();
+            foreach (var key in new[] { "linkTarget", "rel", "aspectRatio", "width", "height", "scale", "dimRatio" })
+                Assert.True(JsonNode.DeepEquals(featuredAttrs[key], restoredFeatured[key]), "特色图重开配置：" + key);
+            var restoredGallery = tree.Blocks[5];
+            Assert.Equal("core/gallery", restoredGallery.Type);
+            Assert.Equal("动态<strong>图库说明</strong>", restoredGallery.GetString("caption"));
+            Assert.True(JsonNode.DeepEquals(dynamicAttrs["dynamicContent"], JsonNode.Parse(restoredGallery.Attrs!.Value.GetRawText())!["dynamicContent"]));
+            Assert.Empty(restoredGallery.Children);
+            Assert.False(restoredGallery.Attrs.Value.TryGetProperty("items", out _));
+        }
     }
 
     /// <summary>动态正文公开出口只保存配置；删去私有备份后依然保留外观与未知字段。</summary>

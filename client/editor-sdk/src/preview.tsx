@@ -38,6 +38,8 @@ export interface PreviewClient {
   /** 外壳更新文章草稿后，清除旧预览并通知正在显示的区块。 */
   setContext?(context: PreviewContext): void;
   getContext?(): PreviewContext;
+  /** 媒体等服务端派生数据改变后，清空结果并刷新当前预览。 */
+  invalidate?(): void;
   subscribe?(listener: () => void): () => void;
 }
 
@@ -60,6 +62,8 @@ export interface PreviewContext {
         readonly authorId?: number | null | undefined;
         /** 未保存的父级；省略沿用存储值，null 清除。 */
         readonly parentId?: number | null | undefined;
+        /** 未保存的特色图；省略沿用存储值，null 清除。 */
+        readonly featuredMediaId?: number | null | undefined;
         /** 当前分类关联；省略沿用存储值，空对象清除。 */
         readonly terms?: Readonly<Record<string, readonly number[]>> | undefined;
       }
@@ -102,16 +106,22 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
     contentType: options.contentType ?? null,
   };
   let contextKey = JSON.stringify(context);
+  let generation = 0;
   const listeners = new Set<() => void>();
+  const invalidate = () => {
+    generation++;
+    cache.clear();
+    for (const listener of listeners) listener();
+  };
   return {
     getContext: () => context,
+    invalidate,
     setContext(next) {
       const key = JSON.stringify(next);
       if (key === contextKey) return;
       context = next;
       contextKey = key;
-      cache.clear();
-      for (const listener of listeners) listener();
+      invalidate();
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -122,6 +132,7 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
       const cached = cache.get(key);
       if (cached) return Promise.resolve(cached);
       const requestedContext = contextKey;
+      const requestedGeneration = generation;
       const pending = (async (): Promise<PreviewResult> => {
         const response = await fetcher(`${options.apiBase}/blocks/render`, {
           method: "POST",
@@ -151,7 +162,7 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
           ...(body.styles?.length ? { styles: body.styles } : {}),
           ...(body.bindingValues?.length ? { bindingValues: body.bindingValues } : {}),
         };
-        if (requestedContext === contextKey && !signal?.aborted) cache.set(key, result);
+        if (requestedContext === contextKey && requestedGeneration === generation && !signal?.aborted) cache.set(key, result);
         return result;
       })();
       // 只缓存完成的结果：两个相同区块各自拥有取消令牌，卸载一个不会取消另一个。

@@ -104,7 +104,12 @@
 }
 .npe-image-editor__tool-row {
   display: flex;
-  gap: 32px;
+  gap: 48px;
+}
+.npe-image-editor__tool-buttons {
+  display: flex;
+  gap: 8px;
+  padding-inline: 2px 0;
 }
 .npe-image-editor__tools fieldset {
   padding: 0;
@@ -112,12 +117,14 @@
   border: 0;
   min-width: 0;
 }
-.npe-image-editor__tools legend {
+.npe-image-editor__tools legend,
+.npe-image-editor__tools > .npe-image-editor__field {
   padding: 0;
   margin-bottom: 4px;
-}
-.npe-image-editor__rotate-right svg {
-  transform: scaleX(-1);
+  font-size: var(--npa-wp-fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  text-transform: uppercase;
 }
 
 .npe-image-editor__field {
@@ -150,6 +157,11 @@
 }
 .npe-image-editor__field select {
   min-height: 40px;
+}
+.npe-image-editor__tools > .npe-image-editor__field select {
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 400;
+  text-transform: none;
 }
 .npe-image-editor__hint {
   margin: -4px 0 12px;

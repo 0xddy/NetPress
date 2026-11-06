@@ -347,78 +347,67 @@ export function ImageEditorDialog({ asset, onClose, onSave }: ImageEditorDialogP
                     <div class="npe-image-editor__tool-row">
                       <fieldset disabled={cropDisabled}>
                         <legend>{__("ImageDialog.Rotate")}</legend>
-                        <Button
-                          icon="rotate-left"
-                          label={__("ImageDialog.RotateLeft")}
-                          disabled={cropDisabled}
-                          onClick={() =>
-                            changeCrop({ ...crop, quarterTurns: (crop.quarterTurns + 3) % 4 })
-                          }
-                        />
-                        <Button
-                          icon="rotate-left"
-                          class="npe-image-editor__rotate-right"
-                          label={__("ImageDialog.RotateRight")}
-                          disabled={cropDisabled}
-                          onClick={() =>
-                            changeCrop({ ...crop, quarterTurns: (crop.quarterTurns + 1) % 4 })
-                          }
-                        />
+                        <div class="npe-image-editor__tool-buttons">
+                          <Button
+                            size="compact"
+                            icon="rotate-left"
+                            label={__("ImageDialog.RotateLeft")}
+                            disabled={cropDisabled}
+                            onClick={() =>
+                              changeCrop({ ...crop, quarterTurns: (crop.quarterTurns + 3) % 4 })
+                            }
+                          />
+                          <Button
+                            size="compact"
+                            icon="rotate-right"
+                            label={__("ImageDialog.RotateRight")}
+                            disabled={cropDisabled}
+                            onClick={() =>
+                              changeCrop({ ...crop, quarterTurns: (crop.quarterTurns + 1) % 4 })
+                            }
+                          />
+                        </div>
                       </fieldset>
                       <fieldset disabled={cropDisabled}>
                         <legend>{__("ImageDialog.Flip")}</legend>
-                        <Button
-                          label={__("ImageDialog.FlipHorizontal")}
-                          pressed={crop.flipH}
-                          disabled={cropDisabled}
-                          onClick={() => changeCrop({ ...crop, flipH: !crop.flipH })}
-                        >
-                          <svg
-                            width="24"
-                            height="24"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            aria-hidden="true"
-                          >
-                            <path d="M12 2v20" stroke-dasharray="2 2" />
-                            <path d="M8 5H5v14h3m8-14h3v14h-3" />
-                          </svg>
-                        </Button>
-                        <Button
-                          label={__("ImageDialog.FlipVertical")}
-                          pressed={crop.flipV}
-                          disabled={cropDisabled}
-                          onClick={() => changeCrop({ ...crop, flipV: !crop.flipV })}
-                        >
-                          <svg
-                            width="24"
-                            height="24"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            aria-hidden="true"
-                          >
-                            <path d="M2 12h20" stroke-dasharray="2 2" />
-                            <path d="M5 8V5h14v3M5 16v3h14v-3" />
-                          </svg>
-                        </Button>
+                        <div class="npe-image-editor__tool-buttons">
+                          <Button
+                            size="compact"
+                            icon="flip-horizontal"
+                            label={__("ImageDialog.FlipHorizontal")}
+                            pressed={crop.flipH}
+                            disabled={cropDisabled}
+                            onClick={() => changeCrop({ ...crop, flipH: !crop.flipH })}
+                          />
+                          <Button
+                            size="compact"
+                            icon="flip-vertical"
+                            label={__("ImageDialog.FlipVertical")}
+                            pressed={crop.flipV}
+                            disabled={cropDisabled}
+                            onClick={() => changeCrop({ ...crop, flipV: !crop.flipV })}
+                          />
+                        </div>
                       </fieldset>
                     </div>
                     <fieldset disabled={cropDisabled}>
                       <legend>{__("ImageDialog.Zoom")}</legend>
-                      <Button
-                        icon="plus"
-                        label={__("ImageDialog.ZoomIn")}
-                        disabled={cropDisabled || crop.zoom >= 5}
-                        onClick={() => zoom(0.1)}
-                      />
-                      <Button
-                        icon="minus"
-                        label={__("ImageDialog.ZoomOut")}
-                        disabled={cropDisabled || crop.zoom <= 1}
-                        onClick={() => zoom(-0.1)}
-                      />
+                      <div class="npe-image-editor__tool-buttons">
+                        <Button
+                          size="compact"
+                          icon="plus"
+                          label={__("ImageDialog.ZoomIn")}
+                          disabled={cropDisabled || crop.zoom >= 5}
+                          onClick={() => zoom(0.1)}
+                        />
+                        <Button
+                          size="compact"
+                          icon="minus"
+                          label={__("ImageDialog.ZoomOut")}
+                          disabled={cropDisabled || crop.zoom <= 1}
+                          onClick={() => zoom(-0.1)}
+                        />
+                      </div>
                     </fieldset>
                     <label class="npe-image-editor__field">
                       {__("ImageDialog.AspectRatio")}

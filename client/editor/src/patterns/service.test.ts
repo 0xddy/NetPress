@@ -18,7 +18,8 @@ it("添加样板解析已有分类和新名称，创建失败重试时复用已�
     )
     .mockResolvedValueOnce(json({ id: 2, slug: "news", name: "新闻" }))
     .mockResolvedValueOnce(json({ detail: "暂时无法保存" }, 503))
-    .mockResolvedValueOnce(json({ id: 8, title: "我的样板" }));
+    .mockResolvedValueOnce(json({ id: 8, title: "我的样板" }))
+    .mockResolvedValueOnce(json({ items: [{ name: "user/8", source: "user", id: 8, canEdit: true }] }));
   const service = createPatternService(context, { fetcher });
   const pattern: NewPattern = {
     title: "我的样板",
@@ -33,12 +34,20 @@ it("添加样板解析已有分类和新名称，创建失败重试时复用已�
     "/api/v1/terms/pattern-category",
     "/api/v1/content/pattern",
     "/api/v1/content/pattern",
+    "/api/v1/patterns",
   ]);
   expect(JSON.parse(String(fetcher.mock.calls[1]![1]!.body))).toEqual({ name: "新闻" });
   expect(JSON.parse(String(fetcher.mock.calls[3]![1]!.body)).terms).toEqual({
     "pattern-category": [1, 2],
   });
   expect(created.categories).toEqual(["text", "news"]);
+  expect(created.canEdit).toBe(true);
   expect(service.loaded()!.items.find((item) => item.name === "core/navigation-overlay")?.blockTypes).toEqual(["core/template-part/navigation-overlay"]);
   expect(service.loaded()!.categories).toContainEqual({ name: "news", label: "新闻", termId: 2 });
+  // 授权读取失败时创建已成功，返回对象但不显示原文入口，不自动再次创建。
+  fetcher.mockResolvedValueOnce(json({ id: 9, title: "另一样板" })).mockRejectedValueOnce(new Error("离线"));
+  const unverified = await service.create({ ...pattern, title: "另一样板", categories: [] });
+  expect(unverified.id).toBe(9);
+  expect(unverified.canEdit).not.toBe(true);
+  expect(fetcher.mock.calls.filter(([url]) => url === "/api/v1/content/pattern")).toHaveLength(3);
 });

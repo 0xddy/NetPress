@@ -28,6 +28,7 @@ import {
   consumedAttribute,
   hasPlainInlineContent,
   tableCellAlignment,
+  tableFooterCount,
   tableCellAlignmentFromDOM,
 } from "./canvas";
 import { allowedChildren, contentAttribute, type BlockDefinition } from "./definitions";
@@ -540,6 +541,8 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
             class: `npe-table np-table${appearance.class ? ` ${appearance.class}` : ""}`,
             style: appearance.style,
             "data-header": node.attrs.hasHeader === true ? "" : null,
+            "data-footer-rows": String(tableFooterCount(node.attrs.footerRowCount, node.childCount, node.attrs.hasHeader === true)),
+            "data-fixed-layout": node.attrs.hasFixedLayout === true ? "true" : "false",
           }, ["tbody", 0]],
           ...(caption ? [caption] : []),
         ];
@@ -607,7 +610,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => [
         "div",
         {
-          class: "npe-columns np-columns",
+          class: `npe-columns np-columns${node.attrs.isStackedOnMobile === false ? " is-not-stacked-on-mobile" : ""}`,
           "data-vertical-align":
             typeof node.attrs.verticalAlign === "string" && node.attrs.verticalAlign !== "top"
               ? node.attrs.verticalAlign
@@ -619,7 +622,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => [
         "div",
         {
-          class: "npe-column np-column",
+          class: `npe-column np-column${["top", "center", "bottom", "stretch"].includes(node.attrs.verticalAlign) ? ` is-vertically-aligned-${node.attrs.verticalAlign}` : ""}`,
           style: node.attrs.width ? `flex-basis:${node.attrs.width}` : null,
         },
         0,
@@ -838,14 +841,27 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
         const table = dom.localName === "table" ? dom : dom.querySelector("table");
         if (!table) return false;
         const caption = dom.querySelector(":scope > figcaption") ?? table.querySelector(":scope > caption");
+        const hasHeader = table.hasAttribute("data-header") || table.querySelector("thead th, tr:first-child th") !== null;
         return {
-          hasHeader: table.hasAttribute("data-header") || table.querySelector("thead th, tr:first-child th") !== null,
+          hasHeader,
+          footerRowCount: tableFooterCount(
+            table.hasAttribute("data-footer-rows") ? Number(table.getAttribute("data-footer-rows")) : table.querySelectorAll(":scope > tfoot > tr").length,
+            table.querySelectorAll(":scope > :is(thead,tbody,tfoot) > tr, :scope > tr").length,
+            hasHeader,
+          ),
+          hasFixedLayout: table.hasAttribute("data-fixed-layout")
+            ? table.getAttribute("data-fixed-layout") === "true"
+            : table.classList.contains("has-fixed-layout") || table.style.tableLayout !== "auto",
           ...(caption ? { caption: caption.innerHTML } : {}),
         };
       };
       const contentElement = (dom: HTMLElement) => {
         const table = (dom.localName === "table" ? dom : dom.querySelector("table")!).cloneNode(true) as HTMLElement;
         table.querySelectorAll("caption").forEach((caption) => caption.remove());
+        // HTML 允许 tfoot 写在 tbody 前，存储始终按头、体、脚的阅读顺序展开。
+        const sections = Array.from(table.children);
+        for (const tag of ["THEAD", "TBODY", "TFOOT"])
+          for (const section of sections) if (section.tagName === tag) table.append(section);
         return table;
       };
       return [

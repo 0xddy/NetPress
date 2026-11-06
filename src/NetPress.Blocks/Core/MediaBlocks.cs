@@ -28,10 +28,53 @@ public sealed class GalleryBlock : BlockRenderer<GalleryAttrs>
 
     internal sealed record MediaLookup(HashSet<long> Requested, IReadOnlyDictionary<long, MediaItem> Found);
 
+    internal static bool IsAttachedMedia(Block block) => block.Type == "core/gallery" && block.Attrs is { ValueKind: JsonValueKind.Object } attrs
+        && attrs.TryGetProperty("dynamicContent", out var dynamic) && dynamic.ValueKind == JsonValueKind.Object
+        && dynamic.TryGetProperty("source", out var source) && source.ValueKind == JsonValueKind.String && source.GetString() == "core/attached-media";
+
     /// <inheritdoc />
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<GalleryAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (IsAttachedMedia(context.Block))
+        {
+            if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } owner || context.Services.GetService<IMediaLibrary>() is not { } mediaLibrary)
+                return Html.Empty;
+            var source = context.Block.Attrs!.Value.GetProperty("dynamicContent");
+            var hasArgs = source.TryGetProperty("args", out var args) && args.ValueKind == JsonValueKind.Object;
+            var title = hasArgs && args.TryGetProperty("orderBy", out var orderBy) && orderBy.ValueKind == JsonValueKind.String && orderBy.GetString() == "title";
+            var ascending = hasArgs && args.TryGetProperty("order", out var order) && order.ValueKind == JsonValueKind.String && order.GetString() == "asc";
+            var mediaPage = await mediaLibrary.QueryAsync(new MediaQuery { AttachedTo = owner.Id, MimePrefix = "image/", PageSize = 100, OrderByTitle = title, Ascending = ascending }, context.CancellationToken).ConfigureAwait(false);
+            var images = new List<Block>();
+            foreach (var image in mediaPage.Items)
+            {
+                context.Inner.AddCacheTag("media:" + image.Id.ToString(CultureInfo.InvariantCulture));
+                var attrs = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["media"] = image.Id,
+                    ["url"] = image.Url,
+                    ["alt"] = image.Alt,
+                    ["caption"] = image.Caption,
+                    ["size"] = context.Block.GetString("sizeSlug") ?? "large",
+                    ["linkTo"] = context.Block.GetString("linkTo") ?? "none",
+                    ["target"] = context.Block.GetString("linkTarget"),
+                    ["aspectRatio"] = context.Block.GetString("aspectRatio") ?? "auto",
+                    ["scale"] = context.Block.GetString("aspectRatio") is not (null or "auto") ? "cover" : null,
+                };
+                using var json = JsonDocument.Parse(attrs.ToJsonString());
+                images.Add(new Block { Type = "core/image", Attrs = json.RootElement.Clone() });
+            }
+            if (images.Count == 0 && !context.Inner.Options.Preview)
+                return Html.Empty;
+            var dynamicHtml = await context.Inner.RenderContentAsync(new BlockTree { Blocks = images }, new Dictionary<string, object?>
+            {
+                [MediaContextKey] = new MediaLookup([.. mediaPage.Items.Select(static image => image.Id)], mediaPage.Items.ToDictionary(static image => image.Id)),
+            }).ConfigureAwait(false);
+            var dynamicFigure = Figure(context, images.Count, PostData.PreviewIdentity(context.Inner, owner)).Append(dynamicHtml.Value);
+            if (context.TypedAttrs?.Caption is { Length: > 0 } description)
+                dynamicFigure.Append("<figcaption>").Append(description).Append("</figcaption>");
+            return new Html(dynamicFigure.Append("</figure>\n").ToString());
+        }
         if (context.Block.Children.Count > 0)
         {
             // 新文档以独立图片区块为准，按批读取附件后仍逐个执行正常区块渲染和绑定。
@@ -54,16 +97,7 @@ public sealed class GalleryBlock : BlockRenderer<GalleryAttrs>
             var children = await context.RenderChildrenAsync(extras).ConfigureAwait(false);
             if (children.IsEmpty)
                 return Html.Empty;
-            var mode = context.TypedAttrs?.NavigationButtonType;
-            var text = PostData.Translator(context.Services);
-            var native = new StringBuilder("<figure").Append(context.Wrapper(context.Block.GetBoolean("imageCrop", true) ? "np-gallery is-cropped" : "np-gallery")).Append(" data-columns=\"")
-                .Append(Math.Clamp(context.TypedAttrs?.Columns ?? Math.Min(3, context.Block.Children.Count), 1, 8).ToString(CultureInfo.InvariantCulture))
-                .Append("\" data-np-gallery-nav=\"").Append(mode is "text" or "both" ? mode : "icon")
-                .Append("\" data-previous-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.PreviousImage")].Value))
-                .Append("\" data-next-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.NextImage")].Value))
-                .Append("\" data-enlarge-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.EnlargeImageAt")].Value))
-                .Append("\" data-enlarged-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.EnlargedImageAt")].Value))
-                .Append("\" data-enlarged-alt-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.EnlargedImageAtWithAlt")].Value)).Append("\">").Append(children.Value);
+            var native = Figure(context, context.Block.Children.Count).Append(children.Value);
             if (context.TypedAttrs?.Caption is { Length: > 0 } description)
                 native.Append("<figcaption>").Append(description).Append("</figcaption>");
             return new Html(native.Append("</figure>\n").ToString());
@@ -107,6 +141,20 @@ public sealed class GalleryBlock : BlockRenderer<GalleryAttrs>
         }
 
         return new Html(html.Append("</figure>\n").ToString());
+    }
+
+    private static StringBuilder Figure(BlockRenderContext<GalleryAttrs> context, int count, string identity = "")
+    {
+        var mode = context.TypedAttrs?.NavigationButtonType;
+        var text = PostData.Translator(context.Services);
+        return new StringBuilder("<figure").Append(context.Wrapper(context.Block.GetBoolean("imageCrop", true) ? "np-gallery is-cropped" : "np-gallery")).Append(identity).Append(" data-columns=\"")
+            .Append(Math.Clamp(context.TypedAttrs?.Columns ?? Math.Min(3, count), 1, 8).ToString(CultureInfo.InvariantCulture))
+            .Append("\" data-np-gallery-nav=\"").Append(mode is "text" or "both" ? mode : "icon")
+            .Append("\" data-previous-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.PreviousImage")].Value))
+            .Append("\" data-next-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.NextImage")].Value))
+            .Append("\" data-enlarge-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.EnlargeImageAt")].Value))
+            .Append("\" data-enlarged-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.EnlargedImageAt")].Value))
+            .Append("\" data-enlarged-alt-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.EnlargedImageAtWithAlt")].Value)).Append("\">");
     }
 }
 

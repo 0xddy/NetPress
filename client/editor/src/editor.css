@@ -544,6 +544,15 @@
   font-weight: var(--npa-fw-semibold);
 }
 
+/* 页脚保持扁平画布行，分组边界与公开 tfoot 一致。 */
+.npe-doc .npe-table tr.npe-table__footer-start > td {
+  border-top: 3px solid;
+}
+
+.npe-doc .np-block-table.is-style-stripes .npe-table tbody tr.npe-table__footer {
+  background-color: transparent;
+}
+
 /* 后台 npui 也有 .np-table（列表页的表）：画布里的表不要它的悬停底色 */
 .npe-doc .npe-table tbody tr:hover > td {
   background: inherit;
@@ -616,6 +625,39 @@
 
 .npe-columns[data-vertical-align="bottom"] {
   align-items: flex-end;
+}
+
+/* 单栏设置覆盖父级的对齐值。 */
+.npe-column.is-vertically-aligned-top {
+  align-self: flex-start;
+}
+
+.npe-column.is-vertically-aligned-center {
+  align-self: center;
+}
+
+.npe-column.is-vertically-aligned-bottom {
+  align-self: flex-end;
+}
+
+.npe-column.is-vertically-aligned-stretch {
+  align-self: stretch;
+}
+
+@media (width < 782px) {
+  .npe-columns:not(.is-not-stacked-on-mobile) {
+    flex-wrap: wrap;
+  }
+
+  .npe-columns:not(.is-not-stacked-on-mobile) > .npe-column {
+    /* 窄屏堆叠须覆盖单栏作者的内联 flex-basis。 */
+    /* stylelint-disable-next-line declaration-no-important */
+    flex-basis: 100% !important;
+  }
+
+  .npe-columns.is-not-stacked-on-mobile {
+    flex-wrap: nowrap;
+  }
 }
 
 /* 代码：右上角标语言 */

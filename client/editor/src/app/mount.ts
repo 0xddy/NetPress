@@ -67,6 +67,8 @@ export function startApp(
   const content = data.region ? { id: null, type: null } : { id: record.id, type: data.type.name };
   const media = createMediaService(context, undefined, record.id, data.site.imageDefaultSize);
   const plugins = createPluginSupport(context, content, bindingEditors);
+  const refreshMediaPreview = () => plugins.preview.invalidate?.();
+  media.changes?.addEventListener("change", refreshMediaPreview);
   if (data.region) plugins.preview.setContext?.({ contentId: null, contentType: null, templateSlug: data.region.name });
   const patterns = createPatternService(context, {
     contentId: record.id,
@@ -95,6 +97,7 @@ export function startApp(
         publishedAt: current.publishedAt,
         authorId: current.authorId,
         parentId: current.parentId,
+        featuredMediaId: current.featuredMediaId,
         terms: current.terms,
         fields: current.fields,
         body: canvas.getTree(),
@@ -300,6 +303,7 @@ export function startApp(
       relatedDiscussions.dispose();
       globals.destroy();
       unsubscribePreview();
+      media.changes?.removeEventListener("change", refreshMediaPreview);
       postText?.destroy();
       if (previewTimer !== null) clearTimeout(previewTimer);
       autosave.current?.destroy();

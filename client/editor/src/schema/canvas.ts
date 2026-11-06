@@ -100,7 +100,11 @@ export function cellSpanFromDOM(element: HTMLElement): TableCellSpan | null {
   // 编辑器只有一行表头，跨度不能跨入下方的正文组。
   const header =
     row === firstRow && Array.from(row?.cells ?? []).some((cell) => cell.tagName === "TH");
-  const remaining = row && !header ? Math.max(1, rows.length - rows.indexOf(row)) : 1;
+  const table = element.closest("table");
+  const flatRows = Array.from(table?.rows ?? []);
+  const remaining = table?.hasAttribute("data-footer-rows") && row
+    ? Math.max(1, tableSectionRemaining(flatRows.indexOf(row), flatRows.length, table.hasAttribute("data-header"), Number(table.getAttribute("data-footer-rows"))))
+    : row && !header ? Math.max(1, rows.length - rows.indexOf(row)) : 1;
   const rowspan = element.getAttribute("rowspan")?.trim();
   const colspan = element.getAttribute("colspan")?.trim();
   return cellSpan(
@@ -128,13 +132,27 @@ export function tableCellAlignmentFromDOM(element: HTMLElement): TableCellAlignm
   return tableCellAlignment(element.getAttribute("align")?.toLowerCase());
 }
 
+/** 页脚计数只覆盖末尾行，不能吞掉单行表头。 */
+export function tableFooterCount(value: unknown, rows: number, hasHeader = false): number {
+  return typeof value === "number" && Number.isSafeInteger(value)
+    ? Math.max(0, Math.min(1000, rows - (hasHeader ? 1 : 0), value))
+    : 0;
+}
+
+/** 当前行到所属 HTML 分组末尾的距离。 */
+export function tableSectionRemaining(row: number, rows: number, hasHeader: boolean, footer: unknown): number {
+  if (hasHeader && row === 0) return 1;
+  const start = rows - tableFooterCount(footer, rows, hasHeader);
+  return (row < start ? start : rows) - row;
+}
+
 /** 在旧 rows 的补齐规则上读取与格数一致的方向数组。 */
-export function readTableRowData(value: unknown, hasHeader = false): TableRowData[] {
+export function readTableRowData(value: unknown, hasHeader = false, footerRowCount: unknown = 0): TableRowData[] {
   const source = Array.isArray(value) ? value : [];
   const spans: (TableCellSpan | null)[][] = source.map((row, index) =>
     Array.isArray(row?.cells) && Array.isArray(row.spans)
       ? row.cells.map((_: unknown, col: number) =>
-          cellSpan(row.spans[col], hasHeader && index === 0 ? 1 : source.length - index),
+          cellSpan(row.spans[col], tableSectionRemaining(index, source.length, hasHeader, footerRowCount)),
         )
       : [],
   );

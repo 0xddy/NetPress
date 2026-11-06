@@ -558,19 +558,28 @@
     "date": "2026-11-06",
     "fixedPendingUnifiedAcceptance": [
       "E-003",
+      "E-007",
+      "E-008",
       "E-009",
+      "E-011",
+      "E-012",
+      "E-014",
+      "E-015",
       "E-016",
       "E-017",
       "E-018",
       "E-021",
       "E-024",
+      "E-026",
       "E-028",
+      "E-029",
       "E-030",
       "E-031",
       "E-032",
       "E-033",
       "E-034",
       "E-035",
+      "E-042",
       "E-043",
       "E-044",
       "E-045"
@@ -593,13 +602,13 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 96,
     "latestDevelopmentScope": {
-      "component": "固定五批集中修复；B1区块内部设置优先",
-      "state": "2 original issue groups reconciled; B1 remaining 9, total remaining 28",
-      "checkpoint": "executionBatches",
+      "component": "B1区块内部设置、样板与媒体整批实施；接续B2导航查询",
+      "state": "B1新增9组实施待统一验，B1共11组全部已实施；其余19组未闭合",
+      "checkpoint": "b1BatchDevelopment",
       "coreBlockRegistrations": 96,
-      "fallbackDefinitions": 93,
-      "implementedPendingUnifiedAcceptance": 17,
-      "unfinished": 28,
+      "fallbackDefinitions": 94,
+      "implementedPendingUnifiedAcceptance": 26,
+      "unfinished": 19,
       "fullProductAcceptance": false
     },
     "partialComponents": {
@@ -2655,37 +2664,28 @@
       ]
     },
     "currentRepairProgress": {
-      "fixedPendingUnifiedAcceptance": 17,
-      "unfinished": 28,
+      "fixedPendingUnifiedAcceptance": 26,
+      "unfinished": 19,
       "remainingIssueIds": [
         "E-001",
         "E-002",
         "E-004",
         "E-005",
         "E-006",
-        "E-007",
-        "E-008",
         "E-010",
-        "E-011",
-        "E-012",
         "E-013",
-        "E-014",
-        "E-015",
         "E-019",
         "E-020",
         "E-022",
         "E-023",
         "E-025",
-        "E-026",
         "E-027",
-        "E-029",
         "E-036",
         "E-037",
         "E-038",
         "E-039",
         "E-040",
-        "E-041",
-        "E-042"
+        "E-041"
       ],
       "discoveryCloseoutCountsAreHistorical": true,
       "originalRepairQueuePreserved": true,
@@ -3936,8 +3936,8 @@
       "reason": "用户再次要求集中发现、成批修复、最后统一测试；纠正过细拆分和长期未核销的进度汇报。",
       "phase": "concentrated-repair",
       "discoveryReopened": false,
-      "activeBatch": "B1",
-      "implementationReconciliation": "E031/E032 verified against original definitions and existing implementation/checks; other groups retain partial/unresolved status",
+      "activeBatch": "B2",
+      "implementationReconciliation": "B1 completed in one product batch and concentrated checks; 26 implemented pending unified acceptance, 19 unfinished. Original discovery definitions remain frozen.",
       "batchCount": 5,
       "recordedRemainingGroups": 30,
       "countsPendingEvidenceReconciliation": false,
@@ -3967,13 +3967,9 @@
             "E-032",
             "E-042"
           ],
-          "status": "active-batch; 2 implemented, 9 unresolved groups remain",
+          "status": "implemented-pending-unified-acceptance",
           "issueGroupCount": 11,
           "implementedPendingUnifiedAcceptance": [
-            "E-031",
-            "E-032"
-          ],
-          "remainingIssueIds": [
             "E-007",
             "E-008",
             "E-011",
@@ -3982,9 +3978,12 @@
             "E-015",
             "E-026",
             "E-029",
+            "E-031",
+            "E-032",
             "E-042"
           ],
-          "remainingCount": 9
+          "remainingIssueIds": [],
+          "remainingCount": 0
         },
         {
           "id": "B2",
@@ -3996,7 +3995,7 @@
             "E-036",
             "E-040"
           ],
-          "status": "queued",
+          "status": "active-batch",
           "issueGroupCount": 5,
           "implementedPendingUnifiedAcceptance": [],
           "remainingIssueIds": [
@@ -4073,8 +4072,8 @@
           "remainingCount": 2
         }
       ],
-      "currentRemainingGroups": 28,
-      "currentImplementedPendingUnifiedAcceptance": 17,
+      "currentRemainingGroups": 19,
+      "currentImplementedPendingUnifiedAcceptance": 26,
       "numberingCorrections": {
         "E-041": "嵌入说明与本站文章嵌入预览；不是模板多实体会话",
         "E-037": "额外排版可选控件；不是共享预览过滤",
@@ -4125,6 +4124,79 @@
         "E-029": "实际BackgroundImageRow仍只允许quote/post-content，Group入口未接"
       },
       "fullProductAcceptance": false
+    },
+    "b1BatchDevelopment": {
+      "date": "2026-11-06",
+      "baselineCommit": "95963f44",
+      "issueIds": [
+        "E-007",
+        "E-008",
+        "E-011",
+        "E-012",
+        "E-014",
+        "E-015",
+        "E-026",
+        "E-029",
+        "E-042"
+      ],
+      "allBatchIssuesImplemented": true,
+      "productAcceptance": false,
+      "scope": {
+        "E-007": "原生推荐作者组重建、兼容旧作者及一次撤销重做",
+        "E-008": "名称与对象级原文授权、共享拆分确认及取消/失败重试/迟到守卫",
+        "E-011": "原生标尺刻度、图标与分组间距，移除额外数字输入",
+        "E-012": "多行页脚及行列/跨度边界、定宽与条纹、真实tfoot与迁移",
+        "E-014": "栏数、移动堆叠、单栏对齐及六种宽度单位",
+        "E-015": "按钮组实际flex方向与换行设置、显示与重置",
+        "E-026": "特色图七设置、草稿预览及真实查询身份",
+        "E-029": "Group实际背景图片入口、媒体选择与焦点/固定/重复/重置历史",
+        "E-042": "附加图库真实所属文章、数据库排序、变化刷新、转静态与无结果快照的公开保存"
+      },
+      "frontend": {
+        "files": 17,
+        "passed": 197,
+        "existingScenesExtendedOnly": true,
+        "workspaceTypecheck": true,
+        "changedTsEslint": true,
+        "changedCssStylelint": true
+      },
+      "backend": {
+        "passed": 3,
+        "scenes": [
+          "QueryLoopBindingTests.首页查询循环列出分类最新三篇且段落绑到活动地点",
+          "TransferTests.最新文章保留动态筛选全文样式和公开WXR的原站身份映射",
+          "PatternTests.插件主题与用户样板汇总同步样板前台现读"
+        ],
+        "releaseBuildZeroWarnings": true,
+        "ownedCSharpWhitespaceFiles": 21,
+        "ownedCSharpWhitespacePassed": true
+      },
+      "localization": {
+        "newKeys": 11,
+        "compiledResources": 4865,
+        "fullLocalizationGateKnownFailures": 2
+      },
+      "sdkChanges": [
+        "MediaQuery.OrderByTitle",
+        "MediaQuery.Ascending",
+        "PreviewClient.invalidate?",
+        "PreviewContext.draft.featuredMediaId?"
+      ],
+      "reviewFixes": [
+        "表格公开HTML补真实定宽类及样式",
+        "图库空源预览仍返回真实owner身份",
+        "媒体预览invalidate generation拒绝旧回包污染",
+        "特色图无显式scale时受约束默认cover",
+        "按真实radio控件定位，核销先前作者能力引入后的旧菜单/样式断言"
+      ],
+      "deferredUnifiedAcceptance": [
+        "完整Debug/Release与全前端门禁",
+        "正式资产与SDK独立包验收",
+        "宿主浏览器、保存重开、主题与窄屏统一验收",
+        "真实设备与外部服务条件"
+      ],
+      "nextBatch": "B2",
+      "newDiscoveryOpened": false
     }
   },
   "discoveryReconciliation": {

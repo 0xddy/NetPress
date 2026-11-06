@@ -84,6 +84,8 @@ export function effectiveLayout(
   attrs: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> | null {
   const value = attrs.layout ?? definition.attributes.layout?.default;
+  if (definition.name === "core/buttons")
+    return value == null ? { type: "flex" } : object(value) ? { type: "flex", ...value } : null;
   return value == null ? {} : object(value) ? value : null;
 }
 

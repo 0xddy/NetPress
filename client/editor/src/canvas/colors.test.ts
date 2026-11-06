@@ -768,7 +768,7 @@ it("颜色在真实画布中修改、撤销、跨类型复制与保存重开，�
   }));
   const copiedLimited = {
     ...limited,
-    attrs: { ...limited.attrs, customBackgroundColor: "#12345678" },
+    attrs: { ...limited.attrs, customBackgroundColor: "#12345678", fontWeight: "600", lineHeight: "1.6" },
   };
   const expected: BlockTree = {
     ...initial,
@@ -795,7 +795,7 @@ it("颜色在真实画布中修改、撤销、跨类型复制与保存重开，�
   expect(dom("heading").id).toBe("chapter");
   expect(dom("list").tagName).toBe("OL");
   expect(dom("list").getAttribute("start")).toBe("4");
-  expect(css("limited")).toEqual({ "background-color": "rgba(18, 52, 86, 0.47)" });
+  expect(css("limited")).toEqual({ ...typographyCss, "background-color": "rgba(18, 52, 86, 0.47)" });
   expect(dom("limited").classList.contains("has-text-color")).toBe(false);
   expectUnrendered();
   expect(run(undo)).toBe(true);

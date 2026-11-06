@@ -15,6 +15,8 @@ import {
   consumedAttribute,
   hasPlainInlineContent,
   readTableRowData,
+  tableFooterCount,
+  tableSectionRemaining,
   cellSpan,
   tableCellAlignment,
   type TableRowData,
@@ -172,14 +174,17 @@ function blockToNode(codec: Codec, block: Block): Node | null {
     );
     return type.create(attrs, nodes);
   }
-  if (model.kind === "table")
+  if (model.kind === "table") {
+    const sourceRows = block.attrs?.[model.attribute];
+    attrs.footerRowCount = tableFooterCount(attrs.footerRowCount, Array.isArray(sourceRows) ? Math.max(1, sourceRows.length) : 1, attrs.hasHeader === true);
     return type.create(
       attrs,
       tableRows(
         codec,
-        readTableRowData(block.attrs?.[model.attribute], block.attrs?.hasHeader === true),
+        readTableRowData(sourceRows, attrs.hasHeader === true, attrs.footerRowCount),
       ),
     );
+  }
 
   switch (content.kind) {
     case "inline": {
@@ -320,7 +325,9 @@ function nodeToBlock(codec: Codec, node: Node): Block {
       if (html !== "" || schema.default !== "") attrs[name] = html;
       continue;
     }
-    const value = node.attrs[name];
+    const value = model.kind === "table" && name === "footerRowCount"
+      ? tableFooterCount(node.attrs[name], node.childCount, node.attrs.hasHeader === true)
+      : node.attrs[name];
     if (
       definition.name === "core/button" &&
       node.attrs.tagName === "button" &&
@@ -486,7 +493,7 @@ export function rowsOf(codec: Codec, table: Node): TableRowData[] {
       cells.push(serializeInline(codec.schema, cell.content));
       alignments.push(tableCellAlignment(cell.attrs.align));
       spans.push(
-        cellSpan(cell.attrs, index === 0 && table.attrs.hasHeader ? 1 : table.childCount - index),
+        cellSpan(cell.attrs, tableSectionRemaining(index, table.childCount, table.attrs.hasHeader === true, table.attrs.footerRowCount)),
       );
     });
     rows.push({

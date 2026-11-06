@@ -400,7 +400,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
             case "core/gallery":
             {
-                return [Gallery(attrs, body.QuerySelector("figure,ul"), frame.Children, options)];
+                return [Gallery(attrs, body.QuerySelector("figure,ul,figcaption"), frame.Children, options)];
             }
 
             case "core/video":
@@ -981,15 +981,15 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         }
 
         var attrs = Attrs(("items", ids.Count > 0 ? ids : null), ("columns", columns),
-            ("caption", shell?.Children.FirstOrDefault(static child => child.LocalName == "figcaption")?.InnerHtml.Trim()),
+            ("caption", shell?.LocalName == "figcaption" ? shell.InnerHtml.Trim() : shell?.Children.FirstOrDefault(static child => child.LocalName == "figcaption")?.InnerHtml.Trim()),
             ("align", source?["align"]?.GetValue<string>() ?? (shell is null ? null : AlignFromClasses(shell)))) ?? new JsonObject();
-        foreach (var key in new[] { "linkTo", "linkTarget", "navigationButtonType", "imageCrop", "randomOrder", "fixedHeight", "sizeSlug", "aspectRatio" })
+        foreach (var key in new[] { "linkTo", "linkTarget", "navigationButtonType", "imageCrop", "randomOrder", "fixedHeight", "sizeSlug", "aspectRatio", "dynamicContent" })
         {
             if (source?[key] is { } value)
                 attrs[key] = value.DeepClone();
         }
 
-        if (source?["imageCrop"] is null && shell is not null && !shell.ClassList.Contains("is-cropped"))
+        if (source?["imageCrop"] is null && shell is not null && shell.LocalName != "figcaption" && !shell.ClassList.Contains("is-cropped"))
             attrs["imageCrop"] = false;
         foreach (var field in RootAuthoringTransfer.Import("core/gallery", source, shell))
             attrs[field.Key] = field.Value?.DeepClone();

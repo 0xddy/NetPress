@@ -86,6 +86,30 @@ it("同一裁剪场景支持指针连续调整、键盘比例约束、缩放与�
       crop.dispatchEvent(new KeyboardEvent("keydown", { key: "+", bubbles: true }));
     });
     expect(state.zoom).toBeCloseTo(1.1);
+    expect(host.querySelector('input[type="number"]')).toBeNull();
+    const range = host.querySelector<HTMLInputElement>('input[type="range"]')!;
+    expect([range.min, range.max, range.step]).toEqual(["-45", "45", "0.1"]);
+    expect(range.getAttribute("aria-valuetext")).toBe("0°");
+    expect(host.querySelectorAll(".npe-image-stage__tick")).toHaveLength(91);
+    expect(host.querySelectorAll(".npe-image-stage__tick--major")).toHaveLength(7);
+    const ruler = host.querySelector<HTMLElement>(".npe-image-stage__ruler")!;
+    ruler.setPointerCapture = vi.fn();
+    ruler.hasPointerCapture = () => false;
+    pointer(ruler, "pointerdown", 100, 0);
+    pointer(ruler, "pointermove", 70, 0);
+    pointer(ruler, "pointerup", 70, 0);
+    expect(state.straighten).toBe(5);
+    expect(range.getAttribute("aria-valuetext")).toBe("5°");
+    expect(host.querySelector<SVGElement>(".npe-image-stage__ticks")!.style.transform).toContain("30px");
+    const rulerKey = new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true });
+    act(() => { range.dispatchEvent(rulerKey); });
+    expect(rulerKey.defaultPrevented).toBe(true);
+    expect(state.straighten).toBe(5.1);
+    expect(range.getAttribute("aria-valuetext")).toBe("5.1°");
+    act(() => { range.value = "-45"; range.dispatchEvent(new Event("input", { bubbles: true })); });
+    expect(state.straighten).toBe(-45);
+    act(() => { range.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })); });
+    expect(state.straighten).toBe(-45);
     const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
     act(() => {
       crop.dispatchEvent(escape);
@@ -101,6 +125,11 @@ it("同一裁剪场景支持指针连续调整、键盘比例约束、缩放与�
     pointer(handle, "pointermove", 80, 80);
     expect(onChange.mock.calls).toHaveLength(calls);
     expect(handle.disabled).toBe(true);
+    expect(range.disabled).toBe(true);
+    pointer(ruler, "pointerdown", 0, 0);
+    pointer(ruler, "pointermove", 60, 0);
+    act(() => { range.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })); });
+    expect(onChange.mock.calls).toHaveLength(calls);
   } finally {
     act(() => render(null, host));
     host.remove();

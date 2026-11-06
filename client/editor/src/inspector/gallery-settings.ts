@@ -6,6 +6,49 @@ import { bindingsOf } from "../bindings/service";
 import { blockTarget, setBlockMarkup } from "../canvas/blocks";
 import type { MediaInfo } from "../media/service";
 import { findById } from "../serialize/ids";
+import { newId } from "../serialize/ids";
+import { imageAttrsFrom } from "../media/service";
+import { parseInline } from "../serialize/inline";
+import { canInsertChildren, canRemoveBlock } from "../canvas/locks";
+import { galleryImageLinkAttrs } from "../toolbar/gallery-links";
+
+export function attachedGallery(node: Node): boolean {
+  return node.attrs.dynamicContent?.source === "core/attached-media";
+}
+
+/** 模式转换使用一个事务，保留总说明与原父属性。 */
+export function gallerySourceCommand(id: string, source: unknown, media?: readonly MediaInfo[], expected?: Node, lightbox = false): Command {
+  return (state, dispatch, view) => {
+    const found = findById(state.doc, id);
+    if (view?.editable === false || !found || found.node.type.name !== "core_gallery" || (expected && found.node !== expected) ||
+      Object.keys(bindingsOf(found.node)).length > 0 || !canRemoveBlock(state.doc, found.pos) || !canInsertChildren(state.doc, found.pos) ||
+      galleryImages(found.node).some(({ node, offset }) => Object.keys(bindingsOf(node)).length > 0 || !canRemoveBlock(state.doc, found.pos + 1 + offset))) return false;
+    const caption = found.node.lastChild;
+    if (!caption || !state.schema.nodes.core_image) return false;
+    const images = (media ?? []).filter(info => info.mimeType.startsWith("image/")).map(info => {
+      const attrs = { ...imageAttrsFrom(info), id: newId(), alt: info.alt,
+        ...galleryImageLinkAttrs(found.node.attrs.linkTo, imageAttrsFrom(info), info, lightbox),
+        ...galleryImageSettingsAttrs(found.node.attrs, info),
+        ...(found.node.attrs.aspectRatio && found.node.attrs.aspectRatio !== "auto" ? { scale: "cover" } : {}) };
+      const type = state.schema.nodes.core_image!;
+      return type.create(attrs, parseInline(state.schema, info.caption ?? "", type.create(attrs)));
+    });
+    dispatch?.(closeHistory(state.tr).replaceWith(found.pos, found.pos + found.node.nodeSize,
+      found.node.type.create({ ...found.node.attrs, dynamicContent: source }, [...images, caption])));
+    return true;
+  };
+}
+
+/** 列表直接走服务端排序，不能在最新一页上倒序冒充最早一页。 */
+export async function attachedGalleryMedia(apiBase: string, contentId: number, node: Node, signal?: AbortSignal): Promise<readonly MediaInfo[]> {
+  const args = node.attrs.dynamicContent?.args;
+  const query = new URLSearchParams({ attachedTo: String(contentId), mime: "image/", orderBy: args?.orderBy === "title" ? "title" : "date", order: args?.order === "asc" ? "asc" : "desc", pageSize: "100" });
+  const response = await fetch(`${apiBase}/media?${query}`, { credentials: "same-origin", ...(signal ? { signal } : {}) });
+  if (!response.ok) throw new Error("Gallery.AttachedImagesFailed");
+  const page = await response.json() as { items?: MediaInfo[] };
+  if (!Array.isArray(page.items)) throw new Error("Gallery.AttachedImagesFailed");
+  return page.items.map(info => ({ ...info, ...((info as MediaInfo & { link?: string }).link ? { attachmentUrl: (info as MediaInfo & { link: string }).link } : {}) }));
+}
 
 export interface GalleryImageSettings {
   readonly sizeSlug?: string;

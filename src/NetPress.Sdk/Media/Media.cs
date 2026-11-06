@@ -233,6 +233,12 @@ public sealed record MediaQuery
     /// <summary>只要挂在这条内容下的（「上传至」）。</summary>
     public long? AttachedTo { get; init; }
 
+    /// <summary>按媒体标题排序；默认按上传时间。</summary>
+    public bool OrderByTitle { get; init; }
+
+    /// <summary>升序；默认降序。相同值再按媒体 ID 同向排序。</summary>
+    public bool Ascending { get; init; }
+
     /// <summary>只要没挂在任何内容下的（WordPress 媒体库的「未附加」）。</summary>
     public bool Unattached { get; init; }
 

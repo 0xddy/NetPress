@@ -778,6 +778,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     },
     category: "media",
     icon: "gallery",
+    usesContext: ["contentId", "contentType"],
     supports: { align: ["none", "left", "center", "right", "wide", "full"], anchor: true },
     attributes: {
       customCss: { type: "string", maxLength: 8192 },
@@ -804,6 +805,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
         default: "none",
       },
       navigationButtonType: { type: "enum", values: ["icon", "text", "both"], default: "icon" },
+      dynamicContent: { type: "object" },
       imageCrop: { type: "boolean", default: true },
       fixedHeight: { type: "boolean", default: true },
       randomOrder: { type: "boolean", default: false },
@@ -1094,6 +1096,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     category: "design",
     icon: "columns",
     attributes: {
+      isStackedOnMobile: { type: "boolean", default: true },
       verticalAlign: {
         type: "enum",
         get title() {
@@ -1117,6 +1120,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     category: "design",
     icon: "columns",
     attributes: {
+      verticalAlign: { type: "enum", values: ["top", "center", "bottom", "stretch"], default: null },
       width: {
         type: "string",
         get title() {
@@ -1236,6 +1240,8 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
       { name: "stripes", get label() { return __("Table.Stripes"); } },
     ],
     attributes: {
+      footerRowCount: { type: "integer", default: 0, min: 0, max: 1000 },
+      hasFixedLayout: { type: "boolean", default: false },
       customCss: { type: "string", maxLength: 8192 },
       rows: {
         type: "array",
@@ -1292,6 +1298,11 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     category: "design",
     icon: "group",
     attributes: {
+      backgroundImage: { type: "object" },
+      backgroundSize: { type: "string", default: null, maxLength: 64 },
+      backgroundPosition: { type: "string", default: null, maxLength: 64 },
+      backgroundRepeat: { type: "enum", values: ["repeat", "no-repeat"], default: null },
+      backgroundAttachment: { type: "enum", values: ["scroll", "fixed"], default: null },
       ...BORDER_ATTRIBUTES,
       tagName: {
         type: "enum",
