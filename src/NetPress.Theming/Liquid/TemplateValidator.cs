@@ -11,6 +11,7 @@ public sealed partial class TemplateValidator : ITemplateValidator
     public static readonly IReadOnlyList<(string Prefix, string Extension)> AllowedPaths =
     [
         ("templates/", ".liquid"),
+        ("templates/", ".json"),
         ("parts/", ".liquid"),
         ("layouts/", ".liquid"),
         ("blocks/", ".liquid"),
@@ -50,7 +51,7 @@ public sealed partial class TemplateValidator : ITemplateValidator
         var normalized = LayeredFileProvider.Normalize(path ?? "");
         if (!IsAllowedPath(normalized))
         {
-            errors.Add("路径只能是 templates/、parts/、layouts/、blocks/ 下的 .liquid 或 patterns/ 下的 .json");
+            errors.Add("路径只能是 templates/、parts/、layouts/、blocks/ 下的 .liquid 或 templates/、patterns/ 下的 .json");
             return new TemplateValidationResult(errors, warnings);
         }
 
@@ -58,11 +59,11 @@ public sealed partial class TemplateValidator : ITemplateValidator
         {
             try
             {
-                _ = Blocks.BlockTree.Parse(content);
+                _ = normalized.StartsWith("templates/", StringComparison.Ordinal) ? ParseBlockTemplate(content) : Blocks.BlockTree.Parse(content);
             }
             catch (System.Text.Json.JsonException ex)
             {
-                errors.Add("样板不是合法的区块树 JSON：" + ex.Message);
+                errors.Add((normalized.StartsWith("templates/", StringComparison.Ordinal) ? "模板不是合法的区块树 JSON：" : "样板不是合法的区块树 JSON：") + ex.Message);
             }
 
             return new TemplateValidationResult(errors, warnings);
@@ -95,6 +96,39 @@ public sealed partial class TemplateValidator : ITemplateValidator
         }
 
         return new TemplateValidationResult(errors, warnings);
+    }
+
+    /// <summary>页面区块模板必须显式携带版本和区块数组，避免错误文档被默认为空模板。</summary>
+    internal static Blocks.BlockTree ParseBlockTemplate(string content)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(content);
+        var root = document.RootElement;
+        if (root.ValueKind != System.Text.Json.JsonValueKind.Object ||
+            !root.TryGetProperty("v", out var version) || version.ValueKind != System.Text.Json.JsonValueKind.Number || !version.TryGetInt32(out var number) || number != 1 ||
+            !root.TryGetProperty("blocks", out var blocks) || blocks.ValueKind != System.Text.Json.JsonValueKind.Array)
+        {
+            throw new System.Text.Json.JsonException("Expected template v=1 and blocks array.");
+        }
+        ValidateBlocks(blocks);
+        return Blocks.BlockTree.Parse(content);
+
+        static void ValidateBlocks(System.Text.Json.JsonElement blocks)
+        {
+            foreach (var block in blocks.EnumerateArray())
+            {
+                if (block.ValueKind != System.Text.Json.JsonValueKind.Object || !block.TryGetProperty("type", out var type) ||
+                    type.ValueKind != System.Text.Json.JsonValueKind.String || string.IsNullOrWhiteSpace(type.GetString()))
+                {
+                    throw new System.Text.Json.JsonException("Expected a template block with a nonempty type.");
+                }
+                if (block.TryGetProperty("children", out var children) && children.ValueKind != System.Text.Json.JsonValueKind.Null)
+                {
+                    if (children.ValueKind != System.Text.Json.JsonValueKind.Array)
+                        throw new System.Text.Json.JsonException("Expected a template block children array.");
+                    ValidateBlocks(children);
+                }
+            }
+        }
     }
 
     private static Regex TagPattern(string name) => new($@"\{{%-?\s*{name}\b", RegexOptions.CultureInvariant);

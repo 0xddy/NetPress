@@ -17501,7 +17501,7 @@ msgstr "Parent Theme"
 #. 路径只能是 templates/、parts/、layouts/、blocks/ 下的 .liquid，或 patterns/ 下的 .json。
 #: src/NetPress.Admin/Services/TemplateEditorService.cs:170
 msgid "TemplateEditor.ThePathMustBeALiquidFileUnderTemplatesParts"
-msgstr "The path must be a .liquid file under templates/, parts/, layouts/ or blocks/, or a .json file under patterns/."
+msgstr "The path must be a .liquid file under templates/, parts/, layouts/ or blocks/, or a .json file under templates/ or patterns/."
 
 #. （已启用）
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:58

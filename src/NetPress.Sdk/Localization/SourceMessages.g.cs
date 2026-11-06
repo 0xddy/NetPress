@@ -4268,7 +4268,7 @@ internal static class SourceMessages
         ["TemplateAction.TheThemeDoesNotExist"] = ["\u4E3B\u9898\u4E0D\u5B58\u5728\u3002"],
         ["TemplateAction.YouDoNotHavePermissionToEditTemplates"] = ["\u6CA1\u6709\u6743\u9650\u7F16\u8F91\u6A21\u677F\u3002"],
         ["TemplateEditor.ParentTheme"] = ["\u7236\u4E3B\u9898"],
-        ["TemplateEditor.ThePathMustBeALiquidFileUnderTemplatesParts"] = ["\u8DEF\u5F84\u53EA\u80FD\u662F templates/\u3001parts/\u3001layouts/\u3001blocks/ \u4E0B\u7684 .liquid\uFF0C\u6216 patterns/ \u4E0B\u7684 .json\u3002"],
+        ["TemplateEditor.ThePathMustBeALiquidFileUnderTemplatesParts"] = ["\u8DEF\u5F84\u53EA\u80FD\u662F templates/\u3001parts/\u3001layouts/\u3001blocks/ \u4E0B\u7684 .liquid\uFF0C\u6216 templates/\u3001patterns/ \u4E0B\u7684 .json\u3002"],
         ["TemplateEditorPage.Activated"] = ["\uFF08\u5DF2\u542F\u7528\uFF09"],
         ["TemplateEditorPage.AddNewOverride"] = ["\u65B0\u5EFA\u8986\u76D6"],
         ["TemplateEditorPage.Back"] = ["\u8FD4\u56DE"],

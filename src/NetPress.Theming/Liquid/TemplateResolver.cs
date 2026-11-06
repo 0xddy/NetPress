@@ -12,9 +12,9 @@ namespace NetPress.Theming.Liquid;
 /// </summary>
 public sealed class TemplateResolver(IFileProvider files)
 {
-    private readonly ConcurrentDictionary<string, string?> _cache = new(StringComparer.Ordinal);
+    private ConcurrentDictionary<string, string?> _cache = new(StringComparer.Ordinal);
 
-    /// <summary>按请求生成候选名（不含 <c>templates/</c> 与 <c>.liquid</c>）。</summary>
+    /// <summary>按请求生成候选名（不含 <c>templates/</c> 与模板扩展名）。</summary>
     /// <param name="request">请求上下文。</param>
     /// <returns>候选名，优先的在前。</returns>
     public static IReadOnlyList<string> Candidates(IRequestContext request)
@@ -94,14 +94,28 @@ public sealed class TemplateResolver(IFileProvider files)
     {
         ArgumentNullException.ThrowIfNull(candidates);
         var key = string.Join('|', candidates);
-        return _cache.GetOrAdd(key, static (_, state) =>
+        return Volatile.Read(ref _cache).GetOrAdd(key, static (_, state) =>
         {
             foreach (var name in state.candidates)
             {
-                var path = $"templates/{name}.liquid";
-                if (state.files.GetFileInfo(path).Exists)
+                var liquid = $"templates/{name}.liquid";
+                var blocks = $"templates/{name}.json";
+                // 先比较候选，再比较来源层，避免父主题 JSON 遮住子主题的同名 Liquid。
+                if (state.files is LayeredFileProvider layered)
                 {
-                    return path;
+                    var jsonLayer = layered.LayerOf(blocks);
+                    var liquidLayer = layered.LayerOf(liquid);
+                    if (jsonLayer >= 0 && (liquidLayer < 0 || jsonLayer <= liquidLayer))
+                        return blocks;
+                    if (liquidLayer >= 0)
+                        return liquid;
+                }
+                else
+                {
+                    if (state.files.GetFileInfo(blocks).Exists)
+                        return blocks;
+                    if (state.files.GetFileInfo(liquid).Exists)
+                        return liquid;
                 }
             }
 
@@ -109,6 +123,6 @@ public sealed class TemplateResolver(IFileProvider files)
         }, (candidates, files));
     }
 
-    /// <summary>清空缓存。</summary>
-    public void Invalidate() => _cache.Clear();
+    /// <summary>替换缓存快照，失效前开始的选路计算不进入新缓存。</summary>
+    public void Invalidate() => Volatile.Write(ref _cache, new(StringComparer.Ordinal));
 }

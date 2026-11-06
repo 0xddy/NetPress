@@ -591,9 +591,9 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 96,
     "latestDevelopmentScope": {
-      "component": "E041 post-content dedicated UI, shared body view and versioned template save foundation",
-      "state": "dedicated-post-content-ui-and-shared-body-view-foundation-verified; full-template-entity-integration-pending",
-      "checkpoint": "postContentEditorDevelopment",
+      "component": "E041 first-class JSON page templates and version-safe cache foundation",
+      "state": "first-class-json-page-templates-and-invalidation-verified; visual-template-api-and-document-sessions-pending",
+      "checkpoint": "blockTemplateRuntimeDevelopment",
       "contract": "docs/plan/editor-post-content-contract.md",
       "coreBlockRegistrations": 96,
       "fallbackDefinitions": 93,
@@ -3868,6 +3868,61 @@
         "Template storage currently holds arbitrary Liquid; do not parse it as BlockTree or drop theme/source logic. Define safe block-template representation before visual authoring.",
         "Existing shared preview scope: canvas/views/query.ts parent non-active rows clone server HTML without passive-content filtering. Record and repair across shared preview consumers together; dedicated body filtering does not prove parent safety.",
         "E019 background attachment ID remapping; full localization known failures; final formal assets/packages/full gates/host/theme/narrow/native import acceptance."
+      ],
+      "featureComplete": false,
+      "formalAssetsRebuilt": false,
+      "formalSdkPackagesBuilt": false,
+      "realHostBrowserAcceptance": false,
+      "nativeWordPressImportAcceptance": false,
+      "fullProductAcceptance": false
+    },
+    "blockTemplateRuntimeDevelopment": {
+      "date": "2026-11-06",
+      "baselineCommit": "e60fc314",
+      "phase": "concentrated-repair",
+      "state": "first-class-json-page-templates-and-invalidation-verified; visual-template-api-and-document-sessions-pending",
+      "contract": "docs/plan/editor-post-content-contract.md",
+      "implemented": [
+        "templates/{slug}.json is a strict v1 BlockTree page body. Existing Liquid layouts/templates retain their semantics; no lossy Liquid-to-block parsing.",
+        "Candidate specificity precedes source layer; higher layer wins for the same name, JSON wins same-layer ties. Child Liquid can override parent JSON; custom template discovery accepts either format.",
+        "Render body through IBlockRenderer and actual page BlockContexts first, then system document with head/footer/CSP/body class/theme resources. Real title/body, protected body form and recursion boundaries preserved; Liquid text in JSON remains literal.",
+        "Strict JSON rejects blank/null/missing version/wrong version/wrong blocks/null blocks/missing types/non-array children. Explicit empty blocks remain a valid blank page template. Historical pattern parsing unchanged.",
+        "Existing file catalog and Admin theme file editor allow JSON page templates, including real form create, directory listing, Ajax version response, invalid input rejection and restore to Liquid.",
+        "File lookup, template resolver and parsed JSON caches swap dictionary snapshots on invalidation. In-flight old GetOrAdd completion cannot repopulate the new cache."
+      ],
+      "checks": {
+        "existingContentTemplatesFactsPassed": 2,
+        "existingThemingCacheFactPassed": 1,
+        "existingAdminTemplateFactPassed": 1,
+        "uniqueBackendFactsPassed": 4,
+        "newFactOrIt": 0,
+        "rootContentTestsReleaseBuildZeroWarnings": true,
+        "themingReleaseBuildZeroWarnings": true,
+        "adminReleaseBuildZeroWarnings": true,
+        "ownedCsWhitespaceFiles": 13,
+        "ownedDiffCheck": true,
+        "i18nCompileResourceCount": 4854,
+        "sdkPublicApiAdded": false,
+        "architectureLocalizationPassed": false
+      },
+      "evidenceMethods": [
+        "NetPress.Contents.Tests.ContentTemplatesTests: existing two Facts; one site exercises JSON source, inheritance, actual HTTP rendering, permissions, layout styles in head, versioned overrides, invalid and empty templates.",
+        "NetPress.Contents.Tests.ThemingTests.主题目录层叠文件提供者模板候选与令牌编译: existing Fact; TCS stage barriers and bounded waits prove file and flat-provider candidate cache invalidation under late factories, without sleeps.",
+        "NetPress.Admin.Tests.TemplateEditorTests.新建覆盖脚本保存与还原: existing Fact, actual anti-forgery forms and Ajax endpoint for JSON save/reject/restore."
+      ],
+      "nativeEvidenceReuse": "e60fc314 post-content native page evidence reused; no repeat browser or reference environment setup.",
+      "inventory": {
+        "backendCoreRegistrations": 96,
+        "offlineFallbackDefinitions": 93,
+        "originalDedicatedEntrypointLedger": 27,
+        "groupsPendingUnifiedAcceptance": 15,
+        "unfinishedGroups": 30
+      },
+      "remaining": [
+        "E041 SDK-backed effective block-template resolve/read/save API preserving active/parent override and format selection; actual article template selection must reuse runtime candidate hooks, not a hardcoded single slug.",
+        "E041 complete Show template/Edit template UI, ownership, cross-document global history and selectable multi-entity version save queue. Do not copy the navigation-overlay independent history design.",
+        "Native block theme/template-part/WXR integration and existing built-in theme adaptation remain queued; no claim that arbitrary Liquid templates became visual templates.",
+        "Shared preview filtering, background attachment remapping, complete localization known failures and final formal assets/packages/full Debug/Release/host/theme/narrow/import acceptance."
       ],
       "featureComplete": false,
       "formalAssetsRebuilt": false,

@@ -17501,7 +17501,7 @@ msgstr "父主题"
 #. 路径只能是 templates/、parts/、layouts/、blocks/ 下的 .liquid，或 patterns/ 下的 .json。
 #: src/NetPress.Admin/Services/TemplateEditorService.cs:170
 msgid "TemplateEditor.ThePathMustBeALiquidFileUnderTemplatesParts"
-msgstr "路径只能是 templates/、parts/、layouts/、blocks/ 下的 .liquid，或 patterns/ 下的 .json。"
+msgstr "路径只能是 templates/、parts/、layouts/、blocks/ 下的 .liquid，或 templates/、patterns/ 下的 .json。"
 
 #. （已启用）
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:58

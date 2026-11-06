@@ -80,7 +80,7 @@ public interface ITemplateOverrideStore
 
     /// <summary>保存（新建或替换）。先校验，错误即拒绝。</summary>
     /// <param name="themeId">主题 ID。</param>
-    /// <param name="path">相对路径：<c>templates/ | parts/ | layouts/ | blocks/</c> 下的 <c>.liquid</c>，或 <c>patterns/</c> 下的 <c>.json</c>。</param>
+    /// <param name="path">相对路径：<c>templates/ | parts/ | layouts/ | blocks/</c> 下的 <c>.liquid</c>，或 <c>templates/ | patterns/</c> 下的 <c>.json</c>。</param>
     /// <param name="content">内容。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果。</returns>

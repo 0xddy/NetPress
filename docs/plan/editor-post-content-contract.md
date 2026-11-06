@@ -40,3 +40,14 @@
 - 复用既有Admin模板Fact，核对无覆盖、0版本、陈旧创建/替换、语法拒绝、负版本及前台即时生效/还原。初版“0=无覆盖”被实际场景证伪，已改nullable并保持原陈旧写入断言通过。真实同时插入的跨连接竞争和多节点PostgreSQL在最终统一验收时核对；当前方法的竞争捕获代码不冒充该并发实测。
 - 前端既有集中场景2、后端Admin模板与Transfer首Fact各1通过；types、定向TS/CSS与4个C#空白检查通过，Release零警告，资源compile4854。无新Fact/it。正式SDK包、本站浏览器、全量/语言旧失败与统一验收未闭，完整E041不关闭。
 - 共享预览残项归既有共享预览范围：`client/editor/src/canvas/views/query.ts:149` 非活动项直接clone服务器HTML，未经过正文视图的被动过滤。初版恶意fixture有alert日志；精确区分父请求和专用正文请求后，本正文断言通过，不能据此宣称父行安全。后续对共享预览消费入口集中核查和修复，不让叶子代理越界扩写。
+
+## 可视化模板的作者表达与执行契约（e60fc314之后）
+
+- 新增独立 `templates/{name}.json`，正文是完整 `{"v":1,"blocks":[...]}` 区块树，表示完整页面的可视化主体。它不包含或转换任意Liquid源码。已有templates/*.liquid、layouts、parts与文章内容都保留原语义；JSON模板只在真实存在时进入候选，没有区块模板就不能伪造可视化编辑入口。
+- 候选名优先于格式：先取最具体候选，再比较该名JSON/Liquid所处层；较高层先，同层JSON先。子主题Liquid可遮父主题JSON，用户JSON覆盖可遮主题Liquid。复用LayeredFileProvider.LayerOf及既有失效，不因新增格式改变候选钩子与Selected钩子。通用扁平文件提供者同名时JSON先。
+- JSON模板必须明确v=1和blocks数组，每块有非空type、children如非null必须为数组；不接受空串、null、{}或null区块来悄悄清空模板。合法空blocks允许空模板。patterns/*.json沿旧规则，不把本契约强加到历史样板。
+- ThemeRuntime内部读取/缓存严格模板树，与模板失效一起清缓存；先通过IBlockRenderer及实际页面BlockContexts渲染主体，再经系统文档外壳输出head/footer/CSP/主题资源与body class。正文里的core/post-content继续读取真实文章，并执行已实现的密码、more/nextpage、正文钩子与祖先递归门。先渲染主体保证动态区块资源在head输出前已排队。JSON不经过Liquid语法解析，区块文字中的Liquid语法保持字面值。
+- JSON主题文件与已有可信Liquid/样板同属主题作者代码；公开区块编辑写入端点后续必须做能力授权/区块清洗/版本比较，不能借本执行路径开放无权限写入。本步骤仅扩展已有主题文件目录/验证和完整运行时，不宣称已有可视化模板API或跨实体保存队列。
+- Root文件：TemplateResolver、TemplateValidator、ThemeRuntime.BlockTemplates及Invalidate、FluidPageRenderer、core/internal/block-document.liquid、ContentTemplates；Admin允许路径与现有路径帮助翻译同步；SDK旧模板文件范围XML同步，暂无新增SDK符号。先Release编译再派叶子测试。
+- 集中场景复用ContentTemplatesTests：同站JSON自定义模板实际HTTP文章正文/版式/资源、子父格式优先、显式空树与非法树、版本化覆盖后缓存失效、Liquid字面值不执行；Admin TemplateEditor既有保存/还原Fact补JSON文件目录/校验/版本保存。无新Fact/it。仅受影响检查，整轮统一验收仍后置。
+- 失效时替换文件查找、模板选路及JSON树缓存的字典快照，不仅Clear；否则失效前开始的GetOrAdd工厂可在Clear后把旧文件/旧路径放回共享缓存。独立集中步骤用明确阶段闸门复现旧加载在失效后才完成，并证明新请求仍用新源，不依赖sleep猜时序。既有整页缓存仍通过DatabaseCacheRevision提交标记刷新主题运行时及按代选键，不另造缓存旁路。

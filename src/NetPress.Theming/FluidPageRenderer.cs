@@ -145,12 +145,12 @@ public sealed class FluidPageRenderer : IPageRenderer
                 var template = _theme.Resolver.Resolve(request, _hooks);
                 var context = await CreateContextAsync(http, request, cancellationToken);
                 using var writer = new StringWriter(CultureInfo.InvariantCulture);
-                await _theme.Renderer.RenderViewAsync(writer, template, context);
+                await _theme.RenderPageTemplateAsync(writer, template, context, cancellationToken);
                 html = writer.ToString();
                 cache?.Stage(http, request, _queue.Nonce, html);
             }
         }
-        catch (Exception ex) when (ex is ParseException or InvalidOperationException or FileNotFoundException or FluidException)
+        catch (Exception ex) when (ex is ParseException or System.Text.Json.JsonException or InvalidOperationException or FileNotFoundException or FluidException)
         {
             _theme.LogTemplateError(request.Route.Path, ex);
             http.Response.StatusCode = StatusCodes.Status500InternalServerError;

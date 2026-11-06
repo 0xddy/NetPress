@@ -424,6 +424,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         Files.Invalidate();
         Resolver.Invalidate();
         _patterns.Clear();
+        Volatile.Write(ref _blockTemplates, new(StringComparer.Ordinal));
         _translationTables.Clear();
         _inserterPatterns = null;
         Options.TemplateOptions.TemplateCache = new ThemeTemplateCache();   // 片段缓存整体换掉（见 ThemeTemplateCache）

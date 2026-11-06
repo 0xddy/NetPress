@@ -216,6 +216,60 @@ public sealed partial class TemplateEditorTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => firstStore.TrySaveAsync("aurora", path, "<p>负版本</p>", -1, Ct));
         Assert.True(await firstStore.DeleteAsync("aurora", path, Ct));
         Assert.DoesNotContain("版本化模板", (await site.Site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+
+        // —— JSON 页面模板走同一个真实表单、目录与脚本端点，保存后替换已暖的 Liquid 首页 ——
+        const string jsonPath = "templates/index.json";
+        const string jsonContent = """{"v":1,"blocks":[{"type":"core/paragraph","attrs":{"text":"JSON首页覆盖 {{ site.title }}"}}]}""";
+        var originalHome = await site.Site.SendAsync("/", Ct);
+        Assert.Equal(StatusCodes.Status200OK, originalHome.StatusCode);
+        var jsonSaved = await PostAsync(site, Path + "?path=" + jsonPath, "template", ("path", jsonPath), ("content", jsonContent));
+        Redirected(jsonSaved);
+        Assert.Equal("已保存。", Flash(jsonSaved).Text);
+        var jsonPage = await site.GetAsync(Path + "?path=" + jsonPath, site.Admin, Ct);
+        Assert.Contains("?path=templates%2Findex.json\"", jsonPage.Body, StringComparison.Ordinal);
+        Assert.Contains("aria-current=\"true\"", jsonPage.Body, StringComparison.Ordinal);
+        Assert.Contains("还原到主题文件", jsonPage.Body, StringComparison.Ordinal);
+        var jsonHome = await site.Site.SendAsync("/", Ct);
+        Assert.Equal(StatusCodes.Status200OK, jsonHome.StatusCode);
+        Assert.Contains("JSON首页覆盖 {{ site.title }}", jsonHome.Body, StringComparison.Ordinal);
+        Assert.Contains("np-site-blocks", jsonHome.Body, StringComparison.Ordinal);
+
+        var jsonToken = TokenPattern().Match(jsonPage.Body).Groups[1].Value;
+        Assert.NotEmpty(jsonToken);
+        var jsonCookie = jsonPage.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));
+        List<KeyValuePair<string, string>> JsonFields(string body) =>
+        [
+            new("__RequestVerificationToken", jsonToken), new("theme", "aurora"),
+            new("path", jsonPath), new("content", body),
+        ];
+        var jsonHeaders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = jsonCookie };
+        var jsonAjax = await site.FormAsync(Endpoints.TemplateActionEndpoints.SavePath, JsonFields(jsonContent.Replace("JSON首页覆盖", "JSON脚本更新", StringComparison.Ordinal)), site.Admin, jsonHeaders, Ct);
+        using (var json = JsonDocument.Parse(jsonAjax.Body))
+        {
+            Assert.True(json.RootElement.GetProperty("success").GetBoolean());
+            Assert.True(json.RootElement.GetProperty("version").GetInt32() > 0);
+        }
+
+        var beforeInvalid = await firstStore.GetAsync("aurora", jsonPath, Ct);
+        Assert.NotNull(beforeInvalid);
+        var invalidJson = await site.FormAsync(Endpoints.TemplateActionEndpoints.SavePath, JsonFields("{\"v\":1,\"blocks\":[null]}"), site.Admin, jsonHeaders, Ct);
+        using (var json = JsonDocument.Parse(invalidJson.Body))
+        {
+            Assert.False(json.RootElement.GetProperty("success").GetBoolean());
+            Assert.NotEmpty(json.RootElement.GetProperty("errors").EnumerateArray());
+        }
+
+        Assert.Equal(beforeInvalid, await firstStore.GetAsync("aurora", jsonPath, Ct));
+        Assert.Contains("JSON脚本更新", (await site.Site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        var jsonRestored = await PostAsync(site, Path + "?path=" + jsonPath + "&restore=1", "restore", ("path", jsonPath));
+        Redirected(jsonRestored);
+        Assert.Equal("已还原到主题文件。", Flash(jsonRestored).Text);
+        Assert.Null(await firstStore.GetAsync("aurora", jsonPath, Ct));
+        Assert.DoesNotContain(await firstScope.ServiceProvider.GetRequiredService<IThemeFileCatalog>().ListAsync("aurora", Ct), static f => f.Path == jsonPath);
+        var restoredHome = await site.Site.SendAsync("/", Ct);
+        Assert.Equal(StatusCodes.Status200OK, restoredHome.StatusCode);
+        Assert.Contains("skip-link", restoredHome.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("JSON脚本更新", restoredHome.Body, StringComparison.Ordinal);
     }
 
     private static Task<AdminSite> CreateAsync() =>

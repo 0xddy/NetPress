@@ -5,7 +5,7 @@ namespace NetPress.Theming;
 
 /// <summary>
 /// <see cref="IContentTemplates"/>：沿主题链（子 → 父）收 <c>theme.json</c> 里 <c>templates.custom</c> 的声明，同名先到先得，
-/// 只留适用于这个类型（<c>for</c> 为空即全部公开类型）且 <c>templates/{name}.liquid</c> 在层叠文件提供者里真有的（含用户覆盖与父主题），
+/// 只留适用于这个类型（<c>for</c> 为空即全部公开类型）且 <c>templates/{name}.liquid</c> 或区块模板 <c>.json</c> 在层叠文件提供者里真有的（含用户覆盖与父主题），
 /// 按显示名排序。每个 Shell 一份，文件有没有是现查的。
 /// </summary>
 public sealed class ContentTemplates : IContentTemplates
@@ -41,7 +41,7 @@ public sealed class ContentTemplates : IContentTemplates
                     continue;
                 }
 
-                if (!_runtime.Files.GetFileInfo($"templates/{template.Name}.liquid").Exists)
+                if (_runtime.Resolver.Resolve([template.Name]) is null)
                 {
                     continue;
                 }

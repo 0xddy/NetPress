@@ -81,3 +81,11 @@
 - Root新增SDK TrySaveAsync可空期望版本及EF实现：null=无覆盖、已有0是合法版本；默认接口不做无版本退化。初版0混淆由Admin真实集中场景发现，改正后新建/旧创建/旧替换/校验拒绝/负版本与前台缓存失效全断言通过。兼容无版本接口原成功链仍在同一Fact。未接多实体前端入口，正式SDK包待最终验收。
 - 本批开发检查：前端既有集中场景2实际通过；Admin模板与Transfer首Fact各1通过，Release依赖编译零警告，4个自有C#whitespace、types/9TS lint/CSS通过，compile4854；未新增Fact/it。历史全Localization两失败仍在，正式包、完整门禁与本站浏览器验收false。机器新checkpoint与currentCoreBlocks=96/current93后备已更新，原八冻结段和15/30不变。
 - E041仍完整模板实体UI/跨文档历史/保存队列；Liquid来源不能假解析成BlockTree。共享query父预览cloneNode无被动过滤已记录，按共享预览批处理，不宣称专用正文过滤涵盖父行；E019背景附件映射不插队。无主动压缩工具，已整理接续，继续下一项。
+
+## JSON 页面区块模板执行（e60fc314之后）
+
+- Root新增templates/*.json完整BlockTree表示，不假解析Liquid。TemplateResolver候选优先/来源层/同层JSON，ContentTemplates与目录/后台路径同步，严格v1/blocks/节点形状验证且合法空树可用。ThemeRuntime.BlockTemplates先实际IBlockRenderer/Page BlockContexts，后core/internal/block-document系统外壳，保head/footer/CSP/bodyclass/主题资源与动态head样式。
+- 同一失效逻辑中Root替换LayeredFileProvider、TemplateResolver及JSON树缓存字典快照，避免在途GetOrAdd晚到污染Clear后的缓存。Sol原Theming纯Fact用TCS/有界等待固定阶段证明两个race；没用sleep、没新增Fact。
+- Sol扩ContentTemplates原站验证子Liquid遮父JSON/同层JSON优先/具体候选优先、真实标题正文、密码表单与递归、head/footer/bodyclass/613px动态head样式、Liquid文本字面保留、版本覆盖缓存失效、严格非法树与合法空树。Admin既有Fact走真实防伪表单+Ajax新建JSON/目录/更新/非法拒绝不写/还原到原Liquid。原测试断言保留，Content2+cache1+Admin1共4既有Fact通过。
+- Root Release核心与Content.Tests零警告，代理Admin零警告；13自有C#whitespace最终通过（最初5处Root单行if格式已修），compile4854中英既有路径帮助同步，无新增SDK符号。曾并行同项目编译产生apphost MSB3026，等结束后串行0warn；后续同项目测试串行。原八冻结段和96/93、15待验30未完不变；完整语言旧失败/正式包/全门禁/浏览器false。
+- 下一项有效模板API+前端实体会话，必须处理活动/父覆盖与实际选路，不从只读原文件接口猜当前模板。文章/模板共用全局撤销，不复制旧overlay独立历史；JSON新格式不等于任意Liquid可编辑，WXR/模板组件/主题适配及正式验收继续。无主动压缩工具，已保存接续，目标active继续。

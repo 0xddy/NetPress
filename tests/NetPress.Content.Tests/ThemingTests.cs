@@ -1,8 +1,11 @@
+using System.Collections.Concurrent;
+using System.Text;
 using System.Text.Json;
 using Fluid;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
 using NetPress.Blocks;
 using NetPress.Data;
 using NetPress.Modules.Posts;
@@ -166,7 +169,7 @@ public sealed class ThemingTests
     }
 
     [Fact]
-    public void 主题目录层叠文件提供者模板候选与令牌编译()
+    public async Task 主题目录层叠文件提供者模板候选与令牌编译()
     {
         // —— 步骤：主题目录解析主题链 ——
         var directory = new ThemeDirectory(Options.Create(new ThemingOptions { Path = SiteFactory.ThemesPath }));
@@ -194,6 +197,63 @@ public sealed class ThemingTests
         Assert.True(files.GetFileInfo("layouts\\base.liquid").Exists);
         Assert.Contains("templates/404.liquid", core.Paths);
         Assert.False(files.GetFileInfo("templates/nope.liquid").Exists);
+
+        // —— 步骤：失效前已捕获的旧文件允许返回，但迟到加载不能写回新缓存 ——
+        var changingFiles = new ControlledTemplateFiles("templates/changing.liquid");
+        changingFiles.Set("templates/changing.liquid", "旧模板");
+        var changingLayer = new LayeredFileProvider(cacheLookups: true, [changingFiles]);
+        var oldLookup = Task.Run(() => changingLayer.GetFileInfo("templates/changing.liquid"), Ct);
+        try
+        {
+            await changingFiles.Entered.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            changingFiles.Set("templates/changing.liquid", "新模板");
+            changingLayer.Invalidate();
+        }
+        finally
+        {
+            changingFiles.Release();
+        }
+
+        using (var oldReader = new StreamReader((await oldLookup.WaitAsync(TimeSpan.FromSeconds(10), Ct)).CreateReadStream()))
+        {
+            Assert.Equal("旧模板", await oldReader.ReadToEndAsync(Ct));
+        }
+        using (var newReader = new StreamReader(changingLayer.GetFileInfo("templates/changing.liquid").CreateReadStream()))
+        {
+            Assert.Equal("新模板", await newReader.ReadToEndAsync(Ct));
+        }
+
+        // —— 步骤：扁平提供者上的旧 JSON 缺失计算不能污染失效后的候选缓存 ——
+        var changingCandidates = new ControlledTemplateFiles("templates/changing.json");
+        changingCandidates.Set("templates/changing.liquid", "旧 Liquid");
+        var changingResolver = new TemplateResolver(changingCandidates);
+        var oldResolution = Task.Run(() => changingResolver.Resolve(["changing"]), Ct);
+        try
+        {
+            await changingCandidates.Entered.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            changingCandidates.Set("templates/changing.json", """{"v":1,"blocks":[]}""");
+            changingResolver.Invalidate();
+        }
+        finally
+        {
+            changingCandidates.Release();
+        }
+
+        Assert.Equal("templates/changing.liquid", await oldResolution.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        Assert.Equal("templates/changing.json", changingResolver.Resolve(["changing"]));
+
+        // —— 步骤：候选具体度优先，随后按来源层、同层 JSON 优先 ——
+        var childTemplates = new ControlledTemplateFiles();
+        var parentTemplates = new ControlledTemplateFiles();
+        childTemplates.Set("templates/single.liquid", "子主题 Liquid");
+        parentTemplates.Set("templates/single.json", "父主题 JSON");
+        parentTemplates.Set("templates/single-post.json", "父主题具体候选");
+        var layeredResolver = new TemplateResolver(new LayeredFileProvider(cacheLookups: true, [childTemplates, parentTemplates]));
+        Assert.Equal("templates/single.liquid", layeredResolver.Resolve(["single"]));
+        Assert.Equal("templates/single-post.json", layeredResolver.Resolve(["single-post", "single"]));
+        childTemplates.Set("templates/single.json", "子主题 JSON");
+        layeredResolver.Invalidate();
+        Assert.Equal("templates/single.json", layeredResolver.Resolve(["single"]));
 
         // —— 步骤：模板候选按请求上下文生成 ——
         var context = new RequestContext();
@@ -352,6 +412,57 @@ public sealed class ThemingTests
         await using var scope = site.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
         _ = await store.SaveAsync(new ContentDraft("post") { Title = "Hello World", Status = ContentStatus.Published, Body = BlockTree.FromText("你好，世界 <b>"), Excerpt = "第一篇" }, Ct);
+    }
+
+    /// <summary>内存模板提供者：首次指定路径查找捕获快照后等待显式释放。</summary>
+    private sealed class ControlledTemplateFiles(string? blockedPath = null) : IFileProvider
+    {
+        private readonly ConcurrentDictionary<string, IFileInfo> _files = new(StringComparer.Ordinal);
+        private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _blocked;
+
+        public Task Entered => _entered.Task;
+
+        public void Set(string path, string content) => _files[path] = new MemoryTemplateFile(path, content);
+
+        public void Release() => _released.TrySetResult();
+
+        public IFileInfo GetFileInfo(string subpath)
+        {
+            var snapshot = _files.TryGetValue(subpath, out var file) ? file : new NotFoundFileInfo(subpath);
+            if (subpath == blockedPath && Interlocked.Exchange(ref _blocked, 1) == 0)
+            {
+                _entered.TrySetResult();
+                _released.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            }
+
+            return snapshot;
+        }
+
+        public IDirectoryContents GetDirectoryContents(string subpath) => NotFoundDirectoryContents.Singleton;
+
+        public IChangeToken Watch(string filter) => NullChangeToken.Singleton;
+    }
+
+    /// <summary>内容不可变的模板文件快照。</summary>
+    private sealed class MemoryTemplateFile(string path, string content) : IFileInfo
+    {
+        private readonly byte[] _bytes = Encoding.UTF8.GetBytes(content);
+
+        public bool Exists => true;
+
+        public long Length => _bytes.Length;
+
+        public string? PhysicalPath => null;
+
+        public string Name => Path.GetFileName(path);
+
+        public DateTimeOffset LastModified => DateTimeOffset.UnixEpoch;
+
+        public bool IsDirectory => false;
+
+        public Stream CreateReadStream() => new MemoryStream(_bytes, writable: false);
     }
 
     private sealed class Leaky

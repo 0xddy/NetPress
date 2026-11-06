@@ -213,6 +213,6 @@ public sealed partial class TemplateEditorService(IThemeCatalog themes, IThemeFi
     private static partial Regex NamedPosition();
 
     // 与 ITemplateOverrideStore 允许的范围一致（校验器里的 AllowedPaths，不跨项目引用）
-    [GeneratedRegex(@"^(?:templates|parts|layouts|blocks)/[^/].*\.liquid$|^patterns/[^/].*\.json$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:templates|parts|layouts|blocks)/[^/].*\.liquid$|^(?:templates|patterns)/[^/].*\.json$", RegexOptions.CultureInvariant)]
     private static partial Regex AllowedPath();
 }
