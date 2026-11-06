@@ -2,7 +2,7 @@
 
 ## 当前目标与执行阶段
 
-- Goal active/unlimited：连续完成仓库内计划，不等提醒、不定时、不push；npm发布暂缓。仓库G:/Development/Project/NetPress，branch week4-editor。63a2989d为图库/表格，当前查询七类核心准备已过开发检查，但专用递归迁移仍待做，最新提交看Git log。整个目标未完成。
+- Goal active/unlimited：连续完成仓库内计划，不等提醒、不定时、不push；npm发布暂缓。仓库G:/Development/Project/NetPress，branch week4-editor。f23fd7fe为查询七类核心准备；当前动态公开出口基础已过开发检查，但导入/引用/完整筛选仍待做，最新提交看Git log。整个目标未完成。
 - 用户要求整模块先发现并记录、冻结、集中修复、最后统一验收。当前phase=concentrated-repair，不重启全模块巡检。权威45-editor-issue-audit.html、editor-discovery-freeze.json、32-progress.html；前六类映射editor-shared-root-repair.md，当前剩余16类映射editor-remaining-shared-targets.md。
 - 当前94核心、27/27专用入口；15组实施待统一验/30组未完，E005/E019/E027/E037/E039进行中。原45问题/44原核心/42候选/7交叉结论、原12证据hash和8个冻结段不改。discoveryCloseout原14/31及原31队列是历史；当前currentRepairProgress为15/30。不能把部分共享块或入口接线当整组完成。
 - 顺序仍共享E027/E037/E039→E005/E019/E013/E023/E041→其余检查器→E001/E002/E004/E006/E020。每批仅必要compile/type/lint/受影响场景；整轮代码冻结后统一全前端、Debug/Release、完整format/analyzers、正式JS/SDK包、真实宿主/CLI/访客/主题/窄屏。旧成功链与音频格式/PG十万噪声不重跑；全部formal/browser/full-product acceptance=false。
@@ -17,19 +17,31 @@
 - MTP dotnet test --project ... -c Release -- --filter-class FULL.CLASS；--filter-method必须完整namespace.class.method；零测试不算过；dotnet转发--help曾崩，直接测试EXE --help可用。dotnet format仅自有文件whitespace且日志重定向，最终统一analyzers；pnpm -t参数避免Windows pipe引号丢失。
 - 无手动压缩工具，每批更新此接续与归档，等系统压缩后照记录继续；不宣称手动压缩已执行。
 
-## 当前查询家族核心准备（开发检查通过，迁移未完）
+## 当前查询公开出口基础（开发检查通过，导入/引用未完）
 
-- 用户再次强调整模块先集中发现、文档记录、冻结，再集中修复、最后统一测试。沿既有集中修复阶段，不重启全量巡检。新文档editor-query-authoring-contract.md先记录七块原生保存/现有缺口/迁移边界；此检查点只是core preparation，不能算本批或E-039完成，也不减15/30计数。
-- canonical七块支持：query布局/anchor/wide-full，无排版色；pagination八排版/bg/text/gradient/link及固定默认flex，pagination/no-results的原生align=true均投影5值；三个分页子块八排版/bg/gradient/anchor，无textColor；posttemplate八排版/bg/text/gradient/link、四边间距、border4/gap/layout及wide-full；noresults无layout。每块显式customCss。新增query-definitions.ts七个fallback，实际API/主题/插件优先，后备81→88，核心94/入口27不变。
-- BlockLayout/server及effectiveLayout/client读取显式属性默认值，缺省或null只呈现default，不回写作者树；Manifest supports.layout.default只在没有显式layout属性时投影成Record默认。LayoutPanel给子面板只读替身节点、toolbar读同一个effectiveLayout。分页缺省/null仍flex；posttemplate默认flow，gap1.25em只CSS。**裸grid无columnCount时PHP规则是12rem自适应，native JS UI解构columnCount=3不代表访客默认**；显式3才固定3。旧is-grid补display:grid保兼容。
-- QueryView补style.cssText，QueryBlockView外np-query接真实style/id，layout类在contentDOM使starter/chrome不参与；empty content显式display:none防布局CSS复活。分页previous/next由span→无href的a，使父链接色实际作用但不跳转；富文label/子身份保持。query.css排除is-layout-grid/flex，访客posttemplate不再强制默认grid/1.5rem，flow li间距规则匹配真实ul；StyleCss明确七块主题selector。
-- 复用原单canvas/it、QueryLoopBindingTests单站/Fact及BlockLayoutTests单站/Fact，新增测试类/Fact/it均0。6前端文件17唯一通过：container集中1、layout4、LayoutPanel3、views/query1、views/query-pagination1、supports7；后端2。type通过，10TS ESLint、1CSS stylelint、8C# owned whitespace通过，相关Release编译0警告。Blocks/Theming核心先编译后下放叶子。SDK公开/i18n新增0，未重建正式资源/SDK，无浏览器/原生导入验收。
-- 同canvas检查实际默认控件/8排版/gradient+link/anchor/class、posttemplate全4间距/border4、显式grid3/defaultgap、pagination null-flex/toolbar/bindings、query empty starter隔离、undo/copy-paste/保存重开。同站验证API正负及align矩阵、作者树exact重开、真实正文访客CSS/预览、互不污染及四种布局缺省/null/grid/grid3。BlockLayout增加manifest默认优先级+missing/null在预览真实呈现，不写作者JSON。复核消费者还发现默认grid的跨度样式直接读取原始父layout会异常；CoreBlockRenderer及canvas/layout均改用effective值，同canvas/site补180px默认grid+span2证明，定向复跑通过。
-- 修正测试设施而非改安全契约：原LayoutPanel测试尝试点击绑定后已关且禁用的菜单，改断言disabled/无menu/no-write；旧BlockLayout核心白名单未包含已做容器/图库/social，明确补全并加块/flag诊断；旧查询ul精确class加入flow。新后台fixture最初用Liquid字符串导致customCss被既有SanitizeContext(false)剥离，改用管理员已保存正文；preview按既有契约固定第1页/#/无previous，访客第7页检查全部目标。不能把这些fixture失败算新产品问题。
-- 证据artifacts/editor-next-query-source/query-authoring-core-development-checkpoint.json；machine queryAuthoringPreparation/latest，HTML45/32同步；八冻结段与63a逐值相同，15/30不变。原生14个block.json及post-template.php/css/layout.php、两份cached JS SHA保在证据，只读旧私有参考容器，无setup/写入/重建/新浏览器验收。所有叶子已完成，无待用户问题。
-- **下一步root核心迁移**：HtmlBlockConverter当前七块落default（有children→group）；WxrExporter当前调用动态renderer固化结果并可能删空模板。必须新增QueryTransfer专用递归路由：query保存tagName壳+原children；pagination/no-results/posttemplate保存children-only；3分页leaf selfclosing。原生query对象与NP平铺字段双向映射，保queryId/tagName/layout/metadata/labels/arrow/showLabel/midSize。已有backend numbers midSize原本2，不误报已修。
-- 引用边界：HtmlConvertOptions已有MapTermId/MapAuthorId/MapContentId。WxrImporter私有JSON动态筛选目前仅latest-posts/terms-query/avatar，需要接query。query现单AuthorId/单ParentId等，不支持的native条件先保留并明确E013/E041执行待补，**不能悄悄扩大查询**；不要照抄latestposts author=-1，因为QueryBlock.Build会忽略非正author。内容forwardrefs需要检查既有pending remap，不可同数字匹配外站ID。现NP分页key contentId/blockId/renderPath隔离保持；native queryId只需迁移保存，勿随意改现URL。
-- 相关入口：CoreBlocks.cs547-638；QueryBlocks.cs QueryAttrs/Build/Render；QueryPaginationBlocks.cs（state在同一文件，不是QueryPaginationState.cs）；TermsQueryTransfer可参考children-only动态保存；WxrImporter BodyOf685附近、WxrExporter terms-query路由510附近、HtmlBlockConverter354附近。EXTRA_ATTRS已保未知属性，后备不必为每个原生未建模值露出JSON设置。不要再长时间推测未核实字段，按实际路径集中实施。
+- 上一轮goal有实质进展f23fd7fe；本轮root亲自实现src/NetPress.Transfer/Html/QueryTransfer.cs、WxrExporter专用递归，Transfer Release0警告后才派Sol扩原TransferTests第一Fact。不要再重开全模块发现。phase仍concentrated-repair，15/30及原八冻结段不变，E039和整个迁移都没完成。
+- 七查询类型专用保存：query真实作者壳+原children；posttemplate/pagination/noresults只原children；3分页leaf和空children-only容器selfclosing。native blocks.js3719 getCommentDelimitedContent确认空content自闭合。post-title/excerpt/author新增Contextual动态声明，post-date已有PostDateTransfer.ExportFormat及专用Wxr分支必须复用（不可generic遮蔽）；post4完整原生属性别名/作者能力仍后续范围，不把原生形状17之类fixture当NP length别名已映射。
+- QuerySaveIds在正文根预扫描所有query、递归共用；已有唯一非负ID保留，缺省/重复取空闲0起。源树不变。QueryTransfer.Appearance仅投影各块真正支持的字段，父query不带排版色，分页leaf无textColor/spacing，posttemplate全4spacing/border/gap；metadata/bindings经现有SavedAttributes。普通query默认显式10/inheritfalse，raw query未知成员继续保留。
+- 原生只读新证据：运行中旧私有容器cat wp-includes/blocks.php→query-authoring-native/blocks.php。2820–3047确认taxQuery新结构include/exclude→taxonomy→IDs，旧taxonomy-key/categoryIds/tagIds兼容，**include_children固定false**；author正整数/逗号字符串/数组，parents多ID，format是格式分类法OR条件。此事实比旧猜测优先；post-template.php和layout.php及cached JS复用。
+- ExportTaxonomiesAsync解析本站旧slug/termFilters，按taxonomy一次unpaged读所有terms，包含后代显式展开IDs（原生无后代开关）；metadata.netpressQuery={version:1,attributes:原平铺配置,nativeQuery:公开投影快照}保存NP扩展语义，供下一阶段校验恢复。排除AND等价并集；包含的重复/包含关系用小集合；非包含的独立include AND当前抛ContentException明确不能原生投影，**该限制还未结案，不得称全互操作完成/第三批准UI例外**。ids:[0]包含条件不能当未配置丢弃，公开保0空命中。
+- 同时复核全部WxrExporter renderer调用：cover/media-text抽保存壳原会先渲染query children，已用SavedShell克隆原attrs/身份但不含children/绑定，再递归原树。旧SavedLeaf只在有bindings时克隆，不能拿它代替SavedShell。其它已知core容器递归保持同一QuerySaveIds；未知插件的专属迁移不能据此宣称全覆盖。
+- 唯一开发检查：原TransferTests.最新文章保留动态筛选全文样式和公开WXR的原站身份映射，仍一site一Fact，在原业务结尾另建page并Content=page出口。5query同级/跨group嵌套/cover/媒体文字，缺ID/7/重复7，inherit/独立/emptysearch、7query+4postleaf、5align、四边样式、CSS、bindings/metadata、原JSON不变、术语后代/排除并集/ID0/空3容器均通过。QueryExportRendererGuard完整委托SDK4个render入口、递归遇core/query就失败；真实cover/media-text图片和原子树保留，证明不把query送runtime。正例直接store.Save须AllowCustomCss=true；已用persist断言确认原先被既有sanitizer剥离，未改安全规则。
+- 精确MTP真实1成功0失败0跳过（不是全TransferTests类），受影响Release编译0warning；3owned C# whitespace通过，仅通用workspace加载提示。没有前端改动/新Fact/SDK公开/译键，无正式资源/包/完整门禁/浏览器或原生WP导入验收。证据query-public-save-development-checkpoint.json，machine queryTransferExportPreparation/latest，HTML45/32同步。所有子代理已完成，无待用户问题。
+
+### 直接下一步：root实现导入与引用，不再长篇推测
+
+1. QueryTransfer.Import(type,source,options) + HtmlBlockConverter七块专用分支，保原children/7类型。Post-date已有converter专用路径；另3post leaf需要专用属性对应，尤其NP excerpt length与native excerptLength，别用测试直接给native键冒充转换完成。作者attrs基于现有Appearance/ImportGroup按支持过滤。
+2. **恢复NP扩展前先在源身份下比较**source.query与metadata.netpressQuery.nativeQuery（version1）；相同才恢复attributes，原生用户改query就以新原生配置为准。比较必须早于ID映射，否则旧ID快照必不相等。原配置恢复后只映射一次，不能以旧metadata覆盖用户新条件。metadata自身原文可留，下一出口覆盖新快照。
+3. 原生query默认perPage=null/inherit=true，不直接套NP插入默认10/false。转换平铺时显式保null/false/[]及default值；client serialize/json.ts315-342当前会丢null/schema默认，**raw query存在时，对查询平铺字段需保这些清空/默认值**，否则重开/导出复活旧raw条件。导入必须先物化全部平铺字段，未知query留EXTRA_ATTRS，不暴露无功能JSON入口。只扩既有canvas集中场景。
+4. term native include/exclude/legacy→QueryTermFilter.IncludeChildren=false，按原WP taxonomy名调用MapTermId，再转NPtaxonomy（post_tag→tag）。私有JSON路径不能用旧raw query重建覆盖作者后来改的平铺author/termFilters；分别映射实际平铺值与raw副本，别二次map已换本站ID。缺失包含0空命中；缺失排除/作者/parent不能扩大查询（QueryBlock.Build现author<=0忽略，不能照抄latest-posts author=-1却不改runtime）。
+5. 内容exclude/parents涉及前向引用：WxrImporter.BodyOf早于当前/后续item保存登记，ContentIds通常尚无对应。public路径由converter映射、private由BodyOf显式映射，两分支互斥。可新增HtmlConvertOptions内部DeferQueryContentReferences给WXR用，普通converter仍用MapContentId；WXR另存origin+源IDs+期待当前值的pending标记，末尾内容全登记后只对未被作者改过且本次origin匹配的槽回填。不要信任导出站旧pending标记；先剥离再生成。RegisterExisting重导也需识别本次原有合法未解标记。不能把未解析引用换成本地同号ID。
+6. ImportState.ContentIds本身不排除重复源ID，_ambiguousIds只在FieldTargets门禁处理；query内容映射须另排歧义。不能直接套CanMapFieldTarget，因为其还依赖tracksReferences（普通WP文档可false）。现PendingNavigation收集/回填可参照，但不要破坏导航；新队列或共用都要精确防二次映射。
+7. Native多author/多parent/format的执行仍E013。SDK ContentQuery目前单AuthorId/ParentId，有ExcludeIds/TermFilters；要真正支持时由root扩SDK+存储表达式+缓存键+公开清单再编译后派叶子，不把JSON保存/永久空结果当最终原生功能。post_format→PostFormats.Taxonomy已有TaxonomyNames映射；单default native perPage还需按站点设置契约核实，不能猜。现NP query-page key contentId/blockId/renderPath隔离保留，native queryId迁移保存，不擅改站点现有链接。
+8. 根核心编译后继续扩**同一个**TransferTests第一Fact做public/private真实往返、来源ID冲突/缺失/后引用、元数据更改及CSS权限；QueryLoopBinding同Fact查真实筛选/缓存/preview/visitor，canvas同it查默认清空及保存重开。开发仅必要affected checks，整轮冻结再正式包/全门禁/真实WP导入与宿主统一验收。用户禁止每发现一项就重跑整套。
+
+## 上一查询家族核心准备
+
+能力、默认布局、七个后备定义与17前端/2后端检查详见[查询作者能力归档](context-archive-query-authoring-2026-11-06.md)，提交f23fd7fe；不重做成功链。
 
 ## 上一图库/表格批
 
@@ -37,7 +49,7 @@
 
 ## 下一项与归档
 
-- 查询核心准备若未提交：仅精准提交自有产品/计划/归档（保护33/AGENTS/CLAUDE/pycache/tmp），不push；然后直接继续上述查询迁移，不重开全模块发现。图库/表格已提交63a2989d。
+- 当前查询公开出口基础若未提交：仅精准提交自有产品/计划/归档（保护33/AGENTS/CLAUDE/pycache/tmp），不push；然后直接继续上述导入/引用映射，不重开全模块发现。图库/表格已提交63a2989d。
 - 已有remaining_media_query_targets Terra完整16行映射（表格具体作者typo由上述原生save复核更正）；docs editor-remaining-shared-targets.md记录。后续优先query/query-pagination/previous/numbers/next/query-no-results/post-template，再post-title/date/excerpt/author及featured-image残spacing、navigation gap/align。不要只开flags：当前这些专用WXR路由有未接；动态配置/模板子树不能固化当前查询结果。
 - query/post-template已补layout；默认读取尊重属性default，旧string不产生新CSS。继续从具体迁移/renderer/原生save契约实施，不复扫全repo；保持作者和主题selector目标区别，不再次仅凭主题selector推断作者保存结构。
 - 下一集中后端场景若有query：防止查询主fixture文章自身（会包含query再递归）；用独立简单page fixture和query postType=page，或明确过滤/排除范围；保缓存、动态预览/visitor和子模板身份。E013/E015专有工具栏/设置及E007/E008其它检查器仍独立队列，不把共享子范围当整组完。

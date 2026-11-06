@@ -188,6 +188,258 @@ public sealed class TransferTests
         Assert.True(bounded.Value.Length < 10000);
         Assert.Contains("A 筛选文章", bounded.Value, StringComparison.Ordinal);
 
+        // 查询出口独立用页面承载，复用本站作者和术语；此阶段只验公开保存结构，不做查询导入。
+        var queryAlignments = new[] { "left", "center", "right", "wide", "full" };
+        var queries = Enumerable.Range(0, queryAlignments.Length).Select(QueryFixture).ToArray();
+        var queryTree = new BlockTree
+        {
+            Blocks = [BlockOf("cover", new JsonObject { ["src"] = image.Url, ["alt"] = "查询封面祖先" }, queries[0]),
+                BlockOf("media-text", new JsonObject { ["mediaUrl"] = image.Url, ["mediaAlt"] = "查询媒体文字祖先" }, queries[1]),
+                new Block { Type = "core/group", Children = [queries[2], new Block { Type = "core/group", Children = [queries[3], queries[4]] }] },
+                BlockOf("post-template", new JsonObject()), BlockOf("query-pagination", new JsonObject()), BlockOf("query-no-results", new JsonObject())],
+        };
+        var querySource = queryTree.ToJson();
+        var queryPage = (await store.SaveAsync(new ContentDraft("page") { Title = "查询公开出口", Slug = "query-public-save", AuthorId = writer, Status = ContentStatus.Published, Body = queryTree, AllowCustomCss = true }, Ct)).Content!;
+        var persistedSource = queryPage.Body.ToJson();
+        Assert.Equal("color: red;", queryPage.Body.Flatten().First(static block => block.Type == "core/query").GetString("customCss"));
+        using var queryOutput = new MemoryStream();
+        var queryRenderer = new QueryExportRendererGuard(renderer);
+        var queryExporter = ActivatorUtilities.CreateInstance<NetPress.Transfer.Wxr.WxrExporter>(services, queryRenderer);
+        Assert.Equal(1, await queryExporter.ExportAsync(queryOutput, new WxrExportOptions { Content = "page" }, Ct));
+        Assert.Contains("core/cover", queryRenderer.RenderedBlockTypes);
+        Assert.Contains("core/media-text", queryRenderer.RenderedBlockTypes);
+        var queryExport = XDocument.Parse(Encoding.UTF8.GetString(queryOutput.ToArray()));
+        var queryItem = Assert.Single(queryExport.Descendants("item"));
+        Assert.Equal(queryPage.Slug, queryItem.Element(wp + "post_name")!.Value);
+        Assert.Contains(queryItem.Elements(wp + "postmeta"), meta => meta.Element(wp + "meta_key")?.Value == "_netpress_blocks");
+        var queryMarkup = queryItem.Element(content + "encoded")!.Value;
+        queryItem.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        Assert.DoesNotContain(queryItem.Elements(wp + "postmeta"), meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true);
+        Assert.Equal(queryMarkup, queryItem.Element(content + "encoded")!.Value);
+        Assert.Equal(querySource, queryTree.ToJson());
+        Assert.Equal(persistedSource, queryPage.Body.ToJson());
+        Assert.Equal(persistedSource, (await store.FindAsync("page", queryPage.Slug, Ct))!.Body.ToJson());
+        Assert.DoesNotContain("A 筛选文章", queryMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("latest-first", queryMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("<ul", queryMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("<nav", queryMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("page-numbers", queryMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("?query-", queryMarkup, StringComparison.Ordinal);
+        using (var queryDocument = Parse(queryMarkup))
+        {
+            Assert.Equal(5, queryDocument.QuerySelectorAll("section.wp-block-query").Length);
+            Assert.Null(queryDocument.QuerySelector("ul, nav, h1, h2, time"));
+            Assert.Equal(image.Url, queryDocument.QuerySelector(".wp-block-cover img")!.GetAttribute("src"));
+            Assert.Equal(image.Url, queryDocument.QuerySelector(".wp-block-media-text__media img")!.GetAttribute("src"));
+            for (var index = 0; index < queries.Length; index++)
+            {
+                var shell = queryDocument.QuerySelector("#query-save-" + index.ToString(CultureInfo.InvariantCulture))!;
+                Assert.Equal(new[] { "p", "p" }, shell.Children.Select(static element => element.LocalName));
+                Assert.Equal("安全富文本", shell.QuerySelector("p strong")!.TextContent);
+                Assert.Equal("无结果仍保留", shell.Children[1].TextContent);
+            }
+        }
+        var savedQueries = QueryComments("query");
+        Assert.Equal(5, savedQueries.Length);
+        var queryIds = savedQueries.Select(static attrs => attrs["queryId"]!.GetValue<int>()).ToArray();
+        Assert.Equal(5, queryIds.Distinct().Count());
+        Assert.Equal(7, queryIds[1]);
+        Assert.NotEqual(7, queryIds[2]);
+        Assert.All(queryIds, static id => Assert.True(id >= 0));
+        for (var index = 0; index < queries.Length; index++)
+        {
+            var saved = savedQueries[index];
+            var native = saved["query"]!.AsObject();
+            var original = JsonNode.Parse(queries[index].Attrs!.Value.GetRawText())!.AsObject();
+            Assert.Equal(index == 1, native["inherit"]!.GetValue<bool>());
+            Assert.Equal(10, native["perPage"]!.GetValue<int>());
+            Assert.Equal(writer, native["author"]!.GetValue<long>());
+            Assert.Equal(index == 2 ? "没有命中的查询出口关键词" : "", native["search"]!.GetValue<string>());
+            Assert.True(JsonNode.DeepEquals(original["query"]!["futureNative"], native["futureNative"]));
+            Assert.Equal(index % 2 == 0 ? "wide" : "full", saved["align"]!.GetValue<string>());
+            Assert.Equal("section", saved["tagName"]!.GetValue<string>());
+            Assert.Equal("constrained", saved["layout"]!["type"]!.GetValue<string>());
+            Assert.Equal("query-save-" + index.ToString(CultureInfo.InvariantCulture), saved["anchor"]!.GetValue<string>());
+            Assert.False(saved.ContainsKey("fontSize"));
+            Assert.False(saved.ContainsKey("textColor"));
+            Assert.False(saved.ContainsKey("backgroundColor"));
+            Assert.Null(saved["style"]?["typography"]);
+            Assert.Null(saved["style"]?["color"]);
+            Assert.Null(saved["style"]?["border"]);
+            Assert.Null(saved["style"]?["spacing"]);
+            Assert.True(saved["style"]?["css"]?.GetValue<string>() == "color: red;", saved.ToJsonString());
+            AssertBinding(saved);
+            var snapshot = saved["metadata"]!["netpressQuery"]!;
+            Assert.Equal(1, snapshot["version"]!.GetValue<int>());
+            Assert.True(JsonNode.DeepEquals(native, snapshot["nativeQuery"]));
+            foreach (var field in new[] { "author", "inherit", "search", "taxonomy", "terms", "termFilters" })
+                Assert.True(JsonNode.DeepEquals(original[field], snapshot["attributes"]![field]));
+        }
+        var included = new[] { category.Id, childCategory.Id }.Order().ToArray();
+        Assert.Equal(included, savedQueries[0]["query"]!["taxQuery"]!["include"]!["category"]!.AsArray().Select(static id => id!.GetValue<long>()));
+        Assert.Equal(included, savedQueries[1]["query"]!["taxQuery"]!["include"]!["category"]!.AsArray().Select(static id => id!.GetValue<long>()));
+        Assert.Null(savedQueries[2]["query"]!["taxQuery"]!["include"]);
+        Assert.Equal(new[] { category.Id }, savedQueries[2]["query"]!["taxQuery"]!["exclude"]!["category"]!.AsArray().Select(static id => id!.GetValue<long>()));
+        Assert.Equal(new[] { category.Id, otherCategory.Id }.Order(), savedQueries[3]["query"]!["taxQuery"]!["exclude"]!["category"]!.AsArray().Select(static id => id!.GetValue<long>()));
+        Assert.Equal(new long[] { 0 }, savedQueries[4]["query"]!["taxQuery"]!["include"]!["category"]!.AsArray().Select(static id => id!.GetValue<long>()));
+        foreach (var name in new[] { "post-template", "query-pagination", "query-no-results" })
+        {
+            var comments = QueryComments(name);
+            Assert.Equal(5, comments.Length);
+            Assert.Single(QueryComments(name, selfClosing: true));
+            for (var index = 0; index < comments.Length; index++)
+            {
+                var saved = comments[index];
+                AssertBinding(saved);
+                Assert.False(saved.ContainsKey("tagName"));
+                Assert.Equal(name == "post-template" ? (index % 2 == 0 ? "full" : "wide") : queryAlignments[index], saved["align"]!.GetValue<string>());
+                if (name == "post-template")
+                {
+                    Assert.Equal("grid", saved["layout"]!["type"]!.GetValue<string>());
+                    Assert.Equal(2, saved["layout"]!["columnCount"]!.GetValue<int>());
+                    foreach (var side in new[] { "top", "right", "bottom", "left" })
+                    {
+                        Assert.Equal("3px", saved["style"]!["spacing"]!["margin"]![side]!.GetValue<string>());
+                        Assert.Equal("5px", saved["style"]!["spacing"]!["padding"]![side]!.GetValue<string>());
+                        Assert.Equal("2px", saved["style"]!["border"]![side]!["width"]!.GetValue<string>());
+                    }
+                    Assert.Equal("9px", saved["style"]!["spacing"]!["blockGap"]!.GetValue<string>());
+                }
+                else if (name == "query-pagination")
+                {
+                    Assert.Equal("chevron", saved["paginationArrow"]!.GetValue<string>());
+                    Assert.False(saved["showLabel"]!.GetValue<bool>());
+                }
+            }
+            foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(queryMarkup, @"<!-- wp:" + name + @" .*? -->(?<body>.*?)<!-- /wp:" + name + @" -->", System.Text.RegularExpressions.RegexOptions.Singleline))
+            {
+                Assert.StartsWith("<!-- wp:", match.Groups["body"].Value.Trim(), StringComparison.Ordinal);
+                using var childrenDocument = Parse(match.Groups["body"].Value);
+                Assert.Equal(name == "query-pagination" ? 0 : 1, childrenDocument.Body!.ChildElementCount);
+            }
+        }
+        foreach (var name in new[] { "query-pagination-previous", "query-pagination-numbers", "query-pagination-next", "post-title", "post-date", "post-excerpt", "post-author" })
+        {
+            var comments = QueryComments(name, selfClosing: true);
+            Assert.Equal(5, comments.Length);
+            Assert.DoesNotContain("<!-- /wp:" + name + " -->", queryMarkup, StringComparison.Ordinal);
+            if (name.StartsWith("query-pagination-", StringComparison.Ordinal))
+            {
+                foreach (var saved in comments)
+                {
+                    AssertBinding(saved);
+                    Assert.False(saved.ContainsKey("textColor"));
+                    Assert.Null(saved["style"]?["spacing"]);
+                    if (name == "query-pagination-numbers")
+                        Assert.Equal(4, saved["midSize"]!.GetValue<int>());
+                    else
+                        Assert.Equal(name.EndsWith("previous", StringComparison.Ordinal) ? "自定上一页" : "自定下一页", saved["label"]!.GetValue<string>());
+                }
+            }
+            else if (name == "post-date")
+            {
+                Assert.All(comments, static saved => Assert.Equal("Y-m-d", saved["format"]!.GetValue<string>()));
+            }
+            else if (name == "post-title")
+            {
+                Assert.All(comments, static saved => Assert.Equal(3, saved["level"]!.GetValue<int>()));
+            }
+            else if (name == "post-excerpt")
+            {
+                Assert.All(comments, static saved => Assert.Equal(17, saved["excerptLength"]!.GetValue<int>()));
+            }
+            else if (name == "post-author")
+            {
+                Assert.All(comments, static saved => Assert.False(saved["showAvatar"]!.GetValue<bool>()));
+            }
+        }
+
+        JsonObject[] QueryComments(string name, bool selfClosing = false) =>
+            System.Text.RegularExpressions.Regex.Matches(queryMarkup, @"<!-- wp:" + name + @" (?<attrs>\{.*?\})" + (selfClosing ? " /-->" : " -->"))
+                .Select(static match => JsonNode.Parse(match.Groups["attrs"].Value)!.AsObject()).ToArray();
+
+        static void AssertBinding(JsonObject saved)
+        {
+            Assert.Equal("出口命名", saved["metadata"]!["name"]!.GetValue<string>());
+            Assert.Equal("vendor/query-source", saved["metadata"]!["bindings"]!["customSlot"]!["source"]!.GetValue<string>());
+            Assert.False(saved.ContainsKey("wpBindingDeclarations"));
+        }
+
+        Block QueryFixture(int index)
+        {
+            var attrs = Appearance(new JsonObject
+            {
+                ["tagName"] = "section",
+                ["anchor"] = "query-save-" + index.ToString(CultureInfo.InvariantCulture),
+                ["align"] = index % 2 == 0 ? "wide" : "full",
+                ["layout"] = new JsonObject { ["type"] = "constrained" },
+                ["author"] = writer,
+                ["query"] = new JsonObject { ["futureNative"] = new JsonObject { ["flag"] = true, ["values"] = new JsonArray(1, "opaque") } },
+                ["fontSize"] = "large",
+                ["textColor"] = "primary",
+                ["backgroundColor"] = "secondary",
+                ["style"] = JsonNode.Parse("{\"typography\":{\"fontSize\":\"28px\"},\"color\":{\"text\":\"#123456\"},\"border\":{\"width\":\"2px\",\"style\":\"solid\"},\"spacing\":{\"padding\":{\"top\":\"8px\"}}}"),
+                ["customCss"] = "color: red;",
+            });
+            if (index is 1 or 2)
+                attrs["queryId"] = 7;
+            if (index == 0)
+            {
+                attrs["taxonomy"] = "category";
+                attrs["terms"] = category.Slug;
+            }
+            else
+            {
+                attrs["inherit"] = index == 1;
+                attrs["search"] = index == 2 ? "没有命中的查询出口关键词" : "";
+                if (index is 1 or 2)
+                {
+                    attrs["termFilters"] = new JsonArray(new JsonObject { ["taxonomy"] = "category", ["ids"] = new JsonArray(category.Id), ["slugs"] = new JsonArray(category.Slug), ["includeChildren"] = index == 1, ["exclude"] = index == 2 });
+                }
+                else if (index == 3)
+                {
+                    attrs["termFilters"] = new JsonArray(
+                        new JsonObject { ["taxonomy"] = "category", ["ids"] = new JsonArray(category.Id), ["includeChildren"] = false, ["exclude"] = true },
+                        new JsonObject { ["taxonomy"] = "category", ["ids"] = new JsonArray(otherCategory.Id), ["includeChildren"] = false, ["exclude"] = true });
+                }
+                else if (index == 4)
+                {
+                    attrs["termFilters"] = new JsonArray(new JsonObject { ["taxonomy"] = "category", ["ids"] = new JsonArray(0), ["includeChildren"] = false });
+                }
+            }
+            var template = Appearance(new JsonObject { ["align"] = index % 2 == 0 ? "full" : "wide", ["layout"] = new JsonObject { ["type"] = "grid", ["columnCount"] = 2 }, ["customBlockGap"] = "9px" });
+            foreach (var side in new[] { "Top", "Right", "Bottom", "Left" })
+            {
+                template["customMargin" + side] = "3px";
+                template["customPadding" + side] = "5px";
+                template["border" + side] = new JsonObject { ["width"] = "2px", ["style"] = "solid", ["color"] = "#123456" };
+            }
+            return BlockOf("query", attrs,
+                BlockOf("post-template", template, BlockOf("paragraph", new JsonObject { ["text"] = "模板<strong>安全富文本</strong>" }),
+                    BlockOf("post-title", new JsonObject { ["level"] = 3, ["isLink"] = true }), BlockOf("post-date", new JsonObject { ["format"] = "yyyy-MM-dd" }),
+                    BlockOf("post-excerpt", new JsonObject { ["excerptLength"] = 17 }), BlockOf("post-author", new JsonObject { ["showAvatar"] = false })),
+                BlockOf("query-pagination", Appearance(new JsonObject { ["align"] = queryAlignments[index], ["paginationArrow"] = "chevron", ["showLabel"] = false }),
+                    PaginationLeaf("previous", new JsonObject { ["label"] = "自定上一页" }), PaginationLeaf("numbers", new JsonObject { ["midSize"] = 4 }), PaginationLeaf("next", new JsonObject { ["label"] = "自定下一页" })),
+                BlockOf("query-no-results", Appearance(new JsonObject { ["align"] = queryAlignments[index] }), BlockOf("paragraph", new JsonObject { ["text"] = "无结果<strong>仍保留</strong>" })));
+        }
+
+        static Block PaginationLeaf(string name, JsonObject attrs)
+        {
+            attrs["textColor"] = "primary";
+            attrs["customPaddingTop"] = "13px";
+            attrs["customMarginLeft"] = "14px";
+            return BlockOf("query-pagination-" + name, Appearance(attrs));
+        }
+
+        static JsonObject Appearance(JsonObject attrs)
+        {
+            attrs["metadata"] = new JsonObject { ["name"] = "出口命名" };
+            attrs["wpBindingDeclarations"] = new JsonObject { ["customSlot"] = new JsonObject { ["source"] = "vendor/query-source", ["args"] = new JsonObject { ["key"] = "original" } } };
+            return attrs;
+        }
+
+        static Block BlockOf(string name, JsonObject attrs, params Block[] children) => new() { Type = "core/" + name, Attrs = JsonSerializer.SerializeToElement(attrs), Children = children };
+
         async Task<Content> Save(string title, string slug, long author, long term, string status, BlockTree contentBody, string? excerpt = null, string? password = null) =>
             (await store.SaveAsync(new ContentDraft("post") { Title = title, Slug = slug, AuthorId = author, Status = status, Body = contentBody, Excerpt = excerpt, Password = password, FeaturedMediaId = image.Id, Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [term] } }, Ct)).Content!;
         static AngleSharp.Dom.IDocument Parse(string html) => new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
@@ -4911,6 +5163,42 @@ public sealed class TransferTests
         </channel>
         </rss>
         """;
+
+    /// <summary>查询公开出口只能渲染保存外壳；所有入口拒绝含查询的子树，其余交给真实渲染器。</summary>
+    private sealed class QueryExportRendererGuard(IBlockRenderer inner) : IBlockRenderer
+    {
+        public IReadOnlyList<string> SupportedTypes => inner.SupportedTypes;
+
+        public List<string> RenderedBlockTypes { get; } = [];
+
+        public Html Render(BlockTree tree)
+        {
+            AssertNoQuery(tree);
+            return inner.Render(tree);
+        }
+
+        public ValueTask<Html> RenderAsync(BlockTree tree, BlockRenderOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            AssertNoQuery(tree);
+            return inner.RenderAsync(tree, options, cancellationToken);
+        }
+
+        public ValueTask<BlockRenderResult> RenderDocumentAsync(BlockTree tree, BlockRenderOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            AssertNoQuery(tree);
+            return inner.RenderDocumentAsync(tree, options, cancellationToken);
+        }
+
+        public ValueTask<BlockRenderResult> RenderBlockAsync(Block block, BlockRenderOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            AssertNoQuery(new BlockTree { Blocks = [block] });
+            RenderedBlockTypes.Add(block.Type);
+            return inner.RenderBlockAsync(block, options, cancellationToken);
+        }
+
+        private static void AssertNoQuery(BlockTree tree) =>
+            Assert.DoesNotContain(tree.Flatten(), static block => block.Type == "core/query");
+    }
 
     /// <summary>假下载器：不管什么地址都给同一张图，记下要过哪些地址。</summary>
     private sealed class FakeFetcher(byte[] bytes) : IAttachmentFetcher

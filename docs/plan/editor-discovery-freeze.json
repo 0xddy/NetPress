@@ -591,160 +591,77 @@
     "targetedTransferScenariosPassed": 2,
     "currentCoreBlocks": 94,
     "latestDevelopmentScope": {
-      "component": "E039 query-family shared authoring core preparation; dynamic transfer pending",
-      "state": "core-preparation-development-verified-transfer-pending",
-      "blockTypes": [
-        "core/query",
-        "core/query-pagination",
-        "core/query-pagination-previous",
-        "core/query-pagination-numbers",
-        "core/query-pagination-next",
-        "core/query-no-results",
-        "core/post-template"
-      ],
+      "component": "E039/E013/E041 dynamic query public-save foundation; import and reference mapping pending",
+      "state": "export-foundation-development-verified-import-and-filter-coverage-pending",
       "contract": "docs/plan/editor-query-authoring-contract.md",
       "coreBlockRegistrations": 94,
       "fallbackDefinitions": 88,
       "nativeDedicatedEntriesWired": 27,
-      "frontendFiles": 6,
-      "frontendUniqueChecksPassed": 17,
-      "frontendChecks": {
-        "canvas/container-authoring.test.tsx": 1,
-        "canvas/layout.test.ts": 4,
-        "inspector/layout/LayoutPanel.test.tsx": 3,
-        "canvas/views/query.test.ts": 1,
-        "canvas/views/query-pagination.test.ts": 1,
-        "schema/supports.test.ts": 7
-      },
-      "backendUniqueScenariosPassed": 2,
+      "frontendFiles": 0,
+      "frontendUniqueChecksPassed": 0,
+      "backendUniqueScenariosPassed": 1,
       "backendChecks": [
-        "NetPress.Contents.Tests.QueryLoopBindingTests: existing same-site single Fact extended",
-        "NetPress.Contents.Tests.BlockLayoutTests: existing same-site single Fact extended"
+        "NetPress.Contents.Tests.TransferTests.最新文章保留动态筛选全文样式和公开WXR的原站身份映射: original same-site Fact extended; Release actual 1 passed, 0 failed, 0 skipped"
       ],
       "newConcentratedScenarios": {
         "frontend": 0,
         "backend": 0
       },
       "existingConcentratedScenariosExtended": {
-        "frontend": 1,
-        "backend": 2
+        "frontend": 0,
+        "backend": 1
       },
       "implemented": [
-        "Canonical seven-block supports and matching offline fallbacks retain actual API/theme/plugin authority. Query/post-template allow wide/full; pagination/no-results native align=true projects all five values. Native typography, colors, gradients, link elements, post-template edges/borders/gap and per-category defaults reach real targets.",
-        "Explicit layout attribute defaults are used only for presentation by server, canvas, inspector and toolbar, including child grid-span CSS. Manifest layout.default becomes an attribute default only when no explicit layout attribute exists. Missing/null pagination layout returns flex without mutating the author tree. Default grid parents use the same effective layout for their child spans instead of dereferencing absent/null stored layout.",
-        "Post-template defaults to flow and 1.25em CSS gap. Bare grid follows native PHP responsive minimum 12rem; explicit columnCount=3 produces three columns. Native JS editor columnCount=3 destructuring is not treated as a visitor default. Legacy is-grid retains display:grid.",
-        "QueryView now paints actual wrapper styles. Query layout classes move to contentDOM to exclude starter/editor chrome; empty query content remains hidden despite layout CSS. Pagination link roots use non-navigating anchors so element link colors apply while rich labels stay editable.",
-        "Theme selectors explicitly target the seven actual wrappers. No SDK public API, storage model, translation key or formal package changed.",
-        "Same canvas checks real default panels, eight typography controls, gradients/link colors, post-template all-edge spacing/borders, bindings, undo, style copy/paste and save/reopen. Same-site backend checks API positive/negative flags, author-tree exact reopen, visitor/preview actual CSS targets/isolation and layout variants."
+        "Seven query-family blocks use dedicated recursive public serialization. Query saves author shell plus original children; post-template, pagination and no-results save only original children. Dynamic pagination leaves and empty children-only containers self-close as native blocks.js requires. Current results cannot delete the author template.",
+        "Query IDs are allocated per document across all recursive containers: original unique nonnegative IDs retained, missing/duplicate IDs assigned free values. Source trees are not mutated. Native scalar defaults explicitly reflect current NP configuration and raw native query unknown members are retained.",
+        "Post-title/excerpt/author receive dynamic self-closing declarations instead of context-free rendering. Post-date keeps the existing dedicated PHP/.NET format exporter. This does not complete the four leaves author controls or full native property alias mapping.",
+        "Author appearance is restricted to each query-family block actual capabilities. Native align values, metadata/bindings, typography, colors/gradients, template edges/borders/layout/gap and safe custom CSS are encoded in native comment slots; disabled query/leaf effects do not leak into the public save.",
+        "Slug and ID terms resolve to native include/exclude IDs. Descendants are explicitly expanded because native PHP uses include_children=false; original flat semantics and native projection are retained in standard metadata.netpressQuery v1 for later validated import. Exclusions merge by union; repeated/subset inclusions merge only when equivalent; explicit ID0 inclusion remains empty-match instead of disappearing.",
+        "Cover/media-text previously rendered their query descendants while extracting an export shell. SavedShell now renders only original shell attrs, and original children use recursive export. A full delegating renderer guard rejects any query subtree at all four SDK render entry points; both media ancestors still render actual image shells and preserve query templates."
       ],
       "developmentReconciliation": [
-        "Native raw grid missing columnCount is responsive in PHP; contract corrected before implementation acceptance. Existing backend numbers midSize was already 2 and is not reported as a fixed defect.",
-        "Old LayoutPanel test attempted to reset a menu after bindings disabled and closed its toggle. Updated to assert disabled toggle, no menu and no write; product behavior retained.",
-        "Existing BlockLayout core support allowlist was stale after earlier container/gallery/social work; expanded explicitly and diagnostics now identify block/flag. Added manifest-default precedence and missing/null presentation checks in the same site.",
-        "Existing query exact ul class assertion was updated for flow layout classes. New fixture initially used an untrusted Liquid string and assumed preview page 7. Existing sanitizer and safe-preview contracts were preserved: trusted saved content is the custom-CSS positive path, visitor uses page 7, preview stays page 1 with # links and no previous link.",
-        "Review of generic default-layout consumers found grid-span CSS still reading raw parent attrs on server and canvas. Both now read effective layout, with a 180px default-grid and two-column span appended to the same existing canvas/site scenes; missing/null defaults no longer throw or omit responsive span rules."
+        "Read actual native blocks.php: modern taxQuery has include/exclude groups, legacy taxonomy-key form is still supported, all term conditions disable children, and author supports integer/string/array. Prior assumptions were corrected before claiming import support.",
+        "New custom-CSS positive fixture initially used direct store save without AllowCustomCss. Persist assertion exposed existing sanitizer behavior; fixture now explicitly authorizes CSS, with sanitizer and exact style assertions unchanged.",
+        "Post-date already had a dedicated PHP/.NET format path. Removed an initially overlapping generic branch and retained that implementation; it is not reported as a new generic date fix.",
+        "Native getCommentDelimitedContent uses a self-closing comment for empty content; exporter now matches empty dynamic containers as well as pagination leaves."
       ],
-      "editorTypecheckPassed": true,
-      "changedTsEslintFiles": 10,
-      "changedCssStylelintFiles": 1,
-      "changedCsWhitespaceVerifyFiles": 8,
       "releaseBuildZeroWarnings": [
-        "NetPress.Blocks",
-        "NetPress.Theming",
-        "affected Content.Tests dependency build"
+        "NetPress.Transfer",
+        "affected Content.Tests dependency compilation"
       ],
+      "changedCsWhitespaceVerifyFiles": 3,
       "sdkPublicSymbolsAdded": 0,
       "i18nKeysAdded": 0,
-      "sourceSnapshots": [
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/layout.php",
-          "sha256": "4c0cf2784ad07bb4004ba3660ad44919c5c20f72700b91d480774a3ad3dd9d3f"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/navigation.json",
-          "sha256": "df7eeaa48bddd4986a4b76cc8e3e85ad24b29d06dbaec9122d69cad6db2a57ad"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/post-author.json",
-          "sha256": "54e5e45b68a627fb2fd1eeea0225cb98084b66df122e025b8ee33271da905ba3"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/post-date.json",
-          "sha256": "39885660c7f4b216422ff03240bb5ef7da8fa93d663c05561035a084d0161245"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/post-excerpt.json",
-          "sha256": "0e2b68808b58ac36c968d22301376ed518acb1e966ae0c9d2b2a646b61b6c0bf"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/post-featured-image.json",
-          "sha256": "0812e1b526675994b436a91d84ab9a18545717d0aa23916ac11f1aebc9fb1f73"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/post-template.css",
-          "sha256": "aa630ba9c96ca1994e1d03955431c23809361d6a32ae8e350769f9a3a2adad00"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/post-template.json",
-          "sha256": "f5b47d5fe4c936b29f64449bbb65bcb23b00add8778413eb3a8a348cfabf5d16"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/post-template.php",
-          "sha256": "2fc930f5f67cf82bf64d68f1826d36ebf90c51154c6e2426d6873ee7f0d8efed"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/post-title.json",
-          "sha256": "c3d1d0f2d8c30f9d71f9cb1f6d57e363256c1261a803cbef1e6ef1f1a0e9061c"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/query-no-results.json",
-          "sha256": "94e9adcc893717da88b73fdcc61294ebe274998984d7695a9b68350c263eecaf"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/query-pagination-next.json",
-          "sha256": "963fab0f112a0aeef34ecc983820a71ce20c19871a2508c79a2097e5ca408fea"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/query-pagination-numbers.json",
-          "sha256": "33b446f19ff6ad294d7408991b2a80075e7fe390e44291bfe8906536f32fc04e"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/query-pagination-previous.json",
-          "sha256": "abc3ff398f45aefedac1a101b820f8d476c783c049a84d65e1d698351e00d8ad"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/query-pagination.json",
-          "sha256": "069e71a12010875bf01e9c20a8edac228f7f22e30d631dc8688fc0ba759f3684"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/query.json",
-          "sha256": "b7786bcd71848a2eff7029f5ddae50111a02851fe325b79b27dce452fcb2bae2"
-        },
-        {
-          "path": "artifacts/editor-next-query-source/query-authoring-native/read-more.json",
-          "sha256": "d3463857ed8cf4f81b10131b77a65816759b6e998828131881570f26c36f79ca"
-        },
-        {
-          "path": "artifacts/wp-source/wp-includes/js/dist/block-library.js",
-          "sha256": "c86641cf66fcbffd08dac0350db2ee17e1c9aa9ecec89669e217a0b71ef2e85c"
-        },
-        {
-          "path": "artifacts/wp-source/wp-includes/js/dist/block-editor.js",
-          "sha256": "3a3744f6196133ff2ce0f3769667d1cf25a2e4bc0936460ec16c39268a3cd7fd"
-        }
-      ],
-      "sourceAccess": "Existing private WordPress source read only; no browser acceptance or reference environment writes/recreation.",
+      "dynamicQueryExportFoundationImplemented": true,
       "dynamicQueryPublicTransferImplemented": false,
+      "nativeQueryProjectionPartial": true,
       "formalAssetsRebuilt": false,
       "formalSdkPackagesBuilt": false,
       "realHostBrowserAcceptance": false,
       "nativeWordPressImportAcceptance": false,
       "fullProductAcceptance": false,
+      "sourceAccess": "Inspected existing private reference container running; only read blocks.php. Other native snapshots reused. No reference writes, setup, recreation or browser acceptance.",
+      "sourceSnapshots": [
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/blocks.php",
+          "sha256": "99de93fa9afbf4576d5a34d1e46365980d510de59f565bece9f4db178625a460"
+        },
+        {
+          "path": "artifacts/wp-source/wp-includes/js/dist/blocks.js",
+          "sha256": "2b2c683fd532eda7ec18f091fd92ca89d3c3d9a2a498c8e3e31b3f23ecb2a220"
+        },
+        {
+          "path": "artifacts/wp-source/wp-includes/js/dist/block-library.js",
+          "sha256": "c86641cf66fcbffd08dac0350db2ee17e1c9aa9ecec89669e217a0b71ef2e85c"
+        }
+      ],
       "remaining": [
-        "Dedicated recursive query-family public transfer preserving configuration and original template subtree",
-        "Native query object/flat attribute bidirectional mapping, query identity and cross-site author/term/content reference mapping without broadened unresolved filters",
-        "E013 query-specific controls/execution support and E023 structured CSS/editor chrome boundaries",
-        "Remaining E039 post/navigation families, E037 inherited/parent controls and final unified gates/host/theme/narrow/native import acceptance"
+        "Dedicated native HTML import of all seven query types and post leaves, authoring attributes and scalar defaults",
+        "Validate metadata.netpressQuery projection before restoring NP extensions, then map source identities exactly once",
+        "Cross-site author/term/content references, forward-reference refill and ambiguous/missing-ID behavior without broadened queries",
+        "Preserve explicit null/false/empty/default query values in editor serialization so raw old values cannot revive after reset",
+        "Native plural-author/parent/format execution and other E013 support; non-subset independent same-taxonomy include conditions still cannot be represented by native query and currently report an explicit projection error",
+        "Complete post-family native property aliases and author controls, then final unified product/host/theme/narrow/native-import acceptance"
       ]
     },
     "partialComponents": {
@@ -3342,6 +3259,80 @@
         "Native query object/flat attribute bidirectional mapping, query identity and cross-site author/term/content reference mapping without broadened unresolved filters",
         "E013 query-specific controls/execution support and E023 structured CSS/editor chrome boundaries",
         "Remaining E039 post/navigation families, E037 inherited/parent controls and final unified gates/host/theme/narrow/native import acceptance"
+      ]
+    },
+    "queryTransferExportPreparation": {
+      "component": "E039/E013/E041 dynamic query public-save foundation; import and reference mapping pending",
+      "state": "export-foundation-development-verified-import-and-filter-coverage-pending",
+      "contract": "docs/plan/editor-query-authoring-contract.md",
+      "coreBlockRegistrations": 94,
+      "fallbackDefinitions": 88,
+      "nativeDedicatedEntriesWired": 27,
+      "frontendFiles": 0,
+      "frontendUniqueChecksPassed": 0,
+      "backendUniqueScenariosPassed": 1,
+      "backendChecks": [
+        "NetPress.Contents.Tests.TransferTests.最新文章保留动态筛选全文样式和公开WXR的原站身份映射: original same-site Fact extended; Release actual 1 passed, 0 failed, 0 skipped"
+      ],
+      "newConcentratedScenarios": {
+        "frontend": 0,
+        "backend": 0
+      },
+      "existingConcentratedScenariosExtended": {
+        "frontend": 0,
+        "backend": 1
+      },
+      "implemented": [
+        "Seven query-family blocks use dedicated recursive public serialization. Query saves author shell plus original children; post-template, pagination and no-results save only original children. Dynamic pagination leaves and empty children-only containers self-close as native blocks.js requires. Current results cannot delete the author template.",
+        "Query IDs are allocated per document across all recursive containers: original unique nonnegative IDs retained, missing/duplicate IDs assigned free values. Source trees are not mutated. Native scalar defaults explicitly reflect current NP configuration and raw native query unknown members are retained.",
+        "Post-title/excerpt/author receive dynamic self-closing declarations instead of context-free rendering. Post-date keeps the existing dedicated PHP/.NET format exporter. This does not complete the four leaves author controls or full native property alias mapping.",
+        "Author appearance is restricted to each query-family block actual capabilities. Native align values, metadata/bindings, typography, colors/gradients, template edges/borders/layout/gap and safe custom CSS are encoded in native comment slots; disabled query/leaf effects do not leak into the public save.",
+        "Slug and ID terms resolve to native include/exclude IDs. Descendants are explicitly expanded because native PHP uses include_children=false; original flat semantics and native projection are retained in standard metadata.netpressQuery v1 for later validated import. Exclusions merge by union; repeated/subset inclusions merge only when equivalent; explicit ID0 inclusion remains empty-match instead of disappearing.",
+        "Cover/media-text previously rendered their query descendants while extracting an export shell. SavedShell now renders only original shell attrs, and original children use recursive export. A full delegating renderer guard rejects any query subtree at all four SDK render entry points; both media ancestors still render actual image shells and preserve query templates."
+      ],
+      "developmentReconciliation": [
+        "Read actual native blocks.php: modern taxQuery has include/exclude groups, legacy taxonomy-key form is still supported, all term conditions disable children, and author supports integer/string/array. Prior assumptions were corrected before claiming import support.",
+        "New custom-CSS positive fixture initially used direct store save without AllowCustomCss. Persist assertion exposed existing sanitizer behavior; fixture now explicitly authorizes CSS, with sanitizer and exact style assertions unchanged.",
+        "Post-date already had a dedicated PHP/.NET format path. Removed an initially overlapping generic branch and retained that implementation; it is not reported as a new generic date fix.",
+        "Native getCommentDelimitedContent uses a self-closing comment for empty content; exporter now matches empty dynamic containers as well as pagination leaves."
+      ],
+      "releaseBuildZeroWarnings": [
+        "NetPress.Transfer",
+        "affected Content.Tests dependency compilation"
+      ],
+      "changedCsWhitespaceVerifyFiles": 3,
+      "sdkPublicSymbolsAdded": 0,
+      "i18nKeysAdded": 0,
+      "dynamicQueryExportFoundationImplemented": true,
+      "dynamicQueryPublicTransferImplemented": false,
+      "nativeQueryProjectionPartial": true,
+      "formalAssetsRebuilt": false,
+      "formalSdkPackagesBuilt": false,
+      "realHostBrowserAcceptance": false,
+      "nativeWordPressImportAcceptance": false,
+      "fullProductAcceptance": false,
+      "sourceAccess": "Inspected existing private reference container running; only read blocks.php. Other native snapshots reused. No reference writes, setup, recreation or browser acceptance.",
+      "sourceSnapshots": [
+        {
+          "path": "artifacts/editor-next-query-source/query-authoring-native/blocks.php",
+          "sha256": "99de93fa9afbf4576d5a34d1e46365980d510de59f565bece9f4db178625a460"
+        },
+        {
+          "path": "artifacts/wp-source/wp-includes/js/dist/blocks.js",
+          "sha256": "2b2c683fd532eda7ec18f091fd92ca89d3c3d9a2a498c8e3e31b3f23ecb2a220"
+        },
+        {
+          "path": "artifacts/wp-source/wp-includes/js/dist/block-library.js",
+          "sha256": "c86641cf66fcbffd08dac0350db2ee17e1c9aa9ecec89669e217a0b71ef2e85c"
+        }
+      ],
+      "remaining": [
+        "Dedicated native HTML import of all seven query types and post leaves, authoring attributes and scalar defaults",
+        "Validate metadata.netpressQuery projection before restoring NP extensions, then map source identities exactly once",
+        "Cross-site author/term/content references, forward-reference refill and ambiguous/missing-ID behavior without broadened queries",
+        "Preserve explicit null/false/empty/default query values in editor serialization so raw old values cannot revive after reset",
+        "Native plural-author/parent/format execution and other E013 support; non-subset independent same-taxonomy include conditions still cannot be represented by native query and currently report an explicit projection error",
+        "Complete post-family native property aliases and author controls, then final unified product/host/theme/narrow/native-import acceptance"
       ]
     }
   },
