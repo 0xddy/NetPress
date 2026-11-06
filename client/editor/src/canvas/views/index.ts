@@ -135,7 +135,7 @@ export function createNodeViews(
         const result = new QueryPaginationLinkView(node, { ...definition, name: definition.name.replace("comments-pagination", "query-pagination") });
         result.dom.dataset.block = definition.name;
         result.dom.classList.add(`wp-block-${definition.name.slice(5)}`);
-        const label = __(definition.name.endsWith("previous") ? "CommentsBlock.OlderComments" : "CommentsBlock.NewerComments");
+        const label = (definition.name.endsWith("previous") ? __("CommentsBlock.OlderComments") : __("CommentsBlock.NewerComments"));
         result.contentDOM.dataset.placeholder = label;
         result.contentDOM.setAttribute("aria-label", label);
         return result;

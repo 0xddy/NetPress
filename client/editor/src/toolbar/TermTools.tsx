@@ -28,18 +28,18 @@ export function TermTools({ store, node }: { readonly store: EditorStore; readon
     view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
   };
   const brackets = [
-    ["none", "#", "TermsQuery.NoBrackets"],
-    ["round", "(#)", "TermsQuery.RoundBrackets"],
-    ["square", "[#]", "TermsQuery.SquareBrackets"],
-    ["curly", "{#}", "TermsQuery.CurlyBrackets"],
-    ["angle", "<#>", "TermsQuery.AngleBrackets"],
+    ["none", "#", () => __("TermsQuery.NoBrackets")],
+    ["round", "(#)", () => __("TermsQuery.RoundBrackets")],
+    ["square", "[#]", () => __("TermsQuery.SquareBrackets")],
+    ["curly", "{#}", () => __("TermsQuery.CurlyBrackets")],
+    ["angle", "<#>", () => __("TermsQuery.AngleBrackets")],
   ] as const;
   const levels = Array.from({ length: 7 }, (_, level) => level).filter(
     (level) => !Array.isArray(node.attrs.levelOptions) || node.attrs.levelOptions.includes(level),
   );
   return (
     <ToolbarMenu
-      label={__(count ? "TermsQuery.Brackets" : "TermsQuery.Level")}
+      label={(count ? __("TermsQuery.Brackets") : __("TermsQuery.Level"))}
       text={
         count
           ? brackets.find(([value]) => value === node.attrs.bracketType)?.[1]
@@ -53,7 +53,7 @@ export function TermTools({ store, node }: { readonly store: EditorStore; readon
           items: count
             ? brackets.map(([value, label, title]) => ({
                 id: value,
-                label: `${label} ${__(title)}`,
+                label: `${label} ${title()}`,
                 checked: node.attrs.bracketType === value,
                 onSelect: () => change(value),
               }))

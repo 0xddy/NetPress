@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using NetPress.Localization.Po;
 
@@ -17,6 +19,13 @@ public sealed partial class PotExtractor
 
     /// <summary>这些后缀的不扫（生成的代码、测试与类型声明）。</summary>
     private static readonly string[] ExcludedSuffixes = [".g.cs", ".test.ts", ".test.tsx", ".d.ts"];
+
+    /// <summary>运行期同时供服务端与浏览器读取的图标标签，不把任意 JSON 内容当成翻译键。</summary>
+    private static readonly Dictionary<string, string> SharedLabelMetadata = new(StringComparer.Ordinal)
+    {
+        ["src/NetPress.Blocks/Icons/core-icons.json"] = "label",
+        ["client/npui/icons/social-icons/social-icons.json"] = "titleKey",
+    };
 
     private readonly string _root;
 
@@ -44,6 +53,14 @@ public sealed partial class PotExtractor
             Collect(_root, files);
         }
 
+        foreach (var relative in SharedLabelMetadata.Keys)
+        {
+            if (File.Exists(Path.Combine(_root, relative.Replace('/', Path.DirectorySeparatorChar))))
+            {
+                files.Add(relative);
+            }
+        }
+
         files.Sort(StringComparer.Ordinal);
         return files;
     }
@@ -68,7 +85,52 @@ public sealed partial class PotExtractor
                 continue;
             }
 
-            messages.AddRange(SourceScanner.Scan(relative, File.ReadAllText(path)));
+            var text = File.ReadAllText(path);
+            messages.AddRange(IsSharedLabelMetadata(relative) ? ScanLabelMetadata(relative, text) : SourceScanner.Scan(relative, text));
+        }
+
+        return messages;
+    }
+
+    /// <summary>该来源的标签也需要进入浏览器中文回退表。</summary>
+    internal static bool IsSharedLabelMetadata(string file) => SharedLabelMetadata.ContainsKey(file);
+
+    /// <summary>仅收集既定图标元数据中的标签字段，保留真实文件与值所在行。</summary>
+    internal static IReadOnlyList<ExtractedMessage> ScanLabelMetadata(string file, string text)
+    {
+        if (!SharedLabelMetadata.TryGetValue(file, out var labelProperty))
+        {
+            return [];
+        }
+
+        var messages = new List<ExtractedMessage>();
+        var bytes = Encoding.UTF8.GetBytes(text);
+        var reader = new Utf8JsonReader(bytes);
+        var label = false;
+        var line = 1;
+        var position = 0;
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.PropertyName)
+            {
+                label = reader.ValueTextEquals(labelProperty);
+                continue;
+            }
+
+            if (label && reader.TokenType == JsonTokenType.String && reader.GetString() is { Length: > 0 } key)
+            {
+                while (position < reader.TokenStartIndex)
+                {
+                    if (bytes[position++] == (byte)'\n')
+                    {
+                        line++;
+                    }
+                }
+
+                messages.Add(new ExtractedMessage(null, key, null, file, line, null));
+            }
+
+            label = false;
         }
 
         return messages;

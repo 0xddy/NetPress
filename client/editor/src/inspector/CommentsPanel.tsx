@@ -141,7 +141,7 @@ export function CommentsPanel({ store, node, definition, prefix, site }: Comment
   if (["core/comment-author-name", "core/comment-date"].includes(name))
     toggle(
       "isLink",
-      __(name === "core/comment-author-name" ? "CommentsUI.AuthorLink" : "CommentsUI.Link"),
+      (name === "core/comment-author-name" ? __("CommentsUI.AuthorLink") : __("CommentsUI.Link")),
     );
   if (
     name === "core/comment-edit-link" ||
@@ -198,14 +198,7 @@ export function CommentsPanel({ store, node, definition, prefix, site }: Comment
       "left",
       ["left", "center", "right", "space-between"].map((value, index) => ({
         value,
-        label: __(
-          [
-            "LayoutPanel.JustifyItemsLeft",
-            "LayoutPanel.JustifyItemsCenter",
-            "LayoutPanel.JustifyItemsRight",
-            "ButtonGroupLayout.SpaceBetween",
-          ][index]!,
-        ),
+        label: [() => __("LayoutPanel.JustifyItemsLeft"), () => __("LayoutPanel.JustifyItemsCenter"), () => __("LayoutPanel.JustifyItemsRight"), () => __("ButtonGroupLayout.SpaceBetween")][index]!(),
       })),
     );
     toggle("flexWrap", __("GroupLayout.AllowWrap"));

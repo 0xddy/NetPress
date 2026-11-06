@@ -121,9 +121,7 @@ export function TagCloudPanel({
             <TagCloudFontSize
               key={name}
               id={`${prefix}-${name}`}
-              label={__(
-                name === "smallestFontSize" ? "TagCloud.SmallestSize" : "TagCloud.LargestSize",
-              )}
+              label={(name === "smallestFontSize" ? __("TagCloud.SmallestSize") : __("TagCloud.LargestSize"))}
               value={node.attrs[name]}
               units={units}
               disabled={!can(fontDefaults)}

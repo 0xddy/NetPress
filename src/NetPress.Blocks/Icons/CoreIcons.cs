@@ -19,7 +19,7 @@ internal static class CoreIcons
     internal static IconRegistry Create()
     {
         var registry = new IconRegistry();
-        registry.AddCollection(new IconCollectionDefinition("core", "IconLibrary.Core", "IconLibrary.Description"));
+        registry.AddCollection(new IconCollectionDefinition("core", NetPress.Localization.I18n.Mark("IconLibrary.Core"), NetPress.Localization.I18n.Mark("IconLibrary.Description")));
         foreach (var item in Items.Value)
             registry.Add(new IconDefinition(item.Name, item.Label, item.Content));
         return registry;

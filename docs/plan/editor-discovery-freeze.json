@@ -5037,8 +5037,8 @@
     "unifiedAcceptance20261107": {
       "date": "2026-11-07",
       "frozenProductCommit": "76ced1f0a5f3cc81866467ceea125bc6e7d6907f",
-      "phase": "collect-all-gates-before-grouped-repair",
-      "collectionInProgress": true,
+      "phase": "grouped-repair",
+      "collectionInProgress": false,
       "evidenceDirectory": "artifacts/editor-unified-acceptance-20261107",
       "discoveryReopened": false,
       "originalIssueGroups": 45,
@@ -5382,19 +5382,29 @@
         "cleanup": "retained: automatic approval rejected removal with blocked by policy; no retry or bypass"
       },
       "host": {
-        "phase": "running",
+        "phase": "complete",
+        "exitCode": 2,
         "enabled": true,
-        "plannedTests": 53,
+        "total": 53,
+        "passed": 43,
+        "failed": 10,
+        "skipped": 0,
         "configuration": "Release",
         "sectionFilters": [],
-        "frontendSpikeBuilt": true,
-        "sessionId": 69160,
         "log": "artifacts/editor-unified-acceptance-20261107/host-enabled-tests.log",
-        "knownFailuresArePartial": true,
-        "knownFailedCases": [
+        "failedCases": [
           "NetPress.E2E.Tests.EditorSpikeTests.输入法合成_输入规则建列表撤销重做_快捷键加粗_拖把手移动_副本拿到新id",
-          "NetPress.E2E.Tests.EditorRenameTests.区块重命名取消保存清空撤销_键盘及副本保留名称_保存重开与发布不泄漏名称"
-        ]
+          "NetPress.E2E.Tests.EditorRenameTests.区块重命名取消保存清空撤销_键盘及副本保留名称_保存重开与发布不泄漏名称",
+          "NetPress.E2E.Tests.EditorInteractionTests.斜杠菜单筛选回车插入_区块工具栏变换与移动_插入器搜索并插入",
+          "NetPress.E2E.Tests.EditorInteractionTests.单块HTML编辑拒绝非法标记_文字图片与表格保存重开保留身份与邻块",
+          "NetPress.E2E.Tests.EditorBlocksTests.排出落地页并在前台渲染正确_嵌入填地址出预览图库上传出格子",
+          "NetPress.E2E.Tests.EditorBlocksTests.表格矩形选区可合并跨行列_保存重载后拆分且文字保留",
+          "NetPress.E2E.Tests.EditorPluginBlocksTests.Events包里带着编辑模块与契约程序集_插件区块可插入可配置可预览并在前台渲染",
+          "NetPress.E2E.Tests.EditorMobileTests.手机触屏写作_中文换行与区块面板_保存重开保留正文",
+          "NetPress.E2E.Tests.EditorVisibilityTests.区块可见性取消批量及撤销_设备切换不改正文_保存重开与发布断点无占位",
+          "NetPress.E2E.Tests.EditorStylesTests.样式菜单及快捷键保留正文元数据_跨页完整剪贴板新ID_保存重开发布样式"
+        ],
+        "analysis": "artifacts/editor-unified-acceptance-20261107/host-failure-analysis.json"
       },
       "repairFamilies": [
         {
@@ -5437,7 +5447,82 @@
           "family": "collect before repair",
           "facts": "full enabled run still in progress; first legacy spike handle locator timeout recorded, further failures not yet complete"
         }
-      ]
+      ],
+      "repairProgress": {
+        "coreExtractionBuildWarnings": 0,
+        "coreExtractionExistingTestsPassed": 7,
+        "sharedIconMetadataKeys": 141,
+        "obsoleteKeysRemovedPerLanguage": 10,
+        "actualUiKeysAddedPerLanguage": 3,
+        "catalogCompiledEntries": 5102,
+        "docsReferenceHooks": 65,
+        "frontendOriginalFailedFiles": 8,
+        "frontendAffectedTestsPassed": 103,
+        "frontendLocaleAndSerializationRegressionPassed": 33,
+        "frontendCssLintExitCode": 0,
+        "backendAssertionFilesChangedPendingChecks": 12,
+        "noNewFactsOrTests": true,
+        "remaining": "ten host failures, latest served-assets proof and final affected Debug/Release/whole-format/package gates; E-002 priority still pending",
+        "frontendOriginalFailedCasesTargetedClosed": 17,
+        "backendOriginalFailedCasesTargetedClosed": 26,
+        "backendScopeUniquePassed": 28,
+        "architectureLocalizationPassed": 2,
+        "cliGeneratedPassed": 3,
+        "adminUploadPassed": 1,
+        "releaseFullBuildWarnings": 0,
+        "releaseFullBuildLog": "repair-final-release-build.log",
+        "sdkConsumerAfterResourceRepair": "artifacts/editor-sdk-release/smoke-5af54095a036474a9b8162556cc884d9",
+        "rendererScenarioCollections": 9,
+        "actualProductFix": "Backend implicit buttons layout now matches canvas flex for absent/null/empty/typeless author layouts; no author data rewrite",
+        "hostFailuresNotYetRepaired": 10,
+        "activeFormatVerifySession": null
+      },
+      "groupedRepairOne": {
+        "status": "targeted-checks-passed",
+        "sources": "language extraction/call sites/generated resources + stale assertion reconciliation + default buttons layout",
+        "evidence": [
+          "repair-core-localization-build.log",
+          "repair-core-localization-tests.log",
+          "repair-frontend-tests.log",
+          "repair-frontend-transform-identity.log",
+          "repair-frontend-heading-and-labels.log",
+          "repair-label-locales-regression.log",
+          "repair-architecture-localization.log",
+          "repair-post-format-generated-checks.log",
+          "repair-admin-media-upload.log",
+          "repair-content-failure-cohort-verified.log",
+          "repair-content-tail-collected.log",
+          "repair-content-tail-final.log",
+          "repair-final-release-build.log",
+          "repair-sdk-smoke.log",
+          "theme-snapshot-review.json"
+        ],
+        "initialContentCollected": {
+          "tests": 28,
+          "passed": 26,
+          "failed": 2
+        },
+        "tailCollected": {
+          "tests": 7,
+          "passed": 5,
+          "failed": 2
+        },
+        "finalTail": {
+          "tests": 6,
+          "passed": 6,
+          "failed": 0
+        },
+        "invalidZeroTestAttempt": "repair-content-failure-cohort.log had namespace-only filter, exit8; not counted; replaced with correct 17 classes and 28 actual tests",
+        "fullProductAcceptance": false,
+        "format": {
+          "originalFullVerifyFailedFiles": 12,
+          "selectedFixThenFullVerifyStillFailed": 12,
+          "exactRelativePathFixExitCode": 0,
+          "exactTwelveFileVerifyExitCode": 0,
+          "log": "repair-import-order-verified.log",
+          "finalWholeGateAfterHostRepairStillPending": true
+        }
+      }
     }
   },
   "discoveryReconciliation": {

@@ -56,7 +56,7 @@ export function NavigationQueryTitlePanel({ store, node, definition, prefix, sid
   const queryKey = node.attrs.type === "search" ? "showSearchTerm" : "showPrefix";
   const labels: Record<string, string> = {
     showTitle: __("PostNavigation.ShowTitle"), linkLabel: __("PostNavigation.LinkLabel"), arrow: __("PostNavigation.Arrow"),
-    [queryKey]: __(node.attrs.type === "search" ? "QueryTitle.ShowSearchTerm" : node.attrs.type === "post-type" ? "QueryTitle.ShowPostTypeLabel" : "QueryTitle.ShowPrefix"),
+    [queryKey]: (node.attrs.type === "search" ? __("QueryTitle.ShowSearchTerm") : (node.attrs.type === "post-type" ? __("QueryTitle.ShowPostTypeLabel") : __("QueryTitle.ShowPrefix"))),
   };
   const defaults: Record<string, unknown> = navigation ? { showTitle: false, linkLabel: false, arrow: "none" } : { [queryKey]: true };
   const keys = navigation ? ["showTitle", ...(node.attrs.showTitle ? ["linkLabel"] : []), "arrow"] : [queryKey];
@@ -73,7 +73,7 @@ export function NavigationQueryTitlePanel({ store, node, definition, prefix, sid
           event.preventDefault();
           const next = event.key === "Home" ? "settings" : event.key === "End" ? "styles" : value === "settings" ? "styles" : "settings";
           setTab(next); document.getElementById(`${prefix}-tab-${next}`)?.focus();
-        }}><WpIcon name={value === "settings" ? "cog" : "styles"} /><span class="np-sr">{__(value === "settings" ? "Cover.Settings" : "Cover.Styles")}</span></button>)}
+        }}><WpIcon name={value === "settings" ? "cog" : "styles"} /><span class="np-sr">{(value === "settings" ? __("Cover.Settings") : __("Cover.Styles"))}</span></button>)}
     </div>
     <div role="tabpanel" id={`${prefix}-${tab}`} aria-labelledby={`${prefix}-tab-${tab}`}>
       {tab === "settings" && (supported ? <QuerySection title={__("Cover.Settings")} menu={[

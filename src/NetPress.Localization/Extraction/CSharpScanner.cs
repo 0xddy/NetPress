@@ -27,7 +27,8 @@ internal static partial class CSharpScanner
 
         foreach (Match match in IndexerPattern().Matches(stripped))
         {
-            if (Literals.TryReadCSharp(stripped, match.Index + match.Length, out var id, out var span, out _))
+            if (Literals.TryReadCSharp(stripped, match.Index + match.Length, out var id, out var span, out var next)
+                && Literals.SkipWhiteSpace(stripped, next) is var end && end < stripped.Length && stripped[end] is ']' or ',')
             {
                 spans.Add(span);
                 Add(match.Index, null, id, null, span);
@@ -83,7 +84,8 @@ internal static partial class CSharpScanner
 
         foreach (Match match in MarkPattern().Matches(stripped))
         {
-            if (Literals.TryReadCSharp(stripped, match.Index + match.Length, out var id, out var span, out _))
+            if (Literals.TryReadCSharp(stripped, match.Index + match.Length, out var id, out var span, out var next)
+                && Literals.SkipWhiteSpace(stripped, next) is var end && end < stripped.Length && stripped[end] == ')')
             {
                 spans.Add(span);
                 Add(match.Index, null, id, null, span);
@@ -276,7 +278,8 @@ internal static partial class CSharpScanner
             spans[n] = span;
         }
 
-        return true;
+        var end = Literals.SkipWhiteSpace(text, i);
+        return end < text.Length && text[end] is ')' or ',';
     }
 
     /// <summary>跳过字符字面量；跨行就当没有字面量。</summary>

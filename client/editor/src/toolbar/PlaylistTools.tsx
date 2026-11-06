@@ -42,7 +42,7 @@ export function PlaylistTools({ store, target, announce }: SegmentProps) {
   return (
     <>
       <ToolbarMenu
-        label={__(parent ? "Playlist.AddTrack" : "MediaControl.Replace")}
+        label={(parent ? __("Playlist.AddTrack") : __("MediaControl.Replace"))}
         icon={parent ? "plus" : "audio"}
         disabled={!live() || (!store.media.canPick && !store.media.canUpload)}
         groups={[

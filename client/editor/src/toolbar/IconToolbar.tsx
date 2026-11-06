@@ -75,13 +75,13 @@ export function IconToolbar({ store, node }: { readonly store: EditorStore; read
         </>
       )}
       <ToolbarButton
-        label={__(node.attrs.icon ? "IconBlock.Replace" : "IconBlock.Choose")}
+        label={(node.attrs.icon ? __("IconBlock.Replace") : __("IconBlock.Choose"))}
         disabled={!can("icon")}
         onClick={() => {
           if (can("icon")) setOpen(true);
         }}
       >
-        {__(node.attrs.icon ? "IconBlock.Replace" : "IconBlock.Choose")}
+        {(node.attrs.icon ? __("IconBlock.Replace") : __("IconBlock.Choose"))}
       </ToolbarButton>
       {open && (
         <IconChooser

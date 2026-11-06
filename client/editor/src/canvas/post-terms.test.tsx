@@ -789,8 +789,12 @@ async function postContentScenario() {
   const mount = document.body.appendChild(document.createElement("div"));
   const sidebar = document.body.appendChild(document.createElement("div"));
   const definition = CORE_BLOCKS.find(item => item.name === "core/post-content")!;
-  expect(CORE_BLOCKS).toHaveLength(94);
-  expect(new Set(CORE_BLOCKS.map(item => item.name)).size).toBe(94);
+  const registeredNames = CORE_BLOCKS.map(item => item.name);
+  expect(new Set(registeredNames).size).toBe(CORE_BLOCKS.length);
+  expect(registeredNames).toEqual(expect.arrayContaining([
+    "core/post-content", "core/post-terms", "core/query", "core/post-template",
+  ]));
+  expect(CORE_BLOCKS.find(item => item.name === "core/post-template")!.parent).toContain("core/query");
   expect(definition.content.kind).toBe("none");
   expect(definition.attributes).not.toHaveProperty("textAlign");
   expect(definition.attributes).not.toHaveProperty("linkTarget");

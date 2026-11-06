@@ -323,7 +323,7 @@ class PlaylistTrackView implements NodeView {
     input.maxLength = 4096;
     input.setAttribute(
       "aria-label",
-      __(key === "title" ? "Playlist.TrackName" : "Playlist.Artist"),
+      (key === "title" ? __("Playlist.TrackName") : __("Playlist.Artist")),
     );
     input.disabled = !this.view.editable || !!bindingsOf(this.node)[key];
     input.addEventListener("focus", () => this.select());
@@ -403,7 +403,7 @@ class PlaylistTrackView implements NodeView {
     const actions = el("div", "npe-playlist__actions");
     for (const dir of [-1, 1] as const) {
       const move = button({
-        label: __(dir < 0 ? "Playlist.MoveUp" : "Playlist.MoveDown"),
+        label: (dir < 0 ? __("Playlist.MoveUp") : __("Playlist.MoveDown")),
         onClick: () => this.move(dir),
       });
       const live = this.live();

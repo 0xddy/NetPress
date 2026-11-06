@@ -177,7 +177,7 @@ public sealed class BlocksApiTests
             new[]
             {
                 "name", "title", "description", "category", "icon", "keywords", "version", "attributes", "content", "supports",
-                "parent", "providesContext", "usesContext", "render", "editor", "editorStyle", "style", "viewModule", "styles", "variations", "pluginId", "blockHooks",
+                "parent", "ancestor", "providesContext", "usesContext", "render", "editor", "editorStyle", "style", "viewModule", "styles", "variations", "pluginId", "blockHooks",
             },
             card.EnumerateObject().Select(static p => p.Name));
         Assert.Equal(["event", "showMap"], card.GetProperty("attributes").EnumerateObject().Select(static p => p.Name));
@@ -220,9 +220,14 @@ public sealed class BlocksApiTests
               },
               "content": { "kind": "none", "attribute": null, "allowed": [] },
               "supports": {
+                "contentRole": false,
                 "align": [ "wide", "full" ],
                 "backgroundColor": true,
                 "textColor": false,
+                "elementColors": [],
+                "shadow": false,
+                "borderControls": [],
+                "gradients": false,
                 "fontSize": false,
                 "fontFamily": false,
                 "fontWeight": false,
@@ -231,12 +236,19 @@ public sealed class BlocksApiTests
                 "letterSpacing": false,
                 "textDecoration": false,
                 "textTransform": false,
+                "textIndent": false,
+                "textColumns": false,
+                "writingMode": false,
+                "fitText": false,
                 "padding": false,
                 "margin": [],
                 "minHeight": false,
                 "minWidth": false,
+                "aspectRatio": false,
                 "layout": false,
+                "layoutJustification": true,
                 "blockGap": false,
+                "blockGapAxes": false,
                 "anchor": true,
                 "className": true,
                 "inserter": true,
@@ -246,6 +258,7 @@ public sealed class BlocksApiTests
                 "templateLock": false
               },
               "parent": [],
+              "ancestor": [],
               "providesContext": [],
               "usesContext": [],
               "render": "none",
@@ -263,7 +276,8 @@ public sealed class BlocksApiTests
 
         // —— 步骤：SDK 锁定能力按值映射，核心结构容器开启模板锁定 ——
         var registry = site.Shell.Services.GetRequiredService<IBlockRegistry>();
-        Assert.Equal(registry.All.Count, items.GetArrayLength());
+        Assert.Equal(registry.All.Select(static definition => definition.Name).Order(StringComparer.Ordinal), items.EnumerateArray().Select(static item => item.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
+        Assert.Equal(items.GetArrayLength(), items.EnumerateArray().Select(static item => item.GetProperty("name").GetString()).Distinct(StringComparer.Ordinal).Count());
         foreach (var item in items.EnumerateArray())
         {
             var definition = registry.Find(item.GetProperty("name").GetString()!);
@@ -277,9 +291,10 @@ public sealed class BlocksApiTests
 
         var core = items.EnumerateArray().Where(static i => i.GetProperty("name").GetString()!.StartsWith("core/", StringComparison.Ordinal)).ToArray();
         Assert.Equal(CoreBlocks.Names.Order(StringComparer.Ordinal), core.Select(static item => item.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
-        Assert.All(core, static i => Assert.True(i.GetProperty("supports").GetProperty("lock").GetBoolean()));
+        // 原生结构叶子禁止单独锁定，其余核心定义仍必须开放锁定。
+        Assert.All(core, static i => Assert.Equal(i.GetProperty("name").GetString() is not ("core/accordion-heading" or "core/accordion-panel" or "core/tab-list" or "core/tab-panels"), i.GetProperty("supports").GetProperty("lock").GetBoolean()));
         Assert.Equal(
-            ["core/column", "core/columns", "core/cover", "core/group"],
+            ["core/accordion-panel", "core/column", "core/columns", "core/cover", "core/group", "core/media-text"],
             core.Where(static i => i.GetProperty("supports").GetProperty("templateLock").GetBoolean()).Select(static i => i.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
         var groupSupports = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == AcmePlugin.Group).GetProperty("supports");
         Assert.False(groupSupports.GetProperty("lock").GetBoolean());

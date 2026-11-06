@@ -51,7 +51,7 @@
   <tr id="blocks.hooked"><td><code>blocks.hooked</code><br><code>BlockHooks.Hooked</code></td><td>过滤<br>值 <code>IReadOnlyList&lt;string&gt;</code><br>参数 <code>BlockHookedArgs</code></td><td>钩子区块：某个锚点的某个位置上要自动插的区块名（来自各定义的 <code>BlockDefinition.BlockHooks</code>，已去掉锚点忽略表里的）； 插件可以按上下文增删（只在某类内容里插、某些页面不插）。同步、热路径。相当于 WordPress 的 <code>hooked_block_types</code>。</td><td><code>hooked_block_types</code></td></tr>
   <tr id="blocks.rendered"><td><code>blocks.rendered</code><br><code>BlockHooks.Rendered</code><br>带键</td><td>过滤<br>值 <code>Html</code><br>参数 <code>BlockHookArgs</code></td><td>渲染后（按区块类型分键）：改这一块的 HTML（加包装、加追踪属性）。同步、热路径，别在这里做 I/O。相当于 WordPress 的 <code>render_block</code>。</td><td><code>render_block</code></td></tr>
   <tr id="blocks.takeover"><td><code>blocks.takeover</code><br><code>BlockHooks.Takeover</code><br>带键</td><td>接管<br>参数 <code>BlockHookArgs</code> → <code>Html</code></td><td>接管（按区块类型分键）：第一个声明「我处理了」的处理器给出整块 HTML，渲染器、supports 包装与缓存都跳过；<code>BlockHooks.Rendered</code> 仍会过。 用于插件替换某个核心区块的输出、或把外部服务的结果直接放进来。 相当于 WordPress 的 <code>pre_render_block</code>。</td><td><code>pre_render_block</code></td></tr>
-  <tr id="blocks.unknown"><td><code>blocks.unknown</code><br><code>BlockHooks.Unknown</code></td><td>过滤<br>值 <code>Html</code><br>参数 <code>BlockUnknownArgs</code></td><td>没有定义的区块类型：缺省前台什么都不输出；插件可以给占位或按旧格式渲染。</td><td></td></tr>
+  <tr id="blocks.unknown"><td><code>blocks.unknown</code><br><code>BlockHooks.Unknown</code></td><td>过滤<br>值 <code>Html</code><br>参数 <code>BlockUnknownArgs</code></td><td>没有定义的区块类型：缺省使用已保存子区块的正常渲染结果；插件可替换、清空或按旧格式渲染，未知属性不直接作为 HTML 执行。</td><td></td></tr>
 </table></div>
 
 <h2 id="comment">comment</h2>

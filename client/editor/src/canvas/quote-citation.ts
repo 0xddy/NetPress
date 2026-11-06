@@ -184,11 +184,11 @@ export class QuoteCitationView implements NodeView {
     this.cite.tabIndex = 0;
     this.cite.setAttribute(
       "data-placeholder",
-      __(pullquote ? "Pullquote.CitationPlaceholder" : "Quote.CitationPlaceholder"),
+      (pullquote ? __("Pullquote.CitationPlaceholder") : __("Quote.CitationPlaceholder")),
     );
     this.cite.setAttribute(
       "aria-label",
-      __(pullquote ? "Pullquote.CitationText" : "Quote.CitationPlaceholder"),
+      (pullquote ? __("Pullquote.CitationText") : __("Quote.CitationPlaceholder")),
     );
     if (pullquote) {
       this.contentDOM.setAttribute("role", "textbox");

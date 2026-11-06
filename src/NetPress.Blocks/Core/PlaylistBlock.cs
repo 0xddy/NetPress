@@ -15,14 +15,14 @@ public sealed class PlaylistBlock : BlockRenderer
         var tracks = context.Block.Children.Where(static b => b.Type == "core/playlist-track" && HasMedia(b)).ToArray();
         if (tracks.Length == 0)
             return Html.Empty;
-        var text = PostData.Translator(context.Services);
+        var translator = PostData.Translator(context.Services);
         var block = context.Block;
         var state = new PlaylistPlayerData
         {
             Tracks = tracks.Select(track => new PlaylistTrackData
             {
                 Src = SafeSource(track.GetString("src")),
-                Title = RssFeedReader.PlainText(Title(track, text["Playlist.UnknownTitle"].Value)),
+                Title = RssFeedReader.PlainText(Title(track, translator["Playlist.UnknownTitle"].Value)),
                 Artist = RssFeedReader.PlainText(track.GetString("artist") ?? ""),
                 Album = RssFeedReader.PlainText(track.GetString("album") ?? ""),
                 Image = SafeSource(track.GetString("image")),
@@ -34,10 +34,10 @@ public sealed class PlaylistBlock : BlockRenderer
             BackgroundColor = SafeCss(block, "waveformBackgroundColor"),
             BackgroundGradient = SafeCss(block, "waveformBackgroundGradient"),
             ShowPlayButtonArtwork = block.GetBoolean("showPlayButtonArtwork"),
-            Play = text["Playlist.Play"].Value,
-            Pause = text["Playlist.Pause"].Value,
-            Seek = text["Playlist.Seek"].Value,
-            SeekValueText = text["Playlist.SeekValue"].Value,
+            Play = translator["Playlist.Play"].Value,
+            Pause = translator["Playlist.Pause"].Value,
+            Seek = translator["Playlist.Seek"].Value,
+            SeekValueText = translator["Playlist.SeekValue"].Value,
         };
         var children = await context.RenderChildrenAsync().ConfigureAwait(false);
         var classes = "wp-block-playlist__tracklist";
@@ -84,23 +84,23 @@ public sealed class PlaylistTrackBlock : BlockRenderer
         var block = context.Block;
         if (!PlaylistBlock.HasMedia(block))
             return ValueTask.FromResult(Html.Empty);
-        var text = PostData.Translator(context.Services);
+        var translator = PostData.Translator(context.Services);
         var html = new StringBuilder("<li").Append(context.Wrapper("np-playlist-track wp-block-playlist-track"))
             .Append("><button type=\"button\" class=\"wp-block-playlist-track__button\" data-np-playlist-track>");
         var showImage = !context.Context.TryGetValue("showImages", out var show) || show is not (false or JsonElement { ValueKind: JsonValueKind.False });
         if (showImage && PlaylistBlock.SafeSource(block.GetString("image")) is { Length: > 0 } image)
             html.Append("<img class=\"wp-block-playlist-track__image\" src=\"").Append(Html.Escape(image)).Append("\" alt=\"").Append(Html.Escape(block.GetString("imageAlt") ?? "")).Append("\">");
         html.Append("<span class=\"wp-block-playlist-track__content\"><span class=\"wp-block-playlist-track__title\">")
-            .Append(Html.Escape(PlaylistBlock.Title(block, text["Playlist.UnknownTitle"].Value))).Append("</span>");
+            .Append(Html.Escape(PlaylistBlock.Title(block, translator["Playlist.UnknownTitle"].Value))).Append("</span>");
         if (block.GetString("artist") is { Length: > 0 } artist)
             html.Append("<span class=\"wp-block-playlist-track__artist\">").Append(Html.Escape(artist)).Append("</span>");
         html.Append("</span>");
         if (block.GetString("length") is { Length: > 0 } length)
         {
-            html.Append("<span class=\"wp-block-playlist-track__length\"><span class=\"screen-reader-text\">").Append(Html.Escape(text["Playlist.Duration"].Value))
+            html.Append("<span class=\"wp-block-playlist-track__length\"><span class=\"screen-reader-text\">").Append(Html.Escape(translator["Playlist.Duration"].Value))
                 .Append(" </span>").Append(Html.Escape(length)).Append("</span>");
         }
-        html.Append("<span class=\"screen-reader-text\" data-np-playlist-action>").Append(Html.Escape(text["Playlist.Play"].Value)).Append("</span></button></li>");
+        html.Append("<span class=\"screen-reader-text\" data-np-playlist-action>").Append(Html.Escape(translator["Playlist.Play"].Value)).Append("</span></button></li>");
         return ValueTask.FromResult(new Html(html.ToString()));
     }
 }

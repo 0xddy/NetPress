@@ -176,7 +176,7 @@ public sealed class BreadcrumbsBlock : BlockRenderer
         }
 
         string Title(string value) => value.Length == 0 ? translator["BreadcrumbsBlock.NoTitle"].Value : value;
-        void AddPage(int page, bool comments = false) => items.Add(new(translator[comments ? "BreadcrumbsBlock.CommentsPage" : "BreadcrumbsBlock.Page", page].Value));
+        void AddPage(int page, bool comments = false) => items.Add(new(translator[comments ? NetPress.Localization.I18n.Mark("BreadcrumbsBlock.CommentsPage") : NetPress.Localization.I18n.Mark("BreadcrumbsBlock.Page"), page].Value));
         async Task AddTermAncestorsAsync(Term term)
         {
             if (context.Services.GetService<ITaxonomyRegistry>()?.Find(term.Taxonomy)?.Hierarchical != true || context.Services.GetService<ITermStore>() is not { } terms)
@@ -283,7 +283,7 @@ public sealed class BreadcrumbsBlock : BlockRenderer
             var url = complexIds.Contains(value.Id) ? full.TryGetValue(value.Id, out var complete) ? router.PermalinkFor(complete) : null : router.PermalinkFor(value.Type, value.Slug);
             if (url is null)
                 continue;
-            var label = value.Title.Length == 0 ? PostData.Translator(context.Services)["BreadcrumbsBlock.NoTitle"].Value : value.Title;
+            var label = value.Title.Length == 0 ? PostData.Translator(context.Services)[NetPress.Localization.I18n.Mark("BreadcrumbsBlock.NoTitle")].Value : value.Title;
             items.Add(new(label, url, true));
         }
     }

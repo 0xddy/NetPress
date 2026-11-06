@@ -78,7 +78,7 @@ export function filePlugin(): Plugin {
           if (node.type.name !== "core_file") return;
           const binding = bindingsOf(node);
           node.forEach((child, offset, index) => items.push(Decoration.node(pos + offset + 1, pos + offset + 1 + child.nodeSize, {
-            "data-placeholder": __(index ? "FileBlock.AddText" : "FileBlock.WriteName"),
+            "data-placeholder": (index ? __("FileBlock.AddText") : __("FileBlock.WriteName")),
             ...(binding[index ? "downloadButtonText" : "fileName"] || finiteBlocked(state, pos) ? { contenteditable: "false" } : {}),
             ...(index ? { "aria-describedby": node.firstChild?.content.size ? node.attrs.fileId || "" : "", href: safeAddress(node.attrs.href) ? node.attrs.href : "", ...(node.attrs.showDownloadButton === false ? { hidden: "" } : {}) } : { id: node.attrs.fileId || "", ...(node.attrs.textLinkTarget === "_blank" ? { target: "_blank", rel: "noreferrer noopener" } : {}), href: safeAddress(node.attrs.textLinkHref || node.attrs.href) ? node.attrs.textLinkHref || node.attrs.href : "" }),
           })));

@@ -289,10 +289,11 @@ it("评论表单整场景：原生只读示意、讨论历史、共用样式与�
       ...sidebar.querySelectorAll<HTMLButtonElement>(".npe-elements__button"),
     ].find((el) => el.textContent === __("Elements.Heading"));
     await click(headingButton);
-    expect(document.querySelector(".npe-elements__popover")?.textContent).not.toContain(
+    // 原生共享标题颜色面板同时提供文字、背景和渐变，评论表单沿用同一能力。
+    expect(document.querySelector(".npe-elements__popover")?.textContent).toContain(
       __("Supports.Background"),
     );
-    expect(document.querySelector(".npe-elements__popover")?.textContent).not.toContain(
+    expect(document.querySelector(".npe-elements__popover")?.textContent).toContain(
       __("GradientRow.Gradient"),
     );
     await click(

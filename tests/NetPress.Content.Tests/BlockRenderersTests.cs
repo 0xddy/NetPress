@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AngleSharp.Html.Parser;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Blocks;
@@ -503,273 +504,299 @@ public sealed class CoreBlockRendererHtmlTests
     [Fact]
     public async Task 结构与文本类区块表格按钮分组对齐原始HTML栏宽与多列()
     {
-        await VerifyFiniteContainersAsync();
-        var markdown = (await RenderAsync("""
-            { "type": "core/markdown", "attrs": { "source": "# 标题\n\n- **加粗**\n- [链接](/safe)\n\n```\n<x>\n```\n\n<script>alert(1)</script>\n\n[危险](javascript:alert(1))" } }
-            """)).Html.Value;
-        Assert.Contains("<h1>标题</h1>", markdown, StringComparison.Ordinal);
-        Assert.Contains("<li><strong>加粗</strong></li>", markdown, StringComparison.Ordinal);
-        Assert.Contains("href=\"/safe\"", markdown, StringComparison.Ordinal);
-        Assert.Contains("<pre><code>&lt;x&gt;", markdown, StringComparison.Ordinal);
-        Assert.Contains("&lt;script&gt;", markdown, StringComparison.Ordinal);
-        Assert.DoesNotContain("javascript:", markdown, StringComparison.OrdinalIgnoreCase);
-
-        // —— 步骤：表格的表头、说明与单元格 ——
-        Assert.Equal(
-            "<figure class=\"np-block-table\"><table class=\"np-table\">\n"
-            + "<thead>\n<tr><th class=\"has-text-align-left\">甲</th><th>乙</th></tr>\n</thead>\n"
-            + "<tbody>\n<tr><td>1</td><td class=\"has-text-align-right\"><strong>2</strong></td></tr>\n<tr></tr>\n</tbody>\n</table><figcaption>季度</figcaption></figure>\n",
-            (await RenderAsync("""
-                {
-                  "type": "core/table",
-                  "attrs": {
-                    "rows": [ { "cells": ["甲", "乙"], "alignments": ["left", "other class"] },
-                      { "cells": ["1", "<strong>2</strong>"], "alignments": [null, "right"] }, { } ],
-                    "hasHeader": true,
-                    "caption": "季度"
-                  }
-                }
-                """)).Html.Value);
-
-        // 没有表头时第一行也进 tbody；一行都没有时不输出
-        Assert.Equal(
-            "<figure class=\"np-block-table\"><table class=\"np-table\">\n<tbody>\n<tr><td>甲</td></tr>\n</tbody>\n</table></figure>\n",
-            (await RenderAsync("""{ "type": "core/table", "attrs": { "rows": [ { "cells": ["甲"] } ] } }""")).Html.Value);
-        Assert.True((await RenderAsync("""{ "type": "core/table", "attrs": { "rows": [] } }""")).Html.IsEmpty);
-
-        var merged = (await RenderAsync("""
-            {"type":"core/table","attrs":{"hasHeader":true,"rows":[
-              {"cells":["标题"],"spans":[{"colspan":2,"rowspan":2}]},
-              {"cells":["<strong>合并</strong>"],"alignments":["center"],"spans":[{"colspan":2,"rowspan":999}]},
-              {"cells":[]}]}}
-            """)).Html.Value;
-        Assert.Contains("<th colspan=\"2\">标题</th>", merged, StringComparison.Ordinal);
-        Assert.Contains("<td class=\"has-text-align-center\" colspan=\"2\" rowspan=\"2\"><strong>合并</strong></td></tr>\n<tr></tr>", merged, StringComparison.Ordinal);
-
-        // —— 步骤：按钮组与按钮 ——
-        Assert.Equal(
-            "<div class=\"np-buttons\">\n"
-            + "<a class=\"np-button\" href=\"/go\" target=\"_blank\" rel=\"noopener noreferrer\">按<b>我</b></a>\n"
-            + "<a class=\"np-button\">空</a>\n"
-            + "</div>\n",
-            (await RenderAsync("""
-                {
-                  "type": "core/buttons",
-                  "children": [
-                    { "type": "core/button", "attrs": { "text": "按<b>我</b>", "url": "/go", "target": "_blank" } },
-                    { "type": "core/button", "attrs": { "text": "空" } }
-                  ]
-                }
-                """)).Html.Value);
-
-        foreach (var (type, expected) in new[] { ("submit", "submit"), ("reset", "reset"), ("other", "button") })
+        var failures = new List<string>();
+        async Task Check(string name, Func<Task> verify)
         {
-            var native = await RenderAsync($$$"""
-                {"type":"core/button","attrs":{"tagName":"button","type":"{{{type}}}","anchor":"action","title":"A&B","text":"<b>操作</b>","url":"/old","target":"_blank","rel":"external"}}
-                """);
-            Assert.Equal($"<div class=\"np-button-box\" id=\"action\"><button class=\"np-button\" type=\"{expected}\" title=\"A&amp;B\"><b>操作</b></button></div>\n", native.Html.Value);
+            try
+            { await verify(); }
+            catch (Exception error) when (error is not OperationCanceledException) { failures.Add(name + ": " + error); }
         }
-
-        var gaps = await RenderAsync("""{"type":"core/buttons","attrs":{"buttonGap":{"top":"var:preset|spacing|30","left":"12px"}}}""");
-        Assert.Contains("style=\"row-gap:var(--np-spacing-30);column-gap:12px\"", gaps.Html.Value, StringComparison.Ordinal);
-        var invalidGap = await RenderAsync("""{"type":"core/buttons","attrs":{"buttonGap":{"top":"0","left":"12px;color:red"}}}""");
-        Assert.Contains("style=\"row-gap:0\"", invalidGap.Html.Value, StringComparison.Ordinal);
-        Assert.Equal("<a class=\"np-button has-text-align-right\">右</a>\n",
-            (await RenderAsync("""{ "type": "core/button", "attrs": { "text": "右", "textAlign": "right" } }""")).Html.Value);
-        var outline = await RenderAsync("""{"type":"core/button","attrs":{"text":"<b>详情</b>","url":"/detail","style":"outline","customTextColor":"#123456","customFontSize":"21px","customPaddingTop":"12px","border":{"width":"2px","style":"dashed","color":"#334455"}}}""");
-        Assert.Contains("is-style-outline", outline.Html.Value, StringComparison.Ordinal);
-        Assert.Contains("color:#123456", outline.Html.Value, StringComparison.Ordinal);
-        Assert.Contains("font-size:21px", outline.Html.Value, StringComparison.Ordinal);
-        Assert.Contains("padding-top:12px", outline.Html.Value, StringComparison.Ordinal);
-        Assert.Contains("border-style:dashed", outline.Html.Value, StringComparison.Ordinal);
-        Assert.Contains("href=\"/detail\"><b>详情</b></a>", outline.Html.Value, StringComparison.Ordinal);
-        foreach (var (width, expected) in new[] {
-            ("var:preset|dimension|25", "calc(25% - var(--np-style-block-gap,.5em) * (1 - 25 / 100))"),
-            ("40%", "calc(40% - var(--np-style-block-gap,.5em) * (1 - 40 / 100))"),
-            ("var:preset|dimension|100", "100%"), ("180px", "180px"), ("0px", "0px"),
-        })
+        await Check("有限容器与文件", VerifyFiniteContainersAsync);
+        await Check("Markdown安全与语义", async () =>
         {
-            var drawn = (await RenderAsync($$$"""{"type":"core/button","attrs":{"text":"按钮","url":"/x","buttonWidth":"{{{width}}}"}}""")).Html.Value;
-            Assert.Contains("--np-button-width:" + expected + ";", drawn, StringComparison.Ordinal);
-            Assert.Contains("<a class=\"np-button\" href=\"/x\">按钮</a></div>", drawn, StringComparison.Ordinal);
-        }
-        foreach (var width in new[] { "0", "12px;color:red" })
-            Assert.DoesNotContain("np-button-box", (await RenderAsync($$$"""{"type":"core/button","attrs":{"text":"按钮","buttonWidth":"{{{width}}}"}}""")).Html.Value, StringComparison.Ordinal);
-        Assert.Empty((await RenderAsync("""{"type":"core/button","attrs":{"text":"","buttonWidth":"180px"}}""")).Html.Value);
-
-        // —— 步骤：段落与标题的文本对齐与首字下沉 ——
-        Assert.Equal("<p class=\"has-text-align-center has-drop-cap\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "align": "center", "dropCap": true } }""")).Html.Value);
-        Assert.Equal("<p class=\"has-drop-cap\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "dropCap": true } }""")).Html.Value);
-
-        // 显式左对齐保留方向；缺省时继续输出普通段落。
-        Assert.Equal("<p class=\"has-text-align-left\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "align": "left" } }""")).Html.Value);
-        Assert.Equal("<h3 class=\"has-text-align-right\">甲</h3>\n", (await RenderAsync("""{ "type": "core/heading", "attrs": { "text": "甲", "level": 3, "align": "right" } }""")).Html.Value);
-
-        // 自己的 class 与 supports 包装（标题支持锚点）合并
-        Assert.Equal("<h2 class=\"has-text-align-center\" id=\"x\">甲</h2>\n", (await RenderAsync("""{ "type": "core/heading", "attrs": { "text": "甲", "align": "center", "anchor": "x" } }""")).Html.Value);
-
-        // 段落与标题使用同一渐变能力。预设渐变可叠加预设底色，自定义渐变则覆盖预设底色类。
-        foreach (var type in new[] { "core/paragraph", "core/heading" })
+            var markdown = (await RenderAsync("""
+                { "type": "core/markdown", "attrs": { "source": "# 标题\n\n- **加粗**\n- [链接](/safe)\n\n```\n<x>\n```\n\n<script>alert(1)</script>\n\n[危险](javascript:alert(1))" } }
+                """)).Html.Value;
+            Assert.Contains("<h1>标题</h1>", markdown, StringComparison.Ordinal);
+            Assert.Contains("<li><strong>加粗</strong></li>", markdown, StringComparison.Ordinal);
+            Assert.Contains("href=\"/safe\"", markdown, StringComparison.Ordinal);
+            Assert.Contains("<pre><code>&lt;x&gt;", markdown, StringComparison.Ordinal);
+            Assert.Contains("&lt;script&gt;", markdown, StringComparison.Ordinal);
+            Assert.DoesNotContain("javascript:", markdown, StringComparison.OrdinalIgnoreCase);
+        });
+        await Check("表格的表头、说明与单元格", async () =>
         {
-            var presetGradient = (await RenderAsync($$$"""{"type":"{{{type}}}","attrs":{"text":"甲","backgroundColor":"base","gradient":"sunset"}}""")).Html.Value;
-            Assert.Contains("has-sunset-gradient-background", presetGradient, StringComparison.Ordinal);
-            Assert.Contains("has-base-background-color", presetGradient, StringComparison.Ordinal);
-            var customGradient = (await RenderAsync($$$"""{"type":"{{{type}}}","attrs":{"text":"甲","backgroundColor":"base","customGradient":"linear-gradient(#abc,#def,#fff)"}}""")).Html.Value;
-            Assert.Contains("background-image:linear-gradient(#abc,#def,#fff)", customGradient, StringComparison.Ordinal);
-            Assert.DoesNotContain("has-base-background-color", customGradient, StringComparison.Ordinal);
-            var rejected = (await RenderAsync($$$"""{"type":"{{{type}}}","attrs":{"text":"甲","customGradient":"linear-gradient(0deg,#abc,url(https://example.com/i))"}}""")).Html.Value;
-            Assert.DoesNotContain("background-image", rejected, StringComparison.Ordinal);
-            var border = (await RenderAsync($$$$"""{"type":"{{{{type}}}}","attrs":{"text":"甲","border":{"color":"var:preset|color|primary","style":"dashed","width":"2px"},"borderRight":{"color":"url(/x)","width":"3px"},"borderRadius":{"topRight":"7px"}}}""")).Html.Value;
-            Assert.Contains("has-border-color has-primary-border-color", border, StringComparison.Ordinal);
-            Assert.Contains("border-color:var(--np-color-primary);border-style:dashed;border-width:2px;border-top-right-radius:7px;border-right-width:3px", border, StringComparison.Ordinal);
-            Assert.DoesNotContain("url(", border, StringComparison.Ordinal);
-        }
-
-        // —— 步骤：老渲染器的根元素都带上 supports 包装 ——
-        // 分组的 tagName 生效，宽屏对齐与背景色由管线算好
-        Assert.Equal(
-            "<section class=\"np-group is-layout-flow np-layout-ZGVmYXVsdHx8fGNlbnRlcnx2YXIoLS1ucC1zdHlsZS1ibG9jay1nYXAsMS4ycmVtKXwwcHh8MHB4 alignwide has-background has-brand-background-color\">\n<p>甲</p>\n</section>\n",
-            (await RenderAsync("""
-                {
-                  "type": "core/group",
-                  "attrs": { "tagName": "section", "align": "wide", "backgroundColor": "brand" },
-                  "children": [ { "type": "core/paragraph", "attrs": { "text": "甲" } } ]
-                }
-                """)).Html.Value);
-
-        // 引用、代码、列表、列表项、分隔线
-        Assert.Equal("<blockquote class=\"np-block-quote alignfull\"><p>甲</p></blockquote>\n", (await RenderAsync("""{ "type": "core/quote", "attrs": { "text": "甲", "align": "full" } }""")).Html.Value);
-        var quote = (await RenderAsync("""
-            { "type": "core/quote", "attrs": { "text":"甲", "citation":"出处 <b>", "anchor":"sample-quote", "align":"wide", "textAlign":"right" },
-              "children":[{ "type":"core/paragraph", "attrs":{"text":"乙"} },
-                { "type":"core/list", "children":[{ "type":"core/list-item", "attrs":{"text":"丙"} }] }] }
-            """)).Html.Value;
-        Assert.Contains("alignwide", quote, StringComparison.Ordinal);
-        Assert.Contains("has-text-align-right", quote, StringComparison.Ordinal);
-        Assert.Contains("id=\"sample-quote\"", quote, StringComparison.Ordinal);
-        Assert.Contains("<p>甲</p><p>乙</p>\n<ul>\n<li>丙</li>\n</ul>\n<cite>出处 &lt;b&gt;</cite></blockquote>", quote, StringComparison.Ordinal);
-        Assert.Contains("<blockquote class=\"np-block-quote aligncenter\"><p>旧</p>", (await RenderAsync("""{ "type":"core/quote", "attrs":{"align":"center"}, "children":[{"type":"core/paragraph","attrs":{"text":"旧"}}] }""")).Html.Value, StringComparison.Ordinal);
-        var richCitation = (await RenderAsync("""
-            {"type":"core/quote","attrs":{"text":"引文","citationFormat":"html","citation":" <strong onclick='bad()'>作者</strong> &amp; &lt;b&gt; "}}
-            """)).Html.Value;
-        Assert.Contains("<cite> <strong>作者</strong> &amp; &lt;b&gt; </cite>", richCitation, StringComparison.Ordinal);
-        Assert.DoesNotContain("onclick", richCitation, StringComparison.Ordinal);
-        const string languageMarks = "<bdo lang='fr' dir='rtl' onclick='bad()'><kbd>bonjour &amp; au revoir</kbd></bdo>";
-        var translated = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/quote", attrs = new { citationFormat = "html", citation = languageMarks } }))).Html.Value;
-        const string safeMarks = """<bdo lang="fr" dir="rtl"><kbd>bonjour &amp; au revoir</kbd></bdo>""";
-        Assert.Contains("<cite>" + safeMarks + "</cite>", translated, StringComparison.Ordinal);
-        var keyboardCode = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/code", attrs = new { text = "bonjour & au revoir", formattedText = languageMarks } }))).Html.Value;
-        Assert.Equal("<pre><code>" + safeMarks + "</code></pre>\n", keyboardCode);
-        const string inlineImage = "<img class='wp-image-15 other' src='/a.png' alt='山景' style='width: 150px; position: fixed' onerror='bad()'>";
-        const string safeImage = """<img class="wp-image-15" style="width: 150px;" src="/a.png" alt="山景">""";
-        var inlineSanitizer = new RichTextSanitizer();
-        Assert.Equal("前" + safeImage + "后", inlineSanitizer.SanitizeBlockInline("前" + inlineImage + "后"));
-        Assert.Equal("前后", inlineSanitizer.SanitizeInline("前" + inlineImage + "后"));
-        foreach (var unsafeUrl in new[] { "javascript:bad", "//example.test/p.png", "data:image/png;base64,x", "https://x:y@example.test/p.png" })
-            Assert.Equal("前后", inlineSanitizer.SanitizeBlockInline($"前<img src='{unsafeUrl}'>后"));
-        var imageCode = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/code", attrs = new { text = "前后", formattedText = "前" + inlineImage + "后" } }))).Html.Value;
-        Assert.Equal("<pre><code>前" + safeImage + "后</code></pre>\n", imageCode);
-        Assert.Equal("<span>普通文字</span>", inlineSanitizer.SanitizeBlockInline("<span style='width: 150px'>普通文字</span>"));
-        const string math = """<math data-latex="x^2"><semantics><msup><mi>x</mi><mn>2</mn></msup><annotation encoding="application/x-tex">x^2</annotation></semantics></math>""";
-        Assert.Equal(math, InlineMath.Markup(math));
-        Assert.Equal("前" + math + "后", inlineSanitizer.SanitizeBlockInline("前" + math + "后"));
-        Assert.Equal("前后", inlineSanitizer.SanitizeInline("前" + math + "后"));
-        var mathCode = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/code", attrs = new { text = "前x^2后", formattedText = "前" + math + "后" } }))).Html.Value;
-        Assert.Equal("<pre><code>前" + math + "后</code></pre>\n", mathCode);
-        const string unsafeMath = """<math data-latex="x" onclick="bad()"><mrow><mi style="background:url(https://bad.test)">x</mi><annotation-xml><script>alert(1)</script></annotation-xml><maction href="javascript:bad()"><mi>不要</mi></maction></mrow></math>""";
-        const string safeMath = """<math data-latex="x"><mrow><mi>x</mi></mrow></math>""";
-        Assert.Equal(safeMath, InlineMath.Markup(unsafeMath));
-        Assert.Equal(safeMath, inlineSanitizer.SanitizeBlock(unsafeMath));
-        Assert.Null(InlineMath.Markup("<math><mi>x</mi></math>"));
-        Assert.Null(InlineMath.Markup("""<!DOCTYPE math [<!ENTITY leak SYSTEM "file:///secret">]><math data-latex="x">&leak;</math>"""));
-        Assert.Equal("<pre class=\"x\"><code>&lt;b&gt;</code></pre>\n", (await RenderAsync("""{ "type": "core/code", "attrs": { "text": "<b>", "className": "x" } }""")).Html.Value);
-        var code = (await RenderAsync("""
-            { "type": "core/code", "attrs": { "text": "  <tag>\n\n &\t文字", "language": "c#", "blockWidth": "wide",
-              "anchor": "sample-code", "customMarginTop": "12px", "customMarginLeft": "23px", "border": { "width": "2px", "style": "dashed" } } }
-            """)).Html.Value;
-        Assert.Contains("alignwide", code, StringComparison.Ordinal);
-        Assert.Contains("id=\"sample-code\"", code, StringComparison.Ordinal);
-        Assert.Contains("margin-top:12px", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("margin-left", code, StringComparison.Ordinal);
-        Assert.Contains("border-style:dashed", code, StringComparison.Ordinal);
-        Assert.Contains("&lt;tag&gt;", code, StringComparison.Ordinal);
-        Assert.Contains("<code class=\"language-c#\">  <tag>\n\n &\t文字</code>", System.Net.WebUtility.HtmlDecode(code), StringComparison.Ordinal);
-        Assert.DoesNotContain("alignfull", (await RenderAsync("""{ "type": "core/code", "attrs": { "text": "x", "blockWidth": "full" } }""")).Html.Value, StringComparison.Ordinal);
-        var styledCode = (await RenderAsync("""
-            { "type": "core/code", "attrs": { "text": "  <tag>\n\n &\t文字", "formattedText": "<strong onclick='x()'>  &lt;t</strong>ag&gt;\n\n &amp;\t文字" } }
-            """)).Html.Value;
-        Assert.Contains("<strong>  &lt;t</strong>", styledCode, StringComparison.Ordinal);
-        Assert.DoesNotContain("onclick", styledCode, StringComparison.Ordinal);
-        Assert.Contains("ag>\n\n &\t文字</code>", System.Net.WebUtility.HtmlDecode(styledCode), StringComparison.Ordinal);
-        var stale = (await RenderAsync("""{ "type":"core/code", "attrs": { "text":"<new>", "formattedText":"<b>out of date</b>" } }""")).Html.Value;
-        Assert.Equal("<pre><code>&lt;new&gt;</code></pre>\n", stale);
-        Assert.Equal("<ul class=\"x\">\n<li class=\"y\">甲</li>\n</ul>\n", (await RenderAsync("""
-            { "type": "core/list", "attrs": { "className": "x" }, "children": [ { "type": "core/list-item", "attrs": { "text": "甲", "className": "y" } } ] }
-            """)).Html.Value);
-        var reversed = (await RenderAsync("""{ "type":"core/list", "attrs":{"ordered":true,"type":"upper-roman","start":-3,"reversed":true,"customMarginTop":"12px"} }""")).Html.Value;
-        Assert.Contains("list-style-type:upper-roman;margin-top:12px", reversed, StringComparison.Ordinal);
-        Assert.Contains(" reversed start=\"-3\"", reversed, StringComparison.Ordinal);
-        Assert.Contains("<ol reversed>", (await RenderAsync("""{ "type":"core/list","attrs":{"ordered":true,"reversed":true} }""")).Html.Value, StringComparison.Ordinal);
-        Assert.Contains("<ul reversed start=\"1\">", (await RenderAsync("""{ "type":"core/list","attrs":{"reversed":true,"type":"upper-roman","start":1} }""")).Html.Value, StringComparison.Ordinal);
-        Assert.Equal("<hr class=\"np-block-separator x\">\n", (await RenderAsync("""{ "type": "core/separator", "attrs": { "className": "x" } }""")).Html.Value);
-
-        // 列表项里嵌子列表
-        Assert.Equal(
-            "<li>甲\n<ul>\n<li>乙</li>\n</ul>\n</li>\n",
-            (await RenderAsync("""
-                {
-                  "type": "core/list-item",
-                  "attrs": { "text": "甲" },
-                  "children": [ { "type": "core/list", "children": [ { "type": "core/list-item", "attrs": { "text": "乙" } } ] } ]
-                }
-                """)).Html.Value);
-
-        // —— 步骤：原始 HTML 只在确实有包装时才包一层 div ——
-        Assert.Equal("<div class=\"raw\">x</div>\n", (await RenderAsync("""{ "type": "core/html", "attrs": { "html": "<div class=\"raw\">x</div>" } }""")).Html.Value);
-        Assert.Equal("<div class=\"x\"><b>y</b></div>\n", (await RenderAsync("""{ "type": "core/html", "attrs": { "html": "<b>y</b>", "className": "x" } }""")).Html.Value);
-
-        // —— 步骤：栏宽只在是安全值时输出 flex-basis ——
-        const string columnClass = "np-column is-layout-flow np-layout-ZGVmYXVsdHx8fGNlbnRlcnx2YXIoLS1ucC1zdHlsZS1ibG9jay1nYXAsMS4ycmVtKXwwcHh8MHB4";
-        // 百分比、px、rem、em：进 style；单栏现在沿原生提供默认流布局。
-        Assert.Equal(
-            $"<div class=\"{columnClass}\" style=\"flex-basis:33.3%\">\n</div>\n",
-            (await RenderAsync("""{ "type": "core/column", "attrs": { "width": "33.3%" } }""")).Html.Value);
-        Assert.Equal(
-            $"<div class=\"{columnClass}\" style=\"flex-basis:240px\">\n</div>\n",
-            (await RenderAsync("""{ "type": "core/column", "attrs": { "width": "240px" } }""")).Html.Value);
-        Assert.Equal(
-            $"<div class=\"{columnClass}\" style=\"flex-basis:20rem\">\n</div>\n",
-            (await RenderAsync("""{ "type": "core/column", "attrs": { "width": "20rem" } }""")).Html.Value);
-
-        // 空、没单位、带函数或引号的值：一律不输出（style 里只放自己可控的值）
-        foreach (var width in new[] { "", "30", "calc(100% - 1rem)", "30%;color:red", "auto", "30 %", "\"30%\"", "-30%" })
-        {
-            var json = System.Text.Json.JsonSerializer.Serialize(width);
+            // —— 步骤：表格的表头、说明与单元格 ——
             Assert.Equal(
-                $"<div class=\"{columnClass}\">\n</div>\n",
-                (await RenderAsync($$"""{ "type": "core/column", "attrs": { "width": {{json}} } }""")).Html.Value);
-        }
+                "<figure class=\"np-block-table\"><table class=\"np-table\">\n"
+                + "<thead>\n<tr><th class=\"has-text-align-left\">甲</th><th>乙</th></tr>\n</thead>\n"
+                + "<tbody>\n<tr><td>1</td><td class=\"has-text-align-right\"><strong>2</strong></td></tr>\n<tr></tr>\n</tbody>\n</table><figcaption>季度</figcaption></figure>\n",
+                (await RenderAsync("""
+                    {
+                      "type": "core/table",
+                      "attrs": {
+                        "rows": [ { "cells": ["甲", "乙"], "alignments": ["left", "other class"] },
+                          { "cells": ["1", "<strong>2</strong>"], "alignments": [null, "right"] }, { } ],
+                        "hasHeader": true,
+                        "caption": "季度"
+                      }
+                    }
+                    """)).Html.Value);
 
-        // —— 步骤：多列的垂直对齐出类名，top 不出 ——
-        Assert.Equal(
-            "<div class=\"np-columns is-vertically-aligned-center\">\n</div>\n",
-            (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "center" } }""")).Html.Value);
-        Assert.Equal(
-            "<div class=\"np-columns is-vertically-aligned-bottom\">\n</div>\n",
-            (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "bottom" } }""")).Html.Value);
+            // 没有表头时第一行也进 tbody；一行都没有时不输出
+            Assert.Equal(
+                "<figure class=\"np-block-table\"><table class=\"np-table\">\n<tbody>\n<tr><td>甲</td></tr>\n</tbody>\n</table></figure>\n",
+                (await RenderAsync("""{ "type": "core/table", "attrs": { "rows": [ { "cells": ["甲"] } ] } }""")).Html.Value);
+            Assert.True((await RenderAsync("""{ "type": "core/table", "attrs": { "rows": [] } }""")).Html.IsEmpty);
 
-        // top 是缺省值，不出类；不认识的值也不出
-        Assert.Equal(
-            "<div class=\"np-columns\">\n</div>\n",
-            (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "top" } }""")).Html.Value);
-        Assert.Equal(
-            "<div class=\"np-columns\">\n</div>\n",
-            (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "middle" } }""")).Html.Value);
+            var merged = (await RenderAsync("""
+                {"type":"core/table","attrs":{"hasHeader":true,"rows":[
+                  {"cells":["标题"],"spans":[{"colspan":2,"rowspan":2}]},
+                  {"cells":["<strong>合并</strong>"],"alignments":["center"],"spans":[{"colspan":2,"rowspan":999}]},
+                  {"cells":[]}]}}
+                """)).Html.Value;
+            Assert.Contains("<th colspan=\"2\">标题</th>", merged, StringComparison.Ordinal);
+            Assert.Contains("<td class=\"has-text-align-center\" colspan=\"2\" rowspan=\"2\"><strong>合并</strong></td></tr>\n<tr></tr>", merged, StringComparison.Ordinal);
+        });
+        await Check("按钮组与按钮", async () =>
+        {
+            // —— 步骤：按钮组与按钮 ——
+            var buttonsHtml = (await RenderAsync("""
+                    {
+                      "type": "core/buttons",
+                      "children": [
+                        { "type": "core/button", "attrs": { "text": "按<b>我</b>", "url": "/go", "target": "_blank" } },
+                        { "type": "core/button", "attrs": { "text": "空" } }
+                      ]
+                    }
+                    """)).Html.Value;
+            using var buttonsDocument = new HtmlParser().ParseDocument(buttonsHtml);
+            var buttons = Assert.Single(buttonsDocument.QuerySelectorAll("div.np-buttons"));
+            Assert.Contains("is-layout-flex", buttons.ClassList);
+            Assert.Single(buttons.ClassList, static name => name.StartsWith("np-layout-", StringComparison.Ordinal));
+            Assert.Equal("\n<a class=\"np-button\" href=\"/go\" target=\"_blank\" rel=\"noopener noreferrer\">按<b>我</b></a>\n<a class=\"np-button\">空</a>\n", buttons.InnerHtml);
 
-        // 自定义 class 与对齐一起：渲染器的类在前、supports 包装的类在后
-        Assert.Equal(
-            "<div class=\"np-columns is-vertically-aligned-center alignwide\">\n</div>\n",
-            (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "center", "align": "wide" } }""")).Html.Value);
+            foreach (var (type, expected) in new[] { ("submit", "submit"), ("reset", "reset"), ("other", "button") })
+            {
+                var native = await RenderAsync($$$"""
+                    {"type":"core/button","attrs":{"tagName":"button","type":"{{{type}}}","anchor":"action","title":"A&B","text":"<b>操作</b>","url":"/old","target":"_blank","rel":"external"}}
+                    """);
+                Assert.Equal($"<div class=\"np-button-box\" id=\"action\"><button class=\"np-button\" type=\"{expected}\" title=\"A&amp;B\"><b>操作</b></button></div>\n", native.Html.Value);
+            }
+
+            var gaps = await RenderAsync("""{"type":"core/buttons","attrs":{"buttonGap":{"top":"var:preset|spacing|30","left":"12px"}}}""");
+            Assert.Contains("style=\"row-gap:var(--np-spacing-30);column-gap:12px\"", gaps.Html.Value, StringComparison.Ordinal);
+            var invalidGap = await RenderAsync("""{"type":"core/buttons","attrs":{"buttonGap":{"top":"0","left":"12px;color:red"}}}""");
+            Assert.Contains("style=\"row-gap:0\"", invalidGap.Html.Value, StringComparison.Ordinal);
+            Assert.Equal("<a class=\"np-button has-text-align-right\">右</a>\n",
+                (await RenderAsync("""{ "type": "core/button", "attrs": { "text": "右", "textAlign": "right" } }""")).Html.Value);
+            var outline = await RenderAsync("""{"type":"core/button","attrs":{"text":"<b>详情</b>","url":"/detail","style":"outline","customTextColor":"#123456","customFontSize":"21px","customPaddingTop":"12px","border":{"width":"2px","style":"dashed","color":"#334455"}}}""");
+            Assert.Contains("is-style-outline", outline.Html.Value, StringComparison.Ordinal);
+            Assert.Contains("color:#123456", outline.Html.Value, StringComparison.Ordinal);
+            Assert.Contains("font-size:21px", outline.Html.Value, StringComparison.Ordinal);
+            Assert.Contains("padding-top:12px", outline.Html.Value, StringComparison.Ordinal);
+            Assert.Contains("border-style:dashed", outline.Html.Value, StringComparison.Ordinal);
+            Assert.Contains("href=\"/detail\"><b>详情</b></a>", outline.Html.Value, StringComparison.Ordinal);
+            foreach (var (width, expected) in new[] {
+                ("var:preset|dimension|25", "calc(25% - var(--np-style-block-gap,.5em) * (1 - 25 / 100))"),
+                ("40%", "calc(40% - var(--np-style-block-gap,.5em) * (1 - 40 / 100))"),
+                ("var:preset|dimension|100", "100%"), ("180px", "180px"), ("0px", "0px"),
+            })
+            {
+                var drawn = (await RenderAsync($$$"""{"type":"core/button","attrs":{"text":"按钮","url":"/x","buttonWidth":"{{{width}}}"}}""")).Html.Value;
+                Assert.Contains("--np-button-width:" + expected + ";", drawn, StringComparison.Ordinal);
+                Assert.Contains("<a class=\"np-button\" href=\"/x\">按钮</a></div>", drawn, StringComparison.Ordinal);
+            }
+            foreach (var width in new[] { "0", "12px;color:red" })
+                Assert.DoesNotContain("np-button-box", (await RenderAsync($$$"""{"type":"core/button","attrs":{"text":"按钮","buttonWidth":"{{{width}}}"}}""")).Html.Value, StringComparison.Ordinal);
+            Assert.Empty((await RenderAsync("""{"type":"core/button","attrs":{"text":"","buttonWidth":"180px"}}""")).Html.Value);
+        });
+        await Check("段落与标题的文本对齐与首字下沉", async () =>
+        {
+            // —— 步骤：段落与标题的文本对齐与首字下沉 ——
+            Assert.Equal("<p class=\"has-text-align-center has-drop-cap\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "align": "center", "dropCap": true } }""")).Html.Value);
+            Assert.Equal("<p class=\"has-drop-cap\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "dropCap": true } }""")).Html.Value);
+
+            // 显式左对齐保留方向；缺省时继续输出普通段落。
+            Assert.Equal("<p class=\"has-text-align-left\">甲</p>\n", (await RenderAsync("""{ "type": "core/paragraph", "attrs": { "text": "甲", "align": "left" } }""")).Html.Value);
+            Assert.Equal("<h3 class=\"has-text-align-right\">甲</h3>\n", (await RenderAsync("""{ "type": "core/heading", "attrs": { "text": "甲", "level": 3, "align": "right" } }""")).Html.Value);
+
+            // 自己的 class 与 supports 包装（标题支持锚点）合并
+            Assert.Equal("<h2 class=\"has-text-align-center\" id=\"x\">甲</h2>\n", (await RenderAsync("""{ "type": "core/heading", "attrs": { "text": "甲", "align": "center", "anchor": "x" } }""")).Html.Value);
+
+            // 段落与标题使用同一渐变能力。预设渐变可叠加预设底色，自定义渐变则覆盖预设底色类。
+            foreach (var type in new[] { "core/paragraph", "core/heading" })
+            {
+                var presetGradient = (await RenderAsync($$$"""{"type":"{{{type}}}","attrs":{"text":"甲","backgroundColor":"base","gradient":"sunset"}}""")).Html.Value;
+                Assert.Contains("has-sunset-gradient-background", presetGradient, StringComparison.Ordinal);
+                Assert.Contains("has-base-background-color", presetGradient, StringComparison.Ordinal);
+                var customGradient = (await RenderAsync($$$"""{"type":"{{{type}}}","attrs":{"text":"甲","backgroundColor":"base","customGradient":"linear-gradient(#abc,#def,#fff)"}}""")).Html.Value;
+                Assert.Contains("background-image:linear-gradient(#abc,#def,#fff)", customGradient, StringComparison.Ordinal);
+                Assert.DoesNotContain("has-base-background-color", customGradient, StringComparison.Ordinal);
+                var rejected = (await RenderAsync($$$"""{"type":"{{{type}}}","attrs":{"text":"甲","customGradient":"linear-gradient(0deg,#abc,url(https://example.com/i))"}}""")).Html.Value;
+                Assert.DoesNotContain("background-image", rejected, StringComparison.Ordinal);
+                var border = (await RenderAsync($$$$"""{"type":"{{{{type}}}}","attrs":{"text":"甲","border":{"color":"var:preset|color|primary","style":"dashed","width":"2px"},"borderRight":{"color":"url(/x)","width":"3px"},"borderRadius":{"topRight":"7px"}}}""")).Html.Value;
+                Assert.Contains("has-border-color has-primary-border-color", border, StringComparison.Ordinal);
+                Assert.Contains("border-color:var(--np-color-primary);border-style:dashed;border-width:2px;border-top-right-radius:7px;border-right-width:3px", border, StringComparison.Ordinal);
+                Assert.DoesNotContain("url(", border, StringComparison.Ordinal);
+            }
+        });
+        await Check("老渲染器的根元素都带上 supports 包装", async () =>
+        {
+            // —— 步骤：老渲染器的根元素都带上 supports 包装 ——
+            // 分组的 tagName 生效，宽屏对齐与背景色由管线算好
+            Assert.Equal(
+                "<section class=\"np-group is-layout-flow np-layout-ZGVmYXVsdHx8fGNlbnRlcnx2YXIoLS1ucC1zdHlsZS1ibG9jay1nYXAsMS4ycmVtKXwwcHh8MHB4 alignwide has-background has-brand-background-color\">\n<p>甲</p>\n</section>\n",
+                (await RenderAsync("""
+                    {
+                      "type": "core/group",
+                      "attrs": { "tagName": "section", "align": "wide", "backgroundColor": "brand" },
+                      "children": [ { "type": "core/paragraph", "attrs": { "text": "甲" } } ]
+                    }
+                    """)).Html.Value);
+
+            // 引用、代码、列表、列表项、分隔线
+            Assert.Equal("<blockquote class=\"np-block-quote alignfull\"><p>甲</p></blockquote>\n", (await RenderAsync("""{ "type": "core/quote", "attrs": { "text": "甲", "align": "full" } }""")).Html.Value);
+            var quote = (await RenderAsync("""
+                { "type": "core/quote", "attrs": { "text":"甲", "citation":"出处 <b>", "anchor":"sample-quote", "align":"wide", "textAlign":"right" },
+                  "children":[{ "type":"core/paragraph", "attrs":{"text":"乙"} },
+                    { "type":"core/list", "children":[{ "type":"core/list-item", "attrs":{"text":"丙"} }] }] }
+                """)).Html.Value;
+            Assert.Contains("alignwide", quote, StringComparison.Ordinal);
+            Assert.Contains("has-text-align-right", quote, StringComparison.Ordinal);
+            Assert.Contains("id=\"sample-quote\"", quote, StringComparison.Ordinal);
+            Assert.Contains("<p>甲</p><p>乙</p>\n<ul>\n<li>丙</li>\n</ul>\n<cite>出处 &lt;b&gt;</cite></blockquote>", quote, StringComparison.Ordinal);
+            Assert.Contains("<blockquote class=\"np-block-quote aligncenter\"><p>旧</p>", (await RenderAsync("""{ "type":"core/quote", "attrs":{"align":"center"}, "children":[{"type":"core/paragraph","attrs":{"text":"旧"}}] }""")).Html.Value, StringComparison.Ordinal);
+            var richCitation = (await RenderAsync("""
+                {"type":"core/quote","attrs":{"text":"引文","citationFormat":"html","citation":" <strong onclick='bad()'>作者</strong> &amp; &lt;b&gt; "}}
+                """)).Html.Value;
+            Assert.Contains("<cite> <strong>作者</strong> &amp; &lt;b&gt; </cite>", richCitation, StringComparison.Ordinal);
+            Assert.DoesNotContain("onclick", richCitation, StringComparison.Ordinal);
+            const string languageMarks = "<bdo lang='fr' dir='rtl' onclick='bad()'><kbd>bonjour &amp; au revoir</kbd></bdo>";
+            var translated = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/quote", attrs = new { citationFormat = "html", citation = languageMarks } }))).Html.Value;
+            const string safeMarks = """<bdo lang="fr" dir="rtl"><kbd>bonjour &amp; au revoir</kbd></bdo>""";
+            Assert.Contains("<cite>" + safeMarks + "</cite>", translated, StringComparison.Ordinal);
+            var keyboardCode = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/code", attrs = new { text = "bonjour & au revoir", formattedText = languageMarks } }))).Html.Value;
+            Assert.Equal("<pre><code>" + safeMarks + "</code></pre>\n", keyboardCode);
+            const string inlineImage = "<img class='wp-image-15 other' src='/a.png' alt='山景' style='width: 150px; position: fixed' onerror='bad()'>";
+            const string safeImage = """<img class="wp-image-15" style="width: 150px;" src="/a.png" alt="山景">""";
+            var inlineSanitizer = new RichTextSanitizer();
+            Assert.Equal("前" + safeImage + "后", inlineSanitizer.SanitizeBlockInline("前" + inlineImage + "后"));
+            Assert.Equal("前后", inlineSanitizer.SanitizeInline("前" + inlineImage + "后"));
+            foreach (var unsafeUrl in new[] { "javascript:bad", "//example.test/p.png", "data:image/png;base64,x", "https://x:y@example.test/p.png" })
+                Assert.Equal("前后", inlineSanitizer.SanitizeBlockInline($"前<img src='{unsafeUrl}'>后"));
+            var imageCode = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/code", attrs = new { text = "前后", formattedText = "前" + inlineImage + "后" } }))).Html.Value;
+            Assert.Equal("<pre><code>前" + safeImage + "后</code></pre>\n", imageCode);
+            Assert.Equal("<span>普通文字</span>", inlineSanitizer.SanitizeBlockInline("<span style='width: 150px'>普通文字</span>"));
+            const string math = """<math data-latex="x^2"><semantics><msup><mi>x</mi><mn>2</mn></msup><annotation encoding="application/x-tex">x^2</annotation></semantics></math>""";
+            Assert.Equal(math, InlineMath.Markup(math));
+            Assert.Equal("前" + math + "后", inlineSanitizer.SanitizeBlockInline("前" + math + "后"));
+            Assert.Equal("前后", inlineSanitizer.SanitizeInline("前" + math + "后"));
+            var mathCode = (await RenderAsync(JsonSerializer.Serialize(new { type = "core/code", attrs = new { text = "前x^2后", formattedText = "前" + math + "后" } }))).Html.Value;
+            Assert.Equal("<pre><code>前" + math + "后</code></pre>\n", mathCode);
+            const string unsafeMath = """<math data-latex="x" onclick="bad()"><mrow><mi style="background:url(https://bad.test)">x</mi><annotation-xml><script>alert(1)</script></annotation-xml><maction href="javascript:bad()"><mi>不要</mi></maction></mrow></math>""";
+            const string safeMath = """<math data-latex="x"><mrow><mi>x</mi></mrow></math>""";
+            Assert.Equal(safeMath, InlineMath.Markup(unsafeMath));
+            Assert.Equal(safeMath, inlineSanitizer.SanitizeBlock(unsafeMath));
+            Assert.Null(InlineMath.Markup("<math><mi>x</mi></math>"));
+            Assert.Null(InlineMath.Markup("""<!DOCTYPE math [<!ENTITY leak SYSTEM "file:///secret">]><math data-latex="x">&leak;</math>"""));
+            Assert.Equal("<pre class=\"x\"><code>&lt;b&gt;</code></pre>\n", (await RenderAsync("""{ "type": "core/code", "attrs": { "text": "<b>", "className": "x" } }""")).Html.Value);
+            var code = (await RenderAsync("""
+                { "type": "core/code", "attrs": { "text": "  <tag>\n\n &\t文字", "language": "c#", "blockWidth": "wide",
+                  "anchor": "sample-code", "customMarginTop": "12px", "customMarginLeft": "23px", "border": { "width": "2px", "style": "dashed" } } }
+                """)).Html.Value;
+            Assert.Contains("alignwide", code, StringComparison.Ordinal);
+            Assert.Contains("id=\"sample-code\"", code, StringComparison.Ordinal);
+            Assert.Contains("margin-top:12px", code, StringComparison.Ordinal);
+            Assert.DoesNotContain("margin-left", code, StringComparison.Ordinal);
+            Assert.Contains("border-style:dashed", code, StringComparison.Ordinal);
+            Assert.Contains("&lt;tag&gt;", code, StringComparison.Ordinal);
+            Assert.Contains("<code class=\"language-c#\">  <tag>\n\n &\t文字</code>", System.Net.WebUtility.HtmlDecode(code), StringComparison.Ordinal);
+            Assert.DoesNotContain("alignfull", (await RenderAsync("""{ "type": "core/code", "attrs": { "text": "x", "blockWidth": "full" } }""")).Html.Value, StringComparison.Ordinal);
+            var styledCode = (await RenderAsync("""
+                { "type": "core/code", "attrs": { "text": "  <tag>\n\n &\t文字", "formattedText": "<strong onclick='x()'>  &lt;t</strong>ag&gt;\n\n &amp;\t文字" } }
+                """)).Html.Value;
+            Assert.Contains("<strong>  &lt;t</strong>", styledCode, StringComparison.Ordinal);
+            Assert.DoesNotContain("onclick", styledCode, StringComparison.Ordinal);
+            Assert.Contains("ag>\n\n &\t文字</code>", System.Net.WebUtility.HtmlDecode(styledCode), StringComparison.Ordinal);
+            var stale = (await RenderAsync("""{ "type":"core/code", "attrs": { "text":"<new>", "formattedText":"<b>out of date</b>" } }""")).Html.Value;
+            Assert.Equal("<pre><code>&lt;new&gt;</code></pre>\n", stale);
+            Assert.Equal("<ul class=\"x\">\n<li class=\"y\">甲</li>\n</ul>\n", (await RenderAsync("""
+                { "type": "core/list", "attrs": { "className": "x" }, "children": [ { "type": "core/list-item", "attrs": { "text": "甲", "className": "y" } } ] }
+                """)).Html.Value);
+            var reversed = (await RenderAsync("""{ "type":"core/list", "attrs":{"ordered":true,"type":"upper-roman","start":-3,"reversed":true,"customMarginTop":"12px"} }""")).Html.Value;
+            Assert.Contains("list-style-type:upper-roman;margin-top:12px", reversed, StringComparison.Ordinal);
+            Assert.Contains(" reversed start=\"-3\"", reversed, StringComparison.Ordinal);
+            Assert.Contains("<ol reversed>", (await RenderAsync("""{ "type":"core/list","attrs":{"ordered":true,"reversed":true} }""")).Html.Value, StringComparison.Ordinal);
+            Assert.Contains("<ul reversed start=\"1\">", (await RenderAsync("""{ "type":"core/list","attrs":{"reversed":true,"type":"upper-roman","start":1} }""")).Html.Value, StringComparison.Ordinal);
+            Assert.Equal("<hr class=\"np-block-separator x\">\n", (await RenderAsync("""{ "type": "core/separator", "attrs": { "className": "x" } }""")).Html.Value);
+
+            // 列表项里嵌子列表
+            Assert.Equal(
+                "<li>甲\n<ul>\n<li>乙</li>\n</ul>\n</li>\n",
+                (await RenderAsync("""
+                    {
+                      "type": "core/list-item",
+                      "attrs": { "text": "甲" },
+                      "children": [ { "type": "core/list", "children": [ { "type": "core/list-item", "attrs": { "text": "乙" } } ] } ]
+                    }
+                    """)).Html.Value);
+        });
+        await Check("原始 HTML 只在确实有包装时才包一层 div", async () =>
+        {
+            // —— 步骤：原始 HTML 只在确实有包装时才包一层 div ——
+            Assert.Equal("<div class=\"raw\">x</div>\n", (await RenderAsync("""{ "type": "core/html", "attrs": { "html": "<div class=\"raw\">x</div>" } }""")).Html.Value);
+            Assert.Equal("<div class=\"x\"><b>y</b></div>\n", (await RenderAsync("""{ "type": "core/html", "attrs": { "html": "<b>y</b>", "className": "x" } }""")).Html.Value);
+        });
+        await Check("栏宽只在是安全值时输出 flex-basis", async () =>
+        {
+            // —— 步骤：栏宽只在是安全值时输出 flex-basis ——
+            const string columnClass = "np-column is-layout-flow np-layout-ZGVmYXVsdHx8fGNlbnRlcnx2YXIoLS1ucC1zdHlsZS1ibG9jay1nYXAsMS4ycmVtKXwwcHh8MHB4";
+            // 百分比、px、rem、em：进 style；单栏现在沿原生提供默认流布局。
+            Assert.Equal(
+                $"<div class=\"{columnClass}\" style=\"flex-basis:33.3%\">\n</div>\n",
+                (await RenderAsync("""{ "type": "core/column", "attrs": { "width": "33.3%" } }""")).Html.Value);
+            Assert.Equal(
+                $"<div class=\"{columnClass}\" style=\"flex-basis:240px\">\n</div>\n",
+                (await RenderAsync("""{ "type": "core/column", "attrs": { "width": "240px" } }""")).Html.Value);
+            Assert.Equal(
+                $"<div class=\"{columnClass}\" style=\"flex-basis:20rem\">\n</div>\n",
+                (await RenderAsync("""{ "type": "core/column", "attrs": { "width": "20rem" } }""")).Html.Value);
+
+            // 空、没单位、带函数或引号的值：一律不输出（style 里只放自己可控的值）
+            foreach (var width in new[] { "", "30", "calc(100% - 1rem)", "30%;color:red", "auto", "30 %", "\"30%\"", "-30%" })
+            {
+                var json = System.Text.Json.JsonSerializer.Serialize(width);
+                Assert.Equal(
+                    $"<div class=\"{columnClass}\">\n</div>\n",
+                    (await RenderAsync($$"""{ "type": "core/column", "attrs": { "width": {{json}} } }""")).Html.Value);
+            }
+        });
+        await Check("多列的垂直对齐出类名，top 不出", async () =>
+        {
+            // —— 步骤：多列的垂直对齐出类名，top 不出 ——
+            Assert.Equal(
+                "<div class=\"np-columns is-vertically-aligned-center\">\n</div>\n",
+                (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "center" } }""")).Html.Value);
+            Assert.Equal(
+                "<div class=\"np-columns is-vertically-aligned-bottom\">\n</div>\n",
+                (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "bottom" } }""")).Html.Value);
+
+            // top 是缺省值，不出类；不认识的值也不出
+            Assert.Equal(
+                "<div class=\"np-columns\">\n</div>\n",
+                (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "top" } }""")).Html.Value);
+            Assert.Equal(
+                "<div class=\"np-columns\">\n</div>\n",
+                (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "middle" } }""")).Html.Value);
+
+            // 自定义 class 与对齐一起：渲染器的类在前、supports 包装的类在后
+            Assert.Equal(
+                "<div class=\"np-columns is-vertically-aligned-center alignwide\">\n</div>\n",
+                (await RenderAsync("""{ "type": "core/columns", "attrs": { "verticalAlign": "center", "align": "wide" } }""")).Html.Value);
+        });
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+
     }
 
     [Fact]
@@ -952,6 +979,20 @@ public sealed class CoreBlockRendererHtmlTests
         await using var site = await factory.CreateAsync([], cancellationToken: Ct);
         await using var scope = site.CreateScope();
         var renderer = new CoreBlockRenderer(registry, scope.ServiceProvider);
+        Task CheckRequest(string name, Func<Task> verify) => Check(name, async () =>
+        {
+            var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+            var previous = accessor.HttpContext;
+            accessor.HttpContext = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+            try
+            {
+                await verify();
+            }
+            finally
+            {
+                accessor.HttpContext = previous;
+            }
+        });
         await Check("文件定义与空源", async () =>
         {
             var definition = Assert.Single(registry.All, value => value.Name == "core/file");
@@ -1042,12 +1083,14 @@ public sealed class CoreBlockRendererHtmlTests
                 }
             });
         }
-        await Check("文件真实作用域资源去重", async () =>
+        await CheckRequest("文件真实作用域资源去重", async () =>
         {
             var files = new BlockTree { Blocks = [Make("file", """{"href":"/a.pdf","displayPreview":true}"""), Make("file", """{"href":"/b.pdf"}""")] };
             var rendered = await renderer.RenderDocumentAsync(files, cancellationToken: Ct);
             using var document = new HtmlParser().ParseDocument(rendered.Html.Value);
-            Assert.All(document.QuerySelectorAll("a[download]"), link => Assert.Equal(scope.ServiceProvider.GetRequiredService<IStringLocalizer>()["FileBlock.Download"].Value, link.TextContent));
+            // 原生 rich-text 来源没有默认文案；缺失值保留空文本，选文件时才填入本地化的下载标签。
+            Assert.Equal(2, document.QuerySelectorAll("a[download]").Length);
+            Assert.All(document.QuerySelectorAll("a[download]"), static link => Assert.Empty(link.TextContent));
             Assert.Contains("height:600px", document.QuerySelector("object")!.GetAttribute("style"), StringComparison.Ordinal);
             await renderer.RenderDocumentAsync(files, cancellationToken: Ct);
             var queue = scope.ServiceProvider.GetRequiredService<AssetQueue>();
@@ -1139,7 +1182,7 @@ public sealed class CoreBlockRendererHtmlTests
                 Assert.Contains("border-width:3px", tab.GetAttribute("style"), StringComparison.Ordinal);
             }
         });
-        await Check("同一渲染作用域资源一次排队", async () =>
+        await CheckRequest("同一渲染作用域资源一次排队", async () =>
         {
             await renderer.RenderDocumentAsync(tree, cancellationToken: Ct);
             await renderer.RenderDocumentAsync(tree, cancellationToken: Ct);

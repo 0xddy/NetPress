@@ -6,8 +6,8 @@ using NetPress.Caching;
 using NetPress.Data;
 using NetPress.Hooks;
 using NetPress.Kernel.Plugins;
-using NetPress.Modules.Posts;
 using NetPress.Media;
+using NetPress.Modules.Posts;
 using NetPress.Users;
 using EventsSample = NetPress.Samples.Events.EventsPlugin;
 

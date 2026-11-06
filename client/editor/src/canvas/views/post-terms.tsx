@@ -56,7 +56,7 @@ export class PostTermsView implements NodeView {
           attribute === "prefix" ? `${__("PostTerms.Prefix")} ` : ` ${__("PostTerms.Suffix")}`;
         dom.setAttribute(
           "aria-label",
-          __(attribute === "prefix" ? "PostTerms.Prefix" : "PostTerms.Suffix"),
+          (attribute === "prefix" ? __("PostTerms.Prefix") : __("PostTerms.Suffix")),
         );
         const editor = new QuoteInlineEditor(
           dom,
@@ -67,7 +67,7 @@ export class PostTermsView implements NodeView {
           attribute === "suffix" ? () => this.split() : undefined,
           {
             attribute,
-            label: __(attribute === "prefix" ? "PostTerms.Prefix" : "PostTerms.Suffix"),
+            label: (attribute === "prefix" ? __("PostTerms.Prefix") : __("PostTerms.Suffix")),
             allowedMarks: ["strong", "em", "strike", "link", "mark"],
             allowMath: false,
             allowFootnotes: false,
@@ -334,11 +334,7 @@ export class PostTermsView implements NodeView {
     const variation = this.definition.variations?.find((item) => item.attributes.term === term);
     this.body.textContent =
       hasPost && term
-        ? __(
-            tax?.hierarchical || term === "category"
-              ? "PostTerms.NoCategories"
-              : "PostTerms.NoTags",
-          )
+        ? (tax?.hierarchical || term === "category" ? __("PostTerms.NoCategories") : __("PostTerms.NoTags"))
         : (variation?.title ?? this.definition.title);
   }
   destroy() {

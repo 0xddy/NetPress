@@ -7128,11 +7128,6 @@ msgstr "自动关闭发布"
 msgid "DiscussionSettingsPage.BeforeACommentAppears"
 msgstr "在评论显示之前"
 
-#. 分页显示评论，每页
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:69
-msgid "DiscussionSettingsPage.BreakCommentsIntoPagesWith"
-msgstr "分页显示评论，每页"
-
 #. 评论者必须填入姓名和电子邮件
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:46
 msgid "DiscussionSettingsPage.CommentAuthorMustFillOutNameAndEmail"
@@ -7185,25 +7180,10 @@ msgstr "讨论设置"
 msgid "DiscussionSettingsPage.EmailMeWhenever"
 msgstr "发送电子邮件通知我"
 
-#. 每页条数
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:70
-msgid "DiscussionSettingsPage.ItemsPerPage"
-msgstr "每页条数"
-
-#. 层嵌套评论
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:62
-msgid "DiscussionSettingsPage.LevelsDeep"
-msgstr "层嵌套评论"
-
 #. 审核关键词
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:98
 msgid "DiscussionSettingsPage.ModerationKeywords"
 msgstr "审核关键词"
-
-#. 嵌套层数
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:61
-msgid "DiscussionSettingsPage.NestingLevels"
-msgstr "嵌套层数"
 
 #. 较新
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:115
@@ -7262,11 +7242,6 @@ msgstr "在每个页面顶部显示"
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:105
 msgid "DiscussionSettingsPage.ShowAvatars"
 msgstr "显示头像"
-
-#. 条顶级评论
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:71
-msgid "DiscussionSettingsPage.TopLevelComments"
-msgstr "条顶级评论"
 
 #. 用户必须注册并登录才可以发表评论
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:47
@@ -7449,12 +7424,6 @@ msgstr "先填一个地址"
 #: client/editor/src/canvas/views/embed.ts:209
 msgid "Embed.LoadingPreview"
 msgstr "正在加载预览…"
-
-#. 不支持这个地址：只认哔哩哔哩、YouTube、Vimeo 的视频地址
-#: client/editor/src/canvas/views/embed.ts:271
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:531
-msgid "Embed.ThisAddressIsNotSupportedOnlyBilibiliYouTubeAndVimeo"
-msgstr "不支持这个地址：只认哔哩哔哩、YouTube、Vimeo 的视频地址"
 
 #. 哔哩哔哩视频
 #: src/NetPress.Blocks/Embeds/EmbedResolver.cs:46
@@ -20337,26 +20306,21 @@ msgstr "已修改以下内容。"
 msgid "SiteChanges.Retry"
 msgstr "重试"
 
-
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.CssHelp"
 msgstr "添加您自己的 CSS 来自定义 {0} 区块的外观。您不需要包含 CSS 选择器，只需添加属性和值，例如 color: red;。"
-
 
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.GlobalHelp"
 msgstr "检查此区块的排版、间距、尺寸和颜色样式，并将其应用于所有 {0} 区块。"
 
-
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.GlobalTitle"
 msgstr "全局应用 {0} 样式"
 
-
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.GlobalDescription"
 msgstr "选择要设为所有 {0} 区块默认值的样式。"
-
 
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.TextColor"
@@ -20381,10 +20345,6 @@ msgstr "文本装饰"
 #: client/editor/src/inspector/BorderPanel.tsx client/editor/src/inspector/BlockAdvanced.tsx
 msgid "Border.Title"
 msgstr "边框"
-
-#: client/editor/src/inspector/BorderPanel.tsx
-msgid "Border.Options"
-msgstr "边框 选项"
 
 #: client/editor/src/inspector/BorderPanel.tsx
 msgid "Border.Width"
@@ -20465,7 +20425,6 @@ msgstr "左边框"
 #: client/editor/src/app/header/PreviewDropdown.tsx
 msgid "PreviewDropdown.PreviewOpensNewWindow"
 msgstr "预览（在新窗口中打开）"
-
 
 #: client/editor/src/inspector/AllowedBlocksDialog.tsx
 msgid "AllowedBlocks.Title"
@@ -20744,7 +20703,6 @@ msgstr "跳转到脚注引用 {0}"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:187
 msgid "Image.Decorative"
 msgstr "标记为装饰"
-
 
 #: client/editor/src/inspector/BlockPanel.tsx:391
 msgid "Image.DecorativeHelp"
@@ -21312,9 +21270,6 @@ msgstr "裁剪图片"
 msgid "ImageStage.Straighten"
 msgstr "精细旋转"
 
-msgid "ImageStage.Angle"
-msgstr "旋转角度"
-
 msgid "ImageDialog.EditMedia"
 msgstr "编辑媒体"
 
@@ -21398,7 +21353,6 @@ msgstr "标题"
 
 msgid "ImageDialog.Alt"
 msgstr "替代文字"
-
 
 msgid "ImageDialog.Caption"
 msgstr "说明文字"
@@ -22368,7 +22322,6 @@ msgstr "网格视图"
 msgid "LatestPosts.ImageSizePresets"
 msgstr "图片尺寸预设"
 
-
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.Title"
 msgstr "分类项查询"
@@ -22517,7 +22470,6 @@ msgstr "分类项名称"
 msgid "TermsQuery.DescriptionPlaceholder"
 msgstr "分类项描述"
 
-
 #: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
 msgid "TagCloud.Settings"
 msgstr "设置"
@@ -22579,7 +22531,6 @@ msgid "TagCloud.Items"
 msgid_plural "TagCloud.Items"
 msgstr[0] "{0} 项"
 msgstr[1] "{0} 项"
-
 
 #: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
 msgid "PostTerms.Title"
@@ -25894,16 +25845,8 @@ msgid "Notes.DeleteThread"
 msgstr "您确定要删除此批注吗？此批注的所有回复也将被删除。"
 
 #: client/editor/src/app/notes/Notes.tsx
-msgid "Notes.GoToBlock"
-msgstr "跳转至区块"
-
-#: client/editor/src/app/notes/Notes.tsx
 msgid "Notes.DeletedBlock"
 msgstr "原区块已删除。"
-
-#: client/editor/src/app/notes/Notes.tsx
-msgid "Notes.Empty"
-msgstr "暂无批注。"
 
 #: client/editor/src/app/notes/Notes.tsx
 msgid "Notes.Loading"
@@ -26088,3 +26031,12 @@ msgstr "回复或 @ 提及用户"
 #: src/NetPress.Api/Endpoints/EditorNoteEndpoints.cs
 msgid "EditorNotes.InvalidSearch"
 msgstr "提及用户的搜索文字过长。"
+
+msgid "Common.Untitled"
+msgstr "无标题"
+
+msgid "QueryPanel.Order"
+msgstr "排序"
+
+msgid "QueryPanel.OrderBy"
+msgstr "排序依据"

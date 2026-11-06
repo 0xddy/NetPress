@@ -13,7 +13,7 @@ export function FiniteControls(props: SegmentProps) {
   return <>
     {(["before", "after", "add", "remove"] as const).map(action => {
       const command = finiteStructure(id, action);
-      return <ToolbarButton key={action} label={__(`Finite.${tabs ? "Tab" : "Item"}${action[0]!.toUpperCase()}${action.slice(1)}`)} disabled={!props.can(command)} onClick={() => props.run(command)}>{action === "before" ? "←" : action === "after" ? "→" : action === "add" ? "+" : "−"}</ToolbarButton>;
+      return <ToolbarButton key={action} label={(action === "before" ? (tabs ? __("Finite.TabBefore") : __("Finite.ItemBefore")) : action === "after" ? (tabs ? __("Finite.TabAfter") : __("Finite.ItemAfter")) : action === "add" ? (tabs ? __("Finite.TabAdd") : __("Finite.ItemAdd")) : (tabs ? __("Finite.TabRemove") : __("Finite.ItemRemove")))} disabled={!props.can(command)} onClick={() => props.run(command)}>{action === "before" ? "←" : action === "after" ? "→" : action === "add" ? "+" : "−"}</ToolbarButton>;
     })}
   </>;
 }

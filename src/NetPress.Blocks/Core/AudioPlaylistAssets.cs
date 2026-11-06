@@ -13,7 +13,7 @@ internal sealed class AudioPlaylistAssets(IServiceProvider services)
         const string export = "export { initWaveformPlayer };";
         var marker = native.LastIndexOf(export, StringComparison.Ordinal);
         if (marker < 0 || native[(marker + export.Length)..].Trim().Length != 0)
-            throw new InvalidOperationException("共享原生播放器的导出边界已变化。");
+            throw new InvalidOperationException("The shared native player export boundary has changed.");
         return "(() => {\n" + native[..marker] + "\n" + Read("Playlist.js") + "\n})();";
     });
     private int _styles;

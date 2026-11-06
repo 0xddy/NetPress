@@ -69,11 +69,9 @@ export class PostNavigationLinkView implements NodeView {
     this.dom.style.cssText = attrs.style ?? "";
     this.dom.style.textAlign = this.node.attrs.textAlign ?? "";
     this.dom.id = attrs.id ?? "";
-    this.label.dataset.placeholder = __(previous
-      ? this.node.attrs.showTitle ? "PostNavigation.PreviousPrefix" : "PostNavigation.Previous"
-      : this.node.attrs.showTitle ? "PostNavigation.NextPrefix" : "PostNavigation.Next");
+    this.label.dataset.placeholder = (previous ? (this.node.attrs.showTitle ? __("PostNavigation.PreviousPrefix") : __("PostNavigation.Previous")) : (this.node.attrs.showTitle ? __("PostNavigation.NextPrefix") : __("PostNavigation.Next")));
     if (this.node.attrs.showTitle) this.label.dataset.placeholder = `${this.label.dataset.placeholder.trimEnd()} `;
-    this.label.setAttribute("aria-label", __(previous ? "PostNavigation.PreviousPost" : "PostNavigation.NextPost"));
+    this.label.setAttribute("aria-label", (previous ? __("PostNavigation.PreviousPost") : __("PostNavigation.NextPost")));
     this.title.hidden = !this.node.attrs.showTitle;
     this.titleSpace.textContent = this.node.attrs.showTitle ? " " : "";
     const arrow = this.node.attrs.arrow === "arrow" ? previous ? "←" : "→"

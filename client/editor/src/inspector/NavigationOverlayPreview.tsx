@@ -58,7 +58,7 @@ export function NavigationOverlayPreview({ node, view, selected }: {
       <span id={`${id}-icon-label`}>{__("Navigation.Icon")}</span>
       <div class="npe-navigation-trigger-preview__icons" role="radiogroup" aria-labelledby={`${id}-icon-label`}>
         {(["handle", "menu"] as const).map((icon, index) => <button type="button" key={icon} role="radio"
-          aria-label={__(icon === "handle" ? "Navigation.HandleIcon" : "Navigation.MenuIcon")}
+          aria-label={(icon === "handle" ? __("Navigation.HandleIcon") : __("Navigation.MenuIcon"))}
           aria-checked={(node.attrs.icon ?? "handle") === icon} tabIndex={(node.attrs.icon ?? "handle") === icon ? 0 : -1}
           disabled={disabled || !!bindings.icon} onClick={() => change({ icon })}
           onKeyDown={(event) => {

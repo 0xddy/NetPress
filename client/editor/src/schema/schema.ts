@@ -403,8 +403,8 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
     case "core/verse":
       return (node) => ["pre", {
         class: [definition.name === "core/verse" ? "np-block-verse" : "np-block-preformatted", textAlignmentClass(node.attrs.textAlign)].filter(Boolean).join(" "),
-        "aria-label": __(definition.name === "core/verse" ? "Preformatted.PoetryText" : "Preformatted.Text"),
-        "data-placeholder": __(definition.name === "core/verse" ? "Preformatted.PoetryPlaceholder" : "Preformatted.Placeholder"),
+        "aria-label": (definition.name === "core/verse" ? __("Preformatted.PoetryText") : __("Preformatted.Text")),
+        "data-placeholder": (definition.name === "core/verse" ? __("Preformatted.PoetryPlaceholder") : __("Preformatted.Placeholder")),
       }, 0];
     case "core/code":
       return (node) => [

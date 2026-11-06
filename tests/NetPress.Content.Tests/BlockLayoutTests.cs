@@ -40,11 +40,27 @@ public sealed class BlockLayoutTests
         Assert.Equal("core/terms-query", termTemplateDefinition.GetProperty("ancestor")[0].GetString());
         Assert.False(new BlockSupports().Layout);
         Assert.False(new BlockSupports().BlockGap);
+        // 按钮组缺省、清空和不带类型的作者布局都按原生 flex 呈现，不回写作者属性。
+        foreach (var buttonAttrs in new[]
+        {
+            new JsonObject(),
+            new JsonObject { ["layout"] = null },
+            new JsonObject { ["layout"] = new JsonObject() },
+            new JsonObject { ["layout"] = new JsonObject { ["orientation"] = "vertical" } },
+        })
+        {
+            var block = new Block { Type = "core/buttons", Attrs = JsonSerializer.SerializeToElement(buttonAttrs) };
+            var before = block.Attrs.Value.GetRawText();
+            var preview = await RequestAsync(site, "POST", "/api/v1/blocks/render", users.Admin, new { block });
+            Assert.Contains("is-layout-flex", preview.GetProperty("html").GetString(), StringComparison.Ordinal);
+            Assert.Contains(Styles(preview), static css => css.Contains("display:flex", StringComparison.Ordinal));
+            Assert.Equal(before, block.Attrs.Value.GetRawText());
+        }
         foreach (var definition in registry.All.Where(static item => item.Name.StartsWith("core/", StringComparison.Ordinal)))
         {
             AssertCapabilities(definition.Name,
-                definition.Name is "core/group" or "core/cover" or "core/column" or "core/latest-posts" or "core/terms-query" or "core/term-template" or "core/query" or "core/query-pagination" or "core/post-template" or "core/social-links",
-                definition.Name is "core/group" or "core/cover" or "core/columns" or "core/column" or "core/quote" or "core/latest-posts" or "core/term-template" or "core/gallery" or "core/post-template" or "core/social-links");
+                definition.Name is "core/cover" or "core/buttons" or "core/column" or "core/group" or "core/query" or "core/query-pagination" or "core/post-template" or "core/post-content" or "core/navigation" or "core/latest-posts" or "core/terms-query" or "core/term-template" or "core/social-links" or "core/details" or "core/accordion" or "core/accordion-item" or "core/accordion-panel" or "core/tabs" or "core/tab-list" or "core/tab-panel",
+                definition.Name is "core/quote" or "core/cover" or "core/gallery" or "core/columns" or "core/column" or "core/group" or "core/post-template" or "core/post-content" or "core/latest-posts" or "core/term-template" or "core/social-links" or "core/details" or "core/accordion" or "core/accordion-item" or "core/accordion-panel" or "core/tabs" or "core/tab-list" or "core/tab-panel" or "core/navigation");
         }
 
         foreach (var (key, _, layout, gap) in Capabilities)

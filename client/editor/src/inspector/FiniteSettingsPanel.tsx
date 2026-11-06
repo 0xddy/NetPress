@@ -52,17 +52,17 @@ export function FiniteSettingsPanel({ store, node, prefix }: Props) {
   const binding = bindingsOf(node);
   const change = (key: string, value: unknown) => finiteAttrs(node.attrs.id, { [key]: value })(view.state, view.dispatch, view);
   const disabled = (key: string) => !finiteAttrs(node.attrs.id, { [key]: node.attrs[key] })(view.state, undefined, view);
-  const toggle = (key: string, label: string) => <ToggleControl id={`${prefix}-${key}`} label={__(label)} value={node.attrs[key] === true} disabled={disabled(key)} onChange={value => change(key, value)} />;
-  const text = (key: string, label: string) => <TextControl id={`${prefix}-${key}`} label={__(label)} value={String(node.attrs[key] ?? "")} disabled={disabled(key)} onChange={value => change(key, value)} />;
+  const toggle = (key: string, label: string) => <ToggleControl id={`${prefix}-${key}`} label={label} value={node.attrs[key] === true} disabled={disabled(key)} onChange={value => change(key, value)} />;
+  const text = (key: string, label: string) => <TextControl id={`${prefix}-${key}`} label={label} value={String(node.attrs[key] ?? "")} disabled={disabled(key)} onChange={value => change(key, value)} />;
   if (name === "core_tab_panel") return <DefaultTabSettings store={store} node={node} prefix={prefix} />;
   if (!["core_details", "core_accordion", "core_accordion_item", "core_tab_list"].includes(name)) return null;
   return <Box title={__("Finite.Settings")} sidebar>
-    {name === "core_details" && toggle("showContent", "Finite.OpenByDefault")}
-    {name === "core_accordion_item" && toggle("openByDefault", "Finite.OpenByDefault")}
-    {name === "core_tab_list" && text("ariaLabel", "Finite.Label")}
+    {name === "core_details" && toggle("showContent", __("Finite.OpenByDefault"))}
+    {name === "core_accordion_item" && toggle("openByDefault", __("Finite.OpenByDefault"))}
+    {name === "core_tab_list" && text("ariaLabel", __("Finite.Label"))}
     {name === "core_accordion" && <>
-      {toggle("autoclose", "Finite.Autoclose")}
-      {toggle("showIcon", "Finite.ShowIcon")}
+      {toggle("autoclose", __("Finite.Autoclose"))}
+      {toggle("showIcon", __("Finite.ShowIcon"))}
       {node.attrs.showIcon !== false && <SelectControl id={`${prefix}-icon`} label={__("Finite.IconPosition")} value={node.attrs.iconPosition ?? "right"} disabled={disabled("iconPosition")} options={[{ value: "left", label: __("Finite.Left") }, { value: "right", label: __("Finite.Right") }]} onChange={value => change("iconPosition", value)} />}
       {!binding.headingLevel && <SelectControl id={`${prefix}-level`} label={__("Finite.HeadingLevel")} value={String(node.attrs.headingLevel ?? 3)} disabled={disabled("headingLevel")} options={(Array.isArray(node.attrs.levelOptions) && node.attrs.levelOptions.length ? node.attrs.levelOptions : [1, 2, 3, 4, 5, 6]).map((value: number) => ({ value: String(value), label: `H${value}` }))} onChange={value => change("headingLevel", Number(value))} />}
     </>}

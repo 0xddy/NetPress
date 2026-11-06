@@ -438,10 +438,10 @@ public sealed partial class MediaLibraryTests
         var list = await site.GetAsync("/admin/media", site.Admin, Ct);
         Assert.Contains("封面", list.Body, StringComparison.Ordinal);
 
-        // 一个认不出类型：成功的照样进库，失败的带原因
+        // 文本已是受支持文件；用未登记扩展名验证部分失败仍带原因。
         var mixed = await site.MultipartAsync(
             MediaActionEndpoints.MediaPath,
-            [("file", "ok.png", Png, "image/png"), ("file", "notes.txt", Encoding.UTF8.GetBytes("只是一段文字"), "text/plain")],
+            [("file", "ok.png", Png, "image/png"), ("file", "notes.np-unrecognized", Encoding.UTF8.GetBytes("只是一段文字"), "text/plain")],
             Fields(("action", "upload"), ("returnUrl", "/admin/media"), ("__RequestVerificationToken", token)),
             site.Admin,
             Cookie(cookie),
@@ -449,7 +449,7 @@ public sealed partial class MediaLibraryTests
         Assert.Equal(StatusCodes.Status302Found, mixed.StatusCode);
         var flash = Flash(mixed);
         Assert.Equal("error", flash.Tone);
-        Assert.StartsWith("已上传 1 个，1 个失败：notes.txt：", flash.Text, StringComparison.Ordinal);
+        Assert.StartsWith("已上传 1 个，1 个失败：notes.np-unrecognized：", flash.Text, StringComparison.Ordinal);
         Assert.Equal(3, (await QueryAsync(site, new MediaQuery())).Total);
 
         // 一个文件都没选

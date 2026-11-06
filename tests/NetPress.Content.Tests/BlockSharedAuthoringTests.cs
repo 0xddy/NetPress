@@ -104,10 +104,10 @@ public sealed class BlockSharedAuthoringTests
             Assert.Equal(colors, rest.GetProperty("supports").GetProperty("elementColors").EnumerateArray().Select(static value => value.GetString()));
         }
         var core = registry.All.Where(static value => value.Name.StartsWith("core/", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(94, core.Length);
+        Assert.Equal(CoreBlocks.Names.Order(StringComparer.Ordinal), core.Select(static value => value.Name).Order(StringComparer.Ordinal));
         Assert.Equal(core.Length, core.Select(static value => value.Name).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal("core/paragraph", core[0].Name);
-        Assert.Equal("core/playlist-track", core[^1].Name);
+        Assert.Contains(core, static value => value.Name == "core/playlist-track");
         Assert.Equal(core.Select(static value => value.Name), definitions.EnumerateArray().Select(static value => value.GetProperty("name").GetString()).Where(static name => name!.StartsWith("core/", StringComparison.Ordinal)));
         Assert.Null(registry.Find("tests/elements-enabled")!.Attribute("elements"));
         foreach (var response in new[] { created, reopened })

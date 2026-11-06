@@ -730,11 +730,7 @@ function TypographySession({
                 <button
                   type="button"
                   disabled={disabled}
-                  aria-label={__(
-                    direction === 1
-                      ? "TypographyPanel.IncreaseColumns"
-                      : "TypographyPanel.DecreaseColumns",
-                  )}
+                  aria-label={(direction === 1 ? __("TypographyPanel.IncreaseColumns") : __("TypographyPanel.DecreaseColumns"))}
                   onClick={(event) => {
                     document.getElementById(id)?.dispatchEvent(
                       new KeyboardEvent("keydown", {
@@ -787,11 +783,7 @@ function TypographySession({
             disabled={
               disabled || (node.attrs.fitText !== true && bound(["fontSize", "customFontSize"]))
             }
-            help={__(
-              node.attrs.fitText === true
-                ? "TypographyPanel.FitTextHelp"
-                : "TypographyPanel.FitTextResetHelp",
-            )}
+            help={(node.attrs.fitText === true ? __("TypographyPanel.FitTextHelp") : __("TypographyPanel.FitTextResetHelp"))}
             onChange={(value) =>
               onChange(
                 value ? { fitText: true, fontSize: null, customFontSize: null } : { fitText: null },

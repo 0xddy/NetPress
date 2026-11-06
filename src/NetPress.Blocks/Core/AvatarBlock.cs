@@ -57,7 +57,7 @@ public sealed class AvatarBlock : BlockRenderer
             {
                 html.Append(" target=\"").Append(Html.Escape(target)).Append('"');
                 if (target == "_blank")
-                    html.Append(" rel=\"noopener\" aria-label=\"").Append(Html.Escape(translator[commentContext ? "Avatar.WebsiteNewTab" : "Avatar.AuthorNewTab", name].Value)).Append('"');
+                    html.Append(" rel=\"noopener\" aria-label=\"").Append(Html.Escape(translator[commentContext ? NetPress.Localization.I18n.Mark("Avatar.WebsiteNewTab") : NetPress.Localization.I18n.Mark("Avatar.AuthorNewTab"), name].Value)).Append('"');
             }
             html.Append('>');
         }
@@ -105,7 +105,7 @@ public sealed class AvatarBlock : BlockRenderer
         var filter = ImageDuotone.AppendDefinition(html, context.Block, context.Services);
         html.Append("<img class=\"avatar np-post-author__avatar-image\" src=\"").Append(Html.Escape(source))
             .Append("\" srcset=\"").Append(Html.Escape(retina)).Append(" 2x\" alt=\"")
-            .Append(Html.Escape(PostData.Translator(context.Services)["Avatar.ForName", user.DisplayName].Value))
+            .Append(Html.Escape(PostData.Translator(context.Services)[NetPress.Localization.I18n.Mark("Avatar.ForName"), user.DisplayName].Value))
             .Append("\" width=\"").Append(size.ToString(CultureInfo.InvariantCulture)).Append("\" height=\"").Append(size.ToString(CultureInfo.InvariantCulture)).Append('"');
         if (filter is not null)
             html.Append(" style=\"filter:url(#").Append(filter).Append(")\"");

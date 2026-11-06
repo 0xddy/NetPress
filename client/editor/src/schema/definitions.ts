@@ -231,8 +231,8 @@ const COMMENT_BLOCKS: readonly BlockDefinition[] = [
     category: "theme", icon: "title", ancestor: ["core/comments"], attributes: { showPostTitle: { type: "boolean", default: true }, showCommentsCount: { type: "boolean", default: true }, level: { type: "integer", default: 2, min: 0, max: 6 }, levelOptions: { type: "array", items: "integer", default: [1,2,3,4,5,6] }, textAlign: { type: "enum", values: ["left", "center", "right"] }, elements: { type: "object" }, ...TEXT_APPEARANCE },
     content: { kind: "none" }, supports: { ...TYPOGRAPHY, anchor: true, align: ["left", "center", "right", "wide", "full"] }, render: "renderer",
   },
-  ...([ ["comment-author-name", "Author"], ["comment-date", "Date"], ["comment-content", "Content"], ["comment-edit-link", "Edit"], ["comment-reply-link", "Reply"] ] as const).map(([name, key]): BlockDefinition => ({
-    name: `core/${name}`, get title() { return __(`CommentsBlock.${key}`); }, get description() { return __(`CommentsBlock.${key}Description`); }, category: "theme", icon: name === "comment-date" ? "post-date" : name, ancestor: ["core/comment-template"],
+  ...([ ["comment-author-name", () => __("CommentsBlock.Author"), () => __("CommentsBlock.AuthorDescription")], ["comment-date", () => __("CommentsBlock.Date"), () => __("CommentsBlock.DateDescription")], ["comment-content", () => __("CommentsBlock.Content"), () => __("CommentsBlock.ContentDescription")], ["comment-edit-link", () => __("CommentsBlock.Edit"), () => __("CommentsBlock.EditDescription")], ["comment-reply-link", () => __("CommentsBlock.Reply"), () => __("CommentsBlock.ReplyDescription")] ] as const).map(([name, title, description]): BlockDefinition => ({
+    name: `core/${name}`, get title() { return title(); }, get description() { return description(); }, category: "theme", icon: name === "comment-date" ? "post-date" : name, ancestor: ["core/comment-template"],
     attributes: { textAlign: { type: "enum", values: ["left", "center", "right"] }, elements: { type: "object" }, ...TEXT_APPEARANCE,
       ...(["comment-author-name", "comment-date"].includes(name) ? { isLink: { type: "boolean" as const, default: true } } : {}),
       ...(["comment-author-name", "comment-edit-link"].includes(name) ? { linkTarget: { type: "string" as const, default: "_self" } } : {}),
@@ -244,8 +244,8 @@ const COMMENT_BLOCKS: readonly BlockDefinition[] = [
     attributes: { paginationArrow: { type: "string", default: "none" }, orientation: { type: "enum", values: ["horizontal", "vertical"], default: "horizontal" }, justifyContent: { type: "enum", values: ["left", "center", "right", "space-between"], default: "left" }, flexWrap: { type: "boolean", default: true }, elements: { type: "object" }, customCss: { type: "string", maxLength: 8192 }, gradient: { type: "string" }, customGradient: { type: "string" } },
     content: { kind: "blocks", allowed: ["core/comments-pagination-previous", "core/comments-pagination-numbers", "core/comments-pagination-next"] }, supports: { ...TYPOGRAPHY, anchor: true, align: ["left", "center", "right", "wide", "full"], padding: false, margin: [] }, render: "renderer",
   },
-  ...([ ["previous", "Previous"], ["numbers", "Numbers"], ["next", "Next"] ] as const).map(([name, key]): BlockDefinition => ({
-    name: `core/comments-pagination-${name}`, get title() { return __(`CommentsBlock.${key}`); }, category: "theme", icon: `query-pagination-${name}`, parent: ["core/comments-pagination"],
+  ...([ ["previous", () => __("CommentsBlock.Previous")], ["numbers", () => __("CommentsBlock.Numbers")], ["next", () => __("CommentsBlock.Next")] ] as const).map(([name, title]): BlockDefinition => ({
+    name: `core/comments-pagination-${name}`, get title() { return title(); }, category: "theme", icon: `query-pagination-${name}`, parent: ["core/comments-pagination"],
     attributes: { elements: { type: "object" }, customCss: { type: "string", maxLength: 8192 }, gradient: { type: "string" }, customGradient: { type: "string" }, ...(name === "numbers" ? {} : { label: { type: "richtext" as const, default: null } }) },
     content: name === "numbers" ? { kind: "none" } : { kind: "inline", attribute: "label" }, supports: { ...TYPOGRAPHY, anchor: true, textColor: false, padding: name === "numbers", margin: name === "numbers" ? TYPOGRAPHY.margin! : [] }, usesContext: ["contentId", "comments/paginationArrow"], render: "renderer",
   })),
@@ -481,8 +481,8 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
   },
   ...(["core/preformatted", "core/verse"] as const).map((name): BlockDefinition => ({
     name,
-    get title() { return __(name === "core/verse" ? "Preformatted.Poetry" : "Preformatted.Title"); },
-    get description() { return __(name === "core/verse" ? "Preformatted.PoetryDescription" : "Preformatted.Description"); },
+    get title() { return (name === "core/verse" ? __("Preformatted.Poetry") : __("Preformatted.Title")); },
+    get description() { return (name === "core/verse" ? __("Preformatted.PoetryDescription") : __("Preformatted.Description")); },
     category: "text",
     icon: name === "core/verse" ? "verse" : "preformatted",
     attributes: {

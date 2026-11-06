@@ -21,9 +21,9 @@ public sealed class RssBlock : BlockRenderer
         var url = context.Block.GetString("feedURL")?.Trim() ?? "";
         var home = context.Services.GetService<ISiteInfo>()?.Current.Url;
         if (home is not null && url.TrimEnd('/').Equals(home.TrimEnd('/'), StringComparison.Ordinal))
-            return Error("RssBlock.HomepageError");
+            return Error(NetPress.Localization.I18n.Mark("RssBlock.HomepageError"));
         if (context.Services.GetService<RssFeedReader>() is not { } reader)
-            return Error("RssBlock.FetchError");
+            return Error(NetPress.Localization.I18n.Mark("RssBlock.FetchError"));
         RssFeed feed;
         try
         {
@@ -31,10 +31,10 @@ public sealed class RssBlock : BlockRenderer
         }
         catch (RssFeedException)
         {
-            return Error("RssBlock.FetchError");
+            return Error(NetPress.Localization.I18n.Mark("RssBlock.FetchError"));
         }
         if (feed.Items.Count == 0)
-            return Error("RssBlock.EmptyError");
+            return Error(NetPress.Localization.I18n.Mark("RssBlock.EmptyError"));
         var block = context.Block;
         var excerpt = block.GetBoolean("displayExcerpt");
         var author = block.GetBoolean("displayAuthor");

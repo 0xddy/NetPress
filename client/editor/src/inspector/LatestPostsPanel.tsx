@@ -196,12 +196,12 @@ export function LatestPostsPanel({
     view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
   };
   const toggle = (key: string, label: string): Item => ({
-    label: __(label),
+    label: label,
     reset: { [key]: false },
     content: (
       <ToggleControl
         id={`${prefix}-${key}`}
-        label={__(label)}
+        label={label}
         value={attrs[key] === true}
         disabled={!can({ [key]: false })}
         onChange={(value) => change({ [key]: value })}
@@ -217,7 +217,7 @@ export function LatestPostsPanel({
   ) => (
     <NumberControl
       id={`${prefix}-${key}`}
-      label={__(label)}
+      label={label}
       value={typeof attrs[key] === "number" ? attrs[key] : fallback}
       min={min}
       max={max}
@@ -263,10 +263,10 @@ export function LatestPostsPanel({
   ];
   const groups = [
     {
-      title: "LatestPosts.Content",
+      title: "LatestPosts.Content", get label() { return __("LatestPosts.Content"); },
       defaults: contentDefaults,
       items: [
-        toggle("displayPostContent", "LatestPosts.DisplayContent"),
+        toggle("displayPostContent", __("LatestPosts.DisplayContent")),
         ...(attrs.displayPostContent
           ? [
               {
@@ -302,7 +302,7 @@ export function LatestPostsPanel({
                     {
                       label: __("LatestPosts.ExcerptLength"),
                       reset: { excerptLength: 55 },
-                      content: number("excerptLength", "LatestPosts.ExcerptLength", 10, 100, 55),
+                      content: number("excerptLength", __("LatestPosts.ExcerptLength"), 10, 100, 55),
                     },
                   ]
                 : []),
@@ -311,18 +311,18 @@ export function LatestPostsPanel({
       ],
     },
     {
-      title: "LatestPosts.Metadata",
+      title: "LatestPosts.Metadata", get label() { return __("LatestPosts.Metadata"); },
       defaults: { displayAuthor: false, displayPostDate: false },
       items: [
-        toggle("displayAuthor", "LatestPosts.DisplayAuthor"),
-        toggle("displayPostDate", "LatestPosts.DisplayDate"),
+        toggle("displayAuthor", __("LatestPosts.DisplayAuthor")),
+        toggle("displayPostDate", __("LatestPosts.DisplayDate")),
       ],
     },
     {
-      title: "LatestPosts.FeaturedImage",
+      title: "LatestPosts.FeaturedImage", get label() { return __("LatestPosts.FeaturedImage"); },
       defaults: imageDefaults,
       items: [
-        toggle("displayFeaturedImage", "LatestPosts.DisplayImage"),
+        toggle("displayFeaturedImage", __("LatestPosts.DisplayImage")),
         ...(attrs.displayFeaturedImage
           ? [
               {
@@ -351,19 +351,19 @@ export function LatestPostsPanel({
                       {[
                         {
                           key: "featuredImageSizeWidth",
-                          label: "Common.Width",
+                          label: __("Common.Width"),
                           fallback: sourceWidth,
                         },
                         {
                           key: "featuredImageSizeHeight",
-                          label: "Common.Height",
+                          label: __("Common.Height"),
                           fallback: sourceHeight,
                         },
                       ].map(({ key, label, fallback }) => (
                         <NumberControl
                           key={key}
                           id={`${prefix}-${key}`}
-                          label={__(label)}
+                          label={label}
                           value={attrs[key] ?? fallback}
                           min={1}
                           max={10000}
@@ -445,13 +445,13 @@ export function LatestPostsPanel({
                   </fieldset>
                 ),
               },
-              toggle("addLinkToFeaturedImage", "LatestPosts.LinkImage"),
+              toggle("addLinkToFeaturedImage", __("LatestPosts.LinkImage")),
             ]
           : []),
       ],
     },
     {
-      title: "LatestPosts.Sorting",
+      title: "LatestPosts.Sorting", get label() { return __("LatestPosts.Sorting"); },
       defaults: sortDefaults,
       items: [
         {
@@ -495,7 +495,7 @@ export function LatestPostsPanel({
               </fieldset>
               {terms.status !== "ready" && (
                 <p role={terms.status === "error" ? "alert" : "status"}>
-                  {__(terms.status === "error" ? "TermsList.LoadError" : "TermsList.Loading")}
+                  {(terms.status === "error" ? __("TermsList.LoadError") : __("TermsList.Loading"))}
                   {terms.status === "error" && (
                     <button type="button" onClick={() => data.retry("category")}>
                       {__("Preview.Retry")}
@@ -512,7 +512,7 @@ export function LatestPostsPanel({
                 disabled={!can({ selectedAuthor: null })}
                 onChange={(value) => change({ selectedAuthor: value })}
               />
-              {number("postsToShow", "LatestPosts.Count", 1, 100, 5)}
+              {number("postsToShow", __("LatestPosts.Count"), 1, 100, 5)}
             </>
           ),
         },
@@ -534,7 +534,7 @@ export function LatestPostsPanel({
           >
             <WpIcon name={value === "settings" ? "settings" : "styles"} />
             <span class="np-sr">
-              {__(value === "settings" ? "Cover.Settings" : "Cover.Styles")}
+              {(value === "settings" ? __("Cover.Settings") : __("Cover.Styles"))}
             </span>
           </button>
         ))}
@@ -544,7 +544,7 @@ export function LatestPostsPanel({
           groups.map((group) => (
             <ToolsPanel
               key={group.title}
-              title={__(group.title)}
+              title={group.label}
               items={group.items}
               defaults={group.defaults}
               attrs={attrs}

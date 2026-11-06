@@ -101,8 +101,10 @@ public sealed class IconBlockTests
         var icons = services.GetRequiredService<IIconRegistry>();
         var renderer = services.GetRequiredService<IBlockRenderer>();
         var contents = services.GetRequiredService<IContentStore>();
-        Assert.Equal(88, icons.All.Count(static icon => icon.Collection == "core"));
-        Assert.Equal(89, icons.All.Count);
+        var coreIconNames = CoreIcons.Default.All.Select(static icon => icon.Name).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(coreIconNames, icons.All.Where(static icon => icon.Collection == "core").Select(static icon => icon.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(coreIconNames.Append("scene/marker").Order(StringComparer.Ordinal), icons.All.Select(static icon => icon.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(icons.All.Count, icons.All.Select(static icon => icon.Name).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(2, icons.Collections.Count);
         Assert.NotEqual("forged", icons.Find("scene/marker")!.PluginId);
         Assert.Equal(icons.FindCollection("scene")!.PluginId, icons.Find("scene/marker")!.PluginId);
@@ -128,7 +130,7 @@ public sealed class IconBlockTests
         var allResponse = await ApiClient.GetAsync(site, "/api/v1/icons?per_page=1&page=2", users.Author, cancellationToken: Ct);
         var all = ApiClient.Json(allResponse);
         Assert.Equal(JsonValueKind.Array, all.ValueKind);
-        Assert.Equal(89, all.GetArrayLength());
+        Assert.Equal(icons.All.Select(static icon => icon.Name).Order(StringComparer.Ordinal), all.EnumerateArray().Select(static icon => icon.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(allResponse.Headers.Keys, static key => key.Contains("total", StringComparison.OrdinalIgnoreCase));
         foreach (var icon in all.EnumerateArray())
         {
@@ -137,7 +139,7 @@ public sealed class IconBlockTests
             Assert.StartsWith("<svg", icon.GetProperty("content").GetString(), StringComparison.Ordinal);
         }
         foreach (var path in new[] { "/api/v1/icons?collection=core", "/api/v1/icons/core" })
-            Assert.Equal(88, ApiClient.Json(await ApiClient.GetAsync(site, path, users.Author, cancellationToken: Ct)).GetArrayLength());
+            Assert.Equal(coreIconNames, ApiClient.Json(await ApiClient.GetAsync(site, path, users.Author, cancellationToken: Ct)).EnumerateArray().Select(static icon => icon.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
         var localized = all.EnumerateArray().First(static value => value.GetProperty("collection").GetString() == "core");
         var localizedSearch = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/icons?search=" + Uri.EscapeDataString(localized.GetProperty("label").GetString()!), users.Author, cancellationToken: Ct));
         Assert.Contains(localizedSearch.EnumerateArray(), value => value.GetProperty("name").GetString() == localized.GetProperty("name").GetString());

@@ -119,6 +119,25 @@ public sealed class PotExtractorTests
         Assert.Contains("\\u0004List.Items", currentScript, StringComparison.Ordinal);
         Assert.DoesNotContain("Common.Save", CatalogCompiler.RenderScript(chinese, currentSources), StringComparison.Ordinal);
 
+        // 两端实际共用的标签元数据需要参与提取和浏览器回退；名称、SVG 和普通 JSON 均不能误入。
+        const string coreLabels = """
+            [
+              { "name": "Not.AKey", "label": "Common.Save", "content": "<svg aria-label=\"Not.AKey\"/>" }
+            ]
+            """;
+        const string socialLabels = """
+            { "demo": { "title": "Not.AKey", "titleKey": "Common.Save" } }
+            """;
+        var labels = PotExtractor.ScanLabelMetadata("src/NetPress.Blocks/Icons/core-icons.json", coreLabels)
+            .Concat(PotExtractor.ScanLabelMetadata("client/npui/icons/social-icons/social-icons.json", socialLabels)).ToArray();
+        Assert.Equal(["Common.Save", "Common.Save"], labels.Select(static item => item.Id));
+        Assert.Equal([2, 1], labels.Select(static item => item.Line));
+        Assert.Empty(PotExtractor.ScanLabelMetadata("content/untrusted.json", coreLabels));
+        var labelSources = PotExtractor.ToCatalog(labels, "netpress");
+        var labelScript = CatalogCompiler.RenderScript(noReferences, labelSources);
+        Assert.Contains("Common.Save", labelScript, StringComparison.Ordinal);
+        Assert.DoesNotContain("List.Items", labelScript, StringComparison.Ordinal);
+
         // 同一资源集经历损坏：重复 POT、缺项、未知项、空译文与占位符损坏都必须报错。
         var duplicate = new PoCatalog(template.Headers, template.Entries.Concat([template.Entries[0]]).ToArray());
         Assert.Contains(CatalogCompiler.Validate(duplicate, chinese, english), static e => e.Contains("POT 重复键", StringComparison.Ordinal));
@@ -170,6 +189,8 @@ public sealed class PotExtractorTests
                 public static readonly string Label = I18n.Mark("内容类型");
                 public static readonly string Other = Mark("分类法");
                 public static readonly string Raw = @"逐字" + $"内插{Label}" + """原始""";
+                public string Dynamic(string suffix) => T["Not.AKey" + suffix]
+                    + _translator.Translate("Not.AKey" + suffix) + I18n.Mark("Not.AKey" + suffix);
             }
             """";
 
@@ -237,6 +258,8 @@ public sealed class PotExtractorTests
             const g = __(`不认 ${x}`);
             /* 注释 __("注释里的") */
             const h = __("带转义\n的");
+            const i = __("Not.AKey" + suffix);
+            const j = _n("Not.AKey", "Not.AKey" + suffix, n);
             """";
 
         var scriptMessages = SourceScanner.Scan("client/editor/src/ui.tsx", script);

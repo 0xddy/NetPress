@@ -70,7 +70,13 @@ public sealed class ArchivesBlock : BlockRenderer
             html.Append("<label for=\"").Append(id).Append("\" class=\"wp-block-archives__label")
                 .Append(context.Block.GetBoolean("showLabel", true) ? "" : " screen-reader-text").Append("\">").Append(Html.Escape(translator["ArchivesBlock.Title"].Value))
                 .Append("</label><select class=\"np-archives-select\" id=\"").Append(id).Append("\" name=\"archive-dropdown\"><option value=\"\">")
-                .Append(Html.Escape(translator[type switch { "yearly" => "ArchivesBlock.SelectYear", "weekly" => "ArchivesBlock.SelectWeek", "daily" => "ArchivesBlock.SelectDay", _ => "ArchivesBlock.SelectMonth" }].Value)).Append("</option>");
+                .Append(Html.Escape(translator[type switch
+                {
+                    "yearly" => NetPress.Localization.I18n.Mark("ArchivesBlock.SelectYear"),
+                    "weekly" => NetPress.Localization.I18n.Mark("ArchivesBlock.SelectWeek"),
+                    "daily" => NetPress.Localization.I18n.Mark("ArchivesBlock.SelectDay"),
+                    _ => NetPress.Localization.I18n.Mark("ArchivesBlock.SelectMonth"),
+                }].Value)).Append("</option>");
             foreach (var item in items)
                 html.Append("<option value=\"").Append(Html.Escape(item.Url)).Append(item.Selected ? "\" selected>" : "\">").Append(Html.Escape(item.Label)).Append(Count(item.Count)).Append("</option>");
             html.Append("</select></div>\n");
@@ -225,8 +231,18 @@ internal static class DateWidgetData
         { return CultureInfo.GetCultureInfo(context.Services.GetService<ISiteInfo>()?.Current.Locale ?? "en-US"); }
         catch (CultureNotFoundException) { return CultureInfo.InvariantCulture; }
     }
-    internal static string MonthName(CultureInfo culture, int month, bool abbreviated) => culture.TwoLetterISOLanguageName == "zh"
-        ? month.ToString(CultureInfo.InvariantCulture) + " 月" : abbreviated ? culture.DateTimeFormat.GetAbbreviatedMonthName(month) : culture.DateTimeFormat.GetMonthName(month);
+    /// <summary>中文沿用原生数字月份与间隔，月份单位来自区域数据；其他语言保留完整或缩写月名。</summary>
+    internal static string MonthName(CultureInfo culture, int month, bool abbreviated)
+    {
+        if (culture.TwoLetterISOLanguageName != "zh")
+        {
+            return abbreviated ? culture.DateTimeFormat.GetAbbreviatedMonthName(month) : culture.DateTimeFormat.GetMonthName(month);
+        }
+
+        var number = month.ToString(CultureInfo.InvariantCulture);
+        var name = culture.DateTimeFormat.GetAbbreviatedMonthName(month);
+        return name.StartsWith(number, StringComparison.Ordinal) ? name.Insert(number.Length, " ") : name;
+    }
     internal static Task<string> FormatDayAsync(BlockRenderContext context, DateOnly day, string format) => PostData.FormatDateAsync(context.Services,
         new DateTimeOffset(SiteTime.StartUtc(day, Zone(context))), format, context.CancellationToken);
 }

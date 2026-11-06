@@ -25,8 +25,10 @@ public sealed class PostTimeToReadBlock : BlockRenderer
         var label = "";
         if (mode == "words")
         {
-            var key = type == "words" ? "PostTimeToRead.Words" : "PostTimeToRead.Characters";
-            label = string.Format(CultureInfo.CurrentCulture, translator.TranslatePlural(key, key, count), count.ToString("N0", CultureInfo.CurrentCulture));
+            var format = type == "words"
+                ? translator.TranslatePlural("PostTimeToRead.Words", "PostTimeToRead.Words", count)
+                : translator.TranslatePlural("PostTimeToRead.Characters", "PostTimeToRead.Characters", count);
+            label = string.Format(CultureInfo.CurrentCulture, format, count.ToString("N0", CultureInfo.CurrentCulture));
         }
         else if (mode == "time")
         {
@@ -94,7 +96,7 @@ internal sealed class PostReadingScope
                 {
                     body.Blocks = body.Blocks.Take(more).ToArray();
                     var label = boundary.GetString("customText");
-                    suffix = " <a>" + Html.Escape(string.IsNullOrEmpty(label) ? PostData.Translator(context.Services)["ContentBoundary.ReadMore"].Value : label) + "</a>";
+                    suffix = " <a>" + Html.Escape(string.IsNullOrEmpty(label) ? PostData.Translator(context.Services)[NetPress.Localization.I18n.Mark("ContentBoundary.ReadMore")].Value : label) + "</a>";
                 }
                 else if (page <= 1 && content.Body.Blocks.Any(static block => block.Type == "core/more" && block.GetBoolean("noTeaser")))
                 {

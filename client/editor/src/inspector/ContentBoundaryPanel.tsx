@@ -92,7 +92,7 @@ export function ContentBoundaryPanel({
       <ToggleControl
         id={`${prefix}-${readMore ? "link-target" : "no-teaser"}`}
         label={readMore ? label : __("ContentBoundary.HideExcerptFull")}
-        help={readMore ? undefined : __(modified ? "ContentBoundary.ExcerptHidden" : "ContentBoundary.ExcerptVisible")}
+        help={readMore ? undefined : (modified ? __("ContentBoundary.ExcerptHidden") : __("ContentBoundary.ExcerptVisible"))}
         value={readMore ? node.attrs.linkTarget === "_blank" : modified}
         disabled={!current()}
         onChange={(value) => write(readMore ? (value ? "_blank" : "_self") : value)}

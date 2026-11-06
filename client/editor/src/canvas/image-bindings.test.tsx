@@ -268,10 +268,15 @@ it("图片尺寸与分辨率拒绝非法成组补丁、锁定、只读和过期�
   const item = mediaInfo(7);
   expect(setImageResolution(expected, item, "medium", canvas)(view.state, view.dispatch, view)).toBe(false);
   expect(setImageResolution(expected, mediaInfo(8), "full", canvas)(view.state, view.dispatch, view)).toBe(false);
-  for (const attrs of [{ lock: { editing: true } }, { templateLock: "contentOnly" }]) {
-    canvas.setTree({ ...before, blocks: [{ ...before.blocks[0]!, attrs: { ...before.blocks[0]!.attrs, ...attrs } }] });
+  for (const tree of [
+    { ...before, blocks: [{ ...before.blocks[0]!, attrs: { ...before.blocks[0]!.attrs, lock: { editing: true } } }] },
+    { ...before, blocks: [{ id: "content-section", type: "core/group", attrs: { templateLock: "contentOnly" }, children: [before.blocks[0]!] }] },
+  ]) {
+    canvas.setTree(tree);
     expect(setImageDimensions(expected, { width: 0 })(view.state, view.dispatch, view)).toBe(false);
     expect(setImageResolution(expected, item, "full", canvas)(view.state, view.dispatch, view)).toBe(false);
+    expect(canvas.getTree()).toEqual(tree);
+    expect(undoDepth(view.state)).toBe(0);
   }
   canvas.setTree(before);
   view.setProps({ editable: () => false });

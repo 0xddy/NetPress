@@ -1,6 +1,8 @@
 import { __, type BlockTree } from "@netpress/editor-sdk";
 import { act } from "preact/test-utils";
 import { insertBlockWith } from "../canvas/blocks";
+import { canvasPreferences, setCanvasPreferences } from "../canvas/preferences";
+import { INSERTER_DRAG } from "../canvas/inserter-drag";
 import { setBlockLock } from "../canvas/locks";
 import { GroupAppender } from "./GroupAppender";
 import { groupInsertAt } from "../canvas/group-appender";
@@ -63,6 +65,7 @@ interface SetupOptions {
   readonly quick?: boolean | undefined;
   readonly contentId?: number | null | undefined;
   readonly definitions?: readonly BlockDefinition[] | undefined;
+  readonly mostUsed?: boolean | undefined;
 }
 
 function setup(options: SetupOptions = {}) {
@@ -75,6 +78,7 @@ function setup(options: SetupOptions = {}) {
     tree: options.tree ?? { v: 1, blocks: [] },
     ...(options.patterns ? { patterns: options.patterns } : {}),
   });
+  setCanvasPreferences(canvas.view, { ...canvasPreferences(canvas.view.state), scope: "test-site/user-1", mostUsedBlocks: options.mostUsed ?? false });
   const media = fakeMediaService({ canPick: options.canPick ?? false });
   const store = createStore(canvas, options.context ?? null, media);
   let closed = 0;
@@ -173,8 +177,10 @@ it.each([false, true])(
       await flush();
       if (quick) expect(items(scope)).toEqual([]);
       else {
-        expect(items(scope)[0]!.getAttribute("aria-disabled")).not.toBe("true");
-        items(scope)[0]!.click();
+        const heading = items(scope).find(item => item.dataset.key === "core/heading")!;
+        expect(heading).toBeDefined();
+        expect(heading.getAttribute("aria-disabled")).not.toBe("true");
+        heading.click();
         await flush();
         expect(canvas.getTree().blocks.map((block) => block.type)).toEqual([
           "core/quote",
@@ -258,10 +264,13 @@ describe("区块库", () => {
     // 同 WordPress：插完插入器还开着，可以接着插
     expect(closed()).toBe(0);
     expect(inserted()).toBe(1);
-    expect(JSON.parse(localStorage.getItem("npe.inserter.recent")!)).toEqual(["core/separator"]);
+    expect(JSON.parse(localStorage.getItem("npe.inserter.recent:test-site/user-1")!)).toEqual(["core/separator"]);
 
-    const again = setup();
-    expect(titles(again.ui)[0]).toBe("最近使用");
+    const defaults = setup();
+    expect(titles(defaults.ui)).not.toContain(__("InserterLibrary.MostUsed"));
+    const again = setup({ mostUsed: true });
+    expect(titles(again.ui)[0]).toBe(__("InserterLibrary.MostUsed"));
+    expect(items(again.ui)[0]!.dataset.key).toBe("core/separator");
     type(searchBox(again.ui), "轮播");
     await flush();
     expect(again.ui.querySelector(".npe-ins-empty")!.textContent).toBe("未找到结果。");
@@ -358,7 +367,7 @@ describe("区块库", () => {
         { type: "core/group", attrs: { tagName: "section", backgroundColor: "primary" } },
       ]);
       expect(canvas.view.state).toBe(before);
-      expect(JSON.parse(localStorage.getItem("npe.inserter.recent")!)).toEqual(["core/group#card"]);
+      expect(localStorage.getItem("npe.inserter.recent:test-site/user-1")).toBeNull();
       expect(document.querySelector(".npe-ins-preview")).toBeNull();
       expect(document.querySelector(".npe-ins-indicator")).toBeNull();
 
@@ -383,6 +392,20 @@ describe("区块库", () => {
       await flush();
       expect(docToTree(canvas.codec, canvas.view.state.doc).blocks).toHaveLength(3);
       expect(said).toEqual(["已插入卡片", "已插入卡片"]);
+      localStorage.clear();
+      // jsdom 仅补原生坐标命中，落位仍经真实 ProseMirror drop 事件与事务。
+      dragStart(button);
+      const hit = vi.spyOn(canvas.view, "posAtCoords").mockReturnValue({ pos: 0, inside: -1 });
+      const drop = new MouseEvent("drop", { bubbles: true, cancelable: true });
+      Object.defineProperty(drop, "dataTransfer", { value: { types: [INSERTER_DRAG], files: [], getData: () => "" } });
+      canvas.view.dom.dispatchEvent(drop);
+      button.dispatchEvent(new Event("dragend", { bubbles: true }));
+      hit.mockRestore();
+      expect(drop.defaultPrevented).toBe(true);
+      expect(canvas.getTree().blocks).toHaveLength(4);
+      expect(canvas.getTree().blocks[0]).toMatchObject({ type: "core/group", attrs: { tagName: "section", backgroundColor: "primary" } });
+      expect(JSON.parse(localStorage.getItem("npe.inserter.recent:test-site/user-1")!)).toEqual(["core/group#card"]);
+      expect(localStorage.getItem("npe.inserter.recent")).toBeNull();
     },
   );
 
@@ -395,7 +418,7 @@ describe("区块库", () => {
     button.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(canvas.view.dragging).toBeNull();
-    expect(localStorage.getItem("npe.inserter.recent")).toBeNull();
+    expect(localStorage.getItem("npe.inserter.recent:test-site/user-1")).toBeNull();
     button.click();
     await flush();
     expect(canvas.view.state).toBe(before);
@@ -641,9 +664,9 @@ describe("区块库", () => {
     const { ui, canvas, said } = setup({ tab: "media", context: CONTEXT });
     await flush();
     const cats = [...ui.querySelectorAll<HTMLButtonElement>(".npe-ins-cats__tab")];
-    expect(cats.map((c) => c.textContent)).toEqual(["附加的图片", "图片", "视频"]);
+    expect(cats.map((c) => c.dataset.cat)).toEqual(["attached", "image", "video", "audio"]);
 
-    cats[1]!.click();
+    cats.find(cat => cat.dataset.cat === "image")!.click();
     await waitForPanel(ui);
     expect(fetched.some((url) => url.includes("mime=image%2F"))).toBe(true);
     const thumb = ui.querySelector<HTMLButtonElement>(".npe-ins-media__item")!;

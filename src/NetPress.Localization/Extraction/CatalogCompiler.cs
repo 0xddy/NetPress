@@ -106,7 +106,7 @@ public static partial class CatalogCompiler
     public static string RenderScript(PoCatalog chinese, PoCatalog template)
     {
         var entries = FromSources(chinese, template, static file =>
-                file.EndsWith(".ts", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".tsx", StringComparison.OrdinalIgnoreCase))
+                file.EndsWith(".ts", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".tsx", StringComparison.OrdinalIgnoreCase) || PotExtractor.IsSharedLabelMetadata(file))
             .OrderBy(static e => e.Key, StringComparer.Ordinal).ToArray();
         var builder = new StringBuilder("/** 自动生成：中文 PO 为唯一维护源，请运行 i18n compile。 */\nexport const sourceMessages: Record<string, string> = {\n");
         foreach (var entry in entries)

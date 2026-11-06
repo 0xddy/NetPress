@@ -655,7 +655,7 @@ export function QueryPanel({
                   label={__("QueryPanel.ReloadFullPage")}
                   checked={node.attrs.enhancedPagination !== true}
                   disabled={!clientNavigationCompatible || !store.canvas.view.editable || Object.hasOwn(bindingsOf(node), "enhancedPagination")}
-                  help={__(clientNavigationCompatible ? "QueryPanel.ReloadFullPageHelp" : "QueryPanel.ClientNavigationUnsupported")}
+                  help={(clientNavigationCompatible ? __("QueryPanel.ReloadFullPageHelp") : __("QueryPanel.ClientNavigationUnsupported"))}
                   onChange={(value) => {
                     if (clientNavigationCompatible && store.canvas.view.editable && !Object.hasOwn(bindingsOf(node), "enhancedPagination"))
                       onChange({ enhancedPagination: !value });

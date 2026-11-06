@@ -28,7 +28,8 @@ public sealed class SearchBlockTests
         var contents = services.GetRequiredService<IContentStore>();
         var renderer = services.GetRequiredService<IBlockRenderer>();
         var registry = services.GetRequiredService<IBlockRegistry>();
-        Assert.Equal(70, registry.All.Count);
+        Assert.Equal(CoreBlocks.Names.Order(StringComparer.Ordinal), registry.All.Select(static definition => definition.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(registry.All.Count, registry.All.Select(static definition => definition.Name).Distinct(StringComparer.Ordinal).Count());
         Assert.Contains(registry.All, static definition => definition.Name == "core/search");
         var tree = new HtmlBlockConverter().Convert("""
             <!-- wp:search {"anchor":"search-outside","align":"left","className":"search-scene","label":"<strong>寻找</strong><script>alert(1)</script>","buttonText":"<em>开始</em><img src=x onerror=alert(1)>","placeholder":"输入 \"词\" <>&","buttonPosition":"button-outside","width":65,"widthUnit":"%","query":{"keep":"a&b","count":2,"flag":true,"off":false,"q":"hijacked","s":"hijacked","nested":{"bad":1},"list":[1],"nil":null},"future":{"keep":7},"metadata":{"name":"搜索入口","bindings":{"future":{"source":"future/source","args":{"key":"scene"}}}},"style":{"border":{"radius":"8px","width":"2px","color":"#123456","style":"solid"},"color":{"background":"#abcdef","text":"#654321","future":"color-kept"},"typography":{"fontSize":"21px"},"future":{"keep":8}}} /-->

@@ -112,6 +112,10 @@ internal static partial class BlockLayout
     internal static JsonElement EffectiveLayout(BlockDefinition definition, JsonElement attrs)
     {
         var layout = attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty("layout", out var value) ? value : default;
+        if (layout.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined && definition.Attribute("layout")?.Default is { ValueKind: JsonValueKind.Object } fallback)
+        {
+            layout = fallback;
+        }
         if (layout.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined && definition.Name == "core/post-template"
             && (Text(attrs, "className") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("is-grid", StringComparer.Ordinal))
         {
@@ -124,8 +128,20 @@ internal static partial class BlockLayout
             fields["columnCount"] = JsonSerializer.SerializeToElement(3);
             return JsonSerializer.SerializeToElement(fields);
         }
-        return layout.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined && definition.Attribute("layout")?.Default is { ValueKind: JsonValueKind.Object } fallback
-            ? fallback : layout;
+        if (definition.Name == "core/buttons")
+        {
+            if (layout.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+            {
+                return JsonSerializer.SerializeToElement(new { type = "flex" });
+            }
+            if (layout.ValueKind == JsonValueKind.Object && !layout.TryGetProperty("type", out _))
+            {
+                var fields = layout.EnumerateObject().ToDictionary(static property => property.Name, static property => property.Value);
+                fields["type"] = JsonSerializer.SerializeToElement("flex");
+                return JsonSerializer.SerializeToElement(fields);
+            }
+        }
+        return layout;
     }
 
     internal static Style? Build(BlockDefinition definition, JsonElement attrs) =>

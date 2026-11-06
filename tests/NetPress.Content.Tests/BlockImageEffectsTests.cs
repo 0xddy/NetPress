@@ -101,7 +101,9 @@ public sealed class BlockImageEffectsTests
             var rest = Assert.Single(definitions.EnumerateArray(), value => value.GetProperty("name").GetString() == name);
             Assert.Equal(controls, rest.GetProperty("supports").GetProperty("borderControls").EnumerateArray().Select(static value => value.GetString()));
         }
-        Assert.Equal(7, registry.All.Count(static block => block.Name.StartsWith("core/", StringComparison.Ordinal) && block.Supports.Shadow));
+        var shadowEnabled = new[] { "core/accordion", "core/accordion-heading", "core/accordion-item", "core/accordion-panel", "core/button", "core/column", "core/columns", "core/cover", "core/group", "core/image", "core/post-featured-image" };
+        Assert.Equal(shadowEnabled, registry.All.Where(static block => block.Name.StartsWith("core/", StringComparison.Ordinal) && block.Supports.Shadow).Select(static block => block.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(shadowEnabled, definitions.EnumerateArray().Where(static block => block.GetProperty("name").GetString()!.StartsWith("core/", StringComparison.Ordinal) && block.GetProperty("supports").GetProperty("shadow").GetBoolean()).Select(static block => block.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
         foreach (var name in new[] { "core/image", "core/post-featured-image", "tests/border-implicit" })
         {
             Assert.True(registry.Find(name)!.Supports.Shadow);

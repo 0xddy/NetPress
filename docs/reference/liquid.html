@@ -28,7 +28,7 @@
   <tr><td><code>theme</code></td><td><a href="#ThemeView"><code>ThemeView</code></a></td><td>当前主题：ID、版本、选项（<code>theme.options.x</code>）、样式变体。</td></tr>
   <tr><td><code>user</code></td><td><a href="#UserView"><code>UserView</code></a></td><td>当前访客；匿名时 <code>is_authenticated</code> 为假。<code>{{ user | can: &#39;edit&#39;, content }}</code> 查能力。</td></tr>
   <tr><td><code>menus</code></td><td><a href="#MenuItemView"><code>字典：位置 → MenuItemView[]</code></a></td><td>各菜单位置上挂的菜单项树；一般用 <code>{% menu &#39;primary&#39; %}</code> 输出。</td></tr>
-  <tr><td><code>comments</code></td><td><a href="#CommentView"><code>CommentView[]</code></a></td><td>单页的已通过评论（按「讨论」设置排序、分页、嵌套）。</td></tr>
+  <tr><td><code>comments</code></td><td><a href="#CommentView"><code>CommentView[]</code></a></td><td>本页可见评论（已通过及获准查看的本人待审，按讨论设置排序、分页、嵌套）。</td></tr>
   <tr><td><code>comment_pagination</code></td><td><a href="#PaginationView"><code>PaginationView</code></a></td><td>评论的分页（<code>?cpage=</code>）；没分页时为空。</td></tr>
   <tr><td><code>show_avatars</code></td><td><code>bool</code></td><td>「讨论」设置里的「显示头像」。</td></tr>
   <tr><td><code>comment_form</code></td><td><code>字典</code></td><td>评论表单：<code>enabled</code>（评论模块启用）、<code>action</code>、<code>open</code>、<code>require_login</code>、<code>require_name_email</code>、<code>login_url</code>、<code>moderation</code>（刚提交、待审）、<code>parent_id</code> / <code>reply_to</code> / <code>cancel_url</code>（回复某条时）。</td></tr>
@@ -116,6 +116,7 @@
   <tr><td><code>depth</code></td><td><code>int</code></td><td>层数，顶层为 1。</td></tr>
   <tr><td><code>id</code></td><td><code>long</code></td><td>评论 ID。</td></tr>
   <tr><td><code>is_by_user</code></td><td><code>bool</code></td><td>是否登录用户发的。</td></tr>
+  <tr><td><code>is_pending</code></td><td><code>bool</code></td><td>当前访问者获准查看的本人待审评论；其他待审评论不会进入视图。</td></tr>
   <tr><td><code>parent_id</code></td><td><code>long?</code></td><td>回复的评论 ID。</td></tr>
   <tr><td><code>replies</code></td><td><code>List&lt;CommentView&gt;</code></td><td>回复。</td></tr>
   <tr><td><code>reply_url</code></td><td><code>string?</code></td><td>回复这条的地址（<code>?replytocom=</code>，同 WordPress）；<code>CommentView.CanReply</code> 为假时是 <code>null</code>。</td></tr>

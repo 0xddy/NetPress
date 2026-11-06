@@ -26,8 +26,8 @@ public sealed class QueryTitleBlock : BlockRenderer
         {
             title = type switch
             {
-                "archive" => Html.Escape(translator[prefix ? "QueryTitle.ArchiveExample" : "QueryTitle.ArchiveTitle"].Value),
-                "search" => Html.Escape(translator[search ? "QueryTitle.SearchExample" : "QueryTitle.SearchTitle"].Value),
+                "archive" => Html.Escape(translator[prefix ? NetPress.Localization.I18n.Mark("QueryTitle.ArchiveExample") : NetPress.Localization.I18n.Mark("QueryTitle.ArchiveTitle")].Value),
+                "search" => Html.Escape(translator[search ? NetPress.Localization.I18n.Mark("QueryTitle.SearchExample") : NetPress.Localization.I18n.Mark("QueryTitle.SearchTitle")].Value),
                 "post-type" => PostTypeTitle(context, ResolveType(context, null), prefix, true),
                 _ => Html.Escape(translator["QueryTitle.UnsupportedType"].Value),
             };
@@ -71,7 +71,7 @@ public sealed class QueryTitleBlock : BlockRenderer
         var translator = PostData.Translator(context.Services);
         var definition = name is null ? null : context.Services.GetService<IContentTypeRegistry>()?.Find(name);
         if (definition is null)
-            return preview ? Html.Escape(translator[prefix ? "QueryTitle.PostTypeExample" : "QueryTitle.Name"].Value) : string.Empty;
+            return preview ? Html.Escape(translator[prefix ? NetPress.Localization.I18n.Mark("QueryTitle.PostTypeExample") : NetPress.Localization.I18n.Mark("QueryTitle.Name")].Value) : string.Empty;
         var label = Translate(context, definition.PluginId, string.IsNullOrEmpty(definition.ItemLabel) ? definition.Label : definition.ItemLabel);
         return Html.Escape(prefix ? translator["QueryTitle.PostTypeLabel", label].Value : label);
     }
@@ -87,16 +87,16 @@ public sealed class QueryTitleBlock : BlockRenderer
             {
                 var key = PostFormats.FromSlug(term.Slug) switch
                 {
-                    "aside" => "QueryTitle.Asides",
-                    "gallery" => "QueryTitle.Galleries",
-                    "image" => "QueryTitle.Images",
-                    "video" => "QueryTitle.Videos",
-                    "quote" => "QueryTitle.Quotes",
-                    "link" => "QueryTitle.Links",
-                    "status" => "QueryTitle.Statuses",
-                    "audio" => "QueryTitle.Audio",
-                    "chat" => "QueryTitle.Chats",
-                    _ => "QueryTitle.Archives",
+                    "aside" => NetPress.Localization.I18n.Mark("QueryTitle.Asides"),
+                    "gallery" => NetPress.Localization.I18n.Mark("QueryTitle.Galleries"),
+                    "image" => NetPress.Localization.I18n.Mark("QueryTitle.Images"),
+                    "video" => NetPress.Localization.I18n.Mark("QueryTitle.Videos"),
+                    "quote" => NetPress.Localization.I18n.Mark("QueryTitle.Quotes"),
+                    "link" => NetPress.Localization.I18n.Mark("QueryTitle.Links"),
+                    "status" => NetPress.Localization.I18n.Mark("QueryTitle.Statuses"),
+                    "audio" => NetPress.Localization.I18n.Mark("QueryTitle.Audio"),
+                    "chat" => NetPress.Localization.I18n.Mark("QueryTitle.Chats"),
+                    _ => NetPress.Localization.I18n.Mark("QueryTitle.Archives"),
                 };
                 return Html.Escape(translator[key].Value);
             }
@@ -133,7 +133,7 @@ public sealed class QueryTitleBlock : BlockRenderer
             }
             var format = date.Day.HasValue ? translator["QueryTitle.DayFormat"].Value : date.Month.HasValue ? translator["QueryTitle.MonthFormat"].Value : "yyyy";
             title = at.ToString(format, culture);
-            prefix = translator[date.Day.HasValue ? "QueryTitle.DayPrefix" : date.Month.HasValue ? "QueryTitle.MonthPrefix" : "QueryTitle.YearPrefix"].Value;
+            prefix = translator[date.Day.HasValue ? NetPress.Localization.I18n.Mark("QueryTitle.DayPrefix") : date.Month.HasValue ? NetPress.Localization.I18n.Mark("QueryTitle.MonthPrefix") : NetPress.Localization.I18n.Mark("QueryTitle.YearPrefix")].Value;
         }
         else if (request.Route.Types.Count > 0 && context.Services.GetService<IContentTypeRegistry>()?.Find(request.Route.Types[0]) is { } type)
         {

@@ -29,7 +29,7 @@ public sealed class FiniteBlock : BlockRenderer
             case "core/details":
                 context.Services.GetService<FiniteAssets>()?.Enqueue();
                 var summary = block.GetString("summary");
-                return new Html($"<details{context.Wrapper("wp-block-details")}{(block.GetBoolean("showContent") ? " open" : "")}{Attribute("name", block.GetString("name"))}><summary>{Inline(context, string.IsNullOrEmpty(summary) ? PostData.Translator(context.Services)["Finite.Details"].Value : summary)}</summary>{context.ChildrenHtml.Value}</details>\n");
+                return new Html($"<details{context.Wrapper("wp-block-details")}{(block.GetBoolean("showContent") ? " open" : "")}{Attribute("name", block.GetString("name"))}><summary>{Inline(context, string.IsNullOrEmpty(summary) ? PostData.Translator(context.Services)[NetPress.Localization.I18n.Mark("Finite.Details")].Value : summary)}</summary>{context.ChildrenHtml.Value}</details>\n");
             case "core/accordion":
                 context.Services.GetService<FiniteAssets>()?.Enqueue();
                 var children = await context.RenderChildrenAsync(new Dictionary<string, object?>
@@ -93,7 +93,7 @@ public sealed class FiniteBlock : BlockRenderer
     {
         var tabs = context.Context.GetValueOrDefault(TabsKey) as Tabs;
         var appearance = Appearance(context, tabList: true);
-        var output = new StringBuilder($"<div{appearance.Root.ToAttributes("wp-block-tab-list")} role=\"tablist\"{Attribute("aria-label", context.Block.GetString("ariaLabel") is { Length: > 0 } label ? label : PostData.Translator(context.Services)["Finite.TabbedContent"].Value)}>");
+        var output = new StringBuilder($"<div{appearance.Root.ToAttributes("wp-block-tab-list")} role=\"tablist\"{Attribute("aria-label", context.Block.GetString("ariaLabel") is { Length: > 0 } label ? label : PostData.Translator(context.Services)[NetPress.Localization.I18n.Mark("Finite.TabbedContent")].Value)}>");
         if (context.Block.Attrs is { ValueKind: JsonValueKind.Object } attrs && attrs.TryGetProperty("tabs", out var values) && values.ValueKind == JsonValueKind.Array)
         {
             var index = 0;

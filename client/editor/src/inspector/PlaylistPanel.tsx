@@ -64,6 +64,20 @@ export function PlaylistPanel({
     waveformBackgroundColor: null,
     waveformBackgroundGradient: null,
   };
+  const labels: Record<string, () => string> = {
+    showTracklist: () => __("Playlist.showTracklist"),
+    showNumbers: () => __("Playlist.showNumbers"),
+    showTrackLength: () => __("Playlist.showTrackLength"),
+    showArtists: () => __("Playlist.showArtists"),
+    showImages: () => __("Playlist.showImages"),
+    showPlayButtonArtwork: () => __("Playlist.showPlayButtonArtwork"),
+    order: () => __("Playlist.order"),
+    waveformStyle: () => __("Playlist.waveformStyle"),
+    waveformColor: () => __("Playlist.waveformColor"),
+    waveformGradient: () => __("Playlist.waveformGradient"),
+    waveformBackgroundColor: () => __("Playlist.waveformBackgroundColor"),
+    waveformBackgroundGradient: () => __("Playlist.waveformBackgroundGradient"),
+  };
   const reset = tab === "settings" ? { ...settings, order: "asc" } : waveform;
   const image = async () => {
     if (!can({ image: "", imageAlt: "" })) return;
@@ -100,7 +114,7 @@ export function PlaylistPanel({
             >
               <WpIcon name={value === "settings" ? "settings" : "styles"} />
               <span class="np-sr">
-                {__(value === "settings" ? "Cover.Settings" : "Cover.Styles")}
+                {(value === "settings" ? __("Cover.Settings") : __("Cover.Styles"))}
               </span>
             </button>
           ))}
@@ -109,7 +123,7 @@ export function PlaylistPanel({
       <div role="tabpanel">
         <section class="npe-rss-settings">
           <div class="npe-rss-settings__heading">
-            <h2>{__(tab === "settings" ? "Cover.Settings" : "Playlist.Waveform")}</h2>
+            <h2>{(tab === "settings" ? __("Cover.Settings") : __("Playlist.Waveform"))}</h2>
             {parent && (
               <DropdownMenu
                 icon="more-vertical"
@@ -118,7 +132,7 @@ export function PlaylistPanel({
                   {
                     items: Object.entries(reset).map(([key, value]) => ({
                       id: key,
-                      label: __(`Playlist.${key}`),
+                      label: labels[key]!(),
                       shortcut: __("Common.Reset"),
                       disabled: !can({ [key]: value }),
                       onSelect: () => change({ [key]: value }),
@@ -150,7 +164,7 @@ export function PlaylistPanel({
                   .map((key) => (
                     <ToggleControl
                       id={`${prefix}-${key}`}
-                      label={__(`Playlist.${key}`)}
+                      label={labels[key]!()}
                       value={attrs[key] === true}
                       disabled={!can({ [key]: true })}
                       onChange={(value) => change({ [key]: value })}
@@ -182,15 +196,15 @@ export function PlaylistPanel({
                   label={__("Playlist.waveformStyle")}
                   value={attrs.waveformStyle ?? "bars"}
                   disabled={!can({ waveformStyle: "bars" })}
-                  options={["bars", "mirror", "line", "blocks", "dots", "seekbar"].map((value) => ({
+                  options={([["bars", () => __("Playlist.Shape.bars")], ["mirror", () => __("Playlist.Shape.mirror")], ["line", () => __("Playlist.Shape.line")], ["blocks", () => __("Playlist.Shape.blocks")], ["dots", () => __("Playlist.Shape.dots")], ["seekbar", () => __("Playlist.Shape.seekbar")]] as const).map(([value, label]) => ({
                     value,
-                    label: __(`Playlist.Shape.${value}`),
+                    label: label!(),
                   }))}
                   onChange={(value) => change({ waveformStyle: value })}
                 />
                 {["waveform", "waveformBackground"].map((base) => (
                   <div>
-                    <h3>{__(`Playlist.${base}Color`)}</h3>
+                    <h3>{labels[`${base}Color`]!()}</h3>
                     <ColorRow
                       id={`${prefix}-${base}Color`}
                       preset={null}
@@ -233,13 +247,7 @@ export function PlaylistPanel({
                 {["artist", "album", "title"].map((key) => (
                   <TextControl
                     id={`${prefix}-${key}`}
-                    label={__(
-                      key === "title"
-                        ? "Playlist.TrackName"
-                        : key === "artist"
-                          ? "Playlist.Artist"
-                          : "Playlist.Album",
-                    )}
+                    label={(key === "title" ? __("Playlist.TrackName") : (key === "artist" ? __("Playlist.Artist") : __("Playlist.Album")))}
                     value={attrs[key] ?? ""}
                     disabled={!can({ [key]: "" })}
                     onChange={(value) => {

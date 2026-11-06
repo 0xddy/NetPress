@@ -103,9 +103,9 @@ public sealed class CommentPartBlock : BlockRenderer
         var title = CommentBlockData.Inline(context, rawTitle);
         var showTitle = context.Block.GetBoolean("showPostTitle", true);
         var showCount = context.Block.GetBoolean("showCommentsCount", true);
-        var key = showCount ? showTitle ? count == 1 ? "OneTo" : "CountTo" : count == 1 ? "One" : "Count"
-            : showTitle ? count == 1 ? "ResponseTo" : "ResponsesTo" : count == 1 ? "Response" : "Responses";
-        var value = translator["CommentsBlock." + key, count.ToString("N0", CultureInfo.CurrentCulture), title].Value;
+        var key = showCount ? showTitle ? count == 1 ? NetPress.Localization.I18n.Mark("CommentsBlock.OneTo") : NetPress.Localization.I18n.Mark("CommentsBlock.CountTo") : count == 1 ? NetPress.Localization.I18n.Mark("CommentsBlock.One") : NetPress.Localization.I18n.Mark("CommentsBlock.Count")
+            : showTitle ? count == 1 ? NetPress.Localization.I18n.Mark("CommentsBlock.ResponseTo") : NetPress.Localization.I18n.Mark("CommentsBlock.ResponsesTo") : count == 1 ? NetPress.Localization.I18n.Mark("CommentsBlock.Response") : NetPress.Localization.I18n.Mark("CommentsBlock.Responses");
+        var value = translator[key, count.ToString("N0", CultureInfo.CurrentCulture), title].Value;
         var tag = context.Block.GetInt32("level", 2) is >= 1 and <= 6 and var level ? "h" + level.ToString(CultureInfo.InvariantCulture) : "p";
         var classes = "np-comments-title wp-block-comments-title";
         if (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align)
@@ -148,7 +148,7 @@ public sealed class CommentPartBlock : BlockRenderer
         if (!preview && (next ? page.Page >= total : page.Page <= 1))
             return Html.Empty;
         var label = context.Block.GetString("label");
-        label = label is null or "" ? translator[next ? "CommentsBlock.NewerComments" : "CommentsBlock.OlderComments"].Value : label;
+        label = label is null or "" ? translator[next ? NetPress.Localization.I18n.Mark("CommentsBlock.NewerComments") : NetPress.Localization.I18n.Mark("CommentsBlock.OlderComments")].Value : label;
         var arrow = context.Context.GetValueOrDefault("comments/paginationArrow") as string ?? "none";
         var symbol = arrow == "arrow" ? next ? "→" : "←" : arrow == "chevron" ? next ? "»" : "«" : "";
         var content = CommentBlockData.Inline(context, label);

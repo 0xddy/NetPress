@@ -171,7 +171,7 @@ export function SiteChangesPanel() {
             const title = draft.owner.title.trim() || __("RelatedDiscussions.Untitled");
             return <section class="npe-site-changes__entity" key={draft.key}>
               <CheckboxControl
-                label={sprintf(__(draft.commentsOpen ? "RelatedDiscussions.EnableFor" : "RelatedDiscussions.DisableFor"), title)}
+                label={sprintf((draft.commentsOpen ? __("RelatedDiscussions.EnableFor") : __("RelatedDiscussions.DisableFor")), title)}
                 checked={!excludedDiscussions.has(draft.key)} disabled={busy}
                 onChange={(checked) => setExcludedDiscussions((previous) => {
                   const next = new Set(previous);

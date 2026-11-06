@@ -30,7 +30,7 @@ export function AudioSettingsPanel({
           <div key={name}>
             <ToggleControl
               id={`${prefix}-${name}`}
-              label={__(name === "autoplay" ? "Common.Autoplay" : "Common.Loop")}
+              label={(name === "autoplay" ? __("Common.Autoplay") : __("Common.Loop"))}
               value={node.attrs[name] === true}
               disabled={disabled(name)}
               help={
@@ -43,9 +43,7 @@ export function AudioSettingsPanel({
             <Button
               variant="tertiary"
               disabled={disabled(name) || node.attrs[name] !== true}
-              label={__(
-                name === "autoplay" ? "AudioSettings.ResetAutoplay" : "AudioSettings.ResetLoop",
-              )}
+              label={(name === "autoplay" ? __("AudioSettings.ResetAutoplay") : __("AudioSettings.ResetLoop"))}
               onClick={() => change({ [name]: false })}
             >
               {__("ColorRow.Reset")}

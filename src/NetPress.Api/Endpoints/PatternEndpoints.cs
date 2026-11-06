@@ -5,8 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Blocks;
-using NetPress.Contents.Taxonomies;
 using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;

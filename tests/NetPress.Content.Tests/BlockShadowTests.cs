@@ -141,9 +141,9 @@ public sealed class BlockShadowTests
         Assert.False(new BlockSupports().Shadow);
         Assert.False(BlockSupports.None.Shadow);
         Assert.Equal(BlockShadow.Defaults, ((IThemePalette)new LegacyPalette()).Shadows);
-        var enabled = new[] { "core/button", "core/column", "core/columns", "core/cover", "core/group", "core/image", "core/post-featured-image" };
+        var enabled = new[] { "core/accordion", "core/accordion-heading", "core/accordion-item", "core/accordion-panel", "core/button", "core/column", "core/columns", "core/cover", "core/group", "core/image", "core/post-featured-image" };
         Assert.Equal(enabled.Order(StringComparer.Ordinal), registry.All.Where(static block => block.Name.StartsWith("core/", StringComparison.Ordinal) && block.Supports.Shadow).Select(static block => block.Name).Order(StringComparer.Ordinal));
-        foreach (var name in enabled.Concat(["tests/shadow-true", "tests/shadow-object", "tests/shadow-default", "core/paragraph"]))
+        foreach (var name in registry.All.Where(static block => block.Name.StartsWith("core/", StringComparison.Ordinal)).Select(static block => block.Name).Concat(["tests/shadow-true", "tests/shadow-object", "tests/shadow-default"]))
         {
             var expected = enabled.Contains(name, StringComparer.Ordinal) || name is "tests/shadow-true" or "tests/shadow-object";
             Assert.Equal(expected, registry.Find(name)!.Supports.Shadow);

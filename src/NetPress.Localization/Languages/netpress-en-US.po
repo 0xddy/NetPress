@@ -7128,11 +7128,6 @@ msgstr "Automatically close comments on posts older than"
 msgid "DiscussionSettingsPage.BeforeACommentAppears"
 msgstr "Before a comment appears"
 
-#. 分页显示评论，每页
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:69
-msgid "DiscussionSettingsPage.BreakCommentsIntoPagesWith"
-msgstr "Break comments into pages with"
-
 #. 评论者必须填入姓名和电子邮件
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:46
 msgid "DiscussionSettingsPage.CommentAuthorMustFillOutNameAndEmail"
@@ -7185,25 +7180,10 @@ msgstr "Discussion Settings"
 msgid "DiscussionSettingsPage.EmailMeWhenever"
 msgstr "Email me whenever"
 
-#. 每页条数
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:70
-msgid "DiscussionSettingsPage.ItemsPerPage"
-msgstr "Items per page"
-
-#. 层嵌套评论
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:62
-msgid "DiscussionSettingsPage.LevelsDeep"
-msgstr "levels deep"
-
 #. 审核关键词
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:98
 msgid "DiscussionSettingsPage.ModerationKeywords"
 msgstr "Moderation keywords"
-
-#. 嵌套层数
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:61
-msgid "DiscussionSettingsPage.NestingLevels"
-msgstr "Nesting levels"
 
 #. 较新
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:115
@@ -7262,11 +7242,6 @@ msgstr "Show at the top of every page"
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:105
 msgid "DiscussionSettingsPage.ShowAvatars"
 msgstr "Show avatars"
-
-#. 条顶级评论
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:71
-msgid "DiscussionSettingsPage.TopLevelComments"
-msgstr "top-level comments"
 
 #. 用户必须注册并登录才可以发表评论
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:47
@@ -7449,12 +7424,6 @@ msgstr "Enter a URL first"
 #: client/editor/src/canvas/views/embed.ts:209
 msgid "Embed.LoadingPreview"
 msgstr "Loading preview…"
-
-#. 不支持这个地址：只认哔哩哔哩、YouTube、Vimeo 的视频地址
-#: client/editor/src/canvas/views/embed.ts:271
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:531
-msgid "Embed.ThisAddressIsNotSupportedOnlyBilibiliYouTubeAndVimeo"
-msgstr "This address is not supported: only Bilibili, YouTube and Vimeo video addresses are recognized"
 
 #. 哔哩哔哩视频
 #: src/NetPress.Blocks/Embeds/EmbedResolver.cs:46
@@ -20337,26 +20306,21 @@ msgstr "The following content has been modified."
 msgid "SiteChanges.Retry"
 msgstr "Retry"
 
-
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.CssHelp"
 msgstr "Add your own CSS to customize the appearance of the {0} block. You do not need to include a CSS selector, just add properties and values, for example color: red;."
-
 
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.GlobalHelp"
 msgstr "Review this block’s typography, spacing, dimensions, and color styles and apply them to all {0} blocks."
 
-
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.GlobalTitle"
 msgstr "Apply {0} styles globally"
 
-
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.GlobalDescription"
 msgstr "Choose which styles to set as defaults for all {0} blocks."
-
 
 #: client/editor/src/inspector/BlockAdvanced.tsx
 msgid "TextGlobal.TextColor"
@@ -20381,10 +20345,6 @@ msgstr "Text decoration"
 #: client/editor/src/inspector/BorderPanel.tsx client/editor/src/inspector/BlockAdvanced.tsx
 msgid "Border.Title"
 msgstr "Border"
-
-#: client/editor/src/inspector/BorderPanel.tsx
-msgid "Border.Options"
-msgstr "Border options"
 
 #: client/editor/src/inspector/BorderPanel.tsx
 msgid "Border.Width"
@@ -20465,7 +20425,6 @@ msgstr "Left border"
 #: client/editor/src/app/header/PreviewDropdown.tsx
 msgid "PreviewDropdown.PreviewOpensNewWindow"
 msgstr "Preview (opens in a new tab)"
-
 
 #: client/editor/src/inspector/AllowedBlocksDialog.tsx
 msgid "AllowedBlocks.Title"
@@ -20744,7 +20703,6 @@ msgstr "Jump to footnote reference {0}"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:187
 msgid "Image.Decorative"
 msgstr "Mark as decorative"
-
 
 #: client/editor/src/inspector/BlockPanel.tsx:391
 msgid "Image.DecorativeHelp"
@@ -21312,9 +21270,6 @@ msgstr "Crop image"
 msgid "ImageStage.Straighten"
 msgstr "Fine rotation"
 
-msgid "ImageStage.Angle"
-msgstr "Rotation angle"
-
 msgid "ImageDialog.EditMedia"
 msgstr "Edit media"
 
@@ -21398,7 +21353,6 @@ msgstr "Title"
 
 msgid "ImageDialog.Alt"
 msgstr "Alternative text"
-
 
 msgid "ImageDialog.Caption"
 msgstr "Caption"
@@ -22368,7 +22322,6 @@ msgstr "Grid view"
 msgid "LatestPosts.ImageSizePresets"
 msgstr "Image size presets"
 
-
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.Title"
 msgstr "Terms Query"
@@ -22517,7 +22470,6 @@ msgstr "Term Name"
 msgid "TermsQuery.DescriptionPlaceholder"
 msgstr "Term Description"
 
-
 #: src/NetPress.Blocks/Core/TagCloudBlock.cs client/editor/src/inspector/TagCloudPanel.tsx
 msgid "TagCloud.Settings"
 msgstr "Settings"
@@ -22579,7 +22531,6 @@ msgid "TagCloud.Items"
 msgid_plural "TagCloud.Items"
 msgstr[0] "{0} item"
 msgstr[1] "{0} items"
-
 
 #: src/NetPress.Blocks/Core/PostTermsBlock.cs client/editor/src/inspector/PostTermsPanel.tsx
 msgid "PostTerms.Title"
@@ -25894,16 +25845,8 @@ msgid "Notes.DeleteThread"
 msgstr "Are you sure you want to delete this note? This will also delete all of this note’s replies."
 
 #: client/editor/src/app/notes/Notes.tsx
-msgid "Notes.GoToBlock"
-msgstr "Go to block"
-
-#: client/editor/src/app/notes/Notes.tsx
 msgid "Notes.DeletedBlock"
 msgstr "Original block deleted."
-
-#: client/editor/src/app/notes/Notes.tsx
-msgid "Notes.Empty"
-msgstr "No notes yet."
 
 #: client/editor/src/app/notes/Notes.tsx
 msgid "Notes.Loading"
@@ -26088,3 +26031,12 @@ msgstr "Reply or @ mention"
 #: src/NetPress.Api/Endpoints/EditorNoteEndpoints.cs
 msgid "EditorNotes.InvalidSearch"
 msgstr "The mention search text is too long."
+
+msgid "Common.Untitled"
+msgstr "Untitled"
+
+msgid "QueryPanel.Order"
+msgstr "Order"
+
+msgid "QueryPanel.OrderBy"
+msgstr "Order by"

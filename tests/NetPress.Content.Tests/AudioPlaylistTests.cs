@@ -69,7 +69,9 @@ public sealed class AudioPlaylistTests
 
         await Check("原生定义与父子上下文", () => Sync(() =>
         {
-            Assert.Equal(94, registry.All.Count(item => item.Name.StartsWith("core/", StringComparison.Ordinal)));
+            var coreNames = registry.All.Where(static item => item.Name.StartsWith("core/", StringComparison.Ordinal)).Select(static item => item.Name).ToArray();
+            Assert.Equal(CoreBlocks.Names.Order(StringComparer.Ordinal), coreNames.Order(StringComparer.Ordinal));
+            Assert.Equal(coreNames.Length, coreNames.Distinct(StringComparer.Ordinal).Count());
             var parent = registry.Find("core/playlist")!;
             var child = registry.Find("core/playlist-track")!;
             Assert.Equal(["core/playlist-track"], parent.Content.Allowed);

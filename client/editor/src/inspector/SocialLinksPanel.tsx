@@ -75,7 +75,7 @@ export function SocialLinksPanel({
             >
               <WpIcon name={value === "settings" ? "settings" : "styles"} />
               <span class="np-sr">
-                {__(value === "settings" ? "Cover.Settings" : "Cover.Styles")}
+                {(value === "settings" ? __("Cover.Settings") : __("Cover.Styles"))}
               </span>
             </button>
           ))}
@@ -167,9 +167,7 @@ export function SocialLinksPanel({
               return (
                 <div>
                   <h3>
-                    {__(
-                      key === "iconColor" ? "SocialLinks.IconColor" : "SocialLinks.IconBackground",
-                    )}
+                    {(key === "iconColor" ? __("SocialLinks.IconColor") : __("SocialLinks.IconBackground"))}
                   </h3>
                   <ColorRow
                     id={`${prefix}-${key}`}

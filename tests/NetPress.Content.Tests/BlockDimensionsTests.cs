@@ -36,12 +36,12 @@ public sealed class BlockDimensionsTests
         var registry = site.Services.GetRequiredService<IBlockRegistry>();
         var definitions = (await RequestAsync(site, "GET", "/api/v1/blocks", users.Admin)).GetProperty("items");
 
-        // 核心组、引用和封面支持最小高度，最小宽度仍仅组开放。
+        // 冻结原生声明开放六类最小高度，最小宽度仅组开放；逐一核对所有核心定义及 API。
         Assert.False(new BlockSupports().MinHeight);
         Assert.False(new BlockSupports().MinWidth);
         foreach (var definition in registry.All.Where(static definition => definition.Name.StartsWith("core/", StringComparison.Ordinal)))
         {
-            AssertCapabilities(definition.Name, definition.Name is "core/group" or "core/quote" or "core/cover", definition.Name == "core/group");
+            AssertCapabilities(definition.Name, definition.Name is "core/group" or "core/quote" or "core/pullquote" or "core/verse" or "core/cover" or "core/post-content", definition.Name == "core/group");
         }
 
         foreach (var (name, _, height, width, _) in PluginBlocks)

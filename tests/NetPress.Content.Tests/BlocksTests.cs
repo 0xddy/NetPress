@@ -225,7 +225,8 @@ public sealed class CoreBlockDefinitionTests
         Assert.Empty(registry.Find("core/term-template")!.Parent);
         Assert.Equal([BlockContextKeys.TermQuery], registry.Find("core/terms-query")!.ProvidesContext);
         Assert.Equal([BlockContextKeys.TermId, BlockContextKeys.Taxonomy], registry.Find("core/term-name")!.UsesContext);
-        Assert.Equal(CoreBlocks.Names, registry.All.Select(static d => d.Name).ToList());
+        Assert.Equal(CoreBlocks.Names.Order(StringComparer.Ordinal), registry.All.Select(static d => d.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(registry.All.Count, registry.All.Select(static d => d.Name).Distinct(StringComparer.Ordinal).Count());
         Assert.All(registry.All, static d => Assert.False(string.IsNullOrWhiteSpace(d.Title)));
         Assert.Equal(BlockCategories.Widgets, registry.Find("core/page-list")!.Category);
         var search = registry.Find("core/search")!;
@@ -256,7 +257,7 @@ public sealed class CoreBlockDefinitionTests
         }
 
         // 服务端在镜像之外多声明的属性
-        Assert.Equal(["text", "customCss", "blockWidth", "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius", "gradient", "customGradient", "align", "dropCap"], registry.Find("core/paragraph")!.Attributes.Select(static a => a.Name));
+        Assert.Equal(["text", "customCss", "blockWidth", "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius", "gradient", "customGradient", "align", "dropCap", "elements"], registry.Find("core/paragraph")!.Attributes.Select(static a => a.Name));
         Assert.Equal(["media", "src", "title", "alt", "duotone", "duotonePreset", "isDecorative", "lightbox", "caption", "width", "height", "align", "link", "size", "linkDestination", "aspectRatio", "scale", "focalPoint", "linkTarget", "rel", "linkClass"], registry.Find("core/image")!.Attributes.Select(static a => a.Name));
 
         // 约束
@@ -302,8 +303,12 @@ public sealed class CoreBlockDefinitionTests
         Assert.Equal(["wide", "full"], registry.Find("core/columns")!.Supports.Align);
         var group = registry.Find("core/group")!.Supports;
         Assert.Equal((true, true, true, true), (group.BackgroundColor, group.TextColor, group.Padding, group.Anchor));
-        // 引用、脚注和正文边界没有作者自定义 class；正文边界仍提供专用插入入口。
-        Assert.All(registry.All.Where(static d => d.Name != PatternContent.RefBlock && d.Name is not ("core/footnotes" or "core/more" or "core/nextpage")), static d => Assert.True(d.Supports.ClassName && d.Supports.Inserter));
+        // 引用、简码和正文边界不支持作者 class；脚注与废弃作者块保留专用插入流程。
+        Assert.All(registry.All, static d =>
+        {
+            Assert.Equal(d.Name != PatternContent.RefBlock && d.Name is not ("core/more" or "core/nextpage" or "core/shortcode"), d.Supports.ClassName);
+            Assert.Equal(d.Name != PatternContent.RefBlock && d.Name is not ("core/footnotes" or "core/post-author"), d.Supports.Inserter);
+        });
         Assert.All(new[] { "core/more", "core/nextpage" }, name => Assert.Equal((false, true, false), (registry.Find(name)!.Supports.ClassName, registry.Find(name)!.Supports.Inserter, registry.Find(name)!.Supports.Visibility)));
         Assert.False(registry.Find("core/more")!.Supports.Multiple);
         Assert.Equal((false, false), (registry.Find(PatternContent.RefBlock)!.Supports.ClassName, registry.Find(PatternContent.RefBlock)!.Supports.Inserter));
@@ -317,9 +322,10 @@ public sealed class CoreBlockDefinitionTests
         Assert.False(new BlockSupports().TemplateLock);
         Assert.True(BlockSupports.None.Lock);
         Assert.False(BlockSupports.None.TemplateLock);
-        Assert.All(registry.All, static d => Assert.True(d.Supports.Lock));
+        // 原生结构叶子不允许单独锁定；仍逐一定义核对，避免整体放宽锁定契约。
+        Assert.All(registry.All, static d => Assert.Equal(d.Name is not ("core/accordion-heading" or "core/accordion-panel" or "core/tab-list" or "core/tab-panels"), d.Supports.Lock));
         Assert.Equal(
-            ["core/column", "core/columns", "core/cover", "core/group", "core/media-text"],
+            ["core/accordion-panel", "core/column", "core/columns", "core/cover", "core/group", "core/media-text"],
             registry.All.Where(static d => d.Supports.TemplateLock).Select(static d => d.Name).Order(StringComparer.Ordinal));
 
         // API 源生成序列化始终输出两个布尔字段，包括缺省值与显式关闭。

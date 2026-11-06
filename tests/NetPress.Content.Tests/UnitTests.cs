@@ -1,3 +1,4 @@
+using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Logging.Abstractions;
 using NetPress.Blocks;
 using NetPress.Routing;
@@ -67,7 +68,11 @@ public sealed class CoreBlockRendererTests
         Assert.Contains("<img src=\"/a.webp\" alt=\"图 &quot;a&quot;\" style=\"width:640px;height:360px\" width=\"640\" height=\"360\" loading=\"lazy\" decoding=\"async\">", html, StringComparison.Ordinal);
         Assert.Contains("<hr class=\"np-block-separator\">", html, StringComparison.Ordinal);
         Assert.Contains("<div class=\"raw\">x</div>", html, StringComparison.Ordinal);
-        Assert.Contains("<div class=\"np-columns\">\n<div class=\"np-column\">\n<p>栏</p>", html, StringComparison.Ordinal);
+        using var document = new HtmlParser().ParseDocument(html);
+        var columns = Assert.Single(document.QuerySelectorAll("div.np-columns"));
+        var column = Assert.Single(columns.Children);
+        Assert.Contains("np-column", column.ClassList);
+        Assert.Equal("栏", Assert.Single(column.Children).TextContent);
         Assert.DoesNotContain("不该出现", html, StringComparison.Ordinal);
         Assert.Equal(10, tree.Flatten().Count() - 2);
 

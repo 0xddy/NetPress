@@ -44,7 +44,7 @@ export function LatestPostsTools({
         <ToolbarButton
           key={type}
           icon={type === "grid" ? "grid" : "list"}
-          label={__(type === "grid" ? "LatestPosts.Grid" : "LatestPosts.List")}
+          label={(type === "grid" ? __("LatestPosts.Grid") : __("LatestPosts.List"))}
           pressed={(layout.type ?? "default") === type}
           disabled={!can()}
           onClick={() => change(type)}

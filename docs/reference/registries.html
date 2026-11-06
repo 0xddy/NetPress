@@ -15,8 +15,8 @@
 <h1>注册表参考</h1>
 <p class="lead">插件 <code>Configure</code> 里能用的全部核心注册表：每个注册表的成员与说明（来自 XML 注释）。由 <code>netpress docs reference</code> 从 SDK 生成。</p>
 
-<p>插件在 <code>Configure(IShellBuilder shell)</code> 里经这些注册表登记扩展；Shell 冻结之后注册表只读，运行期在 Shell 容器里注入同一个接口就能查。共 22 个。插件自己开放的注册表用 <code>shell.AddRegistry</code> / <code>shell.Registry&lt;T&gt;()</code>，不在这里。</p>
-<p><a href="#shell.Hooks">shell.Hooks</a> · <a href="#shell.ContentTypes">shell.ContentTypes</a> · <a href="#shell.FieldTypes">shell.FieldTypes</a> · <a href="#shell.ContentStatuses">shell.ContentStatuses</a> · <a href="#shell.Taxonomies">shell.Taxonomies</a> · <a href="#shell.Capabilities">shell.Capabilities</a> · <a href="#shell.Abilities">shell.Abilities</a> · <a href="#shell.ImageSizes">shell.ImageSizes</a> · <a href="#shell.Jobs">shell.Jobs</a> · <a href="#shell.Api">shell.Api</a> · <a href="#shell.Forms">shell.Forms</a> · <a href="#shell.Assets">shell.Assets</a> · <a href="#shell.Liquid">shell.Liquid</a> · <a href="#shell.Blocks">shell.Blocks</a> · <a href="#shell.Patterns">shell.Patterns</a> · <a href="#shell.Bindings">shell.Bindings</a> · <a href="#shell.Admin.Menu">shell.Admin.Menu</a> · <a href="#shell.Admin.Commands">shell.Admin.Commands</a> · <a href="#shell.Admin.Lists">shell.Admin.Lists</a> · <a href="#shell.Admin.FieldEditors">shell.Admin.FieldEditors</a> · <a href="#shell.Admin.Settings">shell.Admin.Settings</a> · <a href="#shell.Admin.Pages">shell.Admin.Pages</a></p>
+<p>插件在 <code>Configure(IShellBuilder shell)</code> 里经这些注册表登记扩展；Shell 冻结之后注册表只读，运行期在 Shell 容器里注入同一个接口就能查。共 23 个。插件自己开放的注册表用 <code>shell.AddRegistry</code> / <code>shell.Registry&lt;T&gt;()</code>，不在这里。</p>
+<p><a href="#shell.Hooks">shell.Hooks</a> · <a href="#shell.ContentTypes">shell.ContentTypes</a> · <a href="#shell.FieldTypes">shell.FieldTypes</a> · <a href="#shell.ContentStatuses">shell.ContentStatuses</a> · <a href="#shell.Taxonomies">shell.Taxonomies</a> · <a href="#shell.Capabilities">shell.Capabilities</a> · <a href="#shell.Abilities">shell.Abilities</a> · <a href="#shell.ImageSizes">shell.ImageSizes</a> · <a href="#shell.Jobs">shell.Jobs</a> · <a href="#shell.Api">shell.Api</a> · <a href="#shell.Forms">shell.Forms</a> · <a href="#shell.Assets">shell.Assets</a> · <a href="#shell.Liquid">shell.Liquid</a> · <a href="#shell.Blocks">shell.Blocks</a> · <a href="#shell.Icons">shell.Icons</a> · <a href="#shell.Patterns">shell.Patterns</a> · <a href="#shell.Bindings">shell.Bindings</a> · <a href="#shell.Admin.Menu">shell.Admin.Menu</a> · <a href="#shell.Admin.Commands">shell.Admin.Commands</a> · <a href="#shell.Admin.Lists">shell.Admin.Lists</a> · <a href="#shell.Admin.FieldEditors">shell.Admin.FieldEditors</a> · <a href="#shell.Admin.Settings">shell.Admin.Settings</a> · <a href="#shell.Admin.Pages">shell.Admin.Pages</a></p>
 
 <h2 id="shell.Hooks"><code>shell.Hooks</code> · <code>IHookRegistrar</code></h2>
 <p>钩子注册器。</p>
@@ -161,6 +161,20 @@
   <tr><td><code>bool Remove(string name)</code></td><td>移除一个定义（核心区块也能移除：主题或插件不想要某个区块时）。</td></tr>
   <tr><td><code>IReadOnlyList&lt;BlockDefinition&gt; All { get; }</code></td><td>全部定义，按登记顺序。</td></tr>
   <tr><td><code>void Add(string name, Action&lt;BlockDefinitionBuilder&gt; configure)（扩展方法）</code></td><td>用构建器登记一个区块。</td></tr>
+</table></div>
+
+<h2 id="shell.Icons"><code>shell.Icons</code> · <code>IIconRegistry</code></h2>
+<p>图标集合与 SVG 图标注册表；编辑器和主题共用同一份只读目录。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>成员</th><th>说明</th></tr>
+  <tr><td><code>IconCollectionDefinition? FindCollection(string slug)</code></td><td>按标识查集合；不存在为空。</td></tr>
+  <tr><td><code>IconDefinition? Find(string name)</code></td><td>按完整名称查图标；不存在为空。</td></tr>
+  <tr><td><code>void AddCollection(IconCollectionDefinition collection)</code></td><td>登记一个集合；重复标识抛异常。</td></tr>
+  <tr><td><code>void Add(IconDefinition icon)</code></td><td>登记一个图标；集合必须存在，内容须能安全解析为 SVG。</td></tr>
+  <tr><td><code>bool Remove(string name)</code></td><td>移除图标。</td></tr>
+  <tr><td><code>bool RemoveCollection(string slug)</code></td><td>移除集合及其所有图标。</td></tr>
+  <tr><td><code>IReadOnlyList&lt;IconCollectionDefinition&gt; Collections { get; }</code></td><td>全部集合，按登记顺序。</td></tr>
+  <tr><td><code>IReadOnlyList&lt;IconDefinition&gt; All { get; }</code></td><td>全部图标，按登记顺序。</td></tr>
 </table></div>
 
 <h2 id="shell.Patterns"><code>shell.Patterns</code> · <code>IBlockPatternRegistry</code></h2>

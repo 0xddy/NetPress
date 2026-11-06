@@ -31,7 +31,7 @@ public sealed class PostNavigationLinkBlock : BlockRenderer
             "chevron" => previous ? "«" : "»",
             _ => string.Empty,
         };
-        var defaultLabel = translator[previous ? "PostNavigation.Previous" : "PostNavigation.Next"].Value;
+        var defaultLabel = translator[previous ? NetPress.Localization.I18n.Mark("PostNavigation.Previous") : NetPress.Localization.I18n.Mark("PostNavigation.Next")].Value;
         var classes = "np-block-post-navigation-link post-navigation-link-" + direction;
         var align = context.Block.GetString("textAlign");
         if (align is "left" or "center" or "right")
@@ -39,7 +39,7 @@ public sealed class PostNavigationLinkBlock : BlockRenderer
         var wrapper = context.Wrapper(classes);
         if (context.Options.Preview)
         {
-            var previewLabel = label is null ? Html.Escape(showTitle ? translator[previous ? "PostNavigation.PreviousPrefix" : "PostNavigation.NextPrefix"].Value : defaultLabel) : QuoteBlock.SanitizeCitation(label, sanitizer);
+            var previewLabel = label is null ? Html.Escape(showTitle ? translator[previous ? NetPress.Localization.I18n.Mark("PostNavigation.PreviousPrefix") : NetPress.Localization.I18n.Mark("PostNavigation.NextPrefix")].Value : defaultLabel) : QuoteBlock.SanitizeCitation(label, sanitizer);
             var preview = "<a>" + previewLabel + "</a>" + (showTitle ? " <a href=\"#post-navigation-pseudo-link\">" + Html.Escape(translator["PostNavigation.ExampleTitle"].Value) + "</a>" : string.Empty);
             return new Html("<div" + wrapper + ">" + WithArrow(preview, arrow, previous, context.Block.GetString("arrow")) + "</div>\n");
         }
@@ -63,7 +63,7 @@ public sealed class PostNavigationLinkBlock : BlockRenderer
         var url = target.Content is { } full ? router?.PermalinkFor(full) : router?.PermalinkFor(target.Item.Type, target.Item.Slug);
         if (string.IsNullOrEmpty(url))
             return new Html("<div" + wrapper + "></div>\n");
-        var title = target.Item.Title.Length == 0 ? translator[previous ? "PostNavigation.PreviousPost" : "PostNavigation.NextPost"].Value : target.Item.Title;
+        var title = target.Item.Title.Length == 0 ? translator[previous ? NetPress.Localization.I18n.Mark("PostNavigation.PreviousPost") : NetPress.Localization.I18n.Mark("PostNavigation.NextPost")].Value : target.Item.Title;
         title = context.Services.GetService<IHooks>()?.Apply(ContentHooks.Title.For(target.Item.Type), title, new ContentRef(target.Item.Id, target.Item.Type)) ?? title;
         var safeLabel = label is null ? Html.Escape(defaultLabel) : QuoteBlock.SanitizeCitation(label, sanitizer);
         var link = safeLabel;
@@ -72,7 +72,7 @@ public sealed class PostNavigationLinkBlock : BlockRenderer
         {
             if (context.Block.GetBoolean("linkLabel"))
             {
-                var prefix = label is null ? Html.Escape(translator[previous ? "PostNavigation.PreviousPrefix" : "PostNavigation.NextPrefix"].Value) : safeLabel;
+                var prefix = label is null ? Html.Escape(translator[previous ? NetPress.Localization.I18n.Mark("PostNavigation.PreviousPrefix") : NetPress.Localization.I18n.Mark("PostNavigation.NextPrefix")].Value) : safeLabel;
                 link = "<span class=\"post-navigation-link__label\">" + prefix + "</span> <span class=\"post-navigation-link__title\">%title</span>";
             }
             else

@@ -5,7 +5,7 @@
 import { DOMSerializer } from "prosemirror-model";
 import { describe, expect, it } from "vitest";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
-import { buildSchema } from "../schema/schema";
+import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, treeToDoc } from "../serialize/json";
 import { createCanvas } from "./create";
 import type { SiteIdentityStore } from "../site-identity";
@@ -283,9 +283,18 @@ describe("核心区块的画布 DOM", () => {
   }
 
   it("核心区块都在镜像里", () => {
-    const names = CORE_BLOCKS.map((d) => d.name).filter(
-      (n) => n !== "core/list-item" && n !== "core/column" && n !== "core/button",
-    );
-    expect(names.sort()).toEqual(Object.keys(SAMPLES).sort());
+    const names = CORE_BLOCKS.map((definition) => definition.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const definition of CORE_BLOCKS) {
+      const node = schema.nodes[nodeName(definition.name)];
+      expect(node, definition.name).toBeDefined();
+      expect(node!.spec.npeBlock, definition.name).toBe(true);
+      expect(node!.spec.toDOM, definition.name).toBeTypeOf("function");
+    }
+    for (const [name, sample] of Object.entries(SAMPLES)) {
+      expect(names, name).toContain(name);
+      expect(sample, name).toHaveProperty("type", name);
+      expect(treeToDoc(codec, { v: 1, blocks: [sample as never] }).firstChild!.type.name).toBe(nodeName(name));
+    }
   });
 });

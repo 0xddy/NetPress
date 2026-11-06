@@ -131,7 +131,8 @@ internal static partial class ScriptScanner
             spans[n] = span;
         }
 
-        return true;
+        var end = Literals.SkipWhiteSpace(text, i);
+        return end < text.Length && text[end] is ')' or ',';
     }
 
     private static int SkipQuoted(string text, int index)

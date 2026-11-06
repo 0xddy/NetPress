@@ -137,7 +137,7 @@ export class TermsQueryView implements NodeView {
                 <Button
                   variant="tertiary"
                   class="npe-query-starter__variation"
-                  label={__(count ? "TermsQuery.NamesAndCounts" : "TermsQuery.DisplayNames")}
+                  label={(count ? __("TermsQuery.NamesAndCounts") : __("TermsQuery.DisplayNames"))}
                   disabled={!this.canChoose()}
                   onClick={() => this.choose(count)}
                 >
@@ -157,7 +157,7 @@ export class TermsQueryView implements NodeView {
                     />
                   </svg>
                 </Button>
-                <span>{__(count ? "TermsQuery.NamesAndCounts" : "TermsQuery.DisplayNames")}</span>
+                <span>{(count ? __("TermsQuery.NamesAndCounts") : __("TermsQuery.DisplayNames"))}</span>
               </li>
             ))}
           </ul>

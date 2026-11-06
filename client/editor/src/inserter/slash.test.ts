@@ -53,7 +53,11 @@ describe("斜杠菜单", () => {
     expect(slashKey.getState(view.state)).toMatchObject({ active: true, query: "", index: 0 });
     type(view, "标");
     expect(slashKey.getState(view.state)?.query).toBe("标");
-    expect(slashItems(options, view.state).items.map((i) => i.key)).toEqual(["core/heading", "core/site-title", "core/site-tagline"]);
+    expect(slashItems(options, view.state).items.map((i) => i.key)).toEqual([
+      "core/comments-title", "core/heading", "core/icon#default", "core/social-links",
+      "core/site-title", "core/site-tagline", "core/tag-cloud",
+      "core/query-title#archive-title", "core/query-title#search-title",
+    ]);
   });
 
   it("↑↓ 选、回车插入并把 / 词删掉", () => {
