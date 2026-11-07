@@ -488,6 +488,7 @@
 <h2 id="inserter-first-action">2026-11-03 · 插入器首次命中与真实鼠标选择</h2>
 <p>使用正常动效的 Chromium 153 和 200 段文档，比较 WordPress 7.1.4、NetPress 原版与三种临时 CSS。每种 21 次打开，在首个段落按钮中心可通过命中测试的帧发出真实鼠标输入，105 次都插入了段落。参考站首次命中 p95 为 190.7 ms，NetPress 为 214.5 ms，后者真实点击 p95 为 233.9 ms。两站点击后的即时焦点都留在插入器中；NetPress 另按 Escape 后可回画布输入。</p>
 <p>仅加快内层缓动或同时加快内外层缓动，首次命中 p95 分别为 165.5 和 165.8 ms。把起始内层位移从全宽缩短到 20% 可达 82.5 ms，真实点击 p95 为 95.4 ms，但按钮横向路径最大偏离原版 277.2 px。原版动效维持现状，正常动效下的 100 ms 门槛仍未达成。完整命中与真实输入事件、曲线和静态图见 <code>artifacts/inserter-first-action/run-dfd01f9fd5ad488e8e50a2761fdc2765/</code>、<code>validation-evidence.json</code> 及同目录实验说明。中间时刻的独立截图轮发生了反向切换，不作为运动证据；曲线取自真实输入轮的逐帧位置。</p>
+<p id="inserter-first-hit-geometry"><strong>2026-11-07 · 复核首次命中与裁切</strong>　复用上述目录两站原版的逐帧记录，各 21 次。段落按钮进入 DOM 的最晚时间在 WordPress 为 48.73 ms，在 NetPress 为 36.20 ms。两站在 100 ms 后的首个采样帧中，21 次按钮中心均仍位于侧栏裁切边界左侧。NetPress 桌面默认侧栏内层从 −350 px 滑入，按钮的最终中心距左边界约 69 px，需经过约 80.3% 的位移才进入裁切范围。按当前 250 ms 的 <code>cubic-bezier(0.6, 0, 0.4, 1)</code> 计算，即使点击立即启动过渡，这一几何条件也约需 161 ms。该值是现有 CSS 与测得位置的推算，首次命中实测仍以上述 Chromium 153 数据为准。E-002 的取舍涉及可见轨迹和按钮可点击时间，仅减少 DOM 渲染开销无法满足两项要求。</p>
 
 <h2 id="editor-presentation">2026-11-03 · 200 区块按键呈现与插入器打开时间</h2>
 <p>Release 宿主创建含 200 个段落的文章。在最后一段预热后，用 Playwright 在无头 Chromium 153 中连续输入 96 个字符，再核对正文。CDP 追踪中，96 个 KEY_PRESSED 都能以同一进程和局部事件 ID 对应到本次 EventLatency 内的 SwapEndToPresentationCompositorFrame 结束点。按键至合成帧呈现的 p50 为 6.151 ms，p95 为 17.977 ms，最大 19.837 ms。此项达到 50 ms 目标，测量终点为浏览器合成器，真机显示和输入法需另测。</p>
