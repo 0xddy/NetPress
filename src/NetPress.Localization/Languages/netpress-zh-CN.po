@@ -26324,3 +26324,86 @@ msgstr "状态"
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:37
 msgid "ThemeDesign.BlockVariant"
 msgstr "变体"
+
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:99
+msgid "TemplateWorkspace.Archives"
+msgstr "全部归档"
+
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:96
+msgid "TemplateWorkspace.BlogHome"
+msgstr "博客首页"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:26
+msgid "TemplateWorkspace.EditRegions"
+msgstr "编辑区域"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:29
+msgid "TemplateWorkspace.EditSampleContent"
+msgstr "编辑样例内容"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:31
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:96
+msgid "TemplateWorkspace.EditSource"
+msgstr "编辑源码"
+
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:98
+msgid "TemplateWorkspace.Index"
+msgstr "索引"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:68
+msgid "TemplateWorkspace.MissingTemplate"
+msgstr "在此主题中找不到该模板。"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:75
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:86
+msgid "TemplateWorkspace.NoMatches"
+msgstr "没有与搜索条件匹配的模板。"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:59
+msgid "TemplateWorkspace.NoSample"
+msgstr "此模板没有可用的预览样例。"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:82
+msgid "TemplateWorkspace.NoTemplates"
+msgstr "此主题没有页面模板。"
+
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:101
+msgid "TemplateWorkspace.NotFound"
+msgstr "404 页面"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:192
+msgid "TemplateWorkspace.Original"
+msgstr "原始"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:188
+msgid "TemplateWorkspace.Override"
+msgstr "覆盖"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:59
+msgid "TemplateWorkspace.PreviewInactive"
+msgstr "启用此主题后即可预览其模板。"
+
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:100
+msgid "TemplateWorkspace.SearchResults"
+msgstr "搜索结果"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:71
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:72
+msgid "TemplateWorkspace.SearchTemplates"
+msgstr "搜索模板"
+
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:102
+msgid "TemplateWorkspace.SinglePosts"
+msgstr "单篇文章"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:75
+msgid "TemplateWorkspace.TemplatesFoundD"
+msgstr "找到 %d 个模板"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:177
+msgid "TemplateWorkspace.ThemeSource"
+msgstr "主题文件"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:65
+msgid "TemplateWorkspace.ThemeTemplates"
+msgstr "{0} 的页面模板。"

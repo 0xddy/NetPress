@@ -93,6 +93,11 @@ public static class AdminPaths
     /// <returns>路径。</returns>
     public static string ThemeTemplates(string id) => $"/admin/themes/{id}/templates";
 
+    /// <summary>主题的页面模板目录和预览工作区。</summary>
+    /// <param name="id">主题 ID，或当前主题的别名。</param>
+    /// <returns>地址。</returns>
+    public static string ThemeTemplateWorkspace(string id) => $"/admin/themes/{id}/design/templates";
+
     /// <summary>「外观 → 区域」：主题声明的区域列表（<c>current</c> 是当前启用的主题）。</summary>
     /// <param name="id">主题 ID。</param>
     /// <returns>地址。</returns>

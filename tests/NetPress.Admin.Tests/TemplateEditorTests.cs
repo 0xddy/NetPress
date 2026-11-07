@@ -7,8 +7,7 @@ using NetPress.Themes;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>模板覆盖编辑器（35 P18），两条场景：左栏的覆盖列表与主题文件清单 → 主题不存在 404 / 没有能力 403 → 语法错误带行号回页面；
-/// 新建覆盖保存后前台立即用它 → 脚本保存回 JSON 并带行号 → 还原到主题文件后覆盖消失。</summary>
+/// <summary>覆盖模板文件清单、权限与语法诊断，以及模板覆盖保存、还原和独立预览。</summary>
 public sealed partial class TemplateEditorTests
 {
     private const string Path = "/admin/themes/aurora/templates";
@@ -269,6 +268,55 @@ public sealed partial class TemplateEditorTests
         Assert.Equal(StatusCodes.Status200OK, restoredHome.StatusCode);
         Assert.Contains("skip-link", restoredHome.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("JSON脚本更新", restoredHome.Body, StringComparison.Ordinal);
+    }
+
+    /// <summary>按选定模板预览首页，验证访问权限、无效路径和访客首页隔离。</summary>
+    [Fact]
+    public async Task 模板预览按指定文件渲染并与公开首页隔离()
+    {
+        await using var site = await CreateAsync();
+        const string previewPath = "/_np/theme-template-preview?path=";
+        const string indexPreview = previewPath + "templates%2Findex.liquid";
+        const string homeMarker = "访客首页模板";
+        const string indexMarker = "管理员索引模板预览";
+
+        await using (var scope = site.Site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
+            var home = await store.SaveAsync("aurora", "templates/home.liquid", $"{{% layout 'base' %}}<p>{homeMarker}</p>", Ct);
+            var index = await store.SaveAsync("aurora", "templates/index.liquid", $"{{% layout 'base' %}}<p>{indexMarker}</p>", Ct);
+            Assert.NotNull(home.Override);
+            Assert.NotNull(index.Override);
+        }
+
+        // 首页按模板层级优先使用 home。预览 index 时，两者共用同一个首页样本。
+        var publicBefore = await site.Site.SendAsync("/", Ct);
+        Assert.Equal(StatusCodes.Status200OK, publicBefore.StatusCode);
+        Assert.Contains(homeMarker, publicBefore.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(indexMarker, publicBefore.Body, StringComparison.Ordinal);
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.GetAsync(indexPreview, null, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(indexPreview, site.Subscriber, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(previewPath + "templates%2Funknown.liquid", site.Admin, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(previewPath + "templates%2F..%2Ftemplates%2Findex.liquid", site.Admin, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(previewPath + "parts%2Fheader.liquid", site.Admin, Ct)).StatusCode);
+
+        var preview = await site.GetAsync(indexPreview, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+        Assert.Contains(indexMarker, preview.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(homeMarker, preview.Body, StringComparison.Ordinal);
+        Assert.Equal("no-store", preview.Headers.CacheControl.ToString());
+        Assert.Equal("SAMEORIGIN", preview.Headers.XFrameOptions.ToString());
+
+        var notFound = await site.GetAsync(previewPath + "templates%2F404.liquid", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status404NotFound, notFound.StatusCode);
+        Assert.Contains("class=\"not-found\"", notFound.Body, StringComparison.Ordinal);
+
+        var publicAfter = await site.Site.SendAsync("/", Ct);
+        Assert.Equal(publicBefore.StatusCode, publicAfter.StatusCode);
+        Assert.Contains(homeMarker, publicAfter.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(indexMarker, publicAfter.Body, StringComparison.Ordinal);
+        Assert.Equal(publicBefore.Headers.CacheControl.ToString(), publicAfter.Headers.CacheControl.ToString());
     }
 
     private static Task<AdminSite> CreateAsync() =>

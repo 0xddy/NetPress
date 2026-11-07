@@ -298,7 +298,7 @@
         @if (detail.IsActive)
         {
           <a class="np-btn np-btn--primary" href="@AdminPaths.ThemeSettings(detail.Id)">@T["ColorRow.Custom"].Value</a>
-          <a class="np-btn" href="@AdminPaths.ThemeTemplates(detail.Id)">@T["Rows.Templates"].Value</a>
+          <a class="np-btn" href="@AdminPaths.ThemeTemplateWorkspace(detail.Id)">@T["Rows.Templates"].Value</a>
         }
         else
         {
@@ -312,7 +312,7 @@
             @Activate(detail, primary: false, large: true)
           }
           <a class="np-btn" href="@AdminPaths.ThemeSettings(detail.Id)">@T["CommandPalette.Settings"].Value</a>
-          <a class="np-btn" href="@AdminPaths.ThemeTemplates(detail.Id)">@T["Rows.Templates"].Value</a>
+          <a class="np-btn" href="@AdminPaths.ThemeTemplateWorkspace(detail.Id)">@T["Rows.Templates"].Value</a>
         }
         @if (detail.Deletable)
         {

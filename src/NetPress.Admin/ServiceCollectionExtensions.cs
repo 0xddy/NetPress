@@ -95,6 +95,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<MediaImageEditService>();
             shell.AddScoped<MenuEditorService>();
             shell.AddScoped<TemplateEditorService>();
+            shell.AddScoped<TemplateWorkspaceService>();
             shell.AddScoped<ThemeSettingsService>();
             shell.AddScoped<RegionAdminService>();
             shell.AddScoped<ThemeListService>();
@@ -122,6 +123,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IShellPipelineContributor, AdminSecurityHeaders>();
         services.AddSingleton<IShellPipelineContributor, SetupGate>();
         services.AddSingleton<IShellPipelineContributor, ThemeSettingsPreviewPipeline>();
+        services.AddSingleton<IShellPipelineContributor, TemplateWorkspacePreviewPipeline>();
         return services;
     }
 
@@ -168,7 +170,7 @@ public static class ServiceCollectionExtensions
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes", Label = I18n.Mark("Catalog.Themes"), Url = "/admin/themes", Order = 10 });
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:settings", Label = I18n.Mark("ThemeSettingsPage.ThemeSettings"), Url = "/admin/themes/current/settings", Order = 20 });
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "site-editor:navigation", Label = I18n.Mark("CommandPalette.Navigation"), Url = "/admin/site-editor/navigation", Order = 30, Capabilities = [Capabilities.SiteThemes] });
-            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:templates", Label = I18n.Mark("Rows.Templates"), Url = "/admin/themes/current/templates", Order = 40 });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:templates", Label = I18n.Mark("Rows.Templates"), Url = AdminPaths.ThemeTemplateWorkspace("current"), Order = 40 });
             menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:regions", Label = I18n.Mark("RegionEditorPage.Area"), Url = AdminPaths.Regions("current"), Order = 50 });
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Plugins, Label = I18n.Mark("PluginsPanel.Plugins"), Icon = "plugins", Group = AdminMenuGroups.Appearance, Order = 20, Capabilities = [Capabilities.SitePlugins] });

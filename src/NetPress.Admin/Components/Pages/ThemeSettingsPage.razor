@@ -30,6 +30,7 @@
     {
       <NpButton Href="@AdminPaths.Regions(_themeId)" Size="NpSize.Sm" Variant="NpVariant.Primary">@T["ThemeSettingsPage.EditWithTheBlockEditor"].Value</NpButton>
     }
+    <NpButton Href="@AdminPaths.ThemeTemplateWorkspace(_themeId)" Size="NpSize.Sm">@T["Rows.Templates"].Value</NpButton>
     <a class="np-btn np-btn--sm" href="/" target="_blank" rel="noopener" data-enhance-nav="false">@T["ThemeSettingsPage.VisitSite"].Value</a>
     <NpButton Href="@Url(m.Tab, reset: true)" Variant="NpVariant.DangerQuiet" Size="NpSize.Sm">@T["ThemeSettingsPage.ResetToDefault"].Value</NpButton>
   </Actions>

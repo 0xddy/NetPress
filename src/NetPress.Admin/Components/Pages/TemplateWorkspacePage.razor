@@ -1,0 +1,196 @@
+@* 页面模板目录和真实前台预览；源码、主题区域及样例内容沿用各自的编辑器。 *@
+@page "/admin/themes/{Id}/design/templates"
+@inherits AdminPage
+@using NetPress.Themes
+@inject TemplateWorkspaceService Workspace
+@inject IThemeCatalog Catalog
+@inject NavigationManager Navigation
+
+<PageTitle>@(_selected?.Title ?? T["Rows.Templates"].Value) · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="@T["Rows.Templates"].Value" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_entries is null)
+{
+  return;
+}
+
+<div class="pg-template-workspace" data-np-template-workspace>
+  @if (_selected is { } selected)
+  {
+    <NpPageHeader Title="@selected.Title" BackUrl="@WorkspaceUrl()" BackLabel="@T["Rows.Templates"].Value">
+      <Actions>
+        <NpButton Href="@AdminPaths.Regions(Id)" Size="NpSize.Sm">@T["TemplateWorkspace.EditRegions"].Value</NpButton>
+        @if (_sample?.Content is { } content)
+        {
+          <NpButton Href="@(AdminPaths.ContentEdit(content.Type, content.Id) + "?editor=block")" Size="NpSize.Sm" data-enhance-nav="false">@T["TemplateWorkspace.EditSampleContent"].Value</NpButton>
+        }
+        <NpButton Href="@SourceUrl(selected.File.Path)" Size="NpSize.Sm">@T["TemplateWorkspace.EditSource"].Value</NpButton>
+      </Actions>
+    </NpPageHeader>
+
+    <section class="pg-template-workspace__canvas" aria-labelledby="np-template-preview-title">
+      <div class="pg-template-workspace__bar">
+        <div class="pg-template-workspace__summary">
+          <h2 id="np-template-preview-title">@T["ThemeDesign.SitePreview"].Value</h2>
+          @FileDetails(selected.File)
+        </div>
+        @if (_sample is not null)
+        {
+          <fieldset class="pg-template-workspace__devices">
+            <legend class="np-sr">@T["ThemeDesign.PreviewDevice"].Value</legend>
+            <label><input type="radio" name="np-template-device" value="desktop" data-np-template-device="desktop" checked /> @T["PreviewDropdown.Desktop"].Value</label>
+            <label><input type="radio" name="np-template-device" value="tablet" data-np-template-device="tablet" /> @T["PreviewDropdown.Tablet"].Value</label>
+            <label><input type="radio" name="np-template-device" value="mobile" data-np-template-device="mobile" /> @T["PreviewDropdown.Mobile"].Value</label>
+          </fieldset>
+        }
+      </div>
+      @if (_sample is not null)
+      {
+        <div class="pg-template-workspace__viewport">
+          <iframe title="@selected.Title" src="@TemplateWorkspaceService.PreviewUrl(selected.File.Path)" sandbox="allow-same-origin" data-np-template-frame></iframe>
+        </div>
+      }
+      else
+      {
+        <p class="pg-template-workspace__empty">@(_active ? T["TemplateWorkspace.NoSample"].Value : T["TemplateWorkspace.PreviewInactive"].Value)</p>
+      }
+    </section>
+  }
+  else
+  {
+    <NpPageHeader Title="@T["Rows.Templates"].Value" Description="@T["TemplateWorkspace.ThemeTemplates", _themeName].Value" />
+    @if (!string.IsNullOrEmpty(SelectedPath))
+    {
+      <p class="pg-template-workspace__empty pg-template-workspace__missing">@T["TemplateWorkspace.MissingTemplate"].Value</p>
+    }
+    <form method="get" action="@PagePath" role="search" class="pg-template-workspace__search">
+      <label class="np-sr" for="np-template-search">@T["TemplateWorkspace.SearchTemplates"].Value</label>
+      <input class="np-input" id="np-template-search" type="search" name="q" value="@_query" placeholder="@T["TemplateWorkspace.SearchTemplates"].Value"
+             data-np-live-search data-np-live-min="0"
+             data-np-live-target=".pg-template-workspace__missing|.pg-template-workspace__reset|.pg-template-workspace__results"
+             data-np-live-found="@T["TemplateWorkspace.TemplatesFoundD"].Value" data-np-live-none="@T["TemplateWorkspace.NoMatches"].Value" />
+      <NpButton Type="submit" Size="NpSize.Sm">@T["Common.Search"].Value</NpButton>
+      <span class="pg-template-workspace__reset" hidden="@(_query.Length == 0)"><a href="@PagePath">@T["SearchControl.ResetSearch"].Value</a></span>
+    </form>
+    <div class="pg-template-workspace__results" data-np-live-count="@_matches.Count">
+      @if (_entries.Count == 0)
+      {
+        <p class="pg-template-workspace__empty">@T["TemplateWorkspace.NoTemplates"].Value</p>
+      }
+      else if (_matches.Count == 0)
+      {
+        <p class="pg-template-workspace__empty">@T["TemplateWorkspace.NoMatches"].Value</p>
+      }
+      else
+      {
+        <ul class="pg-template-workspace__list" role="list">
+          @foreach (var entry in _matches)
+          {
+            <li class="pg-template-workspace__item">
+              <h2><a href="@WorkspaceUrl(entry.File.Path)" data-np-template-item="@entry.File.Path">@entry.Title</a></h2>
+              @FileDetails(entry.File)
+              <a class="pg-template-workspace__source" href="@SourceUrl(entry.File.Path)">@T["TemplateWorkspace.EditSource"].Value<span class="np-sr">: @entry.Title</span></a>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+</div>
+
+@code {
+    private IReadOnlyList<WorkspaceTemplate>? _entries;
+    private IReadOnlyList<WorkspaceTemplate> _matches = [];
+    private WorkspaceTemplate? _selected;
+    private (PathString Path, QueryString Query, Content? Content)? _sample;
+    private string _themeName = "";
+    private string _query = "";
+    private bool _active;
+
+    /// <summary>主题 ID；<c>current</c> 代表当前启用的主题。</summary>
+    [Parameter]
+    public string Id { get; set; } = "";
+
+    /// <summary>目录搜索词，返回目录时保留。</summary>
+    [SupplyParameterFromQuery(Name = "q")]
+    public string? Search { get; set; }
+
+    /// <summary>详情中的模板文件相对路径。</summary>
+    [SupplyParameterFromQuery(Name = "path")]
+    public string? SelectedPath { get; set; }
+
+    private string PagePath => AdminPaths.ThemeTemplateWorkspace(Id);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _entries = null;
+        _matches = [];
+        _selected = null;
+        _sample = null;
+        if (!await RequireAsync(Capabilities.SiteThemes))
+        {
+            return;
+        }
+
+        var activeTheme = Admin.Descriptor.Theme;
+        var theme = string.Equals(Id, "current", StringComparison.Ordinal) ? activeTheme ?? Id : Id;
+        var ct = HttpContext?.RequestAborted ?? CancellationToken.None;
+        if (await Workspace.ListAsync(theme, ct) is not { } entries)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        _themeName = Catalog.Find(theme)?.Name ?? theme;
+        _active = string.Equals(theme, activeTheme, StringComparison.Ordinal);
+        _query = Search?.Trim() ?? "";
+        _selected = entries.FirstOrDefault(entry => string.Equals(entry.File.Path, SelectedPath, StringComparison.Ordinal));
+        if (_selected is null)
+        {
+            _matches = _query.Length == 0 ? entries : [.. entries.Where(MatchesQuery)];
+        }
+        else if (_active)
+        {
+            _sample = await Workspace.SampleAsync(_selected, ct);
+        }
+        _entries = entries;
+    }
+
+    private bool MatchesQuery(WorkspaceTemplate entry) =>
+        entry.Title.Contains(_query, StringComparison.CurrentCultureIgnoreCase) ||
+        entry.File.Path.Contains(_query, StringComparison.OrdinalIgnoreCase);
+
+    private string WorkspaceUrl(string? path = null)
+    {
+        var query = path is null ? QueryString.Empty : QueryString.Create("path", path);
+        return PagePath + (_query.Length == 0 ? query : query.Add("q", _query));
+    }
+
+    private string SourceUrl(string path) => AdminPaths.ThemeTemplates(Id) + "?path=" + Uri.EscapeDataString(path);
+
+    private string SourceLabel(ThemeFileLayer layer) => layer switch
+    {
+        ThemeFileLayer.Theme => T["TemplateWorkspace.ThemeSource"].Value,
+        ThemeFileLayer.Parent => T["TemplateEditor.ParentTheme"].Value,
+        _ => T["JobList.Core"].Value,
+    };
+
+    private RenderFragment FileDetails(ThemeFile file) => @<div class="pg-template-workspace__details">
+        <code>@file.Path</code>
+        <div class="pg-template-workspace__badges">
+          <span>@SourceLabel(file.Layer)</span>
+          @if (file.Overridden)
+          {
+            <span class="pg-template-workspace__override">@T["TemplateWorkspace.Override"].Value</span>
+          }
+          else
+          {
+            <span>@T["TemplateWorkspace.Original"].Value</span>
+          }
+        </div>
+      </div>;
+}

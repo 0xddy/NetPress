@@ -26324,3 +26324,86 @@ msgstr "State"
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:37
 msgid "ThemeDesign.BlockVariant"
 msgstr "Variation"
+
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:99
+msgid "TemplateWorkspace.Archives"
+msgstr "All Archives"
+
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:96
+msgid "TemplateWorkspace.BlogHome"
+msgstr "Blog Home"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:26
+msgid "TemplateWorkspace.EditRegions"
+msgstr "Edit regions"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:29
+msgid "TemplateWorkspace.EditSampleContent"
+msgstr "Edit sample content"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:31
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:96
+msgid "TemplateWorkspace.EditSource"
+msgstr "Edit source"
+
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:98
+msgid "TemplateWorkspace.Index"
+msgstr "Index"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:68
+msgid "TemplateWorkspace.MissingTemplate"
+msgstr "This template was not found in the theme."
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:75
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:86
+msgid "TemplateWorkspace.NoMatches"
+msgstr "No templates match your search."
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:59
+msgid "TemplateWorkspace.NoSample"
+msgstr "There is no preview sample for this template."
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:82
+msgid "TemplateWorkspace.NoTemplates"
+msgstr "This theme has no page templates."
+
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:101
+msgid "TemplateWorkspace.NotFound"
+msgstr "Page: 404"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:192
+msgid "TemplateWorkspace.Original"
+msgstr "Original"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:188
+msgid "TemplateWorkspace.Override"
+msgstr "Override"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:59
+msgid "TemplateWorkspace.PreviewInactive"
+msgstr "Activate this theme to preview its templates."
+
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:100
+msgid "TemplateWorkspace.SearchResults"
+msgstr "Search Results"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:71
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:72
+msgid "TemplateWorkspace.SearchTemplates"
+msgstr "Search templates"
+
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:102
+msgid "TemplateWorkspace.SinglePosts"
+msgstr "Single Posts"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:75
+msgid "TemplateWorkspace.TemplatesFoundD"
+msgstr "%d templates found"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:177
+msgid "TemplateWorkspace.ThemeSource"
+msgstr "Theme file"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:65
+msgid "TemplateWorkspace.ThemeTemplates"
+msgstr "Page templates for {0}."

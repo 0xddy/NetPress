@@ -133,7 +133,9 @@ public sealed class FluidPageRenderer : IPageRenderer
     private async Task RenderCoreAsync(HttpContext http, IRequestContext request, int statusCode, CancellationToken cancellationToken)
     {
         string html;
-        var cache = request is not CustomRequest && statusCode == StatusCodes.Status200OK ? http.Features.Get<NetPress.Caching.IPageCacheFeature>() as PublicPageCacheRequest : null;
+        var preview = request is not CustomRequest ? http.Features.Get<ITemplatePreviewFeature>() : null;
+        var cache = preview is null && request is not CustomRequest && statusCode == StatusCodes.Status200OK
+            ? http.Features.Get<NetPress.Caching.IPageCacheFeature>() as PublicPageCacheRequest : null;
         try
         {
             if (cache is not null && await cache.ReadAsync(http, request, _queue.Nonce, cancellationToken) is { } cached)
@@ -142,7 +144,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             }
             else
             {
-                var template = _theme.Resolver.Resolve(request, _hooks);
+                var template = preview?.TemplatePath ?? _theme.Resolver.Resolve(request, _hooks);
                 var context = await CreateContextAsync(http, request, cancellationToken);
                 using var writer = new StringWriter(CultureInfo.InvariantCulture);
                 var pageAssets = ((PageContext)context.AmbientValues[PageContext.AmbientKey]).Assets;

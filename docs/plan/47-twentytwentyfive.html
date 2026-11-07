@@ -196,4 +196,15 @@
 <p>验收补采显示区段主题默认颜色覆盖了用户值，原版图片 Rounded 缺少注册。已一并调整分组、分栏和栏的区段配色层叠并注册图片 Rounded。再次集中验证标题 Display、段落 Annotation、引文 Plain、图片 Rounded、表格 Stripes，以及三种容器 Style 1 的实际计算值。回归覆盖背景图和渐变、阴影、版本历史、并发保存、滚动位置、窄屏和减少动效。证据为 <code>style-catalog-acceptance.json</code>、<code>style-catalog-variants-sweep.json</code> 和 <code>style-catalog-suite-regression.json</code>。</p>
 <p>Release 构建零警告，Debug 和 Release 各 770 项通过、58 项门控跳过。编辑器 973 项、NPUI 246 项及真实宿主 E2E 两项通过，格式与 CLI 冒烟通过。图片 Rounded 同时在访客页和区块编辑器验证。</p>
 <p>98 项原版目录中仍有 64 项未覆盖。本站样式页可从预览样例跳到控件，模板的整页区块拖拽与跨实体复核继续单独对照。下一批按模板工作区的目录、列表、模板详情、画布结构、拖放、保存和撤销一次采集并冻结，区分已有区域编辑能力与实际缺口。</p>
+<h2 id="template-workspace">TT5-T01 模板目录、预览与编辑入口</h2>
+<p>Docker 原版 8095 的列表有 8 个主题模板及 2 个对照夹具模板。逐个进入 10 个区块画布，在 390px 复核列表、普通页面和文章。原版可搜索、切换布局、打开筛选与单项菜单并进入画布。NetPress 5130 从主题入口进入两棵文件树，所选模板打开 Liquid 或 JSON 源码，页面编辑器已有模板分配和正文画布，区块区域另有拖放和保存。390px 下源码页没有溢出。集中证据为 <code>template-workspace-discovery.json</code>、<code>template-workspace-links.json</code> 和 <code>template-workspace-flows.json</code>。</p>
+<table><thead><tr><th>编号</th><th>实测缺口</th><th>冻结验收范围</th></tr></thead><tbody>
+<tr><td>TT5-T01A</td><td>NetPress 主题入口展示全部技术文件，页面模板混在布局、部件与样板里。</td><td>增加专用模板目录，从实际模板文件取名及来源，支持搜索并通过可收藏的详情地址打开。源码文件编辑器继续由目录和详情进入。</td></tr>
+<tr><td>TT5-T01B</td><td>模板详情没有当前模板的渲染样例，也没有设备宽度选择。</td><td>在当前主题使用真实前台路由样例渲染指定模板，支持桌面、平板和手机预览。隔离匿名访问、共享缓存与受密码保护内容，缺少样例时明确提示。核对首页、正文、归档、搜索、404 和主题声明的页面模板。</td></tr>
+<tr><td>TT5-T01C</td><td>从源文件到可拖放区域或正文没有直接入口，旧源码保存和复位各自独立。</td><td>由模板工作区进入当前主题真实的区域及正文编辑入口，核对浏览器回退、键盘、窄屏和减少动效。回归已有模板分配、源码校验、保存重开和复位。</td></tr>
+</tbody></table>
+<p>本批冻结 TT5-T01A～C。当前主题的 Liquid 框架与独立区块区域沿本页的既有产品边界处理。原版整页拖放、模板新建向导、跨实体保存以及历史修订分别保留在差异清单。</p>
+<p>隔离 NetPress 5131 通过统一验收。目录列出 19 个可选源文件，包含 11 个 Twenty Twenty-Five 页面模板及核心回退文件。即时搜索、键盘打开、地址回退和源码返回通过。11 个主题模板均用当前站点的真实样例渲染，原本的 404 保持 404 状态。未授权、非法路径、单模板精确渲染与访客首页隔离通过。普通文章和页面从现有样例选取，密码保护内容不作样例。</p>
+<p>原版平板 781px、手机 479px，切换为 0.4 秒。NetPress 复验相同宽度与切换时长，320px 和 390px 无横向溢出，减少动效时不播放过渡。通过模板入口打开正文编辑器和页眉区块画布，真实拖放双向、撤销、重做、取消、锁定、保存重开及区块 ID 均验证。原版临时模板在所测落点收到可信拖放事件，顺序保持原样；使用「上移」调整后保存重开通过。NetPress 原生源码校验、保存重开与恢复在访客普通页面实测。</p>
+<p>证据为 <code>template-workspace-acceptance.json</code>、<code>template-workspace-native-devices.json</code>、<code>template-workspace-region-drag.json</code>。Release 零警告，Debug 和 Release 各 771 项通过、58 项门控跳过。格式、CLI 与两条真实宿主 E2E 通过。模板目录的网格与表格切换、原版缩略图、整页模板区块编辑和跨实体保存仍开放。</p>
 </article></main></body></html>

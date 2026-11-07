@@ -1,0 +1,84 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Admin.Services;
+using NetPress.Caching;
+using NetPress.Kernel.Shells;
+using NetPress.Rendering;
+using NetPress.Users;
+
+namespace NetPress.Admin.Endpoints;
+
+internal sealed class TemplateWorkspacePreviewPipeline : IShellPipelineContributor
+{
+    public const string Path = "/_np/theme-template-preview";
+
+    public int Order => int.MaxValue - 2;
+
+    public void Configure(IApplicationBuilder app, ShellBuildContext context)
+    {
+        app.Use(async (http, next) =>
+        {
+            if (http.Request.Path != Path)
+            {
+                await next(http);
+                return;
+            }
+
+            await PreviewAsync(http, next, context.Descriptor.Theme);
+        });
+    }
+
+    private static async Task PreviewAsync(HttpContext http, RequestDelegate next, string? activeTheme)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers.XFrameOptions = "SAMEORIGIN";
+        if (!HttpMethods.IsGet(http.Request.Method))
+        {
+            http.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+            return;
+        }
+        if (http.User.Identity?.IsAuthenticated != true)
+        {
+            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        var services = http.RequestServices;
+        var ct = http.RequestAborted;
+        if (!await services.GetRequiredService<ICapabilityChecker>().HasAsync(http.User, Capabilities.SiteThemes, ct))
+        {
+            http.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        var workspace = services.GetRequiredService<TemplateWorkspaceService>();
+        var path = http.Request.Query["path"].ToString();
+        var entries = activeTheme is null || path.Length is 0 or > 512 ? null : await workspace.ListAsync(activeTheme, ct);
+        var template = entries?.FirstOrDefault(entry => entry.File.Path == path);
+        if (template is null || await workspace.SampleAsync(template, ct) is not { } sample)
+        {
+            http.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        http.Features.Get<IPageCacheFeature>()?.Exclude();
+        http.Features.Set<ITemplatePreviewFeature>(new TemplatePreview(path));
+        var originalPath = http.Request.Path;
+        var originalQuery = http.Request.QueryString;
+        try
+        {
+            http.Request.Path = sample.Path;
+            http.Request.QueryString = sample.Query;
+            await next(http);
+        }
+        finally
+        {
+            http.Request.Path = originalPath;
+            http.Request.QueryString = originalQuery;
+            http.Features.Set<ITemplatePreviewFeature>(null);
+        }
+    }
+
+    private sealed record TemplatePreview(string TemplatePath) : ITemplatePreviewFeature;
+}

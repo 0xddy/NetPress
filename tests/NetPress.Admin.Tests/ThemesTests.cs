@@ -68,7 +68,7 @@ public sealed partial class ThemesTests
             var overlay = (await site.GetAsync("/admin/themes?theme=paper", site.Admin, Ct)).Body;
             Assert.Contains("role=\"dialog\"", overlay, StringComparison.Ordinal);
             Assert.Contains("href=\"/admin/themes/paper/settings\"", overlay, StringComparison.Ordinal);
-            Assert.Contains("href=\"/admin/themes/paper/templates\"", overlay, StringComparison.Ordinal);
+            Assert.Contains("href=\"/admin/themes/paper/design/templates\"", overlay, StringComparison.Ordinal);
             Assert.Contains("value=\"activate:paper\"", overlay, StringComparison.Ordinal);
 
             // 每个主题的浮层都渲染出来（脚本就地切换）：?theme= 指定的显示，其余 hidden；列表页上全部 hidden

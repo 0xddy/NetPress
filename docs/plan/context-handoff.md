@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-T01A～C 统一验收。Docker 原版 8095，修前 NetPress 5130，修后 5131。原版 10 个模板画布（8 个主题、2 个夹具），NetPress 模板目录 19 个条目（含核心回退），11 个 TT5 模板走真实前台样例。即时搜索、详情返回、源码校验保存和复位、访客隔离及权限通过。原版平板 781px、手机 479px 和 0.4 秒切换已对齐，320px、390px 和减少动效通过。由模板进入现有区域画布复验真实拖放、撤销、重做、取消、锁定和保存重开。原版所测拖放落点未改变顺序，上移及单模板保存重开通过。Debug/Release 各 771 过、58 门控跳过，Release 零警告，格式、CLI 与宿主两项通过。证据 template-workspace-discovery.json、template-workspace-acceptance.json、template-workspace-native-devices.json、template-workspace-region-drag.json 和 47 台账 template-workspace。整页模板拖放、网格表格切换和跨实体保存仍开放，下一批集中对照样板工作区和正文插入流程。
+
 - TT5-S08A～C 统一验收。Docker WordPress 8095，NetPress 5129。样式目录和样式手册从 10 项扩至 34 项，原版 98 项。手册显示主题 8 色，键盘从样例进入设置。按钮悬停、焦点、焦点可见和按下在访客页实际触发，变体和默认值独立保存、复位及重开。区段配色与作者颜色优先、图片圆形及八个变体计算样式复验。背景、阴影、历史、并发保存、390px 和减少动效回归。证据 style-catalog-acceptance.json、style-catalog-variants-sweep.json、style-catalog-suite-regression.json 和 47 台账 style-catalog-expansion。整站审计继续开放，下一批一次核对模板目录、详情、拖拽画布和跨实体保存边界。
 
 - TT5-B01A～C 已完成。Docker 原版 8095，NetPress 5124。相同文章与独立页面对照四块，390px 画布恢复 330px，标题 35.33px，两个引文的空态、正文和出处一致。搜索空态、自动聚焦、真实拖拽、撤销与重开通过，访客变体按钮和 300ms 展开通过。正文导航默认收起子项，桌面可编辑撤销，移动可开关与 Esc 回焦；主题区域菜单与 E-051 回归通过。证据 `inline-navigation-acceptance.json`、`inline-page-parity.json` 和 `inline-navigation-region-acceptance.json`，主题 1.0.3。Release 零警告，两配置曾各 769 过、58 门控跳过，Debug 并行复跑有一次开发插件卸载偶发异常，单独复测通过。编辑器 973 及真实宿主 7 通过。下一批优先对照样式工作区尚开放的全局区块目录、各区块样式状态和样式手册，同时核对原版较广能力与既有 NetPress 主题编辑边界。

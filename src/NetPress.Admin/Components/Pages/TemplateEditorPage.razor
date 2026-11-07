@@ -30,7 +30,11 @@
   var selected = m.Path;
   var editing = selected is not null && m.PathError is null;
 }
-<NpPageHeader Title="@T["TemplateEditorPage.EditTemplate"].Value" />
+<NpPageHeader Title="@T["TemplateEditorPage.EditTemplate"].Value">
+  <Actions>
+    <NpButton Href="@WorkspaceUrl(selected)" Size="NpSize.Sm">@T["Rows.Templates"].Value</NpButton>
+  </Actions>
+</NpPageHeader>
 
 <NpBanner Tone="NpTone.Info" Title="@T["TemplateEditorPage.DidYouKnow"].Value">@T["TemplateEditorPage.TemplatesAreWrittenInLiquidLiquidIsSandboxedSoYou"].Value</NpBanner>
 
@@ -297,6 +301,14 @@
     }
 
     private string PathUrl(string path) => PagePath + "?path=" + Uri.EscapeDataString(path);
+
+    private string WorkspaceUrl(string? path)
+    {
+        var workspace = AdminPaths.ThemeTemplateWorkspace(Id);
+        return path?.StartsWith("templates/", StringComparison.Ordinal) == true
+            ? workspace + "?path=" + Uri.EscapeDataString(path)
+            : workspace;
+    }
 
     private static int Rows(int lines) => Math.Clamp(lines, 18, 60);
 
