@@ -183,6 +183,8 @@
 <h2 id="site-icon-pagination">站点图标与评论分页复核</h2>
 <p>P-026 已在常规的副标题下补齐站点图标。未选择时按钮为 186×48px，与原生一致。复用媒体库、裁剪副本与站点图标存储。选图只更新预览，表单提交后前台图标生效。Chrome 实测上传正方形、取消裁剪、保存 512×512 裁剪副本、更换和移除，320px 无溢出。</p>
 <p>P-027 已对齐讨论分页。桌面分页相邻控件顶边均差 46px，与原生一致；窄屏下拉移到标签下方。讨论、阅读、媒体共 11 个数字框复用同一尺寸规则，1082px 下均为 65×40px，390px 和 320px 下均为 70×40px，与原生实测一致。<a href="../../artifacts/admin-site-icon/run-2ce6b710d1324fb08066b24277fb25a9/summary.json">分页与站点图标结果</a> · <a href="../../artifacts/editor-spotcheck-20261107/run-5a9851127f9a4b94a3e8e79564bc7c16/summary.json">三页数字框测量</a>。</p>
+<h2 id="export-page-typography">导出页排版复核</h2>
+<p>P-028 导出说明使用可用宽度，正文 13px、行高 19.5px，分组标题从 14px 调为 16.9px。桌面单选行间距为 34.5px，筛选组缩进 18px、每行 40px，与 WordPress 7.1.4 一致。手机使用 25px 单选框和 42px 筛选控件。字段下拉按内容定宽，日期范围使用月份输入。Chrome 在 1082、390、320px 的双站共 24 个状态无横向溢出，NetPress 五种实际 WXR 下载通过。<a href="../../artifacts/admin-export-parity/run-e457e0a895c04044bff4b396c389b4d8/summary.json">浏览器测量和下载结果</a>。</p>
 
 <h2 id="remaining">现有交互的集中巡检余项</h2>
 <div class="tbl-wrap"><table><thead><tr><th>菜单组</th><th>完整核对范围</th></tr></thead><tbody>

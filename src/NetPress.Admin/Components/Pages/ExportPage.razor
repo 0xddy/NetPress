@@ -25,59 +25,56 @@
   <form method="get" action="@Endpoints.TransferPaths.Export" class="pg-export__form" id="np-export-filters" data-enhance="false">
     <fieldset class="np-fieldset pg-export__choices">
       <legend class="np-sr">@T["ExportPage.ContentToExport"].Value</legend>
-      <label class="np-check"><input type="radio" name="content" value="all" checked /> <span class="np-check__text">@T["ExportPage.AllContent"].Value</span></label>
-      <p class="np-help pg-export__indent">@T["ExportPage.ThisWillContainAllOfYourContentTypesMediaComments"].Value</p>
+      <p><label class="np-check"><input type="radio" name="content" value="all" checked aria-describedby="np-export-description" /> @T["ExportPage.AllContent"].Value</label></p>
+      <p class="np-help" id="np-export-description">@T["ExportPage.ThisWillContainAllOfYourContentTypesMediaComments"].Value</p>
 
       @if (_view.HasPosts)
       {
-        <label class="np-check"><input type="radio" name="content" value="post" /> <span class="np-check__text">@T["Linkoptions.Posts"].Value</span></label>
+        <p><label class="np-check"><input type="radio" name="content" value="post" /> @T["Linkoptions.Posts"].Value</label></p>
         <ul class="pg-export__filters" data-for="post">
-          <li><label><span class="pg-export__label">@T["ExportPage.Categories"].Value</span><NpSelect Name="cat" Options="_view.Categories" Value="" /></label></li>
-          <li><label><span class="pg-export__label">@T["ExportPage.Author"].Value</span><NpSelect Name="post_author" Options="_view.Authors" Value="" /></label></li>
+          <li><label class="pg-export__label" for="cat">@T["ExportPage.Categories"].Value</label> <NpSelect Name="cat" Options="_view.Categories" Value="" Auto /></li>
+          <li><label class="pg-export__label" for="post_author">@T["ExportPage.Author"].Value</label> <NpSelect Name="post_author" Options="_view.Authors" Value="" Auto /></li>
           <li>
             <fieldset class="pg-export__range">
-              <legend class="pg-export__label">@T["ExportPage.DateRange"].Value</legend>
-              <label class="np-sr" for="np-export-post-start">@T["ExportPage.StartMonth"].Value</label>
+              <legend class="np-sr">@T["ExportPage.DateRange"].Value</legend>
+              <label class="pg-export__label" for="np-export-post-start">@T["ExportPage.StartMonth"].Value</label>
               <input class="np-input" id="np-export-post-start" type="month" name="post_start_date" />
-              <span aria-hidden="true">—</span>
-              <label class="np-sr" for="np-export-post-end">@T["ExportPage.EndMonth"].Value</label>
+              <label class="pg-export__label" for="np-export-post-end">@T["ExportPage.EndMonth"].Value</label>
               <input class="np-input" id="np-export-post-end" type="month" name="post_end_date" />
             </fieldset>
           </li>
-          <li><label><span class="pg-export__label">@T["CommentEdit.Status"].Value</span><NpSelect Name="post_status" Options="Statuses" Value="" /></label></li>
+          <li><label class="pg-export__label" for="post_status">@T["CommentEdit.Status"].Value</label> <NpSelect Name="post_status" Options="Statuses" Value="" Auto /></li>
         </ul>
       }
 
       @if (_view.HasPages)
       {
-        <label class="np-check"><input type="radio" name="content" value="page" /> <span class="np-check__text">@T["Linkoptions.Pages"].Value</span></label>
+        <p><label class="np-check"><input type="radio" name="content" value="page" /> @T["Linkoptions.Pages"].Value</label></p>
         <ul class="pg-export__filters" data-for="page">
-          <li><label><span class="pg-export__label">@T["ExportPage.Author"].Value</span><NpSelect Name="page_author" Options="_view.Authors" Value="" /></label></li>
+          <li><label class="pg-export__label" for="page_author">@T["ExportPage.Author"].Value</label> <NpSelect Name="page_author" Options="_view.Authors" Value="" Auto /></li>
           <li>
             <fieldset class="pg-export__range">
-              <legend class="pg-export__label">@T["ExportPage.DateRange"].Value</legend>
-              <label class="np-sr" for="np-export-page-start">@T["ExportPage.StartMonth"].Value</label>
+              <legend class="np-sr">@T["ExportPage.DateRange"].Value</legend>
+              <label class="pg-export__label" for="np-export-page-start">@T["ExportPage.StartMonth"].Value</label>
               <input class="np-input" id="np-export-page-start" type="month" name="page_start_date" />
-              <span aria-hidden="true">—</span>
-              <label class="np-sr" for="np-export-page-end">@T["ExportPage.EndMonth"].Value</label>
+              <label class="pg-export__label" for="np-export-page-end">@T["ExportPage.EndMonth"].Value</label>
               <input class="np-input" id="np-export-page-end" type="month" name="page_end_date" />
             </fieldset>
           </li>
-          <li><label><span class="pg-export__label">@T["CommentEdit.Status"].Value</span><NpSelect Name="page_status" Options="Statuses" Value="" /></label></li>
+          <li><label class="pg-export__label" for="page_status">@T["CommentEdit.Status"].Value</label> <NpSelect Name="page_status" Options="Statuses" Value="" Auto /></li>
         </ul>
       }
 
       @if (_view.HasMedia)
       {
-        <label class="np-check"><input type="radio" name="content" value="media" /> <span class="np-check__text">@T["InserterLibrary.Media"].Value</span></label>
+        <p><label class="np-check"><input type="radio" name="content" value="media" /> @T["InserterLibrary.Media"].Value</label></p>
         <ul class="pg-export__filters" data-for="media">
           <li>
             <fieldset class="pg-export__range">
-              <legend class="pg-export__label">@T["ExportPage.DateRange"].Value</legend>
-              <label class="np-sr" for="np-export-media-start">@T["ExportPage.StartMonth"].Value</label>
+              <legend class="np-sr">@T["ExportPage.DateRange"].Value</legend>
+              <label class="pg-export__label" for="np-export-media-start">@T["ExportPage.StartMonth"].Value</label>
               <input class="np-input" id="np-export-media-start" type="month" name="attachment_start_date" />
-              <span aria-hidden="true">—</span>
-              <label class="np-sr" for="np-export-media-end">@T["ExportPage.EndMonth"].Value</label>
+              <label class="pg-export__label" for="np-export-media-end">@T["ExportPage.EndMonth"].Value</label>
               <input class="np-input" id="np-export-media-end" type="month" name="attachment_end_date" />
             </fieldset>
           </li>
@@ -86,7 +83,7 @@
 
       @foreach (var type in _view.CustomTypes)
       {
-        <label class="np-check"><input type="radio" name="content" value="@type.Name" /> <span class="np-check__text">@Admin.Localize(type.PluginId, type.Label)</span></label>
+        <p><label class="np-check"><input type="radio" name="content" value="@type.Name" /> @Admin.Localize(type.PluginId, type.Label)</label></p>
       }
     </fieldset>
     <p class="pg-export__submit"><NpButton Type="submit" Variant="NpVariant.Primary" name="download" value="true">@T["ExportPage.DownloadExportFile"].Value</NpButton></p>
