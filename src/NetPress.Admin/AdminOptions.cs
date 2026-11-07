@@ -35,14 +35,11 @@ public static class AdminPaths
     /// <summary>安装向导（站点未安装时的唯一入口，不在 <c>/admin</c> 下）。</summary>
     public const string Setup = "/setup";
 
-    /// <summary>诊断。</summary>
+    /// <summary>站点健康。</summary>
     public const string Diagnostics = "/admin/diagnostics";
 
     /// <summary>媒体库。</summary>
     public const string Media = "/admin/media";
-
-    /// <summary>任务队列。</summary>
-    public const string Jobs = "/admin/jobs";
 
     /// <summary>某条媒体的「编辑图片」页（照 WordPress image-edit.php）。</summary>
     /// <param name="id">媒体 ID。</param>

@@ -182,7 +182,6 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:133
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:123
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:127
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:211
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:122
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:242
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:334
@@ -233,7 +232,6 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:190
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:295
 #: src/NetPress.Admin/Endpoints/DashboardEndpoints.cs:92
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:110
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:151
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:347
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:444
@@ -456,7 +454,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:15
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:25
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:182
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:181
 msgid "AccountPage.Profile"
 msgstr ""
 
@@ -487,7 +485,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:281
 #: src/NetPress.Admin/Components/Pages/UserList.razor:182
 #: src/NetPress.Admin/Components/Pages/UserList.razor:390
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:181
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:180
 #: src/NetPress.Admin/Services/AuditListService.cs:138
 #: src/NetPress.Admin/Services/AuditListService.cs:288
 #: src/NetPress.Admin/Services/AuditListService.cs:309
@@ -902,7 +900,6 @@ msgstr ""
 
 #: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:88
 #: src/NetPress.Admin/Endpoints/CommentActionEndpoints.cs:78
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:61
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:79
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:75
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:72
@@ -1600,7 +1597,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:183
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:224
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:492
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:489
 #: src/NetPress.Admin/Services/AuditListService.cs:192
 msgid "AuditLogPage.Action"
 msgstr ""
@@ -1624,7 +1621,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:9
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:12
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:20
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:200
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:198
 msgid "AuditLogPage.AuditLog"
 msgstr ""
 
@@ -1656,8 +1653,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:65
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:151
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:416
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:76
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:413
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:151
 #: src/NetPress.Admin/Services/ContentListService.cs:389
 msgid "AuditLogPage.Filter"
@@ -1816,7 +1812,7 @@ msgid "AuditWriter.Pending"
 msgstr ""
 
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:550
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:191
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:190
 #: src/NetPress.Admin/Services/AuditListService.cs:358
 msgid "AuditWriter.Permalinks"
 msgstr ""
@@ -3196,7 +3192,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:15
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:18
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:26
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:167
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:166
 #: src/NetPress.Admin/Services/AuditListService.cs:136
 #: src/NetPress.Admin/Services/AuditListService.cs:286
 #: src/NetPress.Admin/Services/AuditListService.cs:310
@@ -3580,7 +3576,7 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:100
 #: client/npui/src/behaviors/cmdk.ts:121
 #: client/npui/src/behaviors/cmdk.ts:192
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:203
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:201
 #: src/NetPress.Admin/Services/AdminCommandService.cs:48
 msgid "CommandPalette.Command"
 msgstr ""
@@ -3596,7 +3592,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:206
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:32
 #: src/NetPress.Admin/Components/Pages/Terms.razor:260
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:156
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:155
 #: src/NetPress.Admin/Services/MenuEditorService.cs:809
 msgid "CommandPalette.Content"
 msgstr ""
@@ -3638,7 +3634,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:20
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:21
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:148
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:169
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:168
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:796
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:164
 msgid "CommandPalette.Navigation"
@@ -3679,7 +3675,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:341
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:23
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:306
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:185
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:184
 #: src/NetPress.Admin/Services/AuditListService.cs:137
 #: src/NetPress.Admin/Services/AuditListService.cs:287
 #: src/NetPress.Admin/Services/AuditListService.cs:312
@@ -3979,8 +3975,6 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:170
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:105
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:197
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:61
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:172
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:185
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:301
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:302
@@ -4014,7 +4008,6 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:92
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:95
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:52
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:90
 msgid "CommentList.FilterByStatus"
 msgstr ""
@@ -4078,7 +4071,6 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:238
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:320
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:356
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:775
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:447
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:267
@@ -4092,8 +4084,6 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:168
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:103
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:195
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:59
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:170
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:183
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:299
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:282
@@ -4239,7 +4229,7 @@ msgstr ""
 #: client/npui/src/behaviors/comments.ts:254
 #: client/npui/src/behaviors/plugins.ts:274
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:287
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:293
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:290
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:95
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:460
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:542
@@ -4652,7 +4642,6 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:550
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:504
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:645
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:309
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:114
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:308
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:77
@@ -4694,10 +4683,9 @@ msgstr ""
 #: client/editor/src/classic/tools-dialog.ts:30
 #: client/editor/src/inspector/NavigationOverlayPreview.tsx:52
 #: client/npui/src/behaviors/toast.ts:158
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:359
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:362
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:365
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:503
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:212
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:500
 #: src/NetPress.Admin/Components/Pages/Login.razor:54
 #: src/NetPress.Admin/Components/Shell/AdminCommandPalette.razor:16
 #: src/NetPress.Blocks/Core/NavigationBlock.cs:223
@@ -4779,10 +4767,6 @@ msgstr ""
 #: client/npui/src/behaviors/plugins.ts:463
 #: client/npui/src/behaviors/themes.ts:516
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:61
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:63
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:110
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:174
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:276
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:85
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:100
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:210
@@ -6555,7 +6539,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:10
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:11
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:160
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:159
 msgid "Dashboard.Dashboard"
 msgstr ""
 
@@ -7024,82 +7008,82 @@ msgstr ""
 msgid "DesignSection.ExitPatternInCanvas"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:382
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:379
 msgid "Diagnostics.CheckSummary"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:338
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:335
 msgid "Diagnostics.PluginVersion"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:338
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:335
 msgid "Diagnostics.Suffix"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:394
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:391
 msgid "DiagnosticsPage.AllHooks"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:402
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:399
 msgid "DiagnosticsPage.AllPlugins"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:377
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:374
 msgid "DiagnosticsPage.AsyncFilters"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:362
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:359
 msgid "DiagnosticsPage.AutoPause"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:236
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:347
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:233
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:344
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:467
 msgid "DiagnosticsPage.AvailableUpdates"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:267
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:264
 #: src/NetPress.Admin/Services/SiteHealthService.cs:146
 msgid "DiagnosticsPage.BuildFailed"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:278
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:275
 msgid "DiagnosticsPage.BuildTime"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:313
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:310
 msgid "DiagnosticsPage.BuildWarnings"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:412
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:409
 msgid "DiagnosticsPage.ByCallCount"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:411
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:408
 msgid "DiagnosticsPage.ByErrorCount"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:413
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:410
 msgid "DiagnosticsPage.ByHookName"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:410
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:407
 msgid "DiagnosticsPage.ByTotalTime"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:424
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:421
 msgid "DiagnosticsPage.Calls"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:361
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:358
 msgid "DiagnosticsPage.CanBeLoadedAndUnloadedAtRuntime"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:347
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:344
 msgid "DiagnosticsPage.Checked"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:334
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:331
 msgid "DiagnosticsPage.Collected"
 msgstr ""
 
@@ -7115,32 +7099,32 @@ msgstr ""
 msgid "DiagnosticsPage.CriticalIssuesAreItemsThatMayHaveAHighImpact"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:237
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:234
 msgid "DiagnosticsPage.Current"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:302
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:299
 msgid "DiagnosticsPage.Declared"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:361
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:358
 msgid "DiagnosticsPage.DeploymentMode"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:277
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:274
 msgid "DiagnosticsPage.DescriptorVersion"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:359
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:362
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:365
 msgid "DiagnosticsPage.Enabled"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:415
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:412
 msgid "DiagnosticsPage.ErrorsOnly"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:375
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:372
 msgid "DiagnosticsPage.Event"
 msgstr ""
 
@@ -7148,27 +7132,27 @@ msgstr ""
 msgid "DiagnosticsPage.EverythingIsRunningSmoothly"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:347
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:344
 msgid "DiagnosticsPage.EverythingIsUpToDate"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:344
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:341
 msgid "DiagnosticsPage.FailingPlugins"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:376
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:373
 msgid "DiagnosticsPage.Filter"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:392
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:389
 msgid "DiagnosticsPage.FilterByHook"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:400
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:397
 msgid "DiagnosticsPage.FilterByPlugin"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:494
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:491
 msgid "DiagnosticsPage.Filters"
 msgstr ""
 
@@ -7176,28 +7160,28 @@ msgstr ""
 msgid "DiagnosticsPage.GoodJob"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:424
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:421
 msgid "DiagnosticsPage.Handler"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:464
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:461
 msgid "DiagnosticsPage.HandlersInTotal"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:464
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:461
 msgid "DiagnosticsPage.HandlersInTotalWithErrors"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:424
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:421
 msgid "DiagnosticsPage.Hook"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:325
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:322
 msgid "DiagnosticsPage.HookCatalog"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:316
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:422
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:313
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:419
 msgid "DiagnosticsPage.HookHandlers"
 msgstr ""
 
@@ -7205,11 +7189,11 @@ msgstr ""
 msgid "DiagnosticsPage.IfYouWantToExportAHandyListOfAll"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:361
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:358
 msgid "DiagnosticsPage.ImmutableDeployment"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:350
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:347
 #: src/NetPress.Admin/Services/PluginListService.cs:252
 msgid "DiagnosticsPage.InObservationPeriod"
 msgstr ""
@@ -7218,7 +7202,7 @@ msgstr ""
 msgid "DiagnosticsPage.Info"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:353
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:350
 msgid "DiagnosticsPage.InstalledPackages"
 msgstr ""
 
@@ -7226,98 +7210,98 @@ msgstr ""
 msgid "DiagnosticsPage.ItemsWithNoIssues"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:380
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:377
 msgid "DiagnosticsPage.Keyed"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:424
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:421
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:408
 msgid "DiagnosticsPage.Kind"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:237
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:234
 msgid "DiagnosticsPage.Latest"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:333
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:330
 msgid "DiagnosticsPage.LoadedDynamicPlugins"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:331
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:328
 msgid "DiagnosticsPage.Loader"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:245
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:242
 msgid "DiagnosticsPage.ManagePluginUpdates"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:211
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:251
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:248
 msgid "DiagnosticsPage.ManageYourPlugins"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:307
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:304
 msgid "DiagnosticsPage.MigrationsRunThisTime"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:276
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:273
 msgid "DiagnosticsPage.NetPressVersion"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:264
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:261
 #: src/NetPress.Admin/Services/ContentListService.cs:856
 msgid "DiagnosticsPage.No"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:325
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:322
 msgid "DiagnosticsPage.NoDeclaredHooks"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:429
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:426
 msgid "DiagnosticsPage.NoMatchingHandlers"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:353
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:350
 msgid "DiagnosticsPage.NoPluginPackagesHaveBeenInstalledYet"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:287
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:284
 msgid "DiagnosticsPage.NoPlugins"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:333
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:330
 msgid "DiagnosticsPage.NoPluginsAreDynamicallyLoadedFromTheDevelopmentDirectory"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:340
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:337
 msgid "DiagnosticsPage.NoPluginsArePausedThisProcessHasTrippedTheCircuit"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:328
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:325
 msgid "DiagnosticsPage.NoRegisteredBlocks"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:327
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:324
 msgid "DiagnosticsPage.NoRegistry"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:381
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:378
 msgid "DiagnosticsPage.NoSubscriptions"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:302
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:299
 msgid "DiagnosticsPage.NotDeclared"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:335
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:332
 msgid "DiagnosticsPage.NothingHasBeenUninstalledYet"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:282
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:279
 msgid "DiagnosticsPage.OldRuntimesNotReclaimed"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:365
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:362
 msgid "DiagnosticsPage.PackageSync"
 msgstr ""
 
@@ -7329,20 +7313,20 @@ msgstr ""
 msgid "DiagnosticsPage.PausedAt"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:338
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:335
 msgid "DiagnosticsPage.PausedPlugins"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:268
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:265
 #: src/NetPress.Admin/Services/SiteHealthService.cs:147
 msgid "DiagnosticsPage.Plugin"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:281
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:278
 msgid "DiagnosticsPage.PluginCount"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:285
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:282
 msgid "DiagnosticsPage.PluginLoadOrder"
 msgstr ""
 
@@ -7350,15 +7334,15 @@ msgstr ""
 msgid "DiagnosticsPage.PluginsPausedByTheCircuitBreaker"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:424
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:421
 msgid "DiagnosticsPage.Priority"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:321
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:318
 msgid "DiagnosticsPage.PriorityCallsErrors"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:356
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:353
 msgid "DiagnosticsPage.ProblemsInThePluginDirectory"
 msgstr ""
 
@@ -7374,11 +7358,11 @@ msgstr ""
 msgid "DiagnosticsPage.RecommendedItemsAreGoodForYourSiteButTheyAre"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:327
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:324
 msgid "DiagnosticsPage.Registry"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:450
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:447
 msgid "DiagnosticsPage.RemovedBy"
 msgstr ""
 
@@ -7394,30 +7378,30 @@ msgstr ""
 msgid "DiagnosticsPage.Restore"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:359
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:356
 msgid "DiagnosticsPage.RunOptions"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:274
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:271
 msgid "DiagnosticsPage.Runtime"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:353
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:350
 msgid "DiagnosticsPage.SHA"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:280
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:277
 msgid "DiagnosticsPage.SafeMode"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:517
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:514
 #: src/NetPress.Admin/Services/ContentDates.cs:47
 msgid "DiagnosticsPage.Second"
 msgid_plural "DiagnosticsPage.Second"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:302
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:299
 msgid "DiagnosticsPage.ServiceReplacements"
 msgstr ""
 
@@ -7440,36 +7424,36 @@ msgstr ""
 msgid "DiagnosticsPage.SiteInfoHasBeenCopiedToYourClipboard"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:294
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:291
 msgid "DiagnosticsPage.SkippedAutoPaused"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:284
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:281
 msgid "DiagnosticsPage.Slowest"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:389
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:386
 msgid "DiagnosticsPage.StatisticsAccumulateFromTheMomentTheRuntimeWasRebuiltAnd"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:389
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:386
 msgid "DiagnosticsPage.StatisticsAreTurnedOffShellHooksCollectStatisticsSoCallCounts"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:334
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:331
 msgid "DiagnosticsPage.StillAlive"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:381
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:378
 msgid "DiagnosticsPage.Subscriptions"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:378
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:493
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:375
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:490
 msgid "DiagnosticsPage.Takeover"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:267
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:264
 #: src/NetPress.Admin/Services/SiteHealthService.cs:146
 msgid "DiagnosticsPage.TheBuildFailedAtStep"
 msgstr ""
@@ -7478,64 +7462,60 @@ msgstr ""
 msgid "DiagnosticsPage.ThisPageShowsYouEveryConfigurationDetailOfYourNetPress"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:284
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:281
 msgid "DiagnosticsPage.TimePerStep"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:279
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:276
 msgid "DiagnosticsPage.TotalBuildTime"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:335
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:332
 msgid "DiagnosticsPage.TotalNotCollectedAfterTheGracePeriod"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:424
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:421
 msgid "DiagnosticsPage.TotalTimeAverage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:334
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:331
 msgid "DiagnosticsPage.Unloaded"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:335
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:332
 msgid "DiagnosticsPage.UnloadedContexts"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:353
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:350
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:256
 msgid "DiagnosticsPage.Unsigned"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:350
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:347
 msgid "DiagnosticsPage.Until"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:363
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:360
 msgid "DiagnosticsPage.UpdateCheckInterval"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:364
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:361
 msgid "DiagnosticsPage.UpdateWatchPeriod"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:230
-msgid "DiagnosticsPage.ViewFailedJobs"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:248
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:245
 msgid "DiagnosticsPage.ViewHookHandlersThatErrored"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:233
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:230
 msgid "DiagnosticsPage.ViewLoaderDetails"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:383
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:380
 msgid "DiagnosticsPage.WordPress"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:269
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:266
 msgid "DiagnosticsPage.Yes"
 msgstr ""
 
@@ -8317,7 +8297,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:8
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:11
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:19
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:197
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:196
 #: src/NetPress.Identity/CapabilityRegistry.cs:48
 msgid "ExportPage.Export"
 msgstr ""
@@ -8427,7 +8407,7 @@ msgid "Fileeditor.AnErrorOccurredWhileSavingYourChangesPleaseTryAgain"
 msgstr ""
 
 #: client/npui/src/behaviors/file-editor.ts:177
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:424
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:421
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:136
 #: src/NetPress.Admin/Services/PluginInstallService.cs:233
 msgid "Fileeditor.Errors"
@@ -10764,7 +10744,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ImportPage.razor:6
 #: src/NetPress.Admin/Components/Pages/ImportPage.razor:9
 #: src/NetPress.Admin/Components/Pages/ImportPage.razor:13
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:196
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:195
 #: src/NetPress.Identity/CapabilityRegistry.cs:47
 msgid "ImportPage.Import"
 msgstr ""
@@ -10943,7 +10923,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:799
 #: client/editor/src/toolbar/BlockTools.tsx:1277
 #: client/editor/src/toolbar/styles.ts:68
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:328
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:325
 msgid "InserterLibrary.Blocks"
 msgstr ""
 
@@ -10997,8 +10977,8 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:904
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:72
 #: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:60
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:162
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:190
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:161
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:189
 #: src/NetPress.Admin/Services/AuditListService.cs:283
 #: src/NetPress.Admin/Services/AuditListService.cs:307
 #: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:13
@@ -11092,224 +11072,8 @@ msgstr ""
 msgid "Inspector.Sidebar"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:125
-msgid "JobAction.DeadLetters"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:248
-msgid "JobAction.Deleted"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:234
-msgid "JobAction.DeletedJobs"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:240
-msgid "JobAction.DeletedJobsSkipped"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:183
-msgid "JobAction.Enqueued"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:124
-msgid "JobAction.EnqueuedRanPendingRunningSucceededFailed"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:230
-msgid "JobAction.NoneOfTheSelectedJobsCanBeRetriedOnlyFailed"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:230
-msgid "JobAction.NoneOfTheSelectedJobsWereDeletedTheyAreRunning"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:146
-msgid "JobAction.PleaseSelectOrEnterAJobType"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:202
-msgid "JobAction.ReQueued"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:234
-msgid "JobAction.ReQueuedJobs"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:239
-msgid "JobAction.ReQueuedJobsSkipped"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:156
-msgid "JobAction.ThePayloadIsNotValidJSON"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:168
-msgid "JobAction.TheScheduledTimeFormatIsInvalid"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:252
-msgid "JobAction.ThisJobDoesNotExistOrItIsRunningAnd"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:198
-msgid "JobAction.ThisJobNoLongerExists"
-msgstr ""
-
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:68
-msgid "JobAction.YouDoNotHavePermissionToManageTheJobQueue"
-msgstr ""
-
-#: src/NetPress.Admin/Services/JobListService.cs:204
-msgid "JobList.AllTypes"
-msgstr ""
-
-#: src/NetPress.Admin/Services/JobListService.cs:307
 #: src/NetPress.Admin/Services/TemplateEditorService.cs:157
 msgid "JobList.Core"
-msgstr ""
-
-#: src/NetPress.Admin/Services/JobListService.cs:261
-msgid "JobList.DeadLetters"
-msgstr ""
-
-#: src/NetPress.Admin/Services/JobListService.cs:188
-#: src/NetPress.Admin/Services/JobListService.cs:260
-msgid "JobList.Failed"
-msgstr ""
-
-#: src/NetPress.Admin/Services/JobListService.cs:216
-msgid "JobList.Other"
-msgstr ""
-
-#: src/NetPress.Admin/Services/JobListService.cs:185
-#: src/NetPress.Admin/Services/JobListService.cs:257
-msgid "JobList.Pending"
-msgstr ""
-
-#: src/NetPress.Admin/Services/JobListService.cs:186
-#: src/NetPress.Admin/Services/JobListService.cs:258
-msgid "JobList.Running"
-msgstr ""
-
-#: src/NetPress.Admin/Services/JobListService.cs:187
-#: src/NetPress.Admin/Services/JobListService.cs:259
-msgid "JobList.Success"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:233
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:321
-msgid "JobQueuePage.Attempts"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:208
-msgid "JobQueuePage.CloseJobDetails"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:250
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:321
-msgid "JobQueuePage.Completed"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:231
-msgid "JobQueuePage.Created"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:303
-msgid "JobQueuePage.CustomTypeName"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:229
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:306
-msgid "JobQueuePage.DeduplicationKey"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:103
-msgid "JobQueuePage.Details"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:29
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:296
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:310
-msgid "JobQueuePage.Enqueue"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:211
-msgid "JobQueuePage.Job"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:11
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:14
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:22
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:198
-msgid "JobQueuePage.Jobs"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:43
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:83
-msgid "JobQueuePage.JobsList"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:268
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:321
-msgid "JobQueuePage.LastError"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:240
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:321
-msgid "JobQueuePage.LeaseExpires"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:306
-msgid "JobQueuePage.LeaveEmptyForNoDeduplication"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:305
-msgid "JobQueuePage.LeaveEmptyToRunImmediatelySiteTimezone"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:88
-msgid "JobQueuePage.NoJobsYet"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:237
-msgid "JobQueuePage.NoLongerRetriedAutomatically"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:88
-msgid "JobQueuePage.NoMatchingJobsFound"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:63
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:110
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:276
-msgid "JobQueuePage.OnceDeletedItCannotBeRecovered"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:262
-msgid "JobQueuePage.Payload"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:304
-msgid "JobQueuePage.PayloadJSON"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:30
-msgid "JobQueuePage.RunOnceManually"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:232
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:305
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:321
-msgid "JobQueuePage.ScheduledTime"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:95
-msgid "JobQueuePage.SelectJob"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:303
-msgid "JobQueuePage.WhenTypeIsSetToOtherEnterTheJobType"
 msgstr ""
 
 #: client/editor-sdk/src/controls/JsonControl.tsx:57
@@ -11958,7 +11722,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:644
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:307
 #: src/NetPress.Admin/Components/Pages/Terms.razor:79
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:176
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:175
 #: src/NetPress.Admin/Services/AuditListService.cs:127
 msgid "Linkoptions.Update"
 msgstr ""
@@ -11985,8 +11749,6 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:176
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:111
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:203
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:65
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:176
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:193
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:308
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:291
@@ -11995,7 +11757,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/UserList.razor:359
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:41
 #: src/NetPress.Admin/Components/Shared/SavedListViews.razor:12
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:183
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:182
 msgid "Linktoolbar.Apply"
 msgstr ""
 
@@ -13044,7 +12806,7 @@ msgid "MediaImageEdit.VerticalStartPosition"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:61
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:164
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:163
 msgid "MediaLibrary.AddMediaFiles"
 msgstr ""
 
@@ -13606,7 +13368,6 @@ msgid "Mediapicker.FilterByDate"
 msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:490
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:69
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:130
 msgid "Mediapicker.FilterByType"
 msgstr ""
@@ -13641,7 +13402,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:19
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:22
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:56
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:163
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:162
 msgid "Mediapicker.MediaLibrary"
 msgstr ""
 
@@ -14271,7 +14032,7 @@ msgid "MoreMenu.SwitchToTheClassicEditor"
 msgstr ""
 
 #: client/editor/src/app/header/MoreMenu.tsx:94
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:194
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:193
 msgid "MoreMenu.Tools"
 msgstr ""
 
@@ -15318,7 +15079,6 @@ msgstr ""
 #: src/NetPress.Admin/Services/CommentListService.cs:347
 #: src/NetPress.Admin/Services/ContentListService.cs:334
 #: src/NetPress.Admin/Services/DashboardService.cs:174
-#: src/NetPress.Admin/Services/JobListService.cs:184
 #: src/NetPress.Admin/Services/PluginListService.cs:186
 #: src/NetPress.Admin/Services/TransferService.cs:162
 #: src/NetPress.Admin/Services/TransferService.cs:168
@@ -15405,9 +15165,6 @@ msgstr ""
 
 #: client/editor/src/inserter/PatternsPanel.tsx:382
 #: client/npui/src/behaviors/media-library.ts:860
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:216
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:302
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:361
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:737
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:192
 #: src/NetPress.Admin/Services/MediaListService.cs:290
@@ -15423,7 +15180,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/UserList.razor:17
 #: src/NetPress.Admin/Components/Pages/UserList.razor:97
 #: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:64
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:178
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:177
 #: src/NetPress.Admin/Services/AuditListService.cs:182
 #: src/NetPress.Admin/Services/AuditListService.cs:282
 #: src/NetPress.Admin/Services/AuditListService.cs:308
@@ -16048,7 +15805,7 @@ msgid "PluginDetailPage.Installed"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:45
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:174
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:173
 msgid "PluginDetailPage.InstalledPlugins"
 msgstr ""
 
@@ -16451,7 +16208,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:17
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:21
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:52
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:175
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:174
 msgid "PluginInstallPage.InstallPlugins"
 msgstr ""
 
@@ -16972,9 +16729,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/block/PluginsPanel.tsx:49
 #: client/editor/src/inserter/InserterPreview.tsx:91
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:215
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:237
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:217
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:321
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:234
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:14
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:17
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:239
@@ -16982,14 +16737,14 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:18
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:48
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:268
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:173
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:172
 #: src/NetPress.Admin/Services/AuditListService.cs:285
 #: src/NetPress.Admin/Services/AuditListService.cs:311
 msgid "PluginsPanel.Plugins"
 msgstr ""
 
 #: client/editor/src/app/sidebar/block/PluginsPanel.tsx:44
-#: client/editor/src/app/sidebar/post/Taxonomies.tsx:268
+#: client/editor/src/app/sidebar/post/Taxonomies.tsx:269
 msgid "PluginsPanel.Removed"
 msgstr ""
 
@@ -17967,10 +17722,6 @@ msgstr ""
 #: client/editor/src/inspector/CategoriesPanel.tsx:152
 #: client/editor/src/inspector/LatestPostsPanel.tsx:501
 #: client/npui/src/behaviors/media-picker.ts:1171
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:62
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:106
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:173
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:281
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:340
 #: src/NetPress.UI/NpText.cs:24
 msgid "Preview.Retry"
@@ -19041,7 +18792,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:23
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:28
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:141
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:171
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:170
 msgid "RegionEditorPage.Area"
 msgstr ""
 
@@ -19595,7 +19346,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:427
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:428
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:826
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:189
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:188
 msgid "Rows.Discussion"
 msgstr ""
 
@@ -19644,7 +19395,7 @@ msgstr ""
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:559
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:698
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:448
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:408
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:405
 #: src/NetPress.Admin/Services/AuditListService.cs:367
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:580
 msgid "Rows.Order"
@@ -19711,7 +19462,6 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:482
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:617
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:39
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:321
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:739
 #: src/NetPress.Admin/Services/AuditListService.cs:129
 #: src/NetPress.Admin/Services/AuditListService.cs:361
@@ -19748,7 +19498,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:592
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:293
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:307
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:170
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:169
 #: src/NetPress.Admin/Services/AuditListService.cs:362
 msgid "Rows.Templates"
 msgstr ""
@@ -20412,37 +20162,37 @@ msgstr ""
 msgid "Service.UploadingIsNotAvailableHere"
 msgstr ""
 
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:179
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:178
 msgid "ServiceCollectionExtensions.AllUsers"
 msgstr ""
 
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:157
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:156
 msgid "ServiceCollectionExtensions.AppearanceAndExtensions"
 msgstr ""
 
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:203
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:201
 msgid "ServiceCollectionExtensions.CheckForPluginUpdates"
 msgstr ""
 
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:186
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:185
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:795
 msgid "ServiceCollectionExtensions.General"
 msgstr ""
 
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:158
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:157
 msgid "ServiceCollectionExtensions.Manage"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:22
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:192
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:191
 msgid "ServiceCollectionExtensions.Privacy"
 msgstr ""
 
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:188
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:187
 msgid "ServiceCollectionExtensions.Reading"
 msgstr ""
 
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:199
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:197
 msgid "ServiceCollectionExtensions.SiteHealth"
 msgstr ""
 
@@ -21785,8 +21535,8 @@ msgstr ""
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:222
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:251
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:269
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:327
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:328
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:324
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:325
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:436
 #: src/NetPress.Admin/Components/Pages/PermalinkSettingsPage.razor:80
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:292
@@ -21932,8 +21682,8 @@ msgid "Tagsuggest.TagSelected"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/Taxonomies.tsx:162
-#: client/editor/src/app/sidebar/post/Taxonomies.tsx:187
-#: client/editor/src/app/sidebar/post/Taxonomies.tsx:304
+#: client/editor/src/app/sidebar/post/Taxonomies.tsx:188
+#: client/editor/src/app/sidebar/post/Taxonomies.tsx:305
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:631
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:641
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:656
@@ -21950,11 +21700,11 @@ msgstr ""
 msgid "Taxonomies.CouldNotAdd"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/Taxonomies.tsx:354
+#: client/editor/src/app/sidebar/post/Taxonomies.tsx:355
 msgid "Taxonomies.MostUsed"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/Taxonomies.tsx:167
+#: client/editor/src/app/sidebar/post/Taxonomies.tsx:168
 msgid "Taxonomies.NewName"
 msgstr ""
 
@@ -21963,23 +21713,23 @@ msgstr ""
 msgid "Taxonomies.NoYet"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/Taxonomies.tsx:176
+#: client/editor/src/app/sidebar/post/Taxonomies.tsx:177
 msgid "Taxonomies.Parent"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/Taxonomies.tsx:173
+#: client/editor/src/app/sidebar/post/Taxonomies.tsx:174
 #: src/NetPress.Admin/Components/Pages/Terms.razor:64
 #: src/NetPress.Admin/Components/Pages/Terms.razor:127
 msgid "Taxonomies.ParentLabel"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/Taxonomies.tsx:313
+#: client/editor/src/app/sidebar/post/Taxonomies.tsx:314
 #: client/editor/src/patterns/CreatePatternDialog.tsx:190
 #: src/NetPress.UI/NpText.cs:20
 msgid "Taxonomies.Remove"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/Taxonomies.tsx:350
+#: client/editor/src/app/sidebar/post/Taxonomies.tsx:351
 #: client/editor/src/patterns/CreatePatternDialog.tsx:269
 msgid "Taxonomies.SeparateWithCommasOrTheEnterKey"
 msgstr ""
@@ -23229,7 +22979,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:16
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:221
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:168
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:167
 msgid "ThemeSettingsPage.ThemeSettings"
 msgstr ""
 
@@ -23447,7 +23197,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: client/editor/src/app/sidebar/post/format.ts:271
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:509
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:506
 #: src/NetPress.Admin/Services/ContentDates.cs:49
 #: src/NetPress.Blocks/Core/QueryBlocks.cs:724
 msgid "Time.HourCount"
@@ -23457,7 +23207,7 @@ msgstr[1] ""
 
 #: client/editor/src/app/sidebar/post/format.ts:266
 #: client/editor/src/list-view/outline.ts:37
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:514
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:511
 msgid "Time.MinuteCount"
 msgid_plural "Time.MinuteCount"
 msgstr[0] ""
@@ -23560,7 +23310,7 @@ msgid "Transfer.UnknownStatus"
 msgstr ""
 
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:479
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:166
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:165
 msgid "TypographyPanel.Appearance"
 msgstr ""
 
@@ -23852,7 +23602,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:95
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:209
 #: src/NetPress.Admin/Components/Pages/UserList.razor:101
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:180
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:179
 msgid "UserEdit.AddUser"
 msgstr ""
 

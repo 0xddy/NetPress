@@ -47,8 +47,8 @@
   <tr><td>P21</td><td>插件详情</td><td><code>/admin/plugins/{id}</code></td><td><code>site:plugins</code></td></tr>
   <tr><td>P22</td><td>站点设置</td><td><code>/admin/settings</code></td><td><code>site:settings</code></td></tr>
   <tr><td>P23</td><td>声明式设置页（模块 / 插件设置的通用模板）</td><td><code>/admin/settings/{key}</code></td><td><code>site:settings</code> <span class="tag change">缺</span> API</td></tr>
-  <tr><td>P24</td><td>任务队列</td><td><code>/admin/jobs</code></td><td><code>site:diagnostics</code></td></tr>
-  <tr><td>P25</td><td>诊断</td><td><code>/admin/diagnostics</code></td><td><code>site:diagnostics</code></td></tr>
+  <tr><td>P24</td><td>任务队列页面（已移除）</td><td>—</td><td>—</td></tr>
+  <tr><td>P25</td><td>站点健康</td><td><code>/admin/diagnostics</code></td><td><code>site:diagnostics</code></td></tr>
   <tr><td>P26</td><td>审计日志</td><td><code>/admin/audit</code></td><td><code>site:diagnostics</code> <span class="tag change">缺</span> API</td></tr>
   <tr><td>P27</td><td>安装向导</td><td><code>/setup</code></td><td>未安装时 <span class="tag change">缺</span> API（现在是命令行 <code>netpress install</code>）</td></tr>
   <tr><td>P28</td><td>反馈与状态样式板（toast、横幅、对话框、空态、骨架、错误页）</td><td>—</td><td>—</td></tr>
@@ -61,7 +61,7 @@
 <div class="tbl-wrap"><table>
   <tr><th>区域</th><th>内容</th><th>数据 / 行为</th></tr>
   <tr><td>顶栏</td><td>站点名（回仪表盘）、「查看前台」、全局搜索 / 命令面板入口、「新建」菜单、通知、用户菜单</td><td>站点名 <code>GET /settings/site</code>；「新建」只列有 <code>content:{type}:create</code> 的类型 + 上传媒体（<code>media:upload</code>）+ 用户（<code>users:create</code>）；用户菜单：我的账户、退出 <code>POST /account/logout</code></td></tr>
-  <tr><td>侧栏</td><td>一级分组：仪表盘 / 内容（每个内容类型一项、媒体库、评论）/ 外观（主题、菜单）/ 插件（已安装、添加）/ 用户（用户、角色）/ 设置（站点、各模块设置页）/ 工具（任务队列、诊断、审计日志）；插件可加项</td><td>由菜单注册表生成（<span class="tag change">缺</span>，阶段 6 做），按能力过滤，整组为空则隐藏组；角标：待审文章数（<code>status=pending</code> 的总数头）、待审评论数、可更新 + 被熔断的插件数；当前项高亮；可折叠成图标栏；窄屏变抽屉</td></tr>
+  <tr><td>侧栏</td><td>一级分组：仪表盘 / 内容（每个内容类型一项、媒体库、评论）/ 外观（主题、菜单）/ 插件（已安装、添加）/ 用户（用户、角色）/ 设置（站点、各模块设置页）/ 工具（导入、导出、站点健康、审计日志）；插件可加项</td><td>由菜单注册表生成（<span class="tag change">缺</span>，阶段 6 做），按能力过滤，整组为空则隐藏组；角标：待审文章数（<code>status=pending</code> 的总数头）、待审评论数、可更新 + 被熔断的插件数；当前项高亮；可折叠成图标栏；窄屏变抽屉</td></tr>
   <tr><td>通知区</td><td>页面标题之上的横幅堆叠</td><td>持久（不可关）：安全模式（原因 + 「去诊断」）、被熔断的插件（原因 + 恢复）、不可变部署模式说明；可关闭：可用更新、建议重启（未回收上下文）、目录里的坏插件、待执行迁移。数据：<code>GET /admin/diagnostics</code>（只有 <code>site:diagnostics</code> 才拉）</td></tr>
   <tr><td>页面标题区</td><td>面包屑、标题、主操作按钮（右）、页面级说明</td><td>主操作按能力显隐</td></tr>
   <tr><td>连接状态</td><td>交互式组件断线时的提示条「连接已断开，正在重连…」；Shell 重建后自动刷新外壳</td><td>Blazor 服务端连接</td></tr>
@@ -403,7 +403,8 @@
 <h2>P23 声明式设置页（通用模板）<span class="tag change">缺 API</span></h2>
 <p>内置模块（SEO、Feeds）和插件的设置是存储层的 JSON 行，还没有 API 与声明。设计一个通用模板：标题 + 说明；按声明分组为标签页 / 面板；字段控件按类型（附录 A，与主题选项同一套）；保存条。阶段 6 补 <code>GET /settings/{key}</code>（声明 + 值）与 <code>PUT</code>。示例用 SEO 模块：站点标题分隔符（text）、默认分享图（media）、是否输出 JSON-LD（boolean）、robots 附加规则（html）。</p>
 
-<h2>P24 任务队列</h2>
+<h2>P24 任务队列页面（历史设计）</h2>
+<p>后台页面及其专用表单入口已移除。任务调度继续运行，管理入口为 <code>netpress job</code> 与 <code>/api/v1/admin/jobs</code>。</p>
 <div class="tbl-wrap"><table>
   <tr><th>部件</th><th>规格</th><th>接口</th></tr>
   <tr><td>顶部</td><td>「手动跑一轮」（结果 toast：入队 n、执行 m、各状态计数）、「入队」对话框（类型下拉 / 文本、负载 JSON、计划时间、去重键）</td><td><code>POST /admin/jobs/run</code>；<code>POST /admin/jobs</code>（type、payload、runAt、uniqueKey）</td></tr>
@@ -411,7 +412,7 @@
   <tr><td>列</td><td>ID、类型、插件、状态、计划时间、尝试 / 最大、租约到期、最后错误（截断）、完成时间；行内：详情（抽屉：负载 JSON 高亮、完整错误）、重试（失败的）、删除</td><td><code>GET /{id}</code>、<code>POST /{id}/retry</code>、<code>DELETE /{id}</code></td></tr>
 </table></div>
 
-<h2>P25 诊断</h2>
+<h2>P25 站点健康</h2>
 <div class="tbl-wrap"><table>
   <tr><th>分组</th><th>内容</th><th>接口</th></tr>
   <tr><td>Shell</td><td>安全模式横幅（步骤、插件、原因）；描述版本、构建时间、总耗时；各步耗时的横向条（Resolve → Load → ConfigureServices → Configure → Theme → Freeze → Migrate → Ready）；插件顺序（<code>id@version</code> 链）；服务替换表（类型、替换者、是否声明）；告警列表；这次执行的迁移（插件、耗时）；未回收的旧 Shell 数</td><td><code>GET /admin/diagnostics/shell</code></td></tr>

@@ -8,12 +8,13 @@
 <p>2026-11-07 用户明确以侧边导航为范围。访客端及不属于该导航流程的入口移出当前清单。块编辑器已验收的内部控件沿用 45 号台账。从左侧导航进入新建、模板、样板或区域时，仍检查入口、返回和现有流程。</p>
 
 <h2 id="baseline">运行时菜单与已核操作</h2>
-<p>使用 WordPress 7.1.4、隔离的 NetPress 站点与 Chrome 156.0.8078.80。管理员菜单实际渲染 10 个一级组、39 个不同入口地址。仪表盘登录后实测 200，其他 38 个地址逐一返回 200，记录当前菜单、页面标题和可见控件。父菜单与其首个子项共享地址时合并计数。按权限、主题、内容类型和启用模块生成的条件入口另核实际状态。</p>
+<p>使用 WordPress 7.1.4、隔离的 NetPress 站点与 Chrome 156.0.8078.80。首轮管理员菜单实际渲染 10 个一级组、39 个不同入口地址。仪表盘登录后实测 200，其他 38 个地址逐一返回 200，记录当时的菜单、标题和可见控件。父菜单与其首个子项共享地址时合并计数。按权限、主题、内容类型和启用模块生成的条件入口另核实际状态。</p>
 <p>在 1440×900 实测双方悬停展开设置子菜单、折叠及刷新后保持。390×844 首次加载实测菜单打开和 Escape 收起。双方阅读设置均在「最新文章」时禁用两个页面下拉框，选「静态页面」时启用。讨论设置的关闭评论天数在开关两态均可编辑。固定链接可点击插入和移除标签，插入后按钮 <code>aria-pressed</code> 为 true。</p>
 <p>此前 27 组登录后入口、390px 重新加载和显示选项的对照证据继续使用。WordPress 的区块主题不开放经典菜单。隔离参考站改用注册了菜单位置的经典主题后，创建菜单与刷新回读已完成。设置保存的验证范围见<a href="#settings-review">设置逐页结果</a>。</p>
 <p>菜单树与实际入口记录 <code>artifacts/page-parity-20261107/run-25bdcb07a0b24ff18e8f1036ecd55ac9/sidebar-summary.json</code>。运行尾部的采集脚本误读了文件名，完整浏览器数据已落盘。侧栏及本站设置联动 <code>artifacts/page-parity-20261107/run-966f888aa25441c3b5b8a769e3f4cf61/summary.json</code>。原生控件选择器修正后的记录 <code>artifacts/page-parity-20261107/sidebar-settings-wp-20261107/summary.json</code>。窄屏差异截图 <code>artifacts/page-parity-20261107/run-b2db59f2108b4c5789400a3187c3e87f/</code>。</p>
 
-<h2 id="route-inventory">左侧导航的 39 个入口</h2>
+<h2 id="route-inventory">左侧导航的 38 个入口</h2>
+<p>2026-11-07 移除后台任务队列页面与专用操作入口，工具菜单中的「诊断」改称「站点健康」。健康检查仍显示任务故障状态，任务运行与管理由现有 API 和命令行提供。</p>
 <details><summary>展开运行时菜单与原生对照页</summary><div class="tbl-wrap"><table><thead><tr><th>分组</th><th>入口</th><th>NetPress</th><th>WordPress 参考或共有功能</th></tr></thead><tbody>
 <tr><td>仪表盘</td><td>仪表盘</td><td><code>/admin</code></td><td>index.php</td></tr>
 <tr><td>文章</td><td>所有文章</td><td><code>/admin/content/post</code></td><td>edit.php</td></tr>
@@ -42,8 +43,7 @@
 <tr><td>用户</td><td>应用</td><td><code>/admin/applications</code></td><td>本站应用管理，参照原生授权与账户表单</td></tr>
 <tr><td>工具</td><td>导入</td><td><code>/admin/import</code></td><td>import.php</td></tr>
 <tr><td>工具</td><td>导出</td><td><code>/admin/export</code></td><td>export.php</td></tr>
-<tr><td>工具</td><td>任务队列</td><td><code>/admin/jobs</code></td><td>本站任务队列，参照原生列表操作</td></tr>
-<tr><td>工具</td><td>诊断</td><td><code>/admin/diagnostics</code></td><td>site-health.php</td></tr>
+<tr><td>工具</td><td>站点健康</td><td><code>/admin/diagnostics</code></td><td>site-health.php</td></tr>
 <tr><td>工具</td><td>审计日志</td><td><code>/admin/audit</code></td><td>本站审计记录，参照原生列表操作</td></tr>
 <tr><td>设置</td><td>常规</td><td><code>/admin/settings</code></td><td>options-general.php</td></tr>
 <tr><td>设置</td><td>撰写</td><td><code>/admin/settings/writing</code></td><td>options-writing.php</td></tr>
@@ -114,8 +114,8 @@
 <tr><td>用户</td><td>应用</td><td>本站应用及授权列表，检查创建表单、字段、两处空状态和窄屏。</td><td>本轮记录表单和可见状态，应用授权的旧测试证据按原范围使用。</td></tr>
 <tr><td>工具</td><td>导入</td><td>对照入口列表和 WordPress 行。本站直接运行 WXR 导入器，参考站显示安装入口。</td><td>本站打开导入器文件表单。离线参考站无 WordPress Importer，原生提交结果待有包时对照。</td></tr>
 <tr><td>工具</td><td>导出</td><td>桌面下载按钮双方均为 x182、y422、125×40。共有的范围标题差 9px，见 P-016。</td><td>双方选择文章并实际下载 WXR，在文件中核对样本文章。</td></tr>
-<tr><td>工具</td><td>任务队列</td><td>本站独有，核对筛选、空表、列显示选项和窄屏。</td><td>显示选项实际可展开。提交类型筛选后选择保留。任务执行和失败重试沿用既有任务测试。</td></tr>
-<tr><td>工具</td><td>诊断</td><td>对照标题、总评、状态和信息标签。站点环境不同，诊断结果按实际检测。P-004 窄屏已验收。</td><td>双方进入信息页并检查信息折叠。本站总评更新有宿主回归。</td></tr>
+<tr><td>工具</td><td>任务队列（已移除）</td><td>首轮核对筛选、空表、列显示选项和窄屏。</td><td>首轮显示选项可展开，提交筛选后选择保留。任务执行和失败重试继续由任务子系统测试覆盖。</td></tr>
+<tr><td>工具</td><td>站点健康</td><td>对照标题、总评、状态和信息标签。站点环境不同，诊断结果按实际检测。P-004 窄屏已验收。</td><td>双方进入信息页并检查信息折叠。本站总评更新有宿主回归。</td></tr>
 <tr><td>工具</td><td>审计日志</td><td>本站独有，核对搜索、日期、用户、对象、动作筛选和显示选项。</td><td>隔离站有真实写入记录。实际展开显示选项并提交筛选，选择值保留。</td></tr>
 </tbody></table></div>
 <p>本站定向宿主回归 9 项通过，含仪表盘、文章操作、媒体、评论、主题安装及切换、插件安装及站点健康。记录为 <code>artifacts/admin-sidebar-review-20261107/netpress-e2e.trx</code>。各页历史操作见<a href="40-admin-wp-interactions.html">既有交互台账</a>。通过状态按相应的用例范围计。</p>
@@ -161,7 +161,7 @@
 <tr><td>文章、页面、媒体</td><td>按 P-012、P-013、P-017 修复并集中验证。共享筛选、批量和历史状态证据按受影响范围复用。</td></tr>
 <tr><td>外观、插件</td><td>按 P-014、P-015 修复。主题预览与更新失败按对应本地包核对。模板和区域仅比较共用流程。</td></tr>
 <tr><td>评论、用户、插件</td><td>P-005 保持能力差异。受限账号和插件提交的补验见上文。剩余显示选项组合按实际能力核对。</td></tr>
-<tr><td>工具</td><td>处理 P-016。任务失败重试与审计翻页按各自现有状态验收。WXR 导入提交及诊断页权限已补验。</td></tr>
+<tr><td>工具</td><td>处理 P-016，并验收审计翻页。WXR 导入提交及站点健康页权限已补验。</td></tr>
 <tr><td>设置</td><td>九页首轮界面与代表性保存已核。继续处理 P-010 讨论页的子行布局，以及按权限和错误状态的剩余组合。<a href="#settings-review">逐页结果</a></td></tr>
 </tbody></table></div>
 <h2 id="batch-gate">批次关闭条件</h2>

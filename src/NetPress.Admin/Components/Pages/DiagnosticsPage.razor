@@ -226,9 +226,6 @@
                 </ChildContent>
               </NpTable>
               break;
-            case SiteHealthService.Keys.Jobs:
-              <div class="pg-health-actions"><p><a href="@(AdminPaths.Jobs + "?status=failed")">@T["DiagnosticsPage.ViewFailedJobs"].Value</a></p></div>
-              break;
             case SiteHealthService.Keys.Memory:
               <div class="pg-health-actions"><p><a href="@(AdminPaths.Diagnostics + "?tab=debug#np-info-loader")">@T["DiagnosticsPage.ViewLoaderDetails"].Value</a></p></div>
               break;

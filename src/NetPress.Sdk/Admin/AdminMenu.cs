@@ -78,7 +78,7 @@ public static class AdminMenuIds
     /// <summary>设置。模块与插件的设置页挂在它下面。</summary>
     public const string Settings = "settings";
 
-    /// <summary>工具：任务队列、诊断、审计日志。</summary>
+    /// <summary>工具：导入、导出、站点健康和审计日志。</summary>
     public const string Tools = "tools";
 
     /// <summary>某个声明式设置页的菜单项 ID（挂在「设置」下）。</summary>

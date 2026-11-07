@@ -1328,7 +1328,7 @@ msgstr "Log Out"
 msgid "AdminTopbar.NetPress"
 msgstr "NetPress {0}"
 
-#. 站点诊断
+#. 站点健康
 #: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:20
 msgid "AdminTopbar.SiteHealth"
 msgstr "Site Health"
@@ -6935,11 +6935,6 @@ msgstr "Update check interval"
 msgid "DiagnosticsPage.UpdateWatchPeriod"
 msgstr "Update watch period"
 
-#. 查看失败的任务
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:230
-msgid "DiagnosticsPage.ViewFailedJobs"
-msgstr "View failed jobs"
-
 #. 查看出错的钩子处理器
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:248
 msgid "DiagnosticsPage.ViewHookHandlersThatErrored"
@@ -8549,275 +8544,11 @@ msgstr "Documents"
 msgid "Inspector.Sidebar"
 msgstr "Sidebar"
 
-#.  / 死信 {0}
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:125
-msgid "JobAction.DeadLetters"
-msgstr " / Dead letters: {0}"
-
-#. 已删除：#{0}。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:248
-msgid "JobAction.Deleted"
-msgstr "Deleted: #{0}."
-
-#. 已删除 {0} 个任务。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:234
-msgid "JobAction.DeletedJobs"
-msgstr "Deleted {0} jobs."
-
-#. 已删除 {0} 个任务，{1} 个跳过。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:240
-msgid "JobAction.DeletedJobsSkipped"
-msgstr "Deleted {0} jobs; {1} skipped."
-
-#. 已入队：{0}（#{1}）。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:183
-msgid "JobAction.Enqueued"
-msgstr "Enqueued: {0} (#{1})."
-
-#. 已入队 {0} 个、执行 {1} 个；待执行 {2} / 运行中 {3} / 成功 {4} / 失败 {5}
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:124
-msgid "JobAction.EnqueuedRanPendingRunningSucceededFailed"
-msgstr "Enqueued {0}, ran {1}; pending {2} / running {3} / succeeded {4} / failed {5}"
-
-#. 选中的任务都不能重试（只有失败或死信的可以）。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:230
-msgid "JobAction.NoneOfTheSelectedJobsCanBeRetriedOnlyFailed"
-msgstr "None of the selected jobs can be retried (only failed or dead-letter jobs can)."
-
-#. 选中的任务都没删成（正在执行或已不存在）。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:230
-msgid "JobAction.NoneOfTheSelectedJobsWereDeletedTheyAreRunning"
-msgstr "None of the selected jobs were deleted (they are running or no longer exist)."
-
-#. 请选择或填写任务类型。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:146
-msgid "JobAction.PleaseSelectOrEnterAJobType"
-msgstr "Please select or enter a job type."
-
-#. 已重新排队：#{0}。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:202
-msgid "JobAction.ReQueued"
-msgstr "Re-queued: #{0}."
-
-#. 已重新排队 {0} 个任务。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:234
-msgid "JobAction.ReQueuedJobs"
-msgstr "Re-queued {0} jobs."
-
-#. 已重新排队 {0} 个任务，{1} 个跳过。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:239
-msgid "JobAction.ReQueuedJobsSkipped"
-msgstr "Re-queued {0} jobs; {1} skipped."
-
-#. 负载不是合法的 JSON：{0}
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:156
-msgid "JobAction.ThePayloadIsNotValidJSON"
-msgstr "The payload is not valid JSON: {0}"
-
-#. 计划时间格式不对。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:168
-msgid "JobAction.TheScheduledTimeFormatIsInvalid"
-msgstr "The scheduled time format is invalid."
-
-#. 这个任务不存在，或正在执行不能删。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:252
-msgid "JobAction.ThisJobDoesNotExistOrItIsRunningAnd"
-msgstr "This job does not exist, or it is running and cannot be deleted."
-
-#. 这个任务已不存在。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:198
-msgid "JobAction.ThisJobNoLongerExists"
-msgstr "This job no longer exists."
-
-#. 没有权限管理任务队列。
-#: src/NetPress.Admin/Endpoints/JobActionEndpoints.cs:68
-msgid "JobAction.YouDoNotHavePermissionToManageTheJobQueue"
-msgstr "You do not have permission to manage the job queue."
-
-#. 全部类型
-#: src/NetPress.Admin/Services/JobListService.cs:204
-msgid "JobList.AllTypes"
-msgstr "All types"
-
 #. 核心
 #: src/NetPress.Admin/Services/JobListService.cs:307
 #: src/NetPress.Admin/Services/TemplateEditorService.cs:157
 msgid "JobList.Core"
 msgstr "Core"
-
-#. 死信
-#: src/NetPress.Admin/Services/JobListService.cs:261
-msgid "JobList.DeadLetters"
-msgstr "Dead letters"
-
-#. 失败
-#: src/NetPress.Admin/Services/JobListService.cs:188
-#: src/NetPress.Admin/Services/JobListService.cs:260
-msgid "JobList.Failed"
-msgstr "Failed"
-
-#. 其它…
-#: src/NetPress.Admin/Services/JobListService.cs:216
-msgid "JobList.Other"
-msgstr "Other…"
-
-#. 待执行
-#: src/NetPress.Admin/Services/JobListService.cs:185
-#: src/NetPress.Admin/Services/JobListService.cs:257
-msgid "JobList.Pending"
-msgstr "Pending"
-
-#. 运行中
-#: src/NetPress.Admin/Services/JobListService.cs:186
-#: src/NetPress.Admin/Services/JobListService.cs:258
-msgid "JobList.Running"
-msgstr "Running"
-
-#. 成功
-#: src/NetPress.Admin/Services/JobListService.cs:187
-#: src/NetPress.Admin/Services/JobListService.cs:259
-msgid "JobList.Success"
-msgstr "Success"
-
-#. 尝试
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:233
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:321
-msgid "JobQueuePage.Attempts"
-msgstr "Attempts"
-
-#. 关闭任务详情
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:208
-msgid "JobQueuePage.CloseJobDetails"
-msgstr "Close job details"
-
-#. 完成时间
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:250
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:321
-msgid "JobQueuePage.Completed"
-msgstr "Completed"
-
-#. 创建时间
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:231
-msgid "JobQueuePage.Created"
-msgstr "Created"
-
-#. 自定义类型名
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:303
-msgid "JobQueuePage.CustomTypeName"
-msgstr "Custom type name"
-
-#. 去重键
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:229
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:306
-msgid "JobQueuePage.DeduplicationKey"
-msgstr "Deduplication key"
-
-#. 详情
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:103
-msgid "JobQueuePage.Details"
-msgstr "Details"
-
-#. 入队
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:29
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:296
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:310
-msgid "JobQueuePage.Enqueue"
-msgstr "Enqueue"
-
-#. 任务 {0}
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:211
-msgid "JobQueuePage.Job"
-msgstr "Job {0}"
-
-#. 任务队列
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:11
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:14
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:22
-#: src/NetPress.Admin/ServiceCollectionExtensions.cs:193
-msgid "JobQueuePage.Jobs"
-msgstr "Jobs"
-
-#. 任务列表
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:43
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:83
-msgid "JobQueuePage.JobsList"
-msgstr "Jobs list"
-
-#. 最后错误
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:268
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:321
-msgid "JobQueuePage.LastError"
-msgstr "Last error"
-
-#. 租约到期
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:240
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:321
-msgid "JobQueuePage.LeaseExpires"
-msgstr "Lease expires"
-
-#. 留空不去重。
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:306
-msgid "JobQueuePage.LeaveEmptyForNoDeduplication"
-msgstr "Leave empty for no deduplication."
-
-#. 留空立即执行；站点时区 {0}
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:305
-msgid "JobQueuePage.LeaveEmptyToRunImmediatelySiteTimezone"
-msgstr "Leave empty to run immediately; site timezone {0}"
-
-#. 还没有任务。
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:88
-msgid "JobQueuePage.NoJobsYet"
-msgstr "No jobs yet."
-
-#. 不再自动重试
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:237
-msgid "JobQueuePage.NoLongerRetriedAutomatically"
-msgstr "No longer retried automatically"
-
-#. 没有找到匹配的任务。
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:88
-msgid "JobQueuePage.NoMatchingJobsFound"
-msgstr "No matching jobs found."
-
-#. 删除后不可恢复。
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:63
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:110
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:276
-msgid "JobQueuePage.OnceDeletedItCannotBeRecovered"
-msgstr "Once deleted, it cannot be recovered."
-
-#. 负载
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:262
-msgid "JobQueuePage.Payload"
-msgstr "Payload"
-
-#. 负载 JSON
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:304
-msgid "JobQueuePage.PayloadJSON"
-msgstr "Payload JSON"
-
-#. 手动跑一轮
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:30
-msgid "JobQueuePage.RunOnceManually"
-msgstr "Run once manually"
-
-#. 计划时间
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:232
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:305
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:321
-msgid "JobQueuePage.ScheduledTime"
-msgstr "Scheduled time"
-
-#. 选择任务 {0}
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:95
-msgid "JobQueuePage.SelectJob"
-msgstr "Select job {0}"
-
-#. 类型选「其它…」时，在这里填任务类型名。
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:303
-msgid "JobQueuePage.WhenTypeIsSetToOtherEnterTheJobType"
-msgstr "When Type is set to “Other…”, enter the job type name here."
 
 #. 不是有效的 JSON
 #: client/editor-sdk/src/controls/JsonControl.tsx:57
@@ -16362,7 +16093,7 @@ msgstr "Privacy"
 msgid "ServiceCollectionExtensions.Reading"
 msgstr "Reading"
 
-#. 诊断
+#. 站点健康
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:194
 msgid "ServiceCollectionExtensions.SiteHealth"
 msgstr "Site Health"

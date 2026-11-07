@@ -111,7 +111,6 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<PermalinkSettingsService>();
             shell.AddScoped<SetupService>();
             shell.AddScoped<PluginDetailService>();
-            shell.AddScoped<JobListService>();
             shell.AddScoped<DiagnosticsService>();
             shell.AddScoped<SiteHealthService>();
             shell.AddScoped<AuditListService>();
@@ -192,10 +191,9 @@ public static class ServiceCollectionExtensions
             menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:privacy", Label = I18n.Mark("ServiceCollectionExtensions.Privacy"), Url = AdminPaths.PrivacySettings, Order = 70 });
 
             menu.Add(new AdminMenuItem { Id = AdminMenuIds.Tools, Label = I18n.Mark("MoreMenu.Tools"), Icon = "tools", Group = AdminMenuGroups.Manage, Order = 20, Capabilities = [Capabilities.SiteDiagnostics, Capabilities.SiteImport, Capabilities.SiteExport] });
-            // 工具下的顺序照 WordPress：导入、导出在前（可用工具 NetPress 没有），再是 NetPress 自己的任务队列、诊断、审计日志
+            // 工具下按导入、导出、站点健康、审计日志排序。
             menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "import", Label = I18n.Mark("ImportPage.Import"), Url = AdminPaths.Import, Order = 2, Capabilities = [Capabilities.SiteImport] });
             menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "export", Label = I18n.Mark("ExportPage.Export"), Url = AdminPaths.Export, Order = 4, Capabilities = [Capabilities.SiteExport] });
-            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "jobs", Label = I18n.Mark("JobQueuePage.Jobs"), Url = "/admin/jobs", Order = 10, Capabilities = [Capabilities.SiteDiagnostics] });
             menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "diagnostics", Label = I18n.Mark("ServiceCollectionExtensions.SiteHealth"), Url = "/admin/diagnostics", Order = 20, Capabilities = [Capabilities.SiteDiagnostics] });
             menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "audit", Label = I18n.Mark("AuditLogPage.AuditLog"), Url = "/admin/audit", Order = 30, Capabilities = [Capabilities.SiteDiagnostics] });
 
@@ -230,7 +228,6 @@ public static class ServiceCollectionExtensions
             Endpoints.AccountActionEndpoints.Map(endpoints);
             Endpoints.ThemeActionEndpoints.Map(endpoints);
             Endpoints.TemplateActionEndpoints.Map(endpoints);
-            Endpoints.JobActionEndpoints.Map(endpoints);
             Endpoints.DashboardEndpoints.Map(endpoints);
             // 自己发 CSP 时关掉 Blazor 那条 frame-ancestors（它在端点里直接赋值，会盖掉管线里设好的头）；frame-ancestors 由管线补进策略里
             var components = AdminSecurityHeaders.Template(options) is null
