@@ -7218,11 +7218,6 @@ msgstr "Comment Moderation"
 msgid "DiscussionSettingsPage.CommentMustBeManuallyApproved"
 msgstr "Comment must be manually approved"
 
-#. 的评论
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:78
-msgid "DiscussionSettingsPage.Comments"
-msgstr "comments"
-
 #. 默认文章设置
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:42
 msgid "DiscussionSettingsPage.DefaultPostSettings"
@@ -7291,7 +7286,7 @@ msgstr "Settings saved."
 #. 在每个页面顶部显示
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:76
 msgid "DiscussionSettingsPage.ShowAtTheTopOfEveryPage"
-msgstr "Show at the top of every page"
+msgstr "Comments to display at the top of each page"
 
 #. 显示头像
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:105
@@ -25860,3 +25855,45 @@ msgstr "Site Default"
 
 msgid "ClassicEditor.ConversionWarning"
 msgstr "Saving in the classic editor converts the current blocks to HTML. The block structure will be lost."
+
+msgid "SiteIcon.AppPreview"
+msgstr "App icon preview"
+
+msgid "SiteIcon.BrowserPreview"
+msgstr "Browser tab preview"
+
+msgid "SiteIcon.Change"
+msgstr "Change Site Icon"
+
+msgid "SiteIcon.ChangedElsewhere"
+msgstr "The site icon changed in another window. Reload and try again."
+
+msgid "SiteIcon.Choose"
+msgstr "Choose a Site Icon"
+
+msgid "SiteIcon.ChooseSquareImage"
+msgstr "Choose a valid square image for the site icon."
+
+msgid "SiteIcon.Crop"
+msgstr "Crop Site Icon"
+
+msgid "SiteIcon.CropHorizontal"
+msgstr "Horizontal position"
+
+msgid "SiteIcon.CropSize"
+msgstr "Crop size"
+
+msgid "SiteIcon.CropVertical"
+msgstr "Vertical position"
+
+msgid "SiteIcon.Help"
+msgstr "The site icon appears in browser tabs, bookmarks and on the home screen. Use a square image of at least 512 by 512 pixels."
+
+msgid "SiteIcon.Remove"
+msgstr "Remove Site Icon"
+
+msgid "SiteIcon.Set"
+msgstr "Set as Site Icon"
+
+msgid "SiteIcon.Title"
+msgstr "Site Icon"

@@ -1,16 +1,17 @@
-@* 常规选项（照 WordPress options-general.php 的行序）：整页一张静态表单，标题下直接是 .form-table（没有卡片）：站点标题、副标题、
+@* 常规选项（照 WordPress options-general.php 的行序）：整页一张静态表单，标题下直接是 .form-table（没有卡片）：站点标题、副标题、站点图标、
    站点地址（URL）、管理员电子邮箱、成员资格、新用户默认角色、站点语言、时区（下面写当地时间）、日期格式、时间格式、一周开始于，
    最后「保存更改」。由 Blazor 的表单处理接 POST（POST 那次也先把表单渲染出来）；校验没过就用用户填的值回到页面，错误进汇总与控件下方；
    成功后照 WordPress 跳回 ?settings-updated=true，标题下出可关闭的「设置已保存。」，地址栏随即去掉这个参数（data-np-canonical，刷新不再出）。
    站点那几项的校验规则与 REST 的 PUT /api/v1/settings/site 一致，其余几项与 PUT /api/v1/settings/general 一致。
    交互照 options_general_add_js：改站点标题时管理栏里的站点名当场跟着变（options.ts）。WordPress 的设置页没有「离开前提醒」，这里也不加。
    站点行之外的几项存设置表的 netpress.general（GeneralSettings）：管理员电子邮箱没设过时填第一个管理员的邮箱、留空就是不单独指定；
-   日期 / 时间预设各一行，示例右侧显示可直接使用的 .NET 格式串。自定义时实时预览；禁用脚本时可用「预览」按钮。
-   WordPress 的站点图标在 NetPress 里不是站点设置（在主题选项）。 *@
+   日期 / 时间预设各一行，示例右侧显示可直接使用的 .NET 格式串。自定义时实时预览；禁用脚本时可用「预览」按钮。 *@
 @page "/admin/settings"
 @inherits AdminPage
+@using NetPress.Media
 @inject SiteSettingsService Settings
 @inject NavigationManager Navigation
+@inject IMediaLibrary Media
 <PageTitle>@T["SiteSettingsPage.GeneralOptions"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
@@ -47,6 +48,70 @@
     <NpSettingsRow For="np-site-description" Label="@T["SetupPage.Tagline"].Value">
       <NpInput Id="np-site-description" Name="description" Value="@input.Description" MaxLength="200" Help="@T["SiteSettingsPage.InAFewWordsExplainWhatThisSiteIsAbout"].Value" />
     </NpSettingsRow>
+    @if (_canChooseIcon)
+    {
+      <NpSettingsRow Label="@T["SiteIcon.Title"].Value">
+        <input type="hidden" name="previousIconId" value="@input.PreviousIconId" />
+        <div class="pg-site-icon" id="np-site-icon" data-np-media-field data-np-site-icon data-np-media-mime="image/"
+             data-np-media-title="@T["SiteIcon.Choose"].Value" data-np-media-button="@T["SiteIcon.Set"].Value">
+          <input type="hidden" name="iconId" value="@input.IconId" />
+          <div class="pg-site-icon__preview" data-np-media-when="set" hidden="@(_iconUrl is null)">
+            <span class="pg-site-icon__app" data-np-media-thumb data-np-media-no-placeholder role="img" aria-label="@T["SiteIcon.AppPreview"].Value">
+              @if (_iconUrl is not null)
+              {
+                <img src="@_iconUrl" alt="" />
+              }
+            </span>
+            <span class="pg-site-icon__browser" role="img" aria-label="@T["SiteIcon.BrowserPreview"].Value">
+              <span class="pg-site-icon__browser-tab">
+                <span class="pg-site-icon__favicon" data-np-media-thumb data-np-media-no-placeholder>
+                  @if (_iconUrl is not null)
+                  {
+                    <img src="@_iconUrl" alt="" />
+                  }
+                </span>
+                <span data-np-site-icon-title>@input.Name</span>
+                <NpIcon Name="close" Size="16" />
+              </span>
+            </span>
+          </div>
+          <div class="pg-site-icon__actions">
+            <button type="button" class="np-btn pg-site-icon__choose" data-np-media-pick data-np-media-keep-label data-np-media-when="empty"
+                    aria-describedby="np-site-icon-help" hidden="@(_iconUrl is not null)">@T["SiteIcon.Choose"].Value</button>
+            <button type="button" class="np-btn" data-np-media-pick data-np-media-keep-label data-np-media-when="set"
+                    hidden="@(_iconUrl is null)">@T["SiteIcon.Change"].Value</button>
+            <button type="button" class="np-btn np-btn--danger-quiet" data-np-media-clear hidden="@(_iconUrl is null)">@T["SiteIcon.Remove"].Value</button>
+          </div>
+          <p class="np-help" id="np-site-icon-help">@T["SiteIcon.Help"].Value</p>
+          <NpDialog Id="np-site-icon-crop" Title="@T["SiteIcon.Crop"].Value" data-np-site-icon-crop>
+            <ChildContent>
+              <div class="pg-site-icon__crop-stage" data-np-site-icon-stage>
+                <img alt="" draggable="false" />
+                <div class="pg-site-icon__crop-frame" data-np-site-icon-frame></div>
+              </div>
+              <label data-np-site-icon-x hidden>@T["SiteIcon.CropHorizontal"].Value
+                <input type="range" min="0" max="100" value="50" />
+              </label>
+              <label data-np-site-icon-y hidden>@T["SiteIcon.CropVertical"].Value
+                <input type="range" min="0" max="100" value="50" />
+              </label>
+              <label data-np-site-icon-size hidden>@T["SiteIcon.CropSize"].Value
+                <input type="range" step="1" />
+              </label>
+              <p class="np-field-error" role="alert" data-np-site-icon-error hidden></p>
+            </ChildContent>
+            <Footer>
+              <button type="button" class="np-btn" data-np-dialog-close>@T["Common.Cancel"].Value</button>
+              <NpButton Type="button" Variant="NpVariant.Primary" data-np-site-icon-apply>@T["SiteIcon.Crop"].Value</NpButton>
+            </Footer>
+          </NpDialog>
+        </div>
+        @if (Error("iconId") is { } iconError)
+        {
+          <p class="np-field-error" role="alert">@iconError</p>
+        }
+      </NpSettingsRow>
+    }
     <NpSettingsRow For="np-site-url" Label="@T["SiteSettingsPage.SiteAddressURL"].Value">
       <NpInput Id="np-site-url" Name="url" Type="url" Value="@input.Url" Error="@Error("url")" Help="@T["SiteSettingsPage.AllLinksPointToItTheSwitchThatFollowsThe"].Value" MaxLength="300" Required Mono />
     </NpSettingsRow>
@@ -88,6 +153,8 @@
     private SiteSettingsInput? _input;
     private IReadOnlyList<NpOption> _roles = [];
     private IReadOnlyDictionary<string, string> _errors = NoErrors;
+    private bool _canChooseIcon;
+    private string? _iconUrl;
 
     protected override async Task OnInitializedAsync()
     {
@@ -100,6 +167,8 @@
         // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交），SubmitAsync 里再换成用户填的值
         _input = await Settings.CurrentAsync(cancellationToken);
         _roles = await Settings.Roles(cancellationToken);
+        _canChooseIcon = await Admin.HasAsync(Capabilities.MediaUpload, cancellationToken);
+        await ReadIconPreviewAsync(_input.IconId, cancellationToken);
     }
 
     private async Task SubmitAsync()
@@ -112,7 +181,10 @@
         var cancellationToken = HttpContext.RequestAborted;
         var form = HttpContext.Request.Form;
         var input = SiteSettingsService.Read(form, _input);
+        if (!_canChooseIcon)
+            input = input with { IconId = _input.IconId, PreviousIconId = _input.PreviousIconId };
         _input = input;
+        await ReadIconPreviewAsync(input.IconId, cancellationToken);
         if (form["action"].ToString() == Preview)
         {
             // 「预览」：不保存，按填的值重新渲染（格式串不对也在这里说）
@@ -128,6 +200,12 @@
         }
 
         _errors = outcome.FieldErrors;
+    }
+
+    private async Task ReadIconPreviewAsync(long id, CancellationToken cancellationToken)
+    {
+        _iconUrl = _canChooseIcon && id > 0 && await Media.GetAsync(id, cancellationToken) is { IsImage: true } image
+            ? Media.UrlFor(image) : null;
     }
 
     /// <summary>日期 / 时间格式一组：示例、格式串、自定义输入和当前预览。</summary>
@@ -174,6 +252,7 @@
     {
         "name" => "np-site-name",
         "url" => "np-site-url",
+        "iconId" => "np-site-icon",
         "adminEmail" => "np-site-admin-email",
         "defaultRole" => "np-site-default-role",
         "dateFormat" => "np-site-date",

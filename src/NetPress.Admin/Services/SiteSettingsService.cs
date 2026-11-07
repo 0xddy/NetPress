@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
+using NetPress.Caching;
 using NetPress.Data;
 using NetPress.Settings;
 using NetPress.Sites;
@@ -33,7 +34,14 @@ public sealed record SiteSettingsInput(
     string TimeFormat,
     DayOfWeek WeekStart,
     string Locale,
-    string TimeZone);
+    string TimeZone)
+{
+    /// <summary>选中的站点图标；0 表示移除，负值表示表单值无效。</summary>
+    public long IconId { get; init; }
+
+    /// <summary>打开表单时的图标，用于并发检测。</summary>
+    public long PreviousIconId { get; init; }
+}
 
 /// <summary>日期 / 时间格式的一个预设：格式串与按当前时间的预览。</summary>
 /// <param name="Format">格式串。</param>
@@ -63,6 +71,7 @@ public sealed record SiteSettingsOutcome(IReadOnlyDictionary<string, string> Fie
 /// <param name="db">核心库：只用来读站点行的更新时间（保存条的「上次保存」）。</param>
 /// <param name="time">时间源（时区预览）。</param>
 /// <param name="translator">翻译器。</param>
+/// <param name="cache">站点图标变更时失效前台缓存。</param>
 public sealed class SiteSettingsService(
     SiteStore store,
     SiteSnapshotProvider snapshots,
@@ -73,7 +82,8 @@ public sealed class SiteSettingsService(
     AdminClock clock,
     NetPressDbContext db,
     TimeProvider time,
-    IStringLocalizer translator)
+    IStringLocalizer translator,
+    IObjectCache cache)
 {
     /// <summary>日期 / 时间格式单选里「自定义」那一项的值（同 WordPress 的 <c>\c\u\s\t\o\m</c>）。</summary>
     public const string Custom = "custom";
@@ -96,7 +106,11 @@ public sealed class SiteSettingsService(
             settings.TimeFormat,
             settings.WeekStart,
             current.Locale,
-            current.TimeZone);
+            current.TimeZone)
+        {
+            IconId = current.IconId ?? 0,
+            PreviousIconId = current.IconId ?? 0,
+        };
     }
 
     /// <summary>新用户默认角色的下拉选项（全部角色，核心的在前）。</summary>
@@ -146,8 +160,15 @@ public sealed class SiteSettingsService(
             Chosen(form, "timeFormat", current.TimeFormat),
             int.TryParse(Field(form, "weekStart"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var day) && day is >= 0 and <= 6 ? (DayOfWeek)day : current.WeekStart,
             Field(form, "locale"),
-            Field(form, "timeZone"));
+            Field(form, "timeZone"))
+        {
+            IconId = ReadIcon(form, "iconId", current.IconId),
+            PreviousIconId = ReadIcon(form, "previousIconId", current.PreviousIconId),
+        };
     }
+
+    private static long ReadIcon(IFormCollection form, string key, long fallback) =>
+        !form.ContainsKey(key) ? fallback : long.TryParse(Field(form, key), NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : -1;
 
     /// <summary>校验并保存；有一处不对就全都不保存，错误按字段返回。</summary>
     /// <param name="input">用户填的值。</param>
@@ -161,7 +182,26 @@ public sealed class SiteSettingsService(
             return outcome;
         }
 
-        await store.SaveAsync(input.Name, input.Url, input.Locale, input.TimeZone, input.Description, cancellationToken);
+        if (input.IconId == input.PreviousIconId)
+        {
+            await store.SaveAsync(input.Name, input.Url, input.Locale, input.TimeZone, input.Description, cancellationToken);
+        }
+        else
+        {
+            var identity = await store.UpdateGeneralWithIconAsync(input.Name, input.Description, input.Url, input.Locale, input.TimeZone,
+                input.IconId, input.PreviousIconId, cancellationToken);
+            if (identity != SiteIdentityWrite.Saved)
+            {
+                return new SiteSettingsOutcome(new Dictionary<string, string>
+                {
+                    ["iconId"] = identity == SiteIdentityWrite.InvalidImage
+                        ? translator["SiteIcon.ChooseSquareImage"].Value
+                        : translator["SiteIcon.ChangedElsewhere"].Value,
+                });
+            }
+            snapshots.Refresh();
+            cache.RemoveByTag(CacheTags.Shell);
+        }
         await general.SaveAsync(
             (await general.GetAsync(cancellationToken)) with
             {
@@ -185,6 +225,10 @@ public sealed class SiteSettingsService(
     {
         ArgumentNullException.ThrowIfNull(input);
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (input.IconId < 0 || input.PreviousIconId < 0)
+        {
+            errors["iconId"] = translator["SiteIcon.ChooseSquareImage"].Value;
+        }
         if (string.IsNullOrWhiteSpace(input.Name))
         {
             errors["name"] = translator["SiteSettings.EnterASiteTitle"].Value;

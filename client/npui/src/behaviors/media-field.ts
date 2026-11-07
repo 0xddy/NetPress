@@ -12,6 +12,7 @@ import { __ } from "@netpress/i18n";
 
 import { closestFrom } from "./util";
 import { pickMedia } from "./media-picker";
+import { chooseSiteIcon } from "./site-icon";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -38,6 +39,9 @@ function onClick(event: MouseEvent): void {
     if (field !== null) {
       event.preventDefault();
       write(field, null);
+      if (field.hasAttribute("data-np-site-icon")) {
+        field.querySelector<HTMLElement>('[data-np-media-when="empty"][data-np-media-pick]')?.focus();
+      }
     }
 
     return;
@@ -70,7 +74,10 @@ async function choose(field: HTMLElement, mime: string): Promise<void> {
   });
   const first = chosen?.[0];
   if (first !== undefined) {
-    write(field, { id: first.id, url: first.thumbUrl ?? first.url, name: first.title });
+    const siteIcon = field.hasAttribute("data-np-site-icon");
+    const selected = siteIcon ? await chooseSiteIcon(field, first) : first;
+    if (selected === null) return;
+    write(field, { id: selected.id, url: siteIcon ? selected.url : first.thumbUrl ?? first.url, name: selected.title });
     // 打开选择器的那个链接（「设置特色图片」）随之藏起来了：焦点落到现在看得见的那个（缩略图）上，别丢到 body
     if (document.activeElement === document.body || document.activeElement === null) {
       [...field.querySelectorAll<HTMLElement>("[data-np-media-pick]")]
@@ -83,7 +90,6 @@ async function choose(field: HTMLElement, mime: string): Promise<void> {
 /** 写字段：给 null 是清空。 */
 function write(field: HTMLElement, value: { id: number; url: string; name: string } | null): void {
   const hidden = field.querySelector<HTMLInputElement>("input[type='hidden']");
-  const thumb = field.querySelector<HTMLElement>("[data-np-media-thumb]");
   const name = field.querySelector<HTMLElement>("[data-np-media-name]");
   const pick = field.querySelector<HTMLElement>("[data-np-media-pick]");
   const clear = field.querySelector<HTMLElement>("[data-np-media-clear]");
@@ -92,7 +98,7 @@ function write(field: HTMLElement, value: { id: number; url: string; name: strin
     part.hidden = (part.dataset["npMediaWhen"] === "set") !== (value !== null);
   }
 
-  if (thumb !== null) {
+  for (const thumb of field.querySelectorAll<HTMLElement>("[data-np-media-thumb]")) {
     thumb.textContent = "";
     if (value === null) {
       if (!thumb.hasAttribute("data-np-media-no-placeholder")) {
@@ -122,7 +128,7 @@ function write(field: HTMLElement, value: { id: number; url: string; name: strin
     return;
   }
 
-  hidden.value = value === null ? "" : String(value.id);
+  hidden.value = value === null ? (field.hasAttribute("data-np-site-icon") ? "0" : "") : String(value.id);
   // 给离开确认与自动保存：和用户手敲一样派发冒泡的 input
   hidden.dispatchEvent(new Event("input", { bubbles: true }));
 }

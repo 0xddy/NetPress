@@ -1726,7 +1726,7 @@ msgid "AuditWriter.AuthorName"
 msgstr ""
 
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:566
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:109
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:108
 #: src/NetPress.Admin/Services/AuditListService.cs:374
 msgid "AuditWriter.Avatar"
 msgstr ""
@@ -3937,7 +3937,7 @@ msgid "CommentEdit.TheCommentSParentCannotBeChangedBecauseThreadedComments"
 msgstr ""
 
 #: src/NetPress.Admin/Services/CommentEditService.cs:406
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:201
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:245
 msgid "CommentEdit.TheEmailAddressIsInvalid"
 msgstr ""
 
@@ -4670,6 +4670,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:172
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:205
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:147
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:104
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:187
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:205
 #: src/NetPress.Admin/Components/Pages/UserList.razor:83
@@ -5511,7 +5512,7 @@ msgstr ""
 
 #: client/editor/src/app/header/PreviewDropdown.tsx:68
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:465
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:157
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:235
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:95
 msgid "ContentEdit.Preview"
 msgstr ""
@@ -7659,65 +7660,65 @@ msgstr ""
 msgid "DimensionsPanel.Vertical"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:175
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:174
 msgid "Discussion.AvatarBlank"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:183
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:182
 msgid "Discussion.AvatarColor"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:130
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:132
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:129
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:131
 msgid "Discussion.AvatarDefault"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:133
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:132
 msgid "Discussion.AvatarDefaultHelp"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:112
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:111
 msgid "Discussion.AvatarDisplay"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:176
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:175
 msgid "Discussion.AvatarGravatar"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:177
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:176
 msgid "Discussion.AvatarIdenticon"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:182
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:181
 msgid "Discussion.AvatarInitials"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:179
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:178
 msgid "Discussion.AvatarMonster"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:174
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:173
 msgid "Discussion.AvatarMystery"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:115
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:117
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:114
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:116
 msgid "Discussion.AvatarRating"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:180
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:179
 msgid "Discussion.AvatarRetro"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:181
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:180
 msgid "Discussion.AvatarRoboHash"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:178
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:177
 msgid "Discussion.AvatarWavatar"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:110
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:109
 msgid "Discussion.AvatarsIntro"
 msgstr ""
 
@@ -7741,11 +7742,11 @@ msgstr ""
 msgid "Discussion.DefaultPage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:103
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:102
 msgid "Discussion.DisallowedKeysHelp"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:162
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:161
 msgid "Discussion.FirstPage"
 msgstr ""
 
@@ -7759,23 +7760,23 @@ msgstr ""
 msgid "Discussion.InvalidAvatarRating"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:162
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:161
 msgid "Discussion.LastPage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:94
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:93
 msgid "Discussion.MaxLinksHelp"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:92
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:91
 msgid "Discussion.MaxLinksLabel"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:98
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:97
 msgid "Discussion.ModerationKeysHelp"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:98
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:97
 msgid "Discussion.ModerationQueue"
 msgstr ""
 
@@ -7783,19 +7784,19 @@ msgstr ""
 msgid "Discussion.PerPage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:166
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:165
 msgid "Discussion.RatingG"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:167
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:166
 msgid "Discussion.RatingPG"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:168
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:167
 msgid "Discussion.RatingR"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:169
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:168
 msgid "Discussion.RatingX"
 msgstr ""
 
@@ -7807,7 +7808,7 @@ msgstr ""
 msgid "Discussion.Threaded"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:84
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:83
 msgid "DiscussionSettingsPage.ACommentIsHeldForModeration"
 msgstr ""
 
@@ -7828,11 +7829,11 @@ msgstr ""
 msgid "DiscussionSettingsPage.AllowPeopleToSubmitCommentsOnNewPosts"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:83
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:82
 msgid "DiscussionSettingsPage.AnyonePostsAComment"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:86
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:85
 msgid "DiscussionSettingsPage.BeforeACommentAppears"
 msgstr ""
 
@@ -7840,27 +7841,23 @@ msgstr ""
 msgid "DiscussionSettingsPage.CommentAuthorMustFillOutNameAndEmail"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:88
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:87
 msgid "DiscussionSettingsPage.CommentAuthorMustHaveAPreviouslyApprovedComment"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:90
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:89
 msgid "DiscussionSettingsPage.CommentModeration"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:87
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:86
 msgid "DiscussionSettingsPage.CommentMustBeManuallyApproved"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:78
-msgid "DiscussionSettingsPage.Comments"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:39
 msgid "DiscussionSettingsPage.DefaultPostSettings"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:102
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:101
 msgid "DiscussionSettingsPage.DisallowedCommentKeys"
 msgstr ""
 
@@ -7870,15 +7867,15 @@ msgstr ""
 msgid "DiscussionSettingsPage.DiscussionSettings"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:82
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:81
 msgid "DiscussionSettingsPage.EmailMeWhenever"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:158
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:157
 msgid "DiscussionSettingsPage.Newer"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:158
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:157
 msgid "DiscussionSettingsPage.Older"
 msgstr ""
 
@@ -7886,15 +7883,15 @@ msgstr ""
 msgid "DiscussionSettingsPage.OtherCommentSettings"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:150
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:149
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:609
 #: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:58
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:106
 #: src/NetPress.Admin/Components/Pages/PermalinkSettingsPage.razor:110
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:99
 #: src/NetPress.Admin/Components/Pages/SettingsPage.razor:47
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:37
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:77
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:38
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:142
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:91
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:110
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:137
@@ -7907,7 +7904,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:31
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:30
 #: src/NetPress.Admin/Components/Pages/SettingsPage.razor:25
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:31
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:32
 #: src/NetPress.Admin/Components/Pages/WritingSettingsPage.razor:162
 msgid "DiscussionSettingsPage.SettingsSaved"
 msgstr ""
@@ -7916,7 +7913,7 @@ msgstr ""
 msgid "DiscussionSettingsPage.ShowAtTheTopOfEveryPage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:113
+#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:112
 msgid "DiscussionSettingsPage.ShowAvatars"
 msgstr ""
 
@@ -12749,7 +12746,7 @@ msgstr ""
 #: client/editor/src/canvas/views/video.ts:145
 #: client/editor/src/toolbar/FileControls.tsx:13
 #: client/editor/src/toolbar/PlaylistTools.tsx:45
-#: client/npui/src/behaviors/media-field.ts:114
+#: client/npui/src/behaviors/media-field.ts:120
 #: src/NetPress.UI/NpText.cs:69
 msgid "MediaControl.Replace"
 msgstr ""
@@ -12758,7 +12755,7 @@ msgstr ""
 #: client/editor-sdk/src/controls/RefControl.tsx:164
 #: client/editor/src/canvas/views/QueryStarter.tsx:165
 #: client/editor/src/inspector/GroupPositionPanel.tsx:149
-#: client/npui/src/behaviors/media-field.ts:114
+#: client/npui/src/behaviors/media-field.ts:120
 #: client/npui/src/behaviors/media-library.ts:856
 #: client/npui/src/behaviors/media-picker.ts:402
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:381
@@ -15005,11 +15002,11 @@ msgstr ""
 msgid "Openverse.WorkLicense"
 msgstr ""
 
-#: client/npui/src/behaviors/options.ts:139
+#: client/npui/src/behaviors/options.ts:141
 msgid "Options.InvalidFormat"
 msgstr ""
 
-#: client/npui/src/behaviors/options.ts:130
+#: client/npui/src/behaviors/options.ts:132
 msgid "Options.PreviewIsCurrentlyUnavailable"
 msgstr ""
 
@@ -16635,7 +16632,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:240
 #: src/NetPress.Admin/Services/PluginListService.cs:172
 #: src/NetPress.Admin/Services/PluginListService.cs:190
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:263
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:307
 msgid "Plugins.InstalledStatus"
 msgstr ""
 
@@ -20429,7 +20426,7 @@ msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1591
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:110
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:44
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:45
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1127
 msgid "SetupPage.SiteTitle"
 msgstr ""
@@ -20440,7 +20437,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:150
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:113
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:47
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:48
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:171
 msgid "SetupPage.Tagline"
 msgstr ""
@@ -20462,7 +20459,7 @@ msgid "SetupPage.ThePasswordYouChose"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:127
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:65
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:130
 msgid "SetupPage.Timezone"
 msgstr ""
 
@@ -20906,6 +20903,67 @@ msgstr ""
 msgid "SiteHealth.UnloadedPluginContextsHaveNotBeenCollectedAfterTheGrace"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:59
+msgid "SiteIcon.AppPreview"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:65
+msgid "SiteIcon.BrowserPreview"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:82
+msgid "SiteIcon.Change"
+msgstr ""
+
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:199
+msgid "SiteIcon.ChangedElsewhere"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:56
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:80
+msgid "SiteIcon.Choose"
+msgstr ""
+
+#: client/npui/src/behaviors/site-icon.ts:14
+#: client/npui/src/behaviors/site-icon.ts:110
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:198
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:230
+msgid "SiteIcon.ChooseSquareImage"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:86
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:105
+msgid "SiteIcon.Crop"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:92
+msgid "SiteIcon.CropHorizontal"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:98
+msgid "SiteIcon.CropSize"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:95
+msgid "SiteIcon.CropVertical"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:85
+msgid "SiteIcon.Help"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:83
+msgid "SiteIcon.Remove"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:56
+msgid "SiteIcon.Set"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:53
+msgid "SiteIcon.Title"
+msgstr ""
+
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:148
 msgid "SiteIdentity.AffectsSite"
 msgstr ""
@@ -21107,122 +21165,122 @@ msgstr ""
 msgid "SiteOptions.YourRights"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:264
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:308
 msgid "SiteSettings.Available"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:151
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:229
 msgid "SiteSettings.CustomLabel"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:190
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:234
 msgid "SiteSettings.EnterASiteTitle"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:226
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:270
 msgid "SiteSettings.LanguageDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:206
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:250
 msgid "SiteSettings.RoleDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:211
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:255
 msgid "SiteSettings.TheDateFormatIsInvalid"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:195
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:239
 msgid "SiteSettings.TheSiteAddressMustBeAnAbsoluteHttpSURL"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:216
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:260
 msgid "SiteSettings.TheTimeFormatIsInvalid"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:231
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:275
 msgid "SiteSettings.TheTimezoneDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:221
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:265
 msgid "SiteSettings.TheWeekStartDayIsNotValid"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:295
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:339
 msgid "SiteSettings.UTCNow"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:161
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:239
 msgid "SiteSettingsPage.AHrefDocumentationOnDateAndTimeFormattingA"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:53
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:118
 msgid "SiteSettingsPage.AdministrationEmailAddress"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:51
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:116
 msgid "SiteSettingsPage.AllLinksPointToItTheSwitchThatFollowsThe"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:57
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:122
 msgid "SiteSettingsPage.AnyoneCanRegister"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:66
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:131
 msgid "SiteSettingsPage.ChooseEitherACityInTheSameTimezoneAsYou"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:153
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:231
 msgid "SiteSettingsPage.Custom"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:70
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:135
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:702
 msgid "SiteSettingsPage.DateFormat"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:14
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:17
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:28
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:15
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:18
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:29
 msgid "SiteSettingsPage.GeneralOptions"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:48
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:49
 msgid "SiteSettingsPage.InAFewWordsExplainWhatThisSiteIsAbout"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:68
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:133
 msgid "SiteSettingsPage.LocalTimeIs"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:56
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:121
 msgid "SiteSettingsPage.Membership"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:59
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:124
 msgid "SiteSettingsPage.NewUserDefaultRole"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:155
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:233
 msgid "SiteSettingsPage.Preview"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:50
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:115
 msgid "SiteSettingsPage.SiteAddressURL"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:62
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:127
 msgid "SiteSettingsPage.SiteLanguage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:71
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:136
 msgid "SiteSettingsPage.TimeFormat"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:54
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:119
 msgid "SiteSettingsPage.UsedForAdministrativePurposesSuchAsCommentModerationNotifications"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:72
+#: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:137
 msgid "SiteSettingsPage.WeekStartsOn"
 msgstr ""
 

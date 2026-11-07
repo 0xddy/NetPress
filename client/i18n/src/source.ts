@@ -2400,6 +2400,7 @@ export const sourceMessages: Record<string, string> = {
   "SiteChanges.ReadyToSave": "\u51C6\u5907\u597D\u4FDD\u5B58\u4E86\u5417\uFF1F",
   "SiteChanges.Retry": "\u91CD\u8BD5",
   "SiteChanges.SeparatorBlocks": "\u5206\u9694\u7B26\u533A\u5757\u3002",
+  "SiteIcon.ChooseSquareImage": "\u8BF7\u9009\u62E9\u6709\u6548\u7684\u65B9\u5F62\u56FE\u7247\u4F5C\u4E3A\u7AD9\u70B9\u56FE\u6807\u3002",
   "SiteIdentity.AffectsSite": "\u6B64\u66F4\u6539\u5C06\u5F71\u54CD\u6574\u4E2A\u7AD9\u70B9\u3002",
   "SiteIdentity.ChangeLevel": "\u53D8\u66F4\u7B49\u7EA7",
   "SiteIdentity.ChangesAffectSite": "\u8FD9\u4E9B\u66F4\u6539\u5C06\u5F71\u54CD\u60A8\u7684\u6574\u4E2A\u7AD9\u70B9\u3002",

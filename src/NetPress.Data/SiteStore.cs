@@ -159,23 +159,38 @@ public sealed class SiteStore(IServiceScopeFactory scopes, TimeProvider timeProv
     }
 
     /// <summary>按字段原值一次性更新站点文字、Logo 和图标，保留其它客户端同时修改的独立设置。</summary>
-    public async Task<SiteIdentityWrite> UpdateIdentityAsync(string? name, string? previousName, string? description, string? previousDescription,
-        long? logoId, long? previousLogoId, long? iconId, long? previousIconId, CancellationToken cancellationToken)
+    public Task<SiteIdentityWrite> UpdateIdentityAsync(string? name, string? previousName, string? description, string? previousDescription,
+        long? logoId, long? previousLogoId, long? iconId, long? previousIconId, CancellationToken cancellationToken) =>
+        UpdateSiteAsync(name, previousName, description, previousDescription, logoId, previousLogoId, iconId, previousIconId, null, null, null, cancellationToken);
+
+    /// <summary>在一次更新中保存常规页的站点字段和图标。只在当前图标仍为表单打开时的值时更新。</summary>
+    public Task<SiteIdentityWrite> UpdateGeneralWithIconAsync(string name, string? description, string url, string locale, string timeZone,
+        long iconId, long previousIconId, CancellationToken cancellationToken) =>
+        UpdateSiteAsync(name, null, description, null, null, null, iconId, previousIconId, url.TrimEnd('/'), locale, timeZone, cancellationToken);
+
+    private async Task<SiteIdentityWrite> UpdateSiteAsync(string? name, string? previousName, string? description, string? previousDescription,
+        long? logoId, long? previousLogoId, long? iconId, long? previousIconId, string? url, string? locale, string? timeZone, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var imageIds = new[] { logoId, iconId }.OfType<long>().Where(id => id > 0).Distinct().ToArray();
         var images = db.MediaFiles.Where(f => imageIds.Contains(f.ContentId) && f.MimeType.StartsWith("image/"));
+        var general = url is not null;
+        if (general)
+            images = images.Where(f => f.Width > 0 && f.Width == f.Height);
         var sites = db.Sites.AsQueryable();
         if (imageIds.Length > 0)
             sites = sites.Where(s => images.Count() == imageIds.Length);
         var updated = await sites
-            .Where(s => s.Id == db.Sites.Min(row => row.Id) && (name == null || s.Name == previousName) &&
-                (description == null || (s.Description ?? "") == previousDescription) &&
+            .Where(s => s.Id == db.Sites.Min(row => row.Id) && (general || name == null || s.Name == previousName) &&
+                (general || description == null || (s.Description ?? "") == previousDescription) &&
                 (logoId == null || (s.LogoId ?? 0) == previousLogoId) && (iconId == null || (s.IconId ?? 0) == previousIconId))
             .ExecuteUpdateAsync(update => update.SetProperty(s => s.Name, s => name ?? s.Name)
-                .SetProperty(s => s.Description, s => description ?? s.Description)
+                .SetProperty(s => s.Description, s => general ? description : description ?? s.Description)
+                .SetProperty(s => s.PrimaryUrl, s => url ?? s.PrimaryUrl)
+                .SetProperty(s => s.Locale, s => locale ?? s.Locale)
+                .SetProperty(s => s.TimeZone, s => timeZone ?? s.TimeZone)
                 .SetProperty(s => s.LogoId, s => logoId == 0 ? null : logoId ?? s.LogoId)
                 .SetProperty(s => s.IconId, s => iconId == 0 ? null : iconId ?? s.IconId)
                 .SetProperty(s => s.Version, s => s.Version + 1).SetProperty(s => s.UpdatedAt, now), cancellationToken);

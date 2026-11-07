@@ -146,8 +146,8 @@ public sealed partial class SiteOptionsTests
         Assert.Contains("name=\"maxLinks\" value=\"2\"", discussionPage.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"moderationKeys\"", discussionPage.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"blocklist\"", discussionPage.Body, StringComparison.Ordinal);
-        Assert.Contains("在每个页面顶部显示", discussionPage.Body, StringComparison.Ordinal);
-        Assert.Matches("<option value=\"oldest\"[^>]*selected[^>]*>较旧</option>", discussionPage.Body);
+        Assert.Contains("在每页顶部显示评论", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"oldest\"[^>]*selected[^>]*>旧的</option>", discussionPage.Body);
 
         var discussionSaved = await PostAsync(site, Discussion, "discussion",
             ("requireLogin", "on"), ("autoClose", "on"), ("autoCloseDays", "30"),
@@ -186,7 +186,7 @@ public sealed partial class SiteOptionsTests
         Assert.Contains("name=\"autoClose\" checked", discussionAgain.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"autoCloseDays\" value=\"30\"", discussionAgain.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"threaded\" checked", discussionAgain.Body, StringComparison.Ordinal);
-        Assert.Matches("<option value=\"newest\"[^>]*selected[^>]*>较新</option>", discussionAgain.Body);
+        Assert.Matches("<option value=\"newest\"[^>]*selected[^>]*>新的</option>", discussionAgain.Body);
         Assert.Contains("赌场\n贷款", System.Net.WebUtility.HtmlDecode(discussionAgain.Body), StringComparison.Ordinal);
 
         var cookiesEnabled = await PostAsync(site, Discussion, "discussion", ("showCommentsCookiesOptIn", "on"), ("commentsPerPage", "20"), ("maxLinks", "5"), ("order", "newest"));

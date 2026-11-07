@@ -7218,11 +7218,6 @@ msgstr "评论审核"
 msgid "DiscussionSettingsPage.CommentMustBeManuallyApproved"
 msgstr "评论必须经人工批准"
 
-#. 的评论
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:78
-msgid "DiscussionSettingsPage.Comments"
-msgstr "的评论"
-
 #. 默认文章设置
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:42
 msgid "DiscussionSettingsPage.DefaultPostSettings"
@@ -7248,12 +7243,12 @@ msgstr "发送电子邮件通知我"
 #. 较新
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:115
 msgid "DiscussionSettingsPage.Newer"
-msgstr "较新"
+msgstr "新的"
 
 #. 较旧
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:115
 msgid "DiscussionSettingsPage.Older"
-msgstr "较旧"
+msgstr "旧的"
 
 #. 其他评论设置
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:45
@@ -7291,7 +7286,7 @@ msgstr "设置已保存。"
 #. 在每个页面顶部显示
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:76
 msgid "DiscussionSettingsPage.ShowAtTheTopOfEveryPage"
-msgstr "在每个页面顶部显示"
+msgstr "在每页顶部显示评论"
 
 #. 显示头像
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:105
@@ -25860,3 +25855,45 @@ msgstr "站点默认"
 
 msgid "ClassicEditor.ConversionWarning"
 msgstr "在经典编辑器中保存会把当前区块转为 HTML，区块结构将丢失。"
+
+msgid "SiteIcon.AppPreview"
+msgstr "应用图标预览"
+
+msgid "SiteIcon.BrowserPreview"
+msgstr "浏览器标签页预览"
+
+msgid "SiteIcon.Change"
+msgstr "更换站点图标"
+
+msgid "SiteIcon.ChangedElsewhere"
+msgstr "站点图标已在其他页面更改。请刷新后重试。"
+
+msgid "SiteIcon.Choose"
+msgstr "选择一个站点图标"
+
+msgid "SiteIcon.ChooseSquareImage"
+msgstr "请选择有效的方形图片作为站点图标。"
+
+msgid "SiteIcon.Crop"
+msgstr "裁剪站点图标"
+
+msgid "SiteIcon.CropHorizontal"
+msgstr "水平位置"
+
+msgid "SiteIcon.CropSize"
+msgstr "裁剪尺寸"
+
+msgid "SiteIcon.CropVertical"
+msgstr "垂直位置"
+
+msgid "SiteIcon.Help"
+msgstr "站点图标会显示在浏览器标签页、书签和主屏幕中。建议使用至少 512 × 512 像素的方形图片。"
+
+msgid "SiteIcon.Remove"
+msgstr "移除站点图标"
+
+msgid "SiteIcon.Set"
+msgstr "设为站点图标"
+
+msgid "SiteIcon.Title"
+msgstr "站点图标"

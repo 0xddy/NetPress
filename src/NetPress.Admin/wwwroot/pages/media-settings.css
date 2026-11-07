@@ -321,6 +321,23 @@ html.np-modal-open { overflow: hidden; }
 }
 .pg-site__preview, .pg-site__format-help { margin: 4px 0 0; font-size: var(--npa-fs-lg); line-height: 1.4; }
 .pg-site__format-help { margin-top: 14px; }
+.pg-site-icon { max-width: 100%; }
+.pg-site-icon .np-help { margin: 6px 0 0; }
+.pg-site-icon__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pg-site-icon__choose { min-width: min(186px, 100%); min-height: 48px; }
+.pg-site-icon__preview { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.pg-site-icon__app { flex: none; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; }
+.pg-site-icon__app img, .pg-site-icon__favicon img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pg-site-icon__browser { min-width: 0; width: 240px; padding: 16px 12px 0; border: 1px solid var(--npa-border); border-radius: 6px 6px 0 0; background: var(--npa-surface-subtle); }
+.pg-site-icon__browser-tab { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 6px 6px 0 0; background: var(--npa-surface); }
+.pg-site-icon__browser-tab > svg, .pg-site-icon__favicon { flex: none; width: 16px; height: 16px; }
+.pg-site-icon__browser-tab [data-np-site-icon-title] { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-site-icon__crop-stage { position: relative; align-self: center; width: min(100%, calc(var(--np-site-icon-ratio, 1) * 38vh)); overflow: hidden; touch-action: none; cursor: move; }
+.pg-site-icon__crop-stage img { display: block; width: 100%; height: auto; aspect-ratio: var(--np-site-icon-ratio, 1); }
+.pg-site-icon__crop-frame { position: absolute; border: 2px solid white; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 55%); pointer-events: none; }
+.pg-site-icon dialog label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pg-site-icon dialog input[type="range"] { flex: 1; min-width: 120px; }
+.pg-site-icon [hidden] { display: none; }
 /* ── 阅读 / 讨论 / 媒体 / 隐私（options-reading / discussion / media / privacy.php）：句子里嵌着小数字框与下拉的那些行 ── */
 .pg-options__note { margin: 1em 0; color: var(--npa-text-body); font-size: var(--npa-fs-md); line-height: 1.5; }
 .pg-options__line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
@@ -343,6 +360,7 @@ html.np-modal-open { overflow: hidden; }
 
 /* 讨论页：数字设置独立成行，关键词说明在输入框上方。 */
 .pg-discussion__close { margin-block: 10px 6px; }
+.pg-discussion__pagination { gap: 6px; margin-top: 10px; }
 .pg-discussion .pg-discussion__number { flex: none; width: 65px; max-width: 100%; padding: 0 8px; }
 .pg-discussion .np-check__text, .pg-discussion .pg-options__line, .pg-discussion__help { overflow-wrap: anywhere; }
 .pg-discussion__help { margin: 0; line-height: 1.4; }
@@ -366,6 +384,9 @@ html.np-modal-open { overflow: hidden; }
   .pg-discussion .np-check > input { width: 25px; height: 25px; margin: 0; }
   .pg-discussion .pg-discussion__number { width: 70px; }
   .pg-discussion__close { margin-top: 8px; }
+  .pg-discussion__pagination { align-self: stretch; }
+  .pg-discussion__pagination .pg-options__line:has(select) { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 14px; width: 100%; }
+  .pg-discussion__pagination .np-select { width: 100%; }
   .pg-discussion__keywords > .np-settings__control > .np-field > .np-textarea { width: 100%; font-size: 16px; line-height: 1.4286; }
   .pg-discussion__avatars { margin: 7px 0 9px; }
   .pg-discussion__avatars .pg-discussion__ratings { gap: 8.9px; }

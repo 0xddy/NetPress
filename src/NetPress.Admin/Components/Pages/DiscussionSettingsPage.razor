@@ -62,10 +62,10 @@
     </NpSettingsRow>
     <NpSettingsRow Label="@T["Discussion.CommentPagination"].Value">
       <NpCheckbox Name="paginate" Value="@d.Paginate" Text="@T["Discussion.BreakPages"].Value" />
-      <div class="pg-options__sub">
+      <div class="pg-options__sub pg-discussion__pagination">
         <div class="pg-options__line">
           <label for="np-comments-per-page">@T["Discussion.PerPage"].Value</label>
-          <NpInput Id="np-comments-per-page" Name="commentsPerPage" Type="number" Value="@SiteOptionsService.Str(d.CommentsPerPage)" Size="NpSize.Sm" class="pg-options__num" min="1" max="500" step="1" />
+          <NpInput Id="np-comments-per-page" Name="commentsPerPage" Type="number" Value="@SiteOptionsService.Str(d.CommentsPerPage)" class="pg-discussion__number" min="1" max="500" step="1" />
         </div>
         @Issue("commentsPerPage")
         <div class="pg-options__line">
@@ -74,8 +74,7 @@
         </div>
         <div class="pg-options__line">
           <label for="np-comment-order">@T["DiscussionSettingsPage.ShowAtTheTopOfEveryPage"].Value</label>
-          <NpSelect Id="np-comment-order" Name="order" Value="@(d.NewestFirst ? "newest" : "oldest")" Options="Orders" />
-          <span>@T["DiscussionSettingsPage.Comments"].Value</span>
+          <NpSelect Id="np-comment-order" Name="order" Value="@(d.NewestFirst ? "newest" : "oldest")" Options="Orders" Auto />
         </div>
       </div>
     </NpSettingsRow>

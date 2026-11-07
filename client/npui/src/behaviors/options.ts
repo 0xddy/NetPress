@@ -73,6 +73,8 @@ function onInput(event: Event): void {
   if (label !== null) {
     label.textContent = barTitle(field.value, field.dataset["npSiteTitle"] ?? "");
   }
+  const iconTitle = document.querySelector("[data-np-site-icon-title]");
+  if (iconTitle !== null) iconTitle.textContent = field.value;
 }
 
 function onFormatEdit(event: Event): void {
