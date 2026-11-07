@@ -78,6 +78,15 @@ public sealed class DocumentStoreTests
         Assert.Equal(1, await store.CountAsync("signups", cancellationToken: Ct));
         Assert.Equal("上海", (await store.GetAsync("signups", "u1", Ct))!.City);
 
+        // 另一个请求改写后，本作用域再次保存原值也必须真正写入，不能误判为没有改动。
+        await using (var concurrent = site.CreateScope())
+        {
+            await Store(concurrent, PluginA).SaveAsync("signups", "u1", new Signup { Email = "changed@example.com", City = "深圳" }, Ct);
+        }
+        await store.SaveAsync("signups", "u1", new Signup { Email = "a@example.com", City = "上海", Seats = 5 }, Ct);
+        Assert.Equal("上海", (await store.GetAsync("signups", "u1", Ct))!.City);
+        Assert.Equal(5, (await store.GetAsync("signups", "u1", Ct))!.Seats);
+
         Assert.True(await store.DeleteAsync("signups", "u1", Ct));
         Assert.False(await store.DeleteAsync("signups", "u1", Ct));
         Assert.Equal(0, await store.CountAsync("signups", cancellationToken: Ct));
@@ -89,9 +98,20 @@ public sealed class DocumentStoreTests
         Assert.Equal(1, await store.CountAsync("signups", cancellationToken: Ct));
 
         // —— 步骤：按声明的索引字段过滤，未声明的字段报错 ——
+        // 插件索引取值失败后，下一次正常写入不能顺带提交失败文档或覆盖旧文档。
+        var failing = scope.ServiceProvider.GetRequiredService<IDocumentStoreFactory>().Create(
+            PluginA, DocumentJsonContext.Default.Signup,
+            new DocumentIndexes<Signup>().Add("email", static _ => throw new InvalidOperationException("索引取值失败")));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => failing.SaveAsync("failures", "new", new Signup { City = "不应保存" }, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => failing.SaveAsync("signups", "u1", new Signup { City = "不应覆盖" }, Ct));
+        await store.SaveAsync("failures", "ok", new Signup { City = "正常" }, Ct);
+        Assert.Null(await store.GetAsync("failures", "new", Ct));
+        Assert.Equal("广州", (await store.GetAsync("signups", "u1", Ct))!.City);
+
         await store.SaveAsync("signups", "u1", new Signup { Email = "ann@example.com", City = "北京" }, Ct);
         await store.SaveAsync("signups", "u2", new Signup { Email = "amy@example.com", City = "北京" }, Ct);
         await store.SaveAsync("signups", "u3", new Signup { Email = "bob@example.com", City = "上海" }, Ct);
+        Assert.Empty(scope.ServiceProvider.GetRequiredService<NetPressDbContext>().ChangeTracker.Entries<DocumentRecord>());
 
         var beijing = await store.QueryAsync("signups", new DocumentQuery { Field = "city", EqualTo = "北京" }, Ct);
         Assert.Equal(["u1", "u2"], beijing.Select(static e => e.Key).Order(StringComparer.Ordinal));

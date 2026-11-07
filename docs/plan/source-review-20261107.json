@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-07",
+  "scope": "源码风险抽查：内容查询、插件文档存储、编辑器自动保存；另外抽查 Shell 生命周期、附件下载及媒体路径处理。非全仓逐行审计。",
+  "phase": "verified",
+  "issues": [
+    { "id": "R-001", "file": "src/NetPress.Content/ContentStore.cs", "problem": "查询缓存键用未转义分隔符拼接，单字段值可与多字段过滤器碰撞。", "acceptance": "同站点先后运行碰撞查询，缓存结果与 NoCache 结果一致。", "status": "fixed-verified" },
+    { "id": "R-002", "file": "src/NetPress.Data/Documents/DocumentStore.cs", "problem": "保存后跟踪实体残留，其他作用域覆盖后再次保存原值可能被 EF 当作无变化而跳过；批量保存累积跟踪。", "acceptance": "同站点交错作用域写入后，原作用域可写回原值；失败后后续保存不提交失败文档。", "status": "fixed-verified" },
+    { "id": "R-003", "file": "client/editor/src/autosave/autosave.ts", "problem": "请求在途时第二次编辑的定时器到期会复用旧请求，结束后新内容没有后续调度。", "acceptance": "延迟请求期间编辑，跨过第二次定时器后仍自动保存新内容；销毁/正式提交后不追加保存。", "status": "fixed-verified" },
+    { "id": "R-004", "file": "client/editor/src/autosave/autosave.ts", "problem": "旧表单 interceptPreview 无视 flush 布尔结果，通过 finally 无条件跳转旧预览。", "acceptance": "保存成功打开预览，失败/拒绝/异常关闭空窗且不跳转。", "status": "fixed-verified" }
+  ],
+  "protectedChanges": ["docs/plan/33-collaboration.html", "src/NetPress.Admin/Components/Pages/ExportPage.razor", "src/NetPress.Admin/wwwroot/pages/transfer.css", "AGENTS.md", "CLAUDE.md", "tmp/", "client/npui/icons/wp-icons/__pycache__/"],
+  "validation": {
+    "evidenceDirectory": "artifacts/source-review-20261107",
+    "regressionBefore": "后端新增场景2失败1通过；前端新增场景5失败并有1个未处理拒绝。",
+    "build": "Release与Debug全解决方案0警告0错误；Debug使用-p:ArtifactsPivots=debug-review，保留用户运行中的宿主。",
+    "dotnet": "两配置全量各815项：757通过、57门控跳过、1条翻译引用坐标失败。同步POT后I18nExtractTests两配置各2项通过；其余未重复运行。",
+    "frontend": "编辑器155文件965项通过；自动保存定向17项通过；编辑器类型检查、修改文件ESLint及pnpm build通过。",
+    "format": "dotnet format对本轮4个C#文件verify-no-changes退出0（工作区加载提示警告）；git diff --check通过。",
+    "host": "NETPRESS_E2E=1 EditorRevisionsTests 1项通过，临时站点经CLI安装，实际Chromium验证自动保存、预览、修订恢复及版本冲突。",
+    "catalog": "POT仅21对引用行号更新：本轮autosave和同期外部提交de873a5e的ExportPage；无文案或译文变化。"
+  },
+  "remainingFrozenIssues": [],
+  "limitations": ["未全面覆盖身份、全部 API、主题/区块/任务/内置模块及 SDK/NPUI。", "未对未修改模块作无缺陷保证。", "57项门控测试未全开；仅单独开启受影响的自动保存/预览宿主场景。"]
+}

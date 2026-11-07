@@ -389,6 +389,14 @@ public sealed class FieldStoreTests
         Assert.Equal([small, large, medium], await Ids(query.OrderByFieldValue("price")));
         Assert.Equal(2, (await store.QueryAsync(query.WhereField("kind", FieldOp.Equal, "talk").Paged(1, 1), Ct)).Total);
 
+        // 字段文本中的分隔符不能伪装成第二个过滤器，完整内容与轮廓缓存均需隔离。
+        var literalQuery = query.WhereField("venue", FieldOp.Equal, "一楼小会议室;kind:Equal:talk");
+        var compoundQuery = query.WhereField("venue", FieldOp.Equal, "一楼小会议室").WhereField("kind", FieldOp.Equal, "talk");
+        Assert.Empty(await Ids(literalQuery));
+        Assert.Equal([small], await Ids(compoundQuery));
+        Assert.Equal(await Ids(compoundQuery with { NoCache = true }), await Ids(compoundQuery));
+        Assert.Empty(await Ids(literalQuery));
+
         // 没指定类型、字段不可索引、字段不属于该类型：都拒绝
         var noType = await Assert.ThrowsAsync<ContentException>(() => store.QueryAsync(new ContentQuery().WhereField("capacity", FieldOp.Equal, 1), Ct));
         Assert.Contains("必须先指定内容类型", noType.Message, StringComparison.Ordinal);

@@ -40,6 +40,17 @@ function fakeFetch(status = 200) {
   return { fetcher, calls };
 }
 
+function slowFetch() {
+  let complete!: (response: Response) => void;
+  const firstResponse = new Promise<Response>((resolve) => {
+    complete = resolve;
+  });
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValue(new Response())
+    .mockReturnValueOnce(firstResponse);
+  return { fetcher, complete };
+}
+
 let created: Autosave[] = [];
 
 function create(
@@ -124,6 +135,27 @@ describe("自动保存", () => {
     expect(JSON.parse(String(calls[1]!.init.body)).title).toBe("新标题");
   });
 
+  it.each([200, 500])("长请求（HTTP %s）结束后继续自动保存期间的改动", async (status) => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const el = form();
+    const { fetcher, complete } = slowFetch();
+    const saver = create(el, fetcher);
+    saver.markChanged();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const title = el.querySelector<HTMLInputElement>("#np-edit-title")!;
+    title.value = "请求中的新标题";
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    complete(new Response(null, { status }));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fetcher.mock.calls[1]![1]?.body)).title).toBe(title.value);
+    expect(saver.pending).toBe(false);
+  });
+
   it("失败了提示稍后再试，改动留着下次再发", async () => {
     const el = form();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -137,6 +169,8 @@ describe("自动保存", () => {
     );
     expect(saver.pending).toBe(true);
     expect(warn).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls).toHaveLength(1);
   });
 
   it("存上了与没存上都播报给读屏", async () => {
@@ -218,6 +252,33 @@ describe("自动保存", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it.each(["销毁", "提交表单", "切到纯文本"])("长请求期间%s后不追加保存", async (action) => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const el = form();
+    const { fetcher, complete } = slowFetch();
+    const saver = create(el, fetcher);
+    saver.markChanged();
+    await vi.advanceTimersByTimeAsync(1000);
+    const title = el.querySelector<HTMLInputElement>("#np-edit-title")!;
+    title.value = "取消保存的标题";
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    if (action === "销毁") saver.destroy();
+    else if (action === "提交表单") {
+      el.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    } else {
+      const text = el.querySelector<HTMLInputElement>('input[name="mode"][value="text"]')!;
+      text.checked = true;
+      text.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    complete(new Response(null, { status: 500 }));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    if (action === "提交表单") expect(saver.pending).toBe(false);
+  });
+
   it("没有表单也能只发区块树", async () => {
     const { fetcher, calls } = fakeFetch();
     const saver = create(null, fetcher);
@@ -246,6 +307,29 @@ describe("预览先存后看", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(calls).toHaveLength(1);
     expect(opened.location.href).toBe("/_np/preview/7?autosave=1");
+    stop();
+  });
+
+  it.each(["返回 false", "拒绝 Promise"])("保存%s时关闭空窗，不导航", async (failure) => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const el = form();
+    const saver = create(el, fakeFetch(500).fetcher);
+    if (failure === "拒绝 Promise") {
+      vi.spyOn(saver, "flush").mockRejectedValue(new Error("预览保存异常"));
+    }
+    const opened = { location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(opened as unknown as Window);
+    const stop = interceptPreview(el, saver);
+    saver.markChanged();
+
+    el.querySelector("a")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(opened.close).toHaveBeenCalledOnce();
+    expect(opened.location.href).toBe("");
+    expect(el.querySelector("[data-np-autosave-status]")!.textContent).toBe(
+      "自动保存失败，稍后再试",
+    );
     stop();
   });
 

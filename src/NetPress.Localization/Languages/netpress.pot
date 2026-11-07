@@ -1877,11 +1877,11 @@ msgstr ""
 msgid "AuditWriter.Token"
 msgstr ""
 
-#: client/editor/src/autosave/autosave.ts:141
+#: client/editor/src/autosave/autosave.ts:72
 msgid "Autosave.AutosaveFailedPleaseTryAgainLater"
 msgstr ""
 
-#: client/editor/src/autosave/autosave.ts:136
+#: client/editor/src/autosave/autosave.ts:145
 #: client/npui/src/behaviors/editor.ts:163
 msgid "Autosave.Autosaved"
 msgstr ""
@@ -3918,8 +3918,8 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:105
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:471
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:47
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:66
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:46
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:64
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:94
 msgid "CommentEdit.Status"
 msgstr ""
@@ -5793,7 +5793,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:489
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:625
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:105
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:102
 msgid "ContentList.PendingReview"
 msgstr ""
 
@@ -8360,7 +8360,7 @@ msgid "ExportPage.AllContent"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:36
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:55
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:54
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:98
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:373
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:231
@@ -8380,18 +8380,18 @@ msgid "ExportPage.ContentToExport"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:39
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:58
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:76
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:57
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:74
 msgid "ExportPage.DateRange"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:92
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:89
 msgid "ExportPage.DownloadExportFile"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:43
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:62
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:80
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:42
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:60
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:77
 msgid "ExportPage.EndMonth"
 msgstr ""
 
@@ -8403,14 +8403,14 @@ msgstr ""
 msgid "ExportPage.Export"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:103
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:100
 #: src/NetPress.Admin/Services/ContentListService.cs:775
 msgid "ExportPage.Scheduled"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:40
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:59
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:77
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:58
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:75
 msgid "ExportPage.StartMonth"
 msgstr ""
 
@@ -8881,7 +8881,7 @@ msgstr ""
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:576
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:490
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:626
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:104
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:101
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:51
 #: src/NetPress.Admin/Services/ContentListService.cs:778
 msgid "Format.Draft"
@@ -8981,7 +8981,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:893
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:407
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:623
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:106
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:103
 #: src/NetPress.Admin/Services/ContentListService.cs:776
 msgid "Format.Private"
 msgstr ""
@@ -11075,7 +11075,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:603
 #: client/editor/src/schema/definitions.ts:801
 #: client/editor/src/schema/definitions.ts:904
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:72
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:70
 #: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:60
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:161
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:189
@@ -11779,7 +11779,7 @@ msgstr ""
 #: client/editor/src/toolbar/PostLinkAutocomplete.tsx:149
 #: client/editor/src/toolbar/WpLinkPopover.tsx:24
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:64
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:53
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:52
 msgid "Linkoptions.Pages"
 msgstr ""
 
@@ -15174,7 +15174,7 @@ msgstr ""
 #: client/editor/src/inserter/PatternsPanel.tsx:352
 #: client/editor/src/inserter/PatternsPanel.tsx:357
 #: client/editor/src/toolbar/IconToolbar.tsx:237
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:101
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:98
 #: src/NetPress.Admin/Components/Pages/UserList.razor:306
 #: src/NetPress.Admin/Services/CommentListService.cs:347
 #: src/NetPress.Admin/Services/ContentListService.cs:334
@@ -18037,7 +18037,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:912
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:486
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:622
-#: src/NetPress.Admin/Components/Pages/ExportPage.razor:102
+#: src/NetPress.Admin/Components/Pages/ExportPage.razor:99
 #: src/NetPress.Admin/Services/ContentListService.cs:810
 msgid "PublishPanel.Published"
 msgstr ""

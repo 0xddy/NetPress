@@ -782,6 +782,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     private static string QueryCacheKey(ContentQuery query, ClaimsPrincipal user)
     {
         var text = new StringBuilder(256);
+        // 所有可变文本带长度前缀，值中的逗号、分号和竖线不能改变查询结构。
+        StringBuilder AppendValue(string? value) => text.Append((value?.Length ?? -1).ToString(CultureInfo.InvariantCulture)).Append(':').Append(value);
         using var identity = new MemoryStream();
         using (var writer = new BinaryWriter(identity, Encoding.UTF8, leaveOpen: true))
         {
@@ -789,16 +791,20 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
 
         text.Append(Convert.ToHexStringLower(SHA256.HashData(identity.GetBuffer().AsSpan(0, (int)identity.Length)))).Append('|');
-        text.AppendJoin(',', query.Types).Append('|');
-        text.AppendJoin(',', query.Statuses).Append('|');
-        text.Append(query.Slug).Append('|');
+        foreach (var type in query.Types)
+            AppendValue(type);
+        text.Append('|');
+        foreach (var status in query.Statuses)
+            AppendValue(status);
+        text.Append('|');
+        AppendValue(query.Slug).Append('|');
         text.AppendJoin(',', query.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         text.AppendJoin(',', query.ExcludeIds.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         text.Append(query.ParentId?.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.AuthorId?.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.AppendJoin(',', query.ParentIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         text.AppendJoin(',', query.AuthorIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
-        text.Append(query.Search).Append('|');
+        AppendValue(query.Search).Append('|');
         text.Append(query.Page.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.PageSize.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.Offset.ToString(CultureInfo.InvariantCulture)).Append('|');
@@ -807,19 +813,23 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         text.Append(query.StickyFirst ? "f" : "").Append('|');
         foreach (var filter in query.FieldFilters)
         {
-            text.Append(filter.Field).Append(':').Append(filter.Op.ToString()).Append(':').Append(filter.Value).Append(';');
+            AppendValue(filter.Field).Append(':').Append(filter.Op.ToString()).Append(':');
+            AppendValue(filter.Value).Append(';');
         }
 
         text.Append('|');
         if (query.OrderByField is { } order)
         {
-            text.Append(order.Field).Append(order.Descending ? " desc" : " asc");
+            AppendValue(order.Field).Append(order.Descending ? " desc" : " asc");
         }
 
         text.Append('|');
         foreach (var filter in query.TermFilters)
         {
-            text.Append(filter.Taxonomy).Append(':').AppendJoin(',', filter.Slugs).Append(':').AppendJoin(',', filter.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append(':').Append(filter.IncludeChildren ? '1' : '0').Append(':').Append(filter.Exclude ? '1' : '0').Append(':').Append(filter.MatchUnassigned ? '1' : '0').Append(';');
+            AppendValue(filter.Taxonomy).Append(':');
+            foreach (var slug in filter.Slugs)
+                AppendValue(slug);
+            text.Append(':').AppendJoin(',', filter.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append(':').Append(filter.IncludeChildren ? '1' : '0').Append(':').Append(filter.Exclude ? '1' : '0').Append(':').Append(filter.MatchUnassigned ? '1' : '0').Append(';');
         }
 
         text.Append('|').Append(query.PublishedBefore?.UtcTicks.ToString(CultureInfo.InvariantCulture));

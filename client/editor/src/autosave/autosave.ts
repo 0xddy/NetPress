@@ -63,6 +63,14 @@ function hhmm(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
+function showStatus(status: HTMLElement | null, text: string): void {
+  if (!status) return;
+  status.textContent = text;
+  status.hidden = false;
+}
+
+const failedMessage = () => __("Autosave.AutosaveFailedPleaseTryAgainLater");
+
 /** 建自动保存。 */
 export function createAutosave(options: AutosaveOptions): Autosave {
   const { context, content, form } = options;
@@ -76,6 +84,7 @@ export function createAutosave(options: AutosaveOptions): Autosave {
   let lastSaved: string | null = null;
   let inflight: Promise<boolean> | null = null;
   let destroyed = false;
+  let submittedDuringSave = false;
 
   const field = (selector: string): HTMLInputElement | HTMLTextAreaElement | null =>
     form?.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector) ?? null;
@@ -85,9 +94,7 @@ export function createAutosave(options: AutosaveOptions): Autosave {
   };
   const say = (text: string) => {
     options.announce?.(text);
-    if (!status) return;
-    status.textContent = text;
-    status.hidden = false;
+    showStatus(status, text);
   };
   const claim = () => {
     if (!form) return;
@@ -115,6 +122,8 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     const key = JSON.stringify(body);
     dirty = false;
     if (key === lastSaved) return Promise.resolve(true);
+    submittedDuringSave = false;
+    let failed = false;
     inflight = (async () => {
       options.onState?.(true, true);
       try {
@@ -137,15 +146,18 @@ export function createAutosave(options: AutosaveOptions): Autosave {
         options.onState?.(false, true);
         return true;
       } catch (error) {
+        failed = true;
         console.warn("[editor] 自动保存失败", error); // i18n: ignore — 开发者诊断。
-        say(__("Autosave.AutosaveFailedPleaseTryAgainLater"));
-        dirty = true;
+        say(failedMessage());
         options.onState?.(false, false);
         return false;
-      } finally {
-        inflight = null;
       }
-    })();
+    })().finally(() => {
+      inflight = null;
+      // 请求期间的新改动可能已经用掉了定时器。失败的载荷保留到下次编辑或手动保存。
+      if (dirty && timer === null) schedule();
+      if (failed && !submittedDuringSave && !destroyed) dirty = true;
+    });
     return inflight;
   };
 
@@ -161,6 +173,7 @@ export function createAutosave(options: AutosaveOptions): Autosave {
   const onFieldInput = () => autosave.markChanged();
   // 表单正式提交（保存 / 发布）：手头的改动随表单走，别再追一条自动保存
   const onSubmit = () => {
+    submittedDuringSave = true;
     if (timer !== null) {
       clearTimeout(timer);
       timer = null;
@@ -223,7 +236,7 @@ export function createAutosave(options: AutosaveOptions): Autosave {
 
 /**
  * 「预览」先存后看：表单里指向 /_np/preview/{id} 的链接，点下去时有没存的改动就先 flush，
- * 再带 `?autosave=1` 打开（预览把最近一条自动保存盖到内容上渲染）；没改动就按原地址开。
+ * 存上才带 `?autosave=1` 打开（预览把最近一条自动保存盖到内容上渲染）；没改动就按原地址开。
  * 新窗口要在点击的同步阶段开好，不然会被拦弹窗。
  */
 export function interceptPreview(form: HTMLFormElement, autosave: Autosave): () => void {
@@ -237,12 +250,23 @@ export function interceptPreview(form: HTMLFormElement, autosave: Autosave): () 
     if (!dirtyForm && !autosave.pending) return;
     event.preventDefault();
     const href = link.getAttribute("href") ?? "";
-    const url = href + (href.includes("?") ? "&" : "?") + "autosave=1";
-    const opened = window.open("", link.target || "_blank");
-    void autosave.flush().finally(() => {
-      if (opened) opened.location.href = url;
-      else window.open(url, link.target || "_blank");
-    });
+    const previewTarget = link.target || "_blank";
+    const opened = window.open("", previewTarget);
+    void (async () => {
+      try {
+        if (await autosave.flush()) {
+          const url = href + (href.includes("?") ? "&" : "?") + "autosave=1";
+          if (opened) {
+            if (!opened.closed) opened.location.href = url;
+          } else window.open(url, previewTarget);
+          return;
+        }
+      } catch (error) {
+        console.warn("[editor] 预览失败", error); // i18n: ignore — 开发者诊断。
+      }
+      opened?.close();
+      showStatus(form.querySelector<HTMLElement>(AUTOSAVE_SELECTORS.status), failedMessage());
+    })();
   };
   form.addEventListener("click", onClick);
   return () => form.removeEventListener("click", onClick);
