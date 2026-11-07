@@ -315,7 +315,10 @@ html.np-modal-open { overflow: hidden; }
 .pg-site__choice code { padding: 2px 5px; background: var(--npa-code-bg); font: 13px/16px var(--npa-font-mono); }
 .pg-site__custom { display: grid; grid-template-columns: var(--format-column) minmax(0, 1fr); align-items: start; }
 .pg-site__custom .pg-site__choice { grid-template-columns: 16px auto; }
-.pg-site__custom .np-input { width: 56px; max-width: 100%; }
+.pg-site__custom .np-input { width: 200px; max-width: 100%; }
+@media (max-width: 360px) {
+  .pg-site__custom { grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; }
+}
 .pg-site__preview, .pg-site__format-help { margin: 4px 0 0; font-size: var(--npa-fs-lg); line-height: 1.4; }
 .pg-site__format-help { margin-top: 14px; }
 /* ── 阅读 / 讨论 / 媒体 / 隐私（options-reading / discussion / media / privacy.php）：句子里嵌着小数字框与下拉的那些行 ── */
