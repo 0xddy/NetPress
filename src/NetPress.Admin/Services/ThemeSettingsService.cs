@@ -89,6 +89,8 @@ public sealed record ThemeSettingsModel
     /// <summary>已存的设置。</summary>
     public ThemeSettings Stored { get; init; } = ThemeSettings.Empty;
 
+    internal ThemeStyleTimeline? Timeline { get; init; }
+
     /// <summary>选项声明（含父主题的）。</summary>
     public IReadOnlyList<ThemeOptionDeclaration> Declarations { get; init; } = [];
 
@@ -151,7 +153,7 @@ public sealed record ThemeSettingsOutcome(IReadOnlyList<string> Errors, IReadOnl
 /// 风格变体 / 全局样式 / 区域各自读写自己的存储。选项值的形状以 <see cref="IThemeSettingsStore"/> 为准，
 /// 和字段编辑器形状不一致的两种（<c>content</c> 存 ID、<c>list</c> 存数组）在这里来回转换。请求作用域。
 /// </summary>
-public sealed class ThemeSettingsService(
+public sealed partial class ThemeSettingsService(
     IThemeCatalog themes,
     IThemeSettingsStore settings,
     IRegionStore regions,
@@ -213,7 +215,10 @@ public sealed class ThemeSettingsService(
         }
 
         var declarations = settings.Declarations(themeId);
-        var stored = await settings.GetAsync(themeId, cancellationToken);
+        var timeline = includeRegions && activeTheme == themeId && themeId == "twentytwentyfive" &&
+            services.GetService(typeof(IThemeStyleHistory)) is IThemeStyleHistory history
+            ? await history.ListAsync(themeId, cancellationToken) : null;
+        var stored = timeline?.Settings ?? await settings.GetAsync(themeId, cancellationToken);
         var menuList = await menus.AllAsync(cancellationToken);
         var fields = declarations.ToDictionary(static d => d.Name, d => ToField(d, menuList, translator), StringComparer.Ordinal);
         return new ThemeSettingsModel
@@ -223,6 +228,7 @@ public sealed class ThemeSettingsService(
             Active = string.Equals(manifest.Id, activeTheme, StringComparison.Ordinal),
             Tab = ThemeSettingsTabs.Normalize(tab),
             Stored = stored,
+            Timeline = timeline,
             Declarations = declarations,
             Groups = Group(declarations, fields, translator),
             Values = Effective(declarations, stored.Options),
@@ -310,18 +316,17 @@ public sealed class ThemeSettingsService(
         return result.Vetoed ? new ThemeSettingsOutcome(result.Messages, Blame(result.Messages, settings.Declarations(themeId))) : ThemeSettingsOutcome.Ok;
     }
 
-    internal static ThemeSettings DesignDraft(ThemeSettingsModel model, IFormCollection form, AdminFieldFormResult read) =>
-        model.Stored with
-        {
-            Options = Options(model.Declarations, read.Values),
-            Variation = form[VariationField].ToString(),
-            Styles = ParseStyles(model, form, keepExplicitDefaults: true),
-        };
-
     internal async Task<ThemeSettingsOutcome> SaveDesignAsync(ThemeSettingsModel model, IFormCollection form, AdminFieldFormResult read, CancellationToken cancellationToken)
     {
-        var current = await settings.GetAsync(model.Theme.Id, cancellationToken);
-        var result = await settings.SaveAsync(model.Theme.Id, DesignDraft(model with { Stored = current }, form, read), cancellationToken);
+        var draft = await DesignDraftAsync(model, form, read, previewing: false, cancellationToken);
+        if (draft is null)
+            return ThemeSettingsOutcome.Failed([translator["ThemeDesign.InvalidDraft"].Value]);
+        var result = services.GetService(typeof(IThemeStyleHistory)) is IThemeStyleHistory history
+            ? int.TryParse(form[DesignVersionField], NumberStyles.Integer, CultureInfo.InvariantCulture, out var version)
+                ? await history.SaveAsync(model.Theme.Id, draft, version, cancellationToken) : null
+            : await settings.SaveAsync(model.Theme.Id, draft, cancellationToken);
+        if (result is null)
+            return ThemeSettingsOutcome.Failed([translator["ThemeDesign.StaleDraft"].Value]);
         return result.Vetoed ? new ThemeSettingsOutcome(result.Messages, Blame(result.Messages, model.Declarations)) : ThemeSettingsOutcome.Ok;
     }
 

@@ -32,3 +32,13 @@ public interface IBlockGlobalStyles
     /// <summary>只更新所选类型与属性；主题或版本冲突时返回空引用。</summary>
     Task<BlockGlobalStyleState?> ApplyAsync(string theme, int version, IReadOnlyDictionary<string, Dictionary<string, string>> changes, CancellationToken cancellationToken);
 }
+
+/// <summary>在主题设置草稿中合并区块默认样式，不写入存储。</summary>
+public interface IBlockGlobalStyleDrafts
+{
+    /// <summary>每种受支持区块可编辑的样式属性。</summary>
+    IReadOnlyDictionary<string, IReadOnlyList<string>> Properties { get; }
+
+    /// <summary>合并已校验的修改，空字符串移除覆盖。无效修改返回空引用。</summary>
+    ThemeSettings? Apply(ThemeSettings settings, IReadOnlyDictionary<string, Dictionary<string, string>> changes);
+}

@@ -26095,3 +26095,171 @@ msgstr "文章显示侧栏"
 
 msgid "ThemeDesignVariations.Default"
 msgstr "默认"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:22
+msgid "ThemeDesign.AddShadow"
+msgstr "添加阴影"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:39
+msgid "ThemeDesign.AddShadowLayer"
+msgstr "添加阴影层"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:108
+msgid "ThemeDesign.ApplyToDraft"
+msgstr "应用到草稿"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:38
+msgid "ThemeDesign.Background"
+msgstr "背景"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:92
+msgid "ThemeDesign.BackgroundNoRepeat"
+msgstr "不重复"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:98
+msgid "ThemeDesign.BackgroundScroll"
+msgstr "随页面滚动"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:181
+msgid "ThemeDesign.BlockAuto"
+msgstr "自动"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:131
+msgid "ThemeDesign.BlockBackgroundAttachment"
+msgstr "背景图片滚动方式"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:127
+msgid "ThemeDesign.BlockBackgroundImageUrl"
+msgstr "背景图片地址"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:128
+msgid "ThemeDesign.BlockBackgroundSize"
+msgstr "背景图片尺寸"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:86
+msgid "ThemeDesign.BlockColors"
+msgstr "配色"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:86
+msgid "ThemeDesign.BlockElements"
+msgstr "元素"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:126
+msgid "ThemeDesign.BlockHeadingColor"
+msgstr "标题颜色"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:51
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:73
+msgid "ThemeDesign.BlockInherited"
+msgstr "继承主题样式"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:76
+msgid "ThemeDesign.BlockInvalidValue"
+msgstr "请输入受支持的样式值。"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:182
+msgid "ThemeDesign.BlockNoRepeat"
+msgstr "不重复"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:59
+msgid "ThemeDesign.BlockPresetFor"
+msgstr "{0}预设"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:152
+msgid "ThemeDesign.BlockPropertyPart"
+msgstr "{0} · {1}"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:183
+msgid "ThemeDesign.BlockScroll"
+msgstr "随页面滚动"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:184
+msgid "ThemeDesign.BlockSolidLine"
+msgstr "实线"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:12
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:34
+msgid "ThemeDesign.BlockStyles"
+msgstr "区块样式"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:3
+msgid "ThemeDesign.CustomShadow"
+msgstr "自定义阴影"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:20
+msgid "ThemeDesign.CustomShadows"
+msgstr "自定义阴影"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:7
+msgid "ThemeDesign.DefaultShadows"
+msgstr "默认阴影"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:50
+msgid "ThemeDesign.GradientEnd"
+msgstr "结束颜色"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:48
+msgid "ThemeDesign.GradientStart"
+msgstr "起始颜色"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:91
+msgid "ThemeDesign.HistoryDescription"
+msgstr "选择版本以预览，应用后可继续编辑并保存。"
+
+#: src/NetPress.Admin/Services/ThemeSettingsService.cs:323
+msgid "ThemeDesign.InvalidDraft"
+msgstr "草稿中的样式值无效，请检查后重试。"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:87
+msgid "ThemeDesign.NoStyleHistory"
+msgstr "保存样式后，版本会显示在这里。"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:36
+msgid "ThemeDesign.ReplaceShadow"
+msgstr "替换为可编辑阴影"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:73
+msgid "ThemeDesign.ShadowBlur"
+msgstr "模糊"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:34
+msgid "ThemeDesign.ShadowCustomValue"
+msgstr "此阴影使用无法分层编辑的 CSS。"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:84
+msgid "ThemeDesign.ShadowInset"
+msgstr "内阴影"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:54
+msgid "ThemeDesign.ShadowLayer"
+msgstr "阴影层"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:61
+msgid "ThemeDesign.ShadowOpacity"
+msgstr "不透明度"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:77
+msgid "ThemeDesign.ShadowSpread"
+msgstr "扩散"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:42
+msgid "ThemeDesign.Shadows"
+msgstr "阴影"
+
+#: src/NetPress.Admin/Services/ThemeSettingsService.cs:329
+msgid "ThemeDesign.StaleDraft"
+msgstr "主题设置已有更新。请重新打开工作区，再应用这份改动。"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:127
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:58
+msgid "ThemeDesign.StyleBook"
+msgstr "样式手册"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:83
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:92
+msgid "ThemeDesign.StyleHistory"
+msgstr "样式历史"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:135
+msgid "ThemeDesign.ViewingRevision"
+msgstr "正在预览已保存的样式版本"

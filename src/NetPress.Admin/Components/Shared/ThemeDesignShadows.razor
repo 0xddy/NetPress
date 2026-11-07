@@ -1,0 +1,90 @@
+@using NetPress.Blocks
+
+<div data-np-style-shadows data-new-name="@T["ThemeDesign.CustomShadow"].Value" class="pg-design__fields">
+  <input type="hidden" name="@ThemeSettingsService.ShadowPresetsField" value="" />
+
+  <div class="pg-design__field">
+    <strong id="np-design-shadow-defaults">@T["ThemeDesign.DefaultShadows"].Value</strong>
+    <div class="pg-design__shadow-grid" role="group" aria-labelledby="np-design-shadow-defaults">
+      @foreach (var preset in BlockShadow.Defaults)
+      {
+        <button type="button" class="np-btn pg-design__shadow-card" data-np-shadow-default="@preset.Slug" data-shadow-value="@preset.Value" aria-pressed="false">
+          <span class="pg-design__shadow-sample" style="@($"box-shadow:{preset.Value}")" aria-hidden="true"></span>
+          <span data-np-shadow-name>@T[preset.Name].Value</span>
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="pg-design__field">
+    <strong id="np-design-shadow-custom">@T["ThemeDesign.CustomShadows"].Value</strong>
+    <div class="pg-design__shadow-grid" role="group" aria-labelledby="np-design-shadow-custom" data-np-shadow-custom hidden></div>
+    <div><button type="button" class="np-btn np-btn--sm" data-np-shadow-add>@T["ThemeDesign.AddShadow"].Value</button></div>
+  </div>
+
+  <div class="pg-design__shadow-editor" data-np-shadow-editor hidden>
+    <div class="pg-design__shadow-preview" aria-hidden="true"><span class="pg-design__shadow-sample" data-np-shadow-preview></span></div>
+    <div class="pg-design__fields" data-np-shadow-fields hidden>
+      <label class="pg-design__field">
+        <span>@T["AuditWriter.Name"].Value</span>
+        <input type="text" maxlength="100" class="np-input" data-np-shadow-rename />
+      </label>
+      <div class="pg-design__shadow-layers" data-np-shadow-layers></div>
+      <div data-np-shadow-raw hidden>
+        <p class="pg-design__note">@T["ThemeDesign.ShadowCustomValue"].Value</p>
+        <p><code data-np-shadow-raw-value></code></p>
+        <button type="button" class="np-btn np-btn--sm" data-np-shadow-replace>@T["ThemeDesign.ReplaceShadow"].Value</button>
+      </div>
+      <div class="pg-design__history">
+        <button type="button" class="np-btn np-btn--sm" data-np-shadow-add-layer>@T["ThemeDesign.AddShadowLayer"].Value</button>
+        <button type="button" class="np-btn np-btn--sm np-btn--danger-quiet" data-np-shadow-delete>@T["Common.Delete"].Value</button>
+      </div>
+    </div>
+  </div>
+
+  <template data-np-shadow-card-template>
+    <button type="button" class="np-btn pg-design__shadow-card" data-np-shadow-preset aria-pressed="false">
+      <span class="pg-design__shadow-sample" aria-hidden="true"></span>
+      <span data-np-shadow-name></span>
+    </button>
+  </template>
+
+  <template data-np-shadow-layer-template>
+    <fieldset class="pg-design__shadow-layer" data-np-shadow-layer>
+      <legend><span>@T["ThemeDesign.ShadowLayer"].Value</span> <span data-np-shadow-layer-number></span></legend>
+      <div class="pg-design__shadow-values">
+        <label class="pg-design__field">
+          <span>@T["ColorRow.Color"].Value</span>
+          <input class="np-input pg-ts__color" type="color" data-np-shadow-property="color" />
+        </label>
+        <label class="pg-design__field">
+          <span>@T["ThemeDesign.ShadowOpacity"].Value (%)</span>
+          <input class="np-input" type="number" step="any" min="0" max="100" data-np-shadow-property="opacity" />
+        </label>
+        <label class="pg-design__field">
+          <span>@T["DimensionsPanel.Horizontal"].Value (px)</span>
+          <input class="np-input" type="number" step="any" data-np-shadow-property="x" />
+        </label>
+        <label class="pg-design__field">
+          <span>@T["DimensionsPanel.Vertical"].Value (px)</span>
+          <input class="np-input" type="number" step="any" data-np-shadow-property="y" />
+        </label>
+        <label class="pg-design__field">
+          <span>@T["ThemeDesign.ShadowBlur"].Value (px)</span>
+          <input class="np-input" type="number" step="any" min="0" data-np-shadow-property="blur" />
+        </label>
+        <label class="pg-design__field">
+          <span>@T["ThemeDesign.ShadowSpread"].Value (px)</span>
+          <input class="np-input" type="number" step="any" data-np-shadow-property="spread" />
+        </label>
+      </div>
+      <div class="pg-design__history">
+        <label class="np-check">
+          <input type="checkbox" data-np-shadow-property="inset" />
+          <span>@T["ThemeDesign.ShadowInset"].Value</span>
+        </label>
+        <button type="button" class="np-btn np-btn--sm np-btn--danger-quiet" data-np-shadow-remove-layer>@T["MediaControl.Remove"].Value</button>
+      </div>
+    </fieldset>
+  </template>
+</div>

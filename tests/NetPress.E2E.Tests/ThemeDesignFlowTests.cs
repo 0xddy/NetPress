@@ -46,5 +46,17 @@ public sealed class ThemeDesignFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(publicCss).ToHaveAttributeAsync("href", href);
         await page.Locator("[data-np-theme-discard]").ClickAsync();
         await Assertions.Expect(body).ToHaveCSSAsync("background-color", "rgb(255, 255, 255)");
+
+        await page.Locator("[data-np-theme-target=book]").ClickAsync();
+        var book = frame.Locator("[data-np-style-book]");
+        await Assertions.Expect(book.Locator(".np-style-book__swatches li").First).ToBeVisibleAsync();
+        var example = book.Locator("[data-np-style-book-block='core/paragraph']");
+        await example.PressAsync("Enter");
+        await Assertions.Expect(page.Locator("[data-np-block-title]")).ToBeFocusedAsync();
+        var color = page.Locator("[data-np-block-property=color] input[data-np-block-color]");
+        await color.FillAsync("#173c9e");
+        await Assertions.Expect(book.Locator(".np-block-paragraph").First).ToHaveCSSAsync("color", "rgb(23, 60, 158)");
+        await page.Locator("[data-np-theme-undo]").ClickAsync();
+        await Assertions.Expect(book.Locator(".np-style-book__example p").First).Not.ToHaveCSSAsync("color", "rgb(23, 60, 158)");
     }
 }

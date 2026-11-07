@@ -1,19 +1,15 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Microsoft.EntityFrameworkCore;
 using NetPress.Blocks;
-using NetPress.Data;
 using NetPress.Data.Entities;
-using NetPress.Hooks;
-using NetPress.Settings;
 using NetPress.Themes;
 using NetPress.Theming.Liquid;
 
 namespace NetPress.Theming;
 
 /// <summary>只合并确认过的区块样式，保留当前主题的其他设置。</summary>
-internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRuntime runtime, IHooks hooks, ISettingStore settings) : IBlockGlobalStyles, ISeparatorGlobalStyles
+internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSettingsStore store) : IBlockGlobalStyles, ISeparatorGlobalStyles, IBlockGlobalStyleDrafts
 {
     private const string Separator = "core/separator";
     private static readonly string[] SeparatorKeys = ["backgroundColor", "gradient", "marginTop", "marginBottom"];
@@ -25,6 +21,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         "textAlign", "textDecoration", "textTransform", "letterSpacing", .. BorderCss.Keys,
     ];
     private static readonly string[] Sides = ["Top", "Right", "Bottom", "Left"];
+    private static readonly string[] BackgroundKeys = ["backgroundImage", "backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment"];
     private static readonly Dictionary<string, string[]> Supported = new(StringComparer.Ordinal)
     {
         [Separator] = SeparatorKeys,
@@ -33,47 +30,63 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         ["core/code"] = [.. TextKeys.Where(static key => key is not ("textAlign" or "marginLeft" or "marginRight"))],
         ["core/list"] = [.. TextKeys.Where(static key => key != "textAlign")],
         ["core/buttons"] = ["rowGap", "columnGap"],
-        ["core/button"] = [.. TextKeys.Where(static key => key != "textAlign" && !key.StartsWith("margin", StringComparison.Ordinal)), "width"],
-        ["core/quote"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "minHeight", "backgroundImage", "backgroundSize", "linkColor", "headingColor"],
+        ["core/button"] = [.. TextKeys.Where(static key => key != "textAlign" && !key.StartsWith("margin", StringComparison.Ordinal)), "width", "shadow"],
+        ["core/quote"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "minHeight", .. BackgroundKeys, "linkColor", "headingColor"],
+        ["core/image"] = [.. BorderCss.Keys, "shadow", "marginTop", "marginRight", "marginBottom", "marginLeft"],
+        ["core/group"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "minHeight", .. BackgroundKeys, "shadow"],
     };
 
     internal static IEnumerable<string> TextBlocks => Supported.Keys.Where(static type => type != Separator);
 
     internal static bool Supports(string type) => Supported.ContainsKey(type);
 
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Properties { get; } =
+        Supported.ToDictionary(static pair => pair.Key, static pair => (IReadOnlyList<string>)Array.AsReadOnly(pair.Value), StringComparer.Ordinal);
+
     private string ActiveTheme => runtime.Theme?.Id ?? throw new InvalidOperationException("当前站点没有可编辑的主题");
 
     public async Task<BlockGlobalStyleState> GetAsync(CancellationToken cancellationToken)
     {
-        var row = await db.Settings.AsNoTracking().SingleOrDefaultAsync(s => s.Key == ThemeSettingsStore.KeyOf(ActiveTheme), cancellationToken);
+        var row = await store.FindForWriteAsync(ActiveTheme, cancellationToken);
         return Describe(row);
     }
 
     public async Task<BlockGlobalStyleState?> ApplyAsync(string theme, int version, IReadOnlyDictionary<string, Dictionary<string, string>> changes, CancellationToken cancellationToken)
     {
-        if (changes.Count == 0 || changes.Any(block =>
-            !Supported.TryGetValue(block.Key, out var keys) || block.Value is not { Count: > 0 } ||
-            block.Value.Any(pair => !keys.Contains(pair.Key, StringComparer.Ordinal) || !IsReset(pair.Key, pair.Value) && !Accepts(pair.Key, pair.Value))))
+        if (changes.Count == 0 || !Valid(changes, allowReset: false))
         {
             throw new ArgumentException("无效的区块样式。", nameof(changes));
         }
         if (!string.Equals(theme, ActiveTheme, StringComparison.Ordinal))
             return null;
-        var key = ThemeSettingsStore.KeyOf(theme);
-        var row = await db.Settings.SingleOrDefaultAsync(s => s.Key == key, cancellationToken);
+        var row = await store.FindForWriteAsync(theme, cancellationToken);
+        var stored = ThemeSettingsStore.Read(row);
         if ((row?.Version ?? -1) != version)
         {
             // 写入已成功但响应丢失时，重试同一补丁不应制造冲突或再次递增版本。
-            var stored = Read(row).Styles;
-            if (changes.All(entry => Matches(entry.Key, StyleMerge.Get(stored, "styles.blocks." + entry.Key), entry.Value)))
+            if (changes.All(entry => Matches(entry.Key, StyleMerge.Get(stored.Styles, "styles.blocks." + entry.Key), entry.Value)))
             {
                 return Describe(row);
             }
             return null;
         }
-        var before = row is null ? (JsonElement?)null : JsonSerializer.Deserialize(row.Value, ThemeSettingsJsonContext.Default.JsonElement);
-        var root = row is null ? new JsonObject() : JsonNode.Parse(row.Value)!.AsObject();
-        var blocks = Child(Child(Child(root, "styles"), "styles"), "blocks");
+        var updated = await store.WriteAsync(theme, row, Merge(stored, changes), cancellationToken);
+        return updated is null ? null : Describe(updated);
+    }
+
+    public ThemeSettings? Apply(ThemeSettings settings, IReadOnlyDictionary<string, Dictionary<string, string>> changes) =>
+        !Valid(changes, allowReset: true) ? null : changes.Count == 0 ? settings : Merge(settings, changes);
+
+    private static bool Valid(IReadOnlyDictionary<string, Dictionary<string, string>> changes, bool allowReset) =>
+        changes.All(block => Supported.TryGetValue(block.Key, out var keys) && block.Value is { Count: > 0 } &&
+            block.Value.All(pair => keys.Contains(pair.Key, StringComparer.Ordinal) &&
+                (allowReset && pair.Value == "" || IsReset(pair.Key, pair.Value) || Accepts(pair.Key, pair.Value))));
+
+    private static ThemeSettings Merge(ThemeSettings settings, IReadOnlyDictionary<string, Dictionary<string, string>> changes)
+    {
+        var root = settings.Styles is { ValueKind: JsonValueKind.Object } styles
+            ? JsonNode.Parse(styles.GetRawText())!.AsObject() : new JsonObject();
+        var blocks = Child(Child(root, "styles"), "blocks");
         foreach (var entry in changes)
         {
             var block = Child(blocks, entry.Key);
@@ -83,7 +96,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
             {
                 if (ElementTarget(name) is { } target)
                     SetElementText(block, target, value);
-                else if (IsReset(name, value))
+                else if (value == "")
                     block.Remove(name);
                 else if (name == "backgroundImage")
                     block[name] = JsonNode.Parse(ImageValue(value)!);
@@ -91,35 +104,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
                     block[name] = value;
             }
         }
-        var json = root.ToJsonString();
-        if (row is null)
-        {
-            row = new SettingRecord { Key = key, Value = json };
-            db.Settings.Add(row);
-        }
-        else
-        {
-            row.Value = json;
-        }
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return null;
-        }
-        catch (DbUpdateException) when (before is null)
-        {
-            db.Entry(row).State = EntityState.Detached;
-            if (await db.Settings.AnyAsync(s => s.Key == key, cancellationToken))
-                return null;
-            throw;
-        }
-
-        await runtime.RefreshStoredSettingsAsync(settings);
-        await hooks.DoAsync(SettingsHooks.Changed.For(key), new SettingChanged(key, before, JsonSerializer.Deserialize(json, ThemeSettingsJsonContext.Default.JsonElement)), cancellationToken);
-        return Describe(row);
+        return settings with { Styles = JsonSerializer.SerializeToElement(root, JsonNodeContext.Default.JsonObject) };
     }
 
     private static JsonObject Child(JsonObject parent, string name)
@@ -131,12 +116,9 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
         return created;
     }
 
-    private static ThemeSettings Read(SettingRecord? row) => row is null ? ThemeSettings.Empty :
-        JsonSerializer.Deserialize(row.Value, ThemeSettingsJsonContext.Default.ThemeSettings) ?? ThemeSettings.Empty;
-
     private BlockGlobalStyleState Describe(SettingRecord? row)
     {
-        var stored = Read(row);
+        var stored = ThemeSettingsStore.Read(row);
         return new BlockGlobalStyleState
         {
             Theme = ActiveTheme,
@@ -168,7 +150,7 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
                 }
                 if (!block.TryGetProperty(key, out var value))
                     continue;
-                if (key is "backgroundImage" or "backgroundSize")
+                if (BackgroundKeys.Contains(key, StringComparer.Ordinal))
                 {
                     if (BlockBackground.Read(key, value) is { } background)
                         values[key] = background;
@@ -311,7 +293,8 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
     private static string? ImageValue(string value) => BlockBackground.Read("backgroundImage", JsonSerializer.SerializeToElement(value));
 
     private static bool IsReset(string name, string? value) =>
-        value == "" && (ElementTarget(name) is not null || BorderCss.ContainsKey(name) || name is "width" or "rowGap" or "columnGap" or "backgroundImage" or "backgroundSize" or "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
+        value == "" && (ElementTarget(name) is not null || BorderCss.ContainsKey(name) || BackgroundKeys.Contains(name, StringComparer.Ordinal) ||
+            name is "shadow" or "width" or "rowGap" or "columnGap" or "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
 
     // 保留早期 SDK 与 REST 客户端使用的分隔符单区块视图。
     async Task<SeparatorStyleState> ISeparatorGlobalStyles.GetAsync(CancellationToken cancellationToken) =>
@@ -329,9 +312,10 @@ internal sealed partial class BlockGlobalStyles(NetPressDbContext db, ThemeRunti
     internal static bool Accepts(string name, string? value) => value is { Length: > 0 and <= 8192 } && name switch
     {
         "width" => BlockButtonWidth.IsValid(value),
+        "shadow" => BlockShadow.Css(value) is not null,
         "backgroundImage" => ImageValue(value) is not null,
         "linkColor" or "headingColor" => BlockElements.StoredColor(value) is not null,
-        "backgroundSize" => BlockBackground.Read(name, JsonSerializer.SerializeToElement(value)) is not null,
+        "backgroundSize" or "backgroundPosition" or "backgroundRepeat" or "backgroundAttachment" => BlockBackground.Read(name, JsonSerializer.SerializeToElement(value)) is not null,
         "backgroundColor" or "color" => Hex().IsMatch(value) || ColorPreset().IsMatch(value),
         "gradient" => BlockGradient.IsValid(value) || GradientPreset().IsMatch(value),
         "fontFamily" => FontFamily().IsMatch(value),

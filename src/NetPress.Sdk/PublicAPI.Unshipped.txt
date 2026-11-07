@@ -3343,3 +3343,45 @@ NetPress.Blocks.BlockSupports.ContentRole.init -> void
 
 NetPress.Users.UserQuery.PublicNameSearch.get -> string?
 NetPress.Users.UserQuery.PublicNameSearch.init -> void
+NetPress.Themes.ThemeStyleRevision
+NetPress.Themes.ThemeStyleRevision.<Clone>$() -> NetPress.Themes.ThemeStyleRevision!
+NetPress.Themes.ThemeStyleRevision.Deconstruct(out int Version, out System.DateTimeOffset SavedAt, out string? Author, out string? Variation, out System.Text.Json.JsonElement? Styles) -> void
+NetPress.Themes.ThemeStyleRevision.Equals(NetPress.Themes.ThemeStyleRevision? other) -> bool
+NetPress.Themes.ThemeStyleRevision.ThemeStyleRevision(int Version, System.DateTimeOffset SavedAt, string? Author, string? Variation, System.Text.Json.JsonElement? Styles) -> void
+NetPress.Themes.ThemeStyleRevision.Version.get -> int
+NetPress.Themes.ThemeStyleRevision.Version.init -> void
+NetPress.Themes.ThemeStyleRevision.SavedAt.get -> System.DateTimeOffset
+NetPress.Themes.ThemeStyleRevision.SavedAt.init -> void
+NetPress.Themes.ThemeStyleRevision.Author.get -> string?
+NetPress.Themes.ThemeStyleRevision.Author.init -> void
+NetPress.Themes.ThemeStyleRevision.Variation.get -> string?
+NetPress.Themes.ThemeStyleRevision.Variation.init -> void
+NetPress.Themes.ThemeStyleRevision.Styles.get -> System.Text.Json.JsonElement?
+NetPress.Themes.ThemeStyleRevision.Styles.init -> void
+override NetPress.Themes.ThemeStyleRevision.Equals(object? obj) -> bool
+override NetPress.Themes.ThemeStyleRevision.GetHashCode() -> int
+override NetPress.Themes.ThemeStyleRevision.ToString() -> string!
+static NetPress.Themes.ThemeStyleRevision.operator !=(NetPress.Themes.ThemeStyleRevision? left, NetPress.Themes.ThemeStyleRevision? right) -> bool
+static NetPress.Themes.ThemeStyleRevision.operator ==(NetPress.Themes.ThemeStyleRevision? left, NetPress.Themes.ThemeStyleRevision? right) -> bool
+NetPress.Themes.ThemeStyleTimeline
+NetPress.Themes.ThemeStyleTimeline.<Clone>$() -> NetPress.Themes.ThemeStyleTimeline!
+NetPress.Themes.ThemeStyleTimeline.Deconstruct(out int Version, out NetPress.Themes.ThemeSettings! Settings, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeStyleRevision!>! Revisions) -> void
+NetPress.Themes.ThemeStyleTimeline.Equals(NetPress.Themes.ThemeStyleTimeline? other) -> bool
+NetPress.Themes.ThemeStyleTimeline.ThemeStyleTimeline(int Version, NetPress.Themes.ThemeSettings! Settings, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeStyleRevision!>! Revisions) -> void
+NetPress.Themes.ThemeStyleTimeline.Settings.get -> NetPress.Themes.ThemeSettings!
+NetPress.Themes.ThemeStyleTimeline.Settings.init -> void
+NetPress.Themes.ThemeStyleTimeline.Version.get -> int
+NetPress.Themes.ThemeStyleTimeline.Version.init -> void
+NetPress.Themes.ThemeStyleTimeline.Revisions.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeStyleRevision!>!
+NetPress.Themes.ThemeStyleTimeline.Revisions.init -> void
+override NetPress.Themes.ThemeStyleTimeline.Equals(object? obj) -> bool
+override NetPress.Themes.ThemeStyleTimeline.GetHashCode() -> int
+override NetPress.Themes.ThemeStyleTimeline.ToString() -> string!
+static NetPress.Themes.ThemeStyleTimeline.operator !=(NetPress.Themes.ThemeStyleTimeline? left, NetPress.Themes.ThemeStyleTimeline? right) -> bool
+static NetPress.Themes.ThemeStyleTimeline.operator ==(NetPress.Themes.ThemeStyleTimeline? left, NetPress.Themes.ThemeStyleTimeline? right) -> bool
+NetPress.Themes.IThemeStyleHistory
+NetPress.Themes.IThemeStyleHistory.ListAsync(string! themeId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Themes.ThemeStyleTimeline!>!
+NetPress.Themes.IThemeStyleHistory.SaveAsync(string! themeId, NetPress.Themes.ThemeSettings! settings, int expectedVersion, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Themes.ThemeSettingsSaveResult?>!
+NetPress.Themes.IBlockGlobalStyleDrafts
+NetPress.Themes.IBlockGlobalStyleDrafts.Properties.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+NetPress.Themes.IBlockGlobalStyleDrafts.Apply(NetPress.Themes.ThemeSettings! settings, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.Dictionary<string!, string!>!>! changes) -> NetPress.Themes.ThemeSettings?

@@ -35,7 +35,7 @@ public static class StyleCss
         ["core/list"] = ".np-block-list",
         ["core/quote"] = ".np-block-quote",
         ["core/code"] = ".np-block-code",
-        ["core/image"] = "figure",
+        ["core/image"] = ".np-image",
         ["core/buttons"] = ".np-block-buttons",
         ["core/button"] = ".np-block-button",
         ["core/separator"] = ".np-block-separator",
@@ -119,7 +119,12 @@ public static class StyleCss
         if (root.TryGetProperty("color", out var color) && color.ValueKind == JsonValueKind.Object)
         {
             AppendDeclarations(body, color, tokens, new Dictionary<string, string>(StringComparer.Ordinal) { ["background"] = "background", ["text"] = "color" });
+            if (color.TryGetProperty("gradient", out var gradient) && gradient.ValueKind == JsonValueKind.String && BlockGradient.IsValid(gradient.GetString()))
+                body.Add("background-image:" + gradient.GetString());
         }
+
+        if (BlockBackground.Declarations(root) is { } siteBackground)
+            body.Add(siteBackground);
 
         if (root.TryGetProperty("typography", out var typography) && typography.ValueKind == JsonValueKind.Object)
         {
@@ -196,8 +201,13 @@ public static class StyleCss
                             declarations.Add(property + ":" + raw.GetString());
                     }
                 }
-                if (block.Name == "core/quote" && BlockBackground.Declarations(block.Value) is { } background)
+                if (block.Name is "core/quote" or "core/group" && BlockBackground.Declarations(block.Value) is { } background)
                     declarations.Add(background);
+                if (BlockGlobalStyles.Supports(block.Name) && block.Value.TryGetProperty("shadow", out var shadow) &&
+                    shadow.ValueKind == JsonValueKind.String && BlockShadow.Css(shadow.GetString()) is { } boxShadow)
+                {
+                    declarations.Add("box-shadow:" + boxShadow);
+                }
                 if (block.Name == "core/buttons")
                 {
                     foreach (var (key, property) in new[] { ("rowGap", "row-gap"), ("columnGap", "column-gap") })

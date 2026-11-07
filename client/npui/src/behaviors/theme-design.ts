@@ -1,13 +1,18 @@
 // 主题设计工作区：在单一表单上维护草稿，通过沙箱 iframe 请求真实站点预览。
+import { initThemeBackground } from "./theme-design-background";
+import { initThemeBlocks } from "./theme-design-blocks";
+import { initThemeShadows } from "./theme-design-shadows";
 
 const FORM = "form[data-np-theme-design]";
 const TAB = 'button[role="tab"]';
 const COLOR = 'input[type="color"][data-np-theme-color]';
 const COLOR_VALUE = "input[data-np-theme-color-value]";
-const METADATA = new Set(["_handler", "__RequestVerificationToken", "theme", "designTab", "target"]);
+const REVISION = "styleRevision";
+const PATCH_FIELDS = ["styleBlockPatch", "styleBackgroundPatch", "styleShadowPresets"] as const;
+const METADATA = new Set(["_handler", "__RequestVerificationToken", "theme", "designTab", "designVersion", "target"]);
 const PREVIEW_DELAY = 250;
 
-type Target = "home" | "post" | "page";
+type Target = "home" | "post" | "page" | "book";
 type Device = "desktop" | "tablet" | "mobile";
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 type Snapshot = (string | boolean | boolean[])[];
@@ -42,17 +47,29 @@ class Workspace {
   private readonly history: Snapshot[];
   private step = 0;
   private target: Target = "home";
+  private renderedTarget: Target | undefined;
+  private readonly scrollPositions = new Map<Target, number>();
+  private revision: HTMLButtonElement | undefined;
   private timer: number | undefined;
   private approving = false;
   private submitter: HTMLElement | null = null;
 
   constructor(private readonly form: HTMLFormElement) {
     this.frame = form.querySelector("iframe[data-np-theme-frame]");
+    const rejected = parseRecord(form.dataset["npThemeRejected"]);
+    for (const name of PATCH_FIELDS) {
+      const field = this.input(name);
+      if (field && typeof rejected[name] === "string") field.value = rejected[name];
+    }
     this.fields = Array.from(form.elements).filter(isDesignField);
     this.history = [this.snapshot()];
   }
 
   start(): void {
+    initThemeBlocks(this.form);
+    initThemeBackground(this.form);
+    initThemeShadows(this.form);
+    this.syncStyles();
     this.frame?.addEventListener("load", () => this.frameLoaded());
     this.form.addEventListener("change", (event) => {
       if (isField(event.target)) this.edit(event.target, true);
@@ -60,6 +77,12 @@ class Workspace {
     this.form.addEventListener("click", (event) => this.click(event));
     this.form.addEventListener("keydown", (event) => this.tabKey(event));
     this.form.addEventListener("submit", (event) => this.submit(event));
+    const revisions = this.form.querySelector<HTMLDetailsElement>("details[data-np-theme-revisions]");
+    revisions?.addEventListener("toggle", () => {
+      if (revisions.open || !this.revision) return;
+      this.selectRevision(undefined);
+      this.preview();
+    });
 
     const selected = this.form.querySelector<HTMLButtonElement>(`${TAB}[aria-selected="true"]`);
     if (selected) this.selectTab(selected);
@@ -78,6 +101,7 @@ class Workspace {
       if (value) value.value = field.value;
     } else if (!this.fields.includes(field)) return;
 
+    this.selectRevision(undefined);
     const hint = asTarget(field.closest<HTMLElement>("[data-np-theme-target-hint]")?.dataset["npThemeTargetHint"]);
     if (hint) this.setTarget(hint);
 
@@ -119,6 +143,16 @@ class Workspace {
     } else if (button.hasAttribute("data-np-theme-token-reset")) {
       event.preventDefault();
       this.resetToken(button);
+    } else if (button.hasAttribute("data-np-theme-revision")) {
+      this.selectRevision(button);
+      this.preview();
+    } else if (button.hasAttribute("data-np-theme-revision-cancel")) {
+      const previous = this.revision;
+      this.selectRevision(undefined);
+      previous?.focus();
+      this.preview();
+    } else if (button.hasAttribute("data-np-theme-revision-apply")) {
+      this.applyRevision();
     } else if (button.hasAttribute("data-np-theme-review-cancel")) {
       event.preventDefault();
       this.form.querySelector<HTMLDialogElement>("dialog[data-np-theme-review]")?.close();
@@ -166,6 +200,10 @@ class Workspace {
     const separator = button.id.lastIndexOf("-tab-");
     const field = this.form.querySelector<HTMLInputElement>('input[name="designTab"]');
     if (field && separator >= 0) field.value = button.id.slice(separator + 5);
+    if (this.revision && field?.value !== "styles") {
+      this.selectRevision(undefined);
+      this.preview();
+    }
   }
 
   private setTarget(target: Target): void {
@@ -173,6 +211,67 @@ class Workspace {
     for (const button of this.form.querySelectorAll<HTMLElement>("[data-np-theme-target]")) {
       button.setAttribute("aria-pressed", String(button.dataset["npThemeTarget"] === target));
     }
+  }
+
+  private input(name: string): HTMLInputElement | null {
+    const field = this.form.elements.namedItem(name);
+    return field instanceof HTMLInputElement ? field : null;
+  }
+
+  private revisions(): NodeListOf<HTMLButtonElement> {
+    return this.form.querySelectorAll("button[data-np-theme-revision]");
+  }
+
+  private selectRevision(revision: HTMLButtonElement | undefined): void {
+    if (this.revision === revision) return;
+    this.revision = revision;
+    for (const option of this.revisions()) {
+      option.setAttribute("aria-pressed", String(option === revision));
+    }
+    for (const indicator of this.form.querySelectorAll<HTMLElement>("[data-np-theme-revision-actions], [data-np-theme-historical]")) {
+      indicator.hidden = !revision;
+    }
+    for (const save of this.form.querySelectorAll<HTMLButtonElement>('.pg-design__actions button[type="submit"]')) {
+      save.disabled = Boolean(revision);
+    }
+  }
+
+  private syncStyles(): void {
+    const applied = this.input(REVISION)?.value;
+    const revision = [...this.revisions()].find((entry) => entry.dataset["npThemeRevision"] === applied);
+    const styles = parseRecord(revision?.dataset["styles"] ?? this.form.dataset["npThemeStyles"]);
+    this.form.dispatchEvent(new CustomEvent("np:theme-style-sync", { detail: { styles } }));
+  }
+
+  private applyRevision(): void {
+    const revision = this.revision;
+    const revisionInput = this.input(REVISION);
+    const id = revision?.dataset["npThemeRevision"];
+    if (!revision || !revisionInput || id === undefined) return;
+
+    this.record();
+    revisionInput.value = id;
+    const source = parseRecord(revision.dataset["styles"]);
+    const variation = revision.dataset["variation"] ?? "";
+    for (const field of this.fields) {
+      if (field.name === "variation" && field instanceof HTMLInputElement && field.type === "radio") {
+        field.checked = field.value === variation;
+      } else if (field.name.startsWith("token.")) {
+        field.value = revisionToken(record(source["settings"]), field.name);
+      } else if (field.name === "css") {
+        field.value = stringValue(record(source["styles"])["css"]);
+      }
+    }
+    for (const name of PATCH_FIELDS) {
+      const field = this.input(name);
+      if (field) field.value = "";
+    }
+    this.selectRevision(undefined);
+    this.syncColorInputs();
+    this.syncStyles();
+    this.record();
+    revision.focus();
+    this.preview();
   }
 
   private setDevice(device: Device): void {
@@ -199,9 +298,15 @@ class Workspace {
     const endpoint = new URL(path, location.href);
     if (endpoint.origin !== location.origin) return;
 
+    if (this.renderedTarget && this.frame.contentWindow) {
+      this.scrollPositions.set(this.renderedTarget, this.frame.contentWindow.scrollY);
+    }
     const data = new FormData(this.form);
     data.delete("_handler");
     data.set("target", this.target);
+    if (this.revision?.dataset["npThemeRevision"] !== undefined) {
+      data.set("stylePreviewRevision", this.revision.dataset["npThemeRevision"]);
+    }
 
     const transport = document.createElement("form");
     transport.method = "post";
@@ -237,8 +342,37 @@ class Workspace {
     preview.addEventListener("click", blockPreviewLink, true);
     preview.addEventListener("auxclick", blockPreviewLink, true);
     preview.addEventListener("contextmenu", blockPreviewLink, true);
-    this.refreshColors(preview);
+    preview.addEventListener("click", (event) => {
+      const element = event.target as Element | null;
+      const type = element?.closest<HTMLElement>("[data-np-style-book-block]")?.dataset["npStyleBookBlock"];
+      const group = element?.closest<HTMLElement>("[data-np-style-book-section]")?.dataset["npStyleBookSection"];
+      if (type) this.openBlock(type);
+      else if (group) this.openTokenGroup(group);
+    });
+    if (!this.revision) this.refreshColors(preview);
+    this.renderedTarget = this.target;
+    const scroll = this.scrollPositions.get(this.target);
+    if (scroll) preview.defaultView?.scrollTo(0, scroll);
     this.previewStatus();
+  }
+
+  private openBlock(type: string): void {
+    const blocks = this.form.querySelector<HTMLElement>("[data-np-style-blocks]");
+    const tab = this.form.querySelector<HTMLButtonElement>("#np-theme-design-tab-styles");
+    if (!blocks || !tab) return;
+    this.selectTab(tab);
+    const group = blocks.closest("details");
+    if (group) group.open = true;
+    this.form.dispatchEvent(new CustomEvent("np:theme-open-block", { detail: { type } }));
+  }
+
+  private openTokenGroup(kind: string): void {
+    const tab = this.form.querySelector<HTMLButtonElement>("#np-theme-design-tab-styles");
+    const group = this.form.querySelector<HTMLDetailsElement>(`details[data-np-theme-token-group="${CSS.escape(kind)}"]`);
+    if (!tab || !group) return;
+    this.selectTab(tab);
+    group.open = true;
+    group.querySelector("summary")?.focus();
   }
 
   private refreshColors(preview: Document): void {
@@ -290,12 +424,18 @@ class Workspace {
         [...field.options].forEach((option, position) => { option.selected = value[position] ?? false; });
       }
     });
+    this.selectRevision(undefined);
+    this.syncColorInputs();
+    this.syncStyles();
+    this.updateHistoryButtons(snapshot);
+    this.preview();
+  }
+
+  private syncColorInputs(): void {
     for (const color of this.form.querySelectorAll<HTMLInputElement>(COLOR)) {
       const value = color.parentElement?.querySelector<HTMLInputElement>(COLOR_VALUE)?.value;
       color.value = value || color.dataset["default"] || color.defaultValue;
     }
-    this.updateHistoryButtons(snapshot);
-    this.preview();
   }
 
   private resetToken(button: HTMLButtonElement): void {
@@ -304,6 +444,7 @@ class Workspace {
     const field = group?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`${COLOR_VALUE}, input[name]:not([type="color"]), textarea[name]`);
     if (!field) return;
 
+    this.selectRevision(undefined);
     field.value = "";
     if (color) color.value = color.dataset["default"] ?? color.defaultValue;
     this.record();
@@ -331,6 +472,11 @@ class Workspace {
   }
 
   private submit(event: SubmitEvent): void {
+    if (this.revision) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (this.approving || same(this.snapshot(), this.history[0])) return;
     const review = this.form.querySelector<HTMLDialogElement>("dialog[data-np-theme-review]");
     if (!review) return;
@@ -365,7 +511,7 @@ function isField(value: unknown): value is Field {
 
 function isDesignField(control: Element): control is Field {
   if (!isField(control) || control.hasAttribute("data-np-theme-dirty")) return false;
-  if (control.matches(COLOR)) return false;
+  if (control.matches(COLOR) || control.closest("[data-np-theme-ui-only]")) return false;
   return control.name.length > 0 && !METADATA.has(control.name) &&
     !control.matches('input:is([type="button"], [type="submit"], [type="reset"], [type="image"], [type="file"])');
 }
@@ -379,7 +525,33 @@ function same(first: Snapshot, second: Snapshot | undefined): boolean {
 }
 
 function asTarget(value: string | undefined): Target | undefined {
-  return value === "home" || value === "post" || value === "page" ? value : undefined;
+  return value === "home" || value === "post" || value === "page" || value === "book" ? value : undefined;
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function parseRecord(json: string | undefined): Record<string, unknown> {
+  try {
+    return json ? record(JSON.parse(json)) : {};
+  } catch {
+    return {};
+  }
+}
+
+function stringValue(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function revisionToken(settings: Record<string, unknown>, field: string): string {
+  const [, kind, slug] = field.split(".");
+  if (!slug) return "";
+  if (kind === "layout") return stringValue(record(settings["layout"])[slug]);
+  const typography = record(settings["typography"]);
+  const values = kind === "color" ? record(settings["color"])["palette"] :
+    kind === "fontFamily" ? typography["fontFamilies"] : typography["fontSizes"];
+  return Array.isArray(values) ? stringValue(record(values.find((entry) => record(entry)["slug"] === slug))["value"]) : "";
 }
 
 function asDevice(value: string | undefined): Device | undefined {

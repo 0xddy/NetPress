@@ -577,6 +577,114 @@ public sealed class ThemeStyleTests
         Assert.DoesNotContain(links + "{color:var(--np-color-primary)}", resetCanvas.Body, StringComparison.Ordinal);
     }
 
+    /// <summary>在同一站点编辑区块样式草稿、保存历史并恢复旧样式，同时保留最新的主题选项。</summary>
+    [Fact]
+    public async Task 主题样式历史记录草稿和区块更新并保留当前选项()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>();
+        var history = scope.ServiceProvider.GetRequiredService<IThemeStyleHistory>();
+        var drafts = scope.ServiceProvider.GetRequiredService<IBlockGlobalStyleDrafts>();
+        var blocks = scope.ServiceProvider.GetRequiredService<IBlockGlobalStyles>();
+        const string theme = "aurora";
+        const string customCss = ".sample{color:purple}";
+
+        var empty = await history.ListAsync(theme, Ct);
+        Assert.Equal(-1, empty.Version);
+        Assert.Equal(ThemeSettings.Empty, empty.Settings);
+        Assert.Empty(empty.Revisions);
+
+        var original = new ThemeSettings
+        {
+            Variation = "dark",
+            Options = Element("""{"heroText":"初始标语"}"""),
+            Styles = Element("""{"styles":{"css":".sample{color:purple}","blocks":{"core/code":{"fontSize":"23px"},"core/paragraph":{"color":"#123456"}}}}"""),
+        };
+        Assert.False((await store.SaveAsync(theme, original, Ct)).Vetoed);
+        var first = await history.ListAsync(theme, Ct);
+        Assert.Collection(first.Revisions,
+            revision =>
+            {
+                Assert.Equal(first.Version, revision.Version);
+                Assert.Equal("dark", revision.Variation);
+                Assert.True(JsonElement.DeepEquals(original.Styles!.Value, revision.Styles!.Value));
+            },
+            baseline =>
+            {
+                Assert.Equal(-1, baseline.Version);
+                Assert.Null(baseline.Variation);
+                Assert.Null(baseline.Styles);
+            });
+
+        var draft = drafts.Apply(first.Settings with { Variation = null }, new Dictionary<string, Dictionary<string, string>>
+        {
+            ["core/code"] = new() { ["fontSize"] = "", ["fontWeight"] = "700" },
+        });
+        Assert.NotNull(draft);
+        Assert.Null(StyleMerge.Get(draft.Styles, "styles.blocks.core/code.fontSize"));
+        Assert.Equal("700", StyleMerge.Get(draft.Styles, "styles.blocks.core/code.fontWeight")?.GetString());
+        Assert.Equal("#123456", StyleMerge.Get(draft.Styles, "styles.blocks.core/paragraph.color")?.GetString());
+        Assert.Equal(customCss, StyleMerge.Get(draft.Styles, "styles.css")?.GetString());
+        Assert.Null(drafts.Apply(draft, new Dictionary<string, Dictionary<string, string>>
+        {
+            ["core/code"] = new() { ["fontWeight"] = "400" },
+            ["core/paragraph"] = new() { ["color"] = "url(/unexpected)" },
+        }));
+        var beforeSave = await blocks.GetAsync(Ct);
+        Assert.Equal(first.Version, beforeSave.Version);
+        Assert.Equal("23px", beforeSave.Values["core/code"]["fontSize"]);
+        Assert.Equal("dark", (await store.GetAsync(theme, Ct)).Variation);
+
+        var saved = await history.SaveAsync(theme, draft, first.Version, Ct);
+        Assert.NotNull(saved);
+        Assert.False(saved.Vetoed);
+        var afterDraft = await history.ListAsync(theme, Ct);
+        Assert.True(afterDraft.Version > first.Version);
+        Assert.Equal([afterDraft.Version, first.Version, -1], afterDraft.Revisions.Select(static revision => revision.Version));
+        Assert.Null(afterDraft.Revisions[0].Variation);
+        Assert.True(JsonElement.DeepEquals(draft.Styles!.Value, afterDraft.Revisions[0].Styles!.Value));
+        Assert.Equal("初始标语", afterDraft.Settings.Options!.Value.GetProperty("heroText").GetString());
+        var inherited = await blocks.GetAsync(Ct);
+        Assert.Equal("sm", inherited.Inherited["core/code"]["fontSize"]);
+        Assert.Equal(inherited.Inherited["core/code"]["fontSize"], inherited.Values["core/code"]["fontSize"]);
+
+        var applied = await blocks.ApplyAsync(theme, afterDraft.Version, new Dictionary<string, Dictionary<string, string>>
+        {
+            ["core/paragraph"] = new() { ["color"] = "#654321" },
+        }, Ct);
+        Assert.NotNull(applied);
+        var afterBlock = await history.ListAsync(theme, Ct);
+        Assert.Equal(applied.Version, afterBlock.Version);
+        Assert.True(afterBlock.Version > afterDraft.Version);
+        Assert.Equal([afterBlock.Version, afterDraft.Version, first.Version, -1], afterBlock.Revisions.Select(static revision => revision.Version));
+        Assert.Equal("#654321", StyleMerge.Get(afterBlock.Revisions[0].Styles, "styles.blocks.core/paragraph.color")?.GetString());
+        Assert.Equal(customCss, StyleMerge.Get(afterBlock.Revisions[0].Styles, "styles.css")?.GetString());
+        Assert.Null(await history.SaveAsync(theme, draft, afterDraft.Version, Ct));
+        Assert.Equal(afterBlock.Version, (await history.ListAsync(theme, Ct)).Version);
+
+        var optionsOnly = afterBlock.Settings with { Options = Element("""{"heroText":"最新标语"}""") };
+        Assert.False((await store.SaveAsync(theme, optionsOnly, Ct)).Vetoed);
+        var current = await history.ListAsync(theme, Ct);
+        Assert.True(current.Version > afterBlock.Version);
+        Assert.Equal(afterBlock.Revisions.Select(static revision => revision.Version), current.Revisions.Select(static revision => revision.Version));
+
+        var old = current.Revisions.Single(revision => revision.Version == first.Version);
+        var restoredDraft = current.Settings with { Variation = old.Variation, Styles = old.Styles };
+        var restored = await history.SaveAsync(theme, restoredDraft, current.Version, Ct);
+        Assert.NotNull(restored);
+        Assert.False(restored.Vetoed);
+        var final = await history.ListAsync(theme, Ct);
+        Assert.True(final.Version > current.Version);
+        Assert.Equal([final.Version, afterBlock.Version, afterDraft.Version, first.Version, -1], final.Revisions.Select(static revision => revision.Version));
+        Assert.Equal("dark", final.Revisions[0].Variation);
+        Assert.Equal(final.Revisions[0].Variation, final.Settings.Variation);
+        Assert.True(JsonElement.DeepEquals(original.Styles!.Value, final.Revisions[0].Styles!.Value));
+        Assert.True(JsonElement.DeepEquals(original.Styles!.Value, final.Settings.Styles!.Value));
+        Assert.Equal("最新标语", final.Settings.Options!.Value.GetProperty("heroText").GetString());
+    }
+
     private static JsonElement Element(string json)
     {
         using var document = JsonDocument.Parse(json);

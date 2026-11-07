@@ -26095,3 +26095,171 @@ msgstr "Show the sidebar on posts"
 
 msgid "ThemeDesignVariations.Default"
 msgstr "Default"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:22
+msgid "ThemeDesign.AddShadow"
+msgstr "Add shadow"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:39
+msgid "ThemeDesign.AddShadowLayer"
+msgstr "Add shadow layer"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:108
+msgid "ThemeDesign.ApplyToDraft"
+msgstr "Apply to draft"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:38
+msgid "ThemeDesign.Background"
+msgstr "Background"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:92
+msgid "ThemeDesign.BackgroundNoRepeat"
+msgstr "No repeat"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:98
+msgid "ThemeDesign.BackgroundScroll"
+msgstr "Scroll with page"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:181
+msgid "ThemeDesign.BlockAuto"
+msgstr "Auto"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:131
+msgid "ThemeDesign.BlockBackgroundAttachment"
+msgstr "Background image scrolling"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:127
+msgid "ThemeDesign.BlockBackgroundImageUrl"
+msgstr "Background image URL"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:128
+msgid "ThemeDesign.BlockBackgroundSize"
+msgstr "Background image size"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:86
+msgid "ThemeDesign.BlockColors"
+msgstr "Colors"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:86
+msgid "ThemeDesign.BlockElements"
+msgstr "Elements"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:126
+msgid "ThemeDesign.BlockHeadingColor"
+msgstr "Heading color"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:51
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:73
+msgid "ThemeDesign.BlockInherited"
+msgstr "Inherits theme styles"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:76
+msgid "ThemeDesign.BlockInvalidValue"
+msgstr "Enter a supported style value."
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:182
+msgid "ThemeDesign.BlockNoRepeat"
+msgstr "No repeat"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:59
+msgid "ThemeDesign.BlockPresetFor"
+msgstr "{0} preset"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:152
+msgid "ThemeDesign.BlockPropertyPart"
+msgstr "{0} · {1}"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:183
+msgid "ThemeDesign.BlockScroll"
+msgstr "Scroll with page"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:184
+msgid "ThemeDesign.BlockSolidLine"
+msgstr "Solid"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:12
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:34
+msgid "ThemeDesign.BlockStyles"
+msgstr "Block styles"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:3
+msgid "ThemeDesign.CustomShadow"
+msgstr "Custom shadow"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:20
+msgid "ThemeDesign.CustomShadows"
+msgstr "Custom shadows"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:7
+msgid "ThemeDesign.DefaultShadows"
+msgstr "Default shadows"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:50
+msgid "ThemeDesign.GradientEnd"
+msgstr "End color"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:48
+msgid "ThemeDesign.GradientStart"
+msgstr "Start color"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:91
+msgid "ThemeDesign.HistoryDescription"
+msgstr "Select a version to preview it. Apply it to continue editing and save."
+
+#: src/NetPress.Admin/Services/ThemeSettingsService.cs:323
+msgid "ThemeDesign.InvalidDraft"
+msgstr "A draft style is invalid. Check the values and try again."
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:87
+msgid "ThemeDesign.NoStyleHistory"
+msgstr "Saved style versions will appear here."
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:36
+msgid "ThemeDesign.ReplaceShadow"
+msgstr "Replace with an editable shadow"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:73
+msgid "ThemeDesign.ShadowBlur"
+msgstr "Blur"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:34
+msgid "ThemeDesign.ShadowCustomValue"
+msgstr "This shadow uses CSS that cannot be edited in layers."
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:84
+msgid "ThemeDesign.ShadowInset"
+msgstr "Inset shadow"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:54
+msgid "ThemeDesign.ShadowLayer"
+msgstr "Layer"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:61
+msgid "ThemeDesign.ShadowOpacity"
+msgstr "Opacity"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:77
+msgid "ThemeDesign.ShadowSpread"
+msgstr "Spread"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:42
+msgid "ThemeDesign.Shadows"
+msgstr "Shadows"
+
+#: src/NetPress.Admin/Services/ThemeSettingsService.cs:329
+msgid "ThemeDesign.StaleDraft"
+msgstr "The theme settings have changed. Reopen the workspace before applying these changes."
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:127
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:58
+msgid "ThemeDesign.StyleBook"
+msgstr "Style Book"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:83
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:92
+msgid "ThemeDesign.StyleHistory"
+msgstr "Style history"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:135
+msgid "ThemeDesign.ViewingRevision"
+msgstr "Previewing a saved style version"

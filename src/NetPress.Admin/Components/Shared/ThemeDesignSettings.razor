@@ -1,9 +1,14 @@
 @using NetPress.Admin.Endpoints
+@using System.Globalization
+@using System.Text.Json
 <form method="post" @formname="design" @onsubmit="OnSave" data-np-theme-design="@ThemeSettingsPreviewPipeline.Path"
+      data-np-theme-styles="@(Model.Stored.Styles?.GetRawText() ?? "{}")" data-np-theme-rejected="@RejectedPatches()"
       data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-design">
   <AntiforgeryToken />
   <input type="hidden" name="theme" value="@Model.Theme.Id" />
   <input type="hidden" name="designTab" value="@Model.Tab" />
+  <input type="hidden" name="@ThemeSettingsService.DesignVersionField" value="@Submitted(ThemeSettingsService.DesignVersionField, Model.Timeline?.Version.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+  <input type="hidden" name="@ThemeSettingsService.DesignRevisionField" value="@Submitted(ThemeSettingsService.DesignRevisionField, null)" />
   <section class="pg-design__controls" aria-label="@T["Catalog.Design"].Value">
     <div class="pg-design__actions">
       <div class="pg-design__history">
@@ -25,9 +30,22 @@
       </NpTab>
       <NpTab Value="@ThemeSettingsTabs.Styles" Label="@T["ThemeSettingsPage.GlobalStyles"].Value">
         <div class="pg-design__tokens">
+          <details class="pg-design__group">
+            <summary>@T["ThemeDesign.BlockStyles"].Value</summary>
+            <div class="pg-design__fields"><ThemeDesignBlocks /></div>
+          </details>
+          <details class="pg-design__group">
+            <summary>@T["ThemeDesign.Background"].Value</summary>
+            <div class="pg-design__fields"><ThemeDesignBackground /></div>
+          </details>
+          <details class="pg-design__group">
+            <summary>@T["ThemeDesign.Shadows"].Value</summary>
+            <div class="pg-design__fields"><ThemeDesignShadows /></div>
+          </details>
           @foreach (var group in Model.Tokens)
           {
-            <details class="pg-design__group" open="@group.Tokens.Any(static token => token.Color)">
+            <details class="pg-design__group" open="@group.Tokens.Any(static token => token.Color)"
+                     data-np-theme-token-group="@(group.Tokens[0].Name.Split('.')[1])">
               <summary>@T[group.Label].Value</summary>
               <div class="pg-design__fields">
                 @foreach (var token in group.Tokens)
@@ -61,6 +79,37 @@
               <textarea id="np-design-css" class="np-textarea np-mono" name="@ThemeSettingsService.CssField" rows="8">@Submitted(ThemeSettingsService.CssField, Model.Css)</textarea>
             </div>
           </details>
+          <details class="pg-design__group" data-np-theme-revisions>
+            <summary>@T["ThemeDesign.StyleHistory"].Value</summary>
+            <div class="pg-design__fields">
+              @if (Model.Timeline is not { Revisions.Count: > 0 } timeline)
+              {
+                <p class="pg-design__note">@T["ThemeDesign.NoStyleHistory"].Value</p>
+              }
+              else
+              {
+                <p class="pg-design__note">@T["ThemeDesign.HistoryDescription"].Value</p>
+                <div class="pg-design__revisions" role="group" aria-label="@T["ThemeDesign.StyleHistory"].Value">
+                  @foreach (var revision in timeline.Revisions)
+                  {
+                    <button type="button" class="np-btn pg-design__revision" aria-pressed="false"
+                            data-np-theme-revision="@revision.Version.ToString(CultureInfo.InvariantCulture)"
+                            data-variation="@revision.Variation" data-styles="@(revision.Styles?.GetRawText() ?? "{}")">
+                      <time datetime="@revision.SavedAt.ToString("O", CultureInfo.InvariantCulture)">@revision.SavedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</time>
+                      @if (!string.IsNullOrWhiteSpace(revision.Author))
+                      {
+                        <span>@revision.Author</span>
+                      }
+                    </button>
+                  }
+                </div>
+                <div class="pg-design__history" data-np-theme-revision-actions hidden>
+                  <NpButton Type="button" Size="NpSize.Sm" data-np-theme-revision-cancel>@T["Common.Cancel"].Value</NpButton>
+                  <NpButton Type="button" Size="NpSize.Sm" Variant="NpVariant.Primary" data-np-theme-revision-apply>@T["ThemeDesign.ApplyToDraft"].Value</NpButton>
+                </div>
+              }
+            </div>
+          </details>
         </div>
       </NpTab>
     </NpTabs>
@@ -75,6 +124,7 @@
         <NpButton Type="button" Size="NpSize.Sm" data-np-theme-target="home" aria-pressed="true">@T["ThemeDesign.Home"].Value</NpButton>
         <NpButton Type="button" Size="NpSize.Sm" data-np-theme-target="post" aria-pressed="false">@T["ThemeDesign.Post"].Value</NpButton>
         <NpButton Type="button" Size="NpSize.Sm" data-np-theme-target="page" aria-pressed="false">@T["ThemeDesign.Page"].Value</NpButton>
+        <NpButton Type="button" Size="NpSize.Sm" data-np-theme-target="book" aria-pressed="false">@T["ThemeDesign.StyleBook"].Value</NpButton>
       </div>
       <div role="group" aria-label="@T["ThemeDesign.PreviewDevice"].Value">
         <NpButton Type="button" Size="NpSize.Sm" data-np-theme-device="desktop" aria-pressed="true">@T["IconLibrary.Desktop"].Value</NpButton>
@@ -82,6 +132,7 @@
         <NpButton Type="button" Size="NpSize.Sm" data-np-theme-device="mobile" aria-pressed="false">@T["IconLibrary.Mobile"].Value</NpButton>
       </div>
     </div>
+    <div class="pg-design__dirty" data-np-theme-historical hidden role="status">@T["ThemeDesign.ViewingRevision"].Value</div>
     <div class="pg-design__stage" data-np-theme-stage data-device="desktop">
       <div class="pg-design__status" data-np-theme-status data-loading="@T["ThemeDesign.PreviewLoading"].Value"
            data-error="@T["ThemeDesign.PreviewUnavailable"].Value" role="status"></div>
@@ -107,4 +158,12 @@
 
     private string Submitted(string name, string? fallback) =>
         RejectedForm is not null && RejectedForm.TryGetValue(name, out var value) ? value.ToString() : fallback ?? "";
+
+    private string? RejectedPatches() => RejectedForm is null ? null : JsonSerializer.Serialize(
+        new Dictionary<string, string>
+        {
+            [ThemeSettingsService.BlockPatchField] = Submitted(ThemeSettingsService.BlockPatchField, null),
+            [ThemeSettingsService.BackgroundPatchField] = Submitted(ThemeSettingsService.BackgroundPatchField, null),
+            [ThemeSettingsService.ShadowPresetsField] = Submitted(ThemeSettingsService.ShadowPresetsField, null),
+        }, ThemeDesignDraftJsonContext.Default.BackgroundPatch);
 }

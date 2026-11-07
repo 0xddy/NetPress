@@ -1,0 +1,218 @@
+@using NetPress.Blocks
+@using NetPress.Themes
+@inject IBlockGlobalStyleDrafts Drafts
+@inject IBlockRegistry Blocks
+@inject IThemePalette Palette
+
+<div data-np-style-blocks>
+  <input type="hidden" name="@ThemeSettingsService.BlockPatchField" value="" />
+  <div class="pg-design__fields" data-np-block-directory>
+    <label class="np-sr" for="np-design-block-search">@T["Preferences.SearchBlocks"].Value</label>
+    <input id="np-design-block-search" class="np-input" type="search" placeholder="@T["Preferences.SearchBlocks"].Value" data-np-block-search />
+    <div class="pg-design__block-list" role="group" aria-label="@T["ThemeDesign.BlockStyles"].Value">
+      @foreach (var block in Catalog())
+      {
+        <button type="button" class="np-btn pg-design__block-choice" data-np-block-type="@block.Name"
+                data-properties="@string.Join(' ', Drafts.Properties[block.Name])" data-label="@T[block.Title].Value"
+                data-keywords="@string.Join(' ', block.Keywords.Select(keyword => T[keyword].Value))">
+          <NpIcon Name="@block.Icon" Size="20" />
+          <span>@T[block.Title].Value</span>
+        </button>
+      }
+    </div>
+    <p class="pg-design__note" data-np-block-empty role="status" hidden>@T["AllowedBlocks.NoResults"].Value</p>
+  </div>
+  <div class="pg-design__fields" data-np-block-editor hidden>
+    <div class="pg-design__block-header">
+      <NpButton Type="button" Size="NpSize.Sm" data-np-block-back>@T["Navigation.Back"].Value</NpButton>
+      <h3 tabindex="-1" data-np-block-title></h3>
+    </div>
+    @foreach (var group in EditableProperties().GroupBy(Group))
+    {
+      <details class="pg-design__group" data-np-block-group>
+        <summary>@T[group.Key].Value</summary>
+        <div class="pg-design__fields">
+          @foreach (var property in group)
+          {
+            var id = "np-design-block-" + property;
+            var label = Label(property);
+            var choices = Options(property);
+            var fixedChoices = IsFixedChoice(property);
+            <div class="pg-design__field" data-np-block-property="@property" hidden>
+              <label for="@id">@label</label>
+              @if (!fixedChoices)
+              {
+                <div class="pg-design__block-input">
+                  @if (IsColor(property))
+                  {
+                    <input type="color" class="np-input pg-ts__color" aria-label="@label" data-np-block-color />
+                  }
+                  <input id="@id" type="text" class="np-input np-mono" maxlength="@(property == "backgroundImage" ? 4096 : 8192)"
+                         placeholder="@(Example(property) ?? T["ThemeDesign.BlockInherited"].Value)" aria-describedby="@(id + "-state " + id + "-error")"
+                         autocomplete="off" spellcheck="false" data-np-block-input />
+                </div>
+              }
+              @if (choices.Count > 0 || fixedChoices || property == "shadow")
+              {
+                <div class="pg-design__block-presets">
+                  <select id="@(fixedChoices ? id : id + "-preset")" class="np-select" aria-describedby="@(id + "-state")"
+                          aria-label="@(fixedChoices ? null : T["ThemeDesign.BlockPresetFor", label].Value)" data-np-block-preset>
+                    <option value="">@T[fixedChoices ? "ThemeDesign.BlockInherited" : "DimensionsPanel.UsePreset"].Value</option>
+                    @foreach (var option in choices)
+                    {
+                      <option value="@option.Value" data-sample="@option.Sample">@option.Name</option>
+                    }
+                  </select>
+                  @if (property is "shadow" or "gradient")
+                  {
+                    <span class="pg-design__block-sample" data-np-block-sample aria-hidden="true" hidden></span>
+                  }
+                </div>
+              }
+              <div class="pg-design__block-state">
+                <span id="@(id + "-state")" class="pg-design__note" data-np-block-inherited>@T["ThemeDesign.BlockInherited"].Value</span>
+                <NpButton Type="button" Size="NpSize.Sm" aria-label="@T["ThemeDesign.ResetToken", label].Value" data-np-block-reset disabled>@T["Common.Reset"].Value</NpButton>
+              </div>
+              <p id="@(id + "-error")" class="np-field-error" role="status" data-np-block-error hidden>@T["ThemeDesign.BlockInvalidValue"].Value</p>
+            </div>
+          }
+        </div>
+      </details>
+    }
+  </div>
+</div>
+
+@code {
+    private static readonly string[] GroupOrder = [I18n.Mark("ThemeDesign.BlockColors"), "BlockPanel.Typography", "ThemeDesign.Background", "DimensionsPanel.Size", "Border.Title", "ThemeDesign.Shadows", I18n.Mark("ThemeDesign.BlockElements")];
+
+    private IReadOnlyList<BlockDefinition> Catalog() => [.. Blocks.All
+        .Where(block => Drafts.Properties.TryGetValue(block.Name, out var properties) && properties.Count > 0)
+        .OrderBy(block => T[block.Title].Value, StringComparer.CurrentCultureIgnoreCase)];
+
+    private IEnumerable<string> EditableProperties() => Drafts.Properties.Values.SelectMany(static keys => keys)
+        .Distinct(StringComparer.Ordinal).OrderBy(static name => Array.IndexOf(GroupOrder, Group(name)));
+
+    private static string Group(string name) => name switch
+    {
+        "color" or "backgroundColor" or "gradient" => "ThemeDesign.BlockColors",
+        "linkColor" or "headingColor" => "ThemeDesign.BlockElements",
+        "shadow" => "ThemeDesign.Shadows",
+        _ when name.StartsWith("background", StringComparison.Ordinal) => "ThemeDesign.Background",
+        _ when name.StartsWith("border", StringComparison.Ordinal) => "Border.Title",
+        _ when IsSpacing(name) || name is "width" or "minHeight" => "DimensionsPanel.Size",
+        _ => "BlockPanel.Typography",
+    };
+
+    private string Label(string name) => name switch
+    {
+        "color" => T["TextGlobal.TextColor"].Value,
+        "backgroundColor" => T["Separator.BackgroundColor"].Value,
+        "gradient" => T["GradientRow.Gradient"].Value,
+        "fontFamily" => T["TypographyPanel.Font"].Value,
+        "fontSize" => T["TypographyPanel.FontSize"].Value,
+        "fontWeight" => T["TextGlobal.FontWeight"].Value,
+        "fontStyle" => T["TextGlobal.FontStyle"].Value,
+        "lineHeight" => T["TypographyPanel.LineHeight"].Value,
+        "letterSpacing" => T["TypographyPanel.LetterSpacing"].Value,
+        "textAlign" => T["Announce.Alignment"].Value,
+        "textDecoration" => T["TextGlobal.TextDecoration"].Value,
+        "textTransform" => T["TypographyPanel.LetterCase"].Value,
+        "width" => T["Common.Width"].Value,
+        "minHeight" => T["DimensionsPanel.MinimumHeight"].Value,
+        "blockGap" => T["DimensionsPanel.BlockSpacing"].Value,
+        "rowGap" => Part("DimensionsPanel.BlockSpacing", "DimensionsPanel.Vertical"),
+        "columnGap" => Part("DimensionsPanel.BlockSpacing", "DimensionsPanel.Horizontal"),
+        "linkColor" => T["ElementsGlobal.LinkColor"].Value,
+        "headingColor" => T["ThemeDesign.BlockHeadingColor"].Value,
+        "backgroundImage" => T["ThemeDesign.BlockBackgroundImageUrl"].Value,
+        "backgroundSize" => T["ThemeDesign.BlockBackgroundSize"].Value,
+        "backgroundPosition" => T["Group.Position"].Value,
+        "backgroundRepeat" => T["BackgroundImage.Repeat"].Value,
+        "backgroundAttachment" => T["ThemeDesign.BlockBackgroundAttachment"].Value,
+        "shadow" => T["IconLibrary.Shadow"].Value,
+        "borderRadius" => T["Border.Radius"].Value,
+        "borderTopLeftRadius" => Part("Border.Radius", "Border.TopLeft"),
+        "borderTopRightRadius" => Part("Border.Radius", "Border.TopRight"),
+        "borderBottomLeftRadius" => Part("Border.Radius", "Border.BottomLeft"),
+        "borderBottomRightRadius" => Part("Border.Radius", "Border.BottomRight"),
+        _ when name.StartsWith("border", StringComparison.Ordinal) => BorderLabel(name),
+        _ when name.StartsWith("margin", StringComparison.Ordinal) => Part("DimensionsPanel.Margin", Side(name[6..])),
+        _ when name.StartsWith("padding", StringComparison.Ordinal) => Part("Announce.Padding", Side(name[7..])),
+        _ => name,
+    };
+
+    private string BorderLabel(string name)
+    {
+        var (suffix, key) = name.EndsWith("Width", StringComparison.Ordinal) ? ("Width", "Border.Width")
+            : name.EndsWith("Style", StringComparison.Ordinal) ? ("Style", "Border.Style") : ("Color", "ColorRow.Color");
+        var side = name[6..^suffix.Length];
+        return side.Length == 0 ? T[key].Value : Part(key, Side(side));
+    }
+
+    private string Part(string label, string part) => T["ThemeDesign.BlockPropertyPart", T[label].Value, T[part].Value].Value;
+
+    private static string Side(string name) => name switch
+    {
+        "Top" => "DimensionsPanel.Top",
+        "Right" => "Labels.Right",
+        "Bottom" => "DimensionsPanel.Bottom",
+        _ => "Labels.Left",
+    };
+
+    private static bool IsColor(string name) => name == "color" || name.EndsWith("Color", StringComparison.Ordinal);
+    private static bool IsSpacing(string name) => name.StartsWith("margin", StringComparison.Ordinal) || name.StartsWith("padding", StringComparison.Ordinal) || name.EndsWith("Gap", StringComparison.Ordinal);
+    private static bool IsFixedChoice(string name) => name is "fontStyle" or "textAlign" or "textDecoration" or "textTransform" or "backgroundRepeat" or "backgroundAttachment" ||
+        name.StartsWith("border", StringComparison.Ordinal) && name.EndsWith("Style", StringComparison.Ordinal);
+
+    private IReadOnlyList<Option> Options(string name) => name switch
+    {
+        _ when IsColor(name) => Presets(Palette.Colors, name, "var(--np-color-", ")"),
+        "gradient" => Presets(Palette.Gradients, name, "var(--wp--preset--gradient--", ")"),
+        "fontFamily" => Presets(Palette.FontFamilies, name, "var(--np-font-family-", ")"),
+        "fontSize" => Presets(Palette.FontSizes, name, "var(--np-font-size-", ")"),
+        _ when IsSpacing(name) => Presets(Palette.Spacing, name, "var(--np-spacing-", ")"),
+        "shadow" => Presets(Palette.Shadows, name, "var(--np-shadow-", ")"),
+        "width" => Presets(Palette.ButtonWidths, name, "var:preset|dimension|", ""),
+        "fontStyle" => Choices(("normal", "TypographyPanel.Regular"), ("italic", "Main.Italic")),
+        "fontWeight" => Choices(("normal", "TypographyPanel.Regular"), ("300", "TypographyPanel.Light"), ("600", "TypographyPanel.SemiBold"), ("bold", "Main.Bold"), ("900", "TypographyPanel.Black")),
+        "textAlign" => Choices(("left", "ButtonAlign.Left"), ("center", "ButtonAlign.Center"), ("right", "ButtonAlign.Right")),
+        "textDecoration" => Choices(("none", "ColorControl.None"), ("underline", "TypographyPanel.Underline"), ("line-through", "Main.Strikethrough")),
+        "textTransform" => Choices(("none", "ColorControl.None"), ("uppercase", "TypographyPanel.Uppercase"), ("lowercase", "TypographyPanel.Lowercase"), ("capitalize", "TypographyPanel.Capitalize")),
+        "backgroundSize" => Choices(("cover", "BackgroundImage.Cover"), ("contain", "BackgroundImage.Contain"), ("auto", I18n.Mark("ThemeDesign.BlockAuto"))),
+        "backgroundRepeat" => Choices(("repeat", "BackgroundImage.Repeat"), ("no-repeat", I18n.Mark("ThemeDesign.BlockNoRepeat"))),
+        "backgroundAttachment" => Choices(("scroll", I18n.Mark("ThemeDesign.BlockScroll")), ("fixed", "BackgroundImage.Fixed")),
+        _ when IsFixedChoice(name) => Choices(("none", "ColorControl.None"), ("solid", I18n.Mark("ThemeDesign.BlockSolidLine")), ("dashed", "Border.dashed"), ("dotted", "Border.dotted")),
+        _ => [],
+    };
+
+    private IReadOnlyList<Option> Choices(params (string Value, string Key)[] choices) => [.. choices.Select(choice => new Option(choice.Value, T[choice.Key].Value, null))];
+
+    private IReadOnlyList<Option> Presets(IReadOnlyList<ThemePreset> presets, string property, string prefix, string suffix)
+    {
+        var type = Drafts.Properties.First(entry => entry.Value.Contains(property, StringComparer.Ordinal)).Key;
+        var result = new List<Option>();
+        foreach (var preset in presets)
+        {
+            var value = prefix + preset.Slug + suffix;
+            if (Drafts.Apply(new ThemeSettings(), new Dictionary<string, Dictionary<string, string>> { [type] = new() { [property] = value } }) is not null)
+                result.Add(new Option(value, T[preset.Name].Value, preset.Value));
+        }
+        return result;
+    }
+
+    private static string? Example(string name) => name switch
+    {
+        _ when IsColor(name) => "#336699",
+        "gradient" => "linear-gradient(90deg, #336699, #ffffff)",
+        "backgroundImage" => "/media/image.jpg",
+        "backgroundPosition" => "50% 50%",
+        "shadow" => "2px 4px 8px #0003",
+        "fontSize" or "width" or "minHeight" or "letterSpacing" => "1rem",
+        "lineHeight" => "1.5",
+        "fontWeight" => "400",
+        _ when IsSpacing(name) || name.EndsWith("Width", StringComparison.Ordinal) || name.EndsWith("Radius", StringComparison.Ordinal) => "12px",
+        _ => null,
+    };
+
+    private sealed record Option(string Value, string Name, string? Sample);
+}

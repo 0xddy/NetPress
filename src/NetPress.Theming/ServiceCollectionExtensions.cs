@@ -77,11 +77,13 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<Blocks.IBlockPatternSource>(static shellServices => new ThemePatternSource(shellServices.GetRequiredService<ThemeRuntime>()));
             shell.AddScoped<ISeparatorGlobalStyles, BlockGlobalStyles>();
             shell.AddScoped<IBlockGlobalStyles, BlockGlobalStyles>();
+            shell.AddScoped<IBlockGlobalStyleDrafts, BlockGlobalStyles>();
             shell.AddSingleton<IBlockStyleScopes>(static services => services.GetRequiredService<ThemeRuntime>());
             shell.AddSingleton<IThemeTranslations>(static services => services.GetRequiredService<ThemeRuntime>());
             shell.AddScoped<ThemeSettingsStore>();
             shell.AddScoped<IThemeSettingsStore>(static shellServices => shellServices.GetRequiredService<ThemeSettingsStore>());
             shell.AddScoped<IThemeSettingsPreview>(static shellServices => shellServices.GetRequiredService<ThemeSettingsStore>());
+            shell.AddScoped<IThemeStyleHistory>(static shellServices => shellServices.GetRequiredService<ThemeSettingsStore>());
             shell.AddScoped<RegionStore>();
             shell.AddScoped<IRegionStore>(static shellServices => shellServices.GetRequiredService<RegionStore>());
             shell.AddScoped<ContentViewFactory>();

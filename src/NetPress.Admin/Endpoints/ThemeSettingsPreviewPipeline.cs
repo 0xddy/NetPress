@@ -3,10 +3,13 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
+using NetPress.Blocks;
 using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Kernel.Shells;
+using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Themes;
 using NetPress.Users;
@@ -75,7 +78,7 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
 
         var theme = form["theme"].ToString();
         var target = form["target"].ToString();
-        if (theme != activeTheme || theme.Length == 0 || target is not ("home" or "post" or "page"))
+        if (theme != activeTheme || theme.Length == 0 || target is not ("home" or "post" or "page" or "book"))
         {
             http.Response.StatusCode = StatusCodes.Status400BadRequest;
             return;
@@ -89,9 +92,23 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
         }
         var fields = settings.ParseOptions(model, form);
         var preview = services.GetService<IThemeSettingsPreview>();
-        if (!fields.IsValid || preview is null || (await preview.ApplyAsync(http, theme, ThemeSettingsService.DesignDraft(model, form, fields), ct)).Vetoed)
+        var draft = fields.IsValid ? await settings.DesignDraftAsync(model, form, fields, previewing: true, ct) : null;
+        if (draft is null || preview is null || (await preview.ApplyAsync(http, theme, draft, ct)).Vetoed)
         {
             http.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+            return;
+        }
+
+        http.Features.Get<IPageCacheFeature>()?.Exclude();
+        if (target == "book")
+        {
+            var registry = services.GetRequiredService<IBlockRegistry>();
+            var translator = services.GetRequiredService<IStringLocalizer>();
+            var editable = services.GetRequiredService<IBlockGlobalStyleDrafts>().Properties;
+            var palette = services.GetRequiredService<IThemePalette>();
+            var image = theme == "twentytwentyfive" ? "/_themes/twentytwentyfive/current/images/botany-flowers.webp" : null;
+            var data = ThemeStyleBook.Data(registry, translator, editable, palette, image);
+            await services.GetRequiredService<IPageRenderer>().RenderPageAsync(http, "theme-style-book", data, cancellationToken: ct);
             return;
         }
 
@@ -99,7 +116,6 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
         var request = http.Request;
         var originalPath = request.Path;
         var originalQuery = request.QueryString;
-        http.Features.Get<IPageCacheFeature>()?.Exclude();
         try
         {
             request.Path = destination;
