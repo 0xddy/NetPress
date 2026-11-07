@@ -411,7 +411,7 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
             };
         }
 
-        // 构建站点：默认描述（全部内置模块 + 主题）先构建成功，再保存描述
+        // 构建站点：默认描述先构建成功，再保存描述
         step = Stopwatch.GetTimestamp();
         var shells = services.GetService<ShellHost>();
         var descriptors = Descriptors();

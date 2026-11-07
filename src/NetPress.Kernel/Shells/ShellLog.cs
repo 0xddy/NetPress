@@ -44,7 +44,7 @@ internal static partial class ShellLog
     [LoggerMessage(EventId = 220, Level = LogLevel.Warning, Message = "读不到站点描述（站点尚未安装？）：{Message}")]
     public static partial void DescriptorUnavailable(ILogger logger, string message);
 
-    [LoggerMessage(EventId = 221, Level = LogLevel.Information, Message = "没有站点描述，用默认描述（全部内置模块 + 默认主题）启动")]
+    [LoggerMessage(EventId = 221, Level = LogLevel.Information, Message = "没有站点描述，用默认描述启动")]
     public static partial void UsingDefaultDescriptor(ILogger logger);
 
     [LoggerMessage(EventId = 222, Level = LogLevel.Information, Message = "站点描述从 {Current} 变为 {Latest}，重建 Shell")]

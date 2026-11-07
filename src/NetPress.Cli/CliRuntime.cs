@@ -18,6 +18,7 @@ using NetPress.Kernel.Shells;
 using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Modules.Audit;
+using NetPress.Modules.ClassicEditor;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Feeds;
 using NetPress.Modules.Mcp;
@@ -141,6 +142,7 @@ internal sealed class CliRuntime : IAsyncDisposable
                     typeof(McpPlugin).Assembly,
                     typeof(AuditPlugin).Assembly,
                     typeof(NotificationsPlugin).Assembly)
+                .AddBuiltInPlugins(enabledByDefault: false, typeof(ClassicEditorPlugin).Assembly)
                 .ConfigurePlugins(plugins =>
                 {
                     plugins.WatchDevPaths = false;
@@ -204,7 +206,7 @@ internal sealed class CliRuntime : IAsyncDisposable
         return pending;
     }
 
-    /// <summary>当前站点描述：库里的，或者「全部内置模块 + 默认主题」的默认描述（版本 0）。</summary>
+    /// <summary>当前站点描述：库里的，或者含默认启用模块与默认主题的描述（版本 0）。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>描述与是否来自库。</returns>
     public async Task<(ShellDescriptor Descriptor, bool Stored)> CurrentDescriptorAsync(CancellationToken cancellationToken)

@@ -22,10 +22,16 @@ public sealed class KernelBuilder
     /// <summary>登记编译期引用的内置模块（清单嵌在程序集里）。</summary>
     /// <param name="assemblies">内置模块程序集。</param>
     /// <returns>构建器。</returns>
-    public KernelBuilder AddBuiltInPlugins(params IReadOnlyList<Assembly> assemblies)
+    public KernelBuilder AddBuiltInPlugins(params IReadOnlyList<Assembly> assemblies) => AddBuiltInPlugins(true, assemblies);
+
+    /// <summary>登记编译期引用的内置模块并指定其初始启用状态。</summary>
+    /// <param name="enabledByDefault">是否加入默认站点描述。</param>
+    /// <param name="assemblies">内置模块程序集。</param>
+    /// <returns>构建器。</returns>
+    public KernelBuilder AddBuiltInPlugins(bool enabledByDefault, params IReadOnlyList<Assembly> assemblies)
     {
         ArgumentNullException.ThrowIfNull(assemblies);
-        Services.AddSingleton<IPluginSource>(new AssemblyPluginSource(assemblies));
+        Services.AddSingleton<IPluginSource>(new AssemblyPluginSource(assemblies) { EnabledByDefault = enabledByDefault });
         return this;
     }
 

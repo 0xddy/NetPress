@@ -1,10 +1,8 @@
-using System.IO.Compression;
-using System.Text.Json;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
 
-/// <summary>为需要经典整页的用例安装插件，结束后从共用测试站点移除。</summary>
+/// <summary>为需要经典整页的用例启用内置模块，结束后将其停用。</summary>
 internal sealed class ClassicEditorScope(IPage settingsPage) : IAsyncDisposable
 {
     private const string Id = "netpress.classic-editor";
@@ -16,13 +14,11 @@ internal sealed class ClassicEditorScope(IPage settingsPage) : IAsyncDisposable
         var scope = new ClassicEditorScope(page);
         try
         {
-            await page.GotoAsync("/admin/plugins/add?tab=upload");
-            var form = page.Locator("#np-install-upload");
-            await form.Locator("input[type=file]").SetInputFilesAsync(BuildPackage());
-            await form.Locator("input[name=enable]").CheckAsync();
-            await form.Locator("input[name=audit]").UncheckAsync();
-            await form.Locator("button[type=submit]").ClickAsync();
-            await Assertions.Expect(page.Locator("#np-install-done")).ToContainTextAsync("已生效");
+            await page.GotoAsync("/admin/plugins");
+            var row = page.Locator(PluginRow).First;
+            await Assertions.Expect(row).ToContainTextAsync("内置");
+            await row.Locator($"button[value='enable:{Id}']").ClickAsync();
+            await Assertions.Expect(row.Locator($"button[value='disable:{Id}']")).ToBeVisibleAsync();
 
             await page.GotoAsync("/admin/settings/writing");
             var defaultValue = defaultToClassic ? "classic" : "block";
@@ -63,46 +59,10 @@ internal sealed class ClassicEditorScope(IPage settingsPage) : IAsyncDisposable
                 await disable.ClickAsync();
                 await Assertions.Expect(row.Locator($"button[value='enable:{Id}']")).ToBeVisibleAsync();
             }
-
-            await settingsPage.GotoAsync($"/admin/plugins?uninstall={Id}");
-            var dialog = settingsPage.Locator("#np-plugin-uninstall");
-            await dialog.Locator("input[name=deleteData]").CheckAsync();
-            await dialog.Locator("input[name=confirm]").CheckAsync();
-            await dialog.Locator("button[type=submit]").ClickAsync();
-            await Assertions.Expect(settingsPage.Locator(PluginRow)).ToHaveCountAsync(0);
         }
         finally
         {
             await settingsPage.CloseAsync();
         }
-    }
-
-    private static FilePayload BuildPackage()
-    {
-        var bin = RepoPaths.Bin("NetPress.Modules.ClassicEditor");
-        var manifest = Path.Combine(bin, "plugin.json");
-        using var metadata = JsonDocument.Parse(File.ReadAllText(manifest));
-        var version = metadata.RootElement.GetProperty("version").GetString();
-        var assembly = metadata.RootElement.GetProperty("assembly").GetString()!;
-        var nuspec = $"""
-            <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
-              <metadata>
-                <id>{Id}</id>
-                <version>{version}</version>
-                <description>经典编辑器端到端测试插件</description>
-                <authors>NetPress</authors>
-              </metadata>
-            </package>
-            """;
-        using var buffer = new MemoryStream();
-        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
-        {
-            zip.CreateEntryFromFile(manifest, "plugin.json");
-            zip.CreateEntryFromFile(Path.Combine(bin, assembly), $"lib/net10.0/{assembly}");
-            using var writer = new StreamWriter(zip.CreateEntry(Id + ".nuspec").Open());
-            writer.Write(nuspec);
-        }
-
-        return new FilePayload { Name = $"{Id}.{version}.nupkg", MimeType = "application/octet-stream", Buffer = buffer.ToArray() };
     }
 }

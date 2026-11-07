@@ -26,6 +26,8 @@ public interface IPluginSource
 /// </summary>
 public sealed class AssemblyPluginSource(IReadOnlyList<Assembly> assemblies) : IPluginSource
 {
+    internal bool EnabledByDefault { get; init; } = true;
+
     /// <inheritdoc />
     public string Name => "built-in";
 
@@ -74,7 +76,7 @@ public sealed class AssemblyPluginSource(IReadOnlyList<Assembly> assemblies) : I
         {
             try
             {
-                result.Add(Describe(assembly));
+                result.Add(Describe(assembly) with { EnabledByDefault = EnabledByDefault });
             }
             catch (Exception ex) when (ex is PluginLoadException or PluginManifestException)
             {

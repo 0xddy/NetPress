@@ -135,7 +135,7 @@ public sealed class ShellHost : IAsyncDisposable
         }
     }
 
-    /// <summary>默认描述：目录里的全部内置模块 + 默认主题。没有站点描述（尚未安装）和安全模式时用。</summary>
+    /// <summary>默认描述：目录里默认启用的内置模块与默认主题。没有站点描述（尚未安装）和安全模式时用。</summary>
     /// <param name="version">描述版本号。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>描述。</returns>
@@ -145,7 +145,7 @@ public sealed class ShellHost : IAsyncDisposable
         return new ShellDescriptor
         {
             Version = version,
-            Plugins = [.. _catalog.Plugins.Where(static p => p.IsBuiltIn).GroupBy(static p => p.Id, StringComparer.Ordinal).Select(static g => new PluginRef(g.Key, g.First().Version)).OrderBy(static r => r.Id, StringComparer.Ordinal)],
+            Plugins = [.. _catalog.Plugins.Where(static p => p.IsBuiltIn && p.EnabledByDefault).GroupBy(static p => p.Id, StringComparer.Ordinal).Select(static g => new PluginRef(g.Key, g.First().Version)).OrderBy(static r => r.Id, StringComparer.Ordinal)],
             Theme = _options.Value.DefaultTheme,
         };
     }

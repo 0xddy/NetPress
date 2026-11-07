@@ -25,7 +25,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         var title = $"Editor Defaults {suffix}";
         var slug = $"editor-defaults-{suffix}";
 
-        // 未装插件时，从文章列表点「写文章」直接进入区块编辑器。
+        // 经典编辑器默认停用，从文章列表点「写文章」直接进入区块编辑器。
         await page.GotoAsync("/admin/content/post");
         await page.Locator(".np-page-head__actions a[href='/admin/content/post/new']").ClickAsync();
         var formatButton = page.GetByRole(AriaRole.Button, new() { Name = "更改格式：标准" });

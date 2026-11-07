@@ -15,6 +15,7 @@ using NetPress.Localization;
 using NetPress.Mail;
 using NetPress.Media;
 using NetPress.Modules.Audit;
+using NetPress.Modules.ClassicEditor;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Feeds;
 using NetPress.Modules.Mcp;
@@ -60,6 +61,7 @@ builder.Services
             typeof(McpPlugin).Assembly,
             typeof(AuditPlugin).Assembly,
             typeof(NotificationsPlugin).Assembly)
+        .AddBuiltInPlugins(enabledByDefault: false, typeof(ClassicEditorPlugin).Assembly)
         // 开发环境里处理器的异常直接抛出，生产环境隔离并计熔断
         .ConfigureShell(shell => shell.Hooks.ExceptionPolicy = builder.Environment.IsDevelopment() ? HookExceptionPolicy.Throw : HookExceptionPolicy.Isolate)
         // 开发目录插件的影子副本放在数据目录下

@@ -7,7 +7,7 @@ using NetPress.Users;
 
 namespace NetPress.Cli.Commands;
 
-/// <summary><c>netpress install</c>：建库（跑迁移）、写站点设置、写站点描述（全部内置模块 + 主题）、建核心角色，可顺带建管理员。等价于安装向导的命令行形态。</summary>
+/// <summary><c>netpress install</c>：建库（跑迁移）、写站点设置与默认描述、建核心角色，可顺带建管理员。等价于安装向导的命令行形态。</summary>
 internal static class InstallCommand
 {
     public static Command Create(CommandContext context)
