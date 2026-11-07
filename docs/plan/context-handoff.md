@@ -2,6 +2,7 @@
 
 ## 当前入口
 
+- 本轮仅校正45台账的当前批次表与历史快照标注，并在batch-method写明全模块发现入账→冻结→分组修复→集中验收→集中收集失败。44组已验收、E-002未闭合及原冻结定义均不变；没有重开巡检或重跑已通过门禁。交付代码最新提交仍为93b433fd，文档提交以git log为准。
 - 上一提交8c080fa3（编辑器宿主/默认flex间距集中返修）。本批提交标题为“fix(delivery): 补齐容器共享输入与主线验收”；最终SHA以git log -1为准。当前本批8文件：Dockerfile、.github/workflows/ci.yml、DevelopmentPluginTests.cs、UserApiTests.cs、30/32、本摘要、新roadmap-closeout-20261107.json。
 - **没有运行中的检查或自有宿主/容器。** 旧88257/52160/94386/93872/71332等均终态。自有Docker容器5c73048c...及匿名卷已移除；netpress:repo-audit-8c080fa3镜像保留。用户WordPress容器未碰。
 - 保护用户dirty docs/plan/33-collaboration.html；untracked AGENTS.md、CLAUDE.md、tmp/、icons __pycache__不碰。不push、npm外部发布暂缓。
