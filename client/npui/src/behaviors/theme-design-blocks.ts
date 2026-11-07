@@ -18,6 +18,10 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   const empty = root?.querySelector<HTMLElement>("[data-np-block-empty]");
   const editor = root?.querySelector<HTMLElement>("[data-np-block-editor]");
   const title = editor?.querySelector<HTMLElement>("[data-np-block-title]");
+  const variantField = editor?.querySelector<HTMLElement>("[data-np-block-variant-field]");
+  const stateField = editor?.querySelector<HTMLElement>("[data-np-block-state-field]");
+  const variant = variantField?.querySelector<HTMLSelectElement>("[data-np-block-variant]");
+  const state = stateField?.querySelector<HTMLSelectElement>("[data-np-block-state]");
   if (!root || !field || !directory || !search || !empty || !editor || !title) return;
 
   const buttons = [...directory.querySelectorAll<HTMLButtonElement>("[data-np-block-type]")];
@@ -29,26 +33,68 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   const originalShadowSlugs = new Set(userShadows(parse(form.dataset["npThemeStyles"])).map((preset) => preset.slug));
   let source: RecordValue = {};
   let selected: HTMLButtonElement | undefined;
-  let supported = new Set<string>();
-
-  const base = () => record(source[selected?.dataset["npBlockType"] ?? ""]);
+  let properties: string[] = [];
+  const variantPrefix = () => variant?.value ? `variant.${variant.value}.` : "";
+  const prefix = () => variantPrefix() + (state?.value ? `state.${state.value}.` : "");
+  const supports = (key: string) => properties.includes(prefix() + key);
+  const changes = () => record(parse(field.value)[selected?.dataset["npBlockType"] ?? ""]);
+  const base = () => {
+    const block = record(source[selected?.dataset["npBlockType"] ?? ""]);
+    const scope = variant?.value ? record(record(block["variations"])[variant.value]) : block;
+    return state?.value ? record(record(scope["states"])[state.value]) : scope;
+  };
+  const current = (key: string) => effective(base(), changes(), key, prefix());
+  const publishScope = (active = true) => {
+    form.dispatchEvent(new CustomEvent("np:theme-block-scope", { detail: {
+      type: active ? selected?.dataset["npBlockType"] : undefined,
+      variant: variant?.value ?? "", state: state?.value ?? "",
+    } }));
+  };
+  const configureStates = () => {
+    if (!state || !stateField) return;
+    let any = false;
+    for (const option of state.options) {
+      if (!option.value) continue;
+      option.disabled = !properties.some((key) => key.startsWith(`${variantPrefix()}state.${option.value}.`));
+      any ||= !option.disabled;
+    }
+    if (state.selectedOptions[0]?.disabled || !any) state.value = "";
+    stateField.hidden = !any;
+  };
   const refresh = () => {
-    const block = base();
-    const patch = record(parse(field.value)[selected?.dataset["npBlockType"] ?? ""]);
+    const scope = base();
+    const patch = changes();
+    const selectedPrefix = prefix();
     for (const control of controls) {
       const key = control.dataset["npBlockProperty"] ?? "";
-      control.hidden = !supported.has(key);
-      if (!control.hidden) render(control, effective(block, patch, key));
+      control.hidden = !supports(key);
+      if (!control.hidden) render(control, effective(scope, patch, key, selectedPrefix));
     }
     for (const group of groups) {
       group.hidden = !group.querySelector("[data-np-block-property]:not([hidden])");
     }
   };
 
+  const openVisibleGroup = () => {
+    if (groups.some((group) => !group.hidden && group.open)) return;
+    const first = groups.find((group) => !group.hidden);
+    if (first) first.open = true;
+  };
+
   const open = (button: HTMLButtonElement) => {
     const changed = selected !== button;
     selected = button;
-    supported = new Set(button.dataset["properties"]?.split(" "));
+    properties = button.dataset["properties"]?.split(" ") ?? [];
+    if (changed && variant && variantField) {
+      const choices = Object.entries(parse(button.dataset["npBlockVariants"]));
+      const defaultOption = variant.options[0];
+      if (defaultOption) variant.replaceChildren(defaultOption, ...choices.flatMap(([id, name]) =>
+        typeof name === "string" ? [new Option(name, id)] : []));
+      variant.value = "";
+      variantField.hidden = choices.length === 0;
+    }
+    if (changed && state) state.value = "";
+    configureStates();
     title.textContent = button.dataset["label"] ?? "";
     directory.hidden = true;
     editor.hidden = false;
@@ -57,34 +103,36 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       const first = groups.find((group) => !group.hidden);
       for (const group of groups) group.open = group === first;
     }
+    publishScope();
     title.focus();
   };
 
   const commit = (control: HTMLElement, value: string) => {
     const type = selected?.dataset["npBlockType"];
     const key = control.dataset["npBlockProperty"];
-    if (!type || !key || !supported.has(key)) return;
+    if (!type || !key || !supports(key)) return;
 
     const patch = parse(field.value);
     const changes = record(patch[type]);
     const block = base();
+    const path = prefix() + key;
     const previous = override(block, key);
-    const shorthand = shorthandFor(key);
-    const remaining = value === "" && shorthand && stored(block[shorthand.name]) && shorthand.keys.every((item) => supported.has(item))
+    const shorthand = prefix() ? undefined : shorthandFor(key);
+    const remaining = value === "" && shorthand && stored(block[shorthand.name]) && shorthand.keys.every(supports)
       ? shorthand.keys.map((item) => [item, item === key ? "" : effective(block, changes, item)] as const)
       : [];
     // 后端收到完整分组才清除旧简写。重置其中一边时保留其余边的原值。
     if (remaining.length && remaining.every(([item, storedValue]) => !storedValue || valid(item, storedValue))) {
       for (const [item, storedValue] of remaining) changes[item] = storedValue;
     } else if (previous === value && (!shorthand || !shorthand.keys.every((item) => Object.hasOwn(changes, item)))) {
-      delete changes[key];
+      delete changes[path];
     } else {
-      changes[key] = value;
+      changes[path] = value;
     }
     if (Object.keys(changes).length) patch[type] = changes;
     else delete patch[type];
     const next = Object.keys(patch).length ? JSON.stringify(patch) : "";
-    render(control, effective(block, changes, key));
+    render(control, effective(block, changes, key, prefix()));
     if (next === field.value) return;
     field.value = next;
     if (shorthand) {
@@ -110,8 +158,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     const placeholder = shadowSelect.options[0];
     if (placeholder) shadowSelect.replaceChildren(placeholder, ...options.values());
     if (!shadowControl.hidden) {
-      const patch = record(parse(field.value)[selected?.dataset["npBlockType"] ?? ""]);
-      updatePreset(shadowControl, effective(base(), patch, "shadow"));
+      updatePreset(shadowControl, current("shadow"));
     }
   };
 
@@ -135,6 +182,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     } else if (button.hasAttribute("data-np-block-back")) {
       editor.hidden = true;
       directory.hidden = false;
+      publishScope(false);
       (selected && !selected.hidden ? selected : search).focus();
     } else if (button.hasAttribute("data-np-block-reset")) {
       const control = button.closest<HTMLElement>("[data-np-block-property]");
@@ -145,6 +193,13 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   root.addEventListener("change", (event) => {
     const input = event.target;
     if (input === field || !(input instanceof HTMLInputElement || input instanceof HTMLSelectElement)) return;
+    if (input === variant || input === state) {
+      configureStates();
+      refresh();
+      openVisibleGroup();
+      publishScope();
+      return;
+    }
     const control = input.closest<HTMLElement>("[data-np-block-property]");
     if (!control) return;
     const key = control.dataset["npBlockProperty"] ?? "";
@@ -154,8 +209,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     }
     const text = input.value.trim();
     if (key === "backgroundImage" && text) {
-      const patch = record(parse(field.value)[selected?.dataset["npBlockType"] ?? ""]);
-      const value = effective(base(), patch, key);
+      const value = current(key);
       if (text === imageUrl(value)) {
         render(control, value);
         return;
@@ -241,8 +295,9 @@ function showError(control: HTMLElement, invalid: boolean): void {
   else input?.removeAttribute("aria-invalid");
 }
 
-function effective(block: RecordValue, patch: RecordValue, key: string): string {
-  return typeof patch[key] === "string" ? patch[key] : override(block, key);
+function effective(block: RecordValue, patch: RecordValue, key: string, prefix = ""): string {
+  const value = patch[prefix + key];
+  return typeof value === "string" ? value : override(block, key);
 }
 
 function override(block: RecordValue, key: string): string {

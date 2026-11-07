@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-S08A～C 统一验收。Docker WordPress 8095，NetPress 5129。样式目录和样式手册从 10 项扩至 34 项，原版 98 项。手册显示主题 8 色，键盘从样例进入设置。按钮悬停、焦点、焦点可见和按下在访客页实际触发，变体和默认值独立保存、复位及重开。区段配色与作者颜色优先、图片圆形及八个变体计算样式复验。背景、阴影、历史、并发保存、390px 和减少动效回归。证据 style-catalog-acceptance.json、style-catalog-variants-sweep.json、style-catalog-suite-regression.json 和 47 台账 style-catalog-expansion。整站审计继续开放，下一批一次核对模板目录、详情、拖拽画布和跨实体保存边界。
+
 - TT5-B01A～C 已完成。Docker 原版 8095，NetPress 5124。相同文章与独立页面对照四块，390px 画布恢复 330px，标题 35.33px，两个引文的空态、正文和出处一致。搜索空态、自动聚焦、真实拖拽、撤销与重开通过，访客变体按钮和 300ms 展开通过。正文导航默认收起子项，桌面可编辑撤销，移动可开关与 Esc 回焦；主题区域菜单与 E-051 回归通过。证据 `inline-navigation-acceptance.json`、`inline-page-parity.json` 和 `inline-navigation-region-acceptance.json`，主题 1.0.3。Release 零警告，两配置曾各 769 过、58 门控跳过，Debug 并行复跑有一次开发插件卸载偶发异常，单独复测通过。编辑器 973 及真实宿主 7 通过。下一批优先对照样式工作区尚开放的全局区块目录、各区块样式状态和样式手册，同时核对原版较广能力与既有 NetPress 主题编辑边界。
 
 - E-051 表格与分栏已完成集中对照和统一验收。Docker 原版 8095，NetPress 5120，1440px 与 390px。表格先设尺寸，分栏有六种原版布局，空栏能打开快速插入器。实际验证键盘、拖入、取消、撤销重做、两种未配置块保存重开、现有表格结构与手机触屏堆叠。NetPress 增设 10,000 格上限，手机画布与原版分别为 290px 和 330px。证据 `artifacts/twentytwentyfive/wp-parity/structure-insertion-baseline.json`、`structure-acceptance.json` 和截图。下一批先在等价夹具下一次查清搜索、引文、拉引文和导航的编辑画布与相关内页，区分主题与编辑器差异，再冻结修复范围。整站审计继续开放，参见 45 和 47 台账。

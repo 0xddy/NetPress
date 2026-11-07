@@ -56,6 +56,22 @@ public static class StyleCss
         ["core/post-date"] = ".np-post-date",
         ["core/post-featured-image"] = ".np-post-featured-image",
         ["core/navigation"] = ".np-navigation",
+        ["core/cover"] = ".np-cover",
+        ["core/video"] = ".np-video",
+        ["core/audio"] = ".np-audio",
+        ["core/site-title"] = ".np-site-title",
+        ["core/site-tagline"] = ".np-site-tagline",
+        ["core/post-title"] = ".np-post-title",
+        ["core/post-excerpt"] = ".np-post-excerpt",
+        ["core/read-more"] = ".np-block-read-more",
+        ["core/pullquote"] = ".np-block-pullquote",
+        ["core/preformatted"] = ".np-block-preformatted",
+        ["core/verse"] = ".np-block-verse",
+        ["core/search"] = ".np-block-search",
+        ["core/list-item"] = ".np-block-list-item",
+        ["core/navigation-link"] = ":is(.np-block-navigation-link,.npe-navigation-link)",
+        ["core/social-links"] = ".np-social-links",
+        ["core/details"] = ".wp-block-details",
     };
 
     private static readonly (string Key, string Property)[] BlockProperties = [
@@ -104,7 +120,9 @@ public static class StyleCss
     /// <param name="styles">合并后的 <c>styles</c>。</param>
     /// <param name="settings">合并后的 <c>settings</c>（用来认令牌名）。</param>
     /// <returns>样式表；没有任何规则为 <see langword="null"/>。</returns>
-    public static string? Compile(JsonElement? styles, JsonElement? settings)
+    public static string? Compile(JsonElement? styles, JsonElement? settings) => Compile(styles, settings, customCssLast: true);
+
+    internal static string? Compile(JsonElement? styles, JsonElement? settings, bool customCssLast)
     {
         if (styles is not { ValueKind: JsonValueKind.Object } root)
         {
@@ -186,42 +204,13 @@ public static class StyleCss
                     }
                 }
                 if (BlockGlobalStyles.Supports(block.Name))
-                {
-                    foreach (var (key, property) in BlockProperties)
-                    {
-                        if (block.Value.TryGetProperty(key, out var raw) && raw.ValueKind == JsonValueKind.String && BlockGlobalStyles.Accepts(key, raw.GetString()))
-                            declarations.Add(property + ":" + raw.GetString());
-                    }
-                }
-                if (block.Name != "core/separator" && BlockGlobalStyles.Supports(block.Name))
-                {
-                    foreach (var (key, property) in BlockGlobalStyles.BorderCss)
-                    {
-                        if (!Properties.ContainsKey(key) && block.Value.TryGetProperty(key, out var raw) && raw.ValueKind == JsonValueKind.String && BlockGlobalStyles.Accepts(key, raw.GetString()))
-                            declarations.Add(property + ":" + raw.GetString());
-                    }
-                }
-                if (block.Name is "core/quote" or "core/group" && BlockBackground.Declarations(block.Value) is { } background)
-                    declarations.Add(background);
-                if (BlockGlobalStyles.Supports(block.Name) && block.Value.TryGetProperty("shadow", out var shadow) &&
-                    shadow.ValueKind == JsonValueKind.String && BlockShadow.Css(shadow.GetString()) is { } boxShadow)
-                {
-                    declarations.Add("box-shadow:" + boxShadow);
-                }
-                if (block.Name == "core/buttons")
-                {
-                    foreach (var (key, property) in new[] { ("rowGap", "row-gap"), ("columnGap", "column-gap") })
-                    {
-                        if (block.Value.TryGetProperty(key, out var axis) && axis.ValueKind == JsonValueKind.String && BlockGlobalStyles.Accepts(key, axis.GetString()))
-                            declarations.Add(property + ":" + axis.GetString());
-                    }
-                }
+                    AppendManagedDeclarations(declarations, block.Name, block.Value);
                 if (block.Name == "core/table")
                 {
                     // 表格的主题间距仍属于外壳，不能随文字/颜色落进 table 或图注。
-                    var spacing = declarations.Where(static declaration => declaration.StartsWith("margin", StringComparison.Ordinal) || declaration.StartsWith("padding", StringComparison.Ordinal)).ToList();
+                    var spacing = declarations.Where(IsSpacing).ToList();
                     AppendRule(css, ".np-block-table", spacing);
-                    declarations.RemoveAll(static declaration => declaration.StartsWith("margin", StringComparison.Ordinal) || declaration.StartsWith("padding", StringComparison.Ordinal));
+                    declarations.RemoveAll(IsSpacing);
                 }
                 AppendRule(css, selector, declarations);
                 if (block.Name == "core/button" && block.Value.TryGetProperty("width", out var width) && width.ValueKind == JsonValueKind.String &&
@@ -237,13 +226,124 @@ public static class StyleCss
             }
         }
 
-        // 用户在后台写的自定义 CSS（主题设置 → 全局样式）：合并层里的 styles.css，原样接在最后
-        if (root.TryGetProperty("css", out var custom) && custom.ValueKind == JsonValueKind.String && custom.GetString() is { } text && text.Trim() is { Length: > 0 } trimmed)
+        var custom = root.TryGetProperty("css", out var rawCss) && rawCss.ValueKind == JsonValueKind.String
+            ? rawCss.GetString()?.Trim() : null;
+        if (!customCssLast && !string.IsNullOrEmpty(custom))
+            css.Append(custom).Append('\n');
+
+        // 原版区块变体有由主题生成的默认规则。用户的独立变体与状态在这些规则之后合并，正文作者样式仍后置。
+        if (root.TryGetProperty("blocks", out var scopedBlocks) && scopedBlocks.ValueKind == JsonValueKind.Object)
         {
-            css.Append(trimmed).Append('\n');
+            foreach (var block in scopedBlocks.EnumerateObject())
+                AppendScopedBlock(css, block, tokens);
         }
 
+        if (customCssLast && !string.IsNullOrEmpty(custom))
+            css.Append(custom).Append('\n');
+
         return css.Length == 0 ? null : css.ToString();
+    }
+
+    private static void AppendManagedDeclarations(List<string> declarations, string type, JsonElement block)
+    {
+        foreach (var (key, property) in BlockProperties)
+        {
+            if ((type != "core/navigation" || key != "blockGap") && block.TryGetProperty(key, out var raw) &&
+                raw.ValueKind == JsonValueKind.String && BlockGlobalStyles.Accepts(key, raw.GetString()))
+            {
+                declarations.Add((key == "blockGap" ? GapProperty(type) : property) + ":" + raw.GetString());
+            }
+        }
+        if (type != "core/separator")
+        {
+            foreach (var (key, property) in BlockGlobalStyles.BorderCss)
+            {
+                if (!Properties.ContainsKey(key) && block.TryGetProperty(key, out var raw) && raw.ValueKind == JsonValueKind.String && BlockGlobalStyles.Accepts(key, raw.GetString()))
+                    declarations.Add(property + ":" + raw.GetString());
+            }
+        }
+        if (type is "core/quote" or "core/group" or "core/pullquote" && BlockBackground.Declarations(block) is { } background)
+            declarations.Add(background);
+        if (block.TryGetProperty("shadow", out var shadow) && shadow.ValueKind == JsonValueKind.String && BlockShadow.Css(shadow.GetString()) is { } boxShadow)
+            declarations.Add("box-shadow:" + boxShadow);
+        if (type == "core/buttons")
+        {
+            foreach (var (key, property) in new[] { ("rowGap", "row-gap"), ("columnGap", "column-gap") })
+            {
+                if (block.TryGetProperty(key, out var axis) && axis.ValueKind == JsonValueKind.String && BlockGlobalStyles.Accepts(key, axis.GetString()))
+                    declarations.Add(property + ":" + axis.GetString());
+            }
+        }
+    }
+
+    private static string GapProperty(string type) => type switch
+    {
+        "core/columns" => "gap",
+        "core/gallery" => "--np-gallery-gap-default",
+        "core/cover" or "core/column" or "core/navigation" or "core/query-pagination" or "core/social-links" or "core/details" => "--np-style-block-gap",
+        _ => "--np-child-block-gap",
+    };
+
+    private static void AppendScopedBlock(StringBuilder css, JsonProperty block, Dictionary<string, HashSet<string>> tokens)
+    {
+        var type = block.Name;
+        if (!BlockGlobalStyles.Supports(type) || block.Value.ValueKind != JsonValueKind.Object)
+            return;
+        var selector = BlockSelectors.GetValueOrDefault(type) ?? BlockSelector(type);
+        if (selector is null)
+            return;
+
+        var variants = block.Value.TryGetProperty("variations", out var declared) && declared.ValueKind == JsonValueKind.Object
+            ? declared.EnumerateObject().Where(static variant => TokenCss.IsSlug(variant.Name) && variant.Value.ValueKind == JsonValueKind.Object).ToArray() : [];
+        foreach (var variant in variants)
+        {
+            // 保持默认、变体、状态规则的选择器权重一致，让作者的局部预设继续生效。
+            var suffix = $":where(.is-style-{variant.Name})";
+            var target = type == "core/table" ? ".np-block-table" + suffix + ">table" : selector + suffix;
+            var declarations = new List<string>();
+            AppendDeclarations(declarations, variant.Value, tokens, null);
+            AppendManagedDeclarations(declarations, type, variant.Value);
+            if ((type is "core/group" or "core/columns" or "core/column") && variant.Name.StartsWith("section-", StringComparison.Ordinal))
+            {
+                // 主题的区段配色由容器类和变体类共同指定。
+                var colors = declarations.Where(IsSectionColor).ToList();
+                AppendRule(css, selector + $".is-style-{variant.Name}", colors);
+                declarations.RemoveAll(IsSectionColor);
+            }
+            if (type == "core/table")
+            {
+                var spacing = declarations.Where(IsSpacing).ToList();
+                AppendRule(css, ".np-block-table" + suffix, spacing);
+                declarations.RemoveAll(IsSpacing);
+            }
+            AppendRule(css, target, declarations);
+        }
+        if (type == "core/button")
+        {
+            AppendStates(css, selector, block.Value, tokens);
+            foreach (var variant in variants)
+                AppendStates(css, $"{selector}:where(.is-style-{variant.Name})", variant.Value, tokens);
+        }
+    }
+
+    private static bool IsSpacing(string declaration) => declaration.StartsWith("margin", StringComparison.Ordinal) || declaration.StartsWith("padding", StringComparison.Ordinal);
+
+    private static bool IsSectionColor(string declaration) =>
+        declaration.StartsWith("color:", StringComparison.Ordinal) || declaration.StartsWith("background-color:", StringComparison.Ordinal);
+
+    private static void AppendStates(StringBuilder css, string selector, JsonElement block, Dictionary<string, HashSet<string>> tokens)
+    {
+        if (!block.TryGetProperty("states", out var states) || states.ValueKind != JsonValueKind.Object)
+            return;
+        foreach (var state in BlockGlobalStyles.States)
+        {
+            if (!states.TryGetProperty(state, out var style) || style.ValueKind != JsonValueKind.Object)
+                continue;
+            var declarations = new List<string>();
+            AppendDeclarations(declarations, style, tokens, null);
+            AppendManagedDeclarations(declarations, "core/button", style);
+            AppendRule(css, $"{selector}:where(:{state}),:where([data-np-style-book-state=\"{state}\"]) {selector}", declarations);
+        }
     }
 
     /// <summary>
@@ -260,8 +360,11 @@ public static class StyleCss
         var css = new StringBuilder(1024);
         foreach (var preset in ThemePalette.Read(settings, ThemePalette.ColorsPath, "color"))
         {
-            css.Append(".has-").Append(preset.Slug).Append("-color{color:var(--np-color-").Append(preset.Slug).Append(")}\n");
-            css.Append(".has-").Append(preset.Slug).Append("-background-color{background-color:var(--np-color-").Append(preset.Slug).Append(")}\n");
+            // 区段变体的颜色有两个类的权重，作者明确选择的预设也需要同等权重。
+            css.Append(".has-text-color.has-").Append(preset.Slug).Append("-color:where([class*=\"is-style-section-\"]),.has-")
+                .Append(preset.Slug).Append("-color{color:var(--np-color-").Append(preset.Slug).Append(")}\n");
+            css.Append(".has-background.has-").Append(preset.Slug).Append("-background-color:where([class*=\"is-style-section-\"]),.has-")
+                .Append(preset.Slug).Append("-background-color{background-color:var(--np-color-").Append(preset.Slug).Append(")}\n");
         }
 
         foreach (var preset in ThemePalette.ReadGradients(settings, forStyles: true))

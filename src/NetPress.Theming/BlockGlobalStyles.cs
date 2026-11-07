@@ -9,7 +9,7 @@ using NetPress.Theming.Liquid;
 namespace NetPress.Theming;
 
 /// <summary>只合并确认过的区块样式，保留当前主题的其他设置。</summary>
-internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSettingsStore store) : IBlockGlobalStyles, ISeparatorGlobalStyles, IBlockGlobalStyleDrafts
+internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSettingsStore store, IBlockStyleRegistry variants) : IBlockGlobalStyles, ISeparatorGlobalStyles, IBlockGlobalStyleDrafts
 {
     private const string Separator = "core/separator";
     private static readonly string[] SeparatorKeys = ["backgroundColor", "gradient", "marginTop", "marginBottom"];
@@ -20,6 +20,12 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         "marginTop", "marginRight", "marginBottom", "marginLeft", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
         "textAlign", "textDecoration", "textTransform", "letterSpacing", .. BorderCss.Keys,
     ];
+    private static readonly string[] TypeKeys = ["color", "fontFamily", "fontSize", "fontStyle", "fontWeight", "lineHeight", "textDecoration", "textTransform", "letterSpacing"];
+    private static readonly string[] MarginKeys = ["marginTop", "marginRight", "marginBottom", "marginLeft"];
+    private static readonly string[] PaddingKeys = ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft"];
+    private static readonly string[] MediaKeys = [.. BorderCss.Keys, .. MarginKeys, "shadow"];
+    internal static readonly string[] States = ["hover", "focus", "focus-visible", "active"];
+    internal static readonly string[] StateKeys = ["color", "backgroundColor", "gradient", "shadow", .. BorderCss.Keys];
     private static readonly string[] Sides = ["Top", "Right", "Bottom", "Left"];
     private static readonly string[] BackgroundKeys = ["backgroundImage", "backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment"];
     private static readonly Dictionary<string, string[]> Supported = new(StringComparer.Ordinal)
@@ -34,14 +40,58 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         ["core/quote"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "minHeight", .. BackgroundKeys, "linkColor", "headingColor"],
         ["core/image"] = [.. BorderCss.Keys, "shadow", "marginTop", "marginRight", "marginBottom", "marginLeft"],
         ["core/group"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "minHeight", .. BackgroundKeys, "shadow"],
+        ["core/pullquote"] = [.. TextKeys, "minHeight", .. BackgroundKeys],
+        ["core/preformatted"] = TextKeys,
+        ["core/verse"] = TextKeys,
+        ["core/table"] = TextKeys,
+        ["core/search"] = [.. TypeKeys, .. MarginKeys],
+        ["core/cover"] = [.. TextKeys.Where(static key => key != "textAlign"), "minHeight", "blockGap", "shadow"],
+        ["core/columns"] = ["color", "backgroundColor", "gradient", "blockGap", .. MarginKeys, .. PaddingKeys, .. BorderCss.Keys],
+        ["core/column"] = ["color", "backgroundColor", "gradient", "blockGap", .. PaddingKeys, .. BorderCss.Keys],
+        ["core/gallery"] = [.. MediaKeys, "blockGap"],
+        ["core/video"] = MediaKeys,
+        ["core/audio"] = MediaKeys,
+        ["core/site-title"] = [.. TypeKeys, .. MarginKeys],
+        ["core/site-tagline"] = [.. TypeKeys, .. MarginKeys],
+        ["core/post-title"] = [.. TypeKeys, .. MarginKeys],
+        ["core/post-excerpt"] = [.. TypeKeys, .. MarginKeys],
+        ["core/post-date"] = [.. TypeKeys, .. MarginKeys],
+        ["core/post-featured-image"] = MediaKeys,
+        ["core/read-more"] = [.. TypeKeys, .. MarginKeys],
+        ["core/navigation"] = [.. TypeKeys, "blockGap"],
+        ["core/query-pagination"] = [.. TypeKeys, .. MarginKeys, "blockGap"],
+        ["core/list-item"] = [.. TypeKeys, .. MarginKeys, .. PaddingKeys],
+        ["core/navigation-link"] = TypeKeys,
+        ["core/social-links"] = ["backgroundColor", "gradient", "blockGap", .. MarginKeys, .. PaddingKeys],
+        ["core/details"] = [.. TextKeys.Where(static key => key != "textAlign"), "blockGap", "shadow"],
+
     };
 
-    internal static IEnumerable<string> TextBlocks => Supported.Keys.Where(static type => type != Separator);
+    internal static IEnumerable<string> ScopedBlocks => Supported.Keys.Where(static type => type != Separator);
 
     internal static bool Supports(string type) => Supported.ContainsKey(type);
 
-    public IReadOnlyDictionary<string, IReadOnlyList<string>> Properties { get; } =
-        Supported.ToDictionary(static pair => pair.Key, static pair => (IReadOnlyList<string>)Array.AsReadOnly(pair.Value), StringComparer.Ordinal);
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Properties { get; } = Supported.ToDictionary(
+        static pair => pair.Key, pair => (IReadOnlyList<string>)Array.AsReadOnly(ScopedProperties(pair.Key, pair.Value, variants)), StringComparer.Ordinal);
+
+    private static string[] ScopedProperties(string type, string[] keys, IBlockStyleRegistry registry)
+    {
+        var result = new List<string>(keys);
+        var names = registry.For(type).Select(static style => style.Name)
+            .Where(static name => name is not ("default" or "fill" or "regular"));
+        foreach (var name in names.Prepend(""))
+        {
+            var prefix = name.Length == 0 ? "" : $"variant.{name}.";
+            if (prefix.Length != 0)
+                result.AddRange(keys.Where(static key => key is not ("linkColor" or "headingColor" or "width") && !BackgroundKeys.Contains(key, StringComparer.Ordinal)).Select(key => prefix + key));
+            if (type == "core/button")
+            {
+                foreach (var state in States)
+                    result.AddRange(StateKeys.Select(key => $"{prefix}state.{state}.{key}"));
+            }
+        }
+        return [.. result];
+    }
 
     private string ActiveTheme => runtime.Theme?.Id ?? throw new InvalidOperationException("当前站点没有可编辑的主题");
 
@@ -77,10 +127,10 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
     public ThemeSettings? Apply(ThemeSettings settings, IReadOnlyDictionary<string, Dictionary<string, string>> changes) =>
         !Valid(changes, allowReset: true) ? null : changes.Count == 0 ? settings : Merge(settings, changes);
 
-    private static bool Valid(IReadOnlyDictionary<string, Dictionary<string, string>> changes, bool allowReset) =>
-        changes.All(block => Supported.TryGetValue(block.Key, out var keys) && block.Value is { Count: > 0 } &&
+    private bool Valid(IReadOnlyDictionary<string, Dictionary<string, string>> changes, bool allowReset) =>
+        changes.All(block => Properties.TryGetValue(block.Key, out var keys) && block.Value is { Count: > 0 } &&
             block.Value.All(pair => keys.Contains(pair.Key, StringComparer.Ordinal) &&
-                (allowReset && pair.Value == "" || IsReset(pair.Key, pair.Value) || Accepts(pair.Key, pair.Value))));
+                (allowReset && pair.Value == "" || IsReset(pair.Key, pair.Value) || Accepts(StyleField.Parse(pair.Key).Property, pair.Value))));
 
     private static ThemeSettings Merge(ThemeSettings settings, IReadOnlyDictionary<string, Dictionary<string, string>> changes)
     {
@@ -94,7 +144,9 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
                 block.Remove(group);
             foreach (var (name, value) in entry.Value)
             {
-                if (ElementTarget(name) is { } target)
+                if (StyleField.Parse(name) is { Scoped: true } address)
+                    WriteScoped(block, address, value);
+                else if (ElementTarget(name) is { } target)
                     SetElementText(block, target, value);
                 else if (value == "")
                     block.Remove(name);
@@ -128,20 +180,26 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         };
     }
 
-    private static Dictionary<string, Dictionary<string, string>> Values(JsonElement? merged)
+    private Dictionary<string, Dictionary<string, string>> Values(JsonElement? merged)
     {
         var result = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
-        foreach (var (type, keys) in Supported)
+        foreach (var type in Supported.Keys)
         {
             var values = result[type] = new(StringComparer.Ordinal);
             if (StyleMerge.Get(merged, "blocks." + type) is not { ValueKind: JsonValueKind.Object } block)
                 continue;
             if (type != Separator)
                 ReadBorderShorthands(block, values);
-            ReadShorthand(block, "margin", keys, values);
-            ReadShorthand(block, "padding", keys, values);
-            foreach (var key in keys)
+            ReadShorthand(block, "margin", Supported[type], values);
+            ReadShorthand(block, "padding", Supported[type], values);
+            foreach (var key in Properties[type])
             {
+                if (StyleField.Parse(key) is { Scoped: true } address)
+                {
+                    if (ScopedValue(block, address) is { } scoped)
+                        values[key] = scoped;
+                    continue;
+                }
                 if (ElementTarget(key) is { } target)
                 {
                     if (ReadElementText(block, target) is { } text)
@@ -257,6 +315,8 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
 
     private static bool MatchesValue(JsonElement styles, string key, string expected)
     {
+        if (StyleField.Parse(key) is { Scoped: true } address)
+            return ScopedValue(styles, address) == (expected.Length == 0 ? null : expected);
         if (ElementTarget(key) is { } target)
             return ReadElementText(styles, target) == BlockBorder.Color(BlockElements.StoredColor(expected));
         if (IsReset(key, expected))
@@ -265,6 +325,59 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
             return false;
         return key == "backgroundImage" ? BlockBackground.Read(key, value) == ImageValue(expected)
             : value.ValueKind == JsonValueKind.String && value.GetString() == expected;
+    }
+
+    // 表单键保留兼容的字典格式，存储则按变体、交互状态独立分层。
+    private readonly record struct StyleField(string Property, string? Variant, string? State)
+    {
+        internal bool Scoped => Variant is not null || State is not null;
+
+        internal static StyleField Parse(string key)
+        {
+            var parts = key.Split('.');
+            return parts switch
+            {
+                ["variant", var variant, "state", var state, var property] => new(property, variant, state),
+                ["variant", var variant, var property] => new(property, variant, null),
+                ["state", var state, var property] => new(property, null, state),
+                _ => new(key, null, null),
+            };
+        }
+    }
+
+    private static string? ScopedValue(JsonElement block, StyleField address)
+    {
+        JsonElement? scope = address.Variant is { } variant ? StyleMerge.Get(block, "variations." + variant) : block;
+        if (address.State is { } state)
+            scope = StyleMerge.Get(scope, "states." + state);
+        if (scope is not { ValueKind: JsonValueKind.Object } value || !value.TryGetProperty(address.Property, out var raw))
+            return null;
+        return raw.ValueKind switch
+        {
+            JsonValueKind.String => raw.GetString(),
+            JsonValueKind.Number => raw.ToString(),
+            _ => null,
+        };
+    }
+
+    private static void WriteScoped(JsonObject block, StyleField address, string value)
+    {
+        var scope = address.Variant is { } variant ? Child(Child(block, "variations"), variant) : block;
+        if (address.State is { } state)
+            scope = Child(Child(scope, "states"), state);
+        if (value.Length > 0)
+        {
+            scope[address.Property] = value;
+        }
+        else
+        {
+            scope.Remove(address.Property);
+            while (scope.Count == 0 && scope != block && scope.Parent is JsonObject parent)
+            {
+                parent.Remove(scope.GetPropertyName());
+                scope = parent;
+            }
+        }
     }
 
     private static string? ElementTarget(string key) => key switch { "linkColor" => "link", "headingColor" => "heading", _ => null };
@@ -293,7 +406,7 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
     private static string? ImageValue(string value) => BlockBackground.Read("backgroundImage", JsonSerializer.SerializeToElement(value));
 
     private static bool IsReset(string name, string? value) =>
-        value == "" && (ElementTarget(name) is not null || BorderCss.ContainsKey(name) || BackgroundKeys.Contains(name, StringComparer.Ordinal) ||
+        value == "" && (StyleField.Parse(name).Scoped || ElementTarget(name) is not null || BorderCss.ContainsKey(name) || BackgroundKeys.Contains(name, StringComparer.Ordinal) ||
             name is "shadow" or "width" or "rowGap" or "columnGap" or "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
 
     // 保留早期 SDK 与 REST 客户端使用的分隔符单区块视图。

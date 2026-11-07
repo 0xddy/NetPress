@@ -16,6 +16,7 @@ type Target = "home" | "post" | "page" | "book";
 type Device = "desktop" | "tablet" | "mobile";
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 type Snapshot = (string | boolean | boolean[])[];
+type BlockScope = { type?: string; variant: string; state: string };
 
 const workspaces = new WeakMap<HTMLFormElement, Workspace>();
 let installed = false;
@@ -51,6 +52,8 @@ class Workspace {
   private readonly scrollPositions = new Map<Target, number>();
   private revision: HTMLButtonElement | undefined;
   private timer: number | undefined;
+  private blockScope: BlockScope | undefined;
+  private bookVariant: { element: Element; classes: string[] } | undefined;
   private approving = false;
   private submitter: HTMLElement | null = null;
 
@@ -71,6 +74,10 @@ class Workspace {
     initThemeShadows(this.form);
     this.syncStyles();
     this.frame?.addEventListener("load", () => this.frameLoaded());
+    this.form.addEventListener("np:theme-block-scope", (event) => {
+      this.blockScope = (event as CustomEvent<BlockScope>).detail;
+      this.applyBookScope();
+    });
     this.form.addEventListener("change", (event) => {
       if (isField(event.target)) this.edit(event.target, true);
     });
@@ -350,10 +357,38 @@ class Workspace {
       else if (group) this.openTokenGroup(group);
     });
     if (!this.revision) this.refreshColors(preview);
+    this.applyBookScope();
     this.renderedTarget = this.target;
     const scroll = this.scrollPositions.get(this.target);
     if (scroll) preview.defaultView?.scrollTo(0, scroll);
     this.previewStatus();
+  }
+
+  private applyBookScope(): void {
+    if (this.bookVariant) {
+      const { element, classes } = this.bookVariant;
+      element.classList.remove(...[...element.classList].filter((name) => name.startsWith("is-style-")));
+      element.classList.add(...classes);
+      this.bookVariant = undefined;
+    }
+    const preview = this.frame?.contentDocument;
+    const book = preview?.querySelector("[data-np-style-book]");
+    if (!book) return;
+    for (const sample of book.querySelectorAll<HTMLElement>("[data-np-style-book-sample]")) {
+      const { type, variant, state } = this.blockScope ?? { variant: "", state: "" };
+      const selected = type === sample.dataset["npStyleBookSample"];
+      if (selected && state) sample.dataset["npStyleBookState"] = state;
+      else sample.removeAttribute("data-np-style-book-state");
+      if (!selected || !variant || !/^[a-z0-9][a-z0-9-]*$/.test(variant)) continue;
+      const example = sample.querySelector(".np-style-book__example");
+      const selector = sample.dataset["npStyleBookTarget"];
+      const element = selector ? example?.querySelector(selector) : example?.firstElementChild;
+      if (!element) continue;
+      const classes = [...element.classList].filter((name) => name.startsWith("is-style-"));
+      element.classList.remove(...classes);
+      element.classList.add(`is-style-${variant}`);
+      this.bookVariant = { element, classes };
+    }
   }
 
   private openBlock(type: string): void {

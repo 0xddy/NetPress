@@ -56,7 +56,12 @@
     .np-style-book__sample:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
     .np-style-book__example { display: flow-root; min-inline-size: 0; }
     .np-style-book__example :where(pre) { white-space: pre-wrap; }
-    .np-style-book__example :where(img) { max-block-size: 18rem; object-fit: contain; }
+    .np-style-book__example :where(img:not(.np-cover__media)) { max-block-size: 18rem; object-fit: contain; }
+    .np-style-book__example :where(audio, video) { max-inline-size: 100%; }
+    .np-style-book__example--contextual:not(:has(.np-site-title, .np-site-tagline, .np-post-title, .np-post-date, .np-post-excerpt, .np-post-featured-image, .np-block-read-more, .np-query-pagination)),
+    .np-style-book__example--contextual:has(.np-site-title, .np-site-tagline, .np-post-title, .np-post-date, .np-post-excerpt, .np-post-featured-image, .np-block-read-more, .np-query-pagination) + .np-style-book__placeholder {
+      display: none;
+    }
     .np-style-book__placeholder {
       display: grid;
       place-items: center;
@@ -88,12 +93,13 @@
     </section>
     <div class="np-style-book__grid">
       {% for sample in page.samples %}
-        <section class="np-style-book__sample">
+        <section class="np-style-book__sample" data-np-style-book-sample="{{ sample.type }}"{% if sample.target %} data-np-style-book-target="{{ sample.target }}"{% endif %}>
           <h2>{% if sample.editable %}<button type="button" data-np-style-book-block="{{ sample.type }}">{{ sample.label }}</button>{% else %}{{ sample.label }}{% endif %}</h2>
+          {% if sample.contextual or sample.placeholder == nil %}
+            <div class="np-style-book__example{% if sample.contextual %} np-style-book__example--contextual{% endif %}" inert>{% blocks sample.tree %}</div>
+          {% endif %}
           {% if sample.placeholder %}
-            <p class="np-style-book__placeholder">{{ sample.placeholder }}</p>
-          {% else %}
-            <div class="np-style-book__example"{% if sample.type == 'core/button' or sample.type == 'core/buttons' %} inert{% endif %}>{% blocks sample.tree %}</div>
+            <p class="np-style-book__placeholder" inert>{{ sample.placeholder }}</p>
           {% endif %}
         </section>
       {% endfor %}

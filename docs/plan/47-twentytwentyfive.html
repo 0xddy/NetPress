@@ -184,4 +184,16 @@
 <p>独立页面复核补齐画布共用项。390px 时本站画布内侧每边 50px，原版 30px，页面标题字号 48px 对原版 35.33px。本站搜索标签也比原版更粗。将三处纳入同一批验收，确保正文换行和搜索输入与原版画布同步。</p>
 <p>TT5-B01A～C 统一验收通过。原版 8095 与 NetPress 5124 的同内容文章与独立页面在 1440px 和 390px 复验。桌面和窄屏四块的宽、高与字号通过，390px 标题为 35.33px，四块内容宽均为 330px。搜索标签字重为 300，插入后聚焦、拖拽从 645px 至 540px、撤销、保存重开及搜索结果通过。引文空态恢复至 70.8px 和 65.6px，拉引文已配置状态为 192px 和 204px。正文导航子项可展开、编辑和撤销。390px 触发器高度 24px，支持点击关闭和 Esc 回焦。区域菜单与 E-051 插入、撤销和触屏回归通过。访客页在 1440px、768px 和 390px 验证菜单、两种动效偏好和搜索展开。浏览器证据为 <code>inline-navigation-acceptance.json</code>、<code>inline-page-parity.json</code>、<code>inline-navigation-region-acceptance.json</code>、<code>inline-structure-recheck.json</code>。</p>
 <p>主题更新至 1.0.3，27 份样式生成输出与入库文件一致。Release 零警告，两配置常规全量各 769 过、58 门控跳过。Debug 并行复跑时开发插件卸载有一次对象已释放异常，独立复跑通过。编辑器 973 项、真实宿主 7 项、格式与 CLI 冒烟通过。</p>
+<h2 id="style-catalog-expansion">TT5-S08 区块样式目录、状态与变体</h2>
+<p>Docker 原版 WordPress 7.1.3、Twenty Twenty-Five 1.5 的样式目录有 98 项，NetPress 5124 有 10 项。逐项进入 29 个区块面板，实测按钮的默认、悬停、焦点、键盘焦点可见与按下状态。另进入段落 Display、按钮 Outline、引文 Plain、图像 Rounded、表格 Stripes、组 Style 1 的独立样式面板。样式手册从真实样例跳转对应样式，颜色只列主题预设。证据为 <code>style-catalog-inventory.json</code> 和 <code>style-catalog-states.json</code>。</p>
+<table><thead><tr><th>编号</th><th>已确认差异</th><th>批次验收范围</th></tr></thead><tbody>
+<tr><td>TT5-S08A</td><td>区块目录与样式手册只显示十种，缺多个已有编辑器和前台渲染的区块。</td><td>扩展已核对且前台、画布都能应用样式的文本、媒体、布局与主题区块。样式手册使用可渲染区块样例，主题色板和样例可跳转，保存后区块编辑器、访客页与草稿一致。</td></tr>
+<tr><td>TT5-S08B</td><td>按钮只能编辑默认值，悬停、焦点、焦点可见和按下无入口。</td><td>状态值独立存储与复核，样式手册可以预览，访客实际输入触发对应 CSS。验证复位、撤销、重开和既有作者样式。</td></tr>
+<tr><td>TT5-S08C</td><td>已注册区块样式可以在正文选择，样式工作区没有独立编辑入口。</td><td>核对注册变体与相应作用范围，变体草稿、保存、预览与默认值隔离，并回归现有样式历史。</td></tr>
+</tbody></table>
+<p>冻结范围为 TT5-S08A～C。控件以本站实际支持且可渲染的区块与状态为准。原版更广的专用样式能力如全局双调色、新区块渲染及模板多实体操作独立记录。</p>
+<p>统一验收使用 Docker 原版 8095 和隔离 NetPress 5129。目录与手册各 34 项，手册显示 8 个主题色板预设，可用键盘从样例进入相应面板，样例内的链接和按钮保持惰性。桌面及 390px 复验通过。按钮四个状态在手册可预览，保存后鼠标、键盘与按住按钮触发对应样式。变体独立保存与复位，撤销、重做、重开、访客隔离和正文作者颜色优先均通过。按状态开放颜色、渐变、阴影和边框控件。</p>
+<p>验收补采显示区段主题默认颜色覆盖了用户值，原版图片 Rounded 缺少注册。已一并调整分组、分栏和栏的区段配色层叠并注册图片 Rounded。再次集中验证标题 Display、段落 Annotation、引文 Plain、图片 Rounded、表格 Stripes，以及三种容器 Style 1 的实际计算值。回归覆盖背景图和渐变、阴影、版本历史、并发保存、滚动位置、窄屏和减少动效。证据为 <code>style-catalog-acceptance.json</code>、<code>style-catalog-variants-sweep.json</code> 和 <code>style-catalog-suite-regression.json</code>。</p>
+<p>Release 构建零警告，Debug 和 Release 各 770 项通过、58 项门控跳过。编辑器 973 项、NPUI 246 项及真实宿主 E2E 两项通过，格式与 CLI 冒烟通过。图片 Rounded 同时在访客页和区块编辑器验证。</p>
+<p>98 项原版目录中仍有 64 项未覆盖。本站样式页可从预览样例跳到控件，模板的整页区块拖拽与跨实体复核继续单独对照。下一批按模板工作区的目录、列表、模板详情、画布结构、拖放、保存和撤销一次采集并冻结，区分已有区域编辑能力与实际缺口。</p>
 </article></main></body></html>

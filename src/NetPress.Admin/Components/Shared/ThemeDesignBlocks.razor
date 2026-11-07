@@ -1,7 +1,11 @@
+@using System.Text.Json.Nodes
 @using NetPress.Blocks
 @using NetPress.Themes
 @inject IBlockGlobalStyleDrafts Drafts
 @inject IBlockRegistry Blocks
+@inject IBlockStyleRegistry Styles
+@inject IStringLocalizerFactory Localizers
+@inject IThemeTranslations ThemeTranslations
 @inject IThemePalette Palette
 
 <div data-np-style-blocks>
@@ -12,8 +16,10 @@
     <div class="pg-design__block-list" role="group" aria-label="@T["ThemeDesign.BlockStyles"].Value">
       @foreach (var block in Catalog())
       {
+        var properties = Drafts.Properties[block.Name];
         <button type="button" class="np-btn pg-design__block-choice" data-np-block-type="@block.Name"
-                data-properties="@string.Join(' ', Drafts.Properties[block.Name])" data-label="@T[block.Title].Value"
+                data-properties="@string.Join(' ', properties)" data-label="@T[block.Title].Value"
+                data-np-block-variants="@VariantLabels(block.Name, properties)"
                 data-keywords="@string.Join(' ', block.Keywords.Select(keyword => T[keyword].Value))">
           <NpIcon Name="@block.Icon" Size="20" />
           <span>@T[block.Title].Value</span>
@@ -26,6 +32,22 @@
     <div class="pg-design__block-header">
       <NpButton Type="button" Size="NpSize.Sm" data-np-block-back>@T["Navigation.Back"].Value</NpButton>
       <h3 tabindex="-1" data-np-block-title></h3>
+    </div>
+    <div class="pg-design__field" data-np-block-variant-field hidden>
+      <label for="np-design-block-variant">@T["ThemeDesign.BlockVariant"].Value</label>
+      <select id="np-design-block-variant" class="np-select" data-np-block-variant>
+        <option value="">@T["Common.Default"].Value</option>
+      </select>
+    </div>
+    <div class="pg-design__field" data-np-block-state-field hidden>
+      <label for="np-design-block-state">@T["ThemeDesign.BlockState"].Value</label>
+      <select id="np-design-block-state" class="np-select" data-np-block-state>
+        <option value="">@T["Common.Default"].Value</option>
+        <option value="hover">@T["Elements.Hover"].Value</option>
+        <option value="focus">@T["ThemeDesign.BlockFocus"].Value</option>
+        <option value="focus-visible">@T["ThemeDesign.BlockFocusVisible"].Value</option>
+        <option value="active">@T["ThemeDesign.BlockActive"].Value</option>
+      </select>
     </div>
     @foreach (var group in EditableProperties().GroupBy(Group))
     {
@@ -89,7 +111,23 @@
         .Where(block => Drafts.Properties.TryGetValue(block.Name, out var properties) && properties.Count > 0)
         .OrderBy(block => T[block.Title].Value, StringComparer.CurrentCultureIgnoreCase)];
 
+    private string VariantLabels(string block, IReadOnlyList<string> properties)
+    {
+        var labels = new JsonObject();
+        foreach (var style in Styles.For(block))
+        {
+            var prefix = $"variant.{style.Name}.";
+            if (properties.Any(property => property.StartsWith(prefix, StringComparison.Ordinal)))
+            {
+                labels[style.Name] = ThemeTranslations.Find(style.PluginId, style.Label)
+                    ?? Localizers.Create(style.PluginId, string.Empty)[style.Label].Value;
+            }
+        }
+        return labels.ToJsonString();
+    }
+
     private IEnumerable<string> EditableProperties() => Drafts.Properties.Values.SelectMany(static keys => keys)
+        .Where(static name => !name.Contains('.'))
         .Distinct(StringComparer.Ordinal).OrderBy(static name => Array.IndexOf(GroupOrder, Group(name)));
 
     private static string Group(string name) => name switch

@@ -27,6 +27,7 @@ import { imageSource } from "../../schema/schema";
 import { imageDimension, imageDimensionStyle } from "../../schema/dimensions";
 import { imageEffects } from "../../schema/image-effects";
 import type { BlockDefinition } from "../../schema/definitions";
+import { wrapperAttrs } from "../../schema/supports";
 import { bindingsOf } from "../../bindings/service";
 import type { ViewContext } from "./types";
 import { imagePlaceholder, imageEmptyCard } from "./image-placeholder";
@@ -43,6 +44,7 @@ export class ImageView implements NodeView {
   readonly contentDOM: HTMLElement;
   private readonly chrome: HTMLElement;
   private node: Node;
+  private variantClasses: string[] = [];
   private destroyed = false;
   private readonly emptySizeObserver?: ResizeObserver;
   private emptyUploadTarget: { id: string; signature: string } | undefined;
@@ -155,6 +157,12 @@ export class ImageView implements NodeView {
 
   private render(): void {
     this.mode = this.currentMode();
+    if (this.definition) {
+      const wrapper = wrapperAttrs(this.definition, this.node.attrs);
+      this.dom.classList.remove(...this.variantClasses);
+      this.variantClasses = (wrapper.class ?? "").split(/\s+/).filter((name) => name.startsWith("is-style-"));
+      this.dom.classList.add(...this.variantClasses);
+    }
     this.stopResize?.();
     this.stopResize = undefined;
     const state = this.state();

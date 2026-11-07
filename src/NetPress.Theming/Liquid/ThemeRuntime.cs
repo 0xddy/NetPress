@@ -157,7 +157,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     internal (string? Tokens, string? Theme, string? Presets) EditorStyleParts()
     {
         var snapshot = CurrentStyles;
-        return (snapshot.TokensCss, StyleCss.Compile(snapshot.Styles, snapshot.Settings), StyleCss.Presets(snapshot.Settings));
+        return (snapshot.TokensCss, snapshot.EditorStylesCss, StyleCss.Presets(snapshot.Settings));
     }
 
     /// <summary>全局样式表的内容哈希（地址 <c>/_themes/_styles/{hash}.css</c>）。</summary>
@@ -318,7 +318,8 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         // 核心区块的基础布局在最前、三级规则居中、预设与对齐的类规则在后：主题的 theme.json 压得住基础布局
         //（见 BlockBaseCss），编辑器里选的颜色与间距又压得住主题默认（见 StyleCss.Presets）。
         // 基础样式总是有内容，所以 StylesCss / StylesHash 从此一定非空。
-        var css = Join(Join(BlockBaseCss.Css, StyleCss.Compile(styles, settings)), StyleCss.Presets(settings));
+        var editorStyles = StyleCss.Compile(styles, settings, customCssLast: StyleMerge.Get(userStyles, "css") is not null);
+        var css = Join(Join(BlockBaseCss.Css, editorStyles), StyleCss.Presets(settings));
 
         var options = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var declaration in Declarations)
@@ -338,12 +339,12 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         }
 
         var scopes = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var type in BlockGlobalStyles.TextBlocks)
+        foreach (var type in BlockGlobalStyles.ScopedBlocks)
         {
             if (StyleMerge.Get(styles, "blocks." + type) is { ValueKind: JsonValueKind.Object } block && block.EnumerateObject().Any())
                 scopes[type] = "np-block-" + type["core/".Length..];
         }
-        return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, css is null ? null : StyleCss.Hash(css), options, variation?.Id, scopes.ToFrozenDictionary(StringComparer.Ordinal));
+        return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, editorStyles, css is null ? null : StyleCss.Hash(css), options, variation?.Id, scopes.ToFrozenDictionary(StringComparer.Ordinal));
     }
 
     /// <summary>两段样式表拼起来；都没有为 <see langword="null"/>。</summary>
@@ -362,7 +363,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     }
 
     /// <summary>一次合并的结果（不可变，整体替换）。</summary>
-    private sealed record ThemeStyleSet(JsonElement? Settings, JsonElement? Styles, string? TokensCss, string? StylesCss, string? StylesHash, IReadOnlyDictionary<string, object?> Options, string? Variation, IReadOnlyDictionary<string, string> ScopeClasses);
+    private sealed record ThemeStyleSet(JsonElement? Settings, JsonElement? Styles, string? TokensCss, string? StylesCss, string? EditorStylesCss, string? StylesHash, IReadOnlyDictionary<string, object?> Options, string? Variation, IReadOnlyDictionary<string, string> ScopeClasses);
 
     /// <summary>主题链，子主题在前；无主题为空。</summary>
     public IReadOnlyList<ThemeInfo> Chain { get; }

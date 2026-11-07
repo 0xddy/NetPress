@@ -16,48 +16,105 @@ internal static class ThemeStyleBook
         IStringLocalizer translator,
         IReadOnlyDictionary<string, IReadOnlyList<string>> editable,
         IThemePalette palette,
-        string? imageUrl)
+        ThemeSettingsModel model,
+        IReadOnlyList<string> images,
+        long? audio,
+        long? video)
     {
         var samples = new List<Dictionary<string, object?>>();
-        Add("core/paragraph", BlockTree.Paragraph(WebUtility.HtmlEncode(
-            translator["Examples.WriteYourFirstParagraphHereParagraphsAreTheBasicBuilding"].Value)));
+        var unavailable = translator["InserterPreview.NoPreviewAvailable"].Value;
+        var quotation = Text("Examples.GoodWritingFeelsLikeSomeoneSittingBesideYouTalkingTo");
+        var citation = Text("Examples.AWriter");
+        Add("core/paragraph", Paragraph("Examples.WriteYourFirstParagraphHereParagraphsAreTheBasicBuilding"));
         Add("core/heading", Node("core/heading", new JsonObject
         {
-            ["text"] = WebUtility.HtmlEncode(translator["Examples.SectionHeading"].Value),
+            ["text"] = Text("Examples.SectionHeading"),
             ["level"] = 3,
         }));
         Add("core/code", Node("core/code", new JsonObject { ["text"] = "p {\n  color: currentColor;\n}" }));
-        Add("core/list", Node("core/list", null,
+        var list = Node("core/list", null,
             ListItem(translator["Examples.ListTheMainPoints"].Value),
             ListItem(translator["Examples.OneItemPerLine"].Value),
-            ListItem(translator["Examples.TheOrderCanBeChanged"].Value)));
+            ListItem(translator["Examples.TheOrderCanBeChanged"].Value));
+        Add("core/list", list);
+        Add("core/list-item", list, target: "li");
         Add("core/quote", Node("core/quote", new JsonObject { ["citation"] = translator["Examples.AWriter"].Value },
-            BlockTree.Paragraph(WebUtility.HtmlEncode(translator["Examples.GoodWritingFeelsLikeSomeoneSittingBesideYouTalkingTo"].Value))));
+            BlockTree.Paragraph(quotation)));
+        Add("core/pullquote", Node("core/pullquote", new JsonObject { ["value"] = quotation, ["citation"] = citation }));
+        Add("core/preformatted", Node("core/preformatted", new JsonObject
+        {
+            ["content"] = $"{Text("Examples.ListTheMainPoints")}\n  {Text("Examples.OneItemPerLine")}",
+        }));
+        Add("core/verse", Node("core/verse", new JsonObject
+        {
+            ["content"] = $"{quotation}\n    — {citation}",
+        }));
+        Add("core/table", Node("core/table", new JsonObject
+        {
+            ["hasHeader"] = true,
+            ["rows"] = new JsonArray(
+                Row(Text("Common.Width"), Text("Common.Height")),
+                Row("320 px", "180 px"),
+                Row("640 px", "360 px")),
+        }));
         Add("core/separator", Node("core/separator"));
+        Add("core/search", Node("core/search"));
+        Add("core/details", Node("core/details", new JsonObject { ["summary"] = Text("Examples.SectionHeading"), ["showContent"] = true },
+            Paragraph("Examples.WriteYourFirstParagraphHereParagraphsAreTheBasicBuilding")));
 
         // 单个按钮仍放在按钮组里，遵守区块父子关系。
-        Add("core/button", Node("core/buttons", null, Button(translator["Examples.TakeAction"].Value)));
+        Add("core/button", Node("core/buttons", null, Button(translator["Examples.TakeAction"].Value)), target: ".np-button");
         Add("core/buttons", Node("core/buttons", null,
             Button(translator["Button.Fill"].Value), Button(translator["Button.Outline"].Value, "outline")));
 
-        if (!string.IsNullOrWhiteSpace(imageUrl))
+        var image = images.Count == 0 ? null : images[0];
+        Add("core/image", image is null ? null : Image(image));
+        Add("core/gallery", images.Count == 0 ? null : Node("core/gallery",
+            new JsonObject { ["columns"] = images.Count }, images.Select(Image).ToArray()));
+        Add("core/cover", Node("core/cover", new JsonObject
         {
-            Add("core/image", Node("core/image", new JsonObject { ["src"] = imageUrl, ["isDecorative"] = true }));
-        }
-        else
-        {
-            Add("core/image", null, translator["InserterPreview.NoPreviewAvailable"].Value);
-        }
+            ["src"] = image,
+            ["dimRatio"] = image is null ? 100 : 50,
+            ["customOverlayColor"] = "#333333",
+        }, Paragraph("Examples.SectionHeading")));
+        Add("core/audio", Media("core/audio", audio));
+        Add("core/video", Media("core/video", video));
 
         Add("core/group", Node("core/group", new JsonObject { ["layout"] = new JsonObject { ["type"] = "constrained" } },
-            Node("core/heading", new JsonObject { ["text"] = WebUtility.HtmlEncode(translator["ThemeDesign.Layout"].Value), ["level"] = 3 }),
-            BlockTree.Paragraph(WebUtility.HtmlEncode(translator["Examples.AGroupBringsSeveralBlocksTogetherWithSharedBackgroundSpacing"].Value))));
+            Node("core/heading", new JsonObject { ["text"] = Text("ThemeDesign.Layout"), ["level"] = 3 }),
+            Paragraph("Examples.AGroupBringsSeveralBlocksTogetherWithSharedBackgroundSpacing")));
+        var columns = Node("core/columns", null,
+            Node("core/column", null, Paragraph("Examples.TextInTheLeftColumnYouCanPlaceAnyBlock")),
+            Node("core/column", null, Paragraph("Examples.TextInTheRightColumnDisplayedAlongsideTheLeftColumn")));
+        Add("core/columns", columns);
+        Add("core/column", columns, target: ".np-column");
 
+        Add("core/site-title", Node("core/site-title", new JsonObject { ["level"] = 3 }), contextual: true);
+        Add("core/site-tagline", Node("core/site-tagline"), contextual: true);
+        var navigation = Node("core/navigation", new JsonObject { ["overlayMenu"] = "never" },
+            Link("ThemeDesign.Home", "/"), Link("Common.Search", "/search"));
+        Add("core/navigation", navigation);
+        Add("core/navigation-link", navigation, target: ".np-navigation-item");
+        Add("core/social-links", Node("core/social-links", null,
+            Node("core/social-link", new JsonObject { ["service"] = "chain", ["url"] = "/" }),
+            Node("core/social-link", new JsonObject { ["service"] = "wordpress", ["url"] = "/" })));
+
+        AddPost("core/post-title", ".np-post-title", new JsonObject { ["level"] = 3, ["isLink"] = true });
+        AddPost("core/post-date", ".np-post-date");
+        AddPost("core/post-excerpt", ".np-post-excerpt");
+        AddPost("core/post-featured-image", ".np-post-featured-image", new JsonObject { ["size"] = "medium" });
+        AddPost("core/read-more", ".np-block-read-more");
+        Add("core/query-pagination", Query(Node("core/query-pagination", null,
+            Node("core/query-pagination-numbers"), Node("core/query-pagination-next"))), target: ".np-query-pagination", contextual: true);
+
+        var themeColors = new HashSet<string>(StringComparer.Ordinal);
+        CollectColors(model.Parent?.Settings, themeColors);
+        CollectColors(model.Theme.Settings, themeColors);
         return new Dictionary<string, object?>
         {
             ["title"] = translator["ThemeDesign.StyleBook"].Value,
             ["samples"] = samples,
-            ["colors"] = palette.Colors.Select(color => new Dictionary<string, object?>
+            ["colors"] = palette.Colors.Where(color => themeColors.Contains(color.Slug)).Select(color => new Dictionary<string, object?>
             {
                 ["slug"] = color.Slug,
                 ["label"] = translator[color.Name].Value,
@@ -66,7 +123,7 @@ internal static class ThemeStyleBook
             ["typeLabel"] = translator["ThemeDesignVariations.Typography"].Value,
         };
 
-        void Add(string type, Block? block, string? placeholder = null)
+        void Add(string type, Block? block, string? target = null, bool contextual = false)
         {
             var tree = block is null ? BlockTree.Empty : new BlockTree { Blocks = [block] };
             if (registry.Find(type) is not { } definition || tree.Flatten().Any(node => registry.Find(node.Type) is null))
@@ -78,10 +135,46 @@ internal static class ThemeStyleBook
                 ["label"] = translator[definition.Title].Value,
                 ["editable"] = editable.TryGetValue(type, out var properties) && properties.Count > 0,
                 ["tree"] = tree.ToJson(),
-                ["placeholder"] = placeholder,
+                ["target"] = target,
+                ["contextual"] = contextual,
+                ["placeholder"] = block is null || contextual ? unavailable : null,
             });
         }
+
+        void AddPost(string type, string target, JsonObject? attrs = null) =>
+            Add(type, Query(Node("core/post-template", null, Node(type, attrs))), target, contextual: true);
+
+        string Text(string key) => WebUtility.HtmlEncode(translator[key].Value);
+        Block Paragraph(string key) => BlockTree.Paragraph(Text(key));
+        Block Link(string key, string url) => Node("core/navigation-link", new JsonObject { ["label"] = Text(key), ["url"] = url });
     }
+
+    private static void CollectColors(JsonElement? settings, HashSet<string> slugs)
+    {
+        if (settings is not { ValueKind: JsonValueKind.Object } root || !root.TryGetProperty("color", out var color)
+            || color.ValueKind != JsonValueKind.Object || !color.TryGetProperty("palette", out var palette) || palette.ValueKind != JsonValueKind.Array)
+        {
+            return;
+        }
+
+        foreach (var item in palette.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.Object && item.TryGetProperty("slug", out var slug) && slug.ValueKind == JsonValueKind.String
+                && slug.GetString() is { Length: > 0 } name)
+            {
+                slugs.Add(name);
+            }
+        }
+    }
+
+    private static Block Query(Block child) => Node("core/query", new JsonObject { ["perPage"] = 1 }, child);
+
+    private static JsonObject Row(string first, string second) => new() { ["cells"] = new JsonArray(first, second) };
+
+    private static Block Image(string source) => Node("core/image", new JsonObject { ["src"] = source, ["isDecorative"] = true });
+
+    private static Block? Media(string type, long? media) => media is { } id
+        ? Node(type, new JsonObject { ["media"] = id, ["preload"] = "none" }) : null;
 
     private static Block ListItem(string text) => Node("core/list-item", new JsonObject { ["text"] = WebUtility.HtmlEncode(text) });
 

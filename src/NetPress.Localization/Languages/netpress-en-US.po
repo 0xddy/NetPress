@@ -26304,3 +26304,23 @@ msgstr "A table can contain up to {0} cells."
 #: client/editor/src/canvas/columns.ts:73
 msgid "StructureSetup.TwoThirdsOneThird"
 msgstr "Two columns; two-thirds, one-third split"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:49
+msgid "ThemeDesign.BlockActive"
+msgstr "Active"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:47
+msgid "ThemeDesign.BlockFocus"
+msgstr "Focus"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:48
+msgid "ThemeDesign.BlockFocusVisible"
+msgstr "Focus visible"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:43
+msgid "ThemeDesign.BlockState"
+msgstr "State"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:37
+msgid "ThemeDesign.BlockVariant"
+msgstr "Variation"

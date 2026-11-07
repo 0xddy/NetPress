@@ -685,6 +685,88 @@ public sealed class ThemeStyleTests
         Assert.Equal("最新标语", final.Settings.Options!.Value.GetProperty("heroText").GetString());
     }
 
+    /// <summary>在同一站点验证区块默认、变体和交互状态样式的草稿、保存与局部复位。</summary>
+    [Fact]
+    public async Task 区块变体与交互状态样式独立保存和复位()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>();
+        var drafts = scope.ServiceProvider.GetRequiredService<IBlockGlobalStyleDrafts>();
+        var blocks = scope.ServiceProvider.GetRequiredService<IBlockGlobalStyles>();
+        const string theme = "aurora";
+        const string button = "core/button";
+        const string buttonPath = "styles.blocks." + button;
+        const string outlineColor = "variant.outline.color";
+        const string hoverColor = "state.hover.color";
+        const string outlineFocusBackground = "variant.outline.state.focus-visible.backgroundColor";
+
+        Assert.Contains("minHeight", drafts.Properties["core/pullquote"]);
+        Assert.Contains("color", drafts.Properties["core/table"]);
+        Assert.Contains("blockGap", drafts.Properties["core/cover"]);
+        var changes = new Dictionary<string, Dictionary<string, string>>
+        {
+            [button] = new() { [outlineColor] = "#123456", [hoverColor] = "#345678", [outlineFocusBackground] = "#abcdef" },
+        };
+        Assert.All(changes[button].Keys, key => Assert.Contains(key, drafts.Properties[button]));
+
+        var original = new ThemeSettings { Styles = Element("""{"styles":{"blocks":{"core/button":{"color":"#234567"}}}}""") };
+        Assert.False((await store.SaveAsync(theme, original, Ct)).Vetoed);
+        var before = await blocks.GetAsync(Ct);
+        foreach (var key in new[] { "variant.unregistered.color", "state.visited.color", "variant.outline.state.visited.color" })
+        {
+            var invalid = new Dictionary<string, Dictionary<string, string>> { [button] = new(changes[button]) { [key] = "#789abc" } };
+            Assert.Null(drafts.Apply(original, invalid));
+            _ = await Assert.ThrowsAsync<ArgumentException>(() => blocks.ApplyAsync(theme, before.Version, invalid, Ct));
+        }
+
+        var draft = drafts.Apply(original, changes);
+        Assert.NotNull(draft);
+        var expected = Element("""
+            {"color":"#234567","variations":{"outline":{"color":"#123456","states":{"focus-visible":{"backgroundColor":"#abcdef"}}}},"states":{"hover":{"color":"#345678"}}}
+            """);
+        Assert.True(JsonElement.DeepEquals(expected, StyleMerge.Get(draft.Styles, buttonPath)!.Value));
+        Assert.True(JsonElement.DeepEquals(original.Styles!.Value, (await store.GetAsync(theme, Ct)).Styles!.Value));
+        Assert.Equal(before.Version, (await blocks.GetAsync(Ct)).Version);
+
+        var saved = await blocks.ApplyAsync(theme, before.Version, changes, Ct);
+        Assert.NotNull(saved);
+        Assert.True(saved.Version > before.Version);
+        Assert.Equal("#234567", saved.Values[button]["color"]);
+        foreach (var (key, value) in changes[button])
+            Assert.Equal(value, saved.Values[button][key]);
+        Assert.True(JsonElement.DeepEquals(expected, StyleMerge.Get((await store.GetAsync(theme, Ct)).Styles, buttonPath)!.Value));
+
+        const string defaultRule = ".np-block-button{color:#234567}";
+        const string outlineRule = ".np-block-button:where(.is-style-outline){color:#123456}";
+        const string hoverRule = ".np-block-button:where(:hover),:where([data-np-style-book-state=\"hover\"]) .np-block-button{color:#345678}";
+        const string outlineFocusRule = ".np-block-button:where(.is-style-outline):where(:focus-visible),:where([data-np-style-book-state=\"focus-visible\"]) .np-block-button:where(.is-style-outline){background-color:#abcdef}";
+        var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
+        var css = await site.SendAsync($"/_themes/_styles/{runtime.StylesHash}.css", Ct);
+        Assert.Equal(StatusCodes.Status200OK, css.StatusCode);
+        Assert.All(new[] { defaultRule, outlineRule, hoverRule, outlineFocusRule }, rule => Assert.Contains(rule, css.Body, StringComparison.Ordinal));
+
+        var reset = new Dictionary<string, Dictionary<string, string>> { [button] = new() { [outlineColor] = "", [hoverColor] = "" } };
+        var resetDraft = drafts.Apply(draft, reset);
+        Assert.NotNull(resetDraft);
+        var resetState = await blocks.ApplyAsync(theme, saved.Version, reset, Ct);
+        Assert.NotNull(resetState);
+        Assert.Equal("#234567", resetState.Values[button]["color"]);
+        Assert.Equal("#abcdef", resetState.Values[button][outlineFocusBackground]);
+        Assert.DoesNotContain(outlineColor, resetState.Values[button].Keys);
+        Assert.DoesNotContain(hoverColor, resetState.Values[button].Keys);
+        var resetExpected = Element("""{"color":"#234567","variations":{"outline":{"states":{"focus-visible":{"backgroundColor":"#abcdef"}}}}}""");
+        Assert.True(JsonElement.DeepEquals(resetExpected, StyleMerge.Get(resetDraft.Styles, buttonPath)!.Value));
+        Assert.True(JsonElement.DeepEquals(resetExpected, StyleMerge.Get((await store.GetAsync(theme, Ct)).Styles, buttonPath)!.Value));
+        var resetCss = await site.SendAsync($"/_themes/_styles/{runtime.StylesHash}.css", Ct);
+        Assert.Equal(StatusCodes.Status200OK, resetCss.StatusCode);
+        Assert.Contains(defaultRule, resetCss.Body, StringComparison.Ordinal);
+        Assert.Contains(outlineFocusRule, resetCss.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("#123456", resetCss.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("#345678", resetCss.Body, StringComparison.Ordinal);
+    }
+
     private static JsonElement Element(string json)
     {
         using var document = JsonDocument.Parse(json);

@@ -319,6 +319,8 @@ public static class BlockBaseCss
         .np-video video{display:block;width:100%;height:auto}
         .np-image{margin:0 0 1.5em}
         .np-image img{display:block;max-width:100%;height:auto}
+        .np-image:where(.is-style-rounded){border-radius:9999px}
+        .np-image:where(.is-style-rounded) :where(a,.npe-image__body,img){border-radius:inherit}
         :where(.np-image,.np-post-featured-image) img{box-sizing:border-box}
         :where(.np-image,.np-post-featured-image) img:where(.has-border-color,[style^="border-color"],[style*=";border-color"],[style*="; border-color"],[style^="border-width"],[style*=";border-width"],[style*="; border-width"]){border-style:solid}
         .np-image.aligncenter img{margin-left:auto;margin-right:auto}

@@ -348,7 +348,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         ];
       };
     case "core/list-item":
-      return () => ["li", 0];
+      return () => ["li", { class: "np-block-list-item" }, 0];
     case "core/footnotes":
       return (node) => {
         const ol = document.createElement("ol");

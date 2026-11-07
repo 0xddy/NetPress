@@ -9,6 +9,7 @@ using NetPress.Blocks;
 using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Kernel.Shells;
+using NetPress.Media;
 using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Themes;
@@ -106,8 +107,14 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
             var translator = services.GetRequiredService<IStringLocalizer>();
             var editable = services.GetRequiredService<IBlockGlobalStyleDrafts>().Properties;
             var palette = services.GetRequiredService<IThemePalette>();
-            var image = theme == "twentytwentyfive" ? "/_themes/twentytwentyfive/current/images/botany-flowers.webp" : null;
-            var data = ThemeStyleBook.Data(registry, translator, editable, palette, image);
+            var media = services.GetService<IMediaLibrary>();
+            IReadOnlyList<string> images = theme == "twentytwentyfive"
+                ? ["/_themes/twentytwentyfive/current/images/botany-flowers.webp", "/_themes/twentytwentyfive/current/images/botany-flowers-closeup.webp"]
+                : media is null ? [] : (await media.QueryAsync(new MediaQuery { MimePrefix = "image/", PageSize = 2 }, ct))
+                    .Items.Select(item => media.UrlFor(item, "medium")).ToArray();
+            var audio = await SampleMediaAsync(media, "audio/", ct);
+            var video = await SampleMediaAsync(media, "video/", ct);
+            var data = ThemeStyleBook.Data(registry, translator, editable, palette, model, images, audio, video);
             await services.GetRequiredService<IPageRenderer>().RenderPageAsync(http, "theme-style-book", data, cancellationToken: ct);
             return;
         }
@@ -129,6 +136,14 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
             request.QueryString = originalQuery;
             request.Method = HttpMethods.Post;
         }
+    }
+
+    private static async Task<long?> SampleMediaAsync(IMediaLibrary? media, string mimePrefix, CancellationToken ct)
+    {
+        if (media is null)
+            return null;
+        var items = (await media.QueryAsync(new MediaQuery { MimePrefix = mimePrefix, PageSize = 1 }, ct)).Items;
+        return items.Count == 0 ? null : items[0].Id;
     }
 
     private static async Task<PathString> SamplePathAsync(IServiceProvider services, string target, CancellationToken ct)
