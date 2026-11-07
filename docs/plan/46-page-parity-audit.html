@@ -1,15 +1,60 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>后台与访客页面逐页对照 · NetPress</title><link rel="stylesheet" href="../assets/style.css"><script src="../assets/site.js" defer></script></head>
+<title>后台侧边导航逐页对照 · NetPress</title><link rel="stylesheet" href="../assets/style.css"><script src="../assets/site.js" defer></script></head>
 <body data-page="plan/46-page-parity-audit.html" data-root="../"><main class="main"><article class="page">
-<p class="eyebrow">三、实施 · 46</p><h1>后台与访客页面逐页对照</h1>
-<p class="lead">2026-11-07 补审已开始。块编辑器沿用 45 号台账。这里覆盖其他页面及其内部状态，以真实 WordPress 和 NetPress 的同场景证据逐项结案。</p>
+<p class="eyebrow">三、实施 · 46</p><h1>后台侧边导航逐页对照</h1>
+<p class="lead">以后台实际左侧导航为范围，覆盖一级菜单、所有子菜单以及页面内可达的列表、按钮、弹层和提交结果。界面和现有交互逐项对照 WordPress。双方缺少对应功能的项目注明范围。NetPress 独有页面按现有功能验收，共用控件参照同类原生后台。</p>
+<p>2026-11-07 用户明确以侧边导航为范围。访客端及不属于该导航流程的入口移出当前清单。块编辑器已验收的内部控件沿用 45 号台账。从左侧导航进入新建、模板、样板或区域时，仍检查入口、返回和现有流程。</p>
 
-<h2 id="baseline">首轮入口对照</h2>
-<p>WordPress 7.1.4 与隔离的 NetPress 站点，Chrome 156.0.8078.80，1440×900 和 390×844。访问 27 组登录后后台入口、2 组匿名认证入口和 3 组访客入口，记录状态码、标题、控件、表单、表格和横向溢出。重点页补做首次窄屏加载，显示选项等待动画稳定后记录展开状态。参考站登录后只访问页面和操作只读显示控件。</p>
-<p>首轮 <code>artifacts/page-parity-20261107/run-08c0d3cf530a4b4eab7265e22b5babd5/summary.json</code>。受影响入口复查与截图 <code>artifacts/page-parity-20261107/run-b2db59f2108b4c5789400a3187c3e87f/</code>。标签的首轮 NetPress 路径误用 WordPress 的 <code>post_tag</code>，改用 <code>/admin/terms/tag</code> 后双方 200。经典菜单的原生请求返回 500，提示当前主题不支持导航菜单或小工具。需要在隔离参考站使用支持经典菜单的主题补测。</p>
-<p>下列状态区分入口观测、历史双站操作、本站回归及待补操作。同一入口可以有多种状态。列表数据不同的截图用于定位布局问题，功能一致性须补齐同状态夹具。</p>
+<h2 id="baseline">运行时菜单与已核操作</h2>
+<p>使用 WordPress 7.1.4、隔离的 NetPress 站点与 Chrome 156.0.8078.80。管理员菜单实际渲染 10 个一级组、39 个不同入口地址。仪表盘登录后实测 200，其他 38 个地址逐一返回 200，记录当前菜单、页面标题和可见控件。父菜单与其首个子项共享地址时合并计数。按权限、主题、内容类型和启用模块生成的条件入口另核实际状态。</p>
+<p>在 1440×900 实测双方悬停展开设置子菜单、折叠及刷新后保持。390×844 首次加载实测菜单打开和 Escape 收起。双方阅读设置均在「最新文章」时禁用两个页面下拉框，选「静态页面」时启用。讨论设置的关闭评论天数在开关两态均可编辑。固定链接可点击插入和移除标签，插入后按钮 <code>aria-pressed</code> 为 true。</p>
+<p>此前 27 组登录后入口、390px 重新加载和显示选项的对照证据继续使用。经典菜单遇到 WordPress 当前主题限制，返回 500 并提示主题不支持导航菜单或小工具，需在隔离参考站使用支持经典菜单的主题补测。参考站目前已核的设置动作止于界面联动，保存、失败和重新加载仍按模块验证。</p>
+<p>菜单树与实际入口记录 <code>artifacts/page-parity-20261107/run-25bdcb07a0b24ff18e8f1036ecd55ac9/sidebar-summary.json</code>。运行尾部的采集脚本误读了文件名，完整浏览器数据已落盘。侧栏及本站设置联动 <code>artifacts/page-parity-20261107/run-966f888aa25441c3b5b8a769e3f4cf61/summary.json</code>。原生控件选择器修正后的记录 <code>artifacts/page-parity-20261107/sidebar-settings-wp-20261107/summary.json</code>。窄屏差异截图 <code>artifacts/page-parity-20261107/run-b2db59f2108b4c5789400a3187c3e87f/</code>。</p>
+
+<h2 id="route-inventory">左侧导航的 39 个入口</h2>
+<details><summary>展开运行时菜单与原生对照页</summary><div class="tbl-wrap"><table><thead><tr><th>分组</th><th>入口</th><th>NetPress</th><th>WordPress 参考或共有功能</th></tr></thead><tbody>
+<tr><td>仪表盘</td><td>仪表盘</td><td><code>/admin</code></td><td>index.php</td></tr>
+<tr><td>文章</td><td>所有文章</td><td><code>/admin/content/post</code></td><td>edit.php</td></tr>
+<tr><td>文章</td><td>写文章</td><td><code>/admin/content/post/new</code></td><td>post-new.php</td></tr>
+<tr><td>文章</td><td>分类目录</td><td><code>/admin/terms/category?type=post</code></td><td>edit-tags.php?taxonomy=category</td></tr>
+<tr><td>文章</td><td>标签</td><td><code>/admin/terms/tag?type=post</code></td><td>edit-tags.php?taxonomy=post_tag</td></tr>
+<tr><td>媒体</td><td>媒体库</td><td><code>/admin/media</code></td><td>upload.php</td></tr>
+<tr><td>媒体</td><td>添加媒体文件</td><td><code>/admin/media?upload=1</code></td><td>media-new.php</td></tr>
+<tr><td>页面</td><td>所有页面</td><td><code>/admin/content/page</code></td><td>edit.php?post_type=page</td></tr>
+<tr><td>页面</td><td>新建页面</td><td><code>/admin/content/page/new</code></td><td>post-new.php?post_type=page</td></tr>
+<tr><td>评论</td><td>评论</td><td><code>/admin/comments</code></td><td>edit-comments.php</td></tr>
+<tr><td>外观</td><td>主题</td><td><code>/admin/themes</code></td><td>themes.php</td></tr>
+<tr><td>外观</td><td>主题设置</td><td><code>/admin/themes/current/settings</code></td><td>主题定制或样式中的共有设置</td></tr>
+<tr><td>外观</td><td>样板</td><td><code>/admin/content/pattern</code></td><td>站点编辑器样板管理</td></tr>
+<tr><td>外观</td><td>导航</td><td><code>/admin/site-editor/navigation</code></td><td>site-editor.php?p=/navigation</td></tr>
+<tr><td>外观</td><td>菜单</td><td><code>/admin/menus</code></td><td>nav-menus.php，经典菜单主题</td></tr>
+<tr><td>外观</td><td>模板</td><td><code>/admin/themes/current/templates</code></td><td>站点编辑器模板管理与主题文件编辑器的共有操作</td></tr>
+<tr><td>外观</td><td>区域</td><td><code>/admin/themes/current/regions</code></td><td>站点编辑器模板部件的共有操作</td></tr>
+<tr><td>插件</td><td>已安装插件</td><td><code>/admin/plugins</code></td><td>plugins.php</td></tr>
+<tr><td>插件</td><td>安装插件</td><td><code>/admin/plugins/add</code></td><td>plugin-install.php 的上传入口</td></tr>
+<tr><td>插件</td><td>更新</td><td><code>/admin/plugins?filter=updates</code></td><td>plugins.php 的可更新筛选</td></tr>
+<tr><td>用户</td><td>所有用户</td><td><code>/admin/users</code></td><td>users.php</td></tr>
+<tr><td>用户</td><td>添加用户</td><td><code>/admin/users/new</code></td><td>user-new.php</td></tr>
+<tr><td>用户</td><td>角色</td><td><code>/admin/roles</code></td><td>本站能力管理，参照原生用户列表与表单</td></tr>
+<tr><td>用户</td><td>个人资料</td><td><code>/admin/account</code></td><td>profile.php</td></tr>
+<tr><td>用户</td><td>应用</td><td><code>/admin/applications</code></td><td>本站应用管理，参照原生授权与账户表单</td></tr>
+<tr><td>工具</td><td>导入</td><td><code>/admin/import</code></td><td>import.php</td></tr>
+<tr><td>工具</td><td>导出</td><td><code>/admin/export</code></td><td>export.php</td></tr>
+<tr><td>工具</td><td>任务队列</td><td><code>/admin/jobs</code></td><td>本站任务队列，参照原生列表操作</td></tr>
+<tr><td>工具</td><td>诊断</td><td><code>/admin/diagnostics</code></td><td>site-health.php</td></tr>
+<tr><td>工具</td><td>审计日志</td><td><code>/admin/audit</code></td><td>本站审计记录，参照原生列表操作</td></tr>
+<tr><td>设置</td><td>常规</td><td><code>/admin/settings</code></td><td>options-general.php</td></tr>
+<tr><td>设置</td><td>撰写</td><td><code>/admin/settings/writing</code></td><td>options-writing.php</td></tr>
+<tr><td>设置</td><td>阅读</td><td><code>/admin/settings/reading</code></td><td>options-reading.php</td></tr>
+<tr><td>设置</td><td>讨论</td><td><code>/admin/settings/discussion</code></td><td>options-discussion.php</td></tr>
+<tr><td>设置</td><td>媒体</td><td><code>/admin/settings/media</code></td><td>options-media.php</td></tr>
+<tr><td>设置</td><td>固定链接</td><td><code>/admin/settings/permalinks</code></td><td>options-permalink.php</td></tr>
+<tr><td>设置</td><td>隐私</td><td><code>/admin/settings/privacy</code></td><td>options-privacy.php</td></tr>
+<tr><td>设置</td><td>搜索引擎</td><td><code>/admin/settings/netpress.seo</code></td><td>阅读设置的搜索引擎可见性及原生设置表单</td></tr>
+<tr><td>设置</td><td>Webhook 通知</td><td><code>/admin/settings/netpress.webhooks</code></td><td>本站 Webhook 功能，参照原生设置表单</td></tr>
+</tbody></table></div></details>
 
 <h2 id="confirmed">已复现的首批差异</h2>
 <div class="tbl-wrap"><table><thead><tr><th>编号</th><th>页面 / 条件</th><th>实际差异</th><th>集中验收</th></tr></thead><tbody>
@@ -19,76 +64,21 @@
 <tr><td>P-004</td><td>站点健康，390px 首次加载</td><td>本站文档横向溢出 8px，头部状态区超出视口。原生同宽无页面横向溢出。</td><td>核对状态、信息、展开项、进度指示及 390px 以下布局。</td></tr>
 <tr><td>P-005</td><td>用户、评论、插件列表，桌面</td><td>原生「显示选项」均可展开，本站这三个入口未出现同名控制。本站仪表盘、文章、页面、分类、标签的对应控制已实际展开。</td><td>按各页确认原生面板字段、权限、持久化和本站已有能力，分清功能缺口与无需复刻的选项。</td></tr>
 </tbody></table></div>
-<p>既有方案明确省略无内容的帮助标签、远程目录等条件性入口。角色、任务队列、审计和应用管理按本站契约与同类后台界面检查。既有取舍见<a href="39-admin-wp.html">后台页面方案</a>。上表是已观察差异，后续补齐所属模块操作后再冻结修复范围。</p>
+<p>既有方案明确省略无内容的帮助标签、远程目录等条件性入口。角色、任务队列、审计和应用管理按本站契约与同类后台界面检查。既有取舍见<a href="39-admin-wp.html">后台页面方案</a>。上表先记录已观察差异，按所属菜单组补齐操作后统一冻结。</p>
 
-<h2 id="remaining">模块覆盖与待补操作</h2>
-<div class="tbl-wrap"><table><thead><tr><th>模块</th><th>当前证据</th><th>集中巡检余项</th></tr></thead><tbody>
-<tr><td>外壳、仪表盘、身份</td><td>入口观测覆盖仪表盘、登录、找回密码。既有仪表盘拖放、评论、健康指示和登录动效记录。<a href="40-admin-wp-interactions-site.html">历史操作对照</a></td><td>窄屏菜单、权限、显示选项持久化、小工具操作、登录错误、安装、注册及重置密码的完整状态。</td></tr>
-<tr><td>文章、页面、分类、标签</td><td>四个入口已观测。文章列表快速编辑、批量操作、Shift 连选和修订滑块有历史双站记录。<a href="40-admin-wp-interactions-content.html">历史操作对照</a></td><td>有数据与空状态、筛选搜索、行操作、回收站、列显隐、分类标签增删与错误状态、经典编辑和修订子页。</td></tr>
-<tr><td>评论、用户、个人资料</td><td>评论列表、用户列表、添加用户、个人资料已观测。既有评论与用户的操作和逐帧记录。<a href="40-admin-wp-interactions-people.html">历史操作对照</a></td><td>编辑、审核、撤销、回复、角色与改派、密码生成、令牌及各角色操作边界。合并 P-001、P-002、P-005。</td></tr>
-<tr><td>媒体、菜单、导航</td><td>媒体库与导航管理入口已观测。媒体网格/列表及上传、菜单操作有历史记录。<a href="40-admin-wp-interactions-media-menus.html">历史操作对照</a></td><td>网格与列表、有附件与空库、详情、编辑图片、替换与删除、导航子页。经典菜单需可比主题后测拖放、位置和保存重开。</td></tr>
-<tr><td>插件、主题</td><td>列表、安装及主题更新入口已观测。既有扩展状态与动效记录。<a href="40-admin-wp-interactions-extend.html">历史操作对照</a></td><td>详情、启停、失败恢复、上传校验、主题预览与切换、更新与回退、主题设置、模板和区域管理。合并 P-003、P-005。</td></tr>
-<tr><td>设置、导入导出、工具</td><td>七类核心设置、导入、导出和站点健康已观测。路线图后台门禁记录真实宿主和 axe。</td><td>表单依赖、值校验、错误与保存重载、固定链接旧路由、导入预检/确认/失败、导出范围、状态信息折叠。合并 P-004。枚举动态模块和本站工具页。</td></tr>
-<tr><td>访客端</td><td>首页、空搜索和不存在地址已做入口对照。Aurora 的七页快照与评论、菜单、登录测试属于本站回归。</td><td>用同一份文章、页面、媒体和评论样本核对归档、搜索有结果/无结果、分页、附件、密码保护、评论提交与回复。主题外观以匹配模板为参照，另记路由和交互。</td></tr>
+<h2 id="remaining">现有交互的集中巡检余项</h2>
+<div class="tbl-wrap"><table><thead><tr><th>菜单组</th><th>完整核对范围</th></tr></thead><tbody>
+<tr><td>仪表盘</td><td>组件拖放、折叠、显示选项、快速草稿与评论动作，核对同状态布局及刷新后结果。<a href="40-admin-wp-interactions-site.html">历史证据</a></td></tr>
+<tr><td>文章、页面</td><td>搜索、筛选、视图、分页、列表行操作、快速/批量编辑、回收站与恢复。分类和标签含新建、编辑、批量与错误状态。新建页按当前编辑模式核对入口与退出。<a href="40-admin-wp-interactions-content.html">历史证据</a></td></tr>
+<tr><td>媒体</td><td>网格/列表、添加媒体、筛选、详情、文件编辑、附加与删除，核对空库、有附件和窄屏。<a href="40-admin-wp-interactions-media-menus.html">历史证据</a></td></tr>
+<tr><td>评论</td><td>审核、回复、快速编辑、编辑子页、垃圾/回收站、撤销和计数。确认 P-005 的面板字段及持久化。<a href="40-admin-wp-interactions-people.html">历史证据</a></td></tr>
+<tr><td>外观</td><td>主题详情、安装、预览、启用、更新及失败。主题设置、样板、导航、经典菜单、模板和区域按现有操作核对。包含 P-003。<a href="40-admin-wp-interactions-extend.html">历史证据</a></td></tr>
+<tr><td>插件</td><td>列表、详情、启停、安装、更新、删除与失败反馈，区分有更新与空状态。确认 P-005 的面板字段。<a href="40-admin-wp-interactions-extend.html">历史证据</a></td></tr>
+<tr><td>用户</td><td>搜索、批量角色变更、添加/编辑、删除及内容改派。个人资料保存、密码、令牌、角色和应用权限。包含 P-001、P-002、P-005。<a href="40-admin-wp-interactions-people.html">历史证据</a></td></tr>
+<tr><td>工具</td><td>导入预检、提交、失败与导出范围。任务、诊断、审计的列表状态、筛选、翻页及操作，包含 P-004。</td></tr>
+<tr><td>设置</td><td>九个子菜单全部在范围内。逐页核对字段布局、联动、错误、保存与刷新。搜索引擎和 Webhook 按本站现有字段与提交行为验收。Webhook 使用隔离端点验证。</td></tr>
 </tbody></table></div>
-
-<h2 id="route-inventory">后台路由声明盘点</h2>
-<p>按后台 <code>Components/Pages</code> 的 51 条路由声明列出。带参数的声明包含多个实际页面状态。</p>
-<details><summary>展开 51 条声明</summary><div class="tbl-wrap"><table><thead><tr><th>声明</th><th>实现</th><th>当前范围</th></tr></thead><tbody>
-<tr><td><code>/admin/account</code></td><td><code>AccountPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/applications</code></td><td><code>ApplicationsPage.razor</code></td><td>本站应用管理，按自身授权契约检查</td></tr>
-<tr><td><code>/admin/audit</code></td><td><code>AuditLogPage.razor</code></td><td>本站审计页，按审计与权限契约检查</td></tr>
-<tr><td><code>/admin/comments/{Id:long}</code></td><td><code>CommentEdit.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin/comments</code></td><td><code>CommentList.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/comments/{Id:long}/moderate</code></td><td><code>CommentModerate.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin/content/{Type}/new</code></td><td><code>ContentEdit.razor</code></td><td>经典编辑与新建状态待核，区块编辑器内部见45</td></tr>
-<tr><td><code>/admin/content/{Type}/{Id:long}</code></td><td><code>ContentEdit.razor</code></td><td>经典编辑与已有内容状态待核，区块编辑器内部见45</td></tr>
-<tr><td><code>/admin/content/{Type}</code></td><td><code>ContentList.razor</code></td><td>已看文章与页面两个实例，动态内容类型及内部操作待查</td></tr>
-<tr><td><code>/admin/content/{Type}/{Id:long}/revisions</code></td><td><code>ContentRevisions.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin</code></td><td><code>Dashboard.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/diagnostics</code></td><td><code>DiagnosticsPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/settings/discussion</code></td><td><code>DiscussionSettingsPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/export</code></td><td><code>ExportPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/import</code></td><td><code>ImportPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/import/wordpress</code></td><td><code>ImportWordPressPage.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin/jobs</code></td><td><code>JobQueuePage.razor</code></td><td>本站任务队列，按任务状态与权限契约检查</td></tr>
-<tr><td><code>/admin/login</code></td><td><code>Login.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/lost-password</code></td><td><code>LostPassword.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/media/{Id:long}/edit-image</code></td><td><code>MediaImageEdit.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin/media</code></td><td><code>MediaLibrary.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/settings/media</code></td><td><code>MediaSettingsPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/menus</code></td><td><code>MenuEditor.razor</code></td><td>本站入口已观察，参考主题 500，需换经典菜单主题</td></tr>
-<tr><td><code>/admin/{*Path:nonfile}</code></td><td><code>ModulePage.razor</code></td><td>按当前启用模块逐项枚举</td></tr>
-<tr><td><code>/admin/site-editor/navigation</code></td><td><code>NavigationManagerPage.razor</code></td><td>双站入口 200，参考站脚本内容及导航子页待核</td></tr>
-<tr><td><code>/admin/site-editor/navigation/{Id:long}</code></td><td><code>NavigationManagerPage.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin/settings/permalinks</code></td><td><code>PermalinkSettingsPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/plugins/{Id}</code></td><td><code>PluginDetailPage.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin/plugins/add</code></td><td><code>PluginInstallPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/plugins</code></td><td><code>PluginsPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/settings/privacy</code></td><td><code>PrivacySettingsPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/settings/reading</code></td><td><code>ReadingSettingsPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/themes/{Id}/regions/{Region}</code></td><td><code>RegionEditorPage.razor</code></td><td>主题入口与区域状态待核，区块编辑器内部见45</td></tr>
-<tr><td><code>/admin/themes/{Id}/regions</code></td><td><code>RegionsPage.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin/register</code></td><td><code>Register.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin/reset-password</code></td><td><code>ResetPassword.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin/roles</code></td><td><code>RolesPage.razor</code></td><td>本站角色管理，按能力契约与同类界面检查</td></tr>
-<tr><td><code>/admin/settings/{Key}</code></td><td><code>SettingsPage.razor</code></td><td>按注册设置页枚举，核对不同字段与权限状态</td></tr>
-<tr><td><code>/setup</code></td><td><code>SetupPage.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin/settings</code></td><td><code>SiteSettingsPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/themes/{Id}/templates</code></td><td><code>TemplateEditorPage.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin/terms/{Taxonomy}</code></td><td><code>Terms.razor</code></td><td>已看分类与标签两个实例，动态分类法及内部操作待查</td></tr>
-<tr><td><code>/admin/themes/add</code></td><td><code>ThemeInstallPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/themes/{Id}/settings</code></td><td><code>ThemeSettingsPage.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin/themes</code></td><td><code>ThemesPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/themes/updates</code></td><td><code>ThemeUpdatesPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/ui</code></td><td><code>UiBoard.razor</code></td><td>本站组件展示，按用途验收</td></tr>
-<tr><td><code>/admin/users/new</code></td><td><code>UserEdit.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/users/{Id:long}</code></td><td><code>UserEdit.razor</code></td><td>动态子页或状态待实测</td></tr>
-<tr><td><code>/admin/users</code></td><td><code>UserList.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-<tr><td><code>/admin/settings/writing</code></td><td><code>WritingSettingsPage.razor</code></td><td>双站入口已观察，内部操作按模块核对</td></tr>
-</tbody></table></div></details>
-
 <h2 id="batch-gate">批次关闭条件</h2>
-<p>从各模块完整页面和可执行控件开始，集中记录 WordPress 行为、本站差异、复现证据和验收方式。保存、删除、切换主题等使用隔离数据，记录提交后的实际状态。模块覆盖逐行有结论后冻结清单，按共享原因分组修复，集中执行真实页面回归。首轮入口对照与既有本站门禁分别计证。</p>
+<p>按菜单组集中收齐页面和现有内部操作。每项记录原生行为、本站差异、复现证据和验收条件。保存、删除、切换主题等操作在隔离数据中核对提交结果。记录功能缺口的排除范围和原因。冻结清单后批量修复，统一验收相关页面，已通过证据按范围复用。</p>
 <p><a href="30-roadmap.html">总计划</a> · <a href="40-admin-wp-interactions.html">既有后台操作清单</a> · <a href="45-editor-issue-audit.html">块编辑器台账</a></p>
 </article></main></body></html>
