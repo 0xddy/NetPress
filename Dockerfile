@@ -8,6 +8,8 @@ FROM node:${NODE_VERSION}-${NODE_VARIANT} AS client
 WORKDIR /src
 RUN corepack enable
 COPY client/ client/
+# 编辑器与服务端共用区块声明、字号测量和原生样式；前端构建阶段也需要这些规范来源。
+COPY src/NetPress.Blocks/Core/ src/NetPress.Blocks/Core/
 RUN cd client && pnpm install --frozen-lockfile && pnpm build
 
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS build

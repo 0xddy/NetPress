@@ -1,0 +1,496 @@
+{
+  "formatVersion": 1,
+  "date": "2026-11-07",
+  "scope": "Original roadmap phase 0-9 acceptance and explicit delivery criteria; not a new issue inventory",
+  "productBaseCommit": "8c080fa3",
+  "requirements": [
+    {
+      "id": "0-S1",
+      "criterion": "插件依赖不同主版本共存、Razor页面可路由、列出泄漏点与规避方法",
+      "status": "verified",
+      "evidence": "docs/plan/30-roadmap.html:59；NetPress-prototypes/S1-PluginLoading/RESULT.md",
+      "stage": 0
+    },
+    {
+      "id": "0-S2",
+      "criterion": "2000 rps零失败，Shell切换小于1秒",
+      "status": "verified",
+      "evidence": "docs/plan/30-roadmap.html:59；NetPress-prototypes/S2-ShellSwitch/results/A_2000rps_switch250ms.bombardier.json",
+      "stage": 0
+    },
+    {
+      "id": "0-S3",
+      "criterion": "单核渲染超过2000页/秒，不含数据库",
+      "status": "verified",
+      "evidence": "docs/plan/30-roadmap.html:59；docs/plan/32-progress.html:3102",
+      "stage": 0
+    },
+    {
+      "id": "0-S4",
+      "criterion": "可信工作量估算并确定编辑内核",
+      "status": "approved-alternative",
+      "evidence": "docs/plan/31-decisions.html:48：用户确认D2关闭；38-block-editor-phase7.html技术验证接续，原S4未单独运行，原估算未核实",
+      "stage": 0
+    },
+    {
+      "id": "0-S5",
+      "criterion": "确定组件库或决定自研",
+      "status": "approved-alternative",
+      "evidence": "docs/plan/31-decisions.html:102；docs/plan/32-progress.html:2125：正式组件实现接续原对比原型，决定自研",
+      "stage": 0
+    },
+    {
+      "id": "1-build",
+      "criterion": "零警告构建",
+      "status": "verified",
+      "evidence": "artifacts/editor-unified-acceptance-20261107/final-release-build.log 与 final-debug-build.log：零警告",
+      "stage": 1
+    },
+    {
+      "id": "1-ci",
+      "criterion": "CI全绿",
+      "status": "external",
+      "evidence": "当前提交远端CI结果未核验，本地门禁不代替远端CI",
+      "stage": 1
+    },
+    {
+      "id": "1-docker",
+      "criterion": "docker run返回Hello",
+      "status": "verified",
+      "evidence": "Current Dockerfile shared Core input copy fixed; docker-shared-inputs-build-status.json exit0; docker-installed-http-result.json setup201, health/hello/home200, missing path404 after install. Original CI installation order corrected. Local cached pinned Node bookworm-slim variant; Docker Hub Alpine token unreachable, not a product failure.",
+      "stage": 1
+    },
+    {
+      "id": "1-template",
+      "criterion": "生成的空插件可编译、测试并打包",
+      "status": "verified",
+      "evidence": "artifacts/editor-unified-acceptance-20261107/template-smoke.log；collection-checkpoint.json templateConsumer",
+      "stage": 1
+    },
+    {
+      "id": "2-install",
+      "criterion": "install后/hello-world由默认主题single.liquid渲染",
+      "status": "verified",
+      "evidence": "artifacts/roadmap-closeout-20261107/core-line-74ad93b416664e3a900dd2038dbbf4fe/result.json; 3 HTTP phases verified, explicit CLI post creation after install, Aurora single template hash, same PID and Ready/Published/Greeted actions; ACP936 native host output decoded before redaction",
+      "stage": 2
+    },
+    {
+      "id": "2-hello-hooks",
+      "criterion": "HelloHooks过滤标题并记录日志，禁用插件后不重启进程标题恢复",
+      "status": "verified",
+      "evidence": "artifacts/roadmap-closeout-20261107/core-line-74ad93b416664e3a900dd2038dbbf4fe/result.json; 3 HTTP phases verified, explicit CLI post creation after install, Aurora single template hash, same PID and Ready/Published/Greeted actions; ACP936 native host output decoded before redaction",
+      "stage": 2
+    },
+    {
+      "id": "2-configure-failure",
+      "criterion": "插件Configure抛异常时旧Shell继续服务，日志与CLI指出插件",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:539；artifacts/ecosystem-samples/smoke-d1e1bfcbc96b43fb86331b222c487152",
+      "stage": 2
+    },
+    {
+      "id": "2-hooks-benchmark",
+      "criterion": "无处理器小于2ns、五个同步过滤器小于50ns、无分配",
+      "status": "user-decision-required",
+      "evidence": "docs/plan/30-roadmap.html:91；docs/plan/32-progress.html:413：默认开启统计191.79ns，目标冲突待用户决定；不重复同基准",
+      "stage": 2
+    },
+    {
+      "id": "2-databases",
+      "criterion": "同一组集成测试在PostgreSQL和SQLite均通过",
+      "status": "verified",
+      "evidence": "artifacts/editor-unified-acceptance-20261107/final-debug-trx/NetPress.Integration.Tests_net10.0_x64.trx；双库对应场景Passed",
+      "stage": 2
+    },
+    {
+      "id": "3-rest",
+      "criterion": "所有资源可经REST增删改查",
+      "status": "verified",
+      "evidence": "ApiTests.cs ContentApiTests, ResourceApiTests terms/media/menu/comments/users/settings + RoleApiTests; current UserApiTests actual DELETE/reassign; latest full TRX and acceptance-repair-{release,debug}-user-delete.log passed. Terms/menu DELETE use dynamic path variables and are covered, not missing.",
+      "stage": 3
+    },
+    {
+      "id": "3-capability",
+      "criterion": "每角色、每操作、自己/他人及各状态的能力矩阵通过",
+      "status": "verified",
+      "evidence": "IdentityTests.cs:282-345 exact 5 roles + anonymous, post/page, own/other, six states and Create (540 checks); Content/Resource/Role API permission scenes; final-release/debug TRX IdentityTests Passed; current UserApiTests DELETE permissions and reassignment 1/1 per config",
+      "stage": 3
+    },
+    {
+      "id": "3-query",
+      "criterion": "10万条内容可索引字段筛选列表查询p95小于100ms",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:635-647；artifacts/wp-block-controls/query-100k-postgres-migrated.log",
+      "stage": 3
+    },
+    {
+      "id": "4-snapshots",
+      "criterion": "模板层级与典型页面快照测试",
+      "status": "verified",
+      "evidence": "artifacts/editor-unified-acceptance-20261107/final-release-trx/NetPress.Content.Tests_net10.0_x64.trx：ThemeSnapshotTests七项Passed",
+      "stage": 4
+    },
+    {
+      "id": "4-child",
+      "criterion": "子主题覆盖测试",
+      "status": "verified",
+      "evidence": "tests/NetPress.Content.Tests/ThemeSystemTests.cs:199；final-release-trx/NetPress.Content.Tests_net10.0_x64.trx：子主题覆盖父主题的模板与片段Passed",
+      "stage": 4
+    },
+    {
+      "id": "4-sandbox",
+      "criterion": "Liquid沙箱阻止访问未放行成员",
+      "status": "verified",
+      "evidence": "tests/NetPress.Content.Tests/ThemingTests.cs:428,464；final-release-trx/NetPress.Content.Tests_net10.0_x64.trx：相应测试Passed",
+      "stage": 4
+    },
+    {
+      "id": "4-lighthouse",
+      "criterion": "默认主题Lighthouse性能与无障碍均至少95",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:581；artifacts/aurora-lighthouse/run-c4ce5684e293430f9810728b9e60e868",
+      "stage": 4
+    },
+    {
+      "stage": 5,
+      "item": "安装、升级、回滚、卸载端到端",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:2173; CliTests, PluginInstallApiTests, PluginUpdateApiTests, PluginUpdaterTests",
+      "id": "5-1"
+    },
+    {
+      "stage": 5,
+      "item": "依赖冲突共存",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:2174,2271; PrivateDependencyTests",
+      "id": "5-2"
+    },
+    {
+      "stage": 5,
+      "item": "故障插件自动暂停",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:2175; PluginCircuitBreakerTests",
+      "id": "5-3"
+    },
+    {
+      "stage": 5,
+      "item": "开发模式热替换后旧上下文回收",
+      "status": "verified",
+      "evidence": "tests/NetPress.Kernel.Tests/Plugins/DevelopmentPluginTests.cs; acceptance-repair-release-development.log and acceptance-repair-debug-development.log each 1 passed; real filesystem watcher, same id/version and changed DLL/MVID/output/shadow path, all old/new contexts collected",
+      "id": "5-4"
+    },
+    {
+      "stage": 5,
+      "item": "三个示例插件只依赖 SDK",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:2177,2352; PackagingTests, SampleTests",
+      "id": "5-5"
+    },
+    {
+      "stage": 6,
+      "item": "Playwright 发文、审核、上传、换主题、装插件",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:1891; NetPress.E2E.Tests，历史真实宿主8/8",
+      "id": "6-6"
+    },
+    {
+      "stage": 6,
+      "item": "示例插件无 Razor 获得菜单、设置页、列表列",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:1892; AdminShellTests, EventsListTests",
+      "id": "6-7"
+    },
+    {
+      "stage": 6,
+      "item": "axe 无严重问题",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:1893; AccessibilityTests; docs/plan/37-admin-phase6.html:61-63 严格规则18状态",
+      "id": "6-8"
+    },
+    {
+      "stage": 7,
+      "item": "多列、图片、嵌套分组落地页",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:1438; EditorBlocksTests.排出落地页并在前台渲染正确",
+      "id": "7-9"
+    },
+    {
+      "stage": 7,
+      "item": "C# 插件区块插入、配置、预览",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:1439,1525; EditorPluginBlocksTests",
+      "id": "7-10"
+    },
+    {
+      "stage": 7,
+      "item": "200 区块长文输入延迟小于50ms",
+      "status": "verified",
+      "evidence": "docs/plan/38-block-editor-phase7.html:184; docs/plan/32-progress.html:489，呈现 p95 18ms",
+      "id": "7-11"
+    },
+    {
+      "stage": 8,
+      "item": "开发者文档站自动生成钩子、注册表、Liquid 参考",
+      "status": "verified",
+      "evidence": "docs/plan/42-ecosystem-phase8.html:21,73,99; docs/plan/32-progress.html:795",
+      "id": "8-12"
+    },
+    {
+      "stage": 8,
+      "item": "样板、同步样板、区块钩子、绑定、查询循环、区域可视化编辑",
+      "status": "verified",
+      "evidence": "docs/plan/42-ecosystem-phase8.html:21; BlockPattern, QueryBlocks, Bindings, HookedBlocks",
+      "id": "8-13"
+    },
+    {
+      "stage": 8,
+      "item": "表单、会员、SEO 示例插件与示例子主题",
+      "status": "verified",
+      "evidence": "docs/plan/42-ecosystem-phase8.html:24; docs/plan/32-progress.html:795; artifacts/phase8-demo",
+      "id": "8-14"
+    },
+    {
+      "stage": 8,
+      "item": "Webhook、OAuth、能力描述与 MCP",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:790-791; docs/plan/42-ecosystem-phase8.html:22; WebhookTests",
+      "id": "8-15"
+    },
+    {
+      "stage": 8,
+      "item": "i18n 提取、简中翻译、站点导入导出",
+      "status": "verified",
+      "evidence": "docs/plan/42-ecosystem-phase8.html:23; docs/plan/32-progress.html:795，翻译模板重新生成；32-progress.html binding-wxr 双站往返",
+      "id": "8-16"
+    },
+    {
+      "stage": 8,
+      "item": "批量主题升级",
+      "status": "verified",
+      "evidence": "docs/plan/32-progress.html:793-794，真实 Chromium 两主题升级",
+      "id": "8-17"
+    },
+    {
+      "stage": 9,
+      "item": "性能目标",
+      "status": "user-decision-required",
+      "evidence": "docs/plan/32-progress.html:414-418 默认逐处理器统计191.79ns，目标低于50ns；关闭统计10.58ns",
+      "id": "9-18"
+    },
+    {
+      "stage": 9,
+      "item": "威胁模型及独立外部渗透测试",
+      "status": "external",
+      "evidence": "docs/plan/44-beta-operations.html:172-199，威胁模型已写；外部渗透待执行",
+      "id": "9-19",
+      "repositoryPortion": "implemented and documented; production/external portion remains pending"
+    },
+    {
+      "stage": 9,
+      "item": "多实例长期压测、Shell重建、滚动升级、备份恢复",
+      "status": "external",
+      "evidence": "docs/plan/32-progress.html:473-476,698-701,783；本机混合写62分钟和本地恢复已测，生产跨机与长期待部署方",
+      "id": "9-20",
+      "repositoryPortion": "implemented and documented; production/external portion remains pending"
+    },
+    {
+      "stage": 9,
+      "item": "运维指引、公测准备",
+      "status": "external",
+      "evidence": "docs/plan/44-beta-operations.html:15,31；文档已写，真实候选、负责人和目标环境及公测开放待发布方",
+      "id": "9-21",
+      "repositoryPortion": "implemented and documented; production/external portion remains pending"
+    }
+  ],
+  "summary": {
+    "rows": 42,
+    "statuses": {
+      "verified": 34,
+      "approved-alternative": 2,
+      "external": 4,
+      "user-decision-required": 2
+    },
+    "duplicateConstraint": "hook timing appears in phase 2 and phase 9; count as one unresolved decision",
+    "editorScope": "44 implemented groups accepted; E-002 still open, per editor-discovery-freeze.json"
+  },
+  "sourceHashes": {
+    "Dockerfile": "258abc30494fdafb66ad778e4456b8cf8359d550f6e74ea0d49e259eaedca89b",
+    ".github/workflows/ci.yml": "b487cef7d3a6e901cd34de536a6c730ca4e95b8476738ed1dd84978fe4d7acbe",
+    "tests/NetPress.Kernel.Tests/Plugins/DevelopmentPluginTests.cs": "698c9f31513efcf271d3715b8bb772caa37fbe74974ab83aa64f8fd958e834e5",
+    "tests/NetPress.Content.Tests/UserApiTests.cs": "84d3c16b225369b5403443fe76da44bb2ab7c1667fdbd99af571406c7c8da866"
+  },
+  "deliveryFixes": [
+    {
+      "file": "Dockerfile",
+      "problem": "client-only build stage omitted canonical server shared assets; Vite failed resolving fit-text.js",
+      "repair": "copy Core canonical source directory before pnpm build",
+      "dependencyInventory": "artifacts/roadmap-closeout-20261107/client-external-build-inputs.json",
+      "verification": "artifacts/roadmap-closeout-20261107/docker-shared-inputs-build-status.json"
+    },
+    {
+      "file": ".github/workflows/ci.yml",
+      "problem": "fresh data volume redirects frontend requests to setup; preinstall home/404 expectations were invalid",
+      "repair": "perform real setup before homepage/404 assertions; clean owned anonymous volume",
+      "verification": "artifacts/roadmap-closeout-20261107/docker-installed-http-result.json",
+      "yamlParsed": true,
+      "exactShellSyntaxVerifiedInLinux": true
+    }
+  ],
+  "developmentChecks": [
+    {
+      "gate": "acceptance-repair-release-build",
+      "exitCode": 0
+    },
+    {
+      "gate": "acceptance-repair-release-development",
+      "exitCode": 0
+    },
+    {
+      "gate": "acceptance-repair-release-user-delete",
+      "exitCode": 0
+    },
+    {
+      "gate": "acceptance-repair-debug-build",
+      "exitCode": 0
+    },
+    {
+      "gate": "acceptance-repair-debug-development",
+      "exitCode": 0
+    },
+    {
+      "gate": "acceptance-repair-debug-user-delete",
+      "exitCode": 0
+    }
+  ],
+  "format": {
+    "exitCode": 0,
+    "files": 2
+  },
+  "coreLine": {
+    "evidence": "artifacts/roadmap-closeout-20261107/core-line-74ad93b416664e3a900dd2038dbbf4fe/result.json",
+    "succeeded": true,
+    "hostPid": 34792,
+    "samePid": true,
+    "actions": {
+      "ready": true,
+      "published": true,
+      "greeted": true,
+      "probeCliLog": "cli-05"
+    },
+    "template": {
+      "path": "themes/aurora/templates/single.liquid",
+      "marker": "<article class=\"entry\"> or <article class=\"entry format-standard\">",
+      "sha256": "869C33D7AE6FBB49EF5DACEBF05C6DF68C0F58DA2224BEF9EDB7F393FBEAF276"
+    },
+    "captureEncodings": {
+      "stdout": {
+        "source": "installed-ui-culture-ansi",
+        "webName": "gb2312",
+        "codePage": 936
+      },
+      "stderr": {
+        "source": "strict-utf8",
+        "webName": "utf-8",
+        "codePage": 65001
+      }
+    }
+  },
+  "docker": {
+    "build": {
+      "nodeBase": "node@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205",
+      "image": "netpress:repo-audit-8c080fa3",
+      "productBaseCommit": "8c080fa3",
+      "dockerfileSha256": "258ABC30494FDAFB66AD778E4456B8CF8359D550F6E74EA0D49E259EAEDCA89B",
+      "exitCode": 0
+    },
+    "http": {
+      "image": "netpress:repo-audit-8c080fa3",
+      "container": "5c73048c4bc4b56cb0d6da03db03c6eb1e1e27e8f8f0d03f57291cd9cd092007",
+      "initialUnknownPathStatus": 302,
+      "initialUnknownLocation": "/setup",
+      "setupCheck": 200,
+      "setupInstall": 201,
+      "responses": [
+        {
+          "path": "/health",
+          "status": 200,
+          "hello": false,
+          "html": false
+        },
+        {
+          "path": "/_np/hello",
+          "status": 200,
+          "hello": true,
+          "html": true
+        },
+        {
+          "path": "/",
+          "status": 200,
+          "hello": false,
+          "html": true
+        },
+        {
+          "path": "/no-such-page",
+          "status": 404,
+          "hello": false,
+          "html": true
+        },
+        {
+          "path": "/api/v1/setup",
+          "status": 404,
+          "hello": false,
+          "html": false
+        }
+      ]
+    },
+    "ownedContainerRemoved": true,
+    "imageRetainedForReview": true,
+    "defaultAlpineRegistryAccess": "blocked by Docker Hub token network; supported local pinned bookworm-slim Node variant used",
+    "remoteCI": "not executed; no origin remote configured and no push authorized"
+  },
+  "existingPerformanceEvidence": {
+    "pageCache": {
+      "p95Ms": 0.576,
+      "targetMs": 5,
+      "evidence": "artifacts/wp-block-controls/page-cache-final-measure.log"
+    },
+    "publishedSite": {
+      "evidence": "artifacts/site-benchmark/run-10c4a71b7e4646ef88cab4b81cbff16f/summary.json",
+      "coldStartP95Ms": 2794.4,
+      "uncachedArticleP95Ms": 18.271,
+      "shellRebuildP95Ms": 103.437,
+      "passed": true,
+      "repeatedThisBatch": false
+    },
+    "historicalPrototypeFilesInspected": [
+      "../NetPress-prototypes/S1-PluginLoading/RESULT.md",
+      "../NetPress-prototypes/S1-PluginLoading/unloadlab-verify.txt",
+      "../NetPress-prototypes/S2-ShellSwitch/results/A_2000rps_switch250ms.bombardier.json",
+      "../NetPress-prototypes/S3-LiquidRender/BenchmarkDotNet.Artifacts/results/S3.LiquidRender.RenderBenchmarks-report-github.md"
+    ]
+  },
+  "remainingDecisions": [
+    "E-002: native full motion versus 100ms first insertion hit; no answer received",
+    "Hook timing: retain complete per-handler statistics at measured 191.79ns or change to sampling for 50ns; no answer received"
+  ],
+  "externalConditions": [
+    "remote CI for a published commit",
+    "npm publication explicitly deferred",
+    "real-device IME/keyboard",
+    "cross-machine production restore and encrypted keys",
+    "production workload long-duration testing",
+    "independent external security review",
+    "real release candidate version/owners/environment and public beta"
+  ],
+  "maintenance": {
+    "artifactCleanup": "automatic approval rejected generated non-Windows runtime deletion: blocked by policy; command did not execute; zero files removed",
+    "inventory": "artifacts/roadmap-artifact-inventory-20261107.json",
+    "rootArtifactsDashDirectories": 0
+  },
+  "excludedUnsupportedRequirements": [
+    "Independent theme build SDK: not required by roadmap phase 8 or current phase-8 scope; do not invent a new package requirement. Existing themes use NetPress.Sdk.Themes and file templates."
+  ],
+  "newTestFiles": 0,
+  "newFactsOrTheories": 0,
+  "overallGoalComplete": false
+}

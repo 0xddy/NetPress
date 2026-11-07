@@ -39,6 +39,20 @@
 <p>串行合计 42–51 周。阶段 2 完成后可以分两条线并行：后端线（3 → 4 → 5）与前端线（编辑器原型深化 → 6 → 7；6 要等 3 的内容 API）。关键路径是 0、1、3、6、7，合计 24–30 周；3 人团队按 6–7 个月到里程碑 C 计，留出缓冲就是 7–8 个月。</p>
 
 <h2 id="current-audit">本轮核对后的状态</h2>
+<p><strong>逐阶段交付核销（2026-11-07）</strong>　按原计划逐项查阅实现、既有测试及原始记录，本批补齐 Docker 前端构建遗漏的共享输入、容器 CI 的真实安装顺序，以及开发目录热替换、用户 REST 删除和 HelloHooks 主线的验收证据。下表是既有交付范围，不是新增问题清单；完整条目、范围和未达条件见<a href="roadmap-closeout-20261107.json">机器核销表</a>。</p>
+<div class="tbl-wrap"><table><thead><tr><th>阶段</th><th>当前仓库证据</th><th>保留条件</th></tr></thead><tbody>
+<tr><td>0 决策与原型</td><td>S1 原始输出与卸载对照、S2 的120,014个2xx且无失败、S3的31.44µs原始报告已查阅；S4/S5沿用户确认的D2/D3正式方案。</td><td>原对比原型未补做，不把后续正式实现伪称原型比较。</td></tr>
+<tr><td>1 项目基座</td><td>两配置零警告构建、独立模板消费者、本次Linux镜像发布及非root容器安装/健康/首页/404均验证；CI YAML与原始shell段解析通过。</td><td>本地Docker使用已有NODE_VARIANT参数与固定摘要Node基底；当前未配置origin，远端CI未运行，未push。</td></tr>
+<tr><td>2 核心骨架</td><td>新站显式创建Hello World，由Aurora single渲染；同PID启停HelloHooks，标题标记增加/恢复，Ready/Published/Greeted日志均验证；双库集成11项实际通过。</td><td>默认完整钩子统计191.79ns尚不满足50ns，取舍待答复。</td></tr>
+<tr><td>3 内容系统</td><td>核心可变资源REST、540项内容授权矩阵及十万条PG查询已有原始证据；补验用户DELETE的拒绝、自删、成功与作者改派，正文和身份保留，两配置各1项通过。</td><td>只读注册表按自身契约验证，不虚增未定义的写入口。</td></tr>
+<tr><td>4 主题系统</td><td>层级、子主题、Liquid沙箱、7页快照与Aurora Lighthouse记录均有对应证据。</td><td>保留各测试的数据与页面范围，不据此保证任意第三方主题。</td></tr>
+<tr><td>5 插件系统</td><td>安装/升级/回滚/隔离/熔断已有测试；开发目录同ID同版本DLL真实替换，经文件监视器驱动，MVID/影子路径/钩子输出变化且旧新上下文均回收，两配置各1项通过。</td><td>原型已记录Razor/外部静态缓存等回收边界，不把纯逻辑插件结果外推为所有进程内代码均可隔离。</td></tr>
+<tr><td>6 后台</td><td>真实宿主主流程、声明式插件页面与无严重axe问题已有相应运行记录。</td><td>真机输入与外部设备另列。</td></tr>
+<tr><td>7 编辑器</td><td>44组已实施范围统一验收；958项前端全过，原10项宿主失败已分别核销，200块输入和真实拖动通过。</td><td>E-002原生动效与100ms首次命中指标仍待取舍，整体不标完成。</td></tr>
+<tr><td>8 生态与开放</td><td>三示例包、子主题、文档生成、Webhook/OAuth/MCP、迁移与本地SDK消费者已验收；未发现独立主题构建SDK的原始要求，不增加该任务。</td><td>npm发布按用户要求暂缓；官方源按既有决定暂缓。</td></tr>
+<tr><td>9 生产化</td><td>原始整页缓存p95 0.576ms、ReadyToRun冷启动2.794秒等记录已复核；本地多实例、恢复、威胁模型及运维文档保留实际范围。</td><td>跨机生产恢复、生产长期负载、独立安全、公测及真实候选版本/负责人/环境仍需外部条件。</td></tr>
+</tbody></table></div>
+<p>当前未闭合的仓库指标取舍为E-002与默认钩子统计，两处引用的同一钩子指标只计一项；均已询问，尚未收到答复。产物清理另有自动审批阻断：本轮删除<code>artifacts/bin</code>非Windows运行库副本的命令被拒绝，理由为<code>blocked by policy</code>，命令未执行、未删除文件。未改全局代理、Git配置或Docker设置。</p>
 <table><thead><tr><th>范围</th><th>已实际验证</th><th>尚待完成或核实</th></tr></thead><tbody>
 <tr><td>安装、插件与模板</td><td>真实宿主的故障隔离、插件热替换与旧上下文回收、本地签名源升级和拒绝路径、仓库外模板的构建与安全还原。参见<a href="32-progress.html#configure-failure">故障隔离</a>、<a href="32-progress.html#template-crypto-audit">独立消费者</a>和<a href="44-beta-operations.html#threat-controls">供应链验收</a>。</td><td>已<a href="32-progress.html#offline-package-timestamp">离线核对真实包的签名时间戳</a>；外部证书在线吊销、时间戳现场签发和独立安全审计需要相应服务或审计方。</td></tr>
 <tr><td>后台与编辑器</td><td>文章列表查看模式、命名视图、文章卡、可视修订、经典比较，以及图片区块的<a href="43-block-editor-wp.html#image-replace">替换</a>、<a href="43-block-editor-wp.html#image-editor">裁剪另存</a>、<a href="43-block-editor-wp.html#image-duotone">双色过滤器</a>和<a href="43-block-editor-wp.html#image-cover">转换为封面</a>均有 Chromium 实测。独立图片的<a href="43-block-editor-wp.html#image-lightbox">点击放大与附件链接</a>已覆盖键盘、访客页和 WordPress 往返。封面可<a href="43-block-editor-wp.html#cover-video-url">添加或更换 YouTube、Vimeo 视频网址</a>，已验证保存重开、访客页和 WXR 往返。<a href="43-block-editor-wp.html#cover-media-library">媒体库中的图片与视频</a>可按归属筛选、互相替换，换成 MP4 后已验证访客页实际解码。视频可<a href="43-block-editor-wp.html#cover-video-poster">设置、替换和移除海报图</a>，已验证撤销、保存重开和 WordPress 导入。200 区块文档的 96 次按键均取得合成帧呈现时间，p95 为 18.0 ms。</td><td><a href="32-progress.html#inserter-first-action">插入器首项可点击</a>复测 p95 为 214.5 ms，WordPress 为 190.7 ms；达到 100 ms 的临时方案改变了运动路径，当前门槛仍未达成。缺少安全可视输出的插件区块仍使用提示，见<a href="43-block-editor-wp.html#visual-revision-browser">修订实测范围</a>。</td></tr>

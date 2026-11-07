@@ -1,47 +1,50 @@
-# NetPress 接续记录 · 2026-11-07 宿主集中返修与最终门禁
+# NetPress 接续记录 · 2026-11-07 总计划交付核销
 
-## 当前入口（本批已收口）
+## 当前入口
 
-- 分支 week4-editor，HEAD 10106c195882313aadb04334d2b610ae7ab61d51（第一组返修已提交）。第二组提交标题为“fix(editor): 集中修复宿主交互与布局继承”，所在提交以当前git log为准。保护用户 dirty docs/plan/33-collaboration.html；AGENTS.md、CLAUDE.md、tmp/、icons __pycache__ 不碰。
-- **没有运行中的门禁。** 原91713已结束：完整format退出0、Release/Debug整体构建0警告、40个包打包成功；每配置完整815项757过/1败/57跳过，同一导航旧CSS断言集中修正后两配置各1项通过（session55543已结束，final-container-status.json五项均0，含唯一后改文件format）。合并核销758过/0未解决/57跳过，不称同一次全绿815。不要重启全套。
-- 原53宿主首验43过10败。第二组12项（10原失败+2受影响）10过2败；两条长场景集中采集后又核实原按钮未输入、最常用默认偏好、默认flex gap压过主题逐轴间距等尾部问题。修后 **host-tail-final.log 两项全过、0跳过**。原10均已核销；不是重新同轮跑53全绿，不混淆证据。
-- **最终编辑器全量155文件958项通过** final-editor-tests.log。第二组UI 6文件44项过；gap影响3文件40项过；后端BlockLayout/CoreRenderer/ThemeSnapshot 13项过。类型/lint/完整运行资产/原型构建均过，最终.NET门禁及失败范围复验均已收齐。
-- machine、30/32/45与本摘要已更新：44组已实施范围通过验收、0组待统一验收、E-002未闭合，整体productAcceptance仍false。保留原45冻结定义与原始失败证据，E-001当前同一场景和可复现分支通过，不声称追溯还原历史缺失的事务trace。后续只处理下方两项指标取舍和外部条件，不能为“下一批”重开已完成发现或同基准。
+- 上一提交8c080fa3（编辑器宿主/默认flex间距集中返修）。本批提交标题为“fix(delivery): 补齐容器共享输入与主线验收”；最终SHA以git log -1为准。当前本批8文件：Dockerfile、.github/workflows/ci.yml、DevelopmentPluginTests.cs、UserApiTests.cs、30/32、本摘要、新roadmap-closeout-20261107.json。
+- **没有运行中的检查或自有宿主/容器。** 旧88257/52160/94386/93872/71332等均终态。自有Docker容器5c73048c...及匿名卷已移除；netpress:repo-audit-8c080fa3镜像保留。用户WordPress容器未碰。
+- 保护用户dirty docs/plan/33-collaboration.html；untracked AGENTS.md、CLAUDE.md、tmp/、icons __pycache__不碰。不push、npm外部发布暂缓。
+- 原阶段0–9验收/交付逐条机器核销在 docs/plan/roadmap-closeout-20261107.json：42行，34已验证、2按D2/D3用户确认采用正式方案、4外部条件行、2行引用同一个钩子性能取舍（去重1项）。不是42个新任务。编辑器E-002另按原45台账保留。
+- 仓库剩余可确认的未闭合决策：E-002原生动效与100ms首次命中；默认完整钩子统计191.79ns与50ns目标。两问题均已异步询问，无答复。不得改动画、改默认统计或放宽指标冒充完成，不重复原基准等答复。
 
-## 用户范围与执行方法
+## 用户要求与批次方法
 
-连续完成全部仓库内总计划、自动下一批，不定时、不push，外部npm发布暂缓。整模块发现入账→冻结→整批修复→集中测试→归并失败，不能逐按钮重开WP或重复已绿全套。无新增Fact/it或测试文件，只扩既有综合场景。冻结45组是功能/UI/交互/迁移对齐组，非45次崩溃；当前44已实施范围通过验收、E-002未闭合。环境无主动压缩工具，维护本摘要，不宣称手动压缩。
+目标仍全部仓库内总计划，自动接续，不定时、不push。整模块发现入账→冻结→整批修复→集中测试→失败归并；不逐按钮重开WP、不重复绿全套。当前没有剩余可凭意图新增的功能项，不为“下一批”发明需求或重开编辑器发现。原45是功能/UI/交互/迁移对齐组，非45崩溃；44组已实施范围通过验收，E-002未闭合，overall productAcceptance=false。无主动压缩工具，只维护本摘要，不宣称手动压缩。
 
-两项批准例外：手机图片URL保可用宽度；删当前导航覆盖层返回原文章保引用。E-002异步优先级未答：原生p95 190.7ms/本站214.5ms；20%动画82.5ms但漂移277.2px被拒。无答复不改动画、不放宽100ms。原测Chromium153，现Chrome156，不能冒称同环境复测。
+两项批准WP例外：手机图片URL保可用宽度；删除当前导航覆盖层返回原文章保引用。E-002原生p95 190.7ms/本站214.5ms；20%动画82.5ms但轨迹漂移277.2px被拒。原测Chromium153，当前Chrome156，不能称同环境复测。
 
-## 第二组实际修改与证据
+## 本批实际交付与证据
 
-- App.tsx去掉footer的compact JSX gate；现有CSS在<=781px隐藏、782px显示，与固定WP源码一致。手机宿主全过。
-- DropdownMenu MenuContent不再以分组index为key，改首命令身份。canCreateNote因rename/visibility弹窗暂时去掉前置批注组时，来源菜单节点不再替换，Modal cleanup能回同节点；扩原Popover综合场景，无新it。两个真实回焦宿主全过。不改Modal，不重复加Canvas已有modal guard。
-- EditorBlocks/Plugin/Interaction三个插入helper关闭面板后先验证E-035要求的顶部toggle聚焦，再显式Focus正文。此前Tab实际在header、表格四格全空，非table算法故障。原按钮输入后即时校验文字，不能靠造默认attrs掩盖未输入。
-- Spike默认200块保持裸画布，仅tools=1创建store挂生产BlockTools，把手用.npe-wbt__drag真物理拖动。200块<50ms与拖动同批都过。未改内核移动交易迎合测试。
-- 过期断言：样式菜单按语义父组；/引有引用和引文，继续/引用唯一选择；变换严格8项；表格说明在figure/table+figcaption，不是table/caption。偏好默认不显示最常用；通过真实偏好设置开启后验证分隔符在最常用中。
-- HTML原Fact底部6个独立子流程统一收集异常，Quote缺imageId显式依赖失败；清理额外页面先ToArray避免枚举时关闭集合。末次两个完整长场景全部通过，含六子流程/保存重开/访客。
-- **实际渲染修复**：BlockLayout.cs与schema/layout.ts的flex默认gap用独立:where零权重规则，作者显式gap仍正常权重；signature默认追加inherited，避免同值作者/默认CSS去重冲突。全局应用按钮48px轴间距不再被默认8px覆盖。只更新buttons/navigation两份DOM快照的临时类名，无正文变化；7份后端主题快照未变，13后端实际过。
-- 临时E2EFlow探针已完全移除，artifact JS/轨迹留作证据，不提交。
+证据目录 artifacts/roadmap-closeout-20261107。
 
-关键日志都在 artifacts/editor-unified-acceptance-20261107：host-repair-cohort.log(12/10/2)、host-tail-tests.log(两场景收集失败，六独立子流程仅按钮gap失败)、host-tail-final.log(2/2/0)、host-batch-frontend.log(44)、host-gap-frontend-final.log(40)、host-gap-content.log(13)、final-editor-tests.log(958)。host-gap-frontend.log初轮2快照失败，审核后只更新临时类名，再3文件40全过；不要把初轮失败混到最终结果。
+- Docker首次默认node:24-alpine因Docker Hub token网络失败，10886未监听；未改全局代理/Docker配置。用原Dockerfile支持的NODE_VARIANT指定本地node:24-bookworm-slim固定摘要后，发现实际产品交付缺陷：client stage只COPY client，漏共享Core源。
+- Root静态扫描全部越出client的导入，一次收齐authoring-supports.json、fit-text.js、file.css、finite.css；Dockerfile新增COPY src/NetPress.Blocks/Core。第三轮完整pnpm构建、Linux Host publish/R2R及镜像退出0，docker-shared-inputs-build-status.json记录源Dockerfile哈希和Node摘要。镜像id sha256:4a523609d32e7599f018b22e81bf8ba30863d145a8d267a5c8d1fadf7aacb12a，非root1654。
+- 新空卷未知路由302到/setup属预期。CI原先未安装就用curl验证首页与404，会失败；现先POST真实setup再校验。docker-installed-http-result.json：setup201、health/Hello/home200、unknown404、安装后setup404。CI YAML解析、抽取准确shell段并在Linux sh -n均0；无origin，远端CI未运行，不能当远端绿。
+- DevelopmentPluginTests扩原Fact：同站点临时开发DLL v1/v2同id/version，经真实FS watcher和FakeTimeProvider quiet期驱动，写后无手动reload。MVID/影子路径/钩子输出变化，旧/新上下文均回收。原HelloHooks启停断言保留。
+- UserApiTests扩原Fact：真实REST创建/拒删/自删/缺失/合法删除与作者改派，比较正文/id/uid/slug等保留。额外using NetPress.Contents导致首次IDE0005，两配置都收集到，Root删冗余using后两配置整体build0warning、两个原Fact各1过。acceptance-repair-status.json六项0；acceptance-format-status.json两文件verify0（workspace加载警告文本，未报格式错误）。无新Fact/Theory/测试文件。
+- 主线直接证据 core-line-74ad93b416664e3a900dd2038dbbf4fe/result.json succeeded=true：CLI install后**显式创建**Hello World，不声称自动seed；Aurora默认single三阶段200，H1 Hello World→Hello World ✦→Hello World，正文和宿主PID34792保持。Ready/Published/Greeted日志均true，本地HelloHooks包sha验证。Host/CLI均自有进程，已结束，数据留证据。
+- 主线采集前几次失败只在设施：默认format-standard使最初过严article标记不匹配；Host stdout是CP936而CLI是UTF8；异步CopyTo结果须[void]避免PS输出污染。最终原始字节只在内存、严格UTF8失败后按系统ANSI解码并脱敏，不落原字节或密码。脚本只在ignored artifacts，未加repo测试。
+- S1原始RESULT和unloadlab、S2原始120014个2xx/无失败、S3原始31.44µs报告已实查。S4/S5按用户D2/D3正式决定接续，不能补造“独立主题构建SDK”；原计划没有该包要求，伪缺口已移除。
+- 性能既有原始数据复核：page-cache-final-measure.log p95=0.576ms<5ms；site-benchmark/run-10c4a71b7e4646ef88cab4b81cbff16f summary passed=true，R2R cold2794.4ms、uncached18.271ms、rebuild103.437ms。历史数据不称本次重测，不重复绿基准。
 
-## 第一组保留事实
+## 上一批保留结论
 
-10106c19已核销原17前端、26.NET失败（完整首验每配置815：732/26/57，同26不能双计）。资源5102：真实共享JSON标签141(92core+49social)，正确惰性与复数调用、拒绝拼接参数部分前缀，删10确实弃用键补3实际缺键。DateWidgets中文月单位、按钮默认flex与作者不回写均已修；7后端主题快照审阅过。文件块缺失下载文字应空，不造默认值；PostTimeToRead Words/Characters必须实际字面量TranslatePlural而非动态key+Mark。
+8c080fa3：原53宿主43过10败，失败范围+2场景12项10过2败，尾部两条完整长场景修后2/2/0，原10核销，不称同一次跑53全绿。编辑器完整155文件958过；UI44、gap40、后端13通过。Debug/Release完整815各757/1/57，唯一导航旧CSS断言修后两配置各1过，合并758/0/57；53宿主另有真实执行，不把门控跳过算过。完整format、后改文件verify0，整体两配置零警告，40本地包，未发布。
 
-第一组Release全解0警告；原12 IMPORTS已按精确名单修复并逐文件verify过，最终全format及后改文件verify均退出0（有workspace加载警告文本，未报告格式错误）。40nupkg与模板正反依赖消费者首验已过；SDK资源更新后真实tarball消费者 smoke-5af54095a036474a9b8162556cc884d9 过，未发布。第一组细证据见machine.groupedRepairOne及原repair-*.log，无需重载整轮历史。
+实际修复782px footer、菜单组index键引发弹窗来源节点替换而回焦丢失、默认flex gap压过全局逐轴间距；原插入器关闭按E-035回顶部，测试显式回正文。Spike tools=1才挂生产把手，默认200块裸画布不变；原Fact集中收集HTML六子流程。E-001当前同场景及确定DOM/PM分支通过，历史首次失败缺事务trace，不作追溯归因。
 
-## 总计划核销（只读Terra已核）
+10106c19第一组已核销原17前端/26.NET失败。资源5102，实际共享JSON标签141(92core+49social)，惰性/复数提取正确，删10弃用补3UI键。文件块缺下载文字应空，不造默认；Words/Characters必须实际字面量TranslatePlural。SDK独立tarball消费者smoke-5af54095a036474a9b8162556cc884d9已过，未发布。详证见editor-discovery-freeze.json对应groupedRepairOne/Two，不重载整轮历史。
 
-- 30-roadmap:44所述缓存工人空闲命中、任务后和PG跨库写后重渲染已有32-progress:549–553双库实测证据。首次历史未命中事务无记录，不称追因完成，也不能当作尚未开发而再启动一轮。
-- 42生态仓库演示已验收；npm用户暂缓、真机软键盘待外部验收。阶段9跨机密钥恢复、生产长期压测、外部安全和公测属外部条件。
-- 44候选的仓库门禁本轮可复用；实际候选版本/负责人/目标环境由发布方给定，不编造完成。
-- 30:88与32:411–416的钩子目标冲突已实测：默认逐处理器完整统计191.79ns、关闭统计10.58ns；光五对时间戳读取163–165ns。不要再把它当“未实现”或重跑同基准替代决策。用户未授权取消默认统计/放宽目标。本轮已异步询问保留完整统计接受当前耗时，或坚持50ns改采样计时；尚未收到答复。
+## 外部条件与清理阻断
 
-## 执行约定与保护
+- npm用户暂缓；真机输入、跨机生产恢复/加密密钥、生产长期流量、独立外部安全、公测与真实候选版本/负责人/环境仍需外部条件。此仓库无origin，不擅自建立remote或push造CI结果。
+- 缓存worker空闲命中、任务后重渲染、PG同实例跨库写导致本站失效已有双库原始证据；首次历史未命中缺事务，不追溯证明其根因，不当未开发项重做。
+- **本轮artifacts/bin非Windows运行库副本删除被自动审批blocked by policy拒绝，CreateProcess未执行，零文件删除。** 不改方法绕过。约16GB盘点在roadmap-artifact-inventory-20261107.json；root无artifacts-xxx目录。已向用户commentary说明，最终仍须单独说明该拒绝。
+- 先前Temp模板清理也被拒：C:/Users/DING/AppData/Local/Temp/netpress-template-981ee67f212c41ceb04e5f88376cba53，保留不重试。
 
-先读agent.md。Root负责核心/SDK/查询/认证/主题/迁移；独立只读Terra、叶子Sol high，fork none显式模型。当前新子任务均完成；旧query_wxr_import_scene pending_init不干预。pnpm cwd client/filter @netpress/editor。MTP同类filter OR，不混class/method；完整类名命名空间含NetPress.Contents.Tests。先rg --files找真实路径，勿猜路径或PowerShell通配符传rg。命令切cwd时证据用绝对路径，避免误读client/artifacts。
+## 执行约定
 
-外部Git逐命令先proxy http://127.0.0.1:10886，不改global/remote。Temp模板消费者 C:/Users/DING/AppData/Local/Temp/netpress-template-981ee67f212c41ceb04e5f88376cba53 先前清理被自动审批blocked by policy，已向用户报告，保留，不绕过重试。
+读agent.md；Root核心/SDK/存储/认证/主题/迁移，Terra只读、Sol high独立叶子，fork none显式模型。当前子任务都完成；旧query_wxr_import_scene pending_init不干预。所有本机.NET串行，Docker隔离构建可并行；pnpm cwd client。MTP同类filter OR，class必须全名NetPress.Contents.Tests等，不混class/method。先rg --files或查实际class定义再读，不能再猜文件名；解析rg行号用--with-filename或Python，不假定单文件带路径。Python输出加PYTHONIOENCODING=utf-8，避免Windows CP936乱码。
+
+外部Git逐命令先proxy http://127.0.0.1:10886，不改global/remote。两个待取舍条件无答复时，不制造新的施工或反复测试来延长任务；目标仍未完成，按实际输入和goal阻塞审计继续。
