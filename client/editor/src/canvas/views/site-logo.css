@@ -6,4 +6,21 @@
 .npe-site-logo__image { display: inline-block; position: relative; max-width: 100%; }
 .npe-site-logo__resize { display: none; position: absolute; right: -5px; bottom: -5px; width: 10px; height: 10px; padding: 0; border: 1px solid var(--npa-wp-surface); border-radius: var(--npa-wp-r-full); background: var(--npa-wp-accent); cursor: nwse-resize; touch-action: none; }
 .npe-site-logo.ProseMirror-selectednode .npe-site-logo__resize { display: block; }
-.npe-site-logo .npe-ph { min-height: 120px; }
+
+/* 这是编辑器操作，使用自身尺寸与配色，避免继承主题的内容按钮外观。 */
+.npe-doc .npe-site-logo > .npe-site-logo__placeholder {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  width: 60px;
+  height: 60px;
+  margin-inline-end: auto;
+  background: linear-gradient(45deg, transparent calc(50% - 0.5px), var(--npa-wp-border-input) 50%, transparent calc(50% + 0.5px)) var(--npa-wp-surface-hover);
+}
+.npe-doc .npe-site-logo[data-align="center"] > .npe-site-logo__placeholder { margin-inline: auto; }
+.npe-doc .npe-site-logo[data-align="right"] > .npe-site-logo__placeholder { margin-left: auto; margin-right: 0; }
+.npe-doc .npe-site-logo > button.npe-site-logo__placeholder { cursor: pointer; }
+.npe-doc .npe-site-logo > button.npe-site-logo__placeholder:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: 2px;
+}

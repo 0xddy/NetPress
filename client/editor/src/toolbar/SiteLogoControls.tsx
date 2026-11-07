@@ -54,13 +54,18 @@ export function SiteLogoMediaControl({ store, id, toolbar = false }: {
   const choose = async (target: string, file?: File) => {
     if (busy || !editable || (file ? !store.media.canUpload : !store.media.canPick)) return;
     const before = identity?.get().logoId;
-    setBusy(true); setOpen(false); setError("");
+    setBusy(true); setError("");
+    if (file) setOpen(false);
     try {
       if (file && !file.type.startsWith("image/")) throw new Error(__("ImageReplace.Unavailable"));
       const item = file ? await store.media.upload(file) : (await store.media.pick({ mime: "image/" }))?.[0];
       if (store.canvas.view.isDestroyed || !item || before !== identity?.get().logoId) return;
       if (!item.mimeType.startsWith("image/")) throw new Error(__("ImageReplace.Unavailable"));
       apply(target, item.id);
+      if (!file && alive.current && current.current === target) {
+        setOpen(false);
+        store.canvas.view.focus();
+      }
     } catch (reason) {
       if (alive.current && current.current === target) { setError(reason instanceof Error ? reason.message : __("ImageReplace.Failed")); setOpen(true); }
     } finally { if (alive.current && current.current === target) setBusy(false); }
@@ -85,7 +90,7 @@ export function SiteLogoMediaControl({ store, id, toolbar = false }: {
       if (file) void choose(fileTarget.current, file);
     }} />
     {busy && <p role="status">{__("Chrome.Uploading")}</p>}
-    {open && <Popover anchor={host.current?.querySelector("button") ?? null} label={label} role="dialog" width={332} trapFocus onClose={() => setOpen(false)} class="npe-image-replace">
+    {open && <Popover anchor={host.current?.querySelector("button") ?? null} label={label} role="dialog" width={332} trapFocus onClose={() => { if (!busy) setOpen(false); }} class="npe-image-replace">
       <div class="npe-image-replace__actions" role="menu" aria-label={label} onKeyDown={(event) => {
         if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
         const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];

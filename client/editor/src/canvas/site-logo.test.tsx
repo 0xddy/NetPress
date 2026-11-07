@@ -7,7 +7,7 @@ import { undo, redo } from "prosemirror-history";
 import { createCanvas } from "./create";
 import { changeSiteLogo, syncSiteLogoIcon } from "./site-logo";
 import { CORE_BLOCKS } from "../schema/definitions";
-import { fakeMediaService, mediaInfo } from "../media/testing";
+import { fakeMediaService, mediaInfo, type FakeMediaOptions } from "../media/testing";
 import type { SiteIdentityStore } from "../site-identity";
 import { createStore } from "../ui/store";
 import { SiteLogoSegment, SiteLogoMediaControl } from "../toolbar/SiteLogoControls";
@@ -17,7 +17,7 @@ import type { MountContext } from "../context";
 import { isFieldEditOnly } from "../bindings/field-edits";
 
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 25)); });
-function setup(iconId = 0, editable = true) {
+function setup(iconId = 0, editable = true, mediaOptions: FakeMediaOptions = {}) {
   let snapshot = { name: "Site", description: "", logoId: 0, iconId, editable, loaded: true, url: "https://site.test/" };
   const listeners = new Set<() => void>();
   const identity = {
@@ -27,7 +27,7 @@ function setup(iconId = 0, editable = true) {
     edit: (field: "logoId" | "iconId", value: number) => { snapshot = { ...snapshot, [field]: value }; for (const listener of listeners) listener(); },
   } as unknown as SiteIdentityStore;
   const host = document.createElement("div"); const ui = document.createElement("div"); document.body.append(host, ui);
-  const media = fakeMediaService({ items: { 8: mediaInfo(8), 9: mediaInfo(9) }, picks: [[mediaInfo(8)], [mediaInfo(9)]] });
+  const media = fakeMediaService({ items: { 8: mediaInfo(8), 9: mediaInfo(9) }, picks: [[mediaInfo(8)], [mediaInfo(9)]], ...mediaOptions });
   const changes: unknown[] = []; const siteOnly: boolean[] = [];
   const canvas = createCanvas(host, { definitions: CORE_BLOCKS, siteIdentity: identity, media,
     tree: { v: 1, blocks: [{ id: "one", type: "core/site-logo" }, { id: "two", type: "core/site-logo" }] },
@@ -46,7 +46,10 @@ describe("站点 Logo", () => {
   it("画布初选初始化图标同步，多个Logo共享媒体，属性与站点草稿可一起撤销且不内联媒体", async () => {
     const s = setup();
     try {
-      press(s.host, __("ImageReplace.OpenLibrary")); await flush();
+      const buttons = [...s.host.querySelectorAll("button")];
+      expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([__("SiteLogo.Choose"), __("SiteLogo.Choose")]);
+      expect(s.host.querySelector(".npe-ph")).toBeNull();
+      press(s.host, __("SiteLogo.Choose")); await flush();
       expect(s.identity.get()).toMatchObject({ logoId: 8, iconId: 8 });
       expect(s.host.querySelectorAll('img[src="/media/8.png"]')).toHaveLength(2);
       expect(s.canvas.getTree().blocks[0]!.attrs).toMatchObject({ shouldSyncIcon: true });
@@ -64,6 +67,33 @@ describe("站点 Logo", () => {
       expect(s.identity.get().iconId).toBe(8);
       changeSiteLogo(s.identity, "one", 0)(s.canvas.view.state, s.canvas.view.dispatch, s.canvas.view);
       expect(s.identity.get()).toMatchObject({ logoId: 0, iconId: 0 });
+    } finally { s.dispose(); }
+  });
+  it("打开第二个 Logo 的媒体窗口前选中该区块，取消保留按钮焦点且不写草稿", async () => {
+    const s = setup();
+    try {
+      const button = s.host.querySelectorAll<HTMLButtonElement>("button")[1]!;
+      const dialogFocus = document.createElement("button");
+      s.ui.append(dialogFocus);
+      let cancel!: () => void;
+      const pick = vi.spyOn(s.media, "pick").mockImplementationOnce(() => {
+        expect(document.activeElement).toBe(button);
+        dialogFocus.focus();
+        return new Promise((resolve) => { cancel = () => { dialogFocus.remove(); resolve(null); }; });
+      });
+      button.focus();
+      button.click();
+      expect(pick).toHaveBeenCalledExactlyOnceWith({ mime: "image/" });
+      expect(blockTarget(s.canvas.view.state)?.node.attrs.id).toBe("two");
+      expect(document.activeElement).toBe(dialogFocus);
+      expect(s.host.querySelectorAll("button")[1]).toBe(button);
+      button.click();
+      expect(pick).toHaveBeenCalledTimes(1);
+      cancel(); await flush();
+      expect(document.activeElement).toBe(button);
+      expect(s.identity.get()).toMatchObject({ logoId: 0, iconId: 0 });
+      expect(s.changes).toHaveLength(0);
+      expect(s.siteOnly).toHaveLength(0);
     } finally { s.dispose(); }
   });
   it("工具栏选择保持未指定同步偏好，仅站点事务不产生正文更改，检查器设置独立可编辑", async () => {
@@ -137,15 +167,29 @@ describe("站点 Logo", () => {
       expect(s.identity.get().logoId).toBe(9);
     } finally { globalThis.fetch = originalFetch; s.dispose(); }
   });
-  it("从画布上传Logo走同一初选流程", async () => {
-    const s = setup();
+  it("只有上传权限时，画布选择 Logo 按钮打开文件选择并走同一初选流程", async () => {
+    const s = setup(0, true, { canPick: false });
     try {
       const input = s.host.querySelector<HTMLInputElement>('input[type="file"]')!;
+      const open = vi.spyOn(input, "click");
+      press(s.host, __("SiteLogo.Choose"));
+      expect(open).toHaveBeenCalledOnce();
       Object.defineProperty(input, "files", { configurable: true, value: [new File(["image"], "logo.png", { type: "image/png" })] });
       input.dispatchEvent(new Event("change")); await flush();
       expect(s.identity.get()).toMatchObject({ logoId: 1001, iconId: 1001 });
       expect(s.media.calls).toContain("upload:logo.png");
+      expect(s.media.calls).not.toContain("pick:image/");
       expect(s.canvas.getTree().blocks[0]!.attrs?.shouldSyncIcon).toBe(true);
+    } finally { s.dispose(); }
+  });
+  it("附件丢失时保留说明，并可仅用媒体库选择另一张图", async () => {
+    const s = setup(0, true, { canUpload: false });
+    try {
+      s.identity.edit("logoId", 99); await flush();
+      expect(s.host.textContent).toContain(__("Image.ImageNotFoundItHasBeenDeletedFromTheMedia"));
+      press(s.host, __("SiteLogo.Choose")); await flush();
+      expect(s.host.querySelectorAll('img[src="/media/8.png"]')).toHaveLength(2);
+      expect(s.host.textContent).not.toContain(__("Image.ImageNotFoundItHasBeenDeletedFromTheMedia"));
     } finally { s.dispose(); }
   });
   it("已有站点图标的画布选择保留图标；无站点权限时仍可设置区块但不能修改全站媒体", async () => {
@@ -158,8 +202,14 @@ describe("站点 Logo", () => {
     const read = setup(99, false);
     try {
       expect(read.host.querySelector("button")).toBeNull();
+      expect(read.host.querySelectorAll('span.npe-site-logo__placeholder[aria-hidden="true"]')).toHaveLength(2);
       expect(changeSiteLogo(read.identity, "one", 8)(read.canvas.view.state, read.canvas.view.dispatch, read.canvas.view)).toBe(false);
       expect(syncSiteLogoIcon(read.identity, "one", true)(read.canvas.view.state, read.canvas.view.dispatch, read.canvas.view)).toBe(false);
     } finally { read.dispose(); }
+    const unavailable = setup(99, true, { canPick: false, canUpload: false });
+    try {
+      expect(unavailable.host.querySelector("button")).toBeNull();
+      expect(unavailable.host.querySelectorAll('span.npe-site-logo__placeholder[aria-hidden="true"]')).toHaveLength(2);
+    } finally { unavailable.dispose(); }
   });
 });

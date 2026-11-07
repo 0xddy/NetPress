@@ -2,6 +2,10 @@
 
 ## 当前入口
 
+- TT5-R10 页脚站点标志批次通过集中浏览器验收。Docker 8095 对照修前 5105，隔离修后 5106 使用 `region-logo-data`。默认页脚、双栏页脚和页眉各两宽无溢出，默认页脚的占位 60×60px，375/1440px 画布高度与原版同为 547.6/505.5px。中英文键盘打开与回焦、选取现有图、宽度编辑、替换菜单回焦、真实上传、保存重开、访客页和测试状态恢复均通过。沿用共享选择器与站点标志草稿。前端类型、样式、构建和 973 项测试通过。证据 `region-logo-before.json`、`region-logo-native.json`、`region-logo-replace-focus.json`、`region-logo-acceptance.json` 和审计索引。下一批进入主题设置，先集中对照原版站点编辑器的布局、风格与全局样式，再冻结和统一验收。TT5-02 评论、TT5-03 搜索、TT5-05 纵向前台、TT5-06 日期仍开放。
+
+- TT5-R10 门禁通过。Release 零警告，Debug 与 Release 各 768 过、57 门控跳过，格式、CLI、本地化与 Chromium 区域真实宿主 E2E 通过。编辑器首次全量数学块异步断言失败，单独与 Logo 测试复跑 8 项通过，限制并行度后的全量 973 项通过。前端及宿主门禁证据见 `region-logo-gates.json`、`region-logo-editor-tests-final.log`。主题设置下批可复用 `editor-scan.cjs` 的原版 `/wp-admin/site-editor.php?path=%2Fstyles` 与 NetPress `/admin/themes/current/settings` 路由。
+
 - TT5-R09 区域几何批次完成。Docker 8095 与修前 5104 七区域×三视口采集 21 对，修后隔离 5105 全部通过定位断言。默认页眉 375px 左右 30px，1440px 未选中高度 70.8px；大标题三宽字体与盒高匹配原版，两宽访客页通过，移植生成器同步八份树。桌面宽幅区域未选中隐藏追加与子链接，预览点击选导航后出现追加，子菜单键盘开关通过。29 区域交互/侧栏与可信拖放保存回归通过。前端 971 过，Release 零警告，双配置各 768 过/57 门控跳过，格式、CLI、I18n、生成器及 BlockHooksRegionFlow E2E 通过。`region-geometry-before.json`、`region-geometry-after.json`、`region-geometry-browser-results.json`、`region-geometry-gates.json`。后续 TT5-R10 空站点标志占位与本地化已入账；主题设置实时预览以及前台 TT5-02/03/05/06 日期继续开放。用户工作区原有脏文件排除。
 
 - 区域响应与设计预览批次 TT5-R07、R08 已统一复验。原版 Docker 8095，修前 5103，修后 5104（C 盘隔离构建，G 盘 `region-responsive-data`）。七区域两宽侧栏 14 项、三个页眉四断点 12 项、设备与拖动、关闭折叠、键盘和鼠标编辑保存访客页 3 项，共 29 项、0 失败、0 页面脚本异常。样板预览原用 region 内容类型返回 404，现保留样板筛选并发真实区域模板上下文，页眉四卡均有动态标题导航，63–111px。证据 `region-interaction-followup.json`、`region-preview-context-before.json`、`region-responsive-acceptance.json`。前端最终 968 过，Release 构建 0 警告，双配置初轮各 767 过/57 跳过/POT 引用行号 1 败，最终 I18n 各 2 过，格式、CLI、真实 EditorBinding E2E 通过。待查 TT5-R09 区域内容内边距、大标题折行及桌面未选中菜单展开状态；主题设置实时预览和 TT5-02/03/05/06 日期仍开放。见 47 文档 `#region-editor-responsive-batch`。

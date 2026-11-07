@@ -10362,11 +10362,13 @@ msgstr "You are about to permanently delete these items from your site.\nThis ac
 
 #. 我的
 #: src/NetPress.Admin/Services/MediaListService.cs:212
+#: client/npui/src/behaviors/media-picker.ts:969
 msgid "MediaList.Mine"
 msgstr "Mine"
 
 #. 孤立
 #: src/NetPress.Admin/Services/MediaListService.cs:211
+#: client/npui/src/behaviors/media-picker.ts:968
 msgid "MediaList.Orphaned"
 msgstr "Orphaned"
 
@@ -20994,12 +20996,24 @@ msgstr "Insert from URL"
 msgid "ImagePlaceholder.Instructions"
 msgstr "Drag and drop an image, upload, or choose from your library."
 
+#: client/editor/src/inspector/PosterImageControl.tsx:149
+#: client/editor/src/toolbar/CoverControls.tsx:366
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:122
+#: client/editor/src/toolbar/MediaTextControls.tsx:147
+#: client/editor/src/toolbar/SiteLogoControls.tsx:81
 msgid "ImageReplace.Replace"
 msgstr "Replace"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:349
+#: client/editor/src/toolbar/MediaTextControls.tsx:245
+#: client/editor/src/toolbar/SiteLogoControls.tsx:102
 msgid "ImageReplace.OpenLibrary"
 msgstr "Open Media Library"
 
+#: client/editor/src/canvas/views/image-placeholder.ts:31
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:367
+#: client/editor/src/toolbar/MediaTextControls.tsx:256
+#: client/editor/src/toolbar/SiteLogoControls.tsx:103
 msgid "ImageReplace.Upload"
 msgstr "Upload"
 
@@ -21039,9 +21053,25 @@ msgstr "Media URL unavailable"
 msgid "ImageReplace.Retry"
 msgstr "Retry"
 
+#: client/editor/src/canvas/views/image.ts:400
+#: client/editor/src/canvas/views/site-logo.ts:73
+#: client/editor/src/canvas/views/site-logo.ts:76
+#: client/editor/src/toolbar/CoverControls.tsx:175
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:222
+#: client/editor/src/toolbar/MediaTextControls.tsx:98
+#: client/editor/src/toolbar/SiteLogoControls.tsx:60
+#: client/editor/src/toolbar/SiteLogoControls.tsx:63
 msgid "ImageReplace.Unavailable"
 msgstr "This image can no longer be replaced."
 
+#: client/editor/src/canvas/views/bindings.ts:419
+#: client/editor/src/canvas/views/image.ts:382
+#: client/editor/src/canvas/views/site-logo.ts:101
+#: client/editor/src/canvas/views/site-logo.ts:46
+#: client/editor/src/canvas/views/site-logo.ts:79
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx:227
+#: client/editor/src/toolbar/MediaTextControls.tsx:100
+#: client/editor/src/toolbar/SiteLogoControls.tsx:70
 msgid "ImageReplace.Failed"
 msgstr "Unable to replace image. Try again."
 
@@ -21524,6 +21554,14 @@ msgstr "Open images in new tab"
 msgid "ImageLink.Settings"
 msgstr "Link settings"
 
+#: client/editor/src/inspector/BlockPanel.tsx:584
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:231
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:42
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:52
+#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:25
+#: client/editor/src/toolbar/ImageLinkControl.tsx:375
+#: client/editor/src/toolbar/MediaTextLinkControl.tsx:306
+#: client/editor/src/toolbar/WpLinkPopover.tsx:277
 msgid "ImageLink.OpenInNewWindow"
 msgstr "Open in new window"
 
@@ -21626,6 +21664,7 @@ msgstr "Mark as nofollow"
 msgid "Image.TitleAttributeHelp"
 msgstr "Describe the role of this image on the page. <a>(Note: many devices and browsers do not display this text.)</a>"
 
+#: client/editor/src/schema/definitions.ts:1611
 msgid "SiteLogo.Title"
 msgstr "Site Logo"
 
@@ -21635,24 +21674,32 @@ msgstr "Display an image to represent this site. Update this block and the chang
 msgid "SiteLogo.HomeNewTab"
 msgstr "(Home link, opens in a new tab)"
 
+#: client/editor/src/canvas/views/site-logo.ts:154
+#: client/editor/src/toolbar/SiteLogoControls.tsx:81
 msgid "SiteLogo.Choose"
 msgstr "Choose logo"
 
 msgid "SiteLogo.Rounded"
 msgstr "Rounded"
 
+#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:19
 msgid "SiteLogo.Media"
 msgstr "Media"
 
+#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:20
 msgid "SiteLogo.Settings"
 msgstr "Logo"
 
+#: client/editor/src/canvas/views/site-logo.ts:120
+#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:21
 msgid "SiteLogo.Width"
 msgstr "Image width"
 
+#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:27
 msgid "SiteLogo.UseAsIcon"
 msgstr "Use as Site Icon"
 
+#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:27
 msgid "SiteLogo.IconHelp"
 msgstr "Site Icons are what you see in browser tabs, bookmark bars, and within mobile apps."
 

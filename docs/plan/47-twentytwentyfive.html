@@ -100,5 +100,9 @@
 <p>TT5-R09 批次冻结。原版与 NetPress 均检查了七个区域在 375、768、1440px 的画布。原版默认页眉内容在 375px 从左侧 30px 开始，NetPress 从 0px 开始。原版桌面大标题与双栏页脚从画布左侧 50px 开始，NetPress 因外层容器限定为 645px 而从 373.5px 开始。原版大标题字号随画布变化，NetPress 固定为 100px。原版宽幅菜单初始折叠子链接，选中导航后出现追加入口。批次覆盖根容器宽度与留白、主题大标题流体字号、未选中和选中菜单的内容及作者操作。修前数据见 <code>region-geometry-before.json</code>。</p>
 <p>TT5-R09 复验完成。七个区域在三种宽度的画布均通过断言。375px 默认页眉标题左边距与菜单按钮右边距均为 30px，1440px 默认页眉未选中时高度与原版同为 70.8px。大标题在三种宽度的字号和标题盒高均与原版一致到采集精度，375px 与 1440px 的访客页字号分别为 52.86px、100px。导入器同步转换了八份使用大标题的模板或样板。桌面可选中菜单后追加，子菜单可用键盘展开和收起。另复跑 29 项区域交互与侧栏场景，以及可信段落拖放、撤销、保存重开。</p>
 <p>编辑器类型、样式、构建及 971 项测试通过。Release 零警告，Debug/Release 全仓各 768 项通过、57 项受运行条件控制而跳过。格式、CLI、翻译复验、生成器格式及区域真实宿主测试通过。证据见 <code>region-geometry-after.json</code>、<code>region-geometry-browser-results.json</code>、<code>region-geometry-gates.json</code> 和 5105 宿主截图。</p>
-<p id="region-editor-empty-logo">TT5-R10 待核对空站点标志。375px 默认页脚的区域画布比原版多约 60px，NetPress 一进入就显示整宽上传区，且英文站点的媒体库按钮显示中文。原版未选中时使用 60px 占位图。复核空态、选中、上传和媒体库键盘流程后再批量处理。</p>
+<p id="region-editor-empty-logo">TT5-R10 空站点标志的初始差异。375px 默认页脚的区域画布比原版多约 60px，NetPress 一进入就显示整宽上传区，且英文站点的媒体库按钮显示中文。原版未选中时使用 60px 占位图。</p>
+<p>TT5-R10 批次冻结。页脚、双栏页脚和页眉的两种宽度均已核对。默认页脚含站点标志，原版未选中及选中均用 60px 的 <code>Choose logo</code> 按钮。按钮打开带上传与媒体库标签的选择器，选图后画布显示图片，工具栏提供替换。NetPress 画布原来用 120px 上传区，已有共享选择器可使用，标志、宽度及筛选文案部分显示中文。统一验收占位大小、键盘打开及取消回焦、媒体库选择与上传、替换和保存重开，以及英语和简体中文。修前记录为 <code>region-logo-before.json</code> 与 <code>region-logo-native.json</code>。</p>
+<p>替换动作补采也并入本批。原版取消媒体库后回到 <code>Open Media Library</code> 菜单项，NetPress 焦点回到页面主体。对照记录为 <code>region-logo-replace-focus.json</code>。</p>
+<p>TT5-R10 统一浏览器复验通过。默认页脚、双栏页脚和默认页眉在 375px 与 1440px 均无横向溢出。默认页脚的标志占位为 60×60px，两种宽度的画布高度分别为 547.6px 与 505.5px，与原版一致到采集精度。英文和简体中文下均可用 Enter 打开共享媒体选择器，并用 Esc 回到入口。已有媒体选择、宽度调整、从替换菜单取消回焦、上传替换、保存重开和访客页渲染均通过。证据见 <code>region-logo-acceptance.json</code> 及审计索引的修后截图。</p>
+<p>编辑器类型、样式与构建通过。全量编辑器测试首次有数学块异步断言失败，针对性复跑通过，限制并行度后全量 973 项通过。Release 零警告，Debug 与 Release 各 768 项通过、57 项受运行条件控制而跳过。格式、CLI、本地化和真实宿主区域测试通过。证据见 <code>region-logo-gates.json</code>、<code>region-logo-editor-tests-final.log</code> 和 <code>region-logo-i18n.log</code>。</p>
 </article></main></body></html>
