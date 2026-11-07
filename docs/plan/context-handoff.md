@@ -116,3 +116,11 @@
 
 真实 WordPress Twenty Twenty-Five 8095 对照 NetPress 5133。先做全模块巡检与冻结，集中完成 A～C，再统一浏览器与仓库门禁。全屏分类、搜索、每页 20 项、真实预览、插入、撤销与 Esc 回焦均覆盖；窄屏插入后收起侧栏，减少动效下无入场动画。目录与详情能重命名、复制、导入和下载，筛选保留。原版 JSON 导入 NetPress、NetPress 下载文件导回原版均已实际验证。证据见 `artifacts/twentytwentyfive/wp-parity/pattern-tools-discovery.json`、`pattern-tools-acceptance.json` 和 `screens/pattern-after-np-explorer-*.jpg`。
 下一批从 `docs/plan/47-twentytwentyfive.html#template-workspace` 出发，集中核对原版模板目录视图、模板新建、整页画布、跨实体保存和历史，冻结后统一施工与验收。沿用用户要求，已有区域编辑证据直接复用，保留工作区中并行的媒体与编辑器改动。
+
+## TT5-T02 整页模板工作区
+
+上一批 TT5-P02 已提交 676695fa。本批先集中巡检 Docker WordPress 7.1.3 的 Twenty Twenty-Five 1.5（8095）和 NetPress 5133。证据索引 `artifacts/twentytwentyfive/wp-parity/template-workbench-freeze.json`。WordPress 的网格/表格/列表、分类作用范围、自定义模板命名后实际应用起始样板、同一画布双击组件并修改两个实体、复核保存并重开、从第三版选择第二版恢复均已实测。1440 和 390 的向导入场 200ms，减少动效为 0ms，Esc 回焦。前批原版拖拽捕获有可信事件，位置交换由移动按钮验证，后续真实拖放验收单列。
+
+`docs/plan/47-twentytwentyfive.html#template-workbench` 冻结 TT5-T02A～E。隔离 NetPress 5134/5135 完成目录三视图与筛选、真实草稿和六类模板应用、整页可信拖放与撤销重做、独立页眉草稿选择保存、可视修订恢复、删除模板回退和权限检查。证据在 `artifacts/twentytwentyfive/wp-parity/template-workbench-acceptance.json` 和截图。共享 `core/template-part` 接现有 RegionStore 与真实区块模板渲染。相同页面模板的 `.liquid` 和视觉覆盖合并展示，保留已有源码入口。
+
+剩余对齐项记录在 47 文档。当前新建向导是独立页面，目录按来源排序，共享组件在同一会话内打开独立块画布。继续按用户要求将相关交互收齐后一起施工和验收，整站目标仍开放。本批清单 `template-workbench-owned.txt`，隔离目录 `template-workbench-root.txt`。原工作区同时有媒体、排版、翻译和文档改动，提交从隔离副本逐文件取本批增量。

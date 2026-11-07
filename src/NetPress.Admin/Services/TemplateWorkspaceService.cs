@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Localization;
 using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 using NetPress.Localization;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Themes;
+using NetPress.Users;
 
 namespace NetPress.Admin.Services;
 
@@ -16,7 +18,11 @@ internal sealed class TemplateWorkspaceService(
     IContentStore content,
     IPermalinkRouter router,
     IStringLocalizer translator,
-    ISiteOptions? options = null)
+    ISiteOptions? options = null,
+    IVisualTemplateSource? visuals = null,
+    AdminContext? admin = null,
+    ITermStore? terms = null,
+    IUserDirectory? users = null)
 {
     private const string Prefix = "templates/";
 
@@ -28,8 +34,19 @@ internal sealed class TemplateWorkspaceService(
             return null;
 
         var available = await files.ListAsync(theme, ct);
-        return [.. available.Where(IsPageTemplate).Select(file => Describe(file, manifest))
-            .OrderBy(static entry => entry.File.Layer).ThenBy(static entry => entry.Title, StringComparer.CurrentCultureIgnoreCase)];
+        var entries = new List<WorkspaceTemplate>();
+        foreach (var file in available.Where(IsPageTemplate))
+        {
+            var entry = Describe(file, manifest);
+            if (file.Path.EndsWith(".json", StringComparison.Ordinal) && visuals is not null && admin?.Descriptor.Theme == theme &&
+                await visuals.ReadAsync(file.Path, ct) is { Title: { Length: > 0 } title } document)
+            {
+                var kind = document.ContentTypes.Contains("page", StringComparer.Ordinal) ? "page" : document.ContentTypes is [var first, ..] ? first : null;
+                entry = entry with { Title = title, SampleKind = entry.SampleKind ?? kind };
+            }
+            entries.Add(entry);
+        }
+        return [.. entries.OrderBy(static entry => entry.File.Layer).ThenBy(static entry => entry.Title, StringComparer.CurrentCultureIgnoreCase)];
     }
 
     public async Task<(PathString Path, QueryString Query, Content? Content)?> SampleAsync(WorkspaceTemplate template, CancellationToken ct)
@@ -56,18 +73,33 @@ internal sealed class TemplateWorkspaceService(
         if (kind == "404")
             return ("/.np-template-preview-missing", QueryString.Empty, null);
 
+        if (kind is "category" or "tag" && terms is not null)
+        {
+            var prefix = "taxonomy-" + kind;
+            var slug = template.Name.Length > prefix.Length ? template.Name[(prefix.Length + 1)..] :
+                (await terms.QueryAsync(new TermQuery { Taxonomy = kind, PageSize = 1 }, ct)).Items is [var first, ..] ? first.Slug : null;
+            return slug is not null && router.TermArchiveFor(kind, slug) is { } url
+                ? (PathString.FromUriComponent(url), QueryString.Empty, null) : null;
+        }
+
         var examples = await content.QueryAsync(new ContentQuery
         {
-            Types = [kind is "search" or "archive" ? "post" : kind],
+            Types = [kind is "search" or "archive" or "author" or "date" ? "post" : kind],
             Statuses = [ContentStatus.Published],
             PageSize = 20,
         }, ct);
         var candidates = examples.Items.Where(static item => !item.IsProtected).OrderByDescending(item => item.Template == template.Name);
-        if (kind == "archive")
+        if (kind is "archive" or "date")
         {
             return candidates.FirstOrDefault()?.PublishedAt is { } published
                 ? (PathString.FromUriComponent(router.DateArchiveFor(new DateArchive(published.Year))), QueryString.Empty, null)
                 : null;
+        }
+        if (kind == "author" && users is not null)
+        {
+            var slug = template.Name.StartsWith("author-", StringComparison.Ordinal) ? template.Name["author-".Length..] :
+                candidates.FirstOrDefault()?.AuthorId is { } id ? (await users.GetAsync(id, ct))?.Slug : null;
+            return slug is null ? null : (PathString.FromUriComponent(router.AuthorArchiveFor(slug)), QueryString.Empty, null);
         }
         if (kind == "search")
         {
@@ -101,6 +133,13 @@ internal sealed class TemplateWorkspaceService(
             "404" => (I18n.Mark("TemplateWorkspace.NotFound"), "404"),
             "single" or "single-post" => (I18n.Mark("TemplateWorkspace.SinglePosts"), "post"),
             "page" or "single-page" => (I18n.Mark("ContentList.Pages"), "page"),
+            "date" => (I18n.Mark("TemplateWorkbench.DateArchives"), "date"),
+            "author" => (I18n.Mark("TemplateWorkbench.AuthorArchives"), "author"),
+            "taxonomy-category" => (I18n.Mark("TemplateWorkbench.CategoryArchives"), "category"),
+            "taxonomy-tag" => (I18n.Mark("TemplateWorkbench.TagArchives"), "tag"),
+            _ when name.StartsWith("author-", StringComparison.Ordinal) => (null, "author"),
+            _ when name.StartsWith("taxonomy-category-", StringComparison.Ordinal) => (null, "category"),
+            _ when name.StartsWith("taxonomy-tag-", StringComparison.Ordinal) => (null, "tag"),
             _ => (null, declared is null ? null : declared.For.FirstOrDefault(static type => type == "page") ?? (declared.For.Count > 0 ? declared.For[0] : "page")),
         };
         var title = declared?.Title is { Length: > 0 } custom ? translator[custom].Value : label is null ? name : translator[label].Value;

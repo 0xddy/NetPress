@@ -93,13 +93,15 @@ export function TemplatePartTab() {
   const [patterns, setPatterns] = useState<readonly PatternInfo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const service = app.store.canvas.patterns;
+  const isShared = !!session?.part;
   useEffect(() => {
+    if (isShared) return;
     let current = true;
     void service.list().then((list) => {
       if (current) setPatterns(list.items.filter((item) => item.blockTypes?.includes("core/template-part/navigation-overlay")));
     }).catch((reason: unknown) => { if (current) setError(reason instanceof Error ? reason.message : __("Actions.SavingFailed")); });
     return () => { current = false; };
-  }, [service]);
+  }, [service, isShared]);
   if (!session) return null;
   const contents: { pos: number; title: string; id: string }[] = [];
   state.doc.descendants((node, pos) => {
@@ -129,11 +131,11 @@ export function TemplatePartTab() {
     <div class="npe-post-summary">
       <div class="npe-post-card" ref={card}>
         <h2 class="npe-post-card__title">{session.record.title}</h2>
-        <DropdownMenu icon="more-vertical" label={__("PostSummary.Actions")} groups={[{ items: [
+        {!isShared && <DropdownMenu icon="more-vertical" label={__("PostSummary.Actions")} groups={[{ items: [
           { id: "duplicate", label: __("Navigation.DuplicateAction"), disabled: manager.busy, onSelect: () => openAction("duplicate") },
           { id: "rename", label: __("ListView.Rename"), disabled: manager.busy, onSelect: () => openAction("rename") },
           ...(session.record.version > 0 ? [{ id: "delete", label: __("Common.Delete"), destructive: true, disabled: manager.busy, onSelect: () => openAction("delete") }] : []),
-        ] }]} />
+        ] }]} />}
       </div>
       {session.record.updatedAt && <p class="npe-post-info__line">{lastEditedLabel(session.record.updatedAt)}</p>}
     </div>
@@ -145,12 +147,12 @@ export function TemplatePartTab() {
         view.focus();
       }}>{item.title}</Button>)}</div>
     </PanelBody>}
-    <PanelBody title={__("Catalog.Design")}>
+    {!isShared && <PanelBody title={__("Catalog.Design")}>
       {error && <p role="alert">{error}</p>}
       {!patterns && !error && <p>{__("PatternsPanel.LoadingPatterns")}</p>}
       {patterns?.length === 0 && <p>{__("Navigation.NoDesigns")}</p>}
       <div class="npe-template-designs">{patterns?.map((pattern) => <TemplateDesign key={pattern.name} pattern={pattern} canvas={session.store.canvas} onSelect={() => applyDesign(pattern)} />)}</div>
-    </PanelBody>
-    {action && <TemplateAction key={action} session={session} action={action} onClose={() => setAction(null)} />}
+    </PanelBody>}
+    {!isShared && action && <TemplateAction key={action} session={session} action={action} onClose={() => setAction(null)} />}
   </div>;
 }

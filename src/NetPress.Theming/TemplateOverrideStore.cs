@@ -9,7 +9,7 @@ using NetPress.Theming.Liquid;
 namespace NetPress.Theming;
 
 /// <summary><see cref="ITemplateOverrideStore"/> 的 EF 实现：保存前校验；保存与删除后重载当前主题链的数据库层并让模板缓存失效。</summary>
-public sealed class TemplateOverrideStore : ITemplateOverrideStore
+public sealed partial class TemplateOverrideStore : ITemplateOverrideStore
 {
     private readonly NetPressDbContext _db;
     private readonly ThemeRuntime _runtime;
@@ -63,7 +63,10 @@ public sealed class TemplateOverrideStore : ITemplateOverrideStore
         return SaveCoreAsync(themeId, path, content, expectedVersion, true, cancellationToken);
     }
 
-    private async Task<TemplateSaveResult?> SaveCoreAsync(string themeId, string path, string content, int? expectedVersion, bool checkVersion, CancellationToken cancellationToken)
+    internal Task<TemplateSaveResult?> SaveVisualAsync(string themeId, string path, string content, VisualEntityVersion? expected, CancellationToken cancellationToken) =>
+        SaveCoreAsync(themeId, path, content, expected?.Version, true, cancellationToken, expected?.Id);
+
+    private async Task<TemplateSaveResult?> SaveCoreAsync(string themeId, string path, string content, int? expectedVersion, bool checkVersion, CancellationToken cancellationToken, long? expectedId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         ArgumentNullException.ThrowIfNull(content);
@@ -75,7 +78,7 @@ public sealed class TemplateOverrideStore : ITemplateOverrideStore
         }
 
         var row = await _db.ThemeTemplates.SingleOrDefaultAsync(t => t.ThemeId == themeId && t.Path == normalized, cancellationToken);
-        if (checkVersion && expectedVersion != row?.Version)
+        if (checkVersion && (expectedVersion != row?.Version || expectedId is not null && expectedId != row?.Id))
         {
             if (row is not null)
                 _db.Entry(row).State = EntityState.Detached;
@@ -83,6 +86,7 @@ public sealed class TemplateOverrideStore : ITemplateOverrideStore
         }
 
         var creating = row is null;
+        SettingRecord? history = null;
         if (row is null)
         {
             row = new ThemeTemplateRecord { ThemeId = themeId, Path = normalized, Content = content };
@@ -90,6 +94,8 @@ public sealed class TemplateOverrideStore : ITemplateOverrideStore
         }
         else
         {
+            if (!string.Equals(row.Content, content, StringComparison.Ordinal) && IsVisualPath(normalized))
+                history = await StagePreviousAsync(row, cancellationToken);
             row.Content = content;
         }
 
@@ -99,32 +105,56 @@ public sealed class TemplateOverrideStore : ITemplateOverrideStore
         }
         catch (DbUpdateConcurrencyException) when (checkVersion)
         {
-            _db.Entry(row).State = EntityState.Detached;
             return null;
         }
-        catch (DbUpdateException) when (checkVersion && creating)
+        catch (DbUpdateException) when (checkVersion && (creating || history is not null))
         {
-            _db.Entry(row).State = EntityState.Detached;
-            // 两个客户端同时从主题文件建立覆盖时，唯一键竞争也属于版本冲突。
-            if (await _db.ThemeTemplates.AsNoTracking().AnyAsync(t => t.ThemeId == themeId && t.Path == normalized, cancellationToken))
+            // 首次覆盖与首条历史都可能碰到唯一键竞争。
+            var saved = await _db.ThemeTemplates.AsNoTracking().SingleOrDefaultAsync(t => t.ThemeId == themeId && t.Path == normalized, cancellationToken);
+            if (saved?.Version != expectedVersion || expectedId is not null && saved?.Id != expectedId)
                 return null;
             throw;
         }
-        _db.Entry(row).State = EntityState.Detached;
+        finally
+        {
+            _db.Entry(row).State = EntityState.Detached;
+            if (history is not null)
+                _db.Entry(history).State = EntityState.Detached;
+        }
         await RefreshRuntimeAsync(themeId, cancellationToken);
         ThemingLog.TemplateOverrideSaved(_logger, themeId, normalized);
         return TemplateSaveResult.Saved(Map(row), validation.Warnings);
     }
 
     /// <inheritdoc />
-    public async Task<bool> DeleteAsync(string themeId, string path, CancellationToken cancellationToken = default)
+    public Task<bool> DeleteAsync(string themeId, string path, CancellationToken cancellationToken = default) =>
+        DeleteCoreAsync(themeId, path, null, cancellationToken);
+
+    internal async Task<bool> DeleteCoreAsync(string themeId, string path, VisualEntityVersion? expected, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         var normalized = LayeredFileProvider.Normalize(path ?? "");
-        var deleted = await _db.ThemeTemplates.Where(t => t.ThemeId == themeId && t.Path == normalized).ExecuteDeleteAsync(cancellationToken);
-        if (deleted == 0)
+        var row = await _db.ThemeTemplates.AsNoTracking().SingleOrDefaultAsync(t => t.ThemeId == themeId && t.Path == normalized, cancellationToken);
+        if (row is null || expected is not null && expected != new VisualEntityVersion(row.Id, row.Version))
+            return false;
+
+        _db.ThemeTemplates.Remove(row);
+        var history = IsVisualPath(normalized) ? await _db.Settings.AsNoTracking().SingleOrDefaultAsync(s => s.Key == HistoryKey(row.Id), cancellationToken) : null;
+        if (history is not null)
+            _db.Settings.Remove(history);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
         {
             return false;
+        }
+        finally
+        {
+            _db.Entry(row).State = EntityState.Detached;
+            if (history is not null)
+                _db.Entry(history).State = EntityState.Detached;
         }
 
         await RefreshRuntimeAsync(themeId, cancellationToken);

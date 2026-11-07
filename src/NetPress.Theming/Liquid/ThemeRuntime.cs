@@ -1056,6 +1056,11 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         {
             var name = (await expression.EvaluateAsync(context)).ToStringValue();
             var encodedName = encoder.Encode(name);
+            if (context.AmbientValues.ContainsKey(VisualTemplateSource.CaptureKey))
+            {
+                await writer.WriteAsync($"<!--np-region:{encodedName}-->");
+                return Completion.Normal;
+            }
             var html = Html.Empty;
             var page = Page(context);
             if (page?.Services is { } services && page.Request is { } request)
@@ -1110,6 +1115,12 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
 
             if (tree is null)
             {
+                return Completion.Normal;
+            }
+
+            if (context.AmbientValues.TryGetValue(VisualTemplateSource.CaptureKey, out var captureValue) && captureValue is VisualTemplateSource.Capture capture)
+            {
+                await writer.WriteAsync(capture.Add(tree));
                 return Completion.Normal;
             }
 

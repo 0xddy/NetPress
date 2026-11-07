@@ -1,0 +1,109 @@
+@page "/admin/themes/{Id}/design/templates/new"
+@inherits AdminPage
+@inject TemplateDraftService Drafts
+@inject NavigationManager Navigation
+
+<PageTitle>@T["TemplateWorkbench.AddTemplate"].Value · @Admin.Site.Name</PageTitle>
+<NpPageHeader Title="@T["TemplateWorkbench.AddTemplate"].Value" BackUrl="@DirectoryUrl" BackLabel="@T["Rows.Templates"].Value" />
+@if (Forbidden)
+{
+  <ForbiddenPanel Required="@RequiredCapabilities" />
+  return;
+}
+
+@if (_ready)
+{
+  <section class="pg-template-create" data-np-template-create>
+    @if (_kind is null)
+    {
+      <h2>@T["TemplateWorkbench.ChooseScope"].Value</h2>
+      <ul class="pg-template-create__choices" role="list">
+        @foreach (var option in TemplateDraftService.Kinds)
+        {
+          <li><NpButton Href="@(NewUrl + QueryString.Create("draftKind", option.Key))" data-np-template-kind="@option.Key">@T[option.LabelKey].Value</NpButton></li>
+        }
+      </ul>
+    }
+    else
+    {
+      <h2>@T[_kind.LabelKey].Value</h2>
+      @if (_invalid)
+      {
+        <NpBanner Tone="NpTone.Warning">@T["TemplateWorkbench.ScopeUnavailable"].Value</NpBanner>
+      }
+      <form method="get" action="@NewUrl" class="pg-template-create__form">
+        <input type="hidden" name="draftKind" value="@_kind.Key" />
+        @if (_kind.Key == "custom")
+        {
+          <NpInput Id="np-template-draft-title" Name="draftTitle" Label="@T["TemplateWorkbench.TemplateTitle"].Value" Value="@(_request?.Title ?? "")" MaxLength="120" Required AutoFocus />
+        }
+        @if (_kind.Key == "author" || _kind.Taxonomy is not null)
+        {
+          <NpField For="np-template-draft-target" Label="@T["TemplateWorkbench.ApplyTo"].Value">
+            <select class="np-select" id="np-template-draft-target" name="draftTarget">
+              <option value="">@T["TemplateWorkbench.AllItems"].Value</option>
+              @foreach (var target in _targets)
+              {
+                <option value="@target.Id" selected="@(_request?.Target == target.Id)">@target.Label</option>
+              }
+            </select>
+          </NpField>
+          <NpInput Id="np-template-draft-search" Name="targetSearch" Label="@T["Common.Search"].Value" Value="@_search" />
+          <NpButton Type="submit">@T["Common.Search"].Value</NpButton>
+        }
+        <NpField For="np-template-draft-starter" Label="@T["TemplateWorkbench.StartingContent"].Value">
+          <select class="np-select" id="np-template-draft-starter" name="draftStarter">
+            <option value="1" selected="@(_request?.Starter != false || !_invalid)">@T["TemplateWorkbench.FallbackContent"].Value</option>
+            <option value="0" selected="@(_request?.Starter == false && _invalid)">@T["TemplateWorkbench.StartBlank"].Value</option>
+          </select>
+        </NpField>
+        <div class="pg-template-create__actions">
+          <NpButton Href="@NewUrl">@T["Navigation.Back"].Value</NpButton>
+          <NpButton Type="submit" name="ready" value="1" Variant="NpVariant.Primary" data-np-template-create-submit>@T["TemplateWorkbench.OpenCanvas"].Value</NpButton>
+        </div>
+      </form>
+    }
+  </section>
+}
+
+@code {
+    [Parameter]
+    public string Id { get; set; } = "";
+
+    private bool _ready;
+    private bool _invalid;
+    private string _search = "";
+    private TemplateDraftKind? _kind;
+    private TemplateDraftRequest? _request;
+    private IReadOnlyList<TemplateDraftTarget> _targets = [];
+    private string DirectoryUrl => AdminPaths.ThemeTemplateWorkspace(Id);
+    private string NewUrl => DirectoryUrl + "/new";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
+            return;
+        if (!Drafts.Available || Admin.Descriptor.Theme is not { } theme || (Id != "current" && Id != theme) || HttpContext is not { } http)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        var query = http.Request.Query;
+        _request = TemplateDraftRequest.Read(query);
+        _kind = TemplateDraftService.Kinds.FirstOrDefault(kind => kind.Key == _request?.Kind);
+        _search = query["targetSearch"].ToString().Trim();
+        _invalid = false;
+        if (_request is { } request && query["ready"] == "1")
+        {
+            if (await Drafts.SeedAsync(theme, request, http.RequestAborted) is { } seed)
+            {
+                Navigation.NavigateTo(DirectoryUrl + "/edit" + QueryString.Create("path", seed.Path).Add(request.Query()));
+                return;
+            }
+            _invalid = true;
+        }
+        _targets = _kind is null ? [] : await Drafts.TargetsAsync(_kind, _search, http.RequestAborted);
+        _ready = true;
+    }
+}

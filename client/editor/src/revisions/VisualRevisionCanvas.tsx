@@ -341,7 +341,7 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
   const populate = () => {
     cleanup.current?.();
     const doc = frame.current?.contentDocument;
-    if (!doc) return;
+    if (!doc?.head || !doc.body) return;
     const { app, snapshot, previous, rows, showChanges } = latest.current;
     const codec = app.store.canvas.codec;
     const source = document.implementation.createHTMLDocument("");

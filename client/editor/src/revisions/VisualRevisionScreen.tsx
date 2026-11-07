@@ -362,10 +362,10 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
                     {snapshot?.title || selected?.title || __("VisualRevision.Untitled")}
                   </strong>
                 </div>
-                <a href={props.classicHref}>
+                {props.classicHref && <a href={props.classicHref}>
                   {__("VisualRevision.Classic")}
                   <span aria-hidden="true"> ↗</span>
-                </a>
+                </a>}
               </div>
               {entries.length === 0 ? (
                 <p class="npe-vr__empty">{__("VisualRevision.NoRevisions")}</p>

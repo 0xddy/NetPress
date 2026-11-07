@@ -1,3 +1,4 @@
+using System.Text.Json;
 using NetPress.Themes;
 using NetPress.Theming.Liquid;
 
@@ -26,6 +27,17 @@ public sealed class ContentTemplates : IContentTemplates
         ArgumentException.ThrowIfNullOrWhiteSpace(type);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var result = new List<ContentTemplate>();
+        foreach (var path in _runtime.Overrides.Paths.Where(TemplateOverrideStore.IsVisualPath))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var name = Path.GetFileNameWithoutExtension(path);
+            if (_runtime.Resolver.Resolve([name]) == path && ReadAuthoredTemplate(path) is { Title: { Length: > 0 } title, ContentTypes.Count: > 0 } document)
+            {
+                seen.Add(name);
+                if (document.ContentTypes.Contains(type, StringComparer.Ordinal))
+                    result.Add(new ContentTemplate(name, title));
+            }
+        }
         foreach (var theme in _runtime.Chain)
         {
             foreach (var template in theme.Manifest.Templates.Custom)
@@ -52,5 +64,22 @@ public sealed class ContentTemplates : IContentTemplates
 
         result.Sort(static (a, b) => string.CompareOrdinal(a.Title, b.Title) is var byTitle && byTitle != 0 ? byTitle : string.CompareOrdinal(a.Name, b.Name));
         return Task.FromResult<IReadOnlyList<ContentTemplate>>(result);
+    }
+
+    private VisualTemplateDocument? ReadAuthoredTemplate(string path)
+    {
+        var file = _runtime.Overrides.GetFileInfo(path);
+        if (!file.Exists)
+            return null;
+        using var stream = file.CreateReadStream();
+        using var reader = new StreamReader(stream);
+        try
+        {
+            return VisualTemplateFormat.Read(reader.ReadToEnd());
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 }

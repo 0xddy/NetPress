@@ -28,7 +28,7 @@ export function NavigationOverlayEditor({ session }: { readonly session: Overlay
     return () => cancelAnimationFrame(frame);
   }, [session, app]);
   return <AppContext.Provider value={app}>
-    <div class={`npe-app npe-app--navigation-overlay ${ui.fullscreen ? "is-fullscreen" : ""} ${ui.sidebarOpen ? "is-sidebar-opened" : ""} ${ui.fixedToolbar ? "has-fixed-toolbar" : ""} ${ui.distractionFree ? "is-distraction-free" : ""} ${ui.spotlight ? "is-spotlight" : ""} is-mode-${ui.mode}`}>
+    <div data-template-part={session.part?.name} class={`npe-app npe-app--navigation-overlay ${ui.fullscreen ? "is-fullscreen" : ""} ${ui.sidebarOpen ? "is-sidebar-opened" : ""} ${ui.fixedToolbar ? "has-fixed-toolbar" : ""} ${ui.distractionFree ? "is-distraction-free" : ""} ${ui.spotlight ? "is-spotlight" : ""} is-mode-${ui.mode}`}>
       <Header />
       <div class="npe-app__body">
         <SecondarySidebar />

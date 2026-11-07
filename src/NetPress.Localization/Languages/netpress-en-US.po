@@ -26511,3 +26511,120 @@ msgstr "The pattern could not be saved."
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:152
 msgid "PatternTools.DuplicatePattern"
 msgstr "Duplicate pattern"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:6
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:7
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:74
+msgid "TemplateWorkbench.AddTemplate"
+msgstr "Add Template"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:44
+msgid "TemplateWorkbench.AllItems"
+msgstr "All items"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:42
+msgid "TemplateWorkbench.ApplyTo"
+msgstr "Apply to"
+
+#: src/NetPress.Admin/Services/TemplateDraftService.cs:35
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:136
+msgid "TemplateWorkbench.AuthorArchives"
+msgstr "Author Archives"
+
+#: src/NetPress.Admin/Services/TemplateDraftService.cs:36
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:137
+msgid "TemplateWorkbench.CategoryArchives"
+msgstr "Category Archives"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:19
+msgid "TemplateWorkbench.ChooseScope"
+msgstr "Select what the new template should apply to"
+
+#: client/editor/src/app/sidebar/RegionTab.tsx:60
+msgid "TemplateWorkbench.ConfirmReset"
+msgstr "Remove this saved template and use the theme fallback?"
+
+#: src/NetPress.Admin/Services/TemplateDraftService.cs:39
+msgid "TemplateWorkbench.CustomTemplate"
+msgstr "Custom template"
+
+#: src/NetPress.Admin/Services/TemplateDraftService.cs:37
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:135
+msgid "TemplateWorkbench.DateArchives"
+msgstr "Date Archives"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:56
+msgid "TemplateWorkbench.FallbackContent"
+msgstr "Fallback content"
+
+#: src/NetPress.Admin/Services/TemplateDraftService.cs:34
+msgid "TemplateWorkbench.FrontPage"
+msgstr "Front Page"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:62
+msgid "TemplateWorkbench.OpenCanvas"
+msgstr "Open block editor"
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx:20
+#: client/editor/src/app/navigation-overlays.ts:204
+msgid "TemplateWorkbench.PartConflict"
+msgstr "This template item changed elsewhere. Your draft has been kept."
+
+#: client/editor/src/app/sidebar/RegionTab.tsx:103
+msgid "TemplateWorkbench.ResetTemplate"
+msgstr "Remove customization"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:32
+msgid "TemplateWorkbench.ScopeUnavailable"
+msgstr "Enter a valid name or choose an unused template scope."
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:57
+msgid "TemplateWorkbench.StartBlank"
+msgstr "Start blank"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:54
+msgid "TemplateWorkbench.StartingContent"
+msgstr "Starting content"
+
+#: src/NetPress.Admin/Services/TemplateDraftService.cs:38
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:138
+msgid "TemplateWorkbench.TagArchives"
+msgstr "Tag Archives"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:38
+msgid "TemplateWorkbench.TemplateTitle"
+msgstr "Name"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:106
+msgid "TemplateWorkspace.AllSources"
+msgstr "All sources"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:110
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:324
+msgid "TemplateWorkspace.CustomSource"
+msgstr "Custom"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:96
+msgid "TemplateWorkspace.DirectoryView"
+msgstr "Template view"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:29
+msgid "TemplateWorkspace.EditCanvas"
+msgstr "Edit template in block editor"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:113
+msgid "TemplateWorkspace.SortBy"
+msgstr "Sort by"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:115
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:142
+msgid "TemplateWorkspace.TemplateName"
+msgstr "Template name"
+
+#: client/editor/src/app/sidebar/RegionTab.tsx:100
+msgid "TemplateWorkbench.Revisions"
+msgstr "Revisions"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:85
+msgid "TemplateWorkbench.Template"
+msgstr "Template"

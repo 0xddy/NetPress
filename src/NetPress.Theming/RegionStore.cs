@@ -65,7 +65,14 @@ public sealed class RegionStore : IRegionStore
     }
 
     /// <inheritdoc />
-    public async Task<RegionContent> SaveAsync(string themeId, string region, BlockTree body, CancellationToken cancellationToken = default)
+    public async Task<RegionContent> SaveAsync(string themeId, string region, BlockTree body, CancellationToken cancellationToken = default) =>
+        (await SaveCoreAsync(themeId, region, body, null, false, cancellationToken).ConfigureAwait(false))!;
+
+    /// <inheritdoc />
+    public Task<RegionContent?> TrySaveAsync(string themeId, string region, BlockTree body, VisualEntityVersion? expected, CancellationToken cancellationToken = default) =>
+        SaveCoreAsync(themeId, region, body, expected, true, cancellationToken);
+
+    private async Task<RegionContent?> SaveCoreAsync(string themeId, string region, BlockTree body, VisualEntityVersion? expected, bool checkVersion, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         ArgumentException.ThrowIfNullOrWhiteSpace(region);
@@ -73,6 +80,13 @@ public sealed class RegionStore : IRegionStore
         var unfiltered = await _capabilities.HasAsync(_currentUser.Principal, Capabilities.HtmlUnfiltered, cancellationToken);
         var sanitized = _sanitizer.Sanitize(body, new SanitizeContext(unfiltered));
         var row = await _db.ThemeRegions.SingleOrDefaultAsync(r => r.ThemeId == themeId && r.Region == region, cancellationToken);
+        if (checkVersion && expected != (row is null ? null : new VisualEntityVersion(row.Id, row.Version)))
+        {
+            if (row is not null)
+                _db.Entry(row).State = EntityState.Detached;
+            return null;
+        }
+        var creating = row is null;
         if (row is null)
         {
             row = new ThemeRegionRecord { ThemeId = themeId, Region = region, Body = sanitized.ToJson() };
@@ -83,8 +97,24 @@ public sealed class RegionStore : IRegionStore
             row.Body = sanitized.ToJson();
         }
 
-        await _db.SaveChangesAsync(cancellationToken);
-        _db.Entry(row).State = EntityState.Detached;
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException) when (checkVersion)
+        {
+            return null;
+        }
+        catch (DbUpdateException) when (checkVersion && creating)
+        {
+            if (await _db.ThemeRegions.AsNoTracking().AnyAsync(r => r.ThemeId == themeId && r.Region == region, cancellationToken))
+                return null;
+            throw;
+        }
+        finally
+        {
+            _db.Entry(row).State = EntityState.Detached;
+        }
         _cache.Remove(Key(themeId, region));
         return Map(row);
     }

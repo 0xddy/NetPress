@@ -56,6 +56,10 @@ internal sealed class TemplateWorkspacePreviewPipeline : IShellPipelineContribut
         var path = http.Request.Query["path"].ToString();
         var entries = activeTheme is null || path.Length is 0 or > 512 ? null : await workspace.ListAsync(activeTheme, ct);
         var template = entries?.FirstOrDefault(entry => entry.File.Path == path);
+        if (template is not null && path.EndsWith(".liquid", StringComparison.Ordinal))
+            template = entries?.FirstOrDefault(entry => entry.File.Overridden && entry.File.Path == System.IO.Path.ChangeExtension(path, ".json")) ?? template;
+        if (template is null && path.EndsWith(".json", StringComparison.Ordinal))
+            template = entries?.FirstOrDefault(entry => entry.File.Path == System.IO.Path.ChangeExtension(path, ".liquid"));
         if (template is null || await workspace.SampleAsync(template, ct) is not { } sample)
         {
             http.Response.StatusCode = StatusCodes.Status404NotFound;
@@ -63,7 +67,7 @@ internal sealed class TemplateWorkspacePreviewPipeline : IShellPipelineContribut
         }
 
         http.Features.Get<IPageCacheFeature>()?.Exclude();
-        http.Features.Set<ITemplatePreviewFeature>(new TemplatePreview(path));
+        http.Features.Set<ITemplatePreviewFeature>(new TemplatePreview(template.File.Path));
         var originalPath = http.Request.Path;
         var originalQuery = http.Request.QueryString;
         try

@@ -36,7 +36,8 @@ public sealed class ContentTemplatesTests
         const string visual = """
             {"v":1,"blocks":[{"type":"core/group","attrs":{"className":"template-layout","layout":{"type":"constrained","contentSize":"613px"}},"children":[
               {"type":"core/post-title"},{"type":"core/post-content"},
-              {"type":"core/paragraph","attrs":{"text":"{{ content.title }} {% if %} 字面标记"}}]}]}
+              {"type":"core/paragraph","attrs":{"text":"{{ content.title }} {% if %} 字面标记"}}]},
+              {"type":"core/template-part","attrs":{"slug":"sidebar","tagName":"aside","className":"template-sidebar"}}]}
             """;
         await File.WriteAllTextAsync(Path.Combine(child, "templates", "visual.json"), visual, Ct);
         await File.WriteAllTextAsync(Path.Combine(child, "templates", "visual.liquid"), "{% layout 'base' %}<p>同层Liquid不应选中</p>", Ct);
@@ -98,6 +99,35 @@ public sealed class ContentTemplatesTests
             var recursive = await site.SendAsync("/visual-recursive", Ct);
             Assert.Equal(200, recursive.StatusCode);
             Assert.Equal(1, recursive.Body.Split("递归正文只显示一次", StringSplitOptions.None).Length - 1);
+
+            // 同一模板树引用区域。区域更新无需改模板，同名引用回到自己时停止展开。
+            var regions = scope.ServiceProvider.GetRequiredService<IRegionStore>();
+            await regions.SaveAsync("kid", "sidebar", BlockTree.Parse("""
+                {"v":1,"blocks":[{"type":"core/paragraph","attrs":{"text":"共享侧栏内容"}},
+                  {"type":"core/template-part","attrs":{"slug":"sidebar","tagName":"aside"}}]}
+                """), Ct);
+            using (var document = new HtmlParser().ParseDocument((await site.SendAsync("/visual-page", Ct)).Body))
+            {
+                var region = document.QuerySelector("aside.template-sidebar > [data-region=sidebar]");
+                Assert.NotNull(region);
+                Assert.Contains("共享侧栏内容", region.TextContent, StringComparison.Ordinal);
+                Assert.Empty(region.QuerySelectorAll(".np-template-part"));
+            }
+            await regions.SaveAsync("kid", "sidebar", BlockTree.FromText("共享侧栏的新内容"), Ct);
+            var updatedRegion = await site.SendAsync("/visual-page", Ct);
+            Assert.Contains("共享侧栏的新内容", updatedRegion.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("共享侧栏内容", updatedRegion.Body, StringComparison.Ordinal);
+            await regions.SaveAsync("kid", "footer-widgets", BlockTree.FromText("未引用的页脚区域"), Ct);
+            var bodyWithPart = await contents.SaveAsync(new ContentDraft("page")
+            {
+                Title = "正文区域引用",
+                Slug = "visual-body-part",
+                Status = ContentStatus.Published,
+                Template = "visual",
+                Body = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/template-part","attrs":{"slug":"footer-widgets"}}]}"""),
+            }, Ct);
+            Assert.NotNull(bodyWithPart.Content);
+            Assert.DoesNotContain("未引用的页脚区域", (await site.SendAsync("/visual-body-part", Ct)).Body, StringComparison.Ordinal);
 
             var wide = await site.SendAsync("/wide-page", Ct);
             Assert.Equal(200, wide.StatusCode);

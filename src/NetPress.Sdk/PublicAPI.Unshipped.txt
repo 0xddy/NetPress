@@ -3389,3 +3389,78 @@ NetPress.Rendering.ITemplatePreviewFeature
 NetPress.Rendering.ITemplatePreviewFeature.TemplatePath.get -> string!
 NetPress.Blocks.IWordPressBlockWriter
 NetPress.Blocks.IWordPressBlockWriter.WriteAsync(NetPress.Blocks.BlockTree! tree, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+NetPress.Themes.IThemeTemplateParts
+NetPress.Themes.IThemeTemplateParts.RenderAsync(string! name, NetPress.Blocks.BlockRenderContext! context) -> System.Threading.Tasks.ValueTask<NetPress.Html?>
+NetPress.Themes.IVisualTemplateSource
+NetPress.Themes.IVisualTemplateSource.ReadAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.VisualTemplateDocument?>!
+NetPress.Themes.VisualTemplateDocument
+NetPress.Themes.VisualTemplateDocument.Body.get -> NetPress.Blocks.BlockTree!
+NetPress.Themes.VisualTemplateDocument.Body.init -> void
+NetPress.Themes.VisualTemplateDocument.ContentTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Themes.VisualTemplateDocument.ContentTypes.init -> void
+NetPress.Themes.VisualTemplateDocument.Frame.get -> string?
+NetPress.Themes.VisualTemplateDocument.Frame.init -> void
+NetPress.Themes.VisualTemplateDocument.Title.get -> string?
+NetPress.Themes.VisualTemplateDocument.Title.init -> void
+NetPress.Themes.VisualTemplateDocument.VisualTemplateDocument(NetPress.Blocks.BlockTree! Body) -> void
+NetPress.Themes.IRegionStore.TrySaveAsync(string! themeId, string! region, NetPress.Blocks.BlockTree! body, NetPress.Themes.VisualEntityVersion? expected, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.RegionContent?>!
+NetPress.Themes.IVisualTemplateStore
+NetPress.Themes.IVisualTemplateStore.HistoryAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Themes.VisualTemplateRevision!>!>!
+NetPress.Themes.IVisualTemplateStore.OpenAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.VisualTemplateSnapshot?>!
+NetPress.Themes.IVisualTemplateStore.ResetAsync(string! path, NetPress.Themes.VisualEntityVersion! expected, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Themes.IVisualTemplateStore.RestoreAsync(string! path, int revision, NetPress.Themes.VisualEntityVersion! expected, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.TemplateSaveResult?>!
+NetPress.Themes.IVisualTemplateStore.SaveAsync(string! path, NetPress.Themes.VisualTemplateDocument! document, NetPress.Themes.VisualEntityVersion? expected, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.TemplateSaveResult?>!
+NetPress.Themes.VisualEntityVersion
+NetPress.Themes.VisualEntityVersion.Id.get -> long
+NetPress.Themes.VisualEntityVersion.Id.init -> void
+NetPress.Themes.VisualEntityVersion.Version.get -> int
+NetPress.Themes.VisualEntityVersion.Version.init -> void
+NetPress.Themes.VisualEntityVersion.VisualEntityVersion(long Id, int Version) -> void
+NetPress.Themes.VisualTemplateRevision
+NetPress.Themes.VisualTemplateRevision.Document.get -> NetPress.Themes.VisualTemplateDocument!
+NetPress.Themes.VisualTemplateRevision.Document.init -> void
+NetPress.Themes.VisualTemplateRevision.SavedAt.get -> System.DateTimeOffset
+NetPress.Themes.VisualTemplateRevision.SavedAt.init -> void
+NetPress.Themes.VisualTemplateRevision.Version.get -> int
+NetPress.Themes.VisualTemplateRevision.Version.init -> void
+NetPress.Themes.VisualTemplateRevision.VisualTemplateRevision(int Version, System.DateTimeOffset SavedAt, NetPress.Themes.VisualTemplateDocument! Document) -> void
+NetPress.Themes.VisualTemplateSnapshot
+NetPress.Themes.VisualTemplateSnapshot.Document.get -> NetPress.Themes.VisualTemplateDocument!
+NetPress.Themes.VisualTemplateSnapshot.Document.init -> void
+NetPress.Themes.VisualTemplateSnapshot.Path.get -> string!
+NetPress.Themes.VisualTemplateSnapshot.Path.init -> void
+NetPress.Themes.VisualTemplateSnapshot.Version.get -> NetPress.Themes.VisualEntityVersion?
+NetPress.Themes.VisualTemplateSnapshot.Version.init -> void
+NetPress.Themes.VisualTemplateSnapshot.VisualTemplateSnapshot(string! Path, NetPress.Themes.VisualTemplateDocument! Document, NetPress.Themes.VisualEntityVersion? Version) -> void
+NetPress.Themes.VisualEntityVersion.<Clone>$() -> NetPress.Themes.VisualEntityVersion!
+NetPress.Themes.VisualEntityVersion.Deconstruct(out long Id, out int Version) -> void
+NetPress.Themes.VisualEntityVersion.Equals(NetPress.Themes.VisualEntityVersion? other) -> bool
+NetPress.Themes.VisualTemplateDocument.<Clone>$() -> NetPress.Themes.VisualTemplateDocument!
+NetPress.Themes.VisualTemplateDocument.Deconstruct(out NetPress.Blocks.BlockTree! Body) -> void
+NetPress.Themes.VisualTemplateDocument.Equals(NetPress.Themes.VisualTemplateDocument? other) -> bool
+NetPress.Themes.VisualTemplateRevision.<Clone>$() -> NetPress.Themes.VisualTemplateRevision!
+NetPress.Themes.VisualTemplateRevision.Deconstruct(out int Version, out System.DateTimeOffset SavedAt, out NetPress.Themes.VisualTemplateDocument! Document) -> void
+NetPress.Themes.VisualTemplateRevision.Equals(NetPress.Themes.VisualTemplateRevision? other) -> bool
+NetPress.Themes.VisualTemplateSnapshot.<Clone>$() -> NetPress.Themes.VisualTemplateSnapshot!
+NetPress.Themes.VisualTemplateSnapshot.Deconstruct(out string! Path, out NetPress.Themes.VisualTemplateDocument! Document, out NetPress.Themes.VisualEntityVersion? Version) -> void
+NetPress.Themes.VisualTemplateSnapshot.Equals(NetPress.Themes.VisualTemplateSnapshot? other) -> bool
+override NetPress.Themes.VisualEntityVersion.Equals(object? obj) -> bool
+override NetPress.Themes.VisualEntityVersion.GetHashCode() -> int
+override NetPress.Themes.VisualEntityVersion.ToString() -> string!
+override NetPress.Themes.VisualTemplateDocument.Equals(object? obj) -> bool
+override NetPress.Themes.VisualTemplateDocument.GetHashCode() -> int
+override NetPress.Themes.VisualTemplateDocument.ToString() -> string!
+override NetPress.Themes.VisualTemplateRevision.Equals(object? obj) -> bool
+override NetPress.Themes.VisualTemplateRevision.GetHashCode() -> int
+override NetPress.Themes.VisualTemplateRevision.ToString() -> string!
+override NetPress.Themes.VisualTemplateSnapshot.Equals(object? obj) -> bool
+override NetPress.Themes.VisualTemplateSnapshot.GetHashCode() -> int
+override NetPress.Themes.VisualTemplateSnapshot.ToString() -> string!
+static NetPress.Themes.VisualEntityVersion.operator !=(NetPress.Themes.VisualEntityVersion? left, NetPress.Themes.VisualEntityVersion? right) -> bool
+static NetPress.Themes.VisualEntityVersion.operator ==(NetPress.Themes.VisualEntityVersion? left, NetPress.Themes.VisualEntityVersion? right) -> bool
+static NetPress.Themes.VisualTemplateDocument.operator !=(NetPress.Themes.VisualTemplateDocument? left, NetPress.Themes.VisualTemplateDocument? right) -> bool
+static NetPress.Themes.VisualTemplateDocument.operator ==(NetPress.Themes.VisualTemplateDocument? left, NetPress.Themes.VisualTemplateDocument? right) -> bool
+static NetPress.Themes.VisualTemplateRevision.operator !=(NetPress.Themes.VisualTemplateRevision? left, NetPress.Themes.VisualTemplateRevision? right) -> bool
+static NetPress.Themes.VisualTemplateRevision.operator ==(NetPress.Themes.VisualTemplateRevision? left, NetPress.Themes.VisualTemplateRevision? right) -> bool
+static NetPress.Themes.VisualTemplateSnapshot.operator !=(NetPress.Themes.VisualTemplateSnapshot? left, NetPress.Themes.VisualTemplateSnapshot? right) -> bool
+static NetPress.Themes.VisualTemplateSnapshot.operator ==(NetPress.Themes.VisualTemplateSnapshot? left, NetPress.Themes.VisualTemplateSnapshot? right) -> bool

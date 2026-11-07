@@ -5,6 +5,7 @@
 @inject TemplateWorkspaceService Workspace
 @inject IThemeCatalog Catalog
 @inject NavigationManager Navigation
+@inject IServiceProvider Services
 
 <PageTitle>@(_selected?.Title ?? T["Rows.Templates"].Value) · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
@@ -23,6 +24,10 @@
   {
     <NpPageHeader Title="@selected.Title" BackUrl="@WorkspaceUrl()" BackLabel="@T["Rows.Templates"].Value">
       <Actions>
+        @if (_canEditCanvas)
+        {
+          <NpButton Href="@CanvasUrl(selected.File.Path)" Size="NpSize.Sm" Variant="NpVariant.Primary" data-enhance-nav="false" data-np-template-edit-canvas>@T["TemplateWorkspace.EditCanvas"].Value</NpButton>
+        }
         <NpButton Href="@AdminPaths.Regions(Id)" Size="NpSize.Sm">@T["TemplateWorkspace.EditRegions"].Value</NpButton>
         @if (_sample?.Content is { } content)
         {
@@ -62,21 +67,65 @@
   }
   else
   {
-    <NpPageHeader Title="@T["Rows.Templates"].Value" Description="@T["TemplateWorkspace.ThemeTemplates", _themeName].Value" />
+    <NpPageHeader Title="@T["Rows.Templates"].Value" Description="@T["TemplateWorkspace.ThemeTemplates", _themeName].Value">
+      <Actions>
+        @if (_canCreateTemplate)
+        {
+          <NpButton Href="@(PagePath + "/new")" Size="NpSize.Sm" Variant="NpVariant.Primary" data-np-template-add>@T["TemplateWorkbench.AddTemplate"].Value</NpButton>
+        }
+      </Actions>
+    </NpPageHeader>
     @if (!string.IsNullOrEmpty(SelectedPath))
     {
       <p class="pg-template-workspace__empty pg-template-workspace__missing">@T["TemplateWorkspace.MissingTemplate"].Value</p>
     }
-    <form method="get" action="@PagePath" role="search" class="pg-template-workspace__search">
-      <label class="np-sr" for="np-template-search">@T["TemplateWorkspace.SearchTemplates"].Value</label>
-      <input class="np-input" id="np-template-search" type="search" name="q" value="@_query" placeholder="@T["TemplateWorkspace.SearchTemplates"].Value"
-             data-np-live-search data-np-live-min="0"
-             data-np-live-target=".pg-template-workspace__missing|.pg-template-workspace__reset|.pg-template-workspace__results"
-             data-np-live-found="@T["TemplateWorkspace.TemplatesFoundD"].Value" data-np-live-none="@T["TemplateWorkspace.NoMatches"].Value" />
-      <NpButton Type="submit" Size="NpSize.Sm">@T["Common.Search"].Value</NpButton>
-      <span class="pg-template-workspace__reset" hidden="@(_query.Length == 0)"><a href="@PagePath">@T["SearchControl.ResetSearch"].Value</a></span>
-    </form>
-    <div class="pg-template-workspace__results" data-np-live-count="@_matches.Count">
+    <div class="pg-template-workspace__controls">
+      <form method="get" action="@PagePath" role="search" class="pg-template-workspace__search">
+        <input type="hidden" name="view" value="@_view" />
+        <input type="hidden" name="source" value="@_source" />
+        <input type="hidden" name="sort" value="@_sort" />
+        <input type="hidden" name="dir" value="@_direction" />
+        <label class="np-sr" for="np-template-search">@T["TemplateWorkspace.SearchTemplates"].Value</label>
+        <input class="np-input" id="np-template-search" type="search" name="q" value="@_query" placeholder="@T["TemplateWorkspace.SearchTemplates"].Value"
+               data-np-live-search data-np-live-min="0"
+               data-np-live-target=".pg-template-workspace__missing|.pg-template-workspace__reset|#np-template-filter-query|.pg-template-workspace__views|.pg-template-workspace__results"
+               data-np-live-found="@T["TemplateWorkspace.TemplatesFoundD"].Value" data-np-live-none="@T["TemplateWorkspace.NoMatches"].Value" />
+        <NpButton Type="submit" Size="NpSize.Sm">@T["Common.Search"].Value</NpButton>
+        <span class="pg-template-workspace__reset" hidden="@(_query.Length == 0)"><a href="@WorkspaceUrl(clearSearch: true)">@T["SearchControl.ResetSearch"].Value</a></span>
+      </form>
+      <nav class="pg-template-workspace__views" aria-label="@T["TemplateWorkspace.DirectoryView"].Value">
+        @ViewLink("grid", T["LatestPosts.Grid"].Value)
+        @ViewLink("table", T["Common.Table"].Value)
+        @ViewLink("list", T["LatestPosts.List"].Value)
+      </nav>
+      <form method="get" action="@PagePath" class="pg-template-workspace__filters">
+        <input type="hidden" id="np-template-filter-query" name="q" value="@_query" />
+        <input type="hidden" name="view" value="@_view" />
+        <label for="np-template-source">@T["Common.Source"].Value
+          <select class="np-select" id="np-template-source" name="source">
+            <option value="" selected="@(_source.Length == 0)">@T["TemplateWorkspace.AllSources"].Value</option>
+            <option value="theme" selected="@(_source == "theme")">@SourceLabel(ThemeFileLayer.Theme)</option>
+            <option value="parent" selected="@(_source == "parent")">@SourceLabel(ThemeFileLayer.Parent)</option>
+            <option value="core" selected="@(_source == "core")">@SourceLabel(ThemeFileLayer.Core)</option>
+            <option value="custom" selected="@(_source == "custom")">@T["TemplateWorkspace.CustomSource"].Value</option>
+          </select>
+        </label>
+        <label for="np-template-sort">@T["TemplateWorkspace.SortBy"].Value
+          <select class="np-select" id="np-template-sort" name="sort">
+            <option value="title" selected="@(_sort == "title")">@T["TemplateWorkspace.TemplateName"].Value</option>
+            <option value="source" selected="@(_sort == "source")">@T["Common.Source"].Value</option>
+          </select>
+        </label>
+        <label for="np-template-direction">@T["Rows.Order"].Value
+          <select class="np-select" id="np-template-direction" name="dir">
+            <option value="asc" selected="@(_direction == "asc")">@T["Playlist.Ascending"].Value</option>
+            <option value="desc" selected="@(_direction == "desc")">@T["Playlist.Descending"].Value</option>
+          </select>
+        </label>
+        <NpButton Type="submit" Size="NpSize.Sm">@T["Linktoolbar.Apply"].Value</NpButton>
+      </form>
+    </div>
+    <div class="pg-template-workspace__results" data-np-template-results="@_view" data-np-live-count="@_matches.Count">
       @if (_entries.Count == 0)
       {
         <p class="pg-template-workspace__empty">@T["TemplateWorkspace.NoTemplates"].Value</p>
@@ -85,15 +134,53 @@
       {
         <p class="pg-template-workspace__empty">@T["TemplateWorkspace.NoMatches"].Value</p>
       }
+      else if (_view == "table")
+      {
+        <table class="pg-template-workspace__table" aria-label="@T["Rows.Templates"].Value">
+          <thead>
+            <tr>
+              <th scope="col" aria-sort="@SortState("title")">@T["TemplateWorkspace.TemplateName"].Value</th>
+              <th scope="col" aria-sort="@SortState("source")">@T["Common.Source"].Value</th>
+              <th scope="col">@T["PostSummary.Actions"].Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var entry in _matches)
+            {
+              <tr>
+                <th scope="row">
+                  <a href="@WorkspaceUrl(entry.File.Path)" data-np-template-item="@entry.File.Path">@entry.Title</a>
+                  <code class="pg-template-workspace__path">@entry.File.Path</code>
+                </th>
+                <td>@SourceBadges(entry.File)</td>
+                <td>@SourceLink(entry)</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
       else
       {
         <ul class="pg-template-workspace__list" role="list">
           @foreach (var entry in _matches)
           {
             <li class="pg-template-workspace__item">
+              @if (_view == "grid")
+              {
+                <div class="pg-template-workspace__thumbnail">
+                  @if (_thumbnails.Contains(entry.File.Path))
+                  {
+                    <iframe title="@entry.Title" src="@TemplateWorkspaceService.PreviewUrl(entry.File.Path)" loading="lazy" tabindex="-1" sandbox="allow-same-origin" inert aria-hidden="true" data-np-template-thumbnail="@entry.File.Path"></iframe>
+                  }
+                  else
+                  {
+                    <span>@(_active ? T["TemplateWorkspace.NoSample"].Value : T["TemplateWorkspace.PreviewInactive"].Value)</span>
+                  }
+                </div>
+              }
               <h2><a href="@WorkspaceUrl(entry.File.Path)" data-np-template-item="@entry.File.Path">@entry.Title</a></h2>
               @FileDetails(entry.File)
-              <a class="pg-template-workspace__source" href="@SourceUrl(entry.File.Path)">@T["TemplateWorkspace.EditSource"].Value<span class="np-sr">: @entry.Title</span></a>
+              @SourceLink(entry)
             </li>
           }
         </ul>
@@ -105,11 +192,18 @@
 @code {
     private IReadOnlyList<WorkspaceTemplate>? _entries;
     private IReadOnlyList<WorkspaceTemplate> _matches = [];
+    private readonly HashSet<string> _thumbnails = new(StringComparer.Ordinal);
     private WorkspaceTemplate? _selected;
     private (PathString Path, QueryString Query, Content? Content)? _sample;
     private string _themeName = "";
     private string _query = "";
+    private string _view = "grid";
+    private string _source = "";
+    private string _sort = "title";
+    private string _direction = "asc";
     private bool _active;
+    private bool _canCreateTemplate;
+    private bool _canEditCanvas;
 
     /// <summary>主题 ID；<c>current</c> 代表当前启用的主题。</summary>
     [Parameter]
@@ -118,6 +212,22 @@
     /// <summary>目录搜索词，返回目录时保留。</summary>
     [SupplyParameterFromQuery(Name = "q")]
     public string? Search { get; set; }
+
+    /// <summary>目录布局。</summary>
+    [SupplyParameterFromQuery(Name = "view")]
+    public string? View { get; set; }
+
+    /// <summary>筛选的模板来源。</summary>
+    [SupplyParameterFromQuery(Name = "source")]
+    public string? Source { get; set; }
+
+    /// <summary>排序字段。</summary>
+    [SupplyParameterFromQuery(Name = "sort")]
+    public string? Sort { get; set; }
+
+    /// <summary>排序方向。</summary>
+    [SupplyParameterFromQuery(Name = "dir")]
+    public string? Direction { get; set; }
 
     /// <summary>详情中的模板文件相对路径。</summary>
     [SupplyParameterFromQuery(Name = "path")]
@@ -129,8 +239,11 @@
     {
         _entries = null;
         _matches = [];
+        _thumbnails.Clear();
         _selected = null;
         _sample = null;
+        _canCreateTemplate = false;
+        _canEditCanvas = false;
         if (!await RequireAsync(Capabilities.SiteThemes))
         {
             return;
@@ -147,15 +260,37 @@
 
         _themeName = Catalog.Find(theme)?.Name ?? theme;
         _active = string.Equals(theme, activeTheme, StringComparison.Ordinal);
+        var visuals = _active ? Services.GetService(typeof(IVisualTemplateStore)) as IVisualTemplateStore : null;
+        _canCreateTemplate = visuals is not null;
         _query = Search?.Trim() ?? "";
+        _view = View is "table" or "list" ? View : "grid";
+        _source = Source is "theme" or "parent" or "core" or "custom" ? Source : "";
+        _sort = Sort == "source" ? "source" : "title";
+        _direction = Direction == "desc" ? "desc" : "asc";
         _selected = entries.FirstOrDefault(entry => string.Equals(entry.File.Path, SelectedPath, StringComparison.Ordinal));
         if (_selected is null)
         {
-            _matches = _query.Length == 0 ? entries : [.. entries.Where(MatchesQuery)];
+            var matching = entries.GroupBy(static entry => entry.Name, StringComparer.Ordinal)
+                .Select(static group => group.FirstOrDefault(entry => entry.File.Overridden && entry.File.Path.EndsWith(".json", StringComparison.Ordinal)) ?? group.First())
+                .Where(entry => (_source.Length == 0 || SourceKey(entry.File) == _source) && MatchesQuery(entry));
+            var titles = StringComparer.CurrentCultureIgnoreCase;
+            Func<WorkspaceTemplate, string> sortKey = _sort == "source" ? entry => DirectorySourceLabel(entry.File) : static entry => entry.Title;
+            var ordered = _direction == "desc" ? matching.OrderByDescending(sortKey, titles) : matching.OrderBy(sortKey, titles);
+            _matches = [.. ordered.ThenBy(static entry => entry.Title, titles).ThenBy(static entry => entry.File.Path, StringComparer.Ordinal)];
+            if (_active && _view == "grid")
+            {
+                // 只有存在前台样例的模板才加载预览，避免在网格中嵌入错误页。
+                foreach (var entry in _matches)
+                {
+                    if (entry.SampleKind is not null && await Workspace.SampleAsync(entry, ct) is not null)
+                        _thumbnails.Add(entry.File.Path);
+                }
+            }
         }
         else if (_active)
         {
             _sample = await Workspace.SampleAsync(_selected, ct);
+            _canEditCanvas = visuals is not null && await visuals.OpenAsync(_selected.File.Path, ct) is not null;
         }
         _entries = entries;
     }
@@ -164,13 +299,31 @@
         entry.Title.Contains(_query, StringComparison.CurrentCultureIgnoreCase) ||
         entry.File.Path.Contains(_query, StringComparison.OrdinalIgnoreCase);
 
-    private string WorkspaceUrl(string? path = null)
+    private string WorkspaceUrl(string? path = null, string? view = null, bool clearSearch = false)
     {
         var query = path is null ? QueryString.Empty : QueryString.Create("path", path);
-        return PagePath + (_query.Length == 0 ? query : query.Add("q", _query));
+        query = query.Add("view", view ?? _view).Add("sort", _sort).Add("dir", _direction);
+        if (_source.Length > 0)
+            query = query.Add("source", _source);
+        if (!clearSearch && _query.Length > 0)
+            query = query.Add("q", _query);
+        return PagePath + query;
     }
 
+    private string CanvasUrl(string path) => PagePath + "/edit" + WorkspaceUrl(path)[PagePath.Length..];
+
     private string SourceUrl(string path) => AdminPaths.ThemeTemplates(Id) + "?path=" + Uri.EscapeDataString(path);
+
+    private string? SortState(string key) => _sort == key ? (_direction == "desc" ? "descending" : "ascending") : null;
+
+    private static string SourceKey(ThemeFile file) => file.Overridden ? "custom" : file.Layer switch
+    {
+        ThemeFileLayer.Theme => "theme",
+        ThemeFileLayer.Parent => "parent",
+        _ => "core",
+    };
+
+    private string DirectorySourceLabel(ThemeFile file) => file.Overridden ? T["TemplateWorkspace.CustomSource"].Value : SourceLabel(file.Layer);
 
     private string SourceLabel(ThemeFileLayer layer) => layer switch
     {
@@ -179,18 +332,24 @@
         _ => T["JobList.Core"].Value,
     };
 
+    private RenderFragment ViewLink(string view, string label) => @<a href="@WorkspaceUrl(view: view)" aria-current="@(_view == view ? "page" : null)" data-np-template-view="@view">@label</a>;
+
+    private RenderFragment SourceLink(WorkspaceTemplate entry) => @<a class="pg-template-workspace__source" href="@SourceUrl(entry.File.Path)">@T["TemplateWorkspace.EditSource"].Value<span class="np-sr">: @entry.Title</span></a>;
+
     private RenderFragment FileDetails(ThemeFile file) => @<div class="pg-template-workspace__details">
-        <code>@file.Path</code>
-        <div class="pg-template-workspace__badges">
-          <span>@SourceLabel(file.Layer)</span>
-          @if (file.Overridden)
-          {
-            <span class="pg-template-workspace__override">@T["TemplateWorkspace.Override"].Value</span>
-          }
-          else
-          {
-            <span>@T["TemplateWorkspace.Original"].Value</span>
-          }
-        </div>
+        <code class="pg-template-workspace__path">@file.Path</code>
+        @SourceBadges(file)
+      </div>;
+
+    private RenderFragment SourceBadges(ThemeFile file) => @<div class="pg-template-workspace__badges">
+        <span>@SourceLabel(file.Layer)</span>
+        @if (file.Overridden)
+        {
+          <span class="pg-template-workspace__override">@T["TemplateWorkspace.Override"].Value</span>
+        }
+        else
+        {
+          <span>@T["TemplateWorkspace.Original"].Value</span>
+        }
       </div>;
 }

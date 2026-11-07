@@ -51,7 +51,7 @@ internal static partial class CoreBlocks
         "core/paragraph", "core/heading", "core/list", "core/list-item", "core/quote", "core/pullquote", "core/preformatted", "core/verse", "core/math", "core/code", "core/markdown", "core/footnotes",
         "core/image", "core/icon", "core/media-text", "core/cover", "core/gallery", "core/video", "core/audio", "core/playlist", "core/playlist-track", "core/embed",
         "core/more", "core/nextpage", "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
-        "core/table", "core/html", "core/freeform", PatternContent.RefBlock,
+        "core/table", "core/html", "core/freeform", PatternContent.RefBlock, TemplatePartBlock.Name,
         "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
         "core/post-template", "core/post-content", "core/post-title", "core/post-date", "core/post-excerpt", "core/read-more", "core/post-featured-image", "core/post-author", "core/post-author-name",
         "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
@@ -558,6 +558,14 @@ internal static partial class CoreBlocks
             .Content(BlockContent.None)
             .Supports(new BlockSupports { ClassName = false, Inserter = false })
             .RenderWith<PatternRefBlock>());
+
+        registry.AddCore(TemplatePartBlock.Name, b => b
+            .Title(I18n.Mark("Navigation.TemplatePart")).Category(BlockCategories.Theme).Icon("layout")
+            .Attribute(BlockAttributeDefinition.Text("slug", maxLength: 100))
+            .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "header", "footer", "aside", "section", "nav"], defaultValue: "div"))
+            .Content(BlockContent.None)
+            .Supports(new BlockSupports { Inserter = false, Anchor = true })
+            .RenderWith<TemplatePartBlock>());
 
         // 查询循环（WordPress 的 core/query）：查询条件摊平成属性；自己渲染子区块，把组好的查询作为上下文 query 交下去
         registry.AddCore("core/query", b => b

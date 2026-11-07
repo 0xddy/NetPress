@@ -8,6 +8,7 @@ import { createModuleRegistry } from "../plugins/modules";
 import { createPatternService } from "../patterns/service";
 import { createMediaService } from "../media/service";
 import type { AppServices } from "./services";
+import type { RegionEntityVersion } from "./region";
 import { createUiStore } from "./ui";
 import { isNavigationMenuOnly } from "../navigation-menus";
 import { treeToDoc } from "../serialize/json";
@@ -22,6 +23,7 @@ export interface OverlayRecord {
 }
 export interface OverlaySession {
   record: OverlayRecord;
+  readonly part?: TemplatePartSession;
   readonly host: HTMLElement;
   readonly store: EditorStore;
   readonly app: AppServices;
@@ -29,11 +31,25 @@ export interface OverlaySession {
   savedTitle: string;
 }
 
-/** 模板使用独立画布与历史，文章的正文、绑定上下文和自动保存始终留在原服务中。 */
+interface TemplatePartSession {
+  readonly name: string;
+  readonly apiPath: string;
+  entityVersion: RegionEntityVersion | null;
+}
+
+interface TemplatePartRecord {
+  readonly body: BlockTree;
+  readonly entityVersion: RegionEntityVersion | null;
+  readonly version: number;
+  readonly updatedAt: string | null;
+}
+
+/** 覆盖层和共享模板组件使用独立画布与历史，主文档继续使用原有保存服务。 */
 export class NavigationOverlays {
   active: OverlaySession | null = null;
   readonly sessions = new Map<string, OverlaySession>();
   private readonly listeners = new Set<() => void>();
+  private partRequest: AbortController | null = null;
   busy = false;
   indexRevision = 0;
   constructor(readonly root: AppServices) {}
@@ -48,14 +64,53 @@ export class NavigationOverlays {
   }
   get pending() { return [...this.sessions.values()].filter((session) => this.dirty(session)); }
   async open(record: OverlayRecord) {
+    this.partRequest?.abort();
+    this.activate(record);
+  }
+  /** 仅打开当前模板声明的区域；再次进入时保留该区域的草稿与历史。 */
+  async openPart(name: string) {
+    const region = this.root.data.region;
+    const part = region?.versioned ? region.parts?.find((item) => item.name === name) : null;
+    if (!region || !part) return;
+    this.partRequest?.abort();
+    // 导航覆盖层的 slug 不含冒号，避免同名区域共用草稿或复核选项。
+    const slug = `part:${part.name}`;
+    const existing = this.sessions.get(`${region.theme}//${slug}`);
+    if (existing) {
+      this.active = existing;
+      this.notify();
+      return;
+    }
+    const request = new AbortController();
+    this.partRequest = request;
+    try {
+      const json = await apiFetch<TemplatePartRecord>(this.root.context, this.partURL(part), { signal: request.signal });
+      if (!request.signal.aborted) {
+        const { entityVersion, ...record } = json;
+        this.activate({ ...record, theme: region.theme, slug, title: part.label },
+          { name: part.name, apiPath: part.apiPath, entityVersion });
+      }
+    } catch (error) {
+      if (!request.signal.aborted) throw error;
+    } finally {
+      if (this.partRequest === request) this.partRequest = null;
+    }
+  }
+  private partURL(part: Pick<TemplatePartSession, "apiPath">) {
+    return `${this.root.context.apiBase}${part.apiPath}`;
+  }
+  private activate(record: OverlayRecord, part?: TemplatePartSession) {
     const key = `${record.theme}//${record.slug}`;
     let session = this.sessions.get(key);
     if (!session) {
       const host = document.createElement("div");
       const context = this.root.context;
       const media = createMediaService(context);
-      const preview = createPreviewClient({ apiBase: context.apiBase, csrf: context.csrf, contentId: null, contentType: "navigation-overlay" });
-      const updatePreview = () => preview.setContext?.({
+      const contentType = part ? null : "navigation-overlay";
+      const preview = createPreviewClient({ apiBase: context.apiBase, csrf: context.csrf, contentId: null, contentType });
+      const updatePreview = () => preview.setContext?.(part ? {
+        contentId: null, contentType, templateSlug: part.name,
+      } : {
         contentId: null, contentType: "navigation-overlay",
         draft: { title: this.sessions.get(key)?.record.title ?? record.title, excerpt: null,
           fields: { overlay_theme: record.theme, overlay_slug: record.slug },
@@ -63,21 +118,25 @@ export class NavigationOverlays {
       });
       updatePreview();
       const canvas = createCanvas(host, {
+        ...(part ? { isIsolatedEditor: true, regionNavigation: true } : {}),
         relatedDiscussions: this.root.store.canvas.relatedDiscussions,
         queryDiscussion: this.root.store.canvas.discussion,
         ...(this.root.siteIdentity ? { siteIdentity: this.root.siteIdentity } : {}),
         definitions: [...this.root.store.canvas.codec.definitions.values()],
         tree: record.body,
         media,
-        patterns: createPatternService(context, { contentId: null, contentType: "navigation-overlay" }),
+        patterns: createPatternService(context, {
+          contentId: null, contentType: part ? "template-part" : "navigation-overlay",
+          ...(part ? { previewContext: { templateSlug: part.name } } : {}),
+        }),
         plugins: { preview, modules: createModuleRegistry(), host: {
           apiBase: context.apiBase, csrf: context.csrf, locale: context.locale,
-          user: context.user, contentId: null, contentType: "navigation-overlay",
+          user: context.user, contentId: null, contentType,
         } },
         announce: this.root.announce,
         onTransaction: (transaction) => {
           this.sessions.get(key)?.store.notify(transaction);
-          if (transaction.docChanged && !isNavigationMenuOnly(canvas.codec, transaction)) updatePreview();
+          if (!part && transaction.docChanged && !isNavigationMenuOnly(canvas.codec, transaction)) updatePreview();
           this.notify();
         },
       });
@@ -86,15 +145,15 @@ export class NavigationOverlays {
       const app: AppServices = {
         ...this.root, store, overlayRoot: this.root,
         ui: createUiStore({ sidebarTab: "block", mode: "visual", zoomedOut: false, fixedToolbar: false }),
-        data: { ...this.root.data, type: { name: "navigation-overlay", label: __("Navigation.TemplatePart"), icon: "layout", supports: [] }, metaBoxes: null },
+        data: { ...this.root.data, type: { name: part ? "template-part" : "navigation-overlay", label: __("Navigation.TemplatePart"), icon: "layout", supports: [] }, metaBoxes: null },
       };
-      session = { record, host, store, app, savedBody: JSON.stringify(canvas.getTree()), savedTitle: record.title };
+      session = { record, ...(part ? { part } : {}), host, store, app, savedBody: JSON.stringify(canvas.getTree()), savedTitle: record.title };
       this.sessions.set(key, session);
     }
     this.active = session;
     this.notify();
   }
-  close() { this.active = null; this.notify(); }
+  close() { this.partRequest?.abort(); this.active = null; this.notify(); }
   replaceBody(session: OverlaySession, body: BlockTree) {
     const { view, codec } = session.store.canvas;
     if (!flushBlockHtml(view, codec)) return false;
@@ -117,10 +176,20 @@ export class NavigationOverlays {
     const body = session.store.canvas.getTree();
     const title = session.record.title;
     try {
-      const record = await apiFetch<OverlayRecord>(this.root.context,
-        overlayURL(this.root, session.record.theme, session.record.slug), {
-          method: "PUT", body: { version: session.record.version, title, body },
+      const part = session.part;
+      let record: OverlayRecord;
+      if (part) {
+        const json = await apiFetch<TemplatePartRecord>(this.root.context, this.partURL(part), {
+          method: "PUT", body: { body, entityVersion: part.entityVersion },
         });
+        part.entityVersion = json.entityVersion;
+        record = { ...session.record, body: json.body, version: json.version, updatedAt: json.updatedAt };
+      } else {
+        record = await apiFetch<OverlayRecord>(this.root.context,
+          overlayURL(this.root, session.record.theme, session.record.slug), {
+            method: "PUT", body: { version: session.record.version, title, body },
+          });
+      }
       session.record = { ...record, title: session.record.title !== title ? session.record.title : record.title };
       session.savedTitle = record.title;
       // 在途编辑保留为下一次待保存改动，不清空画布和撤销历史。
@@ -128,10 +197,11 @@ export class NavigationOverlays {
       // 正式保存结束当前历史组；保留保存前历史及请求期间的后续编辑。
       const { view } = session.store.canvas;
       if (!view.isDestroyed) view.dispatch(closeHistory(view.state.tr));
-      this.indexRevision++;
+      if (part) this.root.store.canvas.plugins?.preview.invalidate?.();
+      else this.indexRevision++;
     } catch (error) {
       if (error instanceof ApiError && error.status === 409)
-        throw new Error(__("Navigation.OverlayConflict"));
+        throw new Error(session.part ? __("TemplateWorkbench.PartConflict") : __("Navigation.OverlayConflict"));
       throw error;
     } finally { this.notify(); }
   }
@@ -156,6 +226,7 @@ export class NavigationOverlays {
     queueMicrotask(() => session.store.canvas.destroy());
   }
   destroy() {
+    this.partRequest?.abort();
     for (const session of this.sessions.values()) session.store.canvas.destroy();
     this.sessions.clear();
     this.listeners.clear();

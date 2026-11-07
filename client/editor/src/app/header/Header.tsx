@@ -16,6 +16,7 @@ import { MoreMenu } from "./MoreMenu";
 import { PreviewDropdown } from "./PreviewDropdown";
 import { PublishButton } from "./PublishButton";
 import { SavedState } from "./SavedState";
+import { TemplatePartsControl } from "./TemplatePartsControl";
 import { useNavigationOverlays } from "../navigation-overlays";
 
 const keep = (event: MouseEvent) => event.preventDefault();
@@ -205,6 +206,7 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
       <div class="npe-header__settings">
         {!app.overlayRoot && <SavedState />}
         {!app.overlayRoot && <PreviewDropdown />}
+        {!app.overlayRoot && app.data.region?.versioned && !!app.data.region.parts?.length && <TemplatePartsControl />}
         <ZoomToggle />
         {ui.notesAvailable && ui.notesPinned && !app.overlayRoot && ui.mode === "visual" && !ui.distractionFree && <Button
           size="compact" icon="comment" label={__("Notes.AllNotes")} pressed={ui.notesArea === "all"}

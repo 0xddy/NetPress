@@ -4,7 +4,7 @@ import { redo, undo } from "prosemirror-history";
 import { NodeSelection } from "prosemirror-state";
 import { afterEach, expect, it, vi } from "vitest";
 import { createCanvas } from "../canvas/create";
-import { CORE_BLOCKS } from "../schema/definitions";
+import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { createStore } from "../ui/store";
 import { createNotices } from "./components/Snackbars";
 import { createPostStore, emptyPost } from "./post";
@@ -24,12 +24,14 @@ import { setImageDimensions } from "../canvas/image-dimensions";
 import { saveNavigationOverlay } from "./actions";
 import { navigationMenus } from "../navigation-menus";
 import { blockGlobals } from "./block-global";
+import { createRegionStore } from "./region";
+import { treeToDoc } from "../serialize/json";
 
 const cleanup: (() => void)[] = [];
 afterEach(() => { for (const dispose of cleanup.splice(0)) dispose(); vi.unstubAllGlobals(); });
-function setup() {
+function setup(extraDefinitions: readonly BlockDefinition[] = []) {
   const host = document.createElement("div");
-  const canvas = createCanvas(host, { definitions: CORE_BLOCKS,
+  const canvas = createCanvas(host, { definitions: [...CORE_BLOCKS, ...extraDefinitions],
     tree: { v: 1, blocks: [{ id: "root", type: "core/paragraph", attrs: { text: "文章正文" } }] } });
   const context = { apiBase: "/tenant/api/v1", csrf: { header: "X-CSRF", token: "test" }, user: { id: 1, name: "A", capabilities: ["site:themes"] }, locale: "zh-CN", page: { url: "/edit", title: "", pluginId: "netpress" } };
   const data: AppServices["data"] = {
@@ -142,6 +144,100 @@ it("主题模板与原文章各自保留草稿、撤销历史和版本；冲突�
   expect(canvas.view.state).toBe(rootState);
   expect(overlaySlug("theme-b//dialog", "theme-a")).toBeNull();
   expect(overlaySlug("theme-a//dialog", "theme-a")).toBe("dialog");
+});
+
+it("整页模板从选中引用或列表打开共享组件，保留独立草稿并按复核选项保存", async () => {
+  const { app: original, canvas } = setup([{
+    name: "core/template-part", title: "模板组件", category: "theme", icon: "layout",
+    content: { kind: "none" }, attributes: { slug: { type: "string" } }, supports: { inserter: false },
+  }]);
+  const parts = [
+    { name: "header", label: "页眉", apiPath: "/admin/template-workbench/parts/header" },
+    { name: "footer", label: "页脚", apiPath: "/admin/template-workbench/parts/footer" },
+  ];
+  const region = {
+    theme: "theme-a", themeName: "测试主题", name: "template", label: "模板",
+    apiPath: "/admin/template-workbench?path=single", saved: true, defaultBody: null,
+    versioned: true, parts,
+  };
+  const rootDoc = treeToDoc(canvas.codec, {
+    v: 1, blocks: [{ id: "header-ref", type: "core/template-part", attrs: { slug: "header" } }, ...canvas.getTree().blocks],
+  });
+  const change = canvas.view.state.tr.replaceWith(0, canvas.view.state.doc.content.size, rootDoc.content);
+  canvas.view.dispatch(change.setSelection(NodeSelection.create(change.doc, 0)));
+  const rootPost = createRegionStore({ context: original.context, region, getBody: () => canvas.getTree(),
+    initial: { ...emptyPost("region"), title: region.label, status: "published", body: canvas.getTree() } });
+  const app: AppServices = { ...original, post: rootPost, data: {
+    ...original.data, region, type: { name: "template", label: region.label, icon: "layout", supports: [] },
+  } };
+  const manager = navigationOverlays(app);
+  cleanup.push(() => manager.destroy());
+  const reads: string[] = [];
+  const writes: { url: string; payload: { body: typeof record.body; entityVersion: { id: number; version: number } | null } }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (!url.includes("/admin/template-workbench")) return Response.json({ items: [], html: "" });
+    if (init?.method !== "PUT") {
+      reads.push(url);
+      const entityVersion = url.endsWith("header") ? null : { id: 42, version: 7 };
+      return Response.json({ body: record.body, entityVersion, version: entityVersion?.version ?? 0, updatedAt: null });
+    }
+    const payload = JSON.parse(String(init.body)) as (typeof writes)[number]["payload"];
+    writes.push({ url, payload });
+    if (url.endsWith("footer")) return new Response(null, { status: 409 });
+    return Response.json({ body: payload.body, entityVersion: { id: 41, version: 1 }, version: 1, updatedAt: null });
+  }));
+  const host = document.createElement("div");
+  document.body.append(host);
+  cleanup.push(() => { render(null, host); host.remove(); });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+  const click = (selector: string) => act(async () => {
+    host.querySelector<HTMLButtonElement>(selector)!.click();
+    await settle();
+  });
+  await act(() => render(<App services={app} canvasHost={canvas.view.dom.parentElement!} />, host));
+  await click(".npe-header__edit-template-part");
+  const header = manager.active!;
+  expect(host.querySelector('[data-template-part="header"]')).not.toBeNull();
+  await act(() => header.app.ui.set({ sidebarOpen: true, sidebarTab: "post" }));
+  expect(host.querySelector('[data-template-part="header"] .npe-post-card__title')?.textContent).toBe("页眉");
+  expect(host.querySelector('[data-template-part="header"] .npe-post-card button')).toBeNull();
+  await act(() => header.store.canvas.view.dispatch(header.store.state.tr.insertText("页眉草稿", 1)));
+  await click("[data-template-part] .npe-header__back button");
+  await click(".npe-header__template-parts > button");
+  await act(async () => {
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((item) => item.textContent === "页脚")!.click();
+    await settle();
+  });
+  const footer = manager.active!;
+  expect(host.querySelector('[data-template-part="footer"]')).not.toBeNull();
+  await act(() => footer.store.canvas.view.dispatch(footer.store.state.tr.insertText("页脚草稿", 1)));
+  const footerDraft = footer.store.canvas.getTree();
+  await click("[data-template-part] .npe-header__back button");
+  await click(".npe-header__edit-template-part");
+  expect(manager.active).toBe(header);
+  expect(header.store.state.doc.textContent).toContain("页眉草稿");
+  expect(reads).toEqual(parts.map((part) => app.context.apiBase + part.apiPath));
+  await act(() => rootPost.markBodyChanged());
+  await click("[data-template-part] .npe-header__publish");
+  const checks = () => [...host.querySelectorAll<HTMLInputElement>('.npe-site-changes input[type="checkbox"]')];
+  expect(checks()).toHaveLength(3);
+  await act(() => { checks()[0]!.click(); checks()[2]!.click(); });
+  await click(".npe-publish-panel__header-publish button");
+  expect(writes).toEqual([{ url: app.context.apiBase + parts[0]!.apiPath,
+    payload: { body: header.store.canvas.getTree(), entityVersion: null } }]);
+  expect(manager.pending).toEqual([footer]);
+  expect(rootPost.isDirty()).toBe(true);
+  await click("[data-template-part] .npe-header__publish");
+  await act(() => checks()[0]!.click());
+  await click(".npe-publish-panel__header-publish button");
+  expect(writes.at(-1)).toEqual({ url: app.context.apiBase + parts[1]!.apiPath,
+    payload: { body: footerDraft, entityVersion: { id: 42, version: 7 } } });
+  expect(host.querySelector(".npe-site-changes__error")?.textContent).toBe(__("TemplateWorkbench.PartConflict"));
+  expect(manager.pending).toEqual([footer]);
+  expect(footer.store.canvas.getTree()).toEqual(footerDraft);
+  expect(canvas.getTree().blocks[0]!.attrs?.slug).toBe("header");
+  expect(rootPost.isDirty()).toBe(true);
 });
 
 it("保存面板同时列模板和文章；模板成功、文章失败后只重试剩余文章", async () => {

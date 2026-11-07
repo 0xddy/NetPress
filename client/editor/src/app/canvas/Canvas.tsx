@@ -47,7 +47,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
   const [contextRequest, setContextRequest] = useState<BlockContextMenuRequest | null>(null);
   const [titleFocused, setTitleFocused] = useState(false);
   const phone = useViewportMatch("(max-width: 781px)");
-  const regionStage = Boolean(app.data.region && !app.overlayRoot && ui.mode === "visual" && !ui.zoomedOut);
+  const regionStage = Boolean(app.data.region && !app.data.region.historyPath && !app.overlayRoot && ui.mode === "visual" && !ui.zoomedOut);
   const desktopRegion = regionStage && !phone && ui.device === "desktop";
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const frameId = useId();

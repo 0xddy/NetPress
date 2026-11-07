@@ -20,6 +20,86 @@ public sealed class TwentyTwentyFiveTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task 可视模板按生效版式打开并能分配发布恢复和复位()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], null, Theme, SiteFactory.BundledThemesPath, Ct);
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var visual = services.GetRequiredService<IVisualTemplateStore>();
+        var settings = services.GetRequiredService<IThemeSettingsStore>();
+        const string source = "templates/single-page.liquid";
+        const string custom = "templates/custom-reading.json";
+        var first = await visual.OpenAsync(source, Ct);
+        Assert.NotNull(first);
+        Assert.Null(first.Version);
+        Assert.Equal("templates/single-page.json", first.Path);
+        Assert.Equal(["header", "footer"], first.Document.Body.Blocks.Where(static block => block.Type == "core/template-part").Select(static block => block.GetString("slug")));
+        Assert.Contains(first.Document.Body.Flatten(), static block => block.Type == "core/post-content");
+
+        Assert.False((await settings.SaveAsync(Theme, new ThemeSettings { Options = JsonSerializer.SerializeToElement(new { blogLayout = "vertical" }) }, Ct)).Vetoed);
+        var vertical = await visual.OpenAsync(source, Ct);
+        Assert.NotNull(vertical);
+        Assert.Single(vertical.Document.Body.Blocks);
+        Assert.Contains(vertical.Document.Body.Flatten(), static block => block.Type == "core/columns");
+        Assert.False((await settings.SaveAsync(Theme, ThemeSettings.Empty, Ct)).Vetoed);
+
+        var document = first.Document with { Title = "Reader layout", ContentTypes = ["page"] };
+        Assert.Null(await visual.OpenAsync(custom, Ct));
+        Assert.DoesNotContain(await services.GetRequiredService<IContentTemplates>().ForTypeAsync("page", Ct), static template => template.Name == "custom-reading");
+        var created = await visual.SaveAsync(custom, WithMarker(document, "First visual save"), null, Ct);
+        Assert.NotNull(created?.Override);
+        var version = new VisualEntityVersion(created.Override.Id, created.Override.Version);
+        Assert.Contains(await services.GetRequiredService<IContentTemplates>().ForTypeAsync("page", Ct), static template => template.Name == "custom-reading" && template.Title == "Reader layout");
+        Assert.DoesNotContain(await services.GetRequiredService<IContentTemplates>().ForTypeAsync("post", Ct), static template => template.Name == "custom-reading");
+
+        var content = await services.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft("page")
+        {
+            Title = "Template assignment",
+            Slug = "visual-template-assignment",
+            Status = ContentStatus.Published,
+            Template = "custom-reading",
+            Body = BlockTree.FromText("Assigned page body"),
+        }, Ct);
+        Assert.NotNull(content.Content);
+        const string page = "/visual-template-assignment";
+        var published = await site.SendAsync(page, Ct);
+        Assert.Contains("First visual save", published.Body, StringComparison.Ordinal);
+        Assert.Contains("Assigned page body", published.Body, StringComparison.Ordinal);
+        Assert.Contains("np-twentytwentyfive", published.Body, StringComparison.Ordinal);
+
+        var regions = services.GetRequiredService<IRegionStore>();
+        var header = await regions.TrySaveAsync(Theme, "header", BlockTree.FromText("Published shared part"), null, Ct);
+        Assert.NotNull(header);
+        Assert.Null(await regions.TrySaveAsync(Theme, "header", BlockTree.FromText("Stale part"), null, Ct));
+        Assert.Contains("Published shared part", (await site.SendAsync(page, Ct)).Body, StringComparison.Ordinal);
+
+        var updated = await visual.SaveAsync(custom, WithMarker(document, "Second visual save"), version, Ct);
+        Assert.NotNull(updated?.Override);
+        Assert.Null(await visual.SaveAsync(custom, WithMarker(document, "Stale template"), version, Ct));
+        var latest = new VisualEntityVersion(updated.Override.Id, updated.Override.Version);
+        Assert.Equal([latest.Version, version.Version], (await visual.HistoryAsync(custom, Ct)).Select(static item => item.Version));
+        Assert.Contains("Second visual save", (await site.SendAsync(page, Ct)).Body, StringComparison.Ordinal);
+        var restored = await visual.RestoreAsync(custom, version.Version, latest, Ct);
+        Assert.NotNull(restored?.Override);
+        Assert.Contains("First visual save", (await site.SendAsync(page, Ct)).Body, StringComparison.Ordinal);
+        Assert.False(await visual.ResetAsync(custom, latest, Ct));
+        Assert.True(await visual.ResetAsync(custom, new(restored.Override.Id, restored.Override.Version), Ct));
+        var reset = await site.SendAsync(page, Ct);
+        Assert.DoesNotContain("First visual save", reset.Body, StringComparison.Ordinal);
+        Assert.Contains("Assigned page body", reset.Body, StringComparison.Ordinal);
+        Assert.Empty(await visual.HistoryAsync(custom, Ct));
+        var recreated = await visual.SaveAsync(custom, WithMarker(document, "Recreated template"), null, Ct);
+        Assert.NotNull(recreated?.Override);
+        Assert.Null(await visual.SaveAsync(custom, document, version, Ct));
+
+        static VisualTemplateDocument WithMarker(VisualTemplateDocument document, string marker) => document with
+        {
+            Body = new BlockTree { Blocks = [.. document.Body.Blocks, .. BlockTree.FromText(marker).Blocks] },
+        };
+    }
+
+    [Fact]
     public async Task 完整主题在原生页面区域和风格切换中工作()
     {
         await using var factory = new SiteFactory();

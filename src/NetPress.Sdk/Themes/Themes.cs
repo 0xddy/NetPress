@@ -175,6 +175,10 @@ public interface IRegionStore
     /// <returns>保存后的内容。</returns>
     Task<RegionContent> SaveAsync(string themeId, string region, BlockTree body, CancellationToken cancellationToken = default);
 
+    /// <summary>按打开时的版本保存区域。没有覆盖时传空；版本不符时不写入。</summary>
+    Task<RegionContent?> TrySaveAsync(string themeId, string region, BlockTree body, VisualEntityVersion? expected, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
     /// <summary>清空区域。</summary>
     /// <param name="themeId">主题 ID。</param>
     /// <param name="region">区域名。</param>

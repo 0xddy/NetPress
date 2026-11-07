@@ -307,7 +307,7 @@ public sealed class CoreBlockDefinitionTests
         Assert.All(registry.All, static d =>
         {
             Assert.Equal(d.Name != PatternContent.RefBlock && d.Name is not ("core/more" or "core/nextpage" or "core/shortcode"), d.Supports.ClassName);
-            Assert.Equal(d.Name != PatternContent.RefBlock && d.Name is not ("core/footnotes" or "core/post-author"), d.Supports.Inserter);
+            Assert.Equal(d.Name != PatternContent.RefBlock && d.Name is not ("core/footnotes" or "core/post-author" or "core/template-part"), d.Supports.Inserter);
         });
         Assert.All(new[] { "core/more", "core/nextpage" }, name => Assert.Equal((false, true, false), (registry.Find(name)!.Supports.ClassName, registry.Find(name)!.Supports.Inserter, registry.Find(name)!.Supports.Visibility)));
         Assert.False(registry.Find("core/more")!.Supports.Multiple);

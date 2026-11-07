@@ -28,7 +28,7 @@ export interface VisualRevisionScreenProps {
   readonly loading: boolean;
   readonly restoring: boolean;
   readonly error: string | null;
-  readonly classicHref: string;
+  readonly classicHref: string | null;
   readonly onSelect: (id: number) => void;
   readonly onExit: () => void;
   readonly onRestore: () => void;

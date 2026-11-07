@@ -70,7 +70,7 @@ export function startApp(
   const plugins = createPluginSupport(context, content, bindingEditors);
   const refreshMediaPreview = () => plugins.preview.invalidate?.();
   media.changes?.addEventListener("change", refreshMediaPreview);
-  if (data.region) plugins.preview.setContext?.({ contentId: null, contentType: null, templateSlug: data.region.name });
+  if (data.region) plugins.preview.setContext?.({ contentId: data.region.sampleContentId ?? null, contentType: null, templateSlug: data.region.name });
   const patterns = createPatternService(context, {
     contentId: record.id,
     contentType: data.type.name,

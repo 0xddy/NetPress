@@ -15,10 +15,26 @@ import {
   type SaveOutcome,
 } from "./post";
 
+/** 模板工作台为已保存的模板或组件返回的实体版本。 */
+export interface RegionEntityVersion {
+  readonly id: number;
+  readonly version: number;
+}
+
+export interface RegionRecord extends PostRecord {
+  readonly entityVersion?: RegionEntityVersion | null;
+}
+
+/** 从通用文章存取接口取出区域的版本令牌。 */
+export function readRegionEntityVersion(record: RegionRecord): RegionEntityVersion | null {
+  return record.entityVersion ?? null;
+}
+
 interface RegionJson {
   readonly body?: BlockTree;
+  readonly entityVersion?: RegionEntityVersion | null;
   readonly version?: number;
-  readonly updatedAt?: string;
+  readonly updatedAt?: string | null;
 }
 
 /** 区域当前的内容：存过的，没有就主题缺省，再没有就空。 */
@@ -26,29 +42,26 @@ export async function loadRegion(
   context: MountContext,
   region: RegionInfo,
   fetcher?: typeof fetch,
-): Promise<PostRecord> {
-  let body: BlockTree = region.defaultBody ?? { v: 1, blocks: [] };
-  let version = 0;
-  let updatedAt: string | null = null;
-  if (region.saved) {
+): Promise<RegionRecord> {
+  let json: RegionJson = {};
+  if (region.versioned || region.saved) {
     try {
-      const json = await apiFetch<RegionJson>(context, `${context.apiBase}${region.apiPath}`, {
+      json = await apiFetch<RegionJson>(context, `${context.apiBase}${region.apiPath}`, {
         fetcher,
       });
-      body = json.body ?? body;
-      version = json.version ?? 0;
-      updatedAt = json.updatedAt ?? null;
     } catch (error) {
-      if (!(error instanceof ApiError && error.status === 404)) throw error;
+      if (region.versioned || !(error instanceof ApiError && error.status === 404)) throw error;
     }
   }
+  const base = emptyPost("region");
   return {
-    ...emptyPost("region"),
+    ...base,
     title: region.label,
     status: "published",
-    body,
-    version,
-    updatedAt,
+    body: json.body ?? region.defaultBody ?? base.body,
+    version: json.version ?? 0,
+    updatedAt: json.updatedAt ?? null,
+    ...(region.versioned && { entityVersion: json.entityVersion ?? null }),
   };
 }
 
@@ -66,7 +79,7 @@ export function createRegionStore(options: RegionStoreOptions): PostStore {
   let state: PostState = {
     record: options.initial,
     edits: {},
-    bodyDirty: false,
+    bodyDirty: options.region.versioned === true && options.region.newTemplate === true,
     saving: null,
     savedAt: null,
     error: null,
@@ -82,30 +95,38 @@ export function createRegionStore(options: RegionStoreOptions): PostStore {
     set({ saving: "save", error: null });
     const sent = generation;
     try {
+      const body = options.getBody();
       const json = await apiFetch<RegionJson>(
         options.context,
         `${options.context.apiBase}${options.region.apiPath}`,
         {
           method: "PUT",
-          body: { body: options.getBody() },
+          body: options.region.versioned
+            ? { body, entityVersion: readRegionEntityVersion(state.record) }
+            : { body },
           fetcher: options.fetcher,
         },
       );
+      const record: RegionRecord = {
+        ...state.record,
+        body: json.body ?? state.record.body,
+        version: json.version ?? state.record.version,
+        updatedAt: json.updatedAt ?? null,
+        ...(options.region.versioned && { entityVersion: json.entityVersion ?? null }),
+      };
       set({
-        record: {
-          ...state.record,
-          body: json.body ?? state.record.body,
-          version: json.version ?? state.record.version,
-          updatedAt: json.updatedAt ?? null,
-        },
+        record,
         bodyDirty: generation !== sent,
         saving: null,
         savedAt: Date.now(),
+        conflict: false,
       });
       return { ok: true, status: "published" };
     } catch (error) {
       const message = error instanceof Error ? error.message : __("Post.SavingFailed");
-      set({ saving: null, error: message });
+      const conflict =
+        options.region.versioned === true && error instanceof ApiError && error.status === 409;
+      set({ saving: null, error: message, conflict });
       return { ok: false, message };
     }
   };
@@ -127,7 +148,9 @@ export function createRegionStore(options: RegionStoreOptions): PostStore {
     setFieldsProvider(provider: (() => Promise<FieldsResult>) | null) {
       void provider;
     },
-    clearConflict() {},
+    clearConflict() {
+      if (state.conflict) set({ conflict: false });
+    },
     rebase() {},
     subscribe(listener) {
       listeners.add(listener);

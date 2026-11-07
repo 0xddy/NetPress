@@ -14,6 +14,15 @@ export function ConflictDialog() {
   const app = useApp();
   const post = usePost(app.post);
   if (!post.conflict) return null;
+  if (app.data.region?.versioned) {
+    return <Modal title={__("ConflictDialog.ThisContentWasChangedAfterYouOpenedIt")}
+      onClose={() => app.post.clearConflict()} size="medium" class="npe-conflict">
+      <p>{__("TemplateWorkbench.PartConflict")}</p>
+      <div class="npe-conflict__actions">
+        <Button variant="secondary" onClick={() => app.post.clearConflict()}>{__("Common.Close")}</Button>
+      </div>
+    </Modal>;
+  }
   const id = post.record.id;
   const compare =
     id !== null && app.data.urls.revisions

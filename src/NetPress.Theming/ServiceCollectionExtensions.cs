@@ -70,8 +70,11 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<ITemplateValidator>(static shellServices => new TemplateValidator(shellServices.GetRequiredService<ThemeRuntime>()));
             shell.AddSingleton<Blocks.IBlockTemplateRenderer, LiquidBlockTemplateRenderer>();
             shell.AddSingleton<IThemePalette>(static shellServices => new ThemePalette(shellServices.GetRequiredService<ThemeRuntime>()));
-            shell.AddScoped<ITemplateOverrideStore, TemplateOverrideStore>();
+            shell.AddScoped<TemplateOverrideStore>();
+            shell.AddScoped<ITemplateOverrideStore>(static shellServices => shellServices.GetRequiredService<TemplateOverrideStore>());
             shell.AddScoped<IThemeFileCatalog, ThemeFileCatalog>();
+            shell.AddSingleton<IVisualTemplateSource, VisualTemplateSource>();
+            shell.AddScoped<IVisualTemplateStore, VisualTemplateStore>();
             shell.AddScoped<Blocks.INavigationOverlayFiles, NavigationOverlayFiles>();
             shell.AddSingleton<IContentTemplates>(static shellServices => new ContentTemplates(shellServices.GetRequiredService<ThemeRuntime>()));
             shell.AddSingleton<Blocks.IBlockPatternSource>(static shellServices => new ThemePatternSource(shellServices.GetRequiredService<ThemeRuntime>()));
@@ -86,6 +89,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<IThemeStyleHistory>(static shellServices => shellServices.GetRequiredService<ThemeSettingsStore>());
             shell.AddScoped<RegionStore>();
             shell.AddScoped<IRegionStore>(static shellServices => shellServices.GetRequiredService<RegionStore>());
+            shell.AddScoped<IThemeTemplateParts, ThemeTemplateParts>();
             shell.AddScoped<ContentViewFactory>();
             shell.AddScoped<Comments.ICommentFormRenderer, CommentFormRenderer>();
             shell.AddScoped<CommentReplyAssets>();

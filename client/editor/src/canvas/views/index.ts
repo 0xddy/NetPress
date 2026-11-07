@@ -230,6 +230,11 @@ export function createNodeViews(
       views[name] = (node) => new QueryPaginationNumbersView(node, definition);
     else if (definition.name === PATTERN_REF)
       views[name] = patternRefView(context, codec, definition);
+    else if (definition.name === "core/template-part")
+      views[name] = pluginView(context, codec, definition, {
+        tag: (node) => typeof node.attrs.slug === "string" ? node.attrs.slug : __("Navigation.TemplatePart"),
+        emptyText: __("RegionsPage.Empty"),
+      });
     else if (usesPluginView(definition)) views[name] = pluginView(context, codec, definition);
   }
   for (const definition of definitions) {

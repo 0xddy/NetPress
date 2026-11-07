@@ -114,6 +114,11 @@ public sealed class GroupBlock : ContainerBlockRenderer
     protected override string ClassName => "group";
 
     /// <inheritdoc />
+    protected override string ExtraAttributes(BlockRenderContext context) =>
+        context.WrapperAttributes.Id == "main" && context.WrapperAttributes.Classes.Contains("np-template-main", StringComparer.Ordinal)
+            ? " tabindex=\"-1\"" : "";
+
+    /// <inheritdoc />
     protected override string Tag(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

@@ -136,6 +136,18 @@ export interface RegionInfo {
   readonly saved: boolean;
   /** 主题给的缺省内容（没存过时才有）。 */
   readonly defaultBody: BlockTree | null;
+  /** 使用模板工作台的实体版本协议。 */
+  readonly versioned?: boolean;
+  /** 新模板尚待首次保存。 */
+  readonly newTemplate?: boolean;
+  readonly historyPath?: string;
+  readonly previewUrl?: string;
+  readonly sampleContentId?: number;
+  readonly parts?: readonly {
+    readonly name: string;
+    readonly label: string;
+    readonly apiPath: string;
+  }[];
 }
 
 /** 读页面数据；没有（测试、验证页）给 null。 */

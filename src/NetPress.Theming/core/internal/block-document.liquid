@@ -5,8 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {% head %}
 </head>
-<body class="{{ request.body_class }}">
-  <div class="np-site-blocks">{{ np_block_template_body }}</div>
+<body class="{{ request.body_class }}{% if np_tt5_block_frame %} np-twentytwentyfive{% endif %}">
+  {% if np_tt5_block_frame %}
+    <a class="skip-link" href="#main">{{ 'NpText.SkipToMainContent' | t }}</a>
+    {{ np_block_template_body }}
+  {% else %}
+    <div class="np-site-blocks">{{ np_block_template_body }}</div>
+  {% endif %}
   {% footer %}
 </body>
 </html>

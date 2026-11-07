@@ -121,7 +121,7 @@ public sealed class BlockContainerAuthoringTests
         coverAttrs["fontSize"] = "xl";
         var presetPreview = await RequestAsync(site, "POST", "/api/v1/blocks/render", users.Admin, new { tree = BlockTree.Parse(resetBody.ToJsonString()) });
 
-        Assert.Equal(107, registry.All.Count(static definition => definition.Name.StartsWith("core/", StringComparison.Ordinal)));
+        Assert.Equal(CoreBlocks.Names.Count, registry.All.Count(static definition => definition.Name.StartsWith("core/", StringComparison.Ordinal)));
         Assert.Null(new BlockSupports().DefaultControls);
         Assert.Null(BlockSupports.None.DefaultControls);
         foreach (var name in new[] { "core/group", "core/columns", "core/column", "core/cover" })

@@ -16,6 +16,7 @@ import { BlockVisibilityDialog } from "../toolbar/BlockVisibilityDialog";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { OpenVisualRevisions, useRevisionNavigation } from "../revisions/visual-navigation";
 import { VisualRevisionView } from "../revisions/VisualRevisionView";
+import { TemplateRevisionView } from "../revisions/TemplateRevisionView";
 import { Canvas } from "./canvas/Canvas";
 import { ConflictDialog } from "./canvas/ConflictDialog";
 import { PreferencesModal } from "./header/PreferencesModal";
@@ -67,12 +68,13 @@ export function App({ services, canvasHost }: AppProps) {
     if (services.ui.get().notesAvailable !== available) services.ui.set({ notesAvailable: available });
   }, [services.ui]);
   const post = usePost(services.post);
+  const templateHistory = services.data.region?.historyPath;
   const revisions = useRevisionNavigation(
-    Boolean(
+    Boolean(templateHistory || (
       services.data.urls.revisions &&
       services.data.type.supports.includes("revisions") &&
-      post.record.id,
-    ),
+      post.record.id
+    )),
   );
   const browsing = revisions.selection !== null;
   const restored = useRef(false);
@@ -204,7 +206,13 @@ export function App({ services, canvasHost }: AppProps) {
       </OpenVisualRevisions.Provider>
       </IconLabelsContext.Provider>
       {overlays.active && <NavigationOverlayEditor key={`${overlays.active.record.theme}//${overlays.active.record.slug}`} session={overlays.active} />}
-      {revisions.selection !== null && (
+      {revisions.selection !== null && (templateHistory ? (
+        <TemplateRevisionView app={services} historyPath={templateHistory} selection={revisions.selection}
+          select={revisions.select} exit={revisions.exit} restored={() => {
+            restored.current = true;
+            window.location.replace(revisions.restoredUrl());
+          }} />
+      ) : (
         <VisualRevisionView
           app={services}
           selection={revisions.selection}
@@ -215,7 +223,7 @@ export function App({ services, canvasHost }: AppProps) {
             window.location.replace(revisions.restoredUrl());
           }}
         />
-      )}
+      ))}
     </AppContext.Provider>
   );
 }
