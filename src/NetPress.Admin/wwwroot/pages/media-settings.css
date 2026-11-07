@@ -341,14 +341,22 @@ html.np-modal-open { overflow: hidden; }
 /* ── 阅读 / 讨论 / 媒体 / 隐私（options-reading / discussion / media / privacy.php）：句子里嵌着小数字框与下拉的那些行 ── */
 .pg-options__note { margin: 1em 0; color: var(--npa-text-body); font-size: var(--npa-fs-md); line-height: 1.5; }
 .pg-options__line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
-.pg-options__num { width: 5.5em; }
+:is(.pg-reading .np-settings__control > .pg-reading__number, .pg-discussion .pg-discussion__number, .pg-media-options__number) {
+  width: 65px;
+  max-width: 100%;
+  padding: 0 8px;
+}
+
+@media (max-width: 782px) {
+  :is(.pg-reading .np-settings__control > .pg-reading__number, .pg-discussion .pg-discussion__number, .pg-media-options__number) { width: 70px; }
+}
 :is(.np-main, .np-wrap):has(> :is(.pg-reading, .pg-media-options, .pg-site, .pg-writing)) { row-gap: 0; }
 /* 「一个静态页面」下面缩进的两个下拉（同 WordPress 的 #front-static-pages ul） */
 .pg-options__sub { display: flex; flex-direction: column; align-items: start; gap: 18px; margin: 17px 0 21px 18px; }
 .pg-reading .pg-options__line { gap: 1px; max-width: 100%; }
 .pg-reading .pg-options__line .np-field { max-width: 100%; }
 .pg-reading .pg-options__line .np-select { min-width: 148px; width: auto; max-width: 100%; }
-.pg-reading .np-settings__control > .pg-reading__number { width: 65px; margin-left: 1px; padding: 0 8px; }
+.pg-reading .np-settings__control > .pg-reading__number { margin-left: 1px; }
 .pg-reading .np-check { gap: 8px; }
 .pg-reading .np-fieldset:not([data-np-reading-home]) .np-check { margin-bottom: 3px; }
 .pg-reading .np-settings__control:has(> .pg-reading__help) { gap: 0; }
@@ -356,12 +364,11 @@ html.np-modal-open { overflow: hidden; }
 .np-fieldset > .pg-reading__help { margin-top: 6px; }
 .pg-reading .np-savebar { margin-top: 10px; }
 .pg-options__links { display: flex; gap: 12px; margin: 4px 0 0; font-size: var(--npa-fs-md); }
-.np-check__text .pg-options__num { margin: 0 4px; }
 
 /* 讨论页：数字设置独立成行，关键词说明在输入框上方。 */
 .pg-discussion__close { margin-block: 10px 6px; }
 .pg-discussion__pagination { gap: 6px; margin-top: 10px; }
-.pg-discussion .pg-discussion__number { flex: none; width: 65px; max-width: 100%; padding: 0 8px; }
+.pg-discussion .pg-discussion__number { flex: none; }
 .pg-discussion .np-check__text, .pg-discussion .pg-options__line, .pg-discussion__help { overflow-wrap: anywhere; }
 .pg-discussion__help { margin: 0; line-height: 1.4; }
 .pg-discussion__keywords .pg-discussion__help { margin-bottom: 6px; }
@@ -382,7 +389,6 @@ html.np-modal-open { overflow: hidden; }
 
 @media (max-width: 782px) {
   .pg-discussion .np-check > input { width: 25px; height: 25px; margin: 0; }
-  .pg-discussion .pg-discussion__number { width: 70px; }
   .pg-discussion__close { margin-top: 8px; }
   .pg-discussion__pagination { align-self: stretch; }
   .pg-discussion__pagination .pg-options__line:has(select) { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 14px; width: 100%; }
@@ -397,7 +403,6 @@ html.np-modal-open { overflow: hidden; }
 .pg-media-options .pg-options__note { margin-top: 17px; }
 .pg-media-options .np-settings__control { gap: 0; }
 .pg-media-options__line { display: grid; grid-template-columns: minmax(0, 10em) max-content; align-items: center; column-gap: 4px; width: 100%; margin: 0 0 14px; }
-.pg-media-options__number { width: 65px; padding: 0 8px; }
 .pg-media-options .np-check { gap: 8px; margin: 0; }
 .pg-media-options .np-check > input { margin-top: 2px; }
 .pg-media-options__upload { display: flex; padding: 36px 0 31px; font-size: var(--npa-fs-lg); }
@@ -405,7 +410,6 @@ html.np-modal-open { overflow: hidden; }
 @media screen and (max-width: 782px) {
   .pg-media-options .np-settings__control { padding: 4px 0 6px; }
   .pg-media-options__line { margin-bottom: 16px; }
-  .pg-media-options__number { width: 70px; }
   .pg-media-options .np-settings__control > .np-check { margin-bottom: 5px; }
   .pg-media-options .np-check > input { width: 25px; height: 25px; margin-top: 0; }
   .pg-media-options__upload { padding: 38px 0 30px; }
