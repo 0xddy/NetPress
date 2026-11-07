@@ -2,12 +2,12 @@
 
 ## 当前入口
 
-- 本轮仅校正45台账的当前批次表与历史快照标注，并在batch-method写明全模块发现入账→冻结→分组修复→集中验收→集中收集失败。44组已验收、E-002未闭合及原冻结定义均不变；没有重开巡检或重跑已通过门禁。交付代码最新提交仍为93b433fd，文档提交以git log为准。
-- 上一提交8c080fa3（编辑器宿主/默认flex间距集中返修）。本批提交标题为“fix(delivery): 补齐容器共享输入与主线验收”；最终SHA以git log -1为准。当前本批8文件：Dockerfile、.github/workflows/ci.yml、DevelopmentPluginTests.cs、UserApiTests.cs、30/32、本摘要、新roadmap-closeout-20261107.json。
+- 2026-11-07 用户确认钩子保留默认逐处理器完整统计，接受五个同步过滤器的本轮均值191.79ns。验收决定、原50ns目标与关闭统计10.58ns对照已记录于14、30、32及机器核销表。复核既有原始报告，运行代码及基准配置沿用现状。
+- `9f1f5624`校正45台账的当前批次表与历史标注，记录全模块发现入账→冻结→分组修复→集中验收。`93b433fd`补齐容器共享输入、主线和开发目录热替换及用户删除验收。`8c080fa3`集中返修编辑器宿主和默认flex间距。
 - **没有运行中的检查或自有宿主/容器。** 旧88257/52160/94386/93872/71332等均终态。自有Docker容器5c73048c...及匿名卷已移除；netpress:repo-audit-8c080fa3镜像保留。用户WordPress容器未碰。
 - 保护用户dirty docs/plan/33-collaboration.html；untracked AGENTS.md、CLAUDE.md、tmp/、icons __pycache__不碰。不push、npm外部发布暂缓。
-- 原阶段0–9验收/交付逐条机器核销在 docs/plan/roadmap-closeout-20261107.json：42行，34已验证、2按D2/D3用户确认采用正式方案、4外部条件行、2行引用同一个钩子性能取舍（去重1项）。不是42个新任务。编辑器E-002另按原45台账保留。
-- 仓库剩余可确认的未闭合决策：E-002原生动效与100ms首次命中；默认完整钩子统计191.79ns与50ns目标。两问题均已异步询问，无答复。不得改动画、改默认统计或放宽指标冒充完成，不重复原基准等答复。
+- 原阶段0–9验收/交付逐条机器核销在 docs/plan/roadmap-closeout-20261107.json。42行包含34已验证、4按用户确认方案验收、4外部条件行。4条确认方案中有两条引用同一钩子决定。编辑器E-002另按原45台账保留。
+- 仓库剩余的未闭合决策为E-002原生动效与100ms首次命中。已异步询问，待答复。44组已验收，整体产品验收仍为false。
 
 ## 用户要求与批次方法
 
@@ -48,4 +48,4 @@
 
 读agent.md；Root核心/SDK/存储/认证/主题/迁移，Terra只读、Sol high独立叶子，fork none显式模型。当前子任务都完成；旧query_wxr_import_scene pending_init不干预。所有本机.NET串行，Docker隔离构建可并行；pnpm cwd client。MTP同类filter OR，class必须全名NetPress.Contents.Tests等，不混class/method。先rg --files或查实际class定义再读，不能再猜文件名；解析rg行号用--with-filename或Python，不假定单文件带路径。Python输出加PYTHONIOENCODING=utf-8，避免Windows CP936乱码。
 
-外部Git逐命令先proxy http://127.0.0.1:10886，不改global/remote。两个待取舍条件无答复时，不制造新的施工或反复测试来延长任务；目标仍未完成，按实际输入和goal阻塞审计继续。
+外部Git逐命令先proxy http://127.0.0.1:10886，不改global/remote。E-002收到取舍后按决定继续验收，目标状态以goal工具为准。

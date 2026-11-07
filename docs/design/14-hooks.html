@@ -150,7 +150,8 @@ public sealed class NotifySubscribers(ISubscriberStore store, IMailSender mail) 
   <li>冻结后：<code>FrozenDictionary&lt;HookSlot, Handler[]&gt;</code>，每个钩子对象在冻结时缓存自己槽位的数组引用，调度时连字典都不查。</li>
   <li><code>Apply</code> 在数组为空时直接返回原值；非空时是一个普通 for 循环调用强类型委托，没有装箱、没有 <code>params object[]</code>。</li>
   <li>带键调度：<code>(全量订阅者 ∪ 键订阅者)</code> 的合并有序数组在冻结时预计算并缓存，键不存在时退化为全量订阅者。</li>
-  <li>目标量级（阶段 2 用 BenchmarkDotNet 验证）：无处理器 &lt; 2 ns；5 个同步 Filter &lt; 50 ns；无分配。</li>
+  <li>阶段 2 的原基准目标为无处理器 &lt; 2 ns、5 个同步 Filter &lt; 50 ns，覆盖场景无托管分配。</li>
+  <li>2026-11-07 用户确认保留默认逐处理器完整统计，接受 5 个同步 Filter 开启统计时的本轮均值 191.79 ns。验收同时核对无处理器 &lt; 2 ns 和覆盖场景无托管分配。<a href="../plan/32-progress.html#hook-diagnostics-decision">验收决定与测量记录</a></li>
 </ul>
 
 <h3>为什么不允许运行期注册</h3>

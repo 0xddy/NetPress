@@ -91,8 +91,9 @@
     {
       "id": "2-hooks-benchmark",
       "criterion": "无处理器小于2ns、五个同步过滤器小于50ns、无分配",
-      "status": "user-decision-required",
-      "evidence": "docs/plan/30-roadmap.html:91；docs/plan/32-progress.html:413：默认开启统计191.79ns，目标冲突待用户决定；不重复同基准",
+      "status": "approved-alternative",
+      "decisionId": "hook-complete-statistics",
+      "evidence": "docs/plan/32-progress.html#hook-diagnostics-decision。用户接受默认完整统计的本轮五过滤器均值191.79ns。无处理器小于2ns及对应场景无托管分配已验证。",
       "stage": 2
     },
     {
@@ -273,8 +274,9 @@
     {
       "stage": 9,
       "item": "性能目标",
-      "status": "user-decision-required",
-      "evidence": "docs/plan/32-progress.html:414-418 默认逐处理器统计191.79ns，目标低于50ns；关闭统计10.58ns",
+      "status": "approved-alternative",
+      "decisionId": "hook-complete-statistics",
+      "evidence": "阶段9宿主基准见existingPerformanceEvidence。钩子沿用阶段2的完整统计验收决定，见docs/plan/32-progress.html#hook-diagnostics-decision。",
       "id": "9-18"
     },
     {
@@ -306,11 +308,10 @@
     "rows": 42,
     "statuses": {
       "verified": 34,
-      "approved-alternative": 2,
-      "external": 4,
-      "user-decision-required": 2
+      "approved-alternative": 4,
+      "external": 4
     },
-    "duplicateConstraint": "hook timing appears in phase 2 and phase 9; count as one unresolved decision",
+    "duplicateConstraint": "Phase 2 and phase 9 reference the same approved hook timing decision.",
     "editorScope": "44 implemented groups accepted; E-002 still open, per editor-discovery-freeze.json"
   },
   "sourceHashes": {
@@ -469,9 +470,22 @@
       "../NetPress-prototypes/S3-LiquidRender/BenchmarkDotNet.Artifacts/results/S3.LiquidRender.RenderBenchmarks-report-github.md"
     ]
   },
+  "acceptedDecisions": [
+    {
+      "id": "hook-complete-statistics",
+      "date": "2026-11-07",
+      "userChoice": "保留完整统计，接受当前耗时（推荐）",
+      "affectedRequirementIds": ["2-hooks-benchmark", "9-18"],
+      "originalFiveFilterTargetBelowNs": 50,
+      "fiveFilterMeasuredMeanNs": {
+        "defaultCompleteStatistics": 191.7892,
+        "statisticsDisabledComparison": 10.5753
+      },
+      "evidence": "artifacts/hooks-diagnostics-comparison/results/NetPress.Benchmarks.HookBenchmarks-report-github.md"
+    }
+  ],
   "remainingDecisions": [
-    "E-002: native full motion versus 100ms first insertion hit; no answer received",
-    "Hook timing: retain complete per-handler statistics at measured 191.79ns or change to sampling for 50ns; no answer received"
+    "E-002: native full motion versus 100ms first insertion hit; no answer received"
   ],
   "externalConditions": [
     "remote CI for a published commit",
