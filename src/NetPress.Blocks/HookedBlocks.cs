@@ -161,6 +161,10 @@ internal static class HookedBlocks
         /// <summary>某个锚点某个位置上要插的区块（已过滤）。</summary>
         public List<Block> Hooked(string anchorType, Block? anchor, BlockHookPosition position, IReadOnlyList<string>? ignored)
         {
+            // 正文区块在读取目标内容后，以正文树的虚拟锚点统一插入钩子，并尊重该正文保存的忽略表。
+            // 模板中的占位区块不另插一次，否则已实体化或被作者删除的正文钩子会在模板外重复出现。
+            if (anchor is not null && anchorType == BlockHookAnchors.PostContent)
+                return [];
             IReadOnlyList<string> names = index.For(anchorType, position);
             if (hooks is not null)
             {

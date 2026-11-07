@@ -1,0 +1,7 @@
+{% assign design = 'templates/404' %}
+{% assign frame = 'base' %}
+{% case theme.options.blogLayout %}
+{% when 'vertical' %}{% assign design = 'template-404-vertical-header-blog' %}{% assign frame = 'document' %}
+{% endcase %}
+{% layout frame %}
+{% blocks design %}

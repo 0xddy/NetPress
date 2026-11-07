@@ -272,7 +272,7 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(publishedGroup).ToHaveClassAsync(new Regex("\\bhas-padding-30\\b"));
         await Assertions.Expect(publishedGroup).ToHaveCSSAsync("background-color", "rgb(255, 255, 255)");
         await Assertions.Expect(publishedGroup).ToHaveCSSAsync("color", "rgb(31, 35, 40)");
-        await Assertions.Expect(publishedGroup).ToHaveCSSAsync("padding-top", "16px");
+        await Assertions.Expect(publishedGroup).ToHaveCSSAsync("padding-top", "20px");
         await Assertions.Expect(publishedGroup.Locator("p").First).ToHaveTextAsync("组内目标正文保持。");
         await Assertions.Expect(publishedGroup.Locator("p").First).ToHaveCSSAsync("text-align", "center");
         await Assertions.Expect(front.Locator("#target-heading")).ToHaveClassAsync(new Regex("\\bsource-group\\b"));

@@ -1,0 +1,135 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "eb771cefe93fd144474e3c8e40f8ba4b",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "7b46e48a8c737b6affd03f1596d55d4b",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "left": "0"
+                }
+              }
+            },
+            "align": "full",
+            "blockGap": {
+              "left": "0"
+            }
+          },
+          "children": [
+            {
+              "id": "9accc629c067ee8ef23358b3b233cec4",
+              "type": "core/column",
+              "attrs": {
+                "width": "55%"
+              },
+              "children": [
+                {
+                  "id": "073e9cc3a1f4e7ec1b75421b87fd9638",
+                  "type": "core/cover",
+                  "attrs": {
+                    "aspectRatio": "1",
+                    "layout": {
+                      "type": "default"
+                    },
+                    "src": "/_themes/twentytwentyfive/current/images/book-image-landing.webp",
+                    "alt": "Image of the book",
+                    "isDark": false,
+                    "dimRatio": 0,
+                    "customOverlayColor": "#6b6b6b"
+                  },
+                  "children": [
+                    {
+                      "id": "b6cf8a7e7a632c515b18cedcddae9f5a",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "9eb98011e607c42d90520e3dca9542ec",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "60",
+                "paddingRight": "60",
+                "paddingBottom": "60",
+                "paddingLeft": "60",
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "811bdbb4141ac53b8bb881547ac5ab4b",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "The Stories Book",
+                    "level": 2,
+                    "fontSize": "xx-large"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "9e4fd1da963a298dec2bf14f1792a149",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "A fine collection of moments in time featuring photographs from Louis Fleckenstein, Paul Strand and Asahachi Kōno."
+                  },
+                  "children": []
+                },
+                {
+                  "id": "a1527e7a3586ef05518f747d3a94ad89",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Available for pre-order now.",
+                    "fontSize": "medium"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/hero-book",
+  "title": "Hero book",
+  "description": "A hero section for the book with a description and pre-order link.",
+  "categories": [
+    "banner"
+  ],
+  "keywords": [
+    "podcast",
+    "hero",
+    "stories"
+  ],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/hero-book.php",
+    "categories": [
+      "banner"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

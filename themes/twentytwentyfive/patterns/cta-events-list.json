@@ -1,0 +1,422 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "00b7dc749bd8e7d05197b6d3ef4c07e9",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "03979639e7a3fe77008fbfde6f65f726",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "7ce0ee30cccc479216a8c743d7ddf8ad",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Upcoming events",
+                "level": 2
+              },
+              "children": []
+            },
+            {
+              "id": "d38d868773a2e8586007c7f56802333b",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "These are some of the upcoming events"
+              },
+              "children": []
+            },
+            {
+              "id": "1f444cd70553fbc0b494a764bc097c9e",
+              "type": "core/group",
+              "attrs": {
+                "marginTop": "70",
+                "customBlockGap": "0",
+                "layout": {
+                  "type": "default"
+                }
+              },
+              "children": [
+                {
+                  "id": "198be491d9471c25d0699e7e18e508cd",
+                  "type": "core/group",
+                  "attrs": {
+                    "paddingTop": "40",
+                    "paddingBottom": "40",
+                    "layout": {
+                      "type": "flex",
+                      "flexWrap": "wrap",
+                      "justifyContent": "space-between"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "410b42da0b2d8cb5c234e6bc7d25ae8a",
+                      "type": "core/group",
+                      "attrs": {
+                        "layout": {
+                          "type": "constrained"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "fa8e5390825bd962f3a2737592558f06",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "Tell your story",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "cc2d4db5b198d35034fde41241525bde",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Atlanta, GA, USA"
+                          },
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "id": "9ceff2d04b2d76cba3d99f0306f76f4a",
+                      "type": "core/group",
+                      "attrs": {
+                        "blockGap": "70",
+                        "layout": {
+                          "type": "flex",
+                          "flexWrap": "wrap",
+                          "justifyContent": "space-between"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "98d1fb2347f5ff5b2622584e53ac7f82",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Mon, Jan 1",
+                            "textTransform": "uppercase"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "f7a292bbd6a7e52a20a96e4d4fd13c92",
+                          "type": "core/buttons",
+                          "attrs": {},
+                          "children": [
+                            {
+                              "id": "5a505928c453cd72d2a90224c182d51f",
+                              "type": "core/button",
+                              "attrs": {
+                                "text": "Buy Tickets",
+                                "fontSize": "small"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "7942150394fdc3d2cbc0c4c15681565e",
+                  "type": "core/group",
+                  "attrs": {
+                    "paddingTop": "40",
+                    "paddingBottom": "40",
+                    "borderTop": {
+                      "width": "1px",
+                      "color": "var:preset|color|accent-6"
+                    },
+                    "layout": {
+                      "type": "flex",
+                      "flexWrap": "wrap",
+                      "justifyContent": "space-between"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "ff1a58a6e714d71ecffa2b09e9de4f76",
+                      "type": "core/group",
+                      "attrs": {
+                        "layout": {
+                          "type": "constrained"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "ce3eb17015e9a46e86b4f73a551bc971",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "“Stories, <span lang=\"es\">historias</span>, <span lang=\"uk\">iсторії</span>, <span lang=\"el\">iστορίες</span>”",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "78eae99161baab40d62c41d0dfd30ef8",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Mexico City, Mexico"
+                          },
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "id": "bfa6e90369d37775cbd6ab459b45b0c7",
+                      "type": "core/group",
+                      "attrs": {
+                        "blockGap": "70",
+                        "layout": {
+                          "type": "flex",
+                          "flexWrap": "wrap",
+                          "justifyContent": "space-between"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "b172051fc472692861e4df7d5296c2b8",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Mon, Jan 1",
+                            "textTransform": "uppercase"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "3da24dd6e08a02bcc9e37061121c7973",
+                          "type": "core/buttons",
+                          "attrs": {},
+                          "children": [
+                            {
+                              "id": "572eac665e03fcca3a55cbeef2f6524e",
+                              "type": "core/button",
+                              "attrs": {
+                                "text": "Buy Tickets",
+                                "fontSize": "small"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "e37a02c0e8d41252ce89f81bb607202c",
+                  "type": "core/group",
+                  "attrs": {
+                    "paddingTop": "40",
+                    "paddingBottom": "40",
+                    "borderTop": {
+                      "width": "1px",
+                      "color": "var:preset|color|accent-6"
+                    },
+                    "layout": {
+                      "type": "flex",
+                      "flexWrap": "wrap",
+                      "justifyContent": "space-between"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "4c56c03b864641014208dc1a6d4e0b8e",
+                      "type": "core/group",
+                      "attrs": {
+                        "layout": {
+                          "type": "constrained"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "dd753209ffe2c112945256d4f27ac3bb",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "Tell your story",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "854c681f73e900ad08c53506f9e666fd",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Thornville, OH, USA"
+                          },
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "id": "3373c220cefeeac7169db4d0385a88ed",
+                      "type": "core/group",
+                      "attrs": {
+                        "blockGap": "70",
+                        "layout": {
+                          "type": "flex",
+                          "flexWrap": "wrap",
+                          "justifyContent": "space-between"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "1dc9a5d8dd3880e5aee57c5bff456eee",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Mon, Jan 1",
+                            "textTransform": "uppercase"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "5631074f5f4652056278dd5d870c849e",
+                          "type": "core/buttons",
+                          "attrs": {},
+                          "children": [
+                            {
+                              "id": "4f5b151cd66c413659e03dfc68a5ce8d",
+                              "type": "core/button",
+                              "attrs": {
+                                "text": "Buy Tickets",
+                                "fontSize": "small"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2c5592e60210326050ae63418f89661e",
+                  "type": "core/group",
+                  "attrs": {
+                    "paddingTop": "40",
+                    "paddingBottom": "40",
+                    "borderTop": {
+                      "width": "1px",
+                      "color": "var:preset|color|accent-6"
+                    },
+                    "layout": {
+                      "type": "flex",
+                      "flexWrap": "wrap",
+                      "justifyContent": "space-between"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "3198265a779f82f1fb6dfaedc3bb5c98",
+                      "type": "core/group",
+                      "attrs": {
+                        "layout": {
+                          "type": "constrained"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "ae49e44b0c6ea0fde8893a5ec6a01a5e",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "“Stories, <span lang=\"es\">historias</span>, <span lang=\"uk\">iсторії</span>, <span lang=\"el\">iστορίες</span>”",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "f9c85a80035262f3adefe20e92087cad",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Thornville, OH, USA"
+                          },
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "id": "50a5ecc4fb90f89333eb9e0dc9f17429",
+                      "type": "core/group",
+                      "attrs": {
+                        "blockGap": "70",
+                        "layout": {
+                          "type": "flex",
+                          "flexWrap": "wrap",
+                          "justifyContent": "space-between"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "e4504b50bcf3f097b4fed254452610dc",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Mon, Jan 1",
+                            "textTransform": "uppercase"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "3af0b6bad3793e25a22ad88b844112da",
+                          "type": "core/buttons",
+                          "attrs": {},
+                          "children": [
+                            {
+                              "id": "2069dc5f08f93a8a459c015a120292fc",
+                              "type": "core/button",
+                              "attrs": {
+                                "text": "Buy Tickets",
+                                "fontSize": "small"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/cta-events-list",
+  "title": "Events list",
+  "description": "A list of events with call to action.",
+  "categories": [
+    "call-to-action"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/cta-events-list.php",
+    "categories": [
+      "call-to-action"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

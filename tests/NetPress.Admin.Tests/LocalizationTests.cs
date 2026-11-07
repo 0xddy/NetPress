@@ -12,7 +12,6 @@ using NetPress.Kernel.Shells;
 using NetPress.Localization;
 using NetPress.Modules.Posts;
 using NetPress.Samples.Events;
-using NetPress.Theming;
 using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
@@ -89,9 +88,8 @@ public sealed partial class LocalizationTests
     public async Task 应用区域与编辑器启动数据使用请求翻译器()
     {
         var translator = new PageTranslator();
-        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin), typeof(EventsPlugin)], Ct, hostServices: services =>
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin), typeof(EventsPlugin)], Ct, AdminSite.ThemesPath, "aurora", hostServices: services =>
         {
-            services.Configure<ThemingOptions>(options => options.Path = AdminSite.ThemesPath);
             services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) =>
             {
                 shell.AddSingleton<IStringLocalizer>(translator);

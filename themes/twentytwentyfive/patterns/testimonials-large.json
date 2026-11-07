@@ -1,0 +1,169 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "4c7ab7ef0a8b6d54fd01659352d9b4a6",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "a8468e536aef44496d399bbaaed13ca1",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|60"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|60"
+            }
+          },
+          "children": [
+            {
+              "id": "380a850c3e1cdf4981e9fec9f35549f3",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "1e05a99369b0a6ef15aa9221ef03f391",
+                  "type": "core/group",
+                  "attrs": {
+                    "minHeight": "100%",
+                    "blockGap": "60",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "flexWrap": "wrap",
+                      "justifyContent": "left",
+                      "verticalAlignment": "space-between"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "9b8a584177804785860ff04c9c951e1f",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "What people are saying",
+                        "level": 2,
+                        "style": "text-annotation",
+                        "fontSize": "x-small",
+                        "flexItem": {
+                          "selfStretch": "fit",
+                          "flexSize": null
+                        }
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "0c765ca4c020fa5ab119d9f7c8331530",
+                      "type": "core/quote",
+                      "attrs": {
+                        "style": "plain",
+                        "fontSize": "x-large",
+                        "fontStyle": "normal",
+                        "fontWeight": "400",
+                        "blockGap": "50",
+                        "text": "",
+                        "citation": "Jo Mulligan \n<sub>Atlanta, GA</sub>",
+                        "citationFormat": "html"
+                      },
+                      "children": [
+                        {
+                          "id": "fd13ac9476dc2d1982bbcf3f5befad3d",
+                          "type": "core/group",
+                          "attrs": {
+                            "customMarginTop": "0",
+                            "customMarginBottom": "0",
+                            "customPaddingTop": "0",
+                            "customPaddingRight": "0",
+                            "customPaddingBottom": "0",
+                            "customPaddingLeft": "0",
+                            "layout": {
+                              "type": "constrained",
+                              "contentSize": "400px",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "6e3b2b5a6c2d4d4a0218a245fa7b126c",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "“Superb product and customer service!”",
+                                "fontSize": "xx-large"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "f93b4a43b3238ab4a2ba6e406c62848c",
+              "type": "core/column",
+              "attrs": {
+                "customPaddingTop": "0",
+                "customPaddingRight": "0",
+                "customPaddingBottom": "0",
+                "customPaddingLeft": "0"
+              },
+              "children": [
+                {
+                  "id": "46ea7727b311c8fb80156ac9845ee7b6",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/typewriter.webp",
+                    "alt": "Picture of a person typing on a typewriter.",
+                    "size": "large",
+                    "linkDestination": "none",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/testimonials-large",
+  "title": "Review with large image on right",
+  "description": "A testimonial with a large image on the right.",
+  "categories": [
+    "about"
+  ],
+  "keywords": [
+    "testimonial"
+  ],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/testimonials-large.php",
+    "categories": [
+      "testimonials"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

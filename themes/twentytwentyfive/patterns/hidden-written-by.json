@@ -1,0 +1,71 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "6b4ef5664c1a80de58c6aeed9edd7abd",
+      "type": "core/group",
+      "attrs": {
+        "fontSize": "small",
+        "marginBottom": "60",
+        "customBlockGap": "0.2em",
+        "layout": {
+          "type": "flex",
+          "flexWrap": "wrap"
+        }
+      },
+      "children": [
+        {
+          "id": "4c8314de935c4e78c8a0bb170c6fec3b",
+          "type": "core/paragraph",
+          "attrs": {
+            "text": "Written by"
+          },
+          "children": []
+        },
+        {
+          "id": "d072c669e63dfc125e6323e523753c59",
+          "type": "core/post-author-name",
+          "attrs": {
+            "isLink": true,
+            "linkTarget": "_self"
+          },
+          "children": []
+        },
+        {
+          "id": "49afb7265b84b5975309e49cf7f0189a",
+          "type": "core/paragraph",
+          "attrs": {
+            "text": "in"
+          },
+          "children": []
+        },
+        {
+          "id": "2a17ea7ebaff4ea6f4dab212a0fefa9e",
+          "type": "core/post-terms",
+          "attrs": {
+            "fontWeight": "300",
+            "term": "category",
+            "separator": ", ",
+            "prefix": "",
+            "suffix": ""
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/hidden-written-by",
+  "title": "Written by",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "patterns/hidden-written-by.php",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

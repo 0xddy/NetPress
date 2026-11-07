@@ -4,14 +4,14 @@ namespace NetPress.E2E.Tests;
 
 /// <summary>
 /// 流程 ⑤：主题页启用另一个主题（Starter）→ 提交时弹过「正在重建站点运行时…」的长操作对话框 →
-/// toast「已生效」→ 前台 HTML 变了（Aurora 的样式表标记没了）→ 再切回 Aurora。
+/// toast「已生效」→ 前台 HTML 变了（Twenty Twenty-Five 的样式表标记没了）→ 再切回 Twenty Twenty-Five。
 /// 为了稳定看见长操作对话框，先把动作端点的请求压住一会儿再放过去。
 /// </summary>
 /// <param name="host">夹具。</param>
 public sealed class ThemeFlowTests(HostFixture host) : E2EFlow(host)
 {
-    /// <summary>Aurora 在前台页面里的标记：它的约定样式表 <c>assets/main.css</c> 排进了 <c>{% head %}</c>。</summary>
-    private const string AuroraMarker = "link#aurora-css";
+    /// <summary>Twenty Twenty-Five 在前台页面里的标记：它的约定样式表 <c>assets/main.css</c> 排进了 <c>{% head %}</c>。</summary>
+    private const string DefaultThemeMarker = "link#twentytwentyfive-css";
 
     [Fact]
     public async Task 换主题会重建运行时并改变前台()
@@ -33,12 +33,12 @@ public sealed class ThemeFlowTests(HostFixture host) : E2EFlow(host)
             });
             """);
 
-        // 起点：Aurora 是当前主题
+        // 起点：Twenty Twenty-Five 是当前主题
         await page.GotoAsync("/admin/themes");
-        await Assertions.Expect(page.Locator(".pg-theme.is-active #pg-theme-aurora")).ToContainTextAsync("已启用", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator(".pg-theme.is-active #pg-theme-twentytwentyfive")).ToContainTextAsync("已启用", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         var front = await page.Context.NewPageAsync();
         await front.GotoAsync("/");
-        await Assertions.Expect(front.Locator(AuroraMarker)).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+        await Assertions.Expect(front.Locator(DefaultThemeMarker)).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
 
         // 启用 Starter：把动作端点压住一秒，提交那一刻的长操作对话框一定来得及被观察到
         await page.RouteAsync("**/admin/_actions/themes", async route =>
@@ -57,17 +57,17 @@ public sealed class ThemeFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("已生效", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         await Assertions.Expect(page.Locator(".pg-theme.is-active #pg-theme-starter")).ToContainTextAsync("已启用", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
 
-        // 前台换了主题：Aurora 的标记没了，Starter 的首页模板在
+        // 前台换了主题：Twenty Twenty-Five 的标记没了，Starter 的首页模板在
         await front.GotoAsync("/");
-        await Assertions.Expect(front.Locator(AuroraMarker)).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+        await Assertions.Expect(front.Locator(DefaultThemeMarker)).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
         await Assertions.Expect(front.Locator("body > header > a[href='/']")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
 
-        // 切回 Aurora，别影响后面的用例
+        // 切回 Twenty Twenty-Five，别影响后面的用例
         await page.GotoAsync("/admin/themes");
-        await page.ClickAsync("button[name=action][value='activate:aurora']");
+        await page.ClickAsync("button[name=action][value='activate:twentytwentyfive']");
         await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("已生效", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
-        await Assertions.Expect(page.Locator(".pg-theme.is-active #pg-theme-aurora")).ToContainTextAsync("已启用", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator(".pg-theme.is-active #pg-theme-twentytwentyfive")).ToContainTextAsync("已启用", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         await front.GotoAsync("/");
-        await Assertions.Expect(front.Locator(AuroraMarker)).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+        await Assertions.Expect(front.Locator(DefaultThemeMarker)).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
     }
 }

@@ -1,0 +1,51 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "dc40325d75468035c2a297d3cd64ac48",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "80",
+        "paddingBottom": "80",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "9ef814068d46892ad6e03c7fd9f4006f",
+          "type": "core/heading",
+          "attrs": {
+            "text": "We're <strong>Fleurs</strong>, our mission is to deliver exquisite flower arrangements that not only adorn living spaces but also inspire a deeper appreciation for natural beauty.",
+            "level": 2,
+            "blockWidth": "wide",
+            "fontSize": "x-large"
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/banner-intro",
+  "title": "Intro with left-aligned description",
+  "description": "A large left-aligned heading with a brand name emphasized in bold.",
+  "categories": [
+    "banner"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/banner-intro.php",
+    "categories": [
+      "banner"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

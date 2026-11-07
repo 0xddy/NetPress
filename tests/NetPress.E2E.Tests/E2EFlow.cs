@@ -96,14 +96,30 @@ public abstract partial class E2EFlow(HostFixture host)
     [GeneratedRegex(@"/admin/content/[a-z0-9-]+/(\d+)(?:$|[?#])")]
     protected static partial Regex EditUrl();
 
-    /// <summary>打开新建的区块编辑页，等外壳与画布都挂好。</summary>
+    /// <summary>打开新建的区块编辑页，完成空白内容的编辑准备。</summary>
     /// <param name="page">已登录的页面。</param>
     /// <param name="type">内容类型（缺省 <c>post</c>）。</param>
     protected static async Task OpenBlockEditorAsync(IPage page, string type = "post")
     {
         await page.GotoAsync($"/admin/content/{type}/new?editor=block");
+        await PrepareBlockEditorAsync(page);
+    }
+
+    /// <summary>等编辑器及起始样板加载完成，通过关闭样板窗口保留空白内容。</summary>
+    /// <param name="page">已进入区块编辑器的页面。</param>
+    protected static async Task PrepareBlockEditorAsync(IPage page)
+    {
         await ExpectVisibleAsync(page.Locator(".npe-app"));
         await ExpectVisibleAsync(page.Locator(".npe-doc[contenteditable=true]"));
+        // 起始样板在画布挂载后异步读取；先等初始请求结束，避免检查窗口时列表尚未返回。
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle, new() { Timeout = Timeout });
+        var starters = page.Locator(".npe-starter-patterns[role=dialog]");
+        if (await starters.IsVisibleAsync())
+        {
+            // 头部只有关闭按钮，按结构定位也适用于英文界面；不更改「始终显示」偏好。
+            await starters.Locator(".npe-c-modal__header").GetByRole(AriaRole.Button).ClickAsync();
+            await Assertions.Expect(starters).ToBeHiddenAsync(new() { Timeout = Timeout });
+        }
     }
 
     /// <summary>在画布里的标题（contenteditable 的 h1）上写字：点一下，有旧字先全选掉再打。</summary>

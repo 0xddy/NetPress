@@ -1,0 +1,128 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "535580900e1919397f0aff7100cc1a1a",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "80",
+        "paddingBottom": "80",
+        "blockGap": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "8f5aa2df33b3feae2a14b29125e6c1cf",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "6c25bf927d3a79bf10e24a305975ba70",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Got questions? <br><a href=\"#\" rel=\"nofollow\">Feel free to reach out.</a>",
+                "align": "center",
+                "style": "text-display",
+                "fontStyle": "normal",
+                "fontWeight": "400"
+              },
+              "children": []
+            },
+            {
+              "id": "adfd73056068acc0f1b3d58a960c22a0",
+              "type": "core/spacer",
+              "attrs": {
+                "height": "var:preset|spacing|40"
+              },
+              "children": []
+            },
+            {
+              "id": "4e96397f485147ed5968c445058d119c",
+              "type": "core/social-links",
+              "attrs": {
+                "style": "logos-only",
+                "textColor": "icon",
+                "iconColor": "contrast",
+                "layout": {
+                  "type": "flex",
+                  "justifyContent": "center"
+                }
+              },
+              "children": [
+                {
+                  "id": "8af9ca82560766152e5e85991219ad80",
+                  "type": "core/social-link",
+                  "attrs": {
+                    "url": "#",
+                    "service": "twitter"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "2f67f872ba0d727b951a2219af411bdc",
+                  "type": "core/social-link",
+                  "attrs": {
+                    "url": "#",
+                    "service": "facebook"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "043af0873f5e050bd6739c7e6362cf2a",
+                  "type": "core/social-link",
+                  "attrs": {
+                    "url": "#",
+                    "service": "instagram"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "265ceecd28e851e4e37dcaf3fa19b21d",
+                  "type": "core/social-link",
+                  "attrs": {
+                    "url": "#",
+                    "service": "pinterest"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/contact-centered-social-link",
+  "title": "Centered link and social links",
+  "description": "Centered contact section with a prominent message and social media links.",
+  "categories": [
+    "contact"
+  ],
+  "keywords": [
+    "contact",
+    "faq",
+    "questions"
+  ],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/contact-centered-social-link.php",
+    "categories": [
+      "contact"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

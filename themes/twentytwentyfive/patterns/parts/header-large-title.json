@@ -1,0 +1,91 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "c640a6aba54dc65bcac444bbdda5a647",
+      "type": "core/group",
+      "attrs": {
+        "customPaddingTop": "0",
+        "customPaddingBottom": "0",
+        "borderBottom": {
+          "width": "1px",
+          "color": "var:preset|color|accent-6"
+        },
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "965f87d68e4bd2742d60e08ee1875318",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "30",
+            "paddingBottom": "30",
+            "align": "wide",
+            "layout": {
+              "type": "flex",
+              "flexWrap": "nowrap",
+              "justifyContent": "space-between",
+              "verticalAlignment": "center"
+            }
+          },
+          "children": [
+            {
+              "id": "df3c3128f4eb390b1ce816e4011cb864",
+              "type": "core/site-title",
+              "attrs": {
+                "customFontSize": "100px",
+                "lineHeight": "1.2",
+                "level": 0
+              },
+              "children": []
+            },
+            {
+              "id": "35e877bb9e84d1bc4613c257eb4ce744",
+              "type": "core/group",
+              "attrs": {
+                "customPaddingRight": "0",
+                "customPaddingLeft": "0",
+                "layout": {
+                  "type": "constrained"
+                }
+              },
+              "children": [
+                {
+                  "id": "2bfa0f5292a26da2b4fd64545c0f358b",
+                  "type": "core/navigation",
+                  "attrs": {
+                    "customBlockGap": "0",
+                    "overlayBackgroundColor": "base",
+                    "overlayTextColor": "contrast",
+                    "layout": {
+                      "type": "flex",
+                      "justifyContent": "right",
+                      "orientation": "vertical"
+                    }
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/parts/header-large-title",
+  "title": "header-large-title",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "parts/header-large-title.html",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

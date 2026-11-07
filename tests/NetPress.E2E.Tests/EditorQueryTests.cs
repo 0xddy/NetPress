@@ -163,7 +163,8 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
 
         await using var guest = await VisitAsync();
         await guest.Page.GotoAsync(await PermalinkAsync(page, id));
-        var front = guest.Page.Locator(".np-query .np-post-template");
+        var frontContent = guest.Page.Locator(".np-post-content");
+        var front = frontContent.Locator(".np-query .np-post-template");
         await Assertions.Expect(front).ToHaveCountAsync(1);
         await Assertions.Expect(front.Locator(":scope > li")).ToHaveCountAsync(2);
         await Assertions.Expect(front.Locator(".np-post-title")).ToHaveTextAsync([beta, gamma], new() { Timeout = Timeout });
@@ -198,7 +199,16 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-doc .np-query-pagination")).ToContainTextAsync("←");
         await paginationPanel.GetByRole(AriaRole.Checkbox, new() { Name = "显示标签文本", Exact = true }).CheckAsync();
         await page.Locator(".npe-doc .np-query-pagination-next").GetByRole(AriaRole.Textbox, new() { Name = "下一页链接", Exact = true }).FillAsync("继续阅读");
-        Assert.Equal("18px", await page.Locator(".npe-doc .np-query-pagination").EvaluateAsync<string>("e => getComputedStyle(e).fontSize"));
+        var paginationFontSize = await page.EvaluateAsync<string>("""
+            () => {
+              const probe = document.createElement('span');
+              probe.style.cssText = 'position:absolute;visibility:hidden;font-size:var(--np-font-size-medium)';
+              document.querySelector('.npe-canvas').append(probe);
+              try { return getComputedStyle(probe).fontSize; }
+              finally { probe.remove(); }
+            }
+            """);
+        await Assertions.Expect(page.Locator(".npe-doc .np-query-pagination")).ToHaveCSSAsync("font-size", paginationFontSize);
         Assert.Equal("19.2px", await page.Locator(".npe-doc .np-query-pagination").EvaluateAsync<string>("e => getComputedStyle(e).marginTop"));
         await ScreenshotAsync(page, "editor-query-pagination-settings.png");
         var numbersPanel = await SelectBlockAsync(page, "页码");
@@ -211,10 +221,10 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         var permalink = await PermalinkAsync(page, id);
         await guest.Page.GotoAsync(permalink + (permalink.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "keep=query-test");
         await Assertions.Expect(front.Locator(".np-post-title")).ToHaveTextAsync([beta]);
-        var navigation = guest.Page.GetByRole(AriaRole.Navigation, new() { Name = "分页", Exact = true });
+        var navigation = frontContent.GetByRole(AriaRole.Navigation, new() { Name = "分页", Exact = true });
         await ExpectVisibleAsync(navigation);
         await Assertions.Expect(navigation.Locator(".np-query-pagination-previous")).ToHaveCountAsync(0);
-        await Assertions.Expect(guest.Page.Locator(".np-query-no-results")).ToHaveCountAsync(0);
+        await Assertions.Expect(frontContent.Locator(".np-query-no-results")).ToHaveCountAsync(0);
         await navigation.GetByRole(AriaRole.Link, new() { Name = "继续阅读", Exact = true }).ClickAsync();
         Assert.Contains("keep=query-test", guest.Page.Url, StringComparison.Ordinal);
         await Assertions.Expect(front.Locator(".np-post-title")).ToHaveTextAsync([gamma]);
@@ -248,7 +258,7 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         await UpdateAsync(page);
         await guest.Page.ReloadAsync();
         await Assertions.Expect(front).ToHaveCountAsync(0);
-        await Assertions.Expect(guest.Page.Locator(".np-query-no-results")).ToHaveTextAsync(emptyMessage);
+        await Assertions.Expect(frontContent.Locator(".np-query-no-results")).ToHaveTextAsync(emptyMessage);
         await Assertions.Expect(navigation).ToHaveCountAsync(0);
         await panel.GetByRole(AriaRole.Textbox, new() { Name = "关键字", Exact = true }).FillAsync(prefix);
         await UpdateAsync(page);

@@ -275,12 +275,11 @@ public sealed class EditorBenchmarkTests(HostFixture host) : E2EFlow(host)
         };
     }
 
-    /// <summary>打开前台页面，取正文容器（Aurora 的 <c>article.entry</c>；没有 <c>article</c> 就用 <c>main</c>）的 HTML。</summary>
+    /// <summary>打开前台页面，取 Twenty Twenty-Five 的文章正文容器 HTML。</summary>
     private static async Task<string> FrontHtmlAsync(IPage page, string url)
     {
         await page.GotoAsync(url);
-        var article = page.Locator("article").First;
-        var container = await page.Locator("article").CountAsync() > 0 ? article : page.Locator("main").First;
+        var container = page.Locator(".np-post-content");
         await ExpectVisibleAsync(container);
         return await container.InnerHTMLAsync();
     }

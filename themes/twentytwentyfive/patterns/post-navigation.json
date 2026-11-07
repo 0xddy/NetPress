@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "0c58b746268f71efe4a3b157ec4f1009",
+      "type": "core/group",
+      "attrs": {
+        "marginTop": "60",
+        "marginBottom": "60",
+        "align": "wide",
+        "layout": {
+          "type": "default"
+        }
+      },
+      "children": [
+        {
+          "id": "c4f4edc95a0e73d5d91a1c4bcd52f127",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "40",
+            "paddingBottom": "40",
+            "borderTop": {
+              "width": "1px",
+              "color": "var:preset|color|accent-6"
+            },
+            "align": "wide",
+            "layout": {
+              "type": "flex",
+              "flexWrap": "nowrap",
+              "justifyContent": "space-between"
+            }
+          },
+          "children": [
+            {
+              "id": "65a5ec6a9ed75f3f04a81f0d0a4cec42",
+              "type": "core/post-navigation-link",
+              "attrs": {
+                "type": "previous",
+                "showTitle": true,
+                "arrow": "arrow"
+              },
+              "children": []
+            },
+            {
+              "id": "0b7e53add4807e28dd40e499299543dd",
+              "type": "core/post-navigation-link",
+              "attrs": {
+                "showTitle": true,
+                "arrow": "arrow"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/post-navigation",
+  "title": "Post navigation",
+  "description": "Next and previous post links.",
+  "categories": [
+    "text"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/post-navigation-link"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/post-navigation.php",
+    "categories": [
+      "text"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

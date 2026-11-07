@@ -1,0 +1,1255 @@
+{
+  "version": "1.5",
+  "archiveSha256": "f333ce53aaa4049639298247d03480a4bd9b56fa8f0fea0440da262d7d595ba4",
+  "files": [
+    {
+      "path": "assets/css/editor-style.css",
+      "sha256": "88d55cbf818b1f096163378de3da66db215c9eb19f18a5463fe58e46b4efd240",
+      "size": 157
+    },
+    {
+      "path": "assets/fonts/beiruti/Beiruti-VariableFont_wght.woff2",
+      "sha256": "8e90b74450f015ce63dd5e0b4b05cda71ca342df0f73eb5f17092d7e704a0936",
+      "size": 176048
+    },
+    {
+      "path": "assets/fonts/fira-code/FiraCode-VariableFont_wght.woff2",
+      "sha256": "b6e7adca884c51549c66384fec54747fa2967ac6ad5655ed02c5da5b682a9ba2",
+      "size": 106112
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-Black.woff2",
+      "sha256": "642c8e8c7eb14a22d9bfda19cc8131e66a5bd8594646b000e83dd5b593907a3a",
+      "size": 153368
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-BlackItalic.woff2",
+      "sha256": "95e6ec6a4014fdd0e9aea3d84bd8220ce094554f19f588725e8a6b6a2e9b532f",
+      "size": 165936
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-Bold.woff2",
+      "sha256": "7dff4e2351ca54fae96180e79ab1d1fdeb74ebb6e6cba53a7d9d7b4941600ada",
+      "size": 167008
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-BoldItalic.woff2",
+      "sha256": "96a63974b93a1cbc4e5eafbc0cdda533ec72dac650c5f97b8f8e3ed56a1c6816",
+      "size": 174164
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-ExtraBold.woff2",
+      "sha256": "133482a0c7aa051cd89a9b6bf5ee990bad1bf1a4b37918b96a0d626fdb529bec",
+      "size": 168372
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-ExtraBoldItalic.woff2",
+      "sha256": "7018e9e81ba2f8cfb38a902a5c0aa82990f58b561ae3b67c8b307654be2d000f",
+      "size": 180240
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-ExtraLight.woff2",
+      "sha256": "2705525a8505203fd9bcdeadcccfd7f341999fa6f3003d1e0b598c23d1b8427f",
+      "size": 155152
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-ExtraLightItalic.woff2",
+      "sha256": "0315d7ad7bdec5fc809a36075cd4ebfceaf3156a46b2a5fd66aacfc4390ef623",
+      "size": 161880
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-Italic.woff2",
+      "sha256": "1d70c09acc08f385ff6874c81ba8fe296d9e393d8d64615f2724113735d127d8",
+      "size": 162676
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-Light.woff2",
+      "sha256": "2315d21be4c62def3fa08de87f29c327187affcd7759a46596d5bacfeb2ff221",
+      "size": 155788
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-LightItalic.woff2",
+      "sha256": "e60a5ffd8eb9bcb24c75e4468b7ed5c022fd304b745bbba3f96cd79ecdc9d613",
+      "size": 161428
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-Medium.woff2",
+      "sha256": "14d421d4fb35d56b40e958cc9b64eb1528d1822bb75251623955c873a9a175d3",
+      "size": 159500
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-MediumItalic.woff2",
+      "sha256": "a2eaf8dd1a852211cb45b8d717bc5c244aad339e4be7d011e1e1e31df4cebf0e",
+      "size": 166916
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-Regular.woff2",
+      "sha256": "51000d3cc8a601427bdb88625275e0eefc00570f4f2ab7a926fa336abee7098f",
+      "size": 155928
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-SemiBold.woff2",
+      "sha256": "01ca0c4a1f02dd4324721cf8766bcbb2edca4dee0fb8884a66e58e231ed62d55",
+      "size": 166908
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-SemiBoldItalic.woff2",
+      "sha256": "9b0883275fd15f1bc8df4b5246a1b5bfd84b3124c26d46125b5a611a903d6b22",
+      "size": 174264
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-Thin.woff2",
+      "sha256": "6eb81ea3312b03d0ea3eaa4f7592d71c94d684d43274f91e384aa89a30a074db",
+      "size": 150328
+    },
+    {
+      "path": "assets/fonts/fira-sans/FiraSans-ThinItalic.woff2",
+      "sha256": "145ff97440de67d4b28422278c7f6d1b4fb89689b486c48973a17a6e54b84247",
+      "size": 156216
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-Black.woff2",
+      "sha256": "cea0dadaefea7554bad3f09a5b376be8143ace4a5e6e57ae5184a39c47b3a4ad",
+      "size": 106188
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-BlackItalic.woff2",
+      "sha256": "bfedefd7d42a6c362412323b2732f416b206135f4dadc0d4706e1d4898e8dd52",
+      "size": 108440
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-Bold.woff2",
+      "sha256": "957232e2794ef923054fc1bad67f5ed20331b5d48b68add1c2891521dff751dc",
+      "size": 107992
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-BoldItalic.woff2",
+      "sha256": "5b005b58015742dc6c9296950ca9e9fa2a3f369095a56f49ca7407de57d0f298",
+      "size": 110300
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-ExtraBold.woff2",
+      "sha256": "fa3f25af9ec2f2aae4a545693b0f03d81f76717de7249bb15aa7172b6db3a631",
+      "size": 110092
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-ExtraBoldItalic.woff2",
+      "sha256": "dc040b41485e1b7bdf0ef2b71724e187c1076ea782d8633d5cb4c4085e11145a",
+      "size": 110412
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-ExtraLight.woff2",
+      "sha256": "6494e44c0c69338a74434c7641050df4a414de86e4dfc697028d24b9a882dd08",
+      "size": 104936
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-ExtraLightItalic.woff2",
+      "sha256": "c3d834b8c5cea89c05ae74344a0edcb6ff16010e438d6bd7fbf1de691389575c",
+      "size": 104392
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-Light.woff2",
+      "sha256": "c3f61d20c2ac7bc7575d07a24e28e4c6dac25c76861a85432db9248106607873",
+      "size": 108112
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-LightItalic.woff2",
+      "sha256": "8bb78ec4296844e3e1119ec80e84bf8536d5604f8fae879ce3a78d56ba912a49",
+      "size": 105784
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-Medium.woff2",
+      "sha256": "11f70b5607abf907f4e94010983a65a79fa0b62bab77f2409de9bdf96d3de89c",
+      "size": 106504
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-MediumItalic.woff2",
+      "sha256": "3739a6646cbab6c4366974ef35b38943ce7a8dd331761675c1c03a050d5b77c9",
+      "size": 108808
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-Regular.woff2",
+      "sha256": "5820db0b112951d51ebc03fe79d2d348aa6e8aa5dc7546419c9f2e81a750a089",
+      "size": 94076
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-RegularItalic.woff2",
+      "sha256": "5908333585e249cc28887a4df8be77dbe1a121bbb6900b1a46129a7be17b2fb5",
+      "size": 95608
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-SemiBold.woff2",
+      "sha256": "131c987396dc8c6e8cbc0aeffb559be5526658db3080555b3f36f45f2781abde",
+      "size": 107448
+    },
+    {
+      "path": "assets/fonts/literata/Literata72pt-SemiBoldItalic.woff2",
+      "sha256": "a3c203c1422345f40c604f9a9879b90a31687558d1df85c092769e8320633a22",
+      "size": 109864
+    },
+    {
+      "path": "assets/fonts/manrope/Manrope-VariableFont_wght.woff2",
+      "sha256": "ce340d48531930f3f2c8b7c47d149f82c9f4413548dd216e0f4d9af94a87c374",
+      "size": 53600
+    },
+    {
+      "path": "assets/fonts/platypi/Platypi-Italic-VariableFont_wght.woff2",
+      "sha256": "ad32d2014933024272c1b57754bb83a99b7db4ec6207bf7872a863427f4aa502",
+      "size": 71768
+    },
+    {
+      "path": "assets/fonts/platypi/Platypi-VariableFont_wght.woff2",
+      "sha256": "82827e4242ca335ff90b46798f36389e1068a62f93de2b92c50363a1e9bc4720",
+      "size": 71128
+    },
+    {
+      "path": "assets/fonts/roboto-slab/RobotoSlab-VariableFont_wght.woff2",
+      "sha256": "e2847993dc4d9d61b54d9d5926d0d8cea31966a61922051701ab925b1a5d82d6",
+      "size": 115804
+    },
+    {
+      "path": "assets/fonts/vollkorn/Vollkorn-Italic-VariableFont_wght.woff2",
+      "sha256": "c318c94dcd6ccb9a9168852ccd400ef95f82811e1a94271bd4baa1b04eea1065",
+      "size": 163352
+    },
+    {
+      "path": "assets/fonts/vollkorn/Vollkorn-VariableFont_wght.woff2",
+      "sha256": "64632000153498efba5bd2d21d48a477ee71cee990309e154eb02850be77f508",
+      "size": 193964
+    },
+    {
+      "path": "assets/fonts/ysabeau-office/YsabeauOffice-Italic-VariableFont_wght.woff2",
+      "sha256": "190540b0739b192cf56b490057761276d62d4d671cac449eed45b78bfd99e486",
+      "size": 132592
+    },
+    {
+      "path": "assets/fonts/ysabeau-office/YsabeauOffice-VariableFont_wght.woff2",
+      "sha256": "a4af4da9ee40ce3010b64215c2caaa00a6770b86e28ef41a3eac337a34bbce51",
+      "size": 166928
+    },
+    {
+      "path": "assets/images/404-image.webp",
+      "sha256": "6873efa2823693885dcb88526d155c461d23d785f817249e5721b92025133059",
+      "size": 129970
+    },
+    {
+      "path": "assets/images/agenda-img-4.webp",
+      "sha256": "725cd8af715cb5aa4acfc49b6a0e1361bdad5d93300f5fc8dcbfd4131d95c5b7",
+      "size": 14542
+    },
+    {
+      "path": "assets/images/akaka-falls-state-park-flora.webp",
+      "sha256": "98d01eed7ab7a680a877cf8bbd0942eff46d9391c0f78cd6907208d2516c1474",
+      "size": 6116
+    },
+    {
+      "path": "assets/images/book-image-landing.webp",
+      "sha256": "687795b64aaec5cf40c39edd43cdd4e775c8edf00912fe6d532e4c7deaa85697",
+      "size": 19734
+    },
+    {
+      "path": "assets/images/book-image.webp",
+      "sha256": "47a1cb631eb70c7d2523f739b6e733b97dad2d19c1c7301bc8cf45c036013130",
+      "size": 20980
+    },
+    {
+      "path": "assets/images/botany-flowers-closeup.webp",
+      "sha256": "29d0c0b5ac0c692f00a5ff0bcc7ae7e169448df3ce62f3b81cd9cba09ff31220",
+      "size": 60176
+    },
+    {
+      "path": "assets/images/botany-flowers.webp",
+      "sha256": "06357094e33c9ff2c0fda9a07b92b97c68cac3501dc642659671796f2f09525d",
+      "size": 99800
+    },
+    {
+      "path": "assets/images/campanula-alliariifolia-flower.webp",
+      "sha256": "8941ac916477843fb8f0fc65294b21f5b951682cd152cbd48509669f96444409",
+      "size": 42036
+    },
+    {
+      "path": "assets/images/category-anthuriums.webp",
+      "sha256": "0b9ababaf1bfa9dc2b751dbf4d2554c85550c5330e075cb4fa76d9bacecef939",
+      "size": 27472
+    },
+    {
+      "path": "assets/images/category-cactus.webp",
+      "sha256": "3c15b1aeb1b0f30b1cc8564fc961208f64e54985954b642420b561af56f886b2",
+      "size": 51878
+    },
+    {
+      "path": "assets/images/category-sunflowers.webp",
+      "sha256": "279dc1ce52c36fd393565fae44d38058d234cd772d6801b340ba1cbbe0ff24dc",
+      "size": 18558
+    },
+    {
+      "path": "assets/images/coming-soon-bg-image.webp",
+      "sha256": "65d5bf334ea064e89b0defd222c49f8b3016ec68a332f7a3b804399c16f992d5",
+      "size": 88600
+    },
+    {
+      "path": "assets/images/coral-square.webp",
+      "sha256": "f0cdf27f45840b9cbe90832e2905835a5c66f146f8a5da75d107b6c3257fba95",
+      "size": 27554
+    },
+    {
+      "path": "assets/images/dallas-creek-square.webp",
+      "sha256": "863c2b5c952a667ce5ee956e0aa192e707752fccdf7a8033855c80f09d716d8e",
+      "size": 7768
+    },
+    {
+      "path": "assets/images/delphinium-flowers.webp",
+      "sha256": "5637fc22d8877d28cbc9a328234d433e8390769e79e0f617b7916fd098e1a771",
+      "size": 42214
+    },
+    {
+      "path": "assets/images/flower-meadow-square.webp",
+      "sha256": "43b38ffa9da1ea016653a0fb85b7552cebccc54ce8f1006825c3bc93cea3303d",
+      "size": 29920
+    },
+    {
+      "path": "assets/images/grid-flower-1.webp",
+      "sha256": "3b3cd5620955fe7e2ea3623efc6a71d44ac0e31042792168579d247a9f07f2c9",
+      "size": 19654
+    },
+    {
+      "path": "assets/images/grid-flower-2.webp",
+      "sha256": "2bbc0f98aa92eff12a0df5b0bd6f67fb87287777a625109f3cc9e8276edd395a",
+      "size": 82646
+    },
+    {
+      "path": "assets/images/hero-podcast.webp",
+      "sha256": "e5a6f88a6d7a96402bfc374805f9ecc4eefc8741e46785faecad1f4c03b1d620",
+      "size": 60794
+    },
+    {
+      "path": "assets/images/link-in-bio-background.webp",
+      "sha256": "a24fed0ba3eeff6424a3194c43a04e43bee7b8c77f78e9161908ff61c5dec907",
+      "size": 112516
+    },
+    {
+      "path": "assets/images/link-in-bio-image.webp",
+      "sha256": "1ab577ff8808408939ce19017bf14007b4ede6b68878eb67e74eeb2433afa585",
+      "size": 95598
+    },
+    {
+      "path": "assets/images/location.webp",
+      "sha256": "0f74537edcd808204b55faece3450bb380170ff874a318dae4fdb917737bc257",
+      "size": 141020
+    },
+    {
+      "path": "assets/images/malibu-plantlife.webp",
+      "sha256": "760ce72f5f054b54adfccbbc1cd82645d9b221bcbccc2e7865349d6de140b64c",
+      "size": 5194
+    },
+    {
+      "path": "assets/images/man-in-hat.webp",
+      "sha256": "820e58cd2097bfc7448278d5935ff66446559811dcf4f7fe681ffe1725c9f354",
+      "size": 35386
+    },
+    {
+      "path": "assets/images/marshland-birds-square.webp",
+      "sha256": "48ebf1ce4f2b1117d998e2fed70e31c931ca238d7eab6bc95f14445a23ff920e",
+      "size": 5886
+    },
+    {
+      "path": "assets/images/northern-buttercups-flowers.webp",
+      "sha256": "931de59668e822e446369191acd45b16748575c192903996f0472db891a96cf7",
+      "size": 35820
+    },
+    {
+      "path": "assets/images/nurse.webp",
+      "sha256": "ed2c7b28d6d933a2638119721a2daed36295e202c1e57bed203af37a71fdd357",
+      "size": 21850
+    },
+    {
+      "path": "assets/images/parthenon-square.webp",
+      "sha256": "6e4b6f0f31dfc2d59a1d96773f6e1a244c8ea6ad312cde5d6c7bc0eb4ab350d8",
+      "size": 36124
+    },
+    {
+      "path": "assets/images/poster-image-background.webp",
+      "sha256": "fc678b6db26e31172fc389976420583a47504c065cbf0f66c3c19d03a4e907f1",
+      "size": 222864
+    },
+    {
+      "path": "assets/images/red-hibiscus-closeup.webp",
+      "sha256": "e2bd276ef0f4dd60e89d64d40c0b34caee38b088801c2f4199e1bbccb7a9f940",
+      "size": 56851
+    },
+    {
+      "path": "assets/images/ruins-image.webp",
+      "sha256": "af84076ef83896e9135f24b9b4b42eb4c13d1bae7afd798a5d9e6bd588038111",
+      "size": 68384
+    },
+    {
+      "path": "assets/images/services-subscriber-photo.webp",
+      "sha256": "1ba8a2a5be79f8df1a2cee680bff5733998f4d48e10a300a7e600dc1c1cf9fac",
+      "size": 52542
+    },
+    {
+      "path": "assets/images/star-thristle-flower.webp",
+      "sha256": "e5eb47d9f034e984f270b5e9eb5ae2f0be0c9abb2c806f71c0a2b0f25422d5aa",
+      "size": 21338
+    },
+    {
+      "path": "assets/images/typewriter.webp",
+      "sha256": "2d6014a7c9be0b64d7f18d2c65e30bf4cedd1bd1d5dcf0e1cb99b35b4670c38a",
+      "size": 97944
+    },
+    {
+      "path": "assets/images/vash-gon-square.webp",
+      "sha256": "cd002e55371e7992b699db416113475bc4752968b15ac7297a42b1c533649876",
+      "size": 28214
+    },
+    {
+      "path": "assets/images/woman-splashing-water.webp",
+      "sha256": "28d34b8d619a795f88f315dbe60ab45d13053fcb253c17ff727c6cb9165a9b69",
+      "size": 57776
+    },
+    {
+      "path": "contributing.txt",
+      "sha256": "055b5a8b66e1b090ed8857f72fe77d923fe1b19122bec9c25a8fdfe1b55ae029",
+      "size": 1269
+    },
+    {
+      "path": "functions.php",
+      "sha256": "51681ddc22490e05066da69a44e74bd8ee78249f6322d8c6efcd777d19641f84",
+      "size": 4119
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "608110aa82e03301f6df2db16ac7b4d78549a95a28c97888257f3fb56315470d",
+      "size": 54180
+    },
+    {
+      "path": "package.json",
+      "sha256": "dcfcfe70a9ac4da8c894eb48f1806fe6b053363093112331c51217180daf28b8",
+      "size": 776
+    },
+    {
+      "path": "parts/footer-columns.html",
+      "sha256": "72a13f85d46ba9e3389a039b49d3a4ac24e81e84020d3a9bd775c6a0c6621d0c",
+      "size": 64
+    },
+    {
+      "path": "parts/footer-newsletter.html",
+      "sha256": "d644864553b62b4a7228268d3813441a4de6f700debfe1597aef18403fbd6199",
+      "size": 67
+    },
+    {
+      "path": "parts/footer.html",
+      "sha256": "7d08f40a56e7b2fd9f7004ff2b3f52b6f8d3fd209b41f89201436a679a69ceb6",
+      "size": 56
+    },
+    {
+      "path": "parts/header-large-title.html",
+      "sha256": "ffb8fa38ce94c2099d00407bd347a7af9a0ce6bb8444c3d33108376484bbe489",
+      "size": 68
+    },
+    {
+      "path": "parts/header.html",
+      "sha256": "a517b91628cc33c6f584d6e42403ad19149af1fd6f44678f41a9ad56ed56a724",
+      "size": 56
+    },
+    {
+      "path": "parts/sidebar.html",
+      "sha256": "cf928bb2e23ccfd759cefd30d180d7902cc446a26b31729a8d03740c6a202555",
+      "size": 64
+    },
+    {
+      "path": "parts/vertical-header.html",
+      "sha256": "405bacb530efc777f31fb32acd5c1f6530533421e680de5ef6cbf15868773eb0",
+      "size": 65
+    },
+    {
+      "path": "patterns/banner-about-book.php",
+      "sha256": "1c58ac440c82ed295a0614ae3e88fc4978ca3cb1f8cecc98a052e48fe25d666a",
+      "size": 2777
+    },
+    {
+      "path": "patterns/banner-cover-big-heading.php",
+      "sha256": "e4559bde50f5439158627e543b97f42b5478efe006d9f5e724652745eda26b65",
+      "size": 1892
+    },
+    {
+      "path": "patterns/banner-intro-image.php",
+      "sha256": "876264471170b5f444a1e9f0d62f927d404d5dc3d16c880192df61c5a4b6e4e8",
+      "size": 2420
+    },
+    {
+      "path": "patterns/banner-intro.php",
+      "sha256": "9b53736f8cab1b713d0553ba95fee8b678d5032472f4462da8ea72b12c781d1d",
+      "size": 1259
+    },
+    {
+      "path": "patterns/banner-poster.php",
+      "sha256": "b27a4df1363f14c746ad369693ce5d8b251f690bb7d2555bffee085fab937978",
+      "size": 4622
+    },
+    {
+      "path": "patterns/banner-with-description-and-images-grid.php",
+      "sha256": "20910ff931bb394ad8ead1cb7d58a604a7f99a1a0534a10ea927016994211e7d",
+      "size": 3030
+    },
+    {
+      "path": "patterns/binding-format.php",
+      "sha256": "64ce8fca9ebcb3be9add69d71d5bad9efb956c6d5ef1f8d60d86ae4d98faca42",
+      "size": 489
+    },
+    {
+      "path": "patterns/comments.php",
+      "sha256": "7553ccfe075e5d626f6f130176e524870d05f960164cb671dd0e4ab5beaf8d40",
+      "size": 1988
+    },
+    {
+      "path": "patterns/contact-centered-social-link.php",
+      "sha256": "5d4615551e19330659d8d27c03bf247b0342de7a5a8b2de8dd1af4b54ff4e0cb",
+      "size": 2052
+    },
+    {
+      "path": "patterns/contact-info-locations.php",
+      "sha256": "b6f3ab7286c44731fd0bf3d07fe699c35f516386ca8f8d5f304ce29f45727763",
+      "size": 6463
+    },
+    {
+      "path": "patterns/contact-location-and-link.php",
+      "sha256": "357fac1f2eaf17c4da08411da976000f14411bcc464a67f3809a1c666788082a",
+      "size": 2552
+    },
+    {
+      "path": "patterns/cta-book-links.php",
+      "sha256": "a5e2767f9fb13c0d92a8aa3afb653c264ce3919ac1215810c8b4a768eadf252d",
+      "size": 3364
+    },
+    {
+      "path": "patterns/cta-book-locations.php",
+      "sha256": "968be379532c2a575bc1ee03712c8bbcc575734d2aed7a997584c9775d76ed3c",
+      "size": 7944
+    },
+    {
+      "path": "patterns/cta-centered-heading.php",
+      "sha256": "d8fd01c6955d51466603e78ec3c788bebd5b2f9b63ccc5534544fd9e54f4a444",
+      "size": 2041
+    },
+    {
+      "path": "patterns/cta-events-list.php",
+      "sha256": "000fa85d975e0b58349d00a7a7a1645505bceb7c482155e597a626728e0902d6",
+      "size": 8886
+    },
+    {
+      "path": "patterns/cta-grid-products-link.php",
+      "sha256": "25718eca3c669e8029108ecba76da6819678a94e09158e8b1719e2cef4597526",
+      "size": 10593
+    },
+    {
+      "path": "patterns/cta-heading-search.php",
+      "sha256": "9b0b4211451c4267dc38a40953ad688c6c5b04632539b7a85f41abbea126060a",
+      "size": 1329
+    },
+    {
+      "path": "patterns/cta-newsletter.php",
+      "sha256": "9fe0ba554a0502e4752e841be0de820988481ad09db47ffa0b4ac4cb4b7995d4",
+      "size": 2363
+    },
+    {
+      "path": "patterns/event-3-col.php",
+      "sha256": "9b81e9606df809b42f905d092f1451ca3e88b16d8c1fe807d743dad24edcde0b",
+      "size": 6641
+    },
+    {
+      "path": "patterns/event-rsvp.php",
+      "sha256": "0b95aa5ae32e0b519f4021a10c22d88967befda98937220ba3ede9449bb9b5a6",
+      "size": 6009
+    },
+    {
+      "path": "patterns/event-schedule.php",
+      "sha256": "5718bab1b9e465b4853abc214544e6fb465e0e56d823a17ba29dd3be5cb19f47",
+      "size": 12877
+    },
+    {
+      "path": "patterns/footer-centered.php",
+      "sha256": "0d2a7e9c1471a4aa56cd2f9203435014f7b78c592440b305befbe9d16662655e",
+      "size": 1542
+    },
+    {
+      "path": "patterns/footer-columns.php",
+      "sha256": "c9295fc2b6cb30e5099dc216f6dfd5b07883527582204addb944009f7980922e",
+      "size": 4963
+    },
+    {
+      "path": "patterns/footer-newsletter.php",
+      "sha256": "5e58c759a93a8636c28197cce785a28503598f87c586b42682e7059069c989ea",
+      "size": 2646
+    },
+    {
+      "path": "patterns/footer-social.php",
+      "sha256": "b5486305555f9f5dd76902362a79b43a6aac1339b6ab06c72eac2f4a711884c8",
+      "size": 2427
+    },
+    {
+      "path": "patterns/footer.php",
+      "sha256": "9dbd6b8467075fb28afa2d485716a009dfbe9bcb8d8383e60a467ad15ae65da6",
+      "size": 3945
+    },
+    {
+      "path": "patterns/format-audio.php",
+      "sha256": "e332ba8ba7f797adc0605877125838de0f7efc95ee816c90e646ebd87c5f7b53",
+      "size": 2208
+    },
+    {
+      "path": "patterns/format-link.php",
+      "sha256": "c5cd56d7eede3431002795b00a184c76e84e5cbb66afe88ef5049fa18a7acace",
+      "size": 1524
+    },
+    {
+      "path": "patterns/grid-videos.php",
+      "sha256": "ef5ce841af73898251063205c65d46bd9cdfaeb8158721fb6c88bd8f1f9f534b",
+      "size": 2122
+    },
+    {
+      "path": "patterns/grid-with-categories.php",
+      "sha256": "d28f35fa949b1f656b8daf28b8e26d10650a50020cf095d227b60f913db94e7a",
+      "size": 4917
+    },
+    {
+      "path": "patterns/header-centered.php",
+      "sha256": "7f3721c45c16c19819119188b102bbd8c515b4a7516b44912493c814e4055a20",
+      "size": 1130
+    },
+    {
+      "path": "patterns/header-columns.php",
+      "sha256": "e6f32b2ca7c7a22335ed05a102843ea6a9e317b4509297411a007e129d636d80",
+      "size": 1498
+    },
+    {
+      "path": "patterns/header-large-title.php",
+      "sha256": "4bc78c4143819da93527c118243e667715455175d8e7e940d52dc70913e2ffc1",
+      "size": 1607
+    },
+    {
+      "path": "patterns/header.php",
+      "sha256": "8b06aa6608bf4bf65f3a1905890b94dc3951d1eaeb4411c2e29944fa8de168e9",
+      "size": 1316
+    },
+    {
+      "path": "patterns/heading-and-paragraph-with-image.php",
+      "sha256": "8f1c0ffdd2dc258c1038d6a5392811c4ce4ea109d726c14cf4fdcbfc01143a09",
+      "size": 2729
+    },
+    {
+      "path": "patterns/hero-book.php",
+      "sha256": "02c2020da40a8e5e84012a67de0317e2369cbb30b45668bd2659b4ec4b88779c",
+      "size": 2950
+    },
+    {
+      "path": "patterns/hero-full-width-image.php",
+      "sha256": "ca767958f4fab96cf2f829414613452f9dcfaf0f6cb857ee4ff5506132c3d61d",
+      "size": 2679
+    },
+    {
+      "path": "patterns/hero-overlapped-book-cover-with-links.php",
+      "sha256": "fe054cac45488c67b1e82f6023983a23cb9e38459499f4d5bfc33bcbb7856f34",
+      "size": 6981
+    },
+    {
+      "path": "patterns/hero-podcast.php",
+      "sha256": "f5939b9624fd4e2fd326cd22cbae92a8aef1f0326cf7d4f03ef9b555e781c612",
+      "size": 4025
+    },
+    {
+      "path": "patterns/hidden-404.php",
+      "sha256": "770b643728d80316c87d8ab6dc8bad89b858bc7cf5aab14ab453532f4e86d011",
+      "size": 1849
+    },
+    {
+      "path": "patterns/hidden-blog-heading.php",
+      "sha256": "a4d343e44b9ffd1fbc4c4185454816389512715f5e689b4d647455b6bd87a86b",
+      "size": 448
+    },
+    {
+      "path": "patterns/hidden-search.php",
+      "sha256": "827ded3410afabaeaae1ddbe5d5795caac47e2bb95294fb14113eac668e7b52e",
+      "size": 529
+    },
+    {
+      "path": "patterns/hidden-sidebar.php",
+      "sha256": "2942917189fc14caeec11208e4ed58381070ba8511b67b9ffe4aaaed01f11c5e",
+      "size": 2055
+    },
+    {
+      "path": "patterns/hidden-written-by.php",
+      "sha256": "570f30c5df0aab0515a02ea5df276b7e7b0b454b4d3c0444f400a134bbac012c",
+      "size": 847
+    },
+    {
+      "path": "patterns/logos.php",
+      "sha256": "4b06b390187b11fee293a5634ab3af055f1d182e13e0d618f9710c138e157c3c",
+      "size": 2559
+    },
+    {
+      "path": "patterns/media-instagram-grid.php",
+      "sha256": "aa6a9af004656d219459d5f859076015084d92d92af95cf3313483d1937d9ec0",
+      "size": 4817
+    },
+    {
+      "path": "patterns/more-posts.php",
+      "sha256": "f44d79ff07c6040fe5ca70ea215c9e9418fa857fd84d8ba80bc73756a3c916dc",
+      "size": 2199
+    },
+    {
+      "path": "patterns/overlapped-images.php",
+      "sha256": "de6f6e7f7781ec912ebab5bb09dd717d71aba00f44108f9b8e87c1e532a8b2c1",
+      "size": 3429
+    },
+    {
+      "path": "patterns/page-business-home.php",
+      "sha256": "097d86f6fcb51678a0cf1288ead96f4f99b04ad2ba0e1b1730893cb9f9da6ed9",
+      "size": 784
+    },
+    {
+      "path": "patterns/page-coming-soon.php",
+      "sha256": "05b250e09c4cf5fa39c6529dd073d832f3a23cf1407b1696917a97bf4f276c21",
+      "size": 3356
+    },
+    {
+      "path": "patterns/page-cv-bio.php",
+      "sha256": "a56448a8590133bd999f9c811ee895911ee64fc3ab4a963eb3181020c248b485",
+      "size": 4292
+    },
+    {
+      "path": "patterns/page-landing-book.php",
+      "sha256": "04a99876066e62c4441733f9407a2be2df2d3c732a31da7933d8fc1d2e494852",
+      "size": 848
+    },
+    {
+      "path": "patterns/page-landing-event.php",
+      "sha256": "2114cff68d5c040c0a04595b186e9ebdbd92c100ccc55be9d3b18414dc18e1b3",
+      "size": 822
+    },
+    {
+      "path": "patterns/page-landing-podcast.php",
+      "sha256": "f0eec78695bca2cbd86d8c5eaf785a1e6113313035afb9989ee822db074372dc",
+      "size": 804
+    },
+    {
+      "path": "patterns/page-link-in-bio-heading-paragraph-links-image.php",
+      "sha256": "24ccac8ecc4fe407415ab069458ed3c7d36e19c5ad54080b5ec103e4e6363ee5",
+      "size": 3732
+    },
+    {
+      "path": "patterns/page-link-in-bio-wide-margins.php",
+      "sha256": "525b918f098c68975c4d40fc7e0ab88d7086361ce8b3f206d92657a350f9868d",
+      "size": 3251
+    },
+    {
+      "path": "patterns/page-link-in-bio-with-tight-margins.php",
+      "sha256": "209ebae99a5c3e47411b551a7ca8bd670b81d8aa99f2d8b66206c1dd3fcb29df",
+      "size": 4017
+    },
+    {
+      "path": "patterns/page-portfolio-home.php",
+      "sha256": "b0163fc4a27b05c76257bef7683d8163aa2af3ea12ce74263123219e1bd33863",
+      "size": 12825
+    },
+    {
+      "path": "patterns/page-shop-home.php",
+      "sha256": "a16cea3ccf9e704f34a5d94b63a271595c9ca21b5000b1ca060644e8f308f5eb",
+      "size": 574
+    },
+    {
+      "path": "patterns/post-navigation.php",
+      "sha256": "6d4636488432093080187d8f4cd4b65f199c775534de76f90e261abc97a9d0e3",
+      "size": 1451
+    },
+    {
+      "path": "patterns/pricing-2-col.php",
+      "sha256": "d184df5651b745e00df43fcd6b69e7af5df30409c51d3e67549d4f849cedeb40",
+      "size": 6539
+    },
+    {
+      "path": "patterns/pricing-3-col.php",
+      "sha256": "59ab98ed9e68422ad4355289ccb172e0024c987becfa30b5b6bf401cef10eca6",
+      "size": 10361
+    },
+    {
+      "path": "patterns/services-3-col.php",
+      "sha256": "73ac7cb49d1c84ab9a1209b218ba5e821b94e016cdb592faf240f2369e1e0446",
+      "size": 3845
+    },
+    {
+      "path": "patterns/services-subscriber-only-section.php",
+      "sha256": "0d74f9a10b7df2f2f946f4a66d710315725d6612184d1ff981d22f81f55b0f89",
+      "size": 4075
+    },
+    {
+      "path": "patterns/services-team-photos.php",
+      "sha256": "9fff23fadb72494176bcffd70bb19106c8b33a06b24c116397ab48d2c14543ea",
+      "size": 2934
+    },
+    {
+      "path": "patterns/template-404-vertical-header-blog.php",
+      "sha256": "95b56e4fab19688ce812697ac055315a027ddc365fc020c795341fb16be8ea74",
+      "size": 1822
+    },
+    {
+      "path": "patterns/template-archive-news-blog.php",
+      "sha256": "7467b1705ef53c0f200f0505b1ed51290a9a1255a3a74a7b8644366657a5e0a2",
+      "size": 1284
+    },
+    {
+      "path": "patterns/template-archive-photo-blog.php",
+      "sha256": "52e8e673e5045d636ad573074a89e160e0345e3eaf9752abe4acede066c26135",
+      "size": 793
+    },
+    {
+      "path": "patterns/template-archive-text-blog.php",
+      "sha256": "88f521271a666fb847d00dcd6bb31ca6467fce83ce8165e9286f344b9e519e3d",
+      "size": 976
+    },
+    {
+      "path": "patterns/template-archive-vertical-header-blog.php",
+      "sha256": "5763f62f9df09dfe4e50501184b729980ce3be45a2d35285d5e8e8687704483f",
+      "size": 2164
+    },
+    {
+      "path": "patterns/template-home-news-blog.php",
+      "sha256": "fbcfd519ae48bb09eb22e68eee6de1fdc741ce0734e0722f9c62afe958436c33",
+      "size": 9407
+    },
+    {
+      "path": "patterns/template-home-photo-blog.php",
+      "sha256": "8e915a91015cdeb5f6295803a4e1c080cd4676a76abf7df545fcc30da779cc8c",
+      "size": 1346
+    },
+    {
+      "path": "patterns/template-home-posts-grid-news-blog.php",
+      "sha256": "e0677fb321a5edc5045b284d47498326c1180a103f3367ad92d3e9fd91740b81",
+      "size": 8773
+    },
+    {
+      "path": "patterns/template-home-text-blog.php",
+      "sha256": "5a33d2feb7595c7cf45127aaabf271eee77240bec6695c4ef01305bbbb0052ef",
+      "size": 1059
+    },
+    {
+      "path": "patterns/template-home-vertical-header-blog.php",
+      "sha256": "a9d64f72631066a8cf6449e9707d29da32fe5eb9327f73f6d5958f58e917e05c",
+      "size": 2119
+    },
+    {
+      "path": "patterns/template-home-with-sidebar-news-blog.php",
+      "sha256": "829a58689243d55b67d85b38165a623d35c677dc929b19a4d7a00516739ada54",
+      "size": 7716
+    },
+    {
+      "path": "patterns/template-page-photo-blog.php",
+      "sha256": "346931e4af500de6508e922999cd9e2c537471dccf2c59bbc16895e027bbdccd",
+      "size": 1222
+    },
+    {
+      "path": "patterns/template-page-vertical-header-blog.php",
+      "sha256": "559f3c74e4b0d6bb11d275bc6ee18c2af4c6725caa9816628927786fadae7cfd",
+      "size": 2952
+    },
+    {
+      "path": "patterns/template-query-loop-news-blog.php",
+      "sha256": "bfff273809b4de939e71a2efe7fd472e67872cdfa97de1ca7f837f62100ec832",
+      "size": 3444
+    },
+    {
+      "path": "patterns/template-query-loop-photo-blog.php",
+      "sha256": "ba589dcf3ebe0a62ef5d810a185552c8cec66f432b9f803f6bcbc6dafc198212",
+      "size": 2084
+    },
+    {
+      "path": "patterns/template-query-loop-text-blog.php",
+      "sha256": "e3416dd8cf5a21234ecbb54363226a3667b19467d78824e9a24c9ea524c19056",
+      "size": 2715
+    },
+    {
+      "path": "patterns/template-query-loop-vertical-header-blog.php",
+      "sha256": "50f1be3c620903729135e48e6b4ffb4ad6a25b98cae863491b2011dc480e4b43",
+      "size": 2258
+    },
+    {
+      "path": "patterns/template-query-loop.php",
+      "sha256": "ee3bbb651a60edf086ba2e8e184894deca0fcd02f684fdf5ec7299b2a3108e95",
+      "size": 2467
+    },
+    {
+      "path": "patterns/template-search-news-blog.php",
+      "sha256": "1f3880fd04f0619053a43a2946c523417ff5c461574621b0519a2760c86daa94",
+      "size": 1309
+    },
+    {
+      "path": "patterns/template-search-photo-blog.php",
+      "sha256": "e23f9f9dcde749facda0015bb893f0b5b70ce189e96d2b8bef6288852387a085",
+      "size": 954
+    },
+    {
+      "path": "patterns/template-search-text-blog.php",
+      "sha256": "cbc3ff334a9621743070eca89c2a2f3ae5e3bd0ffde58877cb640f942955e57a",
+      "size": 1130
+    },
+    {
+      "path": "patterns/template-search-vertical-header-blog.php",
+      "sha256": "2d9a5dbad9de31bc13923207492da1fc61c67d358d7c15431d36e9a0ac7ab664",
+      "size": 2196
+    },
+    {
+      "path": "patterns/template-single-left-aligned-content.php",
+      "sha256": "37cdc16170ff8fb3fc66b92b14c07789e87eb7d22ae0d0f0910ad0b3f792b51e",
+      "size": 5939
+    },
+    {
+      "path": "patterns/template-single-news-blog.php",
+      "sha256": "3299a3a0c08944caf1da4e493903429c1c228ca3864463eb18112635fca187e5",
+      "size": 7100
+    },
+    {
+      "path": "patterns/template-single-offset.php",
+      "sha256": "9e9e510f2c5ec18942434538767deacccdbb602d978bcc9451556e0887f14d6d",
+      "size": 5301
+    },
+    {
+      "path": "patterns/template-single-photo-blog.php",
+      "sha256": "594266ec70405e14c4f5af98676123f7e3f630da6c6ff65f79624ba843107002",
+      "size": 5698
+    },
+    {
+      "path": "patterns/template-single-text-blog.php",
+      "sha256": "97775963624c15ee0f37030bb020f641ffd11c44152f6cc2fb23db158dd45fbf",
+      "size": 3111
+    },
+    {
+      "path": "patterns/template-single-vertical-header-blog.php",
+      "sha256": "6612fa66eedb3c246985e20ba63d9b7ce5ddab22129205d17e0d5af56a35103d",
+      "size": 5997
+    },
+    {
+      "path": "patterns/testimonials-2-col.php",
+      "sha256": "037e34bee61a465cfca301eeb3985e162827f563d8fab70bd4bd411a439a638a",
+      "size": 4463
+    },
+    {
+      "path": "patterns/testimonials-6-col.php",
+      "sha256": "c0e8cb3e7e1d59e6012fcc791dc294c6461b56bdd82c4ad3995688407e62783e",
+      "size": 12003
+    },
+    {
+      "path": "patterns/testimonials-large.php",
+      "sha256": "92e4cbb13c8e81fcb4ee649dfc22317c31d5d46ffa78ac3adda634d5a61fecee",
+      "size": 3456
+    },
+    {
+      "path": "patterns/text-faqs.php",
+      "sha256": "3d3c46b96c203d26c85f82d6379d7e66c14feea0c1b1af4169848bfa088d5307",
+      "size": 5895
+    },
+    {
+      "path": "patterns/vertical-header.php",
+      "sha256": "8ed9ff2cfce496a989ea017cb135c83b72efdf14596f960edd038b133af52601",
+      "size": 1602
+    },
+    {
+      "path": "readme.txt",
+      "sha256": "81f7c7df0c346e98684251921b6430ebec4c9caaf94bba404289e78a3cfcd6db",
+      "size": 9187
+    },
+    {
+      "path": "screenshot.png",
+      "sha256": "a0285155b82c0d210810be1efc9ea5242fa1088a86fe929467988bfc047a1949",
+      "size": 216683
+    },
+    {
+      "path": "style.css",
+      "sha256": "069ec4541fc7a3ee2e49d69fefc9bb648c05091ba336bb5c6e9ae72998f0af46",
+      "size": 3009
+    },
+    {
+      "path": "style.min.css",
+      "sha256": "4fe038c673852ceff9eea6fa3f8329fd973506d3a1c0279dcc0105bd4db4bc8e",
+      "size": 611
+    },
+    {
+      "path": "styles/01-evening.json",
+      "sha256": "fc0ba07a733b51658b181f40a37d953ab84239c8d94084dc45663666fa51b0dd",
+      "size": 2336
+    },
+    {
+      "path": "styles/02-noon.json",
+      "sha256": "dfb0860ca05cdb8a46caa5e9d9df00944478ec8f2ab2db2916ad2b0e518c7c14",
+      "size": 9294
+    },
+    {
+      "path": "styles/03-dusk.json",
+      "sha256": "48e34125e45d42adec4c845d17ab06c2f5ee2e64ac10473bf9fbe6f1b8868f3c",
+      "size": 7574
+    },
+    {
+      "path": "styles/04-afternoon.json",
+      "sha256": "74dfb37e1d67671b80ee5f80b4ee13615f609443a688b690d9bdd5c1cc48e050",
+      "size": 5956
+    },
+    {
+      "path": "styles/05-twilight.json",
+      "sha256": "c59104ccba867950b025018f35afbf4de61862bd7c327878281ddd04eb34881b",
+      "size": 5021
+    },
+    {
+      "path": "styles/06-morning.json",
+      "sha256": "7f905a350041ffb807b7d88d43dee46ad85aa5a4e4ddad159fb872a497186734",
+      "size": 10607
+    },
+    {
+      "path": "styles/07-sunrise.json",
+      "sha256": "ea300ad13fa4209cea160809479490451594d0033bb5323a65bc37133f67b403",
+      "size": 10730
+    },
+    {
+      "path": "styles/08-midnight.json",
+      "sha256": "e698c03db0d538c516848ee1bda76e014eae5a1cc9253837a2a3f570f2d16987",
+      "size": 13311
+    },
+    {
+      "path": "styles/blocks/01-display.json",
+      "sha256": "66bce646942f48f934562b2c3d4befc9e1882149e1543230b470127367b4626d",
+      "size": 308
+    },
+    {
+      "path": "styles/blocks/02-subtitle.json",
+      "sha256": "d8a64c9d899cd8295435ca9186c75cb94d5bfbd6447f3d8ec4eb9b6da894f285",
+      "size": 311
+    },
+    {
+      "path": "styles/blocks/03-annotation.json",
+      "sha256": "fc7588abce000b181beda4eb464732cec141bbb38e4f3f602480244576334b32",
+      "size": 678
+    },
+    {
+      "path": "styles/blocks/post-terms-1.json",
+      "sha256": "8a8bb1cc73a7b000994d7e5aaa21907c8b8cce4c493240f555db0fa7db016a34",
+      "size": 680
+    },
+    {
+      "path": "styles/colors/01-evening.json",
+      "sha256": "cd5fa328144d0e01fac9948f40280683b54527ba2349f08eff2a63fccad983f9",
+      "size": 1934
+    },
+    {
+      "path": "styles/colors/02-noon.json",
+      "sha256": "37693133181be66b2f7877377b1638470aed196add64b1a743ca2e6ae3aef3a4",
+      "size": 2809
+    },
+    {
+      "path": "styles/colors/03-dusk.json",
+      "sha256": "4c64496a410be3aff21285b56940d757b4dcc057124f79dc144334a0ec48bc49",
+      "size": 4819
+    },
+    {
+      "path": "styles/colors/04-afternoon.json",
+      "sha256": "2a326125cf021f4b52bfb289d19aaaac5bb04ebea8371ca3e1cd39db2344454f",
+      "size": 1944
+    },
+    {
+      "path": "styles/colors/05-twilight.json",
+      "sha256": "78d4cf099c67c93ef8a3b25bf8da367e412f0bd59def54c38724fd1fc57b56b5",
+      "size": 1301
+    },
+    {
+      "path": "styles/colors/06-morning.json",
+      "sha256": "cbe4387ecc061f1a0680c4af5bda9d9d4949372f0eda73d56208fe55797269a2",
+      "size": 4361
+    },
+    {
+      "path": "styles/colors/07-sunrise.json",
+      "sha256": "15cd52ac33eb0eb6e8d2476fc3cd70c5ee4e9794e3186fd2f61c11ac81ee7c53",
+      "size": 5365
+    },
+    {
+      "path": "styles/colors/08-midnight.json",
+      "sha256": "07190670829d9c14bcd6adf78498f94ab0d36cc101c917d9789210326a23f4a7",
+      "size": 2642
+    },
+    {
+      "path": "styles/sections/section-1.json",
+      "sha256": "28d4c1bea128efdd71e5740e46d01054e79b4e7a80a827c84c50070dafa293e5",
+      "size": 2145
+    },
+    {
+      "path": "styles/sections/section-2.json",
+      "sha256": "b17d670a561cc519df5af8106f74e172fe6a804bbfe1c8226f6df5a816a029d9",
+      "size": 1964
+    },
+    {
+      "path": "styles/sections/section-3.json",
+      "sha256": "33bfd7e0d328b2affad7f84061524d373936070d27d170bda580588f50941661",
+      "size": 1964
+    },
+    {
+      "path": "styles/sections/section-4.json",
+      "sha256": "dcb100daf19d668acabf4de4ad5e2276781816c618126720cf9657e03e54ac0a",
+      "size": 2298
+    },
+    {
+      "path": "styles/sections/section-5.json",
+      "sha256": "635d404f92e0352820a975c9be05c8ec3e6e0c5e9d7db2ccd436e5345b6a85cc",
+      "size": 2286
+    },
+    {
+      "path": "styles/typography/typography-preset-1.json",
+      "sha256": "ab7c1856b3ea537361f9379ebc5448e74280ef11d0860646ad247baace18db4a",
+      "size": 6342
+    },
+    {
+      "path": "styles/typography/typography-preset-2.json",
+      "sha256": "3a33dd285964b5ca8f71dc5738815b23575f607c169216ce2c08d2c2708b0fb5",
+      "size": 3132
+    },
+    {
+      "path": "styles/typography/typography-preset-3.json",
+      "sha256": "4f9b37abb95a125565741529716eec924a896233a46dfdfcd4c6a10ba718a132",
+      "size": 3809
+    },
+    {
+      "path": "styles/typography/typography-preset-4.json",
+      "sha256": "12193427f994b9aa50790279ca5c761ef7f2e334edc389da2180e061d9d99775",
+      "size": 3006
+    },
+    {
+      "path": "styles/typography/typography-preset-5.json",
+      "sha256": "bfbd72f9ebfba2cd7a13f68b0f87cf47315f59be2c1278e156bfb7cbc7ccf34b",
+      "size": 6655
+    },
+    {
+      "path": "styles/typography/typography-preset-6.json",
+      "sha256": "71b6114af4c19dd76f24001a2e3daff9a9f18aa3f47eea055752954673398155",
+      "size": 5804
+    },
+    {
+      "path": "styles/typography/typography-preset-7.json",
+      "sha256": "6cccc91963f1e0ca6456ba851e845fa6bfce545206d78e573f96546ce346ad3c",
+      "size": 9609
+    },
+    {
+      "path": "templates/404.html",
+      "sha256": "426beaa3762f195102bf4baac83acb7bbfd0f90eb019132631900af1fda0f2ea",
+      "size": 621
+    },
+    {
+      "path": "templates/archive.html",
+      "sha256": "4fbf558c27a84c265a2c54213584e675ad714643322e53b4f19018bd13ed0fe0",
+      "size": 478
+    },
+    {
+      "path": "templates/home.html",
+      "sha256": "6fc6acd188fd1b93cdb4fd0fed6fd49edd48c8610400d313b5304fbf5dd5ec92",
+      "size": 471
+    },
+    {
+      "path": "templates/index.html",
+      "sha256": "6fc6acd188fd1b93cdb4fd0fed6fd49edd48c8610400d313b5304fbf5dd5ec92",
+      "size": 471
+    },
+    {
+      "path": "templates/page-no-title.html",
+      "sha256": "d406a40c836ceee23e68c9600e2e140e23781ebc3e7c917c11ab0038e575f7d2",
+      "size": 347
+    },
+    {
+      "path": "templates/page.html",
+      "sha256": "a09bc716cd7036c8f8553fe1edd9d4f9cd36dc110b36975c49d7cea3a3ba7c4d",
+      "size": 879
+    },
+    {
+      "path": "templates/search.html",
+      "sha256": "d9478197855d9d584380e8f4659e36ed589adff77f6d54db01f4282385740d1c",
+      "size": 570
+    },
+    {
+      "path": "templates/single.html",
+      "sha256": "5f66ec63899ce500050a931d99fccc58cee0b6d9058e769e0c70438a757da2fb",
+      "size": 1502
+    },
+    {
+      "path": "theme.json",
+      "sha256": "4ecb78d5040a3af40740d4c00663b604b70710bc53c0bafa15cdfd6b7a3a7b75",
+      "size": 14856
+    }
+  ],
+  "blockTypes": {
+    "pattern": 70,
+    "group": 346,
+    "columns": 69,
+    "column": 152,
+    "heading": 99,
+    "paragraph": 162,
+    "image": 50,
+    "buttons": 20,
+    "button": 30,
+    "cover": 20,
+    "comments": 1,
+    "comments-title": 1,
+    "comment-template": 1,
+    "avatar": 3,
+    "comment-date": 1,
+    "comment-author-name": 1,
+    "comment-content": 1,
+    "comment-edit-link": 1,
+    "comment-reply-link": 1,
+    "comments-pagination": 1,
+    "comments-pagination-previous": 1,
+    "comments-pagination-next": 1,
+    "post-comments-form": 1,
+    "spacer": 73,
+    "social-links": 2,
+    "social-link": 7,
+    "navigation": 11,
+    "navigation-link": 23,
+    "search": 2,
+    "site-title": 9,
+    "site-tagline": 4,
+    "site-logo": 2,
+    "audio": 1,
+    "video": 6,
+    "query": 28,
+    "post-template": 28,
+    "post-title": 37,
+    "post-date": 16,
+    "query-no-results": 19,
+    "post-author-name": 6,
+    "post-terms": 31,
+    "post-featured-image": 31,
+    "separator": 1,
+    "post-navigation-link": 14,
+    "list": 3,
+    "list-item": 15,
+    "template-part": 65,
+    "query-title": 10,
+    "term-description": 5,
+    "post-excerpt": 3,
+    "query-pagination": 7,
+    "query-pagination-previous": 7,
+    "query-pagination-numbers": 7,
+    "query-pagination-next": 7,
+    "post-content": 12,
+    "quote": 9
+  },
+  "phpFunctions": {
+    "esc_html_e": 201,
+    "esc_html_x": 121,
+    "esc_url": 70,
+    "get_template_directory_uri": 65,
+    "esc_attr_e": 65,
+    "esc_attr_x": 12,
+    "printf": 9,
+    "wp_kses_post": 20,
+    "_x": 20,
+    "esc_html__": 9,
+    "__": 5,
+    "esc_attr__": 1
+  },
+  "source": "https://downloads.wordpress.org/theme/twentytwentyfive.1.5.zip",
+  "scope": "Native NetPress Liquid templates, editable regions and block patterns; no WordPress full-site editor."
+}

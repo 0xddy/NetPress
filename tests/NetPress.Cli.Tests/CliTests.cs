@@ -55,7 +55,7 @@ public sealed class CliTests : IDisposable
         Assert.Contains("核心角色：administrator, editor, author, contributor, subscriber", install.Output, StringComparison.Ordinal);
         Assert.Contains("管理员 admin 已创建（#1）", install.Output, StringComparison.Ordinal);
         Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);
-        Assert.Contains("站点描述版本 1：主题 aurora，插件 netpress.audit, netpress.comments", install.Output, StringComparison.Ordinal);
+        Assert.Contains("站点描述版本 1：主题 twentytwentyfive，插件 netpress.audit, netpress.comments", install.Output, StringComparison.Ordinal);
 
         var again = await RunAsync("install", "--name", "另一个名字");
         Assert.Equal(0, again.ExitCode);
@@ -252,20 +252,20 @@ public sealed class CliTests : IDisposable
 
         var list = await RunAsync("plugin", "list");
         Assert.Equal(0, list.ExitCode);
-        Assert.Contains("描述版本 1，主题 aurora，插件 11 个", list.Output, StringComparison.Ordinal);
+        Assert.Contains("描述版本 1，主题 twentytwentyfive，插件 11 个", list.Output, StringComparison.Ordinal);
         Assert.Contains("[启用] netpress.seo", list.Output, StringComparison.Ordinal);
         Assert.Contains("[启用] netpress.mcp", list.Output, StringComparison.Ordinal);
 
         var disable = await RunAsync("plugin", "disable", "netpress.seo");
         Assert.Equal(0, disable.ExitCode);
-        Assert.Contains("已停用 netpress.seo；描述版本 2，主题 aurora，插件 10 个", disable.Output, StringComparison.Ordinal);
+        Assert.Contains("已停用 netpress.seo；描述版本 2，主题 twentytwentyfive，插件 10 个", disable.Output, StringComparison.Ordinal);
 
         // 评论模块依赖文章模块：停用前就拦下来（不加 --with-dependents 连候选 Shell 都不构建），描述不动
         var dependency = await RunAsync("plugin", "disable", "netpress.posts");
         Assert.Equal(1, dependency.ExitCode);
         Assert.Contains("停用 netpress.posts 会让依赖它的插件启动失败：netpress.comments", dependency.Error, StringComparison.Ordinal);
         Assert.Contains("加 --with-dependents 一并停用", dependency.Error, StringComparison.Ordinal);
-        Assert.Contains("描述版本 2，主题 aurora，插件 10 个", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
+        Assert.Contains("描述版本 2，主题 twentytwentyfive，插件 10 个", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
 
         var unknown = await RunAsync("plugin", "enable", "acme.missing");
         Assert.Equal(1, unknown.ExitCode);
@@ -277,45 +277,45 @@ public sealed class CliTests : IDisposable
 
         var themes = await RunAsync("theme", "list");
         Assert.Equal(0, themes.ExitCode);
-        Assert.Contains("[当前] aurora", themes.Output, StringComparison.Ordinal);
+        Assert.Contains("[当前] twentytwentyfive", themes.Output, StringComparison.Ordinal);
         Assert.Contains("[    ] starter", themes.Output, StringComparison.Ordinal);
 
-        var setTemplate = await RunAsync("theme", "template", "set", "--theme", "aurora", "--path", "templates/single.liquid", "--content", "{% layout 'base' %}<p class=\"cli-override\">{{ content.title | raw }}</p>");
+        var setTemplate = await RunAsync("theme", "template", "set", "--theme", "twentytwentyfive", "--path", "templates/single.liquid", "--content", "{% layout 'base' %}<p class=\"cli-override\">{{ content.title | raw }}</p>");
         Assert.Equal(0, setTemplate.ExitCode);
-        Assert.Contains("已保存 aurora 的覆盖 templates/single.liquid；提示：用了 raw 过滤器", setTemplate.Output, StringComparison.Ordinal);
-        Assert.Equal(1, (await RunAsync("theme", "template", "set", "--theme", "aurora", "--path", "templates/bad.liquid", "--content", "{% if %}")).ExitCode);
-        Assert.Equal(1, (await RunAsync("theme", "template", "set", "--theme", "aurora", "--path", "../etc/x.liquid", "--content", "x")).ExitCode);
-        Assert.Contains("主题 aurora 的模板覆盖 1 个", (await RunAsync("theme", "template", "list", "--theme", "aurora")).Output, StringComparison.Ordinal);
-        Assert.Contains("cli-override", (await RunAsync("theme", "template", "get", "--theme", "aurora", "--path", "templates/single.liquid")).Output, StringComparison.Ordinal);
-        Assert.Contains("已删除覆盖 templates/single.liquid", (await RunAsync("theme", "template", "reset", "--theme", "aurora", "--path", "templates/single.liquid")).Output, StringComparison.Ordinal);
-        Assert.Equal(1, (await RunAsync("theme", "template", "reset", "--theme", "aurora", "--path", "templates/single.liquid")).ExitCode);
-        var setRegion = await RunAsync("theme", "region", "set", "--theme", "aurora", "--region", "footer-widgets", "--text", "页脚小工具");
+        Assert.Contains("已保存 twentytwentyfive 的覆盖 templates/single.liquid；提示：用了 raw 过滤器", setTemplate.Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "template", "set", "--theme", "twentytwentyfive", "--path", "templates/bad.liquid", "--content", "{% if %}")).ExitCode);
+        Assert.Equal(1, (await RunAsync("theme", "template", "set", "--theme", "twentytwentyfive", "--path", "../etc/x.liquid", "--content", "x")).ExitCode);
+        Assert.Contains("主题 twentytwentyfive 的模板覆盖 1 个", (await RunAsync("theme", "template", "list", "--theme", "twentytwentyfive")).Output, StringComparison.Ordinal);
+        Assert.Contains("cli-override", (await RunAsync("theme", "template", "get", "--theme", "twentytwentyfive", "--path", "templates/single.liquid")).Output, StringComparison.Ordinal);
+        Assert.Contains("已删除覆盖 templates/single.liquid", (await RunAsync("theme", "template", "reset", "--theme", "twentytwentyfive", "--path", "templates/single.liquid")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "template", "reset", "--theme", "twentytwentyfive", "--path", "templates/single.liquid")).ExitCode);
+        var setRegion = await RunAsync("theme", "region", "set", "--theme", "twentytwentyfive", "--region", "footer", "--text", "页脚小工具");
         Assert.Equal(0, setRegion.ExitCode);
-        Assert.Contains("已保存 aurora 的区域 footer-widgets（1 个区块）", setRegion.Output, StringComparison.Ordinal);
-        Assert.Contains("core/paragraph", (await RunAsync("theme", "region", "get", "--theme", "aurora", "--region", "footer-widgets")).Output, StringComparison.Ordinal);
-        Assert.Contains("已清空区域 footer-widgets", (await RunAsync("theme", "region", "reset", "--theme", "aurora", "--region", "footer-widgets")).Output, StringComparison.Ordinal);
+        Assert.Contains("已保存 twentytwentyfive 的区域 footer（1 个区块）", setRegion.Output, StringComparison.Ordinal);
+        Assert.Contains("core/paragraph", (await RunAsync("theme", "region", "get", "--theme", "twentytwentyfive", "--region", "footer")).Output, StringComparison.Ordinal);
+        Assert.Contains("已清空区域 footer", (await RunAsync("theme", "region", "reset", "--theme", "twentytwentyfive", "--region", "footer")).Output, StringComparison.Ordinal);
 
-        var optionList = await RunAsync("theme", "option", "list", "--theme", "aurora");
+        var optionList = await RunAsync("theme", "option", "list", "--theme", "twentytwentyfive");
         Assert.Equal(0, optionList.ExitCode);
-        Assert.Contains("主题 aurora 的选项 7 项", optionList.Output, StringComparison.Ordinal);
-        Assert.Contains("showAuthorBox（boolean，文章底部显示作者，分组 文章）= true", optionList.Output, StringComparison.Ordinal);
-        Assert.Contains("已设置 aurora 的选项 showAuthorBox = false", (await RunAsync("theme", "option", "set", "--theme", "aurora", "--name", "showAuthorBox", "--value", "false")).Output, StringComparison.Ordinal);
-        Assert.Contains("已设置 aurora 的选项 heroText = \"你好\"", (await RunAsync("theme", "option", "set", "--theme", "aurora", "--name", "heroText", "--value", "你好")).Output, StringComparison.Ordinal);
-        Assert.Equal(1, (await RunAsync("theme", "option", "set", "--theme", "aurora", "--name", "listStyle", "--value", "grid")).ExitCode);
-        Assert.Equal(1, (await RunAsync("theme", "option", "set", "--theme", "aurora", "--name", "nope", "--value", "1")).ExitCode);
-        var variations = await RunAsync("theme", "variation", "list", "--theme", "aurora");
-        Assert.Contains("主题 aurora 的风格变体 1 个", variations.Output, StringComparison.Ordinal);
-        Assert.Contains("[    ] dark 深色", variations.Output, StringComparison.Ordinal);
-        Assert.Contains("已切换 aurora 的风格变体为 dark", (await RunAsync("theme", "variation", "use", "--theme", "aurora", "--id", "dark")).Output, StringComparison.Ordinal);
-        Assert.Contains("[当前] dark 深色", (await RunAsync("theme", "variation", "list", "--theme", "aurora")).Output, StringComparison.Ordinal);
-        Assert.Equal(1, (await RunAsync("theme", "variation", "use", "--theme", "aurora", "--id", "nope")).ExitCode);
-        Assert.Contains("已切换 aurora 的风格变体为 （默认）", (await RunAsync("theme", "variation", "use", "--theme", "aurora")).Output, StringComparison.Ordinal);
+        Assert.Contains("主题 twentytwentyfive 的选项 5 项", optionList.Output, StringComparison.Ordinal);
+        Assert.Contains("showSidebar（boolean，默认文章显示侧栏，分组 布局）= false", optionList.Output, StringComparison.Ordinal);
+        Assert.Contains("已设置 twentytwentyfive 的选项 showSidebar = true", (await RunAsync("theme", "option", "set", "--theme", "twentytwentyfive", "--name", "showSidebar", "--value", "true")).Output, StringComparison.Ordinal);
+        Assert.Contains("已设置 twentytwentyfive 的选项 blogLayout = \"photo\"", (await RunAsync("theme", "option", "set", "--theme", "twentytwentyfive", "--name", "blogLayout", "--value", "photo")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "option", "set", "--theme", "twentytwentyfive", "--name", "blogLayout", "--value", "grid")).ExitCode);
+        Assert.Equal(1, (await RunAsync("theme", "option", "set", "--theme", "twentytwentyfive", "--name", "nope", "--value", "1")).ExitCode);
+        var variations = await RunAsync("theme", "variation", "list", "--theme", "twentytwentyfive");
+        Assert.Contains("主题 twentytwentyfive 的风格变体 23 个", variations.Output, StringComparison.Ordinal);
+        Assert.Contains("[    ] global-08-midnight 整体 · Midnight", variations.Output, StringComparison.Ordinal);
+        Assert.Contains("已切换 twentytwentyfive 的风格变体为 global-08-midnight", (await RunAsync("theme", "variation", "use", "--theme", "twentytwentyfive", "--id", "global-08-midnight")).Output, StringComparison.Ordinal);
+        Assert.Contains("[当前] global-08-midnight 整体 · Midnight", (await RunAsync("theme", "variation", "list", "--theme", "twentytwentyfive")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "variation", "use", "--theme", "twentytwentyfive", "--id", "nope")).ExitCode);
+        Assert.Contains("已切换 twentytwentyfive 的风格变体为 （默认）", (await RunAsync("theme", "variation", "use", "--theme", "twentytwentyfive")).Output, StringComparison.Ordinal);
         var stylesFile = Path.Combine(DataDirectory, "styles.json");
         await File.WriteAllTextAsync(stylesFile, """{ "settings": { "color": { "palette": [ { "slug": "primary", "value": "#ff0000" } ] } } }""", Ct);
-        Assert.Contains("已保存 aurora 的用户全局样式", (await RunAsync("theme", "styles", "set", "--theme", "aurora", "--file", stylesFile)).Output, StringComparison.Ordinal);
-        Assert.Contains("#ff0000", (await RunAsync("theme", "styles", "get", "--theme", "aurora")).Output, StringComparison.Ordinal);
-        Assert.Contains("已清除 aurora 的用户全局样式", (await RunAsync("theme", "styles", "reset", "--theme", "aurora")).Output, StringComparison.Ordinal);
-        Assert.Equal(1, (await RunAsync("theme", "styles", "get", "--theme", "aurora")).ExitCode);
+        Assert.Contains("已保存 twentytwentyfive 的用户全局样式", (await RunAsync("theme", "styles", "set", "--theme", "twentytwentyfive", "--file", stylesFile)).Output, StringComparison.Ordinal);
+        Assert.Contains("#ff0000", (await RunAsync("theme", "styles", "get", "--theme", "twentytwentyfive")).Output, StringComparison.Ordinal);
+        Assert.Contains("已清除 twentytwentyfive 的用户全局样式", (await RunAsync("theme", "styles", "reset", "--theme", "twentytwentyfive")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "styles", "get", "--theme", "twentytwentyfive")).ExitCode);
 
         var use = await RunAsync("theme", "use", "starter");
         Assert.Equal(0, use.ExitCode);

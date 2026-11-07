@@ -1,0 +1,132 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "d416570647605f088cd55943ceb89f72",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-5",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "27acf9527f4d792e36026a2bacaf4518",
+          "type": "core/group",
+          "attrs": {
+            "blockGap": "10",
+            "layout": {
+              "type": "flex",
+              "orientation": "vertical",
+              "justifyContent": "stretch"
+            }
+          },
+          "children": [
+            {
+              "id": "7eae5619ad8f0d652a0caf143976b442",
+              "type": "core/site-title",
+              "attrs": {
+                "fontSize": "x-large",
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "textTransform": "uppercase",
+                "textAlign": "center",
+                "level": 2
+              },
+              "children": []
+            },
+            {
+              "id": "b01a127b6de2d3547cb90be1fa4badf9",
+              "type": "core/navigation",
+              "attrs": {
+                "fontSize": "x-large",
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "textTransform": "uppercase",
+                "blockGap": "20",
+                "overlayMenu": "never",
+                "layout": {
+                  "type": "flex",
+                  "justifyContent": "center"
+                },
+                "ariaLabel": "Social media"
+              },
+              "children": [
+                {
+                  "id": "d6dbc27a8dcbbe6abafbe9ce2e3a55f2",
+                  "type": "core/navigation-link",
+                  "attrs": {
+                    "label": "Facebook",
+                    "url": "#"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "3fd26e7b445035a6051d3a263a2cf9ec",
+                  "type": "core/navigation-link",
+                  "attrs": {
+                    "label": "Instagram",
+                    "url": "#"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "f8110ce6ea5a1cf92c80ceab6dfc4d6d",
+                  "type": "core/navigation-link",
+                  "attrs": {
+                    "label": "X",
+                    "url": "#"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2caa93763e08512939ea24ac92fe96a2",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|30"
+          },
+          "children": []
+        },
+        {
+          "id": "507bbde608b4a9ade3c008612ec12223",
+          "type": "core/paragraph",
+          "attrs": {
+            "text": "Designed with <a href=\"https://github.com/netpress/netpress\" rel=\"nofollow\">NetPress</a>",
+            "align": "center",
+            "fontSize": "small"
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/footer-social",
+  "title": "Centered footer with social links",
+  "description": "Footer with centered site title and social links.",
+  "categories": [
+    "footer"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/template-part/footer"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/footer-social.php",
+    "categories": [
+      "footer"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

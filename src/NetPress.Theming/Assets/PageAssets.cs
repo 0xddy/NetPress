@@ -8,11 +8,30 @@ namespace NetPress.Theming.Assets;
 
 /// <summary>
 /// 本页的资源输出：把 <c>Always</c> 的与排队的句柄按依赖展开成有序列表，<c>{% head %}</c> 输出样式、import map、模块与头部脚本，
-/// <c>{% footer %}</c> 输出页脚脚本；内联片段都带 nonce。每次输出时重新解析，所以布局里 <c>{% head %}</c> 之后排队的脚本还能落到页脚。
+/// <c>{% footer %}</c> 输出页脚脚本；内联片段都带 nonce。完整页面先保留资源输出位置，布局和区域渲染完毕后统一解析队列。
 /// </summary>
 public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
 {
     private readonly ILogger _logger = queue.Logger;
+    private bool _deferred;
+
+    internal void DeferOutput() => _deferred = true;
+
+    internal string CompleteOutput(string html)
+    {
+        _deferred = false;
+        using var head = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+        using var footer = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+        if (html.Contains(HeadMarker, StringComparison.Ordinal))
+            WriteHead(head);
+        if (html.Contains(FooterMarker, StringComparison.Ordinal))
+            WriteFooter(footer);
+        return html.Replace(HeadMarker, head.ToString(), StringComparison.Ordinal)
+            .Replace(FooterMarker, footer.ToString(), StringComparison.Ordinal);
+    }
+
+    private string HeadMarker => "<!--np-assets-head:" + Nonce + "-->";
+    private string FooterMarker => "<!--np-assets-footer:" + Nonce + "-->";
 
     /// <summary>本次请求的队列。</summary>
     public AssetQueue Queue => queue;
@@ -57,6 +76,11 @@ public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
     public void WriteHead(TextWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
+        if (_deferred)
+        {
+            writer.Write(HeadMarker);
+            return;
+        }
         var (ordered, roots) = Resolve();
         foreach (var asset in ordered.Where(static a => a.Kind == AssetKind.Style))
         {
@@ -131,6 +155,11 @@ public sealed class PageAssets(IAssetRegistry registry, AssetQueue queue)
     public void WriteFooter(TextWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
+        if (_deferred)
+        {
+            writer.Write(FooterMarker);
+            return;
+        }
         var (ordered, _) = Resolve();
         foreach (var script in ordered.Where(static a => a.Kind == AssetKind.Script && !a.InHead))
         {

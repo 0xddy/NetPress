@@ -1,0 +1,143 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "eb63e9c50df98f4ad5b9ff1ab0dbd625",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "blockGap": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "aa6a91edc243e7a6a0f08ce361a326a7",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "flex",
+              "flexWrap": "wrap",
+              "justifyContent": "space-between"
+            }
+          },
+          "children": [
+            {
+              "id": "3aedc206525714848a3d1c340148937f",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Explore the episodes",
+                "level": 2,
+                "blockWidth": "wide",
+                "align": "left",
+                "style": "text-subtitle",
+                "fontSize": "x-large",
+                "flexItem": {
+                  "selfStretch": "fit",
+                  "flexSize": null
+                }
+              },
+              "children": []
+            },
+            {
+              "id": "b47e128cf92a463a36c3c633b03c04ce",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Podcast",
+                "style": "text-annotation"
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "971626135ae71eafd3e89dac07a4b109",
+          "type": "core/group",
+          "attrs": {
+            "blockGap": "50",
+            "align": "wide",
+            "layout": {
+              "type": "grid",
+              "minimumColumnWidth": "19rem"
+            }
+          },
+          "children": [
+            {
+              "id": "d9e475ae7c0afde90a5f3553dffc30b3",
+              "type": "core/video",
+              "attrs": {
+                "playsInline": false
+              },
+              "children": []
+            },
+            {
+              "id": "cc74d38ac391945241f6f65c4feb5144",
+              "type": "core/video",
+              "attrs": {
+                "playsInline": false
+              },
+              "children": []
+            },
+            {
+              "id": "0209aed8774c4afb06d86c0210a6dc3d",
+              "type": "core/video",
+              "attrs": {
+                "playsInline": false
+              },
+              "children": []
+            },
+            {
+              "id": "480c558850c655502e30f0716b28fd29",
+              "type": "core/video",
+              "attrs": {
+                "playsInline": false
+              },
+              "children": []
+            },
+            {
+              "id": "0186b08791a795c0726264650866cc6b",
+              "type": "core/video",
+              "attrs": {
+                "playsInline": false
+              },
+              "children": []
+            },
+            {
+              "id": "73faa352b799ee0671f2e49b08eac1e1",
+              "type": "core/video",
+              "attrs": {
+                "playsInline": false
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/grid-videos",
+  "title": "Grid with videos",
+  "description": "A grid with videos.",
+  "categories": [
+    "about"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/grid-videos.php",
+    "categories": [
+      "about"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

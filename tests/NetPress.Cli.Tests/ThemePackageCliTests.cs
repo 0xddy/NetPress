@@ -69,8 +69,8 @@ public sealed class ThemePackageCliTests : IDisposable
         // list：来源一列；installed：每个主题一条
         var list = await RunAsync("theme", "list");
         Assert.Equal(0, list.ExitCode);
-        Assert.Contains("[当前] aurora", list.Output, StringComparison.Ordinal);
-        Assert.Contains("Aurora  随部署", list.Output, StringComparison.Ordinal);
+        Assert.Contains("[当前] twentytwentyfive", list.Output, StringComparison.Ordinal);
+        Assert.Contains("Twenty Twenty-Five for NetPress  随部署", list.Output, StringComparison.Ordinal);
         Assert.Contains("[    ] acme 1.0.0 Acme  已安装", list.Output, StringComparison.Ordinal);
         Assert.Contains("主题安装目录：" + Path.Combine(DataDirectory, "themes"), list.Output, StringComparison.Ordinal);
         var installed = await RunAsync("theme", "installed");
@@ -106,8 +106,8 @@ public sealed class ThemePackageCliTests : IDisposable
         var active = await RunAsync("theme", "delete", "acme");
         Assert.Equal(1, active.ExitCode);
         Assert.Contains("是当前主题", active.Error, StringComparison.Ordinal);
-        Assert.Equal(0, (await RunAsync("theme", "use", "aurora")).ExitCode);
-        var bundled = await RunAsync("theme", "delete", "aurora");
+        Assert.Equal(0, (await RunAsync("theme", "use", "twentytwentyfive")).ExitCode);
+        var bundled = await RunAsync("theme", "delete", "twentytwentyfive");
         Assert.Equal(1, bundled.ExitCode);
         Assert.Contains("随部署的", bundled.Error, StringComparison.Ordinal);
 
@@ -147,7 +147,7 @@ public sealed class ThemePackageCliTests : IDisposable
         var parentless = await RunAsync("theme", "use", "orphan");
         Assert.Equal(1, parentless.ExitCode);
         Assert.Contains("[parent-missing]", parentless.Error, StringComparison.Ordinal);
-        Assert.Contains("[当前] aurora", (await RunAsync("theme", "list")).Output, StringComparison.Ordinal);
+        Assert.Contains("[当前] twentytwentyfive", (await RunAsync("theme", "list")).Output, StringComparison.Ordinal);
 
         // 要的插件已装而没启用（先停用内置的 netpress.seo）：一并启用
         Assert.Equal(0, (await RunAsync("plugin", "disable", "netpress.seo")).ExitCode);
@@ -166,13 +166,13 @@ public sealed class ThemePackageCliTests : IDisposable
 
         // install --activate：装好就启用
         var starter = Path.Combine(DataDirectory, "out", "kid.zip");
-        var kid = await WriteThemeAsync("kid", "1.0.0", """, "parent": "aurora" """);
+        var kid = await WriteThemeAsync("kid", "1.0.0", """, "parent": "twentytwentyfive" """);
         Assert.Equal(0, (await RunAsync("theme", "pack", kid, "-o", starter)).ExitCode);
         var activated = await RunAsync("theme", "install", starter, "--activate");
         Assert.Equal(0, activated.ExitCode);
         Assert.Contains("主题安装成功。", activated.Output, StringComparison.Ordinal);
         Assert.Contains("已切换到主题 kid", activated.Output, StringComparison.Ordinal);
-        Assert.Contains("[当前] kid 1.0.0 Kid  已安装，父主题 aurora", (await RunAsync("theme", "list")).Output, StringComparison.Ordinal);
+        Assert.Contains("[当前] kid 1.0.0 Kid  已安装，父主题 twentytwentyfive", (await RunAsync("theme", "list")).Output, StringComparison.Ordinal);
     }
 
     public void Dispose() => _site.Dispose();

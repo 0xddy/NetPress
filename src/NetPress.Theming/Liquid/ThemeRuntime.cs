@@ -1108,7 +1108,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
                 tree = sanitizer.Sanitize(tree, new Blocks.SanitizeContext(false));
             }
 
-            var options = BlockContexts.For(page.Request?.Content?.Ref, page);
+            var options = BlockContexts.For(page.Request?.Content?.Ref, page, model: page.Request?.Content);
             var html = await blocks.RenderAsync(tree, options, page.CancellationToken).ConfigureAwait(false);
             await writer.WriteAsync(html.Value);
             return Completion.Normal;

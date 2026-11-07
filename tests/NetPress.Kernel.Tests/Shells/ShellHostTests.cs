@@ -139,7 +139,7 @@ public sealed class ShellHostTests
         var descriptor = await site.ShellHost.CreateDefaultDescriptorAsync(7, Ct);
 
         Assert.Equal(7, descriptor.Version);
-        Assert.Equal("aurora", descriptor.Theme);
+        Assert.Equal("twentytwentyfive", descriptor.Theme);
         Assert.Equal([TestPlugin.IdOf<AlphaPlugin>(), TestPlugin.IdOf<BetaPlugin>()], descriptor.Plugins.Select(static p => p.Id));
 
         // —— 步骤：管理员停用问题插件后恢复正常 ——

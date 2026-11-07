@@ -145,8 +145,10 @@ public sealed class FluidPageRenderer : IPageRenderer
                 var template = _theme.Resolver.Resolve(request, _hooks);
                 var context = await CreateContextAsync(http, request, cancellationToken);
                 using var writer = new StringWriter(CultureInfo.InvariantCulture);
+                var pageAssets = ((PageContext)context.AmbientValues[PageContext.AmbientKey]).Assets;
+                pageAssets.DeferOutput();
                 await _theme.RenderPageTemplateAsync(writer, template, context, cancellationToken);
-                html = writer.ToString();
+                html = pageAssets.CompleteOutput(writer.ToString());
                 cache?.Stage(http, request, _queue.Nonce, html);
             }
         }

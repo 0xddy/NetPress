@@ -32,18 +32,20 @@ public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
         // 前台：访客填名字、邮箱、评论，提交
         await using var guest = await VisitAsync();
         await guest.Page.GotoAsync(permalink);
-        await guest.Page.FillAsync("#comments input[name=authorName]", "E2E 访客");
+        var commentForm = guest.Page.Locator(".np-post-comments-form");
+        var comments = guest.Page.Locator(".np-block-comments");
+        await commentForm.Locator("input[name=authorName]").FillAsync("E2E 访客");
         // 「讨论」设置缺省开着「先前须有评论通过」：同一邮箱第二次就直接通过，所以每次用新邮箱
-        await guest.Page.FillAsync("#comments input[name=authorEmail]", "guest-" + Guid.NewGuid().ToString("N")[..6] + "@example.com");
-        await guest.Page.FillAsync("#comments textarea[name=body]", comment);
-        await guest.Page.ClickAsync("#comments button[type=submit]");
+        await commentForm.Locator("input[name=authorEmail]").FillAsync("guest-" + Guid.NewGuid().ToString("N")[..6] + "@example.com");
+        await commentForm.Locator("textarea[name=body]").FillAsync(comment);
+        await commentForm.GetByRole(AriaRole.Button, new() { Name = "发表评论", Exact = true }).ClickAsync();
 
-        // 待审，所以前台还看不见
-        await Assertions.Expect(guest.Page.Locator("#comments")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-        await Assertions.Expect(guest.Page.Locator("#comments")).ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        // 待审评论只对持有短期凭据的提交者可见。
+        await Assertions.Expect(comments).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        await Assertions.Expect(comments).ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         // 保留同一浏览器的评论者偏好；普通地址没有短期凭据，不能凭邮箱回填扩大读取权限。
         await guest.Page.GotoAsync(permalink);
-        await Assertions.Expect(guest.Page.Locator("#comments")).Not.ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(comments).Not.ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
 
         // 仪表盘：待审行使用方形头像和紧凑的正文，行操作能打开这条评论的回复框
         await page.GotoAsync("/admin");
@@ -80,7 +82,7 @@ public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
 
         // 前台：刷新就看见了
         await guest.Page.ReloadAsync();
-        await Assertions.Expect(guest.Page.Locator("#comments")).ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(comments).ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
     }
 
     /// <summary>读视图链接上的计数（<c>.np-views__count</c>，形如「（2）」）。</summary>

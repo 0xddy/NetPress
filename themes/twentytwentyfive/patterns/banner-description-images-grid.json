@@ -1,0 +1,130 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "f9162a42d04d9c9a04ce22dfd7b21ab1",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "3adb273f46b07e1d67d9b3e5d8d6ebc1",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "50",
+            "paddingBottom": "50",
+            "blockGap": "50",
+            "align": "wide",
+            "layout": {
+              "type": "grid",
+              "minimumColumnWidth": "26rem"
+            }
+          },
+          "children": [
+            {
+              "id": "bc801513d7959a8043e87b13bcef0f20",
+              "type": "core/group",
+              "attrs": {
+                "blockGap": "50",
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "flexWrap": "nowrap",
+                  "justifyContent": "stretch",
+                  "verticalAlignment": "space-between"
+                }
+              },
+              "children": [
+                {
+                  "id": "c88ae6935aad6f64d6c87847b33e3072",
+                  "type": "core/group",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "justifyContent": "left"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "29b47dc9899a108abce1216a328530d9",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "About Us",
+                        "level": 2,
+                        "style": "text-annotation"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "553766c601cafe403fadd3b11b5f008d",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "<strong>Fleurs</strong> is a flower delivery and subscription business. Based in the EU, our mission is not only to deliver stunning flower arrangements across but also foster knowledge and enthusiasm on the beautiful gift of nature: flowers.",
+                        "style": "text-subtitle"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "5f99633decea9cfcb9168dd380a52611",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/grid-flower-1.webp",
+                    "alt": "Photography close up of a red flower.",
+                    "size": "full",
+                    "linkDestination": "none",
+                    "aspectRatio": "16/9",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "bd6927fb11ed53bdfeeca17ad8995603",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/grid-flower-2.webp",
+                "alt": "Black and white photography close up of a flower.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "3/4",
+                "scale": "cover"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/banner-description-images-grid",
+  "title": "Banner with description and images grid",
+  "description": "A banner with a short paragraph, and two images displayed in a grid layout.",
+  "categories": [
+    "banner",
+    "featured"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/banner-with-description-and-images-grid.php",
+    "categories": [
+      "banner",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

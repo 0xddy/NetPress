@@ -103,30 +103,35 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         var expected = JsonNode.Parse(Fixture)!;
         AssertJson(expected, JsonNode.Parse(await FetchBodyAsync(page, id))!);
         var palette = await ReadPaletteAsync(page);
-        Assert.InRange(palette.FontSizes.Length, 1, 5);
+        Assert.True(palette.FontSizes.Length > 5, "主题与核心合并后的字号预设应通过下拉框完整呈现。");
+        foreach (var slug in new[] { "small", "medium", "large", "x-large", "xx-large" })
+            Assert.Single(palette.FontSizes, item => item.Slug == slug);
         Assert.NotEmpty(palette.FontFamilies);
         var size = palette.FontSizes[^1];
         var family = palette.FontFamilies[^1];
-        // 当前真实 Aurora 主题的深色文字与白色底色，名称与 CSS 值均取自临时站点。
-        var foreground = Assert.Single(palette.Colors, item => item.Slug == "text");
-        var background = Assert.Single(palette.Colors, item => item.Slug == "surface");
+        // 当前真实 Twenty Twenty-Five 主题的深色文字与白色底色，名称与 CSS 值均取自临时站点。
+        var foreground = Assert.Single(palette.Colors, item => item.Slug == "contrast");
+        var background = Assert.Single(palette.Colors, item => item.Slug == "base");
         await OpenPanelsAsync(page);
         await SelectTopLevelBlockAsync(page, 0);
         var panel = Typography(page);
         await Assertions.Expect(page.Locator(".npe-typography > .npe-typography__heading > h2")).ToHaveTextAsync(["排版", "背景", "边框", "元素"]);
         await Assertions.Expect(page.Locator(".npe-typography details, .npe-typography summary")).ToHaveCountAsync(0);
         await Assertions.Expect(panel.GetByRole(AriaRole.Button, new() { Name = "颜色", Exact = true })).ToHaveCountAsync(1);
-        await Assertions.Expect(panel.GetByRole(AriaRole.Combobox)).ToHaveCountAsync(0);
+        await Assertions.Expect(panel.GetByRole(AriaRole.Combobox)).ToHaveCountAsync(1);
         await Assertions.Expect(panel.GetByRole(AriaRole.Spinbutton)).ToHaveCountAsync(0);
-        var sizes = panel.GetByRole(AriaRole.Radiogroup, new() { Name = "字号", Exact = true });
-        await Assertions.Expect(sizes.GetByRole(AriaRole.Radio)).ToHaveTextAsync(new[] { "S", "M", "L", "XL", "XXL" }[..palette.FontSizes.Length]);
-        for (var index = 0; index < palette.FontSizes.Length; index++)
-            await Assertions.Expect(sizes.GetByRole(AriaRole.Radio).Nth(index)).ToHaveAttributeAsync("aria-label", palette.FontSizes[index].Name);
+        var sizes = panel.GetByRole(AriaRole.Combobox, new() { Name = "字号", Exact = true });
+        await Assertions.Expect(sizes).ToHaveTextAsync("默认");
+        await sizes.PressAsync("ArrowDown");
+        var sizeList = page.GetByRole(AriaRole.Listbox, new() { Name = "字号", Exact = true });
+        await Assertions.Expect(sizeList.GetByRole(AriaRole.Option)).ToHaveTextAsync(["默认", .. palette.FontSizes.Select(item => item.Name)]);
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(sizeList).ToBeHiddenAsync();
         await ScreenshotAsync(page, "01-default-sections");
         await ScanAccessibilityAsync(page, "01-default");
 
         // 字号预设、自定义模式与真实滑块键盘操作，模式切换本身保持保存值。
-        await sizes.GetByRole(AriaRole.Radio, new() { Name = size.Name, Exact = true }).ClickAsync();
+        await ChooseAsync(page, "字号", size.Name);
         BlockAttrs(expected, 0)["fontSize"] = size.Slug;
         await SaveAndAssertAsync(page, id, expected);
         var presetPixels = await LengthPixelsAsync(page, size.Value);
@@ -134,7 +139,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await panel.GetByRole(AriaRole.Button, new() { Name = "设置自定义尺寸", Exact = true }).ClickAsync();
         await SaveAndAssertAsync(page, id, expected);
         await panel.GetByRole(AriaRole.Button, new() { Name = "使用预设尺寸", Exact = true }).ClickAsync();
-        await Assertions.Expect(sizes.GetByRole(AriaRole.Radio, new() { Name = size.Name, Exact = true })).ToHaveAttributeAsync("aria-checked", "true");
+        await Assertions.Expect(sizes).ToHaveTextAsync(size.Name);
         await SaveAndAssertAsync(page, id, expected);
         await panel.GetByRole(AriaRole.Button, new() { Name = "设置自定义尺寸", Exact = true }).ClickAsync();
         var sizeInput = panel.GetByRole(AriaRole.Spinbutton, new() { Name = "字号", Exact = true });
@@ -161,7 +166,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await SaveAndAssertAsync(page, id, expected);
         await Assertions.Expect(Paragraph(page)).ToHaveCSSAsync("font-size", CssPixels(await LengthPixelsAsync(page, "1.6rem")));
         await panel.GetByRole(AriaRole.Button, new() { Name = "使用预设尺寸", Exact = true }).ClickAsync();
-        await Assertions.Expect(sizes.Locator("[aria-checked=true]")).ToHaveCountAsync(0);
+        await Assertions.Expect(sizes).ToHaveTextAsync("默认");
         await SaveAndAssertAsync(page, id, expected);
         await panel.GetByRole(AriaRole.Button, new() { Name = "设置自定义尺寸", Exact = true }).ClickAsync();
         await Assertions.Expect(sizeInput).ToHaveValueAsync("1.6");
@@ -727,7 +732,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
             var group = page.GetByRole(AriaRole.Group, new() { Name = label, Exact = true });
             foreach (var (axis, sides) in new[] { ("垂直", new[] { "Top", "Bottom" }), ("水平", new[] { "Left", "Right" }) })
             {
-                var row = group.Locator(".npe-spacing-row").Filter(new() { Has = page.GetByRole(AriaRole.Slider, new() { Name = axis + " " + label, Exact = true }) });
+                var row = group.Locator(".npe-spacing-row").Filter(new() { Has = page.GetByLabel(axis + " " + label, new() { Exact = true }) });
                 await row.GetByRole(AriaRole.Button, new() { Name = "设置自定义值", Exact = true }).ClickAsync();
                 await row.GetByRole(AriaRole.Spinbutton, new() { Name = axis + " " + label, Exact = true }).FillAsync(value);
                 foreach (var side in sides)
@@ -958,15 +963,20 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         return palette;
     }
 
-    /// <summary>当前主题的尺寸预设以 px 或 rem 表示，根字号从浏览器只读计算。</summary>
+    /// <summary>用独立元素解析主题尺寸，覆盖 px、rem 与随视口变化的 clamp 预设。</summary>
     private static async Task<double> LengthPixelsAsync(IPage page, string value)
     {
-        var match = Regex.Match(value, @"^(\d+(?:\.\d+)?)(px|rem)$", RegexOptions.CultureInvariant);
-        Assert.True(match.Success, "此场景需要可明确核对像素值的主题尺寸，实际为 " + value);
-        var quantity = double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
-        var unit = match.Groups[2].Value;
-        var rootSize = await page.EvaluateAsync<double>("() => parseFloat(getComputedStyle(document.documentElement).fontSize)");
-        return unit == "px" ? quantity : quantity * rootSize;
+        Assert.True(await page.EvaluateAsync<bool>("value => CSS.supports('font-size', value)", value), "主题字号应为合法 CSS 尺寸：" + value);
+        return await page.EvaluateAsync<double>("""
+            value => {
+              const probe = document.createElement('span');
+              probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
+              probe.style.fontSize = value;
+              document.body.append(probe);
+              try { return parseFloat(getComputedStyle(probe).fontSize); }
+              finally { probe.remove(); }
+            }
+            """, value);
     }
 
     /// <summary>生成与浏览器 computed style 一致的像素表示。</summary>

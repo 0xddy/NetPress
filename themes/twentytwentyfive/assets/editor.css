@@ -1,0 +1,82 @@
+/* EditorStylesPipeline scopes every rule to .npe-canvas. */
+@font-face{font-family:"Fira Code";font-style:normal;font-weight:300 700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-code/FiraCode-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:100;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ThinItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:200;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ExtraLightItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:300;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-LightItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:400;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Italic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:500;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-MediumItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:600;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-SemiBoldItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-BoldItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ExtraBoldItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-BlackItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:100;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Thin.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:200;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ExtraLight.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:300;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Light.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:400;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Regular.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:500;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Medium.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:600;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-SemiBold.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Bold.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ExtraBold.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Black.woff2") format("woff2")}
+@font-face{font-family:"Roboto Slab";font-style:normal;font-weight:100 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/roboto-slab/RobotoSlab-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:"Ysabeau Office";font-style:italic;font-weight:100 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/ysabeau-office/YsabeauOffice-Italic-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:"Ysabeau Office";font-style:normal;font-weight:100 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/ysabeau-office/YsabeauOffice-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Beiruti;font-style:normal;font-weight:200 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/beiruti/Beiruti-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:200;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-ExtraLightItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:300;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-LightItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:400;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-RegularItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:500;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-MediumItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:600;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-SemiBoldItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-BoldItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-ExtraBoldItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-BlackItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:200;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-ExtraLight.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:300;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Light.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:400;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Regular.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:500;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Medium.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:600;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-SemiBold.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Bold.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-ExtraBold.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Black.woff2") format("woff2")}
+@font-face{font-family:Manrope;font-style:normal;font-weight:200 800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/manrope/Manrope-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Platypi;font-style:italic;font-weight:300 800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/platypi/Platypi-Italic-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Platypi;font-style:normal;font-weight:300 800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/platypi/Platypi-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Vollkorn;font-style:italic;font-weight:400 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/vollkorn/Vollkorn-Italic-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Vollkorn;font-style:normal;font-weight:400 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/vollkorn/Vollkorn-VariableFont_wght.woff2") format("woff2")}
+/* 布局和可访问性基线；设计值由可切换的 theme styles 提供。 */
+body{margin:0;box-sizing:border-box;overflow-wrap:break-word}
+*,*::before,*::after{box-sizing:inherit}
+:where(:not(.is-layout-flow):not(.is-layout-constrained))>:where(h1,h2,h3,h4,h5,h6,p,blockquote,figure){margin-block-start:0;margin-block-end:0}
+:where(.np-post-content)>*+*{margin-block-start:var(--np-style-block-gap,1.2rem)}
+.np-post-content>:where(:not(.alignfull):not(.alignwide)){max-width:var(--np-layout-content);margin-inline:auto}
+.np-post-content>.alignwide{max-width:var(--np-layout-wide);margin-inline:auto}
+.np-post-content>.alignfull{max-width:none}
+body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var(--np-spacing-50)}
+:where(.site-header,.site-footer,#main){width:100%;max-width:none}
+#main{margin-block-start:0}
+#main>.alignfull{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
+.np-post-date{opacity:1}
+.np-image figcaption,.np-gallery figcaption{font-size:var(--np-font-size-small);opacity:1}
+:where(.np-button,.np-block-button,.wp-element-button){border-radius:9999px;cursor:pointer;text-align:center}
+.np-button-box{max-width:100%}
+.np-block-pullquote{margin-inline:0;text-align:center}
+.np-block-pullquote blockquote{margin-inline:0}
+.np-block-quote cite,.np-block-pullquote cite{display:block}
+.np-block-code code{font:inherit}
+ul.is-style-checkmark-list{list-style-type:"✓"}
+ul.is-style-checkmark-list li{padding-inline-start:1ch}
+:where(.np-post-terms.is-style-post-terms-1)>a{display:inline-block}
+.skip-link:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip-link:focus{position:fixed;inset-block-start:1rem;inset-inline-start:1rem;z-index:100000;padding:.75rem 1rem;background:var(--np-color-base);color:var(--np-color-contrast)}
+a{text-decoration-thickness: 1px !important;
+	text-underline-offset: .1em;}
+body :where(*:focus){outline-width: 2px;
+	outline-style: solid;}
+.np-navigation .np-navigation-submenu .np-navigation-item:not(:last-child){margin-bottom: 3px;}
+.np-navigation .np-navigation-item .np-navigation-item__content{outline-offset: 4px;}
+.np-navigation .np-navigation-item ul.np-navigation__submenu-list .np-navigation-item__content{outline-offset: 0;}
+h1,h2,h3,h4,h5,h6,blockquote,caption,figcaption,p{text-wrap: pretty;}
+.more-link{display: block;}
+:where(pre){overflow-x: auto;}
+a{text-decoration-thickness: 1px !important;
+	text-underline-offset: .1em;}

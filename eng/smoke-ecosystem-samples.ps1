@@ -443,11 +443,11 @@ with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
     Invoke-Cli @('content', 'create', '--type', 'member-article', '--title', 'Ecosystem member page', '--slug', 'member-smoke', '--status', 'private', '--body', 'ECOSYSTEM-SMOKE-PRIVATE')
 
     # 仅本次站点的数据库覆盖：保留真实主题布局/SEO 钩子，用 nonce 前缀区分执行与命中。
-    $template = [IO.File]::ReadAllText((Join-Path $repo 'themes/aurora/templates/single.liquid')) +
+    $template = [IO.File]::ReadAllText((Join-Path $repo 'themes/twentytwentyfive/templates/single-page.liquid')) +
         "`n" + '<span data-smoke-render="{{ csp_nonce | slice: 0, 16 }}"></span>'
-    Invoke-Cli @('theme', 'template', 'set', '--theme', 'aurora', '--path', 'templates/single-page-ecosystem-smoke.liquid', '--content', $template)
+    Invoke-Cli @('theme', 'template', 'set', '--theme', 'twentytwentyfive', '--path', 'templates/single-page-ecosystem-smoke.liquid', '--content', $template)
     Invoke-Cli @('content', 'create', '--type', 'page', '--title', 'Ecosystem form cache smoke', '--slug', 'ecosystem-smoke-form', '--status', 'published', '--body', 'ECOSYSTEM-SMOKE-FORM')
-    Invoke-Cli @('theme', 'template', 'set', '--theme', 'aurora', '--path', 'templates/single-page-ecosystem-smoke-form.liquid', '--content', ($template + "`n{% form 'sample-contact' %}{% endform %}"))
+    Invoke-Cli @('theme', 'template', 'set', '--theme', 'twentytwentyfive', '--path', 'templates/single-page-ecosystem-smoke-form.liquid', '--content', ($template + "`n{% form 'sample-contact' %}{% endform %}"))
 
     Test-SampleHost 'host'
     if ($VerifyRestore) {

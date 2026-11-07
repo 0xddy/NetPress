@@ -1,0 +1,134 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "a5623918e0165fb31932f1723f35036f",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-1",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "80",
+        "paddingBottom": "80",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "0207b5b51633a14873b5ab7ac560e949",
+          "type": "core/heading",
+          "attrs": {
+            "text": "The Stories Podcast is sponsored by",
+            "level": 2,
+            "align": "center"
+          },
+          "children": []
+        },
+        {
+          "id": "1736aa41de387f574dc52ffb6d10bf1c",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|30"
+          },
+          "children": []
+        },
+        {
+          "id": "85797b692810e61261bcaed3ded81b4b",
+          "type": "core/group",
+          "attrs": {
+            "blockGap": "20",
+            "align": "wide",
+            "layout": {
+              "type": "flex",
+              "flexWrap": "wrap",
+              "justifyContent": "center"
+            }
+          },
+          "children": [
+            {
+              "id": "362b05cd296835bb38398a71b4e85258",
+              "type": "core/image",
+              "attrs": {
+                "alt": "",
+                "linkDestination": "none",
+                "width": 150,
+                "aspectRatio": "4/3",
+                "scale": "contain"
+              },
+              "children": []
+            },
+            {
+              "id": "1f41ba7e87f53b366e695cc7d5aea15a",
+              "type": "core/image",
+              "attrs": {
+                "alt": "",
+                "linkDestination": "none",
+                "width": 150,
+                "aspectRatio": "4/3",
+                "scale": "contain"
+              },
+              "children": []
+            },
+            {
+              "id": "e33eef35e7bf881f3712eef5b3cf465a",
+              "type": "core/image",
+              "attrs": {
+                "alt": "",
+                "linkDestination": "none",
+                "width": 150,
+                "aspectRatio": "4/3",
+                "scale": "contain"
+              },
+              "children": []
+            },
+            {
+              "id": "a20b3bcfe627e246c918ccfedd79b7a2",
+              "type": "core/image",
+              "attrs": {
+                "alt": "",
+                "linkDestination": "none",
+                "width": 150,
+                "aspectRatio": "4/3",
+                "scale": "contain"
+              },
+              "children": []
+            },
+            {
+              "id": "f04e88646904ab77c627ba4ec0c01a55",
+              "type": "core/image",
+              "attrs": {
+                "alt": "",
+                "linkDestination": "none",
+                "width": 150,
+                "aspectRatio": "4/3",
+                "scale": "contain"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/logos",
+  "title": "Logos",
+  "description": "Showcasing the podcast's clients with a heading and a series of client logos.",
+  "categories": [
+    "banner"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/logos.php",
+    "categories": [
+      "banner"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

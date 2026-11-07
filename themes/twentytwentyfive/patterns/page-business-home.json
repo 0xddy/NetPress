@@ -1,0 +1,906 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "7316ba70eeff6eb3298c5234e2adc98f",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "70",
+        "paddingRight": "40",
+        "paddingBottom": "70",
+        "paddingLeft": "40",
+        "minHeight": "0vh",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "03b2653178670367cfdd8b614052012b",
+          "type": "core/group",
+          "attrs": {
+            "blockGap": "40",
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "e0a3533181e1b730b03f0c2167a01e9c",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Tell your story",
+                "level": 2,
+                "align": "center",
+                "fontSize": "xx-large",
+                "customMarginRight": "0",
+                "customMarginLeft": "0",
+                "customPaddingRight": "0",
+                "customPaddingLeft": "0"
+              },
+              "children": []
+            },
+            {
+              "id": "439cc1bb6386bf8d9d3bff3fc1f36241",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Like flowers that bloom in unexpected places, every story unfolds with beauty and resilience, revealing hidden wonders.",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "74d31a14bde26a3919d49659b8d08de0",
+              "type": "core/buttons",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "justifyContent": "center"
+                }
+              },
+              "children": [
+                {
+                  "id": "09dc7df4dd8c73a4b8b68429461ef0f4",
+                  "type": "core/button",
+                  "attrs": {
+                    "text": "Learn more"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b6d5545a4280406d5ffece90b96a035e",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-1",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "80",
+        "paddingBottom": "80",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "6d3c469a55806901d2d8019f4c2a1852",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|80",
+                  "left": "var:preset|spacing|80"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|80",
+              "left": "var:preset|spacing|80"
+            }
+          },
+          "children": [
+            {
+              "id": "f47b9ddb4bc30f9c6588f4d589fd9293",
+              "type": "core/column",
+              "attrs": {
+                "paddingRight": "50",
+                "width": "45%"
+              },
+              "children": [
+                {
+                  "id": "4581059048f00b858f492e6d3d11145f",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/red-hibiscus-closeup.webp",
+                    "alt": "Photography close up of a red flower.",
+                    "size": "full"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "0f654b3cf4ce0793c656d10e38cd8f3c",
+                  "type": "core/group",
+                  "attrs": {
+                    "customMarginTop": "-12vw",
+                    "layout": {
+                      "type": "constrained"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "de6fedcf2ca863d9e019a8640e8c2aff",
+                      "type": "core/image",
+                      "attrs": {
+                        "src": "/_themes/twentytwentyfive/current/images/grid-flower-2.webp",
+                        "alt": "Black and white photography close up of a flower.",
+                        "align": "right",
+                        "size": "full",
+                        "customMarginRight": "-5vw",
+                        "customMarginLeft": "-5vw",
+                        "className": "is-resized",
+                        "width": 202
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "9c61bc1f74616583326f0f372fa6db77",
+              "type": "core/column",
+              "attrs": {
+                "customPaddingRight": "0",
+                "customPaddingLeft": "0",
+                "width": "50%",
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "292c44247df845240fef7b55927035ee",
+                  "type": "core/group",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "db7293f76bf259c2f3bca8ffc7c9c00e",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "About Us",
+                        "level": 2,
+                        "style": "text-annotation"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "f92577b968da9c35b4a31155083faf60",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "<strong>Fleurs</strong> is a flower delivery and subscription business. Based in the EU, our mission is not only to deliver stunning flower arrangements across but also foster knowledge and enthusiasm on the beautiful gift of nature: flowers.",
+                    "style": "text-subtitle"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2518c1ad1352942550a518de5068e6b5",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "blockGap": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "3d68ce4953af6b49ae921eeca9bbf1b7",
+          "type": "core/heading",
+          "attrs": {
+            "text": "Our services",
+            "level": 2,
+            "blockWidth": "wide"
+          },
+          "children": []
+        },
+        {
+          "id": "a6c2dd51ead69bf308d42a8bd4577877",
+          "type": "core/columns",
+          "attrs": {
+            "align": "wide"
+          },
+          "children": [
+            {
+              "id": "3021234fc601773e29f18e5aec56f0d0",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "88d1f86ee6dd10cebebcca2cd65e3686",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/campanula-alliariifolia-flower.webp",
+                    "alt": "Image for service",
+                    "size": "full",
+                    "customMarginBottom": "24px",
+                    "aspectRatio": "4/3",
+                    "scale": "cover"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "8a9163e952737b0cd65adc26ca5f4d4b",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Collect",
+                    "level": 3
+                  },
+                  "children": []
+                },
+                {
+                  "id": "e8ec4335a53d113d070423028c27fdec",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Like flowers that bloom in unexpected places, every story unfolds with beauty and resilience",
+                    "fontSize": "medium"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "12389d5f64d7675d1de49922112f9192",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "9af877ac310c0f1863423fa1c48ae5e7",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/delphinium-flowers.webp",
+                    "alt": "Image for service",
+                    "size": "full",
+                    "customMarginBottom": "24px",
+                    "aspectRatio": "4/3",
+                    "scale": "cover"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "0d3ecd24c1fad8cccc74b3b596f7d6f1",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Assemble",
+                    "level": 3
+                  },
+                  "children": []
+                },
+                {
+                  "id": "693ecfcb716fe0ab68f5b051b747e9e7",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Like flowers that bloom in unexpected places, every story unfolds with beauty and resilience",
+                    "fontSize": "medium"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "942a98fae50f134ac87a9614feca1a8f",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "94af4145e976fceda5db04f6e7df460d",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/star-thristle-flower.webp",
+                    "alt": "Image for service",
+                    "size": "full",
+                    "customMarginBottom": "24px",
+                    "aspectRatio": "4/3",
+                    "scale": "cover"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "603090d7d3aaa002e92435e30ebaa1ac",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Deliver",
+                    "level": 3
+                  },
+                  "children": []
+                },
+                {
+                  "id": "487e00e2f1c399f2108ce22521a02137",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Like flowers that bloom in unexpected places, every story unfolds with beauty and resilience",
+                    "fontSize": "medium"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "9d59ff291073cad2bfe7c3a835db806b",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "6cba72f5bbea6cd3224482b38498647a",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|60"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|60"
+            }
+          },
+          "children": [
+            {
+              "id": "77a26eb5fca51ecb24d63a355cd43bb0",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "432a45c3371571e235d93e098416d86a",
+                  "type": "core/group",
+                  "attrs": {
+                    "minHeight": "100%",
+                    "blockGap": "60",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "flexWrap": "wrap",
+                      "justifyContent": "left",
+                      "verticalAlignment": "space-between"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "25e3016480c28a300f8e27f1009a5dc9",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "What people are saying",
+                        "level": 2,
+                        "style": "text-annotation",
+                        "fontSize": "x-small",
+                        "flexItem": {
+                          "selfStretch": "fit",
+                          "flexSize": null
+                        }
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "b865957319414af856964e50f1a73b54",
+                      "type": "core/quote",
+                      "attrs": {
+                        "style": "plain",
+                        "fontSize": "x-large",
+                        "fontStyle": "normal",
+                        "fontWeight": "400",
+                        "blockGap": "50",
+                        "text": "",
+                        "citation": "Jo Mulligan \n<sub>Atlanta, GA</sub>",
+                        "citationFormat": "html"
+                      },
+                      "children": [
+                        {
+                          "id": "5e0165445c334b5c9b38efc16a3a48b8",
+                          "type": "core/group",
+                          "attrs": {
+                            "customMarginTop": "0",
+                            "customMarginBottom": "0",
+                            "customPaddingTop": "0",
+                            "customPaddingRight": "0",
+                            "customPaddingBottom": "0",
+                            "customPaddingLeft": "0",
+                            "layout": {
+                              "type": "constrained",
+                              "contentSize": "400px",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "5fac5192b569a8297924797f13b8a837",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "“Superb product and customer service!”",
+                                "fontSize": "xx-large"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "e3b068396233f7c86f058d82dbd5dc94",
+              "type": "core/column",
+              "attrs": {
+                "customPaddingTop": "0",
+                "customPaddingRight": "0",
+                "customPaddingBottom": "0",
+                "customPaddingLeft": "0"
+              },
+              "children": [
+                {
+                  "id": "e0cf14dbe6b1af6fef0a8799590b1b3b",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/typewriter.webp",
+                    "alt": "Picture of a person typing on a typewriter.",
+                    "size": "large",
+                    "linkDestination": "none",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "46c15bc3340f34a4664844f8acb8216d",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "eaa00b5147667e5f69eb4a4557f9cf69",
+          "type": "core/heading",
+          "attrs": {
+            "text": "Pricing",
+            "level": 2,
+            "blockWidth": "wide",
+            "align": "center"
+          },
+          "children": []
+        },
+        {
+          "id": "a302dca426429fd08cba62726373ec0d",
+          "type": "core/paragraph",
+          "attrs": {
+            "text": "Cancel or pause anytime.",
+            "align": "center"
+          },
+          "children": []
+        },
+        {
+          "id": "48ed0d8dbfb35541c9396b371465bbe2",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|40"
+          },
+          "children": []
+        },
+        {
+          "id": "21122f461ed7a4fd40faf3fbff33ccdc",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|30",
+                  "left": "var:preset|spacing|50"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|30",
+              "left": "var:preset|spacing|50"
+            }
+          },
+          "children": [
+            {
+              "id": "1a9f94d3a4f6b6e20a1ccbc439c6d3e9",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "50",
+                "paddingRight": "50",
+                "paddingBottom": "50",
+                "paddingLeft": "50",
+                "border": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "borderRadius": {
+                  "all": "10px"
+                }
+              },
+              "children": [
+                {
+                  "id": "36f0be6df3c2b64d773d336ce5be7665",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Free",
+                    "level": 3,
+                    "anchor": "free"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "e9d902d32e8d7c6cd1f57b8ac25f94fa",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "0€",
+                    "fontSize": "large"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "8a7f82d40d2bbfa9cf8e14f9077f5b03",
+                  "type": "core/list",
+                  "attrs": {
+                    "style": "checkmark-list",
+                    "fontSize": "small",
+                    "paddingBottom": "20",
+                    "paddingLeft": "20"
+                  },
+                  "children": [
+                    {
+                      "id": "a25ec72a391377098a3b6a0c39e13506",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Get access to our paid articles and weekly newsletter."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "f23262287baf6be5defadb2b64970263",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Join our IRL events."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "6f89d044aecdeee2fd70737e5731d599",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Get a free tote bag."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "3162feb7013ddea2f2f5b32ad1961417",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "An elegant addition of home decor collection."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "0fdfb78f1be51c49550a0d23e95618f7",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Join our forums."
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "f332d90ca3908f51dc0a97d8d69d8e94",
+                  "type": "core/buttons",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "justifyContent": "center"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "9400635adb452d042659b384261fa462",
+                      "type": "core/button",
+                      "attrs": {
+                        "text": "Join",
+                        "buttonWidth": "100%"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "5931f1eabca58c6c4c30a08b49ebc9b5",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "50",
+                "paddingRight": "50",
+                "paddingBottom": "50",
+                "paddingLeft": "50",
+                "border": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "borderRadius": {
+                  "all": "10px"
+                },
+                "layout": {
+                  "type": "default"
+                }
+              },
+              "children": [
+                {
+                  "id": "8099a02f78c839eb0978fcb68c42b40d",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Single",
+                    "level": 3,
+                    "anchor": "single"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "ef1de18f7dad57db09973f53549a4b33",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "20€/month",
+                    "fontSize": "large"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "e9b0cf058eacd58a570a3aa59bca3fdd",
+                  "type": "core/list",
+                  "attrs": {
+                    "style": "checkmark-list",
+                    "fontSize": "small",
+                    "paddingBottom": "20",
+                    "paddingLeft": "20"
+                  },
+                  "children": [
+                    {
+                      "id": "df62782107b100a26156deb33a640183",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Get access to our paid articles and weekly newsletter."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "58d59a4d13fecc66d6296e80388397cf",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Join our IRL events."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "0544cc0c27d3e68fd279efc01b31c5a9",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Get a free tote bag."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "330d6c57b22b0157fd2843d5adb26a9c",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "An elegant addition of home decor collection."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "94476810b02cd97f49e77c31c3a76b7b",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Join our forums."
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "bb1b6c18d9b4c35fd08bda52b34a5b79",
+                  "type": "core/buttons",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "justifyContent": "center"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "8c35939704cc2f741b689a8ed9463328",
+                      "type": "core/button",
+                      "attrs": {
+                        "text": "Join",
+                        "buttonWidth": "100%"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fc459039c6533c568390cf757833844b",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-3",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingRight": "50",
+        "paddingBottom": "50",
+        "paddingLeft": "50",
+        "align": "full",
+        "tagName": "aside",
+        "layout": {
+          "type": "constrained",
+          "contentSize": "800px"
+        }
+      },
+      "children": [
+        {
+          "id": "7e768b59b0c3d171b83e1a16e2ad8a98",
+          "type": "core/group",
+          "attrs": {
+            "customMarginTop": "0",
+            "customMarginBottom": "0",
+            "minHeight": "360px",
+            "layout": {
+              "type": "flex",
+              "orientation": "vertical",
+              "justifyContent": "center",
+              "verticalAlignment": "center"
+            }
+          },
+          "children": [
+            {
+              "id": "50a3d850f2abeb0709a26381ae275b7e",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Sign up to get daily stories",
+                "level": 2,
+                "align": "center",
+                "fontSize": "xx-large"
+              },
+              "children": []
+            },
+            {
+              "id": "8950c0e857c57777852c3eabbbf51736",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Get access to a curated collection of moments in time featuring photographs from historical relevance.",
+                "align": "center",
+                "style": "text-subtitle"
+              },
+              "children": []
+            },
+            {
+              "id": "6249593ca45f0dfb79ca6a25dd54ef94",
+              "type": "core/spacer",
+              "attrs": {
+                "height": "var:preset|spacing|30"
+              },
+              "children": []
+            },
+            {
+              "id": "c537b11edd727b9bf84659fcc617e17f",
+              "type": "core/buttons",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "justifyContent": "center"
+                }
+              },
+              "children": [
+                {
+                  "id": "f4bd295d4b990858ef51fed0cd6c3f27",
+                  "type": "core/button",
+                  "attrs": {
+                    "text": "Subscribe",
+                    "textAlign": "center"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/page-business-home",
+  "title": "Business homepage",
+  "description": "A business homepage pattern.",
+  "categories": [
+    "featured"
+  ],
+  "keywords": [
+    "starter"
+  ],
+  "contentTypes": [
+    "page",
+    "wp_template"
+  ],
+  "blockTypes": [
+    "core/post-content"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/page-business-home.php",
+    "categories": [
+      "twentytwentyfive_page",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

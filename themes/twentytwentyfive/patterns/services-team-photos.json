@@ -1,0 +1,136 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "28629be875713c8347f1bbd8b43d49f1",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "dfda71a59944efb89ab0744d7796e896",
+          "type": "core/columns",
+          "attrs": {
+            "align": "wide"
+          },
+          "children": [
+            {
+              "id": "d24399c63dacd1a06feb7ac44a394895",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "5d21c7de28e205390f7c6081850845df",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Our small team is a group of driven, detail-oriented people who are passionate about their customers.",
+                    "level": 2
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "868b42860d2127de7940e825bd42efd2",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "ddf3e5047b3c320f44bd69aef1d44c48",
+                  "type": "core/group",
+                  "attrs": {
+                    "layout": {
+                      "type": "grid",
+                      "columnCount": 2
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "26ff5a42e925c63842cafb221672ed37",
+                      "type": "core/image",
+                      "attrs": {
+                        "src": "/_themes/twentytwentyfive/current/images/woman-splashing-water.webp",
+                        "alt": "Woman on beach, splashing water.",
+                        "size": "full",
+                        "aspectRatio": "1",
+                        "scale": "cover"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "ad3f4581afae0eb533a4c8f01a1037b4",
+                      "type": "core/image",
+                      "attrs": {
+                        "src": "/_themes/twentytwentyfive/current/images/nurse.webp",
+                        "alt": "Portrait of a nurse",
+                        "size": "full",
+                        "aspectRatio": "1",
+                        "scale": "cover"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "7643faaba9d77dd951ea99310ed9b915",
+                      "type": "core/image",
+                      "attrs": {
+                        "src": "/_themes/twentytwentyfive/current/images/typewriter.webp",
+                        "alt": "Picture of a person typing on a typewriter.",
+                        "size": "full",
+                        "aspectRatio": "1",
+                        "scale": "cover"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "21746f73c53b9f5c6500563f1d6cde65",
+                      "type": "core/image",
+                      "attrs": {
+                        "src": "/_themes/twentytwentyfive/current/images/man-in-hat.webp",
+                        "alt": "Man in hat, standing in front of a building.",
+                        "size": "full",
+                        "aspectRatio": "1",
+                        "scale": "cover"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/services-team-photos",
+  "title": "Services, team photos",
+  "description": "Display team photos in a services section with grid layout.",
+  "categories": [
+    "banner",
+    "call-to-action",
+    "featured"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/services-team-photos.php",
+    "categories": [
+      "banner",
+      "call-to-action",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

@@ -1,0 +1,204 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "4122a91602ae76fca2526dc43bce1a59",
+      "type": "core/query",
+      "attrs": {
+        "align": "wide",
+        "layout": {
+          "type": "default"
+        },
+        "postType": "post",
+        "perPage": 10,
+        "offset": 0,
+        "pages": 0,
+        "orderBy": "date",
+        "order": "desc",
+        "search": "",
+        "sticky": "",
+        "inherit": true,
+        "excludeCurrent": false,
+        "query": {
+          "perPage": 10,
+          "pages": 0,
+          "offset": 0,
+          "postType": "post",
+          "order": "desc",
+          "orderBy": "date",
+          "author": "",
+          "search": "",
+          "exclude": [],
+          "sticky": "",
+          "inherit": true,
+          "taxQuery": null,
+          "parents": [],
+          "excludeCurrent": false
+        },
+        "author": null,
+        "authors": [],
+        "exclude": [],
+        "parents": [],
+        "formats": [],
+        "termFilters": [],
+        "taxonomy": "",
+        "terms": ""
+      },
+      "children": [
+        {
+          "id": "10b406c5adf820d9e8c473e901ed3f33",
+          "type": "core/group",
+          "attrs": {
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "2c5291488b3abe1cb6898b15964236fe",
+              "type": "core/query-no-results",
+              "attrs": {
+                "fontSize": "medium",
+                "align": "wide"
+              },
+              "children": [
+                {
+                  "id": "5bf72b8bfaf17d3dfe7a403464c2b2ee",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Sorry, but nothing was found. Please try a search with different keywords."
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ff320500b2c2e0e5b0a1fe8186f19fd6",
+          "type": "core/post-template",
+          "attrs": {
+            "customBlockGap": "0",
+            "align": "full",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "704c8f46750abce8cfdee68871b9171d",
+              "type": "core/group",
+              "attrs": {
+                "paddingTop": "30",
+                "paddingBottom": "30",
+                "borderBottom": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "align": "full",
+                "layout": {
+                  "type": "flex",
+                  "flexWrap": "nowrap",
+                  "justifyContent": "space-between",
+                  "verticalAlignment": "center"
+                }
+              },
+              "children": [
+                {
+                  "id": "9723d5f43a841cf608f25da9ec7d3291",
+                  "type": "core/post-title",
+                  "attrs": {
+                    "fontSize": "large",
+                    "isLink": true,
+                    "linkTarget": "_self"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "e4006d78a532e65816185f7897bf5d09",
+                  "type": "core/post-date",
+                  "attrs": {
+                    "fontSize": "small",
+                    "textAlign": "right",
+                    "isLink": true
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "8a9043716e3ac1fdedf6e27eb5bc66c7",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|30"
+          },
+          "children": []
+        },
+        {
+          "id": "b27160c936fc9af7db3fbbf4ef28ad7a",
+          "type": "core/group",
+          "attrs": {
+            "marginTop": "40",
+            "marginBottom": "40",
+            "align": "full",
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "66bf762abf445b515eea0636e11d662c",
+              "type": "core/query-pagination",
+              "attrs": {
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "align": "full",
+                "layout": {
+                  "type": "flex",
+                  "flexWrap": "wrap",
+                  "justifyContent": "space-between"
+                }
+              },
+              "children": [
+                {
+                  "id": "eb400dc5d3aac7726c6f71aa72352291",
+                  "type": "core/query-pagination-previous",
+                  "attrs": {},
+                  "children": []
+                },
+                {
+                  "id": "7cdf01f16baf7d59cbf3f8fa2c11a1ea",
+                  "type": "core/query-pagination-numbers",
+                  "attrs": {},
+                  "children": []
+                },
+                {
+                  "id": "9e5bad66fdc020dae274a928c4a2c488",
+                  "type": "core/query-pagination-next",
+                  "attrs": {},
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/template-query-loop-text-blog",
+  "title": "Text blog query loop",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "patterns/template-query-loop-text-blog.php",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

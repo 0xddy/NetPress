@@ -374,7 +374,7 @@ public sealed class S3MediaTests
                 Assert.NotNull(await source.Media.GetAsync(after.Id, Ct));
             }
             var evidence = Path.GetFullPath(Environment.GetEnvironmentVariable("NETPRESS_S3_EVIDENCE")!);
-            var artifacts = Path.GetFullPath(Path.Combine(SiteFactory.ThemesPath, "..", "artifacts")) + Path.DirectorySeparatorChar;
+            var artifacts = Path.GetFullPath(Path.Combine(SiteFactory.BundledThemesPath, "..", "artifacts")) + Path.DirectorySeparatorChar;
             Assert.StartsWith(artifacts, evidence + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
             await File.WriteAllTextAsync(Path.Combine(evidence, "restore-manifest.json"), JsonSerializer.Serialize(manifest), Ct);
             await File.WriteAllTextAsync(Path.Combine(evidence, "restore-result.log"),

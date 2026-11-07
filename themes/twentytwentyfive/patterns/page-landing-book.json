@@ -1,0 +1,1064 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "fe0f7f96f0fb70c2421e4b0f3fc8e08f",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "9ee7736d27f24c023ff2ee7f57fbdb26",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "left": "0"
+                }
+              }
+            },
+            "align": "full",
+            "blockGap": {
+              "left": "0"
+            }
+          },
+          "children": [
+            {
+              "id": "daec37648470693d8e8624cad4a0f1e6",
+              "type": "core/column",
+              "attrs": {
+                "width": "55%"
+              },
+              "children": [
+                {
+                  "id": "db0709899dfdcf4254f0836c442c42d6",
+                  "type": "core/cover",
+                  "attrs": {
+                    "aspectRatio": "1",
+                    "layout": {
+                      "type": "default"
+                    },
+                    "src": "/_themes/twentytwentyfive/current/images/book-image-landing.webp",
+                    "alt": "Image of the book",
+                    "isDark": false,
+                    "dimRatio": 0,
+                    "customOverlayColor": "#6b6b6b"
+                  },
+                  "children": [
+                    {
+                      "id": "916298a18609c3945a34113615bda63c",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2586254963fc92a946a1c2e15a35b592",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "60",
+                "paddingRight": "60",
+                "paddingBottom": "60",
+                "paddingLeft": "60",
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "0bf2f50ccd5d5ba9dfa7b2205b32a7f8",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "The Stories Book",
+                    "level": 2,
+                    "fontSize": "xx-large"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "f069eac58b7d395f10d18e482f0252fd",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "A fine collection of moments in time featuring photographs from Louis Fleckenstein, Paul Strand and Asahachi Kōno."
+                  },
+                  "children": []
+                },
+                {
+                  "id": "8bbdd29969895654b7b0c471e9cfe8b5",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Available for pre-order now.",
+                    "fontSize": "medium"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e9a913fb9c2e5a20e432704e85b3a77a",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "blockGap": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained",
+          "contentSize": "800px"
+        }
+      },
+      "children": [
+        {
+          "id": "26765570e2f69187cd59a060ad09fe2a",
+          "type": "core/heading",
+          "attrs": {
+            "text": "Buy your copy of The Stories Book",
+            "level": 2,
+            "blockWidth": "wide",
+            "align": "center",
+            "fontSize": "x-large"
+          },
+          "children": []
+        },
+        {
+          "id": "f006ac2ce31831f2752d02963f945ec2",
+          "type": "core/buttons",
+          "attrs": {
+            "fontSize": "medium",
+            "align": "wide",
+            "layout": {
+              "type": "flex",
+              "justifyContent": "center",
+              "flexWrap": "wrap"
+            }
+          },
+          "children": [
+            {
+              "id": "f2eecc24cd44553597e3cec62b1dc147",
+              "type": "core/button",
+              "attrs": {
+                "text": "Amazon"
+              },
+              "children": []
+            },
+            {
+              "id": "8fdde6a2fe1433da7b7bbad147100593",
+              "type": "core/button",
+              "attrs": {
+                "text": "Audible"
+              },
+              "children": []
+            },
+            {
+              "id": "b59f101e16575e1e7bdfe0c36d43c910",
+              "type": "core/button",
+              "attrs": {
+                "text": "Barnes &amp; Noble"
+              },
+              "children": []
+            },
+            {
+              "id": "9ac1c4811f2635d770a05c27971ce731",
+              "type": "core/button",
+              "attrs": {
+                "text": "Apple Books"
+              },
+              "children": []
+            },
+            {
+              "id": "41ce76a91c3f35f60322ab60bd7fd277",
+              "type": "core/button",
+              "attrs": {
+                "text": "Bookshop.org"
+              },
+              "children": []
+            },
+            {
+              "id": "e18a413581071529350757a2019ac536",
+              "type": "core/button",
+              "attrs": {
+                "text": "Spotify"
+              },
+              "children": []
+            },
+            {
+              "id": "8cbbb7589f3fbbbb1acad5d4897eb6a1",
+              "type": "core/button",
+              "attrs": {
+                "text": "BAM!"
+              },
+              "children": []
+            },
+            {
+              "id": "47cbac0d0952491339fd9e8f31ab2b59",
+              "type": "core/button",
+              "attrs": {
+                "text": "Simon &amp; Schuster"
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "4e04a4a8ea5ae78c8429943211b544db",
+          "type": "core/paragraph",
+          "attrs": {
+            "text": "Outside Europe? View <a href=\"#\" rel=\"nofollow\">international editions</a>.",
+            "align": "center",
+            "fontSize": "medium"
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "458d782b9356413feefd4ac915171654",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "6657dcd73eaed8a5d685c73bb1b687ad",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|50",
+                  "left": "var:preset|spacing|70"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|50",
+              "left": "var:preset|spacing|70"
+            }
+          },
+          "children": [
+            {
+              "id": "da63000acc6d56eb564c3a69af97c9ea",
+              "type": "core/column",
+              "attrs": {
+                "width": "",
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "b4ce23e68cbf0b6ee5a3c015cf50c4fa",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "About the book",
+                    "level": 2,
+                    "fontSize": "xx-large"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "4f5ec33f03945aaf5f4ab29296cccabd",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist. Fleckenstein’s evocative imagery, Strand’s groundbreaking modernist approach, and Kōno’s meticulous documentation of Japanese life come together in a harmonious blend that celebrates the art of photography. Each image in “The Stories Book” is accompanied by insightful commentary, providing historical context and revealing the stories behind the photographs. This collection is not only a visual feast but also a tribute to the power of photography to preserve and narrate the multifaceted experiences of humanity.",
+                    "fontSize": "medium"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "363b3a0999278d516b0485090a9c0265",
+              "type": "core/column",
+              "attrs": {
+                "width": "",
+                "layout": {
+                  "type": "default"
+                },
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "0c24f52afdc1d2b95837f22a0a95f48d",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/book-image-landing.webp",
+                    "alt": "Image of a book",
+                    "size": "full",
+                    "linkDestination": "none",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "8aba4a45067e419835759c95fe6f1291",
+      "type": "core/group",
+      "attrs": {
+        "style": "default",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "85953d1dffa5391b68c760c990911935",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|50",
+                  "left": "var:preset|spacing|80"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|50",
+              "left": "var:preset|spacing|80"
+            }
+          },
+          "children": [
+            {
+              "id": "cd60fffbbf64a5dba367ea99b40445ae",
+              "type": "core/column",
+              "attrs": {
+                "width": "60%"
+              },
+              "children": [
+                {
+                  "id": "0b74da29245dd188b977504644bb69ab",
+                  "type": "core/group",
+                  "attrs": {
+                    "paddingBottom": "30",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "flexWrap": "wrap"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "6cb9e37c16433d34f355d71e12bf9bb1",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "International editions",
+                        "level": 2
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "653c8da940cd99346a5be0a4c98cb246",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "The Stories Book will be available from these international retailers.",
+                        "fontSize": "medium"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "139e9340ac15a30a63b561069fdebb65",
+              "type": "core/column",
+              "attrs": {
+                "width": "40%"
+              },
+              "children": [
+                {
+                  "id": "a88888a576d0c7442d1699be6dbf4acd",
+                  "type": "core/columns",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "86761986087f51b39f21572a66c8030d",
+                      "type": "core/column",
+                      "attrs": {
+                        "blockGap": "50",
+                        "width": ""
+                      },
+                      "children": [
+                        {
+                          "id": "3395b016c2cab577fa15fb5c9b76808b",
+                          "type": "core/group",
+                          "attrs": {
+                            "customBlockGap": "0",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "c5cd9282bd771659ebb103df9edebe61",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "Australia",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "45e049006831e649dbef93d9836bfc37",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "12ba36812c6b3cf402dfaebf1c418b5e",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "24fe15e8814f921a310c775899e32eeb",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "Brazil",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "22855aa239c17295581062c0bbf55484",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "2971c41a503170b56f868c98a2e7436a",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "0cd73e11c862f66f8b8c61cc0d222bd2",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "Canada",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "52aabb41508bcfb8922aa20cef8786bc",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "039318fdfbdfb07f1b5b69e756c7fcd5",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "04dcd7939303b33b6b9f5a05ea045da8",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "Japan",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "85d4ea719b6ed104630e1d40ac824925",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "bde0cb90848be467e23da3479a5885ae",
+                      "type": "core/column",
+                      "attrs": {
+                        "blockGap": "50",
+                        "width": ""
+                      },
+                      "children": [
+                        {
+                          "id": "8a1171edd4a827e685314da63ca2f8d8",
+                          "type": "core/group",
+                          "attrs": {
+                            "customBlockGap": "0",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "693491e9979ebc26f6b00c08c95d5f15",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "New Zealand",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "5f3b023ab6aea80f298baa6fdbd540e2",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "32136808ee1c90c3d8a9cc8f37d7d8fc",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "73df6d24c20e6dab5001dd31f8aab643",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "Switzerland",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "f3a8ac01668a1a4aac78ece3064aa648",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "5f4683405b5a1e81e52681bf649df9ab",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "991d59cc4dc0649d93fc92f0349f141c",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "United States",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "2f0c5d0a26856fe7c1d8c65223716547",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "ce5bb44a23214934ce3c117ab81f1b28",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "7fdf0672e09f0e739b5615af3c700690",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "United Kingdom",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "2cc976d56cdce6fafad4a2a302b6c5b8",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "8410a65d6960500f8d7209d108dc9f21",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "99eb8054e0c11a0ae0d67c1961fdd101",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "50",
+            "paddingBottom": "50",
+            "blockGap": "50",
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "40e4246209bbd4f249bc3cc5ba7e999f",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Frequently Asked Questions",
+                "level": 2,
+                "fontSize": "x-large"
+              },
+              "children": []
+            },
+            {
+              "id": "7e9b8464d90012b6a5faf7de6983278c",
+              "type": "core/columns",
+              "attrs": {
+                "style": {
+                  "spacing": {
+                    "blockGap": {
+                      "left": "var:preset|spacing|50"
+                    }
+                  }
+                },
+                "blockGap": {
+                  "left": "var:preset|spacing|50"
+                }
+              },
+              "children": [
+                {
+                  "id": "67dfee75ace1e7d7a4fc24acaa321436",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "ef210b99e12234e421783453303fc5dc",
+                      "type": "core/group",
+                      "attrs": {
+                        "paddingTop": "30",
+                        "paddingBottom": "30",
+                        "borderTop": {
+                          "width": "1px",
+                          "color": "var:preset|color|accent-6"
+                        },
+                        "layout": {
+                          "type": "default"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "c604446cf356ad2f4418c72e6082600a",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "What is The Stories Book about?",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "afdb26011bf111e92c7439364e45f2a1",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "5c467a6a71a1d8ea0e226bb568e0c795",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "8b3f5761d3a8571e847ef541ddd23ae1",
+                      "type": "core/group",
+                      "attrs": {
+                        "paddingTop": "30",
+                        "paddingBottom": "30",
+                        "borderTop": {
+                          "width": "1px",
+                          "color": "var:preset|color|accent-6"
+                        },
+                        "layout": {
+                          "type": "default"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "034db5620cf42976312cdc3a124cd83d",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "How much does The Stories Book cost?",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "21e3445f0dd92a8910142b10d66bcf9f",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "8162b655e4dae1aa544e5f886c951a4e",
+              "type": "core/columns",
+              "attrs": {
+                "style": {
+                  "spacing": {
+                    "blockGap": {
+                      "left": "var:preset|spacing|50"
+                    }
+                  }
+                },
+                "blockGap": {
+                  "left": "var:preset|spacing|50"
+                }
+              },
+              "children": [
+                {
+                  "id": "cf2d330619e23f698a538b3932170183",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "86a6fb07b96304e400111b9b0c940b0f",
+                      "type": "core/group",
+                      "attrs": {
+                        "paddingTop": "30",
+                        "paddingBottom": "30",
+                        "borderTop": {
+                          "width": "1px",
+                          "color": "var:preset|color|accent-6"
+                        },
+                        "layout": {
+                          "type": "default"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "606073fb8afbafc777e01b7c310d765f",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "When will The Stories Book be released?",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "bae4966b470ff78e7e6a8833a84e3f44",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "df7ffd99db3572d950d04264ba476daf",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "b13797ce0b0eaa93a7ded6a20d6ee54d",
+                      "type": "core/group",
+                      "attrs": {
+                        "paddingTop": "30",
+                        "paddingBottom": "30",
+                        "borderTop": {
+                          "width": "1px",
+                          "color": "var:preset|color|accent-6"
+                        },
+                        "layout": {
+                          "type": "default"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "ec0b29a1f3402174dadcf72e02746b83",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "Are signed copies available?",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "db5a12f3b40831a4d5452c93084158c9",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1522b164a01695919756ec1faf7999fa",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-3",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingRight": "50",
+        "paddingBottom": "50",
+        "paddingLeft": "50",
+        "align": "full",
+        "tagName": "aside",
+        "layout": {
+          "type": "constrained",
+          "contentSize": "800px"
+        }
+      },
+      "children": [
+        {
+          "id": "a09e3ac9d88c25dbb4401c633e9e913a",
+          "type": "core/group",
+          "attrs": {
+            "customMarginTop": "0",
+            "customMarginBottom": "0",
+            "minHeight": "360px",
+            "layout": {
+              "type": "flex",
+              "orientation": "vertical",
+              "justifyContent": "center",
+              "verticalAlignment": "center"
+            }
+          },
+          "children": [
+            {
+              "id": "c02a9978397d16ef3a6634751661382d",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Sign up to get daily stories",
+                "level": 2,
+                "align": "center",
+                "fontSize": "xx-large"
+              },
+              "children": []
+            },
+            {
+              "id": "77e59b30d2ad60a1c102835dc5c2a9be",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Get access to a curated collection of moments in time featuring photographs from historical relevance.",
+                "align": "center",
+                "style": "text-subtitle"
+              },
+              "children": []
+            },
+            {
+              "id": "65d9871e45dd3e0edf2be44e72fb16e1",
+              "type": "core/spacer",
+              "attrs": {
+                "height": "var:preset|spacing|30"
+              },
+              "children": []
+            },
+            {
+              "id": "ccf4150e500f79596c912e42b43f905c",
+              "type": "core/buttons",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "justifyContent": "center"
+                }
+              },
+              "children": [
+                {
+                  "id": "db9084a7961ec08e8b4ada95c2e8ff96",
+                  "type": "core/button",
+                  "attrs": {
+                    "text": "Subscribe",
+                    "textAlign": "center"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/page-landing-book",
+  "title": "Landing page for book",
+  "description": "A landing page for the book with a hero section, pre-order links, locations, FAQs and newsletter signup.",
+  "categories": [
+    "featured"
+  ],
+  "keywords": [
+    "starter"
+  ],
+  "contentTypes": [
+    "page",
+    "wp_template"
+  ],
+  "blockTypes": [
+    "core/post-content"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/page-landing-book.php",
+    "categories": [
+      "twentytwentyfive_page",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "c710556724827feea17ba9597e09674d",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-3",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingRight": "50",
+        "paddingBottom": "50",
+        "paddingLeft": "50",
+        "align": "full",
+        "tagName": "aside",
+        "layout": {
+          "type": "constrained",
+          "contentSize": "800px"
+        }
+      },
+      "children": [
+        {
+          "id": "5a42676b522e85c45a4f746434546ac8",
+          "type": "core/group",
+          "attrs": {
+            "customMarginTop": "0",
+            "customMarginBottom": "0",
+            "minHeight": "360px",
+            "layout": {
+              "type": "flex",
+              "orientation": "vertical",
+              "justifyContent": "center",
+              "verticalAlignment": "center"
+            }
+          },
+          "children": [
+            {
+              "id": "9714b1b7c6943ddd7c70456f5534aa09",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Sign up to get daily stories",
+                "level": 2,
+                "align": "center",
+                "fontSize": "xx-large"
+              },
+              "children": []
+            },
+            {
+              "id": "9930c9c015e0329654b3bdc8d920148b",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Get access to a curated collection of moments in time featuring photographs from historical relevance.",
+                "align": "center",
+                "style": "text-subtitle"
+              },
+              "children": []
+            },
+            {
+              "id": "e65b48d01173bdeba3418e3fbfdb262d",
+              "type": "core/spacer",
+              "attrs": {
+                "height": "var:preset|spacing|30"
+              },
+              "children": []
+            },
+            {
+              "id": "09092124c8997d32b4a9a731dcb1ae58",
+              "type": "core/buttons",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "justifyContent": "center"
+                }
+              },
+              "children": [
+                {
+                  "id": "5ae7a5a8ba6612da2e7646145058e7f6",
+                  "type": "core/button",
+                  "attrs": {
+                    "text": "Subscribe",
+                    "textAlign": "center"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/cta-newsletter",
+  "title": "Newsletter sign-up",
+  "categories": [
+    "call-to-action"
+  ],
+  "keywords": [
+    "call-to-action",
+    "newsletter"
+  ],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/cta-newsletter.php",
+    "categories": [
+      "call-to-action"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

@@ -78,6 +78,7 @@ public sealed class LocalizationFlowTests(HostFixture host) : E2EFlow(host)
                 // 完整重载排除窗口内缓存，再选择同一附件验证保存和清空。
                 await picker.Locator(".np-picker__close").ClickAsync();
                 await page.ReloadAsync();
+                await PrepareBlockEditorAsync(page);
                 await page.GetByRole(AriaRole.Button, new() { Name = "Set featured image", Exact = true }).ClickAsync();
                 await mediaTile.ClickAsync();
                 await Assertions.Expect(description).ToHaveValueAsync(value);

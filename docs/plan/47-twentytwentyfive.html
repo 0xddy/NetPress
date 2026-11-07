@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2025 默认主题移植 · NetPress</title><link rel="stylesheet" href="../assets/style.css"><script src="../assets/site.js" defer></script></head>
+<body data-page="plan/47-twentytwentyfive.html" data-root="../"><main class="main"><article class="page">
+<h1>Twenty Twenty-Five 默认主题移植</h1>
+<p>基线：WordPress Twenty Twenty-Five 1.5。目标：替换随项目交付的 Aurora，提供完整、可使用的案例主题。</p>
+<h2>用户确认的边界</h2>
+<p>复用 NetPress 已有区块编辑、Liquid 模板、区域、样板和主题设置。WordPress 产品模型的差异不强行补功能；只有现有能力受架构限制时才作通用优化。不新增整站编辑器、模板画布或多实体保存系统。</p>
+<h2>资源与适配</h2>
+<p>完整清点原版 8 个模板、7 个部件、98 个图案、32 份样式预设、9 组字体和36张图片。转换工具和资源映射清单随仓库交付，分别标明原生移植、原生适配与产品差异。</p>
+<p>页面框架采用 Liquid；页眉页脚使用已有可编辑区域；内容使用原生区块树。原版模板设计转换为主题布局选项与可用图案。独立配色和字体使用现有单变体选择，不新增 WordPress 的独立组合面板。完整站点设计的跨模板同步属于产品差异。</p>
+<h2>批次与门禁</h2>
+<ol><li>集中清点原版资源与转换差异，冻结清单。</li><li>完成必要的主题资源架构适配和完整主题资源移植。</li><li>默认替换、旧站升级说明、子主题示例和测试夹具调整。</li><li>集中验证：资源清单、真实渲染、区域编辑、风格切换、响应式、打包安装；Release 零警告、Debug/Release 测试和格式门禁。</li></ol>
+<h2 id="implementation">已实施</h2>
+<ul><li>默认安装与 Shell 缺省主题改为 twentytwentyfive；Aurora 和原子主题移至 tests/Fixtures，仅用于历史兼容测试。</li>
+<li>113 份原生区块设计、23 个可切换风格、10 种区段/区块样式、44 份字体与 36 张图片。源码、许可与逐文件映射见主题的 README.md、UPSTREAM.txt、upstream-manifest.json 和 port-report.json。</li>
+<li>Liquid 接通首页、归档、搜索、文章、页面、404、3 个页面模板；7 种博客布局、3 种文章布局、3 种页眉及3种页脚。默认框架的7个区域使用现有编辑器保存和恢复。</li>
+<li>完整博客设计中的页眉页脚是展开后的独立区块副本，不随默认框架的共享区域同步。风格为单选，用户全局样式继续在其上覆盖。</li>
+<li>稳定素材地址 /_themes/{id}/current/ 在主题未启用时仍可访问，并支持缓存重验证；主题移除后不保证地址有效。</li>
+<li>完整页面渲染结束后输出资源队列，修复布局中较晚渲染的区域遗漏动态 CSS；正文区块钩子统一在正文树边界处理，避免模板占位块再次插入；模板区块携带请求中的自动保存模型，预览正确使用最新正文。</li>
+<li>原版文章形式、对勾列表和纵向页眉 sticky 显式映射到已有原生能力，不增加 PHP 执行或绑定数据源。</li></ul>
+<h2 id="differences">明确保留的差异</h2>
+<p>不增加 WordPress FSE、模板画布、多实体编辑、独立字体/配色组合面板或文章格式绑定数据源。binding-format 留存但隐藏插入入口；部分导航容器语义与引语段落结构按现有转换能力保留差异。原版空视频和演示链接保持可编辑占位，原版英语文案不冒充已完成中文翻译。详细条目见 port-report.json。</p>
+<h2 id="reproduce">复现与使用</h2>
+<p>转换命令见 eng/theme-port/README.md。eng/theme-port/demo.ps1 仅接受尚不存在的数据目录，生成中文演示文章、特色图片、普通页面和图案展示。旧站备份后用 theme use twentytwentyfive 显式切换；不自动改写原站布局、区域或自定义数据。子主题案例见 samples/TwentyTwentyFiveChild。</p>
+<h2 id="verification">验收完成 · 2026-11-07</h2>
+<ul><li>Release 全构建零警告、零错误。Debug/Release 全量各 824 项：761 成功、0 失败、63 门控跳过；跳过包含未启用的浏览器/基准专项、Docker 不可用的 PostgreSQL 与未配置的 S3，不代表这些外部环境已验证。</li>
+<li>真实宿主浏览器 53 个场景分轮闭合：全轮 40 过、13 败；修复后受影响 17 项中 13 过，继而 7 项中 6 过，最后工具栏方法 1 过。失败均已修复或按新主题的实际原生行为校正断言，没有将失败项改为跳过。</li>
+<li>默认页面 25 场景、7 种博客布局与 23 个风格 51 场景、纵向 sticky 2 场景、文章/页眉/页脚/侧栏选项 14 场景，共 92 个浏览器视觉状态均无丢图或横向溢出。风格和选项通过真实后台表单切换；另有默认及 23 风格的 CSS 覆盖检查。</li>
+<li>全部 113 个原生区块树可渲染；7 个区域可保存/恢复；稳定素材可重验证缓存、切换主题后仍可用；自动保存预览、正文钩子和较晚区域的布局 CSS 已回归。</li>
+<li>完整 dotnet format 检查只发现新增测试的两处换行，修正后定点复查通过。CLI 打包、安装父/子主题、从 Aurora 显式切换及原正文保留通过真实宿主冒烟。</li>
+<li>235 项源文件映射完整，82 个复制资源哈希一致。最终 ZIP 含 242 文件，与当前主题逐文件一致；SHA-256：<code>d9dfb4a9db94ace85e41fadff34f997a402e522ef4bdb8789ae80f853e384261</code>。</li></ul>
+<p>证据位于 <code>artifacts/twentytwentyfive</code>：<code>test-debug.log</code>、<code>test-release-final.log</code>、<code>test-e2e-final.log</code>、<code>test-e2e-repaired.log</code>、<code>test-e2e-closure.log</code>、<code>test-e2e-final-method.log</code>、<code>visual.json</code>、<code>variants-visual.json</code>、<code>options-visual.json</code>、<code>final-interactions.json</code> 和 <code>package-smoke.json</code>。隔离演示站使用 <code>preview-data</code>，地址 <code>http://127.0.0.1:5097</code>；未修改用户原站。</p>
+</article></main></body></html>

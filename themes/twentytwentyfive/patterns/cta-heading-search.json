@@ -1,0 +1,72 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "15143a2b3b0487d50b6e3d0755fe8ea8",
+      "type": "core/group",
+      "attrs": {
+        "paddingTop": "80",
+        "paddingBottom": "80",
+        "blockGap": "50",
+        "align": "wide",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "cfab0f7785263c7fc0a8f22eaed259b7",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "ce4598c21b05f0fb116a180c5319e128",
+              "type": "core/heading",
+              "attrs": {
+                "text": "What are you looking for?",
+                "level": 2,
+                "fontSize": "xx-large"
+              },
+              "children": []
+            },
+            {
+              "id": "f0738e99f26efc2f3c87936eec5575d0",
+              "type": "core/search",
+              "attrs": {
+                "label": "Search",
+                "showLabel": false,
+                "placeholder": "Type here...",
+                "buttonText": "Search"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/cta-heading-search",
+  "title": "Heading and search form",
+  "description": "Large heading with a search form for quick navigation.",
+  "categories": [
+    "call-to-action"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/cta-heading-search.php",
+    "categories": [
+      "call-to-action"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

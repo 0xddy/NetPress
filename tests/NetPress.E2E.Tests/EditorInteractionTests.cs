@@ -2314,8 +2314,9 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         page = await OpenEditorAsync(session);
         await page.Keyboard.TypeAsync("加粗这段");
         await page.Keyboard.PressAsync("Shift+Home");
-        // 正在打字时工具栏收起（同 WordPress）：鼠标动一下它就回来
-        await page.Locator(".npe-doc > p").First.HoverAsync();
+        // 输入态先在画布内记录鼠标基线，第二次真实移动恢复工具栏并保留文字选区。
+        await page.Locator(".npe-doc > p").First.HoverAsync(new() { Position = new() { X = 4, Y = 4 } });
+        await page.Locator(".npe-doc > p").First.HoverAsync(new() { Position = new() { X = 8, Y = 8 } });
 
         var formats = page.Locator(".npe-wbt__group--formats");
         await ExpectVisibleAsync(formats);

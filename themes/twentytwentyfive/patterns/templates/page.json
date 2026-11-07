@@ -1,0 +1,74 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "65c9de384d4b102143572895127a3947",
+      "type": "core/group",
+      "attrs": {
+        "marginTop": "60",
+        "tagName": "main",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "a6bbc8b6baf7581a34f5f897c7505912",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "60",
+            "paddingBottom": "60",
+            "align": "full",
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "7c3079d082936490b7965017e94f96d5",
+              "type": "core/post-featured-image",
+              "attrs": {
+                "marginBottom": "60"
+              },
+              "children": []
+            },
+            {
+              "id": "1a1f148a7723368f55bbc3c7e341233d",
+              "type": "core/post-title",
+              "attrs": {
+                "level": 1,
+                "linkTarget": "_self"
+              },
+              "children": []
+            },
+            {
+              "id": "0499d1155544126aaacc9bec0e9c664a",
+              "type": "core/post-content",
+              "attrs": {
+                "layout": {
+                  "type": "constrained"
+                },
+                "align": "full"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/templates/page",
+  "title": "page",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "templates/page.html",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

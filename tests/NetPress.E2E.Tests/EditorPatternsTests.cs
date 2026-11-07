@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 namespace NetPress.E2E.Tests;
 
 /// <summary>
-/// 样板与同步样板（42 第 2 周）：插入器的「区块样板」页签插 Aurora 的主题样板（插进来是副本）；选中一段「创建新样板」存成同步样板，
+/// 样板与同步样板（42 第 2 周）：插入器的「区块样板」页签插 Twenty Twenty-Five 的主题样板（插进来是副本）；选中一段「创建新样板」存成同步样板，
 /// 那一段换成引用块（画布里是服务端预览）；发布后前台两样都在。一条流程，走真服务端。
 /// </summary>
 public sealed class EditorPatternsTests(HostFixture host) : E2EFlow(host)
@@ -29,12 +29,12 @@ public sealed class EditorPatternsTests(HostFixture host) : E2EFlow(host)
         var panel = page.Locator(".npe-ins");
         await ExpectVisibleAsync(panel);
         await panel.GetByRole(AriaRole.Tab, new LocatorGetByRoleOptions { Name = "区块样板" }).ClickAsync();
-        await panel.Locator(".npe-ins-search__input").FillAsync("欢迎横幅");
-        var hero = panel.Locator(".npe-ins-pattern", new LocatorLocatorOptions { HasText = "欢迎横幅" });
+        await panel.Locator(".npe-ins-search__input").FillAsync("Hero, full width image");
+        var hero = panel.Locator(".npe-ins-pattern", new LocatorLocatorOptions { HasText = "Hero, full width image" });
         await ExpectVisibleAsync(hero);
         await hero.ClickAsync();
-        await Assertions.Expect(page.Locator(".npe-doc")).ToContainTextAsync("欢迎来到 NetPress");
-        await Assertions.Expect(page.Locator(".npe-live")).ToHaveTextAsync("已插入样板「欢迎横幅」");
+        await Assertions.Expect(page.Locator(".npe-doc")).ToContainTextAsync("Tell your story");
+        await Assertions.Expect(page.Locator(".npe-live")).ToHaveTextAsync("已插入样板「Hero, full width image」");
         await panel.Locator("button[aria-label='关闭区块插入器']").ClickAsync();
         await Assertions.Expect(panel).ToHaveCountAsync(0);
 
@@ -100,7 +100,7 @@ public sealed class EditorPatternsTests(HostFixture host) : E2EFlow(host)
         var front = await page.Context.NewPageAsync();
         await front.GotoAsync(permalink);
         await Assertions.Expect(front.Locator("main")).ToContainTextAsync(contact, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
-        await Assertions.Expect(front.Locator("main")).ToContainTextAsync("欢迎来到 NetPress");
+        await Assertions.Expect(front.Locator("main")).ToContainTextAsync("Tell your story");
         await front.CloseAsync();
     }
 }

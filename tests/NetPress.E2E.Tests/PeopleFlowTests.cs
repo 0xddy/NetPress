@@ -33,12 +33,13 @@ public sealed partial class PeopleFlowTests(HostFixture host) : E2EFlow(host)
         await using (var guest = await VisitAsync())
         {
             await guest.Page.GotoAsync(permalink);
-            await guest.Page.FillAsync("#comments input[name=authorName]", "E2E 访客");
+            var commentForm = guest.Page.Locator(".np-post-comments-form");
+            await commentForm.Locator("input[name=authorName]").FillAsync("E2E 访客");
             // 「讨论」设置缺省开着「先前须有评论通过」：同一邮箱第二次就直接通过，所以每次用新邮箱
-            await guest.Page.FillAsync("#comments input[name=authorEmail]", "guest-" + Guid.NewGuid().ToString("N")[..6] + "@example.com");
-            await guest.Page.FillAsync("#comments textarea[name=body]", comment);
-            await guest.Page.ClickAsync("#comments button[type=submit]");
-            await Assertions.Expect(guest.Page.Locator("#comments")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+            await commentForm.Locator("input[name=authorEmail]").FillAsync("guest-" + Guid.NewGuid().ToString("N")[..6] + "@example.com");
+            await commentForm.Locator("textarea[name=body]").FillAsync(comment);
+            await commentForm.GetByRole(AriaRole.Button, new() { Name = "发表评论", Exact = true }).ClickAsync();
+            await Assertions.Expect(commentForm).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         }
 
         await page.GotoAsync("/admin/comments");

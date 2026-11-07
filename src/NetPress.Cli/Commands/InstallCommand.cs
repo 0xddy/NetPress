@@ -17,7 +17,7 @@ internal static class InstallCommand
         var locale = new Option<string>("--locale") { Description = "区域性", DefaultValueFactory = static _ => "zh-CN" };
         var timeZone = new Option<string>("--time-zone") { Description = "IANA 时区", DefaultValueFactory = static _ => "Asia/Shanghai" };
         var description = new Option<string?>("--description") { Description = "站点描述（副标题）" };
-        var theme = new Option<string>("--theme") { Description = "主题 ID", DefaultValueFactory = static _ => "aurora" };
+        var theme = new Option<string>("--theme") { Description = "主题 ID", DefaultValueFactory = static _ => "twentytwentyfive" };
         var force = new Option<bool>("--force") { Description = "已安装时也覆盖站点设置与主题" };
         var adminUser = new Option<string?>("--admin-user") { Description = "顺带创建的管理员登录名（与 --admin-email、--admin-password 一起给）" };
         var adminEmail = new Option<string?>("--admin-email") { Description = "管理员邮箱" };

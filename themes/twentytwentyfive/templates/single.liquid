@@ -1,0 +1,18 @@
+{% assign design = 'templates/single' %}
+{% assign frame = 'base' %}
+{% case theme.options.articleLayout %}
+{% when 'left' %}{% assign design = 'post-with-left-aligned-content' %}{% assign frame = 'document' %}
+{% when 'offset' %}{% assign design = 'template-single-offset' %}{% assign frame = 'document' %}
+{% else %}
+{% case theme.options.blogLayout %}
+{% when 'text' %}{% assign design = 'template-single-text-blog' %}{% assign frame = 'document' %}
+{% when 'photo' %}{% assign design = 'template-single-photo-blog' %}{% assign frame = 'document' %}
+{% when 'news' %}{% assign design = 'template-single-news-blog' %}{% assign frame = 'document' %}
+{% when 'vertical' %}{% assign design = 'template-single-vertical-header-blog' %}{% assign frame = 'document' %}
+{% when 'news-grid' %}{% assign design = 'template-single-news-blog' %}{% assign frame = 'document' %}
+{% when 'news-sidebar' %}{% assign design = 'template-single-news-blog' %}{% assign frame = 'document' %}
+{% endcase %}
+{% endcase %}
+{% layout frame %}
+{% blocks design %}
+{% if theme.options.showSidebar and frame == 'base' %}<aside class="theme-sidebar">{% region 'sidebar' %}</aside>{% endif %}

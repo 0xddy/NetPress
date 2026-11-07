@@ -1,0 +1,2 @@
+{% case theme.options.footerStyle %}{% when 'footer-columns' %}{% region 'footer-columns' %}{% when 'footer-newsletter' %}{% region 'footer-newsletter' %}{% else %}{% region 'footer' %}{% endcase %}
+{% if site.privacy_policy_url %}<p class="privacy-policy"><a class="privacy-policy-link" href="{{ site.privacy_policy_url }}">{{ '隐私政策' | t }}</a></p>{% endif %}

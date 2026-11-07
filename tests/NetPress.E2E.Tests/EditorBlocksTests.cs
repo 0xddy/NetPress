@@ -103,7 +103,8 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             await sections.First.ClickAsync(new() { Position = new() { X = 300, Y = 10 } });
             await Assertions.Expect(sections.First).ToHaveAttributeAsync("aria-pressed", "true");
             await Assertions.Expect(page.Locator(".npe-wbt")).ToBeVisibleAsync();
-            await Assertions.Expect(page.Locator(".npe-wbt").GetByRole(AriaRole.Button, new() { Name = "随机排列样式", Exact = true })).ToHaveCountAsync(0);
+            // 当前主题提供区段样式，原生随机样式入口应可用；此处仅检查入口，保留后续拖放场景的原始正文。
+            await Assertions.Expect(page.Locator(".npe-wbt").GetByRole(AriaRole.Button, new() { Name = "随机排列样式", Exact = true })).ToBeVisibleAsync();
             await CaptureViewportAsync(page, "zoom-netpress", "selected.png");
             await page.Keyboard.PressAsync("Escape");
             await Assertions.Expect(canvas).ToHaveClassAsync(new Regex("is-zoomed-out"));
@@ -143,9 +144,9 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             await page.Locator(".npe-overview-pattern").ClickAsync();
             var panel = page.Locator(".npe-ins");
             await Assertions.Expect(panel.GetByRole(AriaRole.Tab, new() { Name = "区块样板", Exact = true })).ToHaveAttributeAsync("aria-selected", "true");
-            await panel.Locator(".npe-ins-search__input").FillAsync("欢迎横幅");
-            await panel.GetByRole(AriaRole.Option, new() { Name = "欢迎横幅", Exact = true }).ClickAsync();
-            await Assertions.Expect(page.Locator(".npe-doc main > :nth-child(2)")).ToContainTextAsync("欢迎来到 NetPress");
+            await panel.Locator(".npe-ins-search__input").FillAsync("Hero, full width image");
+            await panel.GetByRole(AriaRole.Option, new() { Name = "Hero, full width image", Exact = true }).ClickAsync();
+            await Assertions.Expect(page.Locator(".npe-doc main > :nth-child(2)")).ToContainTextAsync("Tell your story");
             await Assertions.Expect(page.Locator(".npe-doc main > :first-child p")).ToHaveTextAsync("第二节正文");
             await Assertions.Expect(page.Locator(".npe-doc main > :last-child p")).ToHaveTextAsync("第一节正文");
             await CaptureViewportAsync(page, "zoom-netpress", "patterns.png");
@@ -158,7 +159,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(canvas).Not.ToHaveClassAsync(new Regex("is-zoomed-out"));
             await SaveDraftAsync(page);
             await page.ReloadAsync();
-            await Assertions.Expect(page.Locator(".npe-doc main > :nth-child(2)")).ToContainTextAsync("欢迎来到 NetPress");
+            await Assertions.Expect(page.Locator(".npe-doc main > :nth-child(2)")).ToContainTextAsync("Tell your story");
             await Assertions.Expect(page.Locator(".npe-doc main > section p")).ToHaveTextAsync(["第二节正文", "第一节正文"]);
             using var saved = JsonDocument.Parse(await FetchBodyAsync(page, id));
             var main = saved.RootElement.GetProperty("blocks")[0];
@@ -346,8 +347,11 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
     /// <summary>输入后用两次真实鼠标移动恢复浮动栏，不改变文字或单元格选区。</summary>
     private static async Task RevealToolbarAsync(ILocator block)
     {
-        await block.HoverAsync(new() { Position = new() { X = 4, Y = 4 } });
-        await block.HoverAsync(new() { Position = new() { X = 8, Y = 8 } });
+        // 胶囊按钮的左上角位于圆角裁切之外，从内容内部移动鼠标。
+        await block.HoverAsync();
+        var bounds = await block.BoundingBoxAsync();
+        Assert.NotNull(bounds);
+        await block.HoverAsync(new() { Position = new() { X = bounds.Width / 2 + 1, Y = bounds.Height / 2 } });
     }
 
     private static FilePayload Png(string name, (byte R, byte G, byte B) color) =>

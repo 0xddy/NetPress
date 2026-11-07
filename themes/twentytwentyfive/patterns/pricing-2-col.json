@@ -1,0 +1,314 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "738615fe1ea4dcc6a1166bf74e3bdef2",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "3fc1e349a7951040e46ee6ee2319572f",
+          "type": "core/heading",
+          "attrs": {
+            "text": "Pricing",
+            "level": 2,
+            "blockWidth": "wide",
+            "align": "center"
+          },
+          "children": []
+        },
+        {
+          "id": "615b3f0d3beabb34b8a6aac30914c9ad",
+          "type": "core/paragraph",
+          "attrs": {
+            "text": "Cancel or pause anytime.",
+            "align": "center"
+          },
+          "children": []
+        },
+        {
+          "id": "fa0e7cbc6baf8179c9c193aae5162a1b",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|40"
+          },
+          "children": []
+        },
+        {
+          "id": "ba32370e4b0adbca0b7082ec14a82f0e",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|30",
+                  "left": "var:preset|spacing|50"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|30",
+              "left": "var:preset|spacing|50"
+            }
+          },
+          "children": [
+            {
+              "id": "4b9b1f62c3952806a61c31fa5ea0dd80",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "50",
+                "paddingRight": "50",
+                "paddingBottom": "50",
+                "paddingLeft": "50",
+                "border": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "borderRadius": {
+                  "all": "10px"
+                }
+              },
+              "children": [
+                {
+                  "id": "d4ce27c1f81826f9147724a3920d32df",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Free",
+                    "level": 3,
+                    "anchor": "free"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "57865effaa0431107ff828c395854d8b",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "0€",
+                    "fontSize": "large"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "820f61e6976f00f4c4a73318afff71af",
+                  "type": "core/list",
+                  "attrs": {
+                    "style": "checkmark-list",
+                    "fontSize": "small",
+                    "paddingBottom": "20",
+                    "paddingLeft": "20"
+                  },
+                  "children": [
+                    {
+                      "id": "2d4c1c1eb56eabc20060dac5d58dbb97",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Get access to our paid articles and weekly newsletter."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "4aba3591e6376360f73a12b93738f6ce",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Join our IRL events."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "81518f595b67c41bb3678a1a0c410194",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Get a free tote bag."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "05f7bb34277d644714cbcabaaa905006",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "An elegant addition of home decor collection."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "62487bebfdf4cd3d9556e07fb79198e9",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Join our forums."
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "fbf9950b1840fe555c2c7b1125c80e86",
+                  "type": "core/buttons",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "justifyContent": "center"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "4009d279ec953b81a2b55aaa93f54629",
+                      "type": "core/button",
+                      "attrs": {
+                        "text": "Join",
+                        "buttonWidth": "100%"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "1aeffdcfa0ebe9604d320febe37f6d5a",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "50",
+                "paddingRight": "50",
+                "paddingBottom": "50",
+                "paddingLeft": "50",
+                "border": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "borderRadius": {
+                  "all": "10px"
+                },
+                "layout": {
+                  "type": "default"
+                }
+              },
+              "children": [
+                {
+                  "id": "e4f79b739b8249b25720f74cce990116",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Single",
+                    "level": 3,
+                    "anchor": "single"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "484cf3506f33a302fbde9dbfb9c2c7b8",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "20€/month",
+                    "fontSize": "large"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "693daf5ff5351c3e039f7320752fcd8e",
+                  "type": "core/list",
+                  "attrs": {
+                    "style": "checkmark-list",
+                    "fontSize": "small",
+                    "paddingBottom": "20",
+                    "paddingLeft": "20"
+                  },
+                  "children": [
+                    {
+                      "id": "c26c557012cf910c132fa48db21755ed",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Get access to our paid articles and weekly newsletter."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "c295154d8a86665be5437969ad6c8b00",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Join our IRL events."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "ee814571e4a269ac81a21a1ef624d3d8",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Get a free tote bag."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "2ec0d9ecbe14a0c59e49d79bd7074314",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "An elegant addition of home decor collection."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "a54bdb2ff73a22e5ca5b3199cd93b5a5",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "text": "Join our forums."
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "994e1bf51275a8925d8afd24596165db",
+                  "type": "core/buttons",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "justifyContent": "center"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "468eb7ac22b4a9c65e0993a199565d76",
+                      "type": "core/button",
+                      "attrs": {
+                        "text": "Join",
+                        "buttonWidth": "100%"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/pricing-2-col",
+  "title": "Pricing, 2 columns",
+  "description": "Pricing section with two columns, pricing plan, description, and call-to-action buttons.",
+  "categories": [
+    "call-to-action"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/pricing-2-col.php",
+    "categories": [
+      "call-to-action"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

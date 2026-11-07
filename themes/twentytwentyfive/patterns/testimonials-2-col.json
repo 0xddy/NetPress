@@ -1,0 +1,211 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "847dcae3f43c81ccc0744dccc896fc0d",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "eaf8c291faded2d0c12a3755b0e127ed",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|60",
+                  "left": "var:preset|spacing|50"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|60",
+              "left": "var:preset|spacing|50"
+            }
+          },
+          "children": [
+            {
+              "id": "25504fcc4ca30b38d35b8072a5afb0dd",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "7aa3e65c8e542701f3e58b1fa9df086c",
+                  "type": "core/columns",
+                  "attrs": {
+                    "style": {
+                      "spacing": {
+                        "blockGap": {
+                          "top": "var:preset|spacing|40",
+                          "left": "var:preset|spacing|40"
+                        }
+                      }
+                    },
+                    "blockGap": {
+                      "top": "var:preset|spacing|40",
+                      "left": "var:preset|spacing|40"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "7b653a2b0c6829373270cc42e5d48bbb",
+                      "type": "core/column",
+                      "attrs": {
+                        "width": "64px"
+                      },
+                      "children": [
+                        {
+                          "id": "90014ef519c1e64a9e13aab42b338f84",
+                          "type": "core/image",
+                          "attrs": {
+                            "src": "/_themes/twentytwentyfive/current/images/nurse.webp",
+                            "alt": "Picture of a person",
+                            "size": "large",
+                            "style": "rounded",
+                            "linkDestination": "none",
+                            "width": 64,
+                            "aspectRatio": "1",
+                            "scale": "cover"
+                          },
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "id": "d2348168e3a29056476a8c7f989291b1",
+                      "type": "core/column",
+                      "attrs": {},
+                      "children": [
+                        {
+                          "id": "ae65c451980e4b6704005cce0d13caed",
+                          "type": "core/quote",
+                          "attrs": {
+                            "style": "plain",
+                            "fontSize": "x-large",
+                            "fontStyle": "normal",
+                            "fontWeight": "400",
+                            "blockGap": "40",
+                            "text": "“Superb product and customer service!”",
+                            "citation": "Jo Mulligan \n<sub>Atlanta, GA</sub>",
+                            "citationFormat": "html"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "0e507d5ad0a5778735ec89e18aa88b6d",
+              "type": "core/column",
+              "attrs": {
+                "width": ""
+              },
+              "children": [
+                {
+                  "id": "5eef75026ea3c133aaa17899e23eb670",
+                  "type": "core/columns",
+                  "attrs": {
+                    "style": {
+                      "spacing": {
+                        "blockGap": {
+                          "top": "var:preset|spacing|40",
+                          "left": "var:preset|spacing|40"
+                        }
+                      }
+                    },
+                    "blockGap": {
+                      "top": "var:preset|spacing|40",
+                      "left": "var:preset|spacing|40"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "9537c7c1d45626f17e4ebcd0a3dfe3a4",
+                      "type": "core/column",
+                      "attrs": {
+                        "width": "64px"
+                      },
+                      "children": [
+                        {
+                          "id": "804c0d8e1c14129281d262a068910d54",
+                          "type": "core/image",
+                          "attrs": {
+                            "src": "/_themes/twentytwentyfive/current/images/nurse.webp",
+                            "alt": "Picture of a person",
+                            "size": "large",
+                            "style": "rounded",
+                            "linkDestination": "none",
+                            "width": 64,
+                            "aspectRatio": "1",
+                            "scale": "cover"
+                          },
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "id": "cbc52f949a02ddfcc9c403ba13fe7742",
+                      "type": "core/column",
+                      "attrs": {},
+                      "children": [
+                        {
+                          "id": "8dce9ebb0d4220d802457efcc6c5129a",
+                          "type": "core/quote",
+                          "attrs": {
+                            "style": "plain",
+                            "fontSize": "x-large",
+                            "fontStyle": "normal",
+                            "fontWeight": "400",
+                            "blockGap": "40",
+                            "text": "“Amazing quality and care. I love all your products.”",
+                            "citation": "Otto Reid \n<sub>Springfield, IL</sub>",
+                            "citationFormat": "html"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/testimonials-2-col",
+  "title": "2 columns with avatar",
+  "description": "Two columns with testimonials and avatars.",
+  "categories": [
+    "about"
+  ],
+  "keywords": [
+    "testimonial"
+  ],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/testimonials-2-col.php",
+    "categories": [
+      "testimonials"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

@@ -1,0 +1,197 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "0af46cba0e087010c7bf17803c806f47",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "df83c017ff5e54e6cffb12ae8e99f975",
+          "type": "core/group",
+          "attrs": {
+            "blockGap": "50",
+            "align": "wide",
+            "layout": {
+              "type": "grid",
+              "minimumColumnWidth": "18rem"
+            }
+          },
+          "children": [
+            {
+              "id": "33a89b8a39042b9a10a0a911f8363495",
+              "type": "core/group",
+              "attrs": {
+                "style": "section-3",
+                "minHeight": "297px",
+                "layout": {
+                  "type": "constrained"
+                }
+              },
+              "children": [
+                {
+                  "id": "72c9eccc0a8217c5180c7d9070966fce",
+                  "type": "core/group",
+                  "attrs": {
+                    "minHeight": "100%",
+                    "blockGap": "20",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "justifyContent": "center",
+                      "verticalAlignment": "center"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "74c83fd0877e214c7187b5e6ea63df7c",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Instagram",
+                        "level": 2,
+                        "fontSize": "large"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "b61fecf181794ac773b0a0191749d3f9",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "<a href=\"#\">@example</a>",
+                        "align": "center",
+                        "fontSize": "medium"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "9baa7ccc187ebab054d4530e98d89282",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/flower-meadow-square.webp",
+                "alt": "Photo of a field full of flowers, a blue sky and a tree.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            },
+            {
+              "id": "9f9a41f4c0b5ed9ba9ebc8c2479962bb",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/vash-gon-square.webp",
+                "alt": "Profile portrait of a native person.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            },
+            {
+              "id": "623c4c9051cf8df6d49eb4e8df9e8dc4",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/coral-square.webp",
+                "alt": "View of the deep ocean.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            },
+            {
+              "id": "55ac910e25316c4e63b0eaaffa971f58",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/agenda-img-4.webp",
+                "alt": "Portrait of an African Woman dressed in traditional costume, wearing decorative jewelry.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            },
+            {
+              "id": "629027d0e91cf705b9503af9e7f32470",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/parthenon-square.webp",
+                "alt": "The Acropolis of Athens.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            },
+            {
+              "id": "c9b4c781d43b4d4e26923d1023945858",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/dallas-creek-square.webp",
+                "alt": "Close up of two flowers on a dark background.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            },
+            {
+              "id": "27ece3107db93b8831d236f944327deb",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/marshland-birds-square.webp",
+                "alt": "Birds on a lake.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/media-instagram-grid",
+  "title": "Instagram grid",
+  "description": "A grid section with photos and a link to an Instagram profile.",
+  "categories": [
+    "gallery",
+    "featured"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/media-instagram-grid.php",
+    "categories": [
+      "media",
+      "gallery",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1440",
+    "inserter": true
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "92cdfc7bc60e04fe7a2c1d0e38392978",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "blockGap": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "c75cb9a144f9f2c620026421d174e8aa",
+          "type": "core/heading",
+          "attrs": {
+            "text": "Our services",
+            "level": 2,
+            "blockWidth": "wide"
+          },
+          "children": []
+        },
+        {
+          "id": "151d9253ce8547a92a6e2d5a5896626c",
+          "type": "core/columns",
+          "attrs": {
+            "align": "wide"
+          },
+          "children": [
+            {
+              "id": "d043ff9500dd160867cd7438394035ff",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "aeed80207ffb63d2201d74522b10ba8c",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/campanula-alliariifolia-flower.webp",
+                    "alt": "Image for service",
+                    "size": "full",
+                    "customMarginBottom": "24px",
+                    "aspectRatio": "4/3",
+                    "scale": "cover"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "3b1d35e7760b9451fb72f81df1619768",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Collect",
+                    "level": 3
+                  },
+                  "children": []
+                },
+                {
+                  "id": "2223bb156280a89e3fd5dae7c02bc021",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Like flowers that bloom in unexpected places, every story unfolds with beauty and resilience",
+                    "fontSize": "medium"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "8659c91dd01f5d69fcf5d0628bc94420",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "36a8f07f232008bd02ef7e533a89a4a6",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/delphinium-flowers.webp",
+                    "alt": "Image for service",
+                    "size": "full",
+                    "customMarginBottom": "24px",
+                    "aspectRatio": "4/3",
+                    "scale": "cover"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "11a2a596a8e6283ac1c580a684a9d421",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Assemble",
+                    "level": 3
+                  },
+                  "children": []
+                },
+                {
+                  "id": "75454b3f37cc8ba7b17dde26f2ae710a",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Like flowers that bloom in unexpected places, every story unfolds with beauty and resilience",
+                    "fontSize": "medium"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "ac58ade078a96425d52a3040c3f4755a",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "bb57237a65e11e1e8be171ac120a6359",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/star-thristle-flower.webp",
+                    "alt": "Image for service",
+                    "size": "full",
+                    "customMarginBottom": "24px",
+                    "aspectRatio": "4/3",
+                    "scale": "cover"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "832abd503098029440e0e3c7654a483b",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Deliver",
+                    "level": 3
+                  },
+                  "children": []
+                },
+                {
+                  "id": "baebae7b424c3b10c8719a875ff7f72a",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Like flowers that bloom in unexpected places, every story unfolds with beauty and resilience",
+                    "fontSize": "medium"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/services-3-col",
+  "title": "Services, 3 columns",
+  "description": "Three columns with images and text to showcase services.",
+  "categories": [
+    "call-to-action",
+    "banner"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/services-3-col.php",
+    "categories": [
+      "call-to-action",
+      "banner",
+      "services"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

@@ -1,0 +1,212 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "679c037c6b992e6c0b330436871a6a82",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "d5395da8851c79243e9cd04caa7f023d",
+          "type": "core/group",
+          "attrs": {
+            "blockGap": "50",
+            "align": "wide",
+            "layout": {
+              "type": "grid",
+              "minimumColumnWidth": "16rem"
+            }
+          },
+          "children": [
+            {
+              "id": "d757390f56283a74c13f68b4c58643f6",
+              "type": "core/group",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "verticalAlignment": "center"
+                }
+              },
+              "children": [
+                {
+                  "id": "167c0c4f35dd679655df0554be9cbeb9",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Top Categories",
+                    "level": 2,
+                    "fontSize": "x-large"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "692970aadd24ffa2b8781d29a49e60e8",
+              "type": "core/group",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "justifyContent": "stretch"
+                }
+              },
+              "children": [
+                {
+                  "id": "e8bbaac75c1a25f467dcc0cc5dcf99eb",
+                  "type": "core/cover",
+                  "attrs": {
+                    "layout": {
+                      "type": "constrained"
+                    },
+                    "src": "/_themes/twentytwentyfive/current/images/category-anthuriums.webp",
+                    "alt": "Close up of a red anthurium.",
+                    "dimRatio": 0,
+                    "customOverlayColor": "#833d3a"
+                  },
+                  "children": [
+                    {
+                      "id": "c7ac4cb9691b5dc6ce0de637f8ce60eb",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "7dfc386fb1d1e95b5a2eda5d5b8965a6",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Anthuriums",
+                    "align": "center"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "621a734e05404a57a948fb7b62df0264",
+              "type": "core/group",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "justifyContent": "stretch"
+                }
+              },
+              "children": [
+                {
+                  "id": "e01e4ce145bb34c258fe5b8844dc7005",
+                  "type": "core/cover",
+                  "attrs": {
+                    "layout": {
+                      "type": "constrained"
+                    },
+                    "src": "/_themes/twentytwentyfive/current/images/category-cactus.webp",
+                    "isDark": false,
+                    "dimRatio": 0,
+                    "customOverlayColor": "#828282"
+                  },
+                  "children": [
+                    {
+                      "id": "a9438bcb67fdc0a2838ae53369629212",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "66eb3ad97fef3de95d945dbd36280421",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Cactus",
+                    "align": "center"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "280eb5ba00591de3e38373b71aeaab82",
+              "type": "core/group",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "justifyContent": "stretch"
+                }
+              },
+              "children": [
+                {
+                  "id": "d7a0d68c47a0348af29f4dd73d4e6277",
+                  "type": "core/cover",
+                  "attrs": {
+                    "layout": {
+                      "type": "constrained"
+                    },
+                    "src": "/_themes/twentytwentyfive/current/images/category-sunflowers.webp",
+                    "isDark": false,
+                    "dimRatio": 0,
+                    "customOverlayColor": "#d6bc98"
+                  },
+                  "children": [
+                    {
+                      "id": "5956760f0d62755ab856f76a3df702b7",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "62dc5398bb2f9adce78c1db86046cc03",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Sunflowers",
+                    "align": "center"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/grid-with-categories",
+  "title": "Grid with categories",
+  "description": "A grid section with different categories.",
+  "categories": [
+    "banner"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/grid-with-categories.php",
+    "categories": [
+      "banner"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

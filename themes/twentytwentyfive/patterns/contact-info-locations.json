@@ -1,0 +1,345 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "80ffcf54c35bd1843cbf662e407df4b1",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "f4d47fe702c0426e51afb0627c28d4fe",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "ae71efafc8e4f7b52cccec60f7a0942e",
+              "type": "core/heading",
+              "attrs": {
+                "text": "How to get in touch with us",
+                "level": 2,
+                "blockWidth": "full",
+                "align": "left",
+                "fontSize": "xx-large"
+              },
+              "children": []
+            },
+            {
+              "id": "9a1c8f1361f6da2a304ce596d44c0bd5",
+              "type": "core/group",
+              "attrs": {
+                "marginTop": "50",
+                "paddingTop": "60",
+                "paddingBottom": "60",
+                "borderTop": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-4"
+                },
+                "blockGap": "50",
+                "align": "wide",
+                "layout": {
+                  "type": "grid",
+                  "minimumColumnWidth": "23rem"
+                }
+              },
+              "children": [
+                {
+                  "id": "5c0ac01ac0f10fa09ee0ef7acc4c80ca",
+                  "type": "core/group",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical"
+                    },
+                    "gridSpan": {
+                      "columnSpan": 2,
+                      "rowSpan": 1
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "3c0f312d4c1867766f85fb4540e42d33",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Social media",
+                        "level": 3,
+                        "fontSize": "medium",
+                        "fontStyle": "normal",
+                        "fontWeight": "700"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "eca515ac8cf95fa6b1f639d59384448a",
+                      "type": "core/navigation",
+                      "attrs": {
+                        "fontSize": "medium",
+                        "blockGap": "20",
+                        "overlayMenu": "never",
+                        "layout": {
+                          "type": "flex",
+                          "orientation": "vertical"
+                        },
+                        "ariaLabel": "Social media"
+                      },
+                      "children": [
+                        {
+                          "id": "8b491add8fa96aabb10b856595ebc923",
+                          "type": "core/navigation-link",
+                          "attrs": {
+                            "label": "X",
+                            "url": "#"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "72c0977203bde01781491aa0c054b081",
+                          "type": "core/navigation-link",
+                          "attrs": {
+                            "label": "Instagram",
+                            "url": "#"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "826650e70899453d8fb3e92d902be8a6",
+                          "type": "core/navigation-link",
+                          "attrs": {
+                            "label": "Facebook",
+                            "url": "#"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "e1e23b117000bae4d75345c6e3b7387d",
+                          "type": "core/navigation-link",
+                          "attrs": {
+                            "label": "TikTok",
+                            "url": "#"
+                          },
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "id": "477daafc79bb7af5dfe4f0dcc1d8d1d1",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Email",
+                        "level": 3,
+                        "fontSize": "medium",
+                        "fontStyle": "normal",
+                        "fontWeight": "700"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "2ad2f66ea028f76e59f4968556b4fadb",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "example@example.com",
+                        "fontSize": "medium"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "804de2d8bb6f42fe5f0336ae728baa39",
+                  "type": "core/group",
+                  "attrs": {
+                    "layout": {
+                      "type": "grid",
+                      "columnCount": 2
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "ba8fe09bbff4be68b73fa32e32b7c446",
+                      "type": "core/group",
+                      "attrs": {
+                        "layout": {
+                          "type": "constrained"
+                        },
+                        "gridSpan": {
+                          "columnSpan": 1,
+                          "rowSpan": 1
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "1b6f19a6a51189a7727a9ebb9f286bfe",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "New York",
+                            "level": 3,
+                            "fontSize": "medium",
+                            "fontStyle": "normal",
+                            "fontWeight": "700"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "1200da94b339a551546fc7c14e18c2b1",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "123 Example St. Manhattan, NY 10300 United States",
+                            "fontSize": "medium"
+                          },
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "id": "f406336598793a8deb7f2e995c2ce385",
+                      "type": "core/group",
+                      "attrs": {
+                        "layout": {
+                          "type": "constrained"
+                        },
+                        "gridSpan": {
+                          "columnSpan": 1,
+                          "rowSpan": 1
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "f42e1b214ec0c059a8565b804ee543d3",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "San Diego",
+                            "level": 3,
+                            "fontSize": "medium",
+                            "fontStyle": "normal",
+                            "fontWeight": "700"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "ac1d7f386e5f3ea78e55bbc98e609d54",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "123 Example St. Manhattan, NY 10300 United States",
+                            "fontSize": "medium"
+                          },
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "id": "3688c615ddfd4956252198ee4e08af28",
+                      "type": "core/group",
+                      "attrs": {
+                        "layout": {
+                          "type": "constrained"
+                        },
+                        "gridSpan": {
+                          "columnSpan": 1,
+                          "rowSpan": 1
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "5ded33b0bd31f9e80c1896bb4e45c855",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "Salt Lake City",
+                            "level": 3,
+                            "fontSize": "medium",
+                            "fontStyle": "normal",
+                            "fontWeight": "700"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "4f89d66fb769033d0465d3ebb2711117",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "123 Example St. Manhattan, NY 10300 United States",
+                            "fontSize": "medium"
+                          },
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "id": "318e464138397eafbf118a2d26db0195",
+                      "type": "core/group",
+                      "attrs": {
+                        "layout": {
+                          "type": "constrained"
+                        },
+                        "gridSpan": {
+                          "columnSpan": 1,
+                          "rowSpan": 1
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "6371192b193b7e18b87db0f9315d494e",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "Portland",
+                            "level": 3,
+                            "fontSize": "medium",
+                            "fontStyle": "normal",
+                            "fontWeight": "700"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "9655f19230a8e38df0d3bc6e6e08a0b5",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "123 Example St. Manhattan, NY 10300 United States",
+                            "fontSize": "medium"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/contact-info-locations",
+  "title": "Contact, info and locations",
+  "description": "Contact section with social media links, email, and multiple location details.",
+  "categories": [
+    "contact"
+  ],
+  "keywords": [
+    "contact",
+    "location"
+  ],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/contact-info-locations.php",
+    "categories": [
+      "contact"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

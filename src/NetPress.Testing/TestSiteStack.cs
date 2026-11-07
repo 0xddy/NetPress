@@ -42,7 +42,7 @@ public sealed class TestSiteOptions
     /// <summary>主题目录（<c>themes/</c>）；空则不加载主题，页面全部由核心兜底模板渲染。</summary>
     public string? ThemesPath { get; set; }
 
-    /// <summary>启用的主题 ID；空则没有主题。给了 <see cref="ThemesPath"/> 一般写 <c>aurora</c>。</summary>
+    /// <summary>启用的主题 ID；空则没有主题。给了 <see cref="ThemesPath"/> 一般写 <c>twentytwentyfive</c>。</summary>
     public string? Theme { get; set; }
 
     /// <summary>上传目录；空则临时目录（释放时删除）。</summary>

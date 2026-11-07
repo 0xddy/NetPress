@@ -108,8 +108,8 @@ internal static class DatabaseAssertions
 
         var response = await site.SendAsync("/" + slug, cancellationToken);
         Assert.Equal(200, response.StatusCode);
-        Assert.Contains("<h1>往返（改）</h1>", response.Body, StringComparison.Ordinal);
-        Assert.Contains("<p>正文 &lt;b&gt;</p>", response.Body, StringComparison.Ordinal);
+        Assert.Matches("<h1\\b[^>]*>往返（改）</h1>", response.Body);
+        Assert.Matches("<p\\b[^>]*>正文 &lt;b&gt;</p>", response.Body);
         Assert.Equal(404, (await site.SendAsync("/" + slug + "-missing", cancellationToken)).StatusCode);
         Assert.NotNull(site.Shell.Services.GetRequiredService<IPermalinkRouter>().PermalinkFor("post", slug));
 

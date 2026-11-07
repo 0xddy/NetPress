@@ -1,0 +1,98 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "080948fe051068c1f355e39770c00d62",
+      "type": "core/group",
+      "attrs": {
+        "customPaddingTop": "0",
+        "customPaddingBottom": "0",
+        "borderBottom": {
+          "width": "1px",
+          "color": "var:preset|color|accent-6"
+        },
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "63d83e6027e1d177130b7733df5cb5a5",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "30",
+            "paddingBottom": "30",
+            "align": "wide",
+            "layout": {
+              "type": "flex",
+              "flexWrap": "nowrap",
+              "justifyContent": "space-between",
+              "verticalAlignment": "center"
+            }
+          },
+          "children": [
+            {
+              "id": "34796338b7ce4ae08ae98d1f0cca3d11",
+              "type": "core/site-title",
+              "attrs": {
+                "customFontSize": "100px",
+                "lineHeight": "1.2",
+                "level": 0
+              },
+              "children": []
+            },
+            {
+              "id": "5ad383563864149c377ae153ab557699",
+              "type": "core/group",
+              "attrs": {
+                "customPaddingRight": "0",
+                "customPaddingLeft": "0",
+                "layout": {
+                  "type": "constrained"
+                }
+              },
+              "children": [
+                {
+                  "id": "ff9fdbab6b87427be7514f2b29b3be14",
+                  "type": "core/navigation",
+                  "attrs": {
+                    "customBlockGap": "0",
+                    "overlayBackgroundColor": "base",
+                    "overlayTextColor": "contrast",
+                    "layout": {
+                      "type": "flex",
+                      "justifyContent": "right",
+                      "orientation": "vertical"
+                    }
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/header-large-title",
+  "title": "Header with large title",
+  "description": "Site header with large site title and right-aligned navigation.",
+  "categories": [
+    "header"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/template-part/header"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/header-large-title.php",
+    "categories": [
+      "header"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

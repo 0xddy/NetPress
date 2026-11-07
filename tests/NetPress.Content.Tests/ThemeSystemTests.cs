@@ -241,12 +241,13 @@ public sealed class ThemeSystemTests
     {
         var themes = Path.Combine(Path.GetTempPath(), "netpress-tests", $"themes-{Guid.NewGuid():N}");
         var parent = Path.Combine(SiteFactory.ThemesPath, "aurora");
+        var sample = Path.GetFullPath(Path.Combine(SiteFactory.ThemesPath, "..", "samples", "AuroraChild"));
         var parentFiles = Directory.GetFiles(parent, "*", SearchOption.AllDirectories)
             .ToDictionary(path => Path.GetRelativePath(parent, path), File.ReadAllBytes, StringComparer.Ordinal);
         try
         {
             CopyDirectory(parent, Path.Combine(themes, "aurora"));
-            CopyDirectory(Path.GetFullPath(Path.Combine(SiteFactory.ThemesPath, "..", "samples", "AuroraChild")), Path.Combine(themes, "aurora-child"));
+            CopyDirectory(sample, Path.Combine(themes, "aurora-child"));
 
             await using var factory = new SiteFactory();
             await using var site = await factory.CreateAsync([typeof(PostsPlugin)], null, "aurora-child", themes, Ct);

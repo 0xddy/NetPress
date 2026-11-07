@@ -65,9 +65,9 @@ public sealed class EditorSpacingTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(Panel(page).GetByText("当前全部选项已隐藏", new() { Exact = true })).ToBeVisibleAsync();
         await ToggleOptionAsync(page, "显示 内边距");
         await ToggleOptionAsync(page, "显示 外边距");
-        await Assertions.Expect(Slider(page, "垂直 内边距")).ToHaveAttributeAsync("aria-valuetext", "无");
+        await Assertions.Expect(Presets(page, "垂直 内边距").Locator("option:checked")).ToHaveTextAsync("无");
         await Group(page, "内边距").GetByRole(AriaRole.Button, new() { Name = "各边分别调整", Exact = true }).ClickAsync();
-        await Assertions.Expect(Slider(page, "顶部 内边距")).ToBeVisibleAsync();
+        await Assertions.Expect(Presets(page, "顶部 内边距")).ToBeVisibleAsync();
         await Group(page, "内边距").GetByRole(AriaRole.Button, new() { Name = "各边统一调整", Exact = true }).ClickAsync();
         await SetCustomAsync(page, "垂直 内边距");
         await RowOf(page, "垂直 内边距").GetByRole(AriaRole.Button, new() { Name = "使用预设", Exact = true }).ClickAsync();
@@ -87,14 +87,14 @@ public sealed class EditorSpacingTests(HostFixture host) : E2EFlow(host)
         await leftUnit.SelectOptionAsync("rem");
         await Number(page, "左 内边距").FillAsync("1.25");
         BlockAttrs(expected, 0)["customPaddingLeft"] = "1.25rem";
-        await Slider(page, "右 内边距").PressAsync("ArrowRight");
+        await Presets(page, "右 内边距").SelectOptionAsync(new SelectOptionValue { Label = "最小" });
         BlockAttrs(expected, 0)["paddingRight"] = "10";
         await SetCustomAsync(page, "垂直 外边距");
         await Number(page, "垂直 外边距").FillAsync("-12");
         BlockAttrs(expected, 0)["customMarginTop"] = "-12px";
         BlockAttrs(expected, 0)["customMarginBottom"] = "-12px";
-        await Slider(page, "水平 外边距").PressAsync("ArrowRight");
-        await Slider(page, "水平 外边距").PressAsync("Home");
+        await Presets(page, "水平 外边距").SelectOptionAsync(new SelectOptionValue { Label = "最小" });
+        await Presets(page, "水平 外边距").SelectOptionAsync(new SelectOptionValue { Label = "无" });
         BlockAttrs(expected, 0)["customMarginLeft"] = "0";
         BlockAttrs(expected, 0)["customMarginRight"] = "0";
         await SaveBodyAndAssertAsync(page, id, expected);
@@ -104,8 +104,8 @@ public sealed class EditorSpacingTests(HostFixture host) : E2EFlow(host)
         // 旧整体与独立边并存时，独立边优先，与主题预设的声明顺序无关。
         await SelectTopLevelBlockAsync(page, 2);
         var group = page.Locator(".npe-doc > .spacing-group");
-        await Assertions.Expect(group).ToHaveCSSAsync("padding-top", "12px");
-        await Assertions.Expect(group).ToHaveCSSAsync("padding-bottom", "24px");
+        await Assertions.Expect(group).ToHaveCSSAsync("padding-top", "10px");
+        await Assertions.Expect(group).ToHaveCSSAsync("padding-bottom", "30px");
         await SetCustomAsync(page, "顶部 内边距");
         await RowOf(page, "顶部 内边距").GetByRole(AriaRole.Combobox, new() { Name = "选择单位", Exact = true }).SelectOptionAsync("px");
         await Number(page, "顶部 内边距").FillAsync("17");
@@ -116,9 +116,9 @@ public sealed class EditorSpacingTests(HostFixture host) : E2EFlow(host)
             BlockAttrs(expected, 2)[name] = "40";
         await SaveBodyAndAssertAsync(page, id, expected);
         await Assertions.Expect(group).ToHaveCSSAsync("padding-top", "17px");
-        await Assertions.Expect(group).ToHaveCSSAsync("padding-left", "24px");
-        await Assertions.Expect(Slider(page, "垂直 外边距")).ToBeVisibleAsync();
-        await Assertions.Expect(Slider(page, "水平 外边距")).ToHaveCountAsync(0);
+        await Assertions.Expect(group).ToHaveCSSAsync("padding-left", "30px");
+        await Assertions.Expect(Presets(page, "垂直 外边距")).ToBeVisibleAsync();
+        await Assertions.Expect(Presets(page, "水平 外边距")).ToHaveCountAsync(0);
         // WordPress 组的默认项不能隐藏；重置只清空数值，仍显示控件。
         await Panel(page).GetByRole(AriaRole.Button, new() { Name = "尺寸 选项", Exact = true }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "外边距", Exact = true })).ToBeDisabledAsync();
@@ -199,7 +199,10 @@ public sealed class EditorSpacingTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(block).ToHaveCSSAsync("padding-left", "20px");
             await Assertions.Expect(block).ToHaveCSSAsync("padding-right", "8px");
             await Assertions.Expect(block).ToHaveCSSAsync("margin-top", "-12px");
-            await Assertions.Expect(block).ToHaveCSSAsync("margin-left", "0px");
+            // 默认主题正文采用受限布局，根块水平居中由父布局负责；作者值仍保留在行内样式。
+            Assert.Equal("0px", await block.EvaluateAsync<string>("element => element.style.marginLeft"));
+            Assert.True(await block.EvaluateAsync<bool>("element => element.parentElement.classList.contains('is-layout-constrained')"));
+            Assert.True(await block.EvaluateAsync<bool>("element => Math.abs(parseFloat(getComputedStyle(element).marginLeft) - parseFloat(getComputedStyle(element).marginRight)) < 1"));
         }
         await Assertions.Expect(front.Locator(".spacing-group")).ToHaveCSSAsync("padding-top", "17px");
         await Assertions.Expect(front.Locator("#spacing-heading")).ToHaveTextAsync("保留目标标题");
@@ -209,9 +212,9 @@ public sealed class EditorSpacingTests(HostFixture host) : E2EFlow(host)
 
     private static ILocator Panel(IPage page) => page.Locator(".npe-dimensions");
     private static ILocator Group(IPage page, string name) => Panel(page).GetByRole(AriaRole.Group, new() { Name = name, Exact = true });
-    private static ILocator Slider(IPage page, string name) => Panel(page).GetByRole(AriaRole.Slider, new() { Name = name, Exact = true });
+    private static ILocator Presets(IPage page, string name) => Panel(page).GetByRole(AriaRole.Combobox, new() { Name = name, Exact = true });
     private static ILocator Number(IPage page, string name) => Panel(page).GetByRole(AriaRole.Spinbutton, new() { Name = name, Exact = true });
-    private static ILocator RowOf(IPage page, string name) => Panel(page).Locator(".npe-spacing-row").Filter(new() { Has = page.GetByRole(AriaRole.Slider, new() { Name = name, Exact = true }) });
+    private static ILocator RowOf(IPage page, string name) => Panel(page).Locator(".npe-spacing-row").Filter(new() { Has = page.GetByLabel(name, new() { Exact = true }) });
     private static Task SetCustomAsync(IPage page, string name) => RowOf(page, name).GetByRole(AriaRole.Button, new() { Name = "设置自定义值", Exact = true }).ClickAsync();
 
     private static async Task ToggleOptionAsync(IPage page, string name)

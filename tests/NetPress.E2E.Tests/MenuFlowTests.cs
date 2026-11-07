@@ -114,9 +114,11 @@ public sealed partial class MenuFlowTests(HostFixture host) : E2EFlow(host)
         await page.ClickAsync("button:has-text('保存更改')");
         await Assertions.Expect(page.Locator(".np-banner, .np-toast", new PageLocatorOptions { HasText = "菜单位置已更新。" })).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
 
-        // —— 步骤：前台 li 带上用户类与 WordPress 的类名 ——
+        // —— 步骤：主题原生主导航的 li 保留用户类与自定义链接 ——
         await page.GotoAsync("/");
-        await Assertions.Expect(page.Locator($"nav.np-menu-primary li.e2e-cta.menu-item.menu-item-type-custom.menu-item-object-custom > a[href='{path}']")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        var frontLink = page.Locator($".site-header nav.np-navigation li.np-navigation-item.e2e-cta > a[href='{path}']");
+        await Assertions.Expect(frontLink).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        await Assertions.Expect(frontLink).ToHaveTextAsync("甲");
 
         // —— 步骤：还原原来的指派 ——
         await page.GotoAsync("/admin/menus?action=locations");

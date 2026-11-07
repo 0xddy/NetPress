@@ -1,0 +1,30 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "8653ff0d365ff9f40bc17b5a4252f669",
+      "type": "core/heading",
+      "attrs": {
+        "text": "Blog",
+        "level": 1,
+        "align": "left"
+      },
+      "children": []
+    }
+  ],
+  "slug": "twentytwentyfive/hidden-blog-heading",
+  "title": "Hidden blog heading",
+  "description": "Hidden heading for the home page and index template.",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "patterns/hidden-blog-heading.php",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

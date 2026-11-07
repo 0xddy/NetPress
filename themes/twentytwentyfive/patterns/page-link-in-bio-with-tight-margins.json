@@ -1,0 +1,177 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "e470996b335ea0e79dbe886d58e764d7",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-5",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingRight": "50",
+        "paddingBottom": "50",
+        "paddingLeft": "50",
+        "minHeight": "100vh",
+        "align": "full",
+        "layout": {
+          "type": "default"
+        }
+      },
+      "children": [
+        {
+          "id": "301dee31561a29a1fb9d2eeee0a5f9cb",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|50",
+                  "left": "var:preset|spacing|50"
+                }
+              }
+            },
+            "align": "full",
+            "blockGap": {
+              "top": "var:preset|spacing|50",
+              "left": "var:preset|spacing|50"
+            }
+          },
+          "children": [
+            {
+              "id": "21b524eeee51ee21c3c3b12984704ef7",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "399f2b6d11f935354b1392c3f41481d3",
+                  "type": "core/cover",
+                  "attrs": {
+                    "minHeight": "100vh",
+                    "layout": {
+                      "type": "default"
+                    },
+                    "src": "/_themes/twentytwentyfive/current/images/link-in-bio-image.webp",
+                    "alt": "Black and white photo focusing on a woman and a child from afar.",
+                    "isDark": false,
+                    "dimRatio": 0,
+                    "customOverlayColor": "#818181"
+                  },
+                  "children": [
+                    {
+                      "id": "20b3fbe65bd7239911015da3b973e044",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "efbbe1361fe6bbd19844111c02a50677",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "c301de1da220a02e422a223a6097d06e",
+                  "type": "core/group",
+                  "attrs": {
+                    "minHeight": "100%",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "flexWrap": "nowrap",
+                      "justifyContent": "stretch",
+                      "verticalAlignment": "space-between"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "85f007df4575b57db56adf1324039aa8",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "I’m Asahachi Kōno, a Japanese photographer, a member of Los Angeles’s Japanese Camera Pictorialists of California. Before returning to Japan, I worked as a photo retoucher.",
+                        "align": "left",
+                        "fontSize": "x-large",
+                        "lineHeight": "1.2"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "39edce9c27857b582bce97179830194d",
+                      "type": "core/group",
+                      "attrs": {
+                        "blockGap": "20",
+                        "layout": {
+                          "type": "flex",
+                          "flexWrap": "nowrap"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "4990c3d8c6350cf9c7d1a28ded859ed3",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">Instagram</a>"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "fc503bff5487c479c95bf01689de754a",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">X</a>"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "56ac94cd079bafb06b2f72f1eff3066b",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">TikTok</a>"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/page-link-in-bio-with-tight-margins",
+  "title": "Link in bio with tight margins",
+  "description": "A full-width, full-height link in bio section with an image, a paragraph and social links.",
+  "categories": [
+    "featured",
+    "banner"
+  ],
+  "keywords": [
+    "starter"
+  ],
+  "contentTypes": [
+    "page",
+    "wp_template"
+  ],
+  "blockTypes": [
+    "core/post-content"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/page-link-in-bio-with-tight-margins.php",
+    "categories": [
+      "twentytwentyfive_page",
+      "banner"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

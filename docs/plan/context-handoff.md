@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- Twenty Twenty-Five 默认主题移植已在 `codex/twentytwentyfive-default` 完成并准备随本条提交。按用户约束复用 Liquid、区域与原生区块，不新增 FSE/模板画布；Aurora 仅留 tests/Fixtures。113 份设计树、23 风格、完整字体图片、转换器、许可、子主题与演示脚本已交付。核心补齐稳定素材地址、页面资源延后输出、正文钩子去重、模板区块携带自动保存预览模型。Debug/Release 全量各824项：761过、0败、63门控跳过；Release构建0警告，格式全查两处换行修复后定点复验通过。浏览器53场景分轮修复闭合（全轮40/53、受影响13/17、继而6/7、最后1/1），92个视觉状态无溢出/丢图，24组样式覆盖、真包安装/父子主题/旧正文保留通过。最终ZIP为 artifacts/twentytwentyfive/twentytwentyfive-netpress.zip，SHA256 d9dfb4a9db94ace85e41fadff34f997a402e522ef4bdb8789ae80f853e384261；完整证据和限制见47文档与主题README。5097保留隔离 preview-data 演示站，原站未改；无运行中的测试。用户原有 docs/plan/33-collaboration.html、AGENTS.md、CLAUDE.md、tmp和图标__pycache__不纳入提交，不push。主题批次无剩余实施项；既有全仓审计等历史任务未据此宣称完成。
+
 - A-001～A-003按用户“前3项先修复”已闭环：数据库唯一活动占位/周期身份及双库保留历史迁移，发布按既有时间+ID游标推进，预览登记与摘除协调并接管进行中构建回收；胜者完成后冲突恢复也有双库先红后绿证据。新增8项通过；Debug/Release各823项（766过、0败、57门控跳过），两配置全构建0警告、格式行尾修复复查过、实际ThemeFlow宿主1过。见full-source-audit-20261107.json repairBatch。剩余审计未冒充完成。
 - 媒体库 M001～M005 已完成探查、冻结、修复与统一验收，详见 media-library-parity-20261107.json。按 WordPress round 容器列数、12列上限及640px阈值，1801px内图143.5→129（原站128.984）；官方视图图标、18.2px标题行高、缩略图边线、鼠标/键盘焦点与勾选悬停、Shift正反连选及取消当前后的加入顺序锚点均已修复。原站详情/批量/上传区即时切换，未添加臆造滑动动画；已有250ms拖入淡入保留，缩略图100ms样式对齐。NPUI246项、全客户端类型检查、lint/build、格式、真实MediaFlow宿主1项及四宽1801/1082/390/320通过。Debug/Release全量首轮各765过、57门控跳过、1项POT引用行号失败，同步26处引用后两配置I18n各2项复验通过，不重复已通过流程。前三项后台修复在 b91727a7。
 - 媒体修复预览保留在 http://localhost:5096/admin/media，独立副本 artifacts/media-library-review-20261107/site-data、Development、Jobs:Worker=false；自有PID46688（以host.pid和进程CommandLine实时核对为准）。源自src/NetPress.Host/data只读备份；原5080未启动，用户原数据与WordPress未改。Chrome验证后已恢复视口和减少动效设置；截图 selected-after.jpg/grid-after-1082.jpg，CUA已完成。无运行中的测试或子代理，预览宿主有意保留。全仓逐行审计仍未完成，后续按原台账继续，不把本媒体批次称为全仓完成。

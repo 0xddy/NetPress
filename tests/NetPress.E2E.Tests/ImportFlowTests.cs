@@ -62,22 +62,22 @@ public sealed class ImportFlowTests(HostFixture host) : E2EFlow(host)
         front.SetDefaultTimeout(Timeout);
         var response = await front.GotoAsync($"/imported-{tag}");
         Assert.Equal(200, response!.Status);
-        await Assertions.Expect(front.Locator("article.entry h1")).ToHaveTextAsync($"导入的文章 {tag}");
-        await Assertions.Expect(front.Locator("article.entry")).ToContainTextAsync("从旧站搬过来的正文。");
-        await Assertions.Expect(front.Locator("article.entry hr.has-custom-css")).ToHaveCSSAsync("opacity", "0.63");
-        var image = front.Locator("article.entry img").First;
+        await Assertions.Expect(front.Locator("main h1.np-post-title")).ToHaveTextAsync($"导入的文章 {tag}");
+        await Assertions.Expect(front.Locator(".np-post-content")).ToContainTextAsync("从旧站搬过来的正文。");
+        await Assertions.Expect(front.Locator(".np-post-content hr.has-custom-css")).ToHaveCSSAsync("opacity", "0.63");
+        var image = front.Locator(".np-post-content img").First;
         var src = await image.GetAttributeAsync("src");
         Assert.False(string.IsNullOrEmpty(src), "文章里没有图。");
         Assert.NotEqual(originUrl, src);   // 附件重新下载存了一份，正文里的地址换成了新的
         Assert.Equal(200, (await front.Context.APIRequest.GetAsync(src!)).Status);
-        await Assertions.Expect(front.Locator(".comment-list")).ToContainTextAsync("搬家顺利");
+        await Assertions.Expect(front.Locator(".np-comment-template")).ToContainTextAsync("搬家顺利");
 
         // —— 步骤：分类归档与日期归档 ——
         await front.GotoAsync($"/category/move-{tag}");
         await Assertions.Expect(front.Locator("main")).ToContainTextAsync($"导入的文章 {tag}");
         var archive = await front.GotoAsync("/2024/01");
         Assert.Equal(200, archive!.Status);
-        await Assertions.Expect(front.Locator("h1.page-title")).ToHaveTextAsync("2024年1月");
+        await Assertions.Expect(front.Locator("h1.np-block-query-title")).ToContainTextAsync("2024年1月");
         await Assertions.Expect(front.Locator("main")).ToContainTextAsync($"导入的文章 {tag}");
         Assert.Contains("date", await front.Locator("body").GetAttributeAsync("class") ?? "", StringComparison.Ordinal);
 

@@ -1,0 +1,489 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "29615bc039ab01e16b9cabb12e583cb7",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "79807adc06c906c195db54615dbceefc",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|50",
+                  "left": "var:preset|spacing|50"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|50",
+              "left": "var:preset|spacing|50"
+            }
+          },
+          "children": [
+            {
+              "id": "a835e99fbfbab2e4769933b089f70e17",
+              "type": "core/column",
+              "attrs": {
+                "width": "56%"
+              },
+              "children": [
+                {
+                  "id": "9a06868123207940b18b66dea8bf0894",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/botany-flowers.webp",
+                    "alt": "Picture of a flower",
+                    "size": "full",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "cf2964b97e6b0ab61026e4d12abbd843",
+              "type": "core/column",
+              "attrs": {
+                "blockGap": "40",
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "7e66ae289248a9aa632ac660849f145f",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "New arrivals",
+                    "level": 2
+                  },
+                  "children": []
+                },
+                {
+                  "id": "e3c806920ec9870b7980b6f4b5730788",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Like flowers that bloom in unexpected places, every story unfolds with beauty and resilience, revealing hidden wonders."
+                  },
+                  "children": []
+                },
+                {
+                  "id": "128a90f74149dd044e4919193ae56177",
+                  "type": "core/buttons",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "317e92cabe441084aebde50b4b5934b3",
+                      "type": "core/button",
+                      "attrs": {
+                        "text": "Learn more"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "5ea7468967e5b8189ef567ba13eaa22b",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "7eae3a8b5d6e95d62d55b46c3d68cff0",
+          "type": "core/group",
+          "attrs": {
+            "blockGap": "50",
+            "align": "wide",
+            "layout": {
+              "type": "grid",
+              "minimumColumnWidth": "16rem"
+            }
+          },
+          "children": [
+            {
+              "id": "859d9be602d5b457b345ae8aed9762a3",
+              "type": "core/group",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "verticalAlignment": "center"
+                }
+              },
+              "children": [
+                {
+                  "id": "b2648617a17488982deb755973ce3ac2",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Top Categories",
+                    "level": 2,
+                    "fontSize": "x-large"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "762f11199b3d8ee4b1a41c254d3255f7",
+              "type": "core/group",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "justifyContent": "stretch"
+                }
+              },
+              "children": [
+                {
+                  "id": "a8ac6d7b273b47e3f3644e6f9a6675c3",
+                  "type": "core/cover",
+                  "attrs": {
+                    "layout": {
+                      "type": "constrained"
+                    },
+                    "src": "/_themes/twentytwentyfive/current/images/category-anthuriums.webp",
+                    "alt": "Close up of a red anthurium.",
+                    "dimRatio": 0,
+                    "customOverlayColor": "#833d3a"
+                  },
+                  "children": [
+                    {
+                      "id": "436b676dfb516e779dce9ff44fef1230",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "197c6598fd729d71e7d4ea94d61d6b6f",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Anthuriums",
+                    "align": "center"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "5cc964b4c796c503969b8803ffc9a1a6",
+              "type": "core/group",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "justifyContent": "stretch"
+                }
+              },
+              "children": [
+                {
+                  "id": "ed52c4b2f2421fd158d44e9be567223f",
+                  "type": "core/cover",
+                  "attrs": {
+                    "layout": {
+                      "type": "constrained"
+                    },
+                    "src": "/_themes/twentytwentyfive/current/images/category-cactus.webp",
+                    "isDark": false,
+                    "dimRatio": 0,
+                    "customOverlayColor": "#828282"
+                  },
+                  "children": [
+                    {
+                      "id": "a03d970e104a95d213705b78ce853264",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "d82446670de5e3e95da904089518edf8",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Cactus",
+                    "align": "center"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "09100d9227a21a4f5a33d28f27178041",
+              "type": "core/group",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "justifyContent": "stretch"
+                }
+              },
+              "children": [
+                {
+                  "id": "c78266d16034a6e0786e65695a9966a7",
+                  "type": "core/cover",
+                  "attrs": {
+                    "layout": {
+                      "type": "constrained"
+                    },
+                    "src": "/_themes/twentytwentyfive/current/images/category-sunflowers.webp",
+                    "isDark": false,
+                    "dimRatio": 0,
+                    "customOverlayColor": "#d6bc98"
+                  },
+                  "children": [
+                    {
+                      "id": "267dbc28c2c300cc245ae5d0bec9381f",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "9cbea6c24f8f48469173f4b5c013ad13",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Sunflowers",
+                    "align": "center"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bc73bffa4851d68045ae5a4239e73ff0",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "40808aa341385af7416a607a4897fc52",
+          "type": "core/group",
+          "attrs": {
+            "blockGap": "50",
+            "align": "wide",
+            "layout": {
+              "type": "grid",
+              "minimumColumnWidth": "18rem"
+            }
+          },
+          "children": [
+            {
+              "id": "474b44dcdce454fc29e2a1e900e16d48",
+              "type": "core/group",
+              "attrs": {
+                "style": "section-3",
+                "minHeight": "297px",
+                "layout": {
+                  "type": "constrained"
+                }
+              },
+              "children": [
+                {
+                  "id": "af48ad73c0fe6b30b1c04111c30a2ac1",
+                  "type": "core/group",
+                  "attrs": {
+                    "minHeight": "100%",
+                    "blockGap": "20",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "justifyContent": "center",
+                      "verticalAlignment": "center"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "e492022a7cf93943fb7fd79195b05b83",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Instagram",
+                        "level": 2,
+                        "fontSize": "large"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "737d6f13fc8a5567e188202260905f15",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "<a href=\"#\">@example</a>",
+                        "align": "center",
+                        "fontSize": "medium"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "0aacaeda00a67ef216187c0f7080374e",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/flower-meadow-square.webp",
+                "alt": "Photo of a field full of flowers, a blue sky and a tree.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            },
+            {
+              "id": "82b54594a6b095d2879d17e55285fb02",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/vash-gon-square.webp",
+                "alt": "Profile portrait of a native person.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            },
+            {
+              "id": "556f275f389f2f202f6808d6ce0ba906",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/coral-square.webp",
+                "alt": "View of the deep ocean.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            },
+            {
+              "id": "b5a013801bd849ee8ed7ed5bc0c7bf1a",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/agenda-img-4.webp",
+                "alt": "Portrait of an African Woman dressed in traditional costume, wearing decorative jewelry.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            },
+            {
+              "id": "10e729eda3abf8b8023b8903a2d1e065",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/parthenon-square.webp",
+                "alt": "The Acropolis of Athens.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            },
+            {
+              "id": "899ae4c9a19e07fbcbd28aaac4d04eed",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/dallas-creek-square.webp",
+                "alt": "Close up of two flowers on a dark background.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            },
+            {
+              "id": "07dbe3bd2935e0e3e7c67ba2ecf4f405",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/marshland-birds-square.webp",
+                "alt": "Birds on a lake.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "1",
+                "scale": "cover"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/page-shop-home",
+  "title": "Shop homepage",
+  "description": "A shop homepage pattern.",
+  "categories": [
+    "featured"
+  ],
+  "keywords": [
+    "starter"
+  ],
+  "contentTypes": [
+    "page",
+    "wp_template"
+  ],
+  "blockTypes": [
+    "core/post-content"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/page-shop-home.php",
+    "categories": [
+      "twentytwentyfive_page"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

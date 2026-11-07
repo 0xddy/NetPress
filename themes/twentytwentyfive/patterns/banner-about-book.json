@@ -1,0 +1,116 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "d0aaa3dd28cb2008cae831d382c510a0",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "51574ee68db779138eac4d2bf1d96af4",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|50",
+                  "left": "var:preset|spacing|70"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|50",
+              "left": "var:preset|spacing|70"
+            }
+          },
+          "children": [
+            {
+              "id": "35027e30a7fdd8305470469b2dc1abeb",
+              "type": "core/column",
+              "attrs": {
+                "width": "",
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "035cee05d57609d0b4a1b60e6aa25dbd",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "About the book",
+                    "level": 2,
+                    "fontSize": "xx-large"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "caaed9154c83044e0a3d81b458b787c7",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist. Fleckenstein’s evocative imagery, Strand’s groundbreaking modernist approach, and Kōno’s meticulous documentation of Japanese life come together in a harmonious blend that celebrates the art of photography. Each image in “The Stories Book” is accompanied by insightful commentary, providing historical context and revealing the stories behind the photographs. This collection is not only a visual feast but also a tribute to the power of photography to preserve and narrate the multifaceted experiences of humanity.",
+                    "fontSize": "medium"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "a7f68f2e6ef08ce04080f7a507556599",
+              "type": "core/column",
+              "attrs": {
+                "width": "",
+                "layout": {
+                  "type": "default"
+                },
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "50fbfb74a56b02cd58070140474a6dcf",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/book-image-landing.webp",
+                    "alt": "Image of a book",
+                    "size": "full",
+                    "linkDestination": "none",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/banner-about-book",
+  "title": "Banner with book description",
+  "description": "Banner with book description and accompanying image for promotion.",
+  "categories": [
+    "banner"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/banner-about-book.php",
+    "categories": [
+      "banner"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

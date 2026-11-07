@@ -1,0 +1,124 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "b90b7b6d7759db782478e282a77a46bf",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-3",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained",
+          "justifyContent": "center"
+        }
+      },
+      "children": [
+        {
+          "id": "278d04861b51d3ab47093d0c378c3289",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "852e5238fc5e0d1032056aaaa8fe9af1",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Stories",
+                "level": 2,
+                "fontStyle": "normal",
+                "fontWeight": "600",
+                "letterSpacing": "-0.02em",
+                "customCss": "&{font-size:clamp(1rem, 380px, 24vw);}"
+              },
+              "children": []
+            },
+            {
+              "id": "48c017a75cd3407828e69705f0e22147",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Receive our articles in your inbox.",
+                "fontSize": "x-large"
+              },
+              "children": []
+            },
+            {
+              "id": "df7de4c316fd0ed088ec3984d524cb76",
+              "type": "core/buttons",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "a9c53092203e2c0f24f63d811d5f04fc",
+                  "type": "core/button",
+                  "attrs": {
+                    "text": "Subscribe"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "a62d6fc20cf28da502dc2daeeaefe476",
+              "type": "core/spacer",
+              "attrs": {
+                "height": "var:preset|spacing|50"
+              },
+              "children": []
+            },
+            {
+              "id": "369e87348a76028e7d2faa12788c909f",
+              "type": "core/group",
+              "attrs": {
+                "align": "full",
+                "layout": {
+                  "type": "flex",
+                  "flexWrap": "wrap",
+                  "justifyContent": "space-between"
+                }
+              },
+              "children": [
+                {
+                  "id": "50e1f9784ff0db8d94684c8659765ca0",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Twenty Twenty-Five",
+                    "fontSize": "small"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "2cb6f0555da2084f1f02c8be75cc19b6",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Designed with <a href=\"https://github.com/netpress/netpress\" rel=\"nofollow\">NetPress</a>",
+                    "fontSize": "small"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/parts/footer-newsletter",
+  "title": "footer-newsletter",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "parts/footer-newsletter.html",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

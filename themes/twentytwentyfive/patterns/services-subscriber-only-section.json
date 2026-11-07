@@ -1,0 +1,199 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "c4be8aaf6888a10a277cc6ca86d41c03",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "70",
+        "paddingBottom": "70",
+        "blockGap": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "fc6a9e13d3f72b4d502821d0f8109eea",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|70",
+                  "left": "var:preset|spacing|70"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|70",
+              "left": "var:preset|spacing|70"
+            }
+          },
+          "children": [
+            {
+              "id": "715c4a277bff19206773bfe3b7c28d53",
+              "type": "core/column",
+              "attrs": {
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "fe8f20d4d12473ae4d1b0d8fcf7f6fe8",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Subscribe to get unlimited access",
+                    "level": 2,
+                    "fontSize": "xx-large"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "552d913a6b3075c13a77eb9c987cfb5b",
+                  "type": "core/list",
+                  "attrs": {
+                    "style": "checkmark-list",
+                    "marginTop": "40",
+                    "marginBottom": "40",
+                    "paddingLeft": "30"
+                  },
+                  "children": [
+                    {
+                      "id": "29bab79ddf1bad2910f67437e4e0bc38",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "fontSize": "medium",
+                        "text": "Get access to our paid articles and weekly newsletter."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "d1777fd16e4d3ff4c59d0511addae706",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "fontSize": "medium",
+                        "text": "Join our IRL events."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "d67f87f0d45ce0699cf280c4d602e7a2",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "fontSize": "medium",
+                        "text": "Get a free tote bag."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "00dd77ca9c1edd318ddb056770943325",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "fontSize": "medium",
+                        "text": "An elegant addition of home decor collection."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "bbcc55b6ae70c2fd4051e9dacd6edb3e",
+                      "type": "core/list-item",
+                      "attrs": {
+                        "fontSize": "medium",
+                        "text": "Join our forums."
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "385e3dfb317873a9a1000bf75e8e735d",
+                  "type": "core/buttons",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "justifyContent": "left",
+                      "flexWrap": "nowrap"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "2c9643a53f1b05657e7db2f9819fb1c8",
+                      "type": "core/button",
+                      "attrs": {
+                        "text": "Subscribe",
+                        "style": "fill"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "a82872534318461fb9bae766ffddfecc",
+                      "type": "core/button",
+                      "attrs": {
+                        "text": "View plans",
+                        "style": "outline"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "1feb63c3c5299b911f17e8c172f4007e",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Cancel or pause anytime.",
+                    "fontSize": "small"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "38bffe18a30492efbd81662ddf04c7ed",
+              "type": "core/column",
+              "attrs": {
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "8a279390fcf1eb942484a9c6e3ccd2d5",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/services-subscriber-photo.webp",
+                    "alt": "Smartphones capturing a scenic wildflower meadow with trees",
+                    "size": "full",
+                    "linkDestination": "none"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/services-subscriber-only-section",
+  "title": "Services, subscriber only section",
+  "description": "A subscriber-only section highlighting exclusive services and offerings.",
+  "categories": [
+    "call-to-action"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/services-subscriber-only-section.php",
+    "categories": [
+      "call-to-action",
+      "services"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

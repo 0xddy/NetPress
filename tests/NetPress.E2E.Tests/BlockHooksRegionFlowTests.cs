@@ -7,13 +7,13 @@ namespace NetPress.E2E.Tests;
 /// <summary>
 /// 流程：区块钩子与区域编辑（42 第 4 周）。装上声明了 <c>blockHooks</c> 的插件包 → 新建文章时钩子区块已实体化在画布末尾（服务端预览）→
 /// 发布后前台正文之后出它一次 → 重开编辑页删掉它再保存，忽略表记着，前台不再出 →「外观 → 区域」用同一个编辑器外壳改页脚区块，
-/// 保存后前台即变，列表里「已自定义」，恢复缺省后前台又没了 → 收尾卸载插件。
+/// 保存后前台即变，列表里「已自定义」，恢复缺省后前台回到主题原始页脚 → 收尾卸载插件。
 /// </summary>
 /// <param name="host">夹具。</param>
 public sealed partial class BlockHooksRegionFlowTests(HostFixture host) : E2EFlow(host)
 {
-    /// <summary>Aurora 声明、页脚部件里 <c>{% region %}</c> 渲染的区域。</summary>
-    private const string FooterRegion = "footer-widgets";
+    /// <summary>Twenty Twenty-Five 声明、页脚部件里 <c>{% region %}</c> 渲染的区域。</summary>
+    private const string FooterRegion = "footer";
 
     [Fact]
     public async Task 钩子区块在编辑器里自动出现可删_区域用编辑器改完前台即变()
@@ -33,6 +33,7 @@ public sealed partial class BlockHooksRegionFlowTests(HostFixture host) : E2EFlo
 
             // —— 步骤：新建文章：钩子区块已实体化在画布里（服务端预览），不用手插 ——
             await page.GotoAsync("/admin/content/post/new?editor=block");
+            await PrepareBlockEditorAsync(page);
             await Assertions.Expect(doc).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
             await Assertions.Expect(hooked).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
             await Assertions.Expect(hooked).ToHaveAttributeAsync("data-state", "preview", new LocatorAssertionsToHaveAttributeOptions { Timeout = Timeout });
@@ -76,29 +77,42 @@ public sealed partial class BlockHooksRegionFlowTests(HostFixture host) : E2EFlo
             await using (var guest = await VisitAsync())
             {
                 await guest.Page.GotoAsync(permalink);
-                await Assertions.Expect(guest.Page.Locator("main, article").First).ToContainTextAsync("正文一段。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+                await Assertions.Expect(guest.Page.Locator(".np-post-content")).ToContainTextAsync("正文一段。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
                 await Assertions.Expect(guest.Page.Locator("." + TestPluginPackage.HookedBlockClass)).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
             }
 
-            // —— 步骤：「外观 → 区域」→ 页脚区块：同一个外壳，顶栏只有「保存」；写一段保存，前台页脚即变 ——
+            // —— 步骤：「外观 → 区域」→ 页脚：同一个外壳，顶栏只有「保存」；替换为一段保存，前台页脚即变 ——
+            string defaultFooter;
+            await using (var guest = await VisitAsync())
+            {
+                await guest.Page.GotoAsync("/");
+                var footer = guest.Page.Locator(".np-region-" + FooterRegion);
+                await Assertions.Expect(footer).ToContainTextAsync("Designed with NetPress");
+                defaultFooter = await footer.InnerTextAsync();
+            }
             await page.GotoAsync("/admin/themes/current/regions");
-            var footerRow = page.Locator("tbody tr", new PageLocatorOptions { HasText = "页脚区块" });
+            var footerRow = page.Locator("tbody tr").Filter(new LocatorFilterOptions
+            {
+                Has = page.Locator($"a[href='/admin/themes/current/regions/{FooterRegion}']"),
+            });
             await Assertions.Expect(footerRow).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
             await footerRow.Locator($"a[href='/admin/themes/current/regions/{FooterRegion}']").First.ClickAsync();
             await Assertions.Expect(doc).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
             await Assertions.Expect(page.Locator(".npe-header__publish")).ToHaveTextAsync("保存", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
             await Assertions.Expect(page.Locator(".npe-header__save-draft")).ToHaveCountAsync(0);
-            await doc.ClickAsync();
-            await page.Keyboard.TypeAsync("页脚试稿一行。");
+            await page.Keyboard.PressAsync("Control+Shift+Alt+KeyM");
+            await page.Locator("#npe-code-editor-body").FillAsync("""{"v":1,"blocks":[{"id":"footer-e2e","type":"core/paragraph","attrs":{"text":"页脚试稿一行。"}}]}""");
+            await page.GetByRole(AriaRole.Button, new() { Name = "退出代码编辑器", Exact = true }).ClickAsync();
+            await Assertions.Expect(doc.Locator(":scope > p")).ToHaveTextAsync("页脚试稿一行。");
             await page.ClickAsync(".npe-header__publish");
             await Assertions.Expect(page.Locator(".npe-c-snackbar").Last).ToContainTextAsync("区域已更新", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
             await using (var guest = await VisitAsync())
             {
                 await guest.Page.GotoAsync("/");
-                await Assertions.Expect(guest.Page.Locator(".np-region-" + FooterRegion)).ToContainTextAsync("页脚试稿一行。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+                await Assertions.Expect(guest.Page.Locator(".np-region-" + FooterRegion)).ToHaveTextAsync("页脚试稿一行。", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
             }
 
-            // —— 步骤：列表里「已自定义，1 个区块」；清空（Aurora 没给缺省）→ 前台没了 ——
+            // —— 步骤：列表里「已自定义，1 个区块」；恢复后回到主题原始页脚内容 ——
             await page.GotoAsync("/admin/themes/current/regions");
             await Assertions.Expect(footerRow).ToContainTextAsync("已自定义，1 个区块", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
             await footerRow.HoverAsync();   // 行操作悬停才出（同 WordPress 列表）
@@ -109,6 +123,7 @@ public sealed partial class BlockHooksRegionFlowTests(HostFixture host) : E2EFlo
             {
                 await guest.Page.GotoAsync("/");
                 await Assertions.Expect(guest.Page.Locator(".np-region-" + FooterRegion)).Not.ToContainTextAsync("页脚试稿一行。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+                await Assertions.Expect(guest.Page.Locator(".np-region-" + FooterRegion)).ToHaveTextAsync(defaultFooter, new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
             }
         }
         finally

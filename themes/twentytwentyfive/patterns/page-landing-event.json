@@ -1,0 +1,640 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "8af3eb9b2dae15d1ed3e4f517cd6ee25",
+      "type": "core/cover",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingRight": "50",
+        "paddingBottom": "50",
+        "paddingLeft": "50",
+        "minHeight": "840px",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        },
+        "src": "/_themes/twentytwentyfive/current/images/northern-buttercups-flowers.webp",
+        "alt": "Picture of a flower",
+        "dimRatio": 10,
+        "contentPosition": "bottom center",
+        "focalPoint": {
+          "x": 0.5,
+          "y": 0.95
+        }
+      },
+      "children": [
+        {
+          "id": "811febc168926f6be77ae613aa6c2a70",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "constrained",
+              "justifyContent": "left"
+            }
+          },
+          "children": [
+            {
+              "id": "50ac509f0191f46bec4a3a50120ad153",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Tell your story",
+                "level": 2,
+                "align": "left",
+                "fontSize": "xx-large"
+              },
+              "children": []
+            },
+            {
+              "id": "8aef1bee963218ba18a6ec3b45cb88d1",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Like flowers that bloom in unexpected places, every story unfolds with beauty and resilience, revealing hidden wonders."
+              },
+              "children": []
+            },
+            {
+              "id": "fd355719c895a3b7141b4a76541fd531",
+              "type": "core/buttons",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "d7d364a70e0c6bcda0f46035b0217277",
+                  "type": "core/button",
+                  "attrs": {
+                    "text": "Learn more"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4457a3acbf4678e2b8942e565476f5d0",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-5",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "cabf51d0ba433dcb63643e9872221988",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|60",
+                  "left": "var:preset|spacing|80"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|60",
+              "left": "var:preset|spacing|80"
+            }
+          },
+          "children": [
+            {
+              "id": "0127ea146d63ba08a02cb0c39a0d8296",
+              "type": "core/column",
+              "attrs": {
+                "width": "50%",
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "f8437601a197740b0d91caab0e133ade",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "About the event",
+                    "level": 2
+                  },
+                  "children": []
+                },
+                {
+                  "id": "6ab207df014bafbd5d8cb1840ae75016",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Held over a weekend, the event is structured around a series of exhibitions, workshops, and panel discussions. The exhibitions showcase a curated selection of photographs that tell compelling stories from various corners of the globe, each image accompanied by detailed narratives that provide context and deeper insight into the historical significance of the scenes depicted. These photographs are drawn from the archives of renowned photographers, as well as emerging talents, ensuring a blend of both classical and contemporary perspectives.",
+                    "fontSize": "medium"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "0d97f3607774cefe6f4e33d915733ea5",
+              "type": "core/column",
+              "attrs": {
+                "width": "50%",
+                "layout": {
+                  "type": "default"
+                },
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "be472c4eb70aaebbf826dd4b07976c2d",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/ruins-image.webp",
+                    "alt": "Cliff Palace, Colorado",
+                    "size": "full",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "430497c5fa6ad357fd58f68d934c1187",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "5d80c9a75a727098e470831f42dcc5f7",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "50",
+            "paddingBottom": "50",
+            "blockGap": "50",
+            "align": "wide",
+            "layout": {
+              "type": "grid",
+              "minimumColumnWidth": "26rem"
+            }
+          },
+          "children": [
+            {
+              "id": "1bd022b5c0ef7f87c780be2690d68c13",
+              "type": "core/group",
+              "attrs": {
+                "blockGap": "50",
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "flexWrap": "nowrap",
+                  "justifyContent": "stretch",
+                  "verticalAlignment": "space-between"
+                }
+              },
+              "children": [
+                {
+                  "id": "b576bb7c07a73b313674759452c272bd",
+                  "type": "core/group",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "justifyContent": "left"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "71bc237151d5aacdfcbcd53fa5a21ff5",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "About Us",
+                        "level": 2,
+                        "style": "text-annotation"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "afe8410472202e5e182c559fb7349128",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "<strong>Fleurs</strong> is a flower delivery and subscription business. Based in the EU, our mission is not only to deliver stunning flower arrangements across but also foster knowledge and enthusiasm on the beautiful gift of nature: flowers.",
+                        "style": "text-subtitle"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "94be2eaece382349bc437d778d15a292",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/grid-flower-1.webp",
+                    "alt": "Photography close up of a red flower.",
+                    "size": "full",
+                    "linkDestination": "none",
+                    "aspectRatio": "16/9",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "fdeca34026ce9dd92467a046bbf40e71",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/grid-flower-2.webp",
+                "alt": "Black and white photography close up of a flower.",
+                "size": "full",
+                "linkDestination": "none",
+                "aspectRatio": "3/4",
+                "scale": "cover"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "9cd2b1768bfd4d03c0eacbf9f9922458",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "2d6d55946185da2576536395eaeb2779",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "50",
+            "paddingBottom": "50",
+            "blockGap": "50",
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "8fdcb96fd7d636755a77d4e5f3928914",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Frequently Asked Questions",
+                "level": 2,
+                "fontSize": "x-large"
+              },
+              "children": []
+            },
+            {
+              "id": "900d4c275fc05fa9b8c9a06b569d1264",
+              "type": "core/columns",
+              "attrs": {
+                "style": {
+                  "spacing": {
+                    "blockGap": {
+                      "left": "var:preset|spacing|50"
+                    }
+                  }
+                },
+                "blockGap": {
+                  "left": "var:preset|spacing|50"
+                }
+              },
+              "children": [
+                {
+                  "id": "07f639e9b1b41cde3c19e8b418a673d7",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "e892a813ab4d535e6530ea2b1d2d3846",
+                      "type": "core/group",
+                      "attrs": {
+                        "paddingTop": "30",
+                        "paddingBottom": "30",
+                        "borderTop": {
+                          "width": "1px",
+                          "color": "var:preset|color|accent-6"
+                        },
+                        "layout": {
+                          "type": "default"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "3cc33b4e2c470368d4bede07c0c1c670",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "What is The Stories Book about?",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "17ae498882af3d30282a483b304ad311",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "bb163fd4d9b47d5e916f53439009dc73",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "965f370bbd579fdfb0870d7a51ed2f61",
+                      "type": "core/group",
+                      "attrs": {
+                        "paddingTop": "30",
+                        "paddingBottom": "30",
+                        "borderTop": {
+                          "width": "1px",
+                          "color": "var:preset|color|accent-6"
+                        },
+                        "layout": {
+                          "type": "default"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "a5fd9a7278af0f82cd60daa402900a15",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "How much does The Stories Book cost?",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "9172fc6da86f0a3698f17aa3b1c57336",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "a047858314486de040e774e67e78180f",
+              "type": "core/columns",
+              "attrs": {
+                "style": {
+                  "spacing": {
+                    "blockGap": {
+                      "left": "var:preset|spacing|50"
+                    }
+                  }
+                },
+                "blockGap": {
+                  "left": "var:preset|spacing|50"
+                }
+              },
+              "children": [
+                {
+                  "id": "2fda779894661727d9de4a0847222c71",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "f6fa80c85af7165e45a5ea70a39cfc33",
+                      "type": "core/group",
+                      "attrs": {
+                        "paddingTop": "30",
+                        "paddingBottom": "30",
+                        "borderTop": {
+                          "width": "1px",
+                          "color": "var:preset|color|accent-6"
+                        },
+                        "layout": {
+                          "type": "default"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "e7e715115363028458f212c6cf6d465b",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "When will The Stories Book be released?",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "bde6f1cd0a0d83834f6ba1b8bad9b32f",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2957acdd38082af43160204da1a2b685",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "24dfcae3f34b09abe94fa5f6d4a07bc0",
+                      "type": "core/group",
+                      "attrs": {
+                        "paddingTop": "30",
+                        "paddingBottom": "30",
+                        "borderTop": {
+                          "width": "1px",
+                          "color": "var:preset|color|accent-6"
+                        },
+                        "layout": {
+                          "type": "default"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "3d50a78961d35284e1e403ee98fad57e",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "Are signed copies available?",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "91201794dd13d8034ca7c464d437109b",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "8fcae3ad3a0bc7595b84980012ca2dd9",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "80",
+        "paddingBottom": "80",
+        "blockGap": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "a4186bf28f4f8680deac57dd8c8a0430",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "7e722c46b9268a27c718c1107580e50d",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Got questions? <br><a href=\"#\" rel=\"nofollow\">Feel free to reach out.</a>",
+                "align": "center",
+                "style": "text-display",
+                "fontStyle": "normal",
+                "fontWeight": "400"
+              },
+              "children": []
+            },
+            {
+              "id": "31d3231edadb2ddaa5ad7d186f3791fe",
+              "type": "core/spacer",
+              "attrs": {
+                "height": "var:preset|spacing|40"
+              },
+              "children": []
+            },
+            {
+              "id": "56edd02346bc73784bc2c9d0cffeff61",
+              "type": "core/social-links",
+              "attrs": {
+                "style": "logos-only",
+                "textColor": "icon",
+                "iconColor": "contrast",
+                "layout": {
+                  "type": "flex",
+                  "justifyContent": "center"
+                }
+              },
+              "children": [
+                {
+                  "id": "dcbded200527a0f219dc817d04cfd9be",
+                  "type": "core/social-link",
+                  "attrs": {
+                    "url": "#",
+                    "service": "twitter"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "9541762a402da1acfba2c8e662a43595",
+                  "type": "core/social-link",
+                  "attrs": {
+                    "url": "#",
+                    "service": "facebook"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "22a424f090489b49aff01d3cb1897783",
+                  "type": "core/social-link",
+                  "attrs": {
+                    "url": "#",
+                    "service": "instagram"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "59cd675715b1cae1c6992461f01dcb58",
+                  "type": "core/social-link",
+                  "attrs": {
+                    "url": "#",
+                    "service": "pinterest"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/page-landing-event",
+  "title": "Landing page for event",
+  "description": "A landing page for the event with a hero section, description, FAQs and call to action.",
+  "categories": [
+    "featured"
+  ],
+  "keywords": [
+    "starter"
+  ],
+  "contentTypes": [
+    "page",
+    "wp_template"
+  ],
+  "blockTypes": [
+    "core/post-content"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/page-landing-event.php",
+    "categories": [
+      "twentytwentyfive_page",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

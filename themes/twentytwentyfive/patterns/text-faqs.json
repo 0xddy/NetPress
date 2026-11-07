@@ -1,0 +1,269 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "4e142e2f88b6f2f9e5c6d9659faf5aef",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "c76b669832519a3df13cb2ecde33b756",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "50",
+            "paddingBottom": "50",
+            "blockGap": "50",
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "e0ced8644d317e7679cf026fab4dfe1c",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Frequently Asked Questions",
+                "level": 2,
+                "fontSize": "x-large"
+              },
+              "children": []
+            },
+            {
+              "id": "6c03173856c901b859e8f37d6724fce1",
+              "type": "core/columns",
+              "attrs": {
+                "style": {
+                  "spacing": {
+                    "blockGap": {
+                      "left": "var:preset|spacing|50"
+                    }
+                  }
+                },
+                "blockGap": {
+                  "left": "var:preset|spacing|50"
+                }
+              },
+              "children": [
+                {
+                  "id": "b83f68a79b5b641efc50d043763d8c7d",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "9a9b7a0cb753819d3b5e2083b44f9b36",
+                      "type": "core/group",
+                      "attrs": {
+                        "paddingTop": "30",
+                        "paddingBottom": "30",
+                        "borderTop": {
+                          "width": "1px",
+                          "color": "var:preset|color|accent-6"
+                        },
+                        "layout": {
+                          "type": "default"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "fbd83607081fce9ad8a419be46c4e752",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "What is The Stories Book about?",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "5c055bc5ed98289442daf4d74e8285a5",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "b080192538821b3fd652821cf78995ea",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "390bf8e3967fbb7023f8f7d6797aa14b",
+                      "type": "core/group",
+                      "attrs": {
+                        "paddingTop": "30",
+                        "paddingBottom": "30",
+                        "borderTop": {
+                          "width": "1px",
+                          "color": "var:preset|color|accent-6"
+                        },
+                        "layout": {
+                          "type": "default"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "ef22e4c4d5697d15faaa165474efed04",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "How much does The Stories Book cost?",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "06f74a0592d87508aef1bd13cc33b7a0",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "67ebe1b0864a86738701bc29bc4db635",
+              "type": "core/columns",
+              "attrs": {
+                "style": {
+                  "spacing": {
+                    "blockGap": {
+                      "left": "var:preset|spacing|50"
+                    }
+                  }
+                },
+                "blockGap": {
+                  "left": "var:preset|spacing|50"
+                }
+              },
+              "children": [
+                {
+                  "id": "423fa69c693e1cb25d7a3bbce53a2ebd",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "2342755f014d980eef941a19986df00a",
+                      "type": "core/group",
+                      "attrs": {
+                        "paddingTop": "30",
+                        "paddingBottom": "30",
+                        "borderTop": {
+                          "width": "1px",
+                          "color": "var:preset|color|accent-6"
+                        },
+                        "layout": {
+                          "type": "default"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "9d40012ec34da7631a4c2e83fdede6f7",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "When will The Stories Book be released?",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "d2df7d5f1a5f3c20634f518cacd77904",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "40df93b8ff520988003815ff25943022",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "90bf89bcc03df8ee0699c02eb23c1f23",
+                      "type": "core/group",
+                      "attrs": {
+                        "paddingTop": "30",
+                        "paddingBottom": "30",
+                        "borderTop": {
+                          "width": "1px",
+                          "color": "var:preset|color|accent-6"
+                        },
+                        "layout": {
+                          "type": "default"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "79eaa861e4a35e244b45aeaa9f36b8ff",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "Are signed copies available?",
+                            "level": 3
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "91e2902d13ac068cc1f454667bdb71e8",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "This exquisite compilation showcases a diverse array of photographs that capture the essence of different eras and cultures, reflecting the unique styles and perspectives of each artist."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/text-faqs",
+  "title": "FAQs",
+  "description": "A FAQs section with a FAQ heading and list of questions and answers.",
+  "categories": [
+    "text",
+    "about"
+  ],
+  "keywords": [
+    "faq",
+    "about",
+    "frequently asked questions"
+  ],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/text-faqs.php",
+    "categories": [
+      "text",
+      "about"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

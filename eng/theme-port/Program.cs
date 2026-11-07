@@ -1,0 +1,552 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using NetPress.Blocks;
+using NetPress.Transfer.Html;
+
+namespace NetPress.ThemePort;
+
+/// <summary>把固定版本的官方主题资源离线转换成可编辑的 NetPress 区块树。</summary>
+internal static class Program
+{
+    private static int Main(string[] args)
+    {
+        if (args.Length != 2)
+        {
+            Console.Error.WriteLine("用法：dotnet run --project eng/theme-port/ThemePort.csproj -- <sourceDir> <outputThemeDir>");
+            return 2;
+        }
+        try
+        {
+            new Port(Path.GetFullPath(args[0]), Path.GetFullPath(args[1])).Run();
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException or ArgumentException or InvalidOperationException)
+        {
+            Console.Error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+}
+
+/// <summary>引用展开、属性核查和确定性资源输出。</summary>
+internal sealed partial class Port(string sourceDirectory, string outputDirectory)
+{
+    internal const string ResourceRoot = "/_themes/twentytwentyfive/current";
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private readonly HtmlBlockConverter _converter = new();
+    private readonly Dictionary<string, SourceFile> _sources = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _patternKeys = new(StringComparer.Ordinal);
+    private readonly JsonArray _files = [];
+    private readonly Dictionary<string, int> _inputTypes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _outputTypes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _outputs = new(StringComparer.Ordinal);
+
+    internal void Run()
+    {
+        Load("patterns", "*.php", 98);
+        Load("parts", "*.html", 7);
+        Load("templates", "*.html", 8);
+        foreach (var source in _sources.Values.OrderBy(static item => item.Key, StringComparer.Ordinal))
+            Convert(source);
+
+        var report = new JsonObject
+        {
+            ["theme"] = "twentytwentyfive",
+            ["upstreamVersion"] = "1.5",
+            ["resourceRoot"] = ResourceRoot,
+            ["counts"] = new JsonObject { ["patterns"] = 98, ["parts"] = 7, ["templates"] = 8, ["outputs"] = _outputs.Count },
+            ["inputBlockTypes"] = Counts(_inputTypes),
+            ["outputBlockTypes"] = Counts(_outputTypes),
+            ["htmlBlocks"] = _outputTypes.GetValueOrDefault("core/html"),
+            ["freeformBlocks"] = _outputTypes.GetValueOrDefault("core/freeform"),
+            ["productDifferences"] = new JsonArray(new JsonObject
+            {
+                ["id"] = "binding-format-inert",
+                ["pattern"] = "twentytwentyfive/binding-format",
+                ["inserter"] = false,
+                ["reason"] = "没有 twentytwentyfive/format 可执行绑定源；保留资源和惰性声明，隐藏空白插入入口。",
+            }),
+            ["notes"] = Strings([
+                "静态翻译函数保留上游英文 msgid；未连接 WordPress 翻译目录，也未声称已中文本地化。",
+                "图案和模板部件引用递归展开为独立可编辑副本，不提供 WordPress 共享整站编辑实体。",
+                "templates 正文最外层 header/footer 部件交给 Liquid 区域；图案内的部件仍完整展开。",
+                "binding-format 的 twentytwentyfive/format 声明仅惰性保留，不执行且不显示文章形式名称。",
+                "已知 clamp 字号及局部链接颜色由 customCss 适配；不代表原生字号控件支持 clamp。",
+                "运行时页脚的 WordPress 产品链接和名称改为 NetPress；原作者和来源署名保留在主题 UPSTREAM.txt。",
+                "grid-videos 的六个空 figure 视频占位补成无源原生 video，保持可编辑的待上传状态。",
+                "稳定主题资源路由以输出 assets 目录为根；上游 assets/images 对应 /current/images，不重复保留 assets 路径段。",
+                "attributeProjection 列出未在候选别名位置找到等值输出的原属性；含受限属性与规范化，不能把每项都解释为视觉丢失。",
+                "WordPress 专用样板分类映射到现有分类；原分类和模板类型保留在 upstream 元数据。"
+            ]),
+            ["files"] = _files,
+        };
+        var reportDirectory = Path.Combine(RepositoryRoot(), "artifacts", "twentytwentyfive");
+        // 所有输入先验证、转换成功再写文件，失败不会留下半批生成结果。
+        foreach (var (relative, json) in _outputs)
+        {
+            var target = Path.Combine(outputDirectory, "patterns", relative + ".json");
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.WriteAllText(target, json, new UTF8Encoding(false));
+        }
+        Directory.CreateDirectory(reportDirectory);
+        File.WriteAllText(Path.Combine(reportDirectory, "conversion.json"), report.ToJsonString(JsonOptions) + "\n", new UTF8Encoding(false));
+        Console.WriteLine($"已生成 {_outputs.Count.ToString(CultureInfo.InvariantCulture)} 份区块树；HTML {_outputTypes.GetValueOrDefault("core/html").ToString(CultureInfo.InvariantCulture)}，经典 {_outputTypes.GetValueOrDefault("core/freeform").ToString(CultureInfo.InvariantCulture)}。报告：{Path.Combine(reportDirectory, "conversion.json")}");
+    }
+
+    private void Load(string directory, string filter, int expected)
+    {
+        var files = Directory.GetFiles(Path.Combine(sourceDirectory, directory), filter).Order(StringComparer.Ordinal).ToArray();
+        if (files.Length != expected)
+            throw new InvalidDataException($"{directory} 应有 {expected.ToString(CultureInfo.InvariantCulture)} 个源文件，实际 {files.Length.ToString(CultureInfo.InvariantCulture)}。");
+        foreach (var file in files)
+        {
+            var raw = File.ReadAllText(file).Replace("\r\n", "\n", StringComparison.Ordinal);
+            var name = Path.GetFileNameWithoutExtension(file);
+            var headers = Header().Matches(raw).ToDictionary(static match => match.Groups[1].Value.Trim(), static match => match.Groups[2].Value.Trim(), StringComparer.OrdinalIgnoreCase);
+            var slug = directory == "patterns" ? headers.GetValueOrDefault("Slug") : null;
+            if (directory == "patterns" && (slug is null || !PatternSlug().IsMatch(slug)))
+                throw new InvalidDataException($"源 slug 不合法：{file}。");
+            var key = directory + "/" + name;
+            if (slug is not null)
+                _patternKeys.Add(slug, key);
+            var markup = StaticPhp.Render(raw);
+            markup = markup.Replace(ResourceRoot + "/assets/", ResourceRoot + "/", StringComparison.Ordinal);
+            markup = markup.Replace("<figure class=\"wp-block-video\"></figure>", "<figure class=\"wp-block-video\"><video controls></video></figure>", StringComparison.Ordinal);
+            if (directory == "patterns" && name.StartsWith("footer", StringComparison.Ordinal))
+                markup = markup.Replace("<a href=\"https://wordpress.org\" rel=\"nofollow\">WordPress</a>", "<a href=\"https://github.com/netpress/netpress\" rel=\"nofollow\">NetPress</a>", StringComparison.Ordinal);
+            if (markup.Contains("<?", StringComparison.Ordinal))
+                throw new InvalidDataException($"{key} 有未解释的 PHP。");
+            _sources.Add(key, new SourceFile(key, directory, name, markup, headers));
+        }
+    }
+
+    private void Convert(SourceFile source)
+    {
+        var references = new JsonArray();
+        var expanded = Expand(source, [], references, source.Directory == "templates");
+        var sourceBlocks = ParseBlocks(expanded);
+        var tree = _converter.Convert(expanded);
+        var relative = source.Directory == "patterns" ? source.Headers["Slug"]["twentytwentyfive/".Length..] : source.Key;
+        SetIds(tree.Blocks, relative, "");
+        var differences = new JsonArray();
+        var adaptations = new JsonArray();
+        foreach (var block in sourceBlocks)
+        {
+            Increment(_inputTypes, block.Type);
+            var matched = MatchBlock(tree.Blocks, block.Indices);
+            Adapt(block, matched, adaptations);
+            Audit(block, expanded, differences, matched, adaptations);
+        }
+        foreach (var block in tree.Flatten())
+        {
+            Increment(_outputTypes, block.Type);
+            ValidateResources(block);
+        }
+        var json = JsonNode.Parse(tree.ToJson())!.AsObject();
+        var categories = Split(source.Headers.GetValueOrDefault("Categories"));
+        json["slug"] = "twentytwentyfive/" + relative;
+        json["title"] = source.Headers.GetValueOrDefault("Title") ?? source.Name;
+        if (source.Headers.GetValueOrDefault("Description") is { } description)
+            json["description"] = description;
+        json["categories"] = Strings(categories.Select(MapCategory).Distinct(StringComparer.Ordinal));
+        json["keywords"] = Strings(Split(source.Headers.GetValueOrDefault("Keywords")));
+        json["contentTypes"] = Strings(Split(source.Headers.GetValueOrDefault("Post Types")));
+        json["blockTypes"] = Strings(Split(source.Headers.GetValueOrDefault("Block Types")));
+        var sourceInserter = source.Directory == "patterns" && source.Headers.GetValueOrDefault("Inserter") is not ("no" or "false");
+        json["inserter"] = sourceInserter && relative != "binding-format";
+        json["upstream"] = new JsonObject
+        {
+            ["file"] = source.Key + (source.Directory == "patterns" ? ".php" : ".html"),
+            ["categories"] = Strings(categories),
+            ["templateTypes"] = Strings(Split(source.Headers.GetValueOrDefault("Template Types"))),
+            ["viewportWidth"] = source.Headers.GetValueOrDefault("Viewport width"),
+            ["inserter"] = sourceInserter,
+        };
+        var text = json.ToJsonString(JsonOptions) + "\n";
+        _ = BlockTree.Parse(text);
+        if (text.Contains("<?php", StringComparison.Ordinal) || tree.Flatten().Any(static block => block.Type is "core/pattern" or "core/template-part"))
+            throw new InvalidDataException($"{source.Key} 存在未解析引用或 PHP。");
+        _outputs.Add(relative, text);
+        _files.Add(new JsonObject
+        {
+            ["source"] = source.Key,
+            ["output"] = "patterns/" + relative + ".json",
+            ["inputBlocks"] = sourceBlocks.Count,
+            ["outputBlocks"] = tree.Flatten().Count(),
+            ["references"] = references,
+            ["attributeProjection"] = differences,
+            ["customCssAdaptations"] = adaptations,
+            ["bindingFormatInert"] = expanded.Contains("twentytwentyfive/format", StringComparison.Ordinal),
+        });
+    }
+
+    private string Expand(SourceFile source, HashSet<string> stack, JsonArray references, bool stripRegions = false)
+    {
+        if (!stack.Add(source.Key))
+            throw new InvalidDataException($"引用循环：{string.Join(" → ", stack)} → {source.Key}");
+        var result = new StringBuilder();
+        var position = 0;
+        var depth = 0;
+        foreach (Match match in Delimiter().Matches(source.Markup))
+        {
+            result.Append(source.Markup, position, match.Index - position);
+            position = match.Index + match.Length;
+            var name = match.Groups["name"].Value;
+            var closing = match.Groups["close"].Success;
+            var selfClosing = match.Groups["void"].Success;
+            if (!closing && name is "pattern" or "template-part")
+            {
+                if (!selfClosing)
+                    throw new InvalidDataException($"{source.Key} 有非自闭合引用。");
+                var attrs = JsonNode.Parse(match.Groups["attrs"].Value)!.AsObject();
+                var slug = attrs["slug"]?.GetValue<string>() ?? throw new InvalidDataException($"{source.Key} 引用没有 slug。");
+                var target = name == "pattern" && _patternKeys.TryGetValue(slug, out var key)
+                    ? key
+                    : name == "template-part" ? "parts/" + slug : slug;
+                if (!_sources.TryGetValue(target, out var referenced))
+                    throw new InvalidDataException($"{source.Key} 未知引用：{slug}");
+                var removed = stripRegions && depth == 0 && name == "template-part" && slug is "header" or "footer";
+                references.Add(new JsonObject { ["from"] = source.Key, ["to"] = target, ["action"] = removed ? "liquid-region" : "expanded-copy" });
+                if (!removed)
+                {
+                    // 本版官方引用只携带 slug；新增属性必须先审核其复制语义。
+                    if (attrs.Any(static pair => pair.Key != "slug"))
+                        throw new InvalidDataException($"{source.Key} 引用存在未处理属性：{attrs.ToJsonString()}");
+                    result.Append(Expand(referenced, stack, references));
+                }
+            }
+            else
+            {
+                result.Append(match.Value);
+                depth += closing ? -1 : selfClosing ? 0 : 1;
+                if (depth < 0)
+                    throw new InvalidDataException($"{source.Key} 区块边界不平衡。");
+            }
+        }
+        result.Append(source.Markup, position, source.Markup.Length - position);
+        if (depth != 0)
+            throw new InvalidDataException($"{source.Key} 区块边界不平衡。");
+        stack.Remove(source.Key);
+        return result.ToString();
+    }
+
+    private static List<SourceBlock> ParseBlocks(string markup)
+    {
+        var result = new List<SourceBlock>();
+        var stack = new Stack<SourceBlock>();
+        var rootIndex = 0;
+        foreach (Match match in Delimiter().Matches(markup))
+        {
+            var type = match.Groups["name"].Value;
+            type = type.Contains('/', StringComparison.Ordinal) ? type : "core/" + type;
+            if (match.Groups["close"].Success)
+            {
+                if (!stack.TryPop(out var parent) || parent.Type != type)
+                    throw new InvalidDataException($"区块闭合不匹配：{type}");
+                parent.Length = match.Index + match.Length - parent.Start;
+                continue;
+            }
+            var attrs = match.Groups["attrs"].Success ? JsonNode.Parse(match.Groups["attrs"].Value)!.AsObject() : new JsonObject();
+            int[] indices = stack.TryPeek(out var container) ? [.. container.Indices, container.ChildCount++] : [rootIndex++];
+            var block = new SourceBlock(type, attrs, match.Index, match.Length, indices);
+            result.Add(block);
+            if (!match.Groups["void"].Success)
+                stack.Push(block);
+        }
+        if (stack.Count != 0)
+            throw new InvalidDataException("区块未闭合。");
+        return result;
+    }
+
+    /// <summary>按原始层级和同级序号定位结果，拒绝把样式贴到同类型的另一个节点。</summary>
+    private static Block? MatchBlock(IReadOnlyList<Block> roots, int[] indices)
+    {
+        var siblings = roots;
+        Block? block = null;
+        foreach (var index in indices)
+        {
+            if (index >= siblings.Count)
+                return null;
+            block = siblings[index];
+            siblings = block.Children;
+        }
+        return block;
+    }
+
+    /// <summary>仅适配官方 1.5 中已经核实的文本样式，不增加生产编辑控件或 CSS 能力。</summary>
+    private static void Adapt(SourceBlock source, Block? target, JsonArray adaptations)
+    {
+        if (source.Type is not ("core/heading" or "core/paragraph" or "core/button"))
+            return;
+        var font = At(source.Attributes, "style.typography.fontSize")?.ToString();
+        var link = At(source.Attributes, "style.elements.link.color.text")?.ToString();
+        var rules = new List<(string Path, string Css)>();
+        if (source.Type is "core/heading" or "core/paragraph" && font?.StartsWith("clamp(", StringComparison.Ordinal) == true)
+        {
+            if (font != "clamp(1rem, 380px, 24vw)")
+                throw new InvalidDataException($"未审核的 clamp 表达式：{font}");
+            rules.Add(("style.typography.fontSize", "&{font-size:" + font + ";}"));
+        }
+        if (source.Type is "core/paragraph" or "core/button" && link is not null)
+        {
+            var preset = ColorPreset().Match(link);
+            if (!preset.Success)
+                throw new InvalidDataException($"未审核的文本链接颜色：{link}");
+            rules.Add(("style.elements.link.color.text", "& a{color:var(--np-color-" + preset.Groups[1].Value + ");}"));
+        }
+        if (rules.Count == 0)
+            return;
+        if (target is null || target.Type != source.Type)
+            throw new InvalidDataException($"不能唯一匹配待适配节点：{source.Type}，偏移 {source.Start.ToString(CultureInfo.InvariantCulture)}。");
+        var attrs = target.Attrs is { } raw ? JsonNode.Parse(raw.GetRawText())!.AsObject() : new JsonObject();
+        var css = attrs["customCss"]?.GetValue<string>() ?? "";
+        foreach (var rule in rules)
+        {
+            css = css.Length == 0 ? rule.Css : css + "\n" + rule.Css;
+            adaptations.Add(new JsonObject
+            {
+                ["type"] = source.Type,
+                ["offset"] = source.Start,
+                ["blockId"] = target.Id,
+                ["sourcePath"] = rule.Path,
+                ["sourceValue"] = At(source.Attributes, rule.Path)?.DeepClone(),
+                ["customCss"] = rule.Css,
+                ["nativeControlExtended"] = false,
+            });
+        }
+        if (!BlockCss.IsSupported(css))
+            throw new InvalidDataException($"现有局部 CSS 能力不支持：{css}");
+        attrs["customCss"] = css;
+        target.Attrs = JsonSerializer.SerializeToElement(attrs);
+    }
+
+    private void Audit(SourceBlock source, string markup, JsonArray differences, Block? matched, JsonArray adaptations)
+    {
+        var output = _converter.Convert(markup.Substring(source.Start, source.Length)).Blocks;
+        if (output.Count != 1 || output[0].Type != source.Type)
+        {
+            differences.Add(new JsonObject { ["type"] = source.Type, ["offset"] = source.Start, ["kind"] = "block-shape-changed", ["outputTypes"] = Strings(output.Select(static item => item.Type)) });
+        }
+        if (matched?.Type != source.Type)
+        {
+            differences.Add(new JsonObject
+            {
+                ["type"] = source.Type,
+                ["offset"] = source.Start,
+                ["kind"] = "source-block-not-in-final-tree",
+                ["sourceAttributes"] = source.Attributes.DeepClone(),
+                ["reason"] = "源子块被转换器合入父块或改变结构；源属性未保证保留，不能按独立转换成功认定无损。",
+            });
+        }
+        var block = matched?.Type == source.Type ? matched : null;
+        var target = block?.Attrs is { } attrs ? JsonNode.Parse(attrs.GetRawText())!.AsObject() : new JsonObject();
+        foreach (var (path, value) in Leaves(source.Attributes, ""))
+        {
+            if (adaptations.Any(item => item is JsonObject adaptation && adaptation["offset"]?.GetValue<int>() == source.Start && adaptation["sourcePath"]?.GetValue<string>() == path))
+                continue;
+            var candidates = Candidates(path).ToArray();
+            if (candidates.Any(candidate => Equivalent(At(target, candidate), value)))
+                continue;
+            // metadata.name 提升成 SDK 的 Name；绑定声明转移到惰性字段，不是丢失。
+            if (path == "metadata.name" && block?.Name == value?.ToString() || path.StartsWith("metadata.bindings.", StringComparison.Ordinal))
+                continue;
+            differences.Add(new JsonObject
+            {
+                ["type"] = source.Type,
+                ["offset"] = source.Start,
+                ["kind"] = "attribute-not-matched",
+                ["path"] = path,
+                ["source"] = value?.DeepClone(),
+                ["candidatePaths"] = Strings(candidates),
+            });
+        }
+    }
+
+    private static IEnumerable<string> Candidates(string path)
+    {
+        yield return path;
+        if (path.StartsWith("style.typography.", StringComparison.Ordinal))
+        {
+            var property = path["style.typography.".Length..];
+            yield return property;
+            if (property == "fontSize")
+                yield return "customFontSize";
+        }
+        if (path.StartsWith("style.spacing.", StringComparison.Ordinal))
+        {
+            var pieces = path["style.spacing.".Length..].Split('.');
+            var name = pieces[0] + (pieces.Length > 1 ? Upper(pieces[1]) : "");
+            yield return name;
+            yield return "custom" + Upper(name);
+        }
+        if (path.StartsWith("style.dimensions.", StringComparison.Ordinal))
+            yield return path["style.dimensions.".Length..];
+        if (path.StartsWith("style.border.", StringComparison.Ordinal))
+        {
+            yield return "border." + path["style.border.".Length..];
+            var rest = path["style.border.".Length..];
+            var separator = rest.IndexOf('.', StringComparison.Ordinal);
+            var side = separator < 0 ? rest : rest[..separator];
+            if (side is "top" or "right" or "bottom" or "left" or "radius")
+                yield return "border" + Upper(side) + (separator < 0 ? "" : rest[separator..]);
+        }
+        if (path.StartsWith("style.elements.", StringComparison.Ordinal))
+            yield return path["style.".Length..];
+        if (path is "style.color.text" or "style.color.background")
+        {
+            var name = path["style.color.".Length..] + "Color";
+            yield return name;
+            yield return "custom" + Upper(name);
+        }
+        if (path == "style.color.gradient")
+        {
+            yield return "gradient";
+            yield return "customGradient";
+        }
+        if (path == "align")
+            yield return "blockWidth";
+        if (path == "textAlign")
+            yield return "align";
+        if (path == "verticalAlignment")
+            yield return "verticalAlign";
+        if (path == "url")
+            yield return "src";
+        if (path.StartsWith("style.layout.", StringComparison.Ordinal))
+        {
+            var property = path["style.layout.".Length..];
+            yield return "gridSpan." + property;
+            yield return "gridPosition." + property;
+            yield return "flexItem." + property;
+        }
+        if (path == "style.position.type")
+            yield return "position";
+        if (path == "style.shadow")
+            yield return "shadow";
+        if (path == "style.css")
+            yield return "customCss";
+        if (path == "id")
+            yield return "media";
+        if (path == "sizeSlug")
+            yield return "size";
+    }
+
+    private static string Upper(string text) => char.ToUpperInvariant(text[0]) + text[1..];
+
+    private static bool Equivalent(JsonNode? target, JsonNode? source)
+    {
+        if (JsonNode.DeepEquals(target, source))
+            return true;
+        if (target is null || source is null)
+            return false;
+        var value = source.ToString();
+        return target.ToString() == value || value.StartsWith("var:preset|", StringComparison.Ordinal) && target.ToString() == value[(value.LastIndexOf('|') + 1)..];
+    }
+
+    private static JsonNode? At(JsonNode node, string path)
+    {
+        JsonNode? current = node;
+        foreach (var segment in path.Split('.'))
+            current = current is JsonObject item ? item[segment] : null;
+        return current;
+    }
+
+    private static IEnumerable<(string Path, JsonNode? Value)> Leaves(JsonObject node, string prefix)
+    {
+        foreach (var (key, value) in node)
+        {
+            var path = prefix.Length == 0 ? key : prefix + "." + key;
+            if (value is JsonObject nested && nested.Count > 0)
+            {
+                foreach (var leaf in Leaves(nested, path))
+                    yield return leaf;
+            }
+            else
+            {
+                yield return (path, value);
+            }
+        }
+    }
+
+    private void ValidateResources(Block block)
+    {
+        if (block.Type == "core/image" && block.GetString("src") is { } image && !image.StartsWith(ResourceRoot + "/", StringComparison.Ordinal))
+            throw new InvalidDataException($"图片未指向稳定主题路由：{image}");
+        if (block.Attrs is not { } attrs)
+            return;
+        foreach (Match match in AssetUrl().Matches(attrs.GetRawText()))
+        {
+            var relative = match.Groups[1].Value;
+            if (relative.Contains("..", StringComparison.Ordinal) || !File.Exists(Path.Combine(sourceDirectory, "assets", relative.Replace('/', Path.DirectorySeparatorChar))))
+                throw new InvalidDataException($"主题资源不存在：{relative}");
+        }
+    }
+
+    private static void SetIds(IReadOnlyList<Block> blocks, string file, string prefix)
+    {
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            var block = blocks[i];
+            var path = prefix + "/" + i.ToString(CultureInfo.InvariantCulture);
+            block.Id = System.Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(file + ":" + path + ":" + block.Type)))[..32];
+            SetIds(block.Children, file, path);
+        }
+    }
+
+    private string RepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(outputDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Directory.Build.props")))
+                return directory.FullName;
+        }
+        throw new InvalidDataException("输出目录必须位于 NetPress 仓库内。");
+    }
+
+    private static string MapCategory(string category) => category switch
+    {
+        "query" or "twentytwentyfive_post-format" => "posts",
+        "twentytwentyfive_page" => "featured",
+        "media" => "gallery",
+        "services" => "call-to-action",
+        "testimonials" => "about",
+        "featured" or "text" or "banner" or "call-to-action" or "columns" or "gallery" or "header" or "footer" or "about" or "contact" or "posts" or "navigation" => category,
+        _ => throw new InvalidDataException($"未登记的样板分类：{category}"),
+    };
+
+    private static string[] Split(string? text) => text?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+    private static JsonArray Strings(IEnumerable<string> values) => new(values.Select(static value => (JsonNode?)JsonValue.Create(value)).ToArray());
+    private static void Increment(Dictionary<string, int> counts, string key) => counts[key] = counts.GetValueOrDefault(key) + 1;
+    private static JsonObject Counts(Dictionary<string, int> values) => new(values.OrderBy(static item => item.Key, StringComparer.Ordinal).Select(static pair => KeyValuePair.Create<string, JsonNode?>(pair.Key, JsonValue.Create(pair.Value))));
+
+    [GeneratedRegex(@"^\s*\*\s*([A-Za-z ]+):\s*(.*?)\s*$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex Header();
+
+    [GeneratedRegex(@"\Atwentytwentyfive/[a-z0-9-]+\z", RegexOptions.CultureInvariant)]
+    private static partial Regex PatternSlug();
+
+    [GeneratedRegex(@"\Avar:preset\|color\|([a-z0-9][a-z0-9-]*)\z", RegexOptions.CultureInvariant)]
+    private static partial Regex ColorPreset();
+
+    [GeneratedRegex(@"<!--\s+(?<close>/)?wp:(?<name>[a-z][a-z0-9_/-]*)(?:\s+(?<attrs>\{.*?\}))?\s*(?<void>/)?-->", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+    private static partial Regex Delimiter();
+
+    [GeneratedRegex("/_themes/twentytwentyfive/current/([^\\\"\\s<>]+)", RegexOptions.CultureInvariant)]
+    private static partial Regex AssetUrl();
+
+    private sealed record SourceFile(string Key, string Directory, string Name, string Markup, Dictionary<string, string> Headers);
+
+    private sealed class SourceBlock(string type, JsonObject attributes, int start, int length, int[] indices)
+    {
+        internal string Type { get; } = type;
+        internal JsonObject Attributes { get; } = attributes;
+        internal int Start { get; } = start;
+        internal int Length { get; set; } = length;
+        internal int[] Indices { get; } = indices;
+        internal int ChildCount { get; set; }
+    }
+}

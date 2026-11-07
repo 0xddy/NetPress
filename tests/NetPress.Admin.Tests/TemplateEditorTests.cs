@@ -15,9 +15,8 @@ public sealed partial class TemplateEditorTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>仓库里的 themes/ 目录（测试进程的工作目录是 artifacts/bin/…）。</summary>
-    private static string ThemesPath { get; } =
-        System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(TemplateEditorTests).Assembly.Location)!, "..", "..", "..", "..", "themes"));
+    /// <summary>模板覆盖编辑器使用的独立 Liquid 主题夹具目录。</summary>
+    private static string ThemesPath => AdminSite.ThemesPath;
 
     [Fact]
     public async Task 左栏清单能力与语法错误()

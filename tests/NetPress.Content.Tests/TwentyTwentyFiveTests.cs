@@ -1,0 +1,132 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
+using NetPress.Kernel.Shells;
+using NetPress.Modules.Comments;
+using NetPress.Modules.Posts;
+using NetPress.Routing;
+using NetPress.Testing;
+using NetPress.Themes;
+using NetPress.Theming;
+using NetPress.Theming.Liquid;
+
+namespace NetPress.Contents.Tests;
+
+/// <summary>默认案例主题：真实文件、页面、样板、风格和可编辑区域在同一个站点里完成闭环。</summary>
+public sealed class TwentyTwentyFiveTests
+{
+    private const string Theme = "twentytwentyfive";
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 完整主题在原生页面区域和风格切换中工作()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin), typeof(ApiPlugin), typeof(BlockHooksRegionTests.HookedBlocksPlugin)], null, Theme, SiteFactory.BundledThemesPath, Ct);
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var contents = services.GetRequiredService<IContentStore>();
+        var post = await contents.SaveAsync(new ContentDraft("post") { Title = "A readable story", Slug = "story", Status = ContentStatus.Published, Body = BlockTree.FromText("A complete theme scene.") }, Ct);
+        Assert.NotNull(post.Content);
+        _ = await contents.SaveAsync(new ContentDraft("page") { Title = "About this site", Slug = "about", Status = ContentStatus.Published, Body = BlockTree.FromText("An ordinary page.") }, Ct);
+
+        var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
+        var registry = services.GetRequiredService<IBlockRegistry>();
+        var patterns = runtime.InserterPatterns();
+        var assetUrls = new HashSet<string>(StringComparer.Ordinal);
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        Assert.Equal(113, patterns.Count);
+        Assert.Equal(98, patterns.Count(p => !p.Name.StartsWith(Theme + "/parts/", StringComparison.Ordinal) && !p.Name.StartsWith(Theme + "/templates/", StringComparison.Ordinal)));
+        foreach (var pattern in patterns)
+        {
+            foreach (var block in pattern.Content.Flatten())
+                Assert.NotNull(registry.Find(block.Type));
+            foreach (var url in pattern.Content.ToJson().Split('"').Where(static value => value.StartsWith("/_themes/", StringComparison.Ordinal)))
+                assetUrls.Add(url);
+            _ = await renderer.RenderDocumentAsync(pattern.Content, cancellationToken: Ct);
+        }
+        Assert.NotEmpty(assetUrls);
+        foreach (var url in assetUrls)
+            Assert.Equal(StatusCodes.Status200OK, (await site.SendAsync(url, Ct)).StatusCode);
+        var settings = services.GetRequiredService<IThemeSettingsStore>();
+        Assert.Equal(23, settings.Variations(Theme).Count);
+        Assert.Equal(7, runtime.CreateThemeView().Regions.Count);
+        var validator = services.GetRequiredService<ITemplateValidator>();
+        var files = services.GetRequiredService<IThemeFileCatalog>();
+        foreach (var file in await files.ListAsync(Theme, Ct))
+        {
+            var source = await files.ReadAsync(Theme, file.Path, Ct);
+            Assert.NotNull(source);
+            Assert.Empty(validator.Validate(file.Path, source).Errors);
+        }
+
+        foreach (var layout in new[] { "default", "text", "photo", "news", "news-grid", "news-sidebar", "vertical" })
+        {
+            Assert.False((await settings.SaveAsync(Theme, new ThemeSettings { Options = JsonSerializer.SerializeToElement(new { blogLayout = layout }) }, Ct)).Vetoed);
+            foreach (var path in new[] { "/", "/story", "/about", "/search?q=readable", "/missing" })
+            {
+                var response = await site.SendAsync(path, Ct);
+                Assert.Equal(path == "/missing" ? StatusCodes.Status404NotFound : StatusCodes.Status200OK, response.StatusCode);
+                Assert.Contains("np-twentytwentyfive", response.Body, StringComparison.Ordinal);
+                Assert.Contains("<!doctype html>", response.Body, StringComparison.Ordinal);
+                Assert.DoesNotContain("<?php", response.Body, StringComparison.Ordinal);
+                if (path == "/story")
+                    Assert.Contains("A complete theme scene.", response.Body, StringComparison.Ordinal);
+                if (path == "/about")
+                    Assert.Contains("An ordinary page.", response.Body, StringComparison.Ordinal);
+            }
+        }
+        foreach (var variation in settings.Variations(Theme))
+        {
+            Assert.False((await settings.SaveAsync(Theme, new ThemeSettings { Variation = variation.Id }, Ct)).Vetoed);
+            Assert.Contains("--np-color-base", runtime.TokensCss, StringComparison.Ordinal);
+            Assert.DoesNotContain("var:preset|", runtime.StylesCss, StringComparison.Ordinal);
+            Assert.Contains("@font-face", await EditorStylesPipeline.BuildAsync(runtime, Ct), StringComparison.Ordinal);
+        }
+
+        Assert.False((await settings.SaveAsync(Theme, ThemeSettings.Empty, Ct)).Vetoed);
+        var regions = services.GetRequiredService<IRegionStore>();
+        await regions.SaveAsync(Theme, "header", BlockTree.FromText("Edited shared header"), Ct);
+        foreach (var path in new[] { "/", "/story", "/about" })
+            Assert.Contains("Edited shared header", (await site.SendAsync(path, Ct)).Body, StringComparison.Ordinal);
+        Assert.True(await regions.DeleteAsync(Theme, "header", Ct));
+        Assert.DoesNotContain("Edited shared header", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+
+        using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await site.SendAsync("/story", Ct)).Body))
+        {
+            Assert.Single(document.QuerySelectorAll(".np-post-content .like"));
+            Assert.Single(document.QuerySelectorAll(".like"));
+            var css = string.Join('\n', document.QuerySelectorAll("head style").Select(static style => style.TextContent));
+            var layouts = document.QuerySelectorAll("[class]").SelectMany(static element => element.ClassList)
+                .Where(static name => name.StartsWith("np-layout-", StringComparison.Ordinal)).Distinct();
+            Assert.NotEmpty(layouts);
+            foreach (var layout in layouts)
+                Assert.Contains("." + layout, css, StringComparison.Ordinal);
+            Assert.DoesNotContain("<!--np-assets-", document.DocumentElement.OuterHtml, StringComparison.Ordinal);
+        }
+
+        var users = await TestUsers.CreateAsync(site, Ct);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "POST", $"/api/v1/content/post/{post.Content.Id}/autosave",
+            new { title = "Autosaved theme preview", text = "Latest unsaved theme content" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        var preview = await site.SendAsync(ContentPreview.Path(post.Content.Id, autosave: true), users.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+        Assert.Contains("Autosaved theme preview", preview.Body, StringComparison.Ordinal);
+        Assert.Contains("Latest unsaved theme content", preview.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("A complete theme scene.", preview.Body, StringComparison.Ordinal);
+        Assert.Contains("A complete theme scene.", (await site.SendAsync("/story", Ct)).Body, StringComparison.Ordinal);
+
+        var image = await site.SendAsync("/_themes/twentytwentyfive/current/images/404-image.webp", Ct);
+        Assert.Equal(StatusCodes.Status200OK, image.StatusCode);
+        Assert.Equal("public,no-cache", image.Headers.CacheControl);
+        var cached = await site.SendAsync(new TestRequest("/_themes/twentytwentyfive/current/images/404-image.webp")
+        {
+            Headers = new Dictionary<string, string> { ["If-None-Match"] = image.Headers.ETag.ToString() },
+        }, Ct);
+        Assert.Equal(StatusCodes.Status304NotModified, cached.StatusCode);
+        var missing = await site.SendAsync("/_themes/twentytwentyfive/current/theme.json", Ct);
+        Assert.Equal(StatusCodes.Status404NotFound, missing.StatusCode);
+        await services.GetRequiredService<ShellChanges>().ActivateThemeAsync("starter", Ct);
+        Assert.Equal(StatusCodes.Status200OK, (await site.SendAsync("/_themes/twentytwentyfive/current/images/404-image.webp", Ct)).StatusCode);
+    }
+}

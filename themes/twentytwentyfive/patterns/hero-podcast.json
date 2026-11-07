@@ -1,0 +1,199 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "6b35ff429bdc84d4d66c6c376d56bef6",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-2",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "8e229aea68a464f8084b01a3f3676f8a",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|60",
+                  "left": "var:preset|spacing|60"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|60",
+              "left": "var:preset|spacing|60"
+            }
+          },
+          "children": [
+            {
+              "id": "57cb5d9edaacbc8270b7f209943f937e",
+              "type": "core/column",
+              "attrs": {
+                "width": "40%"
+              },
+              "children": [
+                {
+                  "id": "d5df30c8ef6ebcf168303de54309f8b8",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/hero-podcast.webp",
+                    "alt": "Picture of a person",
+                    "size": "large",
+                    "linkDestination": "none"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "d06f6ff96f0bfc0fd6187b19aae51fe6",
+              "type": "core/column",
+              "attrs": {
+                "blockGap": "40",
+                "width": "60%",
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "462f6577bf93d0df17a4f88ad3fe0927",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "The Stories Podcast",
+                    "level": 2,
+                    "fontSize": "xx-large"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "51fc5dc902375d181de413b08dc2b691",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Storytelling, expert analysis, and vivid descriptions. The Stories Podcast brings history to life, making it accessible and engaging for a global audience."
+                  },
+                  "children": []
+                },
+                {
+                  "id": "12cbb470099656642a893bf2fddc9e28",
+                  "type": "core/group",
+                  "attrs": {
+                    "blockGap": "30",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "flexWrap": "wrap"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "fc5ab2236a0be638fd38d9067d9e4ee4",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Subscribe on your favorite platform",
+                        "level": 3,
+                        "fontSize": "small",
+                        "fontStyle": "normal",
+                        "fontWeight": "600",
+                        "letterSpacing": "1px",
+                        "textTransform": "uppercase"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "100ecd42c27ed18dd81355597f3fdfdd",
+                      "type": "core/group",
+                      "attrs": {
+                        "layout": {
+                          "type": "flex",
+                          "flexWrap": "wrap"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "a01d4cd913247146e3b64ad4ee8a659d",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">YouTube</a>",
+                            "style": "text-annotation"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "71908a851965156b877a444bbf4199f1",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">Apple Podcasts</a>",
+                            "style": "text-annotation"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "ed682d0ad7afd03e5aa6ca58a3b57ee0",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">Spotify</a>",
+                            "style": "text-annotation"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "98dae918187c7f8e8abbf70bf1e13a1b",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">Pocket Casts</a>",
+                            "style": "text-annotation"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "e3099ae99ee10740edc1c9c496c4a1d7",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">RSS</a>",
+                            "style": "text-annotation"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/hero-podcast",
+  "title": "Hero podcast",
+  "categories": [
+    "banner"
+  ],
+  "keywords": [
+    "podcast",
+    "hero",
+    "stories"
+  ],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/hero-podcast.php",
+    "categories": [
+      "banner"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

@@ -1,0 +1,34 @@
+Twenty Twenty-Five 1.5 source → NetPress output
+
+styles/01-evening.json -> styles/global-01-evening.json
+styles/02-noon.json -> styles/global-02-noon.json
+styles/03-dusk.json -> styles/global-03-dusk.json
+styles/04-afternoon.json -> styles/global-04-afternoon.json
+styles/05-twilight.json -> styles/global-05-twilight.json
+styles/06-morning.json -> styles/global-06-morning.json
+styles/07-sunrise.json -> styles/global-07-sunrise.json
+styles/08-midnight.json -> styles/global-08-midnight.json
+styles/colors/01-evening.json -> styles/colors-01-evening.json
+styles/colors/02-noon.json -> styles/colors-02-noon.json
+styles/colors/03-dusk.json -> styles/colors-03-dusk.json
+styles/colors/04-afternoon.json -> styles/colors-04-afternoon.json
+styles/colors/05-twilight.json -> styles/colors-05-twilight.json
+styles/colors/06-morning.json -> styles/colors-06-morning.json
+styles/colors/07-sunrise.json -> styles/colors-07-sunrise.json
+styles/colors/08-midnight.json -> styles/colors-08-midnight.json
+styles/typography/typography-preset-1.json -> styles/typography-typography-preset-1.json
+styles/typography/typography-preset-2.json -> styles/typography-typography-preset-2.json
+styles/typography/typography-preset-3.json -> styles/typography-typography-preset-3.json
+styles/typography/typography-preset-4.json -> styles/typography-typography-preset-4.json
+styles/typography/typography-preset-5.json -> styles/typography-typography-preset-5.json
+styles/typography/typography-preset-6.json -> styles/typography-typography-preset-6.json
+styles/typography/typography-preset-7.json -> styles/typography-typography-preset-7.json
+styles/sections/section-1.json -> theme.json blockStyles; every styles.css .is-style-section-1
+styles/sections/section-2.json -> theme.json blockStyles; every styles.css .is-style-section-2
+styles/sections/section-3.json -> theme.json blockStyles; every styles.css .is-style-section-3
+styles/sections/section-4.json -> theme.json blockStyles; every styles.css .is-style-section-4
+styles/sections/section-5.json -> theme.json blockStyles; every styles.css .is-style-section-5
+styles/blocks/01-display.json -> theme.json blockStyles; every styles.css .is-style-text-display
+styles/blocks/02-subtitle.json -> theme.json blockStyles; every styles.css .is-style-text-subtitle
+styles/blocks/03-annotation.json -> theme.json blockStyles; every styles.css .is-style-text-annotation
+styles/blocks/post-terms-1.json -> theme.json blockStyles; every styles.css .is-style-post-terms-1

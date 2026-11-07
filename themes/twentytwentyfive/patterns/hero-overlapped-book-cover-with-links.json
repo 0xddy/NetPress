@@ -1,0 +1,348 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "e2dc53981accb3620ee96803d0938f26",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-1",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "80",
+        "paddingRight": "50",
+        "paddingBottom": "80",
+        "paddingLeft": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "b6016466e8b549481e16b55a04792922",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "882d28e7203c98c97b1d4322f4d55ec7",
+              "type": "core/columns",
+              "attrs": {
+                "style": {
+                  "spacing": {
+                    "blockGap": {
+                      "top": "var:preset|spacing|80",
+                      "left": "var:preset|spacing|80"
+                    }
+                  }
+                },
+                "align": "wide",
+                "blockGap": {
+                  "top": "var:preset|spacing|80",
+                  "left": "var:preset|spacing|80"
+                }
+              },
+              "children": [
+                {
+                  "id": "8343b61d16bcd73b3faa3a1d5121d3aa",
+                  "type": "core/column",
+                  "attrs": {
+                    "width": "55%",
+                    "verticalAlign": "center"
+                  },
+                  "children": [
+                    {
+                      "id": "bf6773dbd285e89d11f7caae743bf8b9",
+                      "type": "core/group",
+                      "attrs": {
+                        "minHeight": "100%",
+                        "layout": {
+                          "type": "flex",
+                          "orientation": "vertical",
+                          "flexWrap": "nowrap",
+                          "justifyContent": "left",
+                          "verticalAlignment": "top"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "7a7d30c7cd40ac6242fda9ef60f1b52d",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "30",
+                            "layout": {
+                              "type": "constrained"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "8f635659abd2d6238413e2ce94d150ca",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "The Stories Book",
+                                "level": 2,
+                                "fontSize": "xx-large"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "01064f3416ec6f38b7f2b1a8788aea14",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "A fine collection of moments in time featuring photographs from Louis Fleckenstein, Paul Strand and Asahachi Kōno.",
+                                "style": "text-subtitle"
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "c604c552d5771973d77d2269878deb86",
+                          "type": "core/group",
+                          "attrs": {
+                            "layout": {
+                              "type": "flex",
+                              "orientation": "vertical",
+                              "justifyContent": "stretch"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "e01d8e887313938013a2c55b1378ead2",
+                              "type": "core/spacer",
+                              "attrs": {
+                                "style": {
+                                  "layout": {
+                                    "selfStretch": "fit",
+                                    "flexSize": null
+                                  },
+                                  "spacing": {
+                                    "margin": {
+                                      "top": "var:preset|spacing|20",
+                                      "bottom": "var:preset|spacing|20"
+                                    }
+                                  }
+                                },
+                                "marginTop": "20",
+                                "marginBottom": "20",
+                                "height": "100px",
+                                "flexItem": {
+                                  "selfStretch": "fit",
+                                  "flexSize": null
+                                }
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "5571cd1bb73ea78f61fb05b2ea9db90e",
+                              "type": "core/columns",
+                              "attrs": {
+                                "style": {
+                                  "spacing": {
+                                    "blockGap": {
+                                      "top": "var:preset|spacing|20",
+                                      "left": "var:preset|spacing|20"
+                                    }
+                                  }
+                                },
+                                "blockGap": {
+                                  "top": "var:preset|spacing|20",
+                                  "left": "var:preset|spacing|20"
+                                }
+                              },
+                              "children": [
+                                {
+                                  "id": "df35bd5b5a108d7a6fb1f148b16fda34",
+                                  "type": "core/column",
+                                  "attrs": {
+                                    "verticalAlign": "stretch"
+                                  },
+                                  "children": [
+                                    {
+                                      "id": "e702568226d60c340095ddc0256dcbdc",
+                                      "type": "core/buttons",
+                                      "attrs": {
+                                        "layout": {
+                                          "type": "flex",
+                                          "orientation": "horizontal",
+                                          "flexWrap": "wrap",
+                                          "justifyContent": "space-between"
+                                        },
+                                        "buttonGap": {
+                                          "top": "var:preset|spacing|20",
+                                          "left": "var:preset|spacing|20"
+                                        }
+                                      },
+                                      "children": [
+                                        {
+                                          "id": "97ee3db4ece59b4cd2b46cb9841b421f",
+                                          "type": "core/button",
+                                          "attrs": {
+                                            "text": "Amazon",
+                                            "style": "fill",
+                                            "buttonWidth": "100%",
+                                            "url": "#"
+                                          },
+                                          "children": []
+                                        },
+                                        {
+                                          "id": "ae9adc973abfe01353b43626d0631c93",
+                                          "type": "core/button",
+                                          "attrs": {
+                                            "text": "Apple Books",
+                                            "style": "fill",
+                                            "buttonWidth": "100%",
+                                            "url": "#"
+                                          },
+                                          "children": []
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "19d3f9239ff994b5d438594e6cee5990",
+                                  "type": "core/column",
+                                  "attrs": {
+                                    "verticalAlign": "stretch"
+                                  },
+                                  "children": [
+                                    {
+                                      "id": "ab98d18ea7cbb816b83f55f748114afa",
+                                      "type": "core/buttons",
+                                      "attrs": {
+                                        "layout": {
+                                          "type": "flex",
+                                          "orientation": "horizontal",
+                                          "flexWrap": "wrap",
+                                          "justifyContent": "space-between"
+                                        },
+                                        "buttonGap": {
+                                          "top": "var:preset|spacing|20",
+                                          "left": "var:preset|spacing|20"
+                                        }
+                                      },
+                                      "children": [
+                                        {
+                                          "id": "cf1e225f5d8adce473de046f436389dc",
+                                          "type": "core/button",
+                                          "attrs": {
+                                            "text": "Audible",
+                                            "style": "fill",
+                                            "buttonWidth": "100%",
+                                            "url": "#"
+                                          },
+                                          "children": []
+                                        },
+                                        {
+                                          "id": "f9dedeb88ad08139f727ef9ba4463266",
+                                          "type": "core/button",
+                                          "attrs": {
+                                            "text": "Barnes &amp; Noble",
+                                            "style": "fill",
+                                            "buttonWidth": "100%",
+                                            "url": "#"
+                                          },
+                                          "children": []
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "id": "9df64dff75d6293404abbc7b2ba2472d",
+                              "type": "core/spacer",
+                              "attrs": {
+                                "style": {
+                                  "layout": {
+                                    "selfStretch": "fit",
+                                    "flexSize": null
+                                  },
+                                  "spacing": {
+                                    "margin": {
+                                      "top": "var:preset|spacing|20",
+                                      "bottom": "var:preset|spacing|20"
+                                    }
+                                  }
+                                },
+                                "marginTop": "20",
+                                "marginBottom": "20",
+                                "height": "100px",
+                                "flexItem": {
+                                  "selfStretch": "fit",
+                                  "flexSize": null
+                                }
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "090d45452dfc25ecbf12ee03cba6ac00",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "Outside Europe? View <a href=\"#\" rel=\"nofollow\">international editions</a>.",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "1c707cab0f0eb9fb69bfa8f059a87d38",
+                  "type": "core/column",
+                  "attrs": {
+                    "width": "45%",
+                    "verticalAlign": "top"
+                  },
+                  "children": [
+                    {
+                      "id": "d3ed8cd1edb2978b8293bdc959ebd845",
+                      "type": "core/image",
+                      "attrs": {
+                        "src": "/_themes/twentytwentyfive/current/images/book-image.webp",
+                        "alt": "Book Image",
+                        "size": "full",
+                        "linkDestination": "none",
+                        "aspectRatio": "3/4",
+                        "scale": "cover"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/hero-overlapped-book-cover-with-links",
+  "title": "Hero, overlapped book cover with links",
+  "description": "A hero with an overlapped book cover and links.",
+  "categories": [
+    "banner"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/hero-overlapped-book-cover-with-links.php",
+    "categories": [
+      "banner"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

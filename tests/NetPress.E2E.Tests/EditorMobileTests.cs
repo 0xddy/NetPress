@@ -188,7 +188,7 @@ public sealed class EditorMobileTests(HostFixture host) : E2EFlow(host)
             var preview = await page.RunAndWaitForPopupAsync(() => TapAsync(previewLink));
             try
             {
-                await Assertions.Expect(preview.Locator("article.entry")).ToContainTextAsync(second);
+                await Assertions.Expect(preview.Locator(".np-post-content")).ToContainTextAsync(second);
             }
             finally
             {
