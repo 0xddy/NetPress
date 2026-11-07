@@ -3387,3 +3387,5 @@ NetPress.Themes.IBlockGlobalStyleDrafts.Properties.get -> System.Collections.Gen
 NetPress.Themes.IBlockGlobalStyleDrafts.Apply(NetPress.Themes.ThemeSettings! settings, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.Dictionary<string!, string!>!>! changes) -> NetPress.Themes.ThemeSettings?
 NetPress.Rendering.ITemplatePreviewFeature
 NetPress.Rendering.ITemplatePreviewFeature.TemplatePath.get -> string!
+NetPress.Blocks.IWordPressBlockWriter
+NetPress.Blocks.IWordPressBlockWriter.WriteAsync(NetPress.Blocks.BlockTree! tree, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!

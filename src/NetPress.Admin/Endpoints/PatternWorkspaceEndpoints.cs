@@ -9,12 +9,16 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
 
-internal static class PatternWorkspaceEndpoints
+internal static partial class PatternWorkspaceEndpoints
 {
     public const string PreviewPath = "/_np/pattern-preview";
 
-    public static void Map(IEndpointRouteBuilder endpoints) =>
+    public static void Map(IEndpointRouteBuilder endpoints)
+    {
         endpoints.MapGet(PreviewPath, PreviewAsync).ExcludeFromDescription();
+        endpoints.MapGet(DownloadPath, DownloadAsync).ExcludeFromDescription();
+        endpoints.MapPost(ActionPath, SaveAsync).DisableAntiforgery().ExcludeFromDescription();
+    }
 
     private static async Task<IResult> PreviewAsync(
         HttpContext http,
@@ -30,16 +34,7 @@ internal static class PatternWorkspaceEndpoints
         if (http.User.Identity?.IsAuthenticated != true)
             return Results.Unauthorized();
 
-        var allowed = false;
-        foreach (var capability in workspace.BrowseCapabilities())
-        {
-            if (await capabilities.HasAsync(http.User, capability, ct))
-            {
-                allowed = true;
-                break;
-            }
-        }
-        if (!allowed)
+        if (!await CanBrowseAsync(http, workspace, capabilities, ct))
             return Results.StatusCode(StatusCodes.Status403Forbidden);
 
         var name = http.Request.Query["name"].ToString();
@@ -58,5 +53,16 @@ internal static class PatternWorkspaceEndpoints
             <body class="npe-canvas"><main data-np-pattern-preview inert>{{result.Html.Value}}</main></body></html>
             """;
         return Results.Content(document, "text/html; charset=utf-8");
+    }
+
+    private static async ValueTask<bool> CanBrowseAsync(
+        HttpContext http, PatternWorkspaceService workspace, ICapabilityChecker capabilities, CancellationToken ct)
+    {
+        foreach (var capability in workspace.BrowseCapabilities())
+        {
+            if (await capabilities.HasAsync(http.User, capability, ct))
+                return true;
+        }
+        return false;
     }
 }

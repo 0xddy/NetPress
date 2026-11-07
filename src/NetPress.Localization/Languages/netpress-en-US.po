@@ -26448,3 +26448,66 @@ msgstr "Theme"
 #: client/editor/src/inserter/PatternsPanel.tsx:411
 msgid "PatternsPanel.DragOrClickToInsert"
 msgstr "Drag a pattern to the canvas, or click to insert it."
+
+#: client/editor/src/inserter/InserterLibrary.tsx:533
+msgid "InserterLibrary.ExploreAllPatterns"
+msgstr "Explore all patterns"
+
+#: client/editor/src/inserter/PatternExplorer.tsx:119
+msgid "PatternExplorer.FirstPage"
+msgstr "First page"
+
+#: client/editor/src/inserter/PatternExplorer.tsx:126
+msgid "PatternExplorer.LastPage"
+msgstr "Last page"
+
+#: client/editor/src/inserter/PatternExplorer.tsx:123
+msgid "PatternExplorer.PageOf"
+msgstr "{0} of {1}"
+
+#: client/editor/src/inserter/PatternExplorer.tsx:101
+msgid "PatternExplorer.PatternsFound"
+msgstr "{0} patterns found"
+
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:110
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:148
+msgid "PatternTools.Conflict"
+msgstr "This pattern changed. Reopen the action and try again."
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:384
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:394
+msgid "PatternTools.CopyTitle"
+msgstr "{0} (Copy)"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:376
+msgid "PatternTools.ExportJson"
+msgstr "Export as JSON"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:65
+msgid "PatternTools.ImportJson"
+msgstr "Import pattern from JSON"
+
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:92
+msgid "PatternTools.InvalidFile"
+msgstr "Choose a valid WordPress pattern JSON file up to 2 MB."
+
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:100
+msgid "PatternTools.InvalidName"
+msgstr "Enter a name of 1 to 200 characters."
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:163
+msgid "PatternTools.JsonFile"
+msgstr "JSON file"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:170
+msgid "PatternTools.Name"
+msgstr "Name"
+
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:140
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:152
+msgid "PatternTools.SaveFailed"
+msgstr "The pattern could not be saved."
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:152
+msgid "PatternTools.DuplicatePattern"
+msgstr "Duplicate pattern"

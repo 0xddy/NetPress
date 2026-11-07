@@ -557,6 +557,155 @@
   white-space: nowrap;
 }
 
+/* —— 全屏样板浏览（WordPress 的 block-pattern-explorer） —— */
+.npe-c-modal__frame.npe-pattern-explorer.has-size-fill {
+  --npe-pattern-inset: 80px;
+
+  width: calc(100% - var(--npe-pattern-inset));
+  height: calc(100% - var(--npe-pattern-inset));
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  font-family: var(--npa-font);
+}
+
+.npe-pattern-explorer .npe-c-modal__content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: 24px;
+  overflow: hidden;
+}
+
+.npe-pattern-explorer__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 232px) minmax(0, 1fr);
+  gap: 48px;
+  min-height: 0;
+}
+
+.npe-pattern-explorer__sidebar,
+.npe-pattern-explorer__results {
+  min-height: 0;
+  padding-block: 2px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.npe-pattern-explorer__categories {
+  display: flex;
+  flex-direction: column;
+  margin-top: 32px;
+}
+
+.npe-pattern-explorer__categories .npe-c-button {
+  height: var(--npa-wpi-row-height);
+  text-align: start;
+  white-space: normal;
+}
+
+.npe-pattern-explorer__categories .npe-c-button:not(.is-pressed) {
+  font-weight: 400;
+}
+
+.npe-pattern-explorer__categories .npe-c-button:not(.is-pressed):hover {
+  color: var(--npa-wp-accent);
+}
+
+.npe-pattern-explorer__categories .npe-c-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.npe-pattern-explorer .npe-ins-patterns.is-columns-auto {
+  --npe-pattern-columns: 3;
+
+  display: grid;
+  grid-template-columns: repeat(var(--npe-pattern-columns), minmax(0, 1fr));
+  align-items: start;
+  gap: 32px;
+  padding: 0;
+  overflow: visible;
+}
+
+.npe-pattern-explorer .npe-ins-pattern-item {
+  margin: 0;
+}
+
+.npe-pattern-explorer__search-title {
+  margin: 0 0 24px;
+  font-size: var(--npa-wp-fs-lg);
+}
+
+.npe-pattern-explorer__pagination,
+.npe-pattern-explorer__pagination nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.npe-pattern-explorer__pagination {
+  justify-content: space-between;
+  margin-top: 24px;
+}
+
+.npe-pattern-explorer__error {
+  flex: none;
+  margin: 16px 0 0;
+  color: var(--npa-danger-link);
+}
+
+@media (max-width: 1150px) {
+  .npe-pattern-explorer .npe-ins-patterns.is-columns-auto {
+    --npe-pattern-columns: 2;
+  }
+}
+
+@media (max-width: 780px) {
+  .npe-c-modal__frame.npe-pattern-explorer.has-size-fill {
+    --npe-pattern-inset: 16px;
+  }
+
+  .npe-pattern-explorer .npe-c-modal__header {
+    height: 56px;
+    padding-inline: 16px;
+  }
+
+  .npe-pattern-explorer .npe-c-modal__content {
+    padding: 8px 16px 16px;
+  }
+
+  .npe-pattern-explorer__body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .npe-pattern-explorer__categories {
+    flex-direction: row;
+    gap: 4px;
+    margin-top: 8px;
+    padding-block: 2px;
+    overflow-x: auto;
+  }
+
+  .npe-pattern-explorer__categories .npe-c-button {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .npe-pattern-explorer .npe-ins-patterns.is-columns-auto {
+    gap: 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .npe-pattern-explorer .npe-ins-patterns.is-columns-auto {
+    --npe-pattern-columns: 1;
+  }
+}
+
 /* —— 媒体网格（inserter__media-list） —— */
 .npe-ins-media {
   flex: 1 1 auto;

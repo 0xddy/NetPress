@@ -31,6 +31,8 @@ const PATTERN_VIEWPORT = 1200;
 const PANEL_PREVIEW_WIDTH = 231;
 /** 搜索结果两列时一列的宽（318 - 8 的间隔，一半）。 */
 const GRID_PREVIEW_WIDTH = 155;
+/** 全屏三列时一列的预览宽。 */
+const EXPLORER_PREVIEW_WIDTH = 322;
 
 /** 筛选里列的分类：响应里给的分类按顺序、只留有样板的；样板上有、响应里没给的排在后面按原名显示。 */
 export function patternCategories(list: PatternList): PatternCategory[] {
@@ -199,6 +201,7 @@ export interface PatternItemProps {
   /** 预览下面显示名字（搜索结果）；不显示时只有同步样板带名字。 */
   readonly showTitle?: boolean | undefined;
   readonly tabbable?: boolean | undefined;
+  readonly onFocus?: (() => void) | undefined;
 }
 
 interface PatternDrag {
@@ -216,6 +219,7 @@ export function PatternItem({
   width,
   showTitle,
   tabbable,
+  onFocus,
 }: PatternItemProps) {
   const button = useRef<HTMLButtonElement>(null);
   const [html, setHtml] = useState<string | null>(null);
@@ -262,6 +266,7 @@ export function PatternItem({
         class={`npe-ins-pattern ${pattern.synced ? "is-synced" : ""}`}
         data-ins-item=""
         tabIndex={tabbable ? 0 : -1}
+        onFocus={onFocus}
         draggable={draggable}
         onDragStart={draggable && drag ? (event) => drag.start(pattern, event) : undefined}
         onDragEnd={draggable ? drag?.end : undefined}
@@ -303,11 +308,11 @@ export interface PatternGridProps {
   readonly onInsert: (pattern: PatternInfo) => void;
   readonly drag?: PatternDrag | undefined;
   readonly label: string;
-  /** 一行几个：分类面板 1、搜索结果 2。 */
-  readonly columns: 1 | 2;
+  /** 一行几个：分类面板 1、侧栏搜索结果 2、全屏浏览自适应。 */
+  readonly columns: 1 | 2 | "auto";
 }
 
-/** 一列 / 两列样板。 */
+/** 样板列表；全屏模式只让当前卡片进入 Tab 顺序。 */
 export function PatternGrid({
   patterns,
   service,
@@ -317,6 +322,10 @@ export function PatternGrid({
   label,
   columns,
 }: PatternGridProps) {
+  const [focused, setFocused] = useState<string | null>(null);
+  const current = columns === "auto" && patterns.some((pattern) => pattern.name === focused)
+    ? focused
+    : patterns[0]?.name;
   return (
     <div
       class={`npe-ins-patterns is-columns-${columns}`}
@@ -333,9 +342,10 @@ export function PatternGrid({
           fallback={outline(codec, pattern)}
           onInsert={onInsert}
           drag={drag}
-          width={columns === 1 ? PANEL_PREVIEW_WIDTH : GRID_PREVIEW_WIDTH}
-          showTitle={columns === 2}
-          tabbable={index === 0}
+          width={columns === 1 ? PANEL_PREVIEW_WIDTH : columns === 2 ? GRID_PREVIEW_WIDTH : EXPLORER_PREVIEW_WIDTH}
+          showTitle={columns !== 1}
+          tabbable={columns === "auto" ? pattern.name === current : index === 0}
+          onFocus={columns === "auto" ? () => setFocused(pattern.name) : undefined}
         />
       ))}
     </div>

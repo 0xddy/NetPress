@@ -3604,7 +3604,7 @@ msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:75
 #: client/editor/src/app/header/Header.tsx:95
-#: client/editor/src/inserter/InserterLibrary.tsx:361
+#: client/editor/src/inserter/InserterLibrary.tsx:378
 msgid "CommandPalette.BlockInserter"
 msgstr ""
 
@@ -3693,7 +3693,7 @@ msgstr ""
 #: client/editor/src/canvas/views/QueryStarter.tsx:215
 #: client/editor/src/canvas/views/comment-template.ts:147
 #: client/editor/src/canvas/views/query.ts:144
-#: client/editor/src/inserter/InserterLibrary.tsx:409
+#: client/editor/src/inserter/InserterLibrary.tsx:426
 #: client/editor/src/inserter/OpenversePanel.tsx:172
 #: client/npui/src/behaviors/menus.ts:916
 #: client/npui/src/behaviors/tag-suggest.ts:187
@@ -4694,6 +4694,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:308
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:77
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:85
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:185
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:250
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:222
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:337
@@ -4905,7 +4906,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:93
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:65
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:98
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:27
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:29
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:56
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:184
 #: src/NetPress.Admin/Components/Pages/Terms.razor:186
@@ -5132,6 +5133,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:101
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:116
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:77
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:153
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:147
 #: src/NetPress.UI/NpText.cs:61
 msgid "Common.Save"
@@ -5140,7 +5142,8 @@ msgstr ""
 #: client/editor-sdk/src/controls/RefControl.tsx:184
 #: client/editor/src/canvas/views/QueryStarter.tsx:183
 #: client/editor/src/classic/link-options.ts:104
-#: client/editor/src/inserter/InserterLibrary.tsx:394
+#: client/editor/src/inserter/InserterLibrary.tsx:411
+#: client/editor/src/inserter/PatternExplorer.tsx:73
 #: client/editor/src/inserter/QuickInserter.tsx:125
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:371
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:373
@@ -5561,7 +5564,7 @@ msgstr ""
 
 #: client/editor/src/app/header/PreviewDropdown.tsx:68
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:465
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:34
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:37
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:235
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:95
 msgid "ContentEdit.Preview"
@@ -5758,7 +5761,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:70
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:176
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:98
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:105
 msgid "ContentList.ClearFilters"
 msgstr ""
 
@@ -6472,7 +6475,7 @@ msgid "Create.ParagraphInserted"
 msgstr ""
 
 #: client/editor/src/patterns/CreatePatternDialog.tsx:155
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:58
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:61
 msgid "CreatePatternDialog.AddPattern"
 msgstr ""
 
@@ -6481,7 +6484,7 @@ msgstr ""
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:569
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:76
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:150
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:71
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:78
 msgid "CreatePatternDialog.Category"
 msgstr ""
 
@@ -6514,6 +6517,7 @@ msgid "CreatePatternDialog.PatternCreated"
 msgstr ""
 
 #: client/editor/src/patterns/CreatePatternDialog.tsx:274
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:180
 msgid "CreatePatternDialog.SyncThisPatternAcrossMultipleLocations"
 msgstr ""
 
@@ -10929,6 +10933,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ImportPage.razor:6
 #: src/NetPress.Admin/Components/Pages/ImportPage.razor:9
 #: src/NetPress.Admin/Components/Pages/ImportPage.razor:13
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:153
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:200
 #: src/NetPress.Identity/CapabilityRegistry.cs:47
 msgid "ImportPage.Import"
@@ -11096,11 +11101,12 @@ msgstr ""
 msgid "Inlineedit.SomeSelectedPostsHaveThisCategory"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:480
+#: client/editor/src/inserter/InserterLibrary.tsx:497
+#: client/editor/src/inserter/PatternExplorer.tsx:78
 msgid "InserterLibrary.BlockPatternCategories"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:73
+#: client/editor/src/inserter/InserterLibrary.tsx:74
 #: client/editor/src/inserter/QuickInserter.tsx:135
 #: client/editor/src/inspector/Inspector.tsx:36
 #: client/editor/src/list-view/ListView.tsx:912
@@ -11114,38 +11120,42 @@ msgstr ""
 
 #: client/editor/src/app/header/StarterPatterns.tsx:52
 #: client/editor/src/app/sidebar/RegionTab.tsx:67
-#: client/editor/src/inserter/InserterLibrary.tsx:197
-#: client/editor/src/inserter/InserterLibrary.tsx:261
+#: client/editor/src/inserter/InserterLibrary.tsx:200
+#: client/editor/src/inserter/InserterLibrary.tsx:278
 #: client/editor/src/inserter/QuickInserter.tsx:93
 msgid "InserterLibrary.CannotBeInsertedHere"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:375
+#: client/editor/src/inserter/InserterLibrary.tsx:392
 msgid "InserterLibrary.CloseBlockInserter"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:202
-#: client/editor/src/inserter/InserterLibrary.tsx:264
+#: client/editor/src/inserter/InserterLibrary.tsx:533
+msgid "InserterLibrary.ExploreAllPatterns"
+msgstr ""
+
+#: client/editor/src/inserter/InserterLibrary.tsx:205
+#: client/editor/src/inserter/InserterLibrary.tsx:281
 #: client/editor/src/inserter/QuickInserter.tsx:97
 #: client/editor/src/inserter/SlashMenu.tsx:38
 #: client/editor/src/list-view/ListView.tsx:363
 msgid "InserterLibrary.Inserted"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:230
+#: client/editor/src/inserter/InserterLibrary.tsx:247
 msgid "InserterLibrary.InsertedPattern"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:229
+#: client/editor/src/inserter/InserterLibrary.tsx:246
 msgid "InserterLibrary.InsertedSyncedPattern"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:305
+#: client/editor/src/inserter/InserterLibrary.tsx:322
 #: client/editor/src/inspector/BlockPanel.tsx:156
 msgid "InserterLibrary.Inside"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:312
+#: client/editor/src/inserter/InserterLibrary.tsx:329
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:50
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:98
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:438
@@ -11156,7 +11166,7 @@ msgstr ""
 msgid "InserterLibrary.Label"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:85
+#: client/editor/src/inserter/InserterLibrary.tsx:86
 #: client/editor/src/inserter/catalog.ts:66
 #: client/editor/src/schema/definitions.ts:603
 #: client/editor/src/schema/definitions.ts:801
@@ -11176,27 +11186,27 @@ msgstr ""
 msgid "InserterLibrary.Media"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:494
+#: client/editor/src/inserter/InserterLibrary.tsx:511
 msgid "InserterLibrary.MediaCategories"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:326
+#: client/editor/src/inserter/InserterLibrary.tsx:343
 msgid "InserterLibrary.MostUsed"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:278
+#: client/editor/src/inserter/InserterLibrary.tsx:295
 msgid "InserterLibrary.NoBlockIsAvailableForThisFile"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:460
+#: client/editor/src/inserter/InserterLibrary.tsx:477
 msgid "InserterLibrary.NoPatternsNamed"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:310
+#: client/editor/src/inserter/InserterLibrary.tsx:327
 msgid "InserterLibrary.OnlyCanBePlacedIn"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:502
+#: client/editor/src/inserter/InserterLibrary.tsx:519
 #: client/editor/src/inserter/MediaPanel.tsx:509
 #: client/editor/src/inspector/BackgroundImageRow.tsx:182
 #: client/editor/src/toolbar/AudioControls.tsx:196
@@ -11205,16 +11215,16 @@ msgstr ""
 msgid "InserterLibrary.OpenMediaLibrary"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:220
+#: client/editor/src/inserter/InserterLibrary.tsx:223
 msgid "InserterLibrary.PatternCannotBeInsertedHere"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:216
+#: client/editor/src/inserter/InserterLibrary.tsx:219
 msgid "InserterLibrary.PatternIsEmpty"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:449
-#: client/editor/src/inserter/InserterLibrary.tsx:469
+#: client/editor/src/inserter/InserterLibrary.tsx:466
+#: client/editor/src/inserter/InserterLibrary.tsx:486
 msgid "InserterLibrary.PatternSearchResults"
 msgstr ""
 
@@ -11222,19 +11232,19 @@ msgstr ""
 msgid "InserterLibrary.RecentlyUsed"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:318
+#: client/editor/src/inserter/InserterLibrary.tsx:335
 msgid "InserterLibrary.SearchResults"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:256
+#: client/editor/src/inserter/InserterLibrary.tsx:273
 msgid "InserterLibrary.TheBlockIsNotAvailableOnThisSite"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:487
+#: client/editor/src/inserter/InserterLibrary.tsx:504
 msgid "InserterLibrary.TheMediaLibraryCannotBeReachedFromHere"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:369
+#: client/editor/src/inserter/InserterLibrary.tsx:386
 msgid "InserterLibrary.WhatToInsert"
 msgstr ""
 
@@ -11244,7 +11254,7 @@ msgid "InserterPreview.NoPreviewAvailable"
 msgstr ""
 
 #: client/editor/src/inserter/InserterPreview.tsx:68
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:44
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:47
 msgid "InserterPreview.PreviewOf"
 msgstr ""
 
@@ -11940,7 +11950,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:207
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:193
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:308
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:97
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:104
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:291
 #: src/NetPress.Admin/Components/Pages/Terms.razor:151
 #: src/NetPress.Admin/Components/Pages/Terms.razor:247
@@ -12091,6 +12101,8 @@ msgstr ""
 #: client/editor/src/toolbar/BlockToolbar.tsx:384
 #: client/editor/src/toolbar/BlockTools.tsx:382
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:99
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:153
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:371
 msgid "ListView.Duplicate"
 msgstr ""
 
@@ -12155,6 +12167,8 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:439
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:74
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:97
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:152
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:367
 msgid "ListView.Rename"
 msgstr ""
 
@@ -13202,7 +13216,7 @@ msgid "MediaPanel.NoMatch"
 msgstr ""
 
 #: client/editor/src/inserter/MediaPanel.tsx:123
-#: client/editor/src/inserter/PatternsPanel.tsx:114
+#: client/editor/src/inserter/PatternsPanel.tsx:116
 #: client/npui/src/behaviors/media-picker.ts:2281
 msgid "MediaPanel.RequestFailed"
 msgstr ""
@@ -13625,6 +13639,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:123
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:257
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:315
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:141
 #: src/NetPress.Admin/Services/AccountService.cs:370
 #: src/NetPress.Admin/Services/ContentEditService.cs:1026
 #: src/NetPress.Admin/Services/UserEditService.cs:311
@@ -14209,6 +14224,8 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:712
 #: client/editor/src/toolbar/BlockTools.tsx:1203
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:95
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:362
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:364
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:68
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:166
 msgid "MoreMenu.Options"
@@ -15259,6 +15276,22 @@ msgstr ""
 msgid "Pattern.ThisPatternIsEmpty"
 msgstr ""
 
+#: client/editor/src/inserter/PatternExplorer.tsx:118
+msgid "PatternExplorer.FirstPage"
+msgstr ""
+
+#: client/editor/src/inserter/PatternExplorer.tsx:125
+msgid "PatternExplorer.LastPage"
+msgstr ""
+
+#: client/editor/src/inserter/PatternExplorer.tsx:122
+msgid "PatternExplorer.PageOf"
+msgstr ""
+
+#: client/editor/src/inserter/PatternExplorer.tsx:100
+msgid "PatternExplorer.PatternsFound"
+msgstr ""
+
 #: src/NetPress.Blocks/Core/PatternRefBlock.cs:28
 msgid "PatternRefBlock.NoPatternSelected"
 msgstr ""
@@ -15271,7 +15304,51 @@ msgstr ""
 msgid "PatternRefBlock.ThePatternReferencesItself"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:73
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:110
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:148
+msgid "PatternTools.Conflict"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:384
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:394
+msgid "PatternTools.CopyTitle"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:152
+msgid "PatternTools.DuplicatePattern"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:376
+msgid "PatternTools.ExportJson"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:65
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:152
+msgid "PatternTools.ImportJson"
+msgstr ""
+
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:92
+msgid "PatternTools.InvalidFile"
+msgstr ""
+
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:100
+msgid "PatternTools.InvalidName"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:163
+msgid "PatternTools.JsonFile"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:170
+msgid "PatternTools.Name"
+msgstr ""
+
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:140
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:152
+msgid "PatternTools.SaveFailed"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:80
 msgid "PatternWorkspace.AllCategories"
 msgstr ""
 
@@ -15280,31 +15357,31 @@ msgstr ""
 msgid "PatternWorkspace.Browse"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:68
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:75
 msgid "PatternWorkspace.FoundD"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:54
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:57
 msgid "PatternWorkspace.ManageUserPatterns"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:104
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:111
 msgid "PatternWorkspace.MissingPattern"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:68
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:75
 msgid "PatternWorkspace.NoMatches"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:265
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:408
 msgid "PatternWorkspace.Plugin"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:65
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:72
 msgid "PatternWorkspace.Search"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:263
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:406
 msgid "PatternWorkspace.Theme"
 msgstr ""
 
@@ -15312,12 +15389,12 @@ msgstr ""
 msgid "Patterns.SyncedName"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:46
-#: client/editor/src/inserter/PatternsPanel.tsx:368
-#: client/editor/src/inserter/PatternsPanel.tsx:373
+#: client/editor/src/inserter/PatternsPanel.tsx:48
+#: client/editor/src/inserter/PatternsPanel.tsx:378
+#: client/editor/src/inserter/PatternsPanel.tsx:383
 #: client/editor/src/toolbar/IconToolbar.tsx:237
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:98
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:92
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:99
 #: src/NetPress.Admin/Components/Pages/UserList.razor:306
 #: src/NetPress.Admin/Services/CommentListService.cs:347
 #: src/NetPress.Admin/Services/ContentListService.cs:334
@@ -15328,31 +15405,32 @@ msgstr ""
 msgid "PatternsPanel.All"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:107
+#: client/editor/src/inserter/PatternsPanel.tsx:109
 msgid "PatternsPanel.BlocksIncluding"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:412
+#: client/editor/src/inserter/PatternsPanel.tsx:422
 msgid "PatternsPanel.ClickAPatternToInsertItIntoTheCanvas"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:168
+#: client/editor/src/inserter/PatternsPanel.tsx:170
 msgid "PatternsPanel.CouldNotRetrievePatterns"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:411
+#: client/editor/src/inserter/PatternsPanel.tsx:421
 msgid "PatternsPanel.DragOrClickToInsert"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:104
+#: client/editor/src/inserter/PatternsPanel.tsx:106
 msgid "PatternsPanel.EmptyPattern"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:383
+#: client/editor/src/inserter/PatternsPanel.tsx:393
 msgid "PatternsPanel.FilterBlockPatterns"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:430
+#: client/editor/src/inserter/PatternExplorer.tsx:115
+#: client/editor/src/inserter/PatternsPanel.tsx:440
 #: client/npui/src/behaviors/comments.ts:259
 #: client/npui/src/behaviors/plugins.ts:540
 #: client/npui/src/behaviors/roles.ts:136
@@ -15361,59 +15439,60 @@ msgid "PatternsPanel.Items"
 msgstr ""
 
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:150
-#: client/editor/src/inserter/PatternsPanel.tsx:178
+#: client/editor/src/inserter/PatternsPanel.tsx:180
 msgid "PatternsPanel.LoadingPatterns"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:48
+#: client/editor/src/inserter/PatternsPanel.tsx:50
 #: client/editor/src/patterns/CreatePatternDialog.tsx:170
 msgid "PatternsPanel.MyPatterns"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:416
+#: client/editor/src/inserter/PatternsPanel.tsx:426
 msgid "PatternsPanel.NoPatternsInThisCategoryMatchTheFilters"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:161
-#: client/editor/src/inserter/PatternsPanel.tsx:184
+#: client/editor/src/inserter/PatternsPanel.tsx:163
+#: client/editor/src/inserter/PatternsPanel.tsx:186
 msgid "PatternsPanel.NoPatternsYet"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:375
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:94
+#: client/editor/src/inserter/PatternsPanel.tsx:385
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:101
 msgid "PatternsPanel.NotSynced"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:162
+#: client/editor/src/inserter/PatternsPanel.tsx:164
 msgid "PatternsPanel.OnceConnectedToTheSitePatternsFromYourThemeAnd"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:185
+#: client/editor/src/inserter/PatternsPanel.tsx:187
 msgid "PatternsPanel.SelectABlockThenChooseCreatePatternFromOptionsIn"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:388
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:81
+#: client/editor/src/inserter/PatternsPanel.tsx:398
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:88
 msgid "PatternsPanel.Source"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:374
+#: client/editor/src/inserter/PatternsPanel.tsx:384
 #: client/editor/src/inspector/PatternRefPanel.tsx:40
 #: client/editor/src/patterns/CreatePatternDialog.tsx:273
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:93
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:100
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:180
 msgid "PatternsPanel.Synced"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:104
+#: client/editor/src/inserter/PatternsPanel.tsx:106
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:554
 msgid "PatternsPanel.SyncedPattern"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:369
+#: client/editor/src/inserter/PatternsPanel.tsx:379
 msgid "PatternsPanel.ThemesAndPlugins"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:398
+#: client/editor/src/inserter/PatternsPanel.tsx:408
 #: client/npui/src/behaviors/media-library.ts:924
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:737
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:192
@@ -15421,11 +15500,11 @@ msgstr ""
 msgid "PatternsPanel.Type"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:370
+#: client/editor/src/inserter/PatternsPanel.tsx:380
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:100
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:195
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:232
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:264
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:407
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:73
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:194
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:242
@@ -16320,7 +16399,7 @@ msgstr ""
 msgid "PluginInstall.APackageIDIsRequired"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:83
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:90
 #: src/NetPress.Admin/Services/PluginInstallService.cs:105
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:242
 msgid "PluginInstall.AllSources"
@@ -17724,7 +17803,7 @@ msgid "PostsPlugin.PostSingular"
 msgstr ""
 
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:154
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:90
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:97
 msgid "PostsPlugin.SyncStatus"
 msgstr ""
 
@@ -17974,7 +18053,7 @@ msgstr ""
 #: client/editor/src/canvas/views/terms-query.tsx:294
 #: client/editor/src/inserter/MediaPanel.tsx:392
 #: client/editor/src/inserter/OpenversePanel.tsx:161
-#: client/editor/src/inserter/PatternsPanel.tsx:171
+#: client/editor/src/inserter/PatternsPanel.tsx:173
 #: client/editor/src/inspector/AvatarPanel.tsx:145
 #: client/editor/src/inspector/CategoriesPanel.tsx:152
 #: client/editor/src/inspector/LatestPostsPanel.tsx:501
@@ -18584,9 +18663,10 @@ msgid "QueryStarter.ImageDateTitle"
 msgstr ""
 
 #: client/editor/src/canvas/views/QueryStarter.tsx:192
-#: client/editor/src/inserter/InserterLibrary.tsx:79
-#: client/editor/src/inserter/InserterLibrary.tsx:441
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:180
+#: client/editor/src/inserter/InserterLibrary.tsx:80
+#: client/editor/src/inserter/InserterLibrary.tsx:458
+#: client/editor/src/inserter/PatternExplorer.tsx:37
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:243
 msgid "QueryStarter.Patterns"
 msgstr ""
 
@@ -18810,6 +18890,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/query-pagination.ts:88
 #: client/editor/src/inserter/MediaPanel.tsx:488
+#: client/editor/src/inserter/PatternExplorer.tsx:123
 #: client/editor/src/schema/query-definitions.ts:71
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:632
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:122
@@ -18825,6 +18906,7 @@ msgid "Querypagination.NextPageLink"
 msgstr ""
 
 #: client/editor/src/canvas/views/query-pagination.ts:46
+#: client/editor/src/inserter/PatternExplorer.tsx:117
 #: client/editor/src/schema/query-definitions.ts:46
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:25
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:596
@@ -18834,6 +18916,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/query-pagination.ts:87
 #: client/editor/src/inserter/MediaPanel.tsx:479
+#: client/editor/src/inserter/PatternExplorer.tsx:120
 #: client/editor/src/schema/query-definitions.ts:57
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:610
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:122

@@ -12,7 +12,9 @@ internal sealed class PatternWorkspaceService(
     IContentTypeRegistry types,
     IContentStore contents,
     IContentAuthorizer authorizer,
-    IStringLocalizerFactory localizers)
+    IStringLocalizerFactory localizers,
+    IWordPressBlockReader? reader = null,
+    IWordPressBlockWriter? writer = null)
 {
     public static string PreviewUrl(string name) => Endpoints.PatternWorkspaceEndpoints.PreviewPath + QueryString.Create("name", name);
 
@@ -26,6 +28,10 @@ internal sealed class PatternWorkspaceService(
     public string? CreateCapability() => types.Find(PatternContent.Type) is { } type
         ? Capabilities.Content(type.EffectiveCapabilityType, Capabilities.Create) : null;
 
+    public IWordPressBlockReader? Reader => reader;
+
+    public IWordPressBlockWriter? Writer => writer;
+
     public async ValueTask<IReadOnlyList<BlockPattern>> ListAsync(CancellationToken ct) =>
         [.. (await patterns.ListAsync(cancellationToken: ct)).Select(Localize)];
 
@@ -35,10 +41,15 @@ internal sealed class PatternWorkspaceService(
     public async ValueTask<BlockPattern?> FindAsync(string name, CancellationToken ct) =>
         (await patterns.ListAsync(cancellationToken: ct)).FirstOrDefault(entry => entry.Name == name);
 
-    public async ValueTask<bool> CanEditAsync(BlockPattern pattern, ClaimsPrincipal user, CancellationToken ct) =>
+    public async ValueTask<int?> EditableVersionAsync(BlockPattern pattern, ClaimsPrincipal user, CancellationToken ct) =>
         pattern.Source == BlockPatternSource.User && pattern.ContentId is { } id &&
         await contents.GetAsync(id, ct) is { Type: PatternContent.Type } item &&
-        await authorizer.CanAsync(user, ContentOperation.Edit, item, ct);
+        await authorizer.CanAsync(user, ContentOperation.Edit, item, ct) ? item.Version : null;
+
+    public async ValueTask<IReadOnlyDictionary<string, IReadOnlyList<long>>> CopyCategoriesAsync(BlockPattern pattern, CancellationToken ct) =>
+        pattern.ContentId is { } id && await contents.GetAsync(id, ct) is { Type: PatternContent.Type } item
+            ? item.Terms
+            : new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
 
     private BlockPattern Localize(BlockPattern pattern)
     {

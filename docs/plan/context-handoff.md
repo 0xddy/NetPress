@@ -111,3 +111,8 @@
 读agent.md；Root核心/SDK/存储/认证/主题/迁移，Terra只读、Sol high独立叶子，fork none显式模型。当前子任务都完成；旧query_wxr_import_scene pending_init不干预。所有本机.NET串行，Docker隔离构建可并行；pnpm cwd client。MTP同类filter OR，class必须全名NetPress.Contents.Tests等，不混class/method。先rg --files或查实际class定义再读，不能再猜文件名；解析rg行号用--with-filename或Python，不假定单文件带路径。Python输出加PYTHONIOENCODING=utf-8，避免Windows CP936乱码。
 
 外部Git逐命令先用代理http://127.0.0.1:10886。外部条件与npm暂缓决定见总计划。
+
+## TT5-P02 样板全屏浏览与单样板管理
+
+真实 WordPress Twenty Twenty-Five 8095 对照 NetPress 5133。先做全模块巡检与冻结，集中完成 A～C，再统一浏览器与仓库门禁。全屏分类、搜索、每页 20 项、真实预览、插入、撤销与 Esc 回焦均覆盖；窄屏插入后收起侧栏，减少动效下无入场动画。目录与详情能重命名、复制、导入和下载，筛选保留。原版 JSON 导入 NetPress、NetPress 下载文件导回原版均已实际验证。证据见 `artifacts/twentytwentyfive/wp-parity/pattern-tools-discovery.json`、`pattern-tools-acceptance.json` 和 `screens/pattern-after-np-explorer-*.jpg`。
+下一批从 `docs/plan/47-twentytwentyfive.html#template-workspace` 出发，集中核对原版模板目录视图、模板新建、整页画布、跨实体保存和历史，冻结后统一施工与验收。沿用用户要求，已有区域编辑证据直接复用，保留工作区中并行的媒体与编辑器改动。

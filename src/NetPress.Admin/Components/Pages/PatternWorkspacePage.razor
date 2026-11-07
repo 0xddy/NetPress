@@ -2,8 +2,10 @@
 @page "/admin/design/patterns"
 @inherits AdminPage
 @using System.Globalization
+@using NetPress.Admin.Endpoints
 @using NetPress.Blocks
 @inject PatternWorkspaceService Workspace
+@inject IContentAuthorizer ContentAuthorizer
 
 <PageTitle>@(_selected?.Title ?? Title) · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
@@ -17,15 +19,16 @@
   return;
 }
 
-<div class="pg-pattern-workspace" data-np-pattern-workspace>
+<div class="pg-pattern-workspace" data-np-pattern-workspace inert="@(_operation is not null)">
   @if (_selected is { } selected)
   {
     <NpPageHeader Title="@selected.Title" Description="@selected.Description" BackUrl="@PageUrl(_page)" BackLabel="@Title">
       <Actions>
-        @if (_canEdit && selected.ContentId is { } id)
+        @if (_editableVersions.ContainsKey(selected.Name) && selected.ContentId is { } id)
         {
           <NpButton Href="@(AdminPaths.ContentEdit(PatternContent.Type, id) + "?editor=block")" Size="NpSize.Sm" data-enhance-nav="false">@T["Common.Edit"].Value</NpButton>
         }
+        @PatternActions(selected, "np-pattern-actions-selected", fromDirectory: false)
       </Actions>
     </NpPageHeader>
 
@@ -56,6 +59,10 @@
         @if (_canCreate)
         {
           <NpButton Href="@AdminPaths.ContentNew(PatternContent.Type)" Size="NpSize.Sm">@T["CreatePatternDialog.AddPattern"].Value</NpButton>
+        }
+        @if (CanImport)
+        {
+          <NpButton Href="@WorkspaceUrl(_page, action: "import")" Size="NpSize.Sm" data-np-pattern-action="import" data-enhance-nav="false">@T["PatternTools.ImportJson"].Value</NpButton>
         }
       </Actions>
     </NpPageHeader>
@@ -110,8 +117,9 @@
       else
       {
         <ul class="pg-pattern-workspace__grid" role="list">
-          @foreach (var pattern in _items)
+          @for (var index = 0; index < _items.Count; index++)
           {
+            var pattern = _items[index];
             <li class="pg-pattern-workspace__card">
               <div class="pg-pattern-workspace__thumbnail" aria-hidden="true" inert>
                 <iframe title="@pattern.Title" src="@PatternWorkspaceService.PreviewUrl(pattern.Name)" loading="lazy"
@@ -126,6 +134,7 @@
                     <span>@SyncLabel(pattern)</span>
                   }
                 </div>
+                @PatternActions(pattern, $"np-pattern-actions-{index}", fromDirectory: true)
               </div>
             </li>
           }
@@ -136,11 +145,60 @@
   }
 </div>
 
+@if (_operation is { } operation)
+{
+  var importing = operation == "import";
+  var renaming = operation == "rename";
+  var dialogTitle = importing ? T["PatternTools.ImportJson"].Value : renaming ? T["ListView.Rename"].Value : T["PatternTools.DuplicatePattern"].Value;
+  var submitLabel = importing ? T["ImportPage.Import"].Value : renaming ? T["Common.Save"].Value : T["ListView.Duplicate"].Value;
+  <div class="pg-scrim pg-pattern-workspace__scrim">
+    <form method="post" action="@(PatternWorkspaceEndpoints.ActionPath + FilterQuery(_page))"
+          enctype="@(importing ? "multipart/form-data" : null)" data-np-pattern-form="@operation">
+      <AntiforgeryToken />
+      <input type="hidden" name="operation" value="@operation" />
+      <NpDialog Id="np-pattern-action-dialog" Title="@dialogTitle" Size="NpDialog.DialogSize.Sm" Open>
+        <ChildContent>
+          @if (importing)
+          {
+            <NpField For="np-pattern-json-file" Label="@T["PatternTools.JsonFile"].Value" Required>
+              <input id="np-pattern-json-file" type="file" name="file" accept=".json,application/json" required autofocus />
+            </NpField>
+          }
+          else if (_actionPattern is { } pattern)
+          {
+            <input type="hidden" name="name" value="@pattern.Name" />
+            <NpInput Id="np-pattern-title" Name="title" Label="@T["PatternTools.Name"].Value"
+                     Value="@(renaming ? pattern.Title : DuplicateTitle(pattern.Title))" MaxLength="@TitleMaxLength" Required AutoFocus
+                     pattern=".*\S.*" />
+            @if (renaming)
+            {
+              <input type="hidden" name="version" value="@_editableVersions[pattern.Name].ToString(CultureInfo.InvariantCulture)" />
+            }
+            else
+            {
+              <NpCheckbox Id="np-pattern-duplicate-sync" Name="sync" SubmitValue="@PatternContent.Synced" Value="@pattern.Synced"
+                          Text="@T["PatternsPanel.Synced"].Value" Help="@T["CreatePatternDialog.SyncThisPatternAcrossMultipleLocations"].Value" />
+            }
+          }
+        </ChildContent>
+        <Footer>
+          <NpButton Href="@WorkspaceUrl(_page, _selected?.Name)" data-enhance-nav="false">@T["Common.Cancel"].Value</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Primary">@submitLabel</NpButton>
+        </Footer>
+      </NpDialog>
+    </form>
+  </div>
+}
+
 @code {
     private const int PageSize = 20;
+    private const int TitleMaxLength = 200;
+    private readonly Dictionary<string, int> _editableVersions = new(StringComparer.Ordinal);
     private IReadOnlyList<BlockPattern> _items = [];
     private IReadOnlyList<BlockPatternCategory> _categories = [];
     private BlockPattern? _selected;
+    private BlockPattern? _actionPattern;
+    private string? _operation;
     private string _query = "";
     private string _category = "";
     private string _source = "all";
@@ -149,13 +207,18 @@
     private int _pages;
     private int _total;
     private bool _loaded;
-    private bool _canEdit;
     private bool _canCreate;
     private bool _canManage;
 
     /// <summary>样板名；有值时打开详情。</summary>
     [SupplyParameterFromQuery(Name = "name")]
     public string? SelectedName { get; set; }
+
+    [SupplyParameterFromQuery(Name = "action")]
+    private string? Action { get; set; }
+
+    [SupplyParameterFromQuery(Name = "target")]
+    private string? ActionTarget { get; set; }
 
     /// <summary>样板搜索词。</summary>
     [SupplyParameterFromQuery(Name = "q")]
@@ -179,6 +242,8 @@
 
     private string Title => T["QueryStarter.Patterns"].Value;
 
+    private bool CanImport => _canCreate && Workspace.Reader is not null;
+
     private bool HasFilters => _query.Length > 0 || _category.Length > 0 || _source != "all" || _sync != "all";
 
     protected override async Task OnParametersSetAsync()
@@ -200,8 +265,7 @@
         _source = Source is "theme" or "plugin" or "user" ? Source : "all";
         _sync = Sync is "synced" or "unsynced" ? Sync : "all";
         _selected = entries.FirstOrDefault(pattern => string.Equals(pattern.Name, SelectedName, StringComparison.Ordinal));
-        _canEdit = _selected is not null && await Workspace.CanEditAsync(_selected, Admin.Principal, ct);
-        _canCreate = _selected is null && Workspace.CreateCapability() is { } capability && await Admin.HasAnyAsync([capability], ct);
+        _canCreate = Workspace.CreateCapability() is not null && await ContentAuthorizer.CanCreateAsync(Admin.Principal, PatternContent.Type, ct);
         _canManage = _selected is null && Workspace.ManageCapabilities() is { Count: > 0 } manageCapabilities &&
             await Admin.HasAnyAsync(manageCapabilities, ct);
 
@@ -210,6 +274,29 @@
         _pages = Math.Max(1, (_total + PageSize - 1) / PageSize);
         _page = int.TryParse(PageNumber, NumberStyles.None, CultureInfo.InvariantCulture, out var page) ? Math.Clamp(page, 1, _pages) : 1;
         _items = _selected is null ? [.. matches.Skip((_page - 1) * PageSize).Take(PageSize)] : [];
+        _actionPattern = _selected ?? entries.FirstOrDefault(pattern => string.Equals(pattern.Name, ActionTarget, StringComparison.Ordinal));
+
+        _editableVersions.Clear();
+        IEnumerable<BlockPattern> candidates = _selected is { } selected ? [selected] : _items;
+        if (Action == "rename" && _actionPattern is { } target)
+        {
+            candidates = candidates.Append(target).DistinctBy(pattern => pattern.Name);
+        }
+        foreach (var pattern in candidates)
+        {
+            if (await Workspace.EditableVersionAsync(pattern, Admin.Principal, ct) is { } version)
+            {
+                _editableVersions.Add(pattern.Name, version);
+            }
+        }
+
+        _operation = Action switch
+        {
+            "rename" when _actionPattern is { } pattern && _editableVersions.ContainsKey(pattern.Name) => "rename",
+            "duplicate" when _actionPattern is not null && _canCreate => "duplicate",
+            "import" when _selected is null && CanImport => "import",
+            _ => null,
+        };
         _loaded = true;
     }
 
@@ -225,9 +312,23 @@
 
     private string PageUrl(int page) => WorkspaceUrl(page);
 
-    private string WorkspaceUrl(int page, string? name = null)
+    private string WorkspaceUrl(int page, string? name = null, string? action = null, string? target = null)
     {
         var query = name is null ? QueryString.Empty : QueryString.Create("name", name);
+        if (action is not null)
+        {
+            query = query.Add("action", action);
+        }
+        if (target is not null)
+        {
+            query = query.Add("target", target);
+        }
+        return AdminPaths.PatternWorkspace + query.Add(FilterQuery(page));
+    }
+
+    private QueryString FilterQuery(int page)
+    {
+        var query = QueryString.Empty;
         if (page > 1)
         {
             query = query.Add("page", page.ToString(CultureInfo.InvariantCulture));
@@ -248,7 +349,49 @@
         {
             query = query.Add("sync", _sync);
         }
-        return AdminPaths.PatternWorkspace + query;
+        return query;
+    }
+
+    private string PatternActionUrl(BlockPattern pattern, string operation, bool fromDirectory) =>
+        fromDirectory ? WorkspaceUrl(_page, action: operation, target: pattern.Name) : WorkspaceUrl(_page, pattern.Name, operation);
+
+    private RenderFragment PatternActions(BlockPattern pattern, string menuId, bool fromDirectory) => @<text>
+      @if (_editableVersions.ContainsKey(pattern.Name) || _canCreate || Workspace.Writer is not null)
+      {
+        var triggerId = menuId + "-trigger";
+        <NpIconButton id="@triggerId" Icon="more" Label="@T["MoreMenu.Options"].Value" Size="NpSize.Sm"
+                      class="pg-pattern-workspace__actions" popovertarget="@menuId" aria-haspopup="menu" data-np-pattern-actions />
+        <NpDropdown Id="@menuId" Anchor="@triggerId" Label="@T["MoreMenu.Options"].Value" Align="end">
+          @if (_editableVersions.ContainsKey(pattern.Name))
+          {
+            <NpDropdownItem Href="@PatternActionUrl(pattern, "rename", fromDirectory)" data-np-pattern-action="rename" data-enhance-nav="false">@T["ListView.Rename"].Value</NpDropdownItem>
+          }
+          @if (_canCreate)
+          {
+            <NpDropdownItem Href="@PatternActionUrl(pattern, "duplicate", fromDirectory)" data-np-pattern-action="duplicate" data-enhance-nav="false">@T["ListView.Duplicate"].Value</NpDropdownItem>
+          }
+          @if (Workspace.Writer is not null)
+          {
+            <NpDropdownItem Href="@(PatternWorkspaceEndpoints.DownloadPath + QueryString.Create("name", pattern.Name))"
+                            download="" data-np-pattern-action="export" data-enhance-nav="false">@T["PatternTools.ExportJson"].Value</NpDropdownItem>
+          }
+        </NpDropdown>
+      }
+    </text>;
+
+    private string DuplicateTitle(string title)
+    {
+        var duplicate = T["PatternTools.CopyTitle", title].Value;
+        if (duplicate.Length <= TitleMaxLength)
+        {
+            return duplicate;
+        }
+        var length = Math.Max(0, title.Length - (duplicate.Length - TitleMaxLength));
+        if (length > 0 && char.IsHighSurrogate(title[length - 1]))
+        {
+            length--;
+        }
+        return T["PatternTools.CopyTitle", title[..length]].Value;
     }
 
     private static string SourceValue(BlockPatternSource source) => source switch

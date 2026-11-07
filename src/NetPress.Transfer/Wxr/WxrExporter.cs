@@ -18,7 +18,7 @@ using NetPress.Users;
 namespace NetPress.Transfer.Wxr;
 
 /// <summary><see cref="IWxrExporter"/> 的实现：照 WordPress export.php 的输出一项项写（<c>XmlWriter</c> 流式，CDATA 里的 <c>]]&gt;</c> 拆开）。</summary>
-public sealed class WxrExporter : IWxrExporter
+public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
 {
     private const int PageSize = ContentQuery.MaxPageSize;
 
@@ -524,6 +524,9 @@ public sealed class WxrExporter : IWxrExporter
     /// 正文 HTML：每个顶层区块渲染出来，有 WordPress 对应物的叶子区块包上 <c>&lt;!-- wp:xxx --&gt;</c> 注释（WordPress 导入后就是区块，不是一整块经典内容）；
     /// 按钮组与分组递归输出保存结构，其余容器（多列）与经典块只输出 HTML。
     /// </summary>
+    Task<string> IWordPressBlockWriter.WriteAsync(BlockTree tree, CancellationToken cancellationToken) =>
+        RenderAsync(tree, cancellationToken);
+
     private async Task<string> RenderAsync(BlockTree body, CancellationToken cancellationToken, bool insideSubmenu = false, IReadOnlyDictionary<long, MediaItem>? audioMedia = null, QuerySaveIds? queryIds = null)
     {
         if (body.IsEmpty)

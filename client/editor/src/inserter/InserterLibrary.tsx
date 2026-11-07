@@ -48,6 +48,7 @@ import { InsertionIndicator } from "./InsertionIndicator";
 import { categoryForMime, mediaAttrs, type MediaCategory } from "./media";
 import { MediaCategoryPanel, mediaCategoryTabs, useMediaCategories } from "./MediaPanel";
 import { OpenversePanel } from "./OpenversePanel";
+import { PatternExplorer } from "./PatternExplorer";
 import {
   ALL_PATTERNS,
   PatternCategoryPanel,
@@ -98,7 +99,7 @@ export interface InserterLibraryProps {
   /** 当前内容的 ID（媒体页签的「附加的图片」按它筛）。 */
   readonly contentId?: number | null | undefined;
   /** 插进去了一个（外壳据此清掉插入点）。 */
-  readonly onInserted?: (() => void) | undefined;
+  readonly onInserted?: ((origin?: "explorer") => void) | undefined;
   /** 分类面板挂没挂着（外壳据此收起右侧栏）。 */
   readonly onPanel?: ((mounted: boolean) => void) | undefined;
 }
@@ -115,6 +116,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
   const [hovered, setHovered] = useState<CatalogItem | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [panelOn, setPanelOn] = useState(false);
+  const [exploring, setExploring] = useState(false);
   const [origin, setOrigin] = useState<{ top: number; left: number } | null>(null);
 
   const root = useRef<HTMLDivElement>(null);
@@ -156,6 +158,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
     setQuery("");
     setCategory(null);
     setHovered(null);
+    setExploring(false);
   }, [tab]);
 
   // 零宽次栏里的输入框提前聚焦会让 Chromium 的中文输入选区停在开头。
@@ -211,25 +214,39 @@ export function InserterLibrary(props: InserterLibraryProps) {
     setHovered(null);
   };
 
-  const insertFromPatterns = (pattern: PatternInfo) => {
+  const tryInsertPattern = (pattern: PatternInfo, origin?: "explorer"): string | null => {
     if (!pattern.synced && pattern.content.blocks.length === 0) {
-      announce(sprintf(__("InserterLibrary.PatternIsEmpty"), pattern.title));
-      return;
+      return sprintf(__("InserterLibrary.PatternIsEmpty"), pattern.title);
     }
-    if (!insertPattern(codec, pattern, at, true)(view.state, view.dispatch)) {
-      announce(sprintf(__("InserterLibrary.PatternCannotBeInsertedHere"), pattern.title));
-      return;
+    const before = view.state.doc;
+    if (!view.editable || !insertPattern(codec, pattern, at, true)(view.state, view.dispatch) || view.state.doc === before) {
+      return sprintf(__("InserterLibrary.PatternCannotBeInsertedHere"), pattern.title);
     }
-    patternInserted(pattern);
+    patternInserted(pattern, origin);
+    return null;
   };
 
-  const patternInserted = (pattern: PatternInfo) => {
+  const insertFromPatterns = (pattern: PatternInfo) => {
+    const error = tryInsertPattern(pattern);
+    if (error) announce(error);
+  };
+
+  const insertFromExplorer = (pattern: PatternInfo): string | null => {
+    const error = tryInsertPattern(pattern, "explorer");
+    if (error) return error;
+    setExploring(false);
+    // Modal 卸载先把焦点还给入口；成功插入后再交给画布。
+    queueMicrotask(() => { if (!view.isDestroyed) view.focus(); });
+    return null;
+  };
+
+  const patternInserted = (pattern: PatternInfo, origin?: "explorer") => {
     announce(
       pattern.synced
         ? sprintf(__("InserterLibrary.InsertedSyncedPattern"), pattern.title)
         : sprintf(__("InserterLibrary.InsertedPattern"), pattern.title),
     );
-    onInserted?.();
+    onInserted?.(origin);
   };
 
   const patternDrag = view.editable
@@ -503,7 +520,30 @@ export function InserterLibrary(props: InserterLibraryProps) {
             </Button>
           </div>
         )}
+        {tab === "patterns" && patterns.available && (
+          <div class="npe-ins__foot">
+            <Button
+              variant="secondary"
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setExploring(true);
+              }}
+            >
+              {__("InserterLibrary.ExploreAllPatterns")}
+            </Button>
+          </div>
+        )}
       </div>
+      {tab === "patterns" && exploring && (
+        <PatternExplorer
+          service={patterns}
+          state={patternState}
+          codec={codec}
+          onInsert={insertFromExplorer}
+          onClose={() => setExploring(false)}
+        />
+      )}
       <CategoryPanel
         open={panelOpen}
         id={`${uid}-cat-panel`}

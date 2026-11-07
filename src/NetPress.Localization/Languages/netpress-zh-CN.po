@@ -26448,3 +26448,66 @@ msgstr "主题"
 #: client/editor/src/inserter/PatternsPanel.tsx:411
 msgid "PatternsPanel.DragOrClickToInsert"
 msgstr "将样板拖到画布，或点击以插入。"
+
+#: client/editor/src/inserter/InserterLibrary.tsx:533
+msgid "InserterLibrary.ExploreAllPatterns"
+msgstr "浏览所有样板"
+
+#: client/editor/src/inserter/PatternExplorer.tsx:119
+msgid "PatternExplorer.FirstPage"
+msgstr "第一页"
+
+#: client/editor/src/inserter/PatternExplorer.tsx:126
+msgid "PatternExplorer.LastPage"
+msgstr "最后一页"
+
+#: client/editor/src/inserter/PatternExplorer.tsx:123
+msgid "PatternExplorer.PageOf"
+msgstr "第 {0} 页，共 {1} 页"
+
+#: client/editor/src/inserter/PatternExplorer.tsx:101
+msgid "PatternExplorer.PatternsFound"
+msgstr "找到 {0} 个样板"
+
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:110
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:148
+msgid "PatternTools.Conflict"
+msgstr "此样板已更改。请重新打开操作并重试。"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:384
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:394
+msgid "PatternTools.CopyTitle"
+msgstr "{0}（副本）"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:376
+msgid "PatternTools.ExportJson"
+msgstr "导出为 JSON"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:65
+msgid "PatternTools.ImportJson"
+msgstr "从 JSON 导入样板"
+
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:92
+msgid "PatternTools.InvalidFile"
+msgstr "请选择不超过 2 MB 的有效 WordPress 样板 JSON 文件。"
+
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:100
+msgid "PatternTools.InvalidName"
+msgstr "请输入 1 到 200 个字符的名称。"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:163
+msgid "PatternTools.JsonFile"
+msgstr "JSON 文件"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:170
+msgid "PatternTools.Name"
+msgstr "名称"
+
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:140
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:152
+msgid "PatternTools.SaveFailed"
+msgstr "未能保存样板。"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:152
+msgid "PatternTools.DuplicatePattern"
+msgstr "复制样板"

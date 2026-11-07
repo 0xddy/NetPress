@@ -29,6 +29,8 @@ export function Inserter({ store, at, anchor, container, onClose, announce }: In
   // 旧外壳里是浮层：点外面关掉
   useEffect(() => {
     const onDown = (event: MouseEvent) => {
+      // 全屏样板浏览通过 portal 挂在 body，仍归插入器处理（含自己的遮罩）。
+      if (event.target instanceof Element && event.target.closest(".npe-c-modal")?.querySelector(".npe-pattern-explorer")) return;
       if (!root.current?.contains(event.target as Node)) onClose();
     };
     document.addEventListener("mousedown", onDown, true);

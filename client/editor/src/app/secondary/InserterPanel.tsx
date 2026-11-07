@@ -45,8 +45,8 @@ export function InserterPanel({ onClose }: { readonly onClose: () => void }) {
         onClose={onClose}
         announce={app.announce}
         contentId={post.record.id}
-        onInserted={() => {
-          if (compact && insertFocusTarget(app.store.canvas.view)) {
+        onInserted={(origin) => {
+          if (compact && (origin === "explorer" || insertFocusTarget(app.store.canvas.view))) {
             // 插入后焦点交给区块配置。手动收起时才回工具栏入口。
             app.ui.set({ secondary: null, insertAt: null });
           } else if (app.ui.get().insertAt !== null) app.ui.set({ insertAt: null });
