@@ -33,11 +33,13 @@
 
     <NpToolbar>
       <ChildContent>
-        <label class="np-sr" for="np-audit-from">@T["AuditLogPage.StartDate"].Value</label>
-        <input class="np-input pg-audit__date" id="np-audit-from" type="date" name="from" value="@_model.From" />
-        <span class="pg-audit__sep">@T["AuditLogPage.To"].Value</span>
-        <label class="np-sr" for="np-audit-to">@T["AuditLogPage.EndDate"].Value</label>
-        <input class="np-input pg-audit__date" id="np-audit-to" type="date" name="to" value="@_model.To" />
+        <div class="pg-audit__range">
+          <label class="np-sr" for="np-audit-from">@T["AuditLogPage.StartDate"].Value</label>
+          <input class="np-input" id="np-audit-from" type="date" name="from" value="@_model.From" />
+          <span class="pg-audit__sep">@T["AuditLogPage.To"].Value</span>
+          <label class="np-sr" for="np-audit-to">@T["AuditLogPage.EndDate"].Value</label>
+          <input class="np-input" id="np-audit-to" type="date" name="to" value="@_model.To" />
+        </div>
         <label class="np-sr" for="np-audit-user">@T["AuditLogPage.FilterByUser"].Value</label>
         <select class="np-select" id="np-audit-user" name="user">
           <option value="">@T["AuditLogPage.AllUsers"].Value</option>
@@ -63,13 +65,17 @@
           }
         </select>
         <button type="submit" class="np-btn">@T["AuditLogPage.Filter"].Value</button>
+        @if (_model.IsFiltered)
+        {
+          <a href="@_model.ClearUrl">@T["ContentList.ClearFilters"].Value</a>
+        }
       </ChildContent>
       <End>
         <NpPagination Id="np-pager-top" Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@PageUrl" />
       </End>
     </NpToolbar>
 
-    <NpTable Caption="@T["AuditLogPage.AuditRecords"].Value" class="np-table--fixed pg-audit__table">
+    <NpTable Caption="@T["AuditLogPage.AuditRecords"].Value" class="np-table--fixed pg-list__table pg-audit__table">
       <Header>@HeaderRow</Header>
       <ChildContent>
         @if (_model.Page.Total == 0)
@@ -82,10 +88,16 @@
           @foreach (var row in group.Rows)
           {
             <tr>
-              <td class="pg-audit__col-time"><time datetime="@row.Entry.At.ToString("O")" title="@row.FullTime">@row.Time</time></td>
+              <td class="pg-list__col-title pg-audit__col-time" data-np-col-primary>
+                <time datetime="@row.Entry.At.ToString("O")" title="@row.FullTime">@row.Time</time>
+                @if (_visible.Count > 0)
+                {
+                  <AdminListRowToggle Name="@row.FullTime" />
+                }
+              </td>
               @if (Shows("user"))
               {
-                <td>
+                <td data-np-col="user" data-np-column-label="@T["PatternsPanel.User"].Value">
                   <div class="np-who pg-audit__who">
                     @if (row.UserName is null)
                     {
@@ -102,11 +114,11 @@
               }
               @if (Shows("action"))
               {
-                <td class="@("pg-audit__action pg-audit__action--" + row.Action.Tone.ToString().ToLowerInvariant())">@row.Action.Label</td>
+                <td class="@("pg-audit__action pg-audit__action--" + row.Action.Tone.ToString().ToLowerInvariant())" data-np-col="action" data-np-column-label="@T["AuditLogPage.Action"].Value">@row.Action.Label</td>
               }
               @if (Shows("object"))
               {
-                <td>
+                <td data-np-col="object" data-np-column-label="@T["AuditLogPage.Object"].Value">
                   <span class="pg-audit__type">@row.TypeLabel · </span>@if (row.ObjectUrl is not null)
                   {
                     <a href="@row.ObjectUrl">@row.ObjectLabel</a>
@@ -119,7 +131,7 @@
               }
               @if (Shows("summary"))
               {
-                <td>
+                <td class="pg-audit__summary" data-np-col="summary">
                   @if (row.HasDetails)
                   {
                     <details class="pg-audit__details">
@@ -127,7 +139,7 @@
                       @if (row.Diff.Count > 0)
                       {
                         <div class="pg-audit__diff np-diff">
-                          <NpTable Caption="@T["AuditLogPage.ChangeDetails"].Value" Compact>
+                          <NpTable Caption="@T["AuditLogPage.ChangeDetails"].Value" Compact class="np-table--fixed">
                             <Header>
                               <tr><th class="pg-audit__col-field">@T["AuditWriter.Field"].Value</th><th>@T["AuditLogPage.Before"].Value</th><th>@T["AuditLogPage.After"].Value</th></tr>
                             </Header>
@@ -135,7 +147,7 @@
                               @foreach (var change in row.Diff)
                               {
                                 <tr>
-                                  <td class="np-mono">@change.Field</td>
+                                  <td title="@change.Field">@change.Label</td>
                                   <td>@if (change.Before is null) { <span class="np-cell-empty">—</span> } else { <del>@change.Before</del> }</td>
                                   <td>@if (change.After is null) { <span class="np-cell-empty">—</span> } else { <ins>@change.After</ins> }</td>
                                 </tr>
@@ -214,22 +226,22 @@
     private RenderFragment HeaderRow => __builder =>
     {
         <tr>
-          <th scope="col" class="pg-audit__col-time">@T["DateTimePicker.Time"].Value</th>
+          <th scope="col" class="pg-list__col-title pg-audit__col-time">@T["DateTimePicker.Time"].Value</th>
           @if (Shows("user"))
           {
-            <th scope="col" class="pg-audit__col-user">@T["PatternsPanel.User"].Value</th>
+            <th scope="col" class="pg-audit__col-user" data-np-col="user">@T["PatternsPanel.User"].Value</th>
           }
           @if (Shows("action"))
           {
-            <th scope="col" class="pg-audit__col-action">@T["AuditLogPage.Action"].Value</th>
+            <th scope="col" class="pg-audit__col-action" data-np-col="action">@T["AuditLogPage.Action"].Value</th>
           }
           @if (Shows("object"))
           {
-            <th scope="col" class="pg-audit__col-object">@T["AuditLogPage.Object"].Value</th>
+            <th scope="col" class="pg-audit__col-object" data-np-col="object">@T["AuditLogPage.Object"].Value</th>
           }
           @if (Shows("summary"))
           {
-            <th scope="col">@T["AuditLogPage.ChangeSummary"].Value</th>
+            <th scope="col" data-np-col="summary">@T["AuditLogPage.ChangeSummary"].Value</th>
           }
         </tr>
     };

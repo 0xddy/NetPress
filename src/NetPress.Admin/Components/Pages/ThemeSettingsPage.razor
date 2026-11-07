@@ -43,7 +43,7 @@
   <span><a href="@AdminPaths.Themes">@T["ThemeSettingsPage.AllThemes"].Value</a></span>
 </p>
 
-@if (m.Errors.Count > 0)
+@if (m.Errors.Count > 0 && !m.Resetting)
 {
   <NpErrorSummary Errors="m.Errors" />
 }
@@ -104,7 +104,7 @@
       {
         <NpSettings>
           <NpSettingsRow Label="@T["ThemeSettingsPage.StyleVariations"].Value">
-            <NpRadioGroup Name="@ThemeSettingsService.VariationField" Options="VariationOptions(m)" Value="@(m.Stored.Variation ?? "")" aria-label="@T["ThemeSettingsPage.StyleVariations"].Value" />
+            <NpRadioGroup Name="@ThemeSettingsService.VariationField" Options="VariationOptions(m)" Value="@Submitted(ThemeSettingsService.VariationField, m.Stored.Variation ?? "")" aria-label="@T["ThemeSettingsPage.StyleVariations"].Value" />
           </NpSettingsRow>
         </NpSettings>
         <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton></p>
@@ -123,7 +123,7 @@
           {
             <NpSettingsRow For="@TokenId(token)" Label="@T[token.Label].Value" Help="@(T["ThemeSettingsPage.ThemeValue", token.ThemeValue].Value)">
               <input class="@NpClasses.Join("np-input", token.Color ? "pg-ts__color" : "np-mono")" id="@TokenId(token)" name="@token.Name" type="@(token.Color ? "color" : "text")"
-                     value="@(token.Color ? token.Value ?? token.ThemeValue : token.Value)" placeholder="@(token.Color ? null : token.ThemeValue)" aria-describedby="@(TokenId(token) + "-help")" />
+                     value="@Submitted(token.Name, token.Color ? token.Value ?? token.ThemeValue : token.Value)" placeholder="@(token.Color ? null : token.ThemeValue)" aria-describedby="@(TokenId(token) + "-help")" />
             </NpSettingsRow>
           }
         </NpSettings>
@@ -131,7 +131,7 @@
       <h2 class="np-settings__title">@T["ThemeSettingsPage.CustomCSS"].Value</h2>
       <NpSettings>
         <NpSettingsRow For="np-theme-css" Label="@T["ThemeSettingsPage.CustomCSS"].Value" Help="@T["ThemeSettingsPage.AddedAfterTheGlobalStylesTheCharactersAndAreNot"].Value">
-          <textarea class="np-textarea np-mono" id="np-theme-css" name="@ThemeSettingsService.CssField" rows="8" aria-describedby="np-theme-css-help">@m.Css</textarea>
+          <textarea class="np-textarea np-mono" id="np-theme-css" name="@ThemeSettingsService.CssField" rows="8" aria-describedby="np-theme-css-help">@Submitted(ThemeSettingsService.CssField, m.Css)</textarea>
         </NpSettingsRow>
       </NpSettings>
       <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton></p>
@@ -139,7 +139,7 @@
   </NpTab>
 
   <NpTab Value="@ThemeSettingsTabs.Regions" Label="@T["RegionEditorPage.Area"].Value" Href="@Url(ThemeSettingsTabs.Regions)">
-    <form method="post" @formname="region" @onsubmit="SaveRegionAsync" class="pg-ts">
+    <form method="post" @formname="region" @onsubmit="SaveRegionAsync" data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-ts">
       <AntiforgeryToken />
       @if (m.Regions.Count == 0)
       {
@@ -152,6 +152,7 @@
           @foreach (var region in m.Regions)
           {
             var textId = "np-theme-region-" + region.Name;
+            var field = ThemeSettingsService.RegionTextPrefix + region.Name;
             <NpSettingsRow For="@textId" Label="@T[region.Label].Value">
               <span class="pg-ts__region">
                 <code>@region.Name</code>
@@ -170,7 +171,7 @@
                   }
                 </ul>
               }
-              <textarea class="np-textarea" id="@textId" name="@(ThemeSettingsService.RegionTextPrefix + region.Name)" rows="4" aria-label="@(T["ThemeSettingsPage.PlainTextContentOf", T[region.Label].Value].Value)"></textarea>
+              <textarea class="np-textarea" id="@textId" name="@field" rows="4" aria-label="@(T["ThemeSettingsPage.PlainTextContentOf", T[region.Label].Value].Value)">@Submitted(field, null)</textarea>
               <span class="pg-ts__region-actions">
                 <NpButton Href="@AdminPaths.RegionEdit(_themeId, region.Name)" Size="NpSize.Sm" Variant="NpVariant.Primary" data-enhance-nav="false">@T["ThemeSettingsPage.EditWithTheBlockEditor"].Value</NpButton>
                 <NpButton Type="submit" Size="NpSize.Sm" name="@ThemeSettingsService.RegionOpField" value="@("save:" + region.Name)">@T["ThemeSettingsPage.Insert"].Value</NpButton>
@@ -193,6 +194,10 @@
     <div class="pg-scrim" data-np-scrim>
       <NpDialog Id="np-theme-reset" Open Danger Title="@(T["ThemeSettingsPage.ResetTheSettingsFor", m.Theme.Name].Value)" Sub="@T["ThemeSettingsPage.BackToTheThemeSOwnDefault"].Value">
         <ChildContent>
+          @if (m.Errors.Count > 0)
+          {
+            <NpErrorSummary Errors="m.Errors" />
+          }
           <p>@T["ThemeSettingsPage.OptionsStyleVariationsAndGlobalStylesAreAllClearedContent"].Value</p>
           <NpCheckbox Id="np-theme-reset-confirm" Name="confirm" SubmitValue="1" Text="@T["PluginDetailPage.IUnderstandThisCannotBeUndone"].Value" Required />
         </ChildContent>
@@ -209,6 +214,7 @@
     private ThemeSettingsModel? _model;
     private string _themeId = "";
     private string _title = "";
+    private IFormCollection? _rejectedForm;
 
     /// <summary>主题 ID；<c>current</c> 指当前启用的主题。</summary>
     [Parameter]
@@ -277,6 +283,7 @@
         var outcome = await Themes.SaveVariationAsync(_themeId, HttpContext.Request.Form[ThemeSettingsService.VariationField], Aborted);
         if (!outcome.Succeeded)
         {
+            _rejectedForm = HttpContext.Request.Form;
             _model = m with { Errors = outcome.Errors };
             return;
         }
@@ -294,6 +301,7 @@
         var outcome = await Themes.SaveStylesAsync(_themeId, m, HttpContext.Request.Form, Aborted);
         if (!outcome.Succeeded)
         {
+            _rejectedForm = HttpContext.Request.Form;
             _model = m with { Errors = outcome.Errors };
             return;
         }
@@ -312,6 +320,7 @@
         var colon = op.IndexOf(':', StringComparison.Ordinal);
         if (colon <= 0)
         {
+            _rejectedForm = HttpContext.Request.Form;
             _model = m with { Errors = [T["ThemeSettingsPage.CouldNotTellWhichAreaToActOnOrWhat"].Value] };
             return;
         }
@@ -325,6 +334,7 @@
 
         if (!outcome.Succeeded)
         {
+            _rejectedForm = HttpContext.Request.Form;
             _model = m with { Errors = outcome.Errors };
             return;
         }
@@ -366,6 +376,9 @@
         AdminPaths.ThemeSettings(Id) + "?tab=" + tab + (reset ? "&reset=1" : "");
 
     private static IReadOnlyList<FieldDefinition> One(FieldDefinition field) => [field];
+
+    private string? Submitted(string name, string? fallback) =>
+        _rejectedForm is { } form && form.TryGetValue(name, out var value) ? value.ToString() : fallback;
 
     /// <summary>改了没存就离开时的问话（WordPress 定制器与文件编辑器的原话）。</summary>
     private string LeaveMessage => T["ContentEdit.TheChangesYouMadeWillBeLostIfYouNavigate"].Value;

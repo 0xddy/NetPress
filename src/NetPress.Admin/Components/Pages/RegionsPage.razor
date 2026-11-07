@@ -25,12 +25,12 @@
 <form method="post" @formname="clear" @onsubmit="ClearAsync" id="np-regions-clear">
   <AntiforgeryToken />
 </form>
-<NpTable Caption="@T["RegionEditorPage.Area"].Value" class="pg-regions__table">
+<NpTable Caption="@T["RegionEditorPage.Area"].Value" class="pg-list__table pg-regions__table">
   <Header>
     <tr>
-      <th scope="col" class="pg-regions__col-name">@T["AuditWriter.Name"].Value</th>
-      <th scope="col">@T["CommandPalette.Content"].Value</th>
-      <th scope="col" class="pg-regions__col-date">@T["RegionsPage.LastModified"].Value</th>
+      <th scope="col" class="pg-list__col-title pg-regions__col-name">@T["AuditWriter.Name"].Value</th>
+      <th scope="col" data-np-col="content">@T["CommandPalette.Content"].Value</th>
+      <th scope="col" class="pg-regions__col-date" data-np-col="date">@T["RegionsPage.LastModified"].Value</th>
     </tr>
   </Header>
   <ChildContent>
@@ -42,7 +42,7 @@
     {
       var edit = AdminPaths.RegionEdit(Id, row.Name);
       <tr>
-        <td class="pg-regions__col-name">
+        <td class="pg-list__col-title pg-regions__col-name" data-np-col-primary>
           <strong><a href="@edit" data-enhance-nav="false">@T[row.Label].Value</a></strong>
           <code class="pg-regions__slug">@row.Name</code>
           <div class="np-row-actions">
@@ -52,9 +52,10 @@
               <span><button type="submit" form="np-regions-clear" name="region" value="@row.Name" class="is-danger" data-np-confirm="@(row.HasDefault ? T["RegionsPage.ClearThisWillRestoreTheThemeSDefaultContent", T[row.Label].Value].Value : T["RegionsPage.ClearTheRegionWillBeEmpty", T[row.Label].Value].Value)">@(row.HasDefault ? T["RegionsPage.RestoreDefault"].Value : T["RegionsPage.Clear"].Value)</button></span>
             }
           </div>
+          <AdminListRowToggle Name="@T[row.Label].Value" />
         </td>
-        <td>@Describe(row)</td>
-        <td class="pg-regions__col-date">
+        <td data-np-col="content" data-np-column-label="@T["CommandPalette.Content"].Value">@Describe(row)</td>
+        <td class="pg-regions__col-date" data-np-col="date" data-np-column-label="@T["RegionsPage.LastModified"].Value">
           @if (row.UpdatedAt is { } at)
           {
             <time datetime="@at.ToString("O")" title="@Clock.Full(at)">@Clock.Brief(at)</time>

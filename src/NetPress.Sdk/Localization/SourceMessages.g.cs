@@ -270,6 +270,8 @@ internal static class SourceMessages
         ["ApplicationsPage.ApplicationList"] = ["\u5E94\u7528\u5217\u8868"],
         ["ApplicationsPage.AuthorizedAt"] = ["\u6388\u6743\u65F6\u95F4"],
         ["ApplicationsPage.ClientID"] = ["\u5BA2\u6237\u7AEF ID"],
+        ["ApplicationsPage.ConfirmDelete"] = ["\u786E\u5B9A\u8981\u5220\u9664\u5E94\u7528\u201C{0}\u201D\u5417\uFF1F"],
+        ["ApplicationsPage.ConfirmRevoke"] = ["\u786E\u5B9A\u8981\u64A4\u9500\u5BF9\u201C{0}\u201D\u7684\u6388\u6743\u5417\uFF1F"],
         ["ApplicationsPage.GrantedCapabilities"] = ["\u5DF2\u6388\u6743\u80FD\u529B"],
         ["ApplicationsPage.MyAuthorizations"] = ["\u6211\u7684\u6388\u6743"],
         ["ApplicationsPage.NoApplicationsYet"] = ["\u5C1A\u65E0\u5E94\u7528\u3002"],

@@ -140,8 +140,8 @@
         <input type="hidden" name="action" value="copy" />
         <input type="hidden" name="copyFrom" value="@copied.Name" />
         <input type="hidden" name="returnUrl" value="@returnUrl" />
-        <NpInput Id="np-role-copy-label" Name="label" Label="@T["AuditWriter.Name"].Value" aria-required="true" AutoFocus MaxLength="100" Help="@(T["RolesPage.TheNewRoleHasTheSameCapabilitiesAs", copied.Label].Value)" />
-        <NpInput Id="np-role-copy-name" Name="name" Label="@T["RolesPage.Identifier"].Value" aria-required="true" MaxLength="50" Help="@T["RolesPage.LowercaseLettersNumbersAndHyphensCannotBeChangedAfterCreation"].Value" />
+        <NpInput Id="np-role-copy-label" Name="label" Label="@T["AuditWriter.Name"].Value" Required AutoFocus MaxLength="100" Help="@(T["RolesPage.TheNewRoleHasTheSameCapabilitiesAs", copied.Label].Value)" />
+        <NpInput Id="np-role-copy-name" Name="name" Label="@T["RolesPage.Identifier"].Value" Required MaxLength="50" Help="@T["RolesPage.LowercaseLettersNumbersAndHyphensCannotBeChangedAfterCreation"].Value" />
         <p class="pg-terms__submit pg-roles__submit">
           <NpButton Type="submit" Variant="NpVariant.Primary">@T["RolesPage.CopyRole"].Value</NpButton>
           <a class="np-btn np-btn--link" href="@returnUrl">@T["Common.Cancel"].Value</a>
@@ -155,8 +155,8 @@
         <AntiforgeryToken />
         <input type="hidden" name="action" value="create" />
         <input type="hidden" name="returnUrl" value="@returnUrl" />
-        <NpInput Id="np-role-new-label" Name="label" Label="@T["AuditWriter.Name"].Value" aria-required="true" AutoFocus="@m.Creating" MaxLength="100" Help="@T["RolesPage.TheNameShownForTheRoleInTheAdmin"].Value" />
-        <NpInput Id="np-role-new-name" Name="name" Label="@T["RolesPage.Identifier"].Value" aria-required="true" MaxLength="50" Help="@T["RolesPage.LowercaseLettersNumbersAndHyphensCannotBeChangedAfterCreation"].Value" />
+        <NpInput Id="np-role-new-label" Name="label" Label="@T["AuditWriter.Name"].Value" Required AutoFocus="@m.Creating" MaxLength="100" Help="@T["RolesPage.TheNameShownForTheRoleInTheAdmin"].Value" />
+        <NpInput Id="np-role-new-name" Name="name" Label="@T["RolesPage.Identifier"].Value" Required MaxLength="50" Help="@T["RolesPage.LowercaseLettersNumbersAndHyphensCannotBeChangedAfterCreation"].Value" />
         <p class="pg-terms__submit">
           <NpButton Type="submit" Variant="NpVariant.Primary">@T["RolesPage.AddRole"].Value</NpButton>
         </p>
@@ -171,14 +171,14 @@
           <NpPagination Id="np-pager-top" Page="1" PageCount="1" Total="@m.Rows.Count" PageSize="@Math.Max(1, m.Rows.Count)" />
         </End>
       </NpToolbar>
-      <NpTable Caption="@T["RolesPage.RolesList"].Value" class="np-table--fixed pg-roles__table">
+      <NpTable Caption="@T["RolesPage.RolesList"].Value" class="np-table--fixed pg-list__table pg-roles__table">
         <Header>@HeaderRow</Header>
         <ChildContent>
           @foreach (var row in m.Rows)
           {
             var role = row.Role;
             <tr>
-              <td>
+              <td class="pg-list__col-title" data-np-col-primary>
                 <strong><a class="np-cell-title" href="@row.Url">@CoreRoleLabels.Translate(T, role.Label)</a></strong>
                 <div class="np-row-actions">
                   <span><a href="@row.Url">@T["Common.Edit"].Value</a></span>
@@ -188,9 +188,10 @@
                     <span><a class="is-danger" href="@m.Query.With("delete", role.Name)" data-np-role-delete="@(row.UserCount == 0 ? role.Name : null)">@T["Common.Delete"].Value</a></span>
                   }
                 </div>
+                <AdminListRowToggle Name="@CoreRoleLabels.Translate(T, role.Label)" />
               </td>
-              <td class="pg-roles__col-name"><code>@role.Name</code></td>
-              <td class="np-col-num pg-roles__col-count">
+              <td class="pg-roles__col-name" data-np-col="identifier" data-np-column-label="@T["RolesPage.Identifier"].Value"><code>@role.Name</code></td>
+              <td class="np-col-num pg-roles__col-count" data-np-col="users" data-np-column-label="@T["PatternsPanel.User"].Value">
                 @if (row.UserCount > 0)
                 {
                   <a href="@("/admin/users?role=" + role.Name)">@row.UserCount</a>
@@ -200,7 +201,7 @@
                   @row.UserCount
                 }
               </td>
-              <td class="np-col-num pg-roles__col-count">@role.Capabilities.Count</td>
+              <td class="np-col-num pg-roles__col-count" data-np-col="capabilities" data-np-column-label="@T["RolesPage.Capabilities"].Value">@role.Capabilities.Count</td>
             </tr>
           }
         </ChildContent>
@@ -236,10 +237,10 @@
     private RenderFragment HeaderRow => __builder =>
     {
         <tr>
-          <th scope="col">@T["AuditWriter.Name"].Value</th>
-          <th scope="col" class="pg-roles__col-name">@T["RolesPage.Identifier"].Value</th>
-          <th scope="col" class="np-col-num pg-roles__col-count">@T["PatternsPanel.User"].Value</th>
-          <th scope="col" class="np-col-num pg-roles__col-count">@T["RolesPage.Capabilities"].Value</th>
+          <th scope="col" class="pg-list__col-title">@T["AuditWriter.Name"].Value</th>
+          <th scope="col" class="pg-roles__col-name" data-np-col="identifier">@T["RolesPage.Identifier"].Value</th>
+          <th scope="col" class="np-col-num pg-roles__col-count" data-np-col="users">@T["PatternsPanel.User"].Value</th>
+          <th scope="col" class="np-col-num pg-roles__col-count" data-np-col="capabilities">@T["RolesPage.Capabilities"].Value</th>
         </tr>
     };
 

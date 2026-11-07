@@ -1,0 +1,9 @@
+<button type="button" class="pg-list__row-toggle" data-np-row-toggle aria-expanded="false" aria-label="@T["ContentRowView.ShowOrHideDetailsFor", Name].Value">
+  <NpIcon Name="caret-down" Size="20" Filled />
+</button>
+
+@code {
+    /// <summary>供读屏识别的行名称。</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = "";
+}

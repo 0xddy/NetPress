@@ -73,7 +73,7 @@
   </form>
 </div>
 
-<div class="pg-templates">
+<div class="@(editing ? "pg-templates" : "pg-templates pg-templates--unselected")">
   <div class="pg-templates__side">
     <h2 id="pg-templates-files">@T["TemplateEditorPage.ThemeFiles"].Value</h2>
     <div class="pg-templates__tree" data-np-tree-scroll>

@@ -1521,6 +1521,12 @@ msgstr "Authorized at"
 msgid "ApplicationsPage.ClientID"
 msgstr "Client ID"
 
+msgid "ApplicationsPage.ConfirmDelete"
+msgstr "Are you sure you want to delete the application “{0}”?"
+
+msgid "ApplicationsPage.ConfirmRevoke"
+msgstr "Are you sure you want to revoke access for “{0}”?"
+
 #. 已授权能力
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:145
 msgid "ApplicationsPage.GrantedCapabilities"

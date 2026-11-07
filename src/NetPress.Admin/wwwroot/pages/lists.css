@@ -26,12 +26,12 @@
   .pg-list .np-pager__current { width: auto; margin-right: 2px; padding: 0 12px; font-size: var(--npa-fs-md); line-height: 2.142857; }
 }
 @media (max-width: 782px) {
-  .pg-list__table tr:not([hidden]) { display: flex; flex-wrap: wrap; }
+  .pg-list__table > :is(thead, tbody, tfoot) > tr:not([hidden]) { display: flex; flex-wrap: wrap; }
   .pg-list__table .np-col-check { flex: 0 0 2.5em; }
   .pg-list__table .pg-list__col-title { position: relative; flex: 1; min-width: 0; }
   .pg-list__table :is(thead, tfoot) [data-np-col] { display: none; }
   .pg-list__table td[colspan] { width: 100%; }
-  .pg-list__table tbody td[data-np-col] { box-sizing: border-box; position: relative; width: 100%; padding: 3px 8px 3px 35%; }
+  .pg-list__table tbody td[data-np-col] { box-sizing: border-box; position: relative; width: 100%; padding: 3px 8px 3px 35%; text-align: left; }
   .pg-list__table td[data-np-column-label]::before { content: attr(data-np-column-label); position: absolute; left: 10px; width: 30%; font-weight: var(--npa-fw-semibold); }
   .np-js .pg-list__table [data-np-col-primary] { padding-right: 42px; }
   .np-js .pg-list__table tr:has([data-np-row-toggle][aria-expanded="false"]) :is(td[data-np-col], .np-row-actions) { display: none; }
@@ -171,7 +171,7 @@
 .pg-term-edit .np-settings__control > .np-field > .np-help { max-width: 95%; }
 .pg-term-edit .np-textarea { min-height: 118px; }
 /* 表单下面「更新」+ 删除链接（.edit-tag-actions：flex、间距 8、上 20） */
-.pg-term-edit__actions { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
+.pg-term-edit__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
 .pg-terms__fields { max-width: calc(var(--npa-th-w) + 25em + 20px); margin-top: var(--npa-sp-3); }
 /* ── 添加用户 / 编辑用户（user-new.php / user-edit.php：form-table，分区标题 1.3em 粗体，p.submit 上 20、上下内边距 10） ── */
 .pg-user__intro { margin: 1em 0 0; }
@@ -221,6 +221,13 @@
 .pg-roles__caps .np-check__help { display: block; font-size: var(--npa-fs-sm); color: var(--npa-text-3); }
 .pg-roles__group--off { opacity: 0.7; }
 .pg-roles-edit .np-settings__control { align-self: stretch; }
+.pg-applications__scopes { margin-top: 4px; }
+.pg-applications__table :is(th, td) { overflow-wrap: anywhere; }
+@media (min-width: 783px) {
+  .pg-applications__table th[data-np-col="client"] { width: 23%; }
+  .pg-applications__table th[data-np-col="redirect"] { width: 32%; }
+  .pg-applications__table th[data-np-col="scopes"] { width: 23%; }
+}
 
 /* ── 个人资料（profile.php；「个人访问令牌」照「应用程序密码」一节：说明、新建、列表表格） ── */
 .pg-account__desc { margin: 1em 0; max-width: var(--npa-read-max); }

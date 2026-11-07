@@ -433,8 +433,12 @@
 .pg-audit__col-user { width: 150px; }
 .pg-audit__col-action { width: 72px; }
 .pg-audit__col-object { width: 26%; }
-.pg-audit__col-field { width: 110px; }
-.np-toolbar .pg-audit__date.np-input { width: 150px; flex: none; }
+.pg-audit__col-field { width: 27%; }
+.pg-audit__range { display: grid; grid-template-columns: minmax(0, 150px) auto minmax(0, 150px); align-items: center; gap: 6px; margin-inline-end: 6px; }
+/* 筛选工具条的紧凑内边距覆盖了增强日期框的图标留白。 */
+.pg-audit__range .np-input[data-np-date] { padding-inline: 32px 28px; }
+.pg-audit__range .np-input[type="date"] { position: relative; padding-inline-end: 32px; }
+.pg-audit__range .np-input[type="date"]::-webkit-calendar-picker-indicator { position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%); margin: 0; cursor: pointer; }
 .pg-audit__sep { color: var(--npa-text-3); }
 .pg-audit__type { color: var(--npa-text-3); }
 .pg-audit__action--danger { color: var(--npa-danger-link); }
@@ -444,9 +448,15 @@
 /* 详情是原生 <details>：摘要那一行点开，里面是改动表、来源与原始 JSON */
 .pg-audit__details > summary { cursor: pointer; }
 .pg-audit__details[open] > summary { margin-bottom: var(--npa-sp-2); color: var(--npa-text); }
-.pg-audit__diff { border: 1px solid var(--npa-border); background: var(--npa-surface); overflow: hidden; }
+.pg-audit__diff { background: var(--npa-surface); }
+.pg-audit__table :is(td, summary, .pg-audit__src) { overflow-wrap: anywhere; }
 .pg-audit__src { display: flex; flex-wrap: wrap; gap: var(--npa-sp-1) var(--npa-sp-4); margin-top: var(--npa-sp-2); color: var(--npa-text-3); }
 .pg-audit__json { margin-top: var(--npa-sp-2); }
+@media (max-width: 782px) {
+  .pg-audit__range { flex-basis: 100%; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); margin-inline-end: 0; }
+  .pg-audit__range .np-input { min-height: var(--npa-h-md); }
+  .pg-audit__table tbody td.pg-audit__summary { padding: 4px 10px 10px; }
+}
 
 /* ── 没有权限 / 找不到（wp_die）：白框里一段 14 号说明 ── */
 .pg-die { max-width: 700px; padding: 1em 2em; background: var(--npa-surface); border: 1px solid var(--npa-border); box-shadow: var(--npa-shadow-1); }

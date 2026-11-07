@@ -360,6 +360,16 @@ html.np-modal-open { overflow: hidden; }
 .pg-settings__table { gap: 0; }
 .pg-settings__none { margin: 1em 0; }
 .pg-settings__desc { margin: 1em 0 0; font-size: var(--npa-fs-md); line-height: 1.5; }
+.np-settings__row--check > .np-settings__label { cursor: pointer; }
+@media (max-width: 782px) {
+  .pg-settings__table .np-check > input[type="checkbox"] { width: 25px; height: 25px; margin: 0; }
+  .np-settings__row--check { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; padding: 7px 0; }
+  .np-settings__row--check > .np-settings__label { grid-area: 1 / 2; padding: 0; font-weight: var(--npa-fw-regular); }
+  .np-settings__row--check > .np-settings__control { display: contents; }
+  .np-settings__row--check .np-check { grid-area: 1 / 1; margin: 0; }
+  .np-settings__row--check .np-check__text:empty { display: none; }
+  .np-settings__row--check .np-field-error { grid-column: 1 / -1; }
+}
 
 /* 隐私页使用全宽白色页头，表单按 WordPress 的居中内容区排列。 */
 .pg-privacy__head { margin: calc(-1 * var(--npa-page-pt)) -20px 0 -22px; padding-top: 44px; text-align: center; background: var(--npa-surface); border-bottom: 1px solid var(--npa-border-subtle); }

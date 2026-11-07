@@ -3,6 +3,7 @@
 @inject ApplicationAdminService Applications
 @inject AdminClock Clock
 @inject ICapabilityRegistry Capabilities
+@inject NavigationManager Navigation
 
 <PageTitle>@T["Linktoolbar.Apply"].Value · @Admin.Site.Name</PageTitle>
 <NpPageHeader Title="@T["Linktoolbar.Apply"].Value" />
@@ -16,18 +17,22 @@
   {
     <div class="pg-terms__left">
       <h2 class="pg-terms__title">@T["ApplicationsPage.AddApplication"].Value</h2>
-      <form method="post" action="@ApplicationAdminService.ActionPath" class="pg-terms__form">
+      <form method="post" @formname="application-create" @onsubmit="CreateAsync" class="pg-terms__form">
         <AntiforgeryToken />
+        @if (_createError is not null)
+        {
+          <NpErrorSummary Errors="@([_createError])" />
+        }
         <input type="hidden" name="action" value="create" />
-        <NpInput Id="np-application-name" Name="name" Label="@T["AuditWriter.Name"].Value" Required MaxLength="200" />
-        <NpTextarea Id="np-application-redirects" Name="redirectUris" Label="@T["ApplicationsPage.RedirectURI"].Value" Rows="4" Required
+        <NpInput Id="np-application-name" Name="name" Label="@T["AuditWriter.Name"].Value" Value="@_submittedName" Required MaxLength="200" />
+        <NpTextarea Id="np-application-redirects" Name="redirectUris" Label="@T["ApplicationsPage.RedirectURI"].Value" Value="@_submittedRedirects" Rows="4" Required
                     Help="@T["ApplicationsPage.OneURIPerLineUseHTTPSLoopbackURIsMayUse"].Value" />
         <fieldset class="np-field pg-roles__caps">
           <legend>@T["ApplicationsPage.AllowedCapabilities"].Value</legend>
-          <div class="pg-menus__list">
+          <div class="pg-menus__list pg-applications__scopes">
             @foreach (var capability in _model.Capabilities)
             {
-              <NpCheckbox Id="@("np-application-scope-" + capability.Name)" Name="scopes" SubmitValue="@capability.Name"
+              <NpCheckbox Id="@("np-application-scope-" + capability.Name)" Name="scopes" SubmitValue="@capability.Name" Value="@_submittedScopes.Contains(capability.Name)"
                           Text="@(string.IsNullOrEmpty(capability.Description) ? capability.Name : Capabilities.GetDescription(capability.Name, T))" Help="@capability.Name" />
             }
           </div>
@@ -42,7 +47,7 @@
     @if (_model.CanManageApplications)
     {
       <section class="np-dataview" aria-label="@T["ApplicationsPage.ApplicationList"].Value">
-        <NpTable Caption="@T["ApplicationsPage.ApplicationList"].Value" class="np-table--fixed">
+        <NpTable Caption="@T["ApplicationsPage.ApplicationList"].Value" class="np-table--fixed pg-list__table pg-applications__table">
           <Header>@ApplicationHeader</Header>
           <ChildContent>
             @if (_model.Applications.Count == 0)
@@ -52,23 +57,24 @@
             @foreach (var application in _model.Applications)
             {
               <tr>
-                <td>
+                <td class="pg-list__col-title" data-np-col-primary>
                   <strong>@application.Name</strong>
                   <form method="post" action="@ApplicationAdminService.ActionPath" class="np-row-actions">
                     <AntiforgeryToken />
                     <input type="hidden" name="action" value="delete" />
                     <input type="hidden" name="clientId" value="@application.ClientId" />
-                    <NpButton Type="submit" Variant="NpVariant.Text" class="np-btn--link-danger">@T["Common.Delete"].Value</NpButton>
+                    <button type="submit" class="is-danger" data-np-confirm="@T["ApplicationsPage.ConfirmDelete", application.Name].Value">@T["Common.Delete"].Value</button>
                   </form>
+                  <AdminListRowToggle Name="@application.Name" />
                 </td>
-                <td><code>@application.ClientId</code></td>
-                <td>
+                <td data-np-col="client" data-np-column-label="@T["ApplicationsPage.ClientID"].Value"><code>@application.ClientId</code></td>
+                <td data-np-col="redirect" data-np-column-label="@T["ApplicationsPage.RedirectURI"].Value">
                   @foreach (var uri in application.RedirectUris)
                   {
                     <div>@uri</div>
                   }
                 </td>
-                <td>
+                <td data-np-col="scopes" data-np-column-label="@T["ApplicationsPage.AllowedCapabilities"].Value">
                   @foreach (var scope in application.Scopes)
                   {
                     <div><code>@scope</code></div>
@@ -83,7 +89,7 @@
     }
     <h2 class="pg-terms__title">@T["ApplicationsPage.MyAuthorizations"].Value</h2>
     <section class="np-dataview" aria-label="@T["ApplicationsPage.MyAuthorizations"].Value">
-      <NpTable Caption="@T["ApplicationsPage.MyAuthorizations"].Value" class="np-table--fixed">
+      <NpTable Caption="@T["ApplicationsPage.MyAuthorizations"].Value" class="np-table--fixed pg-list__table pg-applications__table">
         <Header>@GrantHeader</Header>
         <ChildContent>
           @if (_model.Grants.Count == 0)
@@ -93,23 +99,24 @@
           @foreach (var grant in _model.Grants)
           {
             <tr>
-              <td>
+              <td class="pg-list__col-title" data-np-col-primary>
                 <strong>@grant.ApplicationName</strong>
                 <form method="post" action="@ApplicationAdminService.ActionPath" class="np-row-actions">
                   <AntiforgeryToken />
                   <input type="hidden" name="action" value="revoke" />
                   <input type="hidden" name="grantId" value="@grant.Id" />
-                  <NpButton Type="submit" Variant="NpVariant.Text" class="np-btn--link-danger">@T["Header.Undo"].Value</NpButton>
+                  <button type="submit" class="is-danger" data-np-confirm="@T["ApplicationsPage.ConfirmRevoke", grant.ApplicationName].Value">@T["AccountPage.Revoke"].Value</button>
                 </form>
+                <AdminListRowToggle Name="@grant.ApplicationName" />
               </td>
-              <td><code>@grant.ClientId</code></td>
-              <td>
+              <td data-np-col="client" data-np-column-label="@T["ApplicationsPage.ClientID"].Value"><code>@grant.ClientId</code></td>
+              <td data-np-col="scopes" data-np-column-label="@T["ApplicationsPage.GrantedCapabilities"].Value">
                 @foreach (var scope in grant.Scopes)
                 {
                   <div><code>@scope</code></div>
                 }
               </td>
-              <td>@(grant.CreatedAt is { } created ? Clock.Full(created) : "—")</td>
+              <td data-np-col="created" data-np-column-label="@T["ApplicationsPage.AuthorizedAt"].Value">@(grant.CreatedAt is { } created ? Clock.Full(created) : "—")</td>
             </tr>
           }
         </ChildContent>
@@ -121,18 +128,47 @@
 
 @code {
     private ApplicationAdminModel? _model;
+    private string? _createError;
+    private string _submittedName = "";
+    private string _submittedRedirects = "";
+    private HashSet<string> _submittedScopes = new(StringComparer.Ordinal);
 
     protected override async Task OnInitializedAsync() =>
         _model = await Applications.LoadAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+
+    private async Task CreateAsync()
+    {
+        if (HttpContext is not { } http || _model?.CanManageApplications != true)
+        {
+            return;
+        }
+
+        var form = http.Request.Form;
+        // 命名表单只创建应用；其他动作仍走各自的端点。
+        try
+        {
+            AdminFlash.Success(http.Response, await Applications.CreateAsync(form, http.RequestAborted));
+        }
+        catch (UserException error)
+        {
+            _createError = error.Message;
+            _submittedName = form["name"].ToString();
+            _submittedRedirects = form["redirectUris"].ToString();
+            _submittedScopes = form["scopes"].OfType<string>().ToHashSet(StringComparer.Ordinal);
+            return;
+        }
+
+        Navigation.NavigateTo(ApplicationAdminService.PagePath);
+    }
 
     /// <summary>应用列表的表头与表尾。</summary>
     private RenderFragment ApplicationHeader => __builder =>
     {
         <tr>
-          <th scope="col">@T["AuditWriter.Name"].Value</th>
-          <th scope="col">@T["ApplicationsPage.ClientID"].Value</th>
-          <th scope="col">@T["ApplicationsPage.RedirectURI"].Value</th>
-          <th scope="col">@T["ApplicationsPage.AllowedCapabilities"].Value</th>
+          <th scope="col" class="pg-list__col-title">@T["AuditWriter.Name"].Value</th>
+          <th scope="col" data-np-col="client">@T["ApplicationsPage.ClientID"].Value</th>
+          <th scope="col" data-np-col="redirect">@T["ApplicationsPage.RedirectURI"].Value</th>
+          <th scope="col" data-np-col="scopes">@T["ApplicationsPage.AllowedCapabilities"].Value</th>
         </tr>
     };
 
@@ -140,10 +176,10 @@
     private RenderFragment GrantHeader => __builder =>
     {
         <tr>
-          <th scope="col">@T["AuditWriter.Name"].Value</th>
-          <th scope="col">@T["ApplicationsPage.ClientID"].Value</th>
-          <th scope="col">@T["ApplicationsPage.GrantedCapabilities"].Value</th>
-          <th scope="col">@T["ApplicationsPage.AuthorizedAt"].Value</th>
+          <th scope="col" class="pg-list__col-title">@T["AuditWriter.Name"].Value</th>
+          <th scope="col" data-np-col="client">@T["ApplicationsPage.ClientID"].Value</th>
+          <th scope="col" data-np-col="scopes">@T["ApplicationsPage.GrantedCapabilities"].Value</th>
+          <th scope="col" data-np-col="created">@T["ApplicationsPage.AuthorizedAt"].Value</th>
         </tr>
     };
 }

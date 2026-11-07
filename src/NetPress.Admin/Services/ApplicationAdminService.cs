@@ -63,13 +63,7 @@ public sealed class ApplicationAdminService(
         switch (form["action"].ToString())
         {
             case "create":
-                await applications.CreateAsync(new OAuthApplicationDraft
-                {
-                    Name = form["name"].ToString().Trim(),
-                    RedirectUris = form["redirectUris"].ToString().Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
-                    Scopes = [.. form["scopes"].OfType<string>().Distinct(StringComparer.Ordinal)],
-                }, cancellationToken);
-                return translator["ApplicationAdmin.ApplicationAdded"].Value;
+                return await CreateAsync(form, cancellationToken);
             case "delete":
                 return await applications.DeleteAsync(form["clientId"].ToString(), cancellationToken)
                     ? translator["ApplicationAdmin.ApplicationDeleted"].Value
@@ -81,6 +75,18 @@ public sealed class ApplicationAdminService(
             default:
                 throw new UserException(translator["AccountAction.UnrecognizedAction"].Value);
         }
+    }
+
+    /// <summary>登记公共客户端。调用方先验证当前用户的管理权限。</summary>
+    internal async Task<string> CreateAsync(IFormCollection form, CancellationToken cancellationToken)
+    {
+        await applications.CreateAsync(new OAuthApplicationDraft
+        {
+            Name = form["name"].ToString().Trim(),
+            RedirectUris = form["redirectUris"].ToString().Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
+            Scopes = [.. form["scopes"].OfType<string>().Distinct(StringComparer.Ordinal)],
+        }, cancellationToken);
+        return translator["ApplicationAdmin.ApplicationAdded"].Value;
     }
 }
 

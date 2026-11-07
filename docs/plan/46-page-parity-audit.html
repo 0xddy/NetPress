@@ -156,6 +156,19 @@
 <p>前一批独立包原型已实测经典与块的站点锁定、伪造经典表单返回 403、个人偏好回读、样板始终用块、经典草稿保存重开、列表切换入口及停用回到默认。证据 <code>artifacts/classic-editor-plugin/run-162feba32b4643a4b90240bac5cca473/summary.json</code>。</p>
 <p>随附版本通过 CLI 新站安装前后列出、直接启用和停用，以及后台内置列表启停的 6 项相关浏览器测试。Release 与隔离 Debug 各 761 项通过、57 项按环境门控跳过。证据 <code>artifacts/classic-editor-bundled/</code>。</p>
 
+<h2 id="netpress-only">NetPress 独有页面与组件复核</h2>
+<p>本批覆盖八个侧栏入口及其子状态。参考 WordPress 7.1.4 的分类目录、用户和个人资料列表、撰写与讨论表单、主题文件编辑器、模板部件列表。隔离测试站以 1082、390、320px 采集 63 个页面状态，记录角色、应用、审计的填充数据。<a href="../../artifacts/admin-unique-ui/run-001038e56a6442589ad0c614f81e6360/summary.json">改前测量</a>。</p>
+<table><thead><tr><th>编号</th><th>入口</th><th>发现与验收</th></tr></thead><tbody>
+<tr><td>P-018</td><td>角色</td><td>320px 固定列使角色标识和行操作断成碎片。按原生用户列表收起次要列，展开后显示带列名的详情，验证新增、编辑、复制及删除。</td></tr>
+<tr><td>P-019</td><td>应用</td><td>长回调地址把四等分表格撑成多行，错误提交丢掉输入和勾选，删除与撤销直接提交。验证回填、窄屏详情和确认。</td></tr>
+<tr><td>P-020</td><td>审计日志</td><td>起止日期框的日历图标覆盖年占位，320px 两个日期框被拆到不同行。320px 摘要列宽为 0，展开后的原始代码区仅 24px，改动表被裁切并展示内部字段键。验证日期框空值与已填值、窄屏展开、可读的更改、筛选清除与 CSV。</td></tr>
+<tr><td>P-021</td><td>搜索引擎、Webhook 通知</td><td>无说明的布尔字段重复显示同一句标签，手机复选框仅 16px，原生讨论表单为 25px。验证每项只出现一次文字，可点击标签，保存与回读。</td></tr>
+<tr><td>P-022</td><td>主题设置、区域</td><td>全局样式校验失败不回填，区域草稿切页不提醒，区域列表窄屏固定列挤压名称。验证选项、样式失败、重置确认、区域写入、区块子编辑器及恢复。</td></tr>
+<tr><td>P-023</td><td>模板</td><td>320px 首次警告仍为浮动卡片，参考站为满屏；无文件选中时空编辑框把文件入口推到下方。验证警告、窄屏选文件、语法错误、保存和还原。</td></tr>
+</tbody></table>
+<p>P-018 至 P-023 已实施并验收。Chrome 156 在 1082、390、320px 复测 42 个 NetPress 页面状态，均返回 200 且无页面横向溢出。审计日期框在 320px 均宽 136.5px，图标右缘距文字起点 7px，实测选日、清空、提交和回读；展开后原始记录宽 276px。角色与应用跑通复制、错误回填、取消和确认，主题与模板跑通保存、重置和恢复。<a href="../../artifacts/admin-unique-ui/run-b2514881ce4e424e83874f99116dd386/summary.json">集中验收</a>。<a href="../../artifacts/admin-unique-ui/run-9272c4e414ba4150b8e58d6dc31c0fa2/summary.json">旧主题变体导致样式保存失败时的回填</a>。<a href="../../artifacts/admin-unique-ui/region-e2e.log">区域编辑、保存、前台回读和恢复</a>。</p>
+<p>Release 构建 0 警告，Debug 和 Release 各 758 项通过、57 项由环境门控跳过。区域 Chrome 端到端另有 1 项通过，C# 格式检查通过。</p>
+
 <h2 id="remaining">现有交互的集中巡检余项</h2>
 <div class="tbl-wrap"><table><thead><tr><th>菜单组</th><th>完整核对范围</th></tr></thead><tbody>
 <tr><td>文章、页面、媒体</td><td>按 P-012、P-013、P-017 修复并集中验证。共享筛选、批量和历史状态证据按受影响范围复用。</td></tr>
