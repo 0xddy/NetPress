@@ -98,8 +98,13 @@ h1,h2,h3,h4,h5,h6,blockquote,caption,figcaption,p{text-wrap: pretty;}
 .np-twentytwentyfive.search>#main main .np-post-template.is-layout-grid>li>.np-post-featured-image,
 .np-twentytwentyfive.search>#main>.is-tt5-vertical-layout main .np-post-template>li>.np-post-featured-image{margin-block-end:1em}
 .np-twentytwentyfive.search>#main>.is-tt5-vertical-layout main .np-post-template>li>.np-post-featured-image img{inline-size:100%}
-/* 外置文字搜索按钮沿用主题按钮样式，给输入框、间距和文字预留约 8rem。 */
-.np-twentytwentyfive .np-block-search.wp-block-search__button-outside.wp-block-search__text-button .wp-block-search__button{padding:1rem clamp(0px,(100% - 8rem) / 2,2.25rem);border-width:0}
+/* 搜索按钮沿用主题按钮间距，窄容器优先为输入框和按钮内容留出空间。 */
+.np-twentytwentyfive .np-block-search .wp-block-search__label{font-weight:inherit}
+.np-twentytwentyfive .np-block-search .wp-block-search__inside-wrapper>.wp-block-search__button{padding:1rem clamp(0px,(100% - 8rem) / 2,2.25rem);border-width:0}
+.np-twentytwentyfive .np-block-search.wp-block-search__icon-button .wp-block-search__button{padding-inline:clamp(0px,(100% - 6rem) / 2,2.25rem)}
+.np-twentytwentyfive .np-block-search.wp-block-search__icon-button.wp-block-search__searchfield-hidden .wp-block-search__button{padding-inline:clamp(0px,(100% - 1.5rem) / 2,2.25rem)}
+.np-twentytwentyfive .np-block-search .wp-block-search__inside-wrapper>.wp-block-search__input{min-width:0;padding-inline:clamp(0px,(100% - 3rem) / 2,1.5625rem)}
+.np-twentytwentyfive .np-block-search.wp-block-search__button-inside .wp-block-search__input{border-radius:3.125rem}
 /* 仅给已展开的导航淡入；可见性和焦点仍由导航运行时管理。 */
 @media(prefers-reduced-motion:no-preference){
 	.np-twentytwentyfive .np-navigation:is([data-np-overlay="mobile"],[data-np-overlay="always"])>.np-navigation__dialog[open]:not(:has(>.np-navigation__overlay-content)){animation:tt5-navigation-fade-in 100ms ease-out}

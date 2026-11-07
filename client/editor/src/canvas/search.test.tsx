@@ -52,7 +52,8 @@ it("搜索整场景：字段编辑、布局、宽度、取消撤销与未知属�
     expect(definition.attributes.query?.default).toEqual({});
     expect(definition.attributes.textAlign).toBeUndefined();
     await select();
-    expect(root().querySelector("label")?.textContent).toBe(__("SearchBlock.Title"));
+    expect(root().querySelector("label")?.textContent).toBe("");
+    expect(root().querySelector("label")?.getAttribute("data-placeholder")).toBe(__("SearchBlock.AddLabel"));
     expect(root().classList.contains("has-margin-top-20")).toBe(true);
     expect(root().querySelector("input")!.classList.contains("has-margin-top-20")).toBe(false);
     expect(root("empty").querySelector("label")?.textContent).toBe("");

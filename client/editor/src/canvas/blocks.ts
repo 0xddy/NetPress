@@ -979,6 +979,7 @@ export function createBlockNode(
   // 新视频按 WP 默认关闭内联播放；已有文章缺少字段时仍使用历史播放设置。
   if (definition.name.startsWith("core/navigation")) preset = { ...preset, id: newId() };
   if (definition.name === "core/video") preset = { playsInline: false, ...preset };
+  if (setup && definition.name === "core/search") preset = { ...preset, id: newId() };
   if (definition.name === "core/group")
     preset = { id: newId(), layout: { type: "constrained" }, ...preset };
   // 仅插入新区块时建立 WP 原生模板；读取已有空容器不走此分支。

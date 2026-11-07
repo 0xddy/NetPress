@@ -524,7 +524,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.2",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.3",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -557,6 +557,16 @@ def write_json(path: Path, document: dict):
     write(path, json.dumps(document, ensure_ascii=False, indent=2) + "\n")
 
 
+SEARCH_CSS = """/* 搜索按钮沿用主题按钮间距，窄容器优先为输入框和按钮内容留出空间。 */
+.np-block-search .wp-block-search__label{font-weight:inherit}
+.np-block-search .wp-block-search__inside-wrapper>.wp-block-search__button{padding:1rem clamp(0px,(100% - 8rem) / 2,2.25rem);border-width:0}
+.np-block-search.wp-block-search__icon-button .wp-block-search__button{padding-inline:clamp(0px,(100% - 6rem) / 2,2.25rem)}
+.np-block-search.wp-block-search__icon-button.wp-block-search__searchfield-hidden .wp-block-search__button{padding-inline:clamp(0px,(100% - 1.5rem) / 2,2.25rem)}
+.np-block-search .wp-block-search__inside-wrapper>.wp-block-search__input{min-width:0;padding-inline:clamp(0px,(100% - 3rem) / 2,1.5625rem)}
+.np-block-search.wp-block-search__button-inside .wp-block-search__input{border-radius:3.125rem}
+"""
+
+
 FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自己的内边距。 */
 .np-twentytwentyfive.error404>#main>main.np-group,
 .np-twentytwentyfive>#main>:is(.np-columns.is-tt5-vertical-layout,.is-tt5-left-header){width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
@@ -576,9 +586,7 @@ FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自�
 .np-twentytwentyfive.search>#main main .np-post-template.is-layout-grid>li>.np-post-featured-image,
 .np-twentytwentyfive.search>#main>.is-tt5-vertical-layout main .np-post-template>li>.np-post-featured-image{margin-block-end:1em}
 .np-twentytwentyfive.search>#main>.is-tt5-vertical-layout main .np-post-template>li>.np-post-featured-image img{inline-size:100%}
-/* 外置文字搜索按钮沿用主题按钮样式，给输入框、间距和文字预留约 8rem。 */
-.np-twentytwentyfive .np-block-search.wp-block-search__button-outside.wp-block-search__text-button .wp-block-search__button{padding:1rem clamp(0px,(100% - 8rem) / 2,2.25rem);border-width:0}
-/* 仅给已展开的导航淡入；可见性和焦点仍由导航运行时管理。 */
+""" + SEARCH_CSS.replace(".np-block-search", ".np-twentytwentyfive .np-block-search") + """/* 仅给已展开的导航淡入；可见性和焦点仍由导航运行时管理。 */
 @media(prefers-reduced-motion:no-preference){
 	.np-twentytwentyfive .np-navigation:is([data-np-overlay="mobile"],[data-np-overlay="always"])>.np-navigation__dialog[open]:not(:has(>.np-navigation__overlay-content)){animation:tt5-navigation-fade-in 100ms ease-out}
 	@media(min-width:600px){
@@ -635,8 +643,11 @@ def main():
     shared = fonts + BASE_CSS + upstream_css + large_title
     write(output / "assets/main.css", "/* Generated from Twenty Twenty-Five 1.5; GPL-2.0-or-later. */\n" + shared + FRONT_CSS)
     # 由 EditorStylesPipeline/CssScope 统一重写选择器；不要手动再加 .npe-canvas。
-    region_tokens = "body{--npe-region-root-inset:clamp(30px,5cqw,50px)}\n"
-    write(output / "assets/editor.css", "/* EditorStylesPipeline scopes every rule to .npe-canvas. */\n" + shared + editor_upstream + region_tokens)
+    editor_tokens = (
+        "body{--npe-region-root-inset:clamp(30px,5cqw,50px);--npe-root-padding:var(--npe-region-root-inset);"
+        "--npa-wp-canvas-title-size:var(--np-font-size-xx-large,48px)}\n"
+    )
+    write(output / "assets/editor.css", "/* EditorStylesPipeline scopes every rule to .npe-canvas. */\n" + shared + editor_upstream + editor_tokens + SEARCH_CSS)
     print("Converted 32 sources: 23 selectable variations, 5 section styles, 4 block styles.")
     print(f"Embedded {fonts.count('@font-face')} unique font faces; every source font path exists.")
 

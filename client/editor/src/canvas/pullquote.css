@@ -1,5 +1,5 @@
-/* 引文的正文直接是行内内容，不能沿用普通引用的段落与出处间距。 */
-.npe-doc figure.np-block-pullquote {
+/* 拉引文的尺寸只作兜底，由主题和作者排版优先决定。 */
+:where(.npe-doc figure.np-block-pullquote) {
   --npa-wp-pullquote-font-size: 1.5em;
   --npa-wp-pullquote-citation-size: 0.8125em;
   --npa-wp-pullquote-solid-font-size: 32px;
@@ -44,11 +44,14 @@
   max-width: 420px;
 }
 
-.npe-doc .np-block-pullquote [data-quote-citation] > cite[contenteditable] {
+/* 空出处至少留一行；行高按继承的比例与主题的出处字号一起计算。 */
+:where(.npe-doc .np-block-pullquote [data-quote-citation] > cite[contenteditable]) {
   position: relative;
+  min-height: 1lh;
   margin: 0;
   color: inherit;
   font-size: var(--npa-wp-pullquote-citation-size);
+  font-style: normal;
   line-height: inherit;
 }
 

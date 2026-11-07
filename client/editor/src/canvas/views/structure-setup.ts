@@ -2,11 +2,10 @@ import { h, render } from "preact";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { closeHistory } from "prosemirror-history";
 import { DOMSerializer, type Node } from "prosemirror-model";
-import { NodeSelection, Plugin, TextSelection } from "prosemirror-state";
+import { TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
 import { TABLE_SETUP } from "../../schema/canvas";
 import type { BlockDefinition } from "../../schema/definitions";
-import { findById } from "../../serialize/ids";
 import type { Codec } from "../../serialize/json";
 import { createTableNode, requiresStructureSetup } from "../blocks";
 import { applyColumnsPreset, INITIAL_COLUMNS_PRESETS } from "../columns";
@@ -14,28 +13,6 @@ import { canInsertChildren } from "../locks";
 import "./structure-setup.css";
 
 const MAX_TABLE_CELLS = 10000;
-
-/** 插入时给画布内的第一个控件焦点。已有区块、镜像和撤销不抢焦点。 */
-export function structureSetupFocusPlugin(): Plugin {
-  return new Plugin({
-    view() {
-      return {
-        update(view, previous) {
-          const selection = view.state.selection;
-          if (!view.editable || !(selection instanceof NodeSelection) || !requiresStructureSetup(selection.node)) return;
-          const id = selection.node.attrs.id;
-          if (typeof id !== "string" || findById(previous.doc, id)) return;
-          const host = view.nodeDOM(selection.from);
-          if (!(host instanceof HTMLElement)) return;
-          const first = host.querySelector<HTMLElement>("[data-structure-first]");
-          host.ownerDocument.defaultView?.requestAnimationFrame(() => {
-            if (!view.isDestroyed && view.state.selection.eq(selection) && first?.isConnected) first.focus({ preventScroll: true });
-          });
-        },
-      };
-    },
-  });
-}
 
 export class StructureView implements NodeView {
   readonly dom: HTMLElement;
@@ -101,7 +78,7 @@ export class StructureView implements NodeView {
     };
     const cols = number(__("StructureSetup.ColumnCount"));
     const rows = number(__("StructureSetup.RowCount"));
-    cols.dataset.structureFirst = "";
+    cols.dataset.npeInsertFocus = "";
     const create = doc.createElement("button");
     create.type = "submit";
     create.textContent = __("StructureSetup.CreateTable");
@@ -140,7 +117,7 @@ export class StructureView implements NodeView {
       choice.type = "button";
       choice.title = preset.label;
       choice.setAttribute("aria-label", preset.label);
-      if (preset.id === "100") choice.dataset.structureFirst = "";
+      if (preset.id === "100") choice.dataset.npeInsertFocus = "";
       const diagram = doc.createElement("span");
       diagram.setAttribute("aria-hidden", "true");
       diagram.className = "npe-structure-setup__diagram";

@@ -2286,6 +2286,7 @@ export const sourceMessages: Record<string, string> = {
   "SavedViews.Saved": "\u89C6\u56FE\u5DF2\u4FDD\u5B58\u3002",
   "SavedViews.StorageUnavailable": "\u6D4F\u89C8\u5668\u65E0\u6CD5\u8BBF\u95EE\u672C\u5730\u89C6\u56FE\u5B58\u50A8\u3002",
   "SavedViews.Title": "\u5DF2\u4FDD\u5B58\u7684\u89C6\u56FE",
+  "SearchBlock.AddButtonText": "\u6DFB\u52A0\u6309\u94AE\u6587\u5B57\u2026",
   "SearchBlock.AddLabel": "\u6DFB\u52A0\u6807\u7B7E\u2026",
   "SearchBlock.ButtonInside": "\u6309\u94AE\u5728\u5185\u90E8",
   "SearchBlock.ButtonOnly": "\u4EC5\u6309\u94AE",

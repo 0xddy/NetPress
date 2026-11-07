@@ -4011,6 +4011,7 @@ internal static class SourceMessages
         ["SavedViews.Title"] = ["\u5DF2\u4FDD\u5B58\u7684\u89C6\u56FE"],
         ["Search.NoMatchingContentFound"] = ["\u6CA1\u6709\u627E\u5230\u5339\u914D\u7684\u5185\u5BB9\u3002"],
         ["Search.QueryLabel"] = ["\u641C\u7D22\uFF1A{0}"],
+        ["SearchBlock.AddButtonText"] = ["\u6DFB\u52A0\u6309\u94AE\u6587\u5B57\u2026"],
         ["SearchBlock.AddLabel"] = ["\u6DFB\u52A0\u6807\u7B7E\u2026"],
         ["SearchBlock.ButtonInside"] = ["\u6309\u94AE\u5728\u5185\u90E8"],
         ["SearchBlock.ButtonOnly"] = ["\u4EC5\u6309\u94AE"],

@@ -23021,6 +23021,10 @@ msgstr "展开搜索框"
 msgid "SearchBlock.Submit"
 msgstr "提交搜索"
 
+#: client/editor/src/canvas/views/search.ts:42
+msgid "SearchBlock.AddButtonText"
+msgstr "添加按钮文字…"
+
 #: client/editor/src/canvas/views/search.ts
 msgid "SearchBlock.AddLabel"
 msgstr "添加标签…"

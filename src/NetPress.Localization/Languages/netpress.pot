@@ -8505,7 +8505,7 @@ msgstr ""
 msgid "FileBlock.Description"
 msgstr ""
 
-#: client/editor/src/canvas/blocks.ts:1004
+#: client/editor/src/canvas/blocks.ts:1005
 #: client/editor/src/canvas/files.ts:207
 msgid "FileBlock.Download"
 msgstr ""
@@ -19884,7 +19884,11 @@ msgstr ""
 msgid "Search.QueryLabel"
 msgstr ""
 
-#: client/editor/src/canvas/views/search.ts:139
+#: client/editor/src/canvas/views/search.ts:42
+msgid "SearchBlock.AddButtonText"
+msgstr ""
+
+#: client/editor/src/canvas/views/search.ts:41
 msgid "SearchBlock.AddLabel"
 msgstr ""
 
@@ -19904,7 +19908,8 @@ msgstr ""
 msgid "SearchBlock.ButtonPosition"
 msgstr ""
 
-#: client/editor/src/canvas/views/search.ts:61
+#: client/editor/src/canvas/views/search.ts:40
+#: client/editor/src/canvas/views/search.ts:65
 msgid "SearchBlock.ButtonText"
 msgstr ""
 
@@ -19927,7 +19932,8 @@ msgstr ""
 msgid "SearchBlock.HtmlElement"
 msgstr ""
 
-#: client/editor/src/canvas/views/search.ts:59
+#: client/editor/src/canvas/views/search.ts:39
+#: client/editor/src/canvas/views/search.ts:63
 msgid "SearchBlock.Label"
 msgstr ""
 
@@ -19960,8 +19966,7 @@ msgstr ""
 msgid "SearchBlock.ThemeDefault"
 msgstr ""
 
-#: client/editor/src/canvas/views/search.ts:66
-#: client/editor/src/canvas/views/search.ts:144
+#: client/editor/src/canvas/views/search.ts:146
 #: client/editor/src/schema/definitions.ts:1711
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1063
 #: src/NetPress.Blocks/Core/SearchBlock.cs:19
@@ -21741,16 +21746,16 @@ msgstr ""
 msgid "StarterPatterns.Choose"
 msgstr ""
 
-#: client/editor/src/canvas/views/structure-setup.ts:102
+#: client/editor/src/canvas/views/structure-setup.ts:79
 msgid "StructureSetup.ColumnCount"
 msgstr ""
 
-#: client/editor/src/canvas/views/structure-setup.ts:65
-#: client/editor/src/canvas/views/structure-setup.ts:137
+#: client/editor/src/canvas/views/structure-setup.ts:42
+#: client/editor/src/canvas/views/structure-setup.ts:114
 msgid "StructureSetup.ColumnsDescription"
 msgstr ""
 
-#: client/editor/src/canvas/views/structure-setup.ts:107
+#: client/editor/src/canvas/views/structure-setup.ts:84
 msgid "StructureSetup.CreateTable"
 msgstr ""
 
@@ -21762,15 +21767,15 @@ msgstr ""
 msgid "StructureSetup.OneThirdTwoThirds"
 msgstr ""
 
-#: client/editor/src/canvas/views/structure-setup.ts:103
+#: client/editor/src/canvas/views/structure-setup.ts:80
 msgid "StructureSetup.RowCount"
 msgstr ""
 
-#: client/editor/src/canvas/views/structure-setup.ts:65
+#: client/editor/src/canvas/views/structure-setup.ts:42
 msgid "StructureSetup.TableDescription"
 msgstr ""
 
-#: client/editor/src/canvas/views/structure-setup.ts:119
+#: client/editor/src/canvas/views/structure-setup.ts:96
 msgid "StructureSetup.TableSizeLimit"
 msgstr ""
 

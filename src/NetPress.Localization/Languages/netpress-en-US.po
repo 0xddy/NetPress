@@ -23021,6 +23021,10 @@ msgstr "Expand search field"
 msgid "SearchBlock.Submit"
 msgstr "Submit Search"
 
+#: client/editor/src/canvas/views/search.ts:42
+msgid "SearchBlock.AddButtonText"
+msgstr "Add button text…"
+
 #: client/editor/src/canvas/views/search.ts
 msgid "SearchBlock.AddLabel"
 msgstr "Add label…"

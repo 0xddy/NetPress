@@ -36,6 +36,10 @@ export class SearchView implements NodeView {
     this.label.htmlFor = this.input.id;
     this.input.setAttribute("aria-label", __("SearchBlock.Placeholder"));
     this.input.placeholder = __("SearchBlock.Placeholder");
+    this.label.setAttribute("aria-label", __("SearchBlock.Label"));
+    this.text.setAttribute("aria-label", __("SearchBlock.ButtonText"));
+    this.label.dataset.placeholder = __("SearchBlock.AddLabel");
+    this.text.dataset.placeholder = __("SearchBlock.AddButtonText");
     this.button.type = "button";
     this.icon.setAttribute("viewBox", "0 0 24 24");
     this.icon.setAttribute("aria-hidden", "true");
@@ -55,15 +59,11 @@ export class SearchView implements NodeView {
     this.input.addEventListener("input", () => this.write("placeholder", this.input.value));
     this.input.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter") event.preventDefault(); });
     const options = { withoutInteractiveFormatting: true, allowMath: false, allowFootnotes: false };
-    this.labelEditor = new QuoteInlineEditor(this.label, view, this.editorNode(), () => this.focus(), () => this.writeInline("label"), undefined,
+    this.labelEditor = new QuoteInlineEditor(this.label, view, this.node, () => this.focus(), () => this.writeInline("label"), undefined,
       { ...options, attribute: "label", label: __("SearchBlock.Label") });
-    this.buttonEditor = new QuoteInlineEditor(this.text, view, this.editorNode(), () => this.focus(), () => this.writeInline("buttonText"), undefined,
+    this.buttonEditor = new QuoteInlineEditor(this.text, view, this.node, () => this.focus(), () => this.writeInline("buttonText"), undefined,
       { ...options, attribute: "buttonText", label: __("SearchBlock.ButtonText") });
     this.paint();
-  }
-  private editorNode() {
-    return this.node.type.create({ ...this.node.attrs,
-      label: this.node.attrs.label ?? __("SearchBlock.Title"), buttonText: this.node.attrs.buttonText ?? __("SearchBlock.Title") });
   }
   private live() {
     const pos = this.getPos();
@@ -136,11 +136,13 @@ export class SearchView implements NodeView {
     this.input.value = String(this.node.attrs.placeholder ?? "");
     this.input.disabled = !this.view.editable || !!bindingsOf(this.node).placeholder;
     this.label.classList.toggle("np-sr", !this.node.attrs.showLabel);
-    this.label.dataset.placeholder = __("SearchBlock.AddLabel");
+    const focusLabel = this.node.attrs.showLabel && !bindingsOf(this.node).label;
+    this.label.toggleAttribute("data-npe-insert-focus", focusLabel);
+    this.input.toggleAttribute("data-npe-insert-focus", !focusLabel && !this.input.disabled);
     this.button.hidden = noButton;
     this.text.hidden = !!this.node.attrs.buttonUseIcon;
     this.icon.style.display = this.node.attrs.buttonUseIcon ? "" : "none";
-    const editorNode = this.editorNode(); this.labelEditor.update(editorNode); this.buttonEditor.update(editorNode);
+    this.labelEditor.update(this.node); this.buttonEditor.update(this.node);
     this.button.setAttribute("aria-label", this.buttonEditor.view.state.doc.textContent || __("SearchBlock.Title"));
     this.selection();
     this.disposeResize = attachSearchResize(this.view, this.node, this.dom, this.inner);

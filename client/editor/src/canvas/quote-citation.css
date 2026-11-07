@@ -26,14 +26,19 @@
 .npe-doc [data-quote-citation] > cite[contenteditable] {
   display: block;
   white-space: pre-wrap;
+  outline: none;
+}
+
+.npe-doc .np-block-quote > [data-quote-citation] > cite[contenteditable] {
   min-height: 1.4em;
   margin-block: var(--np-child-block-gap) 0;
   font-size: var(--npa-wp-quote-citation-size);
   font-style: normal;
   line-height: 1.4;
-  outline: none;
 }
 
+/* 隐藏出处时连同编辑容器一起收起，避免普通引文留下区块间距。 */
+.npe-doc [data-quote-citation]:has(> cite[hidden]),
 .npe-doc [data-quote-citation] > cite[contenteditable][hidden] {
   display: none;
 }

@@ -132,7 +132,7 @@
   min-height: 0;
 }
 
-.npe-navigation:is([data-region-navigation="closed"], [data-region-navigation="open"]) .npe-navigation-trigger-preview {
+.npe-navigation[data-region-navigation="closed"] .npe-navigation-trigger-preview {
   position: absolute;
   z-index: var(--npa-wp-z-sticky);
   inset-block-start: 100%;
@@ -141,6 +141,11 @@
   max-width: min(280px, 90cqw);
   margin: 0;
   background: var(--npa-wp-surface);
+}
+
+/* 菜单打开时给关闭按钮和链接留出操作空间。 */
+.npe-navigation[data-region-navigation="open"] .npe-navigation-trigger-preview {
+  display: none;
 }
 
 /* 画布中的主题全局按钮规则不应用于编辑器菜单开关。 */
@@ -158,6 +163,10 @@
   font: inherit;
   cursor: pointer;
   box-shadow: none;
+}
+
+.npe-navigation > .npe-region-navigation-button {
+  vertical-align: top;
 }
 
 .npe-region-navigation-button:focus-visible {
