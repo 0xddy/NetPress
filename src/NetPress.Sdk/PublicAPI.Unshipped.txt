@@ -1,4 +1,6 @@
 #nullable enable
+NetPress.Themes.IThemeSettingsPreview
+NetPress.Themes.IThemeSettingsPreview.ApplyAsync(Microsoft.AspNetCore.Http.HttpContext! http, string! themeId, NetPress.Themes.ThemeSettings! settings, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.ThemeSettingsSaveResult!>!
 NetPress.Admin.ClassicEditorSettings
 NetPress.Admin.ClassicEditorSettings.<Clone>$() -> NetPress.Admin.ClassicEditorSettings!
 NetPress.Admin.ClassicEditorSettings.AllowSwitching.get -> bool

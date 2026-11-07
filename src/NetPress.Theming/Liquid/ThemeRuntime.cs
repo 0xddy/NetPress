@@ -143,12 +143,12 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     public IReadOnlyList<ThemeOptionDeclaration> Declarations { get; }
 
     /// <summary>合并后的 <c>settings</c>（核心默认 → 父 → 子 → 变体 → 用户）。</summary>
-    public JsonElement? Settings => Volatile.Read(ref _styles).Settings;
+    public JsonElement? Settings => CurrentStyles.Settings;
 
     /// <summary>合并后的 <c>styles</c>。</summary>
-    public JsonElement? Styles => Volatile.Read(ref _styles).Styles;
+    public JsonElement? Styles => CurrentStyles.Styles;
 
-    IReadOnlyDictionary<string, string> IBlockStyleScopes.Classes => Volatile.Read(ref _styles).ScopeClasses;
+    IReadOnlyDictionary<string, string> IBlockStyleScopes.Classes => CurrentStyles.ScopeClasses;
 
     /// <summary>全局样式表（核心区块基础样式 + 三级样式编译结果 + 预设与对齐类）；基础样式总在，所以实际不会为 <see langword="null"/>。</summary>
     public string? StylesCss => Volatile.Read(ref _styles).StylesCss;
@@ -156,7 +156,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     /// <summary>从同一快照分别读取画布的预设与主题规则，作者关闭主题样式时仍保留区块基础能力。</summary>
     internal (string? Tokens, string? Theme, string? Presets) EditorStyleParts()
     {
-        var snapshot = Volatile.Read(ref _styles);
+        var snapshot = CurrentStyles;
         return (snapshot.TokensCss, StyleCss.Compile(snapshot.Styles, snapshot.Settings), StyleCss.Presets(snapshot.Settings));
     }
 
@@ -164,10 +164,24 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     public string? StylesHash => Volatile.Read(ref _styles).StylesHash;
 
     /// <summary>生效的选项值（清单默认叠上用户存的）。</summary>
-    public IReadOnlyDictionary<string, object?> OptionValues => Volatile.Read(ref _styles).Options;
+    public IReadOnlyDictionary<string, object?> OptionValues => CurrentStyles.Options;
 
     /// <summary>选中的风格变体 ID。</summary>
-    public string? ActiveVariation => Volatile.Read(ref _styles).Variation;
+    public string? ActiveVariation => CurrentStyles.Variation;
+
+    private ThemeStyleSet? PreviewStyles =>
+        _http?.HttpContext?.Features.Get<RequestStylePreview>() is { } preview && ReferenceEquals(preview.Runtime, this)
+            ? preview.Styles
+            : null;
+
+    private ThemeStyleSet CurrentStyles => PreviewStyles ?? Volatile.Read(ref _styles);
+
+    internal string? PreviewStylesCss => PreviewStyles?.StylesCss;
+
+    internal void ApplyPreview(HttpContext http, ThemeSettings settings) =>
+        http.Features.Set(new RequestStylePreview(this, Compute(settings)));
+
+    private sealed record RequestStylePreview(ThemeRuntime Runtime, ThemeStyleSet Styles);
 
     /// <summary>用户存的设置变了：重算合并、令牌、样式表与选项。</summary>
     /// <param name="settings">设置。</param>
@@ -385,7 +399,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     public TimeZoneInfo TimeZone { get; }
 
     /// <summary>令牌 CSS。</summary>
-    public string? TokensCss => Volatile.Read(ref _styles).TokensCss;
+    public string? TokensCss => CurrentStyles.TokensCss;
 
     /// <summary>主题资源的 URL：<c>/_themes/{id}/{assetVersion}/{path}</c>（版本段见 <see cref="ThemeInfo.AssetVersion"/>：装进安装根的带包哈希，同版本重装也换地址）。</summary>
     /// <param name="theme">主题。</param>
@@ -1403,7 +1417,15 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
                 writer.Write("</style>\n");
             }
 
-            if (page.StylesHref is { } styles)
+            if (page.PreviewStylesCss is { } preview)
+            {
+                writer.Write("<style id=\"np-styles\" nonce=\"");
+                writer.Write(page.Assets.Nonce);
+                writer.Write("\">");
+                writer.Write(preview.Replace("</style", "<\\/style", StringComparison.OrdinalIgnoreCase));
+                writer.Write("</style>\n");
+            }
+            else if (page.StylesHref is { } styles)
             {
                 writer.Write("<link rel=\"stylesheet\" id=\"np-styles\" href=\"");
                 writer.Write(encoder.Encode(styles));

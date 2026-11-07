@@ -364,6 +364,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             TokensCss = _theme.TokensCss,
             Assets = pageAssets,
             StylesHref = _theme.StylesHash is { } hash ? ServiceCollectionExtensions.ThemeStylesPipeline.PathFor(hash) : null,
+            PreviewStylesCss = _theme.PreviewStylesCss,
             HeadHtml = headHtml,
             FooterHtml = footerHtml,
             Pagination = pagination,

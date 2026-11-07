@@ -1,0 +1,171 @@
+@using System.Text.Json
+@using NetPress.Themes
+@inject IThemeSettingsStore SettingsStore
+
+<fieldset class="np-fieldset pg-td-choices pg-td-choices--variations">
+  <legend class="np-sr">@T["ThemeSettingsPage.StyleVariations"].Value</legend>
+  @foreach (var (kind, label) in Groups())
+  {
+    var choices = Model.Variations.Where(choice => GroupOf(choice.Id) == kind).ToArray();
+    if (choices.Length == 0)
+    {
+      continue;
+    }
+
+    var groupId = "np-theme-variation-" + kind;
+    <section class="pg-td-choices__group" aria-labelledby="@groupId">
+      <h2 class="np-settings__title" id="@groupId">@label</h2>
+      <div class="pg-td-choices__grid">
+        @foreach (var choice in choices)
+        {
+          var variation = _variations.GetValueOrDefault(choice.Id);
+          <label class="pg-td-choices__choice">
+            <input class="pg-td-choices__radio" type="radio" name="@ThemeSettingsService.VariationField" value="@choice.Id" checked="@(choice.Id == Value)" />
+            <span class="pg-td-choices__tile">
+              <span class="pg-td-choices__sample" style="@SampleStyle(variation)" aria-hidden="true">
+                @if (kind == "colors")
+                {
+                  <span class="pg-td-choices__swatches">
+                    <span class="pg-td-choices__swatch pg-td-choices__swatch--base"></span>
+                    <span class="pg-td-choices__swatch pg-td-choices__swatch--contrast"></span>
+                    <span class="pg-td-choices__swatch pg-td-choices__swatch--one"></span>
+                    <span class="pg-td-choices__swatch pg-td-choices__swatch--two"></span>
+                    <span class="pg-td-choices__swatch pg-td-choices__swatch--three"></span>
+                  </span>
+                }
+                else
+                {
+                  <span class="pg-td-choices__type">
+                    <span class="pg-td-choices__type-heading">Aa</span>
+                    <span class="pg-td-choices__type-body">Aa</span>
+                  </span>
+                  @if (kind == "global")
+                  {
+                    <span class="pg-td-choices__swatches">
+                      <span class="pg-td-choices__swatch pg-td-choices__swatch--one"></span>
+                      <span class="pg-td-choices__swatch pg-td-choices__swatch--two"></span>
+                      <span class="pg-td-choices__swatch pg-td-choices__swatch--three"></span>
+                    </span>
+                  }
+                }
+              </span>
+              <span class="pg-td-choices__label">@ChoiceTitle(choice)</span>
+            </span>
+          </label>
+        }
+      </div>
+    </section>
+  }
+</fieldset>
+
+@code {
+    private IReadOnlyDictionary<string, StyleVariation> _variations = new Dictionary<string, StyleVariation>(StringComparer.Ordinal);
+
+    /// <summary>当前主题及其风格变体选项。</summary>
+    [Parameter, EditorRequired]
+    public ThemeSettingsModel Model { get; set; } = null!;
+
+    /// <summary>选中的风格变体；空串表示主题默认风格。</summary>
+    [Parameter]
+    public string Value { get; set; } = "";
+
+    protected override void OnParametersSet()
+    {
+        _variations = SettingsStore.Variations(Model.Theme.Id).ToDictionary(static item => item.Id, StringComparer.Ordinal);
+    }
+
+    private (string Kind, string Label)[] Groups() =>
+    [
+        ("global", T["ThemeDesignVariations.Global"].Value),
+        ("colors", T["ThemeDesignVariations.Colors"].Value),
+        ("typography", T["ThemeDesignVariations.Typography"].Value),
+    ];
+
+    private static string GroupOf(string id) =>
+        id.StartsWith("colors-", StringComparison.Ordinal) ? "colors" :
+        id.StartsWith("typography-", StringComparison.Ordinal) ? "typography" : "global";
+
+    private string ChoiceTitle(ThemeVariationChoice choice)
+    {
+        if (choice.Id.Length == 0)
+        {
+            return T["ThemeDesignVariations.Default"].Value;
+        }
+        var separator = choice.Title.IndexOf(" · ", StringComparison.Ordinal);
+        return separator >= 0 ? choice.Title[(separator + 3)..] : choice.Title;
+    }
+
+    private string SampleStyle(StyleVariation? variation)
+    {
+        var palette = Read(Read(variation?.Settings, "color"), "palette");
+        var themePalette = Read(Read(Model.Theme.Settings, "color"), "palette");
+        var body = Font(BodyFont(variation?.Styles)) ?? Font(BodyFont(Model.Theme.Styles)) ?? "sans-serif";
+        var heading = Font(HeadingFont(variation?.Styles)) ?? Font(HeadingFont(Model.Theme.Styles)) ?? body;
+        var background = Swatch(palette, "base") ?? Swatch(themePalette, "base") ?? "#fff";
+        var foreground = Swatch(palette, "contrast") ?? Swatch(themePalette, "contrast") ?? "#111";
+        var accentOne = Swatch(palette, "accent-1") ?? Swatch(themePalette, "accent-1") ?? foreground;
+        var accentTwo = Swatch(palette, "accent-2") ?? Swatch(themePalette, "accent-2") ?? accentOne;
+        var accentThree = Swatch(palette, "accent-3") ?? Swatch(themePalette, "accent-3") ?? accentTwo;
+        return $"--pg-td-base:{background};--pg-td-contrast:{foreground};--pg-td-accent-one:{accentOne};--pg-td-accent-two:{accentTwo};--pg-td-accent-three:{accentThree};--pg-td-heading-font:{heading};--pg-td-body-font:{body}";
+    }
+
+    private static JsonElement? Read(JsonElement? node, string name) =>
+        node is { ValueKind: JsonValueKind.Object } obj && obj.TryGetProperty(name, out var child) ? child : null;
+
+    private static string? ReadString(JsonElement? node, string name) =>
+        Read(node, name) is { ValueKind: JsonValueKind.String } text ? text.GetString() : null;
+
+    private static string? BodyFont(JsonElement? styles) => ReadString(Read(styles, "typography"), "fontFamily");
+
+    private static string? HeadingFont(JsonElement? styles) =>
+        ReadString(Read(Read(styles, "elements"), "heading"), "fontFamily");
+
+    private static string? Swatch(JsonElement? palette, string slug)
+    {
+        if (palette is { ValueKind: JsonValueKind.Array } entries)
+        {
+            foreach (var entry in entries.EnumerateArray())
+            {
+                if (ReadString(entry, "slug") == slug && ReadString(entry, "value") is { } color && IsHexColor(color))
+                {
+                    return color;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // 行内 CSS 只接受完整十六进制颜色和这里明确允许的字体，不拼接主题提供的任意 CSS。
+    private static bool IsHexColor(string value)
+    {
+        if (value.Length is not (4 or 5 or 7 or 9) || value[0] != '#')
+        {
+            return false;
+        }
+
+        foreach (var c in value.AsSpan(1))
+        {
+            if (!Uri.IsHexDigit(c))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static string? Font(string? value) => value switch
+    {
+        "var(--np-font-family-manrope)" => "\"NP TT5 Manrope\", sans-serif",
+        "var(--np-font-family-fira-code)" => "\"NP TT5 Fira Code\", monospace",
+        "var(--np-font-family-fira-sans)" => "\"NP TT5 Fira Sans\", sans-serif",
+        "var(--np-font-family-beiruti)" => "\"NP TT5 Beiruti\", sans-serif",
+        "var(--np-font-family-literata)" => "\"NP TT5 Literata\", serif",
+        "var(--np-font-family-platypi)" => "\"NP TT5 Platypi\", serif",
+        "var(--np-font-family-roboto-slab)" => "\"NP TT5 Roboto Slab\", serif",
+        "var(--np-font-family-vollkorn)" => "\"NP TT5 Vollkorn\", serif",
+        "var(--np-font-family-ysabeau-office)" => "\"NP TT5 Ysabeau Office\", sans-serif",
+        _ => null,
+    };
+}

@@ -13,7 +13,7 @@ using NetPress.Users;
 namespace NetPress.Theming;
 
 /// <summary><see cref="IThemeSettingsStore"/>：设置存 <c>settings</c> 表（键 <c>netpress.theme.{id}</c>），保存前按清单声明校验选项、按能力清洗 HTML；主题在当前链上时让运行时重算样式与选项。</summary>
-public sealed partial class ThemeSettingsStore : IThemeSettingsStore
+public sealed partial class ThemeSettingsStore : IThemeSettingsStore, IThemeSettingsPreview
 {
     private readonly ISettingStore _settings;
     private readonly ThemeRuntime _runtime;
@@ -60,6 +60,40 @@ public sealed partial class ThemeSettingsStore : IThemeSettingsStore
     /// <inheritdoc />
     public async Task<ThemeSettingsSaveResult> SaveAsync(string themeId, ThemeSettings settings, CancellationToken cancellationToken = default)
     {
+        var result = await ValidateAsync(themeId, settings, cancellationToken);
+        if (result.Settings is not { } normalized)
+        {
+            return result;
+        }
+
+        await _settings.SaveAsync(KeyOf(themeId), JsonSerializer.SerializeToElement(normalized, ThemeSettingsJsonContext.Default.ThemeSettings), null, cancellationToken);
+        if (_runtime.Theme?.Id == themeId)
+        {
+            await _runtime.RefreshStoredSettingsAsync(_settings);
+        }
+
+        return result;
+    }
+
+    /// <inheritdoc />
+    async Task<ThemeSettingsSaveResult> IThemeSettingsPreview.ApplyAsync(Microsoft.AspNetCore.Http.HttpContext http, string themeId, ThemeSettings settings, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        if (_runtime.Theme?.Id != themeId)
+        {
+            return ThemeSettingsSaveResult.Rejected(["预览主题已经更换"]); // i18n: ignore
+        }
+
+        var result = await ValidateAsync(themeId, settings, cancellationToken);
+        if (result.Settings is { } normalized)
+        {
+            _runtime.ApplyPreview(http, normalized);
+        }
+        return result;
+    }
+
+    private async Task<ThemeSettingsSaveResult> ValidateAsync(string themeId, ThemeSettings settings, CancellationToken cancellationToken)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         ArgumentNullException.ThrowIfNull(settings);
         var chain = ResolveChain(themeId);
@@ -93,12 +127,6 @@ public sealed partial class ThemeSettingsStore : IThemeSettingsStore
             Options = options,
             Styles = settings.Styles is { ValueKind: JsonValueKind.Object } s ? s.Clone() : null,
         };
-        await _settings.SaveAsync(KeyOf(themeId), JsonSerializer.SerializeToElement(normalized, ThemeSettingsJsonContext.Default.ThemeSettings), null, cancellationToken);
-        if (_runtime.Theme?.Id == themeId)
-        {
-            await _runtime.RefreshStoredSettingsAsync(_settings);
-        }
-
         return ThemeSettingsSaveResult.Saved(normalized);
     }
 

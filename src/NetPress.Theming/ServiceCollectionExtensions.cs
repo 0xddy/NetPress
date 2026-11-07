@@ -79,7 +79,9 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<IBlockGlobalStyles, BlockGlobalStyles>();
             shell.AddSingleton<IBlockStyleScopes>(static services => services.GetRequiredService<ThemeRuntime>());
             shell.AddSingleton<IThemeTranslations>(static services => services.GetRequiredService<ThemeRuntime>());
-            shell.AddScoped<IThemeSettingsStore, ThemeSettingsStore>();
+            shell.AddScoped<ThemeSettingsStore>();
+            shell.AddScoped<IThemeSettingsStore>(static shellServices => shellServices.GetRequiredService<ThemeSettingsStore>());
+            shell.AddScoped<IThemeSettingsPreview>(static shellServices => shellServices.GetRequiredService<ThemeSettingsStore>());
             shell.AddScoped<RegionStore>();
             shell.AddScoped<IRegionStore>(static shellServices => shellServices.GetRequiredService<RegionStore>());
             shell.AddScoped<ContentViewFactory>();

@@ -52,6 +52,13 @@
   <NpErrorSummary Errors="m.Errors" />
 }
 
+@if (HasDesign(m))
+{
+  <ThemeDesignSettings Model="m" LeaveMessage="@LeaveMessage" RegionsUrl="@Url(ThemeSettingsTabs.Regions)"
+                       RejectedForm="_rejectedForm" OnSave="SaveDesignAsync" />
+}
+else
+{
 <NpTabs Id="np-theme-tabs" Label="@T["ThemeSettingsPage.SettingsGroup"].Value" Value="@m.Tab" class="pg-ts__tabs">
   <NpTab Value="@ThemeSettingsTabs.Options" Label="@T["MoreMenu.Options"].Value" Href="@Url(ThemeSettingsTabs.Options)">
     <form method="post" @formname="options" @onsubmit="SaveOptionsAsync" data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-ts">
@@ -194,6 +201,7 @@
     }
   </NpTab>
 </NpTabs>
+}
 
 @if (m.Resetting)
 {
@@ -279,6 +287,35 @@
         }
 
         Done(T["ThemeSettingsPage.OptionsSaved"].Value, ThemeSettingsTabs.Options);
+    }
+
+    private static bool HasDesign(ThemeSettingsModel model) =>
+        model.Active && model.Theme.Id == "twentytwentyfive" && model.Tab != ThemeSettingsTabs.Regions;
+
+    private async Task SaveDesignAsync()
+    {
+        if (_model is not { } model || HttpContext is null)
+        {
+            return;
+        }
+
+        var form = HttpContext.Request.Form;
+        var tab = ThemeSettingsTabs.Normalize(form["designTab"]);
+        if (tab == ThemeSettingsTabs.Regions)
+        {
+            tab = ThemeSettingsTabs.Options;
+        }
+        var read = Themes.ParseOptions(model, form);
+        var result = read.IsValid ? await Themes.SaveDesignAsync(model, form, read, Aborted)
+            : new ThemeSettingsOutcome([.. read.Errors.Values], read.Errors);
+        if (!result.Succeeded)
+        {
+            _rejectedForm = form;
+            _model = model with { Tab = tab, Values = ThemeSettingsService.Redisplay(model, read), FieldErrors = result.FieldErrors, Errors = result.Errors };
+            return;
+        }
+
+        Done(T["ThemeDesign.Saved"].Value, tab);
     }
 
     private async Task SaveVariationAsync()

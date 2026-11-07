@@ -2,6 +2,10 @@
 
 ## 当前入口
 
+- TT5-S01～S06 主题设置批次。先对照 Docker 8095 与修前 NetPress 5106，覆盖原版风格、排版、颜色、背景、阴影、布局、区块、样式手册、模板、更多、复核和手机，以及 NetPress 四标签两宽、重置、离页与访客状态。冻结清单见 47 文档 `#theme-settings-discovery`。修后 5109 有 24 个风格卡片、16 个布局图示、共享的草稿和真实站点预览。统一 Chromium 复验覆盖中英文、设备宽度 852/766/388px、减少动效、页眉页脚和侧栏、变体与令牌同步、跨标签、撤销重做、复核取消、保存、访客和原有区块样式。草稿并发隔离和权限证据 `theme-settings-core-smoke.json`，界面证据 `theme-design-acceptance.json`。TT5-S07 样式手册、区块全局样式入口、背景、阴影和历史继续开放。前台 TT5-02 评论、TT5-03 正文搜索、TT5-05 纵向版式和 TT5-06 日期未核销。下批继续按整页巡检、冻结、批修、统一复验推进。
+
+- 主题设置门禁为 Debug/Release 各 768 过、58 跳过，NP/UI 246 过，最终 Release 零警告、格式、CLI、本地化、原主题切换和新设计 E2E 通过。浏览器截图引出的英文分组文案与色板同步调整已复验。新的 E2E 改用浏览器计算样式后通过。证据 `theme-design-gates.json`、`theme-design-final-gates.json`、`theme-design-final-e2e-recheck.log`。另有同一工作区的编辑器改动，提交及隔离门禁只包含本批文件和本批本地化增量。
+
 - TT5-R10 页脚站点标志批次通过集中浏览器验收。Docker 8095 对照修前 5105，隔离修后 5106 使用 `region-logo-data`。默认页脚、双栏页脚和页眉各两宽无溢出，默认页脚的占位 60×60px，375/1440px 画布高度与原版同为 547.6/505.5px。中英文键盘打开与回焦、选取现有图、宽度编辑、替换菜单回焦、真实上传、保存重开、访客页和测试状态恢复均通过。沿用共享选择器与站点标志草稿。前端类型、样式、构建和 973 项测试通过。证据 `region-logo-before.json`、`region-logo-native.json`、`region-logo-replace-focus.json`、`region-logo-acceptance.json` 和审计索引。下一批进入主题设置，先集中对照原版站点编辑器的布局、风格与全局样式，再冻结和统一验收。TT5-02 评论、TT5-03 搜索、TT5-05 纵向前台、TT5-06 日期仍开放。
 
 - TT5-R10 门禁通过。Release 零警告，Debug 与 Release 各 768 过、57 门控跳过，格式、CLI、本地化与 Chromium 区域真实宿主 E2E 通过。编辑器首次全量数学块异步断言失败，单独与 Logo 测试复跑 8 项通过，限制并行度后的全量 973 项通过。前端及宿主门禁证据见 `region-logo-gates.json`、`region-logo-editor-tests-final.log`。主题设置下批可复用 `editor-scan.cjs` 的原版 `/wp-admin/site-editor.php?path=%2Fstyles` 与 NetPress `/admin/themes/current/settings` 路由。

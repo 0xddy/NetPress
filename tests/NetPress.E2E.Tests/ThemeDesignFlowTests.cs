@@ -1,0 +1,50 @@
+using Microsoft.Playwright;
+
+namespace NetPress.E2E.Tests;
+
+/// <summary>主题设计草稿在真实画布里渲染，离开或撤销时访客页仍使用已保存样式。</summary>
+/// <param name="host">夹具。</param>
+public sealed class ThemeDesignFlowTests(HostFixture host) : E2EFlow(host)
+{
+    [Fact]
+    public async Task 主题设计画布独立预览同一份草稿()
+    {
+        Ready();
+        await using var admin = await SignInAsync();
+        await using var guest = await VisitAsync();
+        var page = admin.Page;
+        await guest.Page.GotoAsync("/");
+        var publicCss = guest.Page.Locator("link#np-styles");
+        var href = await publicCss.GetAttributeAsync("href");
+        Assert.NotNull(href);
+
+        await page.GotoAsync("/admin/themes/current/settings?tab=variation");
+        var frame = page.FrameLocator("iframe[data-np-theme-frame]");
+        await frame.Locator("style#np-styles").WaitForAsync(new() { State = WaitForSelectorState.Attached });
+        var body = frame.Locator("body");
+        await Assertions.Expect(body).ToHaveCSSAsync("background-color", "rgb(255, 255, 255)");
+        await page.Locator("input[name=variation][value='global-01-evening']").CheckAsync();
+        await Assertions.Expect(body).ToHaveCSSAsync("background-color", "rgb(27, 27, 27)");
+        await page.Locator("#np-theme-design-tab-styles").ClickAsync();
+        var width = page.Locator("[name='token.layout.contentSize']");
+        await width.Locator("xpath=ancestor::details[1]/summary").ClickAsync();
+        await width.FillAsync("570px");
+        await width.PressAsync("Tab");
+        await Assertions.Expect(body).ToHaveCSSAsync("--np-layout-content", "570px");
+        await Assertions.Expect(body).ToHaveCSSAsync("background-color", "rgb(27, 27, 27)");
+        await page.Locator("[data-np-theme-undo]").ClickAsync();
+        await Assertions.Expect(body).ToHaveCSSAsync("--np-layout-content", "645px");
+        await page.Locator("[data-np-theme-redo]").ClickAsync();
+        await Assertions.Expect(body).ToHaveCSSAsync("--np-layout-content", "570px");
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "保存更改", Exact = true }).ClickAsync();
+        var review = page.Locator("dialog[data-np-theme-review]");
+        await Assertions.Expect(review).ToBeVisibleAsync();
+        await review.Locator("[data-np-theme-review-cancel]").ClickAsync();
+        await Assertions.Expect(review).ToBeHiddenAsync();
+        await guest.Page.ReloadAsync();
+        await Assertions.Expect(publicCss).ToHaveAttributeAsync("href", href);
+        await page.Locator("[data-np-theme-discard]").ClickAsync();
+        await Assertions.Expect(body).ToHaveCSSAsync("background-color", "rgb(255, 255, 255)");
+    }
+}

@@ -1,0 +1,131 @@
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Admin.Services;
+using NetPress.Caching;
+using NetPress.Contents;
+using NetPress.Kernel.Shells;
+using NetPress.Routing;
+using NetPress.Themes;
+using NetPress.Users;
+
+namespace NetPress.Admin.Endpoints;
+
+/// <summary>仅在当前请求上应用主题设置草稿，再交给正常前台控制器渲染。</summary>
+internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
+{
+    public const string Path = "/_np/theme-settings-preview";
+
+    // 在路由端点和公开缓存之后、前端控制器之前。公开缓存看到的是预览专用 POST。
+    public int Order => int.MaxValue - 2;
+
+    public void Configure(IApplicationBuilder app, ShellBuildContext context)
+    {
+        app.Use(async (http, next) =>
+        {
+            if (http.Request.Path != Path)
+            {
+                await next(http);
+                return;
+            }
+
+            await PreviewAsync(http, next, context.Descriptor.Theme);
+        });
+    }
+
+    private static async Task PreviewAsync(HttpContext http, RequestDelegate next, string? activeTheme)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers.XFrameOptions = "SAMEORIGIN";
+        var ct = http.RequestAborted;
+        var services = http.RequestServices;
+        if (!HttpMethods.IsPost(http.Request.Method) || !http.Request.HasFormContentType)
+        {
+            http.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+            return;
+        }
+        if (http.User.Identity?.IsAuthenticated != true)
+        {
+            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+        if (!await services.GetRequiredService<ICapabilityChecker>().HasAsync(http.User, Capabilities.SiteThemes, ct))
+        {
+            http.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+        if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodyLimit)
+        {
+            bodyLimit.MaxRequestBodySize = 256 * 1024;
+        }
+
+        IFormCollection form;
+        try
+        {
+            await services.GetRequiredService<IAntiforgery>().ValidateRequestAsync(http);
+            form = await http.Request.ReadFormAsync(ct);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            http.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
+        var theme = form["theme"].ToString();
+        var target = form["target"].ToString();
+        if (theme != activeTheme || theme.Length == 0 || target is not ("home" or "post" or "page"))
+        {
+            http.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
+        var settings = services.GetRequiredService<ThemeSettingsService>();
+        if (await settings.LoadPreviewAsync(theme, ct) is not { } model)
+        {
+            http.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+        var fields = settings.ParseOptions(model, form);
+        var preview = services.GetService<IThemeSettingsPreview>();
+        if (!fields.IsValid || preview is null || (await preview.ApplyAsync(http, theme, ThemeSettingsService.DesignDraft(model, form, fields), ct)).Vetoed)
+        {
+            http.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+            return;
+        }
+
+        var destination = await SamplePathAsync(services, target, ct);
+        var request = http.Request;
+        var originalPath = request.Path;
+        var originalQuery = request.QueryString;
+        http.Features.Get<IPageCacheFeature>()?.Exclude();
+        try
+        {
+            request.Path = destination;
+            request.QueryString = QueryString.Empty;
+            request.Method = HttpMethods.Get;
+            await next(http);
+        }
+        finally
+        {
+            request.Path = originalPath;
+            request.QueryString = originalQuery;
+            request.Method = HttpMethods.Post;
+        }
+    }
+
+    private static async Task<PathString> SamplePathAsync(IServiceProvider services, string target, CancellationToken ct)
+    {
+        if (target == "home")
+        {
+            return new PathString("/");
+        }
+
+        var router = services.GetRequiredService<IPermalinkRouter>();
+        var samples = await services.GetRequiredService<IContentStore>().QueryAsync(
+            new ContentQuery { Types = [target], Statuses = [ContentStatus.Published], PageSize = 5 }, ct);
+        var path = samples.Items.Select(router.PermalinkFor).FirstOrDefault(static url => url is not null);
+        return path is null ? new PathString("/") : PathString.FromUriComponent(path);
+    }
+}

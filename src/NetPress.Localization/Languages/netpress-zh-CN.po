@@ -25978,3 +25978,120 @@ msgstr "设为站点图标"
 
 msgid "SiteIcon.Title"
 msgstr "站点图标"
+
+msgid "ThemeDesign.Home"
+msgstr "首页"
+
+msgid "ThemeDesign.Layout"
+msgstr "布局"
+
+msgid "ThemeDesign.Page"
+msgstr "页面"
+
+msgid "ThemeDesign.Post"
+msgstr "文章"
+
+msgid "ThemeDesign.PreviewDevice"
+msgstr "预览设备"
+
+msgid "ThemeDesign.PreviewLoading"
+msgstr "正在加载预览…"
+
+msgid "ThemeDesign.PreviewPage"
+msgstr "预览页面"
+
+msgid "ThemeDesign.PreviewUnavailable"
+msgstr "无法加载预览。"
+
+msgid "ThemeDesign.ResetToken"
+msgstr "重置{0}"
+
+msgid "ThemeDesign.ReviewChanges"
+msgstr "复核更改"
+
+msgid "ThemeDesign.ReviewDescription"
+msgstr "保存预览中的布局、风格变体和全局样式。"
+
+msgid "ThemeDesign.Saved"
+msgstr "主题设计已保存。"
+
+msgid "ThemeDesign.SitePreview"
+msgstr "站点预览"
+
+msgid "ThemeDesign.UnsavedChanges"
+msgstr "有未保存的更改"
+
+msgid "ThemeDesignOptions.ArticleDefault"
+msgstr "默认文章"
+
+msgid "ThemeDesignOptions.ArticleLeft"
+msgstr "左对齐"
+
+msgid "ThemeDesignOptions.ArticleOffset"
+msgstr "错位布局"
+
+msgid "ThemeDesignOptions.BlogDefault"
+msgstr "默认博客"
+
+msgid "ThemeDesignOptions.BlogNews"
+msgstr "新闻博客"
+
+msgid "ThemeDesignOptions.BlogNewsGrid"
+msgstr "新闻网格"
+
+msgid "ThemeDesignOptions.BlogNewsSidebar"
+msgstr "带侧栏的新闻博客"
+
+msgid "ThemeDesignOptions.BlogPhoto"
+msgstr "摄影博客"
+
+msgid "ThemeDesignOptions.BlogText"
+msgstr "文本博客"
+
+msgid "ThemeDesignOptions.BlogVertical"
+msgstr "垂直页眉博客"
+
+msgid "ThemeDesignOptions.FooterColumns"
+msgstr "多列"
+
+msgid "ThemeDesignOptions.FooterNewsletter"
+msgstr "订阅通讯"
+
+msgid "ThemeDesignOptions.FooterStandard"
+msgstr "标准页脚"
+
+msgid "ThemeDesignOptions.HeaderLargeTitle"
+msgstr "大标题"
+
+msgid "ThemeDesignOptions.HeaderStandard"
+msgstr "标准页眉"
+
+msgid "ThemeDesignOptions.HeaderVertical"
+msgstr "垂直页眉"
+
+msgid "ThemeDesignVariations.Colors"
+msgstr "配色"
+
+msgid "ThemeDesignVariations.Global"
+msgstr "整体风格"
+
+msgid "ThemeDesignVariations.Typography"
+msgstr "排版"
+
+msgid "ThemeDesignOptions.ArticleLayout"
+msgstr "文章布局"
+
+msgid "ThemeDesignOptions.BlogLayout"
+msgstr "博客布局"
+
+msgid "ThemeDesignOptions.FooterStyle"
+msgstr "页脚样式"
+
+msgid "ThemeDesignOptions.HeaderStyle"
+msgstr "页眉样式"
+
+msgid "ThemeDesignOptions.ShowSidebar"
+msgstr "文章显示侧栏"
+
+msgid "ThemeDesignVariations.Default"
+msgstr "默认"

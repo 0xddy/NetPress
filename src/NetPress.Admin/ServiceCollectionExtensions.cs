@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NetPress.Admin.Components;
+using NetPress.Admin.Endpoints;
 using NetPress.Admin.Services;
 using NetPress.Contents.Fields;
 using NetPress.Data;
@@ -120,6 +121,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IShellPipelineContributor, StaticAssetsPipeline>();
         services.AddSingleton<IShellPipelineContributor, AdminSecurityHeaders>();
         services.AddSingleton<IShellPipelineContributor, SetupGate>();
+        services.AddSingleton<IShellPipelineContributor, ThemeSettingsPreviewPipeline>();
         return services;
     }
 

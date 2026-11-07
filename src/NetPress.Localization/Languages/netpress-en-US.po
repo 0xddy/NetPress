@@ -25978,3 +25978,120 @@ msgstr "Set as Site Icon"
 
 msgid "SiteIcon.Title"
 msgstr "Site Icon"
+
+msgid "ThemeDesign.Home"
+msgstr "Home"
+
+msgid "ThemeDesign.Layout"
+msgstr "Layout"
+
+msgid "ThemeDesign.Page"
+msgstr "Page"
+
+msgid "ThemeDesign.Post"
+msgstr "Post"
+
+msgid "ThemeDesign.PreviewDevice"
+msgstr "Preview device"
+
+msgid "ThemeDesign.PreviewLoading"
+msgstr "Loading preview…"
+
+msgid "ThemeDesign.PreviewPage"
+msgstr "Preview page"
+
+msgid "ThemeDesign.PreviewUnavailable"
+msgstr "The preview could not load."
+
+msgid "ThemeDesign.ResetToken"
+msgstr "Reset {0}"
+
+msgid "ThemeDesign.ReviewChanges"
+msgstr "Review changes"
+
+msgid "ThemeDesign.ReviewDescription"
+msgstr "Save the layout, style variation, and global styles shown in the preview."
+
+msgid "ThemeDesign.Saved"
+msgstr "Theme design saved."
+
+msgid "ThemeDesign.SitePreview"
+msgstr "Site preview"
+
+msgid "ThemeDesign.UnsavedChanges"
+msgstr "Unsaved changes"
+
+msgid "ThemeDesignOptions.ArticleDefault"
+msgstr "Default article"
+
+msgid "ThemeDesignOptions.ArticleLeft"
+msgstr "Left aligned"
+
+msgid "ThemeDesignOptions.ArticleOffset"
+msgstr "Offset"
+
+msgid "ThemeDesignOptions.BlogDefault"
+msgstr "Default blog"
+
+msgid "ThemeDesignOptions.BlogNews"
+msgstr "News blog"
+
+msgid "ThemeDesignOptions.BlogNewsGrid"
+msgstr "News grid"
+
+msgid "ThemeDesignOptions.BlogNewsSidebar"
+msgstr "News with sidebar"
+
+msgid "ThemeDesignOptions.BlogPhoto"
+msgstr "Photo blog"
+
+msgid "ThemeDesignOptions.BlogText"
+msgstr "Text blog"
+
+msgid "ThemeDesignOptions.BlogVertical"
+msgstr "Vertical header blog"
+
+msgid "ThemeDesignOptions.FooterColumns"
+msgstr "Columns"
+
+msgid "ThemeDesignOptions.FooterNewsletter"
+msgstr "Newsletter"
+
+msgid "ThemeDesignOptions.FooterStandard"
+msgstr "Standard footer"
+
+msgid "ThemeDesignOptions.HeaderLargeTitle"
+msgstr "Large title"
+
+msgid "ThemeDesignOptions.HeaderStandard"
+msgstr "Standard header"
+
+msgid "ThemeDesignOptions.HeaderVertical"
+msgstr "Vertical header"
+
+msgid "ThemeDesignVariations.Colors"
+msgstr "Color palettes"
+
+msgid "ThemeDesignVariations.Global"
+msgstr "Full styles"
+
+msgid "ThemeDesignVariations.Typography"
+msgstr "Typography"
+
+msgid "ThemeDesignOptions.ArticleLayout"
+msgstr "Post layout"
+
+msgid "ThemeDesignOptions.BlogLayout"
+msgstr "Blog layout"
+
+msgid "ThemeDesignOptions.FooterStyle"
+msgstr "Footer style"
+
+msgid "ThemeDesignOptions.HeaderStyle"
+msgstr "Header style"
+
+msgid "ThemeDesignOptions.ShowSidebar"
+msgstr "Show the sidebar on posts"
+
+msgid "ThemeDesignVariations.Default"
+msgstr "Default"

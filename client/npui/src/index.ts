@@ -49,6 +49,7 @@ import * as savedListViews from "./behaviors/saved-list-views";
 import * as sidebar from "./behaviors/sidebar";
 import * as slide from "./behaviors/slide";
 import * as themes from "./behaviors/themes";
+import * as themeDesign from "./behaviors/theme-design";
 import * as tagSuggest from "./behaviors/tag-suggest";
 import * as toast from "./behaviors/toast";
 import * as toggle from "./behaviors/toggle";
@@ -110,6 +111,7 @@ function init(): void {
   pluginInstall.init();
   pluginModal.init();
   themes.init();
+  themeDesign.init();
   tree.init();
   fileEditor.init();
   saveState.init();

@@ -198,7 +198,13 @@ public sealed class ThemeSettingsService(
     /// <param name="activeTheme">当前启用的主题 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>数据；主题不存在为 <see langword="null"/>。</returns>
-    public async Task<ThemeSettingsModel?> LoadAsync(string themeId, string? tab, bool resetting, string? activeTheme, CancellationToken cancellationToken = default)
+    public Task<ThemeSettingsModel?> LoadAsync(string themeId, string? tab, bool resetting, string? activeTheme, CancellationToken cancellationToken = default) =>
+        LoadAsync(themeId, tab, resetting, activeTheme, true, cancellationToken);
+
+    internal Task<ThemeSettingsModel?> LoadPreviewAsync(string themeId, CancellationToken cancellationToken) =>
+        LoadAsync(themeId, null, false, themeId, false, cancellationToken);
+
+    private async Task<ThemeSettingsModel?> LoadAsync(string themeId, string? tab, bool resetting, string? activeTheme, bool includeRegions, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         if (themes.Find(themeId) is not { } manifest)
@@ -225,7 +231,7 @@ public sealed class ThemeSettingsService(
             Variations = Choices(themeId),
             Tokens = Tokens(themeId, stored.Styles),
             Css = Css(stored.Styles),
-            Regions = await RegionRowsAsync(themeId, cancellationToken),
+            Regions = includeRegions ? await RegionRowsAsync(themeId, cancellationToken) : [],
             Resetting = resetting,
         };
     }
@@ -300,7 +306,27 @@ public sealed class ThemeSettingsService(
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         ArgumentNullException.ThrowIfNull(values);
         var current = await settings.GetAsync(themeId, cancellationToken);
-        var declarations = settings.Declarations(themeId);
+        var result = await settings.SaveAsync(themeId, current with { Options = Options(settings.Declarations(themeId), values) }, cancellationToken);
+        return result.Vetoed ? new ThemeSettingsOutcome(result.Messages, Blame(result.Messages, settings.Declarations(themeId))) : ThemeSettingsOutcome.Ok;
+    }
+
+    internal static ThemeSettings DesignDraft(ThemeSettingsModel model, IFormCollection form, AdminFieldFormResult read) =>
+        model.Stored with
+        {
+            Options = Options(model.Declarations, read.Values),
+            Variation = form[VariationField].ToString(),
+            Styles = ParseStyles(model, form, keepExplicitDefaults: true),
+        };
+
+    internal async Task<ThemeSettingsOutcome> SaveDesignAsync(ThemeSettingsModel model, IFormCollection form, AdminFieldFormResult read, CancellationToken cancellationToken)
+    {
+        var current = await settings.GetAsync(model.Theme.Id, cancellationToken);
+        var result = await settings.SaveAsync(model.Theme.Id, DesignDraft(model with { Stored = current }, form, read), cancellationToken);
+        return result.Vetoed ? new ThemeSettingsOutcome(result.Messages, Blame(result.Messages, model.Declarations)) : ThemeSettingsOutcome.Ok;
+    }
+
+    private static JsonElement Options(IReadOnlyList<ThemeOptionDeclaration> declarations, IReadOnlyDictionary<string, JsonElement> values)
+    {
         var options = new JsonObject();
         foreach (var (name, value) in values)
         {
@@ -314,8 +340,7 @@ public sealed class ThemeSettingsService(
         }
 
         using var document = JsonDocument.Parse(options.ToJsonString());
-        var result = await settings.SaveAsync(themeId, current with { Options = document.RootElement.Clone() }, cancellationToken);
-        return result.Vetoed ? new ThemeSettingsOutcome(result.Messages, Blame(result.Messages, settings.Declarations(themeId))) : ThemeSettingsOutcome.Ok;
+        return document.RootElement.Clone();
     }
 
     /// <summary>只换风格变体。</summary>
@@ -343,7 +368,7 @@ public sealed class ThemeSettingsService(
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(form);
         var current = await settings.GetAsync(themeId, cancellationToken);
-        var result = await settings.SaveAsync(themeId, current with { Styles = ParseStyles(model, form) }, cancellationToken);
+        var result = await settings.SaveAsync(themeId, current with { Styles = ParseStyles(model with { Stored = current }, form) }, cancellationToken);
         return result.Vetoed ? ThemeSettingsOutcome.Failed(result.Messages) : ThemeSettingsOutcome.Ok;
     }
 
@@ -657,76 +682,52 @@ public sealed class ThemeSettingsService(
     /// 读全局样式表单：令牌为空（颜色为「和主题声明的一样」）就不算覆盖；自定义 CSS 去掉 <c>&lt;</c> <c>&gt;</c>
     /// （CSS 里用不到，留着能逃出 <c>style</c> 块）。结果形状与主题的 <c>styles/*.json</c> 相同：<c>{ settings, styles }</c>。
     /// </summary>
-    private static JsonElement? ParseStyles(ThemeSettingsModel model, IFormCollection form)
+    private static JsonElement? ParseStyles(ThemeSettingsModel model, IFormCollection form, bool keepExplicitDefaults = false)
     {
-        var palette = new JsonArray();
-        var families = new JsonArray();
-        var sizes = new JsonArray();
-        var layout = new JsonObject();
+        var result = model.Stored.Styles is { ValueKind: JsonValueKind.Object } stored
+            ? (JsonObject)JsonNode.Parse(stored.GetRawText())!
+            : new JsonObject();
+        var designSettings = result["settings"] as JsonObject ?? new JsonObject();
         foreach (var token in model.Tokens.SelectMany(static g => g.Tokens))
         {
-            var text = form[token.Name].ToString().Trim();
-            if (text.Length == 0 || string.Equals(text, token.ThemeValue, StringComparison.OrdinalIgnoreCase))
+            if (!form.ContainsKey(token.Name))
             {
                 continue;
             }
 
-            var slug = token.Name[(token.Name.LastIndexOf('.') + 1)..];
-            if (token.Name.StartsWith(TokenPrefix + "color.", StringComparison.Ordinal))
+            var text = form[token.Name].ToString().Trim();
+            var value = text.Length == 0 || (!keepExplicitDefaults && string.Equals(text, token.ThemeValue, StringComparison.OrdinalIgnoreCase)) ? null : text;
+            var parts = token.Name.Split('.', 3);
+            switch (parts[1])
             {
-                palette.Add(new JsonObject { ["slug"] = slug, ["value"] = text });
-            }
-            else if (token.Name.StartsWith(TokenPrefix + "fontFamily.", StringComparison.Ordinal))
-            {
-                families.Add(new JsonObject { ["slug"] = slug, ["value"] = text });
-            }
-            else if (token.Name.StartsWith(TokenPrefix + "fontSize.", StringComparison.Ordinal))
-            {
-                sizes.Add(new JsonObject { ["slug"] = slug, ["value"] = text });
-            }
-            else
-            {
-                layout[slug] = text;
+                case "color":
+                    SetPreset(designSettings, "color", "palette", parts[2], value);
+                    break;
+                case "fontFamily":
+                    SetPreset(designSettings, "typography", "fontFamilies", parts[2], value);
+                    break;
+                case "fontSize":
+                    SetPreset(designSettings, "typography", "fontSizes", parts[2], value);
+                    break;
+                case "layout":
+                    SetProperty(designSettings, "layout", parts[2], value);
+                    break;
             }
         }
 
-        var designSettings = new JsonObject();
-        if (palette.Count > 0)
+        if (designSettings.Count == 0)
         {
-            designSettings["color"] = new JsonObject { ["palette"] = palette };
+            result.Remove("settings");
         }
-
-        if (families.Count > 0 || sizes.Count > 0)
-        {
-            var typography = new JsonObject();
-            if (families.Count > 0)
-            {
-                typography["fontFamilies"] = families;
-            }
-
-            if (sizes.Count > 0)
-            {
-                typography["fontSizes"] = sizes;
-            }
-
-            designSettings["typography"] = typography;
-        }
-
-        if (layout.Count > 0)
-        {
-            designSettings["layout"] = layout;
-        }
-
-        var result = new JsonObject();
-        if (designSettings.Count > 0)
+        else if (designSettings.Parent is null)
         {
             result["settings"] = designSettings;
         }
 
-        var css = new string([.. form[CssField].ToString().Where(static c => c is not ('<' or '>'))]).Trim();
-        if (css.Length > 0)
+        if (form.ContainsKey(CssField))
         {
-            result["styles"] = new JsonObject { ["css"] = css };
+            var css = new string([.. form[CssField].ToString().Where(static c => c is not ('<' or '>'))]).Trim();
+            SetProperty(result, "styles", "css", css.Length > 0 ? css : null);
         }
 
         if (result.Count == 0)
@@ -736,6 +737,73 @@ public sealed class ThemeSettingsService(
 
         using var document = JsonDocument.Parse(result.ToJsonString());
         return document.RootElement.Clone();
+    }
+
+    private static void SetProperty(JsonObject root, string group, string name, string? value)
+    {
+        if (value is null)
+        {
+            if (root[group] is JsonObject existing && existing.Remove(name) && existing.Count == 0)
+            {
+                root.Remove(group);
+            }
+            return;
+        }
+
+        var section = GetSection(root, group);
+        section[name] = value;
+    }
+
+    private static void SetPreset(JsonObject root, string group, string name, string slug, string? value)
+    {
+        if (value is null && (root[group] is not JsonObject existing || existing[name] is not JsonArray))
+        {
+            return;
+        }
+
+        var section = GetSection(root, group);
+        var array = section[name] as JsonArray;
+        if (array is null)
+        {
+            array = [];
+            section[name] = array;
+        }
+
+        var match = array.OfType<JsonObject>().FirstOrDefault(preset => preset["slug"] is JsonValue key && key.TryGetValue<string>(out var text) && text == slug);
+        if (value is null)
+        {
+            if (match is not null)
+            {
+                array.Remove(match);
+            }
+            if (array.Count == 0)
+            {
+                section.Remove(name);
+                if (section.Count == 0)
+                {
+                    root.Remove(group);
+                }
+            }
+        }
+        else if (match is not null)
+        {
+            match["value"] = value;
+        }
+        else
+        {
+            array.Add(new JsonObject { ["slug"] = slug, ["value"] = value });
+        }
+    }
+
+    private static JsonObject GetSection(JsonObject root, string group)
+    {
+        if (root[group] is JsonObject section)
+        {
+            return section;
+        }
+        section = new JsonObject();
+        root[group] = section;
+        return section;
     }
 
     /// <summary>把清单声明映射成字段定义（名字可能不是 snake_case，所以直接构造，不走 <c>FieldsBuilder</c> 的校验）。</summary>
