@@ -3,7 +3,7 @@ using Testcontainers.PostgreSql;
 
 namespace NetPress.Integration.Tests;
 
-/// <summary>PostgreSQL（Testcontainers）：能力描述；同一个库上依次跑迁移与设置 / 站点描述读写、站点描述存储往返、内容保存查询与前台请求、插件自建表；任务租约。Docker 不可用时跳过。</summary>
+/// <summary>PostgreSQL（Testcontainers）：能力描述；同一个库上依次跑迁移与设置 / 站点描述读写、站点描述存储往返、内容保存查询与前台请求、插件自建表；任务租约与去重。Docker 不可用时跳过。</summary>
 public sealed class PostgreSqlTests : IAsyncLifetime
 {
     private PostgreSqlContainer? _container;
@@ -65,6 +65,17 @@ public sealed class PostgreSqlTests : IAsyncLifetime
         }
 
         await JobLeaseAssertions.旧租约结束不能覆盖已被其他执行者领取的任务(new PostgreSqlDatabaseProvider(), _container.GetConnectionString(), outcome, maxAttempts);
+    }
+
+    [Fact]
+    public async Task 并发入队保留唯一任务并释放终态占位()
+    {
+        if (_container is null)
+        {
+            Assert.Skip("Docker 不可用，跳过 PostgreSQL 集成测试。");
+        }
+
+        await JobDeduplicationAssertions.并发入队保留唯一任务并释放终态占位(new PostgreSqlDatabaseProvider(), _container.GetConnectionString(), Ct);
     }
 
     public async ValueTask DisposeAsync()

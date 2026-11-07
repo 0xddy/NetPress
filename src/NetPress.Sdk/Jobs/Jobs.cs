@@ -238,7 +238,7 @@ public interface IJobQueue
     /// <returns>状态 → 数量。</returns>
     Task<IReadOnlyDictionary<string, int>> CountsAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>把失败或死信的任务重新排队（重置尝试次数）。</summary>
+    /// <summary>把失败、死信或已完成的任务重新排队（重置尝试次数）；已有同键活动任务时返回该任务。</summary>
     /// <param name="id">任务 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>任务；不存在为 <see langword="null"/>。</returns>

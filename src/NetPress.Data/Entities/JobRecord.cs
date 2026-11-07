@@ -18,6 +18,12 @@ public sealed class JobRecord
     /// <summary>去重键。</summary>
     public string? UniqueKey { get; set; }
 
+    /// <summary>活动任务的唯一占位；任务成功或进入死信后释放，公开去重键仍保留。</summary>
+    public string? ActiveKey { get; set; }
+
+    /// <summary>周期实例的唯一身份；完成后仍保留，防止同一期再次入队。</summary>
+    public string? ScheduleKey { get; set; }
+
     /// <summary>计划执行时间（UTC）。</summary>
     public DateTime RunAt { get; set; }
 

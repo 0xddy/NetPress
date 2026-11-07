@@ -14,22 +14,26 @@ public sealed class JobQueue : IJobQueue
     private readonly IJobRegistry _registry;
     private readonly TimeProvider _time;
     private readonly JobJson _json;
+    private readonly IDatabaseProvider _provider;
 
     /// <summary>创建队列。</summary>
     /// <param name="db">核心数据库上下文。</param>
     /// <param name="registry">任务注册表。</param>
     /// <param name="timeProvider">时钟。</param>
     /// <param name="json">本 Shell 的负载序列化选项。</param>
-    public JobQueue(NetPressDbContext db, IJobRegistry registry, TimeProvider timeProvider, JobJson json)
+    /// <param name="provider">数据库错误识别。</param>
+    public JobQueue(NetPressDbContext db, IJobRegistry registry, TimeProvider timeProvider, JobJson json, IDatabaseProvider provider)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(json);
+        ArgumentNullException.ThrowIfNull(provider);
         _db = db;
         _registry = registry;
         _time = timeProvider;
         _json = json;
+        _provider = provider;
     }
 
     /// <inheritdoc />
@@ -133,13 +137,44 @@ public sealed class JobQueue : IJobQueue
 
         if (row.Status is JobStatus.Failed or JobStatus.Dead or JobStatus.Succeeded)
         {
+            var activeKey = string.IsNullOrEmpty(row.UniqueKey) ? null : row.UniqueKey;
+            if (activeKey is not null)
+            {
+                var existing = await _db.Jobs.AsNoTracking()
+                    .Where(j => j.Id != id && j.UniqueKey == activeKey && (j.Status == JobStatus.Pending || j.Status == JobStatus.Running || j.Status == JobStatus.Failed))
+                    .OrderBy(static j => j.Id).FirstOrDefaultAsync(cancellationToken);
+                if (existing is not null)
+                {
+                    _db.Entry(row).State = EntityState.Detached;
+                    return Map(existing);
+                }
+            }
+
             row.Status = JobStatus.Pending;
+            row.ActiveKey = activeKey;
             row.Attempts = 0;
             row.RunAt = _time.GetUtcNow().UtcDateTime;
             row.LeaseUntil = null;
             row.LeaseId = null;
             row.CompletedAt = null;
-            await _db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (activeKey is not null && _provider.IsUniqueViolation(ex))
+            {
+                var existing = await _db.Jobs.AsNoTracking().Where(j => j.Id != id && j.UniqueKey == activeKey)
+                    .OrderByDescending(static j => j.Id).FirstOrDefaultAsync(cancellationToken);
+                if (existing is null)
+                {
+                    throw;
+                }
+                return Map(existing);
+            }
+            finally
+            {
+                _db.Entry(row).State = EntityState.Detached;
+            }
         }
 
         _db.Entry(row).State = EntityState.Detached;
@@ -207,15 +242,13 @@ public sealed class JobQueue : IJobQueue
             Type = definition.Type,
             Payload = payload,
             UniqueKey = options?.UniqueKey,
+            ActiveKey = string.IsNullOrEmpty(options?.UniqueKey) ? null : options.UniqueKey,
             RunAt = (options?.RunAt ?? now).UtcDateTime,
             MaxAttempts = options?.MaxAttempts ?? definition.MaxAttempts,
             Status = JobStatus.Pending,
             CreatedAt = now.UtcDateTime,
         };
-        _db.Jobs.Add(row);
-        await _db.SaveChangesAsync(cancellationToken);
-        _db.Entry(row).State = EntityState.Detached;
-        return Map(row);
+        return Map(await JobInsertion.SaveAsync(_db, _provider, row, cancellationToken));
     }
 }
 

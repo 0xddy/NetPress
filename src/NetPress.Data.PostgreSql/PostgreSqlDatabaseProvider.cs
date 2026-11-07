@@ -6,6 +6,10 @@ namespace NetPress.Data.PostgreSql;
 public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IContentIdReservation
 {
     /// <inheritdoc />
+    public bool IsUniqueViolation(DbUpdateException exception) =>
+        exception.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation };
+
+    /// <inheritdoc />
     public async Task<long[]> ReserveContentIdsAsync(NetPressDbContext database, int count, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(database);

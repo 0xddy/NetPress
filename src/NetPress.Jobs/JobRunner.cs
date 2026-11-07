@@ -65,6 +65,7 @@ public sealed class JobRunner : IJobRunner
         var scheduled = 0;
         await using var scope = _scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var provider = scope.ServiceProvider.GetRequiredService<IDatabaseProvider>();
         foreach (var definition in _registry.All.Where(static d => d.IsRecurring))
         {
             var cron = CronExpression.Parse(definition.Cron!);
@@ -80,18 +81,23 @@ public sealed class JobRunner : IJobRunner
                 continue;
             }
 
-            db.Jobs.Add(new JobRecord
+            var row = new JobRecord
             {
                 PluginId = definition.PluginId,
                 Type = definition.Type,
                 Payload = "{}",
                 UniqueKey = key,
+                ActiveKey = key,
+                ScheduleKey = key,
                 RunAt = due,
                 MaxAttempts = definition.MaxAttempts,
                 Status = JobStatus.Pending,
                 CreatedAt = now,
-            });
-            await db.SaveChangesAsync(cancellationToken);
+            };
+            if (!ReferenceEquals(await JobInsertion.SaveAsync(db, provider, row, cancellationToken), row))
+            {
+                continue;
+            }
             scheduled++;
             JobLog.Scheduled(_logger, definition.Type, due);
         }
@@ -201,6 +207,7 @@ public sealed class JobRunner : IJobRunner
             var finished = _time.GetUtcNow().UtcDateTime;
             var completed = await owned.ExecuteUpdateAsync(s => s
                 .SetProperty(static j => j.Status, JobStatus.Succeeded)
+                .SetProperty(static j => j.ActiveKey, (string?)null)
                 .SetProperty(static j => j.LeaseUntil, (DateTime?)null)
                 .SetProperty(static j => j.LeaseId, (Guid?)null)
                 .SetProperty(static j => j.LastError, (string?)null)
@@ -232,6 +239,7 @@ public sealed class JobRunner : IJobRunner
             {
                 var completed = await owned.ExecuteUpdateAsync(s => s
                     .SetProperty(static j => j.Status, JobStatus.Dead)
+                    .SetProperty(static j => j.ActiveKey, (string?)null)
                     .SetProperty(static j => j.LeaseUntil, (DateTime?)null)
                     .SetProperty(static j => j.LeaseId, (Guid?)null)
                     .SetProperty(static j => j.LastError, message)

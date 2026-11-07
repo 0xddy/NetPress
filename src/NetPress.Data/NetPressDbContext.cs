@@ -473,10 +473,14 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             job.Property(static j => j.Type).HasMaxLength(100).IsRequired();
             job.Property(static j => j.Payload).HasColumnType(json).IsRequired();
             job.Property(static j => j.UniqueKey).HasMaxLength(200);
+            job.Property(static j => j.ActiveKey).HasMaxLength(200);
+            job.Property(static j => j.ScheduleKey).HasMaxLength(200);
             job.Property(static j => j.Status).HasMaxLength(20).IsRequired();
             job.Property(static j => j.LastError).HasMaxLength(4000);
             job.HasIndex(static j => new { j.Status, j.RunAt });
             job.HasIndex(static j => j.UniqueKey);
+            job.HasIndex(static j => j.ActiveKey).IsUnique();
+            job.HasIndex(static j => j.ScheduleKey).IsUnique();
             job.HasIndex(static j => new { j.Type, j.CreatedAt });
         });
 

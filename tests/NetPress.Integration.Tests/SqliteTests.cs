@@ -13,7 +13,7 @@ using NetPress.Users;
 
 namespace NetPress.Integration.Tests;
 
-/// <summary>SQLite：能力描述；同库迁移与存储往返、内容与前台、插件自建表；独立站点验收文章形式接口与并发；任务租约。</summary>
+/// <summary>SQLite：能力描述；同库迁移与存储往返、内容与前台、插件自建表；独立站点验收文章形式接口与并发；任务租约与去重。</summary>
 public sealed class SqliteTests : IAsyncDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"netpress-test-{Guid.NewGuid():N}.db");
@@ -218,6 +218,10 @@ public sealed class SqliteTests : IAsyncDisposable
     [InlineData("cancel", 3)]
     public Task 旧租约结束不能覆盖已被其他执行者领取的任务(string outcome, int maxAttempts) =>
         JobLeaseAssertions.旧租约结束不能覆盖已被其他执行者领取的任务(new SqliteDatabaseProvider(), ConnectionString, outcome, maxAttempts);
+
+    [Fact]
+    public Task 并发入队保留唯一任务并释放终态占位() =>
+        JobDeduplicationAssertions.并发入队保留唯一任务并释放终态占位(new SqliteDatabaseProvider(), ConnectionString, Ct);
 
     public ValueTask DisposeAsync()
     {
