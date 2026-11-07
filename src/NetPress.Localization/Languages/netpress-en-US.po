@@ -423,9 +423,9 @@ msgstr "Contact Info"
 
 #. 创建
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:212
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:55
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:105
 #: src/NetPress.Admin/Services/AuditListService.cs:126
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:44
 msgid "AccountPage.Create"
 msgstr "Create"
 
@@ -3277,6 +3277,7 @@ msgstr "Search commands and settings"
 #: src/NetPress.Admin/Services/AuditListService.cs:137
 #: src/NetPress.Admin/Services/AuditListService.cs:287
 #: src/NetPress.Admin/Services/AuditListService.cs:312
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:23
 msgid "CommandPalette.Settings"
 msgstr "Settings"
 
@@ -4291,7 +4292,6 @@ msgstr "Display multiple images in a rich gallery."
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:275
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:232
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:89
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:45
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:49
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:184
 #: src/NetPress.Admin/Components/Pages/Terms.razor:186
@@ -4299,6 +4299,7 @@ msgstr "Display multiple images in a rich gallery."
 #: src/NetPress.Admin/Components/Shared/CommentRow.razor:58
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:44
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:40
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:56
 msgid "Common.Edit"
 msgstr "Edit"
 
@@ -4565,8 +4566,8 @@ msgstr "Vertical Alignment"
 #: client/editor/src/toolbar/BlockToolbar.tsx:471
 #: client/editor/src/toolbar/BlockToolbar.tsx:476
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:88
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:41
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:212
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:39
 msgid "Common.Width"
 msgstr "Width"
 
@@ -7208,7 +7209,6 @@ msgstr "Other comment settings"
 #. 保存更改
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:109
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:523
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:62
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:102
 #: src/NetPress.Admin/Components/Pages/PermalinkSettingsPage.razor:110
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:99
@@ -7219,17 +7219,18 @@ msgstr "Other comment settings"
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:110
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:137
 #: src/NetPress.Admin/Components/Pages/WritingSettingsPage.razor:40
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:58
 msgid "DiscussionSettingsPage.SaveChanges"
 msgstr "Save Changes"
 
 #. 设置已保存。
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:31
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:27
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:24
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:30
 #: src/NetPress.Admin/Components/Pages/SettingsPage.razor:25
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:31
 #: src/NetPress.Admin/Components/Pages/WritingSettingsPage.razor:92
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:25
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:31
 msgid "DiscussionSettingsPage.SettingsSaved"
 msgstr "Settings saved."
 
@@ -10315,7 +10316,7 @@ msgstr "Flip vertically"
 
 #. 高度
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:91
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:42
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:40
 msgid "MediaImageEdit.Height"
 msgstr "Height"
 
@@ -10601,64 +10602,64 @@ msgstr "No {1} match “{0}”."
 msgid "MediaPanel.RequestFailed"
 msgstr "Request failed"
 
-#. 改了只影响以后上传的图片。
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:38
+#. 下面列出来的尺寸决定插入媒体库内的图片之最大尺寸。以像素为单位。
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:36
 msgid "MediaSettingsPage.ChangesAffectOnlyImagesUploadedFromNowOn"
-msgstr "Changes affect only images uploaded from now on."
+msgstr "The sizes listed below determine the maximum dimensions in pixels to use when adding an image to the Media Library."
 
-#. 裁剪缩略图到精确尺寸（默认按比例缩放）
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:43
+#. 总是裁剪缩略图到这个尺寸（一般情况下，缩略图应保持原始比例）
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:41
 msgid "MediaSettingsPage.CropThumbnailsToExactDimensionsNormallyThumbnailsAreProportional"
-msgstr "Crop thumbnails to exact dimensions (normally thumbnails are proportional)"
+msgstr "Crop thumbnail to exact dimensions (normally thumbnails are proportional)"
 
-#. 图片尺寸
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:37
+#. 图片大小
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:35
 msgid "MediaSettingsPage.ImageSizes"
 msgstr "Image sizes"
 
 #. 大尺寸
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:49
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:47
 msgid "MediaSettingsPage.LargeSize"
 msgstr "Large size"
 
 #. 最大高度
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:47
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:51
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:45
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:49
 msgid "MediaSettingsPage.MaxHeight"
 msgstr "Max height"
 
 #. 最大宽度
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:46
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:50
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:44
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:48
 msgid "MediaSettingsPage.MaxWidth"
 msgstr "Max width"
 
 #. 媒体设置
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:10
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:13
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:24
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:8
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:11
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:22
 msgid "MediaSettingsPage.MediaSettings"
 msgstr "Media Settings"
 
 #. 中等大小
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:45
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:43
 msgid "MediaSettingsPage.MediumSize"
 msgstr "Medium size"
 
-#. 组织方式
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:57
-msgid "MediaSettingsPage.Organization"
-msgstr "Organization"
-
-#. 以年月为基础组织上传的文件
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:58
+#. 以年—月目录形式组织上传内容
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:55
 msgid "MediaSettingsPage.OrganizeMyUploadsIntoMonthAndYearBasedFolders"
 msgstr "Organize my uploads into month- and year-based folders"
 
 #. 缩略图大小
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:40
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:38
 msgid "MediaSettingsPage.ThumbnailSize"
 msgstr "Thumbnail size"
+
+#. 文件上传
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:53
+msgid "MediaSettingsPage.UploadingFiles"
+msgstr "Uploading Files"
 
 #. 删除附件时发生错误。
 #: client/npui/src/behaviors/media-library.ts:431
@@ -10985,7 +10986,6 @@ msgstr "Upload succeeded, but the media ID could not be read from the response"
 
 #. 上传文件
 #: client/npui/src/behaviors/media-picker.ts:402
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:55
 msgid "Mediapicker.UploadingFiles"
 msgstr "Uploading Files"
 
@@ -14356,48 +14356,49 @@ msgstr "Tablet"
 #. 查看
 #: client/editor/src/app/header/PreviewDropdown.tsx:45
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:234
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:48
 #: src/NetPress.Admin/Components/Pages/Terms.razor:193
 #: src/NetPress.Admin/Components/Pages/UserList.razor:139
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:57
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:63
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:59
 msgid "PreviewDropdown.View"
 msgstr "View"
 
 #. 选一个页面做本站点的隐私政策，或新建一个。页面的内容由你自己写，发布后才对访客可见。
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:27
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:33
 msgid "PrivacySettingsPage.ChooseAPageAsThisSiteSPrivacyPolicyOr"
 msgstr "Choose a page as this site's privacy policy, or create a new one. You write the page content yourself, and it is visible to visitors only after it is published."
 
 #. 建一个草稿页「隐私政策」，带一份初稿，建好就打开它。
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:56
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:45
 msgid "PrivacySettingsPage.CreateADraftPageNamedPrivacyPolicyWithAStarter"
 msgstr "Create a draft page named “Privacy Policy” with a starter draft, and open it once it is created."
 
 #. 创建新的隐私政策页面
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:53
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:42
 msgid "PrivacySettingsPage.CreateANewPrivacyPolicyPage"
 msgstr "Create a New Privacy Policy Page"
 
 #. 没有建成，站点上没有「页面」这个内容类型。
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:107
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:112
 msgid "PrivacySettingsPage.NotCreatedThisSiteHasNoPageContentType"
 msgstr "Not created; this site has no “page” content type."
 
 #. 隐私设置
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:10
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:13
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:21
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:28
 msgid "PrivacySettingsPage.PrivacySettings"
 msgstr "Privacy Settings"
 
 #. 选择隐私政策页面
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:37
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:48
 msgid "PrivacySettingsPage.SelectAPrivacyPolicyPage"
 msgstr "Select a privacy policy page"
 
 #. 使用此页面
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:40
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:51
 msgid "PrivacySettingsPage.UseThisPage"
 msgstr "Use This Page"
 
@@ -16352,6 +16353,7 @@ msgstr "Manage"
 
 #. 隐私
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:187
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:22
 msgid "ServiceCollectionExtensions.Privacy"
 msgstr "Privacy"
 

@@ -1,7 +1,5 @@
-@* 媒体设置（照 WordPress options-media.php）：图片尺寸三组（缩略图大小 + 裁剪、中等大小、大尺寸），再一组「上传文件」。
-   每组一行，宽 / 高两个小数字框并排（同 WordPress 的 small-text）。整页一张静态表单，Blazor 的表单处理接 POST；
-   校验没过回到页面带错误；成功回 ?settings-updated=true。校验与 PUT /api/v1/settings/media 一致。
-   改了尺寸只影响以后上传的图片（同 WordPress，不重新生成已有的）——这句写在页面上。 *@
+@* 媒体设置（照 WordPress options-media.php）：缩略图、中等大小和大尺寸三组的宽高数字框上下对齐，随后是文件上传设置。
+   Blazor 静态表单处理 POST，校验没过回到页面带错误，成功回 ?settings-updated=true。校验与 PUT /api/v1/settings/media 一致。 *@
 @page "/admin/settings/media"
 @inherits AdminPage
 @using NetPress.Settings
@@ -27,7 +25,7 @@
   <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["DiscussionSettingsPage.SettingsSaved"].Value" data-np-canonical="@AdminPaths.MediaSettings" />
 }
 
-<form method="post" @formname="media" @onsubmit="SubmitAsync" class="pg-options">
+<form method="post" @formname="media" @onsubmit="SubmitAsync" class="pg-options pg-media-options">
   <AntiforgeryToken />
   @if (_errors.Count > 0)
   {
@@ -52,12 +50,10 @@
     </NpSettingsRow>
   </NpSettings>
 
-  <h2 class="np-settings__title">@T["Mediapicker.UploadingFiles"].Value</h2>
-  <NpSettings>
-    <NpSettingsRow Label="@T["MediaSettingsPage.Organization"].Value">
-      <NpCheckbox Name="organizeByDate" Value="@m.OrganizeByDate" Text="@T["MediaSettingsPage.OrganizeMyUploadsIntoMonthAndYearBasedFolders"].Value" />
-    </NpSettingsRow>
-  </NpSettings>
+  <h2 class="np-settings__title">@T["MediaSettingsPage.UploadingFiles"].Value</h2>
+  <div class="pg-media-options__upload">
+    <NpCheckbox Name="organizeByDate" Value="@m.OrganizeByDate" Text="@T["MediaSettingsPage.OrganizeMyUploadsIntoMonthAndYearBasedFolders"].Value" />
+  </div>
 
   <NpSaveBar Static SaveLabel="@T["DiscussionSettingsPage.SaveChanges"].Value" />
 </form>
@@ -107,9 +103,9 @@
     /// <summary>一个尺寸：标签 + 小数字框（同 WordPress 的 label + small-text）。</summary>
     private RenderFragment Size(string name, string label, int value) => __builder =>
     {
-        <p class="pg-options__line">
+        <p class="pg-media-options__line">
           <label for="@("np-" + name)">@label</label>
-          <input class="np-input np-input--sm pg-options__num" type="number" id="@("np-" + name)" name="@name" value="@SiteOptionsService.Str(value)"
+          <input class="np-input pg-media-options__number" type="number" id="@("np-" + name)" name="@name" value="@SiteOptionsService.Str(value)"
                  min="0" max="@SiteOptionsService.MaxSize" step="1" aria-invalid="@(Error(name) is not null ? "true" : null)" />
         </p>
         @if (Error(name) is { } message)

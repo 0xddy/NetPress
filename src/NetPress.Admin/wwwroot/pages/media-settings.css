@@ -322,8 +322,8 @@ html.np-modal-open { overflow: hidden; }
 .pg-options__note { margin: 1em 0; color: var(--npa-text-body); font-size: var(--npa-fs-md); line-height: 1.5; }
 .pg-options__line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
 .pg-options__num { width: 5.5em; }
+:is(.np-main, .np-wrap):has(> :is(.pg-reading, .pg-media-options, .pg-site, .pg-writing)) { row-gap: 0; }
 /* 「一个静态页面」下面缩进的两个下拉（同 WordPress 的 #front-static-pages ul） */
-:is(.np-main, .np-wrap):has(> .pg-reading) { row-gap: 0; }
 .pg-options__sub { display: flex; flex-direction: column; align-items: start; gap: 18px; margin: 17px 0 21px 18px; }
 .pg-reading .pg-options__line { gap: 1px; max-width: 100%; }
 .pg-reading .pg-options__line .np-field { max-width: 100%; }
@@ -338,6 +338,41 @@ html.np-modal-open { overflow: hidden; }
 .pg-options__links { display: flex; gap: 12px; margin: 4px 0 0; font-size: var(--npa-fs-md); }
 .np-check__text .pg-options__num { margin: 0 4px; }
 
+/* 媒体尺寸的宽高共用标签列，上传选项与分区标题左对齐。 */
+.pg-media-options .np-settings__title { margin-top: 17px; font-size: var(--npa-fs-xl); line-height: 18.2px; }
+.pg-media-options .pg-options__note { margin-top: 17px; }
+.pg-media-options .np-settings__control { gap: 0; }
+.pg-media-options__line { display: grid; grid-template-columns: minmax(0, 10em) max-content; align-items: center; column-gap: 4px; width: 100%; margin: 0 0 14px; }
+.pg-media-options__number { width: 65px; padding: 0 8px; }
+.pg-media-options .np-check { gap: 8px; margin: 0; }
+.pg-media-options .np-check > input { margin-top: 2px; }
+.pg-media-options__upload { display: flex; padding: 36px 0 31px; font-size: var(--npa-fs-lg); }
+
+@media screen and (max-width: 782px) {
+  .pg-media-options .np-settings__control { padding: 4px 0 6px; }
+  .pg-media-options__line { margin-bottom: 16px; }
+  .pg-media-options__number { width: 70px; }
+  .pg-media-options .np-settings__control > .np-check { margin-bottom: 5px; }
+  .pg-media-options .np-check > input { width: 25px; height: 25px; margin-top: 0; }
+  .pg-media-options__upload { padding: 38px 0 30px; }
+}
+
 .pg-settings__table { gap: 0; }
 .pg-settings__none { margin: 1em 0; }
 .pg-settings__desc { margin: 1em 0 0; font-size: var(--npa-fs-md); line-height: 1.5; }
+
+/* 隐私页使用全宽白色页头，表单按 WordPress 的居中内容区排列。 */
+.pg-privacy__head { margin: calc(-1 * var(--npa-page-pt)) -20px 0 -22px; padding-top: 44px; text-align: center; background: var(--npa-surface); border-bottom: 1px solid var(--npa-border-subtle); }
+.pg-privacy__head .np-h1 { margin: 0 0 12px; padding: 0; font-weight: var(--npa-fw-semibold); }
+.pg-privacy__current { display: inline-block; padding: 12px 28px 13px; border-bottom: 3px solid var(--npa-accent); color: var(--npa-text-heading); }
+.pg-privacy { width: 100%; max-width: 800px; margin: 8px auto 0; }
+.pg-privacy .np-settings { border-top: 1px solid var(--npa-border-subtle); }
+.pg-privacy .pg-options__line { max-width: 100%; }
+.pg-privacy .np-field { max-width: 100%; }
+@media (min-width: 783px) {
+  .pg-privacy .np-settings__row { grid-template-columns: 32% minmax(0, 1fr); }
+  .pg-privacy .np-settings__control { align-self: stretch; padding-left: 0; }
+}
+@media (max-width: 782px) {
+  .pg-privacy__head { margin-right: calc(-1 * var(--npa-sp-3)); margin-left: calc(-1 * var(--npa-page-px)); padding-top: 24px; }
+}

@@ -18,26 +18,37 @@
 {
   return;
 }
-<NpPageHeader Title="@T["PrivacySettingsPage.PrivacySettings"].Value" />
-@if (Updated && _error is null)
-{
-  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["DiscussionSettingsPage.SettingsSaved"].Value" data-np-canonical="@AdminPaths.PrivacySettings" />
-}
+<div class="pg-privacy__head">
+  <h1 class="np-h1">@T["ServiceCollectionExtensions.Privacy"].Value</h1>
+  <span class="pg-privacy__current">@T["CommandPalette.Settings"].Value</span>
+</div>
 
-<p class="pg-options__note">@T["PrivacySettingsPage.ChooseAPageAsThisSiteSPrivacyPolicyOr"].Value</p>
-
-<form method="post" @formname="privacy" @onsubmit="SubmitAsync" class="pg-options">
+<form method="post" @formname="privacy" @onsubmit="SubmitAsync" class="pg-options pg-privacy">
   <AntiforgeryToken />
+  <h2 class="np-settings__title">@T["PrivacySettingsPage.PrivacySettings"].Value</h2>
+  @if (Updated && _error is null)
+  {
+    <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["DiscussionSettingsPage.SettingsSaved"].Value" data-np-canonical="@AdminPaths.PrivacySettings" />
+  }
+  <p class="pg-options__note">@T["PrivacySettingsPage.ChooseAPageAsThisSiteSPrivacyPolicyOr"].Value</p>
   @if (_error is { } error)
   {
     <NpErrorSummary Errors="@([error])" />
   }
 
+  @* 回车默认使用所选页面，创建草稿需要显式点击。 *@
+  <button type="submit" name="action" value="@Use" class="np-sr" tabindex="-1" aria-hidden="true">@T["PrivacySettingsPage.UseThisPage"].Value</button>
   <NpSettings>
+    <NpSettingsRow Label="@T["PrivacySettingsPage.CreateANewPrivacyPolicyPage"].Value">
+      <p class="pg-options__line">
+        <NpButton Type="submit" name="action" value="@Create">@T["AccountPage.Create"].Value</NpButton>
+        <span class="np-help">@T["PrivacySettingsPage.CreateADraftPageNamedPrivacyPolicyWithAStarter"].Value</span>
+      </p>
+    </NpSettingsRow>
     <NpSettingsRow For="np-policy-page" Label="@T["PrivacySettingsPage.SelectAPrivacyPolicyPage"].Value">
       <p class="pg-options__line">
         <NpSelect Id="np-policy-page" Name="policyPageId" Value="@SiteOptionsService.Selected(_policyPageId)" Options="_pages" Error="@_error" />
-        <NpButton Type="submit" name="action" value="@Use">@T["PrivacySettingsPage.UseThisPage"].Value</NpButton>
+        <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="@Use">@T["PrivacySettingsPage.UseThisPage"].Value</NpButton>
       </p>
       @if (_policy is { } policy)
       {
@@ -49,12 +60,6 @@
           }
         </p>
       }
-    </NpSettingsRow>
-    <NpSettingsRow Label="@T["PrivacySettingsPage.CreateANewPrivacyPolicyPage"].Value">
-      <p class="pg-options__line">
-        <NpButton Type="submit" name="action" value="@Create">@T["AccountPage.Create"].Value</NpButton>
-        <span class="np-help">@T["PrivacySettingsPage.CreateADraftPageNamedPrivacyPolicyWithAStarter"].Value</span>
-      </p>
     </NpSettingsRow>
   </NpSettings>
 </form>

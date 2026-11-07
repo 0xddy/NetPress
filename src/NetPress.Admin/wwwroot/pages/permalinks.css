@@ -28,7 +28,11 @@
 .pg-permalinks__submit { margin-top: 20px; padding-top: 0; }
 
 @media screen and (max-width: 782px) {
+  .pg-permalinks__selection, .pg-permalinks__tags fieldset { min-inline-size: 0; }
+  .pg-permalinks__selection { width: 100%; }
   .pg-permalinks__row > div { width: 100%; max-width: calc(100% - 36px); }
+  .pg-permalinks code { max-width: 100%; overflow-wrap: anywhere; }
   .pg-permalinks__code code { display: inline-block; }
   .pg-permalinks__input { margin-top: 4px; width: 100%; }
+  .pg-permalinks .pg-permalinks__code > .pg-permalinks__input { margin-inline: 0; }
 }

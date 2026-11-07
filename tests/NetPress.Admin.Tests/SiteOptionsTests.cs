@@ -209,17 +209,17 @@ public sealed partial class SiteOptionsTests
         // —— 步骤：媒体页的当前值、保存与校验 ——
         var page = await site.GetAsync(Media, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        Assert.Contains("图片尺寸", page.Body, StringComparison.Ordinal);
+        Assert.Contains("图片大小", page.Body, StringComparison.Ordinal);
         Assert.Contains("缩略图大小", page.Body, StringComparison.Ordinal);
         Assert.Contains("中等大小", page.Body, StringComparison.Ordinal);
         Assert.Contains("大尺寸", page.Body, StringComparison.Ordinal);
-        Assert.Contains("上传文件", page.Body, StringComparison.Ordinal);
+        Assert.Contains("文件上传", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"thumbnailWidth\" value=\"150\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"mediumWidth\" value=\"300\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"largeWidth\" value=\"1024\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"thumbnailCrop\" checked", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"organizeByDate\" checked", page.Body, StringComparison.Ordinal);
-        Assert.Contains("以年月为基础组织上传的文件", page.Body, StringComparison.Ordinal);
+        Assert.Contains("以年—月目录形式组织上传内容", page.Body, StringComparison.Ordinal);
 
         var saved = await PostAsync(site, Media, "media",
             ("thumbnailWidth", "160"), ("thumbnailHeight", "160"),
@@ -247,7 +247,8 @@ public sealed partial class SiteOptionsTests
 
         var privacy = await site.GetAsync(Privacy, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, privacy.StatusCode);
-        Assert.Contains("<h1 class=\"np-h1\">隐私设置</h1>", privacy.Body, StringComparison.Ordinal);
+        Assert.Contains("<h1 class=\"np-h1\">隐私</h1>", privacy.Body, StringComparison.Ordinal);
+        Assert.Contains("<h2 class=\"np-settings__title\">隐私设置</h2>", privacy.Body, StringComparison.Ordinal);
         Assert.Contains("选择隐私政策页面", privacy.Body, StringComparison.Ordinal);
         Assert.Contains("创建新的隐私政策页面", privacy.Body, StringComparison.Ordinal);
         Assert.Contains(">使用此页面<", privacy.Body, StringComparison.Ordinal);

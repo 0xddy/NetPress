@@ -355,9 +355,9 @@ msgid "AccountPage.ContactInfo"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:212
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:55
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:105
 #: src/NetPress.Admin/Services/AuditListService.cs:126
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:44
 msgid "AccountPage.Create"
 msgstr ""
 
@@ -3628,6 +3628,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/AuditListService.cs:137
 #: src/NetPress.Admin/Services/AuditListService.cs:287
 #: src/NetPress.Admin/Services/AuditListService.cs:312
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:23
 msgid "CommandPalette.Settings"
 msgstr ""
 
@@ -4806,7 +4807,6 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:93
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:65
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:98
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:45
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:49
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:184
 #: src/NetPress.Admin/Components/Pages/Terms.razor:186
@@ -4815,6 +4815,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:76
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:40
 #: src/NetPress.Blocks/Core/CommentPartBlock.cs:67
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:56
 msgid "Common.Edit"
 msgstr ""
 
@@ -5132,9 +5133,9 @@ msgstr ""
 #: client/editor/src/toolbar/BlockToolbar.tsx:491
 #: client/editor/src/toolbar/InlineImage.tsx:170
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:88
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:41
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:481
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:825
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:39
 msgid "Common.Width"
 msgstr ""
 
@@ -7743,7 +7744,6 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:113
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:609
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:62
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:106
 #: src/NetPress.Admin/Components/Pages/PermalinkSettingsPage.razor:110
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:99
@@ -7754,16 +7754,17 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:110
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:137
 #: src/NetPress.Admin/Components/Pages/WritingSettingsPage.razor:47
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:58
 msgid "DiscussionSettingsPage.SaveChanges"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:30
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:27
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:24
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:30
 #: src/NetPress.Admin/Components/Pages/SettingsPage.razor:25
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:31
 #: src/NetPress.Admin/Components/Pages/WritingSettingsPage.razor:132
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:25
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:31
 msgid "DiscussionSettingsPage.SettingsSaved"
 msgstr ""
 
@@ -12908,8 +12909,8 @@ msgid "MediaImageEdit.FlipVertically"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:91
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:42
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:824
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:40
 msgid "MediaImageEdit.Height"
 msgstr ""
 
@@ -13233,52 +13234,52 @@ msgstr ""
 msgid "MediaPreview.VolumeHelp"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:38
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:36
 msgid "MediaSettingsPage.ChangesAffectOnlyImagesUploadedFromNowOn"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:43
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:41
 msgid "MediaSettingsPage.CropThumbnailsToExactDimensionsNormallyThumbnailsAreProportional"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:37
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:35
 msgid "MediaSettingsPage.ImageSizes"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:49
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:47
 msgid "MediaSettingsPage.LargeSize"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:47
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:51
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:45
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:49
 msgid "MediaSettingsPage.MaxHeight"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:46
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:50
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:44
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:48
 msgid "MediaSettingsPage.MaxWidth"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:10
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:13
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:24
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:8
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:11
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:22
 msgid "MediaSettingsPage.MediaSettings"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:45
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:43
 msgid "MediaSettingsPage.MediumSize"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:57
-msgid "MediaSettingsPage.Organization"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:58
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:55
 msgid "MediaSettingsPage.OrganizeMyUploadsIntoMonthAndYearBasedFolders"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:40
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:38
 msgid "MediaSettingsPage.ThumbnailSize"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:53
+msgid "MediaSettingsPage.UploadingFiles"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:697
@@ -13656,7 +13657,6 @@ msgid "Mediapicker.UploadedToThisPost"
 msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:446
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:55
 msgid "Mediapicker.UploadingFiles"
 msgstr ""
 
@@ -17961,41 +17961,42 @@ msgstr ""
 
 #: client/editor/src/app/header/PreviewDropdown.tsx:77
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:235
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:48
 #: src/NetPress.Admin/Components/Pages/Terms.razor:193
 #: src/NetPress.Admin/Components/Pages/UserList.razor:176
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:89
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:95
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:59
 msgid "PreviewDropdown.View"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:27
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:33
 msgid "PrivacySettingsPage.ChooseAPageAsThisSiteSPrivacyPolicyOr"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:56
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:45
 msgid "PrivacySettingsPage.CreateADraftPageNamedPrivacyPolicyWithAStarter"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:53
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:42
 msgid "PrivacySettingsPage.CreateANewPrivacyPolicyPage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:107
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:112
 msgid "PrivacySettingsPage.NotCreatedThisSiteHasNoPageContentType"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:10
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:13
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:21
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:28
 msgid "PrivacySettingsPage.PrivacySettings"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:37
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:48
 msgid "PrivacySettingsPage.SelectAPrivacyPolicyPage"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:40
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:51
 msgid "PrivacySettingsPage.UseThisPage"
 msgstr ""
 
@@ -20377,6 +20378,7 @@ msgid "ServiceCollectionExtensions.Manage"
 msgstr ""
 
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:191
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:22
 msgid "ServiceCollectionExtensions.Privacy"
 msgstr ""
 
