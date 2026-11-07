@@ -112,7 +112,8 @@ export interface CategoryPanelProps {
 
 /** 从插入器右边滑出的分类面板。 */
 export function CategoryPanel({ open, id, labelledBy, children, onMounted }: CategoryPanelProps) {
-  const { mounted, stage } = usePresence(open, 250);
+  const root = useRef<HTMLDivElement>(null);
+  const { mounted, isOpen } = usePresence(open, 250, root);
   const last = useRef<ComponentChildren>(children);
   if (open) last.current = children;
   useLayoutEffect(() => {
@@ -121,7 +122,8 @@ export function CategoryPanel({ open, id, labelledBy, children, onMounted }: Cat
   if (!mounted) return null;
   return (
     <div
-      class={`npe-ins-panel is-${stage}`}
+      ref={root}
+      class={`npe-ins-panel${isOpen ? " is-open" : ""}`}
       id={id}
       role="tabpanel"
       aria-labelledby={labelledBy}

@@ -5,7 +5,7 @@
  * 「发布前检查」「发布之后」不在这里：它们是外壳级的覆盖层（App.tsx 的 .npe-app__actions），盖在侧栏与顶栏右侧之上。
  */
 import { __, _x } from "@netpress/editor-sdk";
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { blockTarget } from "../../canvas/blocks";
 import { Button } from "../components/Button";
 import { usePresence } from "../components/presence";
@@ -23,7 +23,8 @@ export function Sidebar({ covered = false }: { readonly covered?: boolean } = {}
   const app = useApp();
   const ui = useUi(app.ui);
   const open = ui.sidebarOpen && ui.notesArea === null;
-  const { mounted, stage } = usePresence(open, 300);
+  const root = useRef<HTMLDivElement>(null);
+  const { mounted, isOpen } = usePresence(open, 300, root);
 
   // 选中区块就切到「区块」标签；没有选中的区块回「文章」
   useEffect(
@@ -45,8 +46,9 @@ export function Sidebar({ covered = false }: { readonly covered?: boolean } = {}
   ];
   return (
     <div
+      ref={root}
       inert={covered}
-      class={`npe-app__sidebar ${stage === "open" ? "is-open" : ""}`}
+      class={`npe-app__sidebar${isOpen ? " is-open" : ""}`}
       role="region"
       aria-label={__("Sidebar.EditorSettings")}
       tabIndex={-1}

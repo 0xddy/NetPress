@@ -16,9 +16,9 @@ import "./secondary.css";
 export function SecondarySidebar({ covered = false }: { readonly covered?: boolean } = {}) {
   const app = useApp();
   const ui = useUi(app.ui);
-  const { mounted, stage } = usePresence(ui.secondary !== null, 250);
-  const last = useRef<SecondaryPanel>(ui.secondary);
   const root = useRef<HTMLDivElement>(null);
+  const { mounted, isOpen } = usePresence(ui.secondary !== null, 250, root);
+  const last = useRef<SecondaryPanel>(ui.secondary);
   if (ui.secondary !== null) last.current = ui.secondary;
   if (!mounted) return null;
   const panel = ui.secondary ?? last.current;
@@ -40,7 +40,7 @@ export function SecondarySidebar({ covered = false }: { readonly covered?: boole
     <div
       ref={root}
       inert={covered}
-      class={`npe-app__secondary ${stage === "open" ? "is-open" : ""}`}
+      class={`npe-app__secondary${isOpen ? " is-open" : ""}`}
       role="region"
       aria-label={
         panel === "inserter" ? __("SecondarySidebar.BlockLibrary") : __("Header.DocumentOverview")

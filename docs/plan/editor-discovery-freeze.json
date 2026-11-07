@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
   "freezeId": "editor-discovery-001",
-  "phase": "unified-acceptance-after-repair-freeze",
-  "productAcceptance": false,
+  "phase": "product-acceptance-complete",
+  "productAcceptance": true,
   "productBaselineCommit": "249f8051",
   "repositoryHeadBeforeDocumentationCommit": "fb87930a",
   "ledger": {
@@ -2632,16 +2632,15 @@
       ]
     },
     "currentRepairProgress": {
-      "accepted": 44,
+      "accepted": 45,
       "fixedPendingUnifiedAcceptance": 0,
-      "unfinished": 1,
-      "remainingIssueIds": [
-        "E-002"
-      ],
+      "unfinished": 0,
+      "remainingIssueIds": [],
       "discoveryCloseoutCountsAreHistorical": true,
       "originalRepairQueuePreserved": true,
-      "productAcceptance": false,
-      "acceptanceScope": "current implemented behavior and reconciled unified checks; original E-001 historical transaction trace unavailable, not retrospectively reconstructed"
+      "productAcceptance": true,
+      "acceptanceScope": "Frozen 45-group scope with reconciled unified checks and the approved E-002 full-motion comparison. The original E-001 historical transaction trace is unavailable.",
+      "e002Acceptance": "docs/plan/32-progress.html#inserter-motion-closeout"
     },
     "imageEffectsDevelopmentScope": {
       "component": "E039 image and featured-image border/shadow projection, fine-grained author controls and public transfer",

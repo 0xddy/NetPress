@@ -312,7 +312,7 @@
       "external": 4
     },
     "duplicateConstraint": "Phase 2 and phase 9 reference the same approved hook timing decision.",
-    "editorScope": "44 implemented groups accepted; E-002 still open, per editor-discovery-freeze.json"
+    "editorScope": "45 groups accepted, including the approved E-002 full-motion comparison. See editor-discovery-freeze.json."
   },
   "sourceHashes": {
     "Dockerfile": "258abc30494fdafb66ad778e4456b8cf8359d550f6e74ea0d49e259eaedca89b",
@@ -482,11 +482,25 @@
         "statisticsDisabledComparison": 10.5753
       },
       "evidence": "artifacts/hooks-diagnostics-comparison/results/NetPress.Benchmarks.HookBenchmarks-report-github.md"
+    },
+    {
+      "id": "editor-inserter-full-motion",
+      "date": "2026-11-07",
+      "affectedIssueIds": ["E-002"],
+      "userChoice": "按推荐优化。保留完整动效，以同环境原生对照验收首次命中。",
+      "originalFirstHitTargetBelowMs": 100,
+      "browser": "Chrome 156.0.8078.80",
+      "firstHitP95Ms": {
+        "wordpress": 177.6,
+        "netpressBefore": 180.8,
+        "netpressAfter": 180.7
+      },
+      "trustedInsertions": 63,
+      "evidence": "artifacts/inserter-first-action/compare-1b34bd9c/run-e1efb89808ff4803a878d9e7ac59642d/summary.json",
+      "lifecycleEvidence": "artifacts/inserter-first-action/compare-1b34bd9c/run-22d9e9e03bb54b4d92eb310409bc8a3b/summary.json"
     }
   ],
-  "remainingDecisions": [
-    "E-002: native full motion versus 100ms first insertion hit; no answer received"
-  ],
+  "remainingDecisions": [],
   "externalConditions": [
     "remote CI for a published commit",
     "npm publication explicitly deferred",
@@ -506,5 +520,5 @@
   ],
   "newTestFiles": 0,
   "newFactsOrTheories": 0,
-  "overallGoalComplete": false
+  "overallGoalComplete": true
 }

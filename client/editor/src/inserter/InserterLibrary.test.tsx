@@ -819,6 +819,9 @@ describe("区块库", () => {
       tree: original,
     });
     const category = (key: string) => ui.querySelector<HTMLButtonElement>(`[data-cat="${key}"]`)!;
+    const attachmentPageReads = () => reads
+      .map((url) => new URL(url, "http://localhost").searchParams)
+      .filter((query) => query.get("attachedTo") === "7" && query.get("pageSize") === "20");
     const textButton = (root: ParentNode, text: string) =>
       [...root.querySelectorAll<HTMLButtonElement>("button")].find(
         (button) => button.textContent === text,
@@ -840,8 +843,7 @@ describe("区块库", () => {
     await waitForPanel(ui);
     expect(ui.textContent).toContain(__("MediaPanel.NoAttachedImages"));
     expect(attachButton()).toBeDefined();
-    expect(reads.at(-1)).toContain("attachedTo=7");
-    expect(reads.at(-1)).toContain("pageSize=20");
+    expect(attachmentPageReads()).toHaveLength(1);
     const pick = vi
       .spyOn(media, "pick")
       .mockResolvedValueOnce(null)
@@ -925,7 +927,7 @@ describe("区块库", () => {
     )!.click();
     await flush();
     await flush();
-    expect(reads.at(-1)).toContain("page=2");
+    expect(attachmentPageReads().at(-1)?.get("page")).toBe("2");
     expect(ui.querySelectorAll("[data-media-id]")).toHaveLength(2);
     for (const id of [29, 30]) {
       const modal = await openDetach(id);

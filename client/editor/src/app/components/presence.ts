@@ -1,11 +1,8 @@
 /**
- * 进出场（代替 WP 的 framer-motion AnimatePresence）：要显示时先挂上、下一帧加 is-open 让 CSS 过渡跑起来；
- * 要收起时去掉 is-open、等过渡跑完（duration 毫秒）再卸掉。用户要求减少动态效果时不等。
+ * 面板挂载后在绘制前启动 CSS 过渡，关闭时保留节点直到退场结束。
  */
-import { useEffect, useState } from "preact/hooks";
-
-/** 进出场的阶段：没挂 / 挂上还没开（起点）/ 开着 / 正在收。 */
-export type PresenceStage = "unmounted" | "entering" | "open" | "leaving";
+import type { RefObject } from "preact";
+import { useLayoutEffect, useState } from "preact/hooks";
 
 /** 减少动态效果。 */
 export function prefersReducedMotion(): boolean {
@@ -15,39 +12,27 @@ export function prefersReducedMotion(): boolean {
   );
 }
 
-/** 跟着 open 走的阶段；mounted 为假时不渲染。 */
+/** 初次进入建立一次过渡起点，退场中重开时交给 CSS 反转过渡。 */
 export function usePresence(
   open: boolean,
   duration: number,
-): { readonly mounted: boolean; readonly stage: PresenceStage } {
-  const [stage, setStage] = useState<PresenceStage>(open ? "open" : "unmounted");
-  useEffect(() => {
-    if (open) {
-      if (stage === "open") return;
-      if (prefersReducedMotion()) {
-        setStage("open");
-        return;
-      }
-      setStage("entering");
-      // 两帧：第一帧把起点样式画出来，第二帧再换终点，过渡才会跑
-      let second = 0;
-      const first = window.requestAnimationFrame(() => {
-        second = window.requestAnimationFrame(() => setStage("open"));
-      });
-      return () => {
-        window.cancelAnimationFrame(first);
-        window.cancelAnimationFrame(second);
-      };
-    }
-    if (stage === "unmounted") return;
+  element: RefObject<HTMLElement | null>,
+): { readonly mounted: boolean; readonly isOpen: boolean } {
+  const [retained, setRetained] = useState(open);
+  useLayoutEffect(() => {
+    if (open === retained) return;
     if (prefersReducedMotion()) {
-      setStage("unmounted");
+      setRetained(open);
       return;
     }
-    setStage("leaving");
-    const timer = window.setTimeout(() => setStage("unmounted"), duration);
+    if (open) {
+      // 读取已挂载面板的布局，提交起点样式，再让 CSS 过渡到打开状态。
+      void element.current?.offsetWidth;
+      setRetained(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setRetained(false), duration);
     return () => window.clearTimeout(timer);
-    // stage 故意不进依赖：只在 open 变化时换阶段
-  }, [open, duration]);
-  return { mounted: stage !== "unmounted", stage };
+  }, [open, retained, duration, element]);
+  return { mounted: open || retained, isOpen: open && retained };
 }
