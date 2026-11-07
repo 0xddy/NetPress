@@ -557,12 +557,19 @@ public sealed class BlockContainerAuthoringTests
                 Assert.DoesNotContain("gap:", nav.GetAttribute("style") ?? "", StringComparison.Ordinal);
                 var layoutClass = list.ClassList.Single(value => value.StartsWith("np-layout-", StringComparison.Ordinal));
                 var rule = Regex.Match(html, Regex.Escape("." + layoutClass) + @"\{([^}]+)\}").Groups[1].Value;
-                Assert.Contains(width == "wide" ? "gap:var(--np-spacing-small)" : "gap:var(--np-style-block-gap,.5em)", rule, StringComparison.Ordinal);
                 if (width == "wide")
                 {
+                    Assert.Contains("gap:var(--np-spacing-small)", rule, StringComparison.Ordinal);
                     Assert.Contains("justify-content:flex-end", rule, StringComparison.Ordinal);
                     Assert.Contains("flex-wrap:nowrap", rule, StringComparison.Ordinal);
                     Assert.DoesNotContain("gap:21px", rule, StringComparison.Ordinal);
+                }
+                else
+                {
+                    // 默认规则须让位于主题逐轴设置，不能与局部作者间距共用正常权重。
+                    Assert.DoesNotContain("gap:", rule, StringComparison.Ordinal);
+                    var inheritedRule = Regex.Match(html, Regex.Escape(":where(." + layoutClass + ")") + @"\{([^}]+)\}").Groups[1].Value;
+                    Assert.Equal("gap:var(--np-style-block-gap,.5em)", inheritedRule);
                 }
             });
         }

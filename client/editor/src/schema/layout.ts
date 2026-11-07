@@ -289,15 +289,15 @@ export function layoutStyle(
       column ? "normal" : "center",
     );
     const wrap = layout.flexWrap === "nowrap" ? "nowrap" : "wrap";
-    const gap =
-      (definition.supports.blockGap ? blockGapValue(attrs) : null) ??
-      defaultGap ??
-      "var(--np-style-block-gap,.5em)";
-    const rules = `display:flex;flex-direction:${column ? "column" : "row"};flex-wrap:${wrap};align-items:${column ? across : down};justify-content:${column ? down : across};gap:${gap}`;
+    const authoredGap = definition.supports.blockGap ? blockGapValue(attrs) : null;
+    const inheritedGap = authoredGap === null;
+    const gap = authoredGap ?? defaultGap ?? "var(--np-style-block-gap,.5em)";
+    // 默认间距让位于主题逐轴设置；作者指定的间距继续使用正常权重，与前台一致。
+    const rules = `display:flex;flex-direction:${column ? "column" : "row"};flex-wrap:${wrap};align-items:${column ? across : down};justify-content:${column ? down : across}${inheritedGap ? "" : `;gap:${gap}`}`;
     const className = layoutClassName(
-      ["flex", column ? "column" : "row", wrap, across, down, gap].join("|"),
+      ["flex", column ? "column" : "row", wrap, across, down, gap, ...(inheritedGap ? ["inherited"] : [])].join("|"),
     );
-    return { className, mode, css: `.${className}{${rules}}` };
+    return { className, mode, css: `.${className}{${rules}}${inheritedGap ? `:where(.${className}){gap:${gap}}` : ""}` };
   }
   if (mode === "grid") {
     const count = positiveCount(layout.columnCount);

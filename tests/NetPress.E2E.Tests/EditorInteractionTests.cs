@@ -210,12 +210,51 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         Assert.Equal(codeText, await preview.Locator("pre > code").TextContentAsync());
         await preview.CloseAsync();
 
-        await CheckFiguresAsync(session);
-        await CheckButtonVideoEmbedAsync(session);
-        var imageId = await CheckSeparatorClassicAsync(session);
-        await CheckTextGlobalStylesAsync(session);
-        await CheckQuoteAsync(session, imageId);
-        await CheckListAsync(session);
+        // 独立文章分别收集失败，单个场景的菜单或焦点问题不能遮住后续验收。
+        var failures = new List<Exception>();
+        long? imageId = null;
+        (string Name, Func<Task> Run)[] stages =
+        [
+            ("图片与表格", () => CheckFiguresAsync(session)),
+            ("按钮视频与嵌入", () => CheckButtonVideoEmbedAsync(session)),
+            ("分隔符与经典区块", async () => { imageId = await CheckSeparatorClassicAsync(session); }),
+            ("文字全局样式", () => CheckTextGlobalStylesAsync(session)),
+            ("引用", () => imageId is { } uploadedImageId
+                ? CheckQuoteAsync(session, uploadedImageId)
+                : Task.FromException(new InvalidOperationException("引用依赖的分隔符与经典区块场景未成功返回图片编号。"))),
+            ("列表", () => CheckListAsync(session)),
+        ];
+        foreach (var stage in stages)
+        {
+            var existingPages = session.Context.Pages.ToArray();
+            var viewport = page.ViewportSize;
+            try
+            {
+                await stage.Run();
+            }
+            catch (Exception exception)
+            {
+                failures.Add(new InvalidOperationException(stage.Name, exception));
+                Console.WriteLine($"HTML 独立子场景失败：{stage.Name}：{exception}");
+            }
+            finally
+            {
+                try
+                {
+                    // 关闭失败场景遗留的预览页，并还原下一个场景使用的编辑页状态。
+                    foreach (var extraPage in session.Context.Pages.Except(existingPages).ToArray())
+                        await extraPage.CloseAsync();
+                    if (viewport is not null)
+                        await page.SetViewportSizeAsync(viewport.Width, viewport.Height);
+                    await page.ReloadAsync();
+                }
+                catch (Exception exception)
+                {
+                    failures.Add(new InvalidOperationException($"{stage.Name}后恢复编辑页", exception));
+                }
+            }
+        }
+        Assert.True(failures.Count == 0, new AggregateException("HTML 独立子场景集中检查失败", failures).ToString());
     }
 
     private static async Task SaveSiteChangesAsync(IPage page)
@@ -1575,7 +1614,11 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(preview.Locator("table.np-table [rowspan='2']")).ToHaveTextAsync("跨行");
         await Assertions.Expect(preview.Locator("table.np-table tr").Last.Locator("td")).ToHaveCSSAsync("text-align", "right");
         await Assertions.Expect(preview.Locator("figure.np-image figcaption")).ToHaveTextAsync("图 & 说明");
-        await Assertions.Expect(preview.Locator("table.np-table caption")).ToHaveTextAsync("表 & 说明");
+        // 表注与 table 同属 figure，不能把图片说明或别处的 figcaption 当成表注。
+        var tableFigure = preview.Locator("table.np-table").Locator("xpath=parent::figure");
+        await Assertions.Expect(tableFigure).ToHaveClassAsync(new Regex("\\bnp-block-table\\b"));
+        await Assertions.Expect(tableFigure.Locator(":scope > table.np-table")).ToHaveCountAsync(1);
+        await Assertions.Expect(tableFigure.Locator(":scope > table + figcaption")).ToHaveTextAsync("表 & 说明");
         await CaptureEditorAsync(preview, "block-html", "figure-preview");
         await preview.CloseAsync();
     }
@@ -1589,6 +1632,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Enter");
         await InsertHtmlBlockAsync(page, "多个按钮");
         await page.Keyboard.TypeAsync("原按钮");
+        await Assertions.Expect(page.Locator(".npe-buttons .npe-button")).ToHaveTextAsync("原按钮");
         await page.Keyboard.PressAsync("Escape");
         await page.Locator(".npe-breadcrumb__button", new PageLocatorOptions { HasText = "多个按钮" }).ClickAsync();
         await InsertHtmlBlockAsync(page, "视频");
@@ -1613,6 +1657,12 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         Assert.Equal("core/buttons", baseline["blocks"]![0]!["type"]!.GetValue<string>());
         Assert.Equal("core/video", baseline["blocks"]![1]!["type"]!.GetValue<string>());
         Assert.Equal("core/embed", baseline["blocks"]![2]!["type"]!.GetValue<string>());
+        // 类型先由基线确认，后续按身份更新同一节点，整树比较仍覆盖所有邻块。
+        var buttonsBlock = Assert.Single(expected["blocks"]!.AsArray(), node => node!["type"]!.GetValue<string>() == "core/buttons")!;
+        var buttonBlock = Assert.Single(buttonsBlock["children"]!.AsArray(), node => node!["type"]!.GetValue<string>() == "core/button")!;
+        Assert.Equal("原按钮", buttonBlock["attrs"]!["text"]!.GetValue<string>());
+        var videoBlock = Assert.Single(expected["blocks"]!.AsArray(), node => node!["type"]!.GetValue<string>() == "core/video")!;
+        var embedBlock = Assert.Single(expected["blocks"]!.AsArray(), node => node!["type"]!.GetValue<string>() == "core/embed")!;
 
         // 子按钮使用真实列表菜单，父「多个按钮」保留，直接按钮出口返回视觉。
         await OpenBlockPanelsAsync(page);
@@ -1627,7 +1677,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         const string buttonSource = "<div class=\"wp-block-button\"><a class=\"wp-block-button__link wp-element-button\" href=\"/detail\" target=\"_blank\" rel=\"noopener\">修改<strong>按钮</strong></a></div>";
         await ApplyHtmlAsync(page, buttonSource);
         await Assertions.Expect(page.Locator(".npe-buttons .npe-button strong")).ToHaveTextAsync("按钮");
-        var buttonAttrs = expected["blocks"]![0]!["children"]![0]!["attrs"]!.AsObject();
+        var buttonAttrs = buttonBlock["attrs"]!.AsObject();
         buttonAttrs["text"] = "修改<strong>按钮</strong>";
         buttonAttrs["url"] = "/detail";
         buttonAttrs["target"] = "_blank";
@@ -1670,8 +1720,8 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.GetByRole(AriaRole.Menuitem, new() { Name = "项目间距", Exact = true }).ClickAsync();
         await bar.GetByRole(AriaRole.Button, new() { Name = "修改垂直对齐", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Menuitemradio, new() { Name = "底部对齐", Exact = true }).ClickAsync();
-        if (expected["blocks"]![0]!["attrs"] is not JsonObject groupAttrs)
-            expected["blocks"]![0]!["attrs"] = groupAttrs = new JsonObject();
+        if (buttonsBlock["attrs"] is not JsonObject groupAttrs)
+            buttonsBlock["attrs"] = groupAttrs = new JsonObject();
         groupAttrs["align"] = "full";
         groupAttrs["layout"] = new JsonObject { ["type"] = "flex", ["justifyContent"] = "space-between", ["verticalAlignment"] = "bottom" };
         await Assertions.Expect(page.Locator(".npe-buttons")).ToHaveCSSAsync("justify-content", "space-between");
@@ -1688,11 +1738,12 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(video.Locator("video")).ToHaveAttributeAsync("src", "/media/changed.mp4");
         await Assertions.Expect(video.Locator("figcaption strong")).ToHaveTextAsync("视频");
         await Assertions.Expect(video.Locator("figcaption br")).ToHaveCountAsync(1);
-        BlockAttrs(expected, 1)["src"] = "/media/changed.mp4";
-        BlockAttrs(expected, 1)["loop"] = true;
-        BlockAttrs(expected, 1)["muted"] = true;
-        BlockAttrs(expected, 1)["playsInline"] = false;
-        BlockAttrs(expected, 1)["caption"] = "<strong>视频</strong><br>说明";
+        var videoAttrs = videoBlock["attrs"]!.AsObject();
+        videoAttrs["src"] = "/media/changed.mp4";
+        videoAttrs["loop"] = true;
+        videoAttrs["muted"] = true;
+        videoAttrs["playsInline"] = false;
+        videoAttrs["caption"] = "<strong>视频</strong><br>说明";
 
         // 真实 WebVTT 上传后编辑语言、用途和默认状态，保存整棵树并由前台静态文件端点取回。
         await video.Locator(".npe-video__body").ClickAsync();
@@ -1700,7 +1751,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await toolbar.GetByRole(AriaRole.Button, new() { Name = "对齐", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Menuitemradio, new() { NameRegex = new Regex("^宽幅") }).ClickAsync();
         await Assertions.Expect(video).ToHaveClassAsync(new Regex("alignwide"));
-        BlockAttrs(expected, 1)["align"] = "wide";
+        videoAttrs["align"] = "wide";
         await toolbar.GetByRole(AriaRole.Button, new() { Name = "替换", Exact = true }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "/media/changed.mp4" })).ToBeVisibleAsync();
         await CaptureEditorAsync(page, "wp-block-controls", "desktop-video-replace");
@@ -1726,12 +1777,15 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(source).ToHaveValueAsync(new Regex("<track [^>]*srclang=\"zh\"[^>]*default"));
         await ReturnVisualAsync(page);
         await SaveDraftAsync(page);
-        var tracks = JsonNode.Parse(await FetchBodyAsync(page, id))!["blocks"]![1]!["attrs"]!["tracks"]!;
+        var savedVideo = Assert.Single(JsonNode.Parse(await FetchBodyAsync(page, id))!["blocks"]!.AsArray(),
+            node => JsonNode.DeepEquals(node!["id"], videoBlock["id"]))!;
+        Assert.Equal("core/video", savedVideo["type"]!.GetValue<string>());
+        var tracks = savedVideo["attrs"]!["tracks"]!;
         var track = Assert.Single(tracks.AsArray())!;
         Assert.Equal("captions", track["kind"]!.GetValue<string>());
         Assert.True(track["default"]!.GetValue<bool>());
         Assert.True(track["id"]!.GetValue<long>() > 0);
-        BlockAttrs(expected, 1)["tracks"] = tracks.DeepClone();
+        videoAttrs["tracks"] = tracks.DeepClone();
 
         // 嵌入只允许 URL 文本；修正后点邻块保持源码打开，正常保存会重新解析提供者。
         await OpenRowHtmlAsync(page, 2);
@@ -1741,8 +1795,9 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await source.FillAsync(embedSource);
         await video.Locator(".npe-video__body").ClickAsync();
         await Assertions.Expect(source).ToHaveValueAsync(embedSource);
-        BlockAttrs(expected, 2)["url"] = "https://vimeo.com/123456";
-        BlockAttrs(expected, 2).Remove("provider");
+        var embedAttrs = embedBlock["attrs"]!.AsObject();
+        embedAttrs["url"] = "https://vimeo.com/123456";
+        embedAttrs.Remove("provider");
         await SaveBodyAndAssertAsync(page, id, expected);
         await source.FocusAsync();
         await ReturnVisualAsync(page);
@@ -2056,6 +2111,12 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await panel.Locator(".npe-ins-search__input").FillAsync(name);
         await panel.Locator(".npe-ins-item", new LocatorLocatorOptions { HasText = name }).First.ClickAsync();
         await panel.GetByRole(AriaRole.Button, new() { Name = "关闭区块插入器", Exact = true }).ClickAsync();
+        await Assertions.Expect(panel).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".npe-header__inserter-toggle")).ToBeFocusedAsync();
+        // 关闭插入器按外壳契约回到顶部开关；后续文字输入由场景显式返回正文。
+        var document = page.Locator(".npe-doc[contenteditable=true]");
+        await document.FocusAsync();
+        await Assertions.Expect(document).ToBeFocusedAsync();
     }
 
     private static async Task OpenRowHtmlAsync(IPage page, int index)
@@ -2101,7 +2162,13 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await ExpectVisibleAsync(menu);
         await Assertions.Expect(menu.Locator("[role=option]")).ToHaveCountAsync(9);
         await page.Keyboard.TypeAsync("引");
+        // 引用与新增的引文都匹配查询；继续输入明确目标，回车仍走真实键盘选择。
+        await Assertions.Expect(menu.Locator(".npe-slash__text")).ToHaveTextAsync(["引用", "引文"]);
+        await Assertions.Expect(page.Locator(".npe-doc > p")).ToHaveTextAsync("/引");
+        await page.Keyboard.TypeAsync("用");
         await Assertions.Expect(menu.Locator("[role=option]")).ToHaveCountAsync(1);
+        await Assertions.Expect(menu.GetByRole(AriaRole.Option, new() { Name = "引用", Exact = true }))
+            .ToHaveAttributeAsync("aria-selected", "true");
         await page.Keyboard.PressAsync("Enter");
         await Assertions.Expect(menu).ToHaveCountAsync(0);
         await page.Keyboard.TypeAsync("引文");
@@ -2134,7 +2201,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(switcher).ToHaveAttributeAsync("aria-label", "段落：更改区块类型或样式");
         await switcher.ClickAsync();
         var items = page.Locator("[role=menu] [role=menuitemradio]");
-        await Assertions.Expect(items).ToHaveTextAsync(["段落", "标题", "列表", "引用", "代码"]);
+        await Assertions.Expect(items).ToHaveTextAsync(["段落", "标题", "列表", "引用", "引文", "预格式", "诗", "代码"]);
         await items.Filter(new LocatorFilterOptions { HasText = "标题" }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveTextAsync("第一段");
         await Assertions.Expect(page.Locator(".npe-live")).ToHaveTextAsync("已变成标题");
@@ -2184,10 +2251,26 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-doc > hr")).ToHaveCountAsync(1);
         await Assertions.Expect(page.Locator(".npe-live")).ToHaveTextAsync("已插入分隔符");
 
-        // 插完面板不关（同 WordPress，可以接着插）：清掉搜索词，最近使用排最前
+        // 插完面板不关（同 WordPress，可以接着插）；默认关闭常用分类，先验证普通分类。
         await panel.Locator("button[aria-label=重置搜索]").ClickAsync();
         await Assertions.Expect(panel.Locator(".npe-ins-search__input")).ToHaveValueAsync("");
-        await Assertions.Expect(panel.Locator(".npe-ins__panel-title").First).ToHaveTextAsync("最近使用");
+        await Assertions.Expect(panel.Locator(".npe-ins__panel-title").First).ToHaveTextAsync("文字");
+        await Assertions.Expect(panel.GetByRole(AriaRole.Heading, new() { Name = "最常用", Exact = true })).ToHaveCountAsync(0);
+
+        // 经真实偏好设置开启常用分类，最近插入的分隔符应出现在该分类中。
+        await page.Locator(".npe-more-menu > button").ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "偏好设置", Exact = true }).ClickAsync();
+        var preferences = page.GetByRole(AriaRole.Dialog, new() { Name = "偏好设置", Exact = true });
+        await preferences.GetByRole(AriaRole.Button, new() { Name = "区块", Exact = true }).ClickAsync();
+        var mostUsed = preferences.GetByRole(AriaRole.Switch, new() { Name = "显示最常用区块", Exact = true });
+        await Assertions.Expect(mostUsed).Not.ToBeCheckedAsync();
+        await mostUsed.CheckAsync();
+        await Assertions.Expect(mostUsed).ToBeCheckedAsync();
+        await preferences.GetByRole(AriaRole.Button, new() { Name = "关闭", Exact = true }).ClickAsync();
+        await Assertions.Expect(preferences).ToHaveCountAsync(0);
+        await Assertions.Expect(panel.Locator(".npe-ins__panel-title").First).ToHaveTextAsync("最常用");
+        await Assertions.Expect(panel.GetByRole(AriaRole.Listbox, new() { Name = "最常用", Exact = true })
+            .GetByRole(AriaRole.Option, new() { Name = "分隔符", Exact = true })).ToHaveCountAsync(1);
 
         // 搜索无匹配时显示 WordPress 的空态提示。
         await panel.Locator(".npe-ins-search__input").FillAsync("轮播");

@@ -52,6 +52,9 @@
       #stats {
         font-variant-numeric: tabular-nums;
       }
+      #editor-container {
+        position: relative;
+      }
     </style>
   </head>
   <body>
@@ -63,7 +66,10 @@
         <button id="list" type="button">变成列表</button>
         <span id="stats"></span>
       </div>
-      <div id="editor" data-np-body="#body"></div>
+      <div id="editor-container">
+        <div id="editor" data-np-body="#body"></div>
+        <div id="block-tools"></div>
+      </div>
       <textarea id="body" hidden></textarea>
     </main>
     <script type="module" src="./main.ts"></script>

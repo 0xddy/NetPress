@@ -332,6 +332,11 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await panel.Locator(".npe-ins-item", new LocatorLocatorOptions { HasText = name }).First.ClickAsync();
         await panel.Locator("button[aria-label='关闭区块插入器']").ClickAsync();
         await Assertions.Expect(panel).ToHaveCountAsync(0);
+        // 原生关闭行为回到顶部触发按钮；继续编辑时显式聚焦正文，保留刚插入的选区。
+        await Assertions.Expect(page.Locator(".npe-header__inserter-toggle")).ToBeFocusedAsync();
+        var document = page.Locator(".npe-doc[contenteditable=true]");
+        await document.FocusAsync();
+        await Assertions.Expect(document).ToBeFocusedAsync();
     }
 
     /// <summary>区块工具栏左边的「区块类型」按钮：可变换时是切换器，不可变换时是静态图标。</summary>

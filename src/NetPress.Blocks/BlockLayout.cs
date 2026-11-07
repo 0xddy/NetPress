@@ -158,7 +158,10 @@ internal static partial class BlockLayout
             return null;
         var mode = Text(layout, "type") ?? "default";
         if (mode == "flex")
-            return Flex(layout, (supports.BlockGap ? Gap(attrs) : null) ?? defaultGap);
+        {
+            var authoredGap = supports.BlockGap ? Gap(attrs) : null;
+            return Flex(layout, authoredGap ?? defaultGap, inheritedGap: authoredGap is null);
+        }
         if (mode == "grid")
             return Grid(layout, (supports.BlockGap ? Gap(attrs) : null) ?? defaultGap);
         if (mode is not ("default" or "constrained"))
@@ -187,7 +190,7 @@ internal static partial class BlockLayout
         return new Style(key, "grid", css.Append('}').ToString());
     }
 
-    private static Style Flex(JsonElement layout, string? spacing)
+    private static Style Flex(JsonElement layout, string? spacing, bool inheritedGap)
     {
         var column = Text(layout, "orientation") == "vertical";
         var across = Text(layout, "justifyContent") switch
@@ -210,9 +213,13 @@ internal static partial class BlockLayout
         };
         var wrap = Text(layout, "flexWrap") == "nowrap" ? "nowrap" : "wrap";
         var flexGap = spacing ?? "var(--np-style-block-gap,.5em)";
-        var rules = $"display:flex;flex-direction:{(column ? "column" : "row")};flex-wrap:{wrap};align-items:{(column ? across : down)};justify-content:{(column ? down : across)};gap:{flexGap}";
-        var flexKey = ClassName($"flex|{(column ? "column" : "row")}|{wrap}|{across}|{down}|{flexGap}");
-        return new Style(flexKey, "flex", $".{flexKey}{{{rules}}}");
+        var rules = $"display:flex;flex-direction:{(column ? "column" : "row")};flex-wrap:{wrap};align-items:{(column ? across : down)};justify-content:{(column ? down : across)}";
+        if (!inheritedGap)
+            rules += ";gap:" + flexGap;
+        // 原生默认间距使用零权重；主题的逐轴间距可以覆盖它，局部作者间距仍保留正常权重。
+        var flexKey = ClassName($"flex|{(column ? "column" : "row")}|{wrap}|{across}|{down}|{flexGap}{(inheritedGap ? "|inherited" : "")}");
+        var css = $".{flexKey}{{{rules}}}" + (inheritedGap ? $":where(.{flexKey}){{gap:{flexGap}}}" : "");
+        return new Style(flexKey, "flex", css);
     }
 
     private static Style Flow(BlockSupports supports, JsonElement attrs, JsonElement layout, string mode, string? defaultGap)

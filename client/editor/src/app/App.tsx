@@ -149,7 +149,7 @@ export function App({ services, canvasHost }: AppProps) {
             <Notes active={!browsing && !overlays.active} area={ui.notesArea} onAreaChange={notesAreaChange}
               pinned={ui.notesPinned} onPinnedChange={notesPinnedChange} onAvailabilityChange={notesAvailabilityChange} />
           </div>
-          {ui.showBlockBreadcrumbs && ui.mode === "visual" && !compact && !ui.distractionFree && <div
+          {ui.showBlockBreadcrumbs && ui.mode === "visual" && !ui.distractionFree && <div
             class="npe-app__footer"
             inert={coverAll}
             role="region"

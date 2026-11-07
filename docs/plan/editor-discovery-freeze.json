@@ -556,52 +556,7 @@
   "currentStatusLedger": "docs/plan/45-editor-issue-audit.html#repair-progress",
   "repairCheckpoint": {
     "date": "2026-11-07",
-    "fixedPendingUnifiedAcceptance": [
-      "E-001",
-      "E-003",
-      "E-004",
-      "E-005",
-      "E-006",
-      "E-007",
-      "E-008",
-      "E-009",
-      "E-010",
-      "E-011",
-      "E-012",
-      "E-013",
-      "E-014",
-      "E-015",
-      "E-016",
-      "E-017",
-      "E-018",
-      "E-019",
-      "E-020",
-      "E-021",
-      "E-022",
-      "E-023",
-      "E-024",
-      "E-025",
-      "E-026",
-      "E-027",
-      "E-028",
-      "E-029",
-      "E-030",
-      "E-031",
-      "E-032",
-      "E-033",
-      "E-034",
-      "E-035",
-      "E-036",
-      "E-037",
-      "E-038",
-      "E-039",
-      "E-040",
-      "E-041",
-      "E-042",
-      "E-043",
-      "E-044",
-      "E-045"
-    ],
+    "fixedPendingUnifiedAcceptance": [],
     "inProgress": [
       "E-002"
     ],
@@ -2677,14 +2632,16 @@
       ]
     },
     "currentRepairProgress": {
-      "fixedPendingUnifiedAcceptance": 44,
+      "accepted": 44,
+      "fixedPendingUnifiedAcceptance": 0,
       "unfinished": 1,
       "remainingIssueIds": [
         "E-002"
       ],
       "discoveryCloseoutCountsAreHistorical": true,
       "originalRepairQueuePreserved": true,
-      "productAcceptance": false
+      "productAcceptance": false,
+      "acceptanceScope": "current implemented behavior and reconciled unified checks; original E-001 historical transaction trace unavailable, not retrospectively reconstructed"
     },
     "imageEffectsDevelopmentScope": {
       "component": "E039 image and featured-image border/shadow projection, fine-grained author controls and public transfer",
@@ -5037,12 +4994,12 @@
     "unifiedAcceptance20261107": {
       "date": "2026-11-07",
       "frozenProductCommit": "76ced1f0a5f3cc81866467ceea125bc6e7d6907f",
-      "phase": "grouped-repair",
+      "phase": "implemented-scope-accepted-E-002-open",
       "collectionInProgress": false,
       "evidenceDirectory": "artifacts/editor-unified-acceptance-20261107",
       "discoveryReopened": false,
       "originalIssueGroups": 45,
-      "implementedPendingUnifiedAcceptance": 44,
+      "implementedPendingUnifiedAcceptance": 0,
       "unfinishedIssueIds": [
         "E-002"
       ],
@@ -5522,8 +5479,248 @@
           "log": "repair-import-order-verified.log",
           "finalWholeGateAfterHostRepairStillPending": true
         }
-      }
-    }
+      },
+      "groupedRepairTwo": {
+        "status": "accepted",
+        "productBaseCommit": "10106c195882313aadb04334d2b610ae7ab61d51",
+        "discoveryReopened": false,
+        "originalHostFailures": 10,
+        "collectedHost": {
+          "tests": 12,
+          "passed": 10,
+          "failed": 2,
+          "skipped": 0,
+          "log": "host-repair-cohort.log",
+          "results": "host-repair-results.json"
+        },
+        "passedOriginalHostFailureClasses": [
+          "EditorSpikeTests",
+          "EditorRenameTests",
+          "EditorBlocksTests",
+          "EditorPluginBlocksTests",
+          "EditorMobileTests",
+          "EditorVisibilityTests",
+          "EditorStylesTests"
+        ],
+        "remainingHostFailureClass": null,
+        "remainingHostDetails": [],
+        "productRepairs": [
+          "782px footer uses existing CSS breakpoint instead of compact sidebar render gate",
+          "menu groups retain command identity when note group disappears for modal; preserve original opener DOM",
+          "frontend/backend default flex gap uses zero-specificity rule; authored gap keeps normal specificity and distinct signature; theme axis gap survives global application"
+        ],
+        "fixtureRepairs": [
+          "real production drag handle in optional prototype tools mode; default 200-block benchmark unchanged",
+          "inserter close focus follows E-035 header toggle; explicitly refocus document before editing",
+          "semantic style group, quote/slash identities and figure/table caption locators"
+        ],
+        "targetedFrontend": {
+          "files": 6,
+          "passed": 44,
+          "failed": 0,
+          "log": "host-batch-frontend.log"
+        },
+        "gates": {
+          "typecheck": 0,
+          "frontendLint": 0,
+          "editorAssetsBuild": 0,
+          "spikeAssetsBuild": 0,
+          "releaseE2EBuild": 0
+        },
+        "temporaryRuntimeProbeRemoved": true,
+        "newTestFiles": 0,
+        "newTestCases": 0,
+        "productAcceptance": false,
+        "finalHostTail": {
+          "tests": 2,
+          "passed": 2,
+          "failed": 0,
+          "skipped": 0,
+          "log": "host-tail-final.log"
+        },
+        "finalEditorTests": {
+          "files": 155,
+          "passed": 958,
+          "failed": 0,
+          "log": "final-editor-tests.log"
+        },
+        "gapAffectedFrontend": {
+          "files": 3,
+          "passed": 40,
+          "failed": 0,
+          "log": "host-gap-frontend-final.log"
+        },
+        "gapAffectedBackend": {
+          "passed": 13,
+          "failed": 0,
+          "log": "host-gap-content.log"
+        },
+        "finalDotnetFullCollection": {
+          "release": {
+            "total": 815,
+            "Passed": 757,
+            "Failed": 1,
+            "NotExecuted": 57
+          },
+          "debug": {
+            "total": 815,
+            "Passed": 757,
+            "Failed": 1,
+            "NotExecuted": 57
+          }
+        },
+        "finalDotnetAffectedRepair": {
+          "class": "NetPress.Contents.Tests.BlockContainerAuthoringTests",
+          "originalFailure": "default navigation gap moved to separate zero-specificity rule; assertion still expected normal-specificity declaration",
+          "release": {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "log": "final-container-release-tests.log"
+          },
+          "debug": {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "log": "final-container-debug-tests.log"
+          },
+          "formatExitCode": 0,
+          "formatLog": "final-container-format.log"
+        },
+        "finalDotnetReconciledPerConfiguration": {
+          "total": 815,
+          "passed": 758,
+          "failed": 0,
+          "skipped": 57,
+          "sameInvocation": false,
+          "gated": {
+            "host": 53,
+            "benchmarks": 3,
+            "s3": 1
+          },
+          "hostGatesDoNotCountAsPass": true
+        },
+        "finalGatesCollection": [
+          {
+            "gate": "final-format",
+            "exitCode": 0,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\final-format.log"
+          },
+          {
+            "gate": "final-release-build",
+            "exitCode": 0,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\final-release-build.log"
+          },
+          {
+            "gate": "final-release-tests",
+            "exitCode": 2,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\final-release-tests.log"
+          },
+          {
+            "gate": "final-release-pack",
+            "exitCode": 0,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\final-release-pack.log"
+          },
+          {
+            "gate": "final-debug-build",
+            "exitCode": 0,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\final-debug-build.log"
+          },
+          {
+            "gate": "final-debug-tests",
+            "exitCode": 2,
+            "log": "G:\\Development\\Project\\NetPress\\artifacts\\editor-unified-acceptance-20261107\\final-debug-tests.log"
+          }
+        ],
+        "packedLocalPackages": 40,
+        "externalPublication": false,
+        "implementedScopeAccepted": true,
+        "hostReconciliation": {
+          "originalTotal": 53,
+          "initialPassed": 43,
+          "initialFailed": 10,
+          "originalFailuresResolved": 10,
+          "unresolved": 0,
+          "sameInvocation": false,
+          "additionalAffectedScenes": 2,
+          "evidence": [
+            "host-enabled-tests.log",
+            "host-repair-cohort.log",
+            "host-tail-tests.log",
+            "host-tail-final.log"
+          ]
+        },
+        "finalDotnetFullResults": "artifacts/editor-unified-acceptance-20261107/final-dotnet-results.json",
+        "finalIntegrationPerConfiguration": {
+          "release": {
+            "project": "NetPress.Integration.Tests_net10.0_x64",
+            "total": 11,
+            "Passed": 11,
+            "Failed": 0,
+            "NotExecuted": 0
+          },
+          "debug": {
+            "project": "NetPress.Integration.Tests_net10.0_x64",
+            "total": 11,
+            "Passed": 11,
+            "Failed": 0,
+            "NotExecuted": 0
+          }
+        },
+        "formatWorkspaceWarningPrinted": true
+      },
+      "acceptedIssueGroups": 44,
+      "remainingConditions": [
+        "E-002 native motion versus 100ms interaction target; no user choice received; unchanged",
+        "original E-001 historical transaction trace missing; current same scene and reproducible DOM/PM branch accepted, no retrospective claim"
+      ]
+    },
+    "acceptedIssueIds": [
+      "E-001",
+      "E-003",
+      "E-004",
+      "E-005",
+      "E-006",
+      "E-007",
+      "E-008",
+      "E-009",
+      "E-010",
+      "E-011",
+      "E-012",
+      "E-013",
+      "E-014",
+      "E-015",
+      "E-016",
+      "E-017",
+      "E-018",
+      "E-019",
+      "E-020",
+      "E-021",
+      "E-022",
+      "E-023",
+      "E-024",
+      "E-025",
+      "E-026",
+      "E-027",
+      "E-028",
+      "E-029",
+      "E-030",
+      "E-031",
+      "E-032",
+      "E-033",
+      "E-034",
+      "E-035",
+      "E-036",
+      "E-037",
+      "E-038",
+      "E-039",
+      "E-040",
+      "E-041",
+      "E-042",
+      "E-043",
+      "E-044",
+      "E-045"
+    ]
   },
   "discoveryReconciliation": {
     "date": "2026-11-06",

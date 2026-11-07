@@ -3,6 +3,7 @@ import { useRef, useState } from "preact/hooks";
 import { act } from "preact/test-utils";
 import { expect, it, vi } from "vitest";
 import { Modal } from "./Modal";
+import { MenuContent } from "./DropdownMenu";
 import { place, Popover } from "./Popover";
 
 it("文章格式弹层在同一侧按视口选择顶边或底边", () => {
@@ -31,13 +32,16 @@ it("弹层挂载及更新后立即响应 Escape 和外部点击，卸载后移�
   document.body.append(article, template, modalHost);
   const firstClose = vi.fn();
   const nextClose = vi.fn();
-  const show = (onClose: () => void) =>
+  const show = (onClose: () => void, leadingGroup = true) =>
     render(
       <Popover anchor={anchor} onClose={onClose}>
-        <button type="button" role="menuitemcheckbox" disabled>
-          固定选项
-        </button>
-        <button type="button">选择</button>
+        <MenuContent
+          groups={[
+            ...(leadingGroup ? [{ items: [{ id: "fixed", label: "固定选项", checked: false, disabled: true }] }] : []),
+            { items: [{ id: "choose", label: "选择" }] },
+          ]}
+          onClose={onClose}
+        />
       </Popover>,
       host,
     );
@@ -66,12 +70,16 @@ it("弹层挂载及更新后立即响应 Escape 和外部点击，卸载后移�
       </Modal>,
       modalHost,
     );
+    show(nextClose, false);
+    expect(trigger.isConnected).toBe(true);
     document.activeElement!.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
     );
     expect(closeDialog).not.toHaveBeenCalled();
     expect(nextClose).not.toHaveBeenCalled();
     render(null, modalHost);
+    show(nextClose);
+    expect(document.querySelector('[role="menuitem"]')).toBe(trigger);
     expect(document.activeElement).toBe(trigger);
     escape();
     expect(firstClose).toHaveBeenCalledTimes(1);

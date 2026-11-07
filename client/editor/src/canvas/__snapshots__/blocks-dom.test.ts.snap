@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`核心区块的画布 DOM > core/buttons 1`] = `"<div class="npe-buttons np-buttons np-block-buttons is-layout-flex np-layout-ZmxleHxyb3d8d3JhcHxub3JtYWx8Y2VudGVyfHZhcigtLW5wLXN0eWxlLWJsb2NrLWdhcCwuNWVtKQ"><div class="np-button-box np-block-button-box"><span class="npe-button np-button np-block-button is-style-outline" data-url="https://x">去看看</span></div><div class="np-button-box np-block-button-box"><span class="npe-button np-button np-block-button" data-url="https://y">了解更多</span></div></div>"`;
+exports[`核心区块的画布 DOM > core/buttons 1`] = `"<div class="npe-buttons np-buttons np-block-buttons is-layout-flex np-layout-ZmxleHxyb3d8d3JhcHxub3JtYWx8Y2VudGVyfHZhcigtLW5wLXN0eWxlLWJsb2NrLWdhcCwuNWVtKXxpbmhlcml0ZWQ"><div class="np-button-box np-block-button-box"><span class="npe-button np-button np-block-button is-style-outline" data-url="https://x">去看看</span></div><div class="np-button-box np-block-button-box"><span class="npe-button np-button np-block-button" data-url="https://y">了解更多</span></div></div>"`;
 
 exports[`核心区块的画布 DOM > core/code 1`] = `
 "<pre class="np-block-code" data-language="javascript"><code>let x = 1;
@@ -36,7 +36,7 @@ exports[`核心区块的画布 DOM > core/markdown 1`] = `
   源码</code></pre>"
 `;
 
-exports[`核心区块的画布 DOM > core/navigation 1`] = `"<nav class="npe-navigation is-layout-flex np-layout-ZmxleHxyb3d8d3JhcHxub3JtYWx8Y2VudGVyfHZhcigtLW5wLXN0eWxlLWJsb2NrLWdhcCwuNWVtKQ"><span class="npe-navigation-link" data-url="/column">栏目</span></nav>"`;
+exports[`核心区块的画布 DOM > core/navigation 1`] = `"<nav class="npe-navigation is-layout-flex np-layout-ZmxleHxyb3d8d3JhcHxub3JtYWx8Y2VudGVyfHZhcigtLW5wLXN0eWxlLWJsb2NrLWdhcCwuNWVtKXxpbmhlcml0ZWQ"><span class="npe-navigation-link" data-url="/column">栏目</span></nav>"`;
 
 exports[`核心区块的画布 DOM > core/navigation-link 1`] = `"<span class="npe-navigation-link" data-url="/link">链接</span>"`;
 

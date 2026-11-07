@@ -349,9 +349,13 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         // 搜索框是受控输入：一次填进去（同输入法一次上字），别一个字一个字敲
         await panel.Locator(".npe-ins-search__input").FillAsync(name);
         await panel.Locator(".npe-ins-item", new LocatorLocatorOptions { HasText = name }).First.ClickAsync();
-        // 关掉面板：焦点回画布，区块工具栏跟着出来（它只在焦点在画布里时画）
+        // 关闭面板先按原生行为回顶部触发按钮，再显式回到正文继续操作新插入的区块。
         await panel.Locator("button[aria-label='关闭区块插入器']").ClickAsync();
         await Assertions.Expect(panel).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator(".npe-header__inserter-toggle")).ToBeFocusedAsync();
+        var document = page.Locator(".npe-doc[contenteditable=true]");
+        await document.FocusAsync();
+        await Assertions.Expect(document).ToBeFocusedAsync();
     }
 
     /// <summary>保存一次草稿，再从 REST 读回正文（新外壳没有隐藏字段），里面应有这一段。</summary>

@@ -105,7 +105,9 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
         menu = await OpenCanvasMenuAsync(page);
         await Assertions.Expect(menu.Locator(".npe-c-menu__group").First.Locator(".npe-c-menu__text > span:first-child"))
             .ToHaveTextAsync(["复制", "剪切", "创建副本", "在之前添加", "在之后添加"]);
-        var styleGroup = menu.Locator(".npe-c-menu__group").Nth(1);
+        // 菜单可增加批注等独立分组，按复制样式入口查找其语义父组。
+        var styleGroup = StyleItem(menu, "复制样式").Locator("..");
+        await Assertions.Expect(styleGroup).ToHaveAttributeAsync("role", "group");
         await Assertions.Expect(styleGroup.GetByRole(AriaRole.Menuitem)).ToHaveTextAsync(["复制样式", "粘贴样式"]);
         await Assertions.Expect(styleGroup.Locator("svg, .npe-c-menu__icon, .npe-c-menu__shortcut")).ToHaveCountAsync(0);
         await StyleItem(menu, "复制样式").ClickAsync();

@@ -2,10 +2,13 @@
  * 第 1 周技术验证页：起一个 N 段的文档（?blocks=200），量每次按键到下一帧的延迟，暴露 window.spike 给 Playwright。
  */
 import type { BlockTree } from "@netpress/editor-sdk";
+import { h, render } from "preact";
 import { redo, undo } from "prosemirror-history";
 import { TextSelection } from "prosemirror-state";
 import { createCanvas, wrapSelectionInList } from "../src/canvas/create";
 import { CORE_BLOCKS } from "../src/schema/definitions";
+import { BlockTools } from "../src/toolbar/BlockTools";
+import { createStore, type EditorStore } from "../src/ui/store";
 import "../src/editor.css";
 
 const params = new URLSearchParams(location.search);
@@ -44,17 +47,34 @@ function sampleTree(n: number): BlockTree {
 
 const samples: number[] = [];
 let pending: number | null = null;
+let store: EditorStore | undefined;
 
 const canvas = createCanvas(document.getElementById("editor")!, {
   definitions: CORE_BLOCKS,
   tree: sampleTree(count),
   onTransaction(transaction) {
+    store?.notify(transaction);
     if (pending === null || !transaction.docChanged) return;
     const started = pending;
     pending = null;
     requestAnimationFrame(() => samples.push(performance.now() - started));
   },
 });
+
+// 仅拖动验收挂载生产工具栏，长文延迟基准仍只运行画布。
+if (params.get("tools") === "1") {
+  store = createStore(canvas, null);
+  render(
+    h(BlockTools, {
+      store,
+      container: document.getElementById("editor-container")!,
+      announce: (text: string) => {
+        document.getElementById("stats")!.textContent = text;
+      },
+    }),
+    document.getElementById("block-tools")!,
+  );
+}
 
 // 起点用 beforeinput：键盘按键与输入法、Playwright 的 insertText 都会触发它；keydown 只在物理按键时有
 canvas.view.dom.addEventListener("beforeinput", () => {

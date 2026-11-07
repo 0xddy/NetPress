@@ -73,8 +73,9 @@ export function MenuContent({
     <div class="npe-c-menu" role="menu" ref={box} onKeyDown={onKeyDown}>
       {groups
         .filter((group) => group.items.length > 0)
-        .map((group, index) => (
-          <div class="npe-c-menu__group" key={index} role="group" aria-label={group.label}>
+        .map((group) => (
+          // 模态操作会临时移除前面的菜单组；按命令身份保留来源节点，关闭后才能恢复焦点。
+          <div class="npe-c-menu__group" key={group.items[0]!.id} role="group" aria-label={group.label}>
             {group.label && (
               <div class="npe-c-menu__label" aria-hidden="true">
                 {group.label}

@@ -118,10 +118,10 @@ public sealed class EditorSpikeTests : IAsyncLifetime
         Assert.Contains("<em>含行内格式</em>", text, StringComparison.Ordinal);
 
         // —— 步骤：拖把手把区块移到后面 ——
-        page = await OpenAsync(6);
+        page = await OpenAsync(6, tools: true);
         var first = (await TreeAsync(page)).GetProperty("blocks")[0].GetProperty("id").GetString();
-        await page.HoverAsync(".npe-doc > :nth-child(1)");
-        await page.DragAndDropAsync(".npe-doc > :nth-child(1) > .npe-handle", ".npe-doc > :nth-child(4)", new PageDragAndDropOptions { TargetPosition = new TargetPosition { X = 40, Y = 4 } });
+        await page.ClickAsync(".npe-doc > :nth-child(1)");
+        await page.DragAndDropAsync(".npe-wbt__drag", ".npe-doc > :nth-child(4)", new PageDragAndDropOptions { TargetPosition = new TargetPosition { X = 40, Y = 4 } });
         var moved = (await TreeAsync(page)).GetProperty("blocks");
         Assert.Equal(6, moved.GetArrayLength());
         Assert.NotEqual(first, moved[0].GetProperty("id").GetString());
@@ -136,7 +136,7 @@ public sealed class EditorSpikeTests : IAsyncLifetime
         Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
     }
 
-    private async Task<IPage> OpenAsync(int blocks)
+    private async Task<IPage> OpenAsync(int blocks, bool tools = false)
     {
         Assert.SkipUnless(HostFixture.Enabled, HostFixture.GateMessage);
         Assert.SkipUnless(File.Exists(IndexFile), "先在 client/editor 里 pnpm run build:spike");
@@ -155,7 +155,7 @@ public sealed class EditorSpikeTests : IAsyncLifetime
             }
         });
         var page = await context.NewPageAsync();
-        await page.GotoAsync($"{Origin}/index.html?blocks={blocks.ToString(CultureInfo.InvariantCulture)}");
+        await page.GotoAsync($"{Origin}/index.html?blocks={blocks.ToString(CultureInfo.InvariantCulture)}{(tools ? "&tools=1" : string.Empty)}");
         await page.WaitForFunctionAsync("() => window.spike && window.spike.blockCount() > 0");
         await page.EvaluateAsync("() => window.spike.focusEnd()");
         return page;
