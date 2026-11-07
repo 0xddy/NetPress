@@ -32,7 +32,7 @@ export function TaxonomyPanels() {
   return (
     <>
       {app.data.taxonomies.filter(taxonomy => !inactivePanels.includes(`taxonomy-panel-${taxonomy.name}`)).map((taxonomy) => (
-        <PanelBody key={taxonomy.name} title={taxonomy.label}>
+        <PanelBody key={taxonomy.name} title={taxonomy.label} class={taxonomy.hierarchical ? "npe-post-taxonomy--hierarchical" : undefined}>
           {taxonomy.hierarchical ? (
             <HierarchicalTerms taxonomy={taxonomy} />
           ) : (
@@ -153,14 +153,15 @@ export function HierarchicalTerms({ taxonomy }: { readonly taxonomy: TaxonomyInf
       </div>
       {taxonomy.canCreate && (
         <>
-          <Button
-            variant="link"
-            class="npe-terms__add"
-            aria-expanded={adding}
-            onClick={() => setAdding((open) => !open)}
-          >
-            {sprintf(__("Taxonomies.Add"), taxonomy.itemLabel)}
-          </Button>
+          <div>
+            <Button
+              variant="link"
+              aria-expanded={adding}
+              onClick={() => setAdding((open) => !open)}
+            >
+              {sprintf(__("Taxonomies.Add"), taxonomy.itemLabel)}
+            </Button>
+          </div>
           {adding && (
             <form class="npe-terms__form" onSubmit={submit}>
               <TextControl
