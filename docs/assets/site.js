@@ -47,6 +47,7 @@
       { href: "plan/43-block-editor-wp.html", num: "43", title: "照 WordPress 重做区块编辑器：研究与方案" },
       { href: "plan/44-beta-operations.html", num: "44", title: "公测准备与运维操作" },
       { href: "plan/45-editor-issue-audit.html", num: "45", title: "块编辑器全量巡检与问题台账" },
+      { href: "plan/46-page-parity-audit.html", num: "46", title: "后台与访客页面逐页对照" },
     ]},
     { group: "四、指南", items: [
       { href: "guide/writing-a-block.html", num: "", title: "怎么写一个区块" },

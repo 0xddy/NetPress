@@ -15,6 +15,7 @@
 <p class="lead">2026-10-25 用户：「复刻 wp 页面的时候除了页面也要搞清楚交互效果，然后逐页修复现在的页面」，此前还指出「很多地方只复刻了样子，没有复刻动画效果」。<a href="39-admin-wp.html">39</a> 定的是样子（令牌、组件、页面对照）；本篇定的是交互：每一页先把 WordPress 那一页的交互列成清单，再实现、逐项对照。各组的清单在下面五篇里，每一项写「WordPress 的交互 | 来源（文件:行）| NetPress 原来 | 处理」。</p>
 
 <h2>一、做法</h2>
+<p>2026-11-07 已补录各页当前覆盖、首轮双站入口观测和未核操作。按模块补齐真实证据后统一修复。<a href="46-page-parity-audit.html">后台与访客页面逐页对照</a></p>
 <ol>
   <li><strong>先盘点，不靠猜。</strong>Playwright 登录参考站打开那一页，列出它加载的脚本（<code>document.scripts</code>），读对应源码（<code>artifacts/wp-source</code> 或容器 <code>wp-reference-wordpress-1</code> 的 <code>/var/www/html</code>：<code>wp-admin/js/*.js</code>、<code>wp-includes/js/*.js</code>、<code>ajax-actions.php</code>、list table 类）。逐项记：点击、悬停、聚焦、键盘、拖放、即时搜索、Ajax 动作（成功、失败、撤销、计数）、行内与快速编辑、提示与读屏播报、动效（时长、缓动、次序、颜色闪烁）、未保存离开提醒、没有脚本时的退路。</li>
   <li><strong>实现。</strong>WordPress 用 Ajax 的地方 NetPress 也用脚本 + JSON 端点就地完成（端点同时接受普通表单，没有脚本照样能用）；动效用 <code>client/npui/src/behaviors/slide.ts</code>（jQuery slideDown / slideUp / fadeTo 的等价，swing 用 <code>linear()</code> 逐点表示，fast 200ms），读屏播报用 <code>speak.ts</code>（wp.a11y.speak），标题下的提示条用 <code>notice.ts</code>（addAdminNotice）。</li>
