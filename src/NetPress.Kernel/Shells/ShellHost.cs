@@ -58,7 +58,11 @@ public sealed class ShellChangedEventArgs(ShellContext Shell) : EventArgs
 /// <param name="Report">当前 Shell 的构建报告。</param>
 /// <param name="RetiredAlive">已下线但尚未被回收的旧 Shell 数。</param>
 /// <param name="Loader">插件加载器的诊断。</param>
-public sealed record ShellHostDiagnostics(long Version, bool IsSafeMode, ShellBuildReport Report, int RetiredAlive, PluginLoaderDiagnostics Loader);
+public sealed record ShellHostDiagnostics(long Version, bool IsSafeMode, ShellBuildReport Report, int RetiredAlive, PluginLoaderDiagnostics Loader)
+{
+    /// <summary>下线完成并经过宽限期和两轮完整 GC 后仍存活的旧 Shell 数；表示需要排查，不等同于已确认泄漏。</summary>
+    public int RetiredLingering { get; init; }
+}
 
 /// <summary>
 /// 宿主级 Shell 管理器：持有当前 Shell，串行化重建，原子切换，旧 Shell 后台回收。
@@ -73,7 +77,7 @@ public sealed class ShellHost : IAsyncDisposable
     private readonly ILogger<ShellHost> _logger;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _reload = new(1, 1);
-    private readonly List<WeakReference> _retired = [];
+    private readonly List<RetiredShell> _retired = [];
     private readonly IPluginStateStore _states;
     private readonly object _previewGate = new();
     private readonly Dictionary<PreviewKey, TaskCompletionSource<ShellContext>> _previews = new();
@@ -378,13 +382,18 @@ public sealed class ShellHost : IAsyncDisposable
     {
         var current = Current;
         int alive;
+        int lingering;
         lock (_retired)
         {
-            _retired.RemoveAll(static w => !w.IsAlive);
+            _retired.RemoveAll(static w => !w.Reference.IsAlive);
             alive = _retired.Count;
+            var now = _time.GetUtcNow();
+            var collections = GC.CollectionCount(GC.MaxGeneration);
+            lingering = _retired.Count(w => w.CompletedAt is { } completed &&
+                now - completed >= PluginLoader.LeakGracePeriod && collections - w.Collections >= 2);
         }
 
-        return new ShellHostDiagnostics(current.Descriptor.Version, current.IsSafeMode, current.Report, alive, _loader.Diagnostics());
+        return new ShellHostDiagnostics(current.Descriptor.Version, current.IsSafeMode, current.Report, alive, _loader.Diagnostics()) { RetiredLingering = lingering };
     }
 
     /// <inheritdoc />
@@ -443,12 +452,13 @@ public sealed class ShellHost : IAsyncDisposable
             {
                 if (old is not null)
                 {
+                    var retired = new RetiredShell(new WeakReference(old));
                     lock (_retired)
                     {
-                        _retired.Add(new WeakReference(old));
+                        _retired.Add(retired);
                     }
 
-                    retirement = RetireAsync(old);
+                    retirement = RetireAsync(old, retired);
                 }
             }
 
@@ -578,20 +588,36 @@ public sealed class ShellHost : IAsyncDisposable
     /// 启动旧 Shell 的下线流程，返回一个与它脱钩的任务：异步方法的状态机持有 <c>this</c>（旧 Shell）和全部提升的局部变量，
     /// 直接把那个任务交出去，拿着它的人就拿着旧 Shell，回收不掉；用 TaskCompletionSource 只传出结果。
     /// </summary>
-    private Task<ShellRetireReport> RetireAsync(ShellContext old)
+    private Task<ShellRetireReport> RetireAsync(ShellContext old, RetiredShell? retired = null)
     {
         var options = _options.Value;
         var detached = new TaskCompletionSource<ShellRetireReport>(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = old.RetireAsync(options.StopTimeout, options.DrainTimeout, _time).ContinueWith(
             static (task, state) =>
             {
-                ((TaskCompletionSource<ShellRetireReport>)state!).SetFromTask(task);
+                var (host, entry, completion) = ((ShellHost, RetiredShell?, TaskCompletionSource<ShellRetireReport>))state!;
+                if (entry is not null && task.IsCompletedSuccessfully)
+                {
+                    lock (host._retired)
+                    {
+                        entry.CompletedAt = host._time.GetUtcNow();
+                        entry.Collections = GC.CollectionCount(GC.MaxGeneration);
+                    }
+                }
+                completion.SetFromTask(task);
             },
-            detached,
+            (this, retired, detached),
             CancellationToken.None,
             TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
         return detached.Task;
+    }
+
+    private sealed class RetiredShell(WeakReference reference)
+    {
+        public WeakReference Reference { get; } = reference;
+        public DateTimeOffset? CompletedAt { get; set; }
+        public int Collections { get; set; }
     }
 
     /// <summary>预览缓存键：描述版本、主题、附加插件（<c>id@version</c> 排序后逗号连接）。</summary>

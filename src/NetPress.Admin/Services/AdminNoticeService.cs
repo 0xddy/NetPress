@@ -62,12 +62,12 @@ public sealed class AdminNoticeService(ShellHost shells, IPluginStateStore state
         }
 
         var diagnostics = shells.Diagnostics();
-        if (diagnostics.RetiredAlive > 0)
+        if (diagnostics.RetiredLingering > 0)
         {
             notices.Add(new AdminNotice(
                 "retired-alive",
                 AdminNoticeTone.Info,
-                translator["AdminNotice.OldSiteRuntimesHaveNotBeenCollectedYet", diagnostics.RetiredAlive].Value,
+                translator["AdminNotice.OldSiteRuntimesHaveNotBeenCollectedYet", diagnostics.RetiredLingering].Value,
                 translator["AdminNotice.RestartingAtAConvenientTimeIsRecommendedToFreeMemory"].Value,
                 Dismissible: true,
                 Actions: [new AdminNoticeAction(translator["AdminNotice.ViewLoaders"].Value, "/admin/diagnostics")]));

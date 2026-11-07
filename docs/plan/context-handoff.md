@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- 旧运行时告警与主题保存按钮修正（本条随代码提交）：ShellHost 新增弱引用退役观测，完成下线后经过15秒宽限期及两轮完整GC仍存活才算待检查；原始计数仍用于诊断，正常等待不再建议重启，站点健康同步判定和中英文文案。生产没有新增强制GC/自动重启。主题设置三个标签移除局部save-state绑定，未修改/保存后按钮常显可提交，保留验证、CSRF与离页提示。Release零警告、完整格式检查通过，双配置各825项（768过、0败、57门控跳过），新增生命周期场景含持续引用与解除引用回收，真实ThemeFlow及1280/390两宽实测通过。Debug默认输出被用户5080宿主PID41784锁定，未停用户进程；最终采用 -p:ArtifactsPivots=debug-runtime-notice 保持测试路径层级隔离。一次嵌套ArtifactsPath试验导致路径定位失败已终止，不能算产品回归失败。证据 artifacts/runtime-notice-save。5097隔离预览已加载新版本；5080仍需重新启动以加载代码更新（与正常垃圾回收无关）。用户原有dirty与untracked排除，不push。
+
 - Twenty Twenty-Five 默认主题移植已在 `codex/twentytwentyfive-default` 完成并准备随本条提交。按用户约束复用 Liquid、区域与原生区块，不新增 FSE/模板画布；Aurora 仅留 tests/Fixtures。113 份设计树、23 风格、完整字体图片、转换器、许可、子主题与演示脚本已交付。核心补齐稳定素材地址、页面资源延后输出、正文钩子去重、模板区块携带自动保存预览模型。Debug/Release 全量各824项：761过、0败、63门控跳过；Release构建0警告，格式全查两处换行修复后定点复验通过。浏览器53场景分轮修复闭合（全轮40/53、受影响13/17、继而6/7、最后1/1），92个视觉状态无溢出/丢图，24组样式覆盖、真包安装/父子主题/旧正文保留通过。最终ZIP为 artifacts/twentytwentyfive/twentytwentyfive-netpress.zip，SHA256 d9dfb4a9db94ace85e41fadff34f997a402e522ef4bdb8789ae80f853e384261；完整证据和限制见47文档与主题README。5097保留隔离 preview-data 演示站，原站未改；无运行中的测试。用户原有 docs/plan/33-collaboration.html、AGENTS.md、CLAUDE.md、tmp和图标__pycache__不纳入提交，不push。主题批次无剩余实施项；既有全仓审计等历史任务未据此宣称完成。
 
 - A-001～A-003按用户“前3项先修复”已闭环：数据库唯一活动占位/周期身份及双库保留历史迁移，发布按既有时间+ID游标推进，预览登记与摘除协调并接管进行中构建回收；胜者完成后冲突恢复也有双库先红后绿证据。新增8项通过；Debug/Release各823项（766过、0败、57门控跳过），两配置全构建0警告、格式行尾修复复查过、实际ThemeFlow宿主1过。见full-source-audit-20261107.json repairBatch。剩余审计未冒充完成。

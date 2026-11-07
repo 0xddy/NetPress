@@ -69,5 +69,20 @@ public sealed class ThemeFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".pg-theme.is-active #pg-theme-twentytwentyfive")).ToContainTextAsync("已启用", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         await front.GotoAsync("/");
         await Assertions.Expect(front.Locator(DefaultThemeMarker)).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+
+        // 普通设置页未修改也可提交；脚本初始化和提交成功后，保存按钮都保留原文案及可用状态。
+        foreach (var tab in new[] { "options", "variation", "styles" })
+        {
+            await page.GotoAsync("/admin/themes/current/settings?tab=" + tab);
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            var save = page.GetByRole(AriaRole.Button, new() { Name = "保存更改", Exact = true });
+            await Assertions.Expect(save).ToBeVisibleAsync();
+            await Assertions.Expect(save).ToBeEnabledAsync();
+            await save.ClickAsync();
+            await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("已保存");
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            await Assertions.Expect(save).ToBeVisibleAsync();
+            await Assertions.Expect(save).ToBeEnabledAsync();
+        }
     }
 }

@@ -184,9 +184,9 @@ public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states
 
         var leaked = diagnostics.Loader.CountLeaked(time.GetUtcNow(), PluginLoader.LeakGracePeriod);
         var lingering = new List<string>(2);
-        if (diagnostics.RetiredAlive > 0)
+        if (diagnostics.RetiredLingering > 0)
         {
-            lingering.Add(translator["SiteHealth.OldRuntimesAreStillReferenced", diagnostics.RetiredAlive].Value);
+            lingering.Add(translator["SiteHealth.OldRuntimesAreStillReferenced", diagnostics.RetiredLingering].Value);
         }
 
         if (leaked > 0)
@@ -194,7 +194,7 @@ public sealed class SiteHealthService(ShellHost shells, IPluginStateStore states
             lingering.Add(translator["SiteHealth.UnloadedPluginContextsHaveNotBeenCollectedAfterTheGrace", leaked].Value);
         }
 
-        checks.Add(diagnostics.RetiredAlive > 0 || leaked > 0
+        checks.Add(diagnostics.RetiredLingering > 0 || leaked > 0
             ? new SiteHealthCheck(Keys.Memory, translator["SiteHealth.SomeOldRuntimesHaveNotReleasedMemory"].Value, SiteHealthSeverity.Recommended, Performance,
             [
                 translator["MediaAction.Label", string.Join(translator.TranslateContext("句中分隔符", "Punctuation.ClauseSeparator"), lingering)].Value,

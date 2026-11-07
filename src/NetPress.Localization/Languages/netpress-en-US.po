@@ -1242,10 +1242,10 @@ msgctxt "列表分隔符"
 msgid "AdminNotice.Label"
 msgstr ", "
 
-#. {0} 个旧的站点运行时还没回收
+#. {0} 个旧运行时持续未回收，需要检查
 #: src/NetPress.Admin/Services/AdminNoticeService.cs:70
 msgid "AdminNotice.OldSiteRuntimesHaveNotBeenCollectedYet"
-msgstr "{0} old site runtimes have not been collected yet"
+msgstr "{0} old runtimes remain uncollected and need inspection"
 
 #. 插件由部署流程预置，这里只能启停。
 #: src/NetPress.Admin/Services/AdminNoticeService.cs:98
@@ -1257,10 +1257,10 @@ msgstr "Plugins are provisioned by the deployment pipeline; you can only activat
 msgid "AdminNotice.PluginsHaveUpdates"
 msgstr "{0} plugins have updates"
 
-#. 建议在方便时重启以释放内存。
+#. 自动回收后仍检测到旧运行时，请查看站点健康并检查是否有任务或插件持续引用。无需仅为这条提示重启。
 #: src/NetPress.Admin/Services/AdminNoticeService.cs:71
 msgid "AdminNotice.RestartingAtAConvenientTimeIsRecommendedToFreeMemory"
-msgstr "Restarting at a convenient time is recommended to free memory."
+msgstr "Old runtimes remain after automatic collection. Check Site Health for tasks or plugins retaining references. This notice alone does not require a restart."
 
 #. 恢复插件
 #: src/NetPress.Admin/Services/AdminNoticeService.cs:89
@@ -16533,15 +16533,15 @@ msgid_plural "SiteHealth.AScheduledTaskHasFailed"
 msgstr[0] "A scheduled task has failed"
 msgstr[1] "{0} scheduled tasks have failed"
 
-#. 插件装卸与运行时重建之后，旧的运行时与插件上下文都已释放。
+#. 旧运行时会自动下线并等待垃圾回收；正常等待期间无需重启。
 #: src/NetPress.Admin/Services/SiteHealthService.cs:203
 msgid "SiteHealth.AfterPluginsWereInstalledOrRemovedAndTheRuntimeWas"
-msgstr "After plugins were installed or removed and the runtime was rebuilt, the old runtime and plugin contexts have all been released."
+msgstr "Old runtimes retire automatically and await garbage collection. No restart is needed during normal collection."
 
-#. 旧的运行时都已回收
+#. 未发现旧运行时回收异常
 #: src/NetPress.Admin/Services/SiteHealthService.cs:203
 msgid "SiteHealth.AllOldRuntimesHaveBeenReclaimed"
-msgstr "All old runtimes have been reclaimed"
+msgstr "No old runtime collection issues detected"
 
 #. 插件目录里的包都能读取
 #: src/NetPress.Admin/Services/SiteHealthService.cs:227
@@ -16618,10 +16618,10 @@ msgstr "No plugins have been paused automatically"
 msgid "SiteHealth.NoProblemsWereFoundWithServiceReplacementsOrHookOrdering"
 msgstr "No problems were found with service replacements or hook ordering constraints."
 
-#. {0} 个旧运行时仍被引用
+#. 有 {0} 个旧运行时在下线及垃圾回收后仍然存活
 #: src/NetPress.Admin/Services/SiteHealthService.cs:189
 msgid "SiteHealth.OldRuntimesAreStillReferenced"
-msgstr "{0} old runtimes are still referenced"
+msgstr "{0} old runtimes remain alive after retirement and garbage collection"
 
 #. 有一个插件可以更新
 #: src/NetPress.Admin/Services/SiteHealthService.cs:207
@@ -16665,10 +16665,10 @@ msgstr "{0} plugins are erroring frequently"
 msgid "SiteHealth.PluginsHaveBeenPausedAutomatically"
 msgstr "{0} plugins have been paused automatically"
 
-#. 建议在空闲时重启应用。
+#. 请检查后台任务和插件是否持续持有旧运行时引用。重启可临时释放资源，但不能修复引用问题。
 #: src/NetPress.Admin/Services/SiteHealthService.cs:201
 msgid "SiteHealth.RestartingTheApplicationWhenItIsIdleIsRecommended"
-msgstr "Restarting the application when it is idle is recommended."
+msgstr "Check background tasks and plugins for references to old runtimes. Restarting can temporarily release resources but does not fix retained references."
 
 #. 计划任务运行正常
 #: src/NetPress.Admin/Services/SiteHealthService.cs:178
@@ -16680,10 +16680,10 @@ msgstr "Scheduled jobs are running normally"
 msgid "SiteHealth.Security"
 msgstr "Security"
 
-#. 有旧的运行时没有释放内存
+#. 旧运行时或插件上下文需要检查
 #: src/NetPress.Admin/Services/SiteHealthService.cs:198
 msgid "SiteHealth.SomeOldRuntimesHaveNotReleasedMemory"
-msgstr "Some old runtimes have not released memory"
+msgstr "Old runtimes or plugin contexts need inspection"
 
 #. 当前运行时的描述版本是 {0}。
 #: src/NetPress.Admin/Services/SiteHealthService.cs:156

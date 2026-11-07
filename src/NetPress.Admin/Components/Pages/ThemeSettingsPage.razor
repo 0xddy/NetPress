@@ -3,7 +3,7 @@
    区域（阶段 6 只做纯文本填入与清空）。四组各一张 Blazor 命名表单，POST 那次也先渲染出全部表单（非当前的标签面板 hidden）；
    没通过时用户填的值与逐字段错误留在页面，成功就写闪存 cookie 并回到本页。底部「保存更改」照 WordPress 的 p.submit。
    「重置为默认」是 ?reset=1 的危险确认，清空这个主题存的设置（区域内容不动）。
-   有脚本时（npui save-state.ts、leave.ts，照定制器的「发布 / 已发布」）：没改动时「保存更改」写「已保存」并灰掉，一改就可点；
+   保存按钮沿用普通设置页的常显提交方式，未修改及保存后仍显示可用的「保存更改」；
    改了没存就切标签、点别处或关页面，先问「离开这个页面，您所做的更改将丢失。」。 *@
 @page "/admin/themes/{Id}/settings"
 @inherits AdminPage
@@ -88,7 +88,7 @@
             }
           </div>
         }
-        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton></p>
+        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton></p>
       }
     </form>
   </NpTab>
@@ -107,7 +107,7 @@
             <NpRadioGroup Name="@ThemeSettingsService.VariationField" Options="VariationOptions(m)" Value="@Submitted(ThemeSettingsService.VariationField, m.Stored.Variation ?? "")" aria-label="@T["ThemeSettingsPage.StyleVariations"].Value" />
           </NpSettingsRow>
         </NpSettings>
-        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton></p>
+        <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton></p>
       }
     </form>
   </NpTab>
@@ -134,7 +134,7 @@
           <textarea class="np-textarea np-mono" id="np-theme-css" name="@ThemeSettingsService.CssField" rows="8" aria-describedby="np-theme-css-help">@Submitted(ThemeSettingsService.CssField, m.Css)</textarea>
         </NpSettingsRow>
       </NpSettings>
-      <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary" data-np-save-state="@SaveState">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton></p>
+      <p class="pg-submit"><NpButton Type="submit" Variant="NpVariant.Primary">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton></p>
     </form>
   </NpTab>
 
@@ -382,9 +382,6 @@
 
     /// <summary>改了没存就离开时的问话（WordPress 定制器与文件编辑器的原话）。</summary>
     private string LeaveMessage => T["ContentEdit.TheChangesYouMadeWillBeLostIfYouNavigate"].Value;
-
-    /// <summary>保存按钮一开始的状态：带着没存上的值回来时就是「有改动」。</summary>
-    private string SaveState => _model is { Errors.Count: > 0 } ? "dirty" : "clean";
 
     private static string TokenId(ThemeTokenInput token) =>
         "np-theme-" + token.Name.Replace('.', '-');

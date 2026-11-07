@@ -1970,7 +1970,7 @@ public sealed record DiagnosticsSafeModeResponse(string Step, [property: JsonIgn
 /// <param name="ReplacedServices">核心服务替换。</param>
 /// <param name="Warnings">构建期告警。</param>
 /// <param name="Migrations">这次构建执行的插件迁移。</param>
-/// <param name="RetiredAlive">已下线但尚未被回收的旧 Shell 数（持续不为零说明有引用泄漏）。</param>
+/// <param name="RetiredAlive">已切换下线但尚未被回收的旧 Shell 数，包含正常排空和等待 GC，不能仅据此判定引用泄漏。</param>
 public sealed record DiagnosticsShellResponse(
     long Version,
     DateTimeOffset BuiltAt,

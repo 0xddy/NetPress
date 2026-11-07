@@ -1242,10 +1242,10 @@ msgctxt "列表分隔符"
 msgid "AdminNotice.Label"
 msgstr "、"
 
-#. {0} 个旧的站点运行时还没回收
+#. {0} 个旧运行时持续未回收，需要检查
 #: src/NetPress.Admin/Services/AdminNoticeService.cs:70
 msgid "AdminNotice.OldSiteRuntimesHaveNotBeenCollectedYet"
-msgstr "{0} 个旧的站点运行时还没回收"
+msgstr "{0} 个旧运行时持续未回收，需要检查"
 
 #. 插件由部署流程预置，这里只能启停。
 #: src/NetPress.Admin/Services/AdminNoticeService.cs:98
@@ -1257,10 +1257,10 @@ msgstr "插件由部署流程预置，这里只能启停。"
 msgid "AdminNotice.PluginsHaveUpdates"
 msgstr "{0} 个插件有更新"
 
-#. 建议在方便时重启以释放内存。
+#. 自动回收后仍检测到旧运行时，请查看站点健康并检查是否有任务或插件持续引用。无需仅为这条提示重启。
 #: src/NetPress.Admin/Services/AdminNoticeService.cs:71
 msgid "AdminNotice.RestartingAtAConvenientTimeIsRecommendedToFreeMemory"
-msgstr "建议在方便时重启以释放内存。"
+msgstr "自动回收后仍检测到旧运行时，请查看站点健康并检查是否有任务或插件持续引用。无需仅为这条提示重启。"
 
 #. 恢复插件
 #: src/NetPress.Admin/Services/AdminNoticeService.cs:89
@@ -16533,15 +16533,15 @@ msgid_plural "SiteHealth.AScheduledTaskHasFailed"
 msgstr[0] "一个计划任务已失败"
 msgstr[1] "{0} 个计划任务已失败"
 
-#. 插件装卸与运行时重建之后，旧的运行时与插件上下文都已释放。
+#. 旧运行时会自动下线并等待垃圾回收；正常等待期间无需重启。
 #: src/NetPress.Admin/Services/SiteHealthService.cs:203
 msgid "SiteHealth.AfterPluginsWereInstalledOrRemovedAndTheRuntimeWas"
-msgstr "插件装卸与运行时重建之后，旧的运行时与插件上下文都已释放。"
+msgstr "旧运行时会自动下线并等待垃圾回收；正常等待期间无需重启。"
 
-#. 旧的运行时都已回收
+#. 未发现旧运行时回收异常
 #: src/NetPress.Admin/Services/SiteHealthService.cs:203
 msgid "SiteHealth.AllOldRuntimesHaveBeenReclaimed"
-msgstr "旧的运行时都已回收"
+msgstr "未发现旧运行时回收异常"
 
 #. 插件目录里的包都能读取
 #: src/NetPress.Admin/Services/SiteHealthService.cs:227
@@ -16618,10 +16618,10 @@ msgstr "没有被自动暂停的插件"
 msgid "SiteHealth.NoProblemsWereFoundWithServiceReplacementsOrHookOrdering"
 msgstr "服务替换、钩子排序约束都没有发现问题。"
 
-#. {0} 个旧运行时仍被引用
+#. 有 {0} 个旧运行时在下线及垃圾回收后仍然存活
 #: src/NetPress.Admin/Services/SiteHealthService.cs:189
 msgid "SiteHealth.OldRuntimesAreStillReferenced"
-msgstr "{0} 个旧运行时仍被引用"
+msgstr "有 {0} 个旧运行时在下线及垃圾回收后仍然存活"
 
 #. 有一个插件可以更新
 #: src/NetPress.Admin/Services/SiteHealthService.cs:207
@@ -16665,10 +16665,10 @@ msgstr "有 {0} 个插件频繁出错"
 msgid "SiteHealth.PluginsHaveBeenPausedAutomatically"
 msgstr "有 {0} 个插件被自动暂停"
 
-#. 建议在空闲时重启应用。
+#. 请检查后台任务和插件是否持续持有旧运行时引用。重启可临时释放资源，但不能修复引用问题。
 #: src/NetPress.Admin/Services/SiteHealthService.cs:201
 msgid "SiteHealth.RestartingTheApplicationWhenItIsIdleIsRecommended"
-msgstr "建议在空闲时重启应用。"
+msgstr "请检查后台任务和插件是否持续持有旧运行时引用。重启可临时释放资源，但不能修复引用问题。"
 
 #. 计划任务运行正常
 #: src/NetPress.Admin/Services/SiteHealthService.cs:178
@@ -16680,10 +16680,10 @@ msgstr "计划任务运行正常"
 msgid "SiteHealth.Security"
 msgstr "安全"
 
-#. 有旧的运行时没有释放内存
+#. 旧运行时或插件上下文需要检查
 #: src/NetPress.Admin/Services/SiteHealthService.cs:198
 msgid "SiteHealth.SomeOldRuntimesHaveNotReleasedMemory"
-msgstr "有旧的运行时没有释放内存"
+msgstr "旧运行时或插件上下文需要检查"
 
 #. 当前运行时的描述版本是 {0}。
 #: src/NetPress.Admin/Services/SiteHealthService.cs:156
