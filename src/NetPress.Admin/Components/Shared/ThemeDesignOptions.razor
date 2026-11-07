@@ -5,7 +5,7 @@
   @foreach (var group in Model.Groups)
   {
     <section class="pg-td-choices__group">
-      @if (group.Label != "布局")
+      @if (Model.Groups.Count > 1)
       {
         <h2 class="np-settings__title">@T[group.Label].Value</h2>
       }

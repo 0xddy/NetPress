@@ -19,7 +19,8 @@
         },
         "blockGap": {
           "left": "0"
-        }
+        },
+        "className": "is-tt5-vertical-layout"
       },
       "children": [
         {
@@ -30,80 +31,92 @@
           },
           "children": [
             {
-              "id": "9d3851559718c2faf6ded6fb31102e0f",
+              "id": "528d931e1cf824aeb06f6230f5e95e10",
               "type": "core/group",
               "attrs": {
-                "paddingTop": "40",
-                "paddingBottom": "40",
-                "align": "wide",
-                "position": "sticky",
+                "tagName": "header",
                 "layout": {
                   "type": "default"
                 }
               },
               "children": [
                 {
-                  "id": "ff3f49c94159554b1bfba87f835af5be",
+                  "id": "9d3851559718c2faf6ded6fb31102e0f",
                   "type": "core/group",
                   "attrs": {
-                    "minHeight": "100vh",
+                    "paddingTop": "40",
+                    "paddingBottom": "40",
                     "align": "wide",
+                    "position": "sticky",
                     "layout": {
-                      "type": "constrained",
-                      "justifyContent": "center"
+                      "type": "default"
                     }
                   },
                   "children": [
                     {
-                      "id": "4982a8beaaf306cadf46f745dca598ae",
+                      "id": "ff3f49c94159554b1bfba87f835af5be",
                       "type": "core/group",
                       "attrs": {
-                        "align": "full",
+                        "minHeight": "100vh",
+                        "align": "wide",
                         "layout": {
-                          "type": "flex",
-                          "orientation": "vertical",
-                          "justifyContent": "center",
-                          "verticalAlignment": "center"
+                          "type": "constrained",
+                          "justifyContent": "center"
                         }
                       },
                       "children": [
                         {
-                          "id": "0af3f7b86728fde6d78cb6acd5873fa4",
-                          "type": "core/navigation",
+                          "id": "4982a8beaaf306cadf46f745dca598ae",
+                          "type": "core/group",
                           "attrs": {
-                            "customMarginTop": "0",
-                            "blockGap": "20",
-                            "overlayBackgroundColor": "base",
-                            "overlayTextColor": "contrast",
-                            "overlayMenu": "always",
+                            "align": "full",
                             "layout": {
                               "type": "flex",
-                              "justifyContent": "right",
-                              "orientation": "horizontal",
-                              "flexWrap": "wrap"
-                            },
-                            "style": {
-                              "layout": {
-                                "selfStretch": "fit",
-                                "flexSize": null
-                              }
-                            },
-                            "flexItem": {
-                              "selfStretch": "fit",
-                              "flexSize": null
+                              "orientation": "vertical",
+                              "justifyContent": "center",
+                              "verticalAlignment": "center"
                             }
                           },
-                          "children": []
-                        },
-                        {
-                          "id": "ba46fae661a88517b4f6887f515c0d26",
-                          "type": "core/site-title",
-                          "attrs": {
-                            "fontSize": "large",
-                            "writingMode": "vertical-rl",
-                            "level": 0
-                          },
-                          "children": []
+                          "children": [
+                            {
+                              "id": "0af3f7b86728fde6d78cb6acd5873fa4",
+                              "type": "core/navigation",
+                              "attrs": {
+                                "customMarginTop": "0",
+                                "blockGap": "20",
+                                "overlayBackgroundColor": "base",
+                                "overlayTextColor": "contrast",
+                                "overlayMenu": "always",
+                                "layout": {
+                                  "type": "flex",
+                                  "justifyContent": "right",
+                                  "orientation": "horizontal",
+                                  "flexWrap": "wrap"
+                                },
+                                "style": {
+                                  "layout": {
+                                    "selfStretch": "fit",
+                                    "flexSize": null
+                                  }
+                                },
+                                "flexItem": {
+                                  "selfStretch": "fit",
+                                  "flexSize": null
+                                }
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "ba46fae661a88517b4f6887f515c0d26",
+                              "type": "core/site-title",
+                              "attrs": {
+                                "fontSize": "large",
+                                "writingMode": "vertical-rl",
+                                "level": 0
+                              },
+                              "children": []
+                            }
+                          ]
                         }
                       ]
                     }

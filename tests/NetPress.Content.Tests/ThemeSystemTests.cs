@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
@@ -334,9 +335,12 @@ public sealed class ThemeSystemTests
     }
 }
 
-public sealed class ThemeSnapshotTests
+public sealed partial class ThemeSnapshotTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [GeneratedRegex(@"/_themes/_styles/[0-9a-f]{16}\.css", RegexOptions.CultureInvariant)]
+    private static partial Regex StylesheetPath();
 
     [Theory]
     [InlineData("home", "/")]
@@ -364,6 +368,10 @@ public sealed class ThemeSnapshotTests
 
         var response = await site.SendAsync(path, Ct);
         var html = response.Body.Replace("\r\n", "\n", StringComparison.Ordinal);
+        var stylesheet = StylesheetPath().Match(html);
+        Assert.True(stylesheet.Success);
+        Assert.Equal(StatusCodes.Status200OK, (await site.SendAsync(stylesheet.Value, Ct)).StatusCode);
+        html = html.Replace(stylesheet.Value, "/_themes/_styles/{hash}.css", StringComparison.Ordinal);
         await Verify($"HTTP {response.StatusCode}\n\n{html}", "html").UseDirectory("Snapshots").UseTextForParameters(name);
     }
 }

@@ -524,7 +524,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.0",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.1",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -557,13 +557,19 @@ def write_json(path: Path, document: dict):
     write(path, json.dumps(document, ensure_ascii=False, indent=2) + "\n")
 
 
-FRONT_CSS = """/* 默认 404 的 main 与原版一样铺满视口，保留块自己的内边距。 */
-.np-twentytwentyfive.error404>#main>main.np-group{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
+FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自己的内边距。 */
+.np-twentytwentyfive.error404>#main>main.np-group,
+.np-twentytwentyfive>#main>:is(.np-columns.is-tt5-vertical-layout,.is-tt5-left-header){width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
+.np-twentytwentyfive .is-tt5-vertical-layout>.np-column{box-sizing:content-box}
+/* 对齐宽度的标题在弹性组中由布局控制，错位页眉的约束组补上全局留白。 */
+.np-twentytwentyfive .np-group.is-layout-flex>.np-post-title.alignwide{margin-inline:0}
+.np-twentytwentyfive :is(.is-tt5-left-header,.is-tt5-offset-header>.np-group.is-layout-constrained){padding-inline:var(--np-spacing-50)}
+.np-twentytwentyfive>#main>:is(.is-tt5-left-header,.is-tt5-offset-header)+main{margin-block-start:var(--np-style-block-gap,1.2rem)}
 /* 外置文字搜索按钮沿用主题按钮样式，给输入框、间距和文字预留约 8rem。 */
 .np-twentytwentyfive .np-block-search.wp-block-search__button-outside.wp-block-search__text-button .wp-block-search__button{padding:1rem clamp(0px,(100% - 8rem) / 2,2.25rem);border-width:0}
 /* 仅给已展开的导航淡入；可见性和焦点仍由导航运行时管理。 */
 @media(prefers-reduced-motion:no-preference){
-	.np-twentytwentyfive .np-navigation[data-np-overlay="mobile"]>.np-navigation__dialog[open]:not(:has(>.np-navigation__overlay-content)){animation:tt5-navigation-fade-in 100ms ease-out}
+	.np-twentytwentyfive .np-navigation:is([data-np-overlay="mobile"],[data-np-overlay="always"])>.np-navigation__dialog[open]:not(:has(>.np-navigation__overlay-content)){animation:tt5-navigation-fade-in 100ms ease-out}
 	@media(min-width:600px){
 		.np-twentytwentyfive .np-navigation>.np-navigation__list .np-navigation-submenu--interactive>.np-navigation__toggle[aria-expanded="true"]:not([hidden])+.np-navigation__submenu-list:not([hidden]){animation:tt5-navigation-fade-in 100ms linear}
 	}

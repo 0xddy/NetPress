@@ -41,8 +41,10 @@ internal static class CommentFormIdentity
                 model["logout_method"] = logout.Method;
             }
         }
+        var leaveReply = translator["PostCommentsForm.LeaveReply"].Value;
+        model["default_reply_title"] = leaveReply;
         model["reply_title"] = model.GetValueOrDefault("reply_to") is string reply
             ? string.Format(CultureInfo.CurrentCulture, translator["PostCommentsForm.ReplyTo"].Value, reply)
-            : translator["PostCommentsForm.LeaveReply"].Value;
+            : leaveReply;
     }
 }

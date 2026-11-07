@@ -84,6 +84,9 @@ public sealed class SettingsApiTests
         Assert.Equal("yyyy年M月d日", generalDefaults.GetProperty("dateFormat").GetString());
         Assert.Equal("tth:mm", generalDefaults.GetProperty("timeFormat").GetString());
         Assert.Equal(1, generalDefaults.GetProperty("weekStart").GetInt32());
+        const string SiteSettings = "/api/v1/settings/site";
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", SiteSettings, new { locale = "en-US" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal("MMMM d, yyyy", ApiClient.Json(await ApiClient.GetAsync(site, General, users.Admin, cancellationToken: Ct)).GetProperty("dateFormat").GetString());
 
         // 往返
         var savedGeneral = await ApiClient.SendAsync(
@@ -101,6 +104,8 @@ public sealed class SettingsApiTests
         Assert.Equal("yyyy-MM-dd", general.GetProperty("dateFormat").GetString());
         Assert.Equal("h:mm tt", general.GetProperty("timeFormat").GetString());
         Assert.Equal(0, general.GetProperty("weekStart").GetInt32());
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", SiteSettings, new { locale = "zh-CN" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal("yyyy-MM-dd", ApiClient.Json(await ApiClient.GetAsync(site, General, users.Admin, cancellationToken: Ct)).GetProperty("dateFormat").GetString());
 
         // 只改给了的字段；管理员邮箱给空串就是不单独指定
         Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", General, new { membership = false }, users.Admin, cancellationToken: Ct)).StatusCode);

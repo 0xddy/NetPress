@@ -142,6 +142,7 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
             Adapt(block, matched, adaptations);
             Audit(block, expanded, differences, matched, adaptations);
         }
+        AdaptTemplateLayout(relative, tree.Blocks);
         foreach (var block in tree.Flatten())
         {
             Increment(_outputTypes, block.Type);
@@ -330,6 +331,57 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         target.Attrs = JsonSerializer.SerializeToElement(attrs);
     }
 
+    /// <summary>恢复展开模板部件时丢失的页眉外层与整页布局标记，保留已分配的区块 ID。</summary>
+    private static void AdaptTemplateLayout(string relative, IReadOnlyList<Block> blocks)
+    {
+        if (relative is "template-single-offset" or "post-with-left-aligned-content")
+        {
+            if (blocks is not [{ Type: "core/group", Attrs: { } headerRaw } header, ..])
+            {
+                throw new InvalidDataException($"不能匹配文章页眉组：{relative}。");
+            }
+            var attrs = JsonNode.Parse(headerRaw.GetRawText())!.AsObject();
+            attrs["tagName"] = "header";
+            AppendClass(attrs, relative == "template-single-offset" ? "is-tt5-offset-header" : "is-tt5-left-header");
+            header.Attrs = JsonSerializer.SerializeToElement(attrs);
+            return;
+        }
+
+        if (!relative.StartsWith("template-", StringComparison.Ordinal)
+            || !relative.EndsWith("-vertical-header-blog", StringComparison.Ordinal)
+            || relative == "template-query-loop-vertical-header-blog")
+        {
+            return;
+        }
+        if (blocks is not [{ Type: "core/columns", Attrs: { } columnsRaw } columns, ..]
+            || columns.GetBoolean("isStackedOnMobile", true)
+            || columns.Children is not [{ Type: "core/column" } headerColumn, { Type: "core/column" }]
+            || headerColumn.Children is not [{ Type: "core/group" } sticky]
+            || sticky.GetString("position") != "sticky")
+        {
+            throw new InvalidDataException($"不能匹配纵向版式：{relative}。");
+        }
+
+        var columnAttrs = JsonNode.Parse(columnsRaw.GetRawText())!.AsObject();
+        AppendClass(columnAttrs, "is-tt5-vertical-layout");
+        columns.Attrs = JsonSerializer.SerializeToElement(columnAttrs);
+        // 原版的 header 与粘性组等高，粘性组不能在整个左列内滚动。
+        headerColumn.Children =
+        [
+            new Block
+            {
+                Id = BlockId(relative, "/0/0/header", "core/group"),
+                Type = "core/group",
+                Attrs = JsonSerializer.SerializeToElement(new JsonObject
+                {
+                    ["tagName"] = "header",
+                    ["layout"] = new JsonObject { ["type"] = "default" },
+                }),
+                Children = [sticky],
+            },
+        ];
+    }
+
     /// <summary>用主题样式映射原版启用流体排版的 100px 站点标题，作者仍可在字号控件里覆盖主题值。</summary>
     private static void AdaptLargeSiteTitle(SourceBlock source, Block? target, JsonArray adaptations)
     {
@@ -340,7 +392,7 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         if (attrs["customFontSize"]?.GetValue<string>() != "100px")
             throw new InvalidDataException("大字号站点标题的原始字号不一致。");
         attrs.Remove("customFontSize");
-        attrs["className"] = attrs["className"] is { } classes ? $"{classes.GetValue<string>()} {titleClass}" : titleClass;
+        AppendClass(attrs, titleClass);
         target.Attrs = JsonSerializer.SerializeToElement(attrs);
         adaptations.Add(new JsonObject
         {
@@ -353,6 +405,9 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
             ["nativeControlExtended"] = false,
         });
     }
+
+    private static void AppendClass(JsonObject attrs, string className) =>
+        attrs["className"] = attrs["className"] is { } classes ? $"{classes.GetValue<string>()} {className}" : className;
 
     private void Audit(SourceBlock source, string markup, JsonArray differences, Block? matched, JsonArray adaptations)
     {
@@ -521,10 +576,13 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         {
             var block = blocks[i];
             var path = prefix + "/" + i.ToString(CultureInfo.InvariantCulture);
-            block.Id = System.Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(file + ":" + path + ":" + block.Type)))[..32];
+            block.Id = BlockId(file, path, block.Type);
             SetIds(block.Children, file, path);
         }
     }
+
+    private static string BlockId(string file, string path, string type) =>
+        System.Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(file + ":" + path + ":" + type)))[..32];
 
     private string RepositoryRoot()
     {

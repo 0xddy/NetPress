@@ -13,7 +13,9 @@
         },
         "layout": {
           "type": "constrained"
-        }
+        },
+        "tagName": "header",
+        "className": "is-tt5-left-header"
       },
       "children": [
         {

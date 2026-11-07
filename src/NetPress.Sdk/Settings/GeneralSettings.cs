@@ -28,7 +28,7 @@ public sealed record GeneralSettings
     public DayOfWeek WeekStart { get; init; } = DayOfWeek.Monday;
 
     /// <summary>日期格式的预设（显示名在界面里算）。</summary>
-    public static readonly IReadOnlyList<string> DateFormats = ["yyyy年M月d日", "yyyy-MM-dd", "MM/dd/yyyy", "dd/MM/yyyy", "dd.MM.yyyy"];
+    public static readonly IReadOnlyList<string> DateFormats = ["yyyy年M月d日", "MMMM d, yyyy", "yyyy-MM-dd", "MM/dd/yyyy", "dd/MM/yyyy", "dd.MM.yyyy"];
 
     /// <summary>时间格式的预设。</summary>
     public static readonly IReadOnlyList<string> TimeFormats = ["tth:mm", "h:mm tt", "HH:mm"];

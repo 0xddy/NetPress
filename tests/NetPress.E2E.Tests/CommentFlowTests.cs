@@ -43,6 +43,7 @@ public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
         // 待审评论只对持有短期凭据的提交者可见。
         await Assertions.Expect(comments).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         await Assertions.Expect(comments).ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(guest.Page.Locator(".comment-awaiting-moderation:visible")).ToHaveCountAsync(1);
         // 保留同一浏览器的评论者偏好；普通地址没有短期凭据，不能凭邮箱回填扩大读取权限。
         await guest.Page.GotoAsync(permalink);
         await Assertions.Expect(comments).Not.ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
@@ -83,6 +84,26 @@ public sealed class CommentFlowTests(HostFixture host) : E2EFlow(host)
         // 前台：刷新就看见了
         await guest.Page.ReloadAsync();
         await Assertions.Expect(comments).ToContainTextAsync(comment, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+
+        // 原地回复和取消使用同一张表单，保留草稿和正确的父评论。
+        var guestPage = guest.Page;
+        var url = guestPage.Url;
+        var reply = comments.Locator("a.comment-reply-link").First;
+        var parent = await reply.GetAttributeAsync("data-np-reply-link");
+        Assert.NotNull(parent);
+        var body = commentForm.Locator("textarea[name=body]");
+        const string draftReply = "尚未提交的回复";
+        await body.FillAsync(draftReply);
+        await reply.PressAsync("Enter");
+        await Assertions.Expect(guestPage.Locator($"#comment-{parent} + .comment-respond")).ToBeVisibleAsync();
+        await Assertions.Expect(body).ToBeFocusedAsync();
+        await Assertions.Expect(body).ToHaveValueAsync(draftReply);
+        await Assertions.Expect(commentForm.Locator("[name=parentId]")).ToHaveValueAsync(parent);
+        await commentForm.Locator(".cancel-reply").PressAsync("Enter");
+        await Assertions.Expect(reply).ToBeFocusedAsync();
+        await Assertions.Expect(body).ToHaveValueAsync(draftReply);
+        await Assertions.Expect(commentForm.Locator("[name=parentId]")).ToHaveCountAsync(0);
+        Assert.Equal(url, guestPage.Url);
     }
 
     /// <summary>读视图链接上的计数（<c>.np-views__count</c>，形如「（2）」）。</summary>

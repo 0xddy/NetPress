@@ -73,6 +73,7 @@ internal sealed class CommentFormRenderer : ICommentFormRenderer
         var returnUrl = CommentLinks.PageFor(path, page, "");
         var authenticated = http.User.Identities.Any(static identity => identity.IsAuthenticated);
         var mustLogIn = discussion.RequireLogin && !authenticated;
+        var moderation = onOwner && comments?.HasPending == true && http.Request.Query.ContainsKey("unapproved");
         var token = mustLogIn ? null : http.RequestServices.GetService<IAntiforgery>()?.GetAndStoreTokens(http);
         // 即使请求已带 cookie，不允许包含请求令牌的正文进入任意共享响应缓存。
         http.Response.Headers.CacheControl = "no-store";
@@ -90,12 +91,19 @@ internal sealed class CommentFormRenderer : ICommentFormRenderer
             ["must_log_in"] = mustLogIn,
             ["require_name_email"] = discussion.RequireNameEmail,
             ["login_url"] = "/account/login?returnUrl=" + Uri.EscapeDataString(returnUrl),
-            ["moderation"] = onOwner && comments?.HasPending == true && http.Request.Query.ContainsKey("unapproved"),
+            ["moderation"] = moderation,
             ["parent_id"] = comments?.ReplyTo?.Id,
             ["reply_to"] = comments?.ReplyTo?.AuthorName,
-            ["cancel_url"] = comments?.CancelReplyUrl,
+            ["cancel_url"] = comments?.CancelReplyUrl ?? CommentLinks.PageFor(path, page),
             ["csrf"] = token is null ? Html.Empty : new Html("<input type=\"hidden\" name=\"" + Html.Escape(token.FormFieldName) + "\" value=\"" + Html.Escape(token.RequestToken) + "\">"),
         };
+        if (!mustLogIn && http.RequestServices.GetService<CommentReplyAssets>() is { } assets)
+        {
+            if (CommentRules.ThreadDepth(discussion) > 1)
+                assets.Enqueue();
+            if (moderation)
+                assets.EnqueueModerationStyle();
+        }
         await CommentFormIdentity.PopulateAsync(model, http, discussion, cancellationToken).ConfigureAwait(false);
         context.SetValue("comment_form", model);
         context.SetValue("csrf_field", model["csrf"]);

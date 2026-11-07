@@ -4221,8 +4221,7 @@ msgstr ""
 msgid "Comments.AreYouSureYouWantToEditThisCommentThe"
 msgstr ""
 
-#: src/NetPress.Theming/core/parts/comments.liquid:21
-#: src/NetPress.Theming/core/parts/post-comments-form.liquid:3
+#: src/NetPress.Theming/core/parts/comment-reply-title.liquid:1
 msgid "Comments.CancelReply"
 msgstr ""
 
@@ -4230,7 +4229,7 @@ msgstr ""
 msgid "Comments.Comments"
 msgstr ""
 
-#: src/NetPress.Theming/core/parts/comments.liquid:34
+#: src/NetPress.Theming/core/parts/comments.liquid:33
 msgid "Comments.CommentsAreClosed"
 msgstr ""
 
@@ -4245,7 +4244,7 @@ msgstr ""
 msgid "Comments.CouldNotUndo"
 msgstr ""
 
-#: src/NetPress.Theming/core/parts/comments.liquid:21
+#: src/NetPress.Theming/core/parts/comment-reply-title.liquid:1
 msgid "Comments.InReplyTo"
 msgstr ""
 
@@ -4285,7 +4284,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/post-comments-form.ts:200
 #: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:34
-#: src/NetPress.Theming/core/parts/comments.liquid:29
+#: src/NetPress.Theming/core/parts/comments.liquid:28
 #: src/NetPress.Theming/core/parts/post-comments-form.liquid:16
 msgid "Comments.PostComment"
 msgstr ""
@@ -4296,7 +4295,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:204
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:274
 #: src/NetPress.Admin/Components/Shared/CommentRow.razor:56
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:81
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:87
 #: src/NetPress.Theming/core/parts/comment.liquid:5
 msgid "Comments.Reply"
 msgstr ""
@@ -4329,7 +4328,6 @@ msgstr ""
 
 #: src/NetPress.Blocks/Core/CommentPartBlock.cs:57
 #: src/NetPress.Theming/core/parts/comment.liquid:3
-#: src/NetPress.Theming/core/parts/comments.liquid:20
 #: src/NetPress.Theming/core/parts/post-comments-form.liquid:7
 msgid "Comments.YourCommentIsAwaitingModeration"
 msgstr ""
@@ -4359,11 +4357,11 @@ msgstr ""
 msgid "CommentsBlock.ContentDescription"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:106
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:112
 msgid "CommentsBlock.Count"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:106
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:112
 msgid "CommentsBlock.CountTo"
 msgstr ""
 
@@ -4403,7 +4401,7 @@ msgid "CommentsBlock.HeadingDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/index.ts:138
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:151
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:157
 msgid "CommentsBlock.NewerComments"
 msgstr ""
 
@@ -4418,15 +4416,15 @@ msgid "CommentsBlock.Numbers"
 msgstr ""
 
 #: client/editor/src/canvas/views/index.ts:138
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:151
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:157
 msgid "CommentsBlock.OlderComments"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:106
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:112
 msgid "CommentsBlock.One"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:106
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:112
 msgid "CommentsBlock.OneTo"
 msgstr ""
 
@@ -4455,23 +4453,24 @@ msgstr ""
 msgid "CommentsBlock.ReplyDescription"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:81
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:83
+#: src/NetPress.Theming/core/parts/comment.liquid:5
 msgid "CommentsBlock.ReplyTo"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:107
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:113
 msgid "CommentsBlock.Response"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:107
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:113
 msgid "CommentsBlock.ResponseTo"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:107
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:113
 msgid "CommentsBlock.Responses"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:107
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:113
 msgid "CommentsBlock.ResponsesTo"
 msgstr ""
 
@@ -4483,7 +4482,7 @@ msgstr ""
 msgid "CommentsBlock.SampleBody"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:100
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:106
 msgid "CommentsBlock.SamplePost"
 msgstr ""
 
@@ -16981,7 +16980,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/post-comments-form.ts:183
 #: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:31
-#: src/NetPress.Theming/CommentFormIdentity.cs:46
+#: src/NetPress.Theming/CommentFormIdentity.cs:44
 msgid "PostCommentsForm.LeaveReply"
 msgstr ""
 
@@ -17008,7 +17007,7 @@ msgstr ""
 msgid "PostCommentsForm.RememberMe"
 msgstr ""
 
-#: src/NetPress.Theming/CommentFormIdentity.cs:45
+#: src/NetPress.Theming/CommentFormIdentity.cs:47
 msgid "PostCommentsForm.ReplyTo"
 msgstr ""
 

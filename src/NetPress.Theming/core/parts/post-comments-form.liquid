@@ -1,10 +1,10 @@
-<div{{ comment_form.wrapper }}>
+<div{{ comment_form.wrapper }} data-np-reply-form="{{ comment_form.content_id }}">
   {% if comment_form.needs_respond_anchor %}<span id="respond"></span>{% endif %}
-  <h3 class="comment-reply-title">{{ comment_form.reply_title }}{% if comment_form.reply_to %} <small><a class="cancel-reply" href="{{ comment_form.cancel_url }}">{{ "Comments.CancelReply" | t }}</a></small>{% endif %}</h3>
+  {% render 'parts/comment-reply-title' %}
   {% if comment_form.must_log_in %}
   <p class="must-log-in"><a href="{{ comment_form.login_url }}">{{ "Comments.YouMustBeLoggedInToPostAComment" | t }}</a></p>
   {% else %}
-    {% if comment_form.moderation %}<p class="comment-awaiting-moderation" role="status">{{ "Comments.YourCommentIsAwaitingModeration" | t }}</p>{% endif %}
+    {% if comment_form.moderation %}<p class="comment-awaiting-moderation np-comment-form-moderation" role="status">{{ "Comments.YourCommentIsAwaitingModeration" | t }}</p>{% endif %}
     {% render 'parts/comment-form-notes' %}
     <form method="{{ comment_form.method }}" action="{{ comment_form.action }}" class="comment-form np-form np-form-comment" data-form="comment">
       {{ comment_form.csrf }}

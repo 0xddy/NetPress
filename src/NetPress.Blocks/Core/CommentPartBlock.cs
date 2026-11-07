@@ -76,9 +76,15 @@ public sealed class CommentPartBlock : BlockRenderer
 
                 var page = (await data.PageAsync(context).ConfigureAwait(false)).Page;
                 var href = context.Options.Preview ? "#comment-reply-preview" : data.ReplyLink(comment, page);
-                if (!context.Options.Preview && data.Settings.RequireLogin && context.Services.GetService<ICurrentUser>()?.Principal.Identities.Any(identity => identity.IsAuthenticated) != true)
+                var needsLogin = !context.Options.Preview && data.Settings.RequireLogin &&
+                    context.Services.GetService<ICurrentUser>()?.Principal.Identities.Any(identity => identity.IsAuthenticated) != true;
+                if (needsLogin)
                     href = QueryHelpers.AddQueryString("/account/login", "returnUrl", href);
-                inner = "<a class=\"comment-reply-link\" href=\"" + Html.Escape(href) + "\" aria-label=\"" + Html.Escape(translator["CommentsBlock.ReplyTo", comment.AuthorName].Value) + "\">" + Html.Escape(translator["Comments.Reply"].Value) + "</a>";
+                var label = Html.Escape(translator["CommentsBlock.ReplyTo", comment.AuthorName].Value);
+                var replyAttributes = !context.Options.Preview && !needsLogin && data.Content is { } owner
+                    ? string.Create(CultureInfo.InvariantCulture, $" data-np-reply-link=\"{comment.Id}\" data-np-reply-content=\"{owner.Id}\" data-np-reply-title=\"{label}\"")
+                    : "";
+                inner = "<a class=\"comment-reply-link\" href=\"" + Html.Escape(href) + "\" aria-label=\"" + label + "\"" + replyAttributes + ">" + Html.Escape(translator["Comments.Reply"].Value) + "</a>";
                 break;
             default:
                 return Html.Empty;

@@ -408,15 +408,16 @@ public sealed class FluidPageRenderer : IPageRenderer
             ["require_login"] = comments.RequireLogin,
             ["require_name_email"] = comments.RequireNameEmail,
             ["login_url"] = "/account/login?returnUrl=" + Uri.EscapeDataString(CommentLinks.PageFor(commentPath, QueryInt(http, "cpage"), "")),
-            ["moderation"] = comments.HasPending && http.Request.Query.ContainsKey("unapproved"),
             ["parent_id"] = comments.ReplyTo?.Id,
             ["reply_to"] = comments.ReplyTo?.AuthorName,
-            ["cancel_url"] = comments.CancelReplyUrl,
+            ["cancel_url"] = comments.CancelReplyUrl ?? CommentLinks.PageFor(commentPath, QueryInt(http, "cpage")),
             ["return_url"] = CommentLinks.PageFor(commentPath, QueryInt(http, "cpage"), ""),
         };
         if (commentsEnabled && content?.CommentsOpen == true)
         {
             var discussion = _services.GetService<ISiteOptions>() is { } settings ? await settings.DiscussionAsync(cancellationToken) : new DiscussionSettings();
+            if (content.Protected == false && comments.Items.Any(static item => item.CanReply))
+                _services.GetService<CommentReplyAssets>()?.Enqueue();
             await CommentFormIdentity.PopulateAsync(commentForm, http, discussion, cancellationToken);
         }
         context.SetValue("comment_form", commentForm);

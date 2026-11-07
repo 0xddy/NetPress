@@ -61,7 +61,7 @@ public sealed class PostCommentsFormTests
         Assert.Contains("has-primary-color", wrapper.ClassList);
         Assert.Contains("padding-top:12px", wrapper.GetAttribute("style"), StringComparison.Ordinal);
         Assert.Contains("font-size:19px", wrapper.GetAttribute("style"), StringComparison.Ordinal);
-        Assert.Equal("发表回复", wrapper.QuerySelector("h3")!.TextContent.Trim());
+        Assert.Equal("发表回复", wrapper.QuerySelector("[data-np-reply-heading]")!.TextContent.Trim());
         var form = wrapper.QuerySelector("form")!;
         Assert.Equal("post", form.GetAttribute("method"), ignoreCase: true);
         Assert.Equal("/api/v1/comments/form", form.GetAttribute("action"));
