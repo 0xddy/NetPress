@@ -35,12 +35,13 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         var title = "E2E 无障碍 " + Guid.NewGuid().ToString("N")[..6];
         await PublishPostAsync(page, title, "这篇文章用来扫编辑页。");
         var editPath = new Uri(page.Url).PathAndQuery;
+        await using var classicEditor = await ClassicEditorScope.OpenAsync(page.Context, defaultToClassic: false, allowSwitching: true);
 
         (string Name, string Path)[] pages =
         [
             ("仪表盘", "/admin"),
             ("内容列表", "/admin/content/post"),
-            ("经典编辑页（新建）", "/admin/content/post/new"),
+            ("经典编辑页（新建）", "/admin/content/post/new?editor=classic"),
             ("媒体库", "/admin/media"),
             ("菜单", "/admin/menus"),
             // 主题（aurora）声明了位置：管理位置页签；还没有菜单时同 WordPress 照样能打开
@@ -76,7 +77,7 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await ScanAsync(page, $"区块编辑页（{editPath}）");
 
         // —— 步骤：经典编辑页「发布」框三个编辑面板都展开（下拉、单选、年月日时分） ——
-        await page.GotoAsync("/admin/content/post/new");
+        await page.GotoAsync("/admin/content/post/new?editor=classic");
         foreach (var summary in await page.Locator("details[data-np-misc] > summary").AllAsync())
         {
             await summary.ClickAsync();

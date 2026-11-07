@@ -330,7 +330,7 @@ public sealed class ContentEditService(
     /// <param name="id">内容 ID；新建为 <see langword="null"/>。</param>
     /// <param name="user">当前用户。</param>
     /// <param name="allRevisions">侧栏列出全部修订（否则最近 5 条）。</param>
-    /// <param name="editor">地址参数要的编辑器：<c>classic</c> / <c>block</c>；<see langword="null"/> 按内容自己定（同 WordPress 经典编辑器插件：新建与经典内容用经典编辑器，用区块写的内容用区块编辑器）。</param>
+    /// <param name="editor">经典编辑器插件允许切换时，由地址指定的编辑器。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>页面数据；内容不存在或类型不符为 <see langword="null"/>。</returns>
     public Task<ContentEditModel?> LoadAsync(ContentTypeDefinition type, long? id, ClaimsPrincipal user, bool allRevisions = false, string? editor = null, CancellationToken cancellationToken = default) =>
@@ -362,8 +362,8 @@ public sealed class ContentEditService(
                 Format = postFormats?.Supported(type.Name).Count > 0 ? await postFormats.DefaultAsync(cancellationToken) : null,
             }
             : await FromContentAsync(existing, cancellationToken);
-        // 只用区块编辑器的类型（样板）：不管地址参数，总是区块编辑器
-        input = await ChooseEditorAsync(input, existing, type.BlockEditorOnly ? "block" : editor, cancellationToken);
+        var selected = await services.GetRequiredService<ClassicEditorSelection>().ResolveAsync(type, existing, user, editor, cancellationToken);
+        input = await ChooseEditorAsync(input, existing, selected, cancellationToken);
         return await BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied, cancellationToken, allRevisions, onlyAutosave: editorPage && input.Mode == Modes.Blocks);
     }
 

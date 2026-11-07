@@ -16,7 +16,7 @@ public sealed partial class ContentRevisionsTests
     [Fact]
     public async Task 修订页编辑页入口与能力()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin)], Ct);
 
         // —— 步骤：修订页给脚本修订列表与挂载点并留兜底列表 ——
         var id = await SeedPostAsync(site, "第一版", site.Admin);
@@ -91,9 +91,10 @@ public sealed partial class ContentRevisionsTests
         Assert.Contains($"data-np-content-type=\"post\" data-np-content-id=\"{linked}\"", edit.Body, StringComparison.Ordinal);
 
         // 冲突：我拿着旧版本号保存，别人先改了 → 对话框里有「对比两个版本」，指向 ?compare=mine
-        var (mine, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "我的标题"), ("mode", "text"), ("text", "我的正文"));
+        var classicPath = path + "?editor=classic";
+        var (mine, headers) = await FormAsync(site, classicPath, site.Admin, ("action", "save"), ("title", "我的标题"), ("mode", "text"), ("text", "我的正文"));
         await SaveAgainAsync(site, linked, "别人的标题");
-        var conflicted = await site.FormAsync(path, mine, site.Admin, headers, Ct);
+        var conflicted = await site.FormAsync(classicPath, mine, site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status200OK, conflicted.StatusCode);
         Assert.Contains("被改过", conflicted.Body, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/content/post/{linked}/revisions?compare=mine\"", conflicted.Body, StringComparison.Ordinal);

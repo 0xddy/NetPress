@@ -11,11 +11,12 @@
     <PackageReference Include="ModelContextProtocol.Core" />
   </ItemGroup>
 
-  <ItemGroup Label="只为构建产物排序，不引用程序集：宿主与命令行是被测的两个进程，两个示例插件给拼测试用的 nupkg 提供真程序集与 wwwroot">
+  <ItemGroup Label="只为构建产物排序，不引用程序集：宿主与命令行是被测进程，插件给测试包提供真程序集与静态资源">
     <ProjectReference Include="../../src/NetPress.Host/NetPress.Host.csproj" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../../src/NetPress.Cli/NetPress.Cli.csproj" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../../samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../../samples/Events/NetPress.Samples.Events.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../../modules/NetPress.Modules.ClassicEditor/NetPress.Modules.ClassicEditor.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
 </Project>

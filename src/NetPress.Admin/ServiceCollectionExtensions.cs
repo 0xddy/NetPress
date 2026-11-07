@@ -83,6 +83,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<ContentListService>();
             shell.AddScoped<PostListMode>();
             shell.AddScoped<ContentEditService>();
+            shell.AddScoped<ClassicEditorSelection>();
             shell.AddScoped<AdminSettingsService>();
             shell.AddScoped<PluginListService>();
             shell.AddScoped<PluginInstallService>();

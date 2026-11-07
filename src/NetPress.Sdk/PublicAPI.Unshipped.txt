@@ -1,4 +1,24 @@
 #nullable enable
+NetPress.Admin.ClassicEditorSettings
+NetPress.Admin.ClassicEditorSettings.<Clone>$() -> NetPress.Admin.ClassicEditorSettings!
+NetPress.Admin.ClassicEditorSettings.AllowSwitching.get -> bool
+NetPress.Admin.ClassicEditorSettings.AllowSwitching.init -> void
+NetPress.Admin.ClassicEditorSettings.ClassicEditorSettings(bool DefaultToClassic = true, bool AllowSwitching = false) -> void
+NetPress.Admin.ClassicEditorSettings.Deconstruct(out bool DefaultToClassic, out bool AllowSwitching) -> void
+NetPress.Admin.ClassicEditorSettings.DefaultToClassic.get -> bool
+NetPress.Admin.ClassicEditorSettings.DefaultToClassic.init -> void
+NetPress.Admin.ClassicEditorSettings.Equals(NetPress.Admin.ClassicEditorSettings? other) -> bool
+override NetPress.Admin.ClassicEditorSettings.Equals(object? obj) -> bool
+override NetPress.Admin.ClassicEditorSettings.GetHashCode() -> int
+override NetPress.Admin.ClassicEditorSettings.ToString() -> string!
+static NetPress.Admin.ClassicEditorSettings.operator !=(NetPress.Admin.ClassicEditorSettings? left, NetPress.Admin.ClassicEditorSettings? right) -> bool
+static NetPress.Admin.ClassicEditorSettings.operator ==(NetPress.Admin.ClassicEditorSettings? left, NetPress.Admin.ClassicEditorSettings? right) -> bool
+NetPress.Admin.IClassicEditor
+NetPress.Admin.IClassicEditor.Form(Microsoft.AspNetCore.Components.RenderFragment! content, Microsoft.AspNetCore.Components.EventCallback onSubmit, string! leaveMessage, string? autosaveUrl) -> Microsoft.AspNetCore.Components.RenderFragment!
+NetPress.Admin.IClassicEditor.ReadPreferenceAsync(long userId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool?>!
+NetPress.Admin.IClassicEditor.ReadSettingsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Admin.ClassicEditorSettings!>!
+NetPress.Admin.IClassicEditor.SavePreferenceAsync(long userId, bool? classic, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+NetPress.Admin.IClassicEditor.SaveSettingsAsync(NetPress.Admin.ClassicEditorSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 NetPress.Blocks.BlockSupports.Interactivity.get -> System.Text.Json.JsonElement?
 NetPress.Blocks.BlockSupports.Interactivity.init -> void
 NetPress.Media.MediaQuery.OrderByTitle.get -> bool

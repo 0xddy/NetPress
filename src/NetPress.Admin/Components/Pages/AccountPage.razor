@@ -10,6 +10,7 @@
 @page "/admin/account"
 @inherits AdminPage
 @inject AccountService Account
+@inject ClassicEditorSelection Editors
 @inject NavigationManager Navigation
 <PageTitle>@T["AccountPage.Profile"].Value · @Admin.Site.Name</PageTitle>
 @if (_model is null)
@@ -35,6 +36,19 @@
   @if (m.ProfileErrors.Count > 0 || m.PasswordErrors.Count > 0)
   {
     <NpErrorSummary Errors="@([.. m.PasswordErrors, .. m.ProfileErrors])" />
+  }
+  @if (_showEditorPreference)
+  {
+    <h2 class="np-settings__title">@T["ClassicEditor.PersonalOptions"].Value</h2>
+    <NpSettings>
+      <NpSettingsRow Label="@T["ClassicEditor.DefaultEditor"].Value">
+        <fieldset class="np-fieldset" aria-label="@T["ClassicEditor.DefaultEditor"].Value">
+          <label class="np-check"><input type="radio" name="@ClassicEditorSelection.PreferenceField" value="site" checked="@(_classicPreference is null)" /> @T["ClassicEditor.SiteDefault"].Value</label>
+          <label class="np-check"><input type="radio" name="@ClassicEditorSelection.PreferenceField" value="classic" checked="@(_classicPreference is true)" /> @T["ClassicEditor.ClassicEditor"].Value</label>
+          <label class="np-check"><input type="radio" name="@ClassicEditorSelection.PreferenceField" value="block" checked="@(_classicPreference is false)" /> @T["ClassicEditor.BlockEditor"].Value</label>
+        </fieldset>
+      </NpSettingsRow>
+    </NpSettings>
   }
   <h2 class="np-settings__title">@T["CreatePatternDialog.DisplayName"].Value</h2>
   <NpSettings>
@@ -197,6 +211,8 @@
     ];
 
     private AccountModel? _model;
+    private bool _showEditorPreference;
+    private bool? _classicPreference;
 
     private CancellationToken Aborted => HttpContext?.RequestAborted ?? CancellationToken.None;
 
@@ -218,6 +234,11 @@
     {
         // POST 也要先把两张表单渲染出来（Blazor 按 @formname 找表单再派发提交），处理器没通过时再用用户填的值重组
         _model = await Account.LoadAsync(Aborted);
+        if (_model is { } model && Editors.Plugin is { } plugin && (await Editors.ReadAsync(Aborted)).AllowSwitching)
+        {
+            _showEditorPreference = true;
+            _classicPreference = await plugin.ReadPreferenceAsync(model.User.Id, Aborted);
+        }
     }
 
     /// <summary>「更新个人资料」：填了新密码就先改密码（核对当前密码、两次一致、规则），改成了再存资料（同 WordPress 一张表单一起提交）。</summary>
@@ -230,6 +251,12 @@
 
         var form = HttpContext.Request.Form;
         var input = AccountService.ParseProfile(form, model.User);
+        var preference = _showEditorPreference ? form[ClassicEditorSelection.PreferenceField].ToString() : "";
+        if (preference.Length > 0 && preference is not (ClassicEditorSelection.Site or ClassicEditorSelection.Classic or ClassicEditorSelection.Block))
+        {
+            _model = model with { Profile = input, ProfileErrors = [T["ClassicEditor.InvalidEditorSettings"].Value] };
+            return;
+        }
         var password = AccountService.ParsePassword(form);
         var changed = false;
         if (password.Fresh.Length > 0)
@@ -256,6 +283,8 @@
         var saved = await Account.SaveProfileAsync(input, Aborted);
         if (saved is AccountOutcome.Saved ok)
         {
+            if (preference.Length > 0 && Editors.Plugin is { } plugin)
+                await plugin.SavePreferenceAsync(model.User.Id, preference == ClassicEditorSelection.Site ? null : preference == ClassicEditorSelection.Classic, Aborted);
             AdminFlash.Success(HttpContext.Response, changed ? T["AccountPage.PasswordChanged"].Value : ok.Message);
             Navigation.NavigateTo(AdminPaths.Account);
             return;

@@ -33,6 +33,7 @@ public static class BlockEditorPage
     /// <param name="CanManagePatterns">能管理样板（右上角菜单「管理区块样板」）。</param>
     /// <param name="PostFormats">当前主题为文章提供的非标准形式。</param>
     /// <param name="ImageDefaultSize">站点媒体设置中的默认图片尺寸。</param>
+    /// <param name="CanSwitchEditor">当前用户能切换到经典编辑器。</param>
     public sealed record Input(
         ContentEditModel Model,
         SiteInfo Site,
@@ -42,7 +43,8 @@ public static class BlockEditorPage
         long? NewerAutosave,
         bool CanManagePatterns,
         IReadOnlyList<string>? PostFormats = null,
-        string ImageDefaultSize = "large");
+        string ImageDefaultSize = "large",
+        bool CanSwitchEditor = false);
 
     /// <summary>内容类型支持的功能（前端用的名字）。</summary>
     /// <param name="type">内容类型。</param>
@@ -194,7 +196,7 @@ public static class BlockEditorPage
                 ["list"] = type.Name == NavigationContent.Type ? "/admin/site-editor/navigation" : AdminPaths.ContentList(type.Name),
                 ["new"] = AdminPaths.ContentNew(type.Name),
                 ["edit"] = AdminPaths.ContentEdit(type.Name, 0).Replace("/0", "/{id}", StringComparison.Ordinal),
-                ["classic"] = type.BlockEditorOnly ? null : basePath + "?editor=classic",
+                ["classic"] = input.CanSwitchEditor ? basePath + "?editor=classic" : null,
                 ["samplePermalink"] = Endpoints.ContentEditEndpoints.SamplePermalinkPath,
                 ["revisions"] = type.Has(ContentFeature.Revisions) ? AdminPaths.ContentRevisions(type.Name, 0).Replace("/0/", "/{id}/", StringComparison.Ordinal) : null,
                 ["patterns"] = input.CanManagePatterns ? AdminPaths.ContentList(PatternContent.Type) : null,

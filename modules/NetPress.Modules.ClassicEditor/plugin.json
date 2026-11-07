@@ -1,0 +1,11 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.classic-editor",
+  "name": "Classic Editor",
+  "version": "0.0.0",
+  "description": "经典编辑表单、站点默认编辑器和用户切换设置。",
+  "authors": [ "NetPress" ],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=0.1.0" },
+  "assembly": "NetPress.Modules.ClassicEditor.dll"
+}

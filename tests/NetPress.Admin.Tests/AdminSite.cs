@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Modules.ClassicEditor;
 using NetPress.Testing;
 using NetPress.Users;
 
@@ -36,6 +37,29 @@ internal sealed class AdminSite : IAsyncDisposable
 
     public static Task<AdminSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, CancellationToken cancellationToken) =>
         CreateAsync(plugins, themesPath: null, theme: null, cancellationToken);
+
+    /// <summary>起一个启用经典编辑器并允许切换的站点，供经典界面的场景使用。</summary>
+    public static async Task<AdminSite> CreateWithClassicEditorAsync(
+        IReadOnlyList<TypePluginSource.Entry> plugins,
+        CancellationToken cancellationToken,
+        string? themesPath = null,
+        string? theme = null,
+        Action<IServiceCollection>? hostServices = null)
+    {
+        var site = await CreateAsync([.. plugins, typeof(ClassicEditorPlugin)], themesPath, theme, install: true, hostServices, cancellationToken);
+        try
+        {
+            await using var scope = site.Site.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<IClassicEditor>()
+                .SaveSettingsAsync(new ClassicEditorSettings(AllowSwitching: true), cancellationToken);
+            return site;
+        }
+        catch
+        {
+            await site.DisposeAsync();
+            throw;
+        }
+    }
 
     /// <summary>起一个没装过的站点：没有站点行、没有存着的站点描述、没有用户（安装向导 P27 的测试用）。</summary>
     public static Task<AdminSite> CreateUninstalledAsync(IReadOnlyList<TypePluginSource.Entry> plugins, CancellationToken cancellationToken) =>

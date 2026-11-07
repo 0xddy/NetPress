@@ -59,6 +59,7 @@ public static class ContentEditEndpoints
         IContentTypeRegistry types,
         IContentStore contents,
         ContentEditService edit,
+        ClassicEditorSelection editors,
         AdminClock clock,
         IStringLocalizer translator,
         CancellationToken cancellationToken)
@@ -90,6 +91,12 @@ public static class ContentEditEndpoints
         }
 
         var (input, _) = edit.Parse(form, type, existing);
+        if (await editors.ResolveAsync(type, existing, http.User, ClassicEditorSelection.Classic, cancellationToken) != ClassicEditorSelection.Classic)
+        {
+            http.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
         var revision = await edit.AutosaveAsync(type, existing, input, http.User, cancellationToken);
         if (revision is null)
         {

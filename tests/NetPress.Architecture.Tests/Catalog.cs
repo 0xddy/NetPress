@@ -27,6 +27,7 @@ internal static class Catalog
     [
         "NetPress.Modules.Posts",
         "NetPress.Modules.Comments",
+        "NetPress.Modules.ClassicEditor",
         "NetPress.Modules.Menus",
         "NetPress.Modules.Seo",
         "NetPress.Modules.Feeds",
@@ -66,6 +67,7 @@ internal static class Catalog
         ["NetPress.Testing"] = typeof(Testing.ShellFixture).Assembly,
         ["NetPress.Modules.Posts"] = typeof(Modules.Posts.PostsPlugin).Assembly,
         ["NetPress.Modules.Comments"] = typeof(Modules.Comments.CommentsPlugin).Assembly,
+        ["NetPress.Modules.ClassicEditor"] = typeof(Modules.ClassicEditor.ClassicEditorPlugin).Assembly,
         ["NetPress.Modules.Menus"] = typeof(Modules.Menus.MenusPlugin).Assembly,
         ["NetPress.Modules.Seo"] = typeof(Modules.Seo.SeoPlugin).Assembly,
         ["NetPress.Modules.Feeds"] = typeof(Modules.Feeds.FeedsPlugin).Assembly,

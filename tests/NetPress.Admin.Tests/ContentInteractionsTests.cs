@@ -24,7 +24,7 @@ public sealed partial class ContentInteractionsTests
     [Fact]
     public async Task 列表页模板提示固定链接与快速编辑()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin)], Ct);
         var seeded = await SeedAsync(site);
 
         // —— 步骤：列表页输出快速编辑与批量编辑的模板和每行的值 ——

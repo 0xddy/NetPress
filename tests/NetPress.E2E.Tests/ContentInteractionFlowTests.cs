@@ -47,11 +47,11 @@ public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host
 
         var pageTitle = title + "页面";
         const string pageBody = "层级页面的正文不应成为列表摘要。";
-        await page.GotoAsync("/admin/content/page/new");
-        await page.FillAsync("#np-edit-title", pageTitle);
-        await page.ClickAsync("[data-np-classic-mode=html]");
-        await page.FillAsync("#np-edit-content", pageBody);
-        await page.ClickAsync("[data-np-publish-primary]");
+        await OpenBlockEditorAsync(page, "page");
+        await FillTitleAsync(page, pageTitle);
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.TypeAsync(pageBody);
+        await PublishAsync(page);
         await Assertions.Expect(page).ToHaveURLAsync(new Regex(@"/admin/content/page/\d+$"));
         await page.GotoAsync("/admin/content/page?q=" + Uri.EscapeDataString(pageTitle));
         await Assertions.Expect(table).ToHaveClassAsync(new Regex(@"\btable-view-excerpt\b"));
@@ -211,6 +211,7 @@ public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host
         page.SetDefaultTimeout(Timeout);
 
         // —— 步骤：经典编辑页写一篇，在「发布」框的「可见性」里选「密码保护」填密码（同 WordPress：选密码保护会去掉置顶，所以置顶后面用快速编辑加） ——
+        await using var classicEditor = await ClassicEditorScope.OpenAsync(page.Context, defaultToClassic: true, allowSwitching: false);
         await page.GotoAsync("/admin/content/post/new");
         await page.FillAsync("#np-edit-title", title);
         await page.ClickAsync("[data-np-classic-mode=html]");

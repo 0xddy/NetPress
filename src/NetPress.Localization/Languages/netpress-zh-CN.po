@@ -26042,3 +26042,36 @@ msgstr "排序"
 
 msgid "QueryPanel.OrderBy"
 msgstr "排序依据"
+
+msgid "ClassicEditor.DefaultEditorForAllUsers"
+msgstr "所有用户的默认编辑器"
+
+msgid "ClassicEditor.AllowUsersToSwitchEditors"
+msgstr "允许用户切换编辑器"
+
+msgid "ClassicEditor.ClassicEditor"
+msgstr "经典编辑器"
+
+msgid "ClassicEditor.BlockEditor"
+msgstr "区块编辑器"
+
+msgid "ClassicEditor.No"
+msgstr "否"
+
+msgid "ClassicEditor.Yes"
+msgstr "是"
+
+msgid "ClassicEditor.InvalidEditorSettings"
+msgstr "请选择有效的编辑器设置。"
+
+msgid "ClassicEditor.PersonalOptions"
+msgstr "个人设置"
+
+msgid "ClassicEditor.DefaultEditor"
+msgstr "默认编辑器"
+
+msgid "ClassicEditor.SiteDefault"
+msgstr "站点默认"
+
+msgid "ClassicEditor.ConversionWarning"
+msgstr "在经典编辑器中保存会把当前区块转为 HTML，区块结构将丢失。"

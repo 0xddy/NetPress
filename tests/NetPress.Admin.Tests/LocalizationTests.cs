@@ -89,7 +89,7 @@ public sealed partial class LocalizationTests
     public async Task 应用区域与编辑器启动数据使用请求翻译器()
     {
         var translator = new PageTranslator();
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], services =>
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin), typeof(EventsPlugin)], Ct, hostServices: services =>
         {
             services.Configure<ThemingOptions>(options => options.Path = AdminSite.ThemesPath);
             services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) =>
@@ -97,7 +97,7 @@ public sealed partial class LocalizationTests
                 shell.AddSingleton<IStringLocalizer>(translator);
                 shell.AddSingleton<IStringLocalizerFactory>(new PageLocalizerFactory(translator));
             }));
-        }, Ct);
+        });
         await SetLocaleAsync(site, "en-US");
 
         await using var scope = site.Site.CreateScope();
@@ -184,7 +184,7 @@ public sealed partial class LocalizationTests
     [Fact]
     public async Task 同名元数据键按插件归属翻译且不重复翻译菜单()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AlphaPlugin), typeof(BetaPlugin)], services =>
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin), typeof(AlphaPlugin), typeof(BetaPlugin)], Ct, hostServices: services =>
         {
             services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) =>
                 {
@@ -192,7 +192,7 @@ public sealed partial class LocalizationTests
                     shell.AddSingleton<IStringLocalizerFactory>(factory);
                     shell.AddSingleton(factory.Create(TextDomains.Core, string.Empty));
                 }));
-        }, Ct);
+        });
         await using var scope = site.Site.CreateScope();
         var saved = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(
             new ContentDraft("alpha") { Title = "应用", AuthorId = site.Admin.GetUserId() }, Ct);

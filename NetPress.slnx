@@ -40,6 +40,7 @@
   <Folder Name="/modules/">
     <Project Path="modules/NetPress.Modules.Posts/NetPress.Modules.Posts.csproj" />
     <Project Path="modules/NetPress.Modules.Comments/NetPress.Modules.Comments.csproj" />
+    <Project Path="modules/NetPress.Modules.ClassicEditor/NetPress.Modules.ClassicEditor.csproj" />
     <Project Path="modules/NetPress.Modules.Menus/NetPress.Modules.Menus.csproj" />
     <Project Path="modules/NetPress.Modules.Seo/NetPress.Modules.Seo.csproj" />
     <Project Path="modules/NetPress.Modules.Feeds/NetPress.Modules.Feeds.csproj" />

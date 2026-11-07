@@ -3,6 +3,7 @@
    每个单元格带 data-np-col，「显示选项」里关掉的列也照样输出、只是 hidden，脚本当场开关（common.js 的 columns）。 *@
 @using System.Globalization
 @inject AdminClock Clock
+@inject ClassicEditorSelection Editors
 @{
   var titleExcerpt = Row.ShowTitleExcerpt && !Row.ProtectedExcerpt ? ContentListExcerpt.Text(Content, compact: true) : "";
   var accessibleTitle = titleExcerpt.Length == 0 ? Title : $"{Title} {titleExcerpt}";
@@ -74,6 +75,11 @@
         if (Row.CanEdit)
         {
           <span><a href="@EditUrl" aria-label="@T["Dashboard.Edit", Title].Value">@T["Common.Edit"].Value</a></span>
+          @if (_canSwitchEditor)
+          {
+            <span><a href="@(EditUrl + "?editor=classic")">@T["ClassicEditor.ClassicEditor"].Value</a></span>
+            <span><a href="@(EditUrl + "?editor=block")">@T["ClassicEditor.BlockEditor"].Value</a></span>
+          }
           @if (Row.Inline is not null)
           {
             <span class="np-hide-if-no-js"><button type="button" data-np-quick-edit aria-label="@T["ContentRowView.QuickEdit", Title].Value" aria-expanded="false">@T["ContentList.QuickEdit"].Value</button></span>
@@ -170,6 +176,12 @@
 </tr>
 
 @code {
+    private bool _canSwitchEditor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _canSwitchEditor = Row.CanEdit && !InTrash && await Editors.CanSwitchAsync(Definition, CancellationToken.None);
+    }
     /// <summary>内容类型。</summary>
     [Parameter, EditorRequired]
     public ContentTypeDefinition Definition { get; set; } = null!;

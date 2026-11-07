@@ -25,10 +25,9 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         var title = $"Editor Defaults {suffix}";
         var slug = $"editor-defaults-{suffix}";
 
-        // 从文章列表点「写文章」，在默认的经典编辑器里切到区块编辑器。
+        // 未装插件时，从文章列表点「写文章」直接进入区块编辑器。
         await page.GotoAsync("/admin/content/post");
         await page.Locator(".np-page-head__actions a[href='/admin/content/post/new']").ClickAsync();
-        await page.GetByRole(AriaRole.Link, new() { Name = "切换到区块编辑器" }).ClickAsync();
         var formatButton = page.GetByRole(AriaRole.Button, new() { Name = "更改格式：标准" });
         await formatButton.ClickAsync();
         var quote = page.GetByRole(AriaRole.Radio, new() { Name = "引语", Exact = true });
@@ -56,6 +55,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
 
         // 两套编辑器共享同一条形式关系。经典编辑器改选时，直到更新文章才落库。
         var postId = ContentIdOf(page.Url);
+        await using var classicEditor = await ClassicEditorScope.OpenAsync(page.Context, defaultToClassic: false, allowSwitching: true);
         await page.GotoAsync($"/admin/content/post/{postId}?editor=classic");
         var classic = page.Locator("#formatdiv");
         var quoteClassic = classic.GetByRole(AriaRole.Radio, new() { Name = "引语", Exact = true });

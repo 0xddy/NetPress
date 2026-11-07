@@ -256,7 +256,7 @@ public sealed partial class TermsTests
     [Fact]
     public async Task 层级列表编辑页分类框与默认分类()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], AdminSite.ThemesPath, "aurora", Ct);
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin)], Ct, AdminSite.ThemesPath, "aurora");
         long gear;
         await using (var scope = site.Site.CreateScope())
         {

@@ -364,12 +364,14 @@ public sealed class CliTests : IDisposable
         Assert.Equal(0, list.ExitCode);
         Assert.Contains("站点尚未安装", list.Output, StringComparison.Ordinal);
         Assert.Contains("[启用] netpress.posts", list.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("netpress.classic-editor", list.Output, StringComparison.Ordinal);
 
-        // 命令行与宿主各有一份内置模块清单：modules/ 下每个模块命令行都要认得，否则宿主启用了它的站点命令行改不了描述
+        // 命令行与宿主都要识别默认内置模块。经典编辑器通过独立包安装。
         foreach (var manifest in Directory.EnumerateFiles(Path.Combine(RepositoryRoot, "modules"), "plugin.json", SearchOption.AllDirectories))
         {
             var id = JsonNode.Parse(await File.ReadAllTextAsync(manifest, Ct))!["id"]!.GetValue<string>();
-            Assert.Contains($"[启用] {id} ", list.Output, StringComparison.Ordinal);
+            if (id != "netpress.classic-editor")
+                Assert.Contains($"[启用] {id} ", list.Output, StringComparison.Ordinal);
         }
 
         var help = await RunAsync("--help");

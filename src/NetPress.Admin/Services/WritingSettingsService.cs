@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
@@ -10,7 +11,7 @@ using NetPress.Themes;
 namespace NetPress.Admin.Services;
 
 /// <summary>撰写设置与新文章编辑页共用的 WordPress 文章形式。</summary>
-public sealed class WritingSettingsService(IThemeCatalog themes, AdminContext admin, ISettingStore settings, ITermStore terms, ISettingBatch batch, IStringLocalizer translator)
+public sealed class WritingSettingsService(IThemeCatalog themes, AdminContext admin, ISettingStore settings, ITermStore terms, ISettingBatch batch, IStringLocalizer translator, IServiceProvider services)
 {
     private const string Setting = "netpress.default-post-format";
 
@@ -28,12 +29,15 @@ public sealed class WritingSettingsService(IThemeCatalog themes, AdminContext ad
     }
 
     /// <summary>在同一个事务中保存提交的分类和文章形式。术语已失效时退回该分类法，先前的写入也会撤销。</summary>
-    public async Task<string?> SaveAsync(IReadOnlyDictionary<string, long> defaults, string? format, CancellationToken cancellationToken)
+    public Task<string?> SaveAsync(IReadOnlyDictionary<string, long> defaults, string? format, CancellationToken cancellationToken) =>
+        SaveAsync(defaults, format, null, cancellationToken);
+
+    internal async Task<string?> SaveAsync(IReadOnlyDictionary<string, long> defaults, string? format, ClassicEditorSettings? editorSettings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(defaults);
         if (format is not null && format != PostFormats.Standard && !PostFormats.All.Contains(format, StringComparer.Ordinal))
             throw new ArgumentOutOfRangeException(nameof(format));
-        if (defaults.Count == 0 && format is null)
+        if (defaults.Count == 0 && format is null && editorSettings is null)
             return null;
 
         string? current = null;
@@ -49,6 +53,8 @@ public sealed class WritingSettingsService(IThemeCatalog themes, AdminContext ad
                 current = null;
                 if (format is not null)
                     await settings.SaveAsync(Setting, JsonSerializer.SerializeToElement(format, FieldJsonContext.Default.String), cancellationToken: token);
+                if (editorSettings is not null)
+                    await services.GetRequiredService<IClassicEditor>().SaveSettingsAsync(editorSettings, token);
             }, cancellationToken);
         }
         catch (ContentException) when (current is not null)

@@ -26042,3 +26042,36 @@ msgstr "Order"
 
 msgid "QueryPanel.OrderBy"
 msgstr "Order by"
+
+msgid "ClassicEditor.DefaultEditorForAllUsers"
+msgstr "Default editor for all users"
+
+msgid "ClassicEditor.AllowUsersToSwitchEditors"
+msgstr "Allow users to switch editors"
+
+msgid "ClassicEditor.ClassicEditor"
+msgstr "Classic Editor"
+
+msgid "ClassicEditor.BlockEditor"
+msgstr "Block Editor"
+
+msgid "ClassicEditor.No"
+msgstr "No"
+
+msgid "ClassicEditor.Yes"
+msgstr "Yes"
+
+msgid "ClassicEditor.InvalidEditorSettings"
+msgstr "Choose valid editor settings."
+
+msgid "ClassicEditor.PersonalOptions"
+msgstr "Personal Options"
+
+msgid "ClassicEditor.DefaultEditor"
+msgstr "Default Editor"
+
+msgid "ClassicEditor.SiteDefault"
+msgstr "Site Default"
+
+msgid "ClassicEditor.ConversionWarning"
+msgstr "Saving in the classic editor converts the current blocks to HTML. The block structure will be lost."

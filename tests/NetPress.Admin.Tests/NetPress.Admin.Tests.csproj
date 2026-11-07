@@ -14,6 +14,7 @@
     <ProjectReference Include="../../src/NetPress.UI/NetPress.UI.csproj" />
     <ProjectReference Include="../../src/NetPress.Testing/NetPress.Testing.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Posts/NetPress.Modules.Posts.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.ClassicEditor/NetPress.Modules.ClassicEditor.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Comments/NetPress.Modules.Comments.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Seo/NetPress.Modules.Seo.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Audit/NetPress.Modules.Audit.csproj" />

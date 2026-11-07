@@ -8,6 +8,7 @@
 @inject IContentTypeRegistry Types
 @inject ITermStore Terms
 @inject WritingSettingsService Formats
+@inject ClassicEditorSelection Editors
 @inject NavigationManager Navigation
 <PageTitle>@T["WritingSettingsPage.WritingSettings"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
@@ -24,7 +25,7 @@
   {
     <NpErrorSummary Errors="_errors" />
   }
-  @if (_rows.Count == 0 && !_hasPostFormats)
+  @if (_rows.Count == 0 && !_hasPostFormats && _editorSettings is null)
   {
     <p class="pg-settings__none">@T["SettingsPage.ThereIsNothingToChangeOnThisPageYet"].Value</p>
   }
@@ -43,6 +44,21 @@
           <NpSelect Id="default_post_format" Name="default_post_format" Value="@_defaultPostFormat" Options="@_formatOptions" />
         </NpSettingsRow>
       }
+      @if (_editorSettings is { } editor)
+      {
+        <NpSettingsRow Label="@T["ClassicEditor.DefaultEditorForAllUsers"].Value">
+          <fieldset class="np-fieldset" aria-label="@T["ClassicEditor.DefaultEditorForAllUsers"].Value">
+            <label class="np-check"><input type="radio" name="@ClassicEditorSelection.DefaultField" value="classic" checked="@editor.DefaultToClassic" /> @T["ClassicEditor.ClassicEditor"].Value</label>
+            <label class="np-check"><input type="radio" name="@ClassicEditorSelection.DefaultField" value="block" checked="@(!editor.DefaultToClassic)" /> @T["ClassicEditor.BlockEditor"].Value</label>
+          </fieldset>
+        </NpSettingsRow>
+        <NpSettingsRow Label="@T["ClassicEditor.AllowUsersToSwitchEditors"].Value">
+          <fieldset class="np-fieldset" aria-label="@T["ClassicEditor.AllowUsersToSwitchEditors"].Value">
+            <label class="np-check"><input type="radio" name="@ClassicEditorSelection.SwitchField" value="false" checked="@(!editor.AllowSwitching)" /> @T["ClassicEditor.No"].Value</label>
+            <label class="np-check"><input type="radio" name="@ClassicEditorSelection.SwitchField" value="true" checked="@editor.AllowSwitching" /> @T["ClassicEditor.Yes"].Value</label>
+          </fieldset>
+        </NpSettingsRow>
+      }
     </NpSettings>
     <NpSaveBar Static SaveLabel="@T["DiscussionSettingsPage.SaveChanges"].Value" />
   }
@@ -54,6 +70,7 @@
     private bool _hasPostFormats;
     private string _defaultPostFormat = "0";
     private IReadOnlyList<NpOption> _formatOptions = [];
+    private ClassicEditorSettings? _editorSettings;
 
     protected override async Task OnInitializedAsync()
     {
@@ -63,6 +80,8 @@
         }
 
         _rows = await LoadAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (Editors.Plugin is not null)
+            _editorSettings = await Editors.ReadAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
         _hasPostFormats = Taxonomies.Find(PostFormats.Taxonomy) is not null;
         if (_hasPostFormats)
         {
@@ -83,6 +102,17 @@
         var errors = new List<string>();
         var defaults = new List<(WritingRow Row, long Id)>();
         string? postFormat = null;
+        ClassicEditorSettings? submittedEditors = null;
+        var form = HttpContext.Request.Form;
+        if (_editorSettings is not null && (form.ContainsKey(ClassicEditorSelection.DefaultField) || form.ContainsKey(ClassicEditorSelection.SwitchField)))
+        {
+            var defaultValue = form[ClassicEditorSelection.DefaultField].ToString();
+            var switching = form[ClassicEditorSelection.SwitchField].ToString();
+            if (defaultValue is not (ClassicEditorSelection.Classic or ClassicEditorSelection.Block) || switching is not ("true" or "false"))
+                errors.Add(T["ClassicEditor.InvalidEditorSettings"].Value);
+            else
+                submittedEditors = _editorSettings = new(defaultValue == ClassicEditorSelection.Classic, switching == "true");
+        }
         // 先验证全部字段，避免非法形式或分类使其他设置提前保存；旧客户端未提交的字段保持原值。
         if (_hasPostFormats && HttpContext.Request.Form.TryGetValue("default_post_format", out var submittedFormat))
         {
@@ -122,7 +152,7 @@
         }
 
         var submitted = defaults.ToDictionary(static pair => pair.Row.Taxonomy.Name, static pair => pair.Id, StringComparer.Ordinal);
-        if (await Formats.SaveAsync(submitted, postFormat, cancellationToken) is { } invalid)
+        if (await Formats.SaveAsync(submitted, postFormat, submittedEditors, cancellationToken) is { } invalid)
         {
             var taxonomy = defaults.First(pair => pair.Row.Taxonomy.Name == invalid).Row.Taxonomy;
             _errors = [T["WritingSettingsPage.TheYouChoseNoLongerExistsPleaseChooseAgain", Admin.Localize(taxonomy.PluginId, TermListService.Item(taxonomy))].Value];

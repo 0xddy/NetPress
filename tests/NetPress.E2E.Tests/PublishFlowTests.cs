@@ -5,7 +5,7 @@ namespace NetPress.E2E.Tests;
 
 /// <summary>
 /// 流程 ②：登录一次连着走——区块编辑器新建文章 → 标题 + 一段正文 → 发布 → toast「已发布。」→ 前台固定链接上看到标题与正文；
-/// 经典编辑器（缺省）：代码视图写两段 → 「发布」→ 前台按自动分段出两个段落 → 「发布」框里把年份改到明年 → 时间行变「预定发布于」、
+/// 启用经典编辑器插件后：代码视图写两段 → 「发布」→ 前台按自动分段出两个段落 → 「发布」框里把年份改到明年 → 时间行变「预定发布于」、
 /// 主按钮变「定时发布」（照 WordPress post.js 的 updateText）→ 提交后状态「已计划」；
 /// 站内点「写文章」「新建页面」（增强导航，不整页刷新）进经典编辑器：样式表还在、工具条挂上，从一个编辑页直接点到另一个，编辑器重挂，上一页没保存的字不会跑进新页面。
 /// </summary>
@@ -51,6 +51,7 @@ public sealed class PublishFlowTests(HostFixture host) : E2EFlow(host)
         await front.CloseAsync();
 
         // —— 步骤：经典编辑器代码视图写两段并发布，前台按自动分段出两个段落 ——
+        await using var classicEditor = await ClassicEditorScope.OpenAsync(page.Context, defaultToClassic: true, allowSwitching: false);
         var classic = "E2E 经典 " + Guid.NewGuid().ToString("N")[..8];
         await page.GotoAsync("/admin/content/post/new");
         await page.FillAsync("#np-edit-title", classic);

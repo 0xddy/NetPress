@@ -1,8 +1,8 @@
 @* 内容编辑 / 新建：整页一张静态表单，由 Blazor 的表单处理（@formname）接 POST——保存没通过、版本冲突时
    用户填的值原样回到页面；成功就写闪存 cookie 并跳转（新建后换成 /{id}）。
-   缺省是经典编辑器（照 WordPress 装了「经典编辑器」插件后的 post-new.php / post.php）：标题框 + 固定链接、可视化 / 代码编辑器、
+   默认使用区块编辑器。经典编辑器插件启用并选中时，显示标题框 + 固定链接、可视化 / 代码编辑器、
    字数统计，右栏「发布」「分类目录」「标签」「属性」「编辑器」「特色图片」，编辑器下面「摘要」「字段」「作者」「修订版本」。
-   用区块写的内容打开区块编辑器（地址加 ?editor=classic / ?editor=block 切换，同 WordPress 经典编辑器插件）。
+   插件允许切换时，地址参数 ?editor=classic / ?editor=block 选择当前编辑器。
    没有 JS 也能保存（经典是一个 HTML 文本框）；npui.js 补自动保存、可视化编辑器、媒体选择器、固定链接编辑、编辑框开合与挪动、离开确认。 *@
 @page "/admin/content/{Type}/new"
 @page "/admin/content/{Type}/{Id:long}"
@@ -12,6 +12,7 @@
 @inject IContentTypeRegistry Types
 @inject IContentStore Contents
 @inject ContentEditService Edit
+@inject ClassicEditorSelection Editors
 @inject AdminClock Clock
 @inject NavigationManager Navigation
 @inject AdminNonce Nonce
@@ -37,16 +38,24 @@
 @{
   var m = _model;
   var input = m.Input;
-  var locked = m.InTrash;
 }
 @if (input.Mode == ContentEditService.Modes.Blocks)
 {
   @BlockApp(m)
   return;
 }
-<form method="post" @formname="edit" @onsubmit="SubmitAsync" id="np-edit" class="pg-edit-form" data-np-editor data-np-confirm-leave="@T["ContentEdit.TheChangesYouMadeWillBeLostIfYouNavigate"].Value" data-np-autosave="@(m.Existing is null ? null : Endpoints.ContentEditEndpoints.AutosavePath)">
-  <AntiforgeryToken />
-  <input type="hidden" name="type" value="@_definition.Name" />
+@(Editors.Plugin!.Form(
+    ClassicFormBody(m),
+    EventCallback.Factory.Create(this, SubmitAsync),
+    T["ContentEdit.TheChangesYouMadeWillBeLostIfYouNavigate"].Value,
+    m.Existing is null ? null : Endpoints.ContentEditEndpoints.AutosavePath))
+
+@code {
+    private RenderFragment ClassicFormBody(ContentEditModel m) => __builder =>
+    {
+      var input = m.Input;
+      <text>
+  <input type="hidden" name="type" value="@_definition!.Name" />
   @if (m.Existing is { } existing)
   {
     <input type="hidden" name="id" value="@existing.Id" />
@@ -76,9 +85,9 @@
       </NpDialog>
     </div>
   }
-</form>
+      </text>
+    };
 
-@code {
     private ContentTypeDefinition? _definition;
     private string _editorContext = "{}";
     private string _editorData = "{}";
@@ -87,6 +96,7 @@
     private ContentEditModel? _model;
     private string _title = "";
     private string? _lastAction;
+    private bool _canSwitch;
 
     /// <summary>内容类型名（显示时才翻译，登记处用 I18n.Mark 标出）。</summary>
     private string TypeLabel => Admin.Localize(_definition!.PluginId, _definition.Label);
@@ -149,6 +159,7 @@
 
         // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交），SubmitAsync 失败时再用用户填的值重组
         _screen = AdminScreenOptions.Read(HttpContext, "edit." + Type);
+        _canSwitch = await Editors.CanSwitchAsync(_definition, cancellationToken);
         var editor = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query).TryGetValue("editor", out var chosen) ? chosen.ToString() : null;
         var model = await Edit.LoadEditorPageAsync(_definition, Id, Admin.Principal, editor, cancellationToken);
         if (model is null)
@@ -187,11 +198,12 @@
             NewerAutosave(model)?.Revision.Id,
             Types.Find(NetPress.Blocks.PatternContent.Type) is { } patterns && await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.Content(patterns.CapabilityType ?? patterns.Name, NetPress.Users.Capabilities.Edit), cancellationToken),
             ThemePostFormats,
-            (await SiteOptions.MediaAsync(cancellationToken)).ImageDefaultSize), T, Admin);
+            (await SiteOptions.MediaAsync(cancellationToken)).ImageDefaultSize,
+            _canSwitch), T, Admin);
 
     private async Task SubmitAsync()
     {
-        if (_definition is null || HttpContext is null)
+        if (_definition is null || _model is null || Forbidden || HttpContext is null)
         {
             return;
         }
@@ -200,6 +212,12 @@
         var form = HttpContext.Request.Form;
         var action = form["action"].ToString() is { Length: > 0 } given ? given : form["lastAction"].ToString() is { Length: > 0 } last ? last : ContentEditService.Actions.Save;
         var (input, fieldErrors) = Edit.Parse(form, _definition, _existing);
+        if ((_model.Input.Mode == ContentEditService.Modes.Blocks) != (input.Mode == ContentEditService.Modes.Blocks))
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
         ContentEditOutcome outcome;
         if (action.StartsWith(ContentEditService.Actions.Restore + ":", StringComparison.Ordinal) && _existing is not null)
         {
@@ -215,7 +233,9 @@
         {
             case ContentEditOutcome.Saved saved:
                 AdminFlash.Success(HttpContext.Response, saved.Message);
-                Navigation.NavigateTo(saved.Content.Status == ContentStatus.Trashed ? AdminPaths.ContentList(_definition.Name) : AdminPaths.ContentEdit(_definition.Name, saved.Content.Id));
+                var path = AdminPaths.ContentEdit(_definition.Name, saved.Content.Id);
+                Navigation.NavigateTo(saved.Content.Status == ContentStatus.Trashed ? AdminPaths.ContentList(_definition.Name)
+                    : _canSwitch && input.Mode != ContentEditService.Modes.Blocks ? path + "?editor=classic" : path);
                 return;
             case ContentEditOutcome.Denied denied:
                 Forbid(denied.Required);
@@ -265,6 +285,10 @@
         }
       </Actions>
     </NpPageHeader>
+    @if (m.Existing is { Body.IsEmpty: false } existing && ContentEditService.ClassicHtml(existing.Body) is null)
+    {
+      <NpBanner Tone="NpTone.Warning">@T["ClassicEditor.ConversionWarning"].Value</NpBanner>
+    }
 
     @if (locked)
     {
@@ -680,9 +704,12 @@
 
         @if (supportsBody)
         {
-          <NpPostbox Id="classic-editor-switch-editor" hidden="@IsHidden("classic-editor-switch-editor")" Title="@T["MoreMenu.Editor"].Value">
-            <a href="@EditorSwitchUrl("block")" data-enhance-nav="false">@T["ContentEdit.SwitchToTheBlockEditor"].Value</a>
-          </NpPostbox>
+          @if (_canSwitch)
+          {
+            <NpPostbox Id="classic-editor-switch-editor" hidden="@IsHidden("classic-editor-switch-editor")" Title="@T["MoreMenu.Editor"].Value">
+              <a href="@EditorSwitchUrl("block")" data-enhance-nav="false">@T["ContentEdit.SwitchToTheBlockEditor"].Value</a>
+            </NpPostbox>
+          }
         }
 
         @if (_definition.Supports.HasFlag(ContentFeature.FeaturedImage))
@@ -720,6 +747,7 @@
       <text>
       <form method="post" @formname="edit" @onsubmit="SubmitAsync" id="np-edit" hidden>
         <AntiforgeryToken />
+        <input type="hidden" name="mode" value="@ContentEditService.Modes.Blocks" />
         <input type="hidden" name="type" value="@_definition!.Name" />
         <input type="hidden" name="version" value="@m.Input.Version" />
       </form>
@@ -732,7 +760,7 @@
       <div class="pg-block-editor" data-np-mount="module" data-np-module="@AdminImportMap.EditorSpecifier" data-np-style="@AdminImportMap.EditorStyle" data-np-canvas-style="@AdminImportMap.CanvasStyle" data-np-content-type="@_definition.Name" data-np-content-id="@_existing?.Id" data-enhance-nav="false">
         <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_editorContext)</script>
         <noscript>
-          <NpBanner Tone="NpTone.Warning">@T["ContentEdit.TheBlockEditorRequiresJavaScript"].Value@if (!_definition.BlockEditorOnly) { <a href="@EditorSwitchUrl("classic")">@T["MoreMenu.SwitchToTheClassicEditor"].Value</a> }</NpBanner>
+          <NpBanner Tone="NpTone.Warning">@T["ContentEdit.TheBlockEditorRequiresJavaScript"].Value@if (_canSwitch) { <a href="@EditorSwitchUrl("classic")">@T["MoreMenu.SwitchToTheClassicEditor"].Value</a> }</NpBanner>
         </noscript>
       </div>
       <script type="application/json" id="@BlockEditorPage.DataId" nonce="@_nonce">@((MarkupString)_editorData)</script>
@@ -818,7 +846,7 @@
             yield return ("pageparentdiv", AttributesTitle);
         }
 
-        if (_definition.Supports.HasFlag(ContentFeature.Body))
+        if (_canSwitch)
         {
             yield return ("classic-editor-switch-editor", T["MoreMenu.Editor"].Value);
         }
