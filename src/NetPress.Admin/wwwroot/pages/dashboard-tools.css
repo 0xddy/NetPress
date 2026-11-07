@@ -418,6 +418,11 @@
   .pg-health-body { width: auto; margin: 0 22px; }
 }
 @media (max-width: 782px) {
+  /* 窄屏页头贴齐主区：左侧抵消 .np-content 内边距，右侧抵消 .np-main 外边距。 */
+  .pg-health-head {
+    margin-right: calc(-1 * var(--npa-sp-3));
+    margin-left: calc(-1 * var(--npa-page-px));
+  }
   .pg-health-body { margin: 0 12px; }
   .pg-health-acc__trigger { flex-direction: column; align-items: flex-start; }
   .pg-health-badge { margin-top: 1em; }

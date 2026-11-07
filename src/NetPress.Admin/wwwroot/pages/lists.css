@@ -47,6 +47,17 @@
 .pg-users__role-change { display: inline-flex; align-items: center; gap: 6px; margin-left: 11px; }
 .pg-users__role-change .np-select { width: auto; }
 .pg-users__subtitle { padding-left: 25px; color: var(--npa-text-2); font-size: var(--npa-fs-lg); line-height: 1; }
+@media (max-width: 782px) {
+  .pg-users .np-search-box { width: 100%; flex-wrap: wrap; margin-inline: 0; }
+  .pg-users .np-search-box > .np-input { width: 100%; margin-inline: 0; }
+  .pg-users .np-bulk { flex-wrap: wrap; row-gap: 8px; min-width: 0; padding-right: 0; }
+  .pg-users__role-change { flex-basis: 100%; min-width: 0; margin-left: 0; }
+  .pg-users__role-change > .np-select { flex: 0 1 auto; min-width: 0; }
+  /* 窄屏在列表下操作。脚本关闭时保留上方带 name 的原生提交控件。 */
+  .np-js .pg-users__toolbar-top :is(.np-bulk, .np-pager--one) { display: none; }
+  .pg-users__table { min-width: 0; }
+  .pg-users__table .np-row-actions { visibility: visible; }
+}
 /* 删除确认页（users.php?action=delete）：段落、归属下拉、「确认删除」 */
 .pg-users-delete p { margin: 1em 0; }
 .pg-users-delete__reassign { margin: 0; padding: 0; border: 0; }
@@ -213,6 +224,9 @@
 
 /* ── 个人资料（profile.php；「个人访问令牌」照「应用程序密码」一节：说明、新建、列表表格） ── */
 .pg-account__desc { margin: 1em 0; max-width: var(--npa-read-max); }
+@media (max-width: 782px) {
+  .pg-account__inline { max-width: 100%; }
+}
 .pg-account__tokens .np-table-wrap { margin-top: 1em; }
 .pg-account__table { min-width: 760px; }
 .pg-account__col-prefix { width: 110px; }

@@ -115,7 +115,7 @@
 </form>
 
 <form method="get" action="@_base.Path" id="np-filters">
-  <section class="np-dataview" aria-label="@T["UserList.UsersList"].Value">
+  <section class="np-dataview pg-users" aria-label="@T["UserList.UsersList"].Value">
     @foreach (var hidden in _base.Hidden())
     {
       <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
@@ -125,14 +125,14 @@
       <NpSearchBox Button="@T["UserList.SearchUsers"].Value" Value="@_base.Search" />
     </div>
 
-    <NpToolbar>
+    <NpToolbar class="pg-users__toolbar-top">
       <Bulk>@BulkControls("top")</Bulk>
       <End>
         <NpPagination Id="np-pager-top" Page="@_users.Page" PageCount="@_users.TotalPages" Total="@_users.Total" PageSize="@_users.PageSize" UrlFor="@PageUrl" />
       </End>
     </NpToolbar>
 
-    <NpTable Caption="@T["UserList.UsersList"].Value" class="np-table--fixed pg-users__table">
+    <NpTable Caption="@T["UserList.UsersList"].Value" class="np-table--fixed pg-list__table pg-users__table">
       <Header>@HeaderRow("np-check-all-top")</Header>
       <ChildContent>
         @if (_users.Items.Count == 0)
@@ -148,7 +148,7 @@
             {
               <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@Str(user.Id)" form="np-users-actions" aria-label="@(T["BlockTools.Select", user.UserName].Value)" /></th>
             }
-            <td class="pg-users__col-username">
+            <td class="pg-list__col-title pg-users__col-username" data-np-col-primary>
               <NpAvatar Name="" Src="@AvatarUrl(user)" class="np-avatar--square pg-users__avatar" />
               <strong>
                 @if (_canEdit)
@@ -175,10 +175,11 @@
                 }
                 <span><a href="@Permalinks.AuthorArchiveFor(user.Slug)" aria-label="@(T["UserList.ReadPostsBy", user.DisplayName].Value)" data-enhance-nav="false">@T["PreviewDropdown.View"].Value</a></span>
               </div>
+              <button type="button" class="pg-list__row-toggle" data-np-row-toggle aria-expanded="false" aria-label="@T["ContentRowView.ShowOrHideDetailsFor", user.UserName].Value"><NpIcon Name="caret-down" Size="20" Filled /></button>
             </td>
-            <td>@user.DisplayName</td>
-            <td><a href="@("mailto:" + user.Email)">@user.Email</a></td>
-            <td class="pg-users__col-role">
+            <td data-np-col="display-name" data-np-column-label="@T["CreatePatternDialog.DisplayName"].Value">@user.DisplayName</td>
+            <td data-np-col="email" data-np-column-label="@T["AuditWriter.Email"].Value"><a href="@("mailto:" + user.Email)">@user.Email</a></td>
+            <td class="pg-users__col-role" data-np-col="role" data-np-column-label="@T["AccountPage.Role"].Value">
               @if (user.Roles.Count == 0)
               {
                 <text>@T["AccountPage.NoRoleForThisSite"].Value</text>
@@ -383,10 +384,10 @@
           {
             <td class="np-col-check"><label class="np-sr" for="@checkId">@T["CommentList.SelectAll"].Value</label><input type="checkbox" id="@checkId" data-np-check-all="np-users-actions" /></td>
           }
-          <NpSortHeader Label="@T["AccountPage.Username"].Value" Url="@_base.With("order", null)" Sorted="asc" class="pg-users__col-username" />
-          <th scope="col">@T["CreatePatternDialog.DisplayName"].Value</th>
-          <th scope="col">@T["AuditWriter.Email"].Value</th>
-          <th scope="col" class="pg-users__col-role">@T["AccountPage.Role"].Value</th>
+          <NpSortHeader Label="@T["AccountPage.Username"].Value" Url="@_base.With("order", null)" Sorted="asc" class="pg-list__col-title pg-users__col-username" />
+          <th scope="col" data-np-col="display-name">@T["CreatePatternDialog.DisplayName"].Value</th>
+          <th scope="col" data-np-col="email">@T["AuditWriter.Email"].Value</th>
+          <th scope="col" class="pg-users__col-role" data-np-col="role">@T["AccountPage.Role"].Value</th>
         </tr>
     };
 }

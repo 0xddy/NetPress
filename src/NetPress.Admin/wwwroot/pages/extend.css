@@ -285,6 +285,14 @@
   .pg-overlay__wrap { top: calc(var(--npa-adminbar-h) + 10px); left: 10px; right: 10px; bottom: 10px; }
   .pg-overlay__backdrop { left: 0; }
   .pg-overlay__shots, .pg-overlay__info { float: none; width: 100%; margin: 0 0 20px; }
+  /* 安装主题的窄屏表单将输入框与提交按钮分行，校验选项随可用宽度换行。 */
+  .pg-theme-upload .pg-upload__form { display: flex; margin-inline: 0; }
+  .pg-theme-upload .pg-upload__row { flex-direction: column; align-items: flex-start; gap: 12px; padding: 12px; }
+  .pg-theme-upload .pg-upload__row > input[type="file"] { max-width: 100%; padding: 0; }
+  .pg-theme-upload .pg-upload__row > .pg-upload__url { width: 100%; margin: 0; }
+  .pg-theme-upload .pg-upload__row > .np-btn { max-width: 100%; height: auto; margin: 0; white-space: normal; }
+  .pg-theme-upload .pg-upload__opts { padding: 12px; }
+  .pg-theme-upload .pg-upload__sha { min-width: 0; }
 }
 
 /* ── 主题预览提示条（照 .notice.notice-info；挂在 AdminLayout 里，和提示条排在一起） ── */
