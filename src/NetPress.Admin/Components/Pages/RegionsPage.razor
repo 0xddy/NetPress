@@ -1,10 +1,10 @@
-@* 「外观 → 区域」（42 第 4 周，照 WordPress 站点编辑器的「模板组件」列表）：当前主题（含父主题）声明的区域，一行一个——
-   名称（点开用区块编辑器外壳编辑）、状态（已自定义 N 个区块 / 主题缺省 / 空）、上次修改；行操作「编辑」「清空」（回到主题缺省）。
-   清空是一张 Blazor 命名表单（clear），确认后提交。 *@
+@* 区域画廊展示实际保存或主题缺省的区块，打开预览进入区块编辑器。 *@
 @page "/admin/themes/{Id}/regions"
 @inherits AdminPage
+@using NetPress.Blocks
 @using NetPress.Themes
 @inject RegionAdminService Regions
+@inject IBlockRenderer Renderer
 @inject IRegionStore Store
 @inject IThemeCatalog Catalog
 @inject AdminClock Clock
@@ -20,58 +20,58 @@
 {
   return;
 }
-<NpPageHeader Title="@T["RegionEditorPage.Area"].Value" />
+<NpPageHeader Title="@T["RegionEditorPage.Area"].Value">
+  <Actions>
+    <NpButton Href="@AdminPaths.ThemeSettings(Id)" Size="NpSize.Sm">@T["ThemeSettingsPage.ThemeSettings"].Value</NpButton>
+  </Actions>
+</NpPageHeader>
 <p class="pg-regions__intro">@T["RegionsPage.RegionsAreAreasInTheThemeLayoutWhereYouCan"].Value<strong>@_themeName</strong></p>
 <form method="post" @formname="clear" @onsubmit="ClearAsync" id="np-regions-clear">
   <AntiforgeryToken />
 </form>
-<NpTable Caption="@T["RegionEditorPage.Area"].Value" class="pg-list__table pg-regions__table">
-  <Header>
-    <tr>
-      <th scope="col" class="pg-list__col-title pg-regions__col-name">@T["AuditWriter.Name"].Value</th>
-      <th scope="col" data-np-col="content">@T["CommandPalette.Content"].Value</th>
-      <th scope="col" class="pg-regions__col-date" data-np-col="date">@T["RegionsPage.LastModified"].Value</th>
-    </tr>
-  </Header>
-  <ChildContent>
-    @if (_rows.Count == 0)
-    {
-      <NpTableEmpty Columns="3" Title="@T["RegionsPage.ThisThemeDoesNotDeclareAnyAreas"].Value" />
-    }
+@if (_rows.Count == 0)
+{
+  <p>@T["RegionsPage.ThisThemeDoesNotDeclareAnyAreas"].Value</p>
+}
+else
+{
+  <ul class="pg-regions__gallery">
     @foreach (var row in _rows)
     {
       var edit = AdminPaths.RegionEdit(Id, row.Name);
-      <tr>
-        <td class="pg-list__col-title pg-regions__col-name" data-np-col-primary>
-          <strong><a href="@edit" data-enhance-nav="false">@T[row.Label].Value</a></strong>
-          <code class="pg-regions__slug">@row.Name</code>
-          <div class="np-row-actions">
-            <span><a href="@edit" data-enhance-nav="false" aria-label="@T["Dashboard.Edit", T[row.Label].Value].Value">@T["Common.Edit"].Value</a></span>
-            @if (row.Saved)
-            {
-              <span><button type="submit" form="np-regions-clear" name="region" value="@row.Name" class="is-danger" data-np-confirm="@(row.HasDefault ? T["RegionsPage.ClearThisWillRestoreTheThemeSDefaultContent", T[row.Label].Value].Value : T["RegionsPage.ClearTheRegionWillBeEmpty", T[row.Label].Value].Value)">@(row.HasDefault ? T["RegionsPage.RestoreDefault"].Value : T["RegionsPage.Clear"].Value)</button></span>
-            }
-          </div>
-          <AdminListRowToggle Name="@T[row.Label].Value" />
-        </td>
-        <td data-np-col="content" data-np-column-label="@T["CommandPalette.Content"].Value">@Describe(row)</td>
-        <td class="pg-regions__col-date" data-np-col="date" data-np-column-label="@T["RegionsPage.LastModified"].Value">
+      var label = T[row.Label].Value;
+      <li class="pg-regions__card">
+        <div class="pg-regions__entry">
+          @if (_previews.TryGetValue(row.Name, out var preview))
+          {
+            <div class="pg-regions__preview" aria-hidden="true" inert>
+              <iframe title="@label" srcdoc="@preview" sandbox="allow-same-origin" loading="lazy" tabindex="-1"></iframe>
+            </div>
+          }
+          <a class="pg-regions__edit" href="@edit" aria-label="@T["Dashboard.Edit", label].Value" data-enhance-nav="false">@label</a>
+        </div>
+        <div class="pg-regions__details">
+          <span>@Describe(row)</span>
           @if (row.UpdatedAt is { } at)
           {
             <time datetime="@at.ToString("O")" title="@Clock.Full(at)">@Clock.Brief(at)</time>
           }
-          else
+          @if (row.Saved)
           {
-            <span aria-label="@T["RegionsPage.NotModified"].Value">—</span>
+            <button type="submit" form="np-regions-clear" name="region" value="@row.Name" class="np-btn np-btn--sm np-btn--danger-quiet"
+                    data-np-confirm="@(row.HasDefault ? T["RegionsPage.ClearThisWillRestoreTheThemeSDefaultContent", label].Value : T["RegionsPage.ClearTheRegionWillBeEmpty", label].Value)">
+              @(row.HasDefault ? T["RegionsPage.RestoreDefault"].Value : T["RegionsPage.Clear"].Value)
+            </button>
           }
-        </td>
-      </tr>
+        </div>
+      </li>
     }
-  </ChildContent>
-</NpTable>
+  </ul>
+}
 
 @code {
     private IReadOnlyList<RegionRow>? _rows;
+    private readonly Dictionary<string, string> _previews = new(StringComparer.Ordinal);
     private string _themeId = "";
     private string _themeName = "";
 
@@ -94,6 +94,23 @@
         if (_rows is null)
         {
             Navigation.NotFound();
+            return;
+        }
+
+        if (string.Equals(_themeId, Admin.Descriptor.Theme, StringComparison.Ordinal))
+        {
+            foreach (var row in _rows)
+            {
+                if (await Regions.LoadAsync(_themeId, row.Name, Aborted) is { } model &&
+                    (model.Saved?.Body ?? model.Default) is { IsEmpty: false } body)
+                {
+                    var preview = await Renderer.RenderDocumentAsync(body, new BlockRenderOptions { Preview = true, ProcessShortcodes = false }, Aborted);
+                    var styles = string.Join('\n', preview.Styles).Replace("</style", "<\\/style", StringComparison.OrdinalIgnoreCase);
+                    _previews.Add(row.Name, "<!doctype html><meta charset=\"utf-8\"><base href=\"/\">" +
+                        $"<link rel=\"stylesheet\" href=\"{AdminImportMap.CanvasStyle}\">" +
+                        $"<style>body{{margin:0}}{styles}</style><div class=\"npe-canvas\" inert>{preview.Html.Value}</div>");
+                }
+            }
         }
     }
 

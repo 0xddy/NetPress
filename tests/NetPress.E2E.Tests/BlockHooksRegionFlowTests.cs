@@ -91,12 +91,12 @@ public sealed partial class BlockHooksRegionFlowTests(HostFixture host) : E2EFlo
                 defaultFooter = await footer.InnerTextAsync();
             }
             await page.GotoAsync("/admin/themes/current/regions");
-            var footerRow = page.Locator("tbody tr").Filter(new LocatorFilterOptions
+            var footerCard = page.Locator(".pg-regions__card").Filter(new LocatorFilterOptions
             {
                 Has = page.Locator($"a[href='/admin/themes/current/regions/{FooterRegion}']"),
             });
-            await Assertions.Expect(footerRow).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-            await footerRow.Locator($"a[href='/admin/themes/current/regions/{FooterRegion}']").First.ClickAsync();
+            await Assertions.Expect(footerCard).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+            await footerCard.Locator($"a[href='/admin/themes/current/regions/{FooterRegion}']").ClickAsync();
             await Assertions.Expect(doc).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
             await Assertions.Expect(page.Locator(".npe-header__publish")).ToHaveTextAsync("保存", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
             await Assertions.Expect(page.Locator(".npe-header__save-draft")).ToHaveCountAsync(0);
@@ -114,11 +114,10 @@ public sealed partial class BlockHooksRegionFlowTests(HostFixture host) : E2EFlo
 
             // —— 步骤：列表里「已自定义，1 个区块」；恢复后回到主题原始页脚内容 ——
             await page.GotoAsync("/admin/themes/current/regions");
-            await Assertions.Expect(footerRow).ToContainTextAsync("已自定义，1 个区块", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
-            await footerRow.HoverAsync();   // 行操作悬停才出（同 WordPress 列表）
-            await footerRow.Locator($"button[name=region][value='{FooterRegion}']").ClickAsync();
+            await Assertions.Expect(footerCard).ToContainTextAsync("已自定义，1 个区块", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+            await footerCard.Locator($"button[name=region][value='{FooterRegion}']").ClickAsync();
             await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("区域已恢复", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
-            await Assertions.Expect(footerRow).Not.ToContainTextAsync("已自定义", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+            await Assertions.Expect(footerCard).Not.ToContainTextAsync("已自定义", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
             await using (var guest = await VisitAsync())
             {
                 await guest.Page.GotoAsync("/");

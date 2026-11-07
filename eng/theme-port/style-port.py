@@ -146,7 +146,7 @@ def font_family(raw: str) -> str:
     return raw
 
 
-def fluid_size(item: dict) -> str:
+def fluid_size(item: dict, settings: dict) -> str:
     fluid = item.get("fluid")
     if not isinstance(fluid, dict):
         return item["size"]
@@ -156,10 +156,13 @@ def fluid_size(item: dict) -> str:
             raise ValueError(f"不支持的流式字号：{size}")
         return float(match[1]) / (16 if match[2] == "px" else 1)
     minimum, maximum = rem(fluid["min"]), rem(fluid["max"])
-    # WordPress 默认视口 320–1600px；上游 em 按默认 16px 换算为 rem。
-    slope = (maximum - minimum) / 80
-    intercept = minimum - slope * 20
-    return f"clamp({minimum:g}rem, {intercept:g}rem + {slope * 100:g}vw, {maximum:g}rem)"
+    viewport = settings.get("typography", {}).get("fluid")
+    viewport = viewport if isinstance(viewport, dict) else {}
+    # 原版优先以宽幅布局的宽度为上限，未声明时才使用 1600px。
+    lower = rem(viewport.get("minViewportWidth", "320px"))
+    upper = rem(viewport.get("maxViewportWidth", settings.get("layout", {}).get("wideSize", "1600px")))
+    factor = round((maximum - minimum) * 100 / (upper - lower), 3) or 1
+    return f"clamp({minimum:g}rem, {minimum:g}rem + ((1vw - {round(lower / 100, 3):g}rem) * {factor:g}), {maximum:g}rem)"
 
 
 def settings_native(source: dict) -> dict:
@@ -176,7 +179,7 @@ def settings_native(source: dict) -> dict:
         item["value"] = font_family(item.pop("fontFamily"))
         item.pop("fontFace", None)
     for item in typography.get("fontSizes", []):
-        item["value"] = fluid_size(item)
+        item["value"] = fluid_size(item, source)
         item.pop("size", None)
         item.pop("fluid", None)
     for item in result.get("spacing", {}).get("spacingSizes", []):
@@ -554,6 +557,21 @@ def write_json(path: Path, document: dict):
     write(path, json.dumps(document, ensure_ascii=False, indent=2) + "\n")
 
 
+FRONT_CSS = """/* 默认 404 的 main 与原版一样铺满视口，保留块自己的内边距。 */
+.np-twentytwentyfive.error404>#main>main.np-group{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
+/* 外置文字搜索按钮沿用主题按钮样式，给输入框、间距和文字预留约 8rem。 */
+.np-twentytwentyfive .np-block-search.wp-block-search__button-outside.wp-block-search__text-button .wp-block-search__button{padding:1rem clamp(0px,(100% - 8rem) / 2,2.25rem);border-width:0}
+/* 仅给已展开的导航淡入；可见性和焦点仍由导航运行时管理。 */
+@media(prefers-reduced-motion:no-preference){
+	.np-twentytwentyfive .np-navigation[data-np-overlay="mobile"]>.np-navigation__dialog[open]:not(:has(>.np-navigation__overlay-content)){animation:tt5-navigation-fade-in 100ms ease-out}
+	@media(min-width:600px){
+		.np-twentytwentyfive .np-navigation>.np-navigation__list .np-navigation-submenu--interactive>.np-navigation__toggle[aria-expanded="true"]:not([hidden])+.np-navigation__submenu-list:not([hidden]){animation:tt5-navigation-fade-in 100ms linear}
+	}
+}
+@keyframes tt5-navigation-fade-in{from{opacity:0}to{opacity:1}}
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sourceDir", type=Path)
@@ -593,7 +611,7 @@ def main():
     upstream_css = custom_css((source / "style.css").read_text(encoding="utf-8-sig").replace(":where(.wp-site-blocks *:focus)", "body :where(*:focus)"))
     editor_upstream = custom_css((source / "assets/css/editor-style.css").read_text(encoding="utf-8-sig"))
     shared = fonts + BASE_CSS + upstream_css
-    write(output / "assets/main.css", "/* Generated from Twenty Twenty-Five 1.5; GPL-2.0-or-later. */\n" + shared)
+    write(output / "assets/main.css", "/* Generated from Twenty Twenty-Five 1.5; GPL-2.0-or-later. */\n" + shared + FRONT_CSS)
     # 由 EditorStylesPipeline/CssScope 统一重写选择器；不要手动再加 .npe-canvas。
     write(output / "assets/editor.css", "/* EditorStylesPipeline scopes every rule to .npe-canvas. */\n" + shared + editor_upstream)
     print("Converted 32 sources: 23 selectable variations, 5 section styles, 4 block styles.")

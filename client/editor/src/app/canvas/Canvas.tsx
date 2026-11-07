@@ -7,7 +7,7 @@
 import { useViewportMatch } from "../components/useViewportMatch";
 import { __ } from "@netpress/editor-sdk";
 import { createPortal } from "preact";
-import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { GapInserter } from "../../inserter/GapInserter";
 import { SlashMenu } from "../../inserter/SlashMenu";
 import { CreatePatternDialog } from "../../patterns/CreatePatternDialog";
@@ -28,6 +28,7 @@ import { useApp } from "../services";
 import { useUi } from "../ui";
 import { CodeEditor } from "./CodeEditor";
 import { PostTitle } from "./PostTitle";
+import { MIN_REGION_WIDTH, RegionResizeHandle, useRegionWidthLimit } from "./RegionResizeHandle";
 import { SectionOverview } from "./SectionOverview";
 
 export interface CanvasProps {
@@ -46,6 +47,12 @@ export function Canvas({ canvasHost }: CanvasProps) {
   const [contextRequest, setContextRequest] = useState<BlockContextMenuRequest | null>(null);
   const [titleFocused, setTitleFocused] = useState(false);
   const phone = useViewportMatch("(max-width: 781px)");
+  const regionStage = Boolean(app.data.region && !app.overlayRoot && ui.mode === "visual" && !ui.zoomedOut);
+  const desktopRegion = regionStage && !phone && ui.device === "desktop";
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const frameId = useId();
+  const widthLimit = useRegionWidthLimit(desktopRegion ? stage : null);
+  const previewWidth = ui.regionPreviewWidth;
   const [typing, setTyping] = useState(false);
   const [sectionId, setSectionId] = useState<string | null>(null);
   const [linkRequested, setLinkRequested] = useState(false);
@@ -299,12 +306,30 @@ export function Canvas({ canvasHost }: CanvasProps) {
     ((active || fixedTools) && (!typing || phone || ui.fixedToolbar) && !ui.distractionFree);
   const canvas = (
     <div
-      class={`npe-app__canvas is-device-${ui.device}${ui.zoomedOut ? " is-zoomed-out" : ""}`}
+      class={`npe-app__canvas is-device-${ui.device}${ui.zoomedOut ? " is-zoomed-out" : ""}${regionStage ? " is-region-stage" : ""}`}
+      ref={regionStage ? setStage : null}
+      style={desktopRegion && previewWidth !== null ? { "--npe-region-preview-width": `${previewWidth}px` } : undefined}
       role="region"
       aria-label={__("Canvas.EditorCanvas")}
     >
+      {desktopRegion && widthLimit > MIN_REGION_WIDTH && (
+        <div key="region-resizers" class="npe-region-resizers">
+          {(["left", "right"] as const).map((side) => (
+            <RegionResizeHandle
+              key={side}
+              side={side}
+              frameId={frameId}
+              width={Math.min(widthLimit, previewWidth ?? widthLimit)}
+              limit={widthLimit}
+              onChange={(regionPreviewWidth) => app.ui.set({ regionPreviewWidth })}
+            />
+          ))}
+        </div>
+      )}
       {ui.mode === "code" && <CodeEditor />}
       <div
+        key="frame"
+        id={regionStage ? frameId : undefined}
         class={`npe-app__frame npe-body ${typing ? "is-typing" : ""}`}
         ref={setBody}
         hidden={ui.mode === "code"}

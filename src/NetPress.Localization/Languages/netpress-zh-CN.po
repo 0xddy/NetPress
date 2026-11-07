@@ -2269,6 +2269,7 @@ msgstr "间隔"
 msgid "Spacer.SettingsOptions"
 msgstr "设置 选项"
 
+#: client/editor/src/canvas/views/image-resize.ts:115 client/editor/src/inspector/FlexItemControl.tsx:21 client/editor/src/inspector/ImageDimensionsControls.tsx:156 client/editor/src/inspector/SpacerSettings.tsx:28 client/editor/src/inspector/SpacerSettings.tsx:31 client/editor/src/inspector/SpacerSettings.tsx:32 client/editor/src/inspector/SpacerSettings.tsx:53 client/editor/src/inspector/SpacerSettings.tsx:56 client/editor/src/inspector/spacing/DimensionsPanel.tsx:532
 msgid "Spacer.Height"
 msgstr "高度"
 
@@ -2278,33 +2279,43 @@ msgstr "调整间隔高度"
 msgid "Spacer.ResizeWidth"
 msgstr "调整间隔宽度"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:23
 msgid "FlexItem.Fit"
 msgstr "适应"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:24
 msgid "FlexItem.Fill"
 msgstr "扩展"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:25
 msgid "FlexItem.Fixed"
 msgstr "最大值"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:26
 msgid "FlexItem.FixedNoShrink"
 msgstr "固定"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:39
 msgid "FlexItem.FitHelp"
 msgstr "适应内容。"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:30
 msgid "FlexItem.FillHelp"
 msgstr "拉伸以填充可用空间。"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:34
 msgid "FlexItem.FixedWidthHelp"
 msgstr "指定最大宽度。"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:33
 msgid "FlexItem.FixedHeightHelp"
 msgstr "指定最大高度。"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:38
 msgid "FlexItem.FixedNoShrinkWidthHelp"
 msgstr "指定固定宽度。"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:37
 msgid "FlexItem.FixedNoShrinkHeightHelp"
 msgstr "指定固定高度。"
 
@@ -2773,6 +2784,10 @@ msgstr "栏目"
 #: client/editor/src/app/footer/Breadcrumb.tsx:60
 msgid "Breadcrumb.BlockNavigation"
 msgstr "区块导航"
+
+#: client/editor/src/app/canvas/RegionResizeHandle.tsx:42
+msgid "Canvas.DragToResize"
+msgstr "拖动以调整大小"
 
 #. 编辑器画布
 #: client/editor/src/app/canvas/Canvas.tsx:146
@@ -13747,6 +13762,7 @@ msgstr "插件"
 msgid "PluginsPanel.Removed"
 msgstr "已移除{0}"
 
+#: client/editor/src/canvas/views/navigation-menu.ts:55 client/editor/src/list-view/ListView.tsx:363 client/editor/src/toolbar/segments.tsx:637
 msgid "Navigation.AddLink"
 msgstr "添加链接"
 
@@ -13759,6 +13775,7 @@ msgstr "如果当前主题支持，此描述将在菜单中显示。"
 msgid "Navigation.ExternalLink"
 msgstr "外部链接"
 
+#: client/editor/src/canvas/views/navigation-menu.ts:51
 msgid "Navigation.LinkPlaceholder"
 msgstr "添加链接…"
 
@@ -13873,6 +13890,7 @@ msgstr "REL 属性"
 msgid "Navigation.RelationHelp"
 msgstr "链接的 URL 作为空格分隔的链接类型的关系。"
 
+#: client/editor/src/inspector/BlockPanel.tsx:564 client/editor/src/inspector/ImageResolutionPanel.tsx:76 client/editor/src/inspector/ImageResolutionPanel.tsx:79 client/editor/src/inspector/ImageResolutionPanel.tsx:88 client/editor/src/inspector/NavigationOverlayClosePanel.tsx:21 client/editor/src/inspector/NavigationSettingsPanel.tsx:80 client/editor/src/inspector/PageListPanel.tsx:166 client/editor/src/inspector/PageListPanel.tsx:168 client/editor/src/inspector/SpacerSettings.tsx:18
 msgid "Navigation.Settings"
 msgstr "设置"
 
@@ -15024,16 +15042,6 @@ msgstr "已自定义，{0} 个区块"
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:103
 msgid "RegionsPage.Empty"
 msgstr "空"
-
-#. 上次修改
-#: src/NetPress.Admin/Components/Pages/RegionsPage.razor:33
-msgid "RegionsPage.LastModified"
-msgstr "上次修改"
-
-#. 没有修改过
-#: src/NetPress.Admin/Components/Pages/RegionsPage.razor:64
-msgid "RegionsPage.NotModified"
-msgstr "没有修改过"
 
 #. 区域已恢复。
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:117
@@ -20038,33 +20046,43 @@ msgstr "准备好保存了吗？"
 msgid "SiteChanges.PendingCount"
 msgstr "有 {0} 项站点更改等待保存。"
 
+#: client/editor/src/canvas/views/site-identity.ts:162
 msgid "SiteIdentity.TitlePlaceholder"
 msgstr "填写站点标题…"
 
+#: client/editor/src/canvas/views/site-identity.ts:162
 msgid "SiteIdentity.TaglinePlaceholder"
 msgstr "填写站点副标题…"
 
+#: client/editor/src/toolbar/segments.tsx:240
 msgid "SiteIdentity.ChangeLevel"
 msgstr "变更等级"
 
+#: client/editor/src/schema/definitions.ts:1591
 msgid "SiteIdentity.Tagline"
 msgstr "站点副标题"
 
+#: client/editor/src/schema/definitions.ts:1592
 msgid "SiteIdentity.TitleDescription"
 msgstr "显示此站点的名称。更新该区块后，其更改将显示在所有应用该区块的位置。也会显示在浏览器标题栏和搜索结果中。"
 
+#: client/editor/src/schema/definitions.ts:1592
 msgid "SiteIdentity.TaglineDescription"
 msgstr "用寥寥数语描述本站点。这对搜索结果、社交媒体分享非常重要，也能让访客对站点一目了然。"
 
+#: client/editor/src/inspector/BlockPanel.tsx:567 client/editor/src/inspector/SiteLogoSettingsPanel.tsx:23
 msgid "SiteIdentity.LinkToHome"
 msgstr "将标题链接到主页"
 
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:148
 msgid "SiteIdentity.AffectsSite"
 msgstr "此更改将影响整个站点。"
 
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:148
 msgid "SiteIdentity.ChangesAffectSite"
 msgstr "这些更改将影响您的整个站点。"
 
+#: client/editor/src/site-identity.ts:72
 msgid "SiteIdentity.Conflict"
 msgstr "站点设置已被其他人修改。请保留当前草稿，重新读取站点设置后再保存。"
 
@@ -21295,9 +21313,11 @@ msgstr "裁剪背景图片"
 msgid "Cover.Inspector"
 msgstr "封面检查器"
 
+#: client/editor/src/inspector/ArchivesPanel.tsx:61 client/editor/src/inspector/AvatarPanel.tsx:70 client/editor/src/inspector/BlockPanel.tsx:546 client/editor/src/inspector/BreadcrumbsPanel.tsx:55 client/editor/src/inspector/CategoriesPanel.tsx:105 client/editor/src/inspector/CategoriesPanel.tsx:112 client/editor/src/inspector/CategoriesPanel.tsx:114 client/editor/src/inspector/CategoriesPanel.tsx:121 client/editor/src/inspector/ColumnsSettingsPanel.tsx:80 client/editor/src/inspector/ContentBoundaryPanel.tsx:57 client/editor/src/inspector/ContentBoundaryPanel.tsx:59 client/editor/src/inspector/ContentBoundaryPanel.tsx:66 client/editor/src/inspector/CoverInspector.tsx:96 client/editor/src/inspector/CoverInspector.tsx:103 client/editor/src/inspector/IconPanel.tsx:71 client/editor/src/inspector/IconPanel.tsx:73 client/editor/src/inspector/IconPanel.tsx:80 client/editor/src/inspector/LatestPostsPanel.tsx:537 client/editor/src/inspector/LoginOutPanel.tsx:50 client/editor/src/inspector/MediaTextPanel.tsx:288 client/editor/src/inspector/MediaTextPanel.tsx:295 client/editor/src/inspector/MediaTextPanel.tsx:297 client/editor/src/inspector/MediaTextPanel.tsx:304 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:76 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:79 client/editor/src/inspector/PatternRefPanel.tsx:39 client/editor/src/inspector/PlaylistPanel.tsx:117 client/editor/src/inspector/PlaylistPanel.tsx:126 client/editor/src/inspector/PostFeaturedImagePanel.tsx:37 client/editor/src/inspector/PostLeafSettingsPanel.tsx:55 client/editor/src/inspector/PostTimeToReadPanel.tsx:107 client/editor/src/inspector/PostTimeToReadPanel.tsx:119 client/editor/src/inspector/PostTimeToReadPanel.tsx:121 client/editor/src/inspector/PostTimeToReadPanel.tsx:128 client/editor/src/inspector/ReadMorePanel.tsx:62 client/editor/src/inspector/SearchPanel.tsx:57 client/editor/src/inspector/SocialLinksPanel.tsx:78 client/editor/src/inspector/SocialLinksPanel.tsx:88 client/editor/src/inspector/TableSettingsPanel.tsx:67
 msgid "Cover.Settings"
 msgstr "设置"
 
+#: client/editor/src/inspector/BlockPanel.tsx:547 client/editor/src/inspector/CategoriesPanel.tsx:105 client/editor/src/inspector/CoverInspector.tsx:96 client/editor/src/inspector/LatestPostsPanel.tsx:537 client/editor/src/inspector/MediaTextPanel.tsx:288 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:76 client/editor/src/inspector/PlaylistPanel.tsx:117 client/editor/src/inspector/PostTimeToReadPanel.tsx:107 client/editor/src/inspector/ReadMorePanel.tsx:62 client/editor/src/inspector/SocialLinksPanel.tsx:78
 msgid "Cover.Styles"
 msgstr "样式"
 
@@ -21625,9 +21645,11 @@ msgstr "用作站点图标"
 msgid "SiteLogo.IconHelp"
 msgstr "站点图标显示在浏览器标签页、书签和移动设备应用图标中。"
 
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:150
 msgid "SiteIdentity.Logo"
 msgstr "Logo"
 
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:150
 msgid "SiteIdentity.Icon"
 msgstr "图标"
 
@@ -21724,6 +21746,7 @@ msgstr "创建新菜单"
 msgid "Navigation.ManageMenus"
 msgstr "管理菜单"
 
+#: client/editor/src/canvas/views/navigation-menu.ts:201 client/editor/src/navigation-menus.ts:119
 msgid "Navigation.MenuMissing"
 msgstr "该菜单已被删除或不存在。"
 

@@ -137,7 +137,7 @@ public sealed partial class LocalizationTests
         Assert.Contains("<h1 class=\"np-h1\">Regions</h1>", regions.Body, StringComparison.Ordinal);
         // 主题清单和插件仍可提供自定义中文标签，它们不是可翻译资源键。
         Assert.Contains(">侧栏</a>", regions.Body, StringComparison.Ordinal);
-        Assert.Contains("aria-label=\"Never modified\"", regions.Body, StringComparison.Ordinal);
+        Assert.Contains("<span>No region blocks</span>", regions.Body, StringComparison.Ordinal);
         var region = await site.GetAsync("/admin/themes/aurora/regions/sidebar", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, region.StatusCode);
         var regionData = EditorData(region.Body);
@@ -323,7 +323,7 @@ public sealed partial class LocalizationTests
             ["AdminAction.TheFormHasExpiredPleaseTryAgain"] = "The form has expired. Please try again.",
             ["AccountAction.UnrecognizedAction"] = "Unknown action.",
             ["RegionEditorPage.Area"] = "Regions",
-            ["RegionsPage.NotModified"] = "Never modified",
+            ["RegionsPage.Empty"] = "No region blocks",
             ["Linkoptions.Posts"] = "Posts",
             ["QueryPanel.Categories"] = "Categories",
             ["CreatePatternDialog.Category"] = "Category",

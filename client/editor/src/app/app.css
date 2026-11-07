@@ -649,6 +649,93 @@ html:has(.npe-app) {
   box-shadow: var(--npa-wp-shadow-frame);
 }
 
+/* 区域舞台：短内容的自动边距平分余量，长内容耗尽余量后从上方开始滚动。 */
+.npe-app__canvas.is-region-stage {
+  --npe-region-stage-gutter: 24px;
+  --npe-region-stage-inset: 48px;
+
+  padding: var(--npe-region-stage-inset) var(--npe-region-stage-gutter);
+  overflow-x: hidden;
+  background: var(--npa-wp-canvas-backdrop);
+}
+
+.is-region-stage.is-device-tablet {
+  --npe-region-preview-width: 781px;
+}
+
+.is-region-stage.is-device-mobile {
+  --npe-region-preview-width: 479px;
+}
+
+.is-region-stage > .npe-app__frame,
+.npe-region-resizers {
+  flex: none;
+  width: var(--npe-region-preview-width, 100%);
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.is-region-stage > .npe-app__frame {
+  margin-block: auto;
+  transition: none;
+}
+
+.npe-region-resizers {
+  position: sticky;
+  top: var(--npe-region-stage-inset);
+  z-index: var(--npa-wp-z-raised);
+  height: 0;
+  pointer-events: none;
+}
+
+.npe-region-resizer {
+  position: absolute;
+  top: max(0px, calc(50cqh - 42px));
+  display: grid;
+  place-items: center;
+  width: var(--npe-region-stage-gutter);
+  height: 84px;
+  cursor: ew-resize;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.npe-region-resizer.is-left {
+  right: 100%;
+}
+
+.npe-region-resizer.is-right {
+  left: 100%;
+}
+
+.npe-region-resizer::before {
+  width: 4px;
+  height: 68px;
+  border-radius: var(--npa-wp-r-round);
+  background: var(--npa-wp-text-disabled);
+  content: "";
+}
+
+.npe-region-resizer:is(:hover, :focus-visible, :active)::before {
+  background: var(--npa-wp-accent);
+}
+
+.npe-region-resizer:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: -2px;
+}
+
+@media (max-width: 781px) {
+  .npe-app__canvas.is-region-stage {
+    padding: 0 0 24px;
+    background: var(--npa-wp-surface);
+  }
+
+  .is-region-stage > .npe-app__frame {
+    margin-block: 0;
+  }
+}
+
 /* 画布根（.npe-canvas 是主题样式表的作用域，相当于 iframe 里的 body.editor-styles-wrapper） */
 .npe-app .npe-canvas {
   display: flow-root;
@@ -662,6 +749,11 @@ html:has(.npe-app) {
   font-weight: var(--npa-wp-canvas-font-weight);
   line-height: var(--npa-wp-canvas-line-height);
   letter-spacing: var(--npa-wp-canvas-letter-spacing);
+}
+
+.npe-app .is-region-stage > .npe-app__frame > .npe-canvas {
+  min-height: 0;
+  padding-bottom: 0;
 }
 
 :where(.npe-app) .npe-canvas > .npe-doc {

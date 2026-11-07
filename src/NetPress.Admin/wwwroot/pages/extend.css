@@ -423,7 +423,12 @@
 
 /* 外观 → 区域（42 第 4 周，照 WordPress 站点编辑器的「模板组件」列表） */
 .pg-regions__intro { margin: 0 0 12px; color: var(--npa-text-subtle); }
-.pg-regions__col-name { width: 40%; }
-.pg-regions__col-date { width: 12em; }
-.pg-regions__slug { margin-left: 8px; color: var(--npa-text-subtle); font-size: var(--npa-fs-sm); }
-.pg-regions__table td { overflow-wrap: anywhere; }
+.pg-regions__gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.pg-regions__card { min-width: 0; overflow-wrap: anywhere; border: 1px solid var(--npa-border); background: var(--npa-surface); }
+.pg-regions__entry { position: relative; }
+.pg-regions__preview { block-size: 130px; overflow: hidden; border-bottom: 1px solid var(--npa-border); direction: ltr; }
+.pg-regions__preview iframe { display: block; width: 200%; height: 200%; border: 0; transform: scale(.5); transform-origin: top left; }
+.pg-regions__edit { display: block; padding: 12px; font-weight: 600; }
+.pg-regions__edit::before { position: absolute; inset: 0; content: ""; }
+.pg-regions__edit:focus-visible::before { outline: 2px solid currentColor; outline-offset: -2px; }
+.pg-regions__details { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 0 12px 12px; color: var(--npa-text-subtle); }

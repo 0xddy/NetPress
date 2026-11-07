@@ -34,6 +34,18 @@
   background: var(--npa-focus);
 }
 
+.npe-canvas:has(> .npe-doc[data-npe-toolbar-drop]) > .npe-dropcursor {
+  display: none;
+}
+
+.npe-toolbar-drop-marker {
+  position: absolute;
+  z-index: var(--npa-z-flyout);
+  height: 2px;
+  pointer-events: none;
+  background: var(--npa-focus);
+}
+
 .npe-columns {
   display: flex;
   gap: 2em;

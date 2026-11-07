@@ -19,6 +19,7 @@ export function BlockTab() {
         store={app.store}
         announce={app.announce}
         variant="sidebar"
+        region={!!app.data.region && !app.overlayRoot}
         site={app.data.site}
         section={ui.zoomedOut ? "zoom" : undefined}
         footer={(target) => (

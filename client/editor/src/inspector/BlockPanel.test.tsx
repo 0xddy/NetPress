@@ -388,7 +388,10 @@ it("媒体和文本设置按实际媒体显示，宽度、填充焦点与分辨�
   }
 });
 
-it("站点标题的主页链接和新窗口开关只改区块属性，副标题不显示链接设置", async () => {
+it.each([
+  { region: false, targetKey: "ImageLink.OpenInNewWindow" },
+  { region: true, targetKey: "WpLinkPopover.OpenInNewTab" },
+])("站点标题链接、样式分栏与副标题检查器（区域=$region）", async ({ region, targetKey }) => {
   const { canvas, store, ui } = setup(
     {
       v: 1,
@@ -402,7 +405,9 @@ it("站点标题的主页链接和新窗口开关只改区块属性，副标题�
         canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
       ),
   );
-  const show = () => render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
+  const show = () =>
+    render(<BlockPanel store={store} announce={() => {}} variant="sidebar" region={region} />, ui);
+  const tabs = () => [...ui.querySelectorAll<HTMLButtonElement>('.npe-cover-tabs [role="tab"]')];
   const toggle = (key: string) => {
     const label = [...ui.querySelectorAll("label")].find((label) => label.textContent === __(key))!;
     return (document.getElementById(label.htmlFor) ??
@@ -411,20 +416,48 @@ it("站点标题的主页链接和新窗口开关只改区块属性，副标题�
   try {
     show();
     await flush();
+    expect(tabs().map((tab) => tab.textContent)).toEqual(
+      region ? [__("Cover.Settings"), __("Cover.Styles")] : [],
+    );
+    if (region) {
+      expect(tabs()[0]!.getAttribute("aria-selected")).toBe("true");
+      expect(ui.querySelector(".npe-typography")).toBeNull();
+      expect(ui.textContent).toContain(__("QueryPanel.Advanced"));
+      tabs()[1]!.click();
+      await flush();
+      expect(ui.querySelector(".npe-typography")).not.toBeNull();
+      expect(ui.textContent).not.toContain(__("QueryPanel.Advanced"));
+      expect(ui.textContent).not.toContain(__("SiteIdentity.LinkToHome"));
+      tabs()[0]!.click();
+      await flush();
+    }
     expect(toggle("SiteIdentity.LinkToHome").checked).toBe(true);
-    toggle("ImageLink.OpenInNewWindow").click();
+    toggle(targetKey).click();
     await flush();
     expect(canvas.view.state.doc.firstChild!.attrs.linkTarget).toBe("_blank");
     toggle("SiteIdentity.LinkToHome").click();
     await flush();
     expect(canvas.view.state.doc.firstChild!.attrs.isLink).toBe(false);
-    expect(ui.textContent).not.toContain(__("ImageLink.OpenInNewWindow"));
+    expect(ui.textContent).not.toContain(__(targetKey));
     expect(canvas.view.dom.querySelector("h1 a")).toBeNull();
+    if (region) {
+      tabs()[1]!.click();
+      await flush();
+    }
     canvas.view.dispatch(
       canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 1)),
     );
     await flush();
+    expect(tabs()).toHaveLength(0);
     expect(ui.textContent).not.toContain(__("SiteIdentity.LinkToHome"));
+    if (region) {
+      canvas.view.dispatch(
+        canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+      );
+      await flush();
+      expect(tabs()[0]!.getAttribute("aria-selected")).toBe("true");
+      expect(toggle("SiteIdentity.LinkToHome").checked).toBe(false);
+    }
     expect(canvas.getTree().blocks.every((block) => !block.attrs?.text)).toBe(true);
   } finally {
     render(null, ui);

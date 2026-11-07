@@ -5,6 +5,7 @@ import type { EditingContext } from "../canvas/editing-mode";
  */
 import type { Block, BlockTree } from "@netpress/editor-sdk";
 import { Fragment, type Node } from "prosemirror-model";
+import { closeHistory } from "prosemirror-history";
 import { Selection, type Command, type Transaction } from "prosemirror-state";
 import { globalInsertionPoint, insertionPoint } from "../canvas/blocks";
 import { allowsBlockNodes } from "../canvas/allowed-blocks";
@@ -86,6 +87,17 @@ export function insertPattern(
     if (!point) return false;
     const tr = state.tr;
     if (!replaceRange(state, tr, point.from, point.to, nodes)) return false;
+    dispatch?.(tr);
+    return true;
+  };
+}
+
+/** 用样板替换区域正文。仍走已有插入限制、移除锁和文档事务。 */
+export function replaceWithPattern(codec: Codec, pattern: PatternInfo): Command {
+  return (state, dispatch) => {
+    const nodes = patternNodes(codec, pattern);
+    const tr = closeHistory(state.tr);
+    if (!replaceRange(state, tr, 0, state.doc.content.size, nodes)) return false;
     dispatch?.(tr);
     return true;
   };

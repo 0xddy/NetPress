@@ -12,6 +12,7 @@
 @page "/admin/themes"
 @inherits AdminPage
 @inject ThemeListService ThemeList
+@inject RegionAdminService Regions
 <PageTitle>@T["Catalog.Themes"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
@@ -109,7 +110,14 @@
         <div class="pg-theme__actions">
           @if (theme.IsActive)
           {
-            <a class="np-btn np-btn--sm np-btn--primary" href="@AdminPaths.ThemeSettings(theme.Id)" aria-label="@(T["ThemesPage.Customize", theme.Name].Value)">@T["ColorRow.Custom"].Value</a>
+            if (Regions.Declared(theme.Id).Count > 0)
+            {
+              <a class="np-btn np-btn--sm np-btn--primary" href="@AdminPaths.Regions(theme.Id)" aria-label="@T["Dashboard.Edit", theme.Name].Value">@T["Common.Edit"].Value</a>
+            }
+            else
+            {
+              <a class="np-btn np-btn--sm np-btn--primary" href="@AdminPaths.ThemeSettings(theme.Id)" aria-label="@(T["ThemesPage.Customize", theme.Name].Value)">@T["ColorRow.Custom"].Value</a>
+            }
           }
           else if (theme.ParentMissing)
           {

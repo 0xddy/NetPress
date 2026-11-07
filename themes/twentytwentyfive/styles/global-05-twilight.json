@@ -113,22 +113,22 @@
         {
           "name": "Medium",
           "slug": "medium",
-          "value": "clamp(1rem, 0.96875rem + 0.15625vw, 1.125rem)"
+          "value": "clamp(1rem, 1rem + ((1vw - 0.2rem) * 0.196), 1.125rem)"
         },
         {
           "name": "Large",
           "slug": "large",
-          "value": "clamp(1.125rem, 1.0625rem + 0.3125vw, 1.375rem)"
+          "value": "clamp(1.125rem, 1.125rem + ((1vw - 0.2rem) * 0.392), 1.375rem)"
         },
         {
           "name": "Extra Large",
           "slug": "x-large",
-          "value": "clamp(1.75rem, 1.6875rem + 0.3125vw, 2rem)"
+          "value": "clamp(1.75rem, 1.75rem + ((1vw - 0.2rem) * 0.392), 2rem)"
         },
         {
           "name": "Extra Extra Large",
           "slug": "xx-large",
-          "value": "clamp(2.15rem, 2.0875rem + 0.3125vw, 2.4rem)"
+          "value": "clamp(2.15rem, 2.15rem + ((1vw - 0.2rem) * 0.392), 2.4rem)"
         }
       ],
       "fontFamilies": [

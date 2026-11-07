@@ -2,6 +2,7 @@ import { __, ApiError, sprintf, type Block } from "@netpress/editor-sdk";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { NodeSelection } from "prosemirror-state";
 import { definitionOf } from "../../canvas/blocks";
+import type { Canvas } from "../../canvas/create";
 import { PreviewFrame, localHtml } from "../../inserter/PreviewFrame";
 import type { PatternInfo } from "../../patterns/service";
 import { newId } from "../../serialize/ids";
@@ -68,13 +69,13 @@ function TemplateAction({ session, action, onClose }: { readonly session: Overla
   </Modal>;
 }
 
-function Design({ pattern, session, onSelect }: { readonly pattern: PatternInfo; readonly session: OverlaySession; readonly onSelect: () => void }) {
-  const [html, setHtml] = useState(() => localHtml(session.store.canvas.codec, pattern.content));
+export function TemplateDesign({ pattern, canvas, onSelect }: { readonly pattern: PatternInfo; readonly canvas: Canvas; readonly onSelect: () => void }) {
+  const [html, setHtml] = useState(() => localHtml(canvas.codec, pattern.content));
   useEffect(() => {
     let current = true;
-    void session.store.canvas.patterns.preview(pattern.content).then((next) => { if (current) setHtml(next); }).catch(() => {});
+    void canvas.patterns.preview(pattern.content).then((next) => { if (current) setHtml(next); }).catch(() => {});
     return () => { current = false; };
-  }, [pattern, session]);
+  }, [pattern, canvas]);
   return <button type="button" class="npe-template-design" onClick={onSelect} aria-label={pattern.title} title={pattern.description ?? undefined}>
     <PreviewFrame html={html} viewport={600} width={248} minHeight={124} />
     <span>{pattern.title}</span>
@@ -148,7 +149,7 @@ export function TemplatePartTab() {
       {error && <p role="alert">{error}</p>}
       {!patterns && !error && <p>{__("PatternsPanel.LoadingPatterns")}</p>}
       {patterns?.length === 0 && <p>{__("Navigation.NoDesigns")}</p>}
-      <div class="npe-template-designs">{patterns?.map((pattern) => <Design key={pattern.name} pattern={pattern} session={session} onSelect={() => applyDesign(pattern)} />)}</div>
+      <div class="npe-template-designs">{patterns?.map((pattern) => <TemplateDesign key={pattern.name} pattern={pattern} canvas={session.store.canvas} onSelect={() => applyDesign(pattern)} />)}</div>
     </PanelBody>
     {action && <TemplateAction key={action} session={session} action={action} onClose={() => setAction(null)} />}
   </div>;

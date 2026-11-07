@@ -84,7 +84,10 @@ export function PreviewDropdown() {
             info: device.info,
             radio: true,
             checked: ui.device === device.id,
-            onSelect: () => app.ui.set({ device: device.id }),
+            onSelect: () => app.ui.set({
+              device: device.id,
+              ...(app.data.region && { regionPreviewWidth: null }),
+            }),
           })),
         },
         {

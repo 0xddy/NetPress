@@ -14,6 +14,7 @@ import { useApp } from "../services";
 import { useUi, type SidebarTab } from "../ui";
 import { BlockTab } from "./BlockTab";
 import { PostTab } from "./PostTab";
+import { RegionTab } from "./RegionTab";
 import { TemplatePartTab } from "./TemplatePartTab";
 import "../../tokens/wp-sidebar.css";
 import "./sidebar.css";
@@ -70,7 +71,11 @@ export function Sidebar({ covered = false }: { readonly covered?: boolean } = {}
           />
         </div>
         <TabPanel idPrefix="npe-sidebar" id={ui.sidebarTab} class="npe-sidebar__panel">
-          {ui.sidebarTab === "post" ? app.overlayRoot ? <TemplatePartTab /> : <PostTab /> : <BlockTab />}
+          {ui.sidebarTab === "post"
+            ? app.overlayRoot
+              ? <TemplatePartTab />
+              : app.data.region ? <RegionTab region={app.data.region} /> : <PostTab />
+            : <BlockTab />}
         </TabPanel>
       </div>
     </div>

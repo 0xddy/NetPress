@@ -70,6 +70,7 @@ import { queryPreviewPlugin } from "./query";
 import { createQueryCompatibilityPlugin, queryCompatibilityKey } from "./query-navigation";
 import { filesPlugin } from "./files";
 import { dragCopies } from "./inserter-drag";
+import { toolbarDropPlugin } from "./toolbar-drop";
 import { animateMove, captureMove, moveBlocksAnimated } from "./move";
 import { blockLocksPlugin } from "./locks";
 import { allowedBlocksPlugin } from "./allowed-blocks";
@@ -555,6 +556,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     keymap(baseKeymap),
     history({ newGroupDelay: 500 }),
     imageDimensionHistoryPlugin(),
+    toolbarDropPlugin(announce),
     dropCursor({ class: "npe-dropcursor", width: 2 }),
     gapCursor(),
     idsPlugin(),

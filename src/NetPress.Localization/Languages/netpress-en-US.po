@@ -2269,6 +2269,7 @@ msgstr "Spacer"
 msgid "Spacer.SettingsOptions"
 msgstr "Settings options"
 
+#: client/editor/src/canvas/views/image-resize.ts:115 client/editor/src/inspector/FlexItemControl.tsx:21 client/editor/src/inspector/ImageDimensionsControls.tsx:156 client/editor/src/inspector/SpacerSettings.tsx:28 client/editor/src/inspector/SpacerSettings.tsx:31 client/editor/src/inspector/SpacerSettings.tsx:32 client/editor/src/inspector/SpacerSettings.tsx:53 client/editor/src/inspector/SpacerSettings.tsx:56 client/editor/src/inspector/spacing/DimensionsPanel.tsx:532
 msgid "Spacer.Height"
 msgstr "Height"
 
@@ -2278,33 +2279,43 @@ msgstr "Resize spacer height"
 msgid "Spacer.ResizeWidth"
 msgstr "Resize spacer width"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:23
 msgid "FlexItem.Fit"
 msgstr "Fit"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:24
 msgid "FlexItem.Fill"
 msgstr "Grow"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:25
 msgid "FlexItem.Fixed"
 msgstr "Max"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:26
 msgid "FlexItem.FixedNoShrink"
 msgstr "Fixed"
 
+#: client/editor/src/inspector/FlexItemControl.tsx:39
 msgid "FlexItem.FitHelp"
 msgstr "Fit to content."
 
+#: client/editor/src/inspector/FlexItemControl.tsx:30
 msgid "FlexItem.FillHelp"
 msgstr "Stretch to fill available space."
 
+#: client/editor/src/inspector/FlexItemControl.tsx:34
 msgid "FlexItem.FixedWidthHelp"
 msgstr "Specify a maximum width."
 
+#: client/editor/src/inspector/FlexItemControl.tsx:33
 msgid "FlexItem.FixedHeightHelp"
 msgstr "Specify a maximum height."
 
+#: client/editor/src/inspector/FlexItemControl.tsx:38
 msgid "FlexItem.FixedNoShrinkWidthHelp"
 msgstr "Specify a fixed width."
 
+#: client/editor/src/inspector/FlexItemControl.tsx:37
 msgid "FlexItem.FixedNoShrinkHeightHelp"
 msgstr "Specify a fixed height."
 
@@ -2773,6 +2784,10 @@ msgstr "Columns"
 #: client/editor/src/app/footer/Breadcrumb.tsx:60
 msgid "Breadcrumb.BlockNavigation"
 msgstr "Block navigation"
+
+#: client/editor/src/app/canvas/RegionResizeHandle.tsx:42
+msgid "Canvas.DragToResize"
+msgstr "Drag to resize"
 
 #. 编辑器画布
 #: client/editor/src/app/canvas/Canvas.tsx:146
@@ -13747,6 +13762,7 @@ msgstr "Plugins"
 msgid "PluginsPanel.Removed"
 msgstr "Removed {0}"
 
+#: client/editor/src/canvas/views/navigation-menu.ts:55 client/editor/src/list-view/ListView.tsx:363 client/editor/src/toolbar/segments.tsx:637
 msgid "Navigation.AddLink"
 msgstr "Add link"
 
@@ -13759,6 +13775,7 @@ msgstr "The description will be displayed in the menu if the current theme suppo
 msgid "Navigation.ExternalLink"
 msgstr "External link"
 
+#: client/editor/src/canvas/views/navigation-menu.ts:51
 msgid "Navigation.LinkPlaceholder"
 msgstr "Add link…"
 
@@ -13873,6 +13890,7 @@ msgstr "Link rel"
 msgid "Navigation.RelationHelp"
 msgstr "The relationship of the linked URL as space-separated link types."
 
+#: client/editor/src/inspector/BlockPanel.tsx:564 client/editor/src/inspector/ImageResolutionPanel.tsx:76 client/editor/src/inspector/ImageResolutionPanel.tsx:79 client/editor/src/inspector/ImageResolutionPanel.tsx:88 client/editor/src/inspector/NavigationOverlayClosePanel.tsx:21 client/editor/src/inspector/NavigationSettingsPanel.tsx:80 client/editor/src/inspector/PageListPanel.tsx:166 client/editor/src/inspector/PageListPanel.tsx:168 client/editor/src/inspector/SpacerSettings.tsx:18
 msgid "Navigation.Settings"
 msgstr "Settings"
 
@@ -15024,16 +15042,6 @@ msgstr "Customized, {0} blocks"
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:103
 msgid "RegionsPage.Empty"
 msgstr "Empty"
-
-#. 上次修改
-#: src/NetPress.Admin/Components/Pages/RegionsPage.razor:33
-msgid "RegionsPage.LastModified"
-msgstr "Last Modified"
-
-#. 没有修改过
-#: src/NetPress.Admin/Components/Pages/RegionsPage.razor:64
-msgid "RegionsPage.NotModified"
-msgstr "Not modified"
 
 #. 区域已恢复。
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:117
@@ -20038,33 +20046,43 @@ msgstr "Are you ready to save?"
 msgid "SiteChanges.PendingCount"
 msgstr "{0} site changes are waiting to be saved."
 
+#: client/editor/src/canvas/views/site-identity.ts:162
 msgid "SiteIdentity.TitlePlaceholder"
 msgstr "Write site title…"
 
+#: client/editor/src/canvas/views/site-identity.ts:162
 msgid "SiteIdentity.TaglinePlaceholder"
 msgstr "Write site tagline…"
 
+#: client/editor/src/toolbar/segments.tsx:240
 msgid "SiteIdentity.ChangeLevel"
 msgstr "Change level"
 
+#: client/editor/src/schema/definitions.ts:1591
 msgid "SiteIdentity.Tagline"
 msgstr "Site Tagline"
 
+#: client/editor/src/schema/definitions.ts:1592
 msgid "SiteIdentity.TitleDescription"
 msgstr "Displays the name of this site. Update the block, and the changes apply everywhere it’s used. This will also appear in the browser title bar and in search results."
 
+#: client/editor/src/schema/definitions.ts:1592
 msgid "SiteIdentity.TaglineDescription"
 msgstr "Describe your site in a few words. This text helps visitors understand your site and appears in search results and social media shares."
 
+#: client/editor/src/inspector/BlockPanel.tsx:567 client/editor/src/inspector/SiteLogoSettingsPanel.tsx:23
 msgid "SiteIdentity.LinkToHome"
 msgstr "Make title link to home"
 
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:148
 msgid "SiteIdentity.AffectsSite"
 msgstr "This change will affect your whole site."
 
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:148
 msgid "SiteIdentity.ChangesAffectSite"
 msgstr "These changes will affect your whole site."
 
+#: client/editor/src/site-identity.ts:72
 msgid "SiteIdentity.Conflict"
 msgstr "Someone else changed the site settings. Keep a copy of your draft and reload the site settings before saving."
 
@@ -21295,9 +21313,11 @@ msgstr "Crop background image"
 msgid "Cover.Inspector"
 msgstr "Cover inspector"
 
+#: client/editor/src/inspector/ArchivesPanel.tsx:61 client/editor/src/inspector/AvatarPanel.tsx:70 client/editor/src/inspector/BlockPanel.tsx:546 client/editor/src/inspector/BreadcrumbsPanel.tsx:55 client/editor/src/inspector/CategoriesPanel.tsx:105 client/editor/src/inspector/CategoriesPanel.tsx:112 client/editor/src/inspector/CategoriesPanel.tsx:114 client/editor/src/inspector/CategoriesPanel.tsx:121 client/editor/src/inspector/ColumnsSettingsPanel.tsx:80 client/editor/src/inspector/ContentBoundaryPanel.tsx:57 client/editor/src/inspector/ContentBoundaryPanel.tsx:59 client/editor/src/inspector/ContentBoundaryPanel.tsx:66 client/editor/src/inspector/CoverInspector.tsx:96 client/editor/src/inspector/CoverInspector.tsx:103 client/editor/src/inspector/IconPanel.tsx:71 client/editor/src/inspector/IconPanel.tsx:73 client/editor/src/inspector/IconPanel.tsx:80 client/editor/src/inspector/LatestPostsPanel.tsx:537 client/editor/src/inspector/LoginOutPanel.tsx:50 client/editor/src/inspector/MediaTextPanel.tsx:288 client/editor/src/inspector/MediaTextPanel.tsx:295 client/editor/src/inspector/MediaTextPanel.tsx:297 client/editor/src/inspector/MediaTextPanel.tsx:304 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:76 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:79 client/editor/src/inspector/PatternRefPanel.tsx:39 client/editor/src/inspector/PlaylistPanel.tsx:117 client/editor/src/inspector/PlaylistPanel.tsx:126 client/editor/src/inspector/PostFeaturedImagePanel.tsx:37 client/editor/src/inspector/PostLeafSettingsPanel.tsx:55 client/editor/src/inspector/PostTimeToReadPanel.tsx:107 client/editor/src/inspector/PostTimeToReadPanel.tsx:119 client/editor/src/inspector/PostTimeToReadPanel.tsx:121 client/editor/src/inspector/PostTimeToReadPanel.tsx:128 client/editor/src/inspector/ReadMorePanel.tsx:62 client/editor/src/inspector/SearchPanel.tsx:57 client/editor/src/inspector/SocialLinksPanel.tsx:78 client/editor/src/inspector/SocialLinksPanel.tsx:88 client/editor/src/inspector/TableSettingsPanel.tsx:67
 msgid "Cover.Settings"
 msgstr "Settings"
 
+#: client/editor/src/inspector/BlockPanel.tsx:547 client/editor/src/inspector/CategoriesPanel.tsx:105 client/editor/src/inspector/CoverInspector.tsx:96 client/editor/src/inspector/LatestPostsPanel.tsx:537 client/editor/src/inspector/MediaTextPanel.tsx:288 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:76 client/editor/src/inspector/PlaylistPanel.tsx:117 client/editor/src/inspector/PostTimeToReadPanel.tsx:107 client/editor/src/inspector/ReadMorePanel.tsx:62 client/editor/src/inspector/SocialLinksPanel.tsx:78
 msgid "Cover.Styles"
 msgstr "Styles"
 
@@ -21625,9 +21645,11 @@ msgstr "Use as Site Icon"
 msgid "SiteLogo.IconHelp"
 msgstr "Site Icons are what you see in browser tabs, bookmark bars, and within mobile apps."
 
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:150
 msgid "SiteIdentity.Logo"
 msgstr "Logo"
 
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:150
 msgid "SiteIdentity.Icon"
 msgstr "Icon"
 
@@ -21724,6 +21746,7 @@ msgstr "Create new menu"
 msgid "Navigation.ManageMenus"
 msgstr "Manage menus"
 
+#: client/editor/src/canvas/views/navigation-menu.ts:201 client/editor/src/navigation-menus.ts:119
 msgid "Navigation.MenuMissing"
 msgstr "This menu has been deleted or is unavailable."
 

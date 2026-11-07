@@ -33,4 +33,59 @@
 <li>完整 dotnet format 检查只发现新增测试的两处换行，修正后定点复查通过。CLI 打包、安装父/子主题、从 Aurora 显式切换及原正文保留通过真实宿主冒烟。</li>
 <li>235 项源文件映射完整，82 个复制资源哈希一致。最终 ZIP 含 242 文件，与当前主题逐文件一致；SHA-256：<code>d9dfb4a9db94ace85e41fadff34f997a402e522ef4bdb8789ae80f853e384261</code>。</li></ul>
 <p>证据位于 <code>artifacts/twentytwentyfive</code>：<code>test-debug.log</code>、<code>test-release-final.log</code>、<code>test-e2e-final.log</code>、<code>test-e2e-repaired.log</code>、<code>test-e2e-closure.log</code>、<code>test-e2e-final-method.log</code>、<code>visual.json</code>、<code>variants-visual.json</code>、<code>options-visual.json</code>、<code>final-interactions.json</code> 和 <code>package-smoke.json</code>。隔离演示站使用 <code>preview-data</code>，地址 <code>http://127.0.0.1:5097</code>；未修改用户原站。</p>
+<h2 id="wordpress-parity-audit">原版主题逐页对照 · 2026-11-07</h2>
+<p>使用 Docker 中实际运行的 WordPress 7.1.3 和 Twenty Twenty-Five 1.5。主题目录逐文件哈希与现有 8080 参考站一致。两端用隔离数据库，准备同一组 12 篇文章、6 个页面、特色图、分类、标签和两条嵌套评论。NetPress 复用本地 Release 宿主。浏览器用本地占位图替代外部头像请求。审计范围为公开前台。</p>
+<p>共 220 组浏览器页面对照和 13 项双端交互。覆盖首页与分页、静态首页与独立博客页、带图与无图文章、普通页和子页、三种页面模板、分类/标签/作者/日期归档、搜索与空态、404、七种博客布局、三种文章布局、页眉页脚与侧栏选项，以及 23 种风格的首页。原版 <code>home.html</code> 与 <code>index.html</code> 字节相同。375px 和 1440px 为主要视口，关键页面补查 320、599、600、768、1600px。</p>
+<p>全部页面返回预期状态码，截图采集未发现横向溢出、可见图片加载失败或页面脚本异常。确认首页分页、特色图/标题/日期链接、菜单跳转与键盘操作、搜索与分页、评论提交和审核、折叠块、按钮悬停与焦点、固定背景、灯箱关闭和减少动态效果。23 种风格的首页背景色和首选正文字体与原版一致。</p>
+<table>
+<thead><tr><th>编号</th><th>复现和实测差异</th><th>影响和复验</th></tr></thead>
+<tbody>
+<tr><td>TT5-01</td><td>桌面悬停子菜单及手机打开菜单。原版淡入 100 ms，NetPress 立即显示。两端在 600px 切换到桌面菜单，手机菜单可用 Esc 或关闭按钮关闭，Tab 焦点留在菜单内。</td><td>所有采用主导航的页面。比对普通和减少动态效果设置下的动画及焦点。</td></tr>
+<tr><td>TT5-02</td><td>有嵌套评论的文章中点击回复。原版在当前页把表单移到对应评论后并聚焦输入框，NetPress 访问 <code>?replytocom=…#respond</code>，表单仍在评论列表后，焦点停在页面。相同审核设置下，NetPress 对同一待审评论重复显示两次提示。</td><td>文章评论区。按键盘和鼠标执行回复、取消及提交，验证目标评论、输入焦点和待审提示。</td></tr>
+<tr><td>TT5-03</td><td>从 404 搜索 <code>Field Note</code>，再进入第二页。原版主结果第二页有 2 篇文章和 6 个正文匹配的页面，NetPress 只有 2 篇文章。单独搜索 <code>About</code> 能命中同名页面。</td><td>前台搜索正文匹配和分页。对照相同语料的结果集合和顺序，区分主结果与下方推荐文章。</td></tr>
+<tr><td>TT5-04</td><td>默认搜索框在 1440px 时原版高 61px，NetPress 高 46px；375px 时为 58px 和 44px。默认 404 在 375px 时正文容器从原版的 315px 缩至 255px，左右各多 30px 内缩。</td><td>搜索与 404。比较默认、命中及空态，量输入、按钮及图文容器，复验搜索提交。</td></tr>
+<tr><td>TT5-05</td><td>375px 的纵向页眉模板，正文标题可用宽度为 212px 和 157px。滚动 500px 后，原版页眉随页面移出，NetPress 仍固定在顶部。桌面版 NetPress 左栏也比原版向右 50px。</td><td>纵向页面和博客版式。比较桌面、手机的列宽、长标题换行和实际滚动位置。原版与移植版均声明 sticky，报告以滚动结果为准。</td></tr>
+<tr><td>TT5-06</td><td>1440px 下默认 H1 为原版 48px、NetPress 46.3px，375px 下为约 35.13px 和 34.98px。相同 en-US 站点下，默认日期分别显示 <code>October 12, 2026</code> 和 <code>2026年10月12日</code>。</td><td>全站流体字号及默认日期格式。复验不同视口与语言站点。</td></tr>
+</tbody></table>
+<p>单图灯箱在两端都实测为 400 ms，减少动态效果时均停止动画。NetPress 在 Esc 关闭后把焦点还给放大按钮。双图图库在桌面和手机都可用方向键循环换图。封面固定背景、详情折叠和按钮悬停均可用。页脚的演示链接与原版订阅按钮使用占位。本轮范围是前台页面及其交互，未穷举图案组合及 WordPress 站点编辑器。</p>
+<p>页面、交互截图和结构化原始证据位于 <code>artifacts/twentytwentyfive/wp-parity/index.html</code>。</p>
+<h2 id="visual-authoring">区块编辑路径与修复复验</h2>
+<p>另用隔离 WordPress 和 NetPress 打开两端的文章、页面和页眉画布，同时核对原版站点编辑器的模板、样板与样式入口。原版可以从站点预览进入模板和组件画布。NetPress 原先已有独立区域区块编辑器，当前主题卡片与设置主入口仍优先导向表单。</p>
+<ul>
+<li>当前主题声明了可编辑区域时，主题卡片的主操作打开区域画廊。预览使用实际保存的区块树或主题缺省区块树，套用当前主题样式，点击预览打开同一区域的区块画布。纯文本操作收起，恢复主题缺省仍可用。</li>
+<li>隔离宿主验证 7 张真实区域预览、Manrope 字体加载与 375px 无溢出。通过页眉画布插入两个段落，从列表视图用鼠标拖动区块，保存重开后次序保持，访客页与区域预览显示相同次序。恢复默认后访客页移除测试段落。</li>
+<li>TT5-01 与 TT5-04 已复验。子菜单和默认手机菜单实测 100 ms，减少动态效果时为 0；Esc 关闭后焦点回到按钮。320–1600px 的 7 个视口中，默认搜索和 404 的搜索框宽高与原版相差不超过 1px，且无横向溢出。</li>
+<li>TT5-06 的流体字号已复验。转换器以原版 <code>wideSize</code> 为上限，默认及 23 种变体重新生成；上述 14 组默认搜索与 404 的 H1 计算字号与原版一致。默认日期格式仍待处理。</li>
+</ul>
+<p>待继续处理的前台工作包括 TT5-02 评论回复和审核提示、TT5-03 正文搜索、TT5-05 纵向版式与 TT5-06 日期。编辑侧待核对主题布局与风格实时预览。下节记录区域画布的直接拖动与主题设计替换验收。</p>
+<p>编辑器与修后证据位于 <code>editor-scan.json</code>、<code>editor-workflow.json</code>、<code>front-recheck.json</code> 及同目录截图。</p>
+<h2 id="region-editor-audit">区域编辑页集中巡检与修复清单</h2>
+<p>按用户要求先覆盖整页，再批量修复和统一验收。本轮对照 Docker 原版 Twenty Twenty-Five 1.5 与当前 NetPress 隔离宿主的区域编辑器。七个对应区域在 1440px、375px 全部打开，共 14 组。分别核对顶栏和命令、视口切换、画布与区块操作、列表、插入器、样板和媒体面板、区域与区块侧栏、空区域、保存及返回。两端窄屏页面和已操作的插入器、设置面板均无横向溢出，未捕获页面脚本异常。</p>
+<table>
+<thead><tr><th>编号</th><th>已确认差异与证据</th><th>统一验收条件</th></tr></thead>
+<tbody>
+<tr><td>TT5-R01</td><td>原版的短页眉和页脚在独立舞台中居中，画布周围有工作区。NetPress 的区域贴工作区顶部，页眉、新闻简报页脚的宽高和画布留白差异明显。</td><td>同时查看页眉、三种页脚、纵向页眉和侧栏。短内容居中，长内容仍可滚动，实测 1440px、375px 和窄幅预览。</td></tr>
+<tr><td>TT5-R02</td><td>同一组嵌套段落，拖第二段到第一段上沿，WordPress 换序且一次撤销恢复。NetPress 收到可信拖放事件但顺序不变。反向场景能换序，紧接录入后撤销时却连刚输入的两段一起撤销。列表拖动已另行通过。</td><td>检查嵌套段落上下落点、可见插入提示、取消、锁定、一次撤销/重做、稳定 ID，保存重开后确认顺序。</td></tr>
+<tr><td>TT5-R03</td><td>原版区域侧栏提供站点标题和导航等内容入口，以及页眉、页脚设计卡片。选择 <code>Header with columns</code> 会替换真实区块并启用保存。NetPress 的区域侧栏缺少内容入口和设计替换，样板插入另有功能。</td><td>从页眉及页脚侧栏选择实际可用的区块和主题设计。验证替换对象、撤销、保存重开和访客页更新。</td></tr>
+<tr><td>TT5-R04</td><td>NetPress 区域侧栏沿用文章的状态与日期控件。将状态改为 Draft 后标签变了，保存按钮仍禁用。WordPress 对应模板组件不显示这组文章字段。</td><td>区域侧栏只呈现区域可保存的操作。文章、页面编辑的状态与计划发布仍可正常使用。</td></tr>
+<tr><td>TT5-R05</td><td>原版模板组件有两侧宽度把手，鼠标缩窄时本轮实测 1112→930px，预设平板/手机为 781/479px。NetPress 实测 780/360px，区域画布无连续宽度把手。</td><td>同一组件切换桌面、平板、手机，拖动并用键盘调整宽度，验证窄屏视口、焦点和滚动。</td></tr>
+<tr><td>TT5-R06</td><td>同一 en-US 站点，NetPress 的站点标题设置、导航追加器出现中文。原版站点标题检查器将 Settings 和 Styles 分开，NetPress 在单面板展开多个样式分组。</td><td>用 en-US 和 zh-CN 检查站点标题、导航两块的文案和设置/样式入口，复用已通过的共享控件交互证据。</td></tr>
+</tbody>
+</table>
+<p>本轮确认的相同行为包括主题页眉样板插入并启用保存、区块列表打开、空区域可进入编辑、单区域可保存并恢复。两端插入器均有 5 个来自 Twenty Twenty-Five 的页眉样板。原版另有 9 个来自 WordPress 公共样板目录，归入来源差异。原版组件菜单允许复制为新组件，NetPress 当前区域名由主题声明，保持为产品边界。原版整站模板与跨实体编辑、NetPress 主题设置实时预览属另一个页面批次。</p>
+<p>发现阶段证据为 <code>region-editor-audit.json</code>、<code>canvas-drag-before.json</code> 和 <code>native-header-pattern-origins.json</code>。冻结 TT5-R01～R06 后，集中实施并在隔离宿主 5103 复验。</p>
+<ul>
+<li>TT5-R01、R05。七个区域在 1440px、375px 共 14 个场景通过，短画布居中，纵向页眉可滚动，手机宽度无溢出。设备预览实测桌面 1112px、平板 781px、手机 479px。鼠标拖动至 932px，方向键至 922px，Home/End 可到达两端。</li>
+<li>TT5-R02。真实鼠标上下拖动同级嵌套段落均显示落点，单次撤销恢复排序且保留刚输入的文字。验证重做、拖到画布外取消、禁用移动、保存重开和稳定区块 ID。</li>
+<li>TT5-R03、R04。内容入口选中实际站点标题区块。用侧栏替换页眉和页脚设计，撤销恢复，保存重开和访客页均显示新设计。区域侧栏隐藏文章状态及日期操作。</li>
+<li>TT5-R06。英文和简体中文的站点标题均有独立的设置和样式页签，导航追加入口显示站点语言。</li>
+</ul>
+<p>复验证据为 <code>region-batch-acceptance.json</code>、<code>canvas-drag-after.json</code> 和 <code>screens/region-fixed-*.jpg</code>。区域页面截图和浏览器交互未捕获脚本异常。编辑器的类型、CSS 检查和 966 项测试通过。</p>
+<p>Release 构建零警告。Debug 和 Release 全仓各 768 项通过，57 项受运行条件控制而跳过。另行启动宿主验证区域保存恢复和发文定时流程，两条均通过。格式检查和 CLI 冒烟通过。门禁证据见 <code>region-final-results.json</code>、<code>region-final-*.log</code> 和 <code>region-e2e.log</code>。</p>
+<h3 id="region-editor-followup">验收截图补充发现</h3>
+<ul>
+<li>TT5-R07，区域画布导航折叠与空间分配。三种页眉在 375、599、600、1440px 共 12 组复查。原版默认与大标题页眉在 375、599px 显示菜单按钮，纵向页眉四种宽度均显示。NetPress 三种页眉始终平铺链接，375px 默认页眉的站点标题由原版 26px 高增至 92px，大标题的布局差异更明显。下一轮集中对照折叠状态、编辑入口、选中区块、设备预览宽度与标题换行。</li>
+<li>TT5-R08，设计卡片预览内容。等待预览请求后，默认页眉侧栏四张卡的正文有 DOM 结构，三张仍没有可见文本，另一张只显示站点标志占位。换版、撤销和保存已通过。下一轮集中核对动态区块在卡片上的真实预览及页脚样板显示。</li>
+</ul>
+<p>补采见 <code>region-responsive-followup.json</code>、两端 <code>screens/region-mobile-nav-*.jpg</code> 和 <code>screens/region-design-cards-ready-np.jpg</code>。TT5-R07、R08 留作后续批次。</p>
 </article></main></body></html>

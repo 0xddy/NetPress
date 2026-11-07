@@ -2,6 +2,12 @@
 
 ## 当前入口
 
+- 最新用户要求：每页先集中发现全部问题，冻结后批量修复，最后统一验收。区域编辑页 7×2 原版/NetPress 页面和 10 组交互已记录，冻结 TT5-R01～R06 后完成整批实施，见 47 文档 `#region-editor-audit`。原版 Docker 8095，修前 NetPress 5102，修后 5103。浏览器通过 14 个画布场景、页眉与页脚换版撤销和保存到访客页、真实段落上下拖动和独立撤销、重做、取消、锁、ID、重开、宽度把手及中英文检查器。证据 `region-batch-acceptance.json`、`canvas-drag-after.json`。编辑器类型、CSS 和 966 项测试已通过。全局样式/布局实时预览及其余前台 TT5 问题仍开放，目标保持活跃。
+
+- 原版前台基线 220 组及 13 项双端交互见 47 文档和 `artifacts/twentytwentyfive/wp-parity/index.html`。上一轮主题区域改为真实区块预览画廊，当前主题卡片主入口指向画廊，收起纯文本操作。5102 验证 7 个预览、字体、375px、预览点击、列表拖动、保存重开、访客渲染和恢复缺省。已复验 TT5-01/04 和 TT5-06 流体字号。下一批范围包含主题设置的布局与风格实时预览，前台 TT5-02/03/05/06 日期也待处理。证据 `editor-scan.json`、`editor-workflow.json`、`front-recheck.json`。5098 保留基线，5103 是区域验收版本。用户站数据保留。
+
+- 区域批次门禁：Release 零警告，Debug/Release 各 825 项（768 成功、0 失败、57 门控跳过），格式和 CLI 冒烟退出 0。真实 Chromium 区域保存恢复和定时发文各 1 项通过。首次嵌套产物测试根路径错误，随后 G 盘 Debug 空间不足，清理本轮生成的重复测试产物被自动审批拦截，删除未执行；在 C 盘隔离源副本完成最终门禁。证据 `region-final-results.json`、`region-final-*.log`、`region-e2e.log`。验收截图补发现 TT5-R07 手机区域画布导航未折叠并挤压标题，TT5-R08 区域设计卡片缺动态内容。12 组断点数据与卡片状态已入账，见 47 文档 `#region-editor-followup`。先集中补查整个响应和样板预览流程，再一起修复、统一验收。
+
 - 旧运行时告警与主题保存按钮修正（本条随代码提交）：ShellHost 新增弱引用退役观测，完成下线后经过15秒宽限期及两轮完整GC仍存活才算待检查；原始计数仍用于诊断，正常等待不再建议重启，站点健康同步判定和中英文文案。生产没有新增强制GC/自动重启。主题设置三个标签移除局部save-state绑定，未修改/保存后按钮常显可提交，保留验证、CSRF与离页提示。Release零警告、完整格式检查通过，双配置各825项（768过、0败、57门控跳过），新增生命周期场景含持续引用与解除引用回收，真实ThemeFlow及1280/390两宽实测通过。Debug默认输出被用户5080宿主PID41784锁定，未停用户进程；最终采用 -p:ArtifactsPivots=debug-runtime-notice 保持测试路径层级隔离。一次嵌套ArtifactsPath试验导致路径定位失败已终止，不能算产品回归失败。证据 artifacts/runtime-notice-save。5097隔离预览已加载新版本；5080仍需重新启动以加载代码更新（与正常垃圾回收无关）。用户原有dirty与untracked排除，不push。
 
 - Twenty Twenty-Five 默认主题移植已在 `codex/twentytwentyfive-default` 完成并准备随本条提交。按用户约束复用 Liquid、区域与原生区块，不新增 FSE/模板画布；Aurora 仅留 tests/Fixtures。113 份设计树、23 风格、完整字体图片、转换器、许可、子主题与演示脚本已交付。核心补齐稳定素材地址、页面资源延后输出、正文钩子去重、模板区块携带自动保存预览模型。Debug/Release 全量各824项：761过、0败、63门控跳过；Release构建0警告，格式全查两处换行修复后定点复验通过。浏览器53场景分轮修复闭合（全轮40/53、受影响13/17、继而6/7、最后1/1），92个视觉状态无溢出/丢图，24组样式覆盖、真包安装/父子主题/旧正文保留通过。最终ZIP为 artifacts/twentytwentyfive/twentytwentyfive-netpress.zip，SHA256 d9dfb4a9db94ace85e41fadff34f997a402e522ef4bdb8789ae80f853e384261；完整证据和限制见47文档与主题README。5097保留隔离 preview-data 演示站，原站未改；无运行中的测试。用户原有 docs/plan/33-collaboration.html、AGENTS.md、CLAUDE.md、tmp和图标__pycache__不纳入提交，不push。主题批次无剩余实施项；既有全仓审计等历史任务未据此宣称完成。

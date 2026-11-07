@@ -265,6 +265,7 @@ export const sourceMessages: Record<string, string> = {
   "CalendarBlock.Description": "\u60A8\u7AD9\u70B9\u6587\u7AE0\u7684\u65E5\u5386\u3002",
   "CalendarBlock.PostsKeyword": "\u6587\u7AE0",
   "CalendarBlock.Title": "\u65E5\u5386",
+  "Canvas.DragToResize": "\u62D6\u52A8\u4EE5\u8C03\u6574\u5927\u5C0F",
   "Canvas.EditorCanvas": "\u7F16\u8F91\u5668\u753B\u5E03",
   "Catalog.Design": "\u8BBE\u8BA1",
   "Catalog.Text": "\u6587\u5B57",
