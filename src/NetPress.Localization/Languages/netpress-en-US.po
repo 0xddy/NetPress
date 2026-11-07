@@ -11657,6 +11657,7 @@ msgstr "of {0}"
 
 #. 打开菜单
 #: src/NetPress.UI/NpText.cs:48
+#: client/editor/src/canvas/views/region-navigation.ts:32
 msgid "NpText.OpenMenu"
 msgstr "Open menu"
 
@@ -13782,24 +13783,31 @@ msgstr "Add link…"
 msgid "Navigation.LinkTo"
 msgstr "Link to"
 
+#: client/editor/src/canvas/views/region-navigation.ts:35
 msgid "Navigation.CloseMenu"
 msgstr "Close menu"
 
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:279
 msgid "Navigation.Overlay"
 msgstr "Overlay"
 
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:289
 msgid "Navigation.OverlayAlways"
 msgstr "Always"
 
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:296
 msgid "Navigation.OverlayHelp"
 msgstr "Collapse navigation options behind a menu icon and open an overlay."
 
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:288
 msgid "Navigation.OverlayMobile"
 msgstr "Mobile"
 
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:287
 msgid "Navigation.OverlayNever"
 msgstr "Off"
 
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:282
 msgid "Navigation.OverlayVisibility"
 msgstr "Overlay visibility"
 

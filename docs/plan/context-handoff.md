@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- 区域响应与设计预览批次 TT5-R07、R08 已统一复验。原版 Docker 8095，修前 5103，修后 5104（C 盘隔离构建，G 盘 `region-responsive-data`）。七区域两宽侧栏 14 项、三个页眉四断点 12 项、设备与拖动、关闭折叠、键盘和鼠标编辑保存访客页 3 项，共 29 项、0 失败、0 页面脚本异常。样板预览原用 region 内容类型返回 404，现保留样板筛选并发真实区域模板上下文，页眉四卡均有动态标题导航，63–111px。证据 `region-interaction-followup.json`、`region-preview-context-before.json`、`region-responsive-acceptance.json`。前端最终 968 过，Release 构建 0 警告，双配置初轮各 767 过/57 跳过/POT 引用行号 1 败，最终 I18n 各 2 过，格式、CLI、真实 EditorBinding E2E 通过。待查 TT5-R09 区域内容内边距、大标题折行及桌面未选中菜单展开状态；主题设置实时预览和 TT5-02/03/05/06 日期仍开放。见 47 文档 `#region-editor-responsive-batch`。
+
 - 最新用户要求：每页先集中发现全部问题，冻结后批量修复，最后统一验收。区域编辑页 7×2 原版/NetPress 页面和 10 组交互已记录，冻结 TT5-R01～R06 后完成整批实施，见 47 文档 `#region-editor-audit`。原版 Docker 8095，修前 NetPress 5102，修后 5103。浏览器通过 14 个画布场景、页眉与页脚换版撤销和保存到访客页、真实段落上下拖动和独立撤销、重做、取消、锁、ID、重开、宽度把手及中英文检查器。证据 `region-batch-acceptance.json`、`canvas-drag-after.json`。编辑器类型、CSS 和 966 项测试已通过。全局样式/布局实时预览及其余前台 TT5 问题仍开放，目标保持活跃。
 
 - 原版前台基线 220 组及 13 项双端交互见 47 文档和 `artifacts/twentytwentyfive/wp-parity/index.html`。上一轮主题区域改为真实区块预览画廊，当前主题卡片主入口指向画廊，收起纯文本操作。5102 验证 7 个预览、字体、375px、预览点击、列表拖动、保存重开、访客渲染和恢复缺省。已复验 TT5-01/04 和 TT5-06 流体字号。下一批范围包含主题设置的布局与风格实时预览，前台 TT5-02/03/05/06 日期也待处理。证据 `editor-scan.json`、`editor-workflow.json`、`front-recheck.json`。5098 保留基线，5103 是区域验收版本。用户站数据保留。

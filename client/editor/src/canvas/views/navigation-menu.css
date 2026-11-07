@@ -4,7 +4,8 @@
 }
 
 /* 布局插件为菜单列表生成主轴、对齐与间距，外层 nav 保持普通流。 */
-.npe-doc .npe-navigation > .npe-navigation-items:not(.is-layout-flex) {
+.npe-doc .npe-navigation > .npe-navigation-items:not(.is-layout-flex),
+.npe-doc .npe-navigation > .npe-region-navigation-panel > .npe-navigation-items:not(.is-layout-flex) {
   display: flex;
   flex-wrap: wrap;
   gap: 24px;
@@ -43,4 +44,83 @@
 
 .npe-doc .npe-navigation-appender {
   margin-top: 12px;
+}
+
+/* 折叠时保留菜单按钮的占位，图标设置浮层不参与标题所在行的宽度分配。 */
+.npe-doc .npe-navigation:is([data-region-navigation="closed"], [data-region-navigation="open"]) {
+  min-height: 0;
+}
+
+.npe-navigation:is([data-region-navigation="closed"], [data-region-navigation="open"]) .npe-navigation-trigger-preview {
+  position: absolute;
+  z-index: var(--npa-wp-z-sticky);
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  width: max-content;
+  max-width: min(280px, 90cqw);
+  margin: 0;
+  background: var(--npa-wp-surface);
+}
+
+/* 画布中的主题全局按钮规则不应用于编辑器菜单开关。 */
+.npe-doc .npe-navigation .npe-region-navigation-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.npe-region-navigation-button:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: 2px;
+}
+
+.npe-region-navigation-panel {
+  display: contents;
+}
+
+.npe-doc .npe-navigation .npe-region-navigation-button[hidden],
+.npe-region-navigation-panel[hidden] {
+  display: none;
+}
+
+.npe-navigation[data-region-navigation="open"] > .npe-region-navigation-button {
+  visibility: hidden;
+}
+
+/* 菜单仍位于画布内，工具栏和链接弹层可在面板外获取焦点。 */
+.npe-region-navigation-panel[role="dialog"] {
+  position: absolute;
+  z-index: var(--npa-wp-z-raised);
+  inset-block-start: 0;
+  left: var(--npe-region-menu-left, 0);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: var(--npe-region-menu-width, 100cqw);
+  max-height: 70cqh;
+  padding: 1rem var(--npe-root-padding, 30px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--np-color-base, var(--npa-wp-surface));
+  color: var(--np-color-contrast, var(--npa-wp-canvas-text));
+  box-shadow: var(--npa-wp-shadow-frame);
+}
+
+.npe-doc .npe-navigation > .npe-region-navigation-panel[role="dialog"] :is(.npe-navigation-items, .np-navigation__list) {
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.npe-region-navigation-close {
+  margin-block-end: 1rem;
 }

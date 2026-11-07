@@ -10,15 +10,18 @@ import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
 import { flexLayoutClasses, nodeName } from "../../schema/schema";
 import { addNavigationLink, isSharedNavigation } from "../navigation-menu";
+import { findById } from "../../serialize/ids";
 import { blockOf, type Codec } from "../../serialize/json";
 import type { ViewContext } from "./types";
 import { button, el } from "./chrome";
+import { RegionNavigation } from "./region-navigation";
 import "./navigation-menu.css";
 
 export class NavigationMenuView implements NodeView {
   readonly dom: HTMLElement;
   readonly contentDOM: HTMLElement;
   private readonly appendButton: HTMLButtonElement | null;
+  private readonly region: RegionNavigation | undefined;
   private classes: string[] = [];
   private preview: NavigationPreview | null = null;
   private readonly trigger = el("div");
@@ -47,7 +50,10 @@ export class NavigationMenuView implements NodeView {
       this.trigger.contentEditable = "false";
       this.dom.append(this.trigger);
     }
-    this.dom.append(this.contentDOM);
+    if (menu && context.regionNavigation)
+      this.region = new RegionNavigation(this.dom, this.view, this.getPos);
+    const itemsHost = this.region?.panel ?? this.dom;
+    itemsHost.append(this.contentDOM);
     if (link) this.contentDOM.dataset.placeholder = __("Navigation.LinkPlaceholder");
     this.appendButton = link
       ? null
@@ -67,7 +73,7 @@ export class NavigationMenuView implements NodeView {
     if (this.appendButton) {
       this.appendButton.contentEditable = "false";
       this.appendButton.classList.add("npe-navigation-appender");
-      this.dom.append(this.appendButton);
+      itemsHost.append(this.appendButton);
     }
     this.paint();
   }
@@ -97,6 +103,7 @@ export class NavigationMenuView implements NodeView {
       this.contentDOM.className = ["npe-navigation-items", "np-navigation__list", ...flexLayoutClasses(this.node.attrs.layout),
         ...(layout ? [`is-layout-${layout.mode}`, layout.className] : [])].join(" ");
       this.paintTrigger();
+      this.region?.update(this.node);
       this.dom.dataset.submenuIcon = String(this.node.attrs.showSubmenuIcon !== false);
     }
     this.contentDOM.dataset.empty = String(this.node.content.size === 0);
@@ -110,7 +117,7 @@ export class NavigationMenuView implements NodeView {
     if (fallback) {
       if (!this.preview) {
         this.preview = new NavigationPreview(this.node, this.context, this.codec);
-        this.dom.insertBefore(this.preview.dom, this.contentDOM);
+        this.contentDOM.before(this.preview.dom);
       } else this.preview.update(this.node);
     } else if (this.preview) {
       this.preview.destroy();
@@ -131,7 +138,7 @@ export class NavigationMenuView implements NodeView {
   deselectNode(): void { this.selected = false; this.dom.classList.remove("ProseMirror-selectednode"); this.paintTrigger(); }
 
   stopEvent(event: Event): boolean {
-    if (this.trigger.contains(event.target as globalThis.Node)) return true;
+    if (this.trigger.contains(event.target as globalThis.Node) || this.region?.stopEvent(event)) return true;
     if (this.preview?.dom.contains(event.target as globalThis.Node)) this.preview.stopEvent(event);
     return !!this.appendButton?.contains(event.target as globalThis.Node);
   }
@@ -146,6 +153,7 @@ export class NavigationMenuView implements NodeView {
   }
   destroy(): void {
     render(null, this.trigger);
+    this.region?.destroy();
     this.preview?.destroy();
   }
 }
@@ -225,6 +233,7 @@ class NavigationPreview {
 export class SharedNavigationView implements NodeView {
   readonly dom = el("nav", "npe-navigation npe-navigation-shared");
   private readonly preview: NavigationPreview;
+  private readonly region: RegionNavigation | undefined;
   private readonly trigger = el("div");
   private selected = false;
 
@@ -238,7 +247,13 @@ export class SharedNavigationView implements NodeView {
     this.dom.contentEditable = "false";
     this.preview = new NavigationPreview(node, context, codec);
     if (context.plugins?.host.contentType !== "navigation-overlay") this.dom.append(this.trigger);
-    this.dom.append(this.preview.dom);
+    if (view && context.regionNavigation) {
+      this.region = new RegionNavigation(this.dom, view, () =>
+        findById(view.state.doc, String(this.node.attrs.id))?.pos,
+      );
+      this.region.update(node);
+    }
+    (this.region?.panel ?? this.dom).append(this.preview.dom);
     this.paintTrigger();
   }
 
@@ -252,6 +267,7 @@ export class SharedNavigationView implements NodeView {
     if (node.type !== this.node.type || !isSharedNavigation(node)) return false;
     this.node = node;
     this.preview.update(node);
+    this.region?.update(node);
     this.paintTrigger();
     return true;
   }
@@ -261,11 +277,12 @@ export class SharedNavigationView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
-    return this.trigger.contains(event.target as globalThis.Node) || this.preview.stopEvent(event);
+    return this.trigger.contains(event.target as globalThis.Node) || !!this.region?.stopEvent(event) || this.preview.stopEvent(event);
   }
 
   destroy(): void {
     render(null, this.trigger);
+    this.region?.destroy();
     this.preview.destroy();
   }
 }

@@ -3646,8 +3646,8 @@ msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:106
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:209
-#: client/editor/src/canvas/views/navigation-menu.ts:106
-#: client/editor/src/canvas/views/navigation-menu.ts:192
+#: client/editor/src/canvas/views/navigation-menu.ts:113
+#: client/editor/src/canvas/views/navigation-menu.ts:200
 #: client/editor/src/schema/definitions.ts:1369
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:87
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:22
@@ -4699,6 +4699,7 @@ msgstr ""
 #: client/editor/src/canvas/views/classic-block.tsx:163
 #: client/editor/src/canvas/views/navigation-overlay-close.ts:27
 #: client/editor/src/canvas/views/navigation-overlay-close.ts:86
+#: client/editor/src/canvas/views/region-navigation.ts:60
 #: client/editor/src/classic/link-options.ts:85
 #: client/editor/src/classic/tools-dialog.ts:20
 #: client/editor/src/classic/tools-dialog.ts:21
@@ -6359,18 +6360,18 @@ msgstr ""
 msgid "Cover.VideoURLPlaceholder"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:316
+#: client/editor/src/canvas/create.ts:318
 msgid "Create.BlockDeleted"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:241
+#: client/editor/src/canvas/create.ts:243
 #: client/editor/src/inspector/BlockPanel.tsx:184
 #: client/editor/src/toolbar/BlockToolbar.tsx:200
 #: client/editor/src/toolbar/BlockTools.tsx:548
 msgid "Create.BlocksSelected"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:600
+#: client/editor/src/canvas/create.ts:602
 #: client/editor/src/classic/main.ts:239
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:552
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:367
@@ -6378,24 +6379,24 @@ msgstr ""
 msgid "Create.Content"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:230
+#: client/editor/src/canvas/create.ts:232
 #: client/editor/src/list-view/ListView.tsx:493
 #: client/editor/src/list-view/ListView.tsx:621
 msgid "Create.Dropped"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:313
+#: client/editor/src/canvas/create.ts:315
 #: client/editor/src/toolbar/BlockTools.tsx:385
 msgid "Create.Duplicated"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:230
+#: client/editor/src/canvas/create.ts:232
 #: client/editor/src/canvas/toolbar-drop.ts:142
 msgid "Create.Moved"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:310
 #: client/editor/src/canvas/create.ts:312
+#: client/editor/src/canvas/create.ts:314
 #: client/editor/src/list-view/ListView.tsx:476
 #: client/editor/src/list-view/ListView.tsx:485
 #: client/editor/src/list-view/ListView.tsx:727
@@ -6405,8 +6406,8 @@ msgstr ""
 msgid "Create.MovedDown"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:309
 #: client/editor/src/canvas/create.ts:311
+#: client/editor/src/canvas/create.ts:313
 #: client/editor/src/list-view/ListView.tsx:476
 #: client/editor/src/list-view/ListView.tsx:485
 #: client/editor/src/list-view/ListView.tsx:721
@@ -6416,8 +6417,8 @@ msgstr ""
 msgid "Create.MovedUp"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:314
-#: client/editor/src/canvas/create.ts:315
+#: client/editor/src/canvas/create.ts:316
+#: client/editor/src/canvas/create.ts:317
 #: client/editor/src/list-view/ListView.tsx:364
 msgid "Create.ParagraphInserted"
 msgstr ""
@@ -9643,14 +9644,14 @@ msgid "Header.Redo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:122
-#: client/editor/src/canvas/create.ts:265
-#: client/editor/src/canvas/create.ts:266
+#: client/editor/src/canvas/create.ts:267
+#: client/editor/src/canvas/create.ts:268
 #: client/editor/src/ui/Bar.tsx:69
 msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:106
-#: client/editor/src/app/mount.ts:289
+#: client/editor/src/app/mount.ts:291
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:142
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -9664,7 +9665,7 @@ msgid "Header.Undo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:111
-#: client/editor/src/canvas/create.ts:264
+#: client/editor/src/canvas/create.ts:266
 #: client/editor/src/ui/Bar.tsx:58
 msgid "Header.Undone"
 msgstr ""
@@ -14152,11 +14153,11 @@ msgstr ""
 msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:350
+#: client/editor/src/app/mount.ts:352
 msgid "Mount.CouldNotOpenTheEditor"
 msgstr ""
 
-#: client/editor/src/canvas/views/navigation-menu.ts:55
+#: client/editor/src/canvas/views/navigation-menu.ts:61
 #: client/editor/src/list-view/ListView.tsx:363
 #: client/editor/src/toolbar/segments.tsx:637
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:35
@@ -14172,6 +14173,7 @@ msgstr ""
 msgid "Navigation.Back"
 msgstr ""
 
+#: client/editor/src/canvas/views/region-navigation.ts:36
 #: src/NetPress.Blocks/Core/NavigationBlock.cs:60
 msgid "Navigation.CloseMenu"
 msgstr ""
@@ -14258,7 +14260,7 @@ msgstr ""
 msgid "Navigation.InvalidTemplateIdentity"
 msgstr ""
 
-#: client/editor/src/canvas/views/navigation-menu.ts:51
+#: client/editor/src/canvas/views/navigation-menu.ts:57
 msgid "Navigation.LinkPlaceholder"
 msgstr ""
 
@@ -14271,6 +14273,8 @@ msgstr ""
 msgid "Navigation.ManageMenus"
 msgstr ""
 
+#: client/editor/src/canvas/views/region-navigation.ts:30
+#: client/editor/src/canvas/views/region-navigation.ts:59
 #: client/editor/src/inspector/NavigationOverlayPreview.tsx:52
 #: src/NetPress.Blocks/Core/NavigationBlock.cs:72
 msgid "Navigation.Menu"
@@ -14298,7 +14302,7 @@ msgstr ""
 msgid "Navigation.MenuLoadFailed"
 msgstr ""
 
-#: client/editor/src/canvas/views/navigation-menu.ts:201
+#: client/editor/src/canvas/views/navigation-menu.ts:209
 #: client/editor/src/navigation-menus.ts:119
 msgid "Navigation.MenuMissing"
 msgstr ""
@@ -14799,6 +14803,7 @@ msgstr ""
 msgid "NpText.Of"
 msgstr ""
 
+#: client/editor/src/canvas/views/region-navigation.ts:33
 #: src/NetPress.Blocks/Core/NavigationBlock.cs:59
 #: src/NetPress.UI/NpText.cs:48
 msgid "NpText.OpenMenu"
@@ -17802,7 +17807,7 @@ msgstr ""
 #: client/editor-sdk/src/preview.tsx:231
 #: client/editor/src/canvas/views/bindings.ts:550
 #: client/editor/src/canvas/views/comment-template.ts:121
-#: client/editor/src/canvas/views/navigation-menu.ts:209
+#: client/editor/src/canvas/views/navigation-menu.ts:217
 #: client/editor/src/canvas/views/post-comments-form.ts:320
 #: client/editor/src/canvas/views/query.ts:118
 msgid "Preview.PreviewFailed"
@@ -18223,7 +18228,7 @@ msgstr ""
 msgid "QueryPanel.Categories"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:618
+#: client/editor/src/canvas/create.ts:620
 #: client/editor/src/inspector/query/QueryPanel.tsx:658
 msgid "QueryPanel.ClientNavigationUnsupported"
 msgstr ""
@@ -20210,7 +20215,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:286
+#: client/editor/src/app/mount.ts:288
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 
@@ -20228,7 +20233,7 @@ msgstr ""
 msgid "SeparatorGlobal.SaveFailed"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:294
+#: client/editor/src/patterns/service.ts:296
 msgid "Service.CouldNotCreateThePatternTheServerDidNotReturn"
 msgstr ""
 
@@ -20238,7 +20243,7 @@ msgstr ""
 msgid "Service.CouldNotResolveThisURL"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:186
+#: client/editor/src/patterns/service.ts:188
 #: client/npui/src/api.ts:55
 #: client/npui/src/behaviors/media-picker.ts:2001
 msgid "Service.NetworkUnavailablePleaseTryAgainLater"

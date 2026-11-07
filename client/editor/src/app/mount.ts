@@ -74,6 +74,7 @@ export function startApp(
   const patterns = createPatternService(context, {
     contentId: record.id,
     contentType: data.type.name,
+    previewContext: data.region ? { templateSlug: data.region.name } : undefined,
   });
   const autosave = createAutosaveHub();
   let store: EditorStore | null = null;
@@ -121,6 +122,7 @@ export function startApp(
   const discussionChanges = new EventTarget();
   const canvas = createCanvas(canvasHost, {
     isIsolatedEditor: !!data.region,
+    regionNavigation: !!data.region,
     postText,
     ...(navigationDocument ? { topLevelBlocks: ["core/navigation-link", "core/navigation-submenu", "core/page-list"] } : {}),
     siteIdentity,

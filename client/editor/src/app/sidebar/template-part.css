@@ -26,6 +26,12 @@
   padding: 8px;
 }
 
+/* 区域缩略图只测量设计自身，画布的输入留白由正文使用。 */
+.npe-app .npe-template-design.is-region-design .npe-ins-frame__content {
+  min-height: 0;
+  padding-block-end: 0;
+}
+
 .npe-template-design:focus-visible,
 .npe-template-design:hover {
   outline: 2px solid var(--npa-wp-accent);

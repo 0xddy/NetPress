@@ -24,6 +24,7 @@ export interface PluginSupport {
 
 /** 节点视图拿到的依赖。 */
 export interface ViewContext {
+  readonly regionNavigation?: boolean | undefined;
   readonly postText?: PostTextEditor | undefined;
   readonly discussion?: PostDiscussionEditor | undefined;
   /** 模板编辑器仅向查询后代提供外层文章端口，不影响无文章上下文的表单。 */

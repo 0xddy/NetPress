@@ -90,7 +90,7 @@ export function RegionTab({ region }: { readonly region: RegionInfo }) {
       {error && <p role="alert">{error}</p>}
       {list.list && designs.length === 0 && <p>{__("Navigation.NoDesigns")}</p>}
       <div class="npe-template-designs">{designs.map((pattern) =>
-        <TemplateDesign key={pattern.name} pattern={pattern} canvas={canvas} onSelect={() => apply(pattern)} />
+        <TemplateDesign key={pattern.name} pattern={pattern} canvas={canvas} onSelect={() => apply(pattern)} region />
       )}</div>
     </PanelBody>}
   </div>;

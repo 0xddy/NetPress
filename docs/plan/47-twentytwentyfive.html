@@ -87,5 +87,14 @@
 <li>TT5-R07，区域画布导航折叠与空间分配。三种页眉在 375、599、600、1440px 共 12 组复查。原版默认与大标题页眉在 375、599px 显示菜单按钮，纵向页眉四种宽度均显示。NetPress 三种页眉始终平铺链接，375px 默认页眉的站点标题由原版 26px 高增至 92px，大标题的布局差异更明显。下一轮集中对照折叠状态、编辑入口、选中区块、设备预览宽度与标题换行。</li>
 <li>TT5-R08，设计卡片预览内容。等待预览请求后，默认页眉侧栏四张卡的正文有 DOM 结构，三张仍没有可见文本，另一张只显示站点标志占位。换版、撤销和保存已通过。下一轮集中核对动态区块在卡片上的真实预览及页脚样板显示。</li>
 </ul>
-<p>补采见 <code>region-responsive-followup.json</code>、两端 <code>screens/region-mobile-nav-*.jpg</code> 和 <code>screens/region-design-cards-ready-np.jpg</code>。TT5-R07、R08 留作后续批次。</p>
+<p>补采见 <code>region-responsive-followup.json</code>、两端 <code>screens/region-mobile-nav-*.jpg</code> 和 <code>screens/region-design-cards-ready-np.jpg</code>。</p>
+<h3 id="region-editor-responsive-batch">区域响应与设计预览批次</h3>
+<p>冻结 TT5-R07、R08 后再统一实施。补审覆盖七个区域的桌面、手机侧栏，以及三种页眉的折叠和编辑入口，证据为 <code>region-interaction-followup.json</code>。原版默认页眉在窄幅显示菜单按钮，打开后菜单项仍可编辑。宽幅时直接选中导航。NetPress 两种宽度都直接显示链接和追加按钮，纵向页眉的始终折叠设置也未投影到画布。</p>
+<p>原版三个页眉区域各提供四张有内容的设计卡，三个页脚区域各提供五张，侧栏区域无设计卡。NetPress 提供同数卡片，页眉卡缺站点标题与菜单，页脚静态内容可见但动态区块缺失。换版保存已在上一批验证。本批统一验收折叠断点、手动调整画布宽度、键盘打开关闭、菜单编辑与保存、两种宽度下实际设计预览，以及现有内容编辑回归。</p>
+<ul>
+<li>TT5-R07 折叠与编辑通过。三种页眉共 12 个宽度场景，默认和大标题页眉按画布 600px 断点切换，纵向始终折叠，检查器可关闭折叠。桌面手动拖至 580px、键盘恢复宽度和缩至 320px，导航同步切换。键盘和鼠标均可打开关闭，Escape 回焦，开关不产生保存变更。实际追加链接、编辑地址、保存重开和访客页链接均通过。375px 默认页眉标题由约 92px 降至 31px，恢复单行。</li>
+<li>TT5-R08 设计预览通过。样板筛选仍用区域类型，渲染请求携带区域模板上下文。14 个区域侧栏场景通过，页眉与页脚的整树预览请求均返回 200。四张桌面页眉卡均显示站点标题和导航，卡片高度 63–111px，可同时查看。</li>
+</ul>
+<p>隔离宿主 5104 共通过 29 项浏览器检查，无页面异常。编辑器类型、样式、构建、968 项测试和真实文章导航绑定宿主测试通过。Release 构建零警告，Debug/Release 全仓初轮各 767 项通过、57 项受运行条件控制而跳过，原文清单引用行号校验失败各 1 项。重新生成后，两配置的翻译定点测试各 2 项通过。格式和 CLI 冒烟通过。复验证据见 <code>region-responsive-acceptance.json</code>、<code>region-responsive-final-gates.json</code> 和 <code>screens/region-responsive-fixed-*.jpg</code>。</p>
+<p id="region-editor-layout-open">TT5-R09 待核对区域内容几何。折叠完成后，375px 默认页眉的左右内边距仍与原版不同，大标题行高与折行还有差距（375px 标题盒实测 NetPress 360px、原版 127px）。桌面未选中导航时，NetPress 仍平铺子链接和追加入口。将区域留白、大标题可用宽度、未选中与编辑状态的几何放在一轮对照。</p>
 </article></main></body></html>

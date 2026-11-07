@@ -69,15 +69,15 @@ function TemplateAction({ session, action, onClose }: { readonly session: Overla
   </Modal>;
 }
 
-export function TemplateDesign({ pattern, canvas, onSelect }: { readonly pattern: PatternInfo; readonly canvas: Canvas; readonly onSelect: () => void }) {
+export function TemplateDesign({ pattern, canvas, onSelect, region = false }: { readonly pattern: PatternInfo; readonly canvas: Canvas; readonly onSelect: () => void; readonly region?: boolean }) {
   const [html, setHtml] = useState(() => localHtml(canvas.codec, pattern.content));
   useEffect(() => {
     let current = true;
     void canvas.patterns.preview(pattern.content).then((next) => { if (current) setHtml(next); }).catch(() => {});
     return () => { current = false; };
   }, [pattern, canvas]);
-  return <button type="button" class="npe-template-design" onClick={onSelect} aria-label={pattern.title} title={pattern.description ?? undefined}>
-    <PreviewFrame html={html} viewport={600} width={248} minHeight={124} />
+  return <button type="button" class={`npe-template-design${region ? " is-region-design" : ""}`} onClick={onSelect} aria-label={pattern.title} title={pattern.description ?? undefined}>
+    <PreviewFrame html={html} viewport={region ? 1200 : 600} width={248} minHeight={region ? 0 : 124} />
     <span>{pattern.title}</span>
   </button>;
 }

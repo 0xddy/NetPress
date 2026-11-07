@@ -2,15 +2,34 @@ import { expect, it, vi } from "vitest";
 import type { MountContext } from "../context";
 import { createPatternService, type NewPattern } from "./service";
 
+const context: MountContext = {
+  apiBase: "/api/v1",
+  csrf: { header: "X-CSRF", token: "test" },
+  user: { id: 1, name: "编辑", capabilities: [] },
+  locale: "zh-CN",
+  page: { url: "/edit", title: "编辑", pluginId: "netpress" },
+};
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+it("区域保留样板类型筛选，并以站点上下文渲染区块", async () => {
+  const html = "<p>Field Notes</p>";
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(json({ items: [] }))
+    .mockResolvedValueOnce(json({ html }));
+  const service = createPatternService(context, {
+    contentType: "region",
+    previewContext: { templateSlug: "header" },
+    fetcher,
+  });
+  const tree = { v: 1 as const, blocks: [{ id: "title", type: "core/site-title" }] };
+
+  await service.list();
+  expect(await service.preview(tree)).toBe(html);
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["/api/v1/patterns?type=region", "/api/v1/blocks/render"]);
+  expect(JSON.parse(String(fetcher.mock.calls[1]![1]!.body))).toEqual({ tree, context: { templateSlug: "header" } });
+});
+
 it("添加样板解析已有分类和新名称，创建失败重试时复用已建术语", async () => {
-  const context: MountContext = {
-    apiBase: "/api/v1",
-    csrf: { header: "X-CSRF", token: "test" },
-    user: { id: 1, name: "编辑", capabilities: [] },
-    locale: "zh-CN",
-    page: { url: "/edit", title: "编辑", pluginId: "netpress" },
-  };
-  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
   const fetcher = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(

@@ -244,6 +244,112 @@ it("共享导航含 ref=0 均只读预览真实菜单，隐藏影子子项且不
   }
 });
 
+it("区域页眉以实际画布宽度折叠，展开保留可编辑的原链接和追加器", async () => {
+  const observers: RegionResizeObserver[] = [];
+  class RegionResizeObserver {
+    readonly targets = new Set<Element>();
+    constructor(readonly callback: () => void) { observers.push(this); }
+    observe(element: Element) { this.targets.add(element); }
+    disconnect() { this.targets.clear(); }
+  }
+  vi.stubGlobal("ResizeObserver", RegionResizeObserver);
+  const frame = document.createElement("div");
+  frame.className = "npe-app__frame";
+  const host = document.createElement("div");
+  document.body.append(frame);
+  let width = 599;
+  frame.getBoundingClientRect = () => new DOMRect(0, 0, width, 40);
+  const onChange = vi.fn();
+  const canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS, regionNavigation: true, onChange,
+    tree: {
+      v: 1,
+      blocks: [
+        { id: "title", type: "core/paragraph", attrs: { content: "页眉" } },
+        {
+          id: "region-menu", type: "core/navigation",
+          children: [{ id: "about", type: "core/navigation-link", attrs: { label: "关于" } }],
+        },
+      ],
+    },
+  });
+  const { view } = canvas;
+  const resize = async (nextWidth: number, target: Element = frame) => {
+    width = nextWidth;
+    for (const observer of observers)
+      if (observer.targets.has(target)) observer.callback();
+    await new Promise(requestAnimationFrame);
+  };
+  const nav = host.querySelector<HTMLElement>("nav.npe-navigation")!;
+  const opener = nav.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!;
+  const panel = nav.querySelector<HTMLElement>(".npe-region-navigation-panel")!;
+  const closer = panel.querySelector<HTMLButtonElement>(".npe-region-navigation-close")!;
+  const label = panel.querySelector<HTMLElement>(".npe-navigation-label")!;
+  const escape = (target: HTMLElement) => target.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+  );
+  try {
+    // 真实宿主会在建立 EditorView 后才把画布接入区域框。
+    frame.append(host);
+    await resize(599, view.dom);
+    expect(panel.hidden).toBe(true);
+    expect(opener.hidden).toBe(false);
+    const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    opener.querySelector("svg")!.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+    opener.click();
+    expect(panel.getAttribute("role")).toBe("dialog");
+    expect(document.activeElement).toBe(closer);
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(blockTarget(view.state)?.node.attrs.id).toBe("region-menu");
+    expect(nav.querySelector(".npe-navigation-trigger-preview__toggle")).not.toBeNull();
+    escape(closer);
+    expect(panel.hidden).toBe(true);
+    expect(document.activeElement).toBe(opener);
+    expect(onChange).not.toHaveBeenCalled();
+
+    opener.click();
+    const link = findById(view.state.doc, "about")!;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, link.pos + 1)));
+    view.focus();
+    label.textContent = "作者菜单";
+    label.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(findById(view.state.doc, "about")?.node.textContent).toBe("作者菜单");
+    panel.querySelector<HTMLButtonElement>(".npe-navigation-appender")!.click();
+    expect(view.state.selection.$from.parent.type.name).toBe(nodeName("core/navigation-link"));
+    expect(view.state.doc.lastChild?.childCount).toBe(2);
+    escape(view.dom);
+    expect(document.activeElement).toBe(opener);
+    expect(panel.hidden).toBe(true);
+
+    opener.click();
+    await resize(600);
+    expect(panel.getAttribute("role")).toBeNull();
+    expect(panel.hidden).toBe(false);
+    expect(opener.hidden).toBe(true);
+    expect(panel.querySelector(".npe-navigation-label")).toBe(label);
+    await resize(599);
+    expect(panel.hidden).toBe(true);
+
+    expect(setBlockAttrs({ overlayMenu: "always", hasIcon: false })(view.state, view.dispatch)).toBe(true);
+    expect(opener.textContent).toBe(__("Navigation.Menu"));
+    opener.click();
+    await resize(1440);
+    expect(panel.getAttribute("role")).toBe("dialog");
+    expect(setBlockAttrs({ overlayMenu: "never" })(view.state, view.dispatch)).toBe(true);
+    await resize(375);
+    expect(panel.getAttribute("role")).toBeNull();
+    expect(panel.hidden).toBe(false);
+    expect(opener.hidden).toBe(true);
+  } finally {
+    canvas.destroy();
+    frame.remove();
+    vi.unstubAllGlobals();
+  }
+  expect(observers.every((observer) => observer.targets.size === 0)).toBe(true);
+});
+
 it("空内联导航展示真实回退，添加后可编辑且撤销恢复预览，迟到响应不覆盖作者内容", async () => {
   const host = document.createElement("div");
   document.body.append(host);

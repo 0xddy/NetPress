@@ -155,9 +155,11 @@ export function readList(body: unknown): PatternList {
 }
 
 export interface PatternServiceOptions {
-  /** 正在编辑的内容（整树预览的上下文）。 */
+  /** 正在编辑的内容（样板筛选与默认整树预览上下文）。 */
   readonly contentId?: number | null | undefined;
   readonly contentType?: string | null | undefined;
+  /** 独立区域有样板筛选类型，但没有关联的内容记录。 */
+  readonly previewContext?: { readonly templateSlug: string } | undefined;
   /** 测试里换掉。 */
   readonly fetcher?: typeof fetch | undefined;
 }
@@ -222,7 +224,7 @@ export function createPatternService(
           method: "POST",
           body: {
             tree,
-            context: {
+            context: options.previewContext ?? {
               contentId: options.contentId ?? null,
               contentType: options.contentType ?? null,
             },
