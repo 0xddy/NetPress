@@ -6,7 +6,7 @@
 //   （到头就灰掉），Alt + ← / → 也行（7.1：要按 Alt，免得和读屏冲突），切换后念「正在查看媒体项目：…」；Esc、关闭、点遮罩关掉，
 //   地址 replaceState 回去，焦点回到那一格；Tab 关在窗口里。字段改了就 PATCH（转圈，「已保存。」2 秒）；标题改了网格里那一格跟着变；
 //   「永久删除」确认后 DELETE，窗口关掉、格子去掉、焦点到前一格（没有就后一格）。
-// - 「批量选择」就地切换：别的筛选藏起来，出现「永久删除」（选了才可点），按钮字变「取消」，点格子是选中 / 取消，Esc 退出；
+// - 「批量选择」就地切换：别的筛选藏起来，出现「永久删除」（选了才可点），按钮字变「取消」，点格子是选中 / 取消，Shift 选一段，Esc 退出；
 //   删除确认后逐个 DELETE、格子去掉、退出批量选择；滚过筛选条时它吸顶。
 // - 「添加媒体文件」在网格上方开合上传区（aria-expanded，关闭后焦点回到按钮）；文件拖进窗口整屏淡入「拖文件至此可上传」（250ms）；
 //   传的时候网格最前面是带进度条的占位格，传完换成真的一格；失败的列在网格上方，「忽略错误」清掉。
@@ -65,7 +65,9 @@ interface GridState {
 
 let installed = false;
 const grid: GridState = { page: 1, pages: 1, total: 0, loading: false };
+let gridResizeObserver: ResizeObserver | null = null;
 let selecting = false;
+const selection = new Set<HTMLElement>();
 let searchTimer = 0;
 let scrollTimer = 0;
 let announceTimer = 0;
@@ -92,9 +94,24 @@ export function init(): void {
     document.addEventListener("dragleave", onDragLeave);
     document.addEventListener("drop", onDrop);
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", () => updateGridColumns(tilesOf()));
   }
 
-  selecting = false;
+  gridResizeObserver?.disconnect();
+  gridResizeObserver = null;
+  const tiles = tilesOf();
+  if (tiles !== null) {
+    updateGridColumns(tiles);
+    if (typeof ResizeObserver !== "undefined") {
+      gridResizeObserver = new ResizeObserver(() => updateGridColumns(tiles));
+      gridResizeObserver.observe(tiles);
+    }
+  }
+
+  if (selecting) {
+    setSelecting(false);
+  }
+
   const browser = browserOf();
   if (browser !== null) {
     grid.page = number(browser.dataset["npMediaPage"], 1);
@@ -126,6 +143,23 @@ function browserOf(): HTMLElement | null {
 
 function tilesOf(): HTMLElement | null {
   return document.querySelector<HTMLElement>("[data-np-media-grid] [data-np-media-tiles]");
+}
+
+/** 原站按网格内容宽度四舍五入取列数，隐藏时保留现有列数或 CSS 的默认布局。 */
+function updateGridColumns(tiles: HTMLElement | null): void {
+  if (tiles === null) {
+    return;
+  }
+
+  const style = getComputedStyle(tiles);
+  const edges = [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth]
+    .reduce((total, value) => total + (Number.parseFloat(value) || 0), 0);
+  const width = tiles.getBoundingClientRect().width - edges;
+  if (width > 0) {
+    const ideal = window.innerWidth < 640 ? 135 : 150;
+    const columns = Math.max(1, Math.min(Math.round(width / ideal), 12));
+    tiles.style.setProperty("grid-template-columns", `repeat(${String(columns)}, minmax(0, 1fr))`);
+  }
 }
 
 function number(raw: string | undefined, fallback: number): number {
@@ -231,11 +265,12 @@ async function requery(): Promise<void> {
   spinner(true);
   try {
     const result = await fetchPage(url);
-    if (result === null) {
+    if (result === null || !tiles.isConnected) {
       return;
     }
 
     tiles.replaceChildren(...result.tiles);
+    selection.clear();
     grid.page = result.page;
     grid.pages = result.pages;
     grid.total = result.total;
@@ -354,6 +389,11 @@ function onScroll(): void {
 // ───────── 批量选择 ─────────
 
 function setSelecting(on: boolean): void {
+  selecting = on;
+  if (!on) {
+    selection.clear();
+  }
+
   const browser = browserOf();
   const toolbar = document.querySelector<HTMLElement>(".pg-media__toolbar");
   const bulk = document.querySelector<HTMLElement>("[data-np-media-bulk]");
@@ -362,7 +402,6 @@ function setSelecting(on: boolean): void {
     return;
   }
 
-  selecting = on;
   toolbar.classList.toggle("is-selecting", on);
   browser.classList.toggle("is-selecting", on);
   remove.hidden = !on;
@@ -389,6 +428,8 @@ function markSelectable(): void {
       tile.setAttribute("aria-checked", "false");
     }
   }
+
+  syncDeleteSelected();
 }
 
 function selectedTiles(): HTMLElement[] {
@@ -398,20 +439,43 @@ function selectedTiles(): HTMLElement[] {
   ];
 }
 
-function toggleTile(tile: HTMLElement): void {
-  const on = tile.getAttribute("aria-checked") !== "true";
+function toggleTile(tile: HTMLElement, shift: boolean): void {
+  const browser = browserOf();
+  if (browser === null) {
+    return;
+  }
+
+  // 从当前网格取范围起点，筛选换掉网格项后不会沿用旧起点。
+  const current = browser.querySelector<HTMLElement>("[data-np-media-id][aria-current='true']");
+  const between = shift && current !== null;
+  if (between) {
+    const tiles = [...browser.querySelectorAll<HTMLElement>("[data-np-media-id]")];
+    const start = tiles.indexOf(current);
+    const end = tiles.indexOf(tile);
+    for (const item of tiles.slice(Math.min(start, end), Math.max(start, end) + 1)) {
+      item.setAttribute("aria-checked", "true");
+      selection.add(item);
+    }
+  }
+
+  const on = between || tile.getAttribute("aria-checked") !== "true";
   tile.setAttribute("aria-checked", on ? "true" : "false");
-  // 最后选中的那一格是「当前项」（.attachment.details：白框 + 主题色粗框）
-  for (const other of browserOf()?.querySelectorAll<HTMLElement>(
-    "[data-np-media-id][aria-current]",
-  ) ?? []) {
-    other.removeAttribute("aria-current");
-  }
-
   if (on) {
-    tile.setAttribute("aria-current", "true");
+    selection.add(tile);
+  } else {
+    selection.delete(tile);
   }
 
+  // 取消选中后，按加入顺序回退到最近选中的一格（Selection.single）。
+  current?.removeAttribute("aria-current");
+  const next = on ? tile : [...selection].reverse().find(
+    (item) => browser.contains(item) && item.getAttribute("aria-checked") === "true",
+  );
+  next?.setAttribute("aria-current", "true");
+  syncDeleteSelected();
+}
+
+function syncDeleteSelected(): void {
   const remove = document.querySelector<HTMLButtonElement>("[data-np-media-delete-selected]");
   if (remove !== null) {
     remove.disabled = selectedTiles().length === 0;
@@ -1271,10 +1335,10 @@ function onClick(event: MouseEvent): void {
   }
 
   const tile = closestFrom<HTMLElement>(target, "[data-np-media-grid] [data-np-media-id]");
-  if (tile !== null && plain) {
+  if (tile !== null && (selecting ? !event.altKey : plain)) {
     event.preventDefault();
     if (selecting) {
-      toggleTile(tile);
+      toggleTile(tile, event.shiftKey);
     } else {
       opener = tile.dataset["npMediaId"] ?? null;
       void openDetail(tile.dataset["npMediaId"] ?? "", true);
@@ -1429,10 +1493,20 @@ function onKeyDown(event: KeyboardEvent): void {
     return;
   }
 
-  if (event.key === " ") {
-    // 空格同点击（Attachment.toggleSelectionHandler 认回车和空格）
-    event.preventDefault();
-    tile.click();
+  if (event.key === " " || event.key === "Enter") {
+    if (selecting && !event.altKey) {
+      event.preventDefault();
+      // Ctrl / ⌘ + 回车保留选中状态（Attachment.toggleSelectionHandler）。
+      if (event.key === " " || !(event.ctrlKey || event.metaKey)) {
+        toggleTile(tile, event.shiftKey);
+      }
+    } else if (
+      event.key === " " && !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+    ) {
+      event.preventDefault();
+      tile.click();
+    }
+
     return;
   }
 

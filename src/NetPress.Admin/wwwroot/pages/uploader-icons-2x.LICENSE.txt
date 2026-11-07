@@ -1,0 +1,7 @@
+uploader-icons-2x.png
+
+来源：WordPress 7.1.4，wp-includes/images/uploader-icons-2x.png，按原文件分发。
+版权：WordPress 贡献者。
+许可：GNU General Public License v2.0 或更高版本（GPL-2.0-or-later）。
+WordPress 许可说明：https://wordpress.org/about/license/
+GPL v2 许可全文：https://www.gnu.org/licenses/old-licenses/gpl-2.0.html

@@ -11,7 +11,7 @@ const copy = await import("./copy");
 copy.init();
 
 function grid(tiles = 3): string {
-  const items = Array.from({ length: tiles }, (_, i) => `<li><a class="np-media-tile" href="/admin/media?media=${String(i + 1)}" aria-label="图${String(i + 1)}" data-np-media-id="${String(i + 1)}">图</a></li>`).join("");
+  const items = Array.from({ length: tiles }, (_, i) => `<li><a class="np-media-tile" href="/admin/media?media=${String(i + 1)}" aria-label="图${String(i + 1)}" data-np-media-id="${String(i + 1)}">图<span class="np-media-tile__check" aria-hidden="true"></span></a></li>`).join("");
   return `
     <form id="np-filters" method="get" action="/admin/media">
       <div class="pg-media__toolbar">
@@ -69,8 +69,8 @@ function foundResponse(): Response {
   return new Response(JSON.stringify(rows), { status: 200, headers: { "Content-Type": "application/json" } });
 }
 
-function click(element: Element): MouseEvent {
-  const event = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+function click(element: Element, options: MouseEventInit = {}): MouseEvent {
+  const event = new MouseEvent("click", { bubbles: true, cancelable: true, ...options });
   element.dispatchEvent(event);
   return event;
 }
@@ -90,22 +90,116 @@ describe("媒体网格", () => {
     expect(document.getElementById("np-filter-mime")!.hasAttribute("data-np-autosubmit")).toBe(false);
   });
 
-  it("批量选择就地切换：格子变成复选框，选了才能删，Esc 退出", () => {
+  it("批量选择支持双向范围、组合键和勾选操作，重查后从新网格开始选择", async () => {
+    document.body.innerHTML = grid(7);
+    library.init();
+    const tile = (id: number) => document.querySelector<HTMLElement>(`[data-np-media-id='${String(id)}']`)!;
+    const selected = () => [...document.querySelectorAll<HTMLElement>("[data-np-media-id][aria-checked='true']")]
+      .map((item) => Number(item.dataset["npMediaId"]));
+    const current = () => document.querySelector("[data-np-media-id][aria-current='true']");
+    const key = (id: number, key: string, options: KeyboardEventInit = {}) => {
+      const item = tile(id);
+      item.focus();
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options });
+      item.dispatchEvent(event);
+      return event;
+    };
     const bulk = document.querySelector("[data-np-media-bulk]")!;
     expect(click(bulk).defaultPrevented).toBe(true);
     expect(bulk.textContent).toBe("取消");
     const remove = document.querySelector<HTMLButtonElement>("[data-np-media-delete-selected]")!;
     expect(remove.hidden).toBe(false);
     expect(remove.disabled).toBe(true);
-    const tile = document.querySelector<HTMLElement>("[data-np-media-id='2']")!;
-    expect(tile.getAttribute("role")).toBe("checkbox");
-    expect(click(tile).defaultPrevented).toBe(true);
-    expect(tile.getAttribute("aria-checked")).toBe("true");
+    expect(tile(7).getAttribute("role")).toBe("checkbox");
+    expect(click(tile(7)).defaultPrevented).toBe(true);
+    expect(click(tile(2), { metaKey: true }).defaultPrevented).toBe(true);
     expect(remove.disabled).toBe(false);
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+
+    click(tile(4), { shiftKey: true });
+    expect(selected()).toEqual([2, 3, 4, 7]);
+    expect(current()).toBe(tile(4));
+    click(tile(1), { shiftKey: true });
+    expect(selected()).toEqual([1, 2, 3, 4, 7]);
+    expect(current()).toBe(tile(1));
+    click(tile(1), { ctrlKey: true });
+    expect(selected()).toEqual([2, 3, 4, 7]);
+    expect(current()).toBe(tile(4));
+
+    expect(key(6, " ", { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(selected()).toEqual([2, 3, 4, 5, 6, 7]);
+    expect(current()).toBe(tile(6));
+    expect(key(1, "Enter", { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(current()).toBe(tile(1));
+    expect(key(1, "Enter", { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(key(1, "Enter", { metaKey: true }).defaultPrevented).toBe(true);
+    expect(selected()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(current()).toBe(tile(1));
+    click(tile(1).querySelector(".np-media-tile__check")!);
+    expect(selected()).toEqual([2, 3, 4, 5, 6, 7]);
+
+    const oldTile = tile(2);
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(grid(6)))));
+    const filter = document.querySelector<HTMLSelectElement>("#np-filter-mime")!;
+    filter.value = "image";
+    filter.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(oldTile.isConnected).toBe(false));
+    expect(current()).toBeNull();
+    expect(remove.disabled).toBe(true);
+    click(tile(2), { shiftKey: true });
+    expect(selected()).toEqual([2]);
+    expect(current()).toBe(tile(2));
+
+    key(2, "Escape");
     expect(bulk.textContent).toBe("批量选择");
-    expect(tile.hasAttribute("aria-checked")).toBe(false);
+    expect(tile(2).hasAttribute("aria-checked")).toBe(false);
+    expect(current()).toBeNull();
     expect(remove.hidden).toBe(true);
+  });
+
+  it("按网格内容宽度响应侧栏和窗口变化，重新挂载时断开旧观察器", () => {
+    const observers: GridObserver[] = [];
+    class GridObserver {
+      readonly observe = vi.fn();
+      readonly disconnect = vi.fn();
+
+      constructor(readonly resize: () => void) {
+        observers.push(this);
+      }
+    }
+    vi.stubGlobal("ResizeObserver", GridObserver);
+    vi.stubGlobal("innerWidth", 1801);
+    const tiles = document.querySelector<HTMLElement>("[data-np-media-tiles]")!;
+    tiles.style.padding = "2px";
+    let width = 1599;
+    tiles.getBoundingClientRect = () => new DOMRect(0, 0, width, 0);
+    const columns = () => tiles.style.getPropertyValue("grid-template-columns");
+    library.init();
+    expect(columns()).toBe("repeat(11, minmax(0, 1fr))");
+    expect(observers[0]!.observe).toHaveBeenCalledWith(tiles);
+
+    width = 0;
+    tiles.style.removeProperty("grid-template-columns");
+    observers[0]!.resize();
+    expect(columns()).toBe("");
+    width = 2050;
+    observers[0]!.resize();
+    expect(columns()).toBe("repeat(12, minmax(0, 1fr))");
+    width = 227;
+    vi.stubGlobal("innerWidth", 640);
+    window.dispatchEvent(new Event("resize"));
+    expect(columns()).toBe("repeat(1, minmax(0, 1fr))");
+    vi.stubGlobal("innerWidth", 639);
+    window.dispatchEvent(new Event("resize"));
+    expect(columns()).toBe("repeat(2, minmax(0, 1fr))");
+
+    library.init();
+    expect(observers[0]!.disconnect).toHaveBeenCalledTimes(1);
+    expect(observers[1]!.observe).toHaveBeenCalledWith(tiles);
+    document.body.innerHTML = `<ul class="np-media-grid" data-np-media-tiles></ul>`;
+    library.init();
+    expect(observers[1]!.disconnect).toHaveBeenCalledTimes(1);
+    expect(observers).toHaveLength(2);
+    expect(document.querySelector<HTMLElement>("[data-np-media-tiles]")!.style.gridTemplateColumns).toBe("");
   });
 
   it("搜索停 500ms、2 个字起才去取", () => {

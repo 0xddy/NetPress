@@ -120,11 +120,11 @@
           <div class="pg-media__views">
             <a class="@NpClasses.Join("pg-media__view", list ? "is-current" : null)" href="@query.With("mode", "list", resetPage: false)" aria-current="@(list ? "page" : null)">
               <span class="np-sr">@T["CommandPalette.ListView"].Value</span>
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 3h3v3H2zM7 3h11v3H7zM2 8.5h3v3H2zM7 8.5h11v3H7zM2 14h3v3H2zM7 14h11v3H7z"></path></svg>
+              <NpIcon Name="media-list-view" Filled="true" Size="20" />
             </a>
             <a class="@NpClasses.Join("pg-media__view", list ? null : "is-current")" href="@query.With("mode", null, resetPage: false)" aria-current="@(list ? null : "page")">
               <span class="np-sr">@T["MediaLibrary.GridView"].Value</span>
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 2h16v16H2zM3.5 3.5v5.75h5.75V3.5zM10.75 3.5v5.75h5.75V3.5zM3.5 10.75v5.75h5.75v-5.75zM10.75 10.75v5.75h5.75v-5.75z" fill-rule="evenodd"></path></svg>
+              <NpIcon Name="media-grid-view" Filled="true" Size="20" />
             </a>
           </div>
           <label class="np-sr" for="np-filter-mime">@T["Mediapicker.FilterByType"].Value</label>

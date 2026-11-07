@@ -106,6 +106,7 @@ public sealed class MediaFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(drawer).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
         Assert.DoesNotContain("media=", page.Url, StringComparison.Ordinal);
         Assert.Equal(name + " 改", await page.EvaluateAsync<string>("() => document.activeElement.getAttribute('aria-label')"));
+        await CheckGridSelectionAsync(page, name);
         // 媒体列表没有内容屏幕选项表单，命名视图从网格回到保存的列表、图片筛选和搜索结果。
         var listUrl = "/admin/media?mode=list&mime=image&q=" + name;
         await page.GotoAsync(listUrl + "&page=1");
@@ -127,6 +128,54 @@ public sealed class MediaFlowTests(HostFixture host) : E2EFlow(host)
         Assert.Null(query["page"]);
         await CheckUserAvatarAsync(page, name, mediaId);
         await CheckSvgAsync(page, name);
+    }
+
+    private static async Task CheckGridSelectionAsync(IPage page, string name)
+    {
+        // 同一站补齐三个项目，范围选择必须实际包含中间项目；不只检查单项点击。
+        await page.GotoAsync("/admin/media?upload=1");
+        await page.SetInputFilesAsync("#np-media-file", new[]
+        {
+            new FilePayload { Name = name + "-second.png", MimeType = "image/png", Buffer = TestImage.Png(Width, Height, (0x31, 0x88, 0x55)) },
+            new FilePayload { Name = name + "-third.png", MimeType = "image/png", Buffer = TestImage.Png(Width, Height, (0x88, 0x31, 0x55)) },
+        });
+        await Assertions.Expect(page.Locator(".np-upload-item[data-state=done]")).ToHaveCountAsync(2, new() { Timeout = Timeout });
+        await page.GotoAsync("/admin/media?q=" + name);
+        var tiles = page.Locator("[data-np-media-tiles] [data-np-media-id]");
+        await Assertions.Expect(tiles).ToHaveCountAsync(3);
+
+        var originalViewport = page.ViewportSize;
+        foreach (var width in new[] { 1801, 1082, 390, 320 })
+        {
+            await page.SetViewportSizeAsync(width, 800);
+            await page.WaitForFunctionAsync("""
+                () => {
+                  const grid = document.querySelector('[data-np-media-tiles]');
+                  const style = getComputedStyle(grid);
+                  const width = grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+                  const columns = Math.max(1, Math.min(Math.round(width / (innerWidth < 640 ? 135 : 150)), 12));
+                  return Math.abs(grid.querySelector('.np-media-tile').getBoundingClientRect().width - width / columns) < 0.2
+                    && document.documentElement.scrollWidth <= innerWidth;
+                }
+                """);
+        }
+
+        if (originalViewport is not null)
+        {
+            await page.SetViewportSizeAsync(originalViewport.Width, originalViewport.Height);
+        }
+
+        await page.Locator("[data-np-media-bulk]").ClickAsync();
+        await tiles.Nth(0).ClickAsync();
+        await tiles.Nth(2).ClickAsync(new() { Modifiers = [KeyboardModifier.Shift] });
+        await Assertions.Expect(page.Locator("[data-np-media-id][aria-checked=true]")).ToHaveCountAsync(3);
+        await tiles.Nth(1).ClickAsync(new() { Modifiers = [KeyboardModifier.Control] });
+        await Assertions.Expect(tiles.Nth(1)).ToHaveAttributeAsync("aria-checked", "false");
+        await tiles.Nth(1).PressAsync("Shift+Space");
+        await Assertions.Expect(page.Locator("[data-np-media-id][aria-checked=true]")).ToHaveCountAsync(3);
+        await tiles.Nth(1).PressAsync("Escape");
+        await Assertions.Expect(page.Locator("[data-np-media-id][aria-checked]")).ToHaveCountAsync(0);
+        Assert.DoesNotContain("media=", page.Url, StringComparison.Ordinal);
     }
 
     private async Task CheckSvgAsync(IPage page, string name)

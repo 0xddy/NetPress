@@ -39,6 +39,9 @@ MAP = {
     "search": "search",
     "plus": "plus",
     "list": "menu",
+    # 媒体库视图切换
+    "media-list-view": "list-view",
+    "media-grid-view": "grid-view",
     # 显示选项、编辑框
     "caret-down": "arrow-down",
     "caret-up": "arrow-up",
