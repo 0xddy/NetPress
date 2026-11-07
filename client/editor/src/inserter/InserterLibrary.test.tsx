@@ -625,7 +625,7 @@ describe("区块库", () => {
     const grid = again.ui.querySelector(".npe-ins-patterns.is-columns-2")!;
     const hits = [...grid.querySelectorAll<HTMLButtonElement>(".npe-ins-pattern")];
     expect(hits).toHaveLength(1);
-    expect(hits[0]!.draggable).toBe(false);
+    expect(hits[0]!.draggable).toBe(true);
     hits[0]!.click();
     await flush();
     expect(docToTree(again.canvas.codec, again.canvas.view.state.doc).blocks).toMatchObject([
@@ -633,6 +633,90 @@ describe("区块库", () => {
     ]);
     expect(again.said).toEqual(["已插入同步样板「页脚」"]);
     expect(patterns.calls).toEqual(["list"]);
+  });
+
+  it("从分类和搜索拖放样板，复制普通样板、保留同步引用，取消时不插入", async () => {
+    const original = [
+      { id: "heading", type: "core/heading", attrs: { text: "标题" } },
+      { id: "paragraph", type: "core/paragraph", attrs: { text: "正文" } },
+    ];
+    const content: BlockTree = { v: 1, blocks: original };
+    const patterns = fakePatternService({
+      items: [
+        patternInfo({ name: "theme/divider", title: "分隔组合", content }),
+        patternInfo({ name: "user/12", title: "分隔同步", source: "user", synced: true, id: 12, content }),
+      ],
+    });
+    const { ui, canvas, said, inserted } = setup({
+      patterns,
+      tab: "patterns",
+      tree: { v: 1, blocks: [{ id: "existing", type: "core/paragraph", attrs: { text: "原有内容" } }] },
+    });
+    const { view, codec } = canvas;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+
+    const dragPattern = (button: HTMLButtonElement) => {
+      expect(button.draggable).toBe(true);
+      const before = view.state;
+      const { event, dataTransfer } = dragStart(button);
+      expect(event.defaultPrevented).toBe(false);
+      expect(dataTransfer.setData).toHaveBeenCalledWith(INSERTER_DRAG, "1");
+      expect(dataTransfer.effectAllowed).toBe("copy");
+      expect(view.dragging?.move).toBe(false);
+      expect(view.state).toBe(before);
+      const doc = codec.schema.topNodeType.create(null, view.dragging!.slice.content);
+      return docToTree(codec, doc).blocks;
+    };
+    const endDrag = (button: HTMLButtonElement) => {
+      button.dispatchEvent(new Event("dragend", { bubbles: true }));
+      expect(view.dragging).toBeNull();
+    };
+    const dropAtStart = (button: HTMLButtonElement) => {
+      // jsdom 只模拟命中坐标，插入仍通过画布的 drop 事件。
+      const hit = vi.spyOn(view, "posAtCoords").mockReturnValue({ pos: 0, inside: -1 });
+      const drop = new MouseEvent("drop", { bubbles: true, cancelable: true });
+      Object.defineProperty(drop, "dataTransfer", { value: { types: [INSERTER_DRAG], files: [], getData: () => "" } });
+      view.dom.dispatchEvent(drop);
+      hit.mockRestore();
+      expect(drop.defaultPrevented).toBe(true);
+      endDrag(button);
+    };
+
+    await flush();
+    ui.querySelector<HTMLButtonElement>(".npe-ins-cats__tab")!.click();
+    await waitForPanel(ui);
+    const category = ui.querySelector<HTMLButtonElement>('.npe-ins-panel [aria-label="分隔组合"]')!;
+    const copies = dragPattern(category);
+    expect(copies).toMatchObject(original.map(({ type, attrs }) => ({ type, attrs })));
+    expect(copies[0]!.id).not.toBe(original[0]!.id);
+    expect(copies[1]!.id).not.toBe(original[1]!.id);
+    const existing = canvas.getTree().blocks[0]!;
+    dropAtStart(category);
+    expect(canvas.getTree().blocks).toEqual([...copies, existing]);
+
+    type(searchBox(ui), "分隔同步");
+    await flush();
+    const searchResult = ui.querySelector<HTMLButtonElement>(".npe-ins__content .npe-ins-pattern")!;
+    const beforeCancel = view.state;
+    const reference = [{ type: "core/pattern-ref", attrs: { ref: 12 } }];
+    expect(dragPattern(searchResult)).toMatchObject(reference);
+    endDrag(searchResult);
+    expect(view.state).toBe(beforeCancel);
+    expect(said).toEqual(["已插入样板「分隔组合」"]);
+    expect(inserted()).toBe(1);
+
+    ui.querySelector<HTMLButtonElement>('[data-tab="blocks"]')!.click();
+    await flush();
+    type(searchBox(ui), "分隔");
+    await flush();
+    expect(items(ui)[0]!.textContent).toBe("分隔符");
+    const mixedResult = ui.querySelector<HTMLButtonElement>('.npe-ins__content [aria-label="分隔同步"]')!;
+    const refs = dragPattern(mixedResult);
+    expect(refs).toMatchObject(reference);
+    dropAtStart(mixedResult);
+    expect(canvas.getTree().blocks).toEqual([...refs, ...copies, existing]);
+    expect(said).toEqual(["已插入样板「分隔组合」", "已插入同步样板「分隔同步」"]);
+    expect(inserted()).toBe(2);
   });
 
   it("媒体页签：分类来自媒体库，点一张图插图片区块", async () => {

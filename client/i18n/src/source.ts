@@ -1757,6 +1757,7 @@ export const sourceMessages: Record<string, string> = {
   "PatternsPanel.BlocksIncluding": "{0} \u7B49 {1} \u4E2A\u533A\u5757",
   "PatternsPanel.ClickAPatternToInsertItIntoTheCanvas": "\u70B9\u4E00\u4E0B\u533A\u5757\u6837\u677F\uFF0C\u63D2\u5165\u5230\u753B\u5E03\u4E2D\u3002",
   "PatternsPanel.CouldNotRetrievePatterns": "\u53D6\u4E0D\u5230\u6837\u677F",
+  "PatternsPanel.DragOrClickToInsert": "\u5C06\u6837\u677F\u62D6\u5230\u753B\u5E03\uFF0C\u6216\u70B9\u51FB\u4EE5\u63D2\u5165\u3002",
   "PatternsPanel.EmptyPattern": "\u7A7A\u6837\u677F",
   "PatternsPanel.FilterBlockPatterns": "\u7B5B\u9009\u533A\u5757\u6837\u677F",
   "PatternsPanel.Items": "{0} \u9879",

@@ -98,6 +98,9 @@ public static class AdminPaths
     /// <returns>地址。</returns>
     public static string ThemeTemplateWorkspace(string id) => $"/admin/themes/{id}/design/templates";
 
+    /// <summary>外观下的样板目录。</summary>
+    public const string PatternWorkspace = "/admin/design/patterns";
+
     /// <summary>「外观 → 区域」：主题声明的区域列表（<c>current</c> 是当前启用的主题）。</summary>
     /// <param name="id">主题 ID。</param>
     /// <returns>地址。</returns>

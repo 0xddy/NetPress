@@ -21,10 +21,10 @@ import {
   insertionPoint,
   type InsertionPoint,
 } from "../canvas/blocks";
-import { startInserterDrag } from "../canvas/inserter-drag";
+import { startInserterDrag, startInserterNodesDrag } from "../canvas/inserter-drag";
 import type { MountContext } from "../context";
 import type { MediaInfo } from "../media/service";
-import { insertPattern } from "../patterns/commands";
+import { insertPattern, patternNodes } from "../patterns/commands";
 import type { PatternInfo } from "../patterns/service";
 import type { BlockDefinition } from "../schema/definitions";
 import { nodeName } from "../schema/schema";
@@ -220,6 +220,10 @@ export function InserterLibrary(props: InserterLibraryProps) {
       announce(sprintf(__("InserterLibrary.PatternCannotBeInsertedHere"), pattern.title));
       return;
     }
+    patternInserted(pattern);
+  };
+
+  const patternInserted = (pattern: PatternInfo) => {
     announce(
       pattern.synced
         ? sprintf(__("InserterLibrary.InsertedSyncedPattern"), pattern.title)
@@ -227,6 +231,19 @@ export function InserterLibrary(props: InserterLibraryProps) {
     );
     onInserted?.();
   };
+
+  const patternDrag = view.editable
+    ? {
+        start(pattern: PatternInfo, event: DragEvent) {
+          const nodes = patternNodes(codec, pattern);
+          if (!startInserterNodesDrag(view, nodes, event, () => patternInserted(pattern)))
+            event.preventDefault();
+        },
+        end() {
+          view.dragging = null;
+        },
+      }
+    : undefined;
 
   const insertMediaAttrs = (
     mediaCategory: MediaCategory,
@@ -428,6 +445,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
                 service={patterns}
                 codec={codec}
                 onInsert={insertFromPatterns}
+                drag={patternDrag}
                 label={__("InserterLibrary.PatternSearchResults")}
                 columns={2}
               />
@@ -447,6 +465,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
                   service={patterns}
                   codec={codec}
                   onInsert={insertFromPatterns}
+                  drag={patternDrag}
                   label={__("InserterLibrary.PatternSearchResults")}
                   columns={2}
                 />
@@ -501,6 +520,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
             codec={codec}
             category={patternCategory}
             onInsert={insertFromPatterns}
+            drag={patternDrag}
           />
         )}
         {mediaCategory?.key === "openverse" && tab === "media" && context && (

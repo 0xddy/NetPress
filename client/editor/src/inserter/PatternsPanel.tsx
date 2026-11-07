@@ -193,11 +193,17 @@ export interface PatternItemProps {
   readonly service: PatternService;
   readonly fallback: string;
   readonly onInsert: (pattern: PatternInfo) => void;
+  readonly drag?: PatternDrag | undefined;
   /** 量不到宽时的预览宽。 */
   readonly width: number;
   /** 预览下面显示名字（搜索结果）；不显示时只有同步样板带名字。 */
   readonly showTitle?: boolean | undefined;
   readonly tabbable?: boolean | undefined;
+}
+
+interface PatternDrag {
+  start(pattern: PatternInfo, event: DragEvent): void;
+  end(): void;
 }
 
 /** 一个样板：缩略预览（+ 名字）。 */
@@ -206,6 +212,7 @@ export function PatternItem({
   service,
   fallback,
   onInsert,
+  drag,
   width,
   showTitle,
   tabbable,
@@ -242,6 +249,7 @@ export function PatternItem({
   }, [service, pattern]);
 
   const rendered = html !== null && html.trim() !== "";
+  const draggable = !!drag && (pattern.synced || pattern.content.blocks.length > 0);
   return (
     <div class="npe-ins-pattern-item">
       <button
@@ -254,6 +262,9 @@ export function PatternItem({
         class={`npe-ins-pattern ${pattern.synced ? "is-synced" : ""}`}
         data-ins-item=""
         tabIndex={tabbable ? 0 : -1}
+        draggable={draggable}
+        onDragStart={draggable && drag ? (event) => drag.start(pattern, event) : undefined}
+        onDragEnd={draggable ? drag?.end : undefined}
         onClick={() => onInsert(pattern)}
       >
         <span class="npe-ins-pattern__preview">
@@ -290,6 +301,7 @@ export interface PatternGridProps {
   readonly service: PatternService;
   readonly codec: Codec;
   readonly onInsert: (pattern: PatternInfo) => void;
+  readonly drag?: PatternDrag | undefined;
   readonly label: string;
   /** 一行几个：分类面板 1、搜索结果 2。 */
   readonly columns: 1 | 2;
@@ -301,6 +313,7 @@ export function PatternGrid({
   service,
   codec,
   onInsert,
+  drag,
   label,
   columns,
 }: PatternGridProps) {
@@ -319,6 +332,7 @@ export function PatternGrid({
           service={service}
           fallback={outline(codec, pattern)}
           onInsert={onInsert}
+          drag={drag}
           width={columns === 1 ? PANEL_PREVIEW_WIDTH : GRID_PREVIEW_WIDTH}
           showTitle={columns === 2}
           tabbable={index === 0}
@@ -333,6 +347,7 @@ export interface PatternCategoryPanelProps {
   readonly codec: Codec;
   readonly category: CategoryTab;
   readonly onInsert: (pattern: PatternInfo) => void;
+  readonly drag?: PatternDrag | undefined;
 }
 
 /** 分类面板里的样板：标题 + 筛选、说明、一列预览、「N 项」。 */
@@ -341,6 +356,7 @@ export function PatternCategoryPanel({
   codec,
   category,
   onInsert,
+  drag,
 }: PatternCategoryPanelProps) {
   const state = usePatternList(service);
   const [filter, setFilter] = useState<PatternFilter>(NO_FILTER);
@@ -391,7 +407,9 @@ export function PatternCategoryPanel({
           ]}
         />
       </div>
-      <p class="npe-ins-panel__help">{__("PatternsPanel.ClickAPatternToInsertItIntoTheCanvas")}</p>
+      <p class="npe-ins-panel__help">{drag
+        ? __("PatternsPanel.DragOrClickToInsert")
+        : __("PatternsPanel.ClickAPatternToInsertItIntoTheCanvas")}</p>
       {list ? (
         shown.length === 0 ? (
           <div class="npe-ins-empty">
@@ -404,6 +422,7 @@ export function PatternCategoryPanel({
               service={service}
               codec={codec}
               onInsert={onInsert}
+              drag={drag}
               label={category.label}
               columns={1}
             />

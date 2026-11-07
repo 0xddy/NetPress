@@ -1,0 +1,269 @@
+@* 样板目录和实际区块预览；用户样板继续由现有区块编辑器管理。 *@
+@page "/admin/design/patterns"
+@inherits AdminPage
+@using System.Globalization
+@using NetPress.Blocks
+@inject PatternWorkspaceService Workspace
+
+<PageTitle>@(_selected?.Title ?? Title) · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="@Title" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (!_loaded)
+{
+  return;
+}
+
+<div class="pg-pattern-workspace" data-np-pattern-workspace>
+  @if (_selected is { } selected)
+  {
+    <NpPageHeader Title="@selected.Title" Description="@selected.Description" BackUrl="@PageUrl(_page)" BackLabel="@Title">
+      <Actions>
+        @if (_canEdit && selected.ContentId is { } id)
+        {
+          <NpButton Href="@(AdminPaths.ContentEdit(PatternContent.Type, id) + "?editor=block")" Size="NpSize.Sm" data-enhance-nav="false">@T["Common.Edit"].Value</NpButton>
+        }
+      </Actions>
+    </NpPageHeader>
+
+    <section class="pg-pattern-workspace__canvas" aria-labelledby="np-pattern-preview-title">
+      <div class="pg-pattern-workspace__bar">
+        <h2 id="np-pattern-preview-title">@T["ContentEdit.Preview"].Value</h2>
+        <div class="pg-pattern-workspace__badges">
+          <span>@SourceLabel(selected.Source)</span>
+          <span>@SyncLabel(selected)</span>
+          @foreach (var category in _categories.Where(category => selected.Categories.Contains(category.Name, StringComparer.Ordinal)))
+          {
+            <span>@category.Label</span>
+          }
+        </div>
+      </div>
+      <iframe class="pg-pattern-workspace__preview" title="@T["InserterPreview.PreviewOf", selected.Title].Value"
+              src="@PatternWorkspaceService.PreviewUrl(selected.Name)" loading="lazy" sandbox="allow-same-origin" data-np-pattern-frame></iframe>
+    </section>
+  }
+  else
+  {
+    <NpPageHeader Title="@Title">
+      <Actions>
+        @if (_canManage)
+        {
+          <NpButton Href="@AdminPaths.ContentList(PatternContent.Type)" Size="NpSize.Sm">@T["PatternWorkspace.ManageUserPatterns"].Value</NpButton>
+        }
+        @if (_canCreate)
+        {
+          <NpButton Href="@AdminPaths.ContentNew(PatternContent.Type)" Size="NpSize.Sm">@T["CreatePatternDialog.AddPattern"].Value</NpButton>
+        }
+      </Actions>
+    </NpPageHeader>
+
+    <form method="get" action="@AdminPaths.PatternWorkspace" role="search" class="pg-pattern-workspace__filters">
+      <div class="pg-pattern-workspace__field">
+        <label for="np-pattern-search">@T["PatternWorkspace.Search"].Value</label>
+        <input class="np-input" id="np-pattern-search" type="search" name="q" value="@_query" data-np-live-search data-np-live-min="0"
+               data-np-live-target=".pg-pattern-workspace__reset|.pg-pattern-workspace__results"
+               data-np-live-found="@T["PatternWorkspace.FoundD"].Value" data-np-live-none="@T["PatternWorkspace.NoMatches"].Value" />
+      </div>
+      <div class="pg-pattern-workspace__field">
+        <label for="np-pattern-category">@T["CreatePatternDialog.Category"].Value</label>
+        <select class="np-select" id="np-pattern-category" name="category" data-np-autosubmit>
+          <option value="">@T["PatternWorkspace.AllCategories"].Value</option>
+          @foreach (var category in _categories)
+          {
+            <option value="@category.Name" selected="@(_category == category.Name)">@category.Label</option>
+          }
+        </select>
+      </div>
+      <div class="pg-pattern-workspace__field">
+        <label for="np-pattern-source">@T["PatternsPanel.Source"].Value</label>
+        <select class="np-select" id="np-pattern-source" name="source" data-np-autosubmit>
+          <option value="all">@T["PluginInstall.AllSources"].Value</option>
+          <option value="theme" selected="@(_source == "theme")">@SourceLabel(BlockPatternSource.Theme)</option>
+          <option value="plugin" selected="@(_source == "plugin")">@SourceLabel(BlockPatternSource.Plugin)</option>
+          <option value="user" selected="@(_source == "user")">@SourceLabel(BlockPatternSource.User)</option>
+        </select>
+      </div>
+      <div class="pg-pattern-workspace__field">
+        <label for="np-pattern-sync">@T["PostsPlugin.SyncStatus"].Value</label>
+        <select class="np-select" id="np-pattern-sync" name="sync" data-np-autosubmit>
+          <option value="all">@T["PatternsPanel.All"].Value</option>
+          <option value="synced" selected="@(_sync == "synced")">@T["PatternsPanel.Synced"].Value</option>
+          <option value="unsynced" selected="@(_sync == "unsynced")">@T["PatternsPanel.NotSynced"].Value</option>
+        </select>
+      </div>
+      <NpButton Type="submit">@T["Linktoolbar.Apply"].Value</NpButton>
+      <span class="pg-pattern-workspace__reset" hidden="@(!HasFilters)"><a href="@AdminPaths.PatternWorkspace">@T["ContentList.ClearFilters"].Value</a></span>
+    </form>
+
+    <div class="pg-pattern-workspace__results" data-np-live-count="@_total">
+      @if (!string.IsNullOrEmpty(SelectedName))
+      {
+        <p class="pg-pattern-workspace__empty">@T["PatternWorkspace.MissingPattern"].Value</p>
+      }
+      @if (_total == 0)
+      {
+        <p class="pg-pattern-workspace__empty">@T[HasFilters ? "PatternWorkspace.NoMatches" : "PatternsPanel.NoPatternsYet"].Value</p>
+      }
+      else
+      {
+        <ul class="pg-pattern-workspace__grid" role="list">
+          @foreach (var pattern in _items)
+          {
+            <li class="pg-pattern-workspace__card">
+              <div class="pg-pattern-workspace__thumbnail" aria-hidden="true" inert>
+                <iframe title="@pattern.Title" src="@PatternWorkspaceService.PreviewUrl(pattern.Name)" loading="lazy"
+                        sandbox="allow-same-origin" tabindex="-1" data-np-pattern-frame></iframe>
+              </div>
+              <div class="pg-pattern-workspace__label">
+                <h2><a href="@WorkspaceUrl(_page, pattern.Name)" data-np-pattern-item="@pattern.Name">@pattern.Title</a></h2>
+                <div class="pg-pattern-workspace__badges">
+                  <span>@SourceLabel(pattern.Source)</span>
+                  @if (pattern.Synced)
+                  {
+                    <span>@SyncLabel(pattern)</span>
+                  }
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+        <NpPagination Id="np-pattern-pager" Page="@_page" PageCount="@_pages" Total="@_total" PageSize="@PageSize" UrlFor="@PageUrl" />
+      }
+    </div>
+  }
+</div>
+
+@code {
+    private const int PageSize = 20;
+    private IReadOnlyList<BlockPattern> _items = [];
+    private IReadOnlyList<BlockPatternCategory> _categories = [];
+    private BlockPattern? _selected;
+    private string _query = "";
+    private string _category = "";
+    private string _source = "all";
+    private string _sync = "all";
+    private int _page;
+    private int _pages;
+    private int _total;
+    private bool _loaded;
+    private bool _canEdit;
+    private bool _canCreate;
+    private bool _canManage;
+
+    /// <summary>样板名；有值时打开详情。</summary>
+    [SupplyParameterFromQuery(Name = "name")]
+    public string? SelectedName { get; set; }
+
+    /// <summary>样板搜索词。</summary>
+    [SupplyParameterFromQuery(Name = "q")]
+    public string? Search { get; set; }
+
+    /// <summary>样板分类名。</summary>
+    [SupplyParameterFromQuery(Name = "category")]
+    public string? Category { get; set; }
+
+    /// <summary>样板来源。</summary>
+    [SupplyParameterFromQuery(Name = "source")]
+    public string? Source { get; set; }
+
+    /// <summary>同步状态。</summary>
+    [SupplyParameterFromQuery(Name = "sync")]
+    public string? Sync { get; set; }
+
+    /// <summary>目录页码，从一开始。</summary>
+    [SupplyParameterFromQuery(Name = "page")]
+    public string? PageNumber { get; set; }
+
+    private string Title => T["QueryStarter.Patterns"].Value;
+
+    private bool HasFilters => _query.Length > 0 || _category.Length > 0 || _source != "all" || _sync != "all";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loaded = false;
+        if (!await RequireAsync(Workspace.BrowseCapabilities()))
+        {
+            return;
+        }
+
+        var ct = HttpContext?.RequestAborted ?? CancellationToken.None;
+        var entries = await Workspace.ListAsync(ct);
+        var categories = await Workspace.CategoriesAsync(ct);
+        var knownCategories = categories.Select(category => category.Name).ToHashSet(StringComparer.Ordinal);
+        _categories = [.. categories, .. entries.SelectMany(pattern => pattern.Categories)
+            .Where(knownCategories.Add).Select(name => new BlockPatternCategory(name, name))];
+        _query = Search?.Trim() ?? "";
+        _category = Category?.Trim() ?? "";
+        _source = Source is "theme" or "plugin" or "user" ? Source : "all";
+        _sync = Sync is "synced" or "unsynced" ? Sync : "all";
+        _selected = entries.FirstOrDefault(pattern => string.Equals(pattern.Name, SelectedName, StringComparison.Ordinal));
+        _canEdit = _selected is not null && await Workspace.CanEditAsync(_selected, Admin.Principal, ct);
+        _canCreate = _selected is null && Workspace.CreateCapability() is { } capability && await Admin.HasAnyAsync([capability], ct);
+        _canManage = _selected is null && Workspace.ManageCapabilities() is { Count: > 0 } manageCapabilities &&
+            await Admin.HasAnyAsync(manageCapabilities, ct);
+
+        var matches = HasFilters ? entries.Where(Matches).ToArray() : entries;
+        _total = matches.Count;
+        _pages = Math.Max(1, (_total + PageSize - 1) / PageSize);
+        _page = int.TryParse(PageNumber, NumberStyles.None, CultureInfo.InvariantCulture, out var page) ? Math.Clamp(page, 1, _pages) : 1;
+        _items = _selected is null ? [.. matches.Skip((_page - 1) * PageSize).Take(PageSize)] : [];
+        _loaded = true;
+    }
+
+    private bool Matches(BlockPattern pattern) =>
+        (_source == "all" || _source == SourceValue(pattern.Source)) &&
+        (_sync == "all" || (_sync == "synced") == pattern.Synced) &&
+        (_category.Length == 0 || pattern.Categories.Contains(_category, StringComparer.Ordinal)) &&
+        (_query.Length == 0 ||
+         pattern.Name.Contains(_query, StringComparison.OrdinalIgnoreCase) ||
+         pattern.Title.Contains(_query, StringComparison.CurrentCultureIgnoreCase) ||
+         pattern.Description?.Contains(_query, StringComparison.CurrentCultureIgnoreCase) == true ||
+         pattern.Keywords.Any(keyword => keyword.Contains(_query, StringComparison.CurrentCultureIgnoreCase)));
+
+    private string PageUrl(int page) => WorkspaceUrl(page);
+
+    private string WorkspaceUrl(int page, string? name = null)
+    {
+        var query = name is null ? QueryString.Empty : QueryString.Create("name", name);
+        if (page > 1)
+        {
+            query = query.Add("page", page.ToString(CultureInfo.InvariantCulture));
+        }
+        if (_query.Length > 0)
+        {
+            query = query.Add("q", _query);
+        }
+        if (_category.Length > 0)
+        {
+            query = query.Add("category", _category);
+        }
+        if (_source != "all")
+        {
+            query = query.Add("source", _source);
+        }
+        if (_sync != "all")
+        {
+            query = query.Add("sync", _sync);
+        }
+        return AdminPaths.PatternWorkspace + query;
+    }
+
+    private static string SourceValue(BlockPatternSource source) => source switch
+    {
+        BlockPatternSource.Theme => "theme",
+        BlockPatternSource.User => "user",
+        _ => "plugin",
+    };
+
+    private string SourceLabel(BlockPatternSource source) => source switch
+    {
+        BlockPatternSource.Theme => T["PatternWorkspace.Theme"].Value,
+        BlockPatternSource.User => T["PatternsPanel.User"].Value,
+        _ => T["PatternWorkspace.Plugin"].Value,
+    };
+
+    private string SyncLabel(BlockPattern pattern) => T[pattern.Synced ? "PatternsPanel.Synced" : "PatternsPanel.NotSynced"].Value;
+}

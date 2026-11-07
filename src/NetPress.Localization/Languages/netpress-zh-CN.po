@@ -26407,3 +26407,44 @@ msgstr "主题文件"
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:65
 msgid "TemplateWorkspace.ThemeTemplates"
 msgstr "{0} 的页面模板。"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:73
+msgid "PatternWorkspace.AllCategories"
+msgstr "全部分类"
+
+#: src/NetPress.Admin/Components/Pages/ContentList.razor:34
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:36
+msgid "PatternWorkspace.Browse"
+msgstr "浏览样板"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:68
+msgid "PatternWorkspace.FoundD"
+msgstr "找到 %d 个样板"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:54
+msgid "PatternWorkspace.ManageUserPatterns"
+msgstr "管理用户样板"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:104
+msgid "PatternWorkspace.MissingPattern"
+msgstr "找不到此样板。"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:68
+msgid "PatternWorkspace.NoMatches"
+msgstr "没有符合筛选条件的样板。"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:247
+msgid "PatternWorkspace.Plugin"
+msgstr "插件"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:65
+msgid "PatternWorkspace.Search"
+msgstr "搜索样板"
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:245
+msgid "PatternWorkspace.Theme"
+msgstr "主题"
+
+#: client/editor/src/inserter/PatternsPanel.tsx:411
+msgid "PatternsPanel.DragOrClickToInsert"
+msgstr "将样板拖到画布，或点击以插入。"

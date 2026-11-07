@@ -147,7 +147,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             {
                 Id = AdminMenuIds.ContentType(type.Name),
                 Label = admin.Localize(type.PluginId, type.Label),
-                Url = AdminPaths.ContentList(type.Name),
+                Url = type.Name == NetPress.Blocks.PatternContent.Type ? AdminPaths.PatternWorkspace : AdminPaths.ContentList(type.Name),
                 Order = type.MenuOrder,
                 Capabilities = capabilities,
                 PluginId = type.PluginId,

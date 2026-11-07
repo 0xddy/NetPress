@@ -29,6 +29,10 @@
 }
 <NpPageHeader Title="@TypeLabel">
   <Actions>
+    @if (_definition.Name == NetPress.Blocks.PatternContent.Type)
+    {
+      <NpButton Href="@AdminPaths.PatternWorkspace" Size="NpSize.Sm">@T["PatternWorkspace.Browse"].Value</NpButton>
+    }
     @if (_model.CanCreate)
     {
       <NpButton Href="@AdminPaths.ContentNew(_definition.Name)" Size="NpSize.Sm">@NewLabel</NpButton>

@@ -199,7 +199,7 @@ public static class BlockEditorPage
                 ["classic"] = input.CanSwitchEditor ? basePath + "?editor=classic" : null,
                 ["samplePermalink"] = Endpoints.ContentEditEndpoints.SamplePermalinkPath,
                 ["revisions"] = type.Has(ContentFeature.Revisions) ? AdminPaths.ContentRevisions(type.Name, 0).Replace("/0/", "/{id}/", StringComparison.Ordinal) : null,
-                ["patterns"] = input.CanManagePatterns ? AdminPaths.ContentList(PatternContent.Type) : null,
+                ["patterns"] = input.CanManagePatterns ? AdminPaths.PatternWorkspace : null,
             },
             ["newerAutosave"] = id is { } autosaveOf && input.NewerAutosave is { } revisionId
                 ? new JsonObject

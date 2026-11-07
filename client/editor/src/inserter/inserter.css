@@ -456,13 +456,14 @@
 
 .npe-ins-patterns.is-columns-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 0 var(--npa-wpi-pad) var(--npa-wpi-pad);
 }
 
 .npe-ins-pattern-item {
   position: relative;
+  min-width: 0;
   margin-bottom: var(--npa-wpi-pad);
 }
 
@@ -491,6 +492,11 @@
   overflow: hidden;
   border-radius: var(--npa-wp-r-sm);
   background: var(--npa-wp-surface);
+}
+
+.npe-ins-pattern__preview > .npe-ins-frame {
+  width: 100%;
+  min-width: 0;
 }
 
 .npe-ins-pattern__preview::after {
