@@ -16,7 +16,7 @@ export function startInserterDrag(
   event: DragEvent,
   onInserted?: () => void,
 ): boolean {
-  let node = createBlockNode(codec, definition, attributes);
+  let node = createBlockNode(codec, definition, attributes, true);
   if (!node || !event.dataTransfer) return false;
   node = node.type.create({ ...node.attrs, id: node.attrs.id || newId() }, node.content, node.marks);
   const slice = new Slice(Fragment.from(node), 0, 0);

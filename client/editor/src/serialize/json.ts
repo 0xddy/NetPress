@@ -10,6 +10,7 @@ import { Fragment, type Node, type NodeType, type Schema } from "prosemirror-mod
 import {
   TABLE_CELL,
   TABLE_ROW,
+  TABLE_SETUP,
   canvasModel,
   GALLERY_CAPTION,
   PLAYLIST_CAPTION,
@@ -192,6 +193,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
   }
   if (model.kind === "table") {
     const sourceRows = block.attrs?.[model.attribute];
+    attrs[TABLE_SETUP] = Array.isArray(sourceRows) && sourceRows.length === 0;
     attrs.footerRowCount = tableFooterCount(attrs.footerRowCount, Array.isArray(sourceRows) ? Math.max(1, sourceRows.length) : 1, attrs.hasHeader === true);
     return type.create(
       attrs,
@@ -347,7 +349,7 @@ function nodeToBlock(codec: Codec, node: Node): Block {
         node.forEach(label => tabs.push({ ...label.attrs.extra, label: serializeInline(codec.schema, label.content) }));
         attrs[name] = tabs;
       } else {
-        attrs[name] = rowsOf(codec, node);
+        attrs[name] = node.attrs[TABLE_SETUP] ? [] : rowsOf(codec, node);
       }
       continue;
     }

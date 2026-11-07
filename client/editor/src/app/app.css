@@ -431,7 +431,7 @@ html:has(.npe-app) {
   }
 
   .npe-app__body:has(> .npe-app__sidebar) > .npe-app__secondary,
-  .npe-app__body:has(> .npe-app__sidebar, > .npe-app__secondary) > .npe-app__content,
+  .npe-app__body:has(> .npe-app__sidebar, > .npe-app__secondary.is-open) > .npe-app__content,
   .npe-app:has(> .npe-app__actions) > .npe-app__header,
   .npe-app:has(> .npe-app__actions) > .npe-app__body,
   .npe-app:has(> .npe-app__actions) > .npe-app__footer {

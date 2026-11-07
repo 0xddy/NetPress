@@ -3561,11 +3561,11 @@ msgstr ""
 msgid "Columns.Count"
 msgstr ""
 
-#: client/editor/src/canvas/columns.ts:61
+#: client/editor/src/canvas/columns.ts:62
 msgid "Columns.FourEqualColumns"
 msgstr ""
 
-#: client/editor/src/canvas/columns.ts:33
+#: client/editor/src/canvas/columns.ts:34
 msgid "Columns.OneThirdTwoThirds"
 msgstr ""
 
@@ -3583,19 +3583,22 @@ msgstr ""
 msgid "Columns.StackOnMobile"
 msgstr ""
 
-#: client/editor/src/canvas/columns.ts:54
+#: client/editor/src/canvas/columns.ts:55
+#: client/editor/src/canvas/columns.ts:75
 msgid "Columns.ThreeColumns"
 msgstr ""
 
-#: client/editor/src/canvas/columns.ts:47
+#: client/editor/src/canvas/columns.ts:48
+#: client/editor/src/canvas/columns.ts:74
 msgid "Columns.ThreeEqualColumns"
 msgstr ""
 
-#: client/editor/src/canvas/columns.ts:26
+#: client/editor/src/canvas/columns.ts:27
+#: client/editor/src/canvas/columns.ts:71
 msgid "Columns.TwoEqualColumns"
 msgstr ""
 
-#: client/editor/src/canvas/columns.ts:40
+#: client/editor/src/canvas/columns.ts:41
 msgid "Columns.TwoThirdsOneThird"
 msgstr ""
 
@@ -4423,7 +4426,7 @@ msgstr ""
 msgid "CommentsBlock.HeadingDescription"
 msgstr ""
 
-#: client/editor/src/canvas/views/index.ts:138
+#: client/editor/src/canvas/views/index.ts:139
 #: src/NetPress.Blocks/Core/CommentPartBlock.cs:157
 msgid "CommentsBlock.NewerComments"
 msgstr ""
@@ -4438,7 +4441,7 @@ msgstr ""
 msgid "CommentsBlock.Numbers"
 msgstr ""
 
-#: client/editor/src/canvas/views/index.ts:138
+#: client/editor/src/canvas/views/index.ts:139
 #: src/NetPress.Blocks/Core/CommentPartBlock.cs:157
 msgid "CommentsBlock.OlderComments"
 msgstr ""
@@ -5361,7 +5364,7 @@ msgid "ContentBoundary.Pages"
 msgstr ""
 
 #: client/editor/src/canvas/views/content-boundary.ts:37
-#: client/editor/src/schema/schema.ts:401
+#: client/editor/src/schema/schema.ts:402
 #: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs:64
 #: src/NetPress.Blocks/Core/LatestPostsBlock.cs:137
 #: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs:99
@@ -6397,18 +6400,18 @@ msgstr ""
 msgid "Cover.VideoURLPlaceholder"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:318
+#: client/editor/src/canvas/create.ts:319
 msgid "Create.BlockDeleted"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:243
+#: client/editor/src/canvas/create.ts:244
 #: client/editor/src/inspector/BlockPanel.tsx:184
 #: client/editor/src/toolbar/BlockToolbar.tsx:200
 #: client/editor/src/toolbar/BlockTools.tsx:548
 msgid "Create.BlocksSelected"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:602
+#: client/editor/src/canvas/create.ts:604
 #: client/editor/src/classic/main.ts:239
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:552
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:367
@@ -6416,24 +6419,24 @@ msgstr ""
 msgid "Create.Content"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:232
+#: client/editor/src/canvas/create.ts:233
 #: client/editor/src/list-view/ListView.tsx:493
 #: client/editor/src/list-view/ListView.tsx:621
 msgid "Create.Dropped"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:315
+#: client/editor/src/canvas/create.ts:316
 #: client/editor/src/toolbar/BlockTools.tsx:385
 msgid "Create.Duplicated"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:232
+#: client/editor/src/canvas/create.ts:233
 #: client/editor/src/canvas/toolbar-drop.ts:142
 msgid "Create.Moved"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:312
-#: client/editor/src/canvas/create.ts:314
+#: client/editor/src/canvas/create.ts:313
+#: client/editor/src/canvas/create.ts:315
 #: client/editor/src/list-view/ListView.tsx:476
 #: client/editor/src/list-view/ListView.tsx:485
 #: client/editor/src/list-view/ListView.tsx:727
@@ -6443,8 +6446,8 @@ msgstr ""
 msgid "Create.MovedDown"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:311
-#: client/editor/src/canvas/create.ts:313
+#: client/editor/src/canvas/create.ts:312
+#: client/editor/src/canvas/create.ts:314
 #: client/editor/src/list-view/ListView.tsx:476
 #: client/editor/src/list-view/ListView.tsx:485
 #: client/editor/src/list-view/ListView.tsx:721
@@ -6454,8 +6457,8 @@ msgstr ""
 msgid "Create.MovedUp"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:316
 #: client/editor/src/canvas/create.ts:317
+#: client/editor/src/canvas/create.ts:318
 #: client/editor/src/list-view/ListView.tsx:364
 msgid "Create.ParagraphInserted"
 msgstr ""
@@ -8252,7 +8255,7 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:513
 #: client/editor/src/inserter/catalog.ts:78
 #: client/editor/src/schema/definitions.ts:984
-#: client/editor/src/schema/schema.ts:540
+#: client/editor/src/schema/schema.ts:541
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:402
 msgid "Embed.Embed"
 msgstr ""
@@ -8502,7 +8505,7 @@ msgstr ""
 msgid "FileBlock.Description"
 msgstr ""
 
-#: client/editor/src/canvas/blocks.ts:1003
+#: client/editor/src/canvas/blocks.ts:1004
 #: client/editor/src/canvas/files.ts:207
 msgid "FileBlock.Download"
 msgstr ""
@@ -9707,8 +9710,8 @@ msgid "Header.Redo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:122
-#: client/editor/src/canvas/create.ts:267
 #: client/editor/src/canvas/create.ts:268
+#: client/editor/src/canvas/create.ts:269
 #: client/editor/src/ui/Bar.tsx:69
 msgid "Header.Redone"
 msgstr ""
@@ -9728,7 +9731,7 @@ msgid "Header.Undo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:111
-#: client/editor/src/canvas/create.ts:266
+#: client/editor/src/canvas/create.ts:267
 #: client/editor/src/ui/Bar.tsx:58
 msgid "Header.Undone"
 msgstr ""
@@ -16959,7 +16962,7 @@ msgstr ""
 msgid "PostAuthorBiography.Description"
 msgstr ""
 
-#: client/editor/src/canvas/views/index.ts:175
+#: client/editor/src/canvas/views/index.ts:176
 msgid "PostAuthorBiography.Placeholder"
 msgstr ""
 
@@ -17850,7 +17853,7 @@ msgstr ""
 msgid "Preformatted.Description"
 msgstr ""
 
-#: client/editor/src/schema/schema.ts:407
+#: client/editor/src/schema/schema.ts:408
 msgid "Preformatted.Placeholder"
 msgstr ""
 
@@ -17864,15 +17867,15 @@ msgstr ""
 msgid "Preformatted.PoetryDescription"
 msgstr ""
 
-#: client/editor/src/schema/schema.ts:407
+#: client/editor/src/schema/schema.ts:408
 msgid "Preformatted.PoetryPlaceholder"
 msgstr ""
 
-#: client/editor/src/schema/schema.ts:406
+#: client/editor/src/schema/schema.ts:407
 msgid "Preformatted.PoetryText"
 msgstr ""
 
-#: client/editor/src/schema/schema.ts:406
+#: client/editor/src/schema/schema.ts:407
 msgid "Preformatted.Text"
 msgstr ""
 
@@ -18309,7 +18312,7 @@ msgstr ""
 msgid "QueryPanel.Categories"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:620
+#: client/editor/src/canvas/create.ts:622
 #: client/editor/src/inspector/query/QueryPanel.tsx:658
 msgid "QueryPanel.ClientNavigationUnsupported"
 msgstr ""
@@ -18852,7 +18855,7 @@ msgid "ReadMore.Description"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1396
-#: client/editor/src/schema/schema.ts:401
+#: client/editor/src/schema/schema.ts:402
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:735
 msgid "ReadMore.LinkText"
 msgstr ""
@@ -21736,6 +21739,43 @@ msgstr ""
 #: client/editor/src/app/header/StarterPatterns.tsx:60
 #: client/editor/src/app/header/StarterPatterns.tsx:62
 msgid "StarterPatterns.Choose"
+msgstr ""
+
+#: client/editor/src/canvas/views/structure-setup.ts:102
+msgid "StructureSetup.ColumnCount"
+msgstr ""
+
+#: client/editor/src/canvas/views/structure-setup.ts:65
+#: client/editor/src/canvas/views/structure-setup.ts:137
+msgid "StructureSetup.ColumnsDescription"
+msgstr ""
+
+#: client/editor/src/canvas/views/structure-setup.ts:107
+msgid "StructureSetup.CreateTable"
+msgstr ""
+
+#: client/editor/src/canvas/columns.ts:70
+msgid "StructureSetup.OneColumn"
+msgstr ""
+
+#: client/editor/src/canvas/columns.ts:72
+msgid "StructureSetup.OneThirdTwoThirds"
+msgstr ""
+
+#: client/editor/src/canvas/views/structure-setup.ts:103
+msgid "StructureSetup.RowCount"
+msgstr ""
+
+#: client/editor/src/canvas/views/structure-setup.ts:65
+msgid "StructureSetup.TableDescription"
+msgstr ""
+
+#: client/editor/src/canvas/views/structure-setup.ts:119
+msgid "StructureSetup.TableSizeLimit"
+msgstr ""
+
+#: client/editor/src/canvas/columns.ts:73
+msgid "StructureSetup.TwoThirdsOneThird"
 msgstr ""
 
 #: client/editor/src/toolbar/styles.ts:88

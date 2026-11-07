@@ -3140,12 +3140,13 @@ describe("插入新区块", () => {
     expect(run(insertBlock(codec, definitions.get("core/column")!, 1), columns)).not.toBeNull();
   });
 
-  it("多列新建时有两栏", () => {
+  it("多列新建时先保留空壳以选择布局", () => {
     const next = run(
       insertBlock(codec, definitions.get("core/columns")!),
       stateOf(`{"v":1,"blocks":[]}`),
     )!;
-    expect(docToTree(codec, next.doc).blocks[0]!.children).toHaveLength(2);
+    expect(docToTree(codec, next.doc).blocks[0]!.children).toBeUndefined();
+    expect(next.selection).toBeInstanceOf(NodeSelection);
   });
 
   it("按变体插入：只合定义与 supports 里有的属性名，类型不对的忽略", () => {
@@ -3179,14 +3180,14 @@ describe("插入新区块", () => {
       stateOf(`{"v":1,"blocks":[]}`),
     )!;
     expect(wide.doc.child(0).attrs.align).toBe("wide");
-    expect(wide.doc.child(0).childCount).toBe(2);
+    expect(wide.doc.child(0).childCount).toBe(0);
     const table = definitions.get("core/table")!;
     const head = run(
       insertBlockWith(codec, table, { hasHeader: true }),
       stateOf(`{"v":1,"blocks":[]}`),
     )!;
     expect(head.doc.child(0).attrs.hasHeader).toBe(true);
-    expect(head.doc.child(0).childCount).toBe(2);
+    expect(docToTree(codec, head.doc).blocks[0]?.attrs?.rows).toEqual([]);
     const plain = run(insertBlockWith(codec, table, undefined), stateOf(`{"v":1,"blocks":[]}`))!;
     expect(plain.doc.child(0).attrs.hasHeader).toBe(false);
   });

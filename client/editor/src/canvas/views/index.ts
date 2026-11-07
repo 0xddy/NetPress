@@ -1,3 +1,4 @@
+import { StructureView } from "./structure-setup";
 import { shortcodeView } from "./shortcode";
 import { FileView } from "./file";
 import { FiniteView } from "./finite";
@@ -183,6 +184,8 @@ export function createNodeViews(
         return preview;
       };
     }
+    else if (["core/table", "core/columns"].includes(definition.name))
+      views[name] = (node, view, getPos) => new StructureView(node, view, getPos, codec, definition);
     else if (definition.name === "core/search")
       views[name] = (node, view, getPos) => new SearchView(node, view, getPos, definition);
     else if (definition.name === "core/social-links")

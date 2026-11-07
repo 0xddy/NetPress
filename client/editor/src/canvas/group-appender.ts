@@ -18,7 +18,7 @@ export function groupInsertAt(view: EditorView, id: string): number | null {
   const found = findById(view.state.doc, id);
   return view.editable &&
     !!found &&
-    [nodeName("core/group"), nodeName("core/social-links")].includes(found.node.type.name) &&
+    [nodeName("core/group"), nodeName("core/column"), nodeName("core/social-links")].includes(found.node.type.name) &&
     canInsertChildren(view.state, found.pos)
     ? found.pos + 1 + found.node.content.size
     : null;
@@ -57,7 +57,7 @@ export function emptyGroupAppenderPlugin(): Plugin {
         const decorations: Decoration[] = [];
         state.doc.descendants((node, pos) => {
           if (
-            node.type.name !== nodeName("core/group") ||
+            ![nodeName("core/group"), nodeName("core/column")].includes(node.type.name) ||
             node.childCount !== 0 ||
             !canInsertChildren(state, pos)
           )

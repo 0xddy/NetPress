@@ -478,22 +478,24 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("图下一段");
 
-        // —— 步骤：三栏：插进来光标在第一栏，Esc 选中那一段、再从贴底面包屑点到顶层「栏目」，布局菜单换三栏均分，再回第一栏写字 ——
+        // —— 步骤：三栏：先从画布选择两栏，用工具栏改成三栏，再从第一栏的追加器插入段落 ——
         await InsertAsync(page, "栏目");
-        await page.Keyboard.PressAsync("Escape");
-        // 容器与单栏都叫「栏目」，面包屑从外到内排列，首项才是布局容器。
-        await page.Locator(".npe-breadcrumb__button", new PageLocatorOptions { HasText = "栏目" }).First.ClickAsync();
+        await page.Locator(".npe-structure-setup.is-columns").GetByRole(AriaRole.Button, new() { Name = "两栏均分", Exact = true }).ClickAsync();
+        var columns = page.Locator(".npe-doc > .npe-columns");
+        await Assertions.Expect(columns.Locator(":scope > .npe-column")).ToHaveCountAsync(2);
+        await RevealToolbarAsync(columns);
         await Assertions.Expect(Switcher(page)).ToHaveAttributeAsync("aria-label", new Regex("^栏目"));
         await slot.Locator("button[aria-label^=布局]").ClickAsync();
         await page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "三栏均分" }).ClickAsync();
-        var columns = page.Locator(".npe-doc > .npe-columns");
         await Assertions.Expect(columns.Locator(":scope > .npe-column")).ToHaveCountAsync(3);
-        await columns.Locator(".npe-column p").First.ClickAsync();
+        await columns.Locator(".npe-column").First.GetByRole(AriaRole.Button, new() { Name = "添加区块", Exact = true }).ClickAsync();
+        await page.Locator(".npe-quick").GetByRole(AriaRole.Option, new() { Name = "段落", Exact = true }).First.ClickAsync();
         await page.Keyboard.TypeAsync("左栏");
         await page.Keyboard.PressAsync("Escape");
 
         // —— 步骤：表格：2 × 2 起步，Tab 走格，最后一格再 Tab 加一行；「表格」菜单设表头 ——
         await InsertAsync(page, "表格");
+        await page.Locator(".npe-structure-setup.is-table").GetByRole(AriaRole.Button, new() { Name = "创建表格", Exact = true }).ClickAsync();
         var table = page.Locator("table.npe-table");
         await Assertions.Expect(table.Locator("tr")).ToHaveCountAsync(2);
         foreach (var cell in new[] { "名", "值", "甲", "1" })
@@ -642,6 +644,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         var page = await OpenEditorAsync(session);
         await FillTitleAsync(page, "E2E 表格合并 " + Guid.NewGuid().ToString("N")[..6]);
         await InsertAsync(page, "表格");
+        await page.Locator(".npe-structure-setup.is-table").GetByRole(AriaRole.Button, new() { Name = "创建表格", Exact = true }).ClickAsync();
         var table = page.Locator("table.npe-table");
         foreach (var text in new[] { "左上", "右上", "左下" })
         {

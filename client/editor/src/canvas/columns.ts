@@ -4,6 +4,7 @@
  */
 import { __ } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
+import { closeHistory } from "prosemirror-history";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { bindingsOf } from "../bindings/service";
 import { newId } from "../serialize/ids";
@@ -64,6 +65,16 @@ export const COLUMNS_PRESETS: readonly ColumnsPreset[] = [
   },
 ];
 
+/** 画布的首选布局与 WordPress 的六个插入变体一致；等分由布局自身分配。 */
+export const INITIAL_COLUMNS_PRESETS: readonly (ColumnsPreset & { readonly proportions: readonly number[] })[] = [
+  { id: "100", get label() { return __("StructureSetup.OneColumn"); }, widths: [""], proportions: [100] },
+  { id: "50-50", get label() { return __("Columns.TwoEqualColumns"); }, widths: ["", ""], proportions: [50, 50] },
+  { id: "33-67", get label() { return __("StructureSetup.OneThirdTwoThirds"); }, widths: ["33.33%", "66.66%"], proportions: [33, 66] },
+  { id: "67-33", get label() { return __("StructureSetup.TwoThirdsOneThird"); }, widths: ["66.66%", "33.33%"], proportions: [66, 33] },
+  { id: "33-33-33", get label() { return __("Columns.ThreeEqualColumns"); }, widths: ["", "", ""], proportions: [33, 33, 33] },
+  { id: "25-50-25", get label() { return __("Columns.ThreeColumns"); }, widths: ["25%", "50%", "25%"], proportions: [25, 50, 25] },
+];
+
 /** 当前多列节点匹配哪个预设（按栏数与宽度；宽度都没填时按栏数算均分）。 */
 export function currentPreset(columns: Node): ColumnsPreset | null {
   const widths: string[] = [];
@@ -78,7 +89,9 @@ export function currentPreset(columns: Node): ColumnsPreset | null {
       if (equal) return preset;
       continue;
     }
-    if (preset.widths.every((width, index) => width === widths[index])) return preset;
+    const initial = INITIAL_COLUMNS_PRESETS.find(item => item.id === preset.id);
+    if ([preset, initial].some(item => item?.widths.every((width, index) => width === widths[index])))
+      return preset;
   }
   return null;
 }
@@ -101,13 +114,15 @@ export function columnsAt(
 }
 
 /** 换布局预设。 */
-export function applyColumnsPreset(codec: Codec, preset: ColumnsPreset): Command {
+export function applyColumnsPreset(codec: Codec, preset: ColumnsPreset, at?: number): Command {
   return (state, dispatch) => {
-    const found = columnsAt(codec, state);
+    const explicit = at === undefined ? null : state.doc.nodeAt(at);
+    const found = at === undefined ? columnsAt(codec, state) :
+      explicit?.type.name === nodeName("core/columns") ? { node: explicit, pos: at } : null;
     const columnType = codec.schema.nodes[nodeName("core/column")];
     if (!found || !columnType) return false;
     const count = preset.widths.length;
-    if (count < 1 || count > 6 || preset.widths.some(width => !/^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|%|em|rem|vw|vh))$/.test(width))) return false;
+    if (count < 1 || count > 6 || preset.widths.some(width => width !== "" && !/^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|%|em|rem|vw|vh))$/.test(width))) return false;
     // 预设会改所有保留栏的宽度；绑定值不可被结构入口间接覆盖。
     let bound = false;
     found.node.forEach((column, _offset, index) => {
@@ -149,6 +164,7 @@ export function applyColumnsPreset(codec: Codec, preset: ColumnsPreset): Command
       );
       const next = node.type.create(node.attrs, columns, node.marks);
       const tr = state.tr.replaceWith(pos, pos + node.nodeSize, next);
+      if (node.childCount === 0) closeHistory(tr);
       tr.setSelection(NodeSelection.create(tr.doc, pos));
       dispatch(tr.scrollIntoView());
     }

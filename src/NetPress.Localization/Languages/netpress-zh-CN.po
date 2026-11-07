@@ -26263,3 +26263,40 @@ msgstr "样式历史"
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:135
 msgid "ThemeDesign.ViewingRevision"
 msgstr "正在预览已保存的样式版本"
+
+#: client/editor/src/canvas/views/structure-setup.ts:102
+msgid "StructureSetup.ColumnCount"
+msgstr "列数"
+
+#: client/editor/src/canvas/views/structure-setup.ts:65
+#: client/editor/src/canvas/views/structure-setup.ts:137
+msgid "StructureSetup.ColumnsDescription"
+msgstr "分成多栏。选择一种布局："
+
+#: client/editor/src/canvas/views/structure-setup.ts:107
+msgid "StructureSetup.CreateTable"
+msgstr "创建表格"
+
+#: client/editor/src/canvas/columns.ts:70
+msgid "StructureSetup.OneColumn"
+msgstr "一栏"
+
+#: client/editor/src/canvas/columns.ts:72
+msgid "StructureSetup.OneThirdTwoThirds"
+msgstr "两栏：三分之一、三分之二"
+
+#: client/editor/src/canvas/views/structure-setup.ts:103
+msgid "StructureSetup.RowCount"
+msgstr "行数"
+
+#: client/editor/src/canvas/views/structure-setup.ts:65
+msgid "StructureSetup.TableDescription"
+msgstr "插入表格以共享数据。"
+
+#: client/editor/src/canvas/views/structure-setup.ts:119
+msgid "StructureSetup.TableSizeLimit"
+msgstr "表格最多支持 {0} 个单元格。"
+
+#: client/editor/src/canvas/columns.ts:73
+msgid "StructureSetup.TwoThirdsOneThird"
+msgstr "两栏：三分之二、三分之一"

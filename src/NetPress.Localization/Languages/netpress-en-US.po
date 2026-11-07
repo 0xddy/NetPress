@@ -26263,3 +26263,40 @@ msgstr "Style history"
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:135
 msgid "ThemeDesign.ViewingRevision"
 msgstr "Previewing a saved style version"
+
+#: client/editor/src/canvas/views/structure-setup.ts:102
+msgid "StructureSetup.ColumnCount"
+msgstr "Column count"
+
+#: client/editor/src/canvas/views/structure-setup.ts:65
+#: client/editor/src/canvas/views/structure-setup.ts:137
+msgid "StructureSetup.ColumnsDescription"
+msgstr "Divide into columns. Select a layout:"
+
+#: client/editor/src/canvas/views/structure-setup.ts:107
+msgid "StructureSetup.CreateTable"
+msgstr "Create Table"
+
+#: client/editor/src/canvas/columns.ts:70
+msgid "StructureSetup.OneColumn"
+msgstr "One column"
+
+#: client/editor/src/canvas/columns.ts:72
+msgid "StructureSetup.OneThirdTwoThirds"
+msgstr "Two columns; one-third, two-thirds split"
+
+#: client/editor/src/canvas/views/structure-setup.ts:103
+msgid "StructureSetup.RowCount"
+msgstr "Row count"
+
+#: client/editor/src/canvas/views/structure-setup.ts:65
+msgid "StructureSetup.TableDescription"
+msgstr "Insert a table for sharing data."
+
+#: client/editor/src/canvas/views/structure-setup.ts:119
+msgid "StructureSetup.TableSizeLimit"
+msgstr "A table can contain up to {0} cells."
+
+#: client/editor/src/canvas/columns.ts:73
+msgid "StructureSetup.TwoThirdsOneThird"
+msgstr "Two columns; two-thirds, one-third split"

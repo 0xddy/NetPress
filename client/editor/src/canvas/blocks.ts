@@ -19,7 +19,7 @@ import {
   TextSelection,
   type Transaction,
 } from "prosemirror-state";
-import { canvasModel, hasPlainInlineContent, PLAYLIST_CAPTION } from "../schema/canvas";
+import { TABLE_SETUP, canvasModel, hasPlainInlineContent, PLAYLIST_CAPTION } from "../schema/canvas";
 import { colorCounterpart } from "../schema/colors";
 import { spacingBindingBlocked, SPACING_ATTRIBUTES } from "../schema/spacing";
 import { layoutBindingBlocked } from "../schema/layout";
@@ -365,7 +365,7 @@ export function wrapBlocks(
     try {
       if (name === "core/columns") {
         const column = codec.schema.nodes[nodeName("core/column")];
-        const second = column?.createAndFill();
+        const second = column?.createAndFill(null, codec.schema.nodes[nodeName("core/paragraph")]?.createAndFill() ?? undefined);
         if (!column || !second) return false;
         wrapper = type.createChecked(null, [column.createChecked(null, content), second]);
       } else {
@@ -959,6 +959,7 @@ export function createBlockNode(
   codec: Codec,
   definition: BlockDefinition,
   attrs?: Readonly<Record<string, unknown>>,
+  setup = false,
 ): Node | null {
   const type = codec.schema.nodes[nodeName(definition.name)];
   if (!type) return null;
@@ -1008,13 +1009,17 @@ export function createBlockNode(
     return captionedNode(type, preset, typeof caption === "string" ? caption : "");
   }
   if (definition.name === "core/columns") {
+    if (setup) return type.createAndFill({ ...preset, id: newId() });
     const column = codec.schema.nodes[nodeName("core/column")];
-    const first = column?.createAndFill();
-    const second = column?.createAndFill();
+    const paragraph = codec.schema.nodes[nodeName("core/paragraph")]?.createAndFill() ?? undefined;
+    const first = column?.createAndFill(null, paragraph);
+    const second = column?.createAndFill(null, paragraph);
     if (first && second) return type.createAndFill(preset, [first, second]);
   }
-  // 新表格 2 行 2 格（行业惯例：Gutenberg 也是 2 × 2 起步）
-  if (model.kind === "table") return createTableNode(codec, definition, 2, 2, preset);
+  if (model.kind === "table")
+    return setup
+      ? createTableNode(codec, definition, 1, 1, { ...preset, id: newId(), [TABLE_SETUP]: true })
+      : createTableNode(codec, definition, 2, 2, preset);
   return type.createAndFill(preset);
 }
 
@@ -1048,6 +1053,12 @@ export function canInsertAt(context: EditingContext, pos: number, type: NodeType
   );
 }
 
+/** 表格或分栏已插入正文，尚未选择画布上的起始结构。 */
+export function requiresStructureSetup(node: Node): boolean {
+  return node.attrs[TABLE_SETUP] === true ||
+    (node.type.name === nodeName("core/columns") && node.childCount === 0);
+}
+
 /** 新区块进文档后把选区放进去：原子与带说明的媒体选中整块（空态先选图），别的把光标放在第一个文字位置。 */
 function selectInserted(tr: Transaction, node: Node, pos: number): void {
   if (
@@ -1055,6 +1066,7 @@ function selectInserted(tr: Transaction, node: Node, pos: number): void {
     (!node.isTextblock && node.type.spec.content === undefined) ||
     canvasKind(node.type) === "caption" ||
     node.type.name === nodeName("core/cover") ||
+    requiresStructureSetup(node) ||
     ([nodeName("core/group"), nodeName("core/navigation")].includes(node.type.name) &&
       node.childCount === 0)
   )
@@ -1187,7 +1199,7 @@ export function insertBlockIn(
   at?: number,
   attrs?: Readonly<Record<string, unknown>>,
 ): boolean {
-  const node = createBlockNode(codec, definition, attrs);
+  const node = createBlockNode(codec, definition, attrs, true);
   if (!node) return false;
   const point = insertionPoint(tr, at);
   if (!canInsert(point, node.type)) return false;

@@ -87,6 +87,7 @@ import {
   selectSiblingBlock,
 } from "./navigation";
 import { tableKeymap } from "./table";
+import { structureSetupFocusPlugin } from "./views/structure-setup";
 import { createNodeViews, type PluginSupport } from "./views";
 import { navigationMenus, isNavigationMenuOnly } from "../navigation-menus";
 import {
@@ -547,6 +548,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     postLinkPlugin(),
     // 导航模式先于通用键位：这时方向键在区块之间走、打字不替换整块
     emptyGroupAppenderPlugin(),
+    structureSetupFocusPlugin(),
     socialLinksAppenderPlugin(codec),
     socialColorsPlugin(),
     navigationPlugin(codec),

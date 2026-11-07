@@ -4,17 +4,21 @@
  * 分类面板滑出来时右侧栏自动收起（同 WP：插入器变宽到 630，设置栏让位）。
  */
 import { useCallback, useEffect } from "preact/hooks";
+import { NodeSelection } from "prosemirror-state";
+import { requiresStructureSetup } from "../../canvas/blocks";
 import { groupInsertAt } from "../../canvas/group-appender";
 import { useEditorState } from "../../ui/store";
 import { InserterLibrary } from "../../inserter/InserterLibrary";
 import { useApp, usePost } from "../services";
 import { useUi, type InserterTab } from "../ui";
+import { useViewportMatch } from "../components/useViewportMatch";
 
 /** 插入器面板。 */
 export function InserterPanel({ onClose }: { readonly onClose: () => void }) {
   const app = useApp();
   const ui = useUi(app.ui);
   const post = usePost(app.post);
+  const compact = useViewportMatch("(max-width: 781px)");
   useEditorState(app.store);
   const anchoredAt = ui.insertParentId
     ? groupInsertAt(app.store.canvas.view, ui.insertParentId)
@@ -43,7 +47,11 @@ export function InserterPanel({ onClose }: { readonly onClose: () => void }) {
         announce={app.announce}
         contentId={post.record.id}
         onInserted={() => {
-          if (app.ui.get().insertAt !== null) app.ui.set({ insertAt: null });
+          const selection = app.store.canvas.view.state.selection;
+          if (compact && selection instanceof NodeSelection && requiresStructureSetup(selection.node)) {
+            // 插入后焦点交给区块配置。手动收起时才回工具栏入口。
+            app.ui.set({ secondary: null, insertAt: null });
+          } else if (app.ui.get().insertAt !== null) app.ui.set({ insertAt: null });
         }}
         onPanel={onPanel}
       />

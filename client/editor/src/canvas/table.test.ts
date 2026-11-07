@@ -424,17 +424,18 @@ describe("表格键位", () => {
 });
 
 describe("新建与粘贴", () => {
-  it("新建表格是 2×2，光标在第一格", () => {
+  it("新表格先选尺寸，未完成状态可保存重开，已有无 rows 表格仍可编辑", () => {
     const next = run(
       insertBlock(codec, definitions.get("core/table")!),
       stateOf(`{"v":1,"blocks":[]}`),
     )!;
-    expect(cells(next)).toEqual([
-      ["", ""],
-      ["", ""],
-    ]);
-    expect(at(next)).toEqual([0, 0]);
-    expect(next.doc.firstChild!.attrs.hasFixedLayout).toBe(true);
+    const tree = docToTree(codec, next.doc);
+    expect(next.selection).toBeInstanceOf(NodeSelection);
+    expect(tableAt(next)).toBeNull();
+    expect(tree.blocks[0]?.attrs).toMatchObject({ rows: [], hasFixedLayout: true });
+    expect(docToTree(codec, treeToDoc(codec, tree))).toEqual(tree);
+    const legacy = stateOf(`{"v":1,"blocks":[{"id":"old","type":"core/table"}]}`);
+    expect(cells(legacy)).toEqual([[""]]);
   });
 
   it("粘贴 HTML 表格：一个表格节点、2 行 2 格、有表头", () => {

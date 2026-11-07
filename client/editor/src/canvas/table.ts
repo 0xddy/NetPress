@@ -25,6 +25,7 @@ import { keymap } from "prosemirror-keymap";
 import {
   TABLE_CELL,
   TABLE_ROW,
+  TABLE_SETUP,
   tableCellAlignment,
   tableFooterCount,
   tableSectionRemaining,
@@ -51,7 +52,7 @@ export function tableAt(state: EditorState): TableLocation | null {
       : state.selection.$from;
   for (let depth = $from.depth; depth >= 0; depth--) {
     const node = $from.node(depth);
-    if (canvasKind(node.type) === "table") {
+    if (canvasKind(node.type) === "table" && !node.attrs[TABLE_SETUP]) {
       const tablePos = depth === 0 ? $from.pos : $from.before(depth);
       if (depth + 2 <= $from.depth && $from.node(depth + 1).type.name === TABLE_ROW)
         return { table: node, tablePos, row: $from.index(depth), col: $from.index(depth + 1) };
@@ -59,7 +60,7 @@ export function tableAt(state: EditorState): TableLocation | null {
     }
   }
   const node = state.doc.nodeAt(state.selection.from);
-  if (node && canvasKind(node.type) === "table")
+  if (node && canvasKind(node.type) === "table" && !node.attrs[TABLE_SETUP])
     return { table: node, tablePos: state.selection.from, row: null, col: null };
   return null;
 }

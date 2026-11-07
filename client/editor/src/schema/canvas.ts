@@ -20,6 +20,8 @@ export type CanvasModel =
 export const TABLE_ROW = "np_table_row";
 /** 表格的格节点名。 */
 export const TABLE_CELL = "np_table_cell";
+/** 编辑器用合法的占位网格保留未配置表格；存储仍是空 rows。 */
+export const TABLE_SETUP = "npTableSetup";
 /** 图库整体说明是画布内的独立富文本行，不作为 JSON 子区块。 */
 export const GALLERY_CAPTION = "np_gallery_caption";
 /** 播放列表的说明行同样是画布辅助节点，不进入存储子区块。 */

@@ -22,6 +22,7 @@ import {
 import {
   TABLE_CELL,
   TABLE_ROW,
+  TABLE_SETUP,
   GALLERY_CAPTION,
   PLAYLIST_CAPTION,
   cellSpanFromDOM,
@@ -549,6 +550,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
           ["table", {
             class: `npe-table np-table${appearance.class ? ` ${appearance.class}` : ""}`,
             style: appearance.style,
+            "data-table-setup": node.attrs[TABLE_SETUP] ? "" : null,
             "data-header": node.attrs.hasHeader === true ? "" : null,
             "data-footer-rows": String(tableFooterCount(node.attrs.footerRowCount, node.childCount, node.attrs.hasHeader === true)),
             "data-fixed-layout": node.attrs.hasFixedLayout === true ? "true" : "false",
@@ -870,6 +872,7 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
         const hasHeader = table.hasAttribute("data-header") || table.querySelector("thead th, tr:first-child th") !== null;
         return {
           hasHeader,
+          [TABLE_SETUP]: table.hasAttribute("data-table-setup"),
           footerRowCount: tableFooterCount(
             table.hasAttribute("data-footer-rows") ? Number(table.getAttribute("data-footer-rows")) : table.querySelectorAll(":scope > tfoot > tr").length,
             table.querySelectorAll(":scope > :is(thead,tbody,tfoot) > tr, :scope > tr").length,
@@ -968,7 +971,7 @@ function contentExpression(
     case "blocks": {
       if (definition.name === "core/cover") return "block*";
       const allowed = allowedChildren(content);
-      const many = definition.name.startsWith("core/accordion") || ["core/tabs", "core/tab-panels", "core/tab-panel"].includes(definition.name) ? "*" : ["core/group", "core/navigation", "core/comments", "core/comment-template", "core/comments-pagination", "core/social-links"].includes(definition.name) ? "*" : "+";
+      const many = definition.name.startsWith("core/accordion") || ["core/tabs", "core/tab-panels", "core/tab-panel"].includes(definition.name) ? "*" : ["core/group", "core/navigation", "core/comments", "core/comment-template", "core/comments-pagination", "core/social-links", "core/columns", "core/column"].includes(definition.name) ? "*" : "+";
       return allowed
         ? `(${allowed.map(nodeName).join(" | ")})${many}`
         : children.length > 0
@@ -998,6 +1001,7 @@ function nodeAttrs(definition: BlockDefinition): Record<string, { default: unkno
   };
   const content = contentAttribute(definition.content);
   if (definition.name === "core/paragraph") attrs.quoteLead = { default: false };
+  if (canvasModel(definition).kind === "table") attrs[TABLE_SETUP] = { default: false };
   const consumed = consumedAttribute(definition);
   for (const [name, schema] of Object.entries(definition.attributes)) {
     if (name === content || name === consumed) continue;
