@@ -78,6 +78,7 @@ body :where(*:focus){outline-width: 2px;
 h1,h2,h3,h4,h5,h6,blockquote,caption,figcaption,p{text-wrap: pretty;}
 .more-link{display: block;}
 :where(pre){overflow-x: auto;}
+.np-site-title.is-tt5-large-site-title,.is-tt5-large-site-title>.np-site-title{font-size:clamp(50.171px,3.136rem + ((var(--npe-preview-viewport-unit,1vw) - 3.2px) * 4.885),100px)}
 /* 默认 404 的 main 与原版一样铺满视口，保留块自己的内边距。 */
 .np-twentytwentyfive.error404>#main>main.np-group{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 /* 外置文字搜索按钮沿用主题按钮样式，给输入框、间距和文字预留约 8rem。 */

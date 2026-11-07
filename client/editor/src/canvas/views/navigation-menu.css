@@ -46,6 +46,87 @@
   margin-top: 12px;
 }
 
+.npe-doc .npe-navigation[data-region-navigation="inline"]:not(.npe-selected, .ProseMirror-selectednode, .npe-multi, :has(.npe-selected, .ProseMirror-selectednode, .npe-multi)) {
+  min-height: 0;
+}
+
+.npe-doc .npe-navigation[data-region-navigation="inline"]:not(.npe-selected, .ProseMirror-selectednode, .npe-multi, :has(.npe-selected, .ProseMirror-selectednode, .npe-multi)) .npe-navigation-appender {
+  display: none;
+}
+
+.npe-doc .npe-navigation .npe-region-submenu-toggle {
+  display: none;
+}
+
+.npe-doc .npe-navigation[data-region-navigation="inline"] .npe-region-submenu-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25em;
+  min-height: 1.5em;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  vertical-align: middle;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.npe-doc .npe-region-submenu-toggle:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: 2px;
+}
+
+.npe-navigation[data-region-navigation="inline"] .npe-navigation-submenu {
+  position: relative;
+}
+
+.npe-doc .npe-navigation[data-region-navigation="inline"] .npe-navigation-submenu > .npe-navigation-items > p:first-child {
+  padding-inline-end: 1.5em;
+}
+
+.npe-doc .npe-navigation[data-region-navigation="inline"] .npe-navigation-submenu > .npe-navigation-items > p:first-child::after {
+  content: none;
+}
+
+.npe-navigation[data-region-navigation="inline"] .npe-navigation-submenu > .npe-region-submenu-toggle {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+/* 装饰同步显示直接选中的后代，随后节点视图更新按钮的 aria-expanded。 */
+.npe-doc .npe-navigation[data-region-navigation="inline"] .npe-navigation-submenu:has(> .npe-region-submenu-toggle[aria-expanded="false"]) > .npe-navigation-items > :not(:first-child):not(.npe-selected, .ProseMirror-selectednode, .npe-multi, :has(.npe-selected, .ProseMirror-selectednode, .npe-multi)),
+.npe-doc .npe-navigation[data-region-navigation="inline"] .npe-navigation-submenu:has(> .npe-region-submenu-toggle[aria-expanded="false"]) > .npe-navigation-appender {
+  display: none;
+}
+
+.npe-navigation[data-region-navigation="inline"] .npe-navigation-preview .np-navigation-submenu {
+  position: relative;
+}
+
+/* 服务端输出的换行沿用前台空白规则，避免继承正文输入框的 pre-wrap 后产生额外一行。 */
+.npe-navigation[data-region-navigation] .npe-navigation-preview {
+  white-space: normal;
+}
+
+.npe-navigation[data-region-navigation="inline"] .npe-navigation-preview .np-navigation__submenu-list {
+  position: absolute;
+  z-index: var(--npa-wp-z-raised);
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  min-width: 12rem;
+  padding: 0.5rem 1rem;
+  background: var(--np-color-base, var(--npa-wp-surface));
+  color: var(--np-color-contrast, var(--npa-wp-canvas-text));
+}
+
+.npe-navigation[data-region-navigation="inline"] .npe-navigation-preview .np-navigation-submenu:has(> .npe-region-submenu-toggle[aria-expanded="false"]) > .np-navigation__submenu-list {
+  display: none;
+}
+
 /* 折叠时保留菜单按钮的占位，图标设置浮层不参与标题所在行的宽度分配。 */
 .npe-doc .npe-navigation:is([data-region-navigation="closed"], [data-region-navigation="open"]) {
   min-height: 0;

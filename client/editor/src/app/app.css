@@ -676,6 +676,7 @@ html:has(.npe-app) {
 }
 
 .is-region-stage > .npe-app__frame {
+  container-type: inline-size;
   margin-block: auto;
   transition: none;
 }
@@ -725,7 +726,7 @@ html:has(.npe-app) {
   outline-offset: -2px;
 }
 
-@media (max-width: 781px) {
+@media (max-width: 599px) {
   .npe-app__canvas.is-region-stage {
     padding: 0 0 24px;
     background: var(--npa-wp-surface);
@@ -745,13 +746,21 @@ html:has(.npe-app) {
   border-radius: 0;
   color: var(--npa-wp-canvas-text);
   font-family: var(--npa-wp-canvas-font);
-  font-size: var(--npa-wp-canvas-font-size);
   font-weight: var(--npa-wp-canvas-font-weight);
   line-height: var(--npa-wp-canvas-line-height);
   letter-spacing: var(--npa-wp-canvas-letter-spacing);
 }
 
+/* 区域的字号优先由当前主题的根样式决定。 */
+.npe-app .npe-canvas:where(:not(.is-region-stage > .npe-app__frame > .npe-canvas)),
+:where(.is-region-stage > .npe-app__frame > .npe-canvas) {
+  font-size: var(--npa-wp-canvas-font-size);
+}
+
 .npe-app .is-region-stage > .npe-app__frame > .npe-canvas {
+  --npe-root-padding: var(--npe-region-root-inset, 50px);
+  --npe-preview-viewport-unit: 1cqw;
+
   min-height: 0;
   padding-bottom: 0;
 }
@@ -791,6 +800,21 @@ html:has(.npe-app) {
   margin-left: calc(-1 * var(--npe-root-padding, 50px)) !important;
 }
 /* stylelint-enable declaration-no-important */
+
+/* 区域最外层的约束组为内部内容提供布局，组本身占满可用宽度。 */
+:where(.is-region-stage > .npe-app__frame > .npe-canvas) > .npe-doc > :where(.is-layout-constrained) {
+  max-width: none;
+}
+
+.is-region-stage :where(.npe-app__frame > .npe-canvas) > .npe-doc > .alignfull {
+  width: calc(100% + 2 * var(--npe-root-padding));
+}
+
+/* 满宽组的背景延伸到边缘，承载正文的第一层约束组重新应用页面内边距。 */
+:where(.is-region-stage > .npe-app__frame > .npe-canvas > .npe-doc > .alignfull.is-layout-constrained),
+:where(.is-region-stage > .npe-app__frame > .npe-canvas > .npe-doc > .alignfull > .is-layout-constrained) {
+  padding-inline: var(--npe-root-padding);
+}
 
 /* 标题（同参考站 editor-visual-editor__post-title-wrapper）。 */
 .npe-post-title-wrapper {

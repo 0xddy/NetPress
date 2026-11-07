@@ -135,7 +135,7 @@
     "图案和模板部件引用递归展开为独立可编辑副本，不提供 WordPress 共享整站编辑实体。",
     "templates 正文最外层 header/footer 部件交给 Liquid 区域；图案内的部件仍完整展开。",
     "binding-format 的 twentytwentyfive/format 声明仅惰性保留，不执行且不显示文章形式名称。",
-    "已知 clamp 字号及局部链接颜色由 customCss 适配；不代表原生字号控件支持 clamp。",
+    "已知 clamp 字号及局部链接颜色由 customCss 适配；100px 站点标题由主题类提供原版流体字号。",
     "运行时页脚的 WordPress 产品链接和名称改为 NetPress；原作者和来源署名保留在主题 UPSTREAM.txt。",
     "grid-videos 的六个空 figure 视频占位补成无源原生 video，保持可编辑的待上传状态。",
     "稳定主题资源路由以输出 assets 目录为根；上游 assets/images 对应 /current/images，不重复保留 assets 路径段。",
@@ -241,7 +241,17 @@
         }
       ],
       "attributeProjection": [],
-      "customCssAdaptations": [],
+      "customCssAdaptations": [
+        {
+          "type": "core/site-title",
+          "offset": 708,
+          "blockId": "df3c3128f4eb390b1ce816e4011cb864",
+          "sourcePath": "style.typography.fontSize",
+          "sourceValue": "100px",
+          "className": "is-tt5-large-site-title",
+          "nativeControlExtended": false
+        }
+      ],
       "bindingFormatInert": false
     },
     {
@@ -1020,7 +1030,17 @@
       "outputBlocks": 5,
       "references": [],
       "attributeProjection": [],
-      "customCssAdaptations": [],
+      "customCssAdaptations": [
+        {
+          "type": "core/site-title",
+          "offset": 708,
+          "blockId": "34796338b7ce4ae08ae98d1f0cca3d11",
+          "sourcePath": "style.typography.fontSize",
+          "sourceValue": "100px",
+          "className": "is-tt5-large-site-title",
+          "nativeControlExtended": false
+        }
+      ],
       "bindingFormatInert": false
     },
     {
@@ -2928,6 +2948,15 @@
       ],
       "customCssAdaptations": [
         {
+          "type": "core/site-title",
+          "offset": 709,
+          "blockId": "96bff1ac32c64eed196573f181f9e232",
+          "sourcePath": "style.typography.fontSize",
+          "sourceValue": "100px",
+          "className": "is-tt5-large-site-title",
+          "nativeControlExtended": false
+        },
+        {
           "type": "core/paragraph",
           "offset": 3340,
           "blockId": "f8150769407c1bef9a19a9874832ed6e",
@@ -3145,6 +3174,15 @@
       ],
       "customCssAdaptations": [
         {
+          "type": "core/site-title",
+          "offset": 709,
+          "blockId": "280db04044c3830a5a00ab8a70acca19",
+          "sourcePath": "style.typography.fontSize",
+          "sourceValue": "100px",
+          "className": "is-tt5-large-site-title",
+          "nativeControlExtended": false
+        },
+        {
           "type": "core/heading",
           "offset": 10666,
           "blockId": "1cb574bdc32722edde96d707278483c5",
@@ -3314,7 +3352,17 @@
           ]
         }
       ],
-      "customCssAdaptations": [],
+      "customCssAdaptations": [
+        {
+          "type": "core/site-title",
+          "offset": 709,
+          "blockId": "f029b957b2dbf5887640b21301e2aef7",
+          "sourcePath": "style.typography.fontSize",
+          "sourceValue": "100px",
+          "className": "is-tt5-large-site-title",
+          "nativeControlExtended": false
+        }
+      ],
       "bindingFormatInert": false
     },
     {
@@ -3481,7 +3529,17 @@
           ]
         }
       ],
-      "customCssAdaptations": [],
+      "customCssAdaptations": [
+        {
+          "type": "core/site-title",
+          "offset": 709,
+          "blockId": "7d2c18c4aa2720c6af50f7875f87f17b",
+          "sourcePath": "style.typography.fontSize",
+          "sourceValue": "100px",
+          "className": "is-tt5-large-site-title",
+          "nativeControlExtended": false
+        }
+      ],
       "bindingFormatInert": false
     },
     {
@@ -4006,7 +4064,17 @@
           ]
         }
       ],
-      "customCssAdaptations": [],
+      "customCssAdaptations": [
+        {
+          "type": "core/site-title",
+          "offset": 709,
+          "blockId": "1f8ee2509f11330fa9b9fd2a64c7ea17",
+          "sourcePath": "style.typography.fontSize",
+          "sourceValue": "100px",
+          "className": "is-tt5-large-site-title",
+          "nativeControlExtended": false
+        }
+      ],
       "bindingFormatInert": false
     },
     {
@@ -4126,6 +4194,15 @@
         }
       ],
       "customCssAdaptations": [
+        {
+          "type": "core/site-title",
+          "offset": 709,
+          "blockId": "3b8bef19463c6e5fe50691eb16cb2bc5",
+          "sourcePath": "style.typography.fontSize",
+          "sourceValue": "100px",
+          "className": "is-tt5-large-site-title",
+          "nativeControlExtended": false
+        },
         {
           "type": "core/heading",
           "offset": 11493,

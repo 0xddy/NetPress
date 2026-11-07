@@ -78,5 +78,7 @@ body :where(*:focus){outline-width: 2px;
 h1,h2,h3,h4,h5,h6,blockquote,caption,figcaption,p{text-wrap: pretty;}
 .more-link{display: block;}
 :where(pre){overflow-x: auto;}
+.np-site-title.is-tt5-large-site-title,.is-tt5-large-site-title>.np-site-title{font-size:clamp(50.171px,3.136rem + ((var(--npe-preview-viewport-unit,1vw) - 3.2px) * 4.885),100px)}
 a{text-decoration-thickness: 1px !important;
 	text-underline-offset: .1em;}
+body{--npe-region-root-inset:clamp(30px,5cqw,50px)}

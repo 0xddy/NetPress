@@ -15,13 +15,18 @@ import { blockOf, type Codec } from "../../serialize/json";
 import type { ViewContext } from "./types";
 import { button, el } from "./chrome";
 import { RegionNavigation } from "./region-navigation";
+import { regionSubmenuLabel, regionSubmenuToggle } from "./region-submenu";
 import "./navigation-menu.css";
+
+const selectionClass = ":is(.npe-selected, .ProseMirror-selectednode, .npe-multi)";
 
 export class NavigationMenuView implements NodeView {
   readonly dom: HTMLElement;
   readonly contentDOM: HTMLElement;
   private readonly appendButton: HTMLButtonElement | null;
   private readonly region: RegionNavigation | undefined;
+  private readonly submenuToggle: HTMLButtonElement | undefined;
+  private readonly submenuObserver: MutationObserver | undefined;
   private classes: string[] = [];
   private preview: NavigationPreview | null = null;
   private readonly trigger = el("div");
@@ -54,6 +59,28 @@ export class NavigationMenuView implements NodeView {
       this.region = new RegionNavigation(this.dom, this.view, this.getPos);
     const itemsHost = this.region?.panel ?? this.dom;
     itemsHost.append(this.contentDOM);
+    if (!menu && !link && context.regionNavigation) {
+      const selectedChild = () => this.contentDOM.querySelector(
+        `:scope > :not(:first-child)${selectionClass}, :scope > :not(:first-child) ${selectionClass}`,
+      );
+      const toggle = regionSubmenuToggle("");
+      this.submenuToggle = toggle;
+      itemsHost.append(toggle);
+      let manuallyOpen = false;
+      // 从列表视图或键盘直接选择后代时，也要显示该编辑位置。
+      this.submenuObserver = new MutationObserver(() => {
+        toggle.setAttribute("aria-expanded", String(manuallyOpen || !!selectedChild()));
+      });
+      this.submenuObserver.observe(this.contentDOM, {
+        subtree: true, childList: true, attributes: true, attributeFilter: ["class"],
+      });
+      toggle.addEventListener("click", () => {
+        manuallyOpen = toggle.getAttribute("aria-expanded") === "true";
+        const pos = this.getPos();
+        if (pos !== undefined && !manuallyOpen && selectedChild())
+          this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)));
+      });
+    }
     if (link) this.contentDOM.dataset.placeholder = __("Navigation.LinkPlaceholder");
     this.appendButton = link
       ? null
@@ -106,6 +133,7 @@ export class NavigationMenuView implements NodeView {
       this.region?.update(this.node);
       this.dom.dataset.submenuIcon = String(this.node.attrs.showSubmenuIcon !== false);
     }
+    this.submenuToggle?.setAttribute("aria-label", regionSubmenuLabel(this.node.firstChild?.textContent ?? ""));
     this.contentDOM.dataset.empty = String(this.node.content.size === 0);
     if (this.dom.tagName === "NAV")
       this.dom.setAttribute(
@@ -116,7 +144,7 @@ export class NavigationMenuView implements NodeView {
       this.dom.tagName === "NAV" && this.node.attrs.ref == null && this.node.content.size === 0 && !!this.context.plugins?.preview;
     if (fallback) {
       if (!this.preview) {
-        this.preview = new NavigationPreview(this.node, this.context, this.codec);
+        this.preview = new NavigationPreview(this.node, this.context, this.codec, this.view, this.getPos);
         this.contentDOM.before(this.preview.dom);
       } else this.preview.update(this.node);
     } else if (this.preview) {
@@ -138,9 +166,10 @@ export class NavigationMenuView implements NodeView {
   deselectNode(): void { this.selected = false; this.dom.classList.remove("ProseMirror-selectednode"); this.paintTrigger(); }
 
   stopEvent(event: Event): boolean {
-    if (this.trigger.contains(event.target as globalThis.Node) || this.region?.stopEvent(event)) return true;
-    if (this.preview?.dom.contains(event.target as globalThis.Node)) this.preview.stopEvent(event);
-    return !!this.appendButton?.contains(event.target as globalThis.Node);
+    const target = event.target as globalThis.Node;
+    return this.trigger.contains(target) || !!this.region?.stopEvent(event) ||
+      !!this.submenuToggle?.contains(target) || !!this.appendButton?.contains(target) ||
+      !!(this.preview?.dom.contains(target) && this.preview.stopEvent(event));
   }
 
   ignoreMutation(record: ViewMutationRecord): boolean {
@@ -153,6 +182,7 @@ export class NavigationMenuView implements NodeView {
   }
   destroy(): void {
     render(null, this.trigger);
+    this.submenuObserver?.disconnect();
     this.region?.destroy();
     this.preview?.destroy();
   }
@@ -171,8 +201,22 @@ class NavigationPreview {
     private node: Node,
     private readonly context: ViewContext,
     private readonly codec: Codec,
+    view: EditorView | undefined,
+    getPos: () => number | undefined,
   ) {
     this.dom.contentEditable = "false";
+    if (view && context.regionNavigation) {
+      // 服务端链接在画布中只读，点击文字时直接选中实际的导航块。
+      this.dom.addEventListener("mousedown", (event) => {
+        if (event.button !== 0 || !(event.target instanceof Element) || event.target.closest("button") ||
+            !this.dom.closest('.npe-navigation[data-region-navigation="inline"]')) return;
+        const pos = getPos();
+        if (pos === undefined) return;
+        event.preventDefault();
+        view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+        view.focus();
+      });
+    }
     // ProseMirror 不会把所有 click 交给 stopEvent，直接阻止预览链接的默认跳转。
     this.dom.addEventListener("click", (event) => event.preventDefault());
     this.dom.addEventListener("auxclick", (event) => event.preventDefault());
@@ -206,6 +250,7 @@ class NavigationPreview {
         if (controller.signal.aborted) return;
         this.dom.removeAttribute("aria-busy");
         this.body.innerHTML = result.html;
+        if (this.context.regionNavigation) this.prepareSubmenus();
         if (isSharedNavigation(this.node) && !result.html.trim()) this.body.textContent = __("Navigation.MenuMissing");
         this.styles.textContent = result.styles?.join("\n") ?? "";
         if (result.styles?.length) this.dom.prepend(this.styles);
@@ -219,9 +264,22 @@ class NavigationPreview {
     );
   }
 
+  private prepareSubmenus(): void {
+    for (const list of this.body.querySelectorAll<HTMLElement>(".np-navigation-submenu > .np-navigation__submenu-list")) {
+      const item = list.parentElement!;
+      const button = item.querySelector<HTMLButtonElement>(":scope > button.np-navigation__toggle");
+      const label = item.querySelector(":scope > .np-navigation-item__content")?.textContent?.trim() ?? "";
+      const toggle = regionSubmenuToggle(button?.getAttribute("aria-label") || regionSubmenuLabel(label), list, button ?? undefined);
+      // 预览始终保留原链接文字，编辑器按钮只承担展开操作。
+      toggle.removeAttribute("data-trigger");
+      toggle.removeAttribute("data-indicator");
+      if (!button) list.before(toggle);
+    }
+  }
+
   stopEvent(event: Event): boolean {
     if (event.type === "click") event.preventDefault();
-    return false;
+    return event.target instanceof Element && !!event.target.closest(".npe-region-submenu-toggle");
   }
   destroy(): void {
     this.controller?.abort();
@@ -245,12 +303,11 @@ export class SharedNavigationView implements NodeView {
   ) {
     this.dom.dataset.block = "core/navigation";
     this.dom.contentEditable = "false";
-    this.preview = new NavigationPreview(node, context, codec);
+    const getPos = () => view && findById(view.state.doc, String(this.node.attrs.id))?.pos;
+    this.preview = new NavigationPreview(node, context, codec, view, getPos);
     if (context.plugins?.host.contentType !== "navigation-overlay") this.dom.append(this.trigger);
     if (view && context.regionNavigation) {
-      this.region = new RegionNavigation(this.dom, view, () =>
-        findById(view.state.doc, String(this.node.attrs.id))?.pos,
-      );
+      this.region = new RegionNavigation(this.dom, view, getPos);
       this.region.update(node);
     }
     (this.region?.panel ?? this.dom).append(this.preview.dom);

@@ -13902,9 +13902,12 @@ msgstr "The relationship of the linked URL as space-separated link types."
 msgid "Navigation.Settings"
 msgstr "Settings"
 
+#: client/editor/src/canvas/views/region-submenu.ts:6
+#: client/editor/src/schema/definitions.ts:1550
 msgid "Navigation.Submenu"
 msgstr "Submenu"
 
+#: client/editor/src/canvas/views/region-submenu.ts:6
 msgid "Navigation.ToggleSubmenu"
 msgstr "{0} submenu"
 

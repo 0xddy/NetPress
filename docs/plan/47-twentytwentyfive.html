@@ -96,5 +96,9 @@
 <li>TT5-R08 设计预览通过。样板筛选仍用区域类型，渲染请求携带区域模板上下文。14 个区域侧栏场景通过，页眉与页脚的整树预览请求均返回 200。四张桌面页眉卡均显示站点标题和导航，卡片高度 63–111px，可同时查看。</li>
 </ul>
 <p>隔离宿主 5104 共通过 29 项浏览器检查，无页面异常。编辑器类型、样式、构建、968 项测试和真实文章导航绑定宿主测试通过。Release 构建零警告，Debug/Release 全仓初轮各 767 项通过、57 项受运行条件控制而跳过，原文清单引用行号校验失败各 1 项。重新生成后，两配置的翻译定点测试各 2 项通过。格式和 CLI 冒烟通过。复验证据见 <code>region-responsive-acceptance.json</code>、<code>region-responsive-final-gates.json</code> 和 <code>screens/region-responsive-fixed-*.jpg</code>。</p>
-<p id="region-editor-layout-open">TT5-R09 待核对区域内容几何。折叠完成后，375px 默认页眉的左右内边距仍与原版不同，大标题行高与折行还有差距（375px 标题盒实测 NetPress 360px、原版 127px）。桌面未选中导航时，NetPress 仍平铺子链接和追加入口。将区域留白、大标题可用宽度、未选中与编辑状态的几何放在一轮对照。</p>
+<p id="region-editor-layout-open">TT5-R09 区域内容几何。上一批折叠完成后，375px 默认页眉的左右内边距仍与原版不同，大标题盒高和折行有差距（375px 实测 NetPress 360px、原版 127px）。桌面未选中导航时，NetPress 平铺子链接和追加入口。</p>
+<p>TT5-R09 批次冻结。原版与 NetPress 均检查了七个区域在 375、768、1440px 的画布。原版默认页眉内容在 375px 从左侧 30px 开始，NetPress 从 0px 开始。原版桌面大标题与双栏页脚从画布左侧 50px 开始，NetPress 因外层容器限定为 645px 而从 373.5px 开始。原版大标题字号随画布变化，NetPress 固定为 100px。原版宽幅菜单初始折叠子链接，选中导航后出现追加入口。批次覆盖根容器宽度与留白、主题大标题流体字号、未选中和选中菜单的内容及作者操作。修前数据见 <code>region-geometry-before.json</code>。</p>
+<p>TT5-R09 复验完成。七个区域在三种宽度的画布均通过断言。375px 默认页眉标题左边距与菜单按钮右边距均为 30px，1440px 默认页眉未选中时高度与原版同为 70.8px。大标题在三种宽度的字号和标题盒高均与原版一致到采集精度，375px 与 1440px 的访客页字号分别为 52.86px、100px。导入器同步转换了八份使用大标题的模板或样板。桌面可选中菜单后追加，子菜单可用键盘展开和收起。另复跑 29 项区域交互与侧栏场景，以及可信段落拖放、撤销、保存重开。</p>
+<p>编辑器类型、样式、构建及 971 项测试通过。Release 零警告，Debug/Release 全仓各 768 项通过、57 项受运行条件控制而跳过。格式、CLI、翻译复验、生成器格式及区域真实宿主测试通过。证据见 <code>region-geometry-after.json</code>、<code>region-geometry-browser-results.json</code>、<code>region-geometry-gates.json</code> 和 5105 宿主截图。</p>
+<p id="region-editor-empty-logo">TT5-R10 待核对空站点标志。375px 默认页脚的区域画布比原版多约 60px，NetPress 一进入就显示整宽上传区，且英文站点的媒体库按钮显示中文。原版未选中时使用 60px 占位图。复核空态、选中、上传和媒体库键盘流程后再批量处理。</p>
 </article></main></body></html>

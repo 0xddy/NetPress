@@ -28,6 +28,13 @@
 .npe-page-list.is-navigation li:hover > ul {
   display: block;
 }
+.npe-navigation[data-region-navigation="inline"] .npe-page-list.is-navigation .npe-page-list__submenu-indicator,
+.npe-navigation[data-region-navigation="inline"] .npe-page-list.is-navigation li:has(> .npe-region-submenu-toggle[aria-expanded="false"]) > ul {
+  display: none;
+}
+.npe-navigation[data-region-navigation="inline"] .npe-page-list.is-navigation li:has(> .npe-region-submenu-toggle[aria-expanded="true"]) > ul {
+  display: block;
+}
 .npe-page-list__notice {
   border: 1px solid currentColor;
   padding: 1rem;

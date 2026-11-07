@@ -610,10 +610,16 @@ def main():
     fonts = font_faces(documents, source)
     upstream_css = custom_css((source / "style.css").read_text(encoding="utf-8-sig").replace(":where(.wp-site-blocks *:focus)", "body :where(*:focus)"))
     editor_upstream = custom_css((source / "assets/css/editor-style.css").read_text(encoding="utf-8-sig"))
-    shared = fonts + BASE_CSS + upstream_css
+    # WordPress 用 320–1340px 视口把原版 100px 站点标题缩放到最小 50.171px。
+    large_title = (
+        ".np-site-title.is-tt5-large-site-title,.is-tt5-large-site-title>.np-site-title"
+        "{font-size:clamp(50.171px,3.136rem + ((var(--npe-preview-viewport-unit,1vw) - 3.2px) * 4.885),100px)}\n"
+    )
+    shared = fonts + BASE_CSS + upstream_css + large_title
     write(output / "assets/main.css", "/* Generated from Twenty Twenty-Five 1.5; GPL-2.0-or-later. */\n" + shared + FRONT_CSS)
     # 由 EditorStylesPipeline/CssScope 统一重写选择器；不要手动再加 .npe-canvas。
-    write(output / "assets/editor.css", "/* EditorStylesPipeline scopes every rule to .npe-canvas. */\n" + shared + editor_upstream)
+    region_tokens = "body{--npe-region-root-inset:clamp(30px,5cqw,50px)}\n"
+    write(output / "assets/editor.css", "/* EditorStylesPipeline scopes every rule to .npe-canvas. */\n" + shared + editor_upstream + region_tokens)
     print("Converted 32 sources: 23 selectable variations, 5 section styles, 4 block styles.")
     print(f"Embedded {fonts.count('@font-face')} unique font faces; every source font path exists.")
 

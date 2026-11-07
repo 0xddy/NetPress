@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { __, type PreviewResult } from "@netpress/editor-sdk";
 import { toggleMark } from "prosemirror-commands";
 import { closeHistory, redo, undo } from "prosemirror-history";
@@ -175,11 +178,12 @@ it("空导航插入真实链接、富文本和地址编辑、子菜单转换与�
   }
 });
 
-it("共享导航含 ref=0 均只读预览真实菜单，隐藏影子子项且不允许插入", async () => {
+it.each([false, true])("共享导航含 ref=0 均只读预览真实菜单，隐藏影子子项且不允许插入（区域=%s）", async (regionNavigation) => {
   const host = document.createElement("div");
   document.body.append(host);
   const canvas = createCanvas(host, {
     definitions: CORE_BLOCKS,
+    regionNavigation,
     tree: {
       v: 1,
       blocks: [
@@ -194,7 +198,7 @@ it("共享导航含 ref=0 均只读预览真实菜单，隐藏影子子项且不
     plugins: {
       preview: {
         render: async () => ({
-          html: '<nav aria-label="真实菜单"><a href="/real">真实子项</a></nav>',
+          html: '<nav aria-label="真实菜单"><ul><li class="np-navigation-submenu"><a class="np-navigation-item__content" href="/real">真实子项</a><ul class="np-navigation__submenu-list"><li>后代</li></ul></li></ul></nav>',
           cacheTags: [],
         }),
       },
@@ -213,6 +217,7 @@ it("共享导航含 ref=0 均只读预览真实菜单，隐藏影子子项且不
     await Promise.resolve();
     expect(host.textContent).toContain("真实子项");
     expect(host.textContent).not.toContain("影子");
+    expect(!!host.querySelector(".npe-region-submenu-toggle")).toBe(regionNavigation);
     expect(host.querySelector(".npe-navigation-appender")).toBeNull();
     expect(buildTree(canvas.codec, canvas.view.state.doc, new Set(["shared"]))).toHaveLength(1);
     expect(addNavigationLink("shared")(canvas.view.state)).toBe(false);
@@ -226,6 +231,14 @@ it("共享导航含 ref=0 均只读预览真实菜单，隐藏影子子项且不
     canvas.view.dispatch(
       canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, 2)),
     );
+    if (regionNavigation) {
+      const link = host.querySelector(".npe-navigation-preview a")!;
+      const press = new MouseEvent("mousedown", { button: 0, bubbles: true, cancelable: true });
+      link.dispatchEvent(press);
+      expect(press.defaultPrevented).toBe(true);
+      expect(canvas.view.state.selection).toBeInstanceOf(NodeSelection);
+      expect(blockTarget(canvas.view.state)?.node.attrs.id).toBe("shared");
+    }
     expect(addNavigationSubmenu(canvas.view.state)).toBe(false);
     expect(setNavigationLink("shadow", "/change", true)(canvas.view.state)).toBe(false);
     canvas.view.dispatch(
@@ -350,7 +363,7 @@ it("区域页眉以实际画布宽度折叠，展开保留可编辑的原链接�
   expect(observers.every((observer) => observer.targets.size === 0)).toBe(true);
 });
 
-it("空内联导航展示真实回退，添加后可编辑且撤销恢复预览，迟到响应不覆盖作者内容", async () => {
+it.each([false, true])("空内联导航展示真实回退，添加后可编辑且撤销恢复预览，迟到响应不覆盖作者内容（区域=%s）", async (regionNavigation) => {
   const host = document.createElement("div");
   document.body.append(host);
   const signals: AbortSignal[] = [];
@@ -362,7 +375,11 @@ it("空内联导航展示真实回退，添加后可编辑且撤销恢复预览�
   });
   const canvas = createCanvas(host, {
     definitions: CORE_BLOCKS,
-    tree: { v: 1, blocks: [{ id: "inline", type: "core/navigation", attrs: {} }] },
+    regionNavigation,
+    tree: { v: 1, blocks: [
+      { id: "inline", type: "core/navigation", attrs: {} },
+      { id: "outside", type: "core/paragraph", attrs: { content: "页眉" } },
+    ] },
     plugins: {
       preview: {
         render,
@@ -383,7 +400,7 @@ it("空内联导航展示真实回退，添加后可编辑且撤销恢复预览�
     },
   });
   const result = (label: string): PreviewResult => ({
-    html: `<nav><a href="/fallback">${label}</a></nav>`,
+    html: `<nav><ul class="np-navigation__list"><li class="np-navigation-submenu"><a class="np-navigation-item__content" href="/fallback">${label}</a><button type="button" class="np-navigation__toggle" hidden aria-expanded="false" aria-label="页面子菜单"></button><ul class="np-navigation__submenu-list"><li><a href="/child">子页面</a></li></ul></li></ul></nav>`,
     cacheTags: [],
   });
   const appender = () => host.querySelector<HTMLButtonElement>(".npe-navigation-appender")!;
@@ -394,8 +411,34 @@ it("空内联导航展示真实回退，添加后可编辑且撤销恢复预览�
     requests[0]!(result("共享菜单回退"));
     await Promise.resolve();
     expect(host.textContent).toContain("共享菜单回退");
+    const toggle = host.querySelector<HTMLButtonElement>(".np-navigation__toggle")!;
+    expect(toggle.hidden).toBe(!regionNavigation);
+    if (regionNavigation) {
+      const { view } = canvas;
+      const outside = findById(view.state.doc, "outside")!;
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, outside.pos + 1)));
+      const press = (target: Element, button: number) => {
+        const event = new MouseEvent("mousedown", { button, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(toggle.getAttribute("aria-label")).toBe("页面子菜单");
+      press(toggle.querySelector("svg")!, 0);
+      toggle.click();
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      expect(document.activeElement).toBe(toggle);
+      expect(blockTarget(view.state)?.node.attrs.id).toBe("outside");
+      const link = host.querySelector(".npe-navigation-preview a")!;
+      expect(press(link, 2)).toBe(false);
+      expect(blockTarget(view.state)?.node.attrs.id).toBe("outside");
+      expect(press(link, 0)).toBe(true);
+      expect(view.state.selection).toBeInstanceOf(NodeSelection);
+      expect(blockTarget(view.state)?.node.attrs.id).toBe("inline");
+      expect(canvas.getTree().blocks[0]!.children).toBeUndefined();
+    }
     const click = new MouseEvent("click", { bubbles: true, cancelable: true });
-    host.querySelector(".npe-navigation-preview a")!.dispatchEvent(click);
+    host.querySelector(".npe-navigation-preview .np-navigation__submenu-list a")!.dispatchEvent(click);
     expect(click.defaultPrevented).toBe(true);
 
     // 服务端数据变更会刷新回退，但不改变作者文档；添加后取消仍在进行的预览。
@@ -430,6 +473,75 @@ it("空内联导航展示真实回退，添加后可编辑且撤销恢复预览�
     host.remove();
   }
   expect(signals.every((signal) => signal.aborted)).toBe(true);
+});
+
+it("宽幅区域按菜单选区显示追加器，内联和页面列表子菜单通过按钮展开", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const styles = document.head.appendChild(document.createElement("style"));
+  styles.textContent = ["navigation-menu.css", "page-list.css"].map(
+    (file) => readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "views", file), "utf8"),
+  ).join("\n");
+  const pages = [
+    { id: 1, parentId: null, title: "关于", url: "/about" },
+    { id: 2, parentId: 1, title: "子页面", url: "/about/child" },
+  ];
+  const request = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+    items: pages, page: 1, pageSize: 100, total: pages.length, totalPages: 1,
+  })));
+  const canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS, regionNavigation: true,
+    tree: { v: 1, blocks: [
+      { id: "outside", type: "core/paragraph", attrs: { content: "页眉" } },
+      { id: "menu", type: "core/navigation", children: [
+        { id: "submenu", type: "core/navigation-submenu", attrs: { label: "内联" }, children: [
+          { id: "child", type: "core/navigation-link", attrs: { label: "子链接" } },
+        ] },
+        { id: "pages", type: "core/page-list" },
+      ] },
+    ] },
+  });
+  const { view } = canvas;
+  const select = (id: string) => {
+    const { pos } = findById(view.state.doc, id)!;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+  };
+  try {
+    const initial = canvas.getTree();
+    const appender = host.querySelector<HTMLElement>(".npe-region-navigation-panel > .npe-navigation-appender")!;
+    const submenu = host.querySelector<HTMLElement>(".npe-navigation-submenu")!;
+    const child = submenu.querySelector<HTMLElement>(".npe-navigation-link")!;
+    const toggle = submenu.querySelector<HTMLButtonElement>(".npe-region-submenu-toggle")!;
+    expect(getComputedStyle(appender).display).toBe("none");
+    expect(getComputedStyle(child).display).toBe("none");
+    select("menu");
+    expect(getComputedStyle(appender).display).not.toBe("none");
+    expect(getComputedStyle(child).display).toBe("none");
+    toggle.click();
+    expect(getComputedStyle(child).display).not.toBe("none");
+    toggle.click();
+    expect(getComputedStyle(child).display).toBe("none");
+    select("child");
+    await Promise.resolve();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(getComputedStyle(child).display).not.toBe("none");
+    expect(getComputedStyle(appender).display).not.toBe("none");
+    toggle.click();
+    expect(blockTarget(view.state)?.node.attrs.id).toBe("submenu");
+    select("outside");
+    expect(getComputedStyle(appender).display).toBe("none");
+    await vi.waitFor(() => expect(host.querySelector(".npe-page-list button")).not.toBeNull());
+    const pagesToggle = host.querySelector<HTMLButtonElement>(".npe-page-list button")!;
+    const pagesChildren = document.getElementById(pagesToggle.getAttribute("aria-controls")!)!;
+    expect(getComputedStyle(pagesChildren).display).toBe("none");
+    pagesToggle.click();
+    expect(getComputedStyle(pagesChildren).display).toBe("block");
+    expect(canvas.getTree()).toEqual(initial);
+  } finally {
+    canvas.destroy();
+    host.remove();
+    styles.remove();
+    request.mockRestore();
+  }
 });
 
 

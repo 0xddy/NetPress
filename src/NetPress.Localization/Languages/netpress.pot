@@ -3646,8 +3646,8 @@ msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:106
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:209
-#: client/editor/src/canvas/views/navigation-menu.ts:113
-#: client/editor/src/canvas/views/navigation-menu.ts:200
+#: client/editor/src/canvas/views/navigation-menu.ts:141
+#: client/editor/src/canvas/views/navigation-menu.ts:244
 #: client/editor/src/schema/definitions.ts:1369
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:87
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:22
@@ -14157,7 +14157,7 @@ msgstr ""
 msgid "Mount.CouldNotOpenTheEditor"
 msgstr ""
 
-#: client/editor/src/canvas/views/navigation-menu.ts:61
+#: client/editor/src/canvas/views/navigation-menu.ts:88
 #: client/editor/src/list-view/ListView.tsx:363
 #: client/editor/src/toolbar/segments.tsx:637
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:35
@@ -14260,7 +14260,7 @@ msgstr ""
 msgid "Navigation.InvalidTemplateIdentity"
 msgstr ""
 
-#: client/editor/src/canvas/views/navigation-menu.ts:57
+#: client/editor/src/canvas/views/navigation-menu.ts:84
 msgid "Navigation.LinkPlaceholder"
 msgstr ""
 
@@ -14302,7 +14302,7 @@ msgstr ""
 msgid "Navigation.MenuLoadFailed"
 msgstr ""
 
-#: client/editor/src/canvas/views/navigation-menu.ts:209
+#: client/editor/src/canvas/views/navigation-menu.ts:254
 #: client/editor/src/navigation-menus.ts:119
 msgid "Navigation.MenuMissing"
 msgstr ""
@@ -14443,6 +14443,7 @@ msgstr ""
 msgid "Navigation.ShowSubmenuIcon"
 msgstr ""
 
+#: client/editor/src/canvas/views/region-submenu.ts:6
 #: client/editor/src/schema/definitions.ts:1550
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1145
 msgid "Navigation.Submenu"
@@ -14460,6 +14461,7 @@ msgstr ""
 msgid "Navigation.TemplatePart"
 msgstr ""
 
+#: client/editor/src/canvas/views/region-submenu.ts:6
 #: src/NetPress.Blocks/Core/NavigationBlock.cs:200
 msgid "Navigation.ToggleSubmenu"
 msgstr ""
@@ -15053,20 +15055,20 @@ msgstr ""
 msgid "PageList.EditTitle"
 msgstr ""
 
-#: client/editor/src/canvas/views/page-list.ts:67
+#: client/editor/src/canvas/views/page-list.ts:68
 #: client/editor/src/inspector/PageListPanel.tsx:164
 msgid "PageList.Empty"
 msgstr ""
 
-#: client/editor/src/canvas/views/page-list.ts:64
+#: client/editor/src/canvas/views/page-list.ts:65
 msgid "PageList.Loading"
 msgstr ""
 
-#: client/editor/src/canvas/views/page-list.ts:66
+#: client/editor/src/canvas/views/page-list.ts:67
 msgid "PageList.NoChildren"
 msgstr ""
 
-#: client/editor/src/canvas/views/page-list.ts:76
+#: client/editor/src/canvas/views/page-list.ts:77
 #: client/editor/src/inspector/PageListPanel.tsx:136
 #: client/editor/src/inspector/PageListPanel.tsx:268
 #: client/editor/src/list-view/tree.ts:192
@@ -17807,7 +17809,7 @@ msgstr ""
 #: client/editor-sdk/src/preview.tsx:231
 #: client/editor/src/canvas/views/bindings.ts:550
 #: client/editor/src/canvas/views/comment-template.ts:121
-#: client/editor/src/canvas/views/navigation-menu.ts:217
+#: client/editor/src/canvas/views/navigation-menu.ts:262
 #: client/editor/src/canvas/views/post-comments-form.ts:320
 #: client/editor/src/canvas/views/query.ts:118
 msgid "Preview.PreviewFailed"

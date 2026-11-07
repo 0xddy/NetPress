@@ -13902,9 +13902,12 @@ msgstr "链接的 URL 作为空格分隔的链接类型的关系。"
 msgid "Navigation.Settings"
 msgstr "设置"
 
+#: client/editor/src/canvas/views/region-submenu.ts:6
+#: client/editor/src/schema/definitions.ts:1550
 msgid "Navigation.Submenu"
 msgstr "子菜单"
 
+#: client/editor/src/canvas/views/region-submenu.ts:6
 msgid "Navigation.ToggleSubmenu"
 msgstr "{0} 子菜单"
 

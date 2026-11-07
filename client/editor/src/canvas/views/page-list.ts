@@ -6,6 +6,7 @@ import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
 import { pageBranches, pageListData, pageListNavigation, type PageBranch } from "../../page-list";
 import { selectOnMouseDown } from "./chrome";
+import { regionSubmenuLabel, regionSubmenuToggle } from "./region-submenu";
 import type { ViewContext } from "./types";
 import "./page-list.css";
 
@@ -18,7 +19,7 @@ export class PageListView implements NodeView {
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
     private readonly definition: BlockDefinition,
-    context: ViewContext,
+    private readonly context: ViewContext,
   ) {
     this.dom.contentEditable = "false";
     this.dom.dataset.block = "core/page-list";
@@ -76,6 +77,7 @@ export class PageListView implements NodeView {
         label.textContent = page.title.trim() ? page.title : __("PageList.NoTitle");
         li.append(label);
         if (children.length) {
+          const childList = list(children);
           if (navigation) {
             const chevron = document.createElement("span");
             const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -90,9 +92,11 @@ export class PageListView implements NodeView {
             svg.append(path);
             chevron.append(svg);
             chevron.setAttribute("aria-hidden", "true");
+            chevron.className = "npe-page-list__submenu-indicator";
             li.append(chevron);
+            if (this.context.regionNavigation) li.append(regionSubmenuToggle(regionSubmenuLabel(label.textContent), childList));
           }
-          li.append(list(children));
+          li.append(childList);
         }
         ul.append(li);
       }
@@ -102,6 +106,9 @@ export class PageListView implements NodeView {
   }
   ignoreMutation() {
     return true;
+  }
+  stopEvent(event: Event) {
+    return event.target instanceof Element && !!event.target.closest(".npe-region-submenu-toggle");
   }
   destroy() {
     this.unsubscribe();

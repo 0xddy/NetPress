@@ -35,9 +35,9 @@
               "id": "34796338b7ce4ae08ae98d1f0cca3d11",
               "type": "core/site-title",
               "attrs": {
-                "customFontSize": "100px",
                 "lineHeight": "1.2",
-                "level": 0
+                "level": 0,
+                "className": "is-tt5-large-site-title"
               },
               "children": []
             },

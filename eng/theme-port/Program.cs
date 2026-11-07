@@ -76,7 +76,7 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
                 "图案和模板部件引用递归展开为独立可编辑副本，不提供 WordPress 共享整站编辑实体。",
                 "templates 正文最外层 header/footer 部件交给 Liquid 区域；图案内的部件仍完整展开。",
                 "binding-format 的 twentytwentyfive/format 声明仅惰性保留，不执行且不显示文章形式名称。",
-                "已知 clamp 字号及局部链接颜色由 customCss 适配；不代表原生字号控件支持 clamp。",
+                "已知 clamp 字号及局部链接颜色由 customCss 适配；100px 站点标题由主题类提供原版流体字号。",
                 "运行时页脚的 WordPress 产品链接和名称改为 NetPress；原作者和来源署名保留在主题 UPSTREAM.txt。",
                 "grid-videos 的六个空 figure 视频占位补成无源原生 video，保持可编辑的待上传状态。",
                 "稳定主题资源路由以输出 assets 目录为根；上游 assets/images 对应 /current/images，不重复保留 assets 路径段。",
@@ -281,9 +281,14 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
     /// <summary>仅适配官方 1.5 中已经核实的文本样式，不增加生产编辑控件或 CSS 能力。</summary>
     private static void Adapt(SourceBlock source, Block? target, JsonArray adaptations)
     {
+        var font = At(source.Attributes, "style.typography.fontSize")?.ToString();
+        if (source.Type == "core/site-title" && font == "100px")
+        {
+            AdaptLargeSiteTitle(source, target, adaptations);
+            return;
+        }
         if (source.Type is not ("core/heading" or "core/paragraph" or "core/button"))
             return;
-        var font = At(source.Attributes, "style.typography.fontSize")?.ToString();
         var link = At(source.Attributes, "style.elements.link.color.text")?.ToString();
         var rules = new List<(string Path, string Css)>();
         if (source.Type is "core/heading" or "core/paragraph" && font?.StartsWith("clamp(", StringComparison.Ordinal) == true)
@@ -323,6 +328,30 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
             throw new InvalidDataException($"现有局部 CSS 能力不支持：{css}");
         attrs["customCss"] = css;
         target.Attrs = JsonSerializer.SerializeToElement(attrs);
+    }
+
+    /// <summary>用主题样式映射原版启用流体排版的 100px 站点标题，作者仍可在字号控件里覆盖主题值。</summary>
+    private static void AdaptLargeSiteTitle(SourceBlock source, Block? target, JsonArray adaptations)
+    {
+        if (target?.Type != source.Type || target.Attrs is not { } raw)
+            throw new InvalidDataException("不能唯一匹配大字号站点标题。");
+        const string titleClass = "is-tt5-large-site-title";
+        var attrs = JsonNode.Parse(raw.GetRawText())!.AsObject();
+        if (attrs["customFontSize"]?.GetValue<string>() != "100px")
+            throw new InvalidDataException("大字号站点标题的原始字号不一致。");
+        attrs.Remove("customFontSize");
+        attrs["className"] = attrs["className"] is { } classes ? $"{classes.GetValue<string>()} {titleClass}" : titleClass;
+        target.Attrs = JsonSerializer.SerializeToElement(attrs);
+        adaptations.Add(new JsonObject
+        {
+            ["type"] = source.Type,
+            ["offset"] = source.Start,
+            ["blockId"] = target.Id,
+            ["sourcePath"] = "style.typography.fontSize",
+            ["sourceValue"] = "100px",
+            ["className"] = titleClass,
+            ["nativeControlExtended"] = false,
+        });
     }
 
     private void Audit(SourceBlock source, string markup, JsonArray differences, Block? matched, JsonArray adaptations)

@@ -58,6 +58,8 @@ Python 工具生成 `theme.json`、23 个可切换风格（8 个整体、8 个�
 
 上游纵向页眉使用 sticky，生成器将 `appearanceTools` 下这项能力显式映射为原生 `settings.position.sticky=true`，沿用 NetPress 已有的组定位控件与渲染。
 
+上游大字号站点标题的 100px 参与 WordPress 流体排版。转换器为八处模板与图案生成同一个主题类，沿用 320–1340px 视口的流体区间。区域编辑器随画布宽度计算字号，作者可以通过字号控件覆盖主题值。
+
 生成器不复制二进制资源。主题中的 `assets/fonts/**`、`assets/images/**` 与上游同路径文件逐个校验相同；`screenshot.png` 保存为 `assets/screenshot.png`，上游 `readme.txt` 保存为 `UPSTREAM.txt`。重新从空目录组装时，还须复制这些文件，以及仓库维护的 Liquid、`locales`、`COPYING` 和校验清单。`port-report.json` 的 `resourceMappings` 给出全部 235 个上游文件的去向，未进入运行时的文件也有明确说明。
 
 资源 URL 固定为 `/_themes/twentytwentyfive/current/`，路由根就是输出主题的 `assets` 目录。上游 `assets/images/example.webp` 对应 `/_themes/twentytwentyfive/current/images/example.webp`；字体同理使用 `current/fonts/...`，不能重复添加 `assets` 路径段。

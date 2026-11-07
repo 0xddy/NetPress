@@ -1659,6 +1659,7 @@ export const sourceMessages: Record<string, string> = {
   "Navigation.Submenu": "\u5B50\u83DC\u5355",
   "Navigation.Submenus": "\u5B50\u83DC\u5355",
   "Navigation.TemplatePart": "\u6A21\u677F\u7EC4\u4EF6",
+  "Navigation.ToggleSubmenu": "{0} \u5B50\u83DC\u5355",
   "Navigation.View": "\u67E5\u770B",
   "Notes.Actions": "\u6279\u6CE8\u64CD\u4F5C",
   "Notes.Add": "\u6DFB\u52A0\u6279\u6CE8",
