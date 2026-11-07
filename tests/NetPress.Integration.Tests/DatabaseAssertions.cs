@@ -113,6 +113,8 @@ internal static class DatabaseAssertions
         Assert.Equal(404, (await site.SendAsync("/" + slug + "-missing", cancellationToken)).StatusCode);
         Assert.NotNull(site.Shell.Services.GetRequiredService<IPermalinkRouter>().PermalinkFor("post", slug));
 
+        await 前台搜索正文与相关性分页(site, slug, cancellationToken);
+
         // 两种数据库都实际执行主题安装记录与明确卸载回执的查询。
         var packages = site.HostServices.GetRequiredService<IPluginPackageStore>();
         var history = Assert.IsAssignableFrom<IThemePackageSyncHistory>(packages);
@@ -128,6 +130,45 @@ internal static class DatabaseAssertions
         Assert.True(await history.WasRemovedAsync(theme, generation.Value, cancellationToken));
 
         await 独立连接提交后版本与对象缓存共同更新(site, provider, slug, cancellationToken);
+    }
+
+    private static async Task 前台搜索正文与相关性分页(TestSite site, string slug, CancellationToken cancellationToken)
+    {
+        await using var scope = site.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        async Task<Content> Save(ContentDraft draft, string status = ContentStatus.Published) => (await store.SaveAsync(draft with
+        {
+            Slug = $"{slug}-{draft.Slug}",
+            Status = status,
+        }, cancellationToken)).Content!;
+
+        var title = await Save(new ContentDraft("post") { Slug = "title", Title = "Violet survey" });
+        var reverse = await Save(new ContentDraft("post") { Slug = "reverse", Title = "Survey violet" });
+        var excerpt = await Save(new ContentDraft("post") { Slug = "excerpt", Title = "Abstract", Excerpt = "Violet survey" });
+        var page = await Save(new ContentDraft("page") { Slug = "body", Title = "Appendix", Body = BlockTree.FromText("Violet survey 路线 100% CAFÉ") });
+        _ = await Save(new ContentDraft("page") { Slug = "protected", Title = "Violet survey", Body = BlockTree.FromText("路线"), Password = "protected" });
+        _ = await Save(new ContentDraft("page") { Slug = "draft", Title = "Violet survey" }, ContentStatus.Draft);
+
+        var router = scope.ServiceProvider.GetRequiredService<IPermalinkRouter>();
+        var query = ContentQuery.FromRoute(new RouteValues { Kind = RouteKind.Search, Path = "/search", Search = "Violet survey", Types = ["post", "page"] }) with { PageSize = 2 };
+        var first = await store.QueryAsync(query, cancellationToken);
+        var second = await store.QueryAsync(query with { Page = 2 }, cancellationToken);
+        Assert.Equal(4, first.Total);
+        Assert.Equal(4, second.Total);
+        Assert.Equal(new[] { title.Id, reverse.Id }, first.Items.Select(static item => item.Id));
+        Assert.Equal(new[] { excerpt.Id, page.Id }, second.Items.Select(static item => item.Id));
+        Assert.Equal(reverse.Id, (await store.QueryAsync(query with { Search = "Survey violet" }, cancellationToken)).Items[0].Id);
+        Assert.Equal(3, (await store.QueryAsync(query with { Search = "\"Violet survey\"" }, cancellationToken)).Total);
+        Assert.Empty((await store.QueryAsync(query with { Search = "Violet -survey" }, cancellationToken)).Items);
+        Assert.Equal(page.Id, Assert.Single((await store.QueryAsync(query with { Search = "路线 100% café" }, cancellationToken)).Items).Id);
+        Assert.Empty((await store.QueryAsync(query with { Search = "100_" }, cancellationToken)).Items);
+        Assert.Empty((await store.QueryAsync(new ContentQuery { Search = "路线" }, cancellationToken)).Items);
+
+        var publicResult = await site.SendAsync("/search?q=%E8%B7%AF%E7%BA%BF&post_type=page", cancellationToken);
+        Assert.Equal(200, publicResult.StatusCode);
+        var main = publicResult.Body[publicResult.Body.IndexOf("<main", StringComparison.Ordinal)..];
+        Assert.Contains(router.PermalinkFor("page", page.Slug)!, main, StringComparison.Ordinal);
+        Assert.DoesNotContain($"{slug}-protected", main, StringComparison.Ordinal);
     }
 
     private static async Task 独立连接提交后版本与对象缓存共同更新(TestSite site, IDatabaseProvider provider, string slug, CancellationToken cancellationToken)

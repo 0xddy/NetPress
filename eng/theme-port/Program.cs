@@ -334,15 +334,22 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
     /// <summary>恢复展开模板部件时丢失的页眉外层与整页布局标记，保留已分配的区块 ID。</summary>
     private static void AdaptTemplateLayout(string relative, IReadOnlyList<Block> blocks)
     {
-        if (relative is "template-single-offset" or "post-with-left-aligned-content")
+        var headerClass = relative switch
+        {
+            "template-single-offset" => "is-tt5-offset-header",
+            "post-with-left-aligned-content" => "is-tt5-left-header",
+            "template-search-news-blog" => "is-tt5-news-search-header",
+            _ => null,
+        };
+        if (headerClass is not null)
         {
             if (blocks is not [{ Type: "core/group", Attrs: { } headerRaw } header, ..])
             {
-                throw new InvalidDataException($"不能匹配文章页眉组：{relative}。");
+                throw new InvalidDataException($"不能匹配页眉组：{relative}。");
             }
             var attrs = JsonNode.Parse(headerRaw.GetRawText())!.AsObject();
             attrs["tagName"] = "header";
-            AppendClass(attrs, relative == "template-single-offset" ? "is-tt5-offset-header" : "is-tt5-left-header");
+            AppendClass(attrs, headerClass);
             header.Attrs = JsonSerializer.SerializeToElement(attrs);
             return;
         }

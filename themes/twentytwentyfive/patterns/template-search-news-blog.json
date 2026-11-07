@@ -8,7 +8,9 @@
         "align": "full",
         "layout": {
           "type": "default"
-        }
+        },
+        "tagName": "header",
+        "className": "is-tt5-news-search-header"
       },
       "children": [
         {

@@ -524,7 +524,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.1",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.2",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -561,10 +561,21 @@ FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自�
 .np-twentytwentyfive.error404>#main>main.np-group,
 .np-twentytwentyfive>#main>:is(.np-columns.is-tt5-vertical-layout,.is-tt5-left-header){width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-twentytwentyfive .is-tt5-vertical-layout>.np-column{box-sizing:content-box}
-/* 对齐宽度的标题在弹性组中由布局控制，错位页眉的约束组补上全局留白。 */
+/* 对齐宽度的标题在弹性组中由布局控制，展开的页眉约束组补上全局留白。 */
 .np-twentytwentyfive .np-group.is-layout-flex>.np-post-title.alignwide{margin-inline:0}
-.np-twentytwentyfive :is(.is-tt5-left-header,.is-tt5-offset-header>.np-group.is-layout-constrained){padding-inline:var(--np-spacing-50)}
-.np-twentytwentyfive>#main>:is(.is-tt5-left-header,.is-tt5-offset-header)+main{margin-block-start:var(--np-style-block-gap,1.2rem)}
+.np-twentytwentyfive :is(.is-tt5-left-header,:is(.is-tt5-offset-header,.is-tt5-news-search-header)>.np-group.is-layout-constrained){padding-inline:var(--np-spacing-50)}
+.np-twentytwentyfive.error404>#main>main.np-group,
+.np-twentytwentyfive>#main>:is(.is-tt5-left-header,.is-tt5-offset-header,.is-tt5-news-search-header)+main{margin-block-start:var(--np-style-block-gap,1.2rem)}
+/* 默认和纵向 404 的插图外不额外留白，列之间的距离由列间距控制。 */
+.np-twentytwentyfive.error404>#main main.np-group>.np-group>.np-columns>.np-column>figure.np-image{margin-block-end:0}
+/* 404 插图的实际尺寸为 1048×1342，延迟解码时也为插图保留空间。 */
+.np-twentytwentyfive.error404>#main img[src$="/images/404-image.webp"]{inline-size:min(100%,1048px);aspect-ratio:524/671}
+/* 恢复新闻、照片和纵向搜索结果的插图间距，纵向插图填满结果列。 */
+.np-twentytwentyfive.search>#main:has(>.is-tt5-news-search-header)>main .np-post-template .np-post-featured-image{margin-block-end:0}
+.np-twentytwentyfive.search>#main>.is-tt5-vertical-layout main .np-post-template>li>.np-columns{margin-block-end:1.75em}
+.np-twentytwentyfive.search>#main main .np-post-template.is-layout-grid>li>.np-post-featured-image,
+.np-twentytwentyfive.search>#main>.is-tt5-vertical-layout main .np-post-template>li>.np-post-featured-image{margin-block-end:1em}
+.np-twentytwentyfive.search>#main>.is-tt5-vertical-layout main .np-post-template>li>.np-post-featured-image img{inline-size:100%}
 /* 外置文字搜索按钮沿用主题按钮样式，给输入框、间距和文字预留约 8rem。 */
 .np-twentytwentyfive .np-block-search.wp-block-search__button-outside.wp-block-search__text-button .wp-block-search__button{padding:1rem clamp(0px,(100% - 8rem) / 2,2.25rem);border-width:0}
 /* 仅给已展开的导航淡入；可见性和焦点仍由导航运行时管理。 */

@@ -519,7 +519,10 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     }
 
     /// <summary>按意图组合过滤条件（类型、状态、slug、ID、父级、作者、搜索、时间、字段、术语）→ 表达式钩子 → 占位翻译；分页与排序由调用方加。</summary>
-    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses)
+    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses) =>
+        BuildRows(query, user, termIds, applyStatuses, ParseBodySearch(query));
+
+    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses, SearchTerms? search)
     {
         // 单个类型 / 状态用等号而不是 IN：SQLite 上 EF 把集合参数翻译成 json_each 子查询，等号才能让 (type, status, published_at) 索引既过滤又排序
         IQueryable<IContentRow> rows = _db.Contents.AsNoTracking();
@@ -598,7 +601,11 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             rows = rows.Where(c => c.Sticky == sticky);
         }
 
-        if (!string.IsNullOrWhiteSpace(query.Search))
+        if (search is not null)
+        {
+            rows = ApplyBodySearch(rows, search);
+        }
+        else if (!query.SearchBody && !string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
             rows = rows.Where(c => EF.Functions.Like(c.Title, pattern, "\\") || (c.Excerpt != null && EF.Functions.Like(c.Excerpt, pattern, "\\")));
@@ -726,7 +733,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     {
         var page = Math.Max(query.Page, 1);
         var size = Math.Clamp(query.PageSize, 1, ContentQuery.MaxPageSize);
-        var rows = BuildRows(query, user, termIds, applyStatuses: true);
+        var search = ParseBodySearch(query);
+        var rows = BuildRows(query, user, termIds, applyStatuses: true, search);
 
         var rawTotal = await rows.CountAsync(cancellationToken);
         var offset = Math.Max(query.Offset, 0);
@@ -747,9 +755,20 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             // 只查已发布 / 定时的内容时发布时间一定有值，直接按它排，索引能用上；否则没发布的按创建时间
             var publishedOnly = query.Statuses.Count > 0 && query.Statuses.All(static s => s is ContentStatus.Published or ContentStatus.Scheduled);
             // 置顶排最前（首页）：先按 Sticky 排，再接原来的次序
-            ordered = query.StickyFirst
-                ? Then(rows.OrderByDescending(c => c.Sticky), query.Order, publishedOnly)
-                : Order(rows, query.Order, publishedOnly);
+            if (query.Order == ContentOrder.SearchRelevance && search is not null)
+            {
+                var rank = SearchRank(search);
+                var ranked = query.StickyFirst
+                    ? rows.OrderByDescending(c => c.Sticky).ThenBy(rank)
+                    : rows.OrderBy(rank);
+                ordered = Then(ranked, ContentOrder.PublishedDescending, publishedOnly);
+            }
+            else
+            {
+                ordered = query.StickyFirst
+                    ? Then(rows.OrderByDescending(c => c.Sticky), query.Order, publishedOnly)
+                    : Order(rows, query.Order, publishedOnly);
+            }
         }
 
         static IOrderedQueryable<IContentRow> Order(IQueryable<IContentRow> rows, ContentOrder order, bool publishedOnly) => order switch
@@ -805,6 +824,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         text.AppendJoin(',', query.ParentIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         text.AppendJoin(',', query.AuthorIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         AppendValue(query.Search).Append('|');
+        text.Append(query.SearchBody ? 'b' : '-').Append('|');
         text.Append(query.Page.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.PageSize.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.Offset.ToString(CultureInfo.InvariantCulture)).Append('|');

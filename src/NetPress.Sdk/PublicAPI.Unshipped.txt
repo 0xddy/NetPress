@@ -2487,6 +2487,9 @@ NetPress.Localization.IClientTranslations.ToJson() -> string!
 static NetPress.Localization.I18n.Source.get -> Microsoft.Extensions.Localization.IStringLocalizer!
 NetPress.Users.ICapabilityRegistry.GetDescription(string! name, Microsoft.Extensions.Localization.IStringLocalizer! translator) -> string!
 NetPress.Contents.ContentOrder.TitleDescending = 5 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.SearchRelevance = 6 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentQuery.SearchBody.get -> bool
+NetPress.Contents.ContentQuery.SearchBody.init -> void
 NetPress.Contents.TermFilter.Exclude.get -> bool
 NetPress.Contents.TermFilter.Exclude.init -> void
 NetPress.Contents.ContentQuery.ExcludeIds.get -> System.Collections.Generic.IReadOnlyList<long>!

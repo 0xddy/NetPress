@@ -103,6 +103,9 @@ public enum ContentOrder
 
     /// <summary>标题倒序。</summary>
     TitleDescending,
+
+    /// <summary>前台搜索相关性，再按发布时间倒序。</summary>
+    SearchRelevance,
 }
 
 /// <summary>
@@ -148,8 +151,11 @@ public sealed record ContentQuery
     /// <summary>仅把私密状态限制为该作者；其他状态不受影响。空为不限，调用方仍须结合状态及权限决定查询范围。</summary>
     public long? PrivateAuthorId { get; init; }
 
-    /// <summary>搜索词（标题与摘要包含）；全文检索随阶段 3 的搜索接口加入。</summary>
+    /// <summary>搜索词。缺省按字面匹配标题和摘要。</summary>
     public string? Search { get; init; }
+
+    /// <summary>启用前台分词搜索，匹配标题、摘要与区块正文，并排除密码保护的内容。</summary>
+    public bool SearchBody { get; init; }
 
     /// <summary>页码，从 1 起。</summary>
     public int Page { get; init; } = 1;
@@ -232,7 +238,7 @@ public sealed record ContentQuery
             RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => query with { TermFilters = [new TermFilter(taxonomy, [term], [])] },
             RouteKind.AuthorArchive => query,   // 作者 ID 由前端控制器按 slug 查到后填入
             RouteKind.DateArchive => query with { Year = route.Year, Month = route.Month, Day = route.Day, Week = route.Week is > 0 ? route.Week : null },
-            RouteKind.Search => query with { Search = route.Search },
+            RouteKind.Search => query with { Search = route.Search, SearchBody = true, Order = ContentOrder.SearchRelevance },
             _ => query with { Ids = [-1], PageSize = 1 },
         };
     }

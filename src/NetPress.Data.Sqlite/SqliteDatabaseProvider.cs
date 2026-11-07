@@ -41,7 +41,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
     {
         ArgumentNullException.ThrowIfNull(options);
         options.UseSqlite(connectionString, sqlite => sqlite.MigrationsAssembly(typeof(SqliteDatabaseProvider).Assembly.GetName().Name));
-        options.AddInterceptors(SqliteContentDates.Instance);
+        options.AddInterceptors(SqliteContentFunctions.Instance);
     }
 
     /// <inheritdoc />
@@ -50,7 +50,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(migrationsAssembly);
         options.UseSqlite(connectionString, sqlite => sqlite.MigrationsHistoryTable(migrationsHistoryTable).MigrationsAssembly(migrationsAssembly));
-        options.AddInterceptors(SqliteContentDates.Instance);
+        options.AddInterceptors(SqliteContentFunctions.Instance);
     }
 
     /// <inheritdoc />
