@@ -231,7 +231,13 @@ export function openPreview(app: AppServices): void {
         }
         id = app.post.get().record.id;
       } else if (app.post.isDirty()) {
-        autosaved = (await app.autosave.current?.flush()) ?? false;
+        const saver = app.autosave.current;
+        autosaved = (await saver?.flush()) ?? false;
+        if (!autosaved && saver?.pending) {
+          popup?.close();
+          failed(app, undefined);
+          return;
+        }
       }
       if (id === null) {
         popup?.close();

@@ -2177,7 +2177,7 @@ it("后台自动保存延后未提交源码，保留焦点；失焦提交后恢�
   });
 });
 
-it("预览菜单直接打开已保存文章，待自动保存完成再导航，异常关闭预开窗口", async () => {
+it("预览复用已自动保存的正文，保存失败保留改动并允许重试", async () => {
   const app = mounted.services;
   await act(async () => {
     expect(await saveDraft(app)).toBe(true);
@@ -2189,7 +2189,10 @@ it("预览菜单直接打开已保存文章，待自动保存完成再导航，�
     const item = Array.from(document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")).find(
       (button) => button.textContent?.includes("在新标签页中预览"),
     )!;
-    await act(async () => item.click());
+    await act(async () => {
+      item.click();
+      await vi.advanceTimersByTimeAsync(0);
+    });
   };
   for (let attempt = 0; attempt < 3; attempt++) {
     await preview();
@@ -2200,6 +2203,10 @@ it("预览菜单直接打开已保存文章，待自动保存完成再导航，�
 
   let finish!: (response: Response) => void;
   vi.mocked(fetch).mockImplementation(() => new Promise<Response>((resolve) => (finish = resolve)));
+  const reply = (status: number) => act(async () => {
+    finish(new Response("{}", { status }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
   act(() => {
     app.post.edit({ title: "预览前的改动" });
     app.autosave.current!.markChanged();
@@ -2207,12 +2214,43 @@ it("预览菜单直接打开已保存文章，待自动保存完成再导航，�
   await preview();
   expect(opened).toHaveBeenLastCalledWith("", "np-preview");
   expect(popup.location.href).toBe("about:blank");
-  await act(async () => finish(new Response("{}")));
+  act(() => {
+    app.post.edit({ title: "自动保存期间继续输入" });
+    app.autosave.current!.markChanged();
+  });
+  await reply(200);
+  expect(popup.location.href).toBe("about:blank");
+  const autosaveCalls = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/autosave"));
+  expect(JSON.parse(String(autosaveCalls().at(-1)?.[1]?.body)).title).toBe("自动保存期间继续输入");
+  await reply(200);
   expect(popup.location.href).toBe("/_np/preview/7?autosave=1");
+
+  popup.location.href = "about:blank";
+  await preview();
+  expect(popup.location.href).toBe("/_np/preview/7?autosave=1");
+  expect(autosaveCalls()).toHaveLength(2);
+
+  popup.location.href = "about:blank";
+  act(() => {
+    app.post.edit({ title: "重试时仍要保留的标题" });
+    app.autosave.current!.markChanged();
+  });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  await preview();
+  await reply(503);
+  expect(popup.close).toHaveBeenCalledOnce();
+  expect(popup.location.href).toBe("about:blank");
+  expect(host.querySelector(".npe-c-snackbar")?.textContent).toContain("保存失败");
+  expect(app.post.current().title).toBe("重试时仍要保留的标题");
+  expect(app.autosave.current!.pending).toBe(true);
+  await preview();
+  await reply(200);
+  expect(popup.location.href).toBe("/_np/preview/7?autosave=1");
+  warn.mockRestore();
 
   vi.spyOn(app.autosave.current!, "flush").mockRejectedValue(new Error("预览保存中断"));
   await preview();
-  expect(popup.close).toHaveBeenCalledOnce();
+  expect(popup.close).toHaveBeenCalledTimes(2);
   expect(host.querySelector(".npe-c-snackbar")?.textContent).toContain("保存失败");
 });
 

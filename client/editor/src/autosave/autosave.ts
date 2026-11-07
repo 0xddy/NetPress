@@ -37,7 +37,7 @@ export interface AutosaveOptions {
 export interface Autosave {
   /** 有改动了（画布每个改文档的事务、标题 / 摘要每次输入都调）。 */
   markChanged(): void;
-  /** 立刻保存（有未发的改动才发）；返回这次有没有真的发出去并成功。 */
+  /** 立刻保存尚未发送的改动；返回当前载荷是否已有成功的自动保存。 */
   flush(): Promise<boolean>;
   /** 有没有还没发的改动。 */
   readonly pending: boolean;
@@ -114,7 +114,7 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     const body = payload();
     const key = JSON.stringify(body);
     dirty = false;
-    if (key === lastSaved) return Promise.resolve(false);
+    if (key === lastSaved) return Promise.resolve(true);
     inflight = (async () => {
       options.onState?.(true, true);
       try {
@@ -189,13 +189,18 @@ export function createAutosave(options: AutosaveOptions): Autosave {
       dirty = true;
       schedule();
     },
-    flush() {
-      if (timer !== null) {
-        clearTimeout(timer);
-        timer = null;
+    async flush() {
+      while (!destroyed && isBlocksMode()) {
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        if (!dirty && !inflight)
+          return lastSaved !== null && lastSaved === JSON.stringify(payload());
+        // 请求期间的改动必须随后保存，预览不能使用上一次请求的内容。
+        if (!(await save())) return false;
       }
-      if (!dirty && !inflight) return Promise.resolve(false);
-      return save();
+      return false;
     },
     get pending() {
       return dirty || inflight !== null;
