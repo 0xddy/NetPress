@@ -1581,6 +1581,15 @@ NetPress.Settings.DiscussionSettings.RequireNameEmail.get -> bool
 NetPress.Settings.DiscussionSettings.RequireNameEmail.init -> void
 NetPress.Settings.DiscussionSettings.ShowAvatars.get -> bool
 NetPress.Settings.DiscussionSettings.ShowAvatars.init -> void
+NetPress.Settings.DiscussionSettings.AvatarDefault.get -> string!
+NetPress.Settings.DiscussionSettings.AvatarDefault.init -> void
+NetPress.Settings.DiscussionSettings.AvatarRating.get -> string!
+NetPress.Settings.DiscussionSettings.AvatarRating.init -> void
+NetPress.Users.GravatarUrl
+static NetPress.Users.GravatarUrl.IsRating(string? value) -> bool
+static NetPress.Users.GravatarUrl.IsDefault(string? value) -> bool
+static NetPress.Users.GravatarUrl.EmailHash(string? email) -> string!
+static NetPress.Users.GravatarUrl.Create(string! hash, string? name, long size, NetPress.Settings.DiscussionSettings! settings, bool forceDefault = false) -> string!
 NetPress.Settings.DiscussionSettings.ThreadDepth.get -> int
 NetPress.Settings.DiscussionSettings.ThreadDepth.init -> void
 NetPress.Settings.FrontPageMode

@@ -212,8 +212,9 @@ public sealed class ContentViewFactory
             };
         }
 
-        // 头像：本页评论里的登录用户与他们的头像各一次批量查询；访客的头像由主题给默认图
+        // 头像：本页的用户和媒体各一次批量查询；自定义头像优先，其余使用讨论设置。
         var avatars = new Dictionary<long, string>();
+        IReadOnlyDictionary<long, User>? avatarUsers = null;
         if (discussion.ShowAvatars)
         {
             var userIds = new List<long>();
@@ -221,6 +222,7 @@ public sealed class ContentViewFactory
             if (userIds.Count > 0)
             {
                 var users = await _users.ForIdsAsync([.. userIds.Distinct()], cancellationToken);
+                avatarUsers = users;
                 var avatarIds = users.Values.Where(static u => u.AvatarMediaId is not null).Select(static u => u.AvatarMediaId!.Value).Distinct().ToList();
                 var items = avatarIds.Count == 0 ? new Dictionary<long, MediaItem>() : await _media.ForIdsAsync(avatarIds, cancellationToken);
                 foreach (var (id, user) in users)
@@ -303,7 +305,7 @@ public sealed class ContentViewFactory
                 ParentId = node.Comment.ParentId,
                 AuthorName = node.Comment.AuthorName,
                 AuthorUrl = node.Comment.AuthorUrl,
-                AvatarUrl = node.Comment.UserId is { } userId ? avatars.GetValueOrDefault(userId) : null,
+                AvatarUrl = AvatarFor(node.Comment),
                 IsByUser = node.Comment.UserId is not null,
                 IsPending = node.Comment.Status == CommentStatus.Pending,
                 Body = new Html(node.Comment.Body),
@@ -312,6 +314,16 @@ public sealed class ContentViewFactory
                 CanReply = canReply,
                 ReplyUrl = canReply ? ReplyUrlFor(path, pagination?.Page ?? 0, node.Comment.Id, discussion.DefaultLastPage) : null,
             };
+        }
+
+        string? AvatarFor(Comment comment)
+        {
+            if (!discussion.ShowAvatars)
+                return null;
+            if (comment.UserId is { } userId && avatars.TryGetValue(userId, out var url))
+                return url;
+            var user = comment.UserId is { } id ? avatarUsers?.GetValueOrDefault(id) : null;
+            return GravatarUrl.Create(GravatarUrl.EmailHash(user?.Email ?? comment.AuthorEmail), user?.DisplayName ?? comment.AuthorName, 48, discussion);
         }
     }
 

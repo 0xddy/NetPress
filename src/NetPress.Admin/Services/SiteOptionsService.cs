@@ -7,6 +7,7 @@ using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Settings;
 using NetPress.UI;
+using NetPress.Users;
 
 namespace NetPress.Admin.Services;
 
@@ -200,6 +201,8 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
             ModerationKeys = Lines(form["moderationKeys"].ToString()),
             Blocklist = Lines(form["blocklist"].ToString()),
             ShowAvatars = form.ContainsKey("showAvatars"),
+            AvatarRating = form.ContainsKey("avatarRating") ? Text(form, "avatarRating") : current.AvatarRating,
+            AvatarDefault = form.ContainsKey("avatarDefault") ? Text(form, "avatarDefault") : current.AvatarDefault,
             NotifyAuthor = form.ContainsKey("notifyAuthor"),
             NotifyModeration = form.ContainsKey("notifyModeration"),
         };
@@ -247,6 +250,16 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
         if (input.MaxLinks < 0)
         {
             errors["maxLinks"] = translator["SiteOptions.TheNumberOfLinksCannotBeNegative"].Value;
+        }
+
+        if (!GravatarUrl.IsRating(input.AvatarRating))
+        {
+            errors["avatarRating"] = translator["Discussion.InvalidAvatarRating"].Value;
+        }
+
+        if (!GravatarUrl.IsDefault(input.AvatarDefault))
+        {
+            errors["avatarDefault"] = translator["Discussion.InvalidAvatarDefault"].Value;
         }
 
         return errors;

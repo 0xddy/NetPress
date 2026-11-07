@@ -277,6 +277,8 @@ public static class SiteEndpoints
             ModerationKeys = body.ModerationKeys is null ? current.ModerationKeys : Keys(body.ModerationKeys),
             Blocklist = body.Blocklist is null ? current.Blocklist : Keys(body.Blocklist),
             ShowAvatars = body.ShowAvatars ?? current.ShowAvatars,
+            AvatarRating = body.AvatarRating ?? current.AvatarRating,
+            AvatarDefault = body.AvatarDefault ?? current.AvatarDefault,
             NotifyAuthor = body.NotifyAuthor ?? current.NotifyAuthor,
             NotifyModeration = body.NotifyModeration ?? current.NotifyModeration,
         };
@@ -298,6 +300,16 @@ public static class SiteEndpoints
         if (saved.MaxLinks < 0)
         {
             return Problems.BadRequest("Site.MaxLinksCannotBeNegative", ["maxLinks"]);
+        }
+
+        if (!GravatarUrl.IsRating(saved.AvatarRating))
+        {
+            return Problems.BadRequest("Discussion.InvalidAvatarRating", ["avatarRating"]);
+        }
+
+        if (!GravatarUrl.IsDefault(saved.AvatarDefault))
+        {
+            return Problems.BadRequest("Discussion.InvalidAvatarDefault", ["avatarDefault"]);
         }
 
         await options.SaveDiscussionAsync(saved, cancellationToken);
@@ -415,6 +427,8 @@ public static class SiteEndpoints
         ModerationKeys = settings.ModerationKeys,
         Blocklist = settings.Blocklist,
         ShowAvatars = settings.ShowAvatars,
+        AvatarRating = settings.AvatarRating,
+        AvatarDefault = settings.AvatarDefault,
         NotifyAuthor = settings.NotifyAuthor,
         NotifyModeration = settings.NotifyModeration,
     };

@@ -338,6 +338,36 @@ html.np-modal-open { overflow: hidden; }
 .pg-options__links { display: flex; gap: 12px; margin: 4px 0 0; font-size: var(--npa-fs-md); }
 .np-check__text .pg-options__num { margin: 0 4px; }
 
+/* 讨论页：数字设置独立成行，关键词说明在输入框上方。 */
+.pg-discussion__close { margin-block: 10px 6px; }
+.pg-discussion .pg-discussion__number { flex: none; width: 65px; max-width: 100%; padding: 0 8px; }
+.pg-discussion .np-check__text, .pg-discussion .pg-options__line, .pg-discussion__help { overflow-wrap: anywhere; }
+.pg-discussion__help { margin: 0; line-height: 1.4; }
+.pg-discussion__keywords .pg-discussion__help { margin-bottom: 6px; }
+.pg-discussion__keywords > .np-settings__control > .np-field { align-self: stretch; }
+.pg-discussion__keywords > .np-settings__control > .np-field > .np-textarea { width: 99%; }
+
+/* 只隐藏头像选项行，隐藏的单选框继续参与表单提交。 */
+.pg-discussion__avatars { margin: 21px 0 19px; }
+.pg-discussion__avatars > .np-settings__title { margin: 0; line-height: 18.2px; }
+.pg-discussion__avatars:has([name="showAvatars"]:not(:checked)) .pg-discussion__avatar-options { display: none; }
+.pg-discussion__avatars .np-fieldset { max-width: 100%; }
+.pg-discussion__avatars .np-choice-list { align-items: flex-start; }
+.pg-discussion__avatars .np-choice-list .np-check { gap: 8px; max-width: 100%; margin: 0; }
+.pg-discussion__avatars .pg-discussion__ratings { gap: 11.85px; }
+.pg-discussion__avatars .pg-discussion__defaults { gap: 15.9px; margin-top: 12px; }
+.pg-discussion__avatar-choice { align-items: center; }
+.pg-discussion__avatar-choice > img { flex: none; }
+
+@media (max-width: 782px) {
+  .pg-discussion .np-check > input { width: 25px; height: 25px; margin: 0; }
+  .pg-discussion .pg-discussion__number { width: 70px; }
+  .pg-discussion__close { margin-top: 8px; }
+  .pg-discussion__keywords > .np-settings__control > .np-field > .np-textarea { width: 100%; font-size: 16px; line-height: 1.4286; }
+  .pg-discussion__avatars { margin: 7px 0 9px; }
+  .pg-discussion__avatars .pg-discussion__ratings { gap: 8.9px; }
+}
+
 /* 媒体尺寸的宽高共用标签列，上传选项与分区标题左对齐。 */
 .pg-media-options .np-settings__title { margin-top: 17px; font-size: var(--npa-fs-xl); line-height: 18.2px; }
 .pg-media-options .pg-options__note { margin-top: 17px; }

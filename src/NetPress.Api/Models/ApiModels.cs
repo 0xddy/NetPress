@@ -719,6 +719,12 @@ public sealed record DiscussionSettingsResponse
     /// <summary>显示头像。</summary>
     public required bool ShowAvatars { get; init; }
 
+    /// <summary>最高头像分级。</summary>
+    public required string AvatarRating { get; init; }
+
+    /// <summary>默认头像。</summary>
+    public required string AvatarDefault { get; init; }
+
     /// <summary>有人评论时通知作者。</summary>
     public required bool NotifyAuthor { get; init; }
 
@@ -779,6 +785,12 @@ public sealed class DiscussionSettingsRequest
 
     /// <summary>显示头像。</summary>
     public bool? ShowAvatars { get; set; }
+
+    /// <summary>最高头像分级。</summary>
+    public string? AvatarRating { get; set; }
+
+    /// <summary>默认头像。</summary>
+    public string? AvatarDefault { get; set; }
 
     /// <summary>有人评论时通知作者。</summary>
     public bool? NotifyAuthor { get; set; }

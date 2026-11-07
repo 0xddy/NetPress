@@ -89,6 +89,12 @@ public sealed record DiscussionSettings
     /// <summary>显示头像。</summary>
     public bool ShowAvatars { get; init; } = true;
 
+    /// <summary>允许显示的最高 Gravatar 分级。</summary>
+    public string AvatarRating { get; init; } = "G";
+
+    /// <summary>没有自定义头像时的 Gravatar 样式。</summary>
+    public string AvatarDefault { get; init; } = "mystery";
+
     /// <summary>有人发表评论时发邮件给作者（第 1 周的通知）。</summary>
     public bool NotifyAuthor { get; init; } = true;
 

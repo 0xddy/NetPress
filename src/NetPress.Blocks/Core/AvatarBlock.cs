@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +24,8 @@ public sealed class AvatarBlock : BlockRenderer
         if (subject is null && !context.Options.Preview)
             return Html.Empty;
         context.AddCacheTag(CacheTags.Settings(DiscussionSettings.Key));
-        var show = await scope.ShowAsync(context).ConfigureAwait(false);
+        var settings = await scope.SettingsAsync(context).ConfigureAwait(false);
+        var show = settings.ShowAvatars;
         var size = Size(context.Block);
         var translator = PostData.Translator(context.Services);
         var name = subject?.Name ?? "";
@@ -64,9 +64,10 @@ public sealed class AvatarBlock : BlockRenderer
         if (show || context.Options.Preview)
         {
             var image = show && subject?.User is { } user ? await scope.MediaAsync(context, user).ConfigureAwait(false) : null;
-            var hash = show ? WordPressAvatarHash(subject?.Email) : "";
-            var source = (image is not null ? MediaSource(context, image, context.Options.Preview ? (long)size * 2 : size) : null) ?? Gravatar(hash, context.Options.Preview ? (long)size * 2 : size);
-            var retina = (image is not null ? MediaSource(context, image, (long)size * 2) : null) ?? Gravatar(hash, (long)size * 2);
+            var hash = show ? GravatarUrl.EmailHash(subject?.Email) : "";
+            var pixels = context.Options.Preview ? (long)size * 2 : size;
+            var source = (image is not null ? MediaSource(context, image, pixels) : null) ?? GravatarUrl.Create(hash, name, pixels, settings);
+            var retina = (image is not null ? MediaSource(context, image, (long)size * 2) : null) ?? GravatarUrl.Create(hash, name, (long)size * 2, settings);
             var filter = ImageDuotone.AppendDefinition(html, context.Block, context.Services);
             html.Append("<img class=\"avatar avatar-").Append(size.ToString(CultureInfo.InvariantCulture)).Append(" photo np-block-avatar__image");
             if (!context.Options.Preview && image is null && hash.Length == 0)
@@ -95,12 +96,13 @@ public sealed class AvatarBlock : BlockRenderer
     {
         var scope = context.Context.GetValueOrDefault(AvatarReadScope.Key) as AvatarReadScope ?? new AvatarReadScope();
         context.AddCacheTag(CacheTags.Settings(DiscussionSettings.Key));
-        if (!await scope.ShowAsync(context).ConfigureAwait(false))
+        var settings = await scope.SettingsAsync(context).ConfigureAwait(false);
+        if (!settings.ShowAvatars)
             return "";
         var media = await scope.MediaAsync(context, user).ConfigureAwait(false);
-        var hash = WordPressAvatarHash(user.Email);
-        var source = (media is null ? null : MediaSource(context, media, size)) ?? Gravatar(hash, size);
-        var retina = (media is null ? null : MediaSource(context, media, (long)size * 2)) ?? Gravatar(hash, (long)size * 2);
+        var hash = GravatarUrl.EmailHash(user.Email);
+        var source = (media is null ? null : MediaSource(context, media, size)) ?? GravatarUrl.Create(hash, user.DisplayName, size, settings);
+        var retina = (media is null ? null : MediaSource(context, media, (long)size * 2)) ?? GravatarUrl.Create(hash, user.DisplayName, (long)size * 2, settings);
         var html = new StringBuilder();
         var filter = ImageDuotone.AppendDefinition(html, context.Block, context.Services);
         html.Append("<img class=\"avatar np-post-author__avatar-image\" src=\"").Append(Html.Escape(source))
@@ -193,21 +195,6 @@ public sealed class AvatarBlock : BlockRenderer
         return InlineImage.IsSafeSource(source) ? source : null;
     }
 
-    private static string Gravatar(string hash, long size) => "https://secure.gravatar.com/avatar/" + hash + "?s=" + size.ToString(CultureInfo.InvariantCulture) + "&d=mm&r=g";
-
-    internal static string WordPressAvatarHash(string? email)
-    {
-        if (email is null or "" or "0")
-            return "";
-        var value = email.Trim(' ', '\t', '\n', '\r', '\0', '\v');
-        var lower = string.Create(value.Length, value, static (span, source) =>
-        {
-            for (var index = 0; index < source.Length; index++)
-                span[index] = source[index] is >= 'A' and <= 'Z' ? (char)(source[index] + ('a' - 'A')) : source[index];
-        });
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(lower)));
-    }
-
     private sealed record AvatarSubject(string Name, string? Email, string? Link, User? User);
 }
 
@@ -218,9 +205,12 @@ internal sealed class AvatarReadScope
     private readonly Dictionary<long, Task<Comment?>> _comments = [];
     private readonly Dictionary<long, Task<MediaItem?>> _media = [];
     private Task<IReadOnlyDictionary<long, MediaItem>>? _page;
-    private Task<bool>? _show;
+    private Task<DiscussionSettings>? _settings;
 
-    internal Task<bool> ShowAsync(BlockRenderContext context) => _show ??= ReadShowAsync(context);
+    internal Task<DiscussionSettings> SettingsAsync(BlockRenderContext context) => _settings ??=
+        context.Services.GetService<ISiteOptions>() is { } options
+            ? options.DiscussionAsync(context.CancellationToken)
+            : Task.FromResult(new DiscussionSettings());
 
     internal Task<Comment?> CommentAsync(BlockRenderContext context, long id)
     {
@@ -260,6 +250,4 @@ internal sealed class AvatarReadScope
         return ids.Length > 0 ? await library.ForIdsAsync(ids, context.CancellationToken).ConfigureAwait(false) : new Dictionary<long, MediaItem>();
     }
 
-    private static async Task<bool> ReadShowAsync(BlockRenderContext context) => context.Services.GetService<ISiteOptions>() is not { } options ||
-        (await options.DiscussionAsync(context.CancellationToken).ConfigureAwait(false)).ShowAvatars;
 }

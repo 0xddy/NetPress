@@ -7075,10 +7075,83 @@ msgstr "Use preset"
 msgid "DimensionsPanel.Vertical"
 msgstr "Vertical"
 
-#. 天数
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:52
-msgid "Discussion.CommentAgeDays"
-msgstr "Days"
+msgid "Discussion.AvatarBlank"
+msgstr "Blank"
+
+msgid "Discussion.AvatarColor"
+msgstr "Color (Generated)"
+
+msgid "Discussion.AvatarDefault"
+msgstr "Default Avatar"
+
+msgid "Discussion.AvatarDefaultHelp"
+msgstr "For users without a custom avatar, display a generic image or generate one from their email address."
+
+msgid "Discussion.AvatarDisplay"
+msgstr "Avatar Display"
+
+msgid "Discussion.AvatarGravatar"
+msgstr "Gravatar Logo"
+
+msgid "Discussion.AvatarIdenticon"
+msgstr "Identicon (Generated)"
+
+msgid "Discussion.AvatarInitials"
+msgstr "Initials (Generated)"
+
+msgid "Discussion.AvatarMonster"
+msgstr "MonsterID (Generated)"
+
+msgid "Discussion.AvatarMystery"
+msgstr "Mystery Person"
+
+msgid "Discussion.AvatarRating"
+msgstr "Maximum Rating"
+
+msgid "Discussion.AvatarRetro"
+msgstr "Retro (Generated)"
+
+msgid "Discussion.AvatarRoboHash"
+msgstr "RoboHash (Generated)"
+
+msgid "Discussion.AvatarWavatar"
+msgstr "Wavatar (Generated)"
+
+msgid "Discussion.AvatarsIntro"
+msgstr "An avatar is an image associated with a user across websites. Choose whether to display avatars for users who interact with this site."
+
+msgid "Discussion.CloseAfterDays"
+msgstr "Close comments when post is how many days old"
+
+msgid "Discussion.CloseOldComments"
+msgstr "Automatically close comments on old posts"
+
+msgid "Discussion.InvalidAvatarDefault"
+msgstr "Choose a valid default avatar."
+
+msgid "Discussion.InvalidAvatarRating"
+msgstr "Choose a valid avatar rating."
+
+msgid "Discussion.MaxLinksHelp"
+msgstr "(Spam comments often contain many hyperlinks.)"
+
+msgid "Discussion.MaxLinksLabel"
+msgstr "Number of links to allow in a comment before holding for moderation"
+
+msgid "Discussion.ModerationQueue"
+msgstr "moderation queue"
+
+msgid "Discussion.RatingG"
+msgstr "G — Suitable for all audiences"
+
+msgid "Discussion.RatingPG"
+msgstr "PG — Possibly offensive, usually for audiences 13 and above"
+
+msgid "Discussion.RatingR"
+msgstr "R — Intended for adult audiences above 17"
+
+msgid "Discussion.RatingX"
+msgstr "X — Even more mature than above"
 
 #. 当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:102
@@ -7120,11 +7193,6 @@ msgstr "Allow people to submit comments on new posts"
 msgid "DiscussionSettingsPage.AnyonePostsAComment"
 msgstr "Anyone posts a comment"
 
-#. 自动关闭发布
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:51
-msgid "DiscussionSettingsPage.AutomaticallyCloseCommentsOnPostsOlderThan"
-msgstr "Automatically close comments on posts older than"
-
 #. 在评论显示之前
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:85
 msgid "DiscussionSettingsPage.BeforeACommentAppears"
@@ -7155,11 +7223,6 @@ msgstr "Comment must be manually approved"
 msgid "DiscussionSettingsPage.Comments"
 msgstr "comments"
 
-#. 天后的文章上的评论
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:53
-msgid "DiscussionSettingsPage.Days"
-msgstr "days"
-
 #. 默认文章设置
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:42
 msgid "DiscussionSettingsPage.DefaultPostSettings"
@@ -7182,11 +7245,6 @@ msgstr "Discussion Settings"
 msgid "DiscussionSettingsPage.EmailMeWhenever"
 msgstr "Email me whenever"
 
-#. 审核关键词
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:98
-msgid "DiscussionSettingsPage.ModerationKeywords"
-msgstr "Moderation keywords"
-
 #. 较新
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:115
 msgid "DiscussionSettingsPage.Newer"
@@ -7196,11 +7254,6 @@ msgstr "newer"
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:115
 msgid "DiscussionSettingsPage.Older"
 msgstr "older"
-
-#. 个或更多链接时，它将被放入审核队列。
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:93
-msgid "DiscussionSettingsPage.OrMoreLinksItWillBeHeldInTheModeration"
-msgstr "or more links, it will be held in the moderation queue."
 
 #. 其他评论设置
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:45
@@ -7249,11 +7302,6 @@ msgstr "Show avatars"
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:47
 msgid "DiscussionSettingsPage.UsersMustBeRegisteredAndLoggedInToComment"
 msgstr "Users must be registered and logged in to comment"
-
-#. 当一条评论包含
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:91
-msgid "DiscussionSettingsPage.WhenACommentContains"
-msgstr "When a comment contains"
 
 #. 还有 {0} 条
 #: client/npui/src/behaviors/dismiss.ts:114

@@ -7075,10 +7075,83 @@ msgstr "使用预设"
 msgid "DimensionsPanel.Vertical"
 msgstr "垂直"
 
-#. 天数
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:52
-msgid "Discussion.CommentAgeDays"
-msgstr "天数"
+msgid "Discussion.AvatarBlank"
+msgstr "空白"
+
+msgid "Discussion.AvatarColor"
+msgstr "纯色（自动生成）"
+
+msgid "Discussion.AvatarDefault"
+msgstr "默认头像"
+
+msgid "Discussion.AvatarDefaultHelp"
+msgstr "对于没有自定义头像的用户，您可以显示通用图标，也可以根据其电子邮箱生成头像。"
+
+msgid "Discussion.AvatarDisplay"
+msgstr "头像显示"
+
+msgid "Discussion.AvatarGravatar"
+msgstr "Gravatar 标志"
+
+msgid "Discussion.AvatarIdenticon"
+msgstr "几何图形（自动生成）"
+
+msgid "Discussion.AvatarInitials"
+msgstr "姓名首字（自动生成）"
+
+msgid "Discussion.AvatarMonster"
+msgstr "小怪物（自动生成）"
+
+msgid "Discussion.AvatarMystery"
+msgstr "神秘人士"
+
+msgid "Discussion.AvatarRating"
+msgstr "最高分级"
+
+msgid "Discussion.AvatarRetro"
+msgstr "复古像素（自动生成）"
+
+msgid "Discussion.AvatarRoboHash"
+msgstr "机器人（自动生成）"
+
+msgid "Discussion.AvatarWavatar"
+msgstr "Wavatar（自动生成）"
+
+msgid "Discussion.AvatarsIntro"
+msgstr "头像是可在多个网站使用的用户图片。您可以在这里设置是否显示与本站互动的用户的头像。"
+
+msgid "Discussion.CloseAfterDays"
+msgstr "文章发布多少天后关闭评论"
+
+msgid "Discussion.CloseOldComments"
+msgstr "自动关闭对旧文章的评论"
+
+msgid "Discussion.InvalidAvatarDefault"
+msgstr "请选择有效的默认头像。"
+
+msgid "Discussion.InvalidAvatarRating"
+msgstr "请选择有效的头像分级。"
+
+msgid "Discussion.MaxLinksHelp"
+msgstr "（垃圾评论通常含有大量超链接。）"
+
+msgid "Discussion.MaxLinksLabel"
+msgstr "将评论设为待审前允许包含的链接数量"
+
+msgid "Discussion.ModerationQueue"
+msgstr "待审队列"
+
+msgid "Discussion.RatingG"
+msgstr "G —— 适合任何年龄的访客查看"
+
+msgid "Discussion.RatingPG"
+msgstr "PG —— 可能有争议，适合 13 岁及以上访客查看"
+
+msgid "Discussion.RatingR"
+msgstr "R —— 成人级，适合 17 岁及以上访客查看"
+
+msgid "Discussion.RatingX"
+msgstr "X —— 最高分级，含成人内容"
 
 #. 当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:102
@@ -7120,11 +7193,6 @@ msgstr "允许他人在新文章上发表评论"
 msgid "DiscussionSettingsPage.AnyonePostsAComment"
 msgstr "有人发表评论"
 
-#. 自动关闭发布
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:51
-msgid "DiscussionSettingsPage.AutomaticallyCloseCommentsOnPostsOlderThan"
-msgstr "自动关闭发布"
-
 #. 在评论显示之前
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:85
 msgid "DiscussionSettingsPage.BeforeACommentAppears"
@@ -7155,11 +7223,6 @@ msgstr "评论必须经人工批准"
 msgid "DiscussionSettingsPage.Comments"
 msgstr "的评论"
 
-#. 天后的文章上的评论
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:53
-msgid "DiscussionSettingsPage.Days"
-msgstr "天后的文章上的评论"
-
 #. 默认文章设置
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:42
 msgid "DiscussionSettingsPage.DefaultPostSettings"
@@ -7182,11 +7245,6 @@ msgstr "讨论设置"
 msgid "DiscussionSettingsPage.EmailMeWhenever"
 msgstr "发送电子邮件通知我"
 
-#. 审核关键词
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:98
-msgid "DiscussionSettingsPage.ModerationKeywords"
-msgstr "审核关键词"
-
 #. 较新
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:115
 msgid "DiscussionSettingsPage.Newer"
@@ -7196,11 +7254,6 @@ msgstr "较新"
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:115
 msgid "DiscussionSettingsPage.Older"
 msgstr "较旧"
-
-#. 个或更多链接时，它将被放入审核队列。
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:93
-msgid "DiscussionSettingsPage.OrMoreLinksItWillBeHeldInTheModeration"
-msgstr "个或更多链接时，它将被放入审核队列。"
 
 #. 其他评论设置
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:45
@@ -7249,11 +7302,6 @@ msgstr "显示头像"
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:47
 msgid "DiscussionSettingsPage.UsersMustBeRegisteredAndLoggedInToComment"
 msgstr "用户必须注册并登录才可以发表评论"
-
-#. 当一条评论包含
-#: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:91
-msgid "DiscussionSettingsPage.WhenACommentContains"
-msgstr "当一条评论包含"
 
 #. 还有 {0} 条
 #: client/npui/src/behaviors/dismiss.ts:114

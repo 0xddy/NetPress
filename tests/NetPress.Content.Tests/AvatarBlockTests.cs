@@ -29,7 +29,7 @@ public sealed class AvatarBlockTests
     {
         using var fixtures = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "wordpress-avatar-hash.json"), Ct));
         foreach (var fixture in fixtures.RootElement.EnumerateArray())
-            Assert.Equal(fixture.GetProperty("hash").GetString(), AvatarBlock.WordPressAvatarHash(fixture.GetProperty("email").GetString()));
+            Assert.Equal(fixture.GetProperty("hash").GetString(), GravatarUrl.EmailHash(fixture.GetProperty("email").GetString()));
 
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
@@ -172,6 +172,13 @@ public sealed class AvatarBlockTests
         using (var page = Parse((await site.SendAsync("/avatar-first", Ct)).Body))
             Assert.StartsWith("https://secure.gravatar.com/avatar/", page.QuerySelector(".np-block-avatar img")!.GetAttribute("src"));
         var discussion = await settings.DiscussionAsync(Ct);
+        await settings.SaveDiscussionAsync(discussion with { AvatarRating = "PG", AvatarDefault = "retro" }, Ct);
+        using (var page = Parse((await site.SendAsync("/avatar-first", Ct)).Body))
+            Assert.Contains("d=retro&r=pg", page.QuerySelector(".np-block-avatar img")!.GetAttribute("src"), StringComparison.Ordinal);
+        var initials = discussion with { AvatarDefault = "initials" };
+        Assert.EndsWith("initials=A", GravatarUrl.Create("", "A", 32, initials), StringComparison.Ordinal);
+        Assert.EndsWith("initials=AL", GravatarUrl.Create("", "Ada Lovelace", 32, initials), StringComparison.Ordinal);
+        Assert.EndsWith("initials=%E5%BC%A0%E4%B8%89", GravatarUrl.Create("", "张三", 32, initials), StringComparison.Ordinal);
         await settings.SaveDiscussionAsync(discussion with { ShowAvatars = false }, Ct);
         using (var page = Parse((await site.SendAsync("/avatar-first", Ct)).Body))
         {
