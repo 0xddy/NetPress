@@ -553,7 +553,27 @@
     "原始pending及证据保持，不以收口文档冒充已实测",
     "保持真实源码/原始索引，修复后在新work验证；npm对外发布继续暂缓"
   ],
-  "currentStatusLedger": "docs/plan/45-editor-issue-audit.html#repair-progress",
+  "currentStatusLedger": "docs/plan/45-editor-issue-audit.html#ledger-closeout-recheck",
+  "postAcceptanceReview": {
+    "date": "2026-11-07",
+    "reviewedHead": "ab73be81",
+    "frozenIssueGroupsWithRepairRecords": 45,
+    "issueGroupsInFiveBatches": 30,
+    "earlierRepairIssueIds": ["E-003", "E-009", "E-016", "E-017", "E-018", "E-021", "E-024", "E-028", "E-030", "E-033", "E-034", "E-035", "E-043", "E-044", "E-045"],
+    "verifiedDiscoveryEvidenceHashes": 12,
+    "verifiedPostRepairBrowserFlows": [
+      {
+        "issueIds": ["E-024", "E-030"],
+        "evidence": "artifacts/editor-ledger-reconciliation/run-e408ad944f6f45c7b630712f760d6fdc/summary.json"
+      },
+      {
+        "issueIds": ["E-043", "E-044"],
+        "evidence": "artifacts/editor-ledger-reconciliation/run-a6f2af64f513464bbfb6cafdcbdb8aaf/summary.json"
+      }
+    ],
+    "remainingCoverageReviewIds": ["E-004", "E-005", "E-006", "E-019", "E-039", "E-045"],
+    "scope": "Prior batch acceptance records are historical. The current review retains issue-level repair records, attaches browser evidence for four defined flows, and records remaining per-action acceptance coverage. No product failure was reproduced in the supplemental flows."
+  },
   "repairCheckpoint": {
     "date": "2026-11-07",
     "fixedPendingUnifiedAcceptance": [],
