@@ -20,10 +20,23 @@ it("评论族集中场景：原生初始树、嵌套回复选择、只读SSR、�
   const sidebar = document.body.appendChild(document.createElement("div"));
   let failed = false,
     empty = false;
-  const preview = vi.fn(async (_block: Block) => {
+  const preview = vi.fn(async (block: Block) => {
     if (failed) throw new Error("preview-failed");
-    const row = (id: number, nested = "") =>
-      `<li class="wp-block-comment" data-np-comment-id="${id}" data-np-comment-depth="${id}"><a href="/comment/${id}">作者${id}</a>${nested}</li>`;
+    const child = block.children?.[0];
+    if (child?.type === "core/comments-title" || child?.type === "core/post-comments-form") {
+      const body = child.type === "core/comments-title"
+        ? `<h2 class="wp-block-comments-title">${empty ? "0 条回应" : "3 条回应"}</h2>`
+        : '<div data-np-comment-owner="1" data-np-comment-type="post" data-np-comments-open="open" data-np-comments-supported="true"></div>';
+      return { html: `<div class="np-block-comments">${body}</div>`, styles: [], cacheTags: [] };
+    }
+    const children = child?.children;
+    const avatar = children?.length === 1 && children[0]?.type === "core/avatar";
+    const row = (id: number, nested = "") => {
+      const body = avatar
+        ? `<div class="np-block-avatar"><img alt="头像${id}"></div>`
+        : `<a href="/comment/${id}">作者${id}</a>`;
+      return `<li class="wp-block-comment" data-np-comment-id="${id}" data-np-comment-depth="${id}">${body}${nested}</li>`;
+    };
     return {
       html: `<ol class="np-comment-template">${empty ? "" : row(1, `<ol class="children">${row(2, `<ol class="children">${row(3)}</ol>`)}</ol>`)}</ol>`,
       styles: [],
@@ -50,6 +63,7 @@ it("评论族集中场景：原生初始树、嵌套回复选择、只读SSR、�
               id: "template",
               type: "core/comment-template",
               children: [
+                { id: "avatar", type: "core/avatar" },
                 { id: "author", type: "core/comment-author-name" },
                 { id: "date", type: "core/comment-date" },
               ],
@@ -78,8 +92,10 @@ it("评论族集中场景：原生初始树、嵌套回复选择、只读SSR、�
           id: "empty",
           type: "core/comments",
           children: [
+            { id: "empty-title", type: "core/comments-title" },
             { id: "empty-template", type: "core/comment-template" },
             { id: "empty-pagination", type: "core/comments-pagination" },
+            { id: "empty-form", type: "core/post-comments-form" },
           ],
         },
       ],
@@ -188,9 +204,10 @@ it("评论族集中场景：原生初始树、嵌套回复选择、只读SSR、�
         "wp-block-comments-pagination",
       ),
     ).toBe(true);
-    expect(
-      (view.nodeDOM(found("numbers").pos) as HTMLElement).querySelectorAll(".page-numbers").length,
-    ).toBeGreaterThan(3);
+    const numbers = view.nodeDOM(found("numbers").pos) as HTMLElement;
+    expect(Array.from(numbers.querySelectorAll(".page-numbers"), (page) => page.textContent))
+      .toEqual(["1", "2", "3", "4", "5", "...", "8"]);
+    expect(numbers.querySelector('[aria-current="page"]')?.textContent).toBe("3");
     view.dispatch(
       view.state.tr
         .setSelection(TextSelection.create(view.state.doc, found("previous").pos + 1))
@@ -201,6 +218,8 @@ it("评论族集中场景：原生初始树、嵌套回复选择、只读SSR、�
     expect(found("previous").node.textContent).toBe("");
     expect(found("empty-template").node.childCount).toBe(0);
     expect(found("empty-pagination").node.childCount).toBe(0);
+    expect(queryContext(view.state, found("empty-title").pos)?.template).toBeNull();
+    expect(queryContext(view.state, found("empty-form").pos)?.template).toBeNull();
     view.dispatch(
       view.state.tr.delete(
         found("empty").pos + 1,
@@ -214,6 +233,11 @@ it("评论族集中场景：原生初始树、嵌套回复选择、只读SSR、�
     const dom = () => view.nodeDOM(found("template").pos) as HTMLElement;
     expect(dom().querySelectorAll("li[data-np-comment-id]")).toHaveLength(3);
     expect(dom().querySelectorAll("ol.children")).toHaveLength(2);
+    const form = view.nodeDOM(found("empty-form").pos) as HTMLElement;
+    expect(form.querySelector("form")).not.toBeNull();
+    const avatar = view.nodeDOM(found("avatar").pos) as HTMLElement;
+    expect(avatar.querySelector("img")?.alt).toBe("头像1");
+    expect(avatar.querySelector("li")).toBeNull();
     const before = view.state.doc.toJSON(),
       history = undoDepth(view.state);
     act(() =>
@@ -231,6 +255,7 @@ it("评论族集中场景：原生初始树、嵌套回复选择、只读SSR、�
     ).not.toBeNull();
     expect((view.nodeDOM(found("author").pos) as HTMLElement).textContent).toContain("作者3");
     expect((view.nodeDOM(found("author").pos) as HTMLElement).textContent).not.toContain("作者2");
+    expect(avatar.querySelector("img")?.alt).toBe("头像3");
     expect(
       queryItems(
         '<ol class="np-comment-template"><li data-np-comment-id="1"><ol class="np-comment-template"><li data-np-comment-id="9"></li></ol></li></ol>',
@@ -351,14 +376,21 @@ it("评论族集中场景：原生初始树、嵌套回复选择、只读SSR、�
     await select("author");
     const listeners = preview.mock.calls.length;
     view.dispatch(
-      view.state.tr.setNodeMarkup(found("author").pos, undefined, {
-        ...found("author").node.attrs,
-        isLink: false,
-      }),
+      view.state.tr
+        .setNodeMarkup(found("author").pos, undefined, {
+          ...found("author").node.attrs,
+          isLink: false,
+        })
+        .setNodeMarkup(found("empty-title").pos, undefined, {
+          ...found("empty-title").node.attrs,
+          level: 3,
+        }),
     );
     await flush(360);
     expect(preview.mock.calls.length).toBeGreaterThan(listeners);
     expect(dom().textContent).toContain(__("CommandPalette.NoResultsFound"));
+    expect(view.nodeDOM(found("empty-title").pos)?.textContent).toContain("0 条回应");
+    expect(form.querySelector("form")).not.toBeNull();
     failed = true;
     view.dispatch(
       view.state.tr.setNodeMarkup(found("author").pos, undefined, {

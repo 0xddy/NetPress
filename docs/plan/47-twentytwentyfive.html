@@ -535,4 +535,16 @@
 </tbody></table>
 <p>两站的四种文章／页面宽度组合均走完实际脚注流程，空态用于编辑器，发布页只输出有数据的列表。两宽均无空卡转场，参考站共享设置指纹一致，夹具已清理。证据为 <code>w18-footnotes-freeze.json</code>、<code>w18-footnotes-native-source.json</code>、<code>w18-native-lines.txt</code>、<code>w18-footnotes-native-final.json</code>、<code>w18-footnotes-acceptance.json</code>、<code>w18-footnotes-selection.json</code>、<code>w18-footnotes-zh.json</code> 和 <code>w18-canvas-font-acceptance.json</code>。桌面模拟设备内的视口单位和其它条件画布继续分别核对。</p>
 <p>模板、模板部件、样板与导航在两宽的八组修订回归通过，见 <code>w18-related-canvas-regression.json</code>。编辑器全量 985 项通过，Release 零警告，Debug 和 Release 各 778 项通过、64 项按配置跳过。格式、类型、定向 CSS、翻译资源、前端构建、CLI 和隔离宿主健康通过。临时产物放 G 盘。</p>
+<h2 id="single-post-comment-workspace">TT5-W19 单篇模板、评论块与分页</h2>
+<p>发现基线 <code>e7afc9fa</code>。Docker 原版 WordPress 7.1.3、Twenty Twenty-Five 1.5 使用 8096 和转接 18097，NetPress 使用 G 盘隔离站 5193。两站各用五条根评论、四条已批准回复和一条待审回复。1440px 与 390px 检查默认单篇模板、同数据文章画布、评论子块、默认首／末页、倒序、关闭嵌套、空态及访客回复。原版默认模板显示评论样例，本站在有候选文章时用真实样本。编辑对照另用两端有相同讨论数据的文章。</p>
+<table><thead><tr><th>编号</th><th>已确认差异</th><th>统一验收条件</th></tr></thead><tbody>
+<tr><td>W19-A</td><td>本站的当前评论行在头像预览里重复两个嵌套回复 ID。只读行又继承 <code>pre-wrap</code>，把渲染 HTML 的换行显示成空白。桌面同一根评论的只读行，原版约 129px，本站约 445px。</td><td>逐条核对 ID、层级、唯一可编辑行和键盘切换。两宽对照行布局，保留有意义的预格式文本、文章及模板的真实评论数据。回归已匹配的匿名列表。</td></tr>
+<tr><td>W19-B</td><td>两宽的真实零评论文章中，原版显示零条响应和无结果提示。本站渲染三条示例并计入标题，开放和关闭评论时均可复现。</td><td>真实文章按实际评论数呈现，空态显示零条和提示。无文章上下文时沿用示例。回归开放表单、关闭态、保存重开与子树保留。</td></tr>
+<tr><td>W19-C</td><td>文章画布在倒序且从第一页开始时，原版先显示根评论 B，本站先显示 A。本站预览读取逻辑强制正序。访客的正序、倒序和默认首末页实际一致。</td><td>编辑预览按设置排序根评论，保持回复隶属关系，复验同一页多条根评论、默认首末页、正反方向和访客顺序。</td></tr>
+<tr><td>W19-D</td><td>英文评论分页检查器的方向、对齐、横纵选项和换行仍显示中文。已实按箭头选项，桌面两端可撤销。</td><td>挂载英中浏览器目录，复验箭头、布局、换行、触屏、键盘、保存重开及撤销。</td></tr>
+<tr><td>W19-E</td><td>可选的评论页码块在原版画布示例以 8 结尾，本站沿用普通查询示例，以 7 结尾。两站当前示例页均为 3。</td><td>对齐评论页码的编辑器示例。复验原有查询示例、访客实际页数和当前页语义。</td></tr>
+</tbody></table>
+<p>基础巡检 24 组，另有同数据文章控件、活动行和开放／关闭条件记录。两端实按分页、回复和取消，保留输入。桌面及手机在第二页提交待审，返回同一页和正确父评论，另开的匿名会话读不到待审内容。原版同一轮连续提交触发限流，手机使用独立夹具复验通过。两宽两种动效偏好均未捕获评论分页或回复转场。各轮原版共享设置与样式指纹一致，夹具已清理。证据 <code>w19-comments-freeze.json</code>、<code>w19-comment-native-source.json</code>、<code>w19-comments-native-lines.txt</code>、<code>w19-comments-discovery.json</code>、<code>w19-comments-authoring.json</code>、<code>w19-comment-row-trace.json</code>、<code>w19-comment-conditions.json</code>、<code>w19-comments-motion-*.json</code> 与 <code>w19-comment-pending-*.json</code>。W19-A～E 按同批施工后统一验收，临时产物放 G 盘。</p>
+<p>W19-A～E 在隔离站 5194 统一验收。当前评论行只渲染自身区块，回复树由评论模板保留，桌面只读根评论从约 445px 降至 129px。两宽的真实空文章均显示零条响应和无结果，开放时保留表单，关闭时可见启用入口。默认首末页、正反方向、嵌套和平铺下逐条核对访客列表。末页双根评论两端均为 F、E。平铺画布保留本站实际的第二层回复，原版该夹具的编辑预览只带一层回复。</p>
+<p>英文桌面、英文触屏、中文桌面的真实文章均完成分页箭头、方向、对齐、换行、保存及重开。两宽单篇模板走站点保存复核，重开和匿名读回布局均通过。画布示例页为 3、末页为 8，访客仍显示实际 3 页，第二页待审只对提交会话可见。原版共享指纹一致，测试模板覆盖及夹具已回收。证据 <code>w19-comments-acceptance.json</code>、<code>w19-comments-sort-acceptance.json</code>、<code>w19-comment-pending-acceptance.json</code>、<code>w19-pagination-acceptance.json</code>、<code>w19-template-save-acceptance.json</code>。Release 零警告，Debug 和 Release 各 778 项通过、64 项条件跳过，编辑器 985 项通过。</p>
 </article></main></body></html>

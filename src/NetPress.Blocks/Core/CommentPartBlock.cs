@@ -100,7 +100,7 @@ public sealed class CommentPartBlock : BlockRenderer
         var count = await data.CountAsync(context).ConfigureAwait(false);
         if (count == 0 && !context.Options.Preview)
             return Html.Empty;
-        if (count == 0)
+        if (data.Content is null)
             count = CommentBlockData.Flatten(CommentBlockData.Samples(context, data.Settings)).Count();
         var translator = PostData.Translator(context.Services);
         var rawTitle = data.Content?.Title ?? translator["CommentsBlock.SamplePost"].Value;

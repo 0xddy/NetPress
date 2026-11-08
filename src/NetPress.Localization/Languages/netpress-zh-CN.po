@@ -21839,9 +21839,11 @@ msgstr "转换为"
 msgid "GroupLayout.StretchItems"
 msgstr "拉伸项目"
 
+#: client/editor/src/inspector/CommentsPanel.tsx:219
 msgid "GroupLayout.Orientation"
 msgstr "方向"
 
+#: client/editor/src/inspector/CommentsPanel.tsx:225
 msgid "GroupLayout.Alignment"
 msgstr "对齐方式"
 
@@ -21850,12 +21852,15 @@ msgstr "对齐方式"
 msgid "GroupLayout.Wrap"
 msgstr "换行"
 
+#: client/editor/src/inspector/CommentsPanel.tsx:221
 msgid "GroupLayout.Vertical"
 msgstr "垂直"
 
+#: client/editor/src/inspector/CommentsPanel.tsx:220
 msgid "GroupLayout.Horizontal"
 msgstr "水平"
 
+#: client/editor/src/inspector/CommentsPanel.tsx:232
 msgid "GroupLayout.AllowWrap"
 msgstr "允许换行到多行"
 

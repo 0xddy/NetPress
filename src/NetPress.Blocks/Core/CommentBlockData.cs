@@ -55,7 +55,7 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
         var size = context.Options.Preview ? Settings.Paginate ? Math.Clamp(Settings.CommentsPerPage, 1, 100) : 100 : Settings.Paginate ? Settings.CommentsPerPage : 0;
         if (!Visible || Content?.Id is not > 0 || context.Services.GetService<ICommentStore>() is not { } store)
             return new CommentThreadPage([], 1, size, 0, 0);
-        var order = context.Options.Preview || !Settings.NewestFirst ? CommentOrder.OldestFirst : CommentOrder.NewestFirst;
+        var order = Settings.NewestFirst ? CommentOrder.NewestFirst : CommentOrder.OldestFirst;
         if (store is ICommentThreadStore threads)
         {
             return await threads.QueryThreadAsync(new CommentThreadQuery(Content.Id, requestedPage, size, order)

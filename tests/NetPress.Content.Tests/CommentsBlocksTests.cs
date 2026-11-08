@@ -126,8 +126,13 @@ public sealed class CommentsBlocksTests
             Assert.Equal([roots[4].Id], Ids(preview));
         await settings.SaveDiscussionAsync(discussion with { DefaultLastPage = false, NewestFirst = true }, Ct);
         using (var preview = Parse((await renderer.RenderBlockAsync(container, Options(article, true), Ct)).Html.Value))
-            Assert.Equal([roots[0].Id, reply.Id, grandchild.Id, roots[1].Id], Ids(preview));
-        using (var samples = Parse((await renderer.RenderBlockAsync(container, Options(empty, true), Ct)).Html.Value))
+            Assert.Equal([roots[1].Id, roots[0].Id, reply.Id, grandchild.Id], Ids(preview));
+        using (var emptyPreview = Parse((await renderer.RenderBlockAsync(container, Options(empty, true), Ct)).Html.Value))
+        {
+            Assert.Empty(Ids(emptyPreview));
+            Assert.Equal("对“空文章”的 0 条回复", emptyPreview.QuerySelector(".wp-block-comments-title")!.TextContent);
+        }
+        using (var samples = Parse((await renderer.RenderBlockAsync(container, new BlockRenderOptions { Preview = true }, Ct)).Html.Value))
             Assert.Equal(["1", "2", "3"], samples.QuerySelectorAll("[data-np-comment-depth]").Select(node => node.GetAttribute("data-np-comment-depth")));
         await settings.SaveDiscussionAsync(discussion with { Threaded = false, DefaultLastPage = false }, Ct);
         using (var flat = await RequestAsync("/comment-block-scene?cpage=1"))

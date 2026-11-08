@@ -8,6 +8,11 @@
 }
 .npe-comment-template__body {
   cursor: pointer;
+  /* 折叠只读 HTML 的缩进，避免继承画布的 pre-wrap。 */
+  white-space: normal;
+}
+.npe-comment-template__body code:not(pre *) {
+  white-space: pre-wrap;
 }
 .npe-comment-template__body:focus-visible {
   outline: 2px solid var(--np-primary);

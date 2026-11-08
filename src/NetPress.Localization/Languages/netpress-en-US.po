@@ -21839,9 +21839,11 @@ msgstr "Transform to"
 msgid "GroupLayout.StretchItems"
 msgstr "Stretch items"
 
+#: client/editor/src/inspector/CommentsPanel.tsx:219
 msgid "GroupLayout.Orientation"
 msgstr "Orientation"
 
+#: client/editor/src/inspector/CommentsPanel.tsx:225
 msgid "GroupLayout.Alignment"
 msgstr "Alignment"
 
@@ -21850,12 +21852,15 @@ msgstr "Alignment"
 msgid "GroupLayout.Wrap"
 msgstr "Wrapping"
 
+#: client/editor/src/inspector/CommentsPanel.tsx:221
 msgid "GroupLayout.Vertical"
 msgstr "Vertical"
 
+#: client/editor/src/inspector/CommentsPanel.tsx:220
 msgid "GroupLayout.Horizontal"
 msgstr "Horizontal"
 
+#: client/editor/src/inspector/CommentsPanel.tsx:232
 msgid "GroupLayout.AllowWrap"
 msgstr "Allow to wrap to multiple lines"
 

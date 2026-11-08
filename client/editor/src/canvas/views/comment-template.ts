@@ -141,7 +141,7 @@ export class CommentTemplateView implements NodeView {
     if (this.html === null) return;
     const query = queryContext(this.view.state, this.getPos());
     if (!query) return;
-    const items = queryContextItems(this.html, query);
+    const items = queryContextItems(this.html, query, true);
     const selected = Math.min(query.index, Math.max(0, items.length - 1));
     this.notice.hidden = items.length !== 0;
     this.notice.textContent = items.length === 0 ? __("CommandPalette.NoResultsFound") : "";

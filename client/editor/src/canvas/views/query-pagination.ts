@@ -113,10 +113,13 @@ export class QueryPaginationLinkView extends QueryView implements NodeView {
   }
 }
 
-/** 示例与 WordPress 一致，链接数决定当前页及末页，点击只选择区块。 */
+/** 普通查询的示例随链接数更新，评论页码使用固定示例。 */
 export class QueryPaginationNumbersView extends QueryView implements NodeView {
+  private readonly isCommentsPagination: boolean;
+
   constructor(node: Node, definition: BlockDefinition) {
     super(el("div", "np-query-pagination-numbers"), node, definition);
+    this.isCommentsPagination = definition.name === "core/comments-pagination-numbers";
     this.dom.contentEditable = "false";
     this.paint();
   }
@@ -135,7 +138,9 @@ export class QueryPaginationNumbersView extends QueryView implements NodeView {
   private paint(): void {
     this.paintWrapper();
     const value = this.node.attrs.midSize;
-    const midSize = Number.isInteger(value) ? Math.max(0, Math.min(5, value as number)) : 2;
+    const midSize = !this.isCommentsPagination && Number.isInteger(value)
+      ? Math.max(0, Math.min(5, value as number))
+      : 2;
     const current = midSize + 1;
     const pages: HTMLElement[] = [];
     for (let page = 1; page <= 2 * midSize + 1; page++) {
@@ -147,7 +152,7 @@ export class QueryPaginationNumbersView extends QueryView implements NodeView {
       pages.push(item);
     }
     pages.push(el("span", "page-numbers dots", "..."));
-    pages.push(el("a", "page-numbers", String(2 * midSize + 3)));
+    pages.push(el("a", "page-numbers", String(this.isCommentsPagination ? 8 : 2 * midSize + 3)));
     this.dom.replaceChildren(...pages);
   }
 }

@@ -64,7 +64,7 @@ public sealed class CommentTemplateBlock : BlockRenderer
         if (!data.Visible)
             return Html.Empty;
         var page = await data.PageAsync(context).ConfigureAwait(false);
-        var items = page.Items.Count == 0 && context.Options.Preview ? CommentBlockData.Samples(context, data.Settings) : page.Items;
+        var items = context.Options.Preview && data.Content is null ? CommentBlockData.Samples(context, data.Settings) : page.Items;
         if (items.Count == 0)
             return Html.Empty;
         var all = CommentBlockData.Flatten(items).ToArray();

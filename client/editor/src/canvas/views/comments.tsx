@@ -73,41 +73,7 @@ export class CommentsContainerView implements NodeView {
 }
 
 export function commentsPreview(context: ViewContext, codec: Codec, definition: BlockDefinition) {
-  const plugins = context.plugins;
-  const adapted =
-    plugins && definition.name !== "core/comments"
-      ? {
-          ...context,
-          plugins: {
-            ...plugins,
-            preview: {
-              ...plugins.preview,
-              render: async (...args: Parameters<typeof plugins.preview.render>) => {
-                const result = await plugins.preview.render(...args);
-                const template = document.createElement("template");
-                template.innerHTML = result.html;
-                // 单叶子的 SSR 仍含回复树；按同一顺序取每行自身内容，避免当前作者带出后代作者。
-                for (const list of Array.from(
-                  template.content.querySelectorAll<HTMLElement>(".np-comment-template"),
-                ).reverse()) {
-                  const rows = Array.from(
-                    list.querySelectorAll<HTMLElement>("li[data-np-comment-id]"),
-                  ).filter((row) => row.closest(".np-comment-template") === list);
-                  const copies = rows.map((row) => {
-                    const copy = row.cloneNode(true) as HTMLElement;
-                    for (const child of Array.from(copy.children))
-                      if (child.matches("ol.children")) child.remove();
-                    return copy;
-                  });
-                  list.replaceChildren(...copies);
-                }
-                return { ...result, html: template.innerHTML };
-              },
-            },
-          },
-        }
-      : context;
-  const factory = pluginView(adapted, codec, definition);
+  const factory = pluginView(context, codec, definition);
   return (...args: Parameters<typeof factory>) => {
     const result = factory(...args);
     if (definition.name === "core/comments") {
