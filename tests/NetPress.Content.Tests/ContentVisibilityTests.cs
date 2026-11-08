@@ -1,18 +1,24 @@
+using System.Globalization;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
+using NetPress.Comments;
+using NetPress.Modules.Comments;
 using NetPress.Modules.Feeds;
 using NetPress.Modules.Posts;
 using NetPress.Modules.Seo;
 using NetPress.Settings;
 using NetPress.Testing;
+using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
 /// <summary>
-/// 密码保护与置顶（41 第 2 周）：存取与查询、前台密码表单与 cookie（同一个站点）；REST 字段与常规设置的读写合并（同一个站点）。
+/// 密码保护与置顶、REST 字段与常规设置，以及主查询和留言的访问权限。
 /// </summary>
 public sealed partial class ContentVisibilityTests
 {
@@ -267,6 +273,177 @@ public sealed partial class ContentVisibilityTests
 
             await general.SaveAsync(after with { AdminEmail = null }, Ct);
             Assert.Null((await general.GetAsync(Ct)).AdminEmail);
+        }
+    }
+
+    [Fact]
+    public async Task 主查询与留言按本人类型权限和真实密码凭据限制可见内容()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var roles = services.GetRequiredService<IRoleDirectory>();
+        var store = services.GetRequiredService<IContentStore>();
+        var comments = services.GetRequiredService<ICommentStore>();
+        var options = services.GetRequiredService<ISiteOptions>();
+        await options.SaveReadingAsync(new ReadingSettings { PostsPerPage = 1 }, Ct);
+        await options.SaveDiscussionAsync(new DiscussionSettings { ModerateAll = true }, Ct);
+        var postReader = await CreateReader("post");
+        var pageReader = await CreateReader("page");
+        var open = await Seed("post", "w14-open", "W14 Open");
+        var locked = await Seed("post", "w14-locked", "Lockedtitle", password: "w14-password");
+        var own = await Seed("post", "w14-own", "W14 Own Article", ContentStatus.Private);
+        var other = await Seed("post", "w14-other", "W14 Other Article", ContentStatus.Private, users.Editor);
+        var privatePage = await Seed("page", "w14-private-page", "W14 Private Page", ContentStatus.Private, users.Editor);
+
+        // 每页一篇：隐藏的较新文章不能占用页额，也不能计入页数。
+        await CheckHome(null, locked, open);
+        await CheckHome(users.Subscriber, locked, open);
+        await CheckHome(users.Author, own, locked, open);
+        await CheckHome(postReader, other, own, locked, open);
+        await CheckHome(pageReader, locked, open);
+
+        // 混合类型搜索按内容类型授权，撤权后同一身份立即失去私密结果。
+        var mixed = await ApiClient.GetAsync(site, "/search?q=w14", pageReader, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, mixed.StatusCode);
+        Assert.Equal(privatePage.Slug, Assert.Single(ResultSlugs(mixed)));
+        var mixedNext = await ApiClient.GetAsync(site, "/search/page/2?q=w14", pageReader, cancellationToken: Ct);
+        Assert.Equal(open.Slug, Assert.Single(ResultSlugs(mixedNext)));
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.SendAsync("/search/page/3?q=w14", pageReader, Ct)).StatusCode);
+        await roles.RevokeAsync("w14-page-reader", [Capabilities.Content("page", Capabilities.ReadPrivate)], Ct);
+        Assert.Equal(open.Slug, Assert.Single(ResultSlugs(await site.SendAsync("/search?q=w14", pageReader, Ct))));
+
+        // 同一登录会话：锁定时只按标题匹配，提交密码后才按正文和摘要匹配。
+        var login = await ApiClient.SendAsync(site, "POST", "/api/v1/account/login", new { userName = "w14-post-reader", password = TestUsers.Password }, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, login.StatusCode);
+        var auth = ApiClient.Cookie(login, "np_auth");
+        var title = await Search("lockedtitle", auth);
+        Assert.Equal(locked.Slug, Assert.Single(ResultSlugs(title)));
+        Assert.Contains(ContentPassword.ProtectedExcerpt, title.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("lockedexcerpt", title.Body, StringComparison.Ordinal);
+        Assert.Empty(ResultSlugs(await Search("lockedtitle")));
+        foreach (var needle in new[] { "lockedbody", "lockedexcerpt" })
+            Assert.Empty(ResultSlugs(await Search(needle, auth)));
+
+        // 用普通文章的有效表单令牌改投，密码和私密权限仍按实际目标检查。
+        var openForm = await ApiClient.GetAsync(site, "/w14-open", headers: ApiClient.Headers(("Cookie", auth)), cancellationToken: Ct);
+        var openToken = Token(openForm);
+        var formCookies = auth + "; " + ApiClient.Cookie(openForm, "np_csrf");
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await SubmitForm(locked, openToken, formCookies, "locked-form-rejected")).StatusCode);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await SubmitJson(locked, postReader, "locked-json-rejected")).StatusCode);
+        var guestForm = await site.SendAsync("/w14-open", Ct);
+        Assert.Equal(StatusCodes.Status404NotFound, (await SubmitForm(own, Token(guestForm), ApiClient.Cookie(guestForm, "np_csrf"), "private-guest-rejected")).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await SubmitJson(own, users.Subscriber, "private-subscriber-rejected")).StatusCode);
+
+        var privateForm = await ApiClient.GetAsync(site, "/w14-own", headers: ApiClient.Headers(("Cookie", formCookies)), cancellationToken: Ct);
+        var readerWrite = await SubmitForm(own, Token(privateForm), formCookies, "private-reader-pending");
+        Assert.Equal(StatusCodes.Status302Found, readerWrite.StatusCode);
+        var redirect = readerWrite.Headers.Location.ToString();
+        Assert.StartsWith("/w14-own?unapproved=", redirect, StringComparison.Ordinal);
+        var readerComment = Assert.Single((await comments.QueryAsync(new CommentQuery { ContentId = own.Id }, Ct)).Items);
+        Assert.Equal(CommentStatus.Pending, readerComment.Status);
+        Assert.EndsWith($"#comment-{readerComment.Id}", redirect, StringComparison.Ordinal);
+        var authorWrite = await SubmitJson(own, users.Author, "private-author-approved");
+        Assert.Equal(StatusCodes.Status201Created, authorWrite.StatusCode);
+        Assert.Equal(CommentStatus.Approved, ApiClient.Json(authorWrite).GetProperty("status").GetString());
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await SubmitJson(own, users.Author, "pending-json-rejected", readerComment.Id)).StatusCode);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await SubmitForm(own, Token(privateForm), formCookies, "pending-form-rejected", readerComment.Id)).StatusCode);
+        await comments.SetStatusAsync(readerComment.Id, CommentStatus.Approved, Ct);
+        Assert.Equal(StatusCodes.Status201Created, (await SubmitJson(own, postReader, "approved-parent-reply", readerComment.Id)).StatusCode);
+
+        var lockedPage = await ApiClient.GetAsync(site, "/w14-locked", headers: ApiClient.Headers(("Cookie", formCookies)), cancellationToken: Ct);
+        var unlock = await PostPasswordAsync(site, Token(lockedPage), formCookies, "w14-password", "/w14-locked");
+        Assert.Equal(StatusCodes.Status302Found, unlock.StatusCode);
+        var unlockedCookies = formCookies + "; " + ApiClient.Cookie(unlock, ContentPassword.CookieName);
+        foreach (var needle in new[] { "lockedbody", "lockedexcerpt" })
+            Assert.Equal(locked.Slug, Assert.Single(ResultSlugs(await Search(needle, unlockedCookies))));
+        Assert.Empty(ResultSlugs(await Search("lockedbody", auth)));
+        var unlocked = await ApiClient.GetAsync(site, "/w14-locked", headers: ApiClient.Headers(("Cookie", unlockedCookies)), cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status302Found, (await SubmitForm(locked, Token(unlocked), unlockedCookies, "unlocked-form-pending")).StatusCode);
+
+        // 包含待审的后台存储计数证明被拒绝的请求未写入。
+        var ownComments = await comments.QueryAsync(new CommentQuery { ContentId = own.Id }, Ct);
+        Assert.Equal(3, ownComments.Total);
+        Assert.Contains(ownComments.Items, item => item.Body == "approved-parent-reply" && item.ParentId == readerComment.Id);
+        var accepted = Assert.Single((await comments.QueryAsync(new CommentQuery { ContentId = locked.Id }, Ct)).Items);
+        Assert.Equal("unlocked-form-pending", accepted.Body);
+
+        async Task<ClaimsPrincipal> CreateReader(string type)
+        {
+            var name = $"w14-{type}-reader";
+            await roles.CreateAsync(name, name, [Capabilities.Content(type, Capabilities.ReadPrivate)], Ct);
+            var saved = await services.GetRequiredService<IUserDirectory>().SaveAsync(new UserDraft
+            {
+                UserName = name,
+                Email = $"{name}@example.com",
+                Roles = [name]
+            }, TestUsers.Password, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            return NetPressClaims.ForUser(saved.User!.Id, name);
+        }
+
+        Task<Content> Seed(string type, string slug, string title, string status = ContentStatus.Published, ClaimsPrincipal? author = null, string? password = null)
+        {
+            factory.Fixture.Clock.Advance(TimeSpan.FromMinutes(1));
+            return SaveAsync(store, new ContentDraft(type)
+            {
+                Slug = slug,
+                Title = title,
+                Status = status,
+                AuthorId = (author ?? users.Author).GetUserId(),
+                Password = password,
+                CommentsOpen = true,
+                Body = password is null ? BlockTree.FromText(title) : BlockTree.FromText("lockedbody"),
+                Excerpt = password is null ? null : "lockedexcerpt"
+            });
+        }
+
+        async Task CheckHome(ClaimsPrincipal? user, params Content[] expected)
+        {
+            for (var i = 0; i < expected.Length; i++)
+            {
+                var page = await site.SendAsync(i == 0 ? "/" : $"/page/{i + 1}", user, Ct);
+                Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+                Assert.Equal(expected[i].Slug, Assert.Single(ResultSlugs(page)));
+                Assert.Contains($"第 {i + 1} / {expected.Length} 页", page.Body, StringComparison.Ordinal);
+                Assert.Equal(i + 1 < expected.Length, page.Body.Contains($"rel=\"next\" href=\"/page/{i + 2}\"", StringComparison.Ordinal));
+            }
+            Assert.Equal(StatusCodes.Status404NotFound, (await site.SendAsync($"/page/{expected.Length + 1}", user, Ct)).StatusCode);
+        }
+
+        Task<TestResponse> Search(string needle, string? cookies = null) => ApiClient.GetAsync(site, "/search?q=" + needle,
+            headers: cookies is null ? null : ApiClient.Headers(("Cookie", cookies)), cancellationToken: Ct);
+
+        Task<TestResponse> SubmitJson(Content target, ClaimsPrincipal user, string body, long? parentId = null) =>
+            ApiClient.SendAsync(site, "POST", "/api/v1/comments", new { contentId = target.Id, body, parentId }, user, cancellationToken: Ct);
+
+        Task<TestResponse> SubmitForm(Content target, string token, string cookies, string body, long? parentId = null) =>
+            ApiClient.FormAsync(site, "/api/v1/comments/form", new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["__RequestVerificationToken"] = token,
+                ["contentId"] = target.Id.ToString(CultureInfo.InvariantCulture),
+                ["returnUrl"] = "/" + target.Slug,
+                ["authorName"] = "Guest",
+                ["authorEmail"] = "w14-guest@example.com",
+                ["body"] = body,
+                ["parentId"] = parentId?.ToString(CultureInfo.InvariantCulture) ?? ""
+            }, ApiClient.Headers(("Cookie", cookies)), Ct);
+
+        static string Token(TestResponse response)
+        {
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            var token = TokenPattern().Match(response.Body).Groups[1].Value;
+            Assert.NotEmpty(token);
+            return token;
+        }
+
+        static string[] ResultSlugs(TestResponse response)
+        {
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            using var document = new HtmlParser().ParseDocument(response.Body);
+            return document.QuerySelectorAll("a[href^='/w14-']").Select(static link => link.GetAttribute("href")!.Trim('/')).Distinct(StringComparer.Ordinal).ToArray();
         }
     }
 

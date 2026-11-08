@@ -1505,6 +1505,7 @@ NetPress.Contents.IContentPasswordGate
 NetPress.Contents.IContentPasswordGate.IsLocked(NetPress.Contents.Content! content) -> bool
 NetPress.Contents.IContentPasswordGate.Matches(NetPress.Contents.Content! content, string? password) -> bool
 NetPress.Contents.IContentPasswordGate.PasswordForm(NetPress.Contents.Content! content) -> NetPress.Html
+NetPress.Contents.IContentPasswordGate.RememberedPassword() -> string?
 NetPress.Contents.IContentPasswordGate.Unlock(string! password) -> void
 NetPress.Contents.IContentRow.Sticky.get -> bool
 NetPress.Settings.GeneralSettings
@@ -2973,6 +2974,8 @@ NetPress.Contents.ContentCursor.PublishedAt.get -> System.DateTimeOffset
 NetPress.Contents.ContentCursor.PublishedAt.init -> void
 NetPress.Contents.ContentQuery.PrivateAuthorId.get -> long?
 NetPress.Contents.ContentQuery.PrivateAuthorId.init -> void
+NetPress.Contents.ContentQuery.VisitorVisibility.get -> bool
+NetPress.Contents.ContentQuery.VisitorVisibility.init -> void
 NetPress.Contents.ContentQuery.PublishedAfterCursor.get -> NetPress.Contents.ContentCursor?
 NetPress.Contents.ContentQuery.PublishedAfterCursor.init -> void
 NetPress.Contents.ContentQuery.PublishedBeforeCursor.get -> NetPress.Contents.ContentCursor?

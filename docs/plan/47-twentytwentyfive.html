@@ -469,5 +469,20 @@
 <p>两宽均以四种讨论组合复验锁页，标题显示条件与原版相同，已审核评论、评论计数、分页和表单在锁定时均隐藏，解锁后按讨论状态恢复。按钮行高为 1.4，约 57px 和 55px，键盘焦点可见，两种动效偏好下无额外动画。保留的静态结构对应主题样板中直接、无绑定的标题块。截图中的页眉和分类名称沿用各自测试站数据。</p>
 <p>671 项浏览器断言通过，包含 32 组角色会话和 1,252 条请求，以及 slug 与朴素地址共 32 项状态转换响应。证据见 <code>site-unpublished-links-acceptance-*.json</code>、<code>site-unpublished-links-verify.log</code> 与 <code>screens/w13-accept-*.jpg</code>。原版手机编辑账号有一张截图重拍超时，沿用发现阶段已拍截图，该会话请求数据齐全。原版设置及样式哈希一致，验收夹具已清理。</p>
 <p>Debug 和 Release 均零构建警告，各 774 项通过、64 项按条件跳过。格式检查、CLI 帮助、两套宿主及生成主题 CSS 检查通过。</p>
-<p>私密文章留言另列 W14-B。原版安装源码 <code>wp_handle_comment_submission</code> 允许有读取权限的用户在讨论开放时提交私密文章评论。本站普通地址已能渲染该表单，但 <code>CommentStore.SaveAsync</code> 的现有提交规则仅允许已发布内容。此差异来自源码复核，后续须通过两站实际提交核对角色、审核和返回链接。</p>
+<p>私密文章留言另列 W14-B。原版安装源码 <code>wp_handle_comment_submission</code> 允许有读取权限的用户在讨论开放时提交私密文章评论。W13 基线已能渲染该表单，当时 <code>CommentStore.SaveAsync</code> 只允许已发布内容。W14 对照两站实际提交、审核和返回链接。</p>
+<h2 id="authenticated-private-visibility">TT5-W14 登录态私密内容、订阅与留言</h2>
+<p>整批发现已冻结，产品基线 <code>96ea05d9</code>。原版使用 Docker 8096 中的 WordPress 7.1.3 与 Twenty Twenty-Five 1.5，本站在 5178、5179、5180 分别核对摘要、全文和日期模板及留言。两宽共 80 组会话、2,104 条列表与订阅请求，另有同一会话收回和恢复角色权限、实际留言提交、审核与回跳。721 项发现断言通过。</p>
+<table><thead><tr><th>编号</th><th>确认差异</th><th>集中验收</th></tr></thead><tbody>
+<tr><td>W14-A</td><td>原版首页、搜索、分类、标签、作者和日期归档会纳入本人或获准读取类型的私密内容。仅获准读取私密页面的账号在混合搜索中能看到私密页面。原版已有订阅同样按角色变化，本站相同入口只输出公开条目。分类页每页两条时，原版私密文章读取角色可看到第四页，本站第三页已为 404。</td><td>按角色、内容类型和作者在查询计数、排序、分页之前限制。核对继承主查询的区块、页数、空态、同会话授权撤回及匿名复访。RSS、Atom 均覆盖摘要、全文与锁定条目的隐藏；会话响应禁用共享缓存，公共响应按登录凭据隔离。</td></tr>
+<tr><td>W14-B</td><td>原版私密文章的只读账号可留言，待审评论回到同一文章，作者的测试评论直接通过。审核后已批准评论仍只向有读取权限的会话显示。本站表单对两种合法角色均返回 422，文章内可见的已批准私密评论在同一读者的指定文章 JSON 仍返回 404。</td><td>普通地址、指定文章评论读取和写入共享私密读取权限。真实表单验收待审、审核、锚点、同文章返回、角色撤回和新匿名会话。公开评论集合的私密隔离继续验证。</td></tr>
+<tr><td>W14-C</td><td>原版日期及搜索 RSS、Atom 均返回有效 XML，跟随当前查询和私密读取范围。本站四个入口均为 404。</td><td>支持日期与搜索订阅，保留准确的日期范围和搜索条件。核对发现链接、两种格式、权限、摘要和全文缓存。</td></tr>
+<tr><td>W14-D</td><td>使用同一站点有效的公开评论表单令牌改投锁定文章，本站接受并写入待审评论。其他账号也能回复尚未审核的父评论。原版两种尝试均没有写入。原版和本站均能在输入正确密码后正常提交。</td><td>表单和 JSON 在写入前检查实际目标、密码及父评论。锁定文章与未通过审核的父评论拒绝写入，已解锁文章和同文章的已批准父评论正常处理。校验回跳地址和待审凭据绑定实际文章。</td></tr>
+<tr><td>W14-E</td><td>原版登录后可搜到受密码保护文章的标题，正文词也可触发匹配，结果页仍隐藏正文。两站匿名搜索均排除该条目，本站登录后也排除标题匹配。</td><td>对齐登录态标题查找并保留密码遮蔽。锁定状态的正文和摘要词不参与匹配。用不同的标题词、正文词与正确密码验证边界。</td></tr>
+</tbody></table>
+<p>源码核对包括原版安装的 <code>WP_Query</code>、<code>wp_handle_comment_submission</code>、<code>wp_allow_comment</code>、订阅链接和缓存响应头，以及本站 <code>FrontController</code>、<code>ContentStore</code>、<code>FeedHandler</code> 和 <code>CommentStore</code>。采集证据见 <code>site-private-visibility-discovery-*.json</code>、<code>site-private-visibility-freeze.json</code>、<code>w14-search-password-supplement.json</code> 与 <code>w14-wp-source-index.json</code>。</p>
+<p>发现阶段的日期补采仅在隔离副本移除旧合成模板覆盖，搜索将主结果与原版下方推荐列表分开统计。首次采集提前关闭的会话由定向脚本恢复参考站选项与夹具。验收时用原版生成的标签链接复测，<code>WP::parse_request</code> 将 <code>tag_id</code> 列为内部变量，浏览器传入时落到博客首页。源码及 SQL 探针见 <code>w14-final-source-index.json</code> 和 <code>w14-source-and-tag-probe.json</code>。</p>
+<p>W14-A～E 集中修复后，列表和订阅先在数据库按内容类型、作者及读取能力限制，再计数和分页。分类和标签的页数及翻页控件与原版一致，同一 Cookie 撤权后更新结果。搜索和日期归档的 RSS、Atom 带正确的查询条件，访客摘要可缓存，登录、全文和含锁定内容的响应禁止共享缓存。原版路由舍弃 <code>post_type=page</code>，本站的页面专用搜索及订阅沿用显式筛选。</p>
+<p>有权读取私密文章的读者可用表单或 JSON 提交，待审回到实际文章，审核通过后只向可读会话显示。匿名或无权会话打不开复制的待审链接。跨文章父评论、未审核父评论与密码未通过的直提交均在写入前拒绝。原版登录后可用锁定正文词命中条目，本站登录态仅用标题命中，密码通过后正文和摘要也可命中。本站后台评论审核另有授权路径，原版 REST 对指定文章与单条评论调用文章读取检查，仅持评论审核权限的组合另列实站复核。</p>
+<p>原版 Docker 8096 与隔离 NetPress 5181/5182 在 1440px、390px 完成 80 组会话、2,248 条列表与订阅请求和额外角色及留言场景，合计 4,950 项浏览器断言。详情采集的清理辅助函数曾尝试将 204 响应解析为 JSON，另用真实请求补验同名文章 <code>feed</code> 存在时的两个订阅并确认删除夹具。证据见 <code>site-private-visibility-acceptance-*.json</code>、<code>w14-feed-collision-recheck.json</code>、<code>w14-final-browser-verify.log</code> 和 <code>screens/w14-accept-*.jpg</code>。原版主题、样式与站点选项指纹一致，原版合成文章、用户、分类与评论均为零残留。</p>
+<p>Debug 和 Release 构建零警告，Release 全量 775 项通过、64 项门控跳过。Debug 全量复跑遇到插件与主题安装的偶发失败，两类各 5 项串行隔离复跑通过。格式、CLI 帮助和两套修后宿主 HTTP 200 冒烟均通过。</p>
 </article></main></body></html>

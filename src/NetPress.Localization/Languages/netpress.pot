@@ -2450,8 +2450,6 @@ msgid "BlockPreviewContext.AContentTypeIsRequired"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/BlockPreviewContext.cs:32
-#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:62
-#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:192
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:190
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:313
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:409
@@ -3808,21 +3806,20 @@ msgstr ""
 msgid "Commands.Preformatted"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:88
-#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:184
+#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:214
 msgid "Comment.CommentDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:120
+#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:134
 msgid "Comment.ContentIdIsMissing"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:114
+#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:128
 #: src/NetPress.Api/ServiceCollectionExtensions.cs:195
 msgid "Comment.MissingOrInvalidAntiForgeryToken"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:176
+#: src/NetPress.Api/Endpoints/CommentEndpoints.cs:206
 msgid "Comment.StatusDoesNotExistAvailable"
 msgstr ""
 

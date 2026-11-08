@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Net.Http.Headers;
 using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
@@ -154,7 +155,11 @@ public sealed class FrontController
         };
         if (resolvable)
         {
-            var query = ContentQuery.FromRoute(route);
+            var query = ContentQuery.FromRoute(route) with
+            {
+                VisitorVisibility = route.Kind is RouteKind.FrontPage or RouteKind.Archive or RouteKind.TermArchive or
+                    RouteKind.AuthorArchive or RouteKind.DateArchive or RouteKind.Search,
+            };
             if (author is not null)
             {
                 query = query with { AuthorId = author.Id };
@@ -167,6 +172,8 @@ public sealed class FrontController
             }
 
             query = _hooks.Apply(QueryHooks.Building, query, new QueryBuildArgs(route, IsMain: true));
+            if (query.VisitorVisibility)
+                SetVisitorCacheHeaders(http);
             if (query.NoCache)
                 http.Features.Get<IPageCacheFeature>()?.Exclude();
             contents = await _contents.QueryAsync(query, cancellationToken);
@@ -188,17 +195,7 @@ public sealed class FrontController
             }
         }
 
-        // 2c. 还是没有：按最后一段当别名猜（WordPress 的 redirect_guess_404_permalink）——改了固定链接结构后旧链接 301 到新地址
-        if (redirect is null && contents.Items.Count == 0 && route.Kind is RouteKind.Singular or RouteKind.NotFound)
-        {
-            redirect = await GuessAsync(route, http, cancellationToken);
-        }
-
-        // 普通地址的匿名 404 也不缓存，登录后同一地址需要按身份重新解析。
-        if (matched.Kind == RouteKind.Singular && route.Kind == RouteKind.Singular && redirect is null && contents.Items.Count == 0)
-            http.Response.Headers.CacheControl = "no-store";
-
-        // 2d. 附件页：媒体的文件信息（地址、类型、尺寸、说明）随请求上下文给模板
+        // 2c. 附件页：媒体的文件信息（地址、类型、尺寸、说明）随请求上下文给模板
         MediaItem? attachment = null;
         if (_media is not null && route.Kind == RouteKind.Singular && contents.Items.Count > 0 && contents.Items[0].Type == MediaContentType.Name)
         {
@@ -224,13 +221,46 @@ public sealed class FrontController
             }
             else
             {
-                // 5–6. 选模板并渲染
-                await _renderer.RenderAsync(http, _request, cancellationToken);
+                // 订阅等明确入口先接管请求，再尝试用最后一段猜旧固定链接。
+                if (contents.Items.Count == 0 && route.Kind is RouteKind.Singular or RouteKind.NotFound)
+                    redirect = await GuessAsync(route, http, cancellationToken);
+                if (redirect is not null)
+                {
+                    http.Response.Redirect(redirect, permanent: true);
+                }
+                else
+                {
+                    // 登录后同一普通地址需要按身份重新解析，匿名 404 也不缓存。
+                    if (matched.Kind == RouteKind.Singular && route.Kind == RouteKind.Singular && contents.Items.Count == 0)
+                        http.Response.Headers.CacheControl = "no-store";
+                    // 5–6. 选模板并渲染
+                    await _renderer.RenderAsync(http, _request, cancellationToken);
+                }
             }
         }
 
         // 7. 收尾
         await _hooks.DoAsync(RequestHooks.Completed, new RequestCompleted(_request, http.Response.StatusCode), cancellationToken);
+    }
+
+    private static void SetVisitorCacheHeaders(HttpContext http)
+    {
+        var headers = http.Response.Headers;
+        var vary = headers.GetCommaSeparatedValues(HeaderNames.Vary);
+        if (!vary.Contains("*", StringComparer.Ordinal))
+        {
+            if (!vary.Contains(HeaderNames.Cookie, StringComparer.OrdinalIgnoreCase))
+                headers.AppendCommaSeparatedValues(HeaderNames.Vary, HeaderNames.Cookie);
+            if (!vary.Contains(HeaderNames.Authorization, StringComparer.OrdinalIgnoreCase))
+                headers.AppendCommaSeparatedValues(HeaderNames.Vary, HeaderNames.Authorization);
+        }
+
+        if (http.User.Identities.Any(static identity => identity.IsAuthenticated))
+        {
+            if (!headers.GetCommaSeparatedValues(HeaderNames.CacheControl).Contains("no-store", StringComparer.OrdinalIgnoreCase))
+                headers.CacheControl = "private, no-store";
+            http.Features.Get<IPageCacheFeature>()?.Exclude();
+        }
     }
 
     private async Task<ContentPage> ReadUnpublishedAsync(HttpContext http, RouteValues matched, ContentQuery query, CancellationToken cancellationToken)

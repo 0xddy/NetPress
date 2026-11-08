@@ -7,9 +7,11 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
+using NetPress.Caching;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Kernel.Http;
+using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Users;
 
@@ -32,7 +34,7 @@ public static class CommentEndpoints
         var group = api.MapGroup("/comments").WithTags("评论");  // i18n: ignore
         group.MapGet("/", ListAsync).WithName("ListComments").WithSummary(
             "列出评论：contentId、status（逗号分隔，缺省 approved；非 approved 要 comments:moderate）、parent、search（作者名、网址、正文；审核者另含邮箱/IP）、"  // i18n: ignore
-            + "order（newest 为最新的在前，缺省最早的在前）、page、pageSize；公开列表只含公开类型已发布且无密码的内容，指定 contentId 可使用已解锁的密码内容；有 comments:moderate 的调用方另得 authorEmail / authorIp / authorUserAgent");  // i18n: ignore
+            + "order（newest 为最新的在前，缺省最早的在前）、page、pageSize；公开列表只含公开类型已发布且无密码的内容，指定 contentId 可读取有权访问的私密内容和已解锁的密码内容；有 comments:moderate 的调用方另得 authorEmail / authorIp / authorUserAgent");  // i18n: ignore
         group.MapGet("/{id:long}", GetAsync).WithName("GetComment");
         group.MapPost("/", CreateAsync).WithName("CreateComment").WithSummary("发评论（JSON）");  // i18n: ignore
         group.MapPost("/form", CreateFromFormAsync).WithName("CreateCommentForm").WithSummary("发评论（浏览器表单，带防伪字段，成功后跳回内容页）").DisableAntiforgery();  // i18n: ignore
@@ -41,7 +43,7 @@ public static class CommentEndpoints
         api.MapGet("/content/{type}/{id:long}/comments", TreeAsync).WithTags("评论").WithName("ContentComments").WithSummary("某条内容的评论树（已通过的）");  // i18n: ignore
     }
 
-    private static async Task<IResult> ListAsync(HttpContext http, ICommentStore comments, IContentStore contents, IContentTypeRegistry types, ICapabilityChecker checker, ApiOptions options, CancellationToken cancellationToken)
+    private static async Task<IResult> ListAsync(HttpContext http, ICommentStore comments, IContentStore contents, IContentTypeRegistry types, IContentAuthorizer authorizer, ICapabilityChecker checker, ApiOptions options, CancellationToken cancellationToken)
     {
         var q = http.Request.Query;
         var (page, size) = Paging.Read(http, CommentQuery.DefaultPageSize, options.MaxPageSize);
@@ -58,15 +60,25 @@ public static class CommentEndpoints
         }
 
         var contentId = ContentEndpoints.Long(q["contentId"]);
-        if (!moderator && contentId is { } owner && await PublicContentAsync(http, contents, types, owner, cancellationToken) is null)
-            return Problems.NotFound("BlockPreviewContext.ContentDoesNotExist", owner);
+        Content? scoped = null;
+        if (moderator)
+        {
+            NoStore(http);
+        }
+        else if (contentId is { } owner)
+        {
+            scoped = await ReadableContentAsync(http, contents, types, authorizer, owner, cancellationToken);
+            if (scoped is null)
+                return ReadNotFound(http, "BlockPreviewContext.ContentDoesNotExist", owner);
+        }
+
         var publicTypes = types.All.Where(value => value.IsPublic).Select(value => value.Name).ToArray();
         var result = await comments.QueryAsync(new CommentQuery
         {
             ContentId = contentId,
-            ContentStatuses = moderator ? [] : [ContentStatus.Published],
+            ContentStatuses = moderator ? [] : [scoped?.Status ?? ContentStatus.Published],
             ContentTypes = moderator ? [] : publicTypes.Length == 0 ? ["__no-public-content__"] : publicTypes,
-            ExcludeProtectedContents = !moderator && contentId is null,
+            ExcludeProtectedContents = !moderator && scoped?.IsProtected != true,
             PublicSearchOnly = !moderator,
             Statuses = statuses,
             ParentId = ContentEndpoints.Long(q["parent"]),
@@ -79,15 +91,17 @@ public static class CommentEndpoints
         return Results.Ok(new PageResponse<CommentResponse>([.. result.Items.Select(c => Mappers.ToResponse(c, moderator))], result.Page, result.PageSize, result.Total));
     }
 
-    private static async Task<IResult> GetAsync(HttpContext http, long id, ICommentStore comments, IContentStore contents, IContentTypeRegistry types, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(HttpContext http, long id, ICommentStore comments, IContentStore contents, IContentTypeRegistry types, IContentAuthorizer authorizer, ICapabilityChecker checker, CancellationToken cancellationToken)
     {
         var comment = await comments.GetAsync(id, cancellationToken);
         var moderator = comment is not null && await checker.HasAsync(http.User, Capabilities.CommentsModerate, cancellationToken);
-        if (comment is null || !moderator && (comment.Status != CommentStatus.Approved || await PublicContentAsync(http, contents, types, comment.ContentId, cancellationToken) is null))
+        if (comment is null || !moderator && (comment.Status != CommentStatus.Approved || await ReadableContentAsync(http, contents, types, authorizer, comment.ContentId, cancellationToken) is null))
         {
-            return Problems.NotFound("Comment.CommentDoesNotExist", id);
+            return ReadNotFound(http, "Comment.CommentDoesNotExist", id);
         }
 
+        if (moderator)
+            NoStore(http);
         return Results.Ok(Mappers.ToResponse(comment, moderator));
     }
 
@@ -103,7 +117,7 @@ public static class CommentEndpoints
         return Results.Created($"/api/v1/comments/{result.Comment!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Comment, moderator));
     }
 
-    private static async Task<IResult> CreateFromFormAsync(HttpContext http, IAntiforgery antiforgery, ICommentStore comments, IStringLocalizer translator, ISiteOptions settings, ICommenterCookies commenter, ICommentPendingAccess pendingAccess, CancellationToken cancellationToken)
+    private static async Task<IResult> CreateFromFormAsync(HttpContext http, IAntiforgery antiforgery, ICommentStore comments, IContentStore contents, IPermalinkRouter router, ISiteOptions settings, ICommenterCookies commenter, ICommentPendingAccess pendingAccess, CancellationToken cancellationToken)
     {
         try
         {
@@ -127,13 +141,6 @@ public static class CommentEndpoints
             return Problems.Rejected(result.Messages);
         }
 
-        var returnUrl = form["returnUrl"].ToString();
-        if (string.IsNullOrWhiteSpace(returnUrl) || !returnUrl.StartsWith('/') || returnUrl.StartsWith("//", StringComparison.Ordinal) || returnUrl.Contains('\\'))
-        {
-            returnUrl = "/";
-        }
-
-        // 只为刚成功提交的待审评论签发短期凭据，不把邮箱偏好当授权；其他状态不保留旧凭据。
         var comment = result.Comment!;
         var discussion = await settings.DiscussionAsync(cancellationToken);
         if (comment.UserId is null && comment.Status is CommentStatus.Approved or CommentStatus.Pending)
@@ -141,13 +148,15 @@ public static class CommentEndpoints
             commenter.Write(discussion.ShowCommentCookiesOptIn && form["rememberCommenter"] == "yes"
                 ? new CommenterDetails { Name = comment.AuthorName, Email = comment.AuthorEmail ?? "", Url = comment.AuthorUrl ?? "" } : null);
         }
+
+        NoStore(http);
+        var content = await contents.GetAsync(comment.ContentId, cancellationToken);
+        if (content is null || router.PermalinkFor(content) is not { } permalink)
+            return Results.Redirect("/");
+
         var id = comment.Id.ToString(CultureInfo.InvariantCulture);
-        var parts = returnUrl.Split('#', 2)[0].Split('?', 2);
-        var query = QueryHelpers.ParseQuery(parts.Length == 2 ? parts[1] : "");
-        query.Remove("unapproved");
-        query.Remove("moderation-hash");
-        var target = LocalUrls.EncodeNonAscii(QueryHelpers.AddQueryString(parts[0], query));
-        http.Response.Headers.CacheControl = "private, no-store";
+        var target = CommentReturnUrl(permalink, form["returnUrl"].ToString());
+        // 只为刚写入的待审评论签发短期凭据，跳转地址不沿用旧凭据。
         var pendingToken = comment.Status == CommentStatus.Pending ? pendingAccess.Issue(comment) : null;
         if (comment.Status is CommentStatus.Approved or CommentStatus.Pending && discussion.Paginate && comments is ICommentLocationStore locations)
         {
@@ -169,6 +178,27 @@ public static class CommentEndpoints
         });
     }
 
+    private static string CommentReturnUrl(string permalink, string returnUrl)
+    {
+        var canonical = permalink.Split('#', 2)[0].Split('?', 2);
+        var query = QueryHelpers.ParseQuery(canonical.Length == 2 ? canonical[1] : "");
+        // 朴素固定链接用查询参数标识文章，路径相同也必须验证这些参数。
+        if (returnUrl.StartsWith('/') && !returnUrl.StartsWith("//", StringComparison.Ordinal) && !returnUrl.Contains('\\'))
+        {
+            var requested = returnUrl.Split('#', 2)[0].Split('?', 2);
+            if (string.Equals(PathString.FromUriComponent(requested[0]).Value?.TrimEnd('/'), PathString.FromUriComponent(canonical[0]).Value?.TrimEnd('/'), StringComparison.Ordinal))
+            {
+                var values = QueryHelpers.ParseQuery(requested.Length == 2 ? requested[1] : "");
+                if (query.All(pair => values.TryGetValue(pair.Key, out var actual) && actual.SequenceEqual(pair.Value)))
+                    query = values;
+            }
+        }
+
+        query.Remove("unapproved");
+        query.Remove("moderation-hash");
+        return LocalUrls.EncodeNonAscii(QueryHelpers.AddQueryString(canonical[0], query));
+    }
+
     private static async Task<IResult> SetStatusAsync(long id, CommentStatusRequest body, ICommentStore comments, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (!CommentStatus.All.Contains(body.Status, StringComparer.Ordinal))
@@ -183,15 +213,20 @@ public static class CommentEndpoints
     private static async Task<IResult> DeleteAsync(long id, ICommentStore comments, IStringLocalizer translator, CancellationToken cancellationToken) =>
         await comments.DeleteAsync(id, cancellationToken) ? Results.NoContent() : Problems.NotFound("Comment.CommentDoesNotExist", id);
 
-    private static async Task<IResult> TreeAsync(HttpContext http, string type, long id, IContentStore contents, IContentTypeRegistry types, ICommentStore comments, ICapabilityChecker checker, ISiteOptions options, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> TreeAsync(HttpContext http, string type, long id, IContentStore contents, IContentTypeRegistry types, IContentAuthorizer authorizer, ICommentStore comments, ICapabilityChecker checker, ISiteOptions options, CancellationToken cancellationToken)
     {
         var moderator = await checker.HasAsync(http.User, Capabilities.CommentsModerate, cancellationToken);
-        var content = moderator ? await contents.GetAsync(id, cancellationToken) : await PublicContentAsync(http, contents, types, id, cancellationToken);
-        if (content is null || content.Type != type || !content.IsPublished)
+        var content = moderator ? await contents.GetAsync(id, cancellationToken) : null;
+        // 审核员可继续读取已发布内容的树。私密内容仍须通过与文章一致的读取授权。
+        if (!moderator || content?.Status == ContentStatus.Private)
+            content = await ReadableContentAsync(http, contents, types, authorizer, id, cancellationToken);
+        if (content is null || content.Type != type || content.Status is not (ContentStatus.Published or ContentStatus.Private))
         {
-            return Problems.NotFound("BlockPreviewContext.ContentDoesNotExist", id);
+            return ReadNotFound(http, "BlockPreviewContext.ContentDoesNotExist", id);
         }
 
+        if (moderator)
+            NoStore(http);
         var discussion = await options.DiscussionAsync(cancellationToken);
         var depth = CommentRules.ThreadDepth(discussion);
         var tree = comments is ICommentThreadStore threads
@@ -200,11 +235,40 @@ public static class CommentEndpoints
         return Results.Ok(Mappers.ToResponse(tree, depth).ToArray());
     }
 
-    private static async Task<Content?> PublicContentAsync(HttpContext http, IContentStore contents, IContentTypeRegistry types, long id, CancellationToken cancellationToken)
+    private static async Task<Content?> ReadableContentAsync(HttpContext http, IContentStore contents, IContentTypeRegistry types, IContentAuthorizer authorizer, long id, CancellationToken cancellationToken)
     {
-        var page = await contents.QueryAsync(new ContentQuery { Ids = [id], Statuses = [ContentStatus.Published], PageSize = 1 }, cancellationToken);
-        var content = page.Items.FirstOrDefault(value => value.Id == id && value.IsPublished && types.Find(value.Type)?.IsPublic == true);
-        return content is null || (http.RequestServices.GetService<IContentPasswordGate>()?.IsLocked(content) ?? content.IsProtected) ? null : content;
+        var user = http.User;
+        var signedIn = user.Identity?.IsAuthenticated == true && !user.IsSystem() && user.GetUserId() is > 0;
+        var page = await contents.QueryAsync(new ContentQuery
+        {
+            Ids = [id],
+            Statuses = signedIn ? [ContentStatus.Published, ContentStatus.Private] : [ContentStatus.Published],
+            PageSize = 1,
+            NoCache = true,
+        }, cancellationToken);
+        var content = page.Items.FirstOrDefault(value => value.Id == id && types.Find(value.Type)?.IsPublic == true);
+        if (content is null || content.Status is not (ContentStatus.Published or ContentStatus.Private) ||
+            content.Status == ContentStatus.Private && (!signedIn || !await authorizer.CanAsync(user, ContentOperation.Read, content, cancellationToken)) ||
+            (http.RequestServices.GetService<IContentPasswordGate>()?.IsLocked(content) ?? content.IsProtected))
+        {
+            return null;
+        }
+
+        if (content.Status == ContentStatus.Private || content.IsProtected)
+            NoStore(http);
+        return content;
+    }
+
+    private static IResult ReadNotFound(HttpContext http, string key, long id)
+    {
+        NoStore(http);
+        return Problems.NotFound(key, id);
+    }
+
+    private static void NoStore(HttpContext http)
+    {
+        http.Features.Get<IPageCacheFeature>()?.Exclude();
+        http.Response.Headers.CacheControl = "private, no-store";
     }
 
     private static CommentDraft Draft(HttpContext http, long contentId, long? parentId, string? authorName, string? authorEmail, string? authorUrl, string body)

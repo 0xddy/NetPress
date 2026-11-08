@@ -30,6 +30,10 @@ public interface IContentPasswordGate
     /// <returns>要不要。</returns>
     bool IsLocked(Content content);
 
+    /// <summary>当前请求中经数据保护验证的密码凭据，仅用于本次查询比较，不得写入缓存或日志。</summary>
+    /// <returns>未提供或无效时为 <see langword="null"/>。</returns>
+    string? RememberedPassword() => null;
+
     /// <summary>某个密码对不对得上这条内容。</summary>
     /// <param name="content">内容。</param>
     /// <param name="password">输入的密码。</param>

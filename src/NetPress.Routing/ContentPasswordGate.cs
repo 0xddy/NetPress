@@ -43,7 +43,7 @@ public sealed class ContentPasswordGate : IContentPasswordGate
     public bool IsLocked(Content content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        return content.Password is not null && !Matches(content, Remembered());
+        return content.Password is not null && !Matches(content, RememberedPassword());
     }
 
     /// <inheritdoc />
@@ -89,7 +89,7 @@ public sealed class ContentPasswordGate : IContentPasswordGate
             csrf = $"<input type=\"hidden\" name=\"{tokens.FormFieldName}\" value=\"{WebUtility.HtmlEncode(tokens.RequestToken ?? "")}\">";
         }
 
-        var attempted = Remembered();
+        var attempted = RememberedPassword();
         var incorrect = attempted is not null && !Matches(content, attempted) && SamePageReferrer(http?.Request);
         var errorId = "error-" + id;
         var error = incorrect
@@ -114,7 +114,8 @@ public sealed class ContentPasswordGate : IContentPasswordGate
         Uri.TryCreate(request.GetEncodedUrl(), UriKind.Absolute, out var current) &&
         Uri.Compare(referrer, current, UriComponents.HttpRequestUrl, UriFormat.UriEscaped, StringComparison.Ordinal) == 0;
 
-    private string? Remembered()
+    /// <inheritdoc />
+    public string? RememberedPassword()
     {
         if (_http.HttpContext is not { } http || !http.Request.Cookies.TryGetValue(ContentPassword.CookieName, out var cookie) || string.IsNullOrEmpty(cookie))
         {

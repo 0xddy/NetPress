@@ -44,14 +44,15 @@ public sealed partial class ContentStore
 
     private static string SearchPattern(string text) => "%" + EscapeLike(text.ToLowerInvariant()) + "%";
 
-    private IQueryable<IContentRow> ApplyBodySearch(IQueryable<IContentRow> rows, SearchTerms search)
+    private IQueryable<IContentRow> ApplyBodySearch(IQueryable<IContentRow> rows, SearchTerms search, VisitorScope? visitor)
     {
-        rows = rows.Where(static row => EF.Property<string?>(row, nameof(ContentRecord.Password)) == null);
+        if (visitor is null)
+            rows = rows.Where(static row => EF.Property<string?>(row, nameof(ContentRecord.Password)) == null);
         foreach (var term in search.Terms)
         {
             var body = MatchingBodies(term.Pattern);
-            var match = SearchCondition(TitleMatches(term.Pattern), ExcerptMatches(term.Pattern),
-                row => body.Any(id => id == row.Id));
+            var text = SearchCondition(ExcerptMatches(term.Pattern), row => body.Any(id => id == row.Id));
+            var match = SearchCondition(TitleMatches(term.Pattern), GuardSearchText(text, visitor));
             rows = rows.Where(term.Excluded
                 ? Expression.Lambda<Func<IContentRow, bool>>(Expression.Not(match.Body), match.Parameters)
                 : match);
@@ -66,6 +67,19 @@ public sealed partial class ContentStore
     private static Expression<Func<IContentRow, bool>> ExcerptMatches(string pattern) =>
         row => row.Excerpt != null && EF.Functions.Like(ContentSearchFunctions.Fold(row.Excerpt)!, pattern, "\\");
 
+    private static Expression<Func<IContentRow, bool>> GuardSearchText(Expression<Func<IContentRow, bool>> match, VisitorScope? visitor)
+    {
+        if (visitor is null)
+            return match;
+
+        var password = visitor.Password;
+        Expression<Func<IContentRow, bool>> allowed = row => EF.Property<string?>(row, nameof(ContentRecord.Password)) == null ||
+            password != null && EF.Property<string?>(row, nameof(ContentRecord.Password)) == password;
+        return Expression.Lambda<Func<IContentRow, bool>>(
+            Expression.AndAlso(new ParameterReplacer(allowed.Parameters[0], match.Parameters[0]).Visit(allowed.Body), match.Body),
+            match.Parameters);
+    }
+
     private static Expression<Func<IContentRow, bool>> SearchCondition(
         params Expression<Func<IContentRow, bool>>[] predicates)
     {
@@ -75,7 +89,7 @@ public sealed partial class ContentStore
         return Expression.Lambda<Func<IContentRow, bool>>(body, parameter);
     }
 
-    private Expression<Func<IContentRow, int>> SearchRank(SearchTerms search)
+    private Expression<Func<IContentRow, int>> SearchRank(SearchTerms search, VisitorScope? visitor)
     {
         var row = Expression.Parameter(typeof(IContentRow), "row");
         var titles = search.Terms.Where(static term => !term.Excluded)
@@ -84,8 +98,8 @@ public sealed partial class ContentStore
         if (search.MultipleTokens && search.PhrasePattern is { } phrase)
         {
             var body = MatchingBodies(phrase);
-            Rank(Predicate(value => body.Any(id => id == value.Id)), 5);
-            Rank(Predicate(ExcerptMatches(phrase)), 4);
+            Rank(Predicate(GuardSearchText(value => body.Any(id => id == value.Id), visitor)), 5);
+            Rank(Predicate(GuardSearchText(ExcerptMatches(phrase), visitor)), 4);
         }
 
         if (titles.Length is > 0 and < 7)

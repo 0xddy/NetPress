@@ -126,7 +126,11 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
         var headers = response.Headers;
         return !http.User.Identities.Any(static identity => identity.IsAuthenticated) && !http.Request.Headers.ContainsKey(HeaderNames.Cookie)
             && !http.Request.Headers.ContainsKey(HeaderNames.Authorization) && response.StatusCode == StatusCodes.Status200OK && !headers.ContainsKey(HeaderNames.SetCookie)
-            && !headers.ContainsKey(HeaderNames.Vary) && !headers.ContainsKey(HeaderNames.ContentEncoding)
+            // 管线已经拒绝 Cookie 与 Authorization；这两项 Vary 仍允许在匿名分区内复用。
+            && headers.GetCommaSeparatedValues(HeaderNames.Vary).All(static value =>
+                string.Equals(value, HeaderNames.Cookie, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(value, HeaderNames.Authorization, StringComparison.OrdinalIgnoreCase))
+            && !headers.ContainsKey(HeaderNames.ContentEncoding)
             && !headers.ContainsKey(HeaderNames.Pragma) && !headers.ContainsKey(HeaderNames.Expires)
             && (!headers.TryGetValue(HeaderNames.CacheControl, out var raw) || (CacheControlHeaderValue.TryParse(raw.ToString(), out var policy)
                 && !policy.NoStore && !policy.Private && !policy.NoCache && policy.MaxAge != TimeSpan.Zero && policy.SharedMaxAge != TimeSpan.Zero));

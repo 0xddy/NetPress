@@ -14,14 +14,14 @@ public sealed partial class ContentStore
             throw new ArgumentOutOfRangeException(nameof(unit));
         var timeZone = SiteTimeZone();
         return CachedQueryAsync(query, $"dates:{unit}:{timeZone}:{SiteTime.Version}:",
-            (intent, user, terms, ct) => ExecuteDateCountsAsync(intent, user, terms, unit, timeZone, ct), cancellationToken);
+            (intent, user, visitor, terms, ct) => ExecuteDateCountsAsync(intent, user, visitor, terms, unit, timeZone, ct), cancellationToken);
     }
 
-    private async Task<IReadOnlyList<ContentDateCount>> ExecuteDateCountsAsync(ContentQuery query, ClaimsPrincipal user,
+    private async Task<IReadOnlyList<ContentDateCount>> ExecuteDateCountsAsync(ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor,
         IReadOnlyList<IReadOnlyList<long>> termIds, ContentDateUnit unit, string timeZone, CancellationToken cancellationToken)
     {
         var divisor = unit switch { ContentDateUnit.Year => 10000, ContentDateUnit.Month => 100, _ => 1 };
-        var rows = BuildRows(query, user, termIds, applyStatuses: true);
+        var rows = BuildRows(query, user, termIds, applyStatuses: true, visitor);
         var values = await rows.Select(row => ContentDateFunctions.LocalDate(row.PublishedAt ?? row.CreatedAt, timeZone) / divisor)
             .GroupBy(static date => date).Select(static group => new { Key = group.Key, Count = group.Count() })
             .OrderByDescending(static bucket => bucket.Key).ToListAsync(cancellationToken);

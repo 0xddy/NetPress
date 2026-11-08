@@ -93,7 +93,8 @@ public sealed class PublicCommentVisibilityTests
             });
             for (var i = 0; i < contents.Count; i++)
             {
-                var expected = i == 0 ? StatusCodes.Status200OK : StatusCodes.Status404NotFound;
+                var readable = i == 0 || contents[i].Status == ContentStatus.Private && ReferenceEquals(user, users.Author);
+                var expected = readable ? StatusCodes.Status200OK : StatusCodes.Status404NotFound;
                 await Status($"/api/v1/comments/{approved[i].Id}", expected, user);
                 await Status($"/api/v1/comments?contentId={contents[i].Id}", expected, user);
                 await Status($"/api/v1/content/{contents[i].Type}/{contents[i].Id}/comments", expected, user);
@@ -106,7 +107,7 @@ public sealed class PublicCommentVisibilityTests
             await Status("/api/v1/comments?status=pending", user is null ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden, user);
         }
 
-        // 审核者列表、单读保留所有内容状态；树仍要求所属内容已发布。
+        // 审核者列表、单读保留所有内容状态；树只含已发布或可读的私密内容。
         var moderatorPage = await List("?pageSize=500", users.Admin);
         Assert.Equal(72, moderatorPage.GetProperty("total").GetInt32());
         Assert.Equal(72, moderatorPage.GetProperty("items").GetArrayLength());
@@ -116,7 +117,7 @@ public sealed class PublicCommentVisibilityTests
             await Status($"/api/v1/comments/{pending[i].Id}", StatusCodes.Status200OK, users.Admin);
             await Status($"/api/v1/comments?contentId={contents[i].Id}", StatusCodes.Status200OK, users.Admin);
             await Status($"/api/v1/content/{contents[i].Type}/{contents[i].Id}/comments",
-                contents[i].IsPublished ? StatusCodes.Status200OK : StatusCodes.Status404NotFound, users.Admin);
+                contents[i].Status is ContentStatus.Published or ContentStatus.Private ? StatusCodes.Status200OK : StatusCodes.Status404NotFound, users.Admin);
         }
         Assert.Equal(7, (await List("?status=pending", users.Admin)).GetProperty("total").GetInt32());
         foreach (var needle in new[] { "emailprivateneedle", "198.51.100.231" })

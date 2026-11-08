@@ -12,10 +12,10 @@ public sealed partial class ContentStore
         if (contentId <= 0)
             return Task.FromResult(new ContentAncestorPath([], false));
         return CachedQueryAsync(query, "ancestors:" + contentId.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":",
-            (intent, user, terms, ct) => ExecuteAncestorsAsync(contentId, intent, user, terms, ct), cancellationToken);
+            (intent, user, visitor, terms, ct) => ExecuteAncestorsAsync(contentId, intent, user, visitor, terms, ct), cancellationToken);
     }
 
-    private async Task<ContentAncestorPath> ExecuteAncestorsAsync(long contentId, ContentQuery query, ClaimsPrincipal user,
+    private async Task<ContentAncestorPath> ExecuteAncestorsAsync(long contentId, ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor,
         IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
     {
         // UNION 按边去重使环终止；外层 LIMIT 同时限制深链的递归工作和物化内存。
@@ -34,7 +34,7 @@ public sealed partial class ContentStore
             return new ContentAncestorPath([], complete);
         var ids = chain.ToArray();
         // 强制路径成员约束放在查询钩子之后，钩子替换查询不能混入不在路径上的文章。
-        var values = await BuildRows(query, user, termIds, applyStatuses: true).Where(value => ids.Contains(value.Id))
+        var values = await BuildRows(query, user, termIds, applyStatuses: true, visitor).Where(value => ids.Contains(value.Id))
             .Select(value => new ContentOutline(value.Id, value.ParentId, value.Type, value.Slug, value.Title)).ToListAsync(cancellationToken);
         var allowed = values.DistinctBy(static value => value.Id).ToDictionary(static value => value.Id);
         complete &= chain.All(id => allowed.TryGetValue(id, out var value) && byId[id].ParentId == value.ParentId);

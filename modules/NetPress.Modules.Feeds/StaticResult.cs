@@ -7,9 +7,8 @@ namespace NetPress.Modules.Feeds;
 /// <summary>一段带缓存头的文本响应（feed）。</summary>
 /// <param name="body">内容。</param>
 /// <param name="contentType">媒体类型。</param>
-/// <param name="cacheControl">缓存策略。</param>
-/// <param name="varyByCookie">输出是否取决于密码 cookie。</param>
-internal sealed class StaticResult(string body, string contentType, string cacheControl, bool varyByCookie) : IResult
+/// <param name="cacheControl">匿名响应的缓存策略。</param>
+internal sealed class StaticResult(string body, string contentType, string cacheControl) : IResult
 {
     /// <inheritdoc />
     public async Task ExecuteAsync(HttpContext httpContext)
@@ -18,11 +17,16 @@ internal sealed class StaticResult(string body, string contentType, string cache
         httpContext.Response.StatusCode = StatusCodes.Status200OK;
         httpContext.Response.ContentType = contentType;
         var headers = httpContext.Response.Headers;
-        headers.CacheControl = cacheControl;
-        if (varyByCookie && !headers.GetCommaSeparatedValues(HeaderNames.Vary).Any(static value =>
-                value == "*" || string.Equals(value, HeaderNames.Cookie, StringComparison.OrdinalIgnoreCase)))
+        headers.CacheControl = httpContext.User.Identities.Any(static identity => identity.IsAuthenticated)
+            ? "private, no-store"
+            : cacheControl;
+        var vary = headers.GetCommaSeparatedValues(HeaderNames.Vary);
+        if (!vary.Contains("*", StringComparer.Ordinal))
         {
-            headers.AppendCommaSeparatedValues(HeaderNames.Vary, HeaderNames.Cookie);
+            if (!vary.Contains(HeaderNames.Cookie, StringComparer.OrdinalIgnoreCase))
+                headers.AppendCommaSeparatedValues(HeaderNames.Vary, HeaderNames.Cookie);
+            if (!vary.Contains(HeaderNames.Authorization, StringComparer.OrdinalIgnoreCase))
+                headers.AppendCommaSeparatedValues(HeaderNames.Vary, HeaderNames.Authorization);
         }
 
         await httpContext.Response.WriteAsync(body, Encoding.UTF8, httpContext.RequestAborted);

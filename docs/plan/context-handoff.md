@@ -2,6 +2,12 @@
 
 ## 当前入口
 
+- TT5-W14 A～E 已统一验收。修前 `96ea05d9`，原版 8096/18097，修后隔离 5181 摘要与评论、5182 全文。1440px/390px 共 80 组会话、2,248 条列表订阅请求，另有同会话撤权恢复、真实表单、JSON 与落库检查。4,950 项浏览器断言通过。登录态私密条目在计数前按作者和类型权限过滤，日期与搜索 RSS/Atom 保留查询，评论按实际文章、密码与父评论校验。源码复核 `WP_Query`、`WP::parse_request`、评论提交与 REST。原版忽略朴素标签 ID 及显式页面搜索类型。验收用正确标签 URL，本站沿用页面类型筛选，锁定正文与摘要在通过密码前不参与匹配。原版主题、选项与样式指纹一致，合成数据已清理。仅持评论审核权限时的私密评论 REST 行为另列实站核对。证据 `site-private-visibility-acceptance-*.json`、`w14-feed-collision-recheck.json`、`w14-final-browser-verify.log`、`w14-final-source-index.json`，台账 `#authenticated-private-visibility`。
+
+- W14 双配置构建零警告，Release 775 过、64 门控跳过。Debug 全量运行中个别插件与主题包测试偶发失败，两类串行各 5 项复跑通过。格式、CLI 和两套宿主冒烟通过。W14 临时产物均在 G 盘。另将 23 个旧 NetPress 测试日志和隔离数据库从 C 盘用户临时目录移到 G 盘，释放 151.8 MiB，清理后 C 盘可用约 205.0 GiB。清单见 `artifacts/twentytwentyfive/wp-parity/c-temp-recovery-20261109/move-report.json`。
+
+- 下一批从完整设计外壳进入。沿页面、模板、样板、导航和样式的实际入口集中复核跨区草稿、返回与回焦、块画布拖放和转场。逐入口同时追踪原版站点编辑器及本站端点和客户端事件源码，结合 45、47 两份台账区分已交付行为与新差异，覆盖完整后再冻结施工。
+
 - TT5-W13 A～C 已统一验收。原版 Docker WordPress 8096/18097，修前隔离 5175，修后 5176/5177。1440px、390px 的 32 组角色会话覆盖普通地址、显式编辑预览、REST 与公开出口，671 项浏览器断言通过。普通固定链接按 private Read 与 draft/pending/scheduled Edit 对齐原版，保留显式预览的编辑授权及独立自动保存。两种地址实测缓存、正文分页和状态变化。密码锁页四种讨论状态、静态标题、按钮行高和焦点通过。原版样式与设置哈希一致，夹具已清理。Debug、Release 各 774 项通过、64 项条件跳过，零构建警告，格式、CLI 与宿主通过。证据在 `artifacts/twentytwentyfive/wp-parity/site-unpublished-links-{discovery-final,lock-discovery,freeze,acceptance-*}.json` 和 `w13-wp-source-index.json`，台账 `#unpublished-permalinks`。
 
 - 接续 W14 的登录态私密文章。A 已有首页、搜索与 RSS 的原版和本站差异，下一轮集中采集归档、分页总数、Atom、本人范围、角色变化与缓存。B 已核对原版 `wp_handle_comment_submission` 与本站 `CommentStore.SaveAsync`，后续两站实测私密文章留言提交、审核和返回链接。可复用 W13 角色与隔离宿主。整个页面组集中发现、冻结、批量修复并统一验收，临时文件放 G 盘。

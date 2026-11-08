@@ -17,7 +17,7 @@ using NetPress.Users;
 namespace NetPress.Comments;
 
 /// <summary>
-/// <see cref="ICommentStore"/> 的 EF 实现，请求作用域。写入路径：内容要存在、已发布且开了评论（含「讨论」设置的规则）→ 作者（登录用户或访客）→
+/// <see cref="ICommentStore"/> 的 EF 实现，请求作用域。写入路径：内容可读且开了评论（含「讨论」设置的规则）→ 作者（登录用户或访客）→
 /// <c>Comment.Normalize</c>（可改写草稿）→ 状态（调用方给的，否则 <c>Comment.InitialStatus</c>）→ 正文清洗 → <c>Comment.Saving</c>（可否决）→
 /// 并发检查并写库 → <c>Comment.Saved</c> / <c>StatusChanged</c>。
 /// </summary>
@@ -44,6 +44,8 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
     private readonly TimeProvider _time;
     private readonly IObjectCache? _cache;
     private readonly ICommentPendingAccess? _pendingAccess;
+    private readonly IContentAuthorizer? _authorizer;
+    private readonly IContentPasswordGate? _passwords;
     private string? _salt;
 
     /// <summary>创建存储。</summary>
@@ -60,6 +62,8 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
     /// <param name="time">时钟（算自动关闭）。</param>
     /// <param name="cache">内容页面与全站评论缓存的失效通知。</param>
     /// <param name="pendingAccess">当前请求已验证的本人待审凭据；没有时不接受匿名扩读。</param>
+    /// <param name="authorizer">私密文章的读取授权。</param>
+    /// <param name="passwords">当前请求的内容密码授权。</param>
     public CommentStore(
         NetPressDbContext db,
         IContentStore contents,
@@ -73,7 +77,9 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         ISiteOptions? siteOptions = null,
         TimeProvider? time = null,
         IObjectCache? cache = null,
-        ICommentPendingAccess? pendingAccess = null)
+        ICommentPendingAccess? pendingAccess = null,
+        IContentAuthorizer? authorizer = null,
+        IContentPasswordGate? passwords = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(contents);
@@ -87,6 +93,8 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         _db = db;
         _cache = cache;
         _pendingAccess = pendingAccess;
+        _authorizer = authorizer;
+        _passwords = passwords;
         _contents = contents;
         _types = types;
         _users = users;
@@ -128,13 +136,25 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         var discussion = _siteOptions is null ? new DiscussionSettings() : await _siteOptions.DiscussionAsync(cancellationToken);
         // 导入来的评论（WXR）不套对新评论的提交规则：原站当时能发，这里就照收
         var submitting = before is null && !draft.Imported;
+        var publicSubmission = submitting && !_currentUser.Principal.IsSystem();
+        if (submitting && content.Status == ContentStatus.Private &&
+            !(type.IsPublic && _currentUser.IsAuthenticated && _currentUser.Id is > 0 &&
+                _authorizer is not null && await _authorizer.CanAsync(_currentUser.Principal, ContentOperation.Read, content, cancellationToken)))
+        {
+            throw new ContentNotFoundException(draft.ContentId);
+        }
+
         if (!type.Supports.HasFlag(ContentFeature.Comments))
         {
             errors.Add($"内容类型 {type.Name} 不开放评论");
         }
-        else if (submitting && !content.IsPublished)
+        else if (submitting && !content.IsPublished && content.Status != ContentStatus.Private)
         {
             errors.Add("内容未发布，不能评论");
+        }
+        else if (publicSubmission && (_passwords?.IsLocked(content) ?? content.IsProtected))
+        {
+            errors.Add("这条内容已关闭评论");
         }
         else if (submitting && !content.CommentsOpen)
         {
@@ -216,7 +236,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         if (draft.ParentId is { } parentId)
         {
             var parent = await _db.Comments.AsNoTracking().SingleOrDefaultAsync(c => c.Id == parentId, cancellationToken);
-            if (parent is null || parent.ContentId != draft.ContentId)
+            if (parent is null || parent.ContentId != draft.ContentId || publicSubmission && parent.Status != CommentStatus.Approved)
             {
                 errors.Add($"回复的评论 {parentId} 不存在或不属于这条内容");
             }

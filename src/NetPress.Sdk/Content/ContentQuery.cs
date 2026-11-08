@@ -181,6 +181,9 @@ public sealed record ContentQuery
     /// <summary>仅把私密状态限制为该作者；其他状态不受影响。空为不限，调用方仍须结合状态及权限决定查询范围。</summary>
     public long? PrivateAuthorId { get; init; }
 
+    /// <summary>前台列表从仅已发布的查询扩展为当前登录者可读的私密内容，并按当前密码授权搜索正文。</summary>
+    public bool VisitorVisibility { get; init; }
+
     /// <summary>搜索词。缺省按字面匹配标题和摘要。</summary>
     public string? Search { get; init; }
 

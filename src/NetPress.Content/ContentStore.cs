@@ -56,6 +56,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     private readonly SiteSnapshotProvider? _siteSnapshots;
     private readonly IObjectCache _cache;
     private readonly ICurrentUser? _currentUser;
+    private readonly ICapabilityChecker? _capabilities;
+    private readonly IContentPasswordGate? _passwords;
     private readonly ITermStore? _terms;
     private readonly ILogger<ContentStore> _logger;
     private string? _siteLocale;
@@ -78,6 +80,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     /// <param name="site">站点信息（按年月日查询时把站点时区的日子换成 UTC 区间）；没有按 UTC。</param>
     /// <param name="siteSnapshots">删除媒体后刷新站点标识。</param>
     /// <param name="general">常规设置，周查询读取一周起始日；缺省按周一。</param>
+    /// <param name="capabilities">前台列表使用当前登录者的读取能力。</param>
+    /// <param name="passwords">前台搜索使用当前请求的内容密码授权。</param>
     public ContentStore(
         NetPressDbContext db,
         IContentTypeRegistry types,
@@ -95,7 +99,9 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         ISiteOptions? siteOptions = null,
         ISiteInfo? site = null,
         SiteSnapshotProvider? siteSnapshots = null,
-        IGeneralSettings? general = null)
+        IGeneralSettings? general = null,
+        ICapabilityChecker? capabilities = null,
+        IContentPasswordGate? passwords = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(types);
@@ -123,6 +129,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         _siteSnapshots = siteSnapshots;
         _cache = cache;
         _currentUser = currentUser;
+        _capabilities = capabilities;
+        _passwords = passwords;
         _terms = terms;
         _logger = logger;
     }
@@ -480,20 +488,21 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         CachedQueryAsync(query, "outline:", ExecuteOutlineAsync, cancellationToken);
 
     private async Task<T> CachedQueryAsync<T>(ContentQuery query, string keyPrefix,
-        Func<ContentQuery, ClaimsPrincipal, IReadOnlyList<IReadOnlyList<long>>, CancellationToken, Task<T>> execute, CancellationToken cancellationToken)
+        Func<ContentQuery, ClaimsPrincipal, VisitorScope?, IReadOnlyList<IReadOnlyList<long>>, CancellationToken, Task<T>> execute, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         query = await ResolveWeekAsync(query, cancellationToken);
         var user = _currentUser?.Principal ?? NetPressClaims.SystemPrincipal;
+        var visitor = await ReadVisitorScopeAsync(query, user, cancellationToken);
         var termIds = new List<IReadOnlyList<long>>(query.TermFilters.Count);
         foreach (var filter in query.TermFilters)
         {
             termIds.Add(await ResolveTermIdsAsync(filter, cancellationToken));
         }
 
-        if (query.NoCache)
+        if (query.NoCache || visitor is not null)
         {
-            return await execute(query, user, termIds, cancellationToken);
+            return await execute(query, user, visitor, termIds, cancellationToken);
         }
 
         var tags = new List<string>(4 + termIds.Count) { CacheTags.Contents };
@@ -515,14 +524,39 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
         tags.AddRange(termIds.SelectMany(static ids => ids).Distinct().Select(CacheTags.Term));
         var dateScope = query.Year is not null ? $"zone:{SiteTimeZone()}:{SiteTime.Version}:" : "";
-        return await _cache.GetOrCreateAsync(keyPrefix + dateScope + QueryCacheKey(query, user), ct => new ValueTask<T>(execute(query, user, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
+        return await _cache.GetOrCreateAsync(keyPrefix + dateScope + QueryCacheKey(query, user), ct => new ValueTask<T>(execute(query, user, null, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
+    }
+
+    // 密码凭据只留在本次数据库查询中；带角色的结果不进入共享对象缓存。
+    private sealed class VisitorScope(long userId, string[] publicTypes, string[] privateTypes, string? password)
+    {
+        internal long UserId { get; } = userId;
+        internal string[] PublicTypes { get; } = publicTypes;
+        internal string[] PrivateTypes { get; } = privateTypes;
+        internal string? Password { get; } = password;
+    }
+
+    private async ValueTask<VisitorScope?> ReadVisitorScopeAsync(ContentQuery query, ClaimsPrincipal user, CancellationToken cancellationToken)
+    {
+        if (!query.VisitorVisibility || query.Statuses is not [ContentStatus.Published] || user.GetUserId() is not { } userId || userId <= 0 ||
+            !user.Identities.Any(static identity => identity.IsAuthenticated))
+        {
+            return null;
+        }
+
+        var types = _types.All.Where(type => type.IsPublic && (query.Types.Count == 0 || query.Types.Contains(type.Name, StringComparer.Ordinal))).ToArray();
+        var owned = _capabilities is null ? null : await _capabilities.CapabilitiesAsync(user, cancellationToken);
+        var privateTypes = types.Where(type => owned?.Contains(Capabilities.Content(type.EffectiveCapabilityType, Capabilities.ReadPrivate)) == true)
+            .Select(static type => type.Name).ToArray();
+        return new VisitorScope(userId, [.. types.Select(static type => type.Name)], privateTypes,
+            query.SearchBody && !string.IsNullOrWhiteSpace(query.Search) ? _passwords?.RememberedPassword() : null);
     }
 
     /// <summary>按意图组合过滤条件（类型、状态、slug、ID、父级、作者、搜索、时间、字段、术语）→ 表达式钩子 → 占位翻译；分页与排序由调用方加。</summary>
-    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses) =>
-        BuildRows(query, user, termIds, applyStatuses, ParseBodySearch(query));
+    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses, VisitorScope? visitor = null) =>
+        BuildRows(query, user, termIds, applyStatuses, ParseBodySearch(query), visitor);
 
-    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses, SearchTerms? search)
+    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses, SearchTerms? search, VisitorScope? visitor)
     {
         // 单个类型 / 状态用等号而不是 IN：SQLite 上 EF 把集合参数翻译成 json_each 子查询，等号才能让 (type, status, published_at) 索引既过滤又排序
         IQueryable<IContentRow> rows = _db.Contents.AsNoTracking();
@@ -539,6 +573,14 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
         if (!applyStatuses)
         {
+        }
+        else if (visitor is not null)
+        {
+            var publicTypes = visitor.PublicTypes;
+            var privateTypes = visitor.PrivateTypes;
+            var viewerId = visitor.UserId;
+            rows = rows.Where(c => c.Status == ContentStatus.Published || c.Status == ContentStatus.Private &&
+                (privateTypes.Contains(c.Type) || (c.AuthorId == viewerId && publicTypes.Contains(c.Type))));
         }
         else if (query.Statuses.Count == 1)
         {
@@ -609,7 +651,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
         if (search is not null)
         {
-            rows = ApplyBodySearch(rows, search);
+            rows = ApplyBodySearch(rows, search, visitor);
         }
         else if (!query.SearchBody && !string.IsNullOrWhiteSpace(query.Search))
         {
@@ -636,7 +678,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
 
         // 已发布/定时内容直接比较非空发布时间，保留既有索引路径；其他状态按排序规则回退创建时间。
-        var publishedOnly = applyStatuses && query.Statuses.Count > 0 && query.Statuses.All(static status => status is ContentStatus.Published or ContentStatus.Scheduled);
+        var publishedOnly = visitor is null && applyStatuses && query.Statuses.Count > 0 && query.Statuses.All(static status => status is ContentStatus.Published or ContentStatus.Scheduled);
         if (query.PublishedBeforeCursor is { } before)
         {
             var date = before.PublishedAt.UtcDateTime;
@@ -727,9 +769,9 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     }
 
     /// <summary>真正执行查询：意图过滤 → 表达式钩子 → 占位翻译 → 计数、排序、分页。查询在 <see cref="IContentRow"/> 上组合，EF 仍按 <see cref="ContentRecord"/> 翻译与物化。</summary>
-    private async Task<ContentPage> ExecuteQueryAsync(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
+    private async Task<ContentPage> ExecuteQueryAsync(ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
     {
-        var window = await ReadQueryWindowAsync(query, user, termIds, cancellationToken);
+        var window = await ReadQueryWindowAsync(query, user, visitor, termIds, cancellationToken);
         if (window.Rows is null)
             return new ContentPage([], window.Page, window.Size, window.Total);
         var records = (await window.Rows.ToListAsync(cancellationToken)).Cast<ContentRecord>().ToList();
@@ -737,22 +779,22 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         return new ContentPage([.. records.Select(r => Map(r, terms.GetValueOrDefault(r.Id) ?? EmptyTerms))], window.Page, window.Size, window.Total);
     }
 
-    private async Task<ContentOutlinePage> ExecuteOutlineAsync(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
+    private async Task<ContentOutlinePage> ExecuteOutlineAsync(ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
     {
-        var window = await ReadQueryWindowAsync(query, user, termIds, cancellationToken);
+        var window = await ReadQueryWindowAsync(query, user, visitor, termIds, cancellationToken);
         if (window.Rows is null)
             return new ContentOutlinePage([], window.Page, window.Size, window.Total);
         var items = await window.Rows.Select(row => new ContentOutline(row.Id, row.ParentId, row.Type, row.Slug, row.Title)).ToListAsync(cancellationToken);
         return new ContentOutlinePage(items, window.Page, window.Size, window.Total);
     }
 
-    private async Task<(IQueryable<IContentRow>? Rows, int Page, int Size, int Total)> ReadQueryWindowAsync(ContentQuery query, ClaimsPrincipal user,
+    private async Task<(IQueryable<IContentRow>? Rows, int Page, int Size, int Total)> ReadQueryWindowAsync(ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor,
         IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
     {
         var page = Math.Max(query.Page, 1);
         var size = Math.Clamp(query.PageSize, 1, ContentQuery.MaxPageSize);
         var search = ParseBodySearch(query);
-        var rows = BuildRows(query, user, termIds, applyStatuses: true, search);
+        var rows = BuildRows(query, user, termIds, applyStatuses: true, search, visitor);
 
         var rawTotal = await rows.CountAsync(cancellationToken);
         var offset = Math.Max(query.Offset, 0);
@@ -771,11 +813,11 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         else
         {
             // 只查已发布 / 定时的内容时发布时间一定有值，直接按它排，索引能用上；否则没发布的按创建时间
-            var publishedOnly = query.Statuses.Count > 0 && query.Statuses.All(static s => s is ContentStatus.Published or ContentStatus.Scheduled);
+            var publishedOnly = visitor is null && query.Statuses.Count > 0 && query.Statuses.All(static s => s is ContentStatus.Published or ContentStatus.Scheduled);
             // 置顶排最前（首页）：先按 Sticky 排，再接原来的次序
             if (query.Order == ContentOrder.SearchRelevance && search is not null)
             {
-                var rank = SearchRank(search);
+                var rank = SearchRank(search, visitor);
                 var ranked = query.StickyFirst
                     ? rows.OrderByDescending(c => c.Sticky).ThenBy(rank)
                     : rows.OrderBy(rank);
@@ -861,7 +903,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         text.AppendJoin(',', query.AuthorIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         text.AppendJoin(',', query.ExcludeAuthorIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         AppendValue(query.Search).Append('|');
-        text.Append(query.SearchBody ? 'b' : '-').Append('|');
+        text.Append(query.SearchBody ? 'b' : '-').Append(query.VisitorVisibility ? 'v' : '-').Append('|');
         text.Append(query.Page.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.PageSize.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.Offset.ToString(CultureInfo.InvariantCulture)).Append('|');
