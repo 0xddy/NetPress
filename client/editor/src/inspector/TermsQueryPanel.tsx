@@ -16,7 +16,7 @@ import { findById } from "../serialize/ids";
 import { useTermsList } from "../terms-list";
 import type { EditorStore } from "../ui/store";
 import { DropdownMenu } from "../app/components/DropdownMenu";
-import { NumberControl, SelectControl, ToggleControl } from "./controls";
+import { RangeNumberControl, SelectControl, ToggleControl } from "./controls";
 import { QueryTermPicker } from "./query/QueryTermPicker";
 import { Box, SupportsPanels } from "./supports";
 import "./LatestPostsPanel.css";
@@ -184,7 +184,7 @@ export function TermsQueryPanel({
             label: __("TermsQuery.MaxTerms"),
             reset: { perPage: 10 },
             content: (
-              <NumberControl
+              <RangeNumberControl
                 id={`${prefix}-max`}
                 label={__("TermsQuery.MaxTerms")}
                 value={query.perPage}

@@ -1,4 +1,4 @@
-import { __, type Block, type PreviewResult } from "@netpress/editor-sdk";
+import { __, sprintf, type Block, type PreviewResult } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { undo, undoDepth } from "prosemirror-history";
@@ -190,12 +190,20 @@ it("最新文章整场景：原生面板、动态预览、布局筛选、重置�
     ).toBe(false);
     expect(announce).toHaveBeenCalledWith(__("TermsList.LinksDisabled"));
     expect(sidebar.querySelectorAll(".npe-latest-posts-settings")).toHaveLength(4);
+    expect(sidebar.querySelectorAll('input[type="range"]')).toHaveLength(1);
     const depth = undoDepth(view.state);
     await toggle("displayPostContent");
     expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(input("excerptLength-range").type).toBe("range");
+    expect(input("excerptLength-range").min).toBe("10");
+    expect(input("excerptLength-range").max).toBe("100");
+    await change("excerptLength-range", "28");
+    expect(input("excerptLength").value).toBe("28");
     await change("excerptLength", "27");
+    expect(input("excerptLength-range").value).toBe("27");
     await change("displayPostContentRadio", "full_post");
     expect(input("excerptLength")).toBeNull();
+    expect(input("excerptLength-range")).toBeNull();
     await toggle("displayPostContent");
     expect(found().node.attrs.excerptLength).toBe(27);
     await toggle("displayPostContent");
@@ -245,7 +253,10 @@ it("最新文章整场景：原生面板、动态预览、布局筛选、重置�
     }
     await press(input("featuredImageAlign"), __("Labels.Right"));
     const imageBeforeReset = canvas.getTree();
-    await press(imageSection(), __("GallerySettings.Options"));
+    await press(
+      imageSection(),
+      sprintf(__("QueryPanel.Options"), __("LatestPosts.FeaturedImage")),
+    );
     await press(document.body, __("LatestPosts.ImageAlign"));
     expect(found().node.attrs.featuredImageAlign).toBeNull();
     expect(found().node.attrs.featuredImageSizeWidth).toBe(123);
@@ -273,7 +284,11 @@ it("最新文章整场景：原生面板、动态预览、布局筛选、重置�
     await flush();
     expect(found().node.attrs.selectedAuthor).toBe(7);
     await change("order", "title/asc");
-    await change("postsToShow", "8");
+    expect(input("postsToShow-range").type).toBe("range");
+    expect(input("postsToShow-range").min).toBe("1");
+    expect(input("postsToShow-range").max).toBe("100");
+    await change("postsToShow-range", "8");
+    expect(input("postsToShow").value).toBe("8");
     act(() => input("categories").focus());
     await flush(true);
     const suggestion = sidebar.querySelector<HTMLElement>(".npe-query-terms__option")!;
@@ -298,22 +313,23 @@ it("最新文章整场景：原生面板、动态预览、布局筛选、重置�
     await press(toolbar, __("LatestPosts.List"));
     expect(found().node.attrs.layout).toMatchObject({ type: "default", columnCount: 4 });
     const sections = () => [...sidebar.querySelectorAll<HTMLElement>(".npe-latest-posts-settings")];
-    const itemLabels = [
-      "LatestPosts.DisplayContent",
-      "LatestPosts.DisplayAuthor",
-      "LatestPosts.DisplayImage",
-      "LatestPosts.SortFilter",
-    ];
-    for (const index of [0, 1, 2, 3]) {
+    const resetLabels = [
+      ["LatestPosts.Content", "LatestPosts.DisplayContent"],
+      ["LatestPosts.Metadata", "LatestPosts.DisplayAuthor"],
+      ["LatestPosts.FeaturedImage", "LatestPosts.DisplayImage"],
+      ["LatestPosts.Sorting", "LatestPosts.SortFilter"],
+    ] as const;
+    for (const [index, [groupLabel, itemLabel]] of resetLabels.entries()) {
       const saved = canvas.getTree();
-      await press(sections()[index]!, __("GallerySettings.Options"));
-      await press(document.body, __(itemLabels[index]!));
+      const options = sprintf(__("QueryPanel.Options"), __(groupLabel));
+      await press(sections()[index]!, options);
+      await press(document.body, __(itemLabel));
       act(() => {
         undo(view.state, view.dispatch);
       });
       await flush();
       expect(canvas.getTree()).toEqual(saved);
-      await press(sections()[index]!, __("GallerySettings.Options"));
+      await press(sections()[index]!, options);
       await press(document.body, __("GallerySettings.ResetAll"));
       expect(found().node.attrs.className).toBe("keep");
       expect(found().node.attrs.style).toEqual({ spacing: { padding: { top: "12px" } } });
@@ -342,6 +358,7 @@ it("最新文章整场景：原生面板、动态预览、布局筛选、重置�
     patch(BINDINGS_ATTR, { postsToShow: { source: "test/readonly" } });
     await flush();
     expect(input("postsToShow").disabled).toBe(true);
+    expect(input("postsToShow-range").disabled).toBe(true);
     patch(BINDINGS_ATTR, null);
     await flush();
     failed = true;

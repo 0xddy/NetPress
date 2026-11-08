@@ -7,6 +7,7 @@ import { expect, it, vi } from "vitest";
 import { BlockPanel } from "../inspector/BlockPanel";
 import { createModuleRegistry } from "../plugins/modules";
 import { CORE_BLOCKS } from "../schema/definitions";
+import { BINDINGS_ATTR } from "../schema/schema";
 import { DEFAULT_TERM_QUERY } from "../schema/terms-query";
 import { findById } from "../serialize/ids";
 import { BlockTools } from "../toolbar/BlockTools";
@@ -68,7 +69,7 @@ it("术语查询整场景：起始模板、原生设置、结果选择、只读�
         {
           id: "query",
           type: "core/terms-query",
-          attrs: { termQuery: { ...DEFAULT_TERM_QUERY, extension: "keep" } },
+          attrs: { termQuery: { ...DEFAULT_TERM_QUERY, perPage: 125, extension: "keep" } },
         },
         { id: "standalone-name", type: "core/term-name", attrs: { levelOptions: [0, 2, 4] } },
         { id: "standalone-description", type: "core/term-description" },
@@ -163,15 +164,33 @@ it("术语查询整场景：起始模板、原生设置、结果选择、只读�
     act(() => { redo(view.state, view.dispatch); });
     await flush();
     expect(root().tagName).toBe("MAIN");
+    const maxRange = input("max-range");
+    expect([maxRange.type, maxRange.min, maxRange.max, maxRange.step]).toEqual([
+      "range", "0", "100", "1",
+    ]);
+    expect(input("max").value).toBe("125");
+    expect(query().perPage).toBe(125);
+    await change("max-range", "17");
+    expect(input("max").value).toBe("17");
+    expect(query().perPage).toBe(17);
+    act(() => { undo(view.state, view.dispatch); });
+    await flush();
+    expect(input("max").value).toBe("125");
+    expect(maxRange.value).toBe("100");
+    act(() => { redo(view.state, view.dispatch); });
+    await flush();
+    expect([input("max").value, maxRange.value]).toEqual(["17", "17"]);
     await change("max", "0");
+    expect(maxRange.value).toBe("0");
     expect(query().perPage).toBe(0);
     await press(sidebar, __("TermsQuery.Options"));
     await press(document.body, __("TermsQuery.MaxTerms"));
     expect(input("max")).toBeNull();
+    expect(input("max-range")).toBeNull();
     expect(query().perPage).toBe(10);
     await press(sidebar, __("TermsQuery.Options"));
     await press(document.body, __("TermsQuery.MaxTerms"));
-    expect(input("max")).not.toBeNull();
+    expect([input("max").value, input("max-range").value]).toEqual(["10", "10"]);
     await change("max", "0");
     act(() => input("empty").click());
     await flush();
@@ -190,7 +209,8 @@ it("术语查询整场景：起始模板、原生设置、结果选择、只读�
     expect(secondOption).not.toBeNull();
     act(() => secondOption!.click());
     await flush();
-    expect(query().include).toEqual([9, 10]);
+    await change("max-range", "1");
+    expect(query()).toMatchObject({ include: [9, 10], perPage: 1 });
     expect(input("order").disabled).toBe(true);
     expect(input("nested").disabled).toBe(true);
     await change("taxonomy", "tag");
@@ -292,6 +312,7 @@ it("术语查询整场景：起始模板、原生设置、结果选择、只读�
     act(() => store.notify(view.state.tr));
     await flush();
     expect(input("max").disabled).toBe(true);
+    expect(input("max-range").disabled).toBe(true);
     await press(sidebar, __("TermsQuery.Options"));
     await press(document.body, __("TermsQuery.MaxTerms"));
     expect(input("max")).not.toBeNull();
@@ -313,6 +334,16 @@ it("术语查询整场景：起始模板、原生设置、结果选择、只读�
       view.dispatch(view.state.tr.delete(found().pos + 1, found().pos + found().node.nodeSize - 1)),
     );
     expect(canvas.getTree()).toEqual(before);
+    act(() =>
+      view.dispatch(
+        view.state.tr
+          .setNodeAttribute(found().pos, BINDINGS_ATTR, { termQuery: { source: "test/query" } })
+          .setMeta("addToHistory", false),
+      ),
+    );
+    await flush();
+    expect(input("max").disabled).toBe(true);
+    expect(input("max-range").disabled).toBe(true);
   }
   try {
     act(() => {

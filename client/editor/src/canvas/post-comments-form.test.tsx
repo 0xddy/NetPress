@@ -181,7 +181,10 @@ it("评论表单整场景：原生只读示意、讨论历史、共用样式与�
     expect(root(id).textContent).toContain(__("PostCommentsForm.NotEnabledForItem"));
     const before = canvas.getTree(),
       doc = view.state.doc;
-    await click(root(id).querySelector("button"));
+    const enable = root(id).querySelector<HTMLButtonElement>("button")!;
+    expect(enable.tabIndex).toBe(0);
+    expect(enable.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }))).toBe(false);
+    await click(enable);
     expect(discussion.commentsOpen).toBe(true);
     expect(post.current().commentsOpen).toBe(true);
     expect(post.isDirty()).toBe(true);

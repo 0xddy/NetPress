@@ -174,6 +174,8 @@ export class PostCommentsFormView implements NodeView {
           hasBindings(this.node) ||
           (!!query && !this.queryState?.editable) ||
           (!!related && !related.owner.editable);
+        // 窄屏下点击后才更新讨论状态；按下时让画布保留焦点，防止按钮移动到指针之外。
+        button.addEventListener("mousedown", (event) => event.preventDefault());
         button.addEventListener("click", this.enable);
         warning.append(button);
       }

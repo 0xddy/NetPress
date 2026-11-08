@@ -1,5 +1,5 @@
 /** 最新文章的四组原生设置：单项重置保留其它参数，整组重置仅作用于本组。 */
-import { __, WpIcon } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { Node } from "prosemirror-model";
@@ -12,7 +12,13 @@ import { useTermsList } from "../terms-list";
 import type { EditorStore } from "../ui/store";
 import { ToggleGroupControl } from "../app/sidebar/controls/controls";
 import { DropdownMenu } from "../app/components/DropdownMenu";
-import { NumberControl, RefControl, SelectControl, ToggleControl } from "./controls";
+import {
+  NumberControl,
+  RangeNumberControl,
+  RefControl,
+  SelectControl,
+  ToggleControl,
+} from "./controls";
 import { QueryTermPicker } from "./query/QueryTermPicker";
 import { SupportsPanels } from "./supports";
 import "./LatestPostsPanel.css";
@@ -91,7 +97,7 @@ function ToolsPanel({
         <h2>{title}</h2>
         <DropdownMenu
           icon="more-vertical"
-          label={__("GallerySettings.Options")}
+          label={sprintf(__("QueryPanel.Options"), title)}
           toggleProps={{ size: "small" }}
           groups={[
             {
@@ -208,14 +214,14 @@ export function LatestPostsPanel({
       />
     ),
   });
-  const number = (
+  const rangeNumber = (
     key: string,
     label: string,
     min: number,
     max: number,
-    fallback: number | null,
+    fallback: number,
   ) => (
-    <NumberControl
+    <RangeNumberControl
       id={`${prefix}-${key}`}
       label={label}
       value={typeof attrs[key] === "number" ? attrs[key] : fallback}
@@ -302,7 +308,13 @@ export function LatestPostsPanel({
                     {
                       label: __("LatestPosts.ExcerptLength"),
                       reset: { excerptLength: 55 },
-                      content: number("excerptLength", __("LatestPosts.ExcerptLength"), 10, 100, 55),
+                      content: rangeNumber(
+                        "excerptLength",
+                        __("LatestPosts.ExcerptLength"),
+                        10,
+                        100,
+                        55,
+                      ),
                     },
                   ]
                 : []),
@@ -512,7 +524,7 @@ export function LatestPostsPanel({
                 disabled={!can({ selectedAuthor: null })}
                 onChange={(value) => change({ selectedAuthor: value })}
               />
-              {number("postsToShow", __("LatestPosts.Count"), 1, 100, 5)}
+              {rangeNumber("postsToShow", __("LatestPosts.Count"), 1, 100, 5)}
             </>
           ),
         },

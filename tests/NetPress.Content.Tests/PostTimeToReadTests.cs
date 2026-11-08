@@ -122,7 +122,8 @@ public sealed class PostTimeToReadTests
                     new Block { Type = "core/post-terms", Attrs = JsonSerializer.SerializeToElement(new { prefix = "ignored prefix words" }) },
                     new Block { Type = "core/post-author" }, new Block { Type = "core/post-author-biography" },
                     new Block { Type = "core/pattern-ref", Attrs = JsonSerializer.SerializeToElement(new { @ref = second.Id }) },
-                    Query(Paragraph("three four"), words), words, single,
+                    new Block { Type = "core/read-more", Attrs = JsonSerializer.SerializeToElement(new { content = "ignored link label" }) },
+                    Query(Paragraph("three four"), new Block { Type = "core/read-more", Attrs = JsonSerializer.SerializeToElement(new { content = "ignored nested label" }) }, words), words, single,
                 ],
             };
             Assert.Equal("4 words", await LabelAsync(words, first with { Body = authored }));

@@ -3064,7 +3064,7 @@ msgstr ""
 msgid "ButtonGroupLayout.MaximumWidth"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:422
+#: client/editor/src/inspector/LatestPostsPanel.tsx:434
 #: client/editor/src/toolbar/ButtonGroupLayout.tsx:52
 msgid "ButtonGroupLayout.None"
 msgstr ""
@@ -4320,7 +4320,7 @@ msgstr ""
 msgid "Comments.PendingComments"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-comments-form.ts:200
+#: client/editor/src/canvas/views/post-comments-form.ts:202
 #: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:34
 #: src/NetPress.Theming/core/parts/comments.liquid:28
 #: src/NetPress.Theming/core/parts/post-comments-form.liquid:16
@@ -4964,7 +4964,7 @@ msgstr ""
 msgid "Common.HeaderRow"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:359
+#: client/editor/src/inspector/LatestPostsPanel.tsx:371
 #: client/editor/src/schema/definitions.ts:651
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:269
 msgid "Common.Height"
@@ -5106,7 +5106,7 @@ msgstr ""
 #: client/editor/src/inspector/ImageDimensionsControls.tsx:201
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:94
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:97
-#: client/editor/src/inspector/LatestPostsPanel.tsx:103
+#: client/editor/src/inspector/LatestPostsPanel.tsx:109
 #: client/editor/src/inspector/LoginOutPanel.tsx:52
 #: client/editor/src/inspector/MediaTextPanel.tsx:309
 #: client/editor/src/inspector/PageListPanel.tsx:180
@@ -5248,7 +5248,7 @@ msgstr ""
 #: client/editor/src/inspector/ColumnsSettingsPanel.tsx:98
 #: client/editor/src/inspector/FlexItemControl.tsx:21
 #: client/editor/src/inspector/ImageDimensionsControls.tsx:155
-#: client/editor/src/inspector/LatestPostsPanel.tsx:354
+#: client/editor/src/inspector/LatestPostsPanel.tsx:366
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:118
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:510
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:519
@@ -6356,7 +6356,7 @@ msgstr ""
 #: client/editor/src/inspector/IconPanel.tsx:71
 #: client/editor/src/inspector/IconPanel.tsx:73
 #: client/editor/src/inspector/IconPanel.tsx:80
-#: client/editor/src/inspector/LatestPostsPanel.tsx:537
+#: client/editor/src/inspector/LatestPostsPanel.tsx:549
 #: client/editor/src/inspector/LoginOutPanel.tsx:50
 #: client/editor/src/inspector/MediaTextPanel.tsx:288
 #: client/editor/src/inspector/MediaTextPanel.tsx:295
@@ -6384,7 +6384,7 @@ msgstr ""
 #: client/editor/src/inspector/BlockPanel.tsx:564
 #: client/editor/src/inspector/CategoriesPanel.tsx:105
 #: client/editor/src/inspector/CoverInspector.tsx:96
-#: client/editor/src/inspector/LatestPostsPanel.tsx:537
+#: client/editor/src/inspector/LatestPostsPanel.tsx:549
 #: client/editor/src/inspector/MediaTextPanel.tsx:288
 #: client/editor/src/inspector/NavigationQueryTitlePanel.tsx:76
 #: client/editor/src/inspector/PlaylistPanel.tsx:118
@@ -9349,7 +9349,6 @@ msgstr ""
 #: client/editor/src/inspector/FiniteSettingsPanel.tsx:47
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:181
 #: client/editor/src/inspector/IconPanel.tsx:76
-#: client/editor/src/inspector/LatestPostsPanel.tsx:94
 #: client/editor/src/inspector/MediaTextPanel.tsx:300
 #: client/editor/src/inspector/PageListPanel.tsx:170
 #: client/editor/src/inspector/PlaylistPanel.tsx:131
@@ -9380,7 +9379,7 @@ msgstr ""
 #: client/editor/src/inspector/FileSettingsPanel.tsx:26
 #: client/editor/src/inspector/FiniteSettingsPanel.tsx:53
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:203
-#: client/editor/src/inspector/LatestPostsPanel.tsx:113
+#: client/editor/src/inspector/LatestPostsPanel.tsx:119
 #: client/editor/src/inspector/LoginOutPanel.tsx:54
 #: client/editor/src/inspector/MediaTextPanel.tsx:319
 #: client/editor/src/inspector/NavigationQueryTitlePanel.tsx:82
@@ -9400,7 +9399,7 @@ msgstr ""
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:94
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:95
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:123
-#: client/editor/src/inspector/LatestPostsPanel.tsx:335
+#: client/editor/src/inspector/LatestPostsPanel.tsx:347
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:40
 msgid "GallerySettings.Resolution"
 msgstr ""
@@ -10646,7 +10645,7 @@ msgid "ImageDimensions.Custom"
 msgstr ""
 
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:124
-#: client/editor/src/inspector/LatestPostsPanel.tsx:336
+#: client/editor/src/inspector/LatestPostsPanel.tsx:348
 msgid "ImageDimensions.ResolutionHelp"
 msgstr ""
 
@@ -11539,7 +11538,7 @@ msgid "Labels.Large"
 msgstr ""
 
 #: client/editor/src/inspector/BorderPanel.tsx:305
-#: client/editor/src/inspector/LatestPostsPanel.tsx:426
+#: client/editor/src/inspector/LatestPostsPanel.tsx:438
 #: client/editor/src/inspector/labels.ts:12
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:50
 #: client/npui/src/behaviors/media-picker.ts:248
@@ -11554,7 +11553,7 @@ msgid "Labels.Middle"
 msgstr ""
 
 #: client/editor/src/inspector/BorderPanel.tsx:303
-#: client/editor/src/inspector/LatestPostsPanel.tsx:436
+#: client/editor/src/inspector/LatestPostsPanel.tsx:448
 #: client/editor/src/inspector/labels.ts:18
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:51
 #: client/npui/src/behaviors/media-picker.ts:260
@@ -11605,16 +11604,16 @@ msgstr ""
 msgid "LatestPosts.Byline"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:266
+#: client/editor/src/inspector/LatestPostsPanel.tsx:272
 msgid "LatestPosts.Content"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:273
-#: client/editor/src/inspector/LatestPostsPanel.tsx:281
+#: client/editor/src/inspector/LatestPostsPanel.tsx:279
+#: client/editor/src/inspector/LatestPostsPanel.tsx:287
 msgid "LatestPosts.ContentLength"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:515
+#: client/editor/src/inspector/LatestPostsPanel.tsx:527
 msgid "LatestPosts.Count"
 msgstr ""
 
@@ -11623,37 +11622,37 @@ msgstr ""
 msgid "LatestPosts.Description"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:317
+#: client/editor/src/inspector/LatestPostsPanel.tsx:329
 msgid "LatestPosts.DisplayAuthor"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:269
+#: client/editor/src/inspector/LatestPostsPanel.tsx:275
 msgid "LatestPosts.DisplayContent"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:318
+#: client/editor/src/inspector/LatestPostsPanel.tsx:330
 msgid "LatestPosts.DisplayDate"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:325
+#: client/editor/src/inspector/LatestPostsPanel.tsx:337
 msgid "LatestPosts.DisplayImage"
 msgstr ""
 
 #: client/editor/src/inspector/CommentsPanel.tsx:112
-#: client/editor/src/inspector/LatestPostsPanel.tsx:283
+#: client/editor/src/inspector/LatestPostsPanel.tsx:289
 msgid "LatestPosts.Excerpt"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:303
-#: client/editor/src/inspector/LatestPostsPanel.tsx:305
+#: client/editor/src/inspector/LatestPostsPanel.tsx:309
+#: client/editor/src/inspector/LatestPostsPanel.tsx:313
 msgid "LatestPosts.ExcerptLength"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:322
+#: client/editor/src/inspector/LatestPostsPanel.tsx:334
 msgid "LatestPosts.FeaturedImage"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:284
+#: client/editor/src/inspector/LatestPostsPanel.tsx:290
 msgid "LatestPosts.FullPost"
 msgstr ""
 
@@ -11662,20 +11661,20 @@ msgstr ""
 msgid "LatestPosts.Grid"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:409
-#: client/editor/src/inspector/LatestPostsPanel.tsx:418
+#: client/editor/src/inspector/LatestPostsPanel.tsx:421
+#: client/editor/src/inspector/LatestPostsPanel.tsx:430
 msgid "LatestPosts.ImageAlign"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:329
+#: client/editor/src/inspector/LatestPostsPanel.tsx:341
 msgid "LatestPosts.ImageSize"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:388
+#: client/editor/src/inspector/LatestPostsPanel.tsx:400
 msgid "LatestPosts.ImageSizePresets"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:448
+#: client/editor/src/inspector/LatestPostsPanel.tsx:460
 msgid "LatestPosts.LinkImage"
 msgstr ""
 
@@ -11684,7 +11683,7 @@ msgstr ""
 msgid "LatestPosts.List"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:314
+#: client/editor/src/inspector/LatestPostsPanel.tsx:326
 msgid "LatestPosts.Metadata"
 msgstr ""
 
@@ -11698,11 +11697,11 @@ msgstr ""
 msgid "LatestPosts.PasswordProtected"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:458
+#: client/editor/src/inspector/LatestPostsPanel.tsx:470
 msgid "LatestPosts.SortFilter"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:454
+#: client/editor/src/inspector/LatestPostsPanel.tsx:466
 msgid "LatestPosts.Sorting"
 msgstr ""
 
@@ -12422,7 +12421,7 @@ msgid "Main.AddMedia"
 msgstr ""
 
 #: client/editor/src/classic/main.ts:325
-#: client/editor/src/inspector/LatestPostsPanel.tsx:431
+#: client/editor/src/inspector/LatestPostsPanel.tsx:443
 #: client/editor/src/toolbar/BlockToolbar.tsx:50
 msgid "Main.AlignCenter"
 msgstr ""
@@ -17248,7 +17247,7 @@ msgstr ""
 msgid "PostCommentsForm.Description"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-comments-form.ts:210
+#: client/editor/src/canvas/views/post-comments-form.ts:212
 #: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:35
 msgid "PostCommentsForm.DisabledInEditor"
 msgstr ""
@@ -17265,7 +17264,7 @@ msgstr ""
 msgid "PostCommentsForm.EnableComments"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-comments-form.ts:183
+#: client/editor/src/canvas/views/post-comments-form.ts:185
 #: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:31
 #: src/NetPress.Theming/CommentFormIdentity.cs:44
 msgid "PostCommentsForm.LeaveReply"
@@ -18110,7 +18109,7 @@ msgstr ""
 #: client/editor/src/canvas/views/bindings.ts:550
 #: client/editor/src/canvas/views/comment-template.ts:121
 #: client/editor/src/canvas/views/navigation-menu.ts:295
-#: client/editor/src/canvas/views/post-comments-form.ts:320
+#: client/editor/src/canvas/views/post-comments-form.ts:322
 #: client/editor/src/canvas/views/query-total.ts:101
 #: client/editor/src/canvas/views/query.ts:118
 msgid "Preview.PreviewFailed"
@@ -18129,7 +18128,7 @@ msgstr ""
 #: client/editor/src/canvas/views/bindings.ts:551
 #: client/editor/src/canvas/views/categories.ts:181
 #: client/editor/src/canvas/views/comment-template.ts:122
-#: client/editor/src/canvas/views/post-comments-form.ts:323
+#: client/editor/src/canvas/views/post-comments-form.ts:325
 #: client/editor/src/canvas/views/post-terms.tsx:301
 #: client/editor/src/canvas/views/query.ts:119
 #: client/editor/src/canvas/views/terms-query.tsx:294
@@ -18138,7 +18137,7 @@ msgstr ""
 #: client/editor/src/inserter/PatternsPanel.tsx:173
 #: client/editor/src/inspector/AvatarPanel.tsx:145
 #: client/editor/src/inspector/CategoriesPanel.tsx:152
-#: client/editor/src/inspector/LatestPostsPanel.tsx:501
+#: client/editor/src/inspector/LatestPostsPanel.tsx:513
 #: client/npui/src/behaviors/media-picker.ts:1171
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:340
 #: src/NetPress.UI/NpText.cs:24
@@ -18504,7 +18503,7 @@ msgid "QueryPaginationPanel.SpecifyTheNumberOfLinksThatCanAppearBeforeAnd"
 msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:216
-#: client/editor/src/inspector/LatestPostsPanel.tsx:261
+#: client/editor/src/inspector/LatestPostsPanel.tsx:267
 #: client/editor/src/inspector/query/QueryPanel.tsx:234
 msgid "QueryPanel.AZ"
 msgstr ""
@@ -18528,7 +18527,7 @@ msgstr ""
 msgid "QueryPanel.AllOptionsAreCurrentlyHidden"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:484
+#: client/editor/src/inspector/LatestPostsPanel.tsx:496
 #: client/editor/src/inspector/query/QueryPanel.tsx:576
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:75
 msgid "QueryPanel.Categories"
@@ -18605,7 +18604,7 @@ msgid "QueryPanel.MaxPagesToShow"
 msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:216
-#: client/editor/src/inspector/LatestPostsPanel.tsx:259
+#: client/editor/src/inspector/LatestPostsPanel.tsx:265
 #: client/editor/src/inspector/query/QueryPanel.tsx:232
 msgid "QueryPanel.NewestToOldest"
 msgstr ""
@@ -18618,7 +18617,7 @@ msgid "QueryPanel.Offset"
 msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:216
-#: client/editor/src/inspector/LatestPostsPanel.tsx:260
+#: client/editor/src/inspector/LatestPostsPanel.tsx:266
 #: client/editor/src/inspector/query/QueryPanel.tsx:233
 msgid "QueryPanel.OldestToNewest"
 msgstr ""
@@ -18629,6 +18628,7 @@ msgstr ""
 
 #: client/editor/src/inspector/BorderPanel.tsx:322
 #: client/editor/src/inspector/FileSettingsPanel.tsx:24
+#: client/editor/src/inspector/LatestPostsPanel.tsx:100
 #: client/editor/src/inspector/query/QueryPanel.tsx:70
 msgid "QueryPanel.Options"
 msgstr ""
@@ -18638,7 +18638,7 @@ msgstr ""
 msgid "QueryPanel.Order"
 msgstr ""
 
-#: client/editor/src/inspector/LatestPostsPanel.tsx:464
+#: client/editor/src/inspector/LatestPostsPanel.tsx:476
 msgid "QueryPanel.OrderBy"
 msgstr ""
 
@@ -18716,7 +18716,7 @@ msgid "QueryPanel.Taxonomy"
 msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:216
-#: client/editor/src/inspector/LatestPostsPanel.tsx:262
+#: client/editor/src/inspector/LatestPostsPanel.tsx:268
 #: client/editor/src/inspector/query/QueryPanel.tsx:235
 msgid "QueryPanel.ZA"
 msgstr ""
@@ -19730,7 +19730,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:365
 #: client/editor/src/app/sidebar/post/rows.tsx:368
 #: client/editor/src/app/sidebar/post/rows.tsx:372
-#: client/editor/src/inspector/LatestPostsPanel.tsx:508
+#: client/editor/src/inspector/LatestPostsPanel.tsx:520
 #: client/editor/src/inspector/query/QueryPanel.tsx:263
 #: client/editor/src/inspector/query/QueryPanel.tsx:621
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:556
@@ -19781,7 +19781,7 @@ msgid "Rows.Closed"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:431
-#: client/editor/src/canvas/views/post-comments-form.ts:187
+#: client/editor/src/canvas/views/post-comments-form.ts:189
 #: modules/NetPress.Modules.Comments/CommentsPlugin.cs:68
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:87
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:12
@@ -22829,12 +22829,12 @@ msgid "TermsList.LinksDisabled"
 msgstr ""
 
 #: client/editor/src/canvas/views/categories.ts:175
-#: client/editor/src/inspector/LatestPostsPanel.tsx:498
+#: client/editor/src/inspector/LatestPostsPanel.tsx:510
 msgid "TermsList.LoadError"
 msgstr ""
 
 #: client/editor/src/canvas/views/categories.ts:173
-#: client/editor/src/inspector/LatestPostsPanel.tsx:498
+#: client/editor/src/inspector/LatestPostsPanel.tsx:510
 msgid "TermsList.Loading"
 msgstr ""
 

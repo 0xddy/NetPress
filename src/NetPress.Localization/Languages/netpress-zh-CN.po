@@ -14644,6 +14644,7 @@ msgstr "仅"
 #. {0} 选项
 #: client/editor/src/inspector/BorderPanel.tsx:322
 #: client/editor/src/inspector/FileSettingsPanel.tsx:24
+#: client/editor/src/inspector/LatestPostsPanel.tsx:100
 #: client/editor/src/inspector/query/QueryPanel.tsx:70
 msgid "QueryPanel.Options"
 msgstr "{0} 选项"
@@ -21580,6 +21581,14 @@ msgstr "设置 选项"
 msgid "GallerySettings.Columns"
 msgstr "栏目"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx:125
+#: client/editor/src/inspector/GallerySettingsPanel.tsx:258
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:92
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:94
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:95
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:123
+#: client/editor/src/inspector/LatestPostsPanel.tsx:347
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:40
 msgid "GallerySettings.Resolution"
 msgstr "分辨率"
 
@@ -21955,6 +21964,8 @@ msgstr "自定义"
 msgid "ImageDimensions.Auto"
 msgstr "自动"
 
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:124
+#: client/editor/src/inspector/LatestPostsPanel.tsx:348
 msgid "ImageDimensions.ResolutionHelp"
 msgstr "选择来源图片的尺寸。"
 

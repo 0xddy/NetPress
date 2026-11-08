@@ -4,6 +4,8 @@
  */
 import "./controls.css";
 
+export { RangeNumberControl } from "./RangeNumberControl";
+
 export {
   ColorControl,
   EMPTY_PALETTE,

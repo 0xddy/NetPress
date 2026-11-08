@@ -24,6 +24,9 @@ internal static class AuthoredBodyMarkup
             // None 也有保存文字的例外（图片说明、表格、原始 HTML）；动态配置的富文本则不贡献字数。
             switch (block.Type)
             {
+                // WordPress 将「阅读更多」文字保存为动态区块属性，正文原始标记不含该链接。
+                case "core/read-more":
+                    break;
                 case "core/html":
                 case "core/freeform":
                     result.Append(block.GetString("html"));
