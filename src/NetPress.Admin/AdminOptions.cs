@@ -184,6 +184,7 @@ public static class AdminPaths
     internal const string SiteEditorPages = SiteEditor + "/pages";
     internal const string SiteEditorIdentity = SiteEditor + "/identity";
     internal const string SiteEditorNavigation = SiteEditor + "/navigation";
+    internal const string SiteEditorTemplates = SiteEditor + "/templates";
 
     internal static string? SiteEditorReturn(string? value) =>
         Local(value) is { } local && local.Split('?', 2)[0] is SiteEditor or SiteEditorPages ? local : null;

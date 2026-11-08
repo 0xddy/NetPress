@@ -292,3 +292,11 @@ NetPress 在同一菜单树插入实块，页面链接选择器请求页面范�
 隔离 5160 的站点标识通过真实首页草稿预览、访客隔离、图片裁剪、分项保存、移除、版本冲突和触屏返回。快速编辑使用右侧抽屉，分项聚焦、特色图往返、同次保存、实际访客图片、清除和取消均在两宽度通过。首验修正手机加载时序，日期空格归一化后定向复验日期回读、状态写入和旧版本冲突。日期与实体选择的具体控件及手机媒体库版式仍有差异。汇总 site-editor-refinements-acceptance-summary.json。隔离目录与提交范围见 site-editor-refinements-root.txt、site-editor-refinements-owned.txt。
 
 Debug 和 Release 均零构建警告。两配置全量各通过 775 项、58 项条件跳过，最终后台复验各通过 94 项。编辑器全量 983 项及最终标识存储复验 2 项通过。类型、正式资源、翻译生成、格式、CLI 和宿主健康通过。整站其余页面继续按发现、冻结、批改及统一验收推进。
+
+## TT5-W03 设计中的模板目录与画布往返
+
+从 c3a6c488 接续。使用 Docker 8096 的真实 WordPress 7.1.3 / Twenty Twenty-Five 1.5 和修前 NetPress 5160。集中对照模板入口、桌面与手机外壳、筛选、布局、排序、行菜单、新建向导、原位块画布和返回。原版实际打开 Blog Home 并返回已搜索目录。冻结与证据见 design-shell-template-freeze.json、design-shell-discovery.json、design-shell-native-desktop.json、design-shell-native-flows.json、design-shell-template-controls.json。
+
+隔离 5161 两宽度通过模板目录、搜索、来源、布局和排序、行菜单回焦、可视标题和缩略图直达画布、返回保留查询、新建向导与取消。桌面通过真实拖放、保存与重开，试验模板已重置清理。首页预览返回设计以及原主题设置入口的详情往返已单验。目录显示真实渲染和本站模板，保留预览、源码入口，原版逐卡模板用途说明仍有差异。汇总 design-shell-template-acceptance-summary.json。
+
+Debug 和 Release 构建零警告，Release 全量通过 776 项、58 项条件跳过。Debug 全量有 1 项主题启用 API 检查返回 404，单独复验同类 3 项通过。两配置最终模板测试各通过 4 项。下一批从 design-shell-native-desktop.json 与 design-shell-native-flows.json 的样板分类、模板部件和样式分面证据接续，分别集中核对。隔离目录和提交范围见 design-shell-template-root.txt 与 design-shell-template-commit-owned.txt。

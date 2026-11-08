@@ -132,7 +132,7 @@ internal sealed class TemplateWorkspaceService(
             "search" => (I18n.Mark("TemplateWorkspace.SearchResults"), "search"),
             "404" => (I18n.Mark("TemplateWorkspace.NotFound"), "404"),
             "single" or "single-post" => (I18n.Mark("TemplateWorkspace.SinglePosts"), "post"),
-            "page" or "single-page" => (I18n.Mark("ContentList.Pages"), "page"),
+            "page" or "single-page" => (I18n.Mark("Linkoptions.Pages"), "page"),
             "date" => (I18n.Mark("TemplateWorkbench.DateArchives"), "date"),
             "author" => (I18n.Mark("TemplateWorkbench.AuthorArchives"), "author"),
             "taxonomy-category" => (I18n.Mark("TemplateWorkbench.CategoryArchives"), "category"),

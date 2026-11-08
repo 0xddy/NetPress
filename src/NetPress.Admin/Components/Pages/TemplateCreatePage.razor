@@ -1,4 +1,5 @@
 @page "/admin/themes/{Id}/design/templates/new"
+@page "/admin/site-editor/templates/new"
 @inherits AdminPage
 @inject TemplateDraftService Drafts
 @inject NavigationManager Navigation
@@ -137,7 +138,7 @@
 
 @code {
     [Parameter]
-    public string Id { get; set; } = "";
+    public string? Id { get; set; }
 
     private bool _ready;
     private bool _invalid;
@@ -148,7 +149,7 @@
     private TemplateDraftKind? _kind;
     private TemplateDraftRequest? _request;
     private IReadOnlyList<TemplateDraftTarget> _targets = [];
-    private string DirectoryPath => AdminPaths.ThemeTemplateWorkspace(Id);
+    private string DirectoryPath => Id is { } id ? AdminPaths.ThemeTemplateWorkspace(id) : AdminPaths.SiteEditorTemplates;
     private QueryString DirectoryQuery => QueryString.Create(_directory);
     private string DirectoryUrl => DirectoryPath + DirectoryQuery;
     private string CreatePath => DirectoryPath + "/new";
@@ -165,14 +166,14 @@
     {
         if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
             return;
-        if (!Drafts.Available || Admin.Descriptor.Theme is not { } theme || (Id != "current" && Id != theme) || HttpContext is not { } http)
+        if (!Drafts.Available || Admin.Descriptor.Theme is not { } theme || (Id is { } id && id != "current" && id != theme) || HttpContext is not { } http)
         {
             Navigation.NotFound();
             return;
         }
 
         var query = http.Request.Query;
-        _directory = [.. new[] { "view", "source", "sort", "dir", "q" }
+        _directory = [.. new[] { "view", "source", "sort", "dir", "density", "q" }
             .Select(key => new KeyValuePair<string, string?>(key, query[key].ToString()))
             .Where(pair => pair.Value is { Length: > 0 and <= 240 })];
         _wizard = query["wizard"] == "1";

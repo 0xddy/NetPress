@@ -18,6 +18,31 @@ public sealed partial class TemplateEditorTests
     private static string ThemesPath => AdminSite.ThemesPath;
 
     [Fact]
+    public async Task 从站点设计打开当前主题的模板目录()
+    {
+        await using var site = await CreateAsync();
+        const string workspace = "/admin/site-editor/templates";
+        const string filters = "?view=table&q=single";
+
+        var design = await site.GetAsync("/admin/site-editor", site.Admin, Ct);
+        Assert.Contains($"href=\"{workspace}\"", design.Body, StringComparison.Ordinal);
+
+        var directory = await site.GetAsync(workspace + filters, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, directory.StatusCode);
+        Assert.Contains("data-site-directory", directory.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-ctx", directory.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-template-results=\"table\"", directory.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-template-item=\"templates/single.liquid\"", directory.Body, StringComparison.Ordinal);
+
+        var settings = await site.GetAsync("/admin/themes/aurora/design/templates" + filters, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, settings.StatusCode);
+        Assert.DoesNotContain("data-site-directory", settings.Body, StringComparison.Ordinal);
+
+        foreach (var path in new[] { workspace, workspace + "/new", workspace + "/edit?path=templates/single.liquid" })
+            Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(path, site.Subscriber, Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task 左栏清单能力与语法错误()
     {
         await using var site = await CreateAsync();

@@ -27328,3 +27328,11 @@ msgstr "复核 {0} 项更改…"
 #: client/editor/src/app/site-identity-workspace.ts:38
 msgid "SiteEditor.ReviewOne"
 msgstr "复核 1 项更改…"
+
+#. @source: All templates
+msgid "TemplateWorkspace.AllTemplates"
+msgstr "所有模板"
+
+#. @source: Create new templates, or reset any customizations made to the templates supplied by your theme.
+msgid "TemplateWorkspace.ManageTemplates"
+msgstr "创建新模板，或重置对主题自带模板的自定义修改。"

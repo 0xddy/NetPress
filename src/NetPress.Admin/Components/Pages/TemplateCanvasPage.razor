@@ -1,4 +1,5 @@
 @page "/admin/themes/{Id}/design/templates/edit"
+@page "/admin/site-editor/templates/edit"
 @inherits AdminPage
 @using System.Text.Json.Nodes
 @using NetPress.Admin.Endpoints
@@ -36,7 +37,7 @@
 
 @code {
     [Parameter]
-    public string Id { get; set; } = "";
+    public string? Id { get; set; }
 
     [SupplyParameterFromQuery(Name = "path")]
     private string? TemplatePath { get; set; }
@@ -54,7 +55,8 @@
 
         var ct = HttpContext?.RequestAborted ?? CancellationToken.None;
         var theme = Admin.Descriptor.Theme;
-        if (theme is null || (Id != "current" && Id != theme) || TemplatePath is not { Length: > 0 and <= 240 } path ||
+        var siteEditor = Id is null;
+        if (theme is null || (Id is { } id && id != "current" && id != theme) || TemplatePath is not { Length: > 0 and <= 240 } path ||
             Services.GetService(typeof(IVisualTemplateStore)) is not IVisualTemplateStore visuals)
         {
             Navigation.NotFound();
@@ -75,26 +77,31 @@
         var entry = (await Workspace.ListAsync(theme, ct))?.FirstOrDefault(item => item.File.Path == path);
         _title = snapshot.Document.Title ?? entry?.Title ?? Path.GetFileNameWithoutExtension(path);
         _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
-        var route = AdminPaths.ThemeTemplateWorkspace(Id);
-        var current = route + "/edit" + QueryString.Create("path", path);
+        var route = Id is { } requested ? AdminPaths.ThemeTemplateWorkspace(requested) : AdminPaths.SiteEditorTemplates;
+        var pathQuery = QueryString.Create("path", path);
         _editorContext = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, _title, NetPress.Kernel.Shells.RegistrySet.CorePluginId, ct);
         var media = await SiteOptions.MediaAsync(ct);
         var unfiltered = await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.HtmlUnfiltered, ct);
         var shell = new RegionEditModel(theme, "", "template", _title, null, snapshot.Document.Body);
         var data = JsonNode.Parse(BlockEditorPage.WriteRegion(shell, Admin.Site, Clock.Formats, Clock.Zone.Id, unfiltered, T, media.ImageDefaultSize))!.AsObject();
         data["type"]!["label"] = T["TemplateWorkbench.Template"].Value;
-        var back = creating ? QueryString.Empty : QueryString.Create("path", path);
+        var directory = QueryString.Empty;
+        var backToDesign = false;
         if (HttpContext is { } currentRequest)
         {
-            foreach (var key in new[] { "view", "source", "sort", "dir", "q" })
+            backToDesign = siteEditor && currentRequest.Request.Query["from"] == "design";
+            foreach (var key in new[] { "view", "source", "sort", "dir", "density", "q" })
             {
                 if (currentRequest.Request.Query[key].ToString() is { Length: > 0 and <= 240 } value)
-                    back = back.Add(key, value);
+                    directory = directory.Add(key, value);
             }
         }
-        data["urls"]!["list"] = route + back;
+        var back = creating || siteEditor ? directory : pathQuery.Add(directory);
+        if (siteEditor)
+            data["siteEditor"] = true;
+        data["urls"]!["list"] = backToDesign ? AdminPaths.SiteEditor : route + back;
         data["urls"]!["new"] = route;
-        data["urls"]!["edit"] = current;
+        data["urls"]!["edit"] = route + "/edit" + pathQuery.Add(backToDesign ? QueryString.Create("from", "design") : directory);
         var region = data["region"]!.AsObject();
         var query = QueryString.Create("path", snapshot.Path);
         region["apiPath"] = TemplateWorkbenchEndpoints.ApiPath + (creating ? query.Add(draft!.Query()) : query);

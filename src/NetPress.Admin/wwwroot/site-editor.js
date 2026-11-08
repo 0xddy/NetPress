@@ -1,7 +1,35 @@
-// 站点页面目录复用内容 REST、阅读设置和现有区块编辑器。
+// 站点目录菜单使用原生折叠控件，并在 Escape 时恢复焦点。
+function handleMenuKey(event, menu) {
+  if (!menu) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    menu.open = false;
+    menu.querySelector('summary').focus();
+    return;
+  }
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  const items = [...menu.querySelectorAll('[role^=menuitem]')];
+  if (!items.length) return;
+  const at = items.indexOf(document.activeElement);
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+    : event.key === 'ArrowDown' ? (at + 1) % items.length : (at <= 0 ? items.length - 1 : at - 1);
+  event.preventDefault();
+  items[next].focus();
+}
+
 export default function mount(root) {
   const controller = new AbortController();
   const { signal } = controller;
+  if (root.matches('[data-site-directory]')) {
+    document.addEventListener('click', event => {
+      const current = event.target.closest('[data-site-menu]');
+      for (const menu of root.querySelectorAll('[data-site-menu][open]')) {
+        if (menu !== current) menu.open = false;
+      }
+    }, { signal });
+    root.addEventListener('keydown', event => handleMenuKey(event, event.target.closest('[data-site-menu][open]')), { signal });
+    return () => controller.abort();
+  }
   const page = root.querySelector('[data-site-pages]');
   if (!page) return () => controller.abort();
   const sidebar = () => root.querySelector('[data-site-sidebar]');
@@ -297,22 +325,12 @@ export default function mount(root) {
       event.preventDefault();
       event.stopPropagation();
       closeField(true);
-    } else if (event.key === 'Escape' && menu) {
-      event.preventDefault();
-      menu.open = false;
-      menu.querySelector('summary').focus();
-    } else if (event.key === 'Escape' && sidebar().classList.contains('is-open')) {
+    } else if (event.key === 'Escape' && !menu && sidebar().classList.contains('is-open')) {
       sidebar().classList.remove('is-open');
       toggle.setAttribute('aria-expanded', 'false');
       toggle.focus();
-    } else if (menu && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-      const items = [...menu.querySelectorAll('[role^=menuitem]')];
-      if (!items.length) return;
-      const at = items.indexOf(document.activeElement);
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-        : event.key === 'ArrowDown' ? (at + 1) % items.length : (at <= 0 ? items.length - 1 : at - 1);
-      event.preventDefault();
-      items[next].focus();
+    } else {
+      handleMenuKey(event, menu);
     }
   }, { signal });
   return () => controller.abort();

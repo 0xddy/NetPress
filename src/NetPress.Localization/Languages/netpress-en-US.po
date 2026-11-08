@@ -27328,3 +27328,11 @@ msgstr "Review {0} changes…"
 #: client/editor/src/app/site-identity-workspace.ts:38
 msgid "SiteEditor.ReviewOne"
 msgstr "Review 1 change…"
+
+#. @source: All templates
+msgid "TemplateWorkspace.AllTemplates"
+msgstr "All templates"
+
+#. @source: Create new templates, or reset any customizations made to the templates supplied by your theme.
+msgid "TemplateWorkspace.ManageTemplates"
+msgstr "Create new templates, or reset any customizations made to the templates supplied by your theme."

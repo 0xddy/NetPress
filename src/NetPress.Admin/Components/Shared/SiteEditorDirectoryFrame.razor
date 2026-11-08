@@ -1,0 +1,39 @@
+@inject IStringLocalizer T
+@inject AdminNonce Nonce
+
+@if (Embedded)
+{
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-editor.css" />
+  <div class="pg-site-editor is-directory" data-site-directory data-np-mount="module" data-np-module="/_content/NetPress.Admin/site-editor.js"
+       data-np-style="/_content/NetPress.Admin/pages/site-editor.css">
+    <script type="application/json" data-np-ctx nonce="@Nonce.Value">{}</script>
+    <aside class="pg-site-editor__sidebar" aria-label="@T["CommandPalette.Navigation"].Value">
+      <header>
+        <a href="@AdminPaths.SiteEditor" aria-label="@T["Navigation.Back"].Value" data-enhance-nav="false">‹</a>
+        <h1>@Title</h1>
+      </header>
+      @if (Description is not null)
+      {
+        <p>@Description</p>
+      }
+      @Filters
+      <footer><button type="button" disabled>@T["SavedState.Saved"].Value</button></footer>
+    </aside>
+    <div class="pg-site-editor__directory">
+      <a href="@AdminPaths.SiteEditor" class="pg-site-editor__mobile" data-enhance-nav="false">@T["SiteEditor.GoToEditor"].Value</a>
+      @ChildContent
+    </div>
+  </div>
+}
+else
+{
+  @ChildContent
+}
+
+@code {
+    [Parameter] public bool Embedded { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public RenderFragment? Filters { get; set; }
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+}
