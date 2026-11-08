@@ -34,10 +34,12 @@ import { SectionOverview } from "./SectionOverview";
 export interface CanvasProps {
   /** createCanvas 起好视图的那个元素（.npe-canvas）。 */
   readonly canvasHost: HTMLElement;
+  readonly inactive?: boolean;
+  readonly inlinePart?: boolean;
 }
 
 /** 画布区。 */
-export function Canvas({ canvasHost }: CanvasProps) {
+export function Canvas({ canvasHost, inactive = false, inlinePart = false }: CanvasProps) {
   const app = useApp();
   const ui = useUi(app.ui);
   const { store, announce } = app;
@@ -160,7 +162,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
 
   // 画布里的 Ctrl K 是链接；折叠光标导航保持输入态，Escape/Tab 才退出。
   useEffect(() => {
-    if (!body) return;
+    if (!body || inactive) return;
     const selectedLinkBlock = () => {
       const target = blockTarget(view.state);
       const type = target && definitionOf(store.canvas.codec, target.node.type)?.name;
@@ -240,10 +242,11 @@ export function Canvas({ canvasHost }: CanvasProps) {
       body.removeEventListener("keydown", onKey);
       body.removeEventListener("click", previewButton);
     };
-  }, [body, view, store]);
+  }, [body, view, store, inactive]);
 
   // 只对可操作的作者区块覆盖浏览器菜单；动态预览内部没有独立区块入口。
   useLayoutEffect(() => {
+    if (inactive) return;
     const onContextMenu = (event: MouseEvent) => {
       if (!view.editable || !view.dom.ownerDocument.hasFocus() || !canvasPreferences(view.state).allowRightClickOverrides || app.ui.get().mode !== "visual" || !(event.target instanceof Node) || !view.dom.contains(event.target)) return;
       let pos: number;
@@ -279,7 +282,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
     view.dom.addEventListener("mousedown", keepSelection, true);
     view.dom.addEventListener("contextmenu", onContextMenu);
     return () => { view.dom.removeEventListener("mousedown", keepSelection, true); view.dom.removeEventListener("contextmenu", onContextMenu); };
-  }, [view, store, app]);
+  }, [view, store, app, inactive]);
 
   const tools = (
     <BlockTools
@@ -301,12 +304,12 @@ export function Canvas({ canvasHost }: CanvasProps) {
   );
   // 手机与顶部固定栏保持可用；桌面浮动栏对所有正文文字使用同一输入态。
   const fixedTools = !phone && ui.fixedToolbar && !titleFocused;
-  const showTools =
+  const showTools = !inactive && (
     contextRequest !== null || linkRequested ||
-    ((active || fixedTools) && (!typing || phone || ui.fixedToolbar) && !ui.distractionFree);
+    ((active || fixedTools) && (!typing || phone || ui.fixedToolbar) && !ui.distractionFree));
   const canvas = (
     <div
-      class={`npe-app__canvas is-device-${ui.device}${ui.zoomedOut ? " is-zoomed-out" : ""}${regionStage ? " is-region-stage" : ""}`}
+      class={inlinePart ? "npe-inline-part-canvas" : `npe-app__canvas is-device-${ui.device}${ui.zoomedOut ? " is-zoomed-out" : ""}${regionStage ? " is-region-stage" : ""}`}
       ref={regionStage ? setStage : null}
       style={desktopRegion && previewWidth !== null ? { "--npe-region-preview-width": `${previewWidth}px` } : undefined}
       role="region"
@@ -352,7 +355,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
             announce={announce}
           />
         )}
-        {!ui.zoomedOut && (
+        {!inactive && !ui.zoomedOut && (
           <>
             <GapInserter
               store={store}
@@ -392,7 +395,7 @@ export function Canvas({ canvasHost }: CanvasProps) {
       {canvas}
       <QuoteFormatToolbar
         store={store}
-        enabled={ui.mode === "visual" && !ui.distractionFree && !ui.zoomedOut}
+        enabled={!inactive && ui.mode === "visual" && !ui.distractionFree && !ui.zoomedOut}
         announce={announce}
       />
       {(ui.zoomedOut ? sectionId && view.editable : ui.mode === "visual" && showTools) &&

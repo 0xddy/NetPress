@@ -238,3 +238,13 @@ TT5-B05a～c 在隔离 5144 实施并统一验收。主题 1.0.5 普通和宽幅
 隔离根见 stylebook-root.txt，审计数据在该根的 artifacts/template-wizard-parity-data。原隔离范围 Debug 与 Release 各 775 项通过和 58 项条件跳过，NP/UI 246 项、编辑器 981 项。类型、正式资产、格式、CLI 和本地化编译通过。
 
 合入版 5149 七组、Release 零警告、翻译提取 2 项与工作区类型通过。最终证据 template-wizard-parity-acceptance-merged.json，提交范围 template-wizard-parity-owned.txt。
+
+## TT5-T04 共享页眉与页脚的原位编辑
+
+从 15c4b650 接续。Docker 8095 的 WordPress 7.1.3 / Twenty Twenty-Five 1.5 和修前 NetPress 5149 对照 1440 与 390px，冻结原位选择和编辑、独立入口、返回、模板与部件分项保存。原版首击选中引用，继续点入内部块。编辑原件进入专注视图，返回后保留原引用选区。证据见 template-parts-parity-discovery.json、template-workbench-entities.json、template-parts-parity-freeze.json。
+
+在已有版本化会话内挂入部件画布，外壳控件随活动实体切换。模板根画布及树保持独立，页眉页脚可原位编辑，也可走原有独立入口。当前实体内可拖放，离开部件后其引用显示已保存预览。首验发现手机首次点按受初始选区影响、手机缺返回键、页脚首次点击的选区被浏览器改回正文，三处合批修正。
+
+最终 5152 六组浏览器验收通过。桌面真实拖放、撤销重做，390px 触屏原位编辑及返回，页脚深滚动键盘往返，模板与部件分别保存和访客发布，只读修订及模板／页眉／站点标题三项选择性保存均覆盖。退出页脚时恢复原选区、引用焦点和滚动位置。首轮脚本光标问题单列，返修仅复验受影响路径。汇总 template-parts-parity-acceptance.json，原始分批报告为 template-parts-parity-acceptance-5152.json 和 template-parts-parity-acceptance-return.json。
+
+标准目录 Release 零警告，Debug 和 Release 全量各 775 项通过、58 项条件跳过。编辑器全量 983 项，最终关联 11 项，两配置本地化提取各 2 项，类型、资产、格式、CLI 和宿主健康均通过。隔离源及提交范围见 template-parts-parity-gates-root.txt 和 template-parts-parity-owned.txt。整站核对继续按页面合批推进。

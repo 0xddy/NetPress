@@ -355,4 +355,9 @@
 <p>对照 Docker 原版 WordPress 7.1.3 与 Twenty Twenty-Five 1.5 的 8095，在 1440 和 390px 核对六种用途、分类范围、指定项、命名、返回、Esc、尺寸和动效。原版在目录内完成命名，接着进入画布选择样板。NetPress 修前 5147 每步换页且新建时丢失目录条件。冻结见 <code>template-wizard-parity-freeze.json</code>，证据见 <code>template-wizard-parity-discovery*.json</code>。</p>
 <p>向导现保留目录 URL，提供用途、全部或指定范围、目标搜索、命名与起始内容。新增模板在编辑器保存时写入。首批验收覆盖桌面 832px 和窄屏全宽、200ms 弹层和 100ms 遮罩、减少动效、Esc 回焦、即时搜索条件传递、重复名停在命名页、空白与起始内容、网络失败回退、独立入口和共享页眉往返。共享区块仍使用现有独立画布，起始内容在进入画布前选定。验收见 <code>template-wizard-parity-acceptance.json</code>。</p>
 <p>合入并行媒体修复后的隔离 5149 再跑七组，全部通过。该版本 Release 构建零警告，工作区类型、正式资产及翻译提取测试通过。原隔离范围 Debug 与 Release 各 775 项通过，58 项条件跳过，NP/UI 246 项与编辑器 981 项通过。最终浏览器证据为 <code>template-wizard-parity-acceptance-merged.json</code>。</p>
+<h2 id="inline-template-parts">TT5-T04 共享页眉与页脚的原位编辑</h2>
+<p>在 Docker 原版 WordPress 7.1.3、Twenty Twenty-Five 1.5 的 8095 对照桌面和 390px 首页模板。首次点按选中部件，再点可以进入内部块。原版区块工具栏的「编辑原件」进入专注视图，返回后选中原部件。NetPress 5149 的引用只有服务端预览，独立编辑由顶栏打开。发现及冻结见 <code>template-parts-parity-discovery.json</code>、<code>template-workbench-entities.json</code> 和 <code>template-parts-parity-freeze.json</code>。</p>
+<p>使用版本化保存的模板可从引用进入主题声明的部件。模板和部件仍各持区块树、撤销历史与保存版本。原位编辑期间，顶栏、插入器、文档概览、检查器和区块工具栏跟随部件。返回、按 Esc 或点击模板其他位置可继续编辑模板。显式入口仍可进入独立部件画布，往返复用同一草稿。未处于编辑状态的引用显示已保存的预览，拖放在当前编辑实体内进行。</p>
+<p>隔离 NetPress 5152 完成六组浏览器验收，包含手机真实点按、桌面原生拖放和撤销重做、页脚键盘往返、模板与页眉分项保存及访客重开、只读修订、模板／页眉／站点标题三项复核。退出深滚动页脚时，Esc 和返回键都恢复原滚动位置及部件焦点，Enter 可再次打开。验收数据已恢复。汇总 <code>template-parts-parity-acceptance.json</code>。</p>
+<p>Release 构建零警告。Debug 与 Release 全量各 775 项通过、58 项条件跳过。编辑器全量 983 项，返回修正后的关联测试 11 项，类型、资产、格式、两配置本地化提取、CLI 和宿主健康均通过。</p>
 </article></main></body></html>

@@ -42,6 +42,7 @@ import "./app.css";
 import { useNavigationMenus } from "../navigation-menus";
 import { useNavigationOverlays } from "./navigation-overlays";
 import { NavigationOverlayEditor } from "./NavigationOverlayEditor";
+import { InlineTemplatePart, useInlineTemplateParts } from "./InlineTemplatePart";
 import { isRelatedEditorFrame, RelatedEditorContext, RelatedEditorFrame, useRelatedEditor } from "./related-editor";
 
 export interface AppProps {
@@ -54,11 +55,16 @@ export interface AppProps {
 export function App({ services, canvasHost }: AppProps) {
   useRelatedDiscussions(services.store.canvas.relatedDiscussions);
   const overlays = useNavigationOverlays(services);
+  const anchor = overlays.inlineAnchor;
+  const inline = anchor ? overlays.active : null;
+  const focusedOverlay = anchor ? null : overlays.active;
+  const editor = inline?.app ?? services;
   const related = useRelatedEditor();
   const relatedOpen = related.url !== null;
   const embeddedDestination = isRelatedEditorFrame();
   const menus = useNavigationMenus(services);
-  const ui = useUi(services.ui);
+  const rootUi = useUi(services.ui);
+  const ui = useUi(editor.ui);
   const compact = useViewportMatch("(max-width: 782px)");
   const coverAll = compact && ui.publishPanel !== null;
   const notesAreaChange = useCallback((area: "all" | "floating" | null) => {
@@ -83,7 +89,8 @@ export function App({ services, canvasHost }: AppProps) {
   const browsing = revisions.selection !== null;
   const restored = useRef(false);
   const wasBrowsing = useRef(false);
-  useShortcuts(services, !browsing && !overlays.active && !relatedOpen);
+  useShortcuts(editor, !browsing && !focusedOverlay && !relatedOpen);
+  useInlineTemplateParts(overlays, !browsing && !focusedOverlay && !relatedOpen && rootUi.mode === "visual" && !rootUi.zoomedOut);
   useLayoutEffect(() => {
     const returning = !browsing && wasBrowsing.current;
     wasBrowsing.current = browsing;
@@ -130,11 +137,11 @@ export function App({ services, canvasHost }: AppProps) {
     .filter(Boolean)
     .join(" ");
   return (
-    <AppContext.Provider value={services}>
+    <AppContext.Provider value={editor}>
     <RelatedEditorContext.Provider value={related.open}>
       <IconLabelsContext.Provider value={ui.showIconLabels}>
       <OpenVisualRevisions.Provider value={revisions.open}>
-        <div class={classes} style={browsing || overlays.active || relatedOpen ? { display: "none" } : undefined} inert={browsing || !!overlays.active || relatedOpen}>
+        <div class={classes} style={browsing || focusedOverlay || relatedOpen ? { display: "none" } : undefined} inert={browsing || !!focusedOverlay || relatedOpen}>
           <Header covered={coverAll} />
           <div class="npe-app__body">
             <SecondarySidebar covered={coverAll || (compact && (ui.sidebarOpen || ui.notesArea !== null))} />
@@ -147,15 +154,20 @@ export function App({ services, canvasHost }: AppProps) {
               aria-label={__("App.EditorContent")}
               tabIndex={-1}
             >
-              <ReviewNotice />
-              <Canvas canvasHost={canvasHost} />
-              <MetaBoxes />
-              <CustomFields />
+              <AppContext.Provider value={services}>
+                <ReviewNotice />
+                <Canvas canvasHost={canvasHost} inactive={!!inline} />
+                <MetaBoxes />
+                <CustomFields />
+              </AppContext.Provider>
+              {inline && anchor && <InlineTemplatePart overlays={overlays} session={inline} anchor={anchor} paused={relatedOpen} />}
               <Snackbars notices={services.notices} />
             </div>
             <Sidebar covered={coverAll} />
-            <Notes active={!browsing && !overlays.active && !relatedOpen} area={ui.notesArea} onAreaChange={notesAreaChange}
-              pinned={ui.notesPinned} onPinnedChange={notesPinnedChange} onAvailabilityChange={notesAvailabilityChange} />
+            <AppContext.Provider value={services}>
+              <Notes active={!browsing && !overlays.active && !relatedOpen} area={rootUi.notesArea} onAreaChange={notesAreaChange}
+                pinned={rootUi.notesPinned} onPinnedChange={notesPinnedChange} onAvailabilityChange={notesAvailabilityChange} />
+            </AppContext.Provider>
           </div>
           {ui.showBlockBreadcrumbs && ui.mode === "visual" && !ui.distractionFree && <div
             class="npe-app__footer"
@@ -176,42 +188,44 @@ export function App({ services, canvasHost }: AppProps) {
               <PublishPanel />
             </div>
           )}
-          <div class="npe-app__popovers" /><PostLinkAutocomplete store={services.store} active={!browsing && !overlays.active && !relatedOpen && ui.mode === "visual" && !ui.modal && !ui.lockBlockId && !ui.renameBlockId && !ui.visibilityBlockIds} />
+          <div class="npe-app__popovers" /><PostLinkAutocomplete store={editor.store} active={!browsing && !focusedOverlay && !relatedOpen && ui.mode === "visual" && !ui.modal && !ui.lockBlockId && !ui.renameBlockId && !ui.visibilityBlockIds} />
           {ui.modal === "keyboard-shortcuts" && (
-            <KeyboardShortcuts onClose={() => services.ui.set({ modal: null })} />
+            <KeyboardShortcuts onClose={() => editor.ui.set({ modal: null })} />
           )}
           {ui.modal === "commands" && (
-            <CommandPalette onClose={() => services.ui.set({ modal: null })} />
+            <CommandPalette onClose={() => editor.ui.set({ modal: null })} />
           )}
-          {ui.modal === "preferences" && <PreferencesModal onClose={() => services.ui.set({ modal: null })} />}
-          {ui.modal === "welcome-guide" && <WelcomeGuide onClose={() => services.ui.set({ modal: null })} />}
-          <StarterPatterns />
-          <ConflictDialog />
+          {ui.modal === "preferences" && <PreferencesModal onClose={() => editor.ui.set({ modal: null })} />}
+          {ui.modal === "welcome-guide" && <WelcomeGuide onClose={() => editor.ui.set({ modal: null })} />}
+          <AppContext.Provider value={services}>
+            <StarterPatterns />
+            <ConflictDialog />
+          </AppContext.Provider>
           {ui.visibilityBlockIds && (
             <BlockVisibilityDialog
-              store={services.store}
+              store={editor.store}
               blockIds={ui.visibilityBlockIds}
-              onClose={() => services.ui.set({ visibilityBlockIds: null })}
+              onClose={() => editor.ui.set({ visibilityBlockIds: null })}
             />
           )}
           {ui.renameBlockId && (
             <BlockRenameDialog
-              store={services.store}
+              store={editor.store}
               blockId={ui.renameBlockId}
-              onClose={() => services.ui.set({ renameBlockId: null })}
+              onClose={() => editor.ui.set({ renameBlockId: null })}
             />
           )}
           {ui.lockBlockId && (
             <BlockLockDialog
-              store={services.store}
+              store={editor.store}
               blockId={ui.lockBlockId}
-              onClose={() => services.ui.set({ lockBlockId: null })}
+              onClose={() => editor.ui.set({ lockBlockId: null })}
             />
           )}
         </div>
       </OpenVisualRevisions.Provider>
       </IconLabelsContext.Provider>
-      {overlays.active && <NavigationOverlayEditor key={`${overlays.active.record.theme}//${overlays.active.record.slug}`} session={overlays.active} paused={relatedOpen} />}
+      {focusedOverlay && <NavigationOverlayEditor key={`${focusedOverlay.record.theme}//${focusedOverlay.record.slug}`} session={focusedOverlay} paused={relatedOpen} />}
       {revisions.selection !== null && (templateHistory ? (
         <TemplateRevisionView app={services} historyPath={templateHistory} selection={revisions.selection}
           select={revisions.select} exit={revisions.exit} restored={() => {

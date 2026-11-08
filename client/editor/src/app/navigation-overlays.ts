@@ -1,6 +1,7 @@
 import { __, ApiError, apiFetch, createPreviewClient, type BlockTree } from "@netpress/editor-sdk";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { closeHistory } from "prosemirror-history";
+import { NodeSelection } from "prosemirror-state";
 import { createCanvas } from "../canvas/create";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
 import { createStore, type EditorStore } from "../ui/store";
@@ -47,9 +48,11 @@ interface TemplatePartRecord {
 /** 覆盖层和共享模板组件使用独立画布与历史，主文档继续使用原有保存服务。 */
 export class NavigationOverlays {
   active: OverlaySession | null = null;
+  inlineAnchor: HTMLElement | null = null;
   readonly sessions = new Map<string, OverlaySession>();
   private readonly listeners = new Set<() => void>();
   private partRequest: AbortController | null = null;
+  private inlineScroll: { readonly viewport: HTMLElement; readonly top: number } | null = null;
   busy = false;
   indexRevision = 0;
   constructor(readonly root: AppServices) {}
@@ -68,27 +71,26 @@ export class NavigationOverlays {
     this.activate(record);
   }
   /** 仅打开当前模板声明的区域；再次进入时保留该区域的草稿与历史。 */
-  async openPart(name: string) {
+  async openPart(name: string, anchor: HTMLElement | null = null) {
     const region = this.root.data.region;
     const part = region?.versioned ? region.parts?.find((item) => item.name === name) : null;
-    if (!region || !part) return;
+    if (!region || !part || (anchor && !anchor.isConnected)) return;
     this.partRequest?.abort();
     // 导航覆盖层的 slug 不含冒号，避免同名区域共用草稿或复核选项。
     const slug = `part:${part.name}`;
     const existing = this.sessions.get(`${region.theme}//${slug}`);
     if (existing) {
-      this.active = existing;
-      this.notify();
+      this.show(existing, anchor);
       return;
     }
     const request = new AbortController();
     this.partRequest = request;
     try {
       const json = await apiFetch<TemplatePartRecord>(this.root.context, this.partURL(part), { signal: request.signal });
-      if (!request.signal.aborted) {
+      if (!request.signal.aborted && (!anchor || anchor.isConnected)) {
         const { entityVersion, ...record } = json;
         this.activate({ ...record, theme: region.theme, slug, title: part.label },
-          { name: part.name, apiPath: part.apiPath, entityVersion });
+          { name: part.name, apiPath: part.apiPath, entityVersion }, anchor);
       }
     } catch (error) {
       if (!request.signal.aborted) throw error;
@@ -99,7 +101,7 @@ export class NavigationOverlays {
   private partURL(part: Pick<TemplatePartSession, "apiPath">) {
     return `${this.root.context.apiBase}${part.apiPath}`;
   }
-  private activate(record: OverlayRecord, part?: TemplatePartSession) {
+  private activate(record: OverlayRecord, part?: TemplatePartSession, anchor: HTMLElement | null = null) {
     const key = `${record.theme}//${record.slug}`;
     let session = this.sessions.get(key);
     if (!session) {
@@ -150,10 +152,49 @@ export class NavigationOverlays {
       session = { record, ...(part ? { part } : {}), host, store, app, savedBody: JSON.stringify(canvas.getTree()), savedTitle: record.title };
       this.sessions.set(key, session);
     }
+    this.show(session, anchor);
+  }
+  private show(session: OverlaySession, anchor: HTMLElement | null) {
+    const viewport = anchor?.closest<HTMLElement>(".npe-app__canvas");
+    this.inlineScroll = viewport ? { viewport, top: viewport.scrollTop } : null;
+    if (anchor) {
+      const ui = this.root.ui.get();
+      session.app.ui.set({
+        mode: "visual", secondary: ui.secondary, sidebarOpen: ui.sidebarOpen,
+        sidebarTab: "block", fixedToolbar: ui.fixedToolbar, publishPanel: null, device: ui.device,
+      });
+    }
     this.active = session;
+    this.inlineAnchor = anchor;
     this.notify();
   }
-  close() { this.partRequest?.abort(); this.active = null; this.notify(); }
+  close(restoreFocus = false) {
+    this.partRequest?.abort();
+    const active = this.active;
+    const reference = this.inlineAnchor?.parentElement;
+    const scroll = this.inlineScroll;
+    this.active = null;
+    this.inlineAnchor = null;
+    this.inlineScroll = null;
+    if (active?.app.ui.get().publishPanel) active.app.ui.set({ publishPanel: null });
+    this.notify();
+    if (restoreFocus && active?.part) requestAnimationFrame(() => {
+      const view = this.root.store.canvas.view;
+      if (this.active || view.isDestroyed) return;
+      const { doc, selection } = view.state;
+      const pos = reference && view.dom.contains(reference) ? view.posAtDOM(reference, 0) : null;
+      const node = pos === null ? null : doc.nodeAt(pos);
+      if (reference && pos !== null && node && view.nodeDOM(pos) === reference && NodeSelection.isSelectable(node)) {
+        // 将焦点还给引用元素，浏览器无需在文末构造可编辑文本选区。
+        reference.focus({ preventScroll: true });
+        if (!(selection instanceof NodeSelection) || selection.from !== pos)
+          view.dispatch(view.state.tr.setSelection(NodeSelection.create(doc, pos)));
+      } else {
+        view.focus();
+      }
+      if (scroll?.viewport.isConnected) scroll.viewport.scrollTop = scroll.top;
+    });
+  }
   replaceBody(session: OverlaySession, body: BlockTree) {
     const { view, codec } = session.store.canvas;
     if (!flushBlockHtml(view, codec)) return false;

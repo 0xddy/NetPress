@@ -190,7 +190,7 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
       aria-label={__("Header.EditorTopBar")}
       tabIndex={-1}
     >
-      <div class="npe-header__back">
+      <div class={app.overlayRoot && overlays.active?.part ? "npe-header__back is-part-back" : "npe-header__back"}>
         <Button
           size="compact"
           icon="chevron-left"
@@ -200,7 +200,7 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
               : sprintf(__("Actions.View"), app.data.type.label)
           }
           href={app.overlayRoot ? undefined : app.data.urls.list}
-          onClick={app.overlayRoot ? () => overlays.close() : undefined}
+          onClick={app.overlayRoot ? () => overlays.close(true) : undefined}
           showTooltip
         />
       </div>

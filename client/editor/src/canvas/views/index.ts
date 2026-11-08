@@ -237,6 +237,7 @@ export function createNodeViews(
       views[name] = pluginView(context, codec, definition, {
         tag: (node) => typeof node.attrs.slug === "string" ? node.attrs.slug : __("Navigation.TemplatePart"),
         emptyText: __("RegionsPage.Empty"),
+        inlinePart: true,
       });
     else if (usesPluginView(definition)) views[name] = pluginView(context, codec, definition);
   }

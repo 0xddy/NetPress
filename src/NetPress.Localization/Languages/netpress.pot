@@ -655,10 +655,11 @@ msgstr ""
 msgid "Actions.PublishedPrivately"
 msgstr ""
 
+#: client/editor/src/app/InlineTemplatePart.tsx:26
 #: client/editor/src/app/actions.ts:49
 #: client/editor/src/app/header/TemplatePartsControl.tsx:31
-#: client/editor/src/app/navigation-overlays.ts:175
-#: client/editor/src/app/navigation-overlays.ts:209
+#: client/editor/src/app/navigation-overlays.ts:216
+#: client/editor/src/app/navigation-overlays.ts:250
 #: client/editor/src/app/sidebar/RegionTab.tsx:69
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:71
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:77
@@ -1272,12 +1273,12 @@ msgstr ""
 msgid "ApiSupport.TheVersionSpecifiedByIfMatchIsNotTheCurrent"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:147
+#: client/editor/src/app/App.tsx:154
 #: client/editor/src/app/NavigationOverlayEditor.tsx:41
 msgid "App.EditorContent"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:164
+#: client/editor/src/app/App.tsx:176
 msgid "App.EditorFooter"
 msgstr ""
 
@@ -3132,7 +3133,7 @@ msgstr ""
 msgid "Canvas.DragToResize"
 msgstr ""
 
-#: client/editor/src/app/canvas/Canvas.tsx:313
+#: client/editor/src/app/canvas/Canvas.tsx:316
 msgid "Canvas.EditorCanvas"
 msgstr ""
 
@@ -5141,7 +5142,7 @@ msgstr ""
 msgid "Common.Rows"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:173
+#: client/editor/src/app/App.tsx:185
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/PublishButton.tsx:43
 #: client/editor/src/app/header/PublishButton.tsx:60
@@ -5334,7 +5335,7 @@ msgstr ""
 msgid "Content.ParentLabel"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:173
+#: client/editor/src/app/App.tsx:185
 #: client/editor/src/app/header/PublishButton.tsx:90
 #: client/editor/src/app/sidebar/PublishPanel.tsx:157
 #: client/editor/src/app/sidebar/post/rows.tsx:227
@@ -14330,6 +14331,7 @@ msgstr ""
 msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
+#: client/editor/src/app/InlineTemplatePart.tsx:25
 #: client/editor/src/app/header/TemplatePartsControl.tsx:30
 #: client/editor/src/app/mount.ts:352
 msgid "Mount.CouldNotOpenTheEditor"
@@ -14539,7 +14541,7 @@ msgstr ""
 msgid "Navigation.OverlayCloseDisplay"
 msgstr ""
 
-#: client/editor/src/app/navigation-overlays.ts:204
+#: client/editor/src/app/navigation-overlays.ts:245
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:46
 msgid "Navigation.OverlayConflict"
 msgstr ""
@@ -14648,7 +14650,7 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/TemplatePartsControl.tsx:49
-#: client/editor/src/app/navigation-overlays.ts:148
+#: client/editor/src/app/navigation-overlays.ts:150
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:218
 #: client/editor/src/canvas/views/index.ts:238
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:563
@@ -15928,11 +15930,11 @@ msgstr ""
 msgid "Plugin.BlockCannotBePreviewed"
 msgstr ""
 
-#: client/editor/src/canvas/views/plugin.tsx:194
+#: client/editor/src/canvas/views/plugin.tsx:203
 msgid "Plugin.LoadingTheEditorModule"
 msgstr ""
 
-#: client/editor/src/canvas/views/plugin.tsx:144
+#: client/editor/src/canvas/views/plugin.tsx:153
 msgid "Plugin.Plugin"
 msgstr ""
 
@@ -22561,7 +22563,7 @@ msgid "TemplateWorkbench.OpenCanvas"
 msgstr ""
 
 #: client/editor/src/app/canvas/ConflictDialog.tsx:20
-#: client/editor/src/app/navigation-overlays.ts:204
+#: client/editor/src/app/navigation-overlays.ts:245
 msgid "TemplateWorkbench.PartConflict"
 msgstr ""
 

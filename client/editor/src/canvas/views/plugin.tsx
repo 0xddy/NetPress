@@ -9,7 +9,7 @@
 import { sprintf, __ } from "@netpress/editor-sdk";
 import type { BlockEditorDefinition } from "@netpress/editor-sdk";
 import { h, render } from "preact";
-import type { Node } from "prosemirror-model";
+import type { Node as ProseMirrorNode } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { isPluginBlock } from "../../inserter/catalog";
 import { blockEditProps } from "../../plugins/props";
@@ -26,21 +26,23 @@ type PluginState = "module" | "loading" | "preview" | "static";
 /** 视图的可选项（同步样板的引用块用）。 */
 export interface PluginViewOptions {
   /** 初次预览的原生只读占位；返回值只用于显示。 */
-  readonly initialHtml?: ((node: Node) => string) | undefined;
+  readonly initialHtml?: ((node: ProseMirrorNode) => string) | undefined;
   /** 左上角小标的文字；不给就按插件区块的「名字 · 插件」（核心区块不画）。 */
-  readonly tag?: ((node: Node) => string) | undefined;
+  readonly tag?: ((node: ProseMirrorNode) => string) | undefined;
   /** 小标的文字会变（样板列表取回来了）：订阅，变了重画；返回退订函数。 */
   readonly subscribe?: ((listener: () => void) => () => void) | undefined;
   /** 预览是空的时候的提示。 */
   readonly emptyText?: string | undefined;
+  readonly inlinePart?: boolean | undefined;
 }
 
 /** 插件区块视图。 */
 export class PluginBlockView implements NodeView {
   readonly dom: HTMLElement;
   private readonly body: HTMLElement;
+  private readonly inline: HTMLElement | null;
   private readonly tag: HTMLElement | null = null;
-  private node: Node;
+  private node: ProseMirrorNode;
   private selected = false;
   private module: BlockEditorDefinition | null | undefined;
   private readonly unsubscribe: () => void;
@@ -48,7 +50,7 @@ export class PluginBlockView implements NodeView {
   private destroyed = false;
 
   constructor(
-    node: Node,
+    node: ProseMirrorNode,
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
     private readonly context: ViewContext,
@@ -68,6 +70,12 @@ export class PluginBlockView implements NodeView {
     this.body = el("div", "npe-plugin__body");
     this.body.setAttribute("contenteditable", "false");
     this.dom.appendChild(this.body);
+    this.inline = options.inlinePart ? el("div", "npe-plugin__inline") : null;
+    if (this.inline) {
+      this.dom.tabIndex = -1;
+      this.inline.contentEditable = "false";
+      this.dom.appendChild(this.inline);
+    }
     // 没有编辑模块时点一下就是选中整块；有模块时交给模块的界面
     this.body.addEventListener("mousedown", (event) => {
       if (this.module || event.button !== 0) return;
@@ -95,7 +103,7 @@ export class PluginBlockView implements NodeView {
     this.render();
   }
 
-  update(node: Node): boolean {
+  update(node: ProseMirrorNode): boolean {
     if (node.type !== this.node.type) return false;
     if (node.attrs.id !== this.node.attrs.id && this.context.plugins)
       forgetModuleFailure(this.context.plugins, String(this.node.attrs.id));
@@ -118,6 +126,7 @@ export class PluginBlockView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
+    if (event.target instanceof Node && this.inline?.contains(event.target)) return true;
     // 模块的界面自己处理一切（除了拖动把手）；预览里只有「重试」这类按钮是自己的
     if (this.module) return !event.type.startsWith("drag") && inChrome(event, this.body);
     return (
@@ -239,6 +248,6 @@ export function pluginView(
   definition: BlockDefinition,
   options?: PluginViewOptions,
 ) {
-  return (node: Node, view: EditorView, getPos: () => number | undefined) =>
+  return (node: ProseMirrorNode, view: EditorView, getPos: () => number | undefined) =>
     new PluginBlockView(node, view, getPos, context, codec, definition, options);
 }

@@ -397,6 +397,28 @@ html:has(.npe-app) {
     padding-right: 0;
   }
 
+  .npe-app__header:has(> .is-part-back) {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+
+  .npe-header__back.is-part-back {
+    display: block;
+    grid-column: 1;
+    margin: 0;
+  }
+
+  .is-part-back ~ .npe-header__toolbar {
+    grid-column: 2;
+  }
+
+  .is-part-back ~ :is(.npe-header__center, .npe-header__block-tools) {
+    grid-column: 3;
+  }
+
+  .is-part-back ~ .npe-header__settings {
+    grid-column: 4;
+  }
+
   .npe-app__secondary,
   .npe-app__sidebar {
     position: absolute;
@@ -490,6 +512,14 @@ html:has(.npe-app) {
   .npe-header__settings {
     grid-column: 2;
     gap: 6px;
+  }
+
+  .npe-app__header:has(> .is-part-back) {
+    grid-template-columns: max-content max-content minmax(0, 1fr);
+  }
+
+  .is-part-back ~ .npe-header__settings {
+    grid-column: 3;
   }
 
   .npe-header__center,
@@ -794,6 +824,23 @@ html:has(.npe-app) {
 /* 模板没有文章标题区：为首段上方的浮动工具栏留出高度，避免贴顶时遮挡输入。 */
 .npe-app--navigation-overlay .npe-app__frame > .npe-canvas {
   padding-top: calc(var(--npa-wp-bt-height) + 16px);
+}
+
+.npe-plugin__inline:empty,
+.npe-plugin:has(> .npe-plugin__inline > [data-template-part-inline]) > .npe-plugin__body {
+  display: none;
+}
+
+.npe-app .npe-inline-part-canvas > .npe-app__frame {
+  background: transparent;
+}
+
+.npe-app .npe-inline-part-canvas > .npe-app__frame > .npe-canvas {
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
 }
 
 .npe-app .npe-doc > * + * {
@@ -1106,6 +1153,6 @@ html:has(.npe-app) {
 }
 
 .np-app:has(.npe-app.is-related-destination) :is(.np-adminbar, .np-menu, .np-menu-back),
-.npe-app.is-related-destination .npe-header__back {
+.npe-app.is-related-destination .npe-header__back:not(.is-part-back) {
   display: none;
 }
