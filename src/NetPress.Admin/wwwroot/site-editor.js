@@ -21,6 +21,34 @@ export default function mount(root) {
   const controller = new AbortController();
   const { signal } = controller;
   if (root.matches('[data-site-directory]')) {
+    const operation = root.querySelector('dialog[data-site-pattern-op]');
+    if (operation) {
+      operation.close();
+      operation.showModal();
+      operation.addEventListener('cancel', event => {
+        event.preventDefault();
+        operation.querySelector('[data-site-pattern-cancel]').click();
+      }, { signal });
+    }
+    root.addEventListener('click', event => {
+      const opener = event.target.closest('[data-site-pattern-create]');
+      if (!opener) return;
+      const dialog = root.querySelector('#np-site-pattern-create');
+      const menu = opener.closest('details');
+      dialog.showModal();
+      dialog.addEventListener('close', () => {
+        menu.open = false;
+        menu.querySelector('summary').focus();
+      }, { once: true, signal });
+    }, { signal });
+    root.addEventListener('submit', event => {
+      if (!event.target.matches('[data-site-pattern-create-form]')) return;
+      const url = new URL(event.target.action);
+      const query = root.querySelector('#np-pattern-search')?.value.trim();
+      if (query) url.searchParams.set('q', query);
+      else url.searchParams.delete('q');
+      event.target.action = url.href;
+    }, { signal });
     document.addEventListener('click', event => {
       const current = event.target.closest('[data-site-menu]');
       for (const menu of root.querySelectorAll('[data-site-menu][open]')) {

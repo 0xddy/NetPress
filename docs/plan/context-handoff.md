@@ -300,3 +300,11 @@ Debug 和 Release 均零构建警告。两配置全量各通过 775 项、58 项
 隔离 5161 两宽度通过模板目录、搜索、来源、布局和排序、行菜单回焦、可视标题和缩略图直达画布、返回保留查询、新建向导与取消。桌面通过真实拖放、保存与重开，试验模板已重置清理。首页预览返回设计以及原主题设置入口的详情往返已单验。目录显示真实渲染和本站模板，保留预览、源码入口，原版逐卡模板用途说明仍有差异。汇总 design-shell-template-acceptance-summary.json。
 
 Debug 和 Release 构建零警告，Release 全量通过 776 项、58 项条件跳过。Debug 全量有 1 项主题启用 API 检查返回 404，单独复验同类 3 项通过。两配置最终模板测试各通过 4 项。下一批从 design-shell-native-desktop.json 与 design-shell-native-flows.json 的样板分类、模板部件和样式分面证据接续，分别集中核对。隔离目录和提交范围见 design-shell-template-root.txt 与 design-shell-template-commit-owned.txt。
+
+## TT5-W04 设计中的样板与模板部件目录
+
+从 411cb6db 接续。使用 Docker 8096 的真实 WordPress 7.1.3 / Twenty Twenty-Five 1.5 和修前 NetPress 5161，在 1440 与 390px 核对样板与模板部件目录、分类、布局、视图选项、同步、新建对话框和画布返回。原版在两宽度真实打开用户样板与页眉，返回保留查询。使用的原版临时样板已删除。冻结见 site-patterns-freeze.json，证据见 site-patterns-native.json、site-patterns-native-controls.json 与 site-patterns-native-mobile.json。
+
+隔离 5162 在两宽度验收目录、筛选、视图、回焦、直接编辑、草稿创建与发布、改名和回收。单独验收 JSON 导入、下载、独立复制和页眉实际保存，缩略图读到新内容。已还原页眉并清理本站测试样板和分类。首验修正搜索替换控件引起的菜单收起，统一验收后定向核对重置视图保留过滤及网格预览显隐。现有主题区域已按用途接入，新增和复制可分配的模板部件仍未实现。汇总 site-patterns-acceptance-summary.json。
+
+Debug 和 Release 均零构建警告，全量各通过 771 项、64 项按条件跳过，其中 6 项 PostgreSQL 集成场景未启用。两配置最终样板测试各通过 3 项，翻译生成、格式、CLI 和宿主健康通过。下一批继续在真实原版核对样式面板及其预览、草稿和往返。隔离目录和提交范围见 site-patterns-root.txt 与 site-patterns-commit-owned.txt。

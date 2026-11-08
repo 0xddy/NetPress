@@ -15,6 +15,40 @@ namespace NetPress.Admin.Tests;
 /// <summary>覆盖样板目录、独立预览及用户样板的管理操作。</summary>
 public sealed partial class PatternWorkspaceTests
 {
+    [Fact]
+    public async Task 站点样板目录创建草稿并保留安全返回地址()
+    {
+        const string directory = "/admin/site-editor/patterns";
+        const string filter = "?kind=patterns&view=table&q=Example";
+        const string action = "/admin/_actions/pattern?workspace=site-editor&view=table&q=Example";
+        var ct = TestContext.Current.CancellationToken;
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], AdminSite.ThemesPath, "aurora", ct);
+        var page = await site.GetAsync(directory + filter, site.Admin, ct);
+        var (token, headers) = Antiforgery(page);
+        Assert.Contains("data-pattern-view=\"table\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("data-site-pattern-create-form", page.Body, StringComparison.Ordinal);
+        var parts = await site.GetAsync(directory + "?kind=parts", site.Admin, ct);
+        Assert.Equal(StatusCodes.Status200OK, parts.StatusCode);
+        Assert.Contains("data-pattern-part=\"sidebar\"", parts.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(directory, site.Subscriber, ct)).StatusCode);
+
+        var created = await site.FormAsync(action, [new("__RequestVerificationToken", token), new("operation", "create"), new("title", "Example")], site.Admin, headers, ct);
+        Assert.Equal(StatusCodes.Status302Found, created.StatusCode);
+        var destination = created.Headers.Location.ToString();
+        Assert.StartsWith("/admin/content/pattern/", destination, StringComparison.Ordinal);
+        var target = new Uri("http://localhost" + destination);
+        var back = QueryHelpers.ParseQuery(target.Query)["siteEditorBack"].ToString();
+        Assert.Equal(directory + "?kind=patterns&q=Example&view=table", back);
+        var canvas = await site.GetAsync(destination, site.Admin, ct);
+        Assert.Contains("\"siteEditor\":true", canvas.Body, StringComparison.Ordinal);
+        var foreign = await site.GetAsync(target.AbsolutePath + "?editor=block&siteEditorBack=https%3A%2F%2Foutside.invalid", site.Admin, ct);
+        Assert.DoesNotContain("\"siteEditor\":true", foreign.Body, StringComparison.Ordinal);
+        await using var scope = site.Site.CreateScope();
+        var id = long.Parse(target.AbsolutePath[(target.AbsolutePath.LastIndexOf('/') + 1)..], CultureInfo.InvariantCulture);
+        var saved = await scope.ServiceProvider.GetRequiredService<IContentStore>().GetAsync(id, ct);
+        Assert.Equal(ContentStatus.Draft, saved?.Status);
+    }
+
     /// <summary>管理员能浏览主题样板并预览渲染结果，低权限请求无法访问。</summary>
     [Fact]
     public async Task 主题样板目录与独立预览按权限开放()

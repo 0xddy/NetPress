@@ -2,7 +2,9 @@
    文档栏「区域名 · 区域」，画布是这个区域的区块，右上「保存」走区域的 REST（/api/v1/admin/themes/{id}/regions/{region}）。
    没在后台存过的区域打开时是主题的缺省内容。页面只给挂载点、上下文与页面数据（script#np-editor-data）。 *@
 @page "/admin/themes/{Id}/regions/{Region}"
+@page "/admin/site-editor/patterns/parts/{Region}"
 @inherits AdminPage
+@using System.Text.Json.Nodes
 @inject RegionAdminService Regions
 @inject AdminClock Clock
 @inject NavigationManager Navigation
@@ -37,11 +39,14 @@
 
     /// <summary>主题 ID；<c>current</c> 是当前启用的主题。</summary>
     [Parameter]
-    public string Id { get; set; } = "";
+    public string? Id { get; set; }
 
     /// <summary>区域名。</summary>
     [Parameter]
     public string Region { get; set; } = "";
+
+    [SupplyParameterFromQuery(Name = "siteEditorBack")]
+    private string? Back { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -51,7 +56,7 @@
             return;
         }
 
-        var themeId = string.Equals(Id, "current", StringComparison.Ordinal) ? Admin.Descriptor.Theme ?? Id : Id;
+        var themeId = Id is null or "current" ? Admin.Descriptor.Theme ?? "current" : Id;
         var model = await Regions.LoadAsync(themeId, Region, cancellationToken);
         if (model is null)
         {
@@ -62,6 +67,12 @@
         _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
         _editorContext = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, T[model.Label].Value, NetPress.Kernel.Shells.RegistrySet.CorePluginId, cancellationToken);
         _editorData = BlockEditorPage.WriteRegion(model, Admin.Site, Clock.Formats, Clock.Zone.Id, await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.HtmlUnfiltered, cancellationToken), T, (await SiteOptions.MediaAsync(cancellationToken)).ImageDefaultSize);
+        if (Id is null && JsonNode.Parse(_editorData) is JsonObject data)
+        {
+            data["siteEditor"] = true;
+            data["urls"]!["list"] = AdminPaths.PatternWorkspaceReturn(Back) ?? AdminPaths.SiteEditorPatterns + "?kind=parts";
+            _editorData = data.ToJsonString();
+        }
         _model = model;
     }
 }

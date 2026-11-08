@@ -185,6 +185,8 @@
   .pg-site-editor__preview { display: none; }
   .pg-site-editor.is-pages .pg-site-editor__sidebar:not(.is-open) { display: none; }
   .pg-site-editor.is-directory .pg-site-editor__sidebar { display: none; }
+  .pg-site-editor.is-mobile-navigation .pg-site-editor__sidebar { display: flex; }
+  .pg-site-editor.is-mobile-navigation .pg-site-editor__directory { display: none; }
   .pg-site-editor__directory { margin: 0; padding: 12px; border-radius: 0; }
   .pg-site-editor.is-pages:has(.pg-site-editor__sidebar.is-open) .pg-site-editor__pages { display: none; }
   .pg-site-editor__pages { margin: 0; padding: 12px; border-radius: 0; }

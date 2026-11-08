@@ -5,10 +5,12 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
 using NetPress.Blocks;
 using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -18,7 +20,7 @@ internal static partial class PatternWorkspaceEndpoints
     public const string ActionPath = "/admin/_actions/pattern";
     public const string DownloadPath = "/admin/_actions/pattern-json";
     private const int FileLimit = 2 * 1024 * 1024;
-    private static readonly string[] WorkspaceFilters = ["q", "category", "source", "sync", "page"];
+    private static readonly string[] WorkspaceFilters = ["q", "category", "source", "sync", "page", "view", "dir", "density", "size", "preview"];
 
     private static async Task<IResult> DownloadAsync(
         HttpContext http, PatternWorkspaceService workspace, ICapabilityChecker capabilities, CancellationToken ct)
@@ -45,7 +47,7 @@ internal static partial class PatternWorkspaceEndpoints
 
     private static async Task<IResult> SaveAsync(
         HttpContext http, IAntiforgery antiforgery, PatternWorkspaceService workspace, IContentStore contents,
-        IContentAuthorizer authorizer, ICapabilityChecker capabilities, IStringLocalizer translator, CancellationToken ct)
+        IContentAuthorizer authorizer, ICapabilityChecker capabilities, ITermStore termsStore, IStringLocalizer translator, CancellationToken ct)
     {
         if (http.User.Identity?.IsAuthenticated != true)
             return Results.Unauthorized();
@@ -74,16 +76,40 @@ internal static partial class PatternWorkspaceEndpoints
         }
 
         var operation = form["operation"].ToString();
-        if (operation is not ("rename" or "duplicate" or "import"))
+        if (operation is not ("rename" or "duplicate" or "import" or "create" or "trash"))
             return Results.BadRequest();
         var name = form["name"].ToString();
         var title = form["title"].ToString().Trim();
-        var canCreate = operation == "rename" || await authorizer.CanCreateAsync(http.User, PatternContent.Type, ct);
+        var editing = operation is "rename" or "trash";
+        var canCreate = editing || await authorizer.CanCreateAsync(http.User, PatternContent.Type, ct);
         if (!canCreate)
             return Results.StatusCode(StatusCodes.Status403Forbidden);
 
         ContentDraft draft;
-        if (operation == "import")
+        if (operation == "create")
+        {
+            if (!ValidTitle(title))
+                return Error(http, translator["PatternTools.InvalidName"].Value);
+            var ids = new HashSet<long>();
+            foreach (var value in form["categoryId"])
+            {
+                if (!long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+                    return Results.BadRequest();
+                ids.Add(id);
+            }
+            if (ids.Count > 100)
+                return Results.BadRequest();
+            if (ids.Count > 0 && !await capabilities.HasAsync(http.User, Capabilities.Terms(PatternContent.CategoryTaxonomy, Capabilities.Assign), ct))
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
+            long[] assigned = ids.Count == 0 ? [] : (await termsStore.QueryAsync(new TermQuery
+            { Taxonomy = PatternContent.CategoryTaxonomy, Ids = [.. ids], Unpaged = true }, ct)).Items.Select(static term => term.Id).ToArray();
+            if (assigned.Length != ids.Count)
+                return Results.BadRequest();
+            draft = NewDraft(title, new BlockTree(), form["sync"].ToString() == PatternContent.Synced);
+            if (assigned.Length > 0)
+                draft = draft with { Terms = new Dictionary<string, IReadOnlyList<long>> { [PatternContent.CategoryTaxonomy] = assigned } };
+        }
+        else if (operation == "import")
         {
             if (workspace.Reader is not { } reader)
                 return Results.NotFound();
@@ -96,19 +122,20 @@ internal static partial class PatternWorkspaceEndpoints
         {
             if (name.Length is 0 or > 240 || await workspace.FindAsync(name, ct) is not { } pattern)
                 return Results.NotFound();
-            if (!ValidTitle(title))
+            if (operation != "trash" && !ValidTitle(title))
                 return Error(http, translator["PatternTools.InvalidName"].Value, name);
 
-            if (operation == "rename")
+            if (editing)
             {
                 if (pattern.ContentId is not { } id || await contents.GetAsync(id, ct) is not { Type: PatternContent.Type } current ||
-                    !await authorizer.CanAsync(http.User, ContentOperation.Edit, current, ct))
+                    !await authorizer.CanAsync(http.User, operation == "trash" ? ContentOperation.Delete : ContentOperation.Edit, current, ct))
                 {
                     return Results.StatusCode(StatusCodes.Status403Forbidden);
                 }
                 if (!int.TryParse(form["version"], NumberStyles.None, CultureInfo.InvariantCulture, out var version) || version != current.Version)
                     return Error(http, translator["PatternTools.Conflict"].Value, name);
-                draft = current.ToDraft() with { Title = title, AllowUnfilteredHtml = true, AllowCustomCss = true };
+                draft = operation == "trash" ? current.ToDraft() with { Status = ContentStatus.Trashed, AllowUnfilteredHtml = true, AllowCustomCss = true }
+                    : current.ToDraft() with { Title = title, AllowUnfilteredHtml = true, AllowCustomCss = true };
             }
             else
             {
@@ -122,10 +149,10 @@ internal static partial class PatternWorkspaceEndpoints
             }
         }
 
-        if (operation != "rename")
+        if (!editing)
         {
             var publish = authorizer.RequiredCapabilities(http.User, ContentOperation.Publish, PatternContent.Type, null);
-            var status = await capabilities.HasAllAsync(http.User, publish, ct) ? ContentStatus.Published : ContentStatus.Draft;
+            var status = operation != "create" && await capabilities.HasAllAsync(http.User, publish, ct) ? ContentStatus.Published : ContentStatus.Draft;
             draft = draft with
             {
                 AuthorId = http.User.GetUserId(),
@@ -139,9 +166,11 @@ internal static partial class PatternWorkspaceEndpoints
             if (result.Content is not { } saved || result.Vetoed)
                 return Error(http, translator["PatternTools.SaveFailed"].Value, name);
             AdminFlash.Success(http.Response, translator["Mediapicker.Saved"].Value);
+            if (operation == "trash")
+                return Results.Redirect(WorkspaceUrl(http, null));
             return Results.Redirect(saved.IsPublished
                 ? WorkspaceUrl(http, PatternContent.UserNamespace + "/" + saved.Id.ToString(CultureInfo.InvariantCulture))
-                : AdminPaths.ContentEdit(PatternContent.Type, saved.Id) + "?editor=block");
+                : EditorUrl(http, saved.Id));
         }
         catch (ContentConflictException)
         {
@@ -205,6 +234,14 @@ internal static partial class PatternWorkspaceEndpoints
             if (http.Request.Query[key].ToString() is { Length: > 0 and <= 512 } value)
                 query = query.Add(key, value);
         }
-        return AdminPaths.PatternWorkspace + query;
+        return InSiteEditor(http) ? AdminPaths.SiteEditorPatterns + QueryString.Create("kind", "patterns").Add(query) : AdminPaths.PatternWorkspace + query;
+    }
+
+    private static bool InSiteEditor(HttpContext http) => http.Request.Query["workspace"] == "site-editor";
+
+    private static string EditorUrl(HttpContext http, long id)
+    {
+        var edit = AdminPaths.ContentEdit(PatternContent.Type, id) + "?editor=block";
+        return InSiteEditor(http) ? QueryHelpers.AddQueryString(edit, "siteEditorBack", WorkspaceUrl(http, null)) : edit;
     }
 }

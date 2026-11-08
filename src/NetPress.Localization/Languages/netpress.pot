@@ -88,7 +88,7 @@ msgstr ""
 #: client/npui/src/behaviors/file-editor.ts:196
 #: client/npui/src/behaviors/notice.ts:54
 #: client/npui/src/behaviors/plugin-install.ts:198
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:322
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:327
 msgid "Account.DismissThisNotice"
 msgstr ""
 
@@ -1786,9 +1786,9 @@ msgstr ""
 
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:570
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:144
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:428
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:829
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:218
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:433
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:834
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:223
 msgid "AuditWriter.Field"
 msgstr ""
 
@@ -2163,23 +2163,23 @@ msgstr ""
 msgid "BlockBindingRegistry.PostMeta"
 msgstr ""
 
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:163
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:168
 msgctxt "内容单项"
 msgid "BlockEditorPage.Page"
 msgstr ""
 
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:164
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:169
 msgctxt "内容单项"
 msgid "BlockEditorPage.Pattern"
 msgstr ""
 
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:162
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:167
 msgctxt "内容单项"
 msgid "BlockEditorPage.Post"
 msgstr ""
 
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:165
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:250
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:170
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:255
 msgctxt "内容单项"
 msgid "BlockEditorPage.Region"
 msgstr ""
@@ -3310,19 +3310,19 @@ msgstr ""
 msgid "Classic.Label"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:590
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:595
 msgid "Classic.PostFormats"
 msgstr ""
 
 #: client/npui/src/behaviors/classic.ts:460
 #: client/npui/src/behaviors/classic.ts:465
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:888
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:919
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:893
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:924
 msgid "Classic.PrivatelyPublished"
 msgstr ""
 
 #: client/npui/src/behaviors/classic.ts:337
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:903
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:908
 msgid "Classic.PublicSticky"
 msgstr ""
 
@@ -3392,7 +3392,7 @@ msgstr ""
 msgid "ClassicEditor.ClassicEditor"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:298
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:303
 msgid "ClassicEditor.ConversionWarning"
 msgstr ""
 
@@ -3435,7 +3435,7 @@ msgstr ""
 #: client/editor/src/app/canvas/CodeEditor.tsx:67
 #: client/editor/src/app/canvas/PostTitle.tsx:81
 #: client/editor/src/app/canvas/PostTitle.tsx:83
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:331
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:336
 msgid "CodeEditor.AddTitle"
 msgstr ""
 
@@ -3900,8 +3900,8 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:124
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:127
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:539
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:544
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:549
 msgid "CommentEdit.DateAndTime"
 msgstr ""
 
@@ -3972,7 +3972,7 @@ msgid "CommentEdit.Spam"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:105
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:479
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:484
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:46
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:64
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:94
@@ -4623,7 +4623,8 @@ msgstr ""
 #: client/editor/src/canvas/views/gallery.ts:276
 #: client/editor/src/patterns/CreatePatternDialog.tsx:294
 #: client/editor/src/toolbar/segments.tsx:356
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:666
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:671
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:229
 msgid "Common.Add"
 msgstr ""
 
@@ -4714,17 +4715,18 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:205
 #: src/NetPress.Admin/Components/Pages/CommentModerate.razor:76
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:83
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:354
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:492
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:528
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:558
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:359
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:497
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:533
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:563
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:508
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:649
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:114
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:308
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:84
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:92
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:185
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:228
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:281
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:250
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:222
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:337
@@ -4791,10 +4793,10 @@ msgstr ""
 #: client/npui/src/behaviors/datepicker.ts:535
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:141
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:179
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:353
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:491
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:527
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:557
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:358
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:496
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:532
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:562
 #: src/NetPress.UI/NpText.cs:13
 msgid "Common.Confirm"
 msgstr ""
@@ -4938,16 +4940,17 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:124
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:167
 #: src/NetPress.Admin/Components/Pages/CommentModerate.razor:67
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:349
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:481
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:506
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:539
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:354
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:486
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:511
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:544
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:275
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:233
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:93
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:70
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:105
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:29
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:39
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:718
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:56
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:184
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:188
@@ -5178,7 +5181,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:101
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:121
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:84
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:153
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:241
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:41
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:147
 #: src/NetPress.UI/NpText.cs:61
@@ -5199,6 +5202,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:239
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:240
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:243
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:597
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:22
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:23
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:26
@@ -5354,7 +5358,7 @@ msgstr ""
 msgid "Content.ContentHasNoRevisionNumbered"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:641
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:646
 msgid "Content.ParentLabel"
 msgstr ""
 
@@ -5366,7 +5370,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:230
 #: client/npui/src/behaviors/classic.ts:418
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:130
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:457
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:462
 #: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:312
 #: src/NetPress.Admin/Services/AuditListService.cs:130
 #: src/NetPress.Admin/Services/ContentEditService.cs:1441
@@ -5374,13 +5378,13 @@ msgstr ""
 msgid "Content.Publish"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:567
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:572
 msgid "Content.RevisionsLabel"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:141
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:727
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:739
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:732
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:744
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:43
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:49
 msgid "Content.SetFeaturedImage"
@@ -5471,8 +5475,8 @@ msgstr[1] ""
 msgid "ContentEdit.APublishTimeIsRequiredInOrderToScheduleIt"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:636
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:637
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:641
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:642
 msgid "ContentEdit.Add"
 msgstr ""
 
@@ -5485,47 +5489,47 @@ msgstr ""
 msgid "ContentEdit.AddNew"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:412
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:417
 msgid "ContentEdit.Ago"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:617
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:622
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:124
 #: src/NetPress.Admin/Services/AdminMenuService.cs:103
 msgid "ContentEdit.All"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:438
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:443
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:482
 msgid "ContentEdit.AllowComments"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:869
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:874
 msgid "ContentEdit.Attributes"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:408
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:413
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:145
 msgid "ContentEdit.Autosave"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:568
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:573
 msgid "ContentEdit.Browse"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:673
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:678
 msgid "ContentEdit.ChooseFromTheMostUsed"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:737
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:742
 msgid "ContentEdit.ClickTheImageToEditOrUpdate"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:282
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:287
 msgid "ContentEdit.Column"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:283
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:288
 msgid "ContentEdit.Columns"
 msgstr ""
 
@@ -5538,11 +5542,11 @@ msgstr ""
 msgid "ContentEdit.Edit"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:730
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:735
 msgid "ContentEdit.EditOrUpdateTheFeaturedImage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:349
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:354
 msgid "ContentEdit.EditPermalink"
 msgstr ""
 
@@ -5550,12 +5554,12 @@ msgstr ""
 msgid "ContentEdit.EditedThisOn"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:343
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:347
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:348
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:352
 msgid "ContentEdit.GenerateFromTitle"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:765
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:770
 msgid "ContentEdit.GoToTrash"
 msgstr ""
 
@@ -5567,7 +5571,7 @@ msgstr ""
 msgid "ContentEdit.InvalidStatus"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:303
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:308
 msgid "ContentEdit.ItIsInTheTrashSavingWillRestoreItAs"
 msgstr ""
 
@@ -5581,16 +5585,16 @@ msgctxt "标签分隔符"
 msgid "ContentEdit.Label"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:390
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:395
 msgid "ContentEdit.LastEditedOn"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:953
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:958
 #: src/NetPress.Admin/Services/CommentEditService.cs:497
 msgid "ContentEdit.MMMDYyyyHHMm"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:618
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:623
 msgid "ContentEdit.MostUsed"
 msgstr ""
 
@@ -5598,7 +5602,7 @@ msgstr ""
 msgid "ContentEdit.MovedToTheTrash"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:673
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:678
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:272
 #: src/NetPress.Admin/Components/Pages/Terms.razor:167
 msgid "ContentEdit.NoFound"
@@ -5608,15 +5612,15 @@ msgstr ""
 msgid "ContentEdit.NothingHasBeenSavedYetSoThereIsNothingTo"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:869
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:874
 msgid "ContentEdit.PageAttributes"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:643
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:648
 msgid "ContentEdit.Parent"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:521
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:526
 msgid "ContentEdit.Password"
 msgstr ""
 
@@ -5625,15 +5629,17 @@ msgid "ContentEdit.PasswordsMayBeAtMostCharacters"
 msgstr ""
 
 #: client/editor/src/app/header/PreviewDropdown.tsx:68
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:473
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:37
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:478
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:47
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:655
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:720
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:214
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:487
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:95
 msgid "ContentEdit.Preview"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:473
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:478
 msgid "ContentEdit.PreviewChanges"
 msgstr ""
 
@@ -5641,7 +5647,7 @@ msgstr ""
 msgid "ContentEdit.PrivatelyPublished"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:949
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:954
 msgid "ContentEdit.PublishBImmediatelyB"
 msgstr ""
 
@@ -5649,8 +5655,8 @@ msgstr ""
 msgid "ContentEdit.Published"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:939
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:946
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:944
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:951
 msgid "ContentEdit.PublishedOnBB"
 msgstr ""
 
@@ -5658,17 +5664,17 @@ msgstr ""
 msgid "ContentEdit.ReloadingDiscardsTheChangesYouJustMadeOverwritingReplacesThe"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:738
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:743
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:53
 msgid "ContentEdit.RemoveFeaturedImage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:319
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:324
 msgid "ContentEdit.RestoreThisBackup"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:403
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:819
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:408
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:824
 msgid "ContentEdit.Revisions"
 msgstr ""
 
@@ -5676,23 +5682,23 @@ msgstr ""
 msgid "ContentEdit.Scheduled"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:938
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:945
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:943
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:950
 msgid "ContentEdit.ScheduledForBB"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:270
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:275
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:16
 msgid "ContentEdit.ScreenElements"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:668
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:673
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:474
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:565
 msgid "ContentEdit.SeparateMultipleWithCommas"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:483
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:488
 msgid "ContentEdit.SetStatus"
 msgstr ""
 
@@ -5701,7 +5707,7 @@ msgstr ""
 msgid "ContentEdit.SomeoneElse"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:514
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:519
 msgid "ContentEdit.StickThisToTheTopOfTheFrontPage"
 msgstr ""
 
@@ -5709,11 +5715,11 @@ msgstr ""
 msgid "ContentEdit.SubmittedForReview"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:718
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:723
 msgid "ContentEdit.SwitchToTheBlockEditor"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:319
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:324
 msgid "ContentEdit.TheBackupOfThisPostInYourBrowserIsDifferent"
 msgstr ""
 
@@ -5721,8 +5727,8 @@ msgstr ""
 msgid "ContentEdit.TheBlockDataForTheContentIsInvalidNothingWas"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:771
-#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:27
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:776
+#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:29
 #: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:33
 msgid "ContentEdit.TheBlockEditorRequiresJavaScript"
 msgstr ""
@@ -5739,11 +5745,11 @@ msgstr ""
 msgid "ContentEdit.TheContentDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:423
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:428
 msgid "ContentEdit.TheExcerptIsAnOptionalHandCraftedSummaryOfYour"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:312
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:317
 msgid "ContentEdit.ThereIsAnAutosaveOfThisPostThatIsMore"
 msgstr ""
 
@@ -5751,11 +5757,11 @@ msgstr ""
 msgid "ContentEdit.ThereIsNoNamedAndYouDoNotHavePermission"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:320
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:325
 msgid "ContentEdit.ThisWillReplaceTheCurrentEditorContentWithTheLast"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:352
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:357
 msgid "ContentEdit.URLSlug"
 msgstr ""
 
@@ -5765,19 +5771,19 @@ msgstr ""
 msgid "ContentEdit.Updated"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:271
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:276
 msgid "ContentEdit.UseTheCheckboxesToShowOrHideScreenElementsClick"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:312
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:317
 msgid "ContentEdit.ViewAutosave"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:501
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:506
 msgid "ContentEdit.Visibility"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:370
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:375
 msgid "ContentEdit.Visual"
 msgstr ""
 
@@ -5785,11 +5791,11 @@ msgstr ""
 msgid "ContentEdit.WasNotCreated"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:384
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:389
 msgid "ContentEdit.WordCount"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:765
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:770
 msgid "ContentEdit.YouCannotEditThisItemBecauseItIsInThe"
 msgstr ""
 
@@ -5827,7 +5833,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:70
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:176
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:105
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:140
 msgid "ContentList.ClearFilters"
 msgstr ""
 
@@ -6491,7 +6497,7 @@ msgstr ""
 #: client/editor/src/canvas/create.ts:604
 #: client/editor/src/classic/main.ts:239
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:552
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:375
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:380
 #: src/NetPress.Admin/Services/AuditListService.cs:360
 msgid "Create.Content"
 msgstr ""
@@ -6541,7 +6547,10 @@ msgid "Create.ParagraphInserted"
 msgstr ""
 
 #: client/editor/src/patterns/CreatePatternDialog.tsx:155
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:61
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:70
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:72
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:89
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:212
 msgid "CreatePatternDialog.AddPattern"
 msgstr ""
 
@@ -6550,7 +6559,7 @@ msgstr ""
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:569
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:76
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:150
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:78
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:113
 msgid "CreatePatternDialog.Category"
 msgstr ""
 
@@ -6583,7 +6592,8 @@ msgid "CreatePatternDialog.PatternCreated"
 msgstr ""
 
 #: client/editor/src/patterns/CreatePatternDialog.tsx:274
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:180
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:225
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:275
 msgid "CreatePatternDialog.SyncThisPatternAcrossMultipleLocations"
 msgstr ""
 
@@ -6943,7 +6953,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/DateTimePicker.tsx:150
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:137
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:553
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:558
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:381
 msgid "DateTimePicker.Day"
 msgstr ""
@@ -6958,7 +6968,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/DateTimePicker.tsx:139
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:130
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:546
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:551
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:376
 msgid "DateTimePicker.Month"
 msgstr ""
@@ -6988,7 +6998,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/DateTimePicker.tsx:126
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:129
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:545
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:550
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:376
 msgid "DateTimePicker.Year"
 msgstr ""
@@ -7019,7 +7029,7 @@ msgstr ""
 
 #: client/npui/src/behaviors/datepicker.ts:497
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:138
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:554
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:559
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:381
 msgid "Datepicker.Hour"
 msgstr ""
@@ -7032,14 +7042,14 @@ msgstr ""
 
 #: client/npui/src/behaviors/datepicker.ts:498
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:138
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:554
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:559
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:381
 msgid "Datepicker.Minute"
 msgstr ""
 
 #: client/npui/src/behaviors/datepicker.ts:471
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:133
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:550
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:555
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:379
 #: src/NetPress.Admin/Services/ContentDates.cs:52
 #: src/NetPress.Blocks/Core/QueryBlocks.cs:730
@@ -7102,7 +7112,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:514
 #: client/editor/src/schema/definitions.ts:529
 #: client/npui/src/behaviors/quicktags.ts:81
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:371
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:376
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:522
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:498
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:188
@@ -7126,6 +7136,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:563
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:589
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:736
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:162
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:675
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:8
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:22
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:33
@@ -9108,8 +9120,8 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:177
 #: client/editor/src/app/sidebar/post/rows.tsx:658
 #: client/npui/src/behaviors/classic.ts:335
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:519
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:902
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:524
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:907
 #: src/NetPress.Admin/Services/ContentListService.cs:792
 msgid "Format.PasswordProtected"
 msgstr ""
@@ -9129,8 +9141,8 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:653
 #: client/npui/src/behaviors/classic.ts:335
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:580
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:524
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:901
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:529
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:906
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:411
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:627
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:103
@@ -9142,8 +9154,8 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/format.ts:65
 #: client/editor/src/app/sidebar/post/rows.tsx:648
 #: client/npui/src/behaviors/classic.ts:337
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:510
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:903
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:515
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:908
 msgid "Format.Public"
 msgstr ""
 
@@ -11027,7 +11039,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ImportPage.razor:6
 #: src/NetPress.Admin/Components/Pages/ImportPage.razor:9
 #: src/NetPress.Admin/Components/Pages/ImportPage.razor:13
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:153
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:241
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:203
 #: src/NetPress.Identity/CapabilityRegistry.cs:47
 msgid "ImportPage.Import"
@@ -11355,7 +11367,7 @@ msgid "InserterPreview.NoPreviewAvailable"
 msgstr ""
 
 #: client/editor/src/inserter/InserterPreview.tsx:68
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:47
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:57
 msgid "InserterPreview.PreviewOf"
 msgstr ""
 
@@ -11833,7 +11845,9 @@ msgstr ""
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:339
 #: client/editor/src/schema/definitions.ts:1189
 #: client/editor/src/schema/definitions.ts:1394
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:280
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:285
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:624
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:625
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:58
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:59
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:435
@@ -12063,7 +12077,9 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:207
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:193
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:308
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:104
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:139
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:619
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:662
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:291
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:54
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:106
@@ -12223,8 +12239,8 @@ msgstr ""
 #: client/editor/src/toolbar/BlockToolbar.tsx:384
 #: client/editor/src/toolbar/BlockTools.tsx:382
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:106
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:153
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:371
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:241
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:728
 msgid "ListView.Duplicate"
 msgstr ""
 
@@ -12289,8 +12305,8 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:439
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:81
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:104
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:152
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:367
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:240
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:724
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:197
 msgid "ListView.Rename"
 msgstr ""
@@ -12485,7 +12501,7 @@ msgstr ""
 
 #: client/editor/src/classic/main.ts:333
 #: client/editor/src/classic/main.ts:643
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:367
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:372
 msgid "Main.AddMedia"
 msgstr ""
 
@@ -13771,7 +13787,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:123
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:257
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:315
-#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:141
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:168
 #: src/NetPress.Admin/Services/AccountService.cs:370
 #: src/NetPress.Admin/Services/ContentEditService.cs:1026
 #: src/NetPress.Admin/Services/UserEditService.cs:311
@@ -14326,8 +14342,8 @@ msgstr ""
 
 #: client/editor/src/app/header/MoreMenu.tsx:61
 #: client/editor/src/ui/Bar.tsx:37
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:717
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:859
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:722
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:864
 msgid "MoreMenu.Editor"
 msgstr ""
 
@@ -14358,8 +14374,8 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:712
 #: client/editor/src/toolbar/BlockTools.tsx:1226
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:102
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:362
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:364
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:711
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:713
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:68
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:166
 msgid "MoreMenu.Options"
@@ -14374,7 +14390,7 @@ msgid "MoreMenu.ShowAndHideTheAdminUserInterface"
 msgstr ""
 
 #: client/editor/src/app/header/MoreMenu.tsx:86
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:771
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:776
 msgid "MoreMenu.SwitchToTheClassicEditor"
 msgstr ""
 
@@ -15499,52 +15515,68 @@ msgstr ""
 msgid "PatternRefBlock.ThePatternReferencesItself"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:110
-#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:148
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:136
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:177
 msgid "PatternTools.Conflict"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:384
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:394
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:745
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:755
 msgid "PatternTools.CopyTitle"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:152
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:240
 msgid "PatternTools.DuplicatePattern"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:376
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:733
 msgid "PatternTools.ExportJson"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:65
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:152
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:75
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:93
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:240
 msgid "PatternTools.ImportJson"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:92
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:118
 msgid "PatternTools.InvalidFile"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:100
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:92
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:126
 msgid "PatternTools.InvalidName"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:163
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:251
 msgid "PatternTools.JsonFile"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:170
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:214
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:265
 msgid "PatternTools.Name"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:140
-#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:152
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:167
+#: src/NetPress.Admin/Endpoints/PatternWorkspaceActions.cs:181
 msgid "PatternTools.SaveFailed"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:80
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:115
 msgid "PatternWorkspace.AllCategories"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:532
+msgid "PatternWorkspace.AllParts"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:366
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:569
+msgid "PatternWorkspace.AllPatterns"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:588
+msgid "PatternWorkspace.Balanced"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:34
@@ -15552,31 +15584,59 @@ msgstr ""
 msgid "PatternWorkspace.Browse"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:75
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:530
+msgid "PatternWorkspace.FooterParts"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:110
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:596
 msgid "PatternWorkspace.FoundD"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:57
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:531
+msgid "PatternWorkspace.GeneralParts"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:529
+msgid "PatternWorkspace.HeaderParts"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:657
+msgid "PatternWorkspace.HidePreview"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:29
+msgid "PatternWorkspace.ManageDescription"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:85
 msgid "PatternWorkspace.ManageUserPatterns"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:111
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:147
 msgid "PatternWorkspace.MissingPattern"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:75
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:110
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:596
 msgid "PatternWorkspace.NoMatches"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:408
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:769
 msgid "PatternWorkspace.Plugin"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:72
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:107
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:593
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:594
 msgid "PatternWorkspace.Search"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:406
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:656
+msgid "PatternWorkspace.ShowPreview"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:767
 msgid "PatternWorkspace.Theme"
 msgstr ""
 
@@ -15589,7 +15649,8 @@ msgstr ""
 #: client/editor/src/inserter/PatternsPanel.tsx:383
 #: client/editor/src/toolbar/IconToolbar.tsx:237
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:98
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:99
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:134
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:608
 #: src/NetPress.Admin/Components/Pages/UserList.razor:306
 #: src/NetPress.Admin/Services/CommentListService.cs:347
 #: src/NetPress.Admin/Services/ContentListService.cs:334
@@ -15653,7 +15714,8 @@ msgid "PatternsPanel.NoPatternsYet"
 msgstr ""
 
 #: client/editor/src/inserter/PatternsPanel.tsx:385
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:101
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:136
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:610
 msgid "PatternsPanel.NotSynced"
 msgstr ""
 
@@ -15666,15 +15728,18 @@ msgid "PatternsPanel.SelectABlockThenChooseCreatePatternFromOptionsIn"
 msgstr ""
 
 #: client/editor/src/inserter/PatternsPanel.tsx:398
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:88
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:123
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:612
 msgid "PatternsPanel.Source"
 msgstr ""
 
 #: client/editor/src/inserter/PatternsPanel.tsx:384
 #: client/editor/src/inspector/PatternRefPanel.tsx:40
 #: client/editor/src/patterns/CreatePatternDialog.tsx:273
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:100
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:180
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:135
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:225
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:275
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:609
 msgid "PatternsPanel.Synced"
 msgstr ""
 
@@ -15699,7 +15764,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:100
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:195
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:232
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:407
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:768
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:73
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:194
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:242
@@ -15845,12 +15910,14 @@ msgid "Playlist.Artist"
 msgstr ""
 
 #: client/editor/src/inspector/PlaylistPanel.tsx:181
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:638
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:144
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:457
 msgid "Playlist.Ascending"
 msgstr ""
 
 #: client/editor/src/inspector/PlaylistPanel.tsx:182
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:639
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:145
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:458
 msgid "Playlist.Descending"
@@ -16599,7 +16666,8 @@ msgstr ""
 msgid "PluginInstall.APackageIDIsRequired"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:90
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:125
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:613
 #: src/NetPress.Admin/Services/PluginInstallService.cs:105
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:242
 msgid "PluginInstall.AllSources"
@@ -17770,6 +17838,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:91
 #: client/npui/src/behaviors/media-picker.ts:442
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:215
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:162
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:168
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:481
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:482
@@ -17792,9 +17861,9 @@ msgstr ""
 #: client/editor/src/revisions/RevisionsApp.tsx:802
 #: client/editor/src/schema/post-definitions.ts:17
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:551
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:420
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:421
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:824
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:425
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:426
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:829
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:84
 #: src/NetPress.Admin/Services/AuditListService.cs:359
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:160
@@ -17804,17 +17873,19 @@ msgstr ""
 
 #: client/editor/src/app/header/PreferencesModal.tsx:187
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:127
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:726
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:727
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:864
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:731
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:732
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:869
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:42
 msgid "PostSummary.FeaturedImage"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:32
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:75
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:576
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:581
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:277
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:240
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:737
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:90
 #: src/NetPress.Admin/Services/CommentListService.cs:681
 #: src/NetPress.Admin/Services/ContentListService.cs:416
@@ -17848,6 +17919,9 @@ msgid "PostTemplate.ListView"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1852
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:217
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:556
+#: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:26
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:994
 msgid "PostTerms.Categories"
 msgstr ""
@@ -18001,8 +18075,8 @@ msgid "PostsPlugin.PatternCategories"
 msgstr ""
 
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:82
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:588
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:844
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:593
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:849
 msgid "PostsPlugin.PostFormats"
 msgstr ""
 
@@ -18011,7 +18085,9 @@ msgid "PostsPlugin.PostSingular"
 msgstr ""
 
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:154
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:97
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:132
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:162
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:607
 msgid "PostsPlugin.SyncStatus"
 msgstr ""
 
@@ -18480,7 +18556,7 @@ msgstr ""
 #: client/npui/src/behaviors/classic.ts:477
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:135
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:579
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:920
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:925
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:490
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:626
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:99
@@ -18495,8 +18571,8 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/PublishPanel.tsx:85
 #: client/editor/src/app/sidebar/post/format.ts:36
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:889
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:918
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:894
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:923
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:491
 msgid "PublishPanel.Scheduled"
 msgstr ""
@@ -18879,7 +18955,7 @@ msgstr ""
 #: client/editor/src/inserter/InserterLibrary.tsx:80
 #: client/editor/src/inserter/InserterLibrary.tsx:461
 #: client/editor/src/inserter/PatternExplorer.tsx:37
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:243
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:361
 msgid "QueryStarter.Patterns"
 msgstr ""
 
@@ -19381,8 +19457,9 @@ msgstr ""
 msgid "Region.RegionsCannotBeMovedToTheTrash"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:13
-#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:16
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:675
+#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:15
+#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:18
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:12
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:15
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:23
@@ -19405,16 +19482,16 @@ msgstr ""
 msgid "RegionsPage.ClearThisWillRestoreTheThemeSDefaultContent"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/RegionsPage.razor:119
+#: src/NetPress.Admin/Components/Pages/RegionsPage.razor:113
 msgid "RegionsPage.CustomizedBlocks"
 msgstr ""
 
 #: client/editor/src/canvas/views/index.ts:239
-#: src/NetPress.Admin/Components/Pages/RegionsPage.razor:121
+#: src/NetPress.Admin/Components/Pages/RegionsPage.razor:115
 msgid "RegionsPage.Empty"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/RegionsPage.razor:135
+#: src/NetPress.Admin/Components/Pages/RegionsPage.razor:129
 msgid "RegionsPage.RegionRestored"
 msgstr ""
 
@@ -19426,7 +19503,7 @@ msgstr ""
 msgid "RegionsPage.RestoreDefault"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/RegionsPage.razor:120
+#: src/NetPress.Admin/Components/Pages/RegionsPage.razor:114
 msgid "RegionsPage.ThemeDefaultContent"
 msgstr ""
 
@@ -19867,9 +19944,9 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:64
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:239
 #: src/NetPress.Admin/Components/Pages/CommentModerate.razor:43
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:443
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:444
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:839
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:448
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:449
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:844
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:388
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:570
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:777
@@ -19935,8 +20012,8 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:421
 #: client/editor/src/app/sidebar/post/rows.tsx:427
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:436
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:834
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:441
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:839
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:196
 msgid "Rows.Discussion"
 msgstr ""
@@ -19984,9 +20061,10 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:495
 #: client/editor/src/schema/query-definitions.ts:34
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:559
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:706
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:711
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:452
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:405
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:637
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:26
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:198
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:142
@@ -20000,7 +20078,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:515
 #: client/editor/src/app/sidebar/post/rows.tsx:519
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:557
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:685
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:690
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:440
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:582
 #: src/NetPress.Admin/Services/AuditListService.cs:365
@@ -20020,7 +20098,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:313
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:58
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:339
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:344
 msgid "Rows.Permalink"
 msgstr ""
 
@@ -20053,7 +20131,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:168
 #: client/npui/src/behaviors/media-library.ts:926
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:553
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:481
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:486
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:486
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:621
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:39
@@ -20088,7 +20166,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:396
 #: client/editor/src/app/sidebar/post/rows.tsx:400
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:554
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:696
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:701
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:457
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:596
 #: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:18
@@ -20115,8 +20193,8 @@ msgid "Rows.UseASecurePassword"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:644
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:506
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:509
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:511
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:514
 msgid "Rows.Visibility"
 msgstr ""
 
@@ -21257,6 +21335,7 @@ msgstr ""
 msgid "SiteEditor.Actions"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:603
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:31
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:425
 msgid "SiteEditor.AddFilter"
@@ -21318,6 +21397,7 @@ msgstr ""
 msgid "SiteEditor.DefaultTemplate"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:641
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:78
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:461
 msgid "SiteEditor.Density"
@@ -21389,6 +21469,7 @@ msgstr ""
 msgid "SiteEditor.ItemsFound"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:647
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:86
 msgid "SiteEditor.ItemsPerPage"
 msgstr ""
@@ -21469,6 +21550,7 @@ msgstr ""
 msgid "SiteEditor.RemoveLogo"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:661
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:105
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:468
 msgid "SiteEditor.ResetView"
@@ -21531,6 +21613,7 @@ msgstr ""
 msgid "SiteEditor.View"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:633
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:67
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:444
 msgid "SiteEditor.ViewOptions"
@@ -22710,9 +22793,9 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/Taxonomies.tsx:162
 #: client/editor/src/app/sidebar/post/Taxonomies.tsx:188
 #: client/editor/src/app/sidebar/post/Taxonomies.tsx:305
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:639
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:649
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:664
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:644
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:654
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:669
 #: src/NetPress.Admin/Components/Pages/Terms.razor:114
 #: src/NetPress.Admin/Components/Pages/Terms.razor:135
 msgid "Taxonomies.Add"

@@ -27336,3 +27336,39 @@ msgstr "所有模板"
 #. @source: Create new templates, or reset any customizations made to the templates supplied by your theme.
 msgid "TemplateWorkspace.ManageTemplates"
 msgstr "创建新模板，或重置对主题自带模板的自定义修改。"
+
+#. @source: Manage what patterns are available when editing the site.
+msgid "PatternWorkspace.ManageDescription"
+msgstr "管理编辑站点时可用的样板。"
+
+#. @source: All patterns
+msgid "PatternWorkspace.AllPatterns"
+msgstr "所有样板"
+
+#. @source: All template parts
+msgid "PatternWorkspace.AllParts"
+msgstr "所有模板部件"
+
+#. @source: Header
+msgid "PatternWorkspace.HeaderParts"
+msgstr "页眉"
+
+#. @source: Footer
+msgid "PatternWorkspace.FooterParts"
+msgstr "页脚"
+
+#. @source: General
+msgid "PatternWorkspace.GeneralParts"
+msgstr "通用"
+
+#. @source: Balanced
+msgid "PatternWorkspace.Balanced"
+msgstr "适中"
+
+#. @source: Show preview
+msgid "PatternWorkspace.ShowPreview"
+msgstr "显示预览"
+
+#. @source: Hide preview
+msgid "PatternWorkspace.HidePreview"
+msgstr "隐藏预览"

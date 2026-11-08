@@ -31,6 +31,19 @@ public sealed record RegionEditModel(string ThemeId, string ThemeName, string Re
 /// </summary>
 public sealed class RegionAdminService(IThemeCatalog themes, IThemeFileCatalog files, IRegionStore regions)
 {
+    internal static async Task<string?> RenderPreviewAsync(RegionEditModel? model, IBlockRenderer renderer, CancellationToken ct)
+    {
+        if ((model?.Saved?.Body ?? model?.Default) is not { IsEmpty: false } body)
+        {
+            return null;
+        }
+        var preview = await renderer.RenderDocumentAsync(body, new BlockRenderOptions { Preview = true, ProcessShortcodes = false }, ct);
+        var styles = string.Join('\n', preview.Styles).Replace("</style", "<\\/style", StringComparison.OrdinalIgnoreCase);
+        return "<!doctype html><meta charset=\"utf-8\"><base href=\"/\">" +
+            $"<link rel=\"stylesheet\" href=\"{AdminImportMap.CanvasStyle}\">" +
+            $"<style>body{{margin:0}}{styles}</style><div class=\"npe-canvas\" inert>{preview.Html.Value}</div>";
+    }
+
     /// <summary>主题链（自己在前，父主题在后）。</summary>
     private List<ThemeManifest> Chain(string themeId)
     {

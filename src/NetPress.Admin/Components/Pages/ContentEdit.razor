@@ -167,8 +167,13 @@
         _canSwitch = await Editors.CanSwitchAsync(_definition, cancellationToken);
         var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
         var editor = query.TryGetValue("editor", out var chosen) ? chosen.ToString() : null;
-        _siteEditorReturn = _definition.Name == "page" && query.TryGetValue("siteEditorBack", out var back)
-            ? AdminPaths.SiteEditorReturn(back.ToString()) : null;
+        var back = query.TryGetValue("siteEditorBack", out var address) ? address.ToString() : null;
+        _siteEditorReturn = _definition.Name switch
+        {
+            "page" => AdminPaths.SiteEditorReturn(back),
+            NetPress.Blocks.PatternContent.Type => AdminPaths.PatternWorkspaceReturn(back),
+            _ => null,
+        };
         var model = await Edit.LoadEditorPageAsync(_definition, Id, Admin.Principal, NavigationWorkspace || _siteEditorReturn is not null ? "block" : editor, cancellationToken);
         if (model is null)
         {

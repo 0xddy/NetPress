@@ -150,7 +150,12 @@ public static class BlockEditorPage
         }
 
         var basePath = id is { } existingId ? AdminPaths.ContentEdit(type.Name, existingId) : AdminPaths.ContentNew(type.Name);
-        var workspace = type.Name == "page" ? AdminPaths.SiteEditorReturn(input.SiteEditorReturn) : null;
+        var workspace = type.Name switch
+        {
+            "page" => AdminPaths.SiteEditorReturn(input.SiteEditorReturn),
+            PatternContent.Type => AdminPaths.PatternWorkspaceReturn(input.SiteEditorReturn),
+            _ => null,
+        };
         var data = new JsonObject
         {
             ["preferenceScope"] = $"{input.Site.Url}|{admin.Principal.GetUserId()}",

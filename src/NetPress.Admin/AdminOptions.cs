@@ -185,9 +185,14 @@ public static class AdminPaths
     internal const string SiteEditorIdentity = SiteEditor + "/identity";
     internal const string SiteEditorNavigation = SiteEditor + "/navigation";
     internal const string SiteEditorTemplates = SiteEditor + "/templates";
+    internal const string SiteEditorPatterns = SiteEditor + "/patterns";
+    internal const string SiteEditorPatternParts = SiteEditorPatterns + "/parts";
 
     internal static string? SiteEditorReturn(string? value) =>
         Local(value) is { } local && local.Split('?', 2)[0] is SiteEditor or SiteEditorPages ? local : null;
+
+    internal static string? PatternWorkspaceReturn(string? value) =>
+        Local(value) is { } local && local.Split('?', 2)[0] == SiteEditorPatterns ? local : null;
 
     /// <summary>检查并批量升级主题。</summary>
     public const string ThemeUpdates = "/admin/themes/updates";

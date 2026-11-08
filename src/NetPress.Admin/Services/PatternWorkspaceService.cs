@@ -41,10 +41,16 @@ internal sealed class PatternWorkspaceService(
     public async ValueTask<BlockPattern?> FindAsync(string name, CancellationToken ct) =>
         (await patterns.ListAsync(cancellationToken: ct)).FirstOrDefault(entry => entry.Name == name);
 
-    public async ValueTask<int?> EditableVersionAsync(BlockPattern pattern, ClaimsPrincipal user, CancellationToken ct) =>
-        pattern.Source == BlockPatternSource.User && pattern.ContentId is { } id &&
-        await contents.GetAsync(id, ct) is { Type: PatternContent.Type } item &&
-        await authorizer.CanAsync(user, ContentOperation.Edit, item, ct) ? item.Version : null;
+    public async ValueTask<(int? Edit, int? Trash)> VersionsAsync(BlockPattern pattern, ClaimsPrincipal user, bool checkTrash, CancellationToken ct)
+    {
+        if (pattern.Source != BlockPatternSource.User || pattern.ContentId is not { } id ||
+            await contents.GetAsync(id, ct) is not { Type: PatternContent.Type } item)
+        {
+            return (null, null);
+        }
+        return (await authorizer.CanAsync(user, ContentOperation.Edit, item, ct) ? item.Version : null,
+            checkTrash && await authorizer.CanAsync(user, ContentOperation.Delete, item, ct) ? item.Version : null);
+    }
 
     public async ValueTask<IReadOnlyDictionary<string, IReadOnlyList<long>>> CopyCategoriesAsync(BlockPattern pattern, CancellationToken ct) =>
         pattern.ContentId is { } id && await contents.GetAsync(id, ct) is { Type: PatternContent.Type } item

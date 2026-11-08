@@ -101,15 +101,9 @@ else
         {
             foreach (var row in _rows)
             {
-                if (await Regions.LoadAsync(_themeId, row.Name, Aborted) is { } model &&
-                    (model.Saved?.Body ?? model.Default) is { IsEmpty: false } body)
-                {
-                    var preview = await Renderer.RenderDocumentAsync(body, new BlockRenderOptions { Preview = true, ProcessShortcodes = false }, Aborted);
-                    var styles = string.Join('\n', preview.Styles).Replace("</style", "<\\/style", StringComparison.OrdinalIgnoreCase);
-                    _previews.Add(row.Name, "<!doctype html><meta charset=\"utf-8\"><base href=\"/\">" +
-                        $"<link rel=\"stylesheet\" href=\"{AdminImportMap.CanvasStyle}\">" +
-                        $"<style>body{{margin:0}}{styles}</style><div class=\"npe-canvas\" inert>{preview.Html.Value}</div>");
-                }
+                var model = await Regions.LoadAsync(_themeId, row.Name, Aborted);
+                if (await RegionAdminService.RenderPreviewAsync(model, Renderer, Aborted) is { } preview)
+                    _previews.Add(row.Name, preview);
             }
         }
     }
