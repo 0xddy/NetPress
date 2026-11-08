@@ -28,6 +28,7 @@ export function TermsQueryPanel({
   definition,
   prefix,
   sidebar,
+  section,
   announce,
   beforeAdvanced,
 }: {
@@ -36,6 +37,7 @@ export function TermsQueryPanel({
   readonly definition: BlockDefinition;
   readonly prefix: string;
   readonly sidebar: boolean;
+  readonly section?: "settings" | "styles" | undefined;
   readonly announce: (text: string) => void;
   readonly beforeAdvanced?: ComponentChildren;
 }) {
@@ -210,7 +212,7 @@ export function TermsQueryPanel({
     );
   return (
     <>
-      {visibleItems.length > 0 && (
+      {section !== "styles" && visibleItems.length > 0 && (
         <section class="npe-latest-posts-settings" aria-label={__("TermsQuery.Settings")}>
           <div class="npe-latest-posts-settings__heading">
             <h2>{__("TermsQuery.Settings")}</h2>
@@ -263,7 +265,7 @@ export function TermsQueryPanel({
           </div>
         </section>
       )}
-      {definition.name === "core/term-name" && (
+      {section !== "styles" && definition.name === "core/term-name" && (
         <Box title={__("TermsQuery.Settings")} sidebar={sidebar}>
           {!hidden.includes("isLink") && (
             <ToggleControl
@@ -318,6 +320,7 @@ export function TermsQueryPanel({
         palette={store.palette}
         prefix={prefix}
         sidebar={sidebar}
+        section={section === "settings" ? "advanced" : section}
         announce={announce}
         onChange={(name, value) => change({ [name]: value })}
         onChangeMany={change}

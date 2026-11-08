@@ -14642,7 +14642,9 @@ msgid "QueryPanel.Only"
 msgstr "Only"
 
 #. {0} 选项
-#: client/editor/src/inspector/query/QueryPanel.tsx:69
+#: client/editor/src/inspector/BorderPanel.tsx:322
+#: client/editor/src/inspector/FileSettingsPanel.tsx:24
+#: client/editor/src/inspector/query/QueryPanel.tsx:70
 msgid "QueryPanel.Options"
 msgstr "{0} options"
 
@@ -18330,7 +18332,8 @@ msgid "ThemeSettingsPage.Insert"
 msgstr "Insert"
 
 #. 没有内容
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:158
+#: client/editor/src/inspector/CommentsPanel.tsx:111
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:178
 msgid "ThemeSettingsPage.NoContent"
 msgstr "No content"
 
@@ -20498,6 +20501,8 @@ msgstr "Right to left"
 msgid "BlockFormats.InlineImage"
 msgstr "Inline image"
 
+#: client/editor/src/inspector/PlaylistPanel.tsx:317
+#: client/editor/src/media/ImageEditorDialog.tsx:471
 #: client/editor/src/toolbar/InlineImage.tsx:193
 msgid "BlockFormats.DescribeImagePurpose"
 msgstr "Describe the purpose of the image."
@@ -21555,17 +21560,17 @@ msgstr "Both"
 msgid "GallerySettings.Settings"
 msgstr "Settings"
 
+#: client/editor/src/inspector/AudioSettingsPanel.tsx:70
 #: client/editor/src/inspector/CategoriesPanel.tsx:117
-#: client/editor/src/inspector/CommentsPanel.tsx:245
+#: client/editor/src/inspector/CommentsPanel.tsx:273
 #: client/editor/src/inspector/ContentBoundaryPanel.tsx:62
-#: client/editor/src/inspector/FileSettingsPanel.tsx:24
 #: client/editor/src/inspector/FiniteSettingsPanel.tsx:47
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:181
 #: client/editor/src/inspector/IconPanel.tsx:76
 #: client/editor/src/inspector/LatestPostsPanel.tsx:94
 #: client/editor/src/inspector/MediaTextPanel.tsx:300
 #: client/editor/src/inspector/PageListPanel.tsx:170
-#: client/editor/src/inspector/PlaylistPanel.tsx:130
+#: client/editor/src/inspector/PlaylistPanel.tsx:131
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:124
 #: client/editor/src/inspector/RssPanel.tsx:53
 #: client/editor/src/inspector/SocialLinksPanel.tsx:91
@@ -22330,9 +22335,10 @@ msgstr "Term Description"
 msgid "TermsQuery.Settings"
 msgstr "Settings"
 
-#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+#: client/editor/src/inspector/TermsQueryPanel.tsx:221
+#: client/editor/src/inspector/TermsQueryPanel.tsx:281
 msgid "TermsQuery.Options"
-msgstr "Options"
+msgstr "Settings options"
 
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.ResetAll"
@@ -24613,10 +24619,13 @@ msgid "Playlist.AddTrack"
 msgstr "Add track"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:252
 msgid "Playlist.Album"
 msgstr "Album"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/playlist.ts:326
+#: client/editor/src/inspector/PlaylistPanel.tsx:252
 msgid "Playlist.Artist"
 msgstr "Artist"
 
@@ -24639,6 +24648,7 @@ msgid "Playlist.Duration"
 msgstr "Duration:"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:298
 msgid "Playlist.ImageAlt"
 msgstr "Alternative text"
 
@@ -24716,10 +24726,14 @@ msgid "Playlist.TrackDescription"
 msgstr "Playlist track."
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:263
+#: client/editor/src/inspector/PlaylistPanel.tsx:281
 msgid "Playlist.TrackImage"
 msgstr "Track image"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/playlist.ts:326
+#: client/editor/src/inspector/PlaylistPanel.tsx:252
 msgid "Playlist.TrackName"
 msgstr "Title"
 
@@ -24752,14 +24766,14 @@ msgstr "Waveform"
 
 #. Audio and playlist editor/runtime
 #: client/editor/src/inspector/PlaylistPanel.tsx:74
-#: client/editor/src/inspector/PlaylistPanel.tsx:175
+#: client/editor/src/inspector/PlaylistPanel.tsx:176
 msgid "Playlist.order"
 msgstr "Order"
 
 #. Audio and playlist editor/runtime
 #: client/editor/src/inspector/PlaylistPanel.tsx:71
 msgid "Playlist.showArtists"
-msgstr "Show artists"
+msgstr "Show artist name in tracklist"
 
 #. Audio and playlist editor/runtime
 #: client/editor/src/inspector/PlaylistPanel.tsx:72
@@ -24769,7 +24783,7 @@ msgstr "Show tracklist images"
 #. Audio and playlist editor/runtime
 #: client/editor/src/inspector/PlaylistPanel.tsx:69
 msgid "Playlist.showNumbers"
-msgstr "Show track numbers"
+msgstr "Show track numbers in tracklist"
 
 #. Audio and playlist editor/runtime
 #: client/editor/src/inspector/PlaylistPanel.tsx:73
@@ -24779,7 +24793,7 @@ msgstr "Show track image on play button"
 #. Audio and playlist editor/runtime
 #: client/editor/src/inspector/PlaylistPanel.tsx:70
 msgid "Playlist.showTrackLength"
-msgstr "Show track lengths"
+msgstr "Show track duration in tracklist"
 
 #. Audio and playlist editor/runtime
 #: client/editor/src/inspector/PlaylistPanel.tsx:68

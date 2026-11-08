@@ -32,6 +32,7 @@ export function TagCloudPanel({
   definition,
   prefix,
   sidebar,
+  section,
   announce,
   beforeAdvanced,
 }: {
@@ -40,6 +41,7 @@ export function TagCloudPanel({
   readonly definition: BlockDefinition;
   readonly prefix: string;
   readonly sidebar: boolean;
+  readonly section?: "settings" | "styles" | undefined;
   readonly announce: (text: string) => void;
   readonly beforeAdvanced?: ComponentChildren;
 }) {
@@ -187,7 +189,7 @@ export function TagCloudPanel({
   ];
   return (
     <>
-      <section class="npe-tag-cloud-settings" aria-label={__("TagCloud.Settings")}>
+      {section !== "styles" && <section class="npe-tag-cloud-settings" aria-label={__("TagCloud.Settings")}>
         <div class="npe-tag-cloud-settings__heading">
           <h2>{__("TagCloud.Settings")}</h2>
           <DropdownMenu
@@ -241,7 +243,7 @@ export function TagCloudPanel({
               <div key={item.id}>{item.content}</div>
             ))}
         </div>
-      </section>
+      </section>}
       <SupportsPanels
         store={store}
         node={node}
@@ -249,6 +251,7 @@ export function TagCloudPanel({
         palette={store.palette}
         prefix={prefix}
         sidebar={sidebar}
+        section={section === "settings" ? "advanced" : section}
         announce={announce}
         onChange={(name, value) => change({ [name]: value })}
         onChangeMany={change}

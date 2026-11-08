@@ -1,5 +1,5 @@
 /** 原生条件、单项与全部重置；附件页只从媒体服务读取。 */
-import { __ } from "@netpress/editor-sdk";
+import { __, sprintf } from "@netpress/editor-sdk";
 import { useEffect, useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
 import { DropdownMenu } from "../app/components/DropdownMenu";
@@ -21,7 +21,7 @@ export function FileSettingsPanel({ store, node, prefix }: { readonly store: Edi
     const parsed = parseInt(value, 10);
     if (Number.isFinite(parsed)) update({ previewHeight: Math.max(200, Math.min(maximum, parsed)) });
   };
-  const heading = (title: string, defaults: Record<string, unknown>, changed: (key: string) => boolean, labels: Record<string, string>, all = defaults) => <div class="npe-finite-settings__heading"><h2>{title}</h2><DropdownMenu icon="more-vertical" label={__("GallerySettings.Options")} toggleProps={{ size: "small" }} groups={[
+  const heading = (title: string, defaults: Record<string, unknown>, changed: (key: string) => boolean, labels: Record<string, string>, all = defaults) => <div class="npe-finite-settings__heading"><h2>{title}</h2><DropdownMenu icon="more-vertical" label={sprintf(__("QueryPanel.Options"), title)} toggleProps={{ size: "small" }} groups={[
     { items: Object.keys(defaults).map(key => ({ id: key, label: labels[key]!, checked: changed(key) ? undefined : true, shortcut: changed(key) ? __("Common.Reset") : undefined, disabled: !changed(key) || disabled([key]), accessibleWhenDisabled: true, onSelect: () => { update({ [key]: defaults[key] }); } })) },
     { items: [{ id: "all", label: __("GallerySettings.ResetAll"), disabled: !Object.keys(all).some(changed) || disabled(Object.keys(all)), onSelect: () => { update(all); } }] },
   ]} /></div>;

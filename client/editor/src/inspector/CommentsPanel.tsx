@@ -75,6 +75,7 @@ export function CommentsPanel({ store, node, definition, prefix, site }: Comment
     label: string,
     fallback: string,
     options: readonly { value: string; label: string }[],
+    segmented?: boolean,
   ) => {
     const value = String(attrs[key] ?? fallback);
     const patch = (value: string) => ({
@@ -91,6 +92,7 @@ export function CommentsPanel({ store, node, definition, prefix, site }: Comment
           label={label}
           value={value}
           options={options}
+          segmented={segmented}
           disabled={!can(patch(fallback))}
           onChange={(value) => change(patch(value))}
         />
@@ -101,29 +103,55 @@ export function CommentsPanel({ store, node, definition, prefix, site }: Comment
   if (name === "core/latest-comments") {
     toggle("displayAvatar", __("CommentsUI.DisplayAvatar"));
     toggle("displayDate", __("CommentsUI.DisplayDate"));
-    select("displayContent", __("CommentsUI.DisplayContent"), "excerpt", [
-      { value: "none", label: __("ColorControl.None") },
-      { value: "excerpt", label: __("LatestPosts.Excerpt") },
-      { value: "full", label: __("CommentsUI.Full") },
-    ]);
+    select(
+      "displayContent",
+      __("CommentsUI.DisplayContent"),
+      "excerpt",
+      [
+        { value: "none", label: __("ThemeSettingsPage.NoContent") },
+        { value: "excerpt", label: __("LatestPosts.Excerpt") },
+        { value: "full", label: __("CommentsUI.Full") },
+      ],
+      false,
+    );
+    const label = __("CommentsUI.Count");
+    const reset = { commentsToShow: 5 };
+    const value = Number(attrs.commentsToShow);
+    const disabled = !can(reset);
+    const changeCount = (count: number | null) => {
+      if (count !== null && Number.isInteger(count) && count >= 1 && count <= 100)
+        change({ commentsToShow: count });
+    };
     items.push({
       key: "commentsToShow",
-      label: __("CommentsUI.Count"),
-      reset: { commentsToShow: 5 },
+      label,
+      reset,
       control: (
-        <NumberControl
-          id={`${prefix}-commentsToShow`}
-          label={__("CommentsUI.Count")}
-          value={Number(attrs.commentsToShow)}
-          min={1}
-          max={100}
-          step={1}
-          disabled={!can({ commentsToShow: 5 })}
-          onChange={(value) => {
-            if (value !== null && Number.isInteger(value) && value >= 1 && value <= 100)
-              change({ commentsToShow: value });
-          }}
-        />
+        <div class="npe-latest-comments-settings__count">
+          <label class="np-label" for={`${prefix}-commentsToShow-range`}>
+            {label}
+          </label>
+          <input
+            id={`${prefix}-commentsToShow-range`}
+            type="range"
+            min={1}
+            max={100}
+            step={1}
+            value={value}
+            disabled={disabled}
+            onInput={(event) => changeCount(event.currentTarget.valueAsNumber)}
+          />
+          <NumberControl
+            id={`${prefix}-commentsToShow`}
+            label={label}
+            value={value}
+            min={1}
+            max={100}
+            step={1}
+            disabled={disabled}
+            onChange={changeCount}
+          />
+        </div>
       ),
     });
   }

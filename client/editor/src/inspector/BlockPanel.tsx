@@ -163,6 +163,7 @@ type InspectorTab = "content" | "list" | "settings" | "styles";
 const IMAGE_TABS: readonly InspectorTab[] = ["content", "settings", "styles"];
 const SETTINGS_TABS: readonly InspectorTab[] = ["settings", "styles"];
 const ACCORDION_TABS: readonly InspectorTab[] = ["list", ...SETTINGS_TABS];
+const DATA_SETTINGS_STYLES = new Set(["core/comments", "core/latest-comments", "core/terms-query", "core/term-name", "core/tag-cloud"]);
 
 /** 区块标签。 */
 export function BlockPanel({
@@ -241,12 +242,16 @@ export function BlockPanel({
     sidebar && region && defaultEditing && definition.name === "core/site-title";
   const accordionSidebar = sidebar && defaultEditing && definition.name === "core/accordion";
   const detailsSidebar = sidebar && defaultEditing && definition.name === "core/details";
-  const tabs = imageSidebar ? IMAGE_TABS : accordionSidebar ? ACCORDION_TABS : siteTitleSidebar || detailsSidebar ? SETTINGS_TABS : null;
+  const populatedAudio = definition.name === "core/audio" && (Boolean(node.attrs.src) || Number(node.attrs.media) > 0);
+  const populatedFile = definition.name === "core/file" && Boolean(node.attrs.href);
+  const dataSidebar = sidebar && defaultEditing && (populatedAudio || populatedFile || DATA_SETTINGS_STYLES.has(definition.name));
+  const tabs = imageSidebar ? IMAGE_TABS : accordionSidebar ? ACCORDION_TABS : siteTitleSidebar || detailsSidebar || dataSidebar ? SETTINGS_TABS : null;
   const defaultTab = tabs?.[0] ?? "content";
   const tab =
     mode === "default" && tabState && tabState.id === node.attrs.id && tabs?.includes(tabState.tab)
       ? tabState.tab
       : defaultTab;
+  const dataSection = dataSidebar ? (tab === "styles" ? "styles" : "settings") : undefined;
   const imageContent = !imageSidebar || tab === "content";
   const imageSettings = mode === "default" && (!imageSidebar || tab === "settings");
   const zoomGroup = sidebar && section === "zoom" && definition.name === "core/group";
@@ -696,15 +701,15 @@ export function BlockPanel({
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
         {["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) && autoInspector && (
-          <TermsQueryPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
+          <TermsQueryPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} section={dataSection}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
-        {(definition.name === "core/comments" || definition.name.startsWith("core/comment")) && autoInspector && <CommentsPanel store={store} node={node} definition={definition} prefix={prefix} site={site} />}
-        {definition.name === "core/latest-comments" && autoInspector && <LatestCommentsPanel store={store} node={node} definition={definition} prefix={prefix} />}
+        {definition.name.startsWith("core/comment") && (definition.name !== "core/comments" || !dataSidebar) && autoInspector && <CommentsPanel store={store} node={node} definition={definition} prefix={prefix} site={site} />}
+        {definition.name === "core/latest-comments" && dataSection !== "styles" && autoInspector && <LatestCommentsPanel store={store} node={node} definition={definition} prefix={prefix} />}
         {["core/social-links", "core/social-link"].includes(definition.name) && autoInspector && <SocialLinksPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />}
         {["core/playlist", "core/playlist-track"].includes(definition.name) && autoInspector && <PlaylistPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />}
-        {definition.name === "core/file" && autoInspector && <FileSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
-        {definition.name === "core/audio" && autoInspector && <AudioSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
+        {populatedFile && dataSection !== "styles" && autoInspector && <FileSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
+        {populatedAudio && dataSection !== "styles" && autoInspector && <AudioSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
         {definition.name === "core/rss" && autoInspector && (
           <RssPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
@@ -714,7 +719,7 @@ export function BlockPanel({
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
         {definition.name === "core/tag-cloud" && autoInspector && (
-          <TagCloudPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
+          <TagCloudPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} section={dataSection}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
         {definition.name === "core/cover" && autoInspector && (
@@ -867,7 +872,12 @@ export function BlockPanel({
               beforeAdvanced={
                 <BindingsPanel store={store} target={target} definition={definition} />
               }
-              advancedContent={definition.name === "core/details" ? <FiniteDetailsName store={store} node={node} prefix={prefix} /> : undefined}
+              advancedContent={
+                definition.name === "core/details" ? <FiniteDetailsName store={store} node={node} prefix={prefix} /> :
+                definition.name === "core/comments" && dataSidebar && autoInspector
+                  ? <CommentsPanel store={store} node={node} definition={definition} prefix={prefix} site={site} />
+                  : undefined
+              }
             />
           )}
       </InspectorTabPanel>
@@ -890,16 +900,11 @@ function InspectorTabPanel({
 }) {
   return tabs ? (
     <>
-      {tabs.map((name) => (
-        <div
-          key={name}
-          role="tabpanel"
-          id={`${prefix}-panel-${name}`}
-          aria-labelledby={`${prefix}-tab-${name}`}
-          hidden={selected !== name}
-        >
-          {selected === name && children}
-        </div>
+      <div key="current" role="tabpanel" id={`${prefix}-panel-${selected}`} aria-labelledby={`${prefix}-tab-${selected}`}>
+        {children}
+      </div>
+      {tabs.filter((name) => name !== selected).map((name) => (
+        <div key={name} role="tabpanel" id={`${prefix}-panel-${name}`} aria-labelledby={`${prefix}-tab-${name}`} hidden />
       ))}
     </>
   ) : (

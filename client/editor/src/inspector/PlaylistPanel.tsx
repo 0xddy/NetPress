@@ -11,7 +11,7 @@ import type { EditorStore } from "../ui/store";
 import { findById } from "../serialize/ids";
 import { sortPlaylist } from "../media/playlist";
 import { DropdownMenu } from "../app/components/DropdownMenu";
-import { SelectControl, TextControl, ToggleControl } from "./controls";
+import { FieldFrame, SelectControl, TextControl, ToggleControl, helpId } from "./controls";
 import { ColorRow } from "./colors/ColorRow";
 import { GradientRow } from "./colors/GradientRow";
 import { SupportsPanels } from "./supports";
@@ -50,9 +50,9 @@ export function PlaylistPanel({
   };
   const toggles = [
     "showTracklist",
+    "showArtists",
     "showNumbers",
     "showTrackLength",
-    "showArtists",
     "showImages",
     "showPlayButtonArtwork",
   ];
@@ -79,6 +79,7 @@ export function PlaylistPanel({
     waveformBackgroundGradient: () => __("Playlist.waveformBackgroundGradient"),
   };
   const reset = tab === "settings" ? { ...settings, order: "asc" } : waveform;
+  const imageAltId = `${prefix}-imageAlt`;
   const image = async () => {
     if (!can({ image: "", imageAlt: "" })) return;
     const id = node.attrs.id;
@@ -173,6 +174,7 @@ export function PlaylistPanel({
                 <SelectControl
                   id={`${prefix}-order`}
                   label={__("Playlist.order")}
+                  segmented={false}
                   value={attrs.order}
                   disabled={!can({ order: "asc" })}
                   options={[
@@ -255,43 +257,67 @@ export function PlaylistPanel({
                     }}
                   />
                 ))}
-                {attrs.image && (
-                  <img
-                    class="npe-playlist-panel__image"
-                    src={attrs.image}
-                    alt={attrs.imageAlt ?? ""}
-                  />
-                )}
-                {store.media.canPick && (
-                  <button
-                    type="button"
-                    class="np-btn"
-                    disabled={!can({ image: "", imageAlt: "" })}
-                    onClick={() => void image()}
+                {(attrs.image || store.media.canPick) && (
+                  <FieldFrame
+                    id={`${prefix}-image`}
+                    label={attrs.image ? __("Playlist.TrackImage") : undefined}
+                    htmlFor={false}
                   >
-                    {__("Playlist.TrackImage")}
-                  </button>
+                    {attrs.image && (
+                      <img
+                        class="npe-playlist-panel__image"
+                        src={attrs.image}
+                        alt={attrs.imageAlt ?? ""}
+                      />
+                    )}
+                    <div>
+                      {store.media.canPick && (
+                        <button
+                          type="button"
+                          class="np-btn"
+                          disabled={!can({ image: "", imageAlt: "" })}
+                          onClick={() => void image()}
+                        >
+                          {attrs.image ? __("ImageReplace.Replace") : __("Playlist.TrackImage")}
+                        </button>
+                      )}
+                      {attrs.image && (
+                        <button
+                          type="button"
+                          class="np-btn"
+                          disabled={!can({ image: "", imageAlt: "" })}
+                          onClick={() => change({ image: "", imageAlt: "" })}
+                        >
+                          {__("MediaControl.Remove")}
+                        </button>
+                      )}
+                    </div>
+                  </FieldFrame>
                 )}
                 {attrs.image && (
-                  <>
-                    <button
-                      type="button"
-                      class="np-btn"
-                      disabled={!can({ image: "", imageAlt: "" })}
-                      onClick={() => change({ image: "", imageAlt: "" })}
-                    >
-                      {__("MediaControl.Remove")}
-                    </button>
-                    <TextControl
-                      id={`${prefix}-imageAlt`}
-                      label={__("Playlist.ImageAlt")}
+                  <FieldFrame id={imageAltId} label={__("Playlist.ImageAlt")}>
+                    <textarea
+                      id={imageAltId}
+                      class="np-textarea npe-ta"
+                      aria-describedby={helpId(imageAltId)}
                       value={attrs.imageAlt ?? ""}
                       disabled={!can({ imageAlt: "" })}
-                      onChange={(value) => {
+                      maxLength={4096}
+                      onInput={(event) => {
+                        const value = event.currentTarget.value;
                         if (value.length <= 4096) change({ imageAlt: value });
                       }}
                     />
-                  </>
+                    <span class="np-help" id={helpId(imageAltId)}>
+                      <a
+                        href="https://www.w3.org/WAI/tutorials/images/decision-tree/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {__("BlockFormats.DescribeImagePurpose")}
+                      </a>
+                    </span>
+                  </FieldFrame>
                 )}
               </>
             )}

@@ -92,10 +92,15 @@ it("音频单文档：空态选库、说明、播放设置与撤销、替换重�
     await act(() => button!.click());
     await flush();
   };
+  const resetSetting = async (label: string) => {
+    await click(panel, __("GallerySettings.Options"));
+    await click(document, label);
+  };
   const serialized = () => canvas.getTree().blocks.find((block) => block.id === "audio")!.attrs!;
   try {
     select();
     expect(root().dataset.state).toBe("empty");
+    expect(panel.querySelector('[id$="-autoplay"]')).toBeNull();
     expect(root().querySelector<HTMLInputElement>("input[type=file]")!.accept).toBe("audio/*");
     await click(root(), __("Mediapicker.MediaLibrary"));
     expect(media.pick).toHaveBeenCalledWith({ mime: "audio/" });
@@ -135,9 +140,9 @@ it("音频单文档：空态选库、说明、播放设置与撤销、替换重�
       preload.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(serialized().preload).toBe("auto");
-    await click(panel, __("AudioSettings.ResetPreload"));
+    await resetSetting(__("AudioSettings.ResetPreload"));
     expect(serialized().preload).toBeUndefined();
-    await click(panel, __("AudioSettings.ResetAll"));
+    await resetSetting(__("AudioSettings.ResetAll"));
     expect(found().node.attrs.autoplay).toBe(false);
     await click(toolbar, __("AudioControls.Replace"));
     await click(document.querySelector(".npe-audio-replace")!, __("ColorRow.Reset"));
@@ -200,7 +205,7 @@ it("音频单文档：空态选库、说明、播放设置与撤销、替换重�
         }),
       );
     });
-    await click(panel, __("AudioSettings.ResetAll"));
+    await resetSetting(__("AudioSettings.ResetAll"));
     expect(found().node.attrs).toMatchObject({ loop: true, autoplay: false });
     expect(serialized().preload).toBeUndefined();
     select();

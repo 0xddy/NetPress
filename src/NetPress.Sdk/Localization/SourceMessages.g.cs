@@ -4689,7 +4689,7 @@ internal static class SourceMessages
         ["TermsQuery.NamePlaceholder"] = ["\u5206\u7C7B\u9879\u540D\u79F0"],
         ["TermsQuery.NamesAndCounts"] = ["\u540D\u79F0\u548C\u6570\u91CF"],
         ["TermsQuery.NoBrackets"] = ["\u65E0\u62EC\u53F7"],
-        ["TermsQuery.Options"] = ["\u9009\u9879"],
+        ["TermsQuery.Options"] = ["\u8BBE\u7F6E\u9009\u9879"],
         ["TermsQuery.OrderBy"] = ["\u6392\u5E8F\u65B9\u5F0F"],
         ["TermsQuery.Paragraph"] = ["\u6BB5\u843D"],
         ["TermsQuery.ResetAll"] = ["\u5168\u90E8\u91CD\u7F6E"],

@@ -14642,7 +14642,9 @@ msgid "QueryPanel.Only"
 msgstr "仅"
 
 #. {0} 选项
-#: client/editor/src/inspector/query/QueryPanel.tsx:69
+#: client/editor/src/inspector/BorderPanel.tsx:322
+#: client/editor/src/inspector/FileSettingsPanel.tsx:24
+#: client/editor/src/inspector/query/QueryPanel.tsx:70
 msgid "QueryPanel.Options"
 msgstr "{0} 选项"
 
@@ -18330,7 +18332,8 @@ msgid "ThemeSettingsPage.Insert"
 msgstr "填入"
 
 #. 没有内容
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:158
+#: client/editor/src/inspector/CommentsPanel.tsx:111
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:178
 msgid "ThemeSettingsPage.NoContent"
 msgstr "没有内容"
 
@@ -20498,6 +20501,8 @@ msgstr "从右到左"
 msgid "BlockFormats.InlineImage"
 msgstr "内联图片"
 
+#: client/editor/src/inspector/PlaylistPanel.tsx:317
+#: client/editor/src/media/ImageEditorDialog.tsx:471
 #: client/editor/src/toolbar/InlineImage.tsx:193
 msgid "BlockFormats.DescribeImagePurpose"
 msgstr "描述图片的用途。"
@@ -21555,17 +21560,17 @@ msgstr "两者"
 msgid "GallerySettings.Settings"
 msgstr "设置"
 
+#: client/editor/src/inspector/AudioSettingsPanel.tsx:70
 #: client/editor/src/inspector/CategoriesPanel.tsx:117
-#: client/editor/src/inspector/CommentsPanel.tsx:245
+#: client/editor/src/inspector/CommentsPanel.tsx:273
 #: client/editor/src/inspector/ContentBoundaryPanel.tsx:62
-#: client/editor/src/inspector/FileSettingsPanel.tsx:24
 #: client/editor/src/inspector/FiniteSettingsPanel.tsx:47
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:181
 #: client/editor/src/inspector/IconPanel.tsx:76
 #: client/editor/src/inspector/LatestPostsPanel.tsx:94
 #: client/editor/src/inspector/MediaTextPanel.tsx:300
 #: client/editor/src/inspector/PageListPanel.tsx:170
-#: client/editor/src/inspector/PlaylistPanel.tsx:130
+#: client/editor/src/inspector/PlaylistPanel.tsx:131
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:124
 #: client/editor/src/inspector/RssPanel.tsx:53
 #: client/editor/src/inspector/SocialLinksPanel.tsx:91
@@ -22330,9 +22335,10 @@ msgstr "分类项描述"
 msgid "TermsQuery.Settings"
 msgstr "设置"
 
-#: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
+#: client/editor/src/inspector/TermsQueryPanel.tsx:221
+#: client/editor/src/inspector/TermsQueryPanel.tsx:281
 msgid "TermsQuery.Options"
-msgstr "选项"
+msgstr "设置选项"
 
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.ResetAll"
@@ -24613,10 +24619,13 @@ msgid "Playlist.AddTrack"
 msgstr "添加曲目"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:252
 msgid "Playlist.Album"
 msgstr "专辑"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/playlist.ts:326
+#: client/editor/src/inspector/PlaylistPanel.tsx:252
 msgid "Playlist.Artist"
 msgstr "艺术家"
 
@@ -24639,6 +24648,7 @@ msgid "Playlist.Duration"
 msgstr "时长："
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:298
 msgid "Playlist.ImageAlt"
 msgstr "替代文本"
 
@@ -24716,10 +24726,14 @@ msgid "Playlist.TrackDescription"
 msgstr "播放列表曲目。"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:263
+#: client/editor/src/inspector/PlaylistPanel.tsx:281
 msgid "Playlist.TrackImage"
 msgstr "曲目图片"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/playlist.ts:326
+#: client/editor/src/inspector/PlaylistPanel.tsx:252
 msgid "Playlist.TrackName"
 msgstr "标题"
 
@@ -24752,7 +24766,7 @@ msgstr "波形"
 
 #. Audio and playlist editor/runtime
 #: client/editor/src/inspector/PlaylistPanel.tsx:74
-#: client/editor/src/inspector/PlaylistPanel.tsx:175
+#: client/editor/src/inspector/PlaylistPanel.tsx:176
 msgid "Playlist.order"
 msgstr "排序"
 
