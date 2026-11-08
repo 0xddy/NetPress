@@ -25,6 +25,7 @@
   {
     <input type="hidden" name="styleSection" value="@StyleSection" />
     <input type="hidden" name="styleDetail" value="@StyleDetail" />
+    <input type="hidden" name="stylePreview" value="@(StyleBook ? "stylebook" : "")" />
     <input type="hidden" name="@ThemeSettingsService.ResetStyleField" value="@Submitted(ThemeSettingsService.ResetStyleField, null)" />
     <aside class="pg-site-editor__sidebar pg-style__sidebar" aria-label="@T["CommandPalette.Navigation"].Value">
       <header>
@@ -166,6 +167,7 @@
     [Parameter] public bool InSiteEditor { get; set; }
     [Parameter] public string StyleSection { get; set; } = "overview";
     [Parameter] public string StyleDetail { get; set; } = "";
+    [Parameter] public bool StyleBook { get; set; }
     [Parameter] public bool CanSettings { get; set; }
     [Parameter] public bool CanPages { get; set; }
 

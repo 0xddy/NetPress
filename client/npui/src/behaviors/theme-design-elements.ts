@@ -432,6 +432,13 @@ export function initThemeElements(form: HTMLFormElement): void {
     } else if (focus) get("open-palette").focus({ preventScroll: true });
   }
 
+  function navigatePalette(open: boolean): void {
+    changeStyleScreen(form, !open, () => {
+      showPalette(open);
+      form.dispatchEvent(new CustomEvent("np:theme-style-detail", { detail: { detail: open ? "palette" : "" } }));
+    });
+  }
+
   function openEditor(trigger: HTMLButtonElement, kind: Kind, preset?: Preset, newPreset = false): void {
     const inPicker = picker.contains(trigger);
     const initial = preset?.value ?? describe(effective(element, channel), kind).value;
@@ -598,8 +605,8 @@ export function initThemeElements(form: HTMLFormElement): void {
     } else if (button === editValue) {
       if (editing) closeEditor(true);
       else openEditor(button, channel === "gradient" ? "gradients" : "colors");
-    } else if (button.hasAttribute("data-elements-open-palette")) changeStyleScreen(form, false, () => showPalette(true));
-    else if (button.hasAttribute("data-elements-back")) changeStyleScreen(form, true, () => showPalette(false));
+    } else if (button.hasAttribute("data-elements-open-palette")) navigatePalette(true);
+    else if (button.hasAttribute("data-elements-back")) navigatePalette(false);
     else if (button === themeOptions) {
       const open = themeFields?.hidden === true;
       showThemeFields(open);
@@ -668,7 +675,7 @@ export function initThemeElements(form: HTMLFormElement): void {
       else if (themeFields && !themeFields.hidden) {
         showThemeFields(false);
         themeOptions?.focus();
-      } else if (!palettePage.hidden) changeStyleScreen(form, true, () => showPalette(false));
+      } else if (!palettePage.hidden) navigatePalette(false);
       else return;
       event.preventDefault();
       event.stopPropagation();
@@ -719,6 +726,12 @@ export function initThemeElements(form: HTMLFormElement): void {
 
   form.addEventListener("np:theme-style-sync", (event) => {
     if (event instanceof CustomEvent) sync(read(event.detail, "styles"));
+  });
+  form.addEventListener("np:theme-style-detail-restore", (event) => {
+    if (root.hasAttribute("data-external")) return;
+    const route = (event as CustomEvent<{ section: string; routeDetail: string; focus: boolean }>).detail;
+    const open = route.section === "colors" && route.routeDetail === "palette";
+    if (open === palettePage.hidden || (open && route.focus)) showPalette(open, route.focus);
   });
   form.addEventListener("np:theme-open-element-color", (event) => {
     if (!(event instanceof CustomEvent)) return;

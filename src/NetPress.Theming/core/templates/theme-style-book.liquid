@@ -10,92 +10,121 @@
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
     }
+    body.np-style-book-canvas { margin: 0; padding: 0; }
     [data-np-style-book] {
+      --np-book-accent: var(--np-admin-accent, #2f5fd0);
+      --np-book-card-gap: 4.5rem;
       box-sizing: border-box;
       inline-size: 100%;
-      max-inline-size: var(--np-layout-wide, 68rem);
+      max-inline-size: 62rem;
       margin-inline: auto;
-      padding: clamp(1rem, 4vw, 3rem);
+      padding: 1rem clamp(1rem, 15vw, 3rem);
       overflow-wrap: anywhere;
     }
-    [data-np-style-book] > h1 { margin: 0 0 clamp(1rem, 3vw, 2rem); }
+    [data-np-style-book] > h1 {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     [data-np-style-book] :is([data-np-style-book-group], [data-np-style-book-category], [data-np-style-book-sample])[hidden] {
       display: none !important;
     }
     .np-style-book__views {
       display: flex;
       flex-wrap: wrap;
-      gap: .5rem;
-      margin-block-end: clamp(1rem, 3vw, 2rem);
+      gap: .25rem .375rem;
     }
     [data-np-style-book-view] {
       appearance: none;
+      min-block-size: 2rem;
       min-inline-size: 0;
       max-inline-size: 100%;
-      padding: .5rem .75rem;
-      border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
-      border-radius: .25rem;
+      padding: .125rem .25rem;
+      border: 0;
+      border-radius: .125rem;
       background: transparent;
       color: inherit;
-      font: 600 .875rem/1.4 system-ui, sans-serif;
+      font: 400 .8125rem/1.25 system-ui, sans-serif;
       text-align: start;
       overflow-wrap: anywhere;
       cursor: pointer;
     }
-    [data-np-style-book-view][aria-pressed="true"] {
-      border-color: currentColor;
-      background: color-mix(in srgb, currentColor 12%, transparent);
+    [data-np-style-book-view]:is(:hover, [aria-pressed="true"]) {
       text-decoration: underline;
-      text-underline-offset: .15em;
+      text-underline-offset: .2em;
     }
-    .np-style-book__section { margin-block: 0 clamp(1.5rem, 4vw, 3rem); }
-    .np-style-book__section > h2 { margin: 0 0 1rem; font: 600 .875rem/1.4 system-ui, sans-serif; }
+    [data-np-style-book-view]:focus-visible { outline: 2px solid var(--np-book-accent); }
+    .np-style-book__section { margin-block: 0 var(--np-book-card-gap); }
+    .np-style-book__card {
+      position: relative;
+      min-inline-size: 0;
+      border-radius: .125rem;
+      scroll-margin-block: 2rem;
+    }
+    .np-style-book__label {
+      margin: 0 0 2.5rem;
+      padding-block-start: .5rem;
+      border-block-start: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+      color: color-mix(in srgb, currentColor 65%, transparent);
+      font: 400 .8125rem/1.25 system-ui, sans-serif;
+    }
     .np-style-book__swatches {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
-      gap: .5rem;
+      grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+      gap: .5rem 1rem;
+      margin: 0;
       padding: 0;
       list-style: none;
     }
     .np-style-book__swatches > li {
-      min-block-size: 2.25rem;
-      border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+      box-sizing: border-box;
+      min-block-size: 2.125rem;
+      border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
     }
-    .np-style-book__specimen { margin: 0; font-size: var(--np-font-size-x-large, 2.5rem); line-height: 1.12; }
-    .np-style-book__category:not([hidden]) ~ .np-style-book__category { margin-block-start: clamp(1.5rem, 4vw, 3rem); }
-    .np-style-book__category > h3 { margin: 0 0 .75rem; font: 600 1rem/1.4 system-ui, sans-serif; }
-    .np-style-book__grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
-    @media (min-width: 46rem) {
-      .np-style-book__grid:has(> :not([hidden]) ~ :not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .np-style-book__typography {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
     }
-    .np-style-book__sample {
-      position: relative;
-      min-inline-size: 0;
-      padding: clamp(.75rem, 2vw, 1.5rem);
-      border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
-      border-radius: .5rem;
+    @media (min-width: 32rem) {
+      .np-style-book__typography { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    .np-style-book__sample > :is(h3, h4) { margin: 0 0 .75rem; font: 600 .875rem/1.4 system-ui, sans-serif; }
+    .np-style-book__typography > h1 { grid-column: 1 / -1; }
+    .np-style-book__typography > * { margin-block: 0; }
+    .np-style-book__category:not([hidden]) ~ .np-style-book__category { margin-block-start: var(--np-book-card-gap); }
+    .np-style-book__category > .np-style-book__label { font-size: 1rem; }
+    .np-style-book__grid { display: grid; gap: var(--np-book-card-gap); grid-template-columns: minmax(0, 1fr); }
     [data-np-style-book] :is([data-np-style-book-block], [data-np-style-book-section]) {
       appearance: none;
-      padding: .25rem 0;
+      padding: 0;
       border: 0;
       background: transparent;
       color: inherit;
       font: inherit;
       text-align: start;
-      text-decoration: underline;
-      text-underline-offset: .15em;
       cursor: pointer;
     }
-    .np-style-book__sample [data-np-style-book-block]::after { position: absolute; inset: 0; content: ""; }
-    [data-np-style-book] :is([data-np-style-book-view], [data-np-style-book-block], [data-np-style-book-section]):focus-visible {
-      outline: 2px solid currentColor;
-      outline-offset: 2px;
+    .np-style-book__card > .np-style-book__label > button::after { position: absolute; inset: 0; content: ""; }
+    .np-style-book__card > .np-style-book__label > button:focus-visible { outline: none; }
+    .np-style-book__card:is([data-np-style-book-selected], :has(> .np-style-book__label > button:is([aria-pressed="true"], [aria-current="true"]))) {
+      outline: 1px solid var(--np-book-accent);
+      outline-offset: .5rem;
     }
+    .np-style-book__card:has(> .np-style-book__label > button:focus-visible) {
+      outline: 2px solid var(--np-book-accent);
+      outline-offset: .5rem;
+    }
+    [data-np-style-book-group="blocks"]:has([data-np-style-book-selected]) > .np-style-book__label,
+    .np-style-book__category:has([data-np-style-book-selected]) > .np-style-book__label { display: none; }
     .np-style-book__example { display: flow-root; min-inline-size: 0; overflow: auto; }
+    .np-style-book__example > :where(:first-child) { margin-block-start: 0; }
+    .np-style-book__example > :where(:last-child) { margin-block-end: 0; }
     .np-style-book__example :where(pre) { white-space: pre-wrap; }
     .np-style-book__example :where(img:not(.np-cover__media)) { max-inline-size: 100%; max-block-size: 18rem; object-fit: contain; }
+    [data-np-style-book-overview-sample="core/image"] .np-style-book__example :where(img) { inline-size: 100%; block-size: auto; max-block-size: none; }
     .np-style-book__example :where(audio, video) { max-inline-size: 100%; }
     .np-style-book__example--contextual:not(:has(.np-site-title, .np-site-tagline, .np-post-title, .np-post-date, .np-post-excerpt, .np-post-featured-image, .np-block-read-more, .np-query-pagination)),
     .np-style-book__example--contextual:has(.np-site-title, .np-site-tagline, .np-post-title, .np-post-date, .np-post-excerpt, .np-post-featured-image, .np-block-read-more, .np-query-pagination) + .np-style-book__placeholder {
@@ -113,17 +142,17 @@
     }
   </style>
 </head>
-<body class="{{ request.body_class }}">
+<body class="np-style-book-canvas {{ request.body_class }}">
   <main data-np-style-book inert aria-busy="true">
     <h1>{{ page.title }}</h1>
     <div class="np-style-book__views" role="group" aria-label="{{ page.title }}">
-      <button type="button" data-np-style-book-view="overview" aria-pressed="true" aria-controls="np-style-book-colors np-style-book-type">{{ page.overviewLabel }}</button>
+      <button type="button" data-np-style-book-view="overview" aria-pressed="true" aria-controls="np-style-book-colors np-style-book-type np-style-book-overview-blocks">{{ page.overviewLabel }}</button>
       <button type="button" data-np-style-book-view="color" aria-pressed="false" aria-controls="np-style-book-colors">{{ page.colorLabel }}</button>
       <button type="button" data-np-style-book-view="fontFamily" aria-pressed="false" aria-controls="np-style-book-type np-style-book-typography-samples">{{ page.typeLabel }}</button>
       <button type="button" data-np-style-book-view="blocks" aria-pressed="false" aria-controls="np-style-book-blocks">{{ page.blocksLabel }}</button>
     </div>
-    <section id="np-style-book-colors" class="np-style-book__section" data-np-style-book-group="color">
-      <h2><button type="button" data-np-style-book-section="color">{{ page.colorLabel }}</button></h2>
+    <section id="np-style-book-colors" class="np-style-book__section np-style-book__card" data-np-style-book-group="color">
+      <h2 class="np-style-book__label"><button type="button" data-np-style-book-section="color">{{ page.colorsTitle }}</button></h2>
       {% if page.colors.size > 0 %}
         <ul class="np-style-book__swatches">
           {% for color in page.colors %}
@@ -134,25 +163,25 @@
         <p>{{ page.noColorsLabel }}</p>
       {% endif %}
     </section>
-    <section id="np-style-book-type" class="np-style-book__section" data-np-style-book-group="fontFamily">
-      <h2 id="np-style-book-type-title"><button type="button" data-np-style-book-section="fontFamily">{{ page.typeLabel }}</button></h2>
-      <p class="np-style-book__specimen">AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz0123456789</p>
+    <section id="np-style-book-type" class="np-style-book__section np-style-book__card" data-np-style-book-group="fontFamily">
+      <h2 id="np-style-book-type-title" class="np-style-book__label"><button type="button" data-np-style-book-section="fontFamily">{{ page.typeLabel }}</button></h2>
+      <div class="np-style-book__typography" inert>{% blocks page.typographySpecimen %}</div>
     </section>
     {% for group in page.sampleGroups %}
-      <section id="np-style-book-{{ group.kind }}" class="np-style-book__section" data-np-style-book-group="{{ group.kind }}"{% if group.kind == 'typography-samples' %} aria-labelledby="np-style-book-type-title"{% endif %} hidden>
-        {% if group.label %}<h2>{{ group.label }}</h2>{% endif %}
+      <section id="np-style-book-{{ group.kind }}" class="np-style-book__section" data-np-style-book-group="{{ group.kind }}"{% if group.kind == 'typography-samples' %} aria-labelledby="np-style-book-type-title"{% endif %}{% unless group.kind == 'overview-blocks' %} hidden{% endunless %}>
+        {% if group.label %}<h2 class="np-style-book__label">{{ group.label }}</h2>{% endif %}
         {% for category in group.categories %}
           {% if category.slug %}
             <section class="np-style-book__category" data-np-style-book-category="{{ category.slug }}">
-              <h3>{{ category.label }}</h3>
+              <h3 class="np-style-book__label">{{ category.label }}</h3>
             {% assign sample_heading = 'h4' %}
           {% else %}
             {% assign sample_heading = 'h3' %}
           {% endif %}
           <div class="np-style-book__grid">
             {% for sample in category.samples %}
-              <section class="np-style-book__sample"{% if group.kind == 'typography-samples' %} data-np-style-book-type-sample="{{ sample.type }}"{% else %} data-np-style-book-sample="{{ sample.type }}"{% if sample.target %} data-np-style-book-target="{{ sample.target }}"{% endif %}{% endif %}>
-                <{{ sample_heading }}>{% if sample.editable %}<button type="button" data-np-style-book-block="{{ sample.type }}">{{ sample.label }}</button>{% else %}{{ sample.label }}{% endif %}</{{ sample_heading }}>
+              <section class="np-style-book__sample np-style-book__card"{% if group.kind == 'overview-blocks' %} data-np-style-book-overview-sample="{{ sample.type }}"{% elsif group.kind == 'typography-samples' %} data-np-style-book-type-sample="{{ sample.type }}"{% else %} data-np-style-book-sample="{{ sample.type }}"{% if sample.target %} data-np-style-book-target="{{ sample.target }}"{% endif %}{% endif %}>
+                <{{ sample_heading }} class="np-style-book__label">{% if sample.editable %}<button type="button" data-np-style-book-block="{{ sample.type }}">{{ sample.label }}</button>{% else %}{{ sample.label }}{% endif %}</{{ sample_heading }}>
                 {% if sample.markup %}
                   <div class="np-style-book__example" inert>{{ sample.markup | raw }}</div>
                 {% elsif sample.contextual or sample.placeholder == nil %}

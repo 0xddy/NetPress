@@ -9,7 +9,11 @@
 @page "/admin/site-editor/styles"
 @inherits AdminPage
 @using NetPress.Contents.Fields
+@using NetPress.Blocks
+@using NetPress.Themes
 @inject ThemeSettingsService Themes
+@inject IBlockGlobalStyleDrafts StyleDrafts
+@inject IBlockStyleRegistry BlockStyles
 @inject NavigationManager Navigation
 <PageTitle>@_title · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
@@ -29,7 +33,7 @@
 {
   <ThemeDesignSettings Model="m" LeaveMessage="@LeaveMessage" RegionsUrl="@AdminPaths.Regions("current")"
                        RejectedForm="_rejectedForm" OnSave="SaveDesignAsync" InSiteEditor="true" StyleSection="@_styleSection"
-                       StyleDetail="@_styleDetail"
+                       StyleDetail="@_styleDetail" StyleBook="_styleBook"
                        CanSettings="_canSettings" CanPages="_canPages" />
   return;
 }
@@ -343,6 +347,7 @@ else
         {
             _styleSection = AdminPaths.StyleSection(form["styleSection"]);
             _styleDetail = StyleDetail(_styleSection, form["styleDetail"]);
+            _styleBook = form.ContainsKey("stylePreview") ? form["stylePreview"] == "stylebook" : _styleBook;
         }
         var tab = ThemeSettingsTabs.Normalize(form["designTab"]);
         if (tab == ThemeSettingsTabs.Regions)
@@ -473,9 +478,26 @@ else
         return _styleBook ? Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(path, "preview", "stylebook") : path;
     }
 
-    private static string StyleDetail(string section, string? value)
+    private string StyleDetail(string section, string? value)
     {
-        if (section != "typography" || value is null)
+        if (value is null)
+            return "";
+        if (section == "colors")
+            return value == "palette" ? value : "";
+        if (section == "blocks")
+        {
+            const string separator = "/variations/";
+            var split = value.IndexOf(separator, StringComparison.Ordinal);
+            var type = split >= 0 ? value[..split] : value;
+            if (!StyleDrafts.Properties.TryGetValue(type, out var properties))
+                return "";
+            if (split < 0)
+                return type;
+            var variant = value[(split + separator.Length)..];
+            return BlockStyles.For(type).Any(style => style.Name == variant) &&
+                properties.Any(property => property.StartsWith($"variant.{variant}.", StringComparison.Ordinal)) ? value : type;
+        }
+        if (section != "typography")
             return "";
         if (value is "text" or "link" or "heading" or "caption" or "button" or "sizes")
             return value;

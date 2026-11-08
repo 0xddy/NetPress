@@ -24,6 +24,11 @@ internal static partial class ThemeStyleBook
         "core/preformatted", "core/pullquote", "core/table", "core/verse", "core/navigation-link", "core/post-content", "core/home-link",
     ];
 
+    private static readonly string[] OverviewSampleTypes =
+    [
+        "core/image", "core/separator", "core/buttons", "core/pullquote", "core/search",
+    ];
+
     /// <summary>构造样例；图片地址由调用方从可信资源中选择。</summary>
     internal static async Task<IReadOnlyDictionary<string, object?>> DataAsync(
         HttpContext http,
@@ -186,6 +191,21 @@ internal static partial class ThemeStyleBook
         var typographySamples = TypographySampleTypes.Join(samples, type => type, sample => sample.Type,
             (type, entry) => type == "core/heading" ? HeadingSpecimen(entry.Sample) : entry.Sample,
             StringComparer.Ordinal).ToArray();
+        var overviewSamples = OverviewSampleTypes.Join(samples, type => type, sample => sample.Type,
+            (_, entry) => entry.Sample, StringComparer.Ordinal).ToArray();
+        var typographySpecimen = new BlockTree
+        {
+            Blocks =
+            [
+                Node("core/heading", new JsonObject
+                {
+                    ["text"] = WebUtility.HtmlEncode("AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz0123456789X{(…)},.- ‹ ›?!*&:/A@HELFO™©"),
+                    ["level"] = 1,
+                }),
+                Paragraph("Examples.WriteYourFirstParagraphHereParagraphsAreTheBasicBuilding"),
+                Paragraph("Examples.AGroupBringsSeveralBlocksTogetherWithSharedBackgroundSpacing"),
+            ],
+        };
         var blockCategories = samples.GroupBy(sample => sample.Category, StringComparer.Ordinal)
             .OrderBy(category => CategoryOrder(category.Key))
             .ThenBy(category => category.Key, StringComparer.Ordinal)
@@ -208,6 +228,11 @@ internal static partial class ThemeStyleBook
             {
                 new Dictionary<string, object?>
                 {
+                    ["kind"] = "overview-blocks",
+                    ["categories"] = new[] { new Dictionary<string, object?> { ["samples"] = overviewSamples } },
+                },
+                new Dictionary<string, object?>
+                {
                     ["kind"] = "typography-samples",
                     ["categories"] = new[] { new Dictionary<string, object?> { ["samples"] = typographySamples } },
                 },
@@ -225,8 +250,10 @@ internal static partial class ThemeStyleBook
                     ["label"] = translator[color.Name].Value,
                 }).ToArray(),
             ["colorLabel"] = translator["ThemeDesignVariations.Colors"].Value,
+            ["colorsTitle"] = translator["SiteEditor.StyleColors"].Value,
             ["noColorsLabel"] = translator["ColorControl.TheThemeHasNoColorPalette"].Value,
             ["typeLabel"] = typeLabel,
+            ["typographySpecimen"] = typographySpecimen.ToJson(),
         };
 
         void Add(string type, Block? block, string? target = null, bool contextual = false)

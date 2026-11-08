@@ -62,11 +62,16 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     return stored(record(scope["lightbox"])["enabled"]);
   };
   const current = (key: string) => effective(base(), changes(), key, prefix(), previous(key));
-  const publishScope = (active = true) => {
+  const publishScope = (active = true, restoring = false) => {
     form.dispatchEvent(new CustomEvent("np:theme-block-scope", { detail: {
       type: active ? selected?.dataset["npBlockType"] : undefined,
-      variant: variant?.value ?? "", state: state?.value ?? "",
+      variant: variant?.value ?? "", state: state?.value ?? "", restoring,
     } }));
+  };
+  const announceDetail = (active = true) => {
+    const type = active ? selected?.dataset["npBlockType"] ?? "" : "";
+    const detail = type && variant?.value ? `${type}/variations/${variant.value}` : type;
+    form.dispatchEvent(new CustomEvent("np:theme-style-detail", { detail: { detail } }));
   };
   const configureStates = () => {
     if (!state || !stateField) return;
@@ -100,7 +105,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     if (first) first.open = true;
   };
 
-  const open = (button: HTMLButtonElement) => {
+  const open = (button: HTMLButtonElement, focus = true, routeVariant?: string, restoring = false) => {
     const changed = selected !== button;
     selected = button;
     properties = button.dataset["properties"]?.split(" ") ?? [];
@@ -112,7 +117,8 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       variant.value = "";
       variantField.hidden = choices.length === 0;
     }
-    if (changed && state) state.value = "";
+    if (state && (changed || (routeVariant !== undefined && routeVariant !== variant?.value))) state.value = "";
+    if (routeVariant !== undefined && variant) variant.value = routeVariant;
     configureStates();
     title.textContent = button.dataset["label"] ?? "";
     directory.hidden = true;
@@ -122,8 +128,8 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       const first = groups.find((group) => !group.hidden);
       for (const group of editor.querySelectorAll<HTMLDetailsElement>("[data-np-block-fold]")) group.open = group === first;
     }
-    publishScope();
-    title.focus();
+    publishScope(true, restoring);
+    if (focus) title.focus();
   };
 
   const commit = (control: HTMLElement, value: string, extras: Record<string, string> = {}) => {
@@ -230,12 +236,31 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     search.focus();
   };
 
-  const showDirectory = (returnFocus = false) => {
+  const showDirectory = (returnFocus = false, restoring = false) => {
     editor.hidden = true;
     directory.hidden = false;
-    publishScope(false);
+    publishScope(false, restoring);
     if (returnFocus) (selected && !selected.hidden ? selected : search).focus();
   };
+  const enterBlock = (button: HTMLButtonElement) => changeStyleScreen(form, false, () => {
+    open(button, true, form.hasAttribute("data-site-style-shell") ? "" : undefined);
+    announceDetail();
+  });
+  const leaveBlock = () => changeStyleScreen(form, true, () => {
+    if (form.hasAttribute("data-site-style-shell") && variant?.value) {
+      variant.value = "";
+      if (state) state.value = "";
+      configureStates();
+      refresh();
+      openVisibleGroup();
+      publishScope();
+      announceDetail();
+      variant.focus();
+    } else {
+      showDirectory(true);
+      announceDetail(false);
+    }
+  });
 
   root.addEventListener("input", (event) => {
     // 无名的搜索和编辑控件只在写入草稿字段后才标记工作区为脏。
@@ -247,9 +272,9 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button") : null;
     if (!button) return;
     if (button.hasAttribute("data-np-block-type")) {
-      changeStyleScreen(form, false, () => open(button));
+      enterBlock(button);
     } else if (button.hasAttribute("data-np-block-back")) {
-      changeStyleScreen(form, true, () => showDirectory(true));
+      leaveBlock();
     } else if (button === clear) {
       resetSearch();
     } else {
@@ -285,6 +310,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       refresh();
       openVisibleGroup();
       publishScope();
+      if (input === variant) announceDetail();
       return;
     }
     const control = input.closest<HTMLElement>("[data-np-block-property]");
@@ -340,7 +366,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       if (fold) {
         fold.open = false;
         fold.querySelector("summary")?.focus();
-      } else changeStyleScreen(form, true, () => showDirectory(true));
+      } else leaveBlock();
       return;
     }
     if (event.key !== "Enter" || event.isComposing || !(event.target instanceof HTMLInputElement) ||
@@ -348,7 +374,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     event.preventDefault();
     if (event.target === search) {
       const result = buttons.find((button) => !button.hidden);
-      if (result) changeStyleScreen(form, false, () => open(result));
+      if (result) enterBlock(result);
     } else {
       event.target.dispatchEvent(new Event("change", { bubbles: true }));
     }
@@ -360,6 +386,13 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     if (button) open(button);
   });
   form.addEventListener("np:theme-block-directory", () => showDirectory());
+  form.addEventListener("np:theme-style-detail-restore", (event) => {
+    const route = (event as CustomEvent<{ section: string; routeDetail: string; focus: boolean }>).detail;
+    const [type, variant = ""] = route.section === "blocks" ? route.routeDetail.split("/variations/") : [];
+    const button = type && buttons.find((entry) => entry.dataset["npBlockType"] === type);
+    if (button) open(button, route.focus, variant, true);
+    else if (!editor.hidden) showDirectory(false, true);
+  });
   form.addEventListener("np:theme-style-sync", (event) => {
     const styles = record((event as CustomEvent<{ styles: unknown }>).detail?.styles);
     source = record(record(styles["styles"])["blocks"]);

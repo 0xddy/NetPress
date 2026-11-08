@@ -1,7 +1,7 @@
 import { changeStyleScreen } from "./site-style-motion";
 
 interface StyleOutline {
-  open(section: string): void;
+  open(section: string, detail?: string, showControls?: boolean): void;
   syncBook(active: boolean): void;
 }
 
@@ -10,6 +10,7 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   const route = form.dataset["siteStyleShell"];
   const field = form.querySelector<HTMLInputElement>('input[name="styleSection"]');
   const detailField = form.querySelector<HTMLInputElement>('input[name="styleDetail"]');
+  const previewField = form.querySelector<HTMLInputElement>('input[name="stylePreview"]');
   const subheader = form.querySelector<HTMLElement>("[data-site-style-subheader]");
   const heading = form.querySelector<HTMLElement>("[data-site-style-title]");
   if (!route || !field || !subheader || !heading) return;
@@ -19,6 +20,12 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   const more = form.querySelector<HTMLDetailsElement>("[data-site-style-more]");
   const bookButton = form.querySelector<HTMLButtonElement>("[data-site-style-book]");
   const controlsButton = form.querySelector<HTMLButtonElement>("[data-site-style-controls]");
+  const previewButton = form.querySelector<HTMLButtonElement>("[data-site-style-preview]");
+  const preview = form.querySelector<HTMLIFrameElement>("[data-np-theme-frame]");
+  const blocks = new Map([...form.querySelectorAll<HTMLButtonElement>("[data-np-block-type]")].map((item) => [
+    item.dataset["npBlockType"], item,
+  ]));
+  let previewFocus: HTMLElement | undefined;
   const isMobile = () => window.matchMedia("(max-width: 782px)").matches;
   const documentKey = crypto.getRandomValues(new Uint32Array(2)).join(":");
   let book = false;
@@ -40,11 +47,28 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   const syncBook = (active: boolean) => {
     book = active;
     bookButton?.setAttribute("aria-pressed", String(active));
+    form.toggleAttribute("data-site-style-book-open", active);
+    if (previewField) previewField.value = active ? "stylebook" : "";
+  };
+
+  const normalizeDetail = (section: string, next: unknown): string => {
+    if (typeof next !== "string") return "";
+    if (section === "colors") return next === "palette" ? next : "";
+    if (section === "typography") {
+      return /^(?:text|link|heading|caption|button|sizes(?:\/[a-z0-9][a-z0-9-]{0,63})?)$/.test(next) ? next : "";
+    }
+    if (section !== "blocks") return "";
+    const [type, variant] = next.split("/variations/");
+    if (!type) return "";
+    const block = blocks.get(type);
+    if (!block) return "";
+    return variant && next === `${type}/variations/${variant}` &&
+      block.dataset["properties"]?.split(" ").some((property) => property.startsWith(`variant.${variant}.`)) &&
+      Object.hasOwn(JSON.parse(block.dataset["npBlockVariants"] || "{}"), variant) ? next : type;
   };
 
   const setDetail = (next: unknown) => {
-    detail = field.value === "typography" && typeof next === "string" &&
-      /^(?:text|link|heading|caption|button|sizes(?:\/[a-z0-9][a-z0-9-]{0,63})?)$/.test(next) ? next : "";
+    detail = normalizeDetail(field.value, next);
     if (detailField) detailField.value = detail;
   };
 
@@ -67,16 +91,19 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     if (link) heading.textContent = link.dataset["styleLabel"] ?? "";
     if (more) more.open = false;
     if (updateUrl) push();
+    const nestedFocus = focus && detail !== "" && section !== "typography";
+    form.dispatchEvent(new CustomEvent("np:theme-style-detail-restore", { detail: {
+      section, detail: section === "typography" ? detail : "", routeDetail: detail, focus: nestedFocus,
+    } }));
     navigate(section, book);
-    form.dispatchEvent(new CustomEvent("np:theme-style-detail-restore", { detail: { detail } }));
     if (focus) {
       if (section === "overview") focusOverview(previous);
-      else heading.focus({ preventScroll: true });
+      else if (!nestedFocus) heading.focus({ preventScroll: true });
     }
   };
 
   form.addEventListener("np:theme-style-detail", (event) => {
-    if (field.value !== "typography" || !(event instanceof CustomEvent)) return;
+    if (!(event instanceof CustomEvent)) return;
     setDetail(event.detail?.detail);
     push();
   });
@@ -97,9 +124,16 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     } else if (event.target.closest("[data-site-style-preview]")) {
       form.classList.add("is-style-preview");
       controlsButton?.focus();
+      if (book && previewFocus) {
+        const opener = previewFocus.isConnected && previewFocus.getClientRects().length ? previewFocus :
+          [...preview?.contentDocument?.querySelectorAll<HTMLElement>("[data-np-style-book-block]") ?? []]
+            .find((item) => item.dataset["npStyleBookBlock"] === previewFocus?.dataset["npStyleBookBlock"] &&
+              item.getClientRects().length);
+        opener?.focus({ preventScroll: true });
+      }
     } else if (event.target.closest("[data-site-style-controls]")) {
       form.classList.remove("is-style-preview");
-      form.querySelector<HTMLButtonElement>("[data-site-style-preview]")?.focus();
+      previewButton?.focus();
     } else if (more?.open && !more.contains(event.target)) {
       more.open = false;
     }
@@ -117,23 +151,39 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     if (url.pathname !== route) return;
     const active = url.searchParams.get("preview") === "stylebook";
     const section = url.searchParams.get("section") ?? "overview";
-    const requestedDetail = url.searchParams.get("detail") ?? "";
+    const rawDetail = url.searchParams.get("detail") ?? "";
+    const requestedDetail = normalizeDetail(section, rawDetail);
     const previous = field.value;
-    const changed = section !== previous || requestedDetail !== detail;
+    const previousDetail = detail;
+    const changed = section !== previous || requestedDetail !== previousDetail;
     const bookChanged = active !== book;
     const update = () => {
       syncBook(active);
       form.classList.toggle("is-style-preview", active);
       show(section, false, false, requestedDetail);
+      if (requestedDetail !== rawDetail) {
+        if (requestedDetail) url.searchParams.set("detail", requestedDetail);
+        else url.searchParams.delete("detail");
+        history.replaceState(entry(), "", url);
+      }
       if (!traversal || (!changed && !bookChanged)) return;
       if (active && isMobile()) controlsButton?.focus({ preventScroll: true });
       else if (!changed && bookChanged) bookButton?.focus({ preventScroll: true });
       else if (field.value === "overview") focusOverview(previous);
       else {
+        let returnTarget: HTMLElement | null | undefined;
+        if (section === previous && section === "blocks") {
+          if (!requestedDetail) returnTarget = blocks.get(previousDetail.split("/variations/")[0]);
+          else if (previousDetail.startsWith(`${requestedDetail}/variations/`)) {
+            returnTarget = form.querySelector<HTMLElement>("[data-np-block-variant]");
+          }
+        } else if (section === previous && section === "colors" && previousDetail === "palette" && !requestedDetail) {
+          returnTarget = form.querySelector<HTMLElement>("[data-elements-open-palette]");
+        }
         const back = [...form.querySelectorAll<HTMLElement>(
-          "[data-site-style-subheader] [data-site-style-link], [data-fonts-leaf-back], [data-font-size-back]",
+          "[data-fonts-leaf-back], [data-font-size-back], [data-elements-back], [data-np-block-back]",
         )].find((item) => item.getClientRects().length);
-        (back ?? heading).focus();
+        (returnTarget?.getClientRects().length ? returnTarget : back ?? subheader.querySelector("a") ?? heading).focus();
       }
     };
     if (traversal) {
@@ -158,15 +208,20 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   resizePanel(form);
 
   return {
-    open(section) {
+    open(section, detail = "", showControls = true) {
       changeStyleScreen(form, false, () => {
-        form.classList.remove("is-style-preview");
-        show(section, true, true);
+        if (showControls) {
+          const focused = preview?.contentDocument?.activeElement;
+          previewFocus = focused?.matches("[data-np-style-book] button") ? focused as HTMLElement : undefined;
+          form.classList.remove("is-style-preview");
+        }
+        show(section, true, showControls, detail);
       }, false);
     },
     syncBook(active) {
       syncBook(active);
       push();
+      if (active) (isMobile() ? controlsButton : bookButton)?.focus();
     },
   };
 }
