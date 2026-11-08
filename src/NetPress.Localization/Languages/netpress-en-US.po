@@ -2156,6 +2156,10 @@ msgstr "From plugin {0}"
 msgid "BlockPanel.NoBlockSelected"
 msgstr "No block selected"
 
+#: client/editor/src/inspector/BlockPanel.tsx:334
+msgid "BlockPanel.ResponsiveTypographyOnly"
+msgstr "Set typography for this device. Switch to Desktop to change other styles."
+
 #. 点画布里的区块，这里显示它的设置。
 #: client/editor/src/inspector/BlockPanel.tsx:125
 msgid "BlockPanel.SelectABlockInTheCanvasToSeeItsSettings"
@@ -14244,6 +14248,26 @@ msgstr "Tablet"
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:59
 msgid "PreviewDropdown.View"
 msgstr "View"
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:99
+msgid "PreviewDropdown.ResponsiveStyles"
+msgstr "Responsive styles"
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:100
+msgid "PreviewDropdown.ResponsiveStylesDescription"
+msgstr "Edit typography for the selected device."
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:28
+msgid "PreviewDropdown.StyleAllViewports"
+msgstr "Edit the base typography for all devices."
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:34
+msgid "PreviewDropdown.StyleTabletOnly"
+msgstr "Edit typography for tablets only."
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:40
+msgid "PreviewDropdown.StyleMobileOnly"
+msgstr "Edit typography for phones only."
 
 #. 选一个页面做本站点的隐私政策，或新建一个。页面的内容由你自己写，发布后才对访客可见。
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:33

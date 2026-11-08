@@ -1179,7 +1179,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:1088
 #: client/editor/src/toolbar/BlockTools.tsx:1115
 #: client/editor/src/toolbar/ButtonGroupLayout.tsx:130
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:168
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:180
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:112
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:124
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:270
@@ -1954,7 +1954,7 @@ msgstr ""
 #: client/editor/src/inspector/BlockAdvanced.tsx:311
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:55
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:62
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:187
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:199
 msgid "Background.Image"
 msgstr ""
 
@@ -2021,7 +2021,7 @@ msgstr ""
 #: client/editor/src/inspector/BackgroundImageRow.tsx:233
 #: client/editor/src/inspector/BackgroundImageRow.tsx:237
 #: client/editor/src/inspector/BackgroundImageRow.tsx:283
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:963
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:969
 msgid "BackgroundImage.Image"
 msgstr ""
 
@@ -2045,7 +2045,7 @@ msgstr ""
 #: client/editor/src/inspector/BackgroundImageRow.tsx:411
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:87
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:90
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:190
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:202
 msgid "BackgroundImage.Repeat"
 msgstr ""
 
@@ -2102,7 +2102,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:300
 #: client/editor/src/inspector/query/QueryPanel.tsx:357
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:665
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:832
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:838
 msgid "BindingsPanel.HideAndReset"
 msgstr ""
 
@@ -2130,8 +2130,8 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:442
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:688
 #: client/editor/src/inspector/supports.tsx:255
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:859
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:991
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:865
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:997
 msgid "BindingsPanel.ResetAll"
 msgstr ""
 
@@ -2144,7 +2144,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:301
 #: client/editor/src/inspector/query/QueryPanel.tsx:358
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:665
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:832
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:838
 msgid "BindingsPanel.Show"
 msgstr ""
 
@@ -2293,61 +2293,65 @@ msgstr ""
 msgid "BlockLockDialog.PreventRemoval"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:158
+#: client/editor/src/inspector/BlockPanel.tsx:162
 msgid "BlockPanel.Block"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:488
+#: client/editor/src/inspector/BlockPanel.tsx:527
 #: client/editor/src/list-view/Row.tsx:165
 msgid "BlockPanel.BlockIsHidden"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:490
+#: client/editor/src/inspector/BlockPanel.tsx:529
 msgid "BlockPanel.BlockIsHiddenOn"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:195
+#: client/editor/src/inspector/BlockPanel.tsx:200
 msgid "BlockPanel.ChangeTheSettingsForOneBlockAtATime"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:157
+#: client/editor/src/inspector/BlockPanel.tsx:161
 msgid "BlockPanel.FromPlugin"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:202
-#: client/editor/src/inspector/BlockPanel.tsx:239
+#: client/editor/src/inspector/BlockPanel.tsx:207
+#: client/editor/src/inspector/BlockPanel.tsx:244
 msgid "BlockPanel.NoBlockSelected"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:203
+#: client/editor/src/inspector/BlockPanel.tsx:334
+msgid "BlockPanel.ResponsiveTypographyOnly"
+msgstr ""
+
+#: client/editor/src/inspector/BlockPanel.tsx:208
 msgid "BlockPanel.SelectABlockInTheCanvasToSeeItsSettings"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:218
-#: client/editor/src/inspector/BlockPanel.tsx:234
+#: client/editor/src/inspector/BlockPanel.tsx:223
+#: client/editor/src/inspector/BlockPanel.tsx:239
 msgid "BlockPanel.ThisPluginIsInactiveItsContentCannotBeEditedHere"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:514
-#: client/editor/src/inspector/BlockPanel.tsx:521
+#: client/editor/src/inspector/BlockPanel.tsx:553
+#: client/editor/src/inspector/BlockPanel.tsx:560
 msgid "BlockPanel.Transform"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:816
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:817
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:825
+#: client/editor/src/inspector/BlockPanel.tsx:855
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:823
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:831
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:19
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:27
 msgid "BlockPanel.Typography"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:211
+#: client/editor/src/inspector/BlockPanel.tsx:216
 #: client/editor/src/list-view/labels.ts:115
 msgid "BlockPanel.UnknownBlock"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:514
-#: client/editor/src/inspector/BlockPanel.tsx:521
+#: client/editor/src/inspector/BlockPanel.tsx:553
+#: client/editor/src/inspector/BlockPanel.tsx:560
 #: client/editor/src/toolbar/BlockToolbar.tsx:435
 #: client/editor/src/toolbar/BlockTools.tsx:902
 #: client/editor/src/toolbar/typeMenu.ts:57
@@ -2859,7 +2863,7 @@ msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:306
 #: client/editor/src/inspector/BorderPanel.tsx:308
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:195
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:207
 msgid "Border.Radius"
 msgstr ""
 
@@ -3475,8 +3479,8 @@ msgstr ""
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:146
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:315
 #: client/editor/src/inspector/supports.tsx:101
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:659
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:683
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:665
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:689
 #: client/editor/src/toolbar/GalleryLinkControl.tsx:146
 #: client/editor/src/toolbar/segments.tsx:110
 #: client/npui/src/behaviors/comment-edit.ts:167
@@ -3512,8 +3516,8 @@ msgstr ""
 #: client/editor/src/inspector/colors/ColorRow.tsx:225
 #: client/editor/src/inspector/colors/ColorRow.tsx:248
 #: client/editor/src/inspector/supports.tsx:310
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:544
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:971
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:550
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:977
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:41
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:8
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:73
@@ -3669,7 +3673,7 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:119
 #: client/editor/src/app/sidebar/RegionTab.tsx:105
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:147
-#: client/editor/src/inspector/BlockPanel.tsx:564
+#: client/editor/src/inspector/BlockPanel.tsx:603
 #: client/editor/src/revisions/RevisionsApp.tsx:807
 #: client/npui/src/behaviors/cmdk.ts:228
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:120
@@ -4854,10 +4858,10 @@ msgstr ""
 #: client/editor/src/inspector/SocialLinksPanel.tsx:124
 #: client/editor/src/inspector/query/QueryPanel.tsx:463
 #: client/editor/src/inspector/supports.tsx:125
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:86
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:348
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:573
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:603
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:88
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:350
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:579
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:609
 #: client/editor/src/schema/definitions.ts:442
 #: client/editor/src/schema/definitions.ts:1474
 #: client/editor/src/schema/definitions.ts:1657
@@ -4870,8 +4874,9 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:70
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:89
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:95
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:43
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:49
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:45
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:52
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:59
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:174
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:88
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:2
@@ -5352,7 +5357,7 @@ msgstr ""
 #: client/editor/src/toolbar/InlineImage.tsx:170
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:88
 #: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:39
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:171
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:183
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:481
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:854
 msgid "Common.Width"
@@ -5678,7 +5683,7 @@ msgstr ""
 msgid "ContentEdit.PasswordsMayBeAtMostCharacters"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:69
+#: client/editor/src/app/header/PreviewDropdown.tsx:71
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:478
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:46
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:688
@@ -6447,7 +6452,7 @@ msgstr ""
 
 #: client/editor/src/inspector/ArchivesPanel.tsx:61
 #: client/editor/src/inspector/AvatarPanel.tsx:70
-#: client/editor/src/inspector/BlockPanel.tsx:566
+#: client/editor/src/inspector/BlockPanel.tsx:605
 #: client/editor/src/inspector/BreadcrumbsPanel.tsx:55
 #: client/editor/src/inspector/CategoriesPanel.tsx:105
 #: client/editor/src/inspector/CategoriesPanel.tsx:112
@@ -6487,7 +6492,7 @@ msgstr ""
 msgid "Cover.Settings"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:567
+#: client/editor/src/inspector/BlockPanel.tsx:606
 #: client/editor/src/inspector/CategoriesPanel.tsx:105
 #: client/editor/src/inspector/CoverInspector.tsx:96
 #: client/editor/src/inspector/LatestPostsPanel.tsx:549
@@ -6546,7 +6551,7 @@ msgid "Create.BlockDeleted"
 msgstr ""
 
 #: client/editor/src/canvas/create.ts:249
-#: client/editor/src/inspector/BlockPanel.tsx:194
+#: client/editor/src/inspector/BlockPanel.tsx:199
 #: client/editor/src/toolbar/BlockToolbar.tsx:200
 #: client/editor/src/toolbar/BlockTools.tsx:551
 msgid "Create.BlocksSelected"
@@ -7775,7 +7780,7 @@ msgstr ""
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:974
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:976
 #: client/editor/src/schema/definitions.ts:1183
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:173
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:185
 msgid "DimensionsPanel.BlockSpacing"
 msgstr ""
 
@@ -7816,12 +7821,12 @@ msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:326
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:68
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:172
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:184
 msgid "DimensionsPanel.MinimumHeight"
 msgstr ""
 
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:68
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:185
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:197
 msgid "DimensionsPanel.MinimumWidth"
 msgstr ""
 
@@ -7842,7 +7847,7 @@ msgstr ""
 #: client/editor/src/inspector/BackgroundImageRow.tsx:365
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:622
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:640
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:547
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:553
 #: client/editor/src/schema/definitions.ts:681
 #: client/npui/src/behaviors/media-picker.ts:626
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:272
@@ -8342,7 +8347,7 @@ msgid "Elements.Heading"
 msgstr ""
 
 #: client/editor/src/inspector/ElementsPanel.tsx:188
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:50
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:60
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:174
 msgid "Elements.Hover"
 msgstr ""
@@ -8386,7 +8391,7 @@ msgid "Elements.TransparentTextWarning"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:309
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:176
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:188
 msgid "ElementsGlobal.LinkColor"
 msgstr ""
 
@@ -9629,10 +9634,10 @@ msgstr ""
 #: client/editor/src/inspector/ElementsPanel.tsx:195
 #: client/editor/src/inspector/colors/GradientRow.tsx:199
 #: client/editor/src/inspector/colors/GradientRow.tsx:232
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:979
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:985
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:27
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:39
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:161
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:173
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:8
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:74
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:124
@@ -9765,7 +9770,7 @@ msgstr ""
 #: client/editor/src/inspector/GroupPositionPanel.tsx:48
 #: client/editor/src/schema/definitions.ts:1352
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:80
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:189
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:201
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:502
 msgid "Group.Position"
 msgstr ""
@@ -10394,7 +10399,7 @@ msgstr ""
 msgid "IconLibrary.Settings"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:192
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:204
 #: src/NetPress.Blocks/Icons/core-icons.json:359
 msgid "IconLibrary.Shadow"
 msgstr ""
@@ -10593,7 +10598,7 @@ msgid "ImageDialog.AspectPortrait"
 msgstr ""
 
 #: client/editor/src/media/ImageEditorDialog.tsx:413
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:186
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:198
 msgid "ImageDialog.AspectRatio"
 msgstr ""
 
@@ -10836,14 +10841,14 @@ msgstr ""
 
 #: client/editor/src/toolbar/ImageDuotoneControl.tsx:126
 #: client/editor/src/toolbar/ImageDuotoneControl.tsx:133
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:179
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:191
 msgid "ImageDuotone.Title"
 msgstr ""
 
 #: client/editor/src/inspector/ShadowControl.tsx:30
 #: client/editor/src/toolbar/ImageDuotoneControl.tsx:167
 #: client/editor/src/toolbar/ImageDuotoneControl.tsx:168
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:263
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:275
 msgid "ImageDuotone.Unset"
 msgstr ""
 
@@ -10871,7 +10876,7 @@ msgstr ""
 msgid "ImageLink.LinkClass"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:601
+#: client/editor/src/inspector/BlockPanel.tsx:640
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:249
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:24
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:52
@@ -11364,7 +11369,7 @@ msgid "InserterLibrary.InsertedSyncedPattern"
 msgstr ""
 
 #: client/editor/src/inserter/InserterLibrary.tsx:341
-#: client/editor/src/inspector/BlockPanel.tsx:160
+#: client/editor/src/inspector/BlockPanel.tsx:164
 msgid "InserterLibrary.Inside"
 msgstr ""
 
@@ -11479,7 +11484,7 @@ msgstr ""
 msgid "Inspector.Documents"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:528
+#: client/editor/src/inspector/BlockPanel.tsx:567
 #: client/editor/src/inspector/Inspector.tsx:35
 msgid "Inspector.Sidebar"
 msgstr ""
@@ -11908,7 +11913,7 @@ msgstr ""
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:153
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:354
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:676
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:849
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:855
 msgid "LayoutPanel.IsNowVisible"
 msgstr ""
 
@@ -12231,7 +12236,7 @@ msgstr ""
 msgid "ListInspector.ListStyle"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:562
+#: client/editor/src/inspector/BlockPanel.tsx:601
 #: client/editor/src/inspector/ListInspector.tsx:38
 msgid "ListInspector.ListView"
 msgstr ""
@@ -12635,7 +12640,7 @@ msgstr ""
 
 #: client/editor/src/classic/main.ts:491
 #: client/editor/src/classic/tools-dialog.ts:387
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:563
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:569
 #: client/editor/src/toolbar/BlockFormats.tsx:204
 #: client/editor/src/toolbar/InlineToolbar.tsx:191
 #: client/npui/src/behaviors/quicktags.ts:26
@@ -12730,7 +12735,7 @@ msgstr ""
 
 #: client/editor/src/classic/main.ts:492
 #: client/editor/src/classic/tools-dialog.ts:388
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:579
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:585
 #: client/editor/src/toolbar/BlockFormats.tsx:213
 #: client/editor/src/toolbar/InlineToolbar.tsx:192
 #: client/npui/src/behaviors/quicktags.ts:37
@@ -12774,7 +12779,7 @@ msgid "Main.SpecialCharacter"
 msgstr ""
 
 #: client/editor/src/classic/main.ts:341
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:667
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:673
 #: client/editor/src/toolbar/InlineToolbar.tsx:200
 #: client/editor/src/toolbar/format-options.ts:10
 msgid "Main.Strikethrough"
@@ -14853,7 +14858,7 @@ msgstr ""
 msgid "Navigation.SelectOverlayHelp"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:587
+#: client/editor/src/inspector/BlockPanel.tsx:626
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:76
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:79
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:88
@@ -17780,23 +17785,23 @@ msgid_plural "PostDateSettings.Minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:265
+#: client/editor/src/inspector/BlockPanel.tsx:270
 #: client/editor/src/inspector/PostDateSettingsPanel.tsx:140
 msgid "PostDateSettings.ModifiedDate"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:271
+#: client/editor/src/inspector/BlockPanel.tsx:276
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:721
 msgid "PostDateSettings.ModifiedDateDescription"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:267
+#: client/editor/src/inspector/BlockPanel.tsx:272
 #: client/editor/src/inspector/PostDateSettingsPanel.tsx:139
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:720
 msgid "PostDateSettings.PostDate"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:273
+#: client/editor/src/inspector/BlockPanel.tsx:278
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:720
 msgid "PostDateSettings.PostDateDescription"
 msgstr ""
@@ -18582,45 +18587,65 @@ msgstr ""
 msgid "Preview.ThisBlock"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:22
-#: client/editor/src/inspector/BlockPanel.tsx:492
+#: client/editor/src/app/header/PreviewDropdown.tsx:27
+#: client/editor/src/inspector/BlockPanel.tsx:531
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:54
 msgid "PreviewDropdown.Desktop"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:34
-#: client/editor/src/inspector/BlockPanel.tsx:495
+#: client/editor/src/app/header/PreviewDropdown.tsx:39
+#: client/editor/src/inspector/BlockPanel.tsx:534
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:56
 msgid "PreviewDropdown.Mobile"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:98
+#: client/editor/src/app/header/PreviewDropdown.tsx:125
 msgid "PreviewDropdown.PreviewInNewTab"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:52
+#: client/editor/src/app/header/PreviewDropdown.tsx:54
 msgid "PreviewDropdown.PreviewOpensNewWindow"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:24
+#: client/editor/src/app/header/PreviewDropdown.tsx:29
 msgid "PreviewDropdown.PreviewTheDesktopViewport"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:36
+#: client/editor/src/app/header/PreviewDropdown.tsx:41
 msgid "PreviewDropdown.PreviewTheMobileViewport"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:30
+#: client/editor/src/app/header/PreviewDropdown.tsx:35
 msgid "PreviewDropdown.PreviewTheTabletViewport"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:28
-#: client/editor/src/inspector/BlockPanel.tsx:494
+#: client/editor/src/app/header/PreviewDropdown.tsx:104
+msgid "PreviewDropdown.ResponsiveStyles"
+msgstr ""
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:105
+msgid "PreviewDropdown.ResponsiveStylesDescription"
+msgstr ""
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:29
+msgid "PreviewDropdown.StyleAllViewports"
+msgstr ""
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:41
+msgid "PreviewDropdown.StyleMobileOnly"
+msgstr ""
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:35
+msgid "PreviewDropdown.StyleTabletOnly"
+msgstr ""
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:33
+#: client/editor/src/inspector/BlockPanel.tsx:533
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:55
 msgid "PreviewDropdown.Tablet"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:78
+#: client/editor/src/app/header/PreviewDropdown.tsx:81
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:235
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:59
 #: src/NetPress.Admin/Components/Pages/Terms.razor:193
@@ -20927,7 +20952,7 @@ msgid "SeoPlugin.TheSiteSXAccount"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:182
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:178
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:190
 msgid "Separator.AdditionalCss"
 msgstr ""
 
@@ -20941,7 +20966,7 @@ msgid "Separator.ApplyGlobally"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:307
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:160
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:172
 msgid "Separator.BackgroundColor"
 msgstr ""
 
@@ -22203,7 +22228,7 @@ msgstr ""
 msgid "SiteIdentity.Icon"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:590
+#: client/editor/src/inspector/BlockPanel.tsx:629
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:23
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:862
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1167
@@ -22512,7 +22537,7 @@ msgid "SiteSettingsPage.WeekStartsOn"
 msgstr ""
 
 #: client/editor/src/inspector/labels.ts:46
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:561
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:567
 #: client/npui/src/behaviors/password-field.ts:36
 #: client/npui/src/behaviors/password.ts:24
 #: src/NetPress.Api/Endpoints/MediaEndpoints.cs:122
@@ -22950,8 +22975,8 @@ msgstr ""
 
 #: client/editor/src/inspector/ElementsPanel.tsx:194
 #: client/editor/src/inspector/supports.tsx:314
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:949
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:957
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:955
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:963
 msgid "Supports.Background"
 msgstr ""
 
@@ -23955,12 +23980,12 @@ msgid "TextGlobal.CssHelp"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:316
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:165
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:177
 msgid "TextGlobal.FontStyle"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:317
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:164
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:176
 msgid "TextGlobal.FontWeight"
 msgstr ""
 
@@ -23981,12 +24006,12 @@ msgid "TextGlobal.TextAlign"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:313
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:159
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:171
 msgid "TextGlobal.TextColor"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:320
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:169
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:181
 msgid "TextGlobal.TextDecoration"
 msgstr ""
 
@@ -24112,15 +24137,15 @@ msgstr ""
 msgid "ThemeDesign.BackgroundScroll"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:53
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:63
 msgid "ThemeDesign.BlockActive"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:267
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:279
 msgid "ThemeDesign.BlockAuto"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:191
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:203
 msgid "ThemeDesign.BlockBackgroundAttachment"
 msgstr ""
 
@@ -24129,11 +24154,11 @@ msgstr ""
 msgid "ThemeDesign.BlockBackgroundImageUrl"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:188
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:200
 msgid "ThemeDesign.BlockBackgroundSize"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:111
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:123
 msgid "ThemeDesign.BlockColors"
 msgstr ""
 
@@ -24141,29 +24166,29 @@ msgstr ""
 msgid "ThemeDesign.BlockCssHelp"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:112
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:124
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:20
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:43
 msgid "ThemeDesign.BlockElements"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:180
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:192
 msgid "ThemeDesign.BlockExpandOnClick"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:112
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:124
 msgid "ThemeDesign.BlockFilters"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:51
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:61
 msgid "ThemeDesign.BlockFocus"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:52
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:62
 msgid "ThemeDesign.BlockFocusVisible"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:183
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:195
 msgid "ThemeDesign.BlockIndentAll"
 msgstr ""
 
@@ -24176,15 +24201,15 @@ msgstr ""
 msgid "ThemeDesign.BlockInvalidValue"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:258
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:270
 msgid "ThemeDesign.BlockJustify"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:177
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:189
 msgid "ThemeDesign.BlockLinkHoverColor"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:268
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:280
 msgid "ThemeDesign.BlockNoRepeat"
 msgstr ""
 
@@ -24192,19 +24217,19 @@ msgstr ""
 msgid "ThemeDesign.BlockPresetFor"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:214
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:226
 msgid "ThemeDesign.BlockPropertyPart"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:269
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:281
 msgid "ThemeDesign.BlockScroll"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:270
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:282
 msgid "ThemeDesign.BlockSolidLine"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:47
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:57
 msgid "ThemeDesign.BlockState"
 msgstr ""
 
@@ -24213,15 +24238,16 @@ msgstr ""
 msgid "ThemeDesign.BlockStyles"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:41
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:43
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:50
 msgid "ThemeDesign.BlockVariant"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:260
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:272
 msgid "ThemeDesign.BlockVerticalLr"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:259
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:271
 msgid "ThemeDesign.BlockVerticalRl"
 msgstr ""
 
@@ -25798,199 +25824,199 @@ msgstr ""
 msgid "Transfer.UnknownStatus"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:480
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:486
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:66
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:174
 msgid "TypographyPanel.Appearance"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:954
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:960
 msgid "TypographyPanel.BackgroundOptions"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:565
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:571
 msgid "TypographyPanel.Black"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:689
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:695
 msgid "TypographyPanel.Capitalize"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:485
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:491
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:96
 msgid "TypographyPanel.Decoration"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:734
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:740
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:45
 msgid "TypographyPanel.DecreaseColumns"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:410
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:412
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:82
 msgid "TypographyPanel.Decrement"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:491
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:497
 #: client/editor/src/schema/definitions.ts:297
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:113
 msgid "TypographyPanel.DropCap"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:566
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:572
 msgid "TypographyPanel.ExtraBlack"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:564
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:570
 msgid "TypographyPanel.ExtraBold"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:558
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:564
 msgid "TypographyPanel.ExtraLight"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:490
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:496
 msgid "TypographyPanel.FitText"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:787
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:793
 msgid "TypographyPanel.FitTextHelp"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:787
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:793
 msgid "TypographyPanel.FitTextResetHelp"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:471
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:914
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:477
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:920
 msgid "TypographyPanel.FitTextSmallWarning"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:315
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:477
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:162
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:483
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:174
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:87
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:585
 msgid "TypographyPanel.Font"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:314
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:324
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:338
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:346
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:355
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:163
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:326
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:340
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:348
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:357
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:175
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:47
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:586
 msgid "TypographyPanel.FontSize"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:767
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:773
 msgid "TypographyPanel.Horizontal"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:734
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:740
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:49
 msgid "TypographyPanel.IncreaseColumns"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:402
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:404
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:78
 msgid "TypographyPanel.Increment"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:321
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:486
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:170
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:492
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:182
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:105
 msgid "TypographyPanel.LetterCase"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:322
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:484
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:167
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:490
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:179
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:88
 msgid "TypographyPanel.LetterSpacing"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:559
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:565
 msgid "TypographyPanel.Light"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:323
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:483
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:166
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:489
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:178
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:73
 msgid "TypographyPanel.LineHeight"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:487
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:182
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:493
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:194
 msgid "TypographyPanel.LineIndent"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:688
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:694
 msgid "TypographyPanel.Lowercase"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:489
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:181
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:495
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:193
 msgid "TypographyPanel.Orientation"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:560
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:580
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:566
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:586
 msgid "TypographyPanel.Regular"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:562
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:568
 msgid "TypographyPanel.SemiBold"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:329
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:331
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:4
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:49
 msgid "TypographyPanel.SetCustomSize"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:804
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:810
 msgid "TypographyPanel.ShowALargeInitialLetter"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:803
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:809
 msgid "TypographyPanel.ShowingLargeInitialLetter"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:488
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:184
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:494
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:196
 msgid "TypographyPanel.TextColumns"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:557
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:563
 msgid "TypographyPanel.Thin"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:822
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:828
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:21
 msgid "TypographyPanel.TypographyOptions"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:662
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:668
 #: client/editor/src/toolbar/BlockFormats.tsx:157
 #: client/editor/src/toolbar/InlineToolbar.tsx:195
 msgid "TypographyPanel.Underline"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:687
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:693
 msgid "TypographyPanel.Uppercase"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:329
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:331
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:4
 msgid "TypographyPanel.UseSizePreset"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:772
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:778
 msgid "TypographyPanel.Vertical"
 msgstr ""
 
@@ -26008,7 +26034,7 @@ msgstr ""
 #: client/editor/src/inspector/layout/UnitInput.tsx:114
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:269
 #: client/editor/src/inspector/typography/TextIndentControl.tsx:38
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:265
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:267
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:58
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:123
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:169
@@ -26473,7 +26499,7 @@ msgstr ""
 msgid "VideoSettings.SetPoster"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:814
+#: client/editor/src/inspector/BlockPanel.tsx:853
 msgid "VideoSettings.Source"
 msgstr ""
 
@@ -26828,7 +26854,7 @@ msgstr ""
 msgid "WpLinkPopover.LinkRemoved"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:600
+#: client/editor/src/inspector/BlockPanel.tsx:639
 #: client/editor/src/toolbar/WpLinkPopover.tsx:347
 msgid "WpLinkPopover.OpenInNewTab"
 msgstr ""

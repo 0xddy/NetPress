@@ -38,10 +38,20 @@
       <h3 tabindex="-1" data-np-block-title></h3>
     </div>
     <div class="pg-design__field" data-np-block-variant-field hidden>
-      <label for="np-design-block-variant">@T["ThemeDesign.BlockVariant"].Value</label>
-      <select id="np-design-block-variant" class="np-select" data-np-block-variant>
-        <option value="">@T["Common.Default"].Value</option>
-      </select>
+      @if (InSiteEditor)
+      {
+        <span id="np-design-block-variant-label">@T["ThemeDesign.BlockVariant"].Value</span>
+        <div class="pg-design__block-choices" role="group" aria-labelledby="np-design-block-variant-label" data-np-block-variant-choices>
+          <button type="button" class="np-btn np-btn--sm" aria-pressed="true" data-np-block-variant-choice="">@T["Common.Default"].Value</button>
+        </div>
+      }
+      else
+      {
+        <label for="np-design-block-variant">@T["ThemeDesign.BlockVariant"].Value</label>
+        <select id="np-design-block-variant" class="np-select" data-np-block-variant>
+          <option value="">@T["Common.Default"].Value</option>
+        </select>
+      }
     </div>
     <div class="pg-design__field" data-np-block-state-field hidden>
       <label for="np-design-block-state">@T["ThemeDesign.BlockState"].Value</label>
@@ -104,6 +114,8 @@
 </div>
 
 @code {
+    [Parameter] public bool InSiteEditor { get; set; }
+
     private const string ElementsGroup = "ThemeDesign.BlockElements";
     private static readonly string[] HeadingLabels = ["Editor.HeadingLevel1", "Editor.HeadingLevel2", "Editor.HeadingLevel3", "Editor.HeadingLevel4", "Editor.HeadingLevel5", "Editor.HeadingLevel6"];
     private static readonly string[] GroupOrder =

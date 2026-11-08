@@ -165,7 +165,10 @@ public sealed class TwentyTwentyFiveTests
             Assert.False((await settings.SaveAsync(Theme, new ThemeSettings { Variation = variation.Id }, Ct)).Vetoed);
             Assert.Contains("--np-color-base", runtime.TokensCss, StringComparison.Ordinal);
             Assert.DoesNotContain("var:preset|", runtime.StylesCss, StringComparison.Ordinal);
-            Assert.Contains("@font-face", await EditorStylesPipeline.BuildAsync(runtime, Ct), StringComparison.Ordinal);
+            var canvas = await EditorStylesPipeline.BuildAsync(runtime, Ct);
+            Assert.Contains("@font-face", canvas, StringComparison.Ordinal);
+            Assert.Contains("var(--npe-preview-viewport-unit,1vw)", canvas, StringComparison.Ordinal);
+            Assert.DoesNotContain("--npe-preview-viewport-unit", runtime.TokensCss, StringComparison.Ordinal);
         }
 
         Assert.False((await settings.SaveAsync(Theme, ThemeSettings.Empty, Ct)).Vetoed);

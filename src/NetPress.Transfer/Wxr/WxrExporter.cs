@@ -988,7 +988,7 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
     }
 
     private static string? SavedAttributes(Block block, string? attributes) =>
-        EditorNoteTransfer.ExportMetadata(block, BindingTransfer.Export(block, GridSpanTransfer.Export(block, attributes)));
+        EditorNoteTransfer.ExportMetadata(block, BindingTransfer.Export(block, ViewportStyleTransfer.Export(block, GridSpanTransfer.Export(block, attributes))));
 
     // WordPress 将绑定声明写入注释，保存 HTML 只由原始属性生成。
     private static Block SavedLeaf(Block block) => block.Bindings is not { Count: > 0 } ? block :

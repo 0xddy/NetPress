@@ -333,7 +333,7 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             }
         }
 
-        private static IEnumerable<string> BlockStyles(BlockDefinition definition, JsonElement attrs, IReadOnlyList<Block> children)
+        private IEnumerable<string> BlockStyles(BlockDefinition definition, JsonElement attrs, IReadOnlyList<Block> children)
         {
             if (BlockLayout.Build(definition, attrs) is { } layout)
             {
@@ -355,6 +355,8 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             {
                 yield return scoped.Stylesheet;
             }
+            if (BlockViewportStyles.Build(definition.Supports, attrs, Options.Preview) is { } viewport)
+                yield return viewport.Css;
         }
 
         private void RegisterStyles(IEnumerable<string> styles, HashSet<string>? parentStyles)
@@ -424,6 +426,8 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             var stickyPosition = definition.Name == "core/group" &&
                 _services.GetService<NetPress.Themes.IThemePalette>()?.SupportsStickyPosition == true;
             var wrapper = BlockWrapper.Build(definition, ready.Attrs ?? default, _styles, stickyPosition);
+            if (BlockViewportStyles.Build(definition.Supports, ready.Attrs ?? default) is { } viewport)
+                wrapper = wrapper with { Classes = [viewport.ClassName, .. wrapper.Classes] };
             if (_scopeClasses?.TryGetValue(definition.Name, out var scopeClass) == true && !wrapper.Classes.Contains(scopeClass, StringComparer.Ordinal))
                 wrapper = wrapper with { Classes = [scopeClass, .. wrapper.Classes] };
             var context = new BlockRenderContext(ready, definition, children, childContext, _services, _cancellationToken, wrapper, Options)

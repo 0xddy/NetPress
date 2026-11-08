@@ -25,6 +25,8 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   const editor = root?.querySelector<HTMLElement>("[data-np-block-editor]");
   const title = editor?.querySelector<HTMLElement>("[data-np-block-title]");
   const variantField = editor?.querySelector<HTMLElement>("[data-np-block-variant-field]");
+  const variantChoices = variantField?.querySelector<HTMLElement>("[data-np-block-variant-choices]");
+  const defaultVariant = variantChoices?.querySelector<HTMLButtonElement>("[data-np-block-variant-choice]");
   const stateField = editor?.querySelector<HTMLElement>("[data-np-block-state-field]");
   const variant = variantField?.querySelector<HTMLSelectElement>("[data-np-block-variant]");
   const state = stateField?.querySelector<HTMLSelectElement>("[data-np-block-state]");
@@ -46,31 +48,32 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   let settings: RecordValue = {};
   let selected: HTMLButtonElement | undefined;
   let properties: string[] = [];
-  const variantPrefix = () => variant?.value ? `variant.${variant.value}.` : "";
+  let activeVariant = "";
+  const variantPrefix = () => activeVariant ? `variant.${activeVariant}.` : "";
   const prefix = () => variantPrefix() + (state?.value ? `state.${state.value}.` : "");
   const supports = (key: string) => properties.includes(prefix() + key);
   const changes = () => record(parse(field.value)[selected?.dataset["npBlockType"] ?? ""]);
   const base = () => {
     const block = record(source[selected?.dataset["npBlockType"] ?? ""]);
-    const scope = variant?.value ? record(record(block["variations"])[variant.value]) : block;
+    const scope = activeVariant ? record(record(block["variations"])[activeVariant]) : block;
     return state?.value ? record(record(scope["states"])[state.value]) : scope;
   };
   const previous = (key: string) => {
     if (key !== "lightboxEnabled") return override(base(), key);
     const block = record(record(settings["blocks"])[selected?.dataset["npBlockType"] ?? ""]);
-    const scope = variant?.value ? record(record(block["variations"])[variant.value]) : block;
+    const scope = activeVariant ? record(record(block["variations"])[activeVariant]) : block;
     return stored(record(scope["lightbox"])["enabled"]);
   };
   const current = (key: string) => effective(base(), changes(), key, prefix(), previous(key));
   const publishScope = (active = true, restoring = false) => {
     form.dispatchEvent(new CustomEvent("np:theme-block-scope", { detail: {
       type: active ? selected?.dataset["npBlockType"] : undefined,
-      variant: variant?.value ?? "", state: state?.value ?? "", restoring,
+      variant: activeVariant, state: state?.value ?? "", restoring,
     } }));
   };
   const announceDetail = (active = true) => {
     const type = active ? selected?.dataset["npBlockType"] ?? "" : "";
-    const detail = type && variant?.value ? `${type}/variations/${variant.value}` : type;
+    const detail = type && activeVariant ? `${type}/variations/${activeVariant}` : type;
     form.dispatchEvent(new CustomEvent("np:theme-style-detail", { detail: { detail } }));
   };
   const configureStates = () => {
@@ -105,22 +108,37 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     if (first) first.open = true;
   };
 
+  const variantButton = (value: string) => [...variantChoices?.querySelectorAll<HTMLButtonElement>("[data-np-block-variant-choice]") ?? []]
+    .find((button) => button.dataset["npBlockVariantChoice"] === value);
+  const setVariant = (value: string) => {
+    activeVariant = value;
+    if (variant) variant.value = value;
+    for (const button of variantChoices?.querySelectorAll<HTMLButtonElement>("[data-np-block-variant-choice]") ?? []) {
+      button.setAttribute("aria-pressed", String(button.dataset["npBlockVariantChoice"] === value));
+    }
+    title.textContent = (activeVariant && variantButton(activeVariant)?.textContent) || selected?.dataset["label"] || "";
+  };
+
   const open = (button: HTMLButtonElement, focus = true, routeVariant?: string, restoring = false) => {
     const changed = selected !== button;
     selected = button;
     properties = button.dataset["properties"]?.split(" ") ?? [];
-    if (changed && variant && variantField) {
-      const choices = Object.entries(parse(button.dataset["npBlockVariants"]));
-      const defaultOption = variant.options[0];
-      if (defaultOption) variant.replaceChildren(defaultOption, ...choices.flatMap(([id, name]) =>
-        typeof name === "string" ? [new Option(name, id)] : []));
-      variant.value = "";
+    if (changed && variantField) {
+      const choices = Object.entries(parse(button.dataset["npBlockVariants"]))
+        .filter((entry): entry is [string, string] => typeof entry[1] === "string");
+      const defaultOption = variant?.options[0];
+      if (defaultOption) variant?.replaceChildren(defaultOption, ...choices.map(([id, name]) => new Option(name, id)));
+      if (variantChoices && defaultVariant) variantChoices.replaceChildren(defaultVariant, ...choices.map(([id, name]) => {
+        const choice = defaultVariant.cloneNode(false) as HTMLButtonElement;
+        choice.dataset["npBlockVariantChoice"] = id;
+        choice.textContent = name;
+        return choice;
+      }));
       variantField.hidden = choices.length === 0;
     }
-    if (state && (changed || (routeVariant !== undefined && routeVariant !== variant?.value))) state.value = "";
-    if (routeVariant !== undefined && variant) variant.value = routeVariant;
+    if (state && (changed || (routeVariant !== undefined && routeVariant !== activeVariant))) state.value = "";
+    setVariant(routeVariant ?? (changed ? "" : activeVariant));
     configureStates();
-    title.textContent = button.dataset["label"] ?? "";
     directory.hidden = true;
     editor.hidden = false;
     refresh();
@@ -246,21 +264,30 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     open(button, true, form.hasAttribute("data-site-style-shell") ? "" : undefined);
     announceDetail();
   });
-  const leaveBlock = () => changeStyleScreen(form, true, () => {
-    if (form.hasAttribute("data-site-style-shell") && variant?.value) {
-      variant.value = "";
-      if (state) state.value = "";
+  const changeVariant = (value: string) => {
+    if (value === activeVariant) return;
+    const opener = variantButton(activeVariant);
+    changeStyleScreen(form, value === "", () => {
+      setVariant(value);
+      if (variantChoices && state) state.value = "";
       configureStates();
       refresh();
       openVisibleGroup();
       publishScope();
       announceDetail();
-      variant.focus();
-    } else {
+      if (variantChoices) (value ? title : opener)?.focus({ preventScroll: true });
+    }, !!variantChoices);
+  };
+  const leaveBlock = () => {
+    if (variantChoices && activeVariant) {
+      changeVariant("");
+      return;
+    }
+    changeStyleScreen(form, true, () => {
       showDirectory(true);
       announceDetail(false);
-    }
-  });
+    });
+  };
 
   root.addEventListener("input", (event) => {
     // 无名的搜索和编辑控件只在写入草稿字段后才标记工作区为脏。
@@ -275,6 +302,8 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       enterBlock(button);
     } else if (button.hasAttribute("data-np-block-back")) {
       leaveBlock();
+    } else if (variantChoices?.contains(button) && button.dataset["npBlockVariantChoice"] !== undefined) {
+      changeVariant(button.dataset["npBlockVariantChoice"]);
     } else if (button === clear) {
       resetSearch();
     } else {
@@ -305,12 +334,15 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     const input = event.target;
     if (input === field || !(input instanceof HTMLInputElement || input instanceof HTMLSelectElement || input instanceof HTMLTextAreaElement)) return;
     event.stopPropagation();
-    if (input === variant || input === state) {
+    if (input === variant) {
+      changeVariant(variant.value);
+      return;
+    }
+    if (input === state) {
       configureStates();
       refresh();
       openVisibleGroup();
       publishScope();
-      if (input === variant) announceDetail();
       return;
     }
     const control = input.closest<HTMLElement>("[data-np-block-property]");

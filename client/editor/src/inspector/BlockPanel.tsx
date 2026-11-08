@@ -45,6 +45,8 @@ import { isPluginBlock } from "../inserter/catalog";
 import { activeBlockVariation, blockName } from "../canvas/names";
 import { blockVisibility, currentViewport, isBlockHidden } from "../canvas/visibility";
 import { UNKNOWN } from "../schema/schema";
+import { isViewportTypographyAttribute, writeViewportTypography, type StyleViewport } from "../schema/viewport-styles";
+import { bindingsOf } from "../bindings/service";
 import { hasTransforms, typeMenuItems } from "../toolbar/typeMenu";
 import { Icon } from "../ui/icon";
 import { DropMenu } from "../ui/menu";
@@ -81,6 +83,7 @@ import { PageListPanel } from "./PageListPanel";
 import { SiteLogoSettingsPanel } from "./SiteLogoSettingsPanel";
 import { NavigationOverlayClosePanel } from "./NavigationOverlayClosePanel";
 import { ImageMediaControl } from "./ImageBindingControls";
+import { TypographyPanel } from "./typography/TypographyPanel";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -95,6 +98,7 @@ export interface BlockPanelProps {
   /** 区域编辑器的站点标题分开显示设置和样式。 */
   readonly region?: boolean | undefined;
   readonly site?: PostDateSite | undefined;
+  readonly styleViewport?: StyleViewport | undefined;
   /** 跟在属性与 supports 后面的面板（设置栏的「插件」面板）。 */
   readonly footer?: ((target: BlockTarget) => ComponentChildren) | undefined;
 }
@@ -174,6 +178,7 @@ export function BlockPanel({
   section,
   region = false,
   site,
+  styleViewport,
   footer,
 }: BlockPanelProps) {
   const [tabState, setTab] = useState<{ id: unknown; tab: InspectorTab } | null>(null);
@@ -308,6 +313,40 @@ export function BlockPanel({
       }
     }
   };
+  if (styleViewport) {
+    const setTypography = (patch: Readonly<Record<string, unknown>>, separateHistory = false) => {
+      const current = blockTarget(view.state);
+      if (!current || current.node.attrs.id !== selectedId || !view.editable) return;
+      const bindings = bindingsOf(current.node);
+      const values = Object.fromEntries(Object.entries(patch).filter(([name, value]) =>
+        isViewportTypographyAttribute(name) && !bindings[name] &&
+        (!(name === "fontSize" || name === "customFontSize") ||
+          (!bindings.fontSize && !bindings.customFontSize && (!value || current.node.attrs.fitText !== true))),
+      ));
+      if (Object.keys(values).length === 0) return;
+      const viewportStyles = writeViewportTypography(current.node.attrs, styleViewport, values);
+      if (JSON.stringify(current.node.attrs.viewportStyles) !== JSON.stringify(viewportStyles))
+        setAttrs({ viewportStyles }, separateHistory);
+    };
+    return (
+      <>
+        <BlockCard icon={definition.icon} title={title} name={blockName(node)} description={description} />
+        <p class="np-help">{__("BlockPanel.ResponsiveTypographyOnly")}</p>
+        {defaultEditing && "viewportStyles" in node.attrs && (
+          <TypographyPanel
+            store={store}
+            definition={definition}
+            node={node}
+            palette={store.palette}
+            prefix={prefix}
+            announce={announce}
+            onChange={setTypography}
+            viewport={styleViewport}
+          />
+        )}
+      </>
+    );
+  }
   const run = (
     command: Parameters<typeof typeMenuItems>[2] extends (c: infer C, ...r: never[]) => void
       ? C

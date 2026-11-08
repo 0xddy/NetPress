@@ -20,6 +20,7 @@ import type { EditorStore } from "../../ui/store";
 import { fittedFontSize } from "../../canvas/fit-text";
 import { TextIndentControl } from "./TextIndentControl";
 import { BackgroundImageRow } from "../BackgroundImageRow";
+import { isViewportTypographyAttribute, viewportTypography, type StyleViewport } from "../../schema/viewport-styles";
 
 interface TypographyPanelProps {
   readonly store?: EditorStore | undefined;
@@ -29,6 +30,7 @@ interface TypographyPanelProps {
   readonly prefix: string;
   readonly onChange: (patch: Readonly<Record<string, unknown>>, separateHistory?: boolean) => void;
   readonly announce: (text: string) => void;
+  readonly viewport?: StyleViewport | undefined;
 }
 
 interface Choice {
@@ -296,20 +298,20 @@ export function LengthControl({
 }
 
 function FontSizeControl({
-  node,
+  attrs,
   palette,
   prefix,
   disabled,
   onChange,
 }: {
-  readonly node: Node;
+  readonly attrs: Node["attrs"];
   readonly palette: ThemePalette;
   readonly prefix: string;
   readonly disabled: boolean;
   readonly onChange: TypographyPanelProps["onChange"];
 }) {
-  const [custom, setCustom] = useState(!!node.attrs.customFontSize);
-  const preset = palette.fontSizes.find((item) => item.slug === node.attrs.fontSize);
+  const [custom, setCustom] = useState(!!attrs.customFontSize);
+  const preset = palette.fontSizes.find((item) => item.slug === attrs.fontSize);
   const labels = ["S", "M", "L", "XL", "XXL"];
   const options = palette.fontSizes.map((item, index) => ({
     value: item.slug,
@@ -336,7 +338,7 @@ function FontSizeControl({
         <LengthControl
           id={`${prefix}-fontSize`}
           label={__("TypographyPanel.FontSize")}
-          value={node.attrs.customFontSize ?? preset?.value ?? ""}
+          value={attrs.customFontSize ?? preset?.value ?? ""}
           disabled={disabled}
           onChange={(value) => onChange({ customFontSize: value, fontSize: null })}
         />
@@ -344,7 +346,7 @@ function FontSizeControl({
         <TypographySelect
           id={`${prefix}-fontSize`}
           label={__("TypographyPanel.FontSize")}
-          value={node.attrs.fontSize ?? ""}
+          value={attrs.fontSize ?? ""}
           options={[{ value: "", label: __("Common.Default") }, ...options]}
           disabled={disabled}
           onChange={choose}
@@ -353,7 +355,7 @@ function FontSizeControl({
         <TypographyChoices
           id={`${prefix}-fontSize`}
           label={__("TypographyPanel.FontSize")}
-          value={node.attrs.customFontSize ? "" : (node.attrs.fontSize ?? "")}
+          value={attrs.customFontSize ? "" : (attrs.fontSize ?? "")}
           options={options}
           disabled={disabled}
           onChange={choose}
@@ -432,7 +434,7 @@ const CASE_PATHS = {
 export function TypographyPanel(props: TypographyPanelProps) {
   return (
     <TypographySession
-      key={`${props.prefix}-${props.definition.name}-${props.node.attrs.id}`}
+      key={`${props.prefix}-${props.definition.name}-${props.node.attrs.id}-${props.viewport ?? "base"}`}
       {...props}
     />
   );
@@ -446,24 +448,28 @@ function TypographySession({
   prefix,
   onChange,
   announce,
+  viewport,
 }: TypographyPanelProps) {
   const supports = definition.supports;
-  const hasGradient = supportsGradient(definition);
+  const hasTextColor = !viewport && supports?.textColor;
+  const hasBackgroundColor = !viewport && supports?.backgroundColor;
+  const hasGradient = !viewport && supportsGradient(definition);
   const hasImage =
-    ["core/quote", "core/group", "core/post-content", "core/accordion"].includes(definition.name) && !!definition.attributes.backgroundImage && !!store;
-  const supported = typographyAttributes(definition);
+    !viewport && ["core/quote", "core/group", "core/post-content", "core/accordion"].includes(definition.name) && !!definition.attributes.backgroundImage && !!store;
+  const supported = typographyAttributes(definition).filter(name => !viewport || isViewportTypographyAttribute(name));
   const dropCap =
-    definition.name === "core/paragraph" && definition.attributes.dropCap?.type === "boolean";
+    !viewport && definition.name === "core/paragraph" && definition.attributes.dropCap?.type === "boolean";
   const bindings = bindingsOf(node);
-  const text = (name: string): string => node.attrs[name] ?? "";
-  const readOnly = store?.canvas.view.editable === false;
+  const attrs: Node["attrs"] = viewport ? viewportTypography(node.attrs, viewport) : node.attrs;
+  const text = (name: string): string => attrs[name] ?? "";
+  const readOnly = store?.canvas.view.editable === false || (!!viewport && !!bindings.viewportStyles);
   const bound = (names: readonly string[]) => readOnly || names.some((name) => !!bindings[name]);
   const [, setMeasurementTick] = useState(0);
   const warned = useRef(false);
   useLayoutEffect(() => store?.subscribe(() => setMeasurementTick((tick) => tick + 1)), [store]);
   const measuredSize = store ? fittedFontSize(store.state, String(node.attrs.id)) : null;
   const smallFit =
-    node.attrs.fitText === true && measuredSize !== null && measuredSize > 0 && measuredSize < 12;
+    !viewport && node.attrs.fitText === true && measuredSize !== null && measuredSize > 0 && measuredSize < 12;
   useLayoutEffect(() => {
     if (!smallFit) warned.current = false;
     if (smallFit && !warned.current) {
@@ -537,10 +543,10 @@ function TypographySession({
         return !bindings[name] && !(counterpart && bindings[counterpart]);
       })
       .map((name) => [name, name === "dropCap" ? false : null]);
-    if (entries.length) onChange(Object.fromEntries(entries));
+    if (entries.length) onChange(Object.fromEntries(entries), !!viewport);
   };
   const fixed: MenuEntry[] = [];
-  if (supports?.textColor)
+  if (hasTextColor)
     fixed.push(hintedItem("text", __("ColorRow.Color"), "color", ["textColor", "customTextColor"]));
   if (supports?.fontSize)
     fixed.push(
@@ -550,7 +556,7 @@ function TypographySession({
       ]),
     );
   const hasTypography = fixed.length > 0 || optional.length > 0;
-  if (!hasTypography && !supports?.backgroundColor && !hasGradient && !hasImage) return null;
+  if (!hasTypography && !hasBackgroundColor && !hasGradient && !hasImage) return null;
 
   // 主题契约没有字体字面集合，按 WP 系统字体分支提供完整外观表。
   const weights = [
@@ -719,7 +725,7 @@ function TypographySession({
             <NumberControl
               id={id}
               label={item.label}
-              value={node.attrs.textColumns ?? null}
+              value={attrs.textColumns ?? null}
               min={1}
               max={6}
               step={1}
@@ -862,12 +868,12 @@ function TypographySession({
                         (!optional.some(visible) &&
                           ![
                             ...supported,
-                            ...(supports?.textColor ? ["textColor", "customTextColor"] : []),
+                            ...(hasTextColor ? ["textColor", "customTextColor"] : []),
                           ].some((name) => !!text(name) && !bound([name]))),
                       onSelect: () => {
                         reset([
                           ...supported,
-                          ...(supports?.textColor ? ["textColor", "customTextColor"] : []),
+                          ...(hasTextColor ? ["textColor", "customTextColor"] : []),
                           ...(dropCap ? ["dropCap"] : []),
                         ]);
                         setVisibility(Object.fromEntries(optional.map((item) => [item.id, false])));
@@ -879,7 +885,7 @@ function TypographySession({
             />
           </div>
           <div class="npe-typography__grid">
-            {supports?.textColor &&
+            {hasTextColor &&
               hintedVisible("text", "color", ["textColor", "customTextColor"]) && (
                 <ColorRow
                   id={`${prefix}-textColor`}
@@ -895,15 +901,15 @@ function TypographySession({
             {supports?.fontSize &&
               hintedVisible("fontSize", "typography", ["fontSize", "customFontSize"]) && (
                 <FontSizeControl
-                  node={node}
+                  attrs={attrs}
                   palette={palette}
                   prefix={prefix}
-                  disabled={bound(["fontSize", "customFontSize"])}
+                  disabled={bound(["fontSize", "customFontSize"]) || (!!viewport && node.attrs.fitText === true)}
                   onChange={(patch, separateHistory) => {
                     const changesSize = !!patch.fontSize || !!patch.customFontSize;
-                    if (changesSize && supports?.fitText && bound(["fitText"])) return;
+                    if (!viewport && changesSize && supports?.fitText && bound(["fitText"])) return;
                     onChange(
-                      changesSize && supports?.fitText ? { ...patch, fitText: null } : patch,
+                      !viewport && changesSize && supports?.fitText ? { ...patch, fitText: null } : patch,
                       separateHistory,
                     );
                   }}
@@ -943,7 +949,7 @@ function TypographySession({
           </div>
         </section>
       )}
-      {(supports?.backgroundColor || hasGradient || hasImage) && (
+      {(hasBackgroundColor || hasGradient || hasImage) && (
         <section class="npe-typography" aria-labelledby={`${prefix}-background-heading`}>
           <div class="npe-typography__heading">
             <h2 id={`${prefix}-background-heading`}>{__("Supports.Background")}</h2>

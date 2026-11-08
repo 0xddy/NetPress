@@ -5,6 +5,7 @@ import { blockTarget, definitionOf } from "./blocks";
 import { effectiveLayout, gridItemCss, layoutStyle, readGridSpan } from "../schema/layout";
 import { scopedBlockCss } from "../schema/block-css";
 import { scopedElements } from "../schema/elements";
+import { viewportTypographyCss } from "../schema/viewport-styles";
 import type { Codec } from "../serialize/json";
 
 const MAX_TRACK = 2147483647;
@@ -237,6 +238,8 @@ export function layoutPlugin(codec: Codec): Plugin {
         const nextElements = new Map<string, ReturnType<typeof scopedElements>>();
         view.state.doc.descendants((node) => {
           const definition = definitionOf(codec, node.type);
+          const viewport = definition && viewportTypographyCss(definition, node.attrs);
+          if (viewport) rules.add(viewport.stylesheet);
           const layout = definition && layoutStyle(definition, node.attrs);
           if (layout) rules.add(`.npe-canvas ${layout.css}`);
           if (definition && layout?.mode === "grid") {

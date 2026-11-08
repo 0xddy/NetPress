@@ -70,6 +70,8 @@ export function PreviewFrame({
         class="npe-canvas npe-ins-frame__content"
         style={{
           width: `${viewport}px`,
+          container: "npe-canvas-width / inline-size",
+          "--npe-preview-viewport-unit": `${viewport / 100}px`,
           minHeight: minHeight > 0 ? `${minHeight / scale}px` : undefined,
           padding: padding > 0 ? `${padding}px` : undefined,
           transform: `scale(${scale})`,

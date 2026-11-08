@@ -59,6 +59,8 @@ export interface UiState extends EditorPreferences {
   /** 当前文档的区段缩小视图，不写入用户偏好。 */
   readonly zoomedOut: boolean;
   readonly device: DeviceType;
+  /** 仅本次编辑会话按设备设置排版。 */
+  readonly responsiveStyles: boolean;
   /** 区域桌面画布的自定义宽度，null 表示铺满可用宽度。 */
   readonly regionPreviewWidth: number | null;
   readonly mode: "visual" | "code";
@@ -143,6 +145,7 @@ export function createUiStore(initial: Partial<UiState> = {}, preferenceScope?: 
     spotlight: prefs.spotlight ?? false,
     zoomedOut: false,
     device: "desktop",
+    responsiveStyles: false,
     regionPreviewWidth: null,
     mode: "visual",
     modal: null,

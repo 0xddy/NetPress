@@ -230,6 +230,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             if (block.Type == frame.Name || frame.Name == "core/block" && block.Type == PatternContent.RefBlock)
             {
                 GridSpanTransfer.Import(block, frame.Attributes);
+                ViewportStyleTransfer.Import(block, frame.Attributes);
                 BindingTransfer.Import(block, frame.Attributes);
             }
         }
@@ -241,6 +242,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             {
                 blocks.Add(Make("core/paragraph", TextBlockTransfer.Import(frame.Attributes, Body(frame.Inner.ToString()).QuerySelector("p"), "", heading: false)));
                 GridSpanTransfer.Import(blocks[0], frame.Attributes);
+                ViewportStyleTransfer.Import(blocks[0], frame.Attributes);
             }
             parent.Children.AddRange(blocks);
             parent.ChildFrames.Add(frame);

@@ -66,17 +66,17 @@ public sealed class EditorStylesPipeline : IShellPipelineContributor
         var parts = runtime.EditorStyleParts();
         if (parts.Tokens is { } tokens)
         {
-            output.Append(CssScope.Scope(tokens, CanvasScope));
+            output.Append(CssScope.ScopeCanvas(tokens, CanvasScope));
         }
 
-        output.Append(CssScope.Scope(BlockBaseCss.Css, CanvasScope));
+        output.Append(CssScope.ScopeCanvas(BlockBaseCss.Css, CanvasScope));
         if (parts.Theme is { } styles)
         {
             // 偏好开关只控制主题样式是否生效，不提高主题规则权重而覆盖作者的局部样式。
-            output.Append(CssScope.Scope(styles, CanvasScope + ":where(:not([data-np-theme-styles=\"false\"]))"));
+            output.Append(CssScope.ScopeCanvas(styles, CanvasScope + ":where(:not([data-np-theme-styles=\"false\"]))"));
         }
         if (parts.Presets is { } presets)
-            output.Append(CssScope.Scope(presets, CanvasScope));
+            output.Append(CssScope.ScopeCanvas(presets, CanvasScope));
 
         // 主题自己的编辑器样式：父主题在前、子主题在后，子主题能盖掉父主题
         foreach (var theme in runtime.Chain.Reverse())
@@ -84,7 +84,7 @@ public sealed class EditorStylesPipeline : IShellPipelineContributor
             var file = Path.Combine(theme.Directory, "assets", "editor.css");
             if (await ReadEditorCssAsync(file, cancellationToken) is { } css)
             {
-                output.Append("/* ").Append(theme.Id).Append(" editor.css */\n").Append(CssScope.Scope(css, CanvasScope + ":where(:not([data-np-theme-styles=\"false\"]))"));
+                output.Append("/* ").Append(theme.Id).Append(" editor.css */\n").Append(CssScope.ScopeCanvas(css, CanvasScope + ":where(:not([data-np-theme-styles=\"false\"]))"));
             }
         }
 

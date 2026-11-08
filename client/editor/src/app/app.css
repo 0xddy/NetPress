@@ -644,6 +644,8 @@ html:has(.npe-app) {
 }
 
 .is-zoomed-out > .npe-app__frame > .npe-canvas {
+  --npe-preview-viewport-unit: calc(var(--npe-overview-width, 100vw) / 100);
+
   width: var(--npe-overview-width);
   max-width: none;
   margin-inline: auto;
@@ -685,25 +687,24 @@ html:has(.npe-app) {
 }
 
 .npe-app__frame {
+  container: npe-canvas-width / inline-size;
   position: relative;
   flex: 1 0 auto;
   width: 100%;
   margin: 0 auto;
   background: var(--npa-wp-surface);
-  transition:
-    width 0.2s ease-out,
-    border-radius 0.2s ease-out;
+  transition: width 0.4s cubic-bezier(0.46, 0.03, 0.52, 0.96);
 }
 
 .is-device-tablet > .npe-app__frame {
-  width: 780px;
+  width: 781px;
   max-width: 100%;
   border-radius: var(--npa-wp-r-md);
   box-shadow: var(--npa-wp-shadow-frame);
 }
 
 .is-device-mobile > .npe-app__frame {
-  width: 360px;
+  width: 479px;
   max-width: 100%;
   border-radius: var(--npa-wp-r-md);
   box-shadow: var(--npa-wp-shadow-frame);
@@ -736,8 +737,10 @@ html:has(.npe-app) {
 }
 
 .is-region-stage > .npe-app__frame {
-  container-type: inline-size;
   margin-block: auto;
+}
+
+.is-region-stage:has(.npe-region-resizer:focus) > .npe-app__frame {
   transition: none;
 }
 
@@ -811,15 +814,25 @@ html:has(.npe-app) {
   letter-spacing: var(--npa-wp-canvas-letter-spacing);
 }
 
-/* 启用主题样式时，画布沿用主题的字号，包括流体预设。 */
+/* 在画布根解析容器单位，嵌套网格仍继承整个画布的尺度。 */
+@property --npe-preview-viewport-unit {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+:where(.npe-canvas) {
+  --npe-preview-viewport-unit: 1vw;
+}
+
 :where(.npe-app .npe-canvas) {
+  --npe-preview-viewport-unit: 1cqw;
+
   font-size: var(--npa-wp-canvas-font-size);
 }
 
 .npe-app .is-region-stage > .npe-app__frame > .npe-canvas {
   --npe-root-padding: var(--npe-region-root-inset, 50px);
-  --npe-preview-viewport-unit: 1cqw;
-
   min-height: 0;
   padding-bottom: 0;
 }

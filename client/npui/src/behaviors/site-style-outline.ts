@@ -76,6 +76,9 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     if (detailField) detailField.value = detail;
   };
 
+  const isReturn = (section: string, nextDetail: string) => section === "overview" ||
+    section === field.value && (!nextDetail || detail.startsWith(`${nextDetail}/`));
+
   const focusOverview = (previous: string) => {
     const destinationFor = (opener: HTMLAnchorElement | undefined) =>
       opener && more?.contains(opener) ? more.querySelector("summary") : opener;
@@ -184,7 +187,9 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
         if (section === previous && section === "blocks") {
           if (!requestedDetail) returnTarget = blocks.get(previousDetail.split("/variations/")[0]);
           else if (previousDetail.startsWith(`${requestedDetail}/variations/`)) {
-            returnTarget = form.querySelector<HTMLElement>("[data-np-block-variant]");
+            const previousVariant = previousDetail.slice(`${requestedDetail}/variations/`.length);
+            returnTarget = [...form.querySelectorAll<HTMLButtonElement>("[data-np-block-variant-choice]")]
+              .find((button) => button.dataset["npBlockVariantChoice"] === previousVariant);
           }
         } else if (section === previous && section === "colors" && previousDetail === "palette" && !requestedDetail) {
           returnTarget = form.querySelector<HTMLElement>("[data-elements-open-palette]");
@@ -196,9 +201,7 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
       }
     };
     if (traversal) {
-      const back = section === "overview" || (section === previous && detail.startsWith(`${requestedDetail}/`)) ||
-        (section === previous && !requestedDetail);
-      changeStyleScreen(form, back, update, changed && !bookChanged);
+      changeStyleScreen(form, isReturn(section, requestedDetail), update, changed && !bookChanged);
     } else update();
   };
   // 同文档分面由此处还原，避免 Blazor 增强导航用服务端表单值覆盖草稿。
@@ -217,15 +220,18 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   resizePanel(form);
 
   return {
-    open(section, detail = "", showControls = true) {
-      changeStyleScreen(form, false, () => {
+    open(section, requestedDetail = "", showControls = true) {
+      const next = links.some((item) => item.dataset["siteStyleLink"] === section) ? section : "overview";
+      const nextDetail = normalizeDetail(next, requestedDetail);
+      const changed = next !== field.value || nextDetail !== detail;
+      changeStyleScreen(form, isReturn(next, nextDetail), () => {
         if (showControls) {
           const focused = preview?.contentDocument?.activeElement;
           previewFocus = focused?.matches("[data-np-style-book] button") ? focused as HTMLElement : undefined;
           form.classList.remove("is-style-preview");
         }
-        show(section, true, showControls, detail);
-      }, false);
+        show(next, true, showControls, nextDetail);
+      }, changed && !isMobile());
     },
     syncBook(active) {
       syncBook(active);

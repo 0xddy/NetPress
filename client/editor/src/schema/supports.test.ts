@@ -257,6 +257,7 @@ describe("supports 的隐含属性", () => {
       "textColumns",
       "writingMode",
       "fitText",
+      "viewportStyles",
       "padding",
       "paddingTop",
       "customPaddingTop",

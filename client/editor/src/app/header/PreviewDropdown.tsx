@@ -4,6 +4,8 @@
  */
 import { useViewportMatch } from "../components/useViewportMatch";
 import { __, WpIcon } from "@netpress/editor-sdk";
+import { closeHistory } from "prosemirror-history";
+import { blockTarget } from "../../canvas/blocks";
 import { openPreview, previewUrl } from "../actions";
 import { DropdownMenu } from "../components/DropdownMenu";
 import { useApp, usePost } from "../services";
@@ -11,6 +13,9 @@ import { useUi, type DeviceType } from "../ui";
 
 /** 预览下拉。 */
 export function PreviewDropdown() {
+  const app = useApp();
+  const ui = useUi(app.ui);
+  const post = usePost(app.post);
   const DEVICES: readonly {
     readonly id: DeviceType;
     readonly label: string;
@@ -21,24 +26,21 @@ export function PreviewDropdown() {
       id: "desktop",
       label: __("PreviewDropdown.Desktop"),
       icon: "desktop",
-      info: __("PreviewDropdown.PreviewTheDesktopViewport"),
+      info: ui.responsiveStyles ? __("PreviewDropdown.StyleAllViewports") : __("PreviewDropdown.PreviewTheDesktopViewport"),
     },
     {
       id: "tablet",
       label: __("PreviewDropdown.Tablet"),
       icon: "tablet",
-      info: __("PreviewDropdown.PreviewTheTabletViewport"),
+      info: ui.responsiveStyles ? __("PreviewDropdown.StyleTabletOnly") : __("PreviewDropdown.PreviewTheTabletViewport"),
     },
     {
       id: "mobile",
       label: __("PreviewDropdown.Mobile"),
       icon: "mobile",
-      info: __("PreviewDropdown.PreviewTheMobileViewport"),
+      info: ui.responsiveStyles ? __("PreviewDropdown.StyleMobileOnly") : __("PreviewDropdown.PreviewTheMobileViewport"),
     },
   ];
-  const app = useApp();
-  const ui = useUi(app.ui);
-  const post = usePost(app.post);
   const phone = useViewportMatch("(max-width: 599px)");
   if (phone) {
     const id = post.record.id;
@@ -71,6 +73,7 @@ export function PreviewDropdown() {
     );
   }
   const current = DEVICES.find((d) => d.id === ui.device) ?? DEVICES[0]!;
+  const view = app.store.canvas.view;
   return (
     <DropdownMenu
       class="npe-preview-dropdown"
@@ -85,11 +88,35 @@ export function PreviewDropdown() {
             info: device.info,
             radio: true,
             checked: ui.device === device.id,
-            onSelect: () => app.ui.set({
-              device: device.id,
-              ...(app.data.region && { regionPreviewWidth: null }),
-            }),
+            onSelect: () => {
+              if (ui.responsiveStyles && ui.device !== device.id) view.dispatch(closeHistory(view.state.tr));
+              app.ui.set({
+                device: device.id,
+                ...(app.data.region && { regionPreviewWidth: null }),
+              });
+            },
           })),
+        },
+        {
+          items: [
+            {
+              id: "responsive-styles",
+              label: __("PreviewDropdown.ResponsiveStyles"),
+              info: __("PreviewDropdown.ResponsiveStylesDescription"),
+              checked: ui.responsiveStyles,
+              disabled: !view.editable,
+              onSelect: () => {
+                const enable = !app.ui.get().responsiveStyles;
+                view.dispatch(closeHistory(view.state.tr));
+                app.ui.set({
+                  responsiveStyles: enable,
+                  ...(enable && blockTarget(view.state)
+                    ? { sidebarOpen: true, sidebarTab: "block", notesArea: null }
+                    : {}),
+                });
+              },
+            },
+          ],
         },
         {
           items: [

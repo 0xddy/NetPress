@@ -22,6 +22,7 @@ import {
   readGridSpan,
 } from "./layout";
 import { typographyAttributes, typographyStyle } from "./typography";
+import { isViewportTypographyAttribute, viewportTypographyCss } from "./viewport-styles";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const CLASS_TOKEN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
@@ -61,7 +62,9 @@ export function supportAttributes(definition: BlockDefinition): string[] {
     names.push("align");
   if (supports?.backgroundColor) names.push("backgroundColor", "customBackgroundColor");
   if (supports?.textColor) names.push("textColor", "customTextColor");
-  names.push(...typographyAttributes(definition));
+  const typography = typographyAttributes(definition);
+  names.push(...typography);
+  if (typography.some(isViewportTypographyAttribute)) names.push("viewportStyles");
   names.push(...spacingAttributes(definition));
   names.push(...dimensionAttributes(definition));
   names.push(...layoutAttributes(definition));
@@ -136,6 +139,8 @@ export function wrapperAttrs(
   if (scoped) classes.push(scoped.className);
   const elements = supportsElements ? scopedElements(attrs.elements) : null;
   if (elements) classes.push(elements.className);
+  const viewport = viewportTypographyCss(definition, attrs);
+  if (viewport) classes.push(viewport.className);
   if (supportsElements && elementTextColor(attrs.elements, "link")) classes.push("has-link-color");
   const anchor = text(attrs, "anchor");
   const id = supports?.anchor && anchor && ANCHOR.test(anchor) ? anchor : null;

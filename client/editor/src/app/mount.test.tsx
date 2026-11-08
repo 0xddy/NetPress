@@ -2177,6 +2177,70 @@ it("后台自动保存延后未提交源码，保留焦点；失焦提交后恢�
   });
 });
 
+it("查看菜单开启设备排版，平板与手机分别撤销和重置，保留基础字号", async () => {
+  const app = mounted.services;
+  const { view, codec } = app.store.canvas;
+  const fetcher = vi.mocked(fetch);
+  const fallbackFetch = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation((url, init) => String(url).endsWith("/blocks/bindings")
+    ? Promise.resolve(new Response('{"items":[]}', { headers: { "Content-Type": "application/json" } }))
+    : fallbackFetch(url, init));
+  const choose = async (role: string, key: string) => {
+    act(() => host.querySelector<HTMLButtonElement>(".npe-preview-dropdown button")!.click());
+    const choice = [...document.querySelectorAll<HTMLButtonElement>(`[role="${role}"]`)].find(
+      (item) => item.textContent?.includes(__(key)),
+    );
+    expect(choice).toBeDefined();
+    await act(async () => {
+      choice!.click();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  };
+  const block = () => view.state.doc.firstChild!;
+  const fontSize = () => host.querySelector<HTMLInputElement>('input[type="number"][id$="-fontSize"]');
+  const enterSize = async (size: string) => {
+    const custom = host.querySelector<HTMLButtonElement>(
+      `button[aria-label="${__("TypographyPanel.SetCustomSize")}"]`,
+    );
+    if (!fontSize()) act(() => custom!.click());
+    await act(async () => {
+      const input = fontSize()!;
+      input.value = size;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  };
+  await act(async () => {
+    toggleBlockHtml(view, codec, "a");
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)).setNodeAttribute(0, "customFontSize", "22px"));
+    app.ui.set({ sidebarOpen: false });
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  await choose("menuitemcheckbox", "PreviewDropdown.ResponsiveStyles");
+  expect(app.ui.get()).toMatchObject({ responsiveStyles: true, sidebarOpen: true, sidebarTab: "block" });
+  await choose("menuitemradio", "PreviewDropdown.Mobile");
+  expect(fontSize()).toBeNull();
+  expect(host.querySelector('[id$="-textColor"]')).toBeNull();
+  await enterSize("34");
+  await choose("menuitemradio", "PreviewDropdown.Tablet");
+  await enterSize("28");
+  const mobile = { typography: { fontSize: "34px" } };
+  const tablet = { typography: { fontSize: "28px" } };
+  expect(block().attrs).toMatchObject({ customFontSize: "22px", viewportStyles: { "@mobile": mobile, "@tablet": tablet } });
+  act(() => { expect(undo(view.state, view.dispatch)).toBe(true); });
+  expect(block().attrs.viewportStyles).toEqual({ "@mobile": mobile });
+  act(() => { expect(redo(view.state, view.dispatch)).toBe(true); });
+  expect(block().attrs.viewportStyles).toEqual({ "@mobile": mobile, "@tablet": tablet });
+  act(() => host.querySelector<HTMLButtonElement>(`button[aria-label="${__("TypographyPanel.TypographyOptions")}"]`)!.click());
+  const reset = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+    (item) => item.textContent?.includes(__("BindingsPanel.ResetAll")),
+  );
+  act(() => reset!.click());
+  expect(block().attrs).toMatchObject({ customFontSize: "22px", viewportStyles: { "@mobile": mobile } });
+  await choose("menuitemradio", "PreviewDropdown.Desktop");
+  expect(fontSize()?.value).toBe("22");
+});
+
 it("预览复用已自动保存的正文，保存失败保留改动并允许重试", async () => {
   const app = mounted.services;
   await act(async () => {

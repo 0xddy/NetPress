@@ -2156,6 +2156,10 @@ msgstr "来自插件 {0}"
 msgid "BlockPanel.NoBlockSelected"
 msgstr "没有选中的区块"
 
+#: client/editor/src/inspector/BlockPanel.tsx:334
+msgid "BlockPanel.ResponsiveTypographyOnly"
+msgstr "此设备可单独设置排版。其他样式请切回桌面后修改。"
+
 #. 点画布里的区块，这里显示它的设置。
 #: client/editor/src/inspector/BlockPanel.tsx:125
 msgid "BlockPanel.SelectABlockInTheCanvasToSeeItsSettings"
@@ -14244,6 +14248,26 @@ msgstr "平板电脑"
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:59
 msgid "PreviewDropdown.View"
 msgstr "查看"
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:99
+msgid "PreviewDropdown.ResponsiveStyles"
+msgstr "响应式样式"
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:100
+msgid "PreviewDropdown.ResponsiveStylesDescription"
+msgstr "按所选设备设置排版。"
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:28
+msgid "PreviewDropdown.StyleAllViewports"
+msgstr "设置所有设备的基础排版。"
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:34
+msgid "PreviewDropdown.StyleTabletOnly"
+msgstr "仅设置平板排版。"
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:40
+msgid "PreviewDropdown.StyleMobileOnly"
+msgstr "仅设置手机排版。"
 
 #. 选一个页面做本站点的隐私政策，或新建一个。页面的内容由你自己写，发布后才对访客可见。
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:33

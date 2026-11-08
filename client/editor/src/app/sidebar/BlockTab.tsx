@@ -22,6 +22,7 @@ export function BlockTab() {
         region={!!app.data.region && !app.overlayRoot}
         site={app.data.site}
         section={ui.zoomedOut ? "zoom" : undefined}
+        styleViewport={ui.responsiveStyles && ui.device !== "desktop" ? `@${ui.device}` : undefined}
         footer={(target) => (
           <PluginsPanel store={app.store} target={target} announce={app.announce} />
         )}

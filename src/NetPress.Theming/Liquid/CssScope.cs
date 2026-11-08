@@ -18,16 +18,22 @@ public static partial class CssScope
     /// <param name="scope">作用域选择器，如 <c>.npe-canvas</c>。</param>
     /// <returns>改写后的样式表。</returns>
     public static string Scope(string css, string scope)
+        => Scope(css, scope, canvasViewport: false);
+
+    internal static string ScopeCanvas(string css, string scope)
+        => Scope(css, scope, canvasViewport: true);
+
+    private static string Scope(string css, string scope, bool canvasViewport)
     {
         ArgumentNullException.ThrowIfNull(css);
         ArgumentException.ThrowIfNullOrWhiteSpace(scope);
         var stripped = Comments().Replace(css, static match => match.Value[0] == '/' ? "" : match.Value);
         var output = new StringBuilder(stripped.Length + 256);
-        ScopeBlock(stripped, 0, stripped.Length, scope, output);
+        ScopeBlock(stripped, 0, stripped.Length, scope, output, canvasViewport);
         return output.ToString();
     }
 
-    private static void ScopeBlock(string css, int start, int end, string scope, StringBuilder output)
+    private static void ScopeBlock(string css, int start, int end, string scope, StringBuilder output, bool canvasViewport)
     {
         var i = start;
         while (i < end)
@@ -90,8 +96,10 @@ public static partial class CssScope
                 var name = AtName(prelude);
                 if (Nested.Contains(name))
                 {
+                    if (canvasViewport && name == "media" && ViewportQuery().Match(prelude) is { Success: true } width)
+                        prelude = "@container npe-canvas-width " + width.Groups["query"].Value;
                     output.Append(prelude).Append("{\n");
-                    ScopeBlock(css, bodyStart, bodyEnd, scope, output);
+                    ScopeBlock(css, bodyStart, bodyEnd, scope, output, canvasViewport);
                     output.Append("}\n");
                 }
                 else
@@ -102,12 +110,28 @@ public static partial class CssScope
             }
             else if (prelude.Length > 0)
             {
-                output.Append(ScopeSelectors(prelude, scope)).Append('{').Append(css.AsSpan(bodyStart, bodyEnd - bodyStart).Trim()).Append("}\n");
+                var declarations = css.AsSpan(bodyStart, bodyEnd - bodyStart).Trim();
+                output.Append(ScopeSelectors(prelude, scope)).Append('{');
+                if (canvasViewport)
+                    output.Append(CanvasViewportValues(declarations.ToString()));
+                else
+                    output.Append(declarations);
+                output.Append("}\n");
             }
 
             i = close + 1;
         }
     }
+
+    private static string CanvasViewportValues(string declarations) => ViewportLengths().Replace(declarations, static match =>
+    {
+        var number = match.Groups["number"];
+        const string unit = "var(--npe-preview-viewport-unit,1vw)";
+        // 跳过字符串、URL 及已有的画布单位回退。
+        if (!number.Success)
+            return match.Value;
+        return number.Value == "1" ? unit : "calc(" + number.Value + " * " + unit + ")";
+    });
 
     private static string ScopePrelude(string prelude, string scope)
     {
@@ -277,4 +301,10 @@ public static partial class CssScope
 
     [GeneratedRegex(@"^\s+(?:html|body)(?=$|[\s.:\[>+~#])")]
     private static partial Regex NestedRoot();
+
+    [GeneratedRegex(@"^@media\s*(?<query>\((?:(?:min|max)-width\s*:|width\s*(?:[<>]=?|=))\s*[0-9]+(?:\.[0-9]+)?(?:px|em|rem)\s*\))$", RegexOptions.IgnoreCase)]
+    private static partial Regex ViewportQuery();
+
+    [GeneratedRegex(""" "(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?<![\w-])url\((?:\\.|[^)\\])*\)|var\(\s*--npe-preview-viewport-unit\s*,\s*1vw\s*\)|(?<![\w.#%-])(?<number>[+-]?(?:[0-9]*\.[0-9]+|[0-9]+))vw(?![\w-]) """, RegexOptions.IgnoreCase | RegexOptions.IgnorePatternWhitespace)]
+    private static partial Regex ViewportLengths();
 }

@@ -196,12 +196,25 @@ public sealed class BlockThemingTests
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        _ = await SeedAsync(site, """{ "blocks": [ { "type": "core/quote", "attrs": { "text": "异步渲染的正文", "citation": "出处" } } ] }""");
+        _ = await SeedAsync(site, """
+            { "blocks": [
+              { "type": "core/quote", "attrs": { "text": "异步渲染的正文", "citation": "出处" } },
+              { "type": "core/paragraph", "attrs": { "text": "设备排版", "customFontSize": "20px", "viewportStyles": {
+                "@mobile": { "typography": { "fontSize": "34px" } },
+                "@tablet": { "typography": { "lineHeight": 1.8, "fontSize": "35px;display:none" } }
+              } } }
+            ] }
+            """);
 
         // —— 步骤：正文异步渲染且仍然懒 ——
         // 单页：content.body 经异步成员访问器渲染
         var single = (await site.SendAsync("/hello-world", Ct)).Body;
         Assert.Contains("<blockquote class=\"np-block-quote\"><p>异步渲染的正文</p><cite>出处</cite></blockquote>", single, StringComparison.Ordinal);
+        Assert.Contains("@media (width <= 480px)", single, StringComparison.Ordinal);
+        Assert.Contains("font-size:34px!important", single, StringComparison.Ordinal);
+        Assert.Contains("line-height:1.8!important", single, StringComparison.Ordinal);
+        Assert.Contains("style=\"font-size:20px\"", single, StringComparison.Ordinal);
+        Assert.DoesNotContain("font-size:35px;display:none", single, StringComparison.Ordinal);
 
         // 列表页模板只用标题与摘要：一块都不渲染（懒）
         var home = (await site.SendAsync("/", Ct)).Body;
@@ -278,7 +291,7 @@ public sealed class BlockThemingTests
         Assert.Contains(".npe-canvas .np-columns{display:flex", canvas, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-column[style*=\"flex-basis\"]{flex-grow:0}", canvas, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-gallery__item img{", canvas, StringComparison.Ordinal);
-        Assert.Contains("@media (min-width:782px){\n.npe-canvas .np-columns{flex-wrap:nowrap}", canvas, StringComparison.Ordinal);
+        Assert.Contains("@container npe-canvas-width (min-width:782px){\n.npe-canvas .np-columns{flex-wrap:nowrap}", canvas, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas:where(:not([data-np-theme-styles=\"false\"])) .np-block-code{font-family:", canvas, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .has-primary-color{", canvas, StringComparison.Ordinal);
 

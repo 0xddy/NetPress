@@ -648,7 +648,7 @@ input.npe-file {
   align-self: stretch;
 }
 
-@media (width < 782px) {
+@container npe-canvas-width (width < 782px) {
   .npe-columns:not(.is-not-stacked-on-mobile) {
     flex-wrap: wrap;
   }
