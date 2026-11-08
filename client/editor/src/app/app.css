@@ -1055,3 +1055,36 @@ html:has(.npe-app) {
     animation: none;
   }
 }
+
+/* 目的地编辑器占据当前工作区，来源画布保留在同一会话。 */
+.npe-related-editor {
+  position: fixed;
+  inset: var(--npa-adminbar-h, 32px) 0 0;
+  z-index: var(--npa-wp-z-actions);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--npa-wp-surface, #fff);
+}
+
+.npe-related-editor__header {
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--npa-wp-border, #ddd);
+}
+
+.npe-related-editor iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.npe-app.is-related-destination {
+  top: 0;
+}
+
+.np-app:has(.npe-app.is-related-destination) :is(.np-adminbar, .np-menu, .np-menu-back),
+.npe-app.is-related-destination .npe-header__back {
+  display: none;
+}

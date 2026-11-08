@@ -42,6 +42,7 @@ import "./app.css";
 import { useNavigationMenus } from "../navigation-menus";
 import { useNavigationOverlays } from "./navigation-overlays";
 import { NavigationOverlayEditor } from "./NavigationOverlayEditor";
+import { isRelatedEditorFrame, RelatedEditorContext, RelatedEditorFrame, useRelatedEditor } from "./related-editor";
 
 export interface AppProps {
   readonly services: AppServices;
@@ -53,6 +54,9 @@ export interface AppProps {
 export function App({ services, canvasHost }: AppProps) {
   useRelatedDiscussions(services.store.canvas.relatedDiscussions);
   const overlays = useNavigationOverlays(services);
+  const related = useRelatedEditor();
+  const relatedOpen = related.url !== null;
+  const embeddedDestination = isRelatedEditorFrame();
   const menus = useNavigationMenus(services);
   const ui = useUi(services.ui);
   const compact = useViewportMatch("(max-width: 782px)");
@@ -79,7 +83,7 @@ export function App({ services, canvasHost }: AppProps) {
   const browsing = revisions.selection !== null;
   const restored = useRef(false);
   const wasBrowsing = useRef(false);
-  useShortcuts(services, !browsing && !overlays.active);
+  useShortcuts(services, !browsing && !overlays.active && !relatedOpen);
   useLayoutEffect(() => {
     const returning = !browsing && wasBrowsing.current;
     wasBrowsing.current = browsing;
@@ -97,7 +101,7 @@ export function App({ services, canvasHost }: AppProps) {
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (restored.current) return;
-      if (!services.post.isDirty() && !blockGlobals(services.store).pending && !overlays.pending.length && !menus.pending.length && !services.siteIdentity?.pending.length && !services.store.canvas.relatedDiscussions?.pending.length) return;
+      if (!services.post.isDirty() && !blockGlobals(services.store).pending && !overlays.pending.length && !menus.pending.length && !services.siteIdentity?.pending.length && !services.store.canvas.relatedDiscussions?.pending.length && !related.hasUnsavedChanges()) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -114,7 +118,8 @@ export function App({ services, canvasHost }: AppProps) {
 
   const classes = [
     "npe-app",
-    ui.fullscreen ? "is-fullscreen" : "",
+    ui.fullscreen || embeddedDestination ? "is-fullscreen" : "",
+    embeddedDestination ? "is-related-destination" : "",
     ui.distractionFree && !browsing ? "is-distraction-free" : "",
     ui.spotlight ? "is-spotlight" : "",
     ui.fixedToolbar ? "has-fixed-toolbar" : "",
@@ -126,9 +131,10 @@ export function App({ services, canvasHost }: AppProps) {
     .join(" ");
   return (
     <AppContext.Provider value={services}>
+    <RelatedEditorContext.Provider value={related.open}>
       <IconLabelsContext.Provider value={ui.showIconLabels}>
       <OpenVisualRevisions.Provider value={revisions.open}>
-        <div class={classes} style={browsing || overlays.active ? { display: "none" } : undefined} inert={browsing || !!overlays.active}>
+        <div class={classes} style={browsing || overlays.active || relatedOpen ? { display: "none" } : undefined} inert={browsing || !!overlays.active || relatedOpen}>
           <Header covered={coverAll} />
           <div class="npe-app__body">
             <SecondarySidebar covered={coverAll || (compact && (ui.sidebarOpen || ui.notesArea !== null))} />
@@ -148,7 +154,7 @@ export function App({ services, canvasHost }: AppProps) {
               <Snackbars notices={services.notices} />
             </div>
             <Sidebar covered={coverAll} />
-            <Notes active={!browsing && !overlays.active} area={ui.notesArea} onAreaChange={notesAreaChange}
+            <Notes active={!browsing && !overlays.active && !relatedOpen} area={ui.notesArea} onAreaChange={notesAreaChange}
               pinned={ui.notesPinned} onPinnedChange={notesPinnedChange} onAvailabilityChange={notesAvailabilityChange} />
           </div>
           {ui.showBlockBreadcrumbs && ui.mode === "visual" && !ui.distractionFree && <div
@@ -170,7 +176,7 @@ export function App({ services, canvasHost }: AppProps) {
               <PublishPanel />
             </div>
           )}
-          <div class="npe-app__popovers" /><PostLinkAutocomplete store={services.store} active={!browsing && !overlays.active && ui.mode === "visual" && !ui.modal && !ui.lockBlockId && !ui.renameBlockId && !ui.visibilityBlockIds} />
+          <div class="npe-app__popovers" /><PostLinkAutocomplete store={services.store} active={!browsing && !overlays.active && !relatedOpen && ui.mode === "visual" && !ui.modal && !ui.lockBlockId && !ui.renameBlockId && !ui.visibilityBlockIds} />
           {ui.modal === "keyboard-shortcuts" && (
             <KeyboardShortcuts onClose={() => services.ui.set({ modal: null })} />
           )}
@@ -205,7 +211,7 @@ export function App({ services, canvasHost }: AppProps) {
         </div>
       </OpenVisualRevisions.Provider>
       </IconLabelsContext.Provider>
-      {overlays.active && <NavigationOverlayEditor key={`${overlays.active.record.theme}//${overlays.active.record.slug}`} session={overlays.active} />}
+      {overlays.active && <NavigationOverlayEditor key={`${overlays.active.record.theme}//${overlays.active.record.slug}`} session={overlays.active} paused={relatedOpen} />}
       {revisions.selection !== null && (templateHistory ? (
         <TemplateRevisionView app={services} historyPath={templateHistory} selection={revisions.selection}
           select={revisions.select} exit={revisions.exit} restored={() => {
@@ -224,6 +230,8 @@ export function App({ services, canvasHost }: AppProps) {
           }}
         />
       ))}
+      {relatedOpen && <RelatedEditorFrame editor={related} />}
+    </RelatedEditorContext.Provider>
     </AppContext.Provider>
   );
 }

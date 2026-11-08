@@ -4301,26 +4301,38 @@ msgstr "Display multiple images in a rich gallery."
 
 #. 编辑
 #: client/editor/src/classic/link-toolbar.ts:89
-#: client/editor/src/toolbar/WpLinkPopover.tsx:216
-#: client/npui/src/behaviors/media-library.ts:1076
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:259
+#: client/editor/src/inspector/PageListPanel.tsx:58
+#: client/editor/src/inspector/PageListPanel.tsx:62
+#: client/editor/src/inspector/PageListPanel.tsx:68
+#: client/editor/src/inspector/PageListPanel.tsx:114
+#: client/editor/src/toolbar/ImageLinkControl.tsx:341
+#: client/editor/src/toolbar/MediaTextLinkControl.tsx:271
+#: client/editor/src/toolbar/WpLinkPopover.tsx:346
+#: client/editor/src/toolbar/segments.tsx:148
+#: client/npui/src/behaviors/media-library.ts:1175
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:124
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:167
 #: src/NetPress.Admin/Components/Pages/CommentModerate.razor:67
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:308
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:440
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:465
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:341
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:473
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:498
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:531
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:275
-#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:232
-#: src/NetPress.Admin/Components/Pages/MenuEditor.razor:89
-#: src/NetPress.Admin/Components/Pages/RegionsPage.razor:49
+#: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:233
+#: src/NetPress.Admin/Components/Pages/MenuEditor.razor:93
+#: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:65
+#: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:98
+#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:29
+#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:56
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:184
 #: src/NetPress.Admin/Components/Pages/Terms.razor:186
-#: src/NetPress.Admin/Components/Pages/UserList.razor:133
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:115
+#: src/NetPress.Admin/Components/Pages/UserList.razor:170
 #: src/NetPress.Admin/Components/Shared/CommentRow.razor:58
-#: src/NetPress.Admin/Components/Shared/ContentRowView.razor:44
+#: src/NetPress.Admin/Components/Shared/ContentRowView.razor:77
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:40
-#: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:56
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:67
 msgid "Common.Edit"
 msgstr "Edit"
 
@@ -10937,14 +10949,20 @@ msgid "MenuEditor.DeleteMenu"
 msgstr "Delete Menu"
 
 #. 描述
-#: src/NetPress.Admin/Components/Pages/MenuEditor.razor:392
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:272
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:278
+#: client/editor/src/schema/definitions.ts:1572
+#: client/editor/src/schema/definitions.ts:1595
+#: src/NetPress.Admin/Components/Pages/MenuEditor.razor:396
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:266
-#: src/NetPress.Admin/Components/Pages/PluginsPage.razor:268
+#: src/NetPress.Admin/Components/Pages/PluginsPage.razor:269
 #: src/NetPress.Admin/Components/Pages/Terms.razor:68
 #: src/NetPress.Admin/Components/Pages/Terms.razor:129
-#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:148
+#: src/NetPress.Admin/Components/Pages/ThemesPage.razor:160
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:82
 #: src/NetPress.Admin/Services/TermListService.cs:159
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:835
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1179
 msgid "MenuEditor.Description"
 msgstr "Description"
 
@@ -13772,9 +13790,11 @@ msgstr "Add link"
 msgid "Navigation.AddSubmenu"
 msgstr "Add submenu"
 
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:281
 msgid "Navigation.DescriptionHelp"
 msgstr "The description will be displayed in the menu if the current theme supports it."
 
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:141
 msgid "Navigation.ExternalLink"
 msgstr "External link"
 
@@ -13782,6 +13802,8 @@ msgstr "External link"
 msgid "Navigation.LinkPlaceholder"
 msgstr "Add link…"
 
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:117
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:155
 msgid "Navigation.LinkTo"
 msgstr "Link to"
 
@@ -13813,6 +13835,11 @@ msgstr "Off"
 msgid "Navigation.OverlayVisibility"
 msgstr "Overlay visibility"
 
+#: client/editor/src/app/header/CommandPalette.tsx:41
+#: client/editor/src/app/header/Header.tsx:192
+#: client/editor/src/app/related-editor.tsx:86
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:61
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:37
 msgid "Navigation.Back"
 msgstr "Back"
 
@@ -13894,6 +13921,7 @@ msgstr "Navigation Overlay"
 msgid "Navigation.TemplatePart"
 msgstr "Template part"
 
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:287
 msgid "Navigation.Relation"
 msgstr "Link rel"
 
@@ -13913,6 +13941,7 @@ msgstr "Submenu"
 msgid "Navigation.ToggleSubmenu"
 msgstr "{0} submenu"
 
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:264
 msgid "Navigation.View"
 msgstr "View"
 
@@ -26726,3 +26755,11 @@ msgstr "Vertical, left to right"
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:259
 msgid "ThemeDesign.BlockVerticalRl"
 msgstr "Vertical, right to left"
+
+#: client/editor/src/app/related-editor.tsx:81
+msgid "Navigation.EditDestination"
+msgstr "Edit destination"
+
+#: client/editor/src/app/related-editor.tsx:65
+msgid "Navigation.DiscardDestinationChanges"
+msgstr "Discard unsaved changes in the destination editor?"

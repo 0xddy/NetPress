@@ -19,16 +19,22 @@ import { CommandPalette } from "./header/CommandPalette";
 import { KeyboardShortcuts } from "./header/KeyboardShortcuts";
 
 /** 同路由的模板组件视图；关闭时仅卸载外壳，画布与历史由会话持有。 */
-export function NavigationOverlayEditor({ session }: { readonly session: OverlaySession }) {
+export function NavigationOverlayEditor({
+  session,
+  paused = false,
+}: {
+  readonly session: OverlaySession;
+  readonly paused?: boolean;
+}) {
   const app = session.app;
   const ui = useUi(app.ui);
-  useShortcuts(app, true);
+  useShortcuts(app, !paused);
   useLayoutEffect(() => {
     const frame = requestAnimationFrame(() => session.store.canvas.view.focus());
     return () => cancelAnimationFrame(frame);
   }, [session, app]);
   return <AppContext.Provider value={app}>
-    <div data-template-part={session.part?.name} class={`npe-app npe-app--navigation-overlay ${ui.fullscreen ? "is-fullscreen" : ""} ${ui.sidebarOpen ? "is-sidebar-opened" : ""} ${ui.fixedToolbar ? "has-fixed-toolbar" : ""} ${ui.distractionFree ? "is-distraction-free" : ""} ${ui.spotlight ? "is-spotlight" : ""} is-mode-${ui.mode}`}>
+    <div data-template-part={session.part?.name} style={paused ? { display: "none" } : undefined} inert={paused} class={`npe-app npe-app--navigation-overlay ${ui.fullscreen ? "is-fullscreen" : ""} ${ui.sidebarOpen ? "is-sidebar-opened" : ""} ${ui.fixedToolbar ? "has-fixed-toolbar" : ""} ${ui.distractionFree ? "is-distraction-free" : ""} ${ui.spotlight ? "is-spotlight" : ""} is-mode-${ui.mode}`}>
       <Header />
       <div class="npe-app__body">
         <SecondarySidebar />
@@ -40,7 +46,7 @@ export function NavigationOverlayEditor({ session }: { readonly session: Overlay
       </div>
       <div class="npe-app__footer"><Breadcrumb /></div>
       {ui.publishPanel === "save" && <div class="npe-app__actions"><SiteChangesPanel /></div>}
-      <div class="npe-app__popovers" /><PostLinkAutocomplete store={app.store} active={ui.mode === "visual" && !ui.modal && !ui.lockBlockId && !ui.renameBlockId && !ui.visibilityBlockIds} />
+      <div class="npe-app__popovers" /><PostLinkAutocomplete store={app.store} active={!paused && ui.mode === "visual" && !ui.modal && !ui.lockBlockId && !ui.renameBlockId && !ui.visibilityBlockIds} />
       {ui.modal === "commands" && <CommandPalette onClose={() => app.ui.set({ modal: null })} />}
       {ui.modal === "keyboard-shortcuts" && <KeyboardShortcuts onClose={() => app.ui.set({ modal: null })} />}
       {ui.lockBlockId && <BlockLockDialog store={app.store} blockId={ui.lockBlockId} onClose={() => app.ui.set({ lockBlockId: null })} />}

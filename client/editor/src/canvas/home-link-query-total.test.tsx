@@ -85,3 +85,26 @@ it("从导航追加首页链接并保留作者文案；查询总数随筛选与�
     for (const element of [host, appender, sidebar, toolbar]) element.remove();
   }
 });
+
+it("保留导入的子菜单首页链接，并在画布选取后序列化回原父项", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const home: Block = { id: "home", type: "core/home-link", attrs: { label: "首页", opensInNewTab: true } };
+  const canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: { v: 1, blocks: [{
+      id: "nav", type: "core/navigation", children: [{
+        id: "submenu", type: "core/navigation-submenu", attrs: { label: "更多" }, children: [home],
+      }],
+    }] },
+  });
+  const { view } = canvas;
+  try {
+    const nested = findById(view.state.doc, home.id)!;
+    expect(selectBlockAt(nested.pos)(view.state, view.dispatch)).toBe(true);
+    expect(host.querySelector(".npe-navigation-submenu .np-block-home-link")?.textContent).toBe("首页");
+    expect(canvas.getTree().blocks[0]?.children?.[0]?.children).toEqual([home]);
+  } finally {
+    view.destroy();
+    host.remove();
+  }
+});

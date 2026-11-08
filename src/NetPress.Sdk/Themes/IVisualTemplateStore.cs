@@ -23,6 +23,10 @@ public interface IVisualTemplateStore
     /// <summary>从模板或覆盖文件打开画布。</summary>
     Task<VisualTemplateSnapshot?> OpenAsync(string path, CancellationToken cancellationToken = default);
 
+    /// <summary>打开首页为最新文章时实际匹配的可视模板。</summary>
+    Task<VisualTemplateSnapshot?> OpenFrontPageAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<VisualTemplateSnapshot?>(null);
+
     /// <summary>发布画布内容。版本不符时返回空。</summary>
     Task<TemplateSaveResult?> SaveAsync(string path, VisualTemplateDocument document, VisualEntityVersion? expected, CancellationToken cancellationToken = default);
 

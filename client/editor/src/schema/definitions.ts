@@ -1579,7 +1579,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
       ? {
           kind: "textblocks",
           attribute: "label",
-          allowed: ["core/navigation-link", "core/navigation-submenu", "core/page-list"],
+          allowed: ["core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link"],
         }
       : { kind: "inline", attribute: "label" },
     supports: { ...TYPOGRAPHY, anchor: true },

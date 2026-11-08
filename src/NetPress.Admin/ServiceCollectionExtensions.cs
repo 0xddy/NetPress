@@ -235,6 +235,7 @@ public static class ServiceCollectionExtensions
             Endpoints.ThemeActionEndpoints.Map(endpoints);
             Endpoints.TemplateActionEndpoints.Map(endpoints);
             Endpoints.TemplateWorkbenchEndpoints.Map(endpoints);
+            Endpoints.NavigationDestinationEndpoints.Map(endpoints);
             Endpoints.PatternWorkspaceEndpoints.Map(endpoints);
             Endpoints.DashboardEndpoints.Map(endpoints);
             // 自己发 CSP 时关掉 Blazor 那条 frame-ancestors（它在端点里直接赋值，会盖掉管线里设好的头）；frame-ancestors 由管线补进策略里

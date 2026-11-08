@@ -14,6 +14,9 @@ public sealed class TemplateResolver(IFileProvider files)
 {
     private ConcurrentDictionary<string, string?> _cache = new(StringComparer.Ordinal);
 
+    internal static IReadOnlyList<string> FrontPageCandidates { get; } =
+        Array.AsReadOnly<string>(["front-page", "home", "index"]);
+
     /// <summary>按请求生成候选名（不含 <c>templates/</c> 与模板扩展名）。</summary>
     /// <param name="request">请求上下文。</param>
     /// <returns>候选名，优先的在前。</returns>
@@ -61,7 +64,7 @@ public sealed class TemplateResolver(IFileProvider files)
 
         return request.Route.Kind switch
         {
-            RouteKind.FrontPage => ["front-page", "home", "index"],
+            RouteKind.FrontPage => FrontPageCandidates,
             RouteKind.Archive when request.Route.PostsPage => ["home", "archive-post", "archive", "index"],   // 「阅读」设置选的文章页
             RouteKind.Archive when request.Route.Type is { } type => [$"archive-{type}", "archive", "index"],
             RouteKind.Archive => ["archive", "index"],

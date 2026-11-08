@@ -1181,7 +1181,7 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("rel", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Boolean("opensInNewTab", I18n.Mark("ImageLink.OpenInNewWindow")))
             .Parent("core/navigation", "core/navigation-submenu")
-            .Content(submenu ? BlockContent.TextBlocks("label", "core/navigation-link", "core/navigation-submenu", "core/page-list") : BlockContent.Inline("label"))
+            .Content(submenu ? BlockContent.TextBlocks("label", "core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link") : BlockContent.Inline("label"))
             .Supports(Typography with { Anchor = true })
             .RenderWith<NavigationItemBlock>();
         if (submenu)

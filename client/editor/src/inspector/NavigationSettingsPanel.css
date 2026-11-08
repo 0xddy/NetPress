@@ -32,10 +32,15 @@ button.npe-navigation-link {
   background: var(--npa-surface-muted);
 }
 
-.npe-navigation-view {
+.npe-navigation-destination-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.npe-navigation-destination-actions > .npe-c-button {
+  flex: 1;
   justify-content: center;
   gap: 8px;
-  width: 100%;
 }
 
 .npe-navigation-search form {

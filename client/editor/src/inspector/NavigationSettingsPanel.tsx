@@ -2,9 +2,10 @@ import { ListView } from "../list-view/ListView";
 /** 导航项目的 WordPress 设置：文本、链接选择、新窗口、描述和链接关系。 */
 import { __, WpIcon } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Popover } from "../app/components/Popover";
 import { Button } from "../app/components/Button";
+import { RelatedEditorContext, relatedEditorUrl } from "../app/related-editor";
 import { ToggleGroupControl } from "../app/sidebar/controls/controls";
 import { bindingsOf } from "../bindings/service";
 import { normalizeHref } from "../canvas/marks";
@@ -12,6 +13,7 @@ import { useContentSearch } from "../content-search";
 import type { EditorStore } from "../ui/store";
 import { FieldFrame, RichTextControl, TextControl, ToggleControl } from "./controls";
 import { Box } from "./supports";
+import { useNavigationDestination } from "./navigation-destination";
 import { navigationLabel, navigationSettingsCommand } from "./navigation-settings";
 import "./NavigationSettingsPanel.css";
 import { LayoutPanel } from "./layout/LayoutPanel";
@@ -49,6 +51,20 @@ export function NavigationSettingsPanel({
   const url = typeof node.attrs.url === "string" ? node.attrs.url : "";
   const safeURL = normalizeHref(url);
   const isParent = node.type.name === "core_navigation";
+  const openRelatedEditor = useContext(RelatedEditorContext);
+  const { kind, targetId, entityType } = node.attrs;
+  const type = typeof entityType === "string" ? entityType.trim() : "";
+  const isContentLink = node.type.name === "core_navigation_link" || node.type.name === "core_navigation_submenu";
+  const canResolveContent = openRelatedEditor && isContentLink && canEditUrl && safeURL &&
+    kind === "post-type" && type && typeof targetId === "number" && Number.isSafeInteger(targetId) && targetId > 0;
+  const destinationQuery = home
+    ? ""
+    : canResolveContent
+      ? `?${new URLSearchParams({ type, id: String(targetId) })}`
+      : undefined;
+  const destination = useNavigationDestination(store.context, destinationQuery);
+  const editURL = openRelatedEditor && relatedEditorUrl(destination?.editUrl);
+  const viewURL = home ? normalizeHref(destination?.viewUrl ?? "") : canEditUrl && safeURL;
   const change = (patch: Readonly<Record<string, unknown>>, label?: string) => {
     const { view } = store.canvas;
     if (view.editable)
@@ -235,11 +251,21 @@ export function NavigationSettingsPanel({
             disabled={disabled || !!bindings.opensInNewTab}
             onChange={(opensInNewTab) => change({ opensInNewTab })}
           />
-          {canEditUrl && safeURL && (
-            <Button variant="secondary" class="npe-navigation-view" href={safeURL} target="_blank">
-              {__("Navigation.View")}
-              <WpIcon name="external" size={16} />
-            </Button>
+          {(editURL || viewURL) && (
+            <div class="npe-navigation-destination-actions">
+              {openRelatedEditor && editURL && (
+                <Button variant="secondary" class="npe-navigation-edit"
+                  onClick={(event) => openRelatedEditor(editURL, event.currentTarget)}>
+                  {__("Common.Edit")}
+                </Button>
+              )}
+              {viewURL && (
+                <Button variant="secondary" class="npe-navigation-view" href={viewURL} target="_blank">
+                  {__("Navigation.View")}
+                  <WpIcon name="external" size={16} />
+                </Button>
+              )}
+            </div>
           )}
           {home ? <RichTextControl
             id={`${prefix}-description`}

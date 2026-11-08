@@ -10,6 +10,10 @@ internal sealed class VisualTemplateStore(
     ThemeRuntime runtime, IVisualTemplateSource source, TemplateOverrideStore overrides, IServiceProvider services,
     ICapabilityChecker capabilities, ICurrentUser currentUser) : IVisualTemplateStore
 {
+    public Task<VisualTemplateSnapshot?> OpenFrontPageAsync(CancellationToken cancellationToken = default) =>
+        runtime.Resolver.Resolve(TemplateResolver.FrontPageCandidates) is { } path
+            ? OpenAsync(path, cancellationToken) : Task.FromResult<VisualTemplateSnapshot?>(null);
+
     public async Task<VisualTemplateSnapshot?> OpenAsync(string path, CancellationToken cancellationToken = default)
     {
         if (runtime.Theme?.Id is not { } theme || !VisualTemplateSource.IsTopLevelTemplate(path))
