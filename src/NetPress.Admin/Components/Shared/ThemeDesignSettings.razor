@@ -54,30 +54,32 @@
           </div>
         </details>
       </header>
-      <div class="pg-style__subheader" data-site-style-subheader hidden="@HiddenSubheader">
-        <a href="@AdminPaths.SiteEditorStyles" data-site-style-link="overview" aria-label="@T["Navigation.Back"].Value">‹</a>
-        <h3 data-site-style-title tabindex="-1">@StyleTitle(StyleSection)</h3>
-      </div>
-      @if (Model.Errors.Count > 0)
-      {
-        <NpErrorSummary Errors="Model.Errors" />
-      }
-      <div class="pg-style__overview" data-site-style-panel="overview" hidden="@Hidden("overview")">
-        @StyleLink("variations", StyleTitle("variations"), sample: true)
-        @foreach (var section in MainSections)
+      <div data-site-style-screen>
+        <div class="pg-style__subheader" data-site-style-subheader hidden="@HiddenSubheader">
+          <a href="@AdminPaths.SiteEditorStyles" data-site-style-link="overview" aria-label="@T["Navigation.Back"].Value">‹</a>
+          <h3 data-site-style-title tabindex="-1">@StyleTitle(StyleSection)</h3>
+        </div>
+        @if (Model.Errors.Count > 0)
         {
-          @StyleLink(section, StyleTitle(section))
+          <NpErrorSummary Errors="Model.Errors" />
         }
+        <div class="pg-style__overview" data-site-style-panel="overview" hidden="@Hidden("overview")">
+          @StyleLink("variations", StyleTitle("variations"), sample: true)
+          @foreach (var section in MainSections)
+          {
+            @StyleLink(section, StyleTitle(section))
+          }
+        </div>
+        <div data-site-style-panel="layout" hidden="@Hidden("layout")" class="pg-style__layout">
+          <ThemeDesignOptions Model="Model" />
+        </div>
+        <div data-site-style-panel="variations typography" hidden="@(Hidden("variations") && Hidden("typography"))">
+          <ThemeDesignVariations Model="Model" Value="@Submitted(ThemeSettingsService.VariationField, Model.Stored.Variation)" />
+        </div>
+        <ThemeDesignElementColors Model="Model" Hidden="@Hidden("colors")" ThemePalette="@TokenGroups("color")" />
+        <ThemeDesignTypography Model="Model" Hidden="@Hidden("typography")" />
+        @StyleGroups()
       </div>
-      <div data-site-style-panel="layout" hidden="@Hidden("layout")" class="pg-style__layout">
-        <ThemeDesignOptions Model="Model" />
-      </div>
-      <div data-site-style-panel="variations typography" hidden="@(Hidden("variations") && Hidden("typography"))">
-        <ThemeDesignVariations Model="Model" Value="@Submitted(ThemeSettingsService.VariationField, Model.Stored.Variation)" />
-      </div>
-      <ThemeDesignElementColors Model="Model" Hidden="@Hidden("colors")" ThemePalette="@TokenGroups("color")" />
-      <ThemeDesignTypography Model="Model" Hidden="@Hidden("typography")" />
-      @StyleGroups()
     }
     <div class="pg-design__actions">
       <div class="pg-design__history">

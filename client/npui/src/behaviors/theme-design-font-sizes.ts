@@ -1,4 +1,6 @@
 // 字号子页只修改设计草稿字段，预览和历史由工作区统一处理。
+import { changeStyleScreen } from "./site-style-motion";
+
 type Json = Record<string, unknown>;
 type Measure = "size" | "min" | "max";
 type Unit = "px" | "em" | "rem" | "vw" | "vh";
@@ -316,8 +318,8 @@ export function initThemeFontSizes(form: HTMLFormElement): void {
     if (!button) return;
     const data = button.dataset;
     const slug = data["fontSizeOpen"];
-    if (slug) open(slug, true);
-    else if ("fontSizeBack" in data) open("", true);
+    if (slug) changeStyleScreen(form, false, () => open(slug, true));
+    else if ("fontSizeBack" in data) changeStyleScreen(form, true, () => open("", true));
     else if ("fontSizeAdd" in data) add();
     const preset = current();
     if (!preset) return;

@@ -1,3 +1,4 @@
+import { changeStyleScreen } from "./site-style-motion";
 import { gradientAngle, gradientWithDirection, initGradientTrack, parseGradient } from "./theme-gradient-track";
 
 type Channel = "text" | "hoverText" | "background" | "gradient";
@@ -597,8 +598,8 @@ export function initThemeElements(form: HTMLFormElement): void {
     } else if (button === editValue) {
       if (editing) closeEditor(true);
       else openEditor(button, channel === "gradient" ? "gradients" : "colors");
-    } else if (button.hasAttribute("data-elements-open-palette")) showPalette(true);
-    else if (button.hasAttribute("data-elements-back")) showPalette(false);
+    } else if (button.hasAttribute("data-elements-open-palette")) changeStyleScreen(form, false, () => showPalette(true));
+    else if (button.hasAttribute("data-elements-back")) changeStyleScreen(form, true, () => showPalette(false));
     else if (button === themeOptions) {
       const open = themeFields?.hidden === true;
       showThemeFields(open);
@@ -667,7 +668,7 @@ export function initThemeElements(form: HTMLFormElement): void {
       else if (themeFields && !themeFields.hidden) {
         showThemeFields(false);
         themeOptions?.focus();
-      } else if (!palettePage.hidden) showPalette(false);
+      } else if (!palettePage.hidden) changeStyleScreen(form, true, () => showPalette(false));
       else return;
       event.preventDefault();
       event.stopPropagation();

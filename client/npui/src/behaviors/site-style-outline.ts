@@ -1,3 +1,5 @@
+import { changeStyleScreen } from "./site-style-motion";
+
 interface StyleOutline {
   open(section: string): void;
   syncBook(active: boolean): void;
@@ -16,6 +18,8 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   const links = [...form.querySelectorAll<HTMLAnchorElement>("[data-site-style-link][data-style-label]")];
   const more = form.querySelector<HTMLDetailsElement>("[data-site-style-more]");
   const bookButton = form.querySelector<HTMLButtonElement>("[data-site-style-book]");
+  const controlsButton = form.querySelector<HTMLButtonElement>("[data-site-style-controls]");
+  const isMobile = () => window.matchMedia("(max-width: 782px)").matches;
   const documentKey = crypto.getRandomValues(new Uint32Array(2)).join(":");
   let book = false;
   let detail = "";
@@ -44,6 +48,13 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     if (detailField) detailField.value = detail;
   };
 
+  const focusOverview = (previous: string) => {
+    const opener = links.find((item) => item.dataset["siteStyleLink"] === previous);
+    const destination = opener && more?.contains(opener) ? more.querySelector("summary") :
+      opener ?? links.find((item) => item.getClientRects().length);
+    destination?.focus();
+  };
+
   const show = (requested: string, updateUrl: boolean, focus: boolean, requestedDetail = "") => {
     const previous = field.value;
     const link = links.find((item) => item.dataset["siteStyleLink"] === requested);
@@ -56,12 +67,12 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     if (link) heading.textContent = link.dataset["styleLabel"] ?? "";
     if (more) more.open = false;
     if (updateUrl) push();
-    if (focus) {
-      const destination = section === "overview" ? links.find((item) => item.dataset["siteStyleLink"] === previous) : heading;
-      destination?.focus({ preventScroll: true });
-    }
     navigate(section, book);
     form.dispatchEvent(new CustomEvent("np:theme-style-detail-restore", { detail: { detail } }));
+    if (focus) {
+      if (section === "overview") focusOverview(previous);
+      else heading.focus({ preventScroll: true });
+    }
   };
 
   form.addEventListener("np:theme-style-detail", (event) => {
@@ -75,18 +86,17 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     const link = event.target.closest<HTMLAnchorElement>("a[data-site-style-link]");
     if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
-      show(link.dataset["siteStyleLink"] ?? "overview", true, true);
+      const section = link.dataset["siteStyleLink"] ?? "overview";
+      changeStyleScreen(form, section === "overview", () => show(section, true, true), section !== field.value);
     } else if (event.target.closest("[data-site-style-book]")) {
       syncBook(!book);
       form.classList.toggle("is-style-preview", book);
       push();
       navigate(field.value, book);
-      if (book && window.matchMedia("(max-width: 782px)").matches) {
-        form.querySelector<HTMLButtonElement>("[data-site-style-controls]")?.focus();
-      }
+      if (book && isMobile()) controlsButton?.focus();
     } else if (event.target.closest("[data-site-style-preview]")) {
       form.classList.add("is-style-preview");
-      form.querySelector<HTMLButtonElement>("[data-site-style-controls]")?.focus();
+      controlsButton?.focus();
     } else if (event.target.closest("[data-site-style-controls]")) {
       form.classList.remove("is-style-preview");
       form.querySelector<HTMLButtonElement>("[data-site-style-preview]")?.focus();
@@ -102,13 +112,35 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     }
   });
 
-  const restoreAddress = () => {
+  const restoreAddress = (traversal = false) => {
     const url = address();
     if (url.pathname !== route) return;
     const active = url.searchParams.get("preview") === "stylebook";
-    syncBook(active);
-    form.classList.toggle("is-style-preview", active);
-    show(url.searchParams.get("section") ?? "overview", false, false, url.searchParams.get("detail") ?? "");
+    const section = url.searchParams.get("section") ?? "overview";
+    const requestedDetail = url.searchParams.get("detail") ?? "";
+    const previous = field.value;
+    const changed = section !== previous || requestedDetail !== detail;
+    const bookChanged = active !== book;
+    const update = () => {
+      syncBook(active);
+      form.classList.toggle("is-style-preview", active);
+      show(section, false, false, requestedDetail);
+      if (!traversal || (!changed && !bookChanged)) return;
+      if (active && isMobile()) controlsButton?.focus({ preventScroll: true });
+      else if (!changed && bookChanged) bookButton?.focus({ preventScroll: true });
+      else if (field.value === "overview") focusOverview(previous);
+      else {
+        const back = [...form.querySelectorAll<HTMLElement>(
+          "[data-site-style-subheader] [data-site-style-link], [data-fonts-leaf-back], [data-font-size-back]",
+        )].find((item) => item.getClientRects().length);
+        (back ?? heading).focus();
+      }
+    };
+    if (traversal) {
+      const back = section === "overview" || (section === previous && detail.startsWith(`${requestedDetail}/`)) ||
+        (section === previous && !requestedDetail);
+      changeStyleScreen(form, back, update, changed && !bookChanged);
+    } else update();
   };
   // 同文档分面由此处还原，避免 Blazor 增强导航用服务端表单值覆盖草稿。
   const onHistory = (event: PopStateEvent) => {
@@ -118,7 +150,7 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     }
     if (location.pathname !== route || event.state?.npStyleOutline !== documentKey) return;
     event.stopImmediatePropagation();
-    restoreAddress();
+    restoreAddress(true);
   };
   history.replaceState(entry(), "", location.href);
   window.addEventListener("popstate", onHistory, true);
@@ -127,8 +159,10 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
 
   return {
     open(section) {
-      form.classList.remove("is-style-preview");
-      show(section, true, true);
+      changeStyleScreen(form, false, () => {
+        form.classList.remove("is-style-preview");
+        show(section, true, true);
+      }, false);
     },
     syncBook(active) {
       syncBook(active);

@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W10 已统一验收。在 Docker 8096 的实际 WordPress 7.1.3、Twenty Twenty-Five 1.5 结合安装源码及 1440px、390px 浏览器核对样式工作区。A～C 成批对齐七个分面、附加 CSS、排版内页、字号、调色板、区块详情转场和历史回焦。对照源码 `w10-wp-components.js:45715-45798,46016-46166`。5169 四组浏览器通过时序、焦点、快速切换、地址和草稿，转场中间帧核对动画边界，两宽另验从样式手册打开真实段落控件。Debug 与 Release 各 774 过、64 条件跳过，NP/UI 247 过，格式、类型检查、正式资产、CLI 和宿主通过。入口见 47 台账 `#site-editor-style-motion`，证据 `artifacts/twentytwentyfive/wp-parity/site-style-motion-*.json`。后续核对样式手册内嵌预览、其他外层导航和访客条件状态，先复用原有通过证据，再集中核对、冻结、批修和统一验收。临时输出在 G 盘，已经清理本批可重建的隔离副本。
+
 - TT5-W09 页面目录 A～E 统一浏览器验收完成。真实 WordPress 8096 经 18097、修前 NetPress 5167、修后隔离 5168。证据 `artifacts/twentytwentyfive/wp-parity/site-page-edit-workspace-{freeze,acceptance-final}.json` 与 47 台账 `#site-editor-page-workspace`。两宽通过实际多选四字段、取消、部分冲突与仅重试失败页、密码和日期、父页搜索、阅读模板守卫、目录筛选排序、调序与块画布返回。桌面属性实拖，390px 菜单不裁切。原版及本站临时阅读设置已恢复，参考页与临时账号已清理，隔离站夹具已回收。下一步从 45、47 台账和原版源码复核整站剩余内页与动效，继续整页冻结、批修和统一验收。临时文件继续在 G 盘。
 
 - TT5-W08 在真实 Docker WordPress 7.1.3 与 Twenty Twenty-Five 1.5 完成两宽排版、字号预设、渐变和手机原版配色保存核对。NetPress 5167 通过 1440px、390px 整批验收，覆盖五个排版内页和 H1、字号改名删除及流式预设、三处轨道、真实触屏拖放、一次撤销重做、访客隔离和发布。原版两宽通过选色加点、键盘每步 10 个百分点和删点。原版触屏拖动未观察到 CSS 变化，本站支持。原版样式与修订已恢复，精确转场时长仍待核对。证据见 47 台账 `#site-editor-typography-detail` 及 `artifacts/twentytwentyfive/wp-parity/site-typography-detail-{freeze,native-persist,native-gradient-actions,acceptance-final,gates}.json`。双配置各 773 过、64 门控跳过，NP/UI 247 过。下一批从原版设计页面目录与本站 `/admin/site-editor/pages` 集中对照快速编辑、行操作、详情与实际块画布往返。复用 W01/W02 证据，已知元数据原版分项编辑、本站集中抽屉，核对每项现行差异后统一冻结。后续构建和浏览器临时目录继续指向 G 盘，旧验收宿主结束后释放对应输出。

@@ -1,5 +1,6 @@
 // 区块目录与属性编辑共用主题工作区的草稿、预览及撤销栈。
 import { pickMedia } from "./media-picker";
+import { changeStyleScreen } from "./site-style-motion";
 
 type RecordValue = Record<string, unknown>;
 type ShadowPreset = { slug: string; name: string; value: string };
@@ -246,9 +247,9 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button") : null;
     if (!button) return;
     if (button.hasAttribute("data-np-block-type")) {
-      open(button);
+      changeStyleScreen(form, false, () => open(button));
     } else if (button.hasAttribute("data-np-block-back")) {
-      showDirectory(true);
+      changeStyleScreen(form, true, () => showDirectory(true));
     } else if (button === clear) {
       resetSearch();
     } else {
@@ -339,7 +340,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       if (fold) {
         fold.open = false;
         fold.querySelector("summary")?.focus();
-      } else showDirectory(true);
+      } else changeStyleScreen(form, true, () => showDirectory(true));
       return;
     }
     if (event.key !== "Enter" || event.isComposing || !(event.target instanceof HTMLInputElement) ||
@@ -347,7 +348,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     event.preventDefault();
     if (event.target === search) {
       const result = buttons.find((button) => !button.hidden);
-      if (result) open(result);
+      if (result) changeStyleScreen(form, false, () => open(result));
     } else {
       event.target.dispatchEvent(new Event("change", { bubbles: true }));
     }

@@ -7,7 +7,7 @@
 }
 
 .pg-typography [hidden] { display: none !important; }
-.pg-design__controls:has(.pg-typography[data-fonts-leaf]:not([hidden])) >
+[data-site-style-screen]:has(.pg-typography[data-fonts-leaf]:not([hidden])) >
   :is([data-site-style-subheader], [data-site-style-panel~="variations"]) { display: none; }
 
 .pg-typography__section + .pg-typography__section { margin-block-start: 28px; }

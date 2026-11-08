@@ -1,3 +1,5 @@
+import { changeStyleScreen } from "./site-style-motion";
+
 interface Face {
   id: string;
   slug: string;
@@ -644,12 +646,16 @@ export function initThemeFonts(form: HTMLFormElement): void {
       if (family && !family.theme) ask(family, family.faces.find((face) => face.id === button.dataset["fontsRemoveFace"]));
     }
     if (button.dataset["fontsElement"] || button.hasAttribute("data-fonts-open-sizes")) {
-      openLeaf(button, true);
-      navigateLeaf(element || "sizes");
+      changeStyleScreen(form, false, () => {
+        openLeaf(button, true);
+        navigateLeaf(element || "sizes");
+      });
     }
     if (button.hasAttribute("data-fonts-leaf-back")) {
-      closeLeaf(true);
-      navigateLeaf("");
+      changeStyleScreen(form, true, () => {
+        closeLeaf(true);
+        navigateLeaf("");
+      });
     }
   });
 
