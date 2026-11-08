@@ -2,6 +2,7 @@
 import { initThemeBackground } from "./theme-design-background";
 import { initThemeBlocks } from "./theme-design-blocks";
 import { initThemeShadows } from "./theme-design-shadows";
+import { initStyleOutline } from "./site-style-outline";
 
 const FORM = "form[data-np-theme-design]";
 const TAB = 'button[role="tab"]';
@@ -9,7 +10,7 @@ const COLOR = 'input[type="color"][data-np-theme-color]';
 const COLOR_VALUE = "input[data-np-theme-color-value]";
 const REVISION = "styleRevision";
 const PATCH_FIELDS = ["styleBlockPatch", "styleBackgroundPatch", "styleShadowPresets"] as const;
-const METADATA = new Set(["_handler", "__RequestVerificationToken", "theme", "designTab", "designVersion", "target"]);
+const METADATA = new Set(["_handler", "__RequestVerificationToken", "theme", "designTab", "designVersion", "styleSection", "target"]);
 const PREVIEW_DELAY = 250;
 
 type Target = "home" | "post" | "page" | "book";
@@ -49,6 +50,7 @@ class Workspace {
   private readonly history: Snapshot[];
   private step = 0;
   private target: Target = "home";
+  private siteTarget: Exclude<Target, "book"> = "home";
   private renderedTarget: Target | undefined;
   private readonly scrollPositions = new Map<string, number>();
   private revision: HTMLButtonElement | undefined;
@@ -58,6 +60,7 @@ class Workspace {
   private bookVariant: { element: Element; classes: string[] } | undefined;
   private approving = false;
   private submitter: HTMLElement | null = null;
+  private outline: ReturnType<typeof initStyleOutline>;
 
   constructor(private readonly form: HTMLFormElement) {
     this.frame = form.querySelector("iframe[data-np-theme-frame]");
@@ -100,8 +103,27 @@ class Workspace {
     const device = this.form.querySelector<HTMLElement>('[data-np-theme-device][aria-pressed="true"]');
     this.setTarget(asTarget(target?.dataset["npThemeTarget"]) ?? "home");
     this.setDevice(asDevice(device?.dataset["npThemeDevice"]) ?? "desktop");
+    this.outline = initStyleOutline(this.form, (section, book) => this.navigateStyle(section, book));
+    this.form.querySelector("dialog[data-np-theme-review]")?.addEventListener("close", () => this.submitter?.focus({ preventScroll: true }));
     this.updateHistoryButtons();
-    this.preview();
+    if (this.target !== "book") this.preview();
+  }
+
+  private navigateStyle(section: string, book: boolean): void {
+    const historical = this.revision && section !== "history";
+    if (historical) this.selectRevision(undefined);
+    if (book) {
+      const loadingBook = this.target !== "book";
+      this.setTarget("book");
+      const view = section === "colors" ? "color" : section === "typography" ? "fontFamily" : section === "blocks" ? "blocks" : "overview";
+      this.showBook(view);
+      if (loadingBook || historical) this.preview();
+    } else if (this.target === "book") {
+      this.setTarget(this.siteTarget);
+      this.preview();
+    } else if (historical) {
+      this.preview();
+    }
   }
 
   edit(field: Field, commit: boolean): void {
@@ -112,7 +134,7 @@ class Workspace {
 
     this.selectRevision(undefined);
     const hint = asTarget(field.closest<HTMLElement>("[data-np-theme-target-hint]")?.dataset["npThemeTargetHint"]);
-    if (hint) this.setTarget(hint);
+    if (hint && (!this.outline || this.target !== "book")) this.setTarget(hint);
 
     if (commit) this.record();
     else this.updateHistoryButtons();
@@ -136,6 +158,7 @@ class Workspace {
     if (target) {
       event.preventDefault();
       if (target !== this.target) {
+        this.outline?.syncBook(target === "book");
         this.setTarget(target);
         this.preview();
       }
@@ -225,6 +248,7 @@ class Workspace {
 
   private setTarget(target: Target): void {
     this.target = target;
+    if (target !== "book") this.siteTarget = target;
     for (const button of this.form.querySelectorAll<HTMLElement>("[data-np-theme-target]")) {
       button.setAttribute("aria-pressed", String(button.dataset["npThemeTarget"] === target));
     }
@@ -251,6 +275,7 @@ class Workspace {
     for (const save of this.form.querySelectorAll<HTMLButtonElement>('.pg-design__actions button[type="submit"]')) {
       save.disabled = Boolean(revision);
     }
+    if (this.outline) this.updateHistoryButtons();
   }
 
   private syncStyles(): void {
@@ -437,6 +462,12 @@ class Workspace {
 
   private revealBlocks(): boolean {
     const blocks = this.form.querySelector<HTMLElement>("[data-np-style-blocks]");
+    if (this.outline && blocks) {
+      this.outline.open("blocks");
+      const group = blocks.closest("details");
+      if (group) group.open = true;
+      return true;
+    }
     const tab = this.form.querySelector<HTMLButtonElement>("#np-theme-design-tab-styles");
     if (!blocks || !tab) return false;
     this.selectTab(tab);
@@ -456,8 +487,10 @@ class Workspace {
   private openTokenGroup(kind: string): void {
     const tab = this.form.querySelector<HTMLButtonElement>("#np-theme-design-tab-styles");
     const group = this.form.querySelector<HTMLDetailsElement>(`details[data-np-theme-token-group="${CSS.escape(kind)}"]`);
-    if (!tab || !group) return;
-    this.selectTab(tab);
+    if (!group) return;
+    if (this.outline && group.dataset["siteStylePanel"]) this.outline.open(group.dataset["siteStylePanel"]);
+    else if (tab) this.selectTab(tab);
+    else return;
     group.open = true;
     const view = asBookView(kind);
     if (view) this.showBook(view);
@@ -467,6 +500,13 @@ class Workspace {
   private refreshColors(preview: Document): void {
     const styles = preview.defaultView?.getComputedStyle(preview.body);
     if (!styles) return;
+    const sample = this.form.querySelector<HTMLElement>("[data-site-style-sample]");
+    if (sample) {
+      for (const color of ["base", "contrast", "accent-1", "accent-2"]) {
+        sample.style.setProperty(`--pg-style-${color}`, styles.getPropertyValue(`--np-color-${color}`).trim());
+      }
+      sample.style.fontFamily = styles.fontFamily;
+    }
     for (const color of this.form.querySelectorAll<HTMLInputElement>(COLOR)) {
       const variable = color.dataset["npThemeColor"];
       const override = color.parentElement?.querySelector<HTMLInputElement>(COLOR_VALUE);
@@ -543,6 +583,11 @@ class Workspace {
   private updateHistoryButtons(snapshot = this.snapshot()): void {
     const dirty = !same(snapshot, this.history[0]);
     this.form.toggleAttribute("data-np-dirty", dirty);
+    const save = this.form.querySelector<HTMLButtonElement>("[data-site-style-save]");
+    if (save) {
+      save.disabled = !dirty || Boolean(this.revision);
+      save.textContent = (dirty ? save.dataset["review"] : save.dataset["saved"]) ?? "";
+    }
     for (const indicator of this.form.querySelectorAll<HTMLElement>("[data-np-theme-dirty]")) {
       if (indicator instanceof HTMLInputElement) indicator.value = String(dirty);
       else indicator.hidden = !dirty;

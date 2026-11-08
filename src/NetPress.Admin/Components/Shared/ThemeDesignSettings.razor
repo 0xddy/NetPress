@@ -1,26 +1,92 @@
 @using NetPress.Admin.Endpoints
 @using System.Globalization
 @using System.Text.Json
+@if (InSiteEditor)
+{
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-editor.css" />
+}
 <form method="post" @formname="design" @onsubmit="OnSave" data-np-theme-design="@ThemeSettingsPreviewPipeline.Path"
       data-np-theme-styles="@(Model.Stored.Styles?.GetRawText() ?? "{}")" data-np-theme-rejected="@RejectedPatches()"
-      data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-design">
+      data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-design @(InSiteEditor ? "pg-site-editor is-styles" : null)"
+      data-site-style-shell="@(InSiteEditor ? AdminPaths.SiteEditorStyles : null)" data-site-style-section="@(InSiteEditor ? StyleSection : null)"
+      data-enhance-nav="@(InSiteEditor ? "false" : null)">
   <AntiforgeryToken />
   <input type="hidden" name="theme" value="@Model.Theme.Id" />
   <input type="hidden" name="designTab" value="@Model.Tab" />
   <input type="hidden" name="@ThemeSettingsService.DesignVersionField" value="@Submitted(ThemeSettingsService.DesignVersionField, Model.Timeline?.Version.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
   <input type="hidden" name="@ThemeSettingsService.DesignRevisionField" value="@Submitted(ThemeSettingsService.DesignRevisionField, null)" />
+  @if (InSiteEditor)
+  {
+    <input type="hidden" name="styleSection" value="@StyleSection" />
+    <aside class="pg-site-editor__sidebar pg-style__sidebar" aria-label="@T["CommandPalette.Navigation"].Value">
+      <header>
+        <a href="@AdminPaths.Root" aria-label="@T["SiteEditor.GoToDashboard"].Value" class="pg-style__dashboard">‹</a>
+        <a href="@AdminPaths.SiteEditor" class="pg-site-editor__mobile pg-style__mobile-back">@T["SiteEditor.GoToEditor"].Value</a>
+        <h1>@T["SiteEditor.Design"].Value</h1>
+      </header>
+      <p>@T["SiteEditor.DesignDescription"].Value</p>
+      <SiteEditorDesignLinks CanSettings="CanSettings" CanPages="CanPages" Current="styles" />
+      <footer><button type="submit" data-site-style-save data-saved="@T["SavedState.Saved"].Value" data-review="@T["ThemeDesign.ReviewChanges"].Value" disabled>@T["SavedState.Saved"].Value</button></footer>
+    </aside>
+  }
   <section class="pg-design__controls" aria-label="@T["Catalog.Design"].Value">
+    @if (InSiteEditor)
+    {
+      <header class="pg-style__header">
+        <h2>@T["SiteEditor.Styles"].Value</h2>
+        <NpButton Type="button" Size="NpSize.Sm" class="pg-style__mobile-preview" data-site-style-preview>@T["ThemeDesign.SitePreview"].Value</NpButton>
+        <NpIconButton Type="button" Size="NpSize.Sm" Icon="eye" Label="@T["ThemeDesign.StyleBook"].Value" Pressed="false" data-site-style-book />
+        <details class="pg-style__more" data-site-style-more>
+          <summary aria-label="@T["Common.More"].Value"><NpIcon Name="more" Size="18" /></summary>
+          <div class="pg-style__menu" aria-label="@T["Common.More"].Value">
+            @StyleLink("history", T["ThemeDesign.StyleHistory"].Value)
+            @StyleLink("css", T["ThemeSettingsPage.CustomCSS"].Value)
+            <button type="button" class="np-btn" data-np-theme-discard>@T["NpText.DiscardChanges"].Value</button>
+          </div>
+        </details>
+      </header>
+      <div class="pg-style__subheader" data-site-style-subheader hidden="@HiddenSubheader">
+        <a href="@AdminPaths.SiteEditorStyles" data-site-style-link="overview" aria-label="@T["Navigation.Back"].Value">‹</a>
+        <h3 data-site-style-title tabindex="-1">@StyleTitle(StyleSection)</h3>
+      </div>
+      @if (Model.Errors.Count > 0)
+      {
+        <NpErrorSummary Errors="Model.Errors" />
+      }
+      <div class="pg-style__overview" data-site-style-panel="overview" hidden="@Hidden("overview")">
+        @StyleLink("variations", StyleTitle("variations"), sample: true)
+        @foreach (var section in MainSections)
+        {
+          @StyleLink(section, StyleTitle(section))
+        }
+      </div>
+      <div data-site-style-panel="layout" hidden="@Hidden("layout")" class="pg-style__layout">
+        <ThemeDesignOptions Model="Model" />
+      </div>
+      <div data-site-style-panel="variations typography" hidden="@(Hidden("variations") && Hidden("typography"))">
+        <ThemeDesignVariations Model="Model" Value="@Submitted(ThemeSettingsService.VariationField, Model.Stored.Variation)" />
+      </div>
+      @StyleGroups()
+    }
     <div class="pg-design__actions">
       <div class="pg-design__history">
         <NpButton Type="button" Size="NpSize.Sm" disabled data-np-theme-undo>@T["ImageDialog.Undo"].Value</NpButton>
         <NpButton Type="button" Size="NpSize.Sm" disabled data-np-theme-redo>@T["ImageDialog.Redo"].Value</NpButton>
       </div>
-      <NpButton Type="submit" Size="NpSize.Sm" Variant="NpVariant.Primary">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton>
+      @if (!InSiteEditor)
+      {
+        <NpButton Type="submit" Size="NpSize.Sm" Variant="NpVariant.Primary">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton>
+      }
     </div>
     <div class="pg-design__dirty" data-np-theme-dirty hidden>
       <span>@T["ThemeDesign.UnsavedChanges"].Value</span>
-      <NpButton Type="button" Size="NpSize.Sm" data-np-theme-discard>@T["NpText.DiscardChanges"].Value</NpButton>
+      @if (!InSiteEditor)
+      {
+        <NpButton Type="button" Size="NpSize.Sm" data-np-theme-discard>@T["NpText.DiscardChanges"].Value</NpButton>
+      }
     </div>
+    @if (!InSiteEditor)
+    {
     <NpTabs Id="np-theme-design" Label="@T["ThemeSettingsPage.SettingsGroup"].Value" Value="@Model.Tab">
       <NpTab Value="@ThemeSettingsTabs.Options" Label="@T["ThemeDesign.Layout"].Value">
         <ThemeDesignOptions Model="Model" />
@@ -29,98 +95,27 @@
         <ThemeDesignVariations Model="Model" Value="@Submitted(ThemeSettingsService.VariationField, Model.Stored.Variation)" />
       </NpTab>
       <NpTab Value="@ThemeSettingsTabs.Styles" Label="@T["ThemeSettingsPage.GlobalStyles"].Value">
-        <div class="pg-design__tokens">
-          <details class="pg-design__group" data-np-theme-block-directory>
-            <summary>@T["ThemeDesign.BlockStyles"].Value</summary>
-            <div class="pg-design__fields"><ThemeDesignBlocks /></div>
-          </details>
-          <details class="pg-design__group">
-            <summary>@T["ThemeDesign.Background"].Value</summary>
-            <div class="pg-design__fields"><ThemeDesignBackground /></div>
-          </details>
-          <details class="pg-design__group">
-            <summary>@T["ThemeDesign.Shadows"].Value</summary>
-            <div class="pg-design__fields"><ThemeDesignShadows /></div>
-          </details>
-          @foreach (var group in Model.Tokens)
-          {
-            <details class="pg-design__group" open="@group.Tokens.Any(static token => token.Color)"
-                     data-np-theme-token-group="@(group.Tokens[0].Name.Split('.')[1])">
-              <summary>@T[group.Label].Value</summary>
-              <div class="pg-design__fields">
-                @foreach (var token in group.Tokens)
-                {
-                  var id = "np-design-" + token.Name;
-                  <div class="pg-design__field">
-                    <label for="@id">@T[token.Label].Value</label>
-                    @if (token.Color)
-                    {
-                      var value = Submitted(token.Name, token.Value);
-                      <div class="pg-design__color">
-                        <input id="@id" class="np-input pg-ts__color" type="color" value="@(value.Length == 0 ? token.ThemeValue : value)"
-                               data-default="@token.ThemeValue" data-np-theme-color="@("--np-color-" + token.Name["token.color.".Length..])" />
-                        <input type="hidden" name="@token.Name" value="@value" data-np-theme-color-value />
-                        <NpButton Type="button" Size="NpSize.Sm" data-np-theme-token-reset aria-label="@T["ThemeDesign.ResetToken", T[token.Label].Value].Value">@T["Common.Reset"].Value</NpButton>
-                      </div>
-                    }
-                    else
-                    {
-                      <input id="@id" class="np-input np-mono" type="text" name="@token.Name" value="@Submitted(token.Name, token.Value)" placeholder="@token.ThemeValue" />
-                    }
-                  </div>
-                }
-              </div>
-            </details>
-          }
-          <details class="pg-design__group">
-            <summary>@T["ThemeSettingsPage.CustomCSS"].Value</summary>
-            <div class="pg-design__fields">
-              <label class="np-sr" for="np-design-css">@T["ThemeSettingsPage.CustomCSS"].Value</label>
-              <textarea id="np-design-css" class="np-textarea np-mono" name="@ThemeSettingsService.CssField" rows="8">@Submitted(ThemeSettingsService.CssField, Model.Css)</textarea>
-            </div>
-          </details>
-          <details class="pg-design__group" data-np-theme-revisions>
-            <summary>@T["ThemeDesign.StyleHistory"].Value</summary>
-            <div class="pg-design__fields">
-              @if (Model.Timeline is not { Revisions.Count: > 0 } timeline)
-              {
-                <p class="pg-design__note">@T["ThemeDesign.NoStyleHistory"].Value</p>
-              }
-              else
-              {
-                <p class="pg-design__note">@T["ThemeDesign.HistoryDescription"].Value</p>
-                <div class="pg-design__revisions" role="group" aria-label="@T["ThemeDesign.StyleHistory"].Value">
-                  @foreach (var revision in timeline.Revisions)
-                  {
-                    <button type="button" class="np-btn pg-design__revision" aria-pressed="false"
-                            data-np-theme-revision="@revision.Version.ToString(CultureInfo.InvariantCulture)"
-                            data-variation="@revision.Variation" data-styles="@(revision.Styles?.GetRawText() ?? "{}")">
-                      <time datetime="@revision.SavedAt.ToString("O", CultureInfo.InvariantCulture)">@revision.SavedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</time>
-                      @if (!string.IsNullOrWhiteSpace(revision.Author))
-                      {
-                        <span>@revision.Author</span>
-                      }
-                    </button>
-                  }
-                </div>
-                <div class="pg-design__history" data-np-theme-revision-actions hidden>
-                  <NpButton Type="button" Size="NpSize.Sm" data-np-theme-revision-cancel>@T["Common.Cancel"].Value</NpButton>
-                  <NpButton Type="button" Size="NpSize.Sm" Variant="NpVariant.Primary" data-np-theme-revision-apply>@T["ThemeDesign.ApplyToDraft"].Value</NpButton>
-                </div>
-              }
-            </div>
-          </details>
-        </div>
+        @StyleGroups()
       </NpTab>
     </NpTabs>
     @if (Model.Regions.Count > 0)
     {
       <a class="pg-design__region-link" href="@RegionsUrl">@T["RegionEditorPage.Area"].Value</a>
     }
+    }
   </section>
+  @if (InSiteEditor)
+  {
+    <div class="pg-site-editor__identity-resize" data-site-style-resize role="separator" aria-orientation="vertical"
+         aria-label="@T["SiteEditor.ResizeIdentity"].Value" aria-valuemin="280" aria-valuemax="540" aria-valuenow="380" tabindex="0"></div>
+  }
   <section class="pg-design__preview" aria-label="@T["ThemeDesign.SitePreview"].Value">
     <div class="pg-design__preview-bar">
       <div role="group" aria-label="@T["ThemeDesign.PreviewPage"].Value">
+        @if (InSiteEditor)
+        {
+          <NpButton Type="button" Size="NpSize.Sm" class="pg-style__mobile-preview" data-site-style-controls>@T["SiteEditor.Styles"].Value</NpButton>
+        }
         <NpButton Type="button" Size="NpSize.Sm" data-np-theme-target="home" aria-pressed="true">@T["ThemeDesign.Home"].Value</NpButton>
         <NpButton Type="button" Size="NpSize.Sm" data-np-theme-target="post" aria-pressed="false">@T["ThemeDesign.Post"].Value</NpButton>
         <NpButton Type="button" Size="NpSize.Sm" data-np-theme-target="page" aria-pressed="false">@T["ThemeDesign.Page"].Value</NpButton>
@@ -155,6 +150,130 @@
     [Parameter, EditorRequired] public string RegionsUrl { get; set; } = "";
     [Parameter] public IFormCollection? RejectedForm { get; set; }
     [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public bool InSiteEditor { get; set; }
+    [Parameter] public string StyleSection { get; set; } = "overview";
+    [Parameter] public bool CanSettings { get; set; }
+    [Parameter] public bool CanPages { get; set; }
+
+    private static readonly string[] MainSections = ["typography", "colors", "background", "shadows", "layout", "blocks"];
+    private bool Hidden(string section) => InSiteEditor && section != StyleSection;
+    private bool HiddenSubheader => StyleSection == "overview";
+
+    private static string TokenSection(string token) => token.Split('.')[1] switch
+    {
+        "color" => "colors",
+        "fontFamily" or "fontSize" => "typography",
+        _ => "layout",
+    };
+
+    private string StyleTitle(string section) => T[section switch
+    {
+        "variations" => I18n.Mark("SiteEditor.BrowseStyles"),
+        "typography" => I18n.Mark("ThemeDesignVariations.Typography"),
+        "colors" => I18n.Mark("SiteEditor.StyleColors"),
+        "background" => I18n.Mark("ThemeDesign.Background"),
+        "shadows" => I18n.Mark("ThemeDesign.Shadows"),
+        "layout" => I18n.Mark("ThemeDesign.Layout"),
+        "blocks" => I18n.Mark("SiteEditor.StyleBlocks"),
+        "history" => I18n.Mark("ThemeDesign.StyleHistory"),
+        "css" => I18n.Mark("ThemeSettingsPage.CustomCSS"),
+        _ => I18n.Mark("SiteEditor.Styles"),
+    }].Value;
+
+    private RenderFragment StyleLink(string section, string label, bool sample = false) => @<a href="@AdminPaths.StyleWorkspace(section)"
+        data-site-style-link="@section" data-style-label="@label">
+      @if (sample)
+      {
+        <span class="pg-style__sample" data-site-style-sample aria-hidden="true">
+          <span>Aa</span><span class="pg-style__swatches"><i></i><i></i></span>
+        </span>
+      }
+      <span>@label</span><span aria-hidden="true">›</span>
+    </a>;
+
+    private RenderFragment StyleGroups() => @<div class="pg-design__tokens">
+  <details class="pg-design__group" data-np-theme-block-directory data-site-style-panel="blocks" hidden="@Hidden("blocks")" open="@InSiteEditor">
+    <summary>@T["ThemeDesign.BlockStyles"].Value</summary>
+    <div class="pg-design__fields"><ThemeDesignBlocks /></div>
+  </details>
+  <details class="pg-design__group" data-site-style-panel="background" hidden="@Hidden("background")" open="@InSiteEditor">
+    <summary>@T["ThemeDesign.Background"].Value</summary>
+    <div class="pg-design__fields"><ThemeDesignBackground /></div>
+  </details>
+  <details class="pg-design__group" data-site-style-panel="shadows" hidden="@Hidden("shadows")" open="@InSiteEditor">
+    <summary>@T["ThemeDesign.Shadows"].Value</summary>
+    <div class="pg-design__fields"><ThemeDesignShadows /></div>
+  </details>
+  @foreach (var group in Model.Tokens)
+  {
+    <details class="pg-design__group" open="@(InSiteEditor || group.Tokens.Any(static token => token.Color))" hidden="@Hidden(TokenSection(group.Tokens[0].Name))"
+             data-site-style-panel="@TokenSection(group.Tokens[0].Name)"
+             data-np-theme-token-group="@(group.Tokens[0].Name.Split('.')[1])">
+      <summary>@T[group.Label].Value</summary>
+      <div class="pg-design__fields">
+        @foreach (var token in group.Tokens)
+        {
+          var id = "np-design-" + token.Name;
+          <div class="pg-design__field">
+            <label for="@id">@T[token.Label].Value</label>
+            @if (token.Color)
+            {
+              var value = Submitted(token.Name, token.Value);
+              <div class="pg-design__color">
+                <input id="@id" class="np-input pg-ts__color" type="color" value="@(value.Length == 0 ? token.ThemeValue : value)"
+                       data-default="@token.ThemeValue" data-np-theme-color="@("--np-color-" + token.Name["token.color.".Length..])" />
+                <input type="hidden" name="@token.Name" value="@value" data-np-theme-color-value />
+                <NpButton Type="button" Size="NpSize.Sm" data-np-theme-token-reset aria-label="@T["ThemeDesign.ResetToken", T[token.Label].Value].Value">@T["Common.Reset"].Value</NpButton>
+              </div>
+            }
+            else
+            {
+              <input id="@id" class="np-input np-mono" type="text" name="@token.Name" value="@Submitted(token.Name, token.Value)" placeholder="@token.ThemeValue" />
+            }
+          </div>
+        }
+      </div>
+    </details>
+  }
+  <details class="pg-design__group" data-site-style-panel="css" hidden="@Hidden("css")" open="@InSiteEditor">
+    <summary>@T["ThemeSettingsPage.CustomCSS"].Value</summary>
+    <div class="pg-design__fields">
+      <label class="np-sr" for="np-design-css">@T["ThemeSettingsPage.CustomCSS"].Value</label>
+      <textarea id="np-design-css" class="np-textarea np-mono" name="@ThemeSettingsService.CssField" rows="8">@Submitted(ThemeSettingsService.CssField, Model.Css)</textarea>
+    </div>
+  </details>
+  <details class="pg-design__group" data-np-theme-revisions data-site-style-panel="history" hidden="@Hidden("history")" open="@InSiteEditor">
+    <summary>@T["ThemeDesign.StyleHistory"].Value</summary>
+    <div class="pg-design__fields">
+      @if (Model.Timeline is not { Revisions.Count: > 0 } timeline)
+      {
+        <p class="pg-design__note">@T["ThemeDesign.NoStyleHistory"].Value</p>
+      }
+      else
+      {
+        <p class="pg-design__note">@T["ThemeDesign.HistoryDescription"].Value</p>
+        <div class="pg-design__revisions" role="group" aria-label="@T["ThemeDesign.StyleHistory"].Value">
+          @foreach (var revision in timeline.Revisions)
+          {
+            <button type="button" class="np-btn pg-design__revision" aria-pressed="false"
+                    data-np-theme-revision="@revision.Version.ToString(CultureInfo.InvariantCulture)"
+                    data-variation="@revision.Variation" data-styles="@(revision.Styles?.GetRawText() ?? "{}")">
+              <time datetime="@revision.SavedAt.ToString("O", CultureInfo.InvariantCulture)">@revision.SavedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</time>
+              @if (!string.IsNullOrWhiteSpace(revision.Author))
+              {
+                <span>@revision.Author</span>
+              }
+            </button>
+          }
+        </div>
+        <div class="pg-design__history" data-np-theme-revision-actions hidden>
+          <NpButton Type="button" Size="NpSize.Sm" data-np-theme-revision-cancel>@T["Common.Cancel"].Value</NpButton>
+          <NpButton Type="button" Size="NpSize.Sm" Variant="NpVariant.Primary" data-np-theme-revision-apply>@T["ThemeDesign.ApplyToDraft"].Value</NpButton>
+        </div>
+      }
+    </div>
+  </details>
+</div>;
 
     private string Submitted(string name, string? fallback) =>
         RejectedForm is not null && RejectedForm.TryGetValue(name, out var value) ? value.ToString() : fallback ?? "";

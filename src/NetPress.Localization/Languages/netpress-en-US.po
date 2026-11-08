@@ -27372,3 +27372,15 @@ msgstr "Show preview"
 #. @source: Hide preview
 msgid "PatternWorkspace.HidePreview"
 msgstr "Hide preview"
+
+#. @source: Browse styles
+msgid "SiteEditor.BrowseStyles"
+msgstr "Browse styles"
+
+#. @source: Blocks
+msgid "SiteEditor.StyleBlocks"
+msgstr "Blocks"
+
+#. @source: Colors
+msgid "SiteEditor.StyleColors"
+msgstr "Colors"

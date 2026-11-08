@@ -13,7 +13,7 @@
     }
 
     var groupId = "np-theme-variation-" + kind;
-    <section class="pg-td-choices__group" aria-labelledby="@groupId">
+    <section class="pg-td-choices__group" data-variation-kind="@kind" aria-labelledby="@groupId">
       <h2 class="np-settings__title" id="@groupId">@label</h2>
       <div class="pg-td-choices__grid">
         @foreach (var choice in choices)

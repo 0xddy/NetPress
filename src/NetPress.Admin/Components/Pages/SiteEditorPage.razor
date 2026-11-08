@@ -59,20 +59,8 @@
     else if (!_pages)
     {
       <p>@T["SiteEditor.DesignDescription"].Value</p>
-      <nav aria-label="@Heading">
-        @if (_canSettings)
-        {
-          @Destination(AdminPaths.SiteEditorIdentity, I18n.Mark("SiteEditor.Identity"), _identity)
-        }
-        @Destination(AdminPaths.ThemeSettings("current"), I18n.Mark("SiteEditor.Styles"))
-        @if (_canPages)
-        {
-          @Destination(AdminPaths.SiteEditorPages, "Linkoptions.Pages")
-        }
-        @Destination(AdminPaths.SiteEditorNavigation, "CommandPalette.Navigation")
-        @Destination(AdminPaths.SiteEditorPatterns, I18n.Mark("SiteEditor.Patterns"))
-        @Destination(AdminPaths.SiteEditorTemplates, "Rows.Templates")
-      </nav>
+      <SiteEditorDesignLinks CanSettings="_canSettings" CanPages="_canPages" Current="@(_identity ? "identity" : null)"
+                             StylesUrl="@(Shell.Descriptor.Theme == "twentytwentyfive" ? AdminPaths.SiteEditorStyles : AdminPaths.ThemeSettings("current"))" />
     }
     <footer><button type="button" data-identity-review-open="@(_identity ? "" : null)" disabled>@T["SavedState.Saved"].Value</button></footer>
   </aside>
@@ -113,8 +101,6 @@
     private string _context = "{}";
     private string ScriptNonce => HttpContext is { } current ? AdminNonce.For(current) : Nonce.Value;
     private string Heading => T[_pages ? "Linkoptions.Pages" : I18n.Mark("SiteEditor.Design")].Value;
-
-    private RenderFragment Destination(string path, string key, bool current = false) => @<a href="@path" data-enhance-nav="false" aria-current="@(current ? "page" : null)">@T[key].Value <span aria-hidden="true">›</span></a>;
 
     protected override async Task OnInitializedAsync()
     {

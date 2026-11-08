@@ -6,6 +6,7 @@
    保存按钮沿用普通设置页的常显提交方式，未修改及保存后仍显示可用的「保存更改」；
    改了没存就切标签、点别处或关页面，先问「离开这个页面，您所做的更改将丢失。」。 *@
 @page "/admin/themes/{Id}/settings"
+@page "/admin/site-editor/styles"
 @inherits AdminPage
 @using NetPress.Contents.Fields
 @inject ThemeSettingsService Themes
@@ -23,6 +24,13 @@
 }
 @{
   var m = _model;
+}
+@if (InSiteEditor)
+{
+  <ThemeDesignSettings Model="m" LeaveMessage="@LeaveMessage" RegionsUrl="@AdminPaths.Regions("current")"
+                       RejectedForm="_rejectedForm" OnSave="SaveDesignAsync" InSiteEditor="true" StyleSection="@_styleSection"
+                       CanSettings="_canSettings" CanPages="_canPages" />
+  return;
 }
 <NpPageHeader Title="@_title">
   <Actions>
@@ -236,10 +244,16 @@ else
     private string _themeId = "";
     private string _title = "";
     private IFormCollection? _rejectedForm;
+    private string _styleSection = "overview";
+    private bool _styleBook;
+    private bool _canSettings;
+    private bool _canPages;
 
     /// <summary>主题 ID；<c>current</c> 指当前启用的主题。</summary>
     [Parameter]
-    public string Id { get; set; } = "";
+    public string? Id { get; set; }
+
+    private bool InSiteEditor => Id is null;
 
     private CancellationToken Aborted => HttpContext?.RequestAborted ?? CancellationToken.None;
 
@@ -251,7 +265,7 @@ else
             return;
         }
 
-        _themeId = string.Equals(Id, "current", StringComparison.Ordinal) ? Admin.Descriptor.Theme ?? "" : Id;
+        _themeId = Id is null or "current" ? Admin.Descriptor.Theme ?? "" : Id;
         if (_themeId.Length == 0)
         {
             Navigation.NotFound();
@@ -260,7 +274,8 @@ else
 
         var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
         // POST 也要先把四张表单渲染出来（Blazor 按 @formname 找表单再派发提交），处理器没通过时再重组
-        _model = await Themes.LoadAsync(_themeId, query.Text("tab"), query.Text("reset") == "1", Admin.Descriptor.Theme, Aborted);
+        _model = await Themes.LoadAsync(_themeId, InSiteEditor ? ThemeSettingsTabs.Styles : query.Text("tab"),
+            !InSiteEditor && query.Text("reset") == "1", Admin.Descriptor.Theme, Aborted);
         if (_model is null)
         {
             Navigation.NotFound();
@@ -268,6 +283,22 @@ else
         }
 
         _title = T["ThemeSettingsPage.Settings", _model.Theme.Name].Value;
+        if (InSiteEditor)
+        {
+            if (!HasDesign(_model))
+            {
+                _model = null;
+                Navigation.NotFound();
+                return;
+            }
+            _title = T["SiteEditor.Styles"].Value;
+            _styleSection = AdminPaths.StyleSection(query.Text("section"));
+            _styleBook = query.Text("preview") == "stylebook";
+            var caps = await Admin.GetCapabilitiesAsync(Aborted);
+            _canSettings = caps.Contains(NetPress.Users.Capabilities.SiteSettings);
+            _canPages = caps.Contains(NetPress.Users.Capabilities.Content("page", NetPress.Users.Capabilities.Edit)) ||
+                caps.Contains(NetPress.Users.Capabilities.Content("page", NetPress.Users.Capabilities.EditOthers));
+        }
     }
 
     private async Task SaveOptionsAsync()
@@ -305,6 +336,10 @@ else
         }
 
         var form = HttpContext.Request.Form;
+        if (InSiteEditor)
+        {
+            _styleSection = AdminPaths.StyleSection(form["styleSection"]);
+        }
         var tab = ThemeSettingsTabs.Normalize(form["designTab"]);
         if (tab == ThemeSettingsTabs.Regions)
         {
@@ -422,8 +457,15 @@ else
     }
 
     // 用地址里的 Id（current 保持 current）：从侧栏「主题设置」进来，切标签页后侧栏仍停在「主题设置」
-    private string Url(string tab, bool reset = false) =>
-        AdminPaths.ThemeSettings(Id) + "?tab=" + tab + (reset ? "&reset=1" : "");
+    private string Url(string tab, bool reset = false)
+    {
+        if (!InSiteEditor)
+        {
+            return AdminPaths.ThemeSettings(Id ?? "current") + "?tab=" + tab + (reset ? "&reset=1" : "");
+        }
+        var path = AdminPaths.StyleWorkspace(_styleSection);
+        return _styleBook ? Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(path, "preview", "stylebook") : path;
+    }
 
     private static IReadOnlyList<FieldDefinition> One(FieldDefinition field) => [field];
 

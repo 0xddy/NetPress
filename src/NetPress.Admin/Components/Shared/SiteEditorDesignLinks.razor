@@ -1,0 +1,24 @@
+<nav aria-label="@T["SiteEditor.Design"].Value">
+  @if (CanSettings)
+  {
+    @Destination(AdminPaths.SiteEditorIdentity, I18n.Mark("SiteEditor.Identity"), "identity")
+  }
+  @Destination(StylesUrl, "SiteEditor.Styles", "styles")
+  @if (CanPages)
+  {
+    @Destination(AdminPaths.SiteEditorPages, "Linkoptions.Pages", "pages")
+  }
+  @Destination(AdminPaths.SiteEditorNavigation, "CommandPalette.Navigation", "navigation")
+  @Destination(AdminPaths.SiteEditorPatterns, I18n.Mark("SiteEditor.Patterns"), "patterns")
+  @Destination(AdminPaths.SiteEditorTemplates, "Rows.Templates", "templates")
+</nav>
+
+@code {
+    [Parameter] public bool CanSettings { get; set; }
+    [Parameter] public bool CanPages { get; set; }
+    [Parameter] public string? Current { get; set; }
+    [Parameter] public string StylesUrl { get; set; } = AdminPaths.SiteEditorStyles;
+
+    private RenderFragment Destination(string path, string label, string section) => @<a href="@path" data-enhance-nav="false"
+        aria-current="@(section == Current ? "page" : null)" data-site-style-link="@(section == "styles" && Current == "styles" ? "overview" : null)">@T[label].Value <span aria-hidden="true">›</span></a>;
+}

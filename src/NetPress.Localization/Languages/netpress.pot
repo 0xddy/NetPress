@@ -2583,7 +2583,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:668
 #: client/editor/src/toolbar/BlockTools.tsx:715
 #: client/editor/src/toolbar/BlockTools.tsx:1299
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:178
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:186
 msgid "BlockToolbar.Blocks"
 msgstr ""
 
@@ -3208,7 +3208,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/RegionTab.tsx:114
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:150
 #: client/editor/src/inserter/catalog.ts:69
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:12
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:32
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:262
 msgid "Catalog.Design"
 msgstr ""
@@ -3555,7 +3555,7 @@ msgstr ""
 #: client/editor/src/inspector/supports.tsx:239
 #: client/editor/src/toolbar/AudioControls.tsx:222
 #: client/editor/src/toolbar/VideoControls.tsx:195
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:227
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:235
 msgid "ColorRow.Reset"
 msgstr ""
 
@@ -3706,6 +3706,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:140
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:41
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:10
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:21
 #: src/NetPress.Admin/Endpoints/NavigationManagerEndpoints.cs:64
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:176
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:814
@@ -4736,13 +4737,13 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:138
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:40
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:191
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:226
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:234
 #: src/NetPress.Admin/Components/Pages/UserList.razor:83
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:112
 #: src/NetPress.Admin/Components/Shared/PasswordField.razor:19
 #: src/NetPress.Admin/Components/Shared/SiteIconCropDialog.razor:21
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:107
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:146
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:141
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:270
 #: src/NetPress.Theming/core/templates/account-authorize.liquid:17
 #: src/NetPress.UI/NpText.cs:14
 msgid "Common.Cancel"
@@ -5074,6 +5075,8 @@ msgstr ""
 
 #: client/editor/src/classic/schema.ts:150
 #: client/editor/src/toolbar/BlockFormats.tsx:251
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:40
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:41
 #: src/NetPress.UI/NpText.cs:52
 msgid "Common.More"
 msgstr ""
@@ -5152,7 +5155,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:11
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:86
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:165
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:63
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:226
 msgid "Common.Reset"
 msgstr ""
 
@@ -5183,7 +5186,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:84
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:241
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:41
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:147
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:142
 #: src/NetPress.UI/NpText.cs:61
 msgid "Common.Save"
 msgstr ""
@@ -5736,7 +5739,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:50
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:316
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:116
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:434
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:476
 msgid "ContentEdit.TheChangesYouMadeWillBeLostIfYouNavigate"
 msgstr ""
 
@@ -8041,11 +8044,11 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SettingsPage.razor:47
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:38
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:121
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:107
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:126
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:153
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:115
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:134
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:161
 #: src/NetPress.Admin/Components/Pages/WritingSettingsPage.razor:63
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:18
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:78
 msgid "DiscussionSettingsPage.SaveChanges"
 msgstr ""
 
@@ -10138,7 +10141,7 @@ msgstr ""
 msgid "IconLibrary.Description"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:130
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:125
 #: src/NetPress.Blocks/Icons/core-icons.json:174
 msgid "IconLibrary.Desktop"
 msgstr ""
@@ -10223,7 +10226,7 @@ msgstr ""
 msgid "IconLibrary.Menu"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:132
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:127
 #: src/NetPress.Blocks/Icons/core-icons.json:269
 msgid "IconLibrary.Mobile"
 msgstr ""
@@ -10349,7 +10352,7 @@ msgstr ""
 msgid "IconLibrary.Table"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:131
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:126
 #: src/NetPress.Blocks/Icons/core-icons.json:419
 msgid "IconLibrary.Tablet"
 msgstr ""
@@ -10633,7 +10636,7 @@ msgid "ImageDialog.MediaDetails"
 msgstr ""
 
 #: client/editor/src/media/ImageEditorDialog.tsx:538
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:16
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:74
 msgid "ImageDialog.Redo"
 msgstr ""
 
@@ -10674,7 +10677,7 @@ msgid "ImageDialog.Unattached"
 msgstr ""
 
 #: client/editor/src/media/ImageEditorDialog.tsx:532
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:15
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:73
 msgid "ImageDialog.Undo"
 msgstr ""
 
@@ -14376,8 +14379,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:102
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:711
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:713
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:68
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:166
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:76
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:174
 msgid "MoreMenu.Options"
 msgstr ""
 
@@ -14440,6 +14443,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:254
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:12
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:37
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:49
 msgid "Navigation.Back"
 msgstr ""
 
@@ -15065,7 +15069,8 @@ msgstr ""
 msgid "NpText.Decrease"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:22
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:44
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:85
 #: src/NetPress.UI/NpText.cs:62
 msgid "NpText.DiscardChanges"
 msgstr ""
@@ -15580,7 +15585,7 @@ msgid "PatternWorkspace.Balanced"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:34
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:36
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:44
 msgid "PatternWorkspace.Browse"
 msgstr ""
 
@@ -16388,7 +16393,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:247
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:202
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:223
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:231
 msgid "PluginDetailPage.IUnderstandThisCannotBeUndone"
 msgstr ""
 
@@ -19463,14 +19468,14 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:12
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:15
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:23
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:157
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:118
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:165
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:103
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:178
 msgid "RegionEditorPage.Area"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:63
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:199
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:207
 msgid "RegionsPage.Clear"
 msgstr ""
 
@@ -19508,7 +19513,7 @@ msgid "RegionsPage.ThemeDefaultContent"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:34
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:160
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:168
 msgid "RegionsPage.ThisThemeDoesNotDeclareAnyAreas"
 msgstr ""
 
@@ -20179,7 +20184,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:29
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:74
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:163
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:33
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:41
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:301
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:315
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:177
@@ -20326,8 +20331,9 @@ msgstr ""
 #: client/editor/src/app/site-identity-workspace.ts:38
 #: client/npui/src/behaviors/save-state.ts:36
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:63
-#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:77
+#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:65
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:20
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:29
 msgid "SavedState.Saved"
 msgstr ""
 
@@ -21361,6 +21367,10 @@ msgstr ""
 msgid "SiteEditor.Balanced"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:171
+msgid "SiteEditor.BrowseStyles"
+msgstr ""
+
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:83
 msgid "SiteEditor.ChooseIcon"
 msgstr ""
@@ -21403,11 +21413,14 @@ msgstr ""
 msgid "SiteEditor.Density"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:115
+#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:103
+#: src/NetPress.Admin/Components/Shared/SiteEditorDesignLinks.razor:1
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:25
 msgid "SiteEditor.Design"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:61
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:27
 msgid "SiteEditor.DesignDescription"
 msgstr ""
 
@@ -21433,7 +21446,7 @@ msgstr ""
 msgid "SiteEditor.EditField"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:96
+#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:84
 msgid "SiteEditor.EditSite"
 msgstr ""
 
@@ -21446,17 +21459,19 @@ msgid "SiteEditor.FrontPage"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:43
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:23
 msgid "SiteEditor.GoToDashboard"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:12
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:23
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:24
 msgid "SiteEditor.GoToEditor"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:65
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:6
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:31
+#: src/NetPress.Admin/Components/Shared/SiteEditorDesignLinks.razor:4
 msgid "SiteEditor.Identity"
 msgstr ""
 
@@ -21520,7 +21535,7 @@ msgstr ""
 msgid "SiteEditor.Parent"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:73
+#: src/NetPress.Admin/Components/Shared/SiteEditorDesignLinks.razor:12
 msgid "SiteEditor.Patterns"
 msgstr ""
 
@@ -21556,7 +21571,8 @@ msgstr ""
 msgid "SiteEditor.ResetView"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:89
+#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:77
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:110
 msgid "SiteEditor.ResizeIdentity"
 msgstr ""
 
@@ -21597,7 +21613,18 @@ msgstr ""
 msgid "SiteEditor.Status"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:67
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:177
+msgid "SiteEditor.StyleBlocks"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:173
+msgid "SiteEditor.StyleColors"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:294
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:36
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:117
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:180
 msgid "SiteEditor.Styles"
 msgstr ""
 
@@ -23755,11 +23782,12 @@ msgstr ""
 msgid "ThemeDesign.AddShadowLayer"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:108
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:271
 msgid "ThemeDesign.ApplyToDraft"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:38
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:174
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:200
 msgid "ThemeDesign.Background"
 msgstr ""
 
@@ -23866,7 +23894,7 @@ msgid "ThemeDesign.BlockState"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:20
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:34
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:196
 msgid "ThemeDesign.BlockStyles"
 msgstr ""
 
@@ -23902,13 +23930,13 @@ msgstr ""
 msgid "ThemeDesign.GradientStart"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:91
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:254
 msgid "ThemeDesign.HistoryDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/navigation-menu.ts:98
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:112
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:124
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:119
 #: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:129
 msgid "ThemeDesign.Home"
 msgstr ""
@@ -23917,36 +23945,37 @@ msgstr ""
 msgid "ThemeDesign.InvalidDraft"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:25
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:91
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:176
 msgid "ThemeDesign.Layout"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:87
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:250
 msgid "ThemeDesign.NoStyleHistory"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:126
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:121
 msgid "ThemeDesign.Page"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:125
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:120
 msgid "ThemeDesign.Post"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:53
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:129
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:124
 msgid "ThemeDesign.PreviewDevice"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:137
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:132
 msgid "ThemeDesign.PreviewLoading"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:123
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:114
 msgid "ThemeDesign.PreviewPage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:138
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:133
 msgid "ThemeDesign.PreviewUnavailable"
 msgstr ""
 
@@ -23955,21 +23984,22 @@ msgid "ThemeDesign.ReplaceShadow"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:165
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:63
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:226
 msgid "ThemeDesign.ResetToken"
 msgstr ""
 
 #: client/editor/src/app/NavigationWorkspacePanel.tsx:121
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:29
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:143
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:29
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:138
 msgid "ThemeDesign.ReviewChanges"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:144
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:139
 msgid "ThemeDesign.ReviewDescription"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:323
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:358
 msgid "ThemeDesign.Saved"
 msgstr ""
 
@@ -23997,14 +24027,16 @@ msgstr ""
 msgid "ThemeDesign.ShadowSpread"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:42
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:175
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:204
 msgid "ThemeDesign.Shadows"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:92
+#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:80
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:47
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:121
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:139
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:37
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:112
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:134
 msgid "ThemeDesign.SitePreview"
 msgstr ""
 
@@ -24012,7 +24044,8 @@ msgstr ""
 msgid "ThemeDesign.StaleDraft"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:127
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:38
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:122
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:203
 msgid "ThemeDesign.StyleBook"
 msgstr ""
@@ -24021,16 +24054,18 @@ msgstr ""
 msgid "ThemeDesign.StyleBookOverview"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:83
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:92
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:42
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:178
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:246
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:255
 msgid "ThemeDesign.StyleHistory"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:21
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:82
 msgid "ThemeDesign.UnsavedChanges"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:135
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:130
 msgid "ThemeDesign.ViewingRevision"
 msgstr ""
 
@@ -24131,6 +24166,7 @@ msgstr ""
 msgid "ThemeDesignVariations.Global"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:172
 #: src/NetPress.Admin/Components/Shared/ThemeDesignVariations.razor:81
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:184
 msgid "ThemeDesignVariations.Typography"
@@ -24607,165 +24643,167 @@ msgstr ""
 msgid "ThemeSettings.WideWidth"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:149
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:157
 msgid "ThemeSettingsPage.AddedAfterTheGlobalStylesTheCharactersAndAreNot"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:52
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:60
 msgid "ThemeSettingsPage.AllThemes"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:216
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:224
 msgid "ThemeSettingsPage.BackToTheThemeSOwnDefault"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:199
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:207
 msgid "ThemeSettingsPage.ClearTheContentIn"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:374
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:409
 msgid "ThemeSettingsPage.CouldNotTellWhichAreaToActOnOrWhat"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:46
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:54
 msgid "ThemeSettingsPage.CurrentTheme"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:147
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:149
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:76
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:78
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:155
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:157
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:43
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:179
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:239
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:241
 msgid "ThemeSettingsPage.CustomCSS"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:95
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:103
 #: src/NetPress.Admin/Components/Shared/ThemeDesignOptions.razor:96
 msgid "ThemeSettingsPage.Customized"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:79
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:87
 msgid "ThemeSettingsPage.CustomizedItems"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:99
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:107
 #: src/NetPress.Admin/Components/Shared/ThemeDesignOptions.razor:100
 msgid "ThemeSettingsPage.Default"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:31
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:164
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:195
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:39
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:172
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:203
 msgid "ThemeSettingsPage.EditWithTheBlockEditor"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:392
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:427
 msgid "ThemeSettingsPage.FilledIntoTheArea"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:169
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:177
 msgid "ThemeSettingsPage.ForNowYouCanOnlyClearItOrFillIt"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:131
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:31
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:139
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:97
 msgid "ThemeSettingsPage.GlobalStyles"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:359
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:394
 msgid "ThemeSettingsPage.GlobalStylesSaved"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:196
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:204
 msgid "ThemeSettingsPage.Insert"
 msgstr ""
 
 #: client/editor/src/inspector/CommentsPanel.tsx:111
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:178
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:186
 msgid "ThemeSettingsPage.NoContent"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:294
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:325
 msgid "ThemeSettingsPage.OptionsSaved"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:222
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:230
 msgid "ThemeSettingsPage.OptionsStyleVariationsAndGlobalStylesAreAllClearedContent"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:50
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:58
 msgid "ThemeSettingsPage.ParentTheme"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:193
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:201
 msgid "ThemeSettingsPage.PlainTextContentOf"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:216
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:224
 msgid "ThemeSettingsPage.ResetTheSettingsFor"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:39
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:47
 msgid "ThemeSettingsPage.ResetToDefault"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:415
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:450
 msgid "ThemeSettingsPage.ResetToDefaults"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:270
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:285
 msgid "ThemeSettingsPage.Settings"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:67
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:24
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:75
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:90
 msgid "ThemeSettingsPage.SettingsGroup"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:112
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:122
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:123
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:28
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:120
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:130
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:131
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:94
 #: src/NetPress.Admin/Components/Shared/ThemeDesignVariations.razor:6
 msgid "ThemeSettingsPage.StyleVariations"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:392
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:427
 msgid "ThemeSettingsPage.TheAreaHasBeenCleared"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:341
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:376
 msgid "ThemeSettingsPage.TheStyleVariationHasBeenSaved"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:25
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:16
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:248
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:17
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:262
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:175
 msgid "ThemeSettingsPage.ThemeSettings"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:140
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:148
 msgid "ThemeSettingsPage.ThemeValue"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:73
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:81
 msgid "ThemeSettingsPage.ThisThemeHasNoOptionsToConfigure"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:117
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:125
 msgid "ThemeSettingsPage.ThisThemeHasNoStyleVariations"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:43
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:51
 msgid "ThemeSettingsPage.Version"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:38
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:46
 #: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:29
 msgid "ThemeSettingsPage.VisitSite"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:404
+#: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:439
 msgid "ThemeSettingsPage.YouMustFirstCheckIUnderstandThisCannotBeUndone"
 msgstr ""
 

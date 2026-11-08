@@ -27372,3 +27372,15 @@ msgstr "显示预览"
 #. @source: Hide preview
 msgid "PatternWorkspace.HidePreview"
 msgstr "隐藏预览"
+
+#. @source: Browse styles
+msgid "SiteEditor.BrowseStyles"
+msgstr "浏览样式"
+
+#. @source: Blocks
+msgid "SiteEditor.StyleBlocks"
+msgstr "区块"
+
+#. @source: Colors
+msgid "SiteEditor.StyleColors"
+msgstr "颜色"

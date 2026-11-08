@@ -185,6 +185,7 @@ public static class AdminPaths
     internal const string SiteEditorIdentity = SiteEditor + "/identity";
     internal const string SiteEditorNavigation = SiteEditor + "/navigation";
     internal const string SiteEditorTemplates = SiteEditor + "/templates";
+    internal const string SiteEditorStyles = SiteEditor + "/styles";
     internal const string SiteEditorPatterns = SiteEditor + "/patterns";
     internal const string SiteEditorPatternParts = SiteEditorPatterns + "/parts";
 
@@ -193,6 +194,14 @@ public static class AdminPaths
 
     internal static string? PatternWorkspaceReturn(string? value) =>
         Local(value) is { } local && local.Split('?', 2)[0] == SiteEditorPatterns ? local : null;
+
+    internal static string StyleSection(string? value) => value is "variations" or "typography" or "colors" or "background" or "shadows" or "layout" or "blocks" or "css" or "history" ? value : "overview";
+
+    internal static string StyleWorkspace(string? section)
+    {
+        var key = StyleSection(section);
+        return key == "overview" ? SiteEditorStyles : SiteEditorStyles + "?section=" + key;
+    }
 
     /// <summary>检查并批量升级主题。</summary>
     public const string ThemeUpdates = "/admin/themes/updates";
