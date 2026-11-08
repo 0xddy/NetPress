@@ -9,12 +9,14 @@ import { Modal } from "../../app/components/Modal";
 import { ClassicEditor } from "../../classic/main";
 import { autop } from "../../classic/html";
 import { classicPreview } from "../../classic/preview";
+import { bindingsOf } from "../../bindings/service";
 import { findById } from "../../serialize/ids";
 import { BINDINGS_ATTR } from "../../schema/schema";
+import { placeholderBox } from "./chrome";
 import type { ViewContext } from "./types";
 import "./classic-block.css";
 
-/** 工具栏编辑经典区块；detail: { id: string }。 */
+/** 工具栏或画布空态编辑经典区块；detail: { id: string }。 */
 export const CLASSIC_EDIT_EVENT = "npe:classic-edit";
 
 /** 经典内容使用白名单预览，模态草稿直到保存才进入画布事务。 */
@@ -23,13 +25,30 @@ export function classicView(context: ViewContext): NodeViewConstructor {
     let node = initial;
     let editing = false;
     let destroyed = false;
+    let editButton: HTMLButtonElement | null = null;
+    let opener: HTMLButtonElement | null = null;
     const dom = document.createElement("div");
     dom.className = "npe-classic";
     dom.contentEditable = "false";
     const modalHost = document.createElement("div");
     const draw = () => {
       dom.dataset["blockId"] = String(node.attrs["id"]);
-      const frame = classicPreview(autop(String(node.attrs["html"] ?? "")));
+      const html = String(node.attrs["html"] ?? "");
+      if (!html.trim()) {
+        const box = placeholderBox({
+          icon: "classic",
+          title: __("CoreBlocks.Classic"),
+          media: true,
+          hint: __("ClassicBlock.Placeholder"),
+          actions: [{ label: __("ClassicBlock.EditContents"), primary: true, onClick: editEmpty }],
+        });
+        editButton = box.querySelector("button")!;
+        editButton.disabled = !view.editable || !!bindingsOf(node).html;
+        dom.replaceChildren(box);
+        return;
+      }
+      editButton = null;
+      const frame = classicPreview(autop(html));
       frame.classList.add("npe-classic__preview");
       dom.replaceChildren(frame);
     };
@@ -38,12 +57,17 @@ export function classicView(context: ViewContext): NodeViewConstructor {
       editing = false;
       render(null, modalHost);
       modalHost.remove();
-      if (!destroyed) view.focus();
+      if (!destroyed) {
+        if (opener?.isConnected && !opener.disabled && view.editable) opener.focus();
+        else view.focus();
+      }
+      opener = null;
     };
-    const open = (event: Event) => {
-      if ((event as CustomEvent<{ id?: string }>).detail?.id !== node.attrs["id"] || editing)
-        return;
+    const canEdit = () => !destroyed && view.editable && !bindingsOf(node).html;
+    const open = (trigger: HTMLButtonElement | null) => {
+      if (editing || !canEdit()) return;
       editing = true;
+      opener = trigger;
       const base = node;
       const id = String(base.attrs["id"]);
       document.body.append(modalHost);
@@ -78,9 +102,19 @@ export function classicView(context: ViewContext): NodeViewConstructor {
         modalHost,
       );
     };
-    context.events.addEventListener(CLASSIC_EDIT_EVENT, open);
+    const editEmpty = () => {
+      const pos = getPos();
+      if (pos === undefined || !canEdit()) return;
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+      open(editButton);
+    };
+    const editFromToolbar = (event: Event) => {
+      if ((event as CustomEvent<{ id?: string }>).detail?.id === node.attrs["id"]) open(null);
+    };
+    context.events.addEventListener(CLASSIC_EDIT_EVENT, editFromToolbar);
     dom.addEventListener("mousedown", (event) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || (event.target instanceof Node && editButton?.contains(event.target)))
+        return;
       const pos = getPos();
       if (pos === undefined) return;
       event.preventDefault();
@@ -95,6 +129,7 @@ export function classicView(context: ViewContext): NodeViewConstructor {
         const changed = next.attrs["html"] !== node.attrs["html"];
         node = next;
         if (changed) draw();
+        else if (editButton) editButton.disabled = !canEdit();
         return true;
       },
       selectNode() {
@@ -107,7 +142,7 @@ export function classicView(context: ViewContext): NodeViewConstructor {
       stopEvent: () => true,
       destroy() {
         destroyed = true;
-        context.events.removeEventListener(CLASSIC_EDIT_EVENT, open);
+        context.events.removeEventListener(CLASSIC_EDIT_EVENT, editFromToolbar);
         // 删除节点后仍允许作者复制草稿，再自行关闭；绝不写回重新出现的同 ID 节点。
         if (!editing) modalHost.remove();
       },

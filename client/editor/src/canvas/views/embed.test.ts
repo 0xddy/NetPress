@@ -149,9 +149,7 @@ describe("嵌入节点视图", () => {
     expect(attrs(view).provider).toBe("bilibili");
     expect(dom.dataset.state).toBe("ready");
     expect(dom.dataset.provider).toBe("bilibili");
-    expect(dom.querySelector(".npe-embed__provider")?.textContent).toBe("哔哩哔哩");
-    expect(dom.querySelector(".npe-embed__title")?.textContent).toBe("一个片子");
-    expect(dom.querySelector(".npe-embed__url")?.textContent).toBe(BILI);
+    expect(dom.querySelector(".npe-embed__body")?.textContent).toBe("");
     expect(dom.querySelector(".npe-embed__frame iframe")).not.toBeNull();
     expect(fake.said).toContain("已嵌入 哔哩哔哩");
   });
@@ -181,12 +179,13 @@ describe("嵌入节点视图", () => {
     expect(box.value).toBe("https://example.com/x");
   });
 
-  it("空地址点嵌入：提示先填一个", async () => {
+  it("空地址提交：保持原表单，不解析也不显示额外错误", async () => {
     const fake = fakeMedia();
     const { dom } = open({ url: "", provider: "" }, fake);
     clickButton(dom, "嵌入");
     await flush();
-    expect(dom.querySelector(".np-field-error")?.textContent).toBe("先填一个地址");
+    expect(dom.dataset.state).toBe("empty");
+    expect(dom.querySelector(".np-field-error")).toBeNull();
   });
 
   it("解析抛错：提示稍后再试", async () => {
@@ -195,6 +194,9 @@ describe("嵌入节点视图", () => {
     const { dom } = open({ url: "", provider: "" }, fake);
     type(dom, BILI);
     clickButton(dom, "嵌入");
+    expect(dom.dataset.state).toBe("loading");
+    expect(dom.querySelector(".npe-embed__placeholder[hidden]")).not.toBeNull();
+    expect(dom.querySelector(".npe-embed__loading .np-spinner")).not.toBeNull();
     await flush();
     expect(dom.querySelector(".np-field-error")?.textContent).toBe("抱歉，此内容不能被嵌入。");
   });
@@ -419,7 +421,7 @@ describe("嵌入节点视图", () => {
     fake.events.dispatchEvent(new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: 0 } }));
     expect(dom.dataset.state).toBe("editing");
     expect(input(dom).value).toBe(BILI);
-    expect([...dom.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["嵌入", "取消"]);
+    expect([...dom.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["嵌入"]);
   });
 
   it("别的位置的事件不理", async () => {
@@ -430,15 +432,12 @@ describe("嵌入节点视图", () => {
     expect(dom.dataset.state).toBe("ready");
   });
 
-  it("编辑态：取消 / Esc 回到预览", async () => {
+  it("编辑态：Esc 回到原地址的预览", async () => {
     const fake = fakeMedia();
     const { dom } = open({ url: BILI, provider: "bilibili" }, fake);
     await flush();
     fake.events.dispatchEvent(new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: 0 } }));
-    clickButton(dom, "取消");
-    expect(dom.dataset.state).toBe("ready");
-    fake.events.dispatchEvent(new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: 0 } }));
-    press(input(dom), "Escape");
+    press(type(dom, "https://example.com/edited"), "Escape");
     expect(dom.dataset.state).toBe("ready");
   });
 
@@ -490,7 +489,7 @@ async function ownEmbedProtocol(): Promise<void> {
   fake.events.dispatchEvent(new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: 0 } }));
   message(700); expect(frame.style.height).toBe("450px");
   ready.mockClear(); frame.dispatchEvent(new Event("load")); expect(ready).not.toHaveBeenCalled();
-  clickButton(dom, "取消");
+  press(input(dom), "Escape");
   const fresh = dom.querySelector<HTMLIFrameElement>("iframe")!;
   view.destroy(); views.splice(views.indexOf(view), 1);
   window.dispatchEvent(new MessageEvent("message", { source: fresh.contentWindow, data: { secret: "abc123", message: "height", value: 700 } }));

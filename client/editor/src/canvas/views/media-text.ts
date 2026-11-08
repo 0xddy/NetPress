@@ -201,11 +201,11 @@ export class MediaTextView implements NodeView {
             },
           });
         this.media.replaceChildren(
-          placeholderBox({ icon: "image", title: __("MediaText.MediaArea"), actions }),
+          placeholderBox({ icon: "image", title: __("MediaText.MediaArea"), media: true, actions }),
         );
       } else if (featured && !source) {
         this.media.replaceChildren(
-          placeholderBox({ icon: "image", title: __("MediaText.MediaArea"), actions: [] }),
+          placeholderBox({ icon: "image", title: __("MediaText.MediaArea"), media: true, actions: [] }),
         );
       } else {
         const rendered = DOMSerializer.renderSpec(document, mediaTextDOM(display))

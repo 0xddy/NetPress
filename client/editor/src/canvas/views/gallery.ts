@@ -208,26 +208,26 @@ export class GalleryView implements NodeView {
   private emptyBox(): HTMLElement {
     const { media } = this.context;
     const actions = [];
+    if (media.canUpload)
+      actions.push({ label: __("Gallery.Upload"), primary: true, onClick: () => this.input.click() });
+    if (media.canPick)
+      actions.push({
+        label: __("Mediapicker.MediaLibrary"),
+        onClick: () => void this.pick(),
+      });
     const host = this.context.plugins?.preview.getContext?.() ?? this.context.plugins?.host;
     if (host?.contentType) actions.push({ label: __("Gallery.UseAttachedImages"), onClick: () => {
       const live = this.live();
       if (live) gallerySourceCommand(String(live.node.attrs.id), { source: "core/attached-media" })(this.view.state, this.view.dispatch, this.view);
     } });
-    if (media.canPick)
-      actions.push({
-        label: __("Gallery.SelectImage"),
-        primary: true,
-        onClick: () => void this.pick(),
-      });
-    if (media.canUpload)
-      actions.push({ label: __("Gallery.Upload"), onClick: () => this.input.click() });
     return placeholderBox({
       icon: "gallery",
       title: __("Gallery.Gallery"),
+      media: true,
       hint:
         actions.length === 0
           ? __("Gallery.AddImagesInTheInspectorOnTheRight")
-          : __("Gallery.YouCanAlsoDragInSeveralImagesAtOnce"),
+          : __("Gallery.DropImages"),
       actions,
     });
   }

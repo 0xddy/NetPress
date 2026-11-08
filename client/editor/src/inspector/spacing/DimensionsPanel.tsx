@@ -35,6 +35,7 @@ import {
 import type { ThemePreset } from "../controls/types";
 import type { DimensionsPanelProps } from "./types";
 import { useImageDimensions } from "../ImageDimensionsControls";
+import { PostFeaturedImageDimensions } from "../PostFeaturedImageDimensions";
 import { FlexItemControl } from "../FlexItemControl";
 import { SpacingIcon } from "./SpacingIcon";
 import "../../tokens/wp-spacing.css";
@@ -101,20 +102,21 @@ export function SpacingRow({
   const parsed = LENGTH.exec(raw);
   const quantity = parsed?.[1] ?? raw;
   const unit = parsed?.[2] ?? emptyUnit;
+  const iconWidth = kind === "width";
   const step =
     unit === "em" || unit === "rem"
-      ? 0.01
+      ? (iconWidth ? 0.1 : 0.01)
       : (spacerHeight || kind === "buttonWidth") && unit !== "px"
         ? 0.1
         : 1;
   // 上限仅用于滑杆，数字框仍可录入并保留更大的高度。
   const maximum =
     unit === "px"
-      ? minimum
+      ? minimum || iconWidth
         ? 1000
         : 300
       : unit === "em" || unit === "rem"
-        ? minimum
+        ? minimum || iconWidth
           ? 50
           : 10
         : 100;
@@ -268,8 +270,18 @@ export function SpacingRow({
             value={unit}
             disabled={disabled}
             onChange={(event) => {
-              setEmptyUnit(event.currentTarget.value);
-              if (parsed) commit(`${quantity}${event.currentTarget.value}`);
+              const next = event.currentTarget.value;
+              setEmptyUnit(next);
+              if (!parsed) return;
+              if (!iconWidth) {
+                commit(`${quantity}${next}`);
+                return;
+              }
+              let amount = Number(quantity);
+              if (unit === "px" && (next === "em" || next === "rem")) amount /= 16;
+              else if ((unit === "em" || unit === "rem") && next === "px") amount = Math.round(amount * 16);
+              else if (next === "%" || next === "vw" || next === "vh") amount = Math.min(100, amount);
+              commit(`${Math.round(amount * 100) / 100}${next}`);
             }}
           >
             {UNITS.map((item) => (
@@ -280,8 +292,7 @@ export function SpacingRow({
           </select>
         </div>
       )}
-      {kind !== "width" &&
-        (!custom &&
+      {!custom &&
         kind !== "blockGap" &&
         kind !== "buttonGap" &&
         kind !== "buttonWidth" &&
@@ -374,7 +385,7 @@ export function SpacingRow({
               </span>
             )}
           </div>
-        ))}
+        )}
       {presets.length > 0 && (
         <Button
           class="npe-spacing-row__custom"
@@ -483,10 +494,11 @@ function DimensionsSession({
   const mobile = useViewportMatch("(max-width: 781px)");
   const imageMenu = definition.name === "core/image";
   const image = useImageDimensions(store, node, prefix);
+  const featuredImage = store && definition.name === "core/post-featured-image";
   const minimums = dimensionAttributes(definition);
   const gap = !!definition.supports?.blockGap;
   const gapAxes = !!definition.supports?.blockGapAxes;
-  const ratioSupported = !!definition.supports?.aspectRatio;
+  const ratioSupported = !featuredImage && !!definition.supports?.aspectRatio;
   const ratio = ratioSupported ? containerAspectRatio(node.attrs.aspectRatio) : null;
   const buttonGap = definition.name === "core/buttons" && !!definition.attributes.buttonGap;
   const iconWidth = definition.name === "core/icon";
@@ -601,8 +613,9 @@ function DimensionsSession({
     }
     if (entries.length) onChange(patch, true);
   };
-  if (!groups.length && !image.names.length) return null;
-  const empty = !image.names.length && !groups.some(({ kind }) => visible(kind));
+  const hasImageDimensions = featuredImage || image.names.length > 0;
+  if (!groups.length && !hasImageDimensions) return null;
+  const empty = !hasImageDimensions && !groups.some(({ kind }) => visible(kind));
   return (
     <section class="npe-dimensions" aria-labelledby={`${prefix}-dimensions-heading`}>
       <div class="npe-dimensions__heading">
@@ -741,7 +754,7 @@ function DimensionsSession({
               </select>
             </label>
           ) : kind === "width" ? (
-            <fieldset key={kind} class="npe-spacing-control" aria-label={__("Common.Width")}>
+            <fieldset key={kind} class="npe-spacing-control npe-minimum-control npe-width-control" aria-label={__("Common.Width")}>
               <legend>{__("Common.Width")}</legend>
               <SpacingRow
                 kind={kind}
@@ -1020,6 +1033,7 @@ function DimensionsSession({
           ),
         )}
       {image.controls}
+      {featuredImage && <PostFeaturedImageDimensions store={store} definition={definition} node={node} prefix={prefix} />}
     </section>
   );
 }

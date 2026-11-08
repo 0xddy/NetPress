@@ -133,6 +133,7 @@ describe("视频节点视图", () => {
     const { dom } = open({ src: "", media: null }, fake);
     expect(dom.dataset.state).toBe("empty");
     expect(dom.querySelector(".npe-ph__title")?.textContent).toBe("视频");
+    expect(dom.querySelector(".npe-ph--media .npe-ph__head + .npe-ph__hint + .npe-ph__actions")).not.toBeNull();
     expect([...dom.querySelectorAll(".npe-ph__actions button")].map((b) => b.textContent)).toEqual([
       "上传",
       "媒体库",

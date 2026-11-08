@@ -14,7 +14,7 @@ import { GALLERY_CAPTION } from "../../schema/canvas";
 import { createModuleRegistry } from "../../plugins/modules";
 import { queryPreviewKey } from "../query";
 import { findById } from "../../serialize/ids";
-import type { PreviewResult } from "@netpress/editor-sdk";
+import { __, type PreviewResult } from "@netpress/editor-sdk";
 
 const schema = buildSchema(CORE_BLOCKS);
 const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
@@ -102,6 +102,12 @@ function cells(dom: HTMLElement): HTMLElement[] {
   return [...dom.querySelectorAll<HTMLElement>(".npe-gallery__item")];
 }
 
+function libraryButton(dom: HTMLElement): HTMLButtonElement {
+  return [...dom.querySelectorAll<HTMLButtonElement>(".npe-ph__actions button")].find(
+    item => item.textContent === __("Mediapicker.MediaLibrary"),
+  )!;
+}
+
 function act(dom: HTMLElement, index: number, label: string): HTMLButtonElement {
   const cell = cells(dom)[index];
   const node = cell?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
@@ -115,18 +121,19 @@ afterEach(() => {
 });
 
 describe("图集节点视图", () => {
-  it("空态：虚线框 + 选择图片 / 上传", async () => {
+  it("空态按标题、提示、上传、媒体库排列", async () => {
     const fake = fakeMedia(new Map());
     const { dom } = open({ items: [], columns: 3 }, fake);
     expect(dom.dataset.state).toBe("empty");
-    const box = dom.querySelector(".npe-ph");
+    const box = dom.querySelector(".npe-ph--media");
     expect(box).not.toBeNull();
     expect(box?.querySelector(".npe-ph__title")?.textContent).toBe("图库");
     expect([...dom.querySelectorAll(".npe-ph__actions button")].map((b) => b.textContent)).toEqual([
-      "选择图片",
       "上传",
+      "媒体库",
     ]);
-    expect(dom.querySelector(".npe-ph__hint")?.textContent).toBe("也可以把几张图一起拖进来。");
+    expect(box?.querySelector(".npe-ph__head + .npe-ph__hint + .npe-ph__actions")).not.toBeNull();
+    expect(dom.querySelector(".npe-ph__hint")?.textContent).toBe(__("Gallery.DropImages"));
     await attachedMediaScenario();
   });
 
@@ -313,7 +320,7 @@ describe("图集节点视图", () => {
     const fake = fakeMedia(new Map());
     fake.picked = [info(7, { caption: "<strong>媒体说明</strong>" }), info(8)];
     const { view, dom } = open({ items: [], linkTo: "lightbox" }, fake);
-    dom.querySelector<HTMLButtonElement>(".npe-ph__actions button")?.click();
+    libraryButton(dom).click();
     await flush();
     const tree = docToTree(codec, view.state.doc).blocks[0]!;
     expect(tree.children).toHaveLength(2);
@@ -343,7 +350,7 @@ describe("图集节点视图", () => {
     const picks: ((value: readonly MediaInfo[] | null) => void)[] = [];
     fake.media.pick = () => new Promise((resolve) => picks.push(resolve));
     const { view, dom } = open({ items: [] }, fake);
-    const choose = dom.querySelector<HTMLButtonElement>(".npe-ph__actions button")!;
+    const choose = libraryButton(dom);
     choose.click();
     choose.click();
     picks[1]?.([info(8)]);

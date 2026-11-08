@@ -46,9 +46,6 @@
   display: block;
   width: 100%;
 }
-.npe-audio .npe-ph {
-  padding: 24px;
-}
 .npe-audio[data-caption-empty="true"]:not(.npe-audio-caption-open) .npe-caption {
   display: none;
 }

@@ -28,6 +28,9 @@ public sealed class TwentyTwentyFiveTests
         var services = scope.ServiceProvider;
         var visual = services.GetRequiredService<IVisualTemplateStore>();
         var settings = services.GetRequiredService<IThemeSettingsStore>();
+        var palette = services.GetRequiredService<IThemePalette>();
+        Assert.Equal(["small", "medium", "large", "x-large", "xx-large"], palette.FontSizes.Select(static preset => preset.Slug));
+        Assert.Contains("--np-font-size-sm:", services.GetRequiredService<ThemeRuntime>().TokensCss, StringComparison.Ordinal);
         const string source = "templates/single-page.liquid";
         const string custom = "templates/custom-reading.json";
         var first = await visual.OpenAsync(source, Ct);

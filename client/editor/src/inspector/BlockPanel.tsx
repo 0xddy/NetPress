@@ -360,6 +360,7 @@ export function BlockPanel({
           "sizeSlug",
           "aspectRatio",
           "align",
+          "dynamicContent",
         ]
       : []),
     ...(definition.name === "core/image"

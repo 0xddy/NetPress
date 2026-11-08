@@ -14,7 +14,7 @@ import { downloadOpenverse, searchOpenverse } from "../inserter/openverse";
 import { createMediaService } from "../media/service";
 import { fakeMediaService, mediaInfo } from "../media/testing";
 import { CORE_BLOCKS } from "../schema/definitions";
-import { nodeName } from "../schema/schema";
+import { BINDINGS_ATTR, nodeName } from "../schema/schema";
 import { createCanvas } from "./create";
 import { fileKind, filesPlugin, insertUploads, isEmptyMedia, uploadInto } from "./files";
 
@@ -228,6 +228,49 @@ describe("文件拖入 / 粘贴上传", () => {
     expect(fileKind(png())).toBe("image");
     expect(fileKind(new File([], "v.mp4", { type: "video/mp4" }))).toBe("video");
     expect(fileKind(new File([], "d.pdf", { type: "application/pdf" }))).toBe("file");
+  });
+
+  it("重开空文件草稿后按最新权限显示入口，选库后保留原块", async () => {
+    const info = mediaInfo(7, { url: "/media/guide.pdf", mimeType: "application/pdf" });
+    const changes = new EventTarget();
+    let canPick = true;
+    const media = {
+      ...fakeMediaService({ items: { 7: info }, picks: [[info]] }),
+      changes,
+      get canPick() { return canPick; },
+    };
+    const { canvas, view } = setup(media, { v: 1, blocks: [{ id: "draft-file", type: "core/file" }] });
+    const buttons = () => [...view.dom.querySelectorAll<HTMLButtonElement>(".wp-block-file .npe-ph__actions button")];
+    const names = () => buttons().map(item => item.textContent);
+    const upload = __("Gallery.Upload");
+    const library = __("Mediapicker.MediaLibrary");
+    try {
+      await flush();
+      expect(view.dom.querySelector(".npe-ph--media .npe-ph__head + .npe-ph__hint + .npe-ph__actions")).not.toBeNull();
+      expect(names()).toEqual([upload, library]);
+      canPick = false;
+      changes.dispatchEvent(new Event("change"));
+      expect(names()).toEqual([upload]);
+      canPick = true;
+      changes.dispatchEvent(new Event("change"));
+      view.setProps({ editable: () => false });
+      await flush();
+      expect(names()).toEqual([]);
+      view.setProps({ editable: () => true });
+      await flush();
+      expect(names()).toEqual([upload, library]);
+      view.dispatch(view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, { href: { source: "sample/readonly" } }));
+      expect(names()).toEqual([]);
+      view.dispatch(view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, null));
+      buttons().find(item => item.textContent === library)!.click();
+      await flush();
+      expect(canvas.getTree().blocks).toEqual([
+        expect.objectContaining({ id: "draft-file", attrs: expect.objectContaining({ href: info.url, media: info.id }) }),
+      ]);
+      view.setProps({ editable: () => false });
+      await flush();
+      expect(canvas.getTree().blocks[0]?.attrs?.href).toBe(info.url);
+    } finally { canvas.destroy(); }
   });
 
   it("插入新图片块并上传：成功后写进媒体 ID、地址与尺寸", async () => {

@@ -1,5 +1,4 @@
-import { __, WpIcon } from "@netpress/editor-sdk";
-import { h, render } from "preact";
+import { __ } from "@netpress/editor-sdk";
 import { colord } from "colord";
 import { DOMSerializer, type Node } from "prosemirror-model";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
@@ -198,17 +197,11 @@ export class CoverView implements NodeView {
       const box = placeholderBox({
         icon: "cover",
         title: __("Cover.Title"),
+        media: true,
         hint: __("Cover.Placeholder"),
         actions,
       });
-      const icon = box.querySelector(".npe-ph__icon");
-      if (icon) {
-        icon.replaceChildren();
-        render(h(WpIcon, { name: "cover", size: 24 }), icon);
-      }
-      const hint = box.querySelector(".npe-ph__hint"),
-        row = box.querySelector(".npe-ph__actions");
-      if (hint && row) box.insertBefore(hint, row);
+      for (const action of box.querySelectorAll("button")) action.disabled = !this.view.editable;
       const colors = el("div", "npe-cover__swatches");
       colors.setAttribute("role", "group");
       colors.setAttribute("aria-label", __("Cover.Overlay"));

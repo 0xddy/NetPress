@@ -2269,7 +2269,15 @@ msgstr "间隔"
 msgid "Spacer.SettingsOptions"
 msgstr "设置 选项"
 
-#: client/editor/src/canvas/views/image-resize.ts:115 client/editor/src/inspector/FlexItemControl.tsx:21 client/editor/src/inspector/ImageDimensionsControls.tsx:156 client/editor/src/inspector/SpacerSettings.tsx:28 client/editor/src/inspector/SpacerSettings.tsx:31 client/editor/src/inspector/SpacerSettings.tsx:32 client/editor/src/inspector/SpacerSettings.tsx:56 client/editor/src/inspector/spacing/DimensionsPanel.tsx:124 client/editor/src/inspector/spacing/DimensionsPanel.tsx:540
+#: client/editor/src/canvas/views/image-resize.ts:115
+#: client/editor/src/inspector/FlexItemControl.tsx:21
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:156
+#: client/editor/src/inspector/SpacerSettings.tsx:28
+#: client/editor/src/inspector/SpacerSettings.tsx:31
+#: client/editor/src/inspector/SpacerSettings.tsx:32
+#: client/editor/src/inspector/SpacerSettings.tsx:56
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:124
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:540
 msgid "Spacer.Height"
 msgstr "高度"
 
@@ -4056,10 +4064,10 @@ msgstr "多栏区块中的一栏。"
 
 #. 添加
 #: client/editor/src/app/header/Header.tsx:100
-#: client/editor/src/canvas/views/gallery.ts:187
+#: client/editor/src/canvas/views/gallery.ts:276
 #: client/editor/src/patterns/CreatePatternDialog.tsx:294
-#: client/editor/src/toolbar/segments.tsx:196
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:608
+#: client/editor/src/toolbar/segments.tsx:355
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:658
 msgid "Common.Add"
 msgstr "添加"
 
@@ -4166,22 +4174,29 @@ msgid "Common.Citation"
 msgstr "出处"
 
 #. 关闭
-#: client/editor/src/app/components/Modal.tsx:97
-#: client/editor/src/app/components/Popover.tsx:252
+#: client/editor/src/app/canvas/ConflictDialog.tsx:22
+#: client/editor/src/app/components/Modal.tsx:114
+#: client/editor/src/app/components/Popover.tsx:260
 #: client/editor/src/app/header/Header.tsx:100
-#: client/editor/src/app/secondary/ListViewPanel.tsx:33
+#: client/editor/src/app/secondary/ListViewPanel.tsx:34
 #: client/editor/src/app/sidebar/controls/controls.tsx:50
+#: client/editor/src/canvas/views/classic-block.tsx:163
+#: client/editor/src/canvas/views/navigation-overlay-close.ts:27
+#: client/editor/src/canvas/views/navigation-overlay-close.ts:86
+#: client/editor/src/canvas/views/region-navigation.ts:60
 #: client/editor/src/classic/link-options.ts:85
 #: client/editor/src/classic/tools-dialog.ts:20
 #: client/editor/src/classic/tools-dialog.ts:21
 #: client/editor/src/classic/tools-dialog.ts:30
+#: client/editor/src/inspector/NavigationOverlayPreview.tsx:52
 #: client/npui/src/behaviors/toast.ts:158
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:359
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:362
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:365
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:503
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:212
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:500
 #: src/NetPress.Admin/Components/Pages/Login.razor:54
 #: src/NetPress.Admin/Components/Shell/AdminCommandPalette.razor:16
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:229
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:241
 #: src/NetPress.UI/NpText.cs:15
 msgid "Common.Close"
 msgstr "关闭"
@@ -5463,6 +5478,7 @@ msgstr "作者 ID"
 
 #. 经典
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:260
+#: client/editor/src/canvas/views/classic-block.tsx:40
 msgid "CoreBlocks.Classic"
 msgstr "经典"
 
@@ -5555,6 +5571,7 @@ msgstr "链到作者归档"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:368
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:379
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:397
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:45
 msgid "CoreBlocks.LinkToPost"
 msgstr "链到这篇"
 
@@ -7464,11 +7481,10 @@ msgstr "样式：{0}"
 msgid "Embed.Bilibili"
 msgstr "哔哩哔哩"
 
-#. 更换地址
-#: client/editor/src/canvas/views/embed.ts:147
-#: client/editor/src/toolbar/segments.tsx:242
+#. 编辑 URL
+#: client/editor/src/toolbar/segments.tsx:390
 msgid "Embed.ChangeURL"
-msgstr "更换地址"
+msgstr "编辑 URL"
 
 #. 嵌入
 #: client/editor/src/canvas/views/embed.ts:181
@@ -7489,11 +7505,6 @@ msgstr "嵌入URL"
 #: client/editor/src/canvas/views/embed.ts:280
 msgid "Embed.Embedded"
 msgstr "已嵌入 {0}"
-
-#. 先填一个地址
-#: client/editor/src/canvas/views/embed.ts:262
-msgid "Embed.EnterAURLFirst"
-msgstr "先填一个地址"
 
 #. 正在加载预览…
 #: client/editor/src/canvas/views/embed.ts:209
@@ -8098,12 +8109,6 @@ msgstr "已右移"
 msgid "Gallery.Removed"
 msgstr "已移除"
 
-#. 选择图片
-#: client/editor/src/canvas/views/gallery.ts:124
-#: client/editor/src/canvas/views/image.ts:162
-msgid "Gallery.SelectImage"
-msgstr "选择图片"
-
 #. 上传
 #: client/editor/src/canvas/views/gallery.ts:129
 #: client/editor/src/canvas/views/gallery.ts:190
@@ -8112,11 +8117,6 @@ msgstr "选择图片"
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:49
 msgid "Gallery.Upload"
 msgstr "上传"
-
-#. 也可以把几张图一起拖进来。
-#: client/editor/src/canvas/views/gallery.ts:133
-msgid "Gallery.YouCanAlsoDragInSeveralImagesAtOnce"
-msgstr "也可以把几张图一起拖进来。"
 
 #. 在区块之间添加区块
 #: client/editor/src/inserter/GapInserter.tsx:108
@@ -19638,7 +19638,7 @@ msgstr "音轨标题"
 msgid "VideoTracks.EmptyHelp"
 msgstr "「音轨」元素可以是字幕、说明文字、章节或内容描述，其有助于更多的用户访问您的内容。"
 
-#: client/editor/src/canvas/views/embed.ts:357
+#: client/editor/src/canvas/views/embed.ts:438
 msgid "Embed.Retry"
 msgstr "重试"
 
@@ -21374,6 +21374,7 @@ msgstr "阴影"
 msgid "ImageDuotone.Highlight"
 msgstr "高亮"
 
+#: client/editor/src/canvas/views/cover.ts:199
 msgid "Cover.Title"
 msgstr "封面"
 
@@ -21391,9 +21392,11 @@ msgstr "媒体库"
 msgid "Cover.UseFeatured"
 msgstr "使用特色图片"
 
+#: client/editor/src/canvas/views/cover.ts:201
 msgid "Cover.Placeholder"
 msgstr "拖放图片或视频、上传或从媒体库中选择。"
 
+#: client/editor/src/canvas/views/cover.ts:260
 msgid "Cover.UnsupportedMedia"
 msgstr "请选择图片或视频。"
 
@@ -21409,6 +21412,7 @@ msgstr "全高"
 msgid "Cover.CropBackground"
 msgstr "裁剪背景图片"
 
+#: client/editor/src/inspector/CoverInspector.tsx:84
 msgid "Cover.Inspector"
 msgstr "封面检查器"
 
@@ -21420,30 +21424,40 @@ msgstr "设置"
 msgid "Cover.Styles"
 msgstr "样式"
 
+#: client/editor/src/inspector/CoverInspector.tsx:108
 msgid "Cover.FixedBackground"
 msgstr "固定背景"
 
+#: client/editor/src/inspector/CoverInspector.tsx:117
 msgid "Cover.RepeatedBackground"
 msgstr "重复背景"
 
+#: client/editor/src/inspector/CoverInspector.tsx:128
 msgid "Cover.FocalPoint"
 msgstr "焦点"
 
+#: client/editor/src/inspector/CoverInspector.tsx:169
 msgid "Cover.FocalLeft"
 msgstr "焦点左侧位置"
 
+#: client/editor/src/inspector/CoverInspector.tsx:180
 msgid "Cover.FocalTop"
 msgstr "焦点顶部位置"
 
+#: client/editor/src/inspector/CoverInspector.tsx:214
 msgid "Cover.Resolution"
 msgstr "分辨率"
 
 msgid "Cover.HTMLElement"
 msgstr "HTML 元素"
 
+#: client/editor/src/canvas/views/cover.ts:207
+#: client/editor/src/inspector/CoverInspector.tsx:243
 msgid "Cover.Overlay"
 msgstr "遮罩"
 
+#: client/editor/src/inspector/CoverInspector.tsx:263
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:67
 msgid "Cover.Opacity"
 msgstr "遮罩不透明度"
 
@@ -21604,12 +21618,14 @@ msgstr "裁剪图片"
 msgid "GallerySettings.RandomOrder"
 msgstr "随机排序"
 
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:50
 msgid "GallerySettings.AspectRatio"
 msgstr "纵横比"
 
 msgid "GallerySettings.AspectRatioHelp"
 msgstr "为画廊中的所有图片设置一致的纵横比。"
 
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:51
 msgid "GallerySettings.Original"
 msgstr "原始"
 
@@ -21955,6 +21971,7 @@ msgstr "菜单已被其他用户修改。你的更改已保留，请重新加载
 msgid "Navigation.DiscardMenu"
 msgstr "放弃菜单更改"
 
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:66
 msgid "ImageDimensions.Scale"
 msgstr "拉伸"
 
@@ -24097,10 +24114,6 @@ msgstr "不支持将本站首页添加为 RSS 订阅，因为这可能会形成�
 msgid "RssBlock.FetchError"
 msgstr "RSS 错误：无法读取订阅。"
 
-#: src/NetPress.Blocks/Core/RssBlock.cs:36
-msgid "RssBlock.HttpError"
-msgstr "RSS 错误：订阅源返回 HTTP {0}。"
-
 #: client/editor/src/canvas/views/rss.tsx:33
 #: src/NetPress.Blocks/Core/RssBlock.cs:23
 #: src/NetPress.Blocks/Core/RssBlock.cs:43
@@ -24561,21 +24574,26 @@ msgstr "只有音频附件可以设置艺术家和专辑。"
 
 #. Audio and playlist editor/runtime
 #: client/editor/src/canvas/views/audio.ts:226
+#: client/editor/src/canvas/views/audio.ts:229
 msgid "Audio.Audio"
 msgstr "音频"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/audio.ts:338
 msgid "Audio.AudioDeleted"
 msgstr "音频已删除"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/schema/definitions.ts:845
+#: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:11
 msgid "Audio.Description"
 msgstr "嵌入一个简单的音频播放器。"
 
 #. Audio and playlist editor/runtime
 #: client/editor/src/canvas/views/audio.ts:227
+#: client/editor/src/canvas/views/audio.ts:231
 msgid "Audio.DropAudio"
-msgstr "拖放音频、上传或从媒体库中选择。"
+msgstr "拖放音频文件、上传或从媒体库中选择。"
 
 #. Audio and playlist editor/runtime
 #: client/editor/src/canvas/views/AudioUrlButton.tsx:28
@@ -24584,18 +24602,27 @@ msgid "Audio.InsertURL"
 msgstr "从 URL 插入"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/schema/definitions.ts:846
+#: client/editor/src/schema/definitions.ts:861
+#: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:12
+#: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:23
 msgid "Audio.Keywords"
 msgstr "音乐 声音 播客 录音"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/AudioUrlButton.tsx:54
+#: client/editor/src/canvas/views/AudioUrlButton.tsx:55
 msgid "Audio.PasteURL"
 msgstr "粘贴或输入音频 URL"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/audio.ts:169
 msgid "Audio.ThisAudioCouldNotBeFoundItHasBeenDeleted"
 msgstr "音频找不到了，媒体库里已经删除。"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/schema/definitions.ts:844
+#: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:11
 msgid "Audio.Title"
 msgstr "音频"
 
@@ -25098,18 +25125,22 @@ msgid "PostContent.Description"
 msgstr "显示文章的或页面的内容。"
 
 #: src/NetPress.Blocks/Core/PostContentBlock.cs
+#: client/editor/src/canvas/views/post-content.ts:92
 msgid "PostContent.Placeholder"
 msgstr "这是内容区块，它会显示单篇文章或页面上的全部区块。"
 
 #: src/NetPress.Blocks/Core/PostContentBlock.cs
+#: client/editor/src/canvas/views/post-content.ts:92
 msgid "PostContent.PlaceholderComposition"
 msgstr "这可以是博客文章中连续段落的简单排列，或是包含图库、视频、表格、分栏以及任何其他任何区块类型的精心组合。"
 
 #: src/NetPress.Blocks/Core/PostContentBlock.cs
+#: client/editor/src/canvas/views/post-content.ts:92
 msgid "PostContent.PlaceholderCustomTypes"
 msgstr "如果您的站点存在已经注册的自定义文章类型，文章内容区块也可以显示这些项目的内容。"
 
 #: src/NetPress.Blocks/Core/PostContentBlock.cs
+#: client/editor/src/canvas/views/post-content.ts:91
 msgid "PostContent.Recursive"
 msgstr "区块不能在其内部渲染。"
 
@@ -25518,65 +25549,85 @@ msgstr "标签页"
 msgid "Finite.NameHelp"
 msgstr "将具有相同名称属性的多个详情区块关联起来，每次只展开其中一个。"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.File.cs
 #: client/editor/src/canvas/views/file.ts:66
+#: client/editor/src/canvas/views/file.ts:94
 #: client/editor/src/schema/definitions.ts:833
+#: src/NetPress.Blocks/Core/CoreBlocks.File.cs:8
 msgid "FileBlock.Title"
 msgstr "文件"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.File.cs
+#: client/editor/src/canvas/views/file.ts:96
+msgid "FileBlock.DropFile"
+msgstr "拖放文件、上传或从媒体库中选择。"
+
+#: client/editor/src/canvas/views/gallery.ts:230
+msgid "Gallery.DropImages"
+msgstr "拖放多张图片、上传或从媒体库中选择。"
+
+#: client/editor/src/schema/definitions.ts:833
+#: src/NetPress.Blocks/Core/CoreBlocks.File.cs:8
 msgid "FileBlock.Description"
 msgstr "添加可下载文件的链接。"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.File.cs
+#: client/editor/src/canvas/blocks.ts:1003
+#: client/editor/src/canvas/files.ts:207
 msgid "FileBlock.Download"
 msgstr "下载"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/canvas/file.ts:81
 msgid "FileBlock.AddText"
 msgstr "添加文字…"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/canvas/file.ts:81
 msgid "FileBlock.WriteName"
 msgstr "编写文件名…"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/canvas/views/file.ts:112
 msgid "FileBlock.Missing"
 msgstr "找不到此文件，可能已被删除。"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:31
+#: client/editor/src/inspector/FileSettingsPanel.tsx:32
 msgid "FileBlock.PdfSettings"
 msgstr "PDF 设置"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:32
+#: client/editor/src/inspector/FileSettingsPanel.tsx:33
 msgid "FileBlock.ShowEmbed"
 msgstr "显示内联嵌入"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:33
 msgid "FileBlock.EmbedHelp"
 msgstr "注意：大多数手机和平板电脑浏览器不会显示嵌入式 PDF。"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/canvas/views/file.ts:122
+#: client/editor/src/inspector/FileSettingsPanel.tsx:32
+#: client/editor/src/inspector/FileSettingsPanel.tsx:34
+#: client/editor/src/inspector/FileSettingsPanel.tsx:35
+#: client/editor/src/inspector/FileSettingsPanel.tsx:36
 msgid "FileBlock.Height"
 msgstr "高度（像素）"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:40
+#: client/editor/src/inspector/FileSettingsPanel.tsx:45
 msgid "FileBlock.ShowDownload"
 msgstr "显示下载按钮"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:40
+#: client/editor/src/inspector/FileSettingsPanel.tsx:41
 msgid "FileBlock.LinkTo"
 msgstr "链接至"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:40
+#: client/editor/src/inspector/FileSettingsPanel.tsx:44
 msgid "FileBlock.NewTab"
 msgstr "在新窗口打开"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:42
 msgid "FileBlock.MediaFile"
 msgstr "媒体文件"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:42
 msgid "FileBlock.AttachmentPage"
 msgstr "附件页面"
 
@@ -26952,3 +27003,15 @@ msgstr "编辑目的地"
 #: client/editor/src/app/related-editor.tsx:65
 msgid "Navigation.DiscardDestinationChanges"
 msgstr "放弃目标编辑器中未保存的更改吗？"
+
+#: src/NetPress.Blocks/Core/RssBlock.cs:36
+msgid "RssBlock.HttpError"
+msgstr "RSS 错误：订阅源返回 HTTP {0}。"
+
+#: client/editor/src/canvas/views/classic-block.tsx:42
+msgid "ClassicBlock.Placeholder"
+msgstr "使用经典编辑器添加内容。"
+
+#: client/editor/src/canvas/views/classic-block.tsx:43
+msgid "ClassicBlock.EditContents"
+msgstr "编辑内容"

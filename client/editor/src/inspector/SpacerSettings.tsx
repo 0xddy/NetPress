@@ -52,7 +52,7 @@ export function SpacerSettings({ node, palette, store, onChangeMany }: SupportsP
           ]}
         />
       </div>
-      <fieldset class="npe-spacing-control">
+      <fieldset class="npe-spacing-control npe-minimum-control npe-spacer-height-control">
         <legend>{__("Spacer.Height")}</legend>
         <div class="npe-spacing-control__rows">
           <SpacingRow

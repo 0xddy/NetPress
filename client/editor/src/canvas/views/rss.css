@@ -14,6 +14,7 @@
   white-space: normal;
 }
 .npe-rss__placeholder {
+  container: npe-rss-placeholder / inline-size;
   display: grid;
   gap: 16px;
 }
@@ -59,6 +60,20 @@
 .npe-rss__form :is(input, button):focus-visible {
   outline: 2px solid var(--npa-wp-accent);
   outline-offset: 1px;
+}
+@container npe-rss-placeholder (max-width: 300px) {
+  .npe-rss__placeholder > p {
+    display: none;
+  }
+
+  .npe-rss__form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .npe-rss__form input {
+    width: 100%;
+  }
 }
 .npe-rss .wp-block-rss {
   box-sizing: border-box;

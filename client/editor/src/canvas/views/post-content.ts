@@ -87,8 +87,11 @@ export class PostContentView implements NodeView {
   private placeholder(recursive = false) {
     this.styles.textContent = "";
     this.dom.dataset.state = recursive ? "recursive" : "placeholder";
-    this.dom.replaceChildren(this.styles, ...(recursive ? ["PostContent.Recursive"] : ["PostContent.Placeholder", "PostContent.PlaceholderComposition", "PostContent.PlaceholderCustomTypes"]).map(key => {
-      const paragraph = document.createElement("p"); paragraph.textContent = __(key); return paragraph;
+    const messages = recursive
+      ? [__("PostContent.Recursive")]
+      : [__("PostContent.Placeholder"), __("PostContent.PlaceholderComposition"), __("PostContent.PlaceholderCustomTypes")];
+    this.dom.replaceChildren(this.styles, ...messages.map(message => {
+      const paragraph = document.createElement("p"); paragraph.textContent = message; return paragraph;
     }));
   }
   private readonly paint = () => {

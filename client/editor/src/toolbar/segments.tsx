@@ -42,6 +42,7 @@ import {
   toggleHeader,
 } from "../canvas/table";
 import { EMBED_EDIT_EVENT } from "../canvas/views";
+import { EMBED_STATE_EVENT } from "../canvas/views/types";
 import { canDetachPattern, DetachPatternDialog } from "../patterns/DetachPatternDialog";
 import { usePatternInfo } from "../inspector/PatternRefPanel";
 import { PATTERN_REF, patternEditUrl } from "../patterns/service";
@@ -368,24 +369,32 @@ function GallerySegment(props: SegmentProps) {
 }
 
 function EmbedSegment(props: SegmentProps) {
-  const url = typeof props.target.node.attrs.url === "string" ? props.target.node.attrs.url : "";
-  if (!url) return null;
+  const { view, events } = props.store.canvas;
+  const { node, pos } = props.target;
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    const sync = () => {
+      const dom = view.nodeDOM(pos);
+      setReady(dom instanceof HTMLElement && dom.dataset.state === "ready");
+    };
+    sync();
+    events.addEventListener(EMBED_STATE_EVENT, sync);
+    return () => events.removeEventListener(EMBED_STATE_EVENT, sync);
+  }, [events, view, pos, node.attrs.id]);
+  if (!ready) return null;
   return (
     <>
       <Sep />
-      <CaptionButton
-        visible={props.target.node.content.size > 0 || editingImageCaption(props.store.state, props.target.node)}
-        disabled={!props.store.canvas.view.editable || !!bindingsOf(props.target.node).caption}
-        onClick={() => props.run(toggleEmbedCaption(String(props.target.node.attrs.id)))}
-      />
-      <TextButton
+      <IconButton
+        icon="edit"
         label={__("Embed.ChangeURL")}
-        disabled={!props.store.canvas.view.editable || !!bindingsOf(props.target.node).url || !!bindingsOf(props.target.node).provider}
-        onClick={() =>
-          props.store.canvas.events.dispatchEvent(
-            new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: props.target.pos } }),
-          )
-        }
+        disabled={!view.editable || !!bindingsOf(node).url || !!bindingsOf(node).provider}
+        onClick={() => events.dispatchEvent(new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos } }))}
+      />
+      <CaptionButton
+        visible={node.content.size > 0 || editingImageCaption(props.store.state, node)}
+        disabled={!view.editable || !!bindingsOf(node).caption}
+        onClick={() => props.run(toggleEmbedCaption(String(node.attrs.id)))}
       />
     </>
   );

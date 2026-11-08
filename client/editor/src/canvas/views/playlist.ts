@@ -64,6 +64,8 @@ class PlaylistView implements NodeView {
     context.events.addEventListener(PLAYLIST_MEDIA_EVENT, this.request);
     context.events.addEventListener(activeEvent, this.activate);
     this.paint();
+    // 已保存的播放列表先于 ProseMirror 文档视图挂载，完成挂载后再同步作者入口。
+    if (view.isDestroyed) queueMicrotask(this.refreshEmptyActions);
   }
   update(node: Node) {
     if (node.type !== this.node.type) return false;
@@ -107,6 +109,10 @@ class PlaylistView implements NodeView {
     const live = this.live();
     return !!live && canInsertChildren(this.view.state, live.pos);
   }
+  private readonly refreshEmptyActions = () => {
+    const disabled = !this.canAdd();
+    this.chrome.querySelectorAll("button").forEach((button) => { button.disabled = disabled; });
+  };
   private readonly request = (event: Event) => {
     const detail = (event as CustomEvent<PlaylistMediaRequest>).detail;
     if (detail.id !== this.node.attrs.id || !this.canAdd()) return;
@@ -157,12 +163,13 @@ class PlaylistView implements NodeView {
     if (!tracks.length)
       this.chrome.append(
         placeholderBox({
-          icon: "audio",
+          icon: "playlist",
           title: __("Playlist.Title"),
+          media: true,
           hint: __("Playlist.UploadHelp"),
           actions: [
             ...(this.context.media.canUpload
-              ? [{ label: __("Gallery.Upload"), onClick: () => this.input.click() }]
+              ? [{ label: __("Gallery.Upload"), primary: true, onClick: () => this.input.click() }]
               : []),
             ...(this.context.media.canPick
               ? [{ label: __("Mediapicker.MediaLibrary"), onClick: () => void this.pick() }]
@@ -170,9 +177,7 @@ class PlaylistView implements NodeView {
           ],
         }),
       );
-    this.chrome.querySelectorAll("button").forEach((item) => {
-      item.disabled = !this.canAdd();
-    });
+    this.refreshEmptyActions();
     const location = findById(this.view.state.doc, this.node.attrs.id);
     const enabled =
       !!location &&

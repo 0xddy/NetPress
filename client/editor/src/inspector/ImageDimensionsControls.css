@@ -62,6 +62,28 @@
 .npe-image-dimensions__pixels:has(> select) input {
   padding-right: 59px;
 }
+.npe-image-dimensions__pair--selectable label {
+  text-transform: uppercase;
+}
+.npe-image-dimensions__pair--selectable .npe-image-dimensions__pixels > select {
+  appearance: none;
+  width: 42px;
+  padding: 0 7px 0 0;
+  text-align: end;
+}
+.npe-image-dimensions__pair--selectable .npe-image-dimensions__pixels:has(> select) input {
+  padding-inline-end: 46px;
+}
+.npe-image-dimensions__pair--selectable .npe-image-dimensions__pixels input[type="text"] {
+  padding-inline-end: 12px;
+}
+.npe-image-dimensions__pair--selectable input[type="number"] {
+  appearance: textfield;
+}
+.npe-image-dimensions__pair--selectable input::-webkit-inner-spin-button,
+.npe-image-dimensions__pair--selectable input::-webkit-outer-spin-button {
+  appearance: none;
+}
 .npe-image-dimensions__scale {
   min-width: 0;
   margin: 0;

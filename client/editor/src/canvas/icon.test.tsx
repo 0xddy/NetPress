@@ -291,6 +291,14 @@ it("图标单文档：共享目录、集合搜索键盘、选择替换、设置�
     expect(found().node.attrs.width).toBe("80px");
     expect((root().querySelector("svg") as SVGSVGElement).style.width).toBe("80px");
     expect(root().style.width).toBe("");
+    const range = sidebar.querySelector<HTMLInputElement>(
+      `input[type="range"][aria-label="${__("Common.Width")}"]`,
+    )!;
+    expect(range.max).toBe("1000");
+    expect(range.value).toBe("80");
+    await input(range, "96");
+    expect(width.value).toBe("96");
+    expect(found().node.attrs.width).toBe("96px");
     act(() =>
       view.dispatch(view.state.tr.setNodeAttribute(found().pos, "width", "calc(100% - 10px)")),
     );

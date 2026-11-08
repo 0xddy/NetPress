@@ -174,8 +174,10 @@ export function SupportsPanels({
   const marginBottom = supports?.margin?.includes("bottom") === true;
   const hasSpacing =
     supports?.padding === true || SPACING_SIDES.some((side) => supports?.margin?.includes(side));
+  const featuredImage = definition.name === "core/post-featured-image" && !!store;
   const hasDimensions =
     definition.name === "core/image" ||
+    featuredImage ||
     supports?.aspectRatio === true ||
     supports?.minHeight === true ||
     supports?.minWidth === true ||
@@ -348,7 +350,7 @@ export function SupportsPanels({
         )}
       {appearance &&
         (hasSpacing || hasDimensions || grid || flex) &&
-        (sidebar || definition.name === "core/image") && (
+        (sidebar || definition.name === "core/image" || featuredImage) && (
           <DimensionsPanel
             store={store}
             grid={grid}

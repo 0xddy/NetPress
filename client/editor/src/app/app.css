@@ -1084,14 +1084,14 @@ html:has(.npe-app) {
   z-index: var(--npa-wp-z-actions);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  background: var(--npa-wp-surface, #fff);
+  background: var(--npa-wp-surface);
 }
 
 .npe-related-editor__header {
   display: flex;
   align-items: center;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--npa-wp-border, #ddd);
+  border-bottom: 1px solid var(--npa-wp-border);
 }
 
 .npe-related-editor iframe {

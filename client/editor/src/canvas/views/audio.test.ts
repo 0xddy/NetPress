@@ -101,6 +101,12 @@ it("音频单文档：空态选库、说明、播放设置与撤销、替换重�
     select();
     expect(root().dataset.state).toBe("empty");
     expect(panel.querySelector('[id$="-autoplay"]')).toBeNull();
+    expect(root().querySelector(".npe-ph--media .npe-ph__head + .npe-ph__hint + .npe-ph__actions")).not.toBeNull();
+    expect([...root().querySelectorAll(".npe-ph__actions button")].map(item => item.textContent)).toEqual([
+      __("Gallery.Upload"),
+      __("Mediapicker.MediaLibrary"),
+      __("Audio.InsertURL"),
+    ]);
     expect(root().querySelector<HTMLInputElement>("input[type=file]")!.accept).toBe("audio/*");
     await click(root(), __("Mediapicker.MediaLibrary"));
     expect(media.pick).toHaveBeenCalledWith({ mime: "audio/" });

@@ -7,10 +7,11 @@ import type { EditorView, NodeView } from "prosemirror-view";
 import { chooseFile, FILE_REPLACE_KEYS, fileWritable, fileUpdate, rememberFileMedia } from "../file";
 import { safeAddress } from "../figure-html";
 import { wrapperAttrs } from "../../schema/supports";
-import { blockEditingMode, type BlockEditingMode } from "../editing-mode";
 import type { ViewContext } from "./types";
 import { alignMediaView, el, fileInput, placeholderBox, notice, selectOnMouseDown, uploadingOverlay } from "./chrome";
 import "./file.css";
+
+const RESIZE_KEYS = ["previewHeight"] as const;
 
 export class FileView implements NodeView {
   readonly dom = el("div", "wp-block-file npe-file");
@@ -22,36 +23,57 @@ export class FileView implements NodeView {
   private missing = false;
   private dead = false;
   private resizeAbort: AbortController | null = null;
-  private mode: BlockEditingMode = "default";
-  private currentMode(): BlockEditingMode {
-    const pos = this.getPos();
-    return pos === undefined ? "disabled" : blockEditingMode(this.view.state, pos);
-  }
+  private controls = { upload: false, pick: false, resize: false };
+  private readonly editabilityObserver = new MutationObserver(() => this.refreshControls());
+
   constructor(private node: Node, private view: EditorView, private getPos: () => number | undefined, private context: ViewContext, private definition?: BlockDefinition) {
     this.chrome.contentEditable = "false";
     selectOnMouseDown(this.chrome, view, getPos);
     this.input = fileInput("*", false, files => { if (files[0] && this.original) void chooseFile(view, this.original, context.media, context.announce, files[0]); });
     this.dom.append(this.chrome, this.contentDOM, this.input);
     this.dom.addEventListener("click", event => { if (event.target instanceof Element && event.target.closest("a")) event.preventDefault(); });
+    this.refreshAppearance();
     this.refresh();
+    // 首次构造尚未挂载 ProseMirror 文档视图。挂载后重新检查入口。
+    if (view.isDestroyed) queueMicrotask(this.refreshControls);
+    // 整体切换只读不会改文件节点，因此 ProseMirror 可能跳过节点更新。
+    this.editabilityObserver.observe(view.dom, { attributes: true, attributeFilter: ["contenteditable"] });
+    context.media.changes?.addEventListener("change", this.refreshControls);
   }
   update(node: Node): boolean {
     if (node.type !== this.node.type || node.attrs.id !== this.node.attrs.id) return false;
-    const changed = node.attrs !== this.node.attrs || this.currentMode() !== this.mode;
+    const changed = node.attrs !== this.node.attrs;
     if (node.attrs.media !== this.node.attrs.media) this.missing = false;
     this.node = node;
-    if (changed) this.refresh();
-    else this.chrome.querySelector("object")?.setAttribute("aria-label", node.firstChild?.textContent || "PDF embed");
+    if (changed) {
+      this.refreshAppearance();
+      this.refresh();
+    } else {
+      this.refreshControls();
+      this.chrome.querySelector("object")?.setAttribute("aria-label", node.firstChild?.textContent || "PDF embed");
+    }
     return true;
   }
   private select(): void {
     const pos = this.getPos();
     if (pos !== undefined) this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)));
   }
-  private refresh(): void {
-    this.mode = this.currentMode();
-    this.resizeAbort?.abort();
-    this.resizeAbort = null;
+  private availableControls() {
+    const href = this.node.attrs.href;
+    const replace = !href && fileWritable(this.view, this.node, FILE_REPLACE_KEYS, true);
+    return {
+      upload: replace && this.context.media.canUpload,
+      pick: replace && this.context.media.canPick,
+      resize: !!href && this.node.attrs.displayPreview === true && fileWritable(this.view, this.node, RESIZE_KEYS, true),
+    };
+  }
+  private readonly refreshControls = (): void => {
+    if (this.dead || this.view.isDestroyed) return;
+    const next = this.availableControls();
+    if (next.upload !== this.controls.upload || next.pick !== this.controls.pick || next.resize !== this.controls.resize)
+      this.refresh(next);
+  };
+  private refreshAppearance(): void {
     alignMediaView(this.dom, this.node.attrs.align);
     const definition = this.definition;
     if (definition) {
@@ -59,14 +81,33 @@ export class FileView implements NodeView {
       this.dom.className = `wp-block-file npe-file ${attrs.class ?? ""}`;
       this.dom.style.cssText = attrs.style ?? "";
     }
+  }
+  private refresh(controls = this.availableControls()): void {
+    this.controls = controls;
+    this.resizeAbort?.abort();
+    this.resizeAbort = null;
     this.chrome.replaceChildren();
     const href = this.node.attrs.href;
-    const writable = fileWritable(this.view, this.node, FILE_REPLACE_KEYS);
     this.contentDOM.hidden = !href;
-    if (!href) this.chrome.append(placeholderBox({ icon: "file", title: __("FileBlock.Title"), actions: [
-      ...(writable && this.context.media.canUpload ? [{ label: __("Gallery.Upload"), primary: true, onClick: () => { this.select(); this.original = this.node; this.input.click(); } }] : []),
-      ...(writable && this.context.media.canPick ? [{ label: __("Mediapicker.MediaLibrary"), onClick: () => { this.select(); void chooseFile(this.view, this.node, this.context.media, this.context.announce); } }] : []),
-    ] }));
+    if (!href) this.chrome.append(placeholderBox({
+      icon: "file",
+      title: __("FileBlock.Title"),
+      media: true,
+      hint: __("FileBlock.DropFile"),
+      actions: [
+        ...(controls.upload ? [{ label: __("Gallery.Upload"), primary: true, onClick: () => {
+          if (!this.availableControls().upload) return;
+          this.select();
+          this.original = this.node;
+          this.input.click();
+        } }] : []),
+        ...(controls.pick ? [{ label: __("Mediapicker.MediaLibrary"), onClick: () => {
+          if (!this.availableControls().pick) return;
+          this.select();
+          void chooseFile(this.view, this.node, this.context.media, this.context.announce);
+        } }] : []),
+      ],
+    }));
     else if (typeof href === "string" && href.startsWith("blob:")) this.chrome.append(uploadingOverlay());
     else if (this.missing) this.chrome.append(notice({ tone: "warning", text: __("FileBlock.Missing"), actions: [] }));
     else if (this.node.attrs.displayPreview === true && supportsPdf() && safeAddress(href)) {
@@ -76,11 +117,11 @@ export class FileView implements NodeView {
       preview.setAttribute("aria-label", this.node.firstChild?.textContent || "PDF embed");
       preview.setAttribute("inert", "");
       this.chrome.append(preview);
-      if (fileWritable(this.view, this.node, ["previewHeight"], true)) {
+      if (controls.resize) {
         const handle = el("button", "npe-file__resize");
         handle.type = "button"; handle.setAttribute("aria-label", __("FileBlock.Height"));
         handle.addEventListener("pointerdown", event => {
-          if (event.button !== 0 || !fileWritable(this.view, this.node, ["previewHeight"], true)) return;
+          if (event.button !== 0 || !fileWritable(this.view, this.node, RESIZE_KEYS, true)) return;
           event.preventDefault();
           this.resizeAbort?.abort(); const controller = new AbortController(); this.resizeAbort = controller;
           const start = event.clientY; const original = this.node;
@@ -117,7 +158,12 @@ export class FileView implements NodeView {
   }
   stopEvent(event: Event): boolean { return event.target === this.input || (event.target instanceof Element && !!this.chrome.contains(event.target) && !!event.target.closest("button, input, object")); }
   ignoreMutation(mutation: Parameters<NonNullable<NodeView["ignoreMutation"]>>[0]): boolean { return mutation.type !== "selection" && !this.contentDOM.contains(mutation.target); }
-  destroy(): void { this.dead = true; this.resizeAbort?.abort(); }
+  destroy(): void {
+    this.dead = true;
+    this.editabilityObserver.disconnect();
+    this.context.media.changes?.removeEventListener("change", this.refreshControls);
+    this.resizeAbort?.abort();
+  }
 }
 /** 与公开文件预览采用相同的移动设备检测。 */
 function supportsPdf(): boolean {

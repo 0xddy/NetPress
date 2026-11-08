@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { DOMSerializer, Schema } from "prosemirror-model";
-import { EditorState } from "prosemirror-state";
+import { EditorState, NodeSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { history, undo } from "prosemirror-history";
 import { CLASSIC_EDIT_EVENT, classicView } from "./classic-block";
@@ -21,7 +21,12 @@ const schema = new Schema({
     classic: {
       group: "block",
       atom: true,
-      attrs: { id: { default: "" }, html: { default: "" }, metadata: { default: null } },
+      attrs: {
+        id: { default: "" },
+        html: { default: "" },
+        metadata: { default: null },
+        npBindings: { default: null },
+      },
       toDOM: () => ["div"],
     },
     html: {
@@ -49,6 +54,43 @@ afterEach(() => {
   view?.destroy();
   document.body.replaceChildren();
   vi.unstubAllGlobals();
+});
+
+it("空经典区块的画布按钮可聚焦，取消后回到入口，绑定后不可编辑", () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ colors: [] }))));
+  const events = new EventTarget();
+  const empty = schema.nodes.classic!.create({ id: "empty" });
+  const existing = schema.nodes.classic!.create({ id: "existing", html: "<p>已有正文</p>" });
+  view = new EditorView(document.body.appendChild(document.createElement("div")), {
+    state: EditorState.create({ doc: schema.nodes.doc!.create(null, [existing, empty]) }),
+    nodeViews: { classic: classicView({ events, announce: vi.fn(), media: nullMediaService }) },
+  });
+  const block = view.dom.querySelector('[data-block-id="empty"]')!;
+  const edit = block.querySelector("button")!;
+  expect(edit.textContent).toBe(__("ClassicBlock.EditContents"));
+  edit.focus();
+  expect(document.activeElement).toBe(edit);
+  edit.click();
+  expect(view.state.selection).toBeInstanceOf(NodeSelection);
+  expect(view.state.selection.from).toBe(existing.nodeSize);
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  [...dialog.querySelectorAll("button")]
+    .find((button) => button.textContent === __("Common.Cancel"))!
+    .click();
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(document.activeElement).toBe(edit);
+  expect(view.state.doc.lastChild).toBe(empty);
+  expect(
+    view.dom.querySelector('[data-block-id="existing"] .npe-classic__preview p')?.textContent,
+  ).toBe("已有正文");
+
+  view.dispatch(
+    view.state.tr.setNodeAttribute(existing.nodeSize, "npBindings", { html: { source: "test" } }),
+  );
+  expect(edit.disabled).toBe(true);
+  events.dispatchEvent(new CustomEvent(CLASSIC_EDIT_EVENT, { detail: { id: "empty" } }));
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
 it("经典草稿取消、原样保存和并发变更不覆盖画布；保存一次可撤销，预览不激活旧 HTML", async () => {

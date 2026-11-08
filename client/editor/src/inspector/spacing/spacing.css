@@ -332,6 +332,20 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.npe-width-control legend,
+.npe-spacer-height-control legend {
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.npe-spacing-control > .npe-spacing-row {
+  clear: both;
+}
+
+.npe-spacer-height-control .npe-spacing-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+}
+
 /* 区块间距没有侧边图标，自定义输入和轨道仍复用同一行。 */
 .npe-gap-control .npe-spacing-row {
   gap: var(--npa-wp-spacing-gap-control-gap);

@@ -4,6 +4,9 @@
 .npe-classic__preview {
   min-height: 24px;
 }
+.ProseMirror[contenteditable="false"] .npe-classic .npe-ph__actions {
+  display: none;
+}
 .npc-safe-preview {
   overflow-wrap: anywhere;
   white-space: normal;

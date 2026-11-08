@@ -37,6 +37,77 @@ const unitStep = (unit: string) => {
     return 0.1;
   return 1;
 };
+
+const SELECTABLE_IMAGE_UNITS = ["px", "%", "em", "rem", "vw", "vh"];
+
+export function ImageDimensionField({
+  id, label, value, disabled, unitDisabled = disabled, selectableUnits = false, onChange,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string | null;
+  readonly disabled: boolean;
+  readonly unitDisabled?: boolean;
+  readonly selectableUnits?: boolean;
+  readonly onChange: (value: string, unit: string) => void;
+}) {
+  const [emptyUnit, setEmptyUnit] = useState("px");
+  const input = cssLengthInput(value);
+  const expression = selectableUnits && value !== null && value !== "auto" && input.value === "";
+  const unit = selectableUnits && input.value === "" ? emptyUnit : input.unit;
+  const units = selectableUnits
+    ? [...new Set([...SELECTABLE_IMAGE_UNITS, unit])]
+    : unit === "px" ? [] : [unit, "px"];
+  return (
+    <div class="npe-image-dimensions__field">
+      <label for={id}>{label}</label>
+      <span class="npe-image-dimensions__pixels">
+        {expression ? <input
+          id={id}
+          type="text"
+          value={value}
+          disabled={disabled}
+          onInput={(event) => onChange(event.currentTarget.value, "")}
+        /> : <input
+          id={id}
+          type="number"
+          min="0"
+          step={unitStep(unit)}
+          placeholder={__("ImageDimensions.Auto")}
+          value={input.value}
+          disabled={disabled}
+          onInput={(event) => {
+            const field = event.currentTarget;
+            if (selectableUnits && field.validity.badInput) return;
+            if (selectableUnits && field.value === "") setEmptyUnit(unit);
+            onChange(field.value, unit);
+          }}
+          onBlur={(event) => {
+            // 输入时保留负数，离开数字输入框时按最小值归零。
+            if (Number(event.currentTarget.value) < 0) onChange("0", unit);
+          }}
+        />}
+        {!expression && (units.length === 0 ? (
+          <span aria-hidden="true">px</span>
+        ) : (
+          <select
+            aria-label={selectableUnits ? `${label} · ${__("UnitInput.SelectUnit")}` : __("UnitInput.SelectUnit")}
+            value={unit}
+            disabled={unitDisabled}
+            onChange={(event) => {
+              const next = event.currentTarget.value;
+              if (selectableUnits) setEmptyUnit(next);
+              if (!selectableUnits || input.value !== "") onChange(input.value, next);
+            }}
+          >
+            {units.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        ))}
+      </span>
+    </div>
+  );
+}
+
 export function useImageDimensions(store: EditorStore | undefined, node: Node, prefix: string) {
   const enabled = node.type.name === "core_image" && !!store;
   const located = enabled ? findById(store.canvas.view.state.doc, String(node.attrs.id)) : null;
@@ -249,57 +320,15 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
           {showWidthHeight && (
             <div class="npe-image-dimensions__pair">
               {(["width", "height"] as const).map((axis) => (
-                <div key={axis} class="npe-image-dimensions__field">
-                  <label for={`${prefix}-image-${axis}`}>{labels[axis]}</label>
-                  <span class="npe-image-dimensions__pixels">
-                    <input
-                      id={`${prefix}-image-${axis}`}
-                      type="number"
-                      min="0"
-                      step={unitStep((axis === "width" ? widthInput : heightInput).unit)}
-                      placeholder={__("ImageDimensions.Auto")}
-                      value={(axis === "width" ? widthInput : heightInput).value}
-                      disabled={!can(dimensionPatch(axis, ""))}
-                      onInput={(event) => {
-                        // 单独的负号等中间输入没有数值；同原生先清空该轴，随后从默认 px 继续。
-                        changeDimension(axis, event.currentTarget.value);
-                      }}
-                      onBlur={(event) => {
-                        // 同原生控件：输入时保留负数，离开该输入框时才按最小值归零。
-                        if (Number(event.currentTarget.value) < 0) changeDimension(axis, "0");
-                      }}
-                    />
-                    {(axis === "width" ? widthInput : heightInput).unit.toLowerCase() === "px" ? (
-                      <span aria-hidden="true">px</span>
-                    ) : (
-                      <select
-                        aria-label={__("UnitInput.SelectUnit")}
-                        value={(axis === "width" ? widthInput : heightInput).unit}
-                        disabled={
-                          !can(
-                            dimensionPatch(
-                              axis,
-                              (axis === "width" ? widthInput : heightInput).value,
-                              "px",
-                            ),
-                          )
-                        }
-                        onChange={(event) =>
-                          changeDimension(
-                            axis,
-                            (axis === "width" ? widthInput : heightInput).value,
-                            event.currentTarget.value,
-                          )
-                        }
-                      >
-                        <option value={(axis === "width" ? widthInput : heightInput).unit}>
-                          {(axis === "width" ? widthInput : heightInput).unit}
-                        </option>
-                        <option value="px">px</option>
-                      </select>
-                    )}
-                  </span>
-                </div>
+                <ImageDimensionField
+                  key={axis}
+                  id={`${prefix}-image-${axis}`}
+                  label={labels[axis]}
+                  value={axis === "width" ? width : height}
+                  disabled={!can(dimensionPatch(axis, ""))}
+                  unitDisabled={!can(dimensionPatch(axis, (axis === "width" ? widthInput : heightInput).value, "px"))}
+                  onChange={(value, unit) => changeDimension(axis, value, unit)}
+                />
               ))}
             </div>
           )}

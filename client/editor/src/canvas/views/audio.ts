@@ -71,7 +71,10 @@ export class AudioView implements NodeView {
     });
     this.dom.appendChild(this.chrome);
     this.contentDOM = node.inlineContent ? el("figcaption", "npe-caption") : null;
-    if (this.contentDOM) this.dom.appendChild(this.contentDOM);
+    if (this.contentDOM) {
+      this.contentDOM.dataset.placeholder = __("VideoControls.AddCaption");
+      this.dom.appendChild(this.contentDOM);
+    }
     this.dom.appendChild(this.input);
     this.render();
   }
@@ -224,6 +227,7 @@ export class AudioView implements NodeView {
     const box = placeholderBox({
       icon: "audio",
       title: __("Audio.Audio"),
+      media: true,
       hint: __("Audio.DropAudio"),
       actions,
     });

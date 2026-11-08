@@ -2269,7 +2269,15 @@ msgstr "Spacer"
 msgid "Spacer.SettingsOptions"
 msgstr "Settings options"
 
-#: client/editor/src/canvas/views/image-resize.ts:115 client/editor/src/inspector/FlexItemControl.tsx:21 client/editor/src/inspector/ImageDimensionsControls.tsx:156 client/editor/src/inspector/SpacerSettings.tsx:28 client/editor/src/inspector/SpacerSettings.tsx:31 client/editor/src/inspector/SpacerSettings.tsx:32 client/editor/src/inspector/SpacerSettings.tsx:56 client/editor/src/inspector/spacing/DimensionsPanel.tsx:124 client/editor/src/inspector/spacing/DimensionsPanel.tsx:540
+#: client/editor/src/canvas/views/image-resize.ts:115
+#: client/editor/src/inspector/FlexItemControl.tsx:21
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:156
+#: client/editor/src/inspector/SpacerSettings.tsx:28
+#: client/editor/src/inspector/SpacerSettings.tsx:31
+#: client/editor/src/inspector/SpacerSettings.tsx:32
+#: client/editor/src/inspector/SpacerSettings.tsx:56
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:124
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:540
 msgid "Spacer.Height"
 msgstr "Height"
 
@@ -4056,10 +4064,10 @@ msgstr "A single column within a columns block."
 
 #. 添加
 #: client/editor/src/app/header/Header.tsx:100
-#: client/editor/src/canvas/views/gallery.ts:187
+#: client/editor/src/canvas/views/gallery.ts:276
 #: client/editor/src/patterns/CreatePatternDialog.tsx:294
-#: client/editor/src/toolbar/segments.tsx:196
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:608
+#: client/editor/src/toolbar/segments.tsx:355
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:658
 msgid "Common.Add"
 msgstr "Add"
 
@@ -4166,22 +4174,29 @@ msgid "Common.Citation"
 msgstr "Citation"
 
 #. 关闭
-#: client/editor/src/app/components/Modal.tsx:97
-#: client/editor/src/app/components/Popover.tsx:252
+#: client/editor/src/app/canvas/ConflictDialog.tsx:22
+#: client/editor/src/app/components/Modal.tsx:114
+#: client/editor/src/app/components/Popover.tsx:260
 #: client/editor/src/app/header/Header.tsx:100
-#: client/editor/src/app/secondary/ListViewPanel.tsx:33
+#: client/editor/src/app/secondary/ListViewPanel.tsx:34
 #: client/editor/src/app/sidebar/controls/controls.tsx:50
+#: client/editor/src/canvas/views/classic-block.tsx:163
+#: client/editor/src/canvas/views/navigation-overlay-close.ts:27
+#: client/editor/src/canvas/views/navigation-overlay-close.ts:86
+#: client/editor/src/canvas/views/region-navigation.ts:60
 #: client/editor/src/classic/link-options.ts:85
 #: client/editor/src/classic/tools-dialog.ts:20
 #: client/editor/src/classic/tools-dialog.ts:21
 #: client/editor/src/classic/tools-dialog.ts:30
+#: client/editor/src/inspector/NavigationOverlayPreview.tsx:52
 #: client/npui/src/behaviors/toast.ts:158
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:359
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:362
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:365
-#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:503
-#: src/NetPress.Admin/Components/Pages/JobQueuePage.razor:212
+#: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:500
 #: src/NetPress.Admin/Components/Pages/Login.razor:54
 #: src/NetPress.Admin/Components/Shell/AdminCommandPalette.razor:16
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:229
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:241
 #: src/NetPress.UI/NpText.cs:15
 msgid "Common.Close"
 msgstr "Close"
@@ -5463,6 +5478,7 @@ msgstr "Author ID"
 
 #. 经典
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:260
+#: client/editor/src/canvas/views/classic-block.tsx:40
 msgid "CoreBlocks.Classic"
 msgstr "Classic"
 
@@ -5555,6 +5571,7 @@ msgstr "Link to Author Archive"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:368
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:379
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:397
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:45
 msgid "CoreBlocks.LinkToPost"
 msgstr "Link to Post"
 
@@ -7464,11 +7481,10 @@ msgstr "Style: {0}"
 msgid "Embed.Bilibili"
 msgstr "Bilibili"
 
-#. 更换地址
-#: client/editor/src/canvas/views/embed.ts:147
-#: client/editor/src/toolbar/segments.tsx:242
+#. 编辑 URL
+#: client/editor/src/toolbar/segments.tsx:390
 msgid "Embed.ChangeURL"
-msgstr "Change URL"
+msgstr "Edit URL"
 
 #. 嵌入
 #: client/editor/src/canvas/views/embed.ts:181
@@ -7489,11 +7505,6 @@ msgstr "Embed URL"
 #: client/editor/src/canvas/views/embed.ts:280
 msgid "Embed.Embedded"
 msgstr "Embedded {0}"
-
-#. 先填一个地址
-#: client/editor/src/canvas/views/embed.ts:262
-msgid "Embed.EnterAURLFirst"
-msgstr "Enter a URL first"
 
 #. 正在加载预览…
 #: client/editor/src/canvas/views/embed.ts:209
@@ -8098,12 +8109,6 @@ msgstr "Moved right"
 msgid "Gallery.Removed"
 msgstr "Removed"
 
-#. 选择图片
-#: client/editor/src/canvas/views/gallery.ts:124
-#: client/editor/src/canvas/views/image.ts:162
-msgid "Gallery.SelectImage"
-msgstr "Select image"
-
 #. 上传
 #: client/editor/src/canvas/views/gallery.ts:129
 #: client/editor/src/canvas/views/gallery.ts:190
@@ -8112,11 +8117,6 @@ msgstr "Select image"
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:49
 msgid "Gallery.Upload"
 msgstr "Upload"
-
-#. 也可以把几张图一起拖进来。
-#: client/editor/src/canvas/views/gallery.ts:133
-msgid "Gallery.YouCanAlsoDragInSeveralImagesAtOnce"
-msgstr "You can also drag in several images at once."
 
 #. 在区块之间添加区块
 #: client/editor/src/inserter/GapInserter.tsx:108
@@ -19638,9 +19638,9 @@ msgstr "Track title"
 msgid "VideoTracks.EmptyHelp"
 msgstr "Tracks can provide subtitles, captions, chapters, or descriptions to make your content more accessible."
 
-#: client/editor/src/canvas/views/embed.ts:357
+#: client/editor/src/canvas/views/embed.ts:438
 msgid "Embed.Retry"
-msgstr "Retry"
+msgstr "Try again"
 
 #: client/editor/src/toolbar/VideoTracks.tsx:321
 msgid "VideoTracks.EditNamed"
@@ -19766,7 +19766,7 @@ msgstr "Media source"
 
 #: client/editor/src/canvas/views/video.ts:190
 msgid "Video.DropVideo"
-msgstr "Drag and drop a video, upload, or choose from your media library."
+msgstr "Drag and drop a video, upload, or choose from your library."
 
 #: client/editor/src/canvas/views/VideoUrlButton.tsx:28
 #: client/editor/src/canvas/views/VideoUrlButton.tsx:34
@@ -21374,6 +21374,7 @@ msgstr "Shadows"
 msgid "ImageDuotone.Highlight"
 msgstr "Highlights"
 
+#: client/editor/src/canvas/views/cover.ts:199
 msgid "Cover.Title"
 msgstr "Cover"
 
@@ -21391,9 +21392,11 @@ msgstr "Media Library"
 msgid "Cover.UseFeatured"
 msgstr "Use featured image"
 
+#: client/editor/src/canvas/views/cover.ts:201
 msgid "Cover.Placeholder"
 msgstr "Drag and drop an image or video, upload, or choose from your library."
 
+#: client/editor/src/canvas/views/cover.ts:260
 msgid "Cover.UnsupportedMedia"
 msgstr "Choose an image or a video."
 
@@ -21409,6 +21412,7 @@ msgstr "Full height"
 msgid "Cover.CropBackground"
 msgstr "Crop background image"
 
+#: client/editor/src/inspector/CoverInspector.tsx:84
 msgid "Cover.Inspector"
 msgstr "Cover inspector"
 
@@ -21420,30 +21424,40 @@ msgstr "Settings"
 msgid "Cover.Styles"
 msgstr "Styles"
 
+#: client/editor/src/inspector/CoverInspector.tsx:108
 msgid "Cover.FixedBackground"
 msgstr "Fixed background"
 
+#: client/editor/src/inspector/CoverInspector.tsx:117
 msgid "Cover.RepeatedBackground"
 msgstr "Repeated background"
 
+#: client/editor/src/inspector/CoverInspector.tsx:128
 msgid "Cover.FocalPoint"
 msgstr "Focal point"
 
+#: client/editor/src/inspector/CoverInspector.tsx:169
 msgid "Cover.FocalLeft"
 msgstr "Focal point left"
 
+#: client/editor/src/inspector/CoverInspector.tsx:180
 msgid "Cover.FocalTop"
 msgstr "Focal point top"
 
+#: client/editor/src/inspector/CoverInspector.tsx:214
 msgid "Cover.Resolution"
 msgstr "Resolution"
 
 msgid "Cover.HTMLElement"
 msgstr "HTML element"
 
+#: client/editor/src/canvas/views/cover.ts:207
+#: client/editor/src/inspector/CoverInspector.tsx:243
 msgid "Cover.Overlay"
 msgstr "Overlay"
 
+#: client/editor/src/inspector/CoverInspector.tsx:263
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:67
 msgid "Cover.Opacity"
 msgstr "Overlay opacity"
 
@@ -21604,12 +21618,14 @@ msgstr "Crop images to fit"
 msgid "GallerySettings.RandomOrder"
 msgstr "Randomize order"
 
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:50
 msgid "GallerySettings.AspectRatio"
 msgstr "Aspect ratio"
 
 msgid "GallerySettings.AspectRatioHelp"
 msgstr "Set a consistent aspect ratio for all images in the gallery."
 
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:51
 msgid "GallerySettings.Original"
 msgstr "Original"
 
@@ -21955,6 +21971,7 @@ msgstr "The menu was changed by another user. Your changes have been retained. R
 msgid "Navigation.DiscardMenu"
 msgstr "Discard menu changes"
 
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:66
 msgid "ImageDimensions.Scale"
 msgstr "Scale"
 
@@ -24097,10 +24114,6 @@ msgstr "Adding an RSS feed to this site’s homepage is not supported, as it cou
 msgid "RssBlock.FetchError"
 msgstr "RSS Error: Unable to read the feed."
 
-#: src/NetPress.Blocks/Core/RssBlock.cs:36
-msgid "RssBlock.HttpError"
-msgstr "RSS Error: The feed returned HTTP {0}."
-
 #: client/editor/src/canvas/views/rss.tsx:33
 #: src/NetPress.Blocks/Core/RssBlock.cs:23
 #: src/NetPress.Blocks/Core/RssBlock.cs:43
@@ -24561,21 +24574,26 @@ msgstr "Only audio attachments can have artist and album information."
 
 #. Audio and playlist editor/runtime
 #: client/editor/src/canvas/views/audio.ts:226
+#: client/editor/src/canvas/views/audio.ts:229
 msgid "Audio.Audio"
 msgstr "Audio"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/audio.ts:338
 msgid "Audio.AudioDeleted"
 msgstr "Audio deleted"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/schema/definitions.ts:845
+#: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:11
 msgid "Audio.Description"
 msgstr "Embed a simple audio player."
 
 #. Audio and playlist editor/runtime
 #: client/editor/src/canvas/views/audio.ts:227
+#: client/editor/src/canvas/views/audio.ts:231
 msgid "Audio.DropAudio"
-msgstr "Drag and drop audio, upload, or choose from your media library."
+msgstr "Drag and drop an audio file, upload, or choose from your library."
 
 #. Audio and playlist editor/runtime
 #: client/editor/src/canvas/views/AudioUrlButton.tsx:28
@@ -24584,18 +24602,27 @@ msgid "Audio.InsertURL"
 msgstr "Insert from URL"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/schema/definitions.ts:846
+#: client/editor/src/schema/definitions.ts:861
+#: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:12
+#: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:23
 msgid "Audio.Keywords"
 msgstr "music sound podcast recording"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/AudioUrlButton.tsx:54
+#: client/editor/src/canvas/views/AudioUrlButton.tsx:55
 msgid "Audio.PasteURL"
 msgstr "Paste or type an audio URL"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/audio.ts:169
 msgid "Audio.ThisAudioCouldNotBeFoundItHasBeenDeleted"
 msgstr "This audio could not be found. It has been deleted from the media library."
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/schema/definitions.ts:844
+#: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:11
 msgid "Audio.Title"
 msgstr "Audio"
 
@@ -25098,18 +25125,22 @@ msgid "PostContent.Description"
 msgstr "Displays the contents of a post or page."
 
 #: src/NetPress.Blocks/Core/PostContentBlock.cs
+#: client/editor/src/canvas/views/post-content.ts:92
 msgid "PostContent.Placeholder"
 msgstr "This is the Content block, it will display all the blocks in any single post or page."
 
 #: src/NetPress.Blocks/Core/PostContentBlock.cs
+#: client/editor/src/canvas/views/post-content.ts:92
 msgid "PostContent.PlaceholderComposition"
 msgstr "That might be a simple arrangement like consecutive paragraphs in a blog post, or a more elaborate composition that includes image galleries, videos, tables, columns, and any other block types."
 
 #: src/NetPress.Blocks/Core/PostContentBlock.cs
+#: client/editor/src/canvas/views/post-content.ts:92
 msgid "PostContent.PlaceholderCustomTypes"
 msgstr "If there are any Custom Post Types registered at your site, the Content block can display the contents of those entries as well."
 
 #: src/NetPress.Blocks/Core/PostContentBlock.cs
+#: client/editor/src/canvas/views/post-content.ts:91
 msgid "PostContent.Recursive"
 msgstr "Block cannot be rendered inside itself."
 
@@ -25518,65 +25549,85 @@ msgstr "Tabs"
 msgid "Finite.NameHelp"
 msgstr "Enables multiple Details blocks with the same name attribute to be connected, with only one open at a time."
 
-#: src/NetPress.Blocks/Core/CoreBlocks.File.cs
 #: client/editor/src/canvas/views/file.ts:66
+#: client/editor/src/canvas/views/file.ts:94
 #: client/editor/src/schema/definitions.ts:833
+#: src/NetPress.Blocks/Core/CoreBlocks.File.cs:8
 msgid "FileBlock.Title"
 msgstr "File"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.File.cs
+#: client/editor/src/canvas/views/file.ts:96
+msgid "FileBlock.DropFile"
+msgstr "Drag and drop a file, upload, or choose from your library."
+
+#: client/editor/src/canvas/views/gallery.ts:230
+msgid "Gallery.DropImages"
+msgstr "Drag and drop images, upload, or choose from your library."
+
+#: client/editor/src/schema/definitions.ts:833
+#: src/NetPress.Blocks/Core/CoreBlocks.File.cs:8
 msgid "FileBlock.Description"
 msgstr "Add a link to a downloadable file."
 
-#: src/NetPress.Blocks/Core/CoreBlocks.File.cs
+#: client/editor/src/canvas/blocks.ts:1003
+#: client/editor/src/canvas/files.ts:207
 msgid "FileBlock.Download"
 msgstr "Download"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/canvas/file.ts:81
 msgid "FileBlock.AddText"
 msgstr "Add text…"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/canvas/file.ts:81
 msgid "FileBlock.WriteName"
 msgstr "Write file name…"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/canvas/views/file.ts:112
 msgid "FileBlock.Missing"
 msgstr "This file could not be found. It may have been deleted."
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:31
+#: client/editor/src/inspector/FileSettingsPanel.tsx:32
 msgid "FileBlock.PdfSettings"
 msgstr "PDF settings"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:32
+#: client/editor/src/inspector/FileSettingsPanel.tsx:33
 msgid "FileBlock.ShowEmbed"
 msgstr "Show inline embed"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:33
 msgid "FileBlock.EmbedHelp"
 msgstr "Note: Most phone and tablet browsers won't display embedded PDFs."
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/canvas/views/file.ts:122
+#: client/editor/src/inspector/FileSettingsPanel.tsx:32
+#: client/editor/src/inspector/FileSettingsPanel.tsx:34
+#: client/editor/src/inspector/FileSettingsPanel.tsx:35
+#: client/editor/src/inspector/FileSettingsPanel.tsx:36
 msgid "FileBlock.Height"
 msgstr "Height in pixels"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:40
+#: client/editor/src/inspector/FileSettingsPanel.tsx:45
 msgid "FileBlock.ShowDownload"
 msgstr "Show download button"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:40
+#: client/editor/src/inspector/FileSettingsPanel.tsx:41
 msgid "FileBlock.LinkTo"
 msgstr "Link to"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:40
+#: client/editor/src/inspector/FileSettingsPanel.tsx:44
 msgid "FileBlock.NewTab"
 msgstr "Open in new tab"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:42
 msgid "FileBlock.MediaFile"
 msgstr "Media file"
 
-#: client/editor/src/inspector/FileSettingsPanel.tsx
+#: client/editor/src/inspector/FileSettingsPanel.tsx:42
 msgid "FileBlock.AttachmentPage"
 msgstr "Attachment page"
 
@@ -26952,3 +27003,15 @@ msgstr "Edit destination"
 #: client/editor/src/app/related-editor.tsx:65
 msgid "Navigation.DiscardDestinationChanges"
 msgstr "Discard unsaved changes in the destination editor?"
+
+#: src/NetPress.Blocks/Core/RssBlock.cs:36
+msgid "RssBlock.HttpError"
+msgstr "RSS Error: The feed returned HTTP {0}."
+
+#: client/editor/src/canvas/views/classic-block.tsx:42
+msgid "ClassicBlock.Placeholder"
+msgstr "Use the classic editor to add content."
+
+#: client/editor/src/canvas/views/classic-block.tsx:43
+msgid "ClassicBlock.EditContents"
+msgstr "Edit contents"

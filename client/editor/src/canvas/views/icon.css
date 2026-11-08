@@ -5,11 +5,11 @@
   display: flex;
   justify-content: center;
 }
-.wp-block-icon svg {
+.npe-doc .wp-block-icon > svg {
   box-sizing: border-box;
   fill: currentColor;
-  width: 100%;
-  height: 100%;
+  width: 24px;
+  height: auto;
 }
 .wp-block-icon svg.is-flip-horizontal {
   transform: scaleX(-1);

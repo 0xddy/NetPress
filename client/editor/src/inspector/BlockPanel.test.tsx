@@ -1748,6 +1748,7 @@ describe("检查器 · 区块标签", () => {
           {
             id: "single",
             type: "core/gallery",
+            attrs: { dynamicContent: { source: "plugin/media" } },
             children: [{ id: "img", type: "core/image", attrs: { media: 7, src: "/old.jpg" } }],
           },
           { id: "empty", type: "core/gallery" },
@@ -1761,6 +1762,7 @@ describe("检查器 · 区块标签", () => {
     );
     const { view } = canvas;
     expect(ui.querySelectorAll(".npe-gallery-settings")).toHaveLength(1);
+    expect(ui.querySelector("[id$='-dynamicContent']")).toBeNull();
     expect(ui.querySelector(".npe-gallery-settings input[type=range]")).toBeNull();
     const resolution = ui.querySelector<HTMLSelectElement>(".npe-gallery-settings select")!;
     expect([...resolution.options].map((option) => option.value)).toEqual([
@@ -1779,6 +1781,7 @@ describe("检查器 · 区块标签", () => {
     );
     await flush();
     expect(ui.querySelector(".npe-gallery-settings")).toBeNull();
+    expect(ui.querySelector("[id$='-dynamicContent']")).toBeNull();
     finish({
       id: 7,
       url: "/full.jpg",
@@ -1791,6 +1794,7 @@ describe("检查器 · 区块标签", () => {
     await flush();
     expect(view.state.doc.firstChild!.attrs.sizeSlug).toBe("large");
     expect(view.state.doc.firstChild!.child(0).attrs.src).toBe("/old.jpg");
+    expect(canvas.getTree().blocks[0]!.attrs!.dynamicContent).toEqual({ source: "plugin/media" });
     expect(view.state.doc.child(1).attrs.sizeSlug).toBe("large");
     canvas.destroy();
   });

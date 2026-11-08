@@ -3,10 +3,12 @@
  * 都是 contenteditable=false 的普通 DOM（ProseMirror 管不到的地方），样式在 editor.css 的 .npe-ph / .npe-notice 一节。
  * 文案按规范（_src/COPY.md）：短句、说用户此刻要做的事。
  */
-import { __ } from "@netpress/editor-sdk";
+import { __, WpIcon } from "@netpress/editor-sdk";
+import { h, render } from "preact";
 import { NodeSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { iconSvg } from "../../ui/icon";
+import "./media-placeholder.css";
 
 export interface ChromeButton {
   readonly label: string;
@@ -63,6 +65,8 @@ export function iconButton(label: string, icon: string, onClick: () => void): HT
 export interface PlaceholderSpec {
   readonly icon: string;
   readonly title: string;
+  /** 使用后台组件的空态外观，提示放在标题和操作之间。 */
+  readonly media?: boolean;
   /** 一句提示（没有可做的事时说去哪里填）。 */
   readonly hint?: string | undefined;
   readonly actions: readonly ChromeButton[];
@@ -73,20 +77,23 @@ export interface PlaceholderSpec {
  * 选择 / 上传 / 粘贴地址之类的动作放一行，提示用小字。
  */
 export function placeholderBox(spec: PlaceholderSpec): HTMLElement {
-  const box = el("div", "npe-ph");
+  const box = el("div", spec.media ? "npe-ph npe-ph--media" : "npe-ph");
   box.setAttribute("contenteditable", "false");
   const head = el("div", "npe-ph__head");
   const icon = el("span", "npe-ph__icon");
-  icon.appendChild(iconSvg(spec.icon, 20));
+  if (spec.media) render(h(WpIcon, { name: spec.icon }), icon);
+  else icon.appendChild(iconSvg(spec.icon, 20));
   head.appendChild(icon);
   head.appendChild(el("span", "npe-ph__title", spec.title));
   box.appendChild(head);
+  const hint = spec.hint ? el("p", "npe-ph__hint", spec.hint) : null;
+  if (spec.media && hint) box.appendChild(hint);
   if (spec.actions.length > 0) {
     const row = el("div", "npe-ph__actions");
     for (const action of spec.actions) row.appendChild(button(action));
     box.appendChild(row);
   }
-  if (spec.hint) box.appendChild(el("p", "npe-ph__hint", spec.hint));
+  if (!spec.media && hint) box.appendChild(hint);
   return box;
 }
 
