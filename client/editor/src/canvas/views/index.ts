@@ -53,6 +53,7 @@ import { videoView } from "./video";
 import { PostTemplateView } from "./query";
 import { TermLeafView, TermsQueryView } from "./terms-query";
 import { QueryBlockView } from "./query-block";
+import { QueryTotalView } from "./query-total";
 import { bindingView } from "./bindings";
 import { QuoteCitationView } from "../quote-citation";
 import { FootnotesView } from "../footnotes";
@@ -208,7 +209,7 @@ export function createNodeViews(
       views[name] = (node, view, getPos) =>
         new NavigationOverlayCloseView(node, view, getPos, definition);
     else if (
-      ["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
+      ["core/navigation", "core/navigation-link", "core/navigation-submenu", "core/home-link"].includes(
         definition.name,
       )
     )
@@ -228,6 +229,8 @@ export function createNodeViews(
       views[name] = (node) => new QueryPaginationLinkView(node, definition);
     else if (definition.name === "core/query-pagination-numbers")
       views[name] = (node) => new QueryPaginationNumbersView(node, definition);
+    else if (definition.name === "core/query-total")
+      views[name] = (node, view, getPos) => new QueryTotalView(node, view, getPos, definition, context, codec);
     else if (definition.name === PATTERN_REF)
       views[name] = patternRefView(context, codec, definition);
     else if (definition.name === "core/template-part")

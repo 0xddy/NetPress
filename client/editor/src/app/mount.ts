@@ -124,7 +124,7 @@ export function startApp(
     isIsolatedEditor: !!data.region,
     regionNavigation: !!data.region || (!navigationDocument && data.type.name !== "navigation-overlay"),
     postText,
-    ...(navigationDocument ? { topLevelBlocks: ["core/navigation-link", "core/navigation-submenu", "core/page-list"] } : {}),
+    ...(navigationDocument ? { topLevelBlocks: ["core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link"] } : {}),
     siteIdentity,
     relatedDiscussions,
     definitions,

@@ -3,7 +3,9 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
+using NetPress.Routing;
 using NetPress.Shells;
+using NetPress.Sites;
 
 namespace NetPress.Blocks;
 
@@ -132,12 +134,15 @@ public sealed class NavigationItemBlock : BlockRenderer
     {
         ArgumentNullException.ThrowIfNull(context);
         var block = context.Block;
+        var home = block.Type == "core/home-link";
         var label = block.GetString("label") ?? "";
+        if (home && string.IsNullOrWhiteSpace(label))
+            label = PostData.Translator(context.Services)["ThemeDesign.Home"].Value;
         if (!context.Options.Preview && label is "" or "0")
             return Html.Empty;
         var kind = block.GetString("kind");
         var postLink = kind == "post-type" || block.GetString("entityType") is "post" or "page";
-        var current = false;
+        var current = home && !context.Options.Preview && context.Services.GetService<IRequestContext>()?.IsFrontPage == true;
         if (postLink && context.Attrs.TryGetProperty("targetId", out var target) && target.ValueKind == JsonValueKind.Number && target.TryGetInt64(out var id))
         {
             context.AddCacheTag("content:" + id.ToString(CultureInfo.InvariantCulture));
@@ -151,17 +156,18 @@ public sealed class NavigationItemBlock : BlockRenderer
         }
 
         var description = block.GetString("description");
-        var rawUrl = block.GetString("url");
+        var rawUrl = home ? context.Services.GetService<ISiteInfo>()?.Current.Absolute("/") ?? "/" : block.GetString("url");
         var url = rawUrl == "" ? "" : BlockSchema.NavigationUrl(rawUrl);
         var submenu = block.Type == "core/navigation-submenu";
-        var css = submenu ? "np-navigation-item np-navigation-submenu" : "np-navigation-item";
+        var css = submenu ? "np-navigation-item np-navigation-submenu"
+            : home ? "np-navigation-item np-block-home-link wp-block-home-link" : "np-navigation-item";
         var html = new StringBuilder("<li").Append(context.Wrapper(current ? css + " current-menu-item" : css)).Append('>');
-        html.Append("<a class=\"np-navigation-item__content\"");
+        html.Append(home ? "<a class=\"np-navigation-item__content wp-block-home-link__content\"" : "<a class=\"np-navigation-item__content\"");
         if (url is not null)
             html.Append(" href=\"").Append(Html.Escape(url)).Append('"');
         if (current)
             html.Append(" aria-current=\"page\"");
-        var rel = block.GetString("rel");
+        var rel = home ? "home" : block.GetString("rel");
         if (block.GetBoolean("opensInNewTab"))
         {
             html.Append(" target=\"_blank\"");

@@ -281,6 +281,9 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/navigation-submenu":
                 return [Make(frame.Name, NavigationTransfer.Import(frame.Name, attrs, options), frame.Children)];
 
+            case "core/home-link":
+                return [Make(frame.Name, NavigationTransfer.Import(frame.Name, attrs, options))];
+
             case "core/site-title":
             case "core/site-tagline":
             case "core/site-logo":
@@ -399,6 +402,9 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/query-no-results":
             case "core/post-template":
                 return [Make(frame.Name, QueryTransfer.Import(frame.Name, attrs, options), frame.Children)];
+
+            case "core/query-total":
+                return [Make(frame.Name, QueryTransfer.Import(frame.Name, attrs, options))];
 
             case "core/code":
             {

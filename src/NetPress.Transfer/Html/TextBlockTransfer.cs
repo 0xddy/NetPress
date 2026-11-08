@@ -13,7 +13,7 @@ internal static partial class TextBlockTransfer
 {
     private static readonly string[] Sides = ["top", "right", "bottom", "left"];
 
-    internal static JsonObject Import(JsonObject? attrs, IElement? element, string text, bool heading, int level = 2, bool quote = false)
+    internal static JsonObject Import(JsonObject? attrs, IElement? element, string text, bool heading, int level = 2, bool quote = false, bool expandUniformSpacing = false)
     {
         var result = new JsonObject { ["text"] = text };
         if (heading)
@@ -82,16 +82,18 @@ internal static partial class TextBlockTransfer
             result.Remove("fontSize");
             result.Remove("customFontSize");
         }
-        var padding = Text(attrs, "padding") ?? Preset(Text(style?["spacing"] as JsonObject, "padding") ?? Css(element, "padding"), "spacing") ??
+        var spacing = style?["spacing"] as JsonObject;
+        var padding = Text(attrs, "padding") ?? Preset(Text(spacing, "padding") ?? Css(element, "padding"), "spacing") ??
             tokens.FirstOrDefault(static token => token.StartsWith("has-padding-", StringComparison.Ordinal) && !Sides.Any(side => token.StartsWith("has-padding-" + side + "-", StringComparison.Ordinal)))?[12..];
         Put("padding", padding, Slug());
         foreach (var kind in new[] { "margin", "padding" })
         {
+            var uniform = expandUniformSpacing && (kind == "margin" || padding is null) ? Text(spacing, kind) : null;
             foreach (var side in Sides)
             {
                 var suffix = char.ToUpperInvariant(side[0]) + side[1..];
                 var customKey = "custom" + char.ToUpperInvariant(kind[0]) + kind[1..] + suffix;
-                var margin = Text(attrs, customKey) ?? Text((style?["spacing"] as JsonObject)?[kind] as JsonObject, side) ?? Css(element, kind + "-" + side);
+                var margin = Text(attrs, customKey) ?? Text(spacing?[kind] as JsonObject, side) ?? uniform ?? Css(element, kind + "-" + side);
                 var prefix = "has-" + kind + "-" + side + "-";
                 var preset = Text(attrs, kind + suffix) ?? Preset(margin, "spacing") ?? tokens.FirstOrDefault(token => token.StartsWith(prefix, StringComparison.Ordinal))?[prefix.Length..];
                 Put(kind + suffix, preset, Slug());
@@ -216,9 +218,9 @@ internal static partial class TextBlockTransfer
     }
 
     /// <summary>分组复用通用样式校验，只投影当前容器支持的属性。</summary>
-    internal static JsonObject ImportGroup(JsonObject? attrs, IElement? element, bool preserveTypography = true)
+    internal static JsonObject ImportGroup(JsonObject? attrs, IElement? element, bool preserveTypography = true, bool expandUniformSpacing = false)
     {
-        var result = Import(attrs, element, "", heading: false, quote: true);
+        var result = Import(attrs, element, "", heading: false, quote: true, expandUniformSpacing: expandUniformSpacing);
         var allowed = new HashSet<string>(StringComparer.Ordinal)
         {
             "anchor", "className", "style", "customCss", "blockWidth", "textColor", "customTextColor", "backgroundColor", "customBackgroundColor",

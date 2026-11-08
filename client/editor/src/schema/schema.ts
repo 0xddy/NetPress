@@ -586,6 +586,8 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => ["nav", { class: "npe-navigation", "aria-label": node.attrs.ariaLabel }, 0];
     case "core/navigation-link":
       return (node) => ["span", { class: "npe-navigation-link", "data-url": node.attrs.url }, 0];
+    case "core/home-link":
+      return () => ["span", { class: "npe-navigation-link np-block-home-link wp-block-home-link" }, 0];
     case "core/navigation-submenu":
       return () => ["div", { class: "npe-navigation-submenu" }, 0];
     case "core/buttons":
@@ -1107,7 +1109,7 @@ const MARKS: Record<string, MarkSpec> = {
 export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlocks?: readonly string[]): Schema {
   const documentContent = definitions.some((definition) => definition.name === "core/nextpage") ? "(block | content_body)+" : "block+";
   const nodes: Record<string, NodeSpec> = {
-    doc: { content: topLevelBlocks ? `(${topLevelBlocks.map(nodeName).join(" | ")})*` : documentContent, attrs: { [IGNORED_HOOKS_ATTR]: { default: null } } },
+    doc: { content: topLevelBlocks ? `(${topLevelBlocks.map(nodeName).join(" | ")})*` : documentContent, topLevelBlocks, attrs: { [IGNORED_HOOKS_ATTR]: { default: null } } },
     text: { group: "inline" },
     [INLINE_MATH]: inlineMathSpec,
     [FOOTNOTE]: footnoteSpec,
@@ -1156,7 +1158,7 @@ export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlo
     // core/post-content 在编辑器中是文档根；分页符不进入任意容器的 block 组。
     if (definition.name === "core/nextpage") spec.group = "content_body";
     if (definition.name === "core/accordion-heading") spec.marks = Object.keys(MARKS).filter(name => name !== "link").join(" ");
-    if (definition.name === "core/read-more") spec.marks = Object.keys(MARKS).filter((name) => name !== "link").join(" ");
+    if (["core/read-more", "core/home-link"].includes(definition.name)) spec.marks = Object.keys(MARKS).filter((name) => name !== "link").join(" ");
     if (["core/preformatted", "core/verse"].includes(definition.name)) spec.whitespace = "pre";
     const rules = parseDOM(definition);
     if (rules) spec.parseDOM = rules;

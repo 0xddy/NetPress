@@ -25,7 +25,7 @@ export function navigationSettingsCommand(
     if (!found || target?.node.attrs.id !== id) return false;
     const { node, pos } = found;
     if (
-      !["core_navigation", "core_navigation_link", "core_navigation_submenu"].includes(
+      !["core_navigation", "core_navigation_link", "core_navigation_submenu", "core_home_link"].includes(
         node.type.name,
       )
     )

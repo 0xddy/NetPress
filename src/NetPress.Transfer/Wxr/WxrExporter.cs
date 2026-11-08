@@ -676,13 +676,13 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
                 html.Append(" /-->\n\n");
                 continue;
             }
-            if (block.Type is "core/navigation" or "core/navigation-link" or "core/navigation-submenu")
+            if (block.Type is "core/navigation" or "core/navigation-link" or "core/navigation-submenu" or "core/home-link")
             {
                 var name = block.Type["core/".Length..];
                 html.Append("<!-- wp:").Append(name);
                 if (SavedAttributes(block, NavigationTransfer.Export(block, !insideSubmenu)) is { } navAttrs)
                     html.Append(' ').Append(navAttrs.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
-                if (block.Children.Count == 0)
+                if (block.Type == "core/home-link" || block.Children.Count == 0)
                 {
                     html.Append(" /-->\n\n");
                 }

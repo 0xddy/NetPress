@@ -10,7 +10,7 @@ import { bindingsOf } from "../bindings/service";
 import { normalizeHref } from "../canvas/marks";
 import { useContentSearch } from "../content-search";
 import type { EditorStore } from "../ui/store";
-import { FieldFrame, TextControl, ToggleControl } from "./controls";
+import { FieldFrame, RichTextControl, TextControl, ToggleControl } from "./controls";
 import { Box } from "./supports";
 import { navigationLabel, navigationSettingsCommand } from "./navigation-settings";
 import "./NavigationSettingsPanel.css";
@@ -41,10 +41,11 @@ export function NavigationSettingsPanel({
   const hits = useContentSearch(store.context, editing ? draft.trim() : "");
   const bindings = bindingsOf(node);
   const disabled = !store.canvas.view.editable;
-  const urlBound = !!bindings.url;
+  const home = node.type.name === "core_home_link";
+  const canEditUrl = !home && !bindings.url;
   useLayoutEffect(() => {
-    if (urlBound || disabled) setEditing(false);
-  }, [urlBound, disabled]);
+    if (!canEditUrl || disabled) setEditing(false);
+  }, [canEditUrl, disabled]);
   const url = typeof node.attrs.url === "string" ? node.attrs.url : "";
   const safeURL = normalizeHref(url);
   const isParent = node.type.name === "core_navigation";
@@ -92,10 +93,11 @@ export function NavigationSettingsPanel({
             id={`${prefix}-label`}
             label={__("Elements.Text")}
             value={navigationLabel(store.canvas.view.state.schema, node)}
+            placeholder={home ? __("ThemeDesign.Home") : undefined}
             disabled={disabled || !!bindings.label}
             onChange={(label) => change({}, label)}
           />
-          {!urlBound && (
+          {canEditUrl && (
             <FieldFrame id={`${prefix}-link`} label={__("Navigation.LinkTo")}>
               <button
                 ref={anchor}
@@ -129,7 +131,7 @@ export function NavigationSettingsPanel({
               </button>
             </FieldFrame>
           )}
-          {editing && !urlBound && !disabled && (
+          {editing && canEditUrl && !disabled && (
             <Popover
               anchor={anchor.current}
               onClose={close}
@@ -233,13 +235,19 @@ export function NavigationSettingsPanel({
             disabled={disabled || !!bindings.opensInNewTab}
             onChange={(opensInNewTab) => change({ opensInNewTab })}
           />
-          {!urlBound && safeURL && (
+          {canEditUrl && safeURL && (
             <Button variant="secondary" class="npe-navigation-view" href={safeURL} target="_blank">
               {__("Navigation.View")}
               <WpIcon name="external" size={16} />
             </Button>
           )}
-          <TextControl
+          {home ? <RichTextControl
+            id={`${prefix}-description`}
+            label={__("MenuEditor.Description")}
+            value={String(node.attrs.description ?? "")}
+            disabled={disabled || !!bindings.description}
+            onChange={(description) => change({ description })}
+          /> : <TextControl
             id={`${prefix}-description`}
             label={__("MenuEditor.Description")}
             value={String(node.attrs.description ?? "")}
@@ -247,15 +255,15 @@ export function NavigationSettingsPanel({
             help={__("Navigation.DescriptionHelp")}
             disabled={disabled || !!bindings.description}
             onChange={(description) => change({ description })}
-          />
-          <TextControl
+          />}
+          {!home && <TextControl
             id={`${prefix}-rel`}
             label={__("Navigation.Relation")}
             value={String(node.attrs.rel ?? "")}
             help={__("Navigation.RelationHelp")}
             disabled={disabled || !!bindings.rel}
             onChange={(rel) => change({ rel })}
-          />
+          />}
         </>
       )}
     </Box>

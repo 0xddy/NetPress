@@ -1134,6 +1134,7 @@ export function insertionPoint(state: DocState, at?: number): InsertionPoint {
 /** 这个插入点能不能放这种节点。 */
 export function canInsert(point: InsertionPoint, type: NodeType): boolean {
   if (!canAddBlockType(point.doc ?? point.parent, type)) return false;
+  if (point.doc && !allowsAncestor(point.doc, point.from, type)) return false;
   const end = point.from === point.to ? point.index : point.index + 1;
   return (
     point.allowed &&
@@ -1155,10 +1156,12 @@ export function globalInsertionPoint(
         ? allowsBlockNodes(point.parent, [entry])
         : allowsBlockTypes(point.parent, [entry]),
     );
+    const ancestry = content.every((entry) => allowsAncestor(state.doc, point.from, "type" in entry ? entry.type : entry));
     const end = point.from === point.to ? point.index : point.index + 1;
     if (
       point.allowed &&
       allowed &&
+      ancestry &&
       content.every((entry) =>
         point.parent.canReplaceWith(point.index, end, "type" in entry ? entry.type : entry),
       )

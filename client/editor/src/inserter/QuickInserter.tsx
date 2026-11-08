@@ -59,7 +59,8 @@ export function QuickInserter({
   const preferences = canvasPreferences(state);
   const globalCatalog = useMemo(() => buildCatalog([...codec.definitions.values()], preferences.hiddenBlockTypes), [codec, preferences.hiddenBlockTypes]);
   const point = insertionPoint(state, at);
-  const restricted = definitionOf(codec, point.parent.type)?.content.allowed ?? [];
+  const restricted = definitionOf(codec, point.parent.type)?.content.allowed ??
+    (point.parent.type.spec.topLevelBlocks as readonly string[] | undefined) ?? [];
   const catalog =
     restricted.length > 0
       ? restricted.flatMap((name) => {

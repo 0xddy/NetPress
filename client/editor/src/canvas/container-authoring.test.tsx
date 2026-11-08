@@ -913,7 +913,7 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
       }
     }
     // 查询家族仍属于同一作者场景，直接使用 canonical 投影的真实离线后备。
-    expect.soft(CORE_BLOCKS).toHaveLength(105);
+    expect.soft(CORE_BLOCKS).toHaveLength(107);
     const queryIds = ["query", "pagination", "previous", "numbers", "next", "no-results", "post-template"];
     const querySnapshots = new Map<string, Record<string, unknown>>();
     const queryAppearance = () => selected === "post-template"

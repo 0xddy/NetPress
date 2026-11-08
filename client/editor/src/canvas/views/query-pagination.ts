@@ -8,7 +8,7 @@ import { el } from "./chrome";
 import "./query-pagination.css";
 
 /** 保留 ProseMirror 的选中装饰，只更新区块自身的包装属性。 */
-class QueryView {
+export class QueryView {
   private classes: string[] = [];
 
   constructor(

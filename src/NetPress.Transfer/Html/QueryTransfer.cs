@@ -23,7 +23,7 @@ internal static class QueryTransfer
     ];
 
     internal static bool Matches(string type) => type is "core/query" or "core/post-template" or "core/query-pagination" or
-        "core/query-no-results" or "core/query-pagination-previous" or "core/query-pagination-numbers" or "core/query-pagination-next";
+        "core/query-no-results" or "core/query-pagination-previous" or "core/query-pagination-numbers" or "core/query-pagination-next" or "core/query-total";
 
     internal static bool Container(string type) => type is "core/query" or "core/post-template" or "core/query-pagination" or "core/query-no-results";
 
@@ -31,6 +31,8 @@ internal static class QueryTransfer
     {
         source ??= new JsonObject();
         var attrs = Appearance(type, source);
+        if (type == "core/query-total" && QuoteTransfer.Text(source, "displayType") is ("total-results" or "range-display") and var displayType)
+            attrs["displayType"] = displayType;
         if (type is "core/query-pagination" or "core/query-no-results" && QuoteTransfer.Text(source, "align") is ("left" or "center" or "right") and var align)
             attrs["align"] = align;
         foreach (var field in type switch
@@ -223,7 +225,7 @@ internal static class QueryTransfer
         return TaxonomyArrays(query).SelectMany(static pair => Identifiers(pair.Ids, false)).Distinct().ToArray();
     }
 
-    internal static async Task<(string Attributes, string Html)> ExportAsync(Block block, string children, long? queryId, ITermStore terms, CancellationToken cancellationToken)
+    internal static async Task<(string? Attributes, string Html)> ExportAsync(Block block, string children, long? queryId, ITermStore terms, CancellationToken cancellationToken)
     {
         var source = block.Attrs is { ValueKind: JsonValueKind.Object } raw ? JsonNode.Parse(raw.GetRawText())!.AsObject() : new JsonObject();
         var appearance = Appearance(block.Type, source);
@@ -248,6 +250,15 @@ internal static class QueryTransfer
         }
         if (source["metadata"] is { } metadata)
             attrs["metadata"] = metadata.DeepClone();
+        if (block.Type == "core/query-total")
+        {
+            // 原生块省略默认显示方式。动态块没有保存外壳，锚点需留在注释属性里。
+            if (QuoteTransfer.Text(source, "displayType") == "range-display")
+                attrs["displayType"] = "range-display";
+            if (appearance["anchor"] is { } anchor)
+                attrs["anchor"] = anchor.DeepClone();
+            return (attrs.Count > 0 ? attrs.ToJsonString() : null, "");
+        }
         if (block.Type != "core/query")
         {
             attrs.Remove("tagName");
@@ -305,7 +316,7 @@ internal static class QueryTransfer
 
     private static JsonObject Appearance(string type, JsonObject source)
     {
-        var normalized = TextBlockTransfer.ImportGroup(source, null, preserveTypography: true);
+        var normalized = TextBlockTransfer.ImportGroup(source, null, preserveTypography: true, expandUniformSpacing: type == "core/query-total");
         if (source["layout"] is JsonObject rawLayout && normalized["layout"] is JsonObject layout)
         {
             var known = new HashSet<string>(StringComparer.Ordinal)
@@ -341,12 +352,16 @@ internal static class QueryTransfer
                     elements.Remove(field);
             }
         }
-        if (type == "core/post-template")
+        if (type == "core/query-total")
+            allowed.UnionWith(["align", "textColor", "customTextColor"]);
+        if (type is "core/post-template" or "core/query-total")
         {
-            allowed.UnionWith(["padding", "blockGap", "customBlockGap", "border", "borderRadius"]);
+            allowed.UnionWith(["padding", "border", "borderRadius"]);
             foreach (var side in new[] { "Top", "Right", "Bottom", "Left" })
                 allowed.UnionWith(["padding" + side, "customPadding" + side, "margin" + side, "customMargin" + side, "border" + side]);
         }
+        if (type == "core/post-template")
+            allowed.UnionWith(["blockGap", "customBlockGap"]);
         foreach (var field in normalized.Select(static pair => pair.Key).Where(key => !allowed.Contains(key)).ToArray())
             normalized.Remove(field);
         return normalized;

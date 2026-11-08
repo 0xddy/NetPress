@@ -21,13 +21,18 @@ export function GroupAppender({
   const { view } = store.canvas;
   const [request, setRequest] = useState<GroupAppendRequest | null>(null);
   useEffect(() => {
-    const open = (event: Event) => setRequest((event as CustomEvent<GroupAppendRequest>).detail);
+    const open = (event: Event) => {
+      const detail = (event as CustomEvent<GroupAppendRequest>).detail;
+      if (groupInsertAt(view, detail.id) == null) return;
+      event.preventDefault();
+      setRequest(detail);
+    };
     view.dom.addEventListener(GROUP_APPEND_EVENT, open);
     return () => view.dom.removeEventListener(GROUP_APPEND_EVENT, open);
   }, [view]);
   const at = request ? groupInsertAt(view, request.id) : null;
   const button = request
-    ? [...view.dom.querySelectorAll<HTMLButtonElement>("[data-group-appender]")].find(
+    ? view.dom.contains(request.button) ? request.button : [...view.dom.querySelectorAll<HTMLButtonElement>("[data-group-appender]")].find(
         (item) => item.dataset.groupAppender === request.id,
       )
     : undefined;

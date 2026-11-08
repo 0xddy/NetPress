@@ -29,6 +29,7 @@ internal static partial class ThemeStyleBook
         yield return new("core/query-pagination-previous", Pagination("core/query-pagination-previous"), ".np-query-pagination-previous", PreviewPage: 2);
         yield return new("core/query-pagination-numbers", Pagination("core/query-pagination-numbers"), ".np-query-pagination-numbers");
         yield return new("core/query-pagination-next", Pagination("core/query-pagination-next"), ".np-query-pagination-next");
+        yield return new("core/query-total", Query(Node("core/query-total")), ".np-block-query-total");
         // 跳过查询可返回的所有文章，让区块按真实的空结果呈现。
         yield return new("core/query-no-results", Node("core/query", new JsonObject { ["perPage"] = 1, ["offset"] = int.MaxValue },
             Node("core/query-no-results", null, BlockTree.Paragraph(WebUtility.HtmlEncode(translator["LatestPosts.NoPosts"].Value)))),

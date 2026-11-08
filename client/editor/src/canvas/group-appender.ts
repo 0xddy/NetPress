@@ -7,6 +7,7 @@ import { nodeName } from "../schema/schema";
 import { findById } from "../serialize/ids";
 import { groupChoices, groupLayout } from "../inspector/layout/group-layout";
 import { canInsertChildren } from "./locks";
+import { isSharedNavigation } from "./navigation-menu";
 import "./group-appender.css";
 
 export const GROUP_APPEND_EVENT = "npe:group-append";
@@ -18,7 +19,8 @@ export function groupInsertAt(view: EditorView, id: string): number | null {
   const found = findById(view.state.doc, id);
   return view.editable &&
     !!found &&
-    [nodeName("core/group"), nodeName("core/column"), nodeName("core/social-links")].includes(found.node.type.name) &&
+    [nodeName("core/group"), nodeName("core/column"), nodeName("core/social-links"), nodeName("core/navigation")].includes(found.node.type.name) &&
+    !isSharedNavigation(found.node) &&
     canInsertChildren(view.state, found.pos)
     ? found.pos + 1 + found.node.content.size
     : null;

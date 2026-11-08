@@ -52,9 +52,9 @@ internal static partial class CoreBlocks
         "core/image", "core/icon", "core/media-text", "core/cover", "core/gallery", "core/video", "core/audio", "core/playlist", "core/playlist-track", "core/embed",
         "core/more", "core/nextpage", "core/separator", "core/buttons", "core/button", "core/columns", "core/column", "core/group",
         "core/table", "core/html", "core/freeform", PatternContent.RefBlock, TemplatePartBlock.Name,
-        "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results",
+        "core/query", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next", "core/query-no-results", "core/query-total",
         "core/post-template", "core/post-content", "core/post-title", "core/post-date", "core/post-excerpt", "core/read-more", "core/post-featured-image", "core/post-author", "core/post-author-name",
-        "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/navigation-overlay-close",
+        "core/navigation", "core/navigation-link", "core/navigation-submenu", "core/home-link", "core/navigation-overlay-close",
         "core/site-title", "core/site-tagline", "core/spacer", "core/site-logo", "core/page-list", "core/categories", "core/latest-posts",
         "core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description",
         "core/tag-cloud",
@@ -658,6 +658,14 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("customCss", defaultValue: null, maxLength: 8192))
             .RenderWith<QueryNoResultsBlock>());
 
+        registry.AddCore("core/query-total", b => b
+            .Title(I18n.Mark("QueryTotal.Title")).Description(I18n.Mark("QueryTotal.Description"))
+            .Category(BlockCategories.Theme).Icon("loop").Ancestor("core/query").UsesContext(BlockContextKeys.Query)
+            .Attribute(BlockAttributeDefinition.Enum("displayType", ["total-results", "range-display"], I18n.Mark("QueryTotal.Display"), "total-results"))
+            .TextAppearance().Content(BlockContent.None)
+            .Supports(Typography with { Anchor = true, Align = WideAligns, Gradients = true, BorderControls = ["color", "style", "width", "radius"] })
+            .RenderWith<QueryTotalBlock>());
+
         registry.AddCore("core/post-template", b => b
             .Title(I18n.Mark("CoreBlocks.PostTemplate")).Category(BlockCategories.Theme).Icon("posts")
             .Description(I18n.Mark("CoreBlocks.ContainsTheBlockElementsUsedToRenderAPostLike"))
@@ -812,12 +820,21 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Boolean("hasIcon", defaultValue: true))
             .Attribute(BlockAttributeDefinition.Enum("icon", ["handle", "menu"], defaultValue: "handle"))
             .Attribute(BlockAttributeDefinition.WholeNumber("ref", min: 0))
-            .Content(BlockContent.Blocks("core/navigation-link", "core/navigation-submenu", "core/page-list"))
+            .Content(BlockContent.Blocks("core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link"))
             .RendersChildren()
             .Supports(Typography with { Anchor = true, Layout = true })
             .RenderWith<NavigationBlock>());
         registry.AddCore("core/navigation-link", b => NavigationItem(b, submenu: false));
         registry.AddCore("core/navigation-submenu", b => NavigationItem(b, submenu: true));
+        registry.AddCore("core/home-link", b => b
+            .Title(I18n.Mark("HomeLink.Title")).Description(I18n.Mark("HomeLink.Description"))
+            .Category(BlockCategories.Design).Icon("link").Parent("core/navigation")
+            .Attribute(BlockAttributeDefinition.RichText("label", I18n.Mark("Catalog.Text")))
+            .Attribute(BlockAttributeDefinition.RichText("description", I18n.Mark("MenuEditor.Description")))
+            .Attribute(BlockAttributeDefinition.Boolean("opensInNewTab", I18n.Mark("ImageLink.OpenInNewWindow")))
+            .Content(BlockContent.Inline("label"))
+            .Supports(Typography with { Anchor = true, BackgroundColor = false, TextColor = false, Padding = false, Margin = [] })
+            .RenderWith<NavigationItemBlock>());
         registry.AddCore("core/navigation-overlay-close", b => b
             .Title(I18n.Mark("Navigation.OverlayCloseBlock")).Category(BlockCategories.Design).Icon("close")
             .Attribute(BlockAttributeDefinition.Record("elements"))

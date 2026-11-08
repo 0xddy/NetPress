@@ -39,6 +39,8 @@ internal static partial class ThemeStyleBook
                 Node("core/navigation-link", new JsonObject { ["label"] = Text("ThemeDesign.Home"), ["url"] = "/" }),
                 Node("core/navigation-link", new JsonObject { ["label"] = Text("Common.Search"), ["url"] = "/search" })));
         yield return new("core/navigation-submenu", navigation, ".np-navigation-submenu");
+        yield return new("core/home-link", Node("core/navigation", new JsonObject { ["overlayMenu"] = "never" },
+            Node("core/home-link", new JsonObject { ["label"] = Text("HomeLink.Title") })), ".np-block-home-link");
         yield return new("core/navigation-overlay-close",
             Node("core/navigation-overlay-close", new JsonObject { ["displayMode"] = "both" }), ".np-navigation__custom-close");
 

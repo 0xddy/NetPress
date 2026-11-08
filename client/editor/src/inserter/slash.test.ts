@@ -54,9 +54,9 @@ describe("斜杠菜单", () => {
     type(view, "标");
     expect(slashKey.getState(view.state)?.query).toBe("标");
     expect(slashItems(options, view.state).items.map((i) => i.key)).toEqual([
-      "core/comments-title", "core/heading", "core/icon#default", "core/social-links",
+      "core/heading", "core/icon#default", "core/social-links",
       "core/site-title", "core/site-tagline", "core/tag-cloud",
-      "core/query-title#archive-title", "core/query-title#search-title",
+      "core/query-title#archive-title", "core/query-title#search-title", "core/query-title#post-type-label",
     ]);
   });
 

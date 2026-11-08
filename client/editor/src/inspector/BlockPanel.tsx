@@ -97,6 +97,8 @@ export interface BlockPanelProps {
   readonly footer?: ((target: BlockTarget) => ComponentChildren) | undefined;
 }
 
+const NAVIGATION_BLOCKS = ["core/navigation", "core/navigation-link", "core/navigation-submenu", "core/home-link"];
+
 function Empty(props: {
   readonly title: string;
   readonly text?: string | undefined;
@@ -265,7 +267,7 @@ export function BlockPanel({
   const module = useModule(store, definition);
   if (mode === "disabled") return <BlockCard icon={definition.icon} title={title} name={blockName(node)} description={description} />;
   // 原生 InspectorControls 的内容模式只接 content/list 两组；各设置面板属于默认组。
-  const contentInspector = definition.name === "core/image" || ["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(definition.name);
+  const contentInspector = definition.name === "core/image" || NAVIGATION_BLOCKS.includes(definition.name);
   const autoInspector = module?.autoInspector !== false && (defaultEditing || contentInspector);
   // 改属性：看不见的那几类（对齐、样式、间距、开关）顺手播一句
   const setAttrs = (patch: Readonly<Record<string, unknown>>, separateHistory = false) => {
@@ -316,11 +318,8 @@ export function BlockPanel({
       ? Object.keys(definition.attributes)
       : []),
     ...(definition.name === "core/navigation-overlay-close" ? ["displayMode", "text", "elements"] : []),
-    ...(["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
-      definition.name,
-    )
-      ? Object.keys(definition.attributes)
-      : []),
+    ...(NAVIGATION_BLOCKS.includes(definition.name) ? Object.keys(definition.attributes) : []),
+    ...(definition.name === "core/query-total" ? ["displayType"] : []),
     ...(dateVariation ? ["datetime", "format", "wpDateFormat", "displayType", "isLink"] : []),
     ...(definition.name === "core/cover" ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/media-text" ? Object.keys(definition.attributes) : []),
@@ -623,9 +622,7 @@ export function BlockPanel({
             onChange={setAttrs}
           />
         )}
-        {["core/navigation", "core/navigation-link", "core/navigation-submenu"].includes(
-          definition.name,
-        ) &&
+        {NAVIGATION_BLOCKS.includes(definition.name) &&
           autoInspector && (
             <NavigationSettingsPanel
               contentOnly={!defaultEditing}

@@ -1364,6 +1364,18 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     },
   },
   {
+    name: "core/query-total",
+    get title() { return __("QueryTotal.Title"); },
+    get description() { return __("QueryTotal.Description"); },
+    category: "theme", icon: "loop", ancestor: ["core/query"], usesContext: ["query"], render: "renderer",
+    content: { kind: "none" },
+    attributes: {
+      ...TEXT_APPEARANCE,
+      displayType: { type: "enum", values: ["total-results", "range-display"], default: "total-results", get title() { return __("QueryTotal.Display"); } },
+    },
+    supports: { ...TYPOGRAPHY, anchor: true, align: ["wide", "full"], gradients: true, borderControls: ["color", "style", "width", "radius"] },
+  },
+  {
     name: "core/navigation",
     get title() {
       return __("CommandPalette.Navigation");
@@ -1382,7 +1394,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
       openSubmenusOnClick: { type: "boolean" },
       overlay: { type: "string" },
     },
-    content: { kind: "blocks", allowed: ["core/navigation-link", "core/navigation-submenu", "core/page-list"] },
+    content: { kind: "blocks", allowed: ["core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link"] },
     supports: { ...TYPOGRAPHY, anchor: true, layout: true },
   },
   {
@@ -1572,6 +1584,19 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
       : { kind: "inline", attribute: "label" },
     supports: { ...TYPOGRAPHY, anchor: true },
   })),
+  {
+    name: "core/home-link",
+    get title() { return __("HomeLink.Title"); },
+    get description() { return __("HomeLink.Description"); },
+    category: "design", icon: "link", parent: ["core/navigation"], render: "renderer",
+    content: { kind: "inline", attribute: "label" },
+    attributes: {
+      label: richtext(() => __("Catalog.Text")),
+      description: richtext(() => __("MenuEditor.Description")),
+      opensInNewTab: { type: "boolean", default: false, get title() { return __("ImageLink.OpenInNewWindow"); } },
+    },
+    supports: { ...TYPOGRAPHY, anchor: true, backgroundColor: false, textColor: false, padding: false, margin: [] },
+  },
   {
     name: "core/footnotes",
     get title() {

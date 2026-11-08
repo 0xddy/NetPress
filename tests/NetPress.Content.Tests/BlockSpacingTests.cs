@@ -104,6 +104,7 @@ public sealed class BlockSpacingTests
             ("core/comment-author-name", true, ["top", "bottom", "left", "right"]),
             ("core/comment-date", true, ["top", "bottom", "left", "right"]),
             ("core/comment-content", true, []),
+            ("core/query-total", true, ["top", "bottom", "left", "right"]),
             ("core/comment-edit-link", true, ["top", "bottom", "left", "right"]),
             ("core/comment-reply-link", true, ["top", "bottom", "left", "right"]),
             ("core/comments-pagination-numbers", true, ["top", "bottom", "left", "right"]),

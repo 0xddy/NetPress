@@ -25983,6 +25983,10 @@ msgstr "Set as Site Icon"
 msgid "SiteIcon.Title"
 msgstr "Site Icon"
 
+#: client/editor/src/canvas/views/navigation-menu.ts:98
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:96
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:124
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:129
 msgid "ThemeDesign.Home"
 msgstr "Home"
 
@@ -26632,3 +26636,53 @@ msgstr "Template"
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:116
 msgid "ThemeDesign.StyleBookOverview"
 msgstr "Overview"
+
+#: client/editor/src/schema/definitions.ts:1589
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:830
+msgid "HomeLink.Title"
+msgstr "Home Link"
+
+#: client/editor/src/schema/definitions.ts:1590
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:830
+msgid "HomeLink.Description"
+msgstr "Create a link that always points to the site homepage."
+
+#: client/editor/src/canvas/views/query-total.ts:67
+#: client/editor/src/canvas/views/query-total.ts:96
+#: client/editor/src/schema/definitions.ts:1368
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:662
+msgid "QueryTotal.Title"
+msgstr "Query Total"
+
+#: client/editor/src/schema/definitions.ts:1369
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:662
+msgid "QueryTotal.Description"
+msgstr "Display the total number of results in a query."
+
+#: client/editor/src/schema/definitions.ts:1374
+#: client/editor/src/toolbar/BlockTools.tsx:1056
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:664
+msgid "QueryTotal.Display"
+msgstr "Change display type"
+
+#: client/editor/src/toolbar/BlockTools.tsx:1059
+msgid "QueryTotal.Total"
+msgstr "Total results"
+
+#: client/editor/src/toolbar/BlockTools.tsx:1060
+msgid "QueryTotal.Range"
+msgstr "Range display"
+
+#: src/NetPress.Blocks/Core/QueryTotalBlock.cs:24
+msgid "QueryTotal.ResultAt"
+msgstr "Displaying {0} of {1}"
+
+#: src/NetPress.Blocks/Core/QueryTotalBlock.cs:25
+msgid "QueryTotal.ResultRange"
+msgstr "Displaying {0} – {1} of {2}"
+
+#: src/NetPress.Blocks/Core/QueryTotalBlock.cs:29
+msgid "QueryTotal.ResultCount"
+msgid_plural "QueryTotal.ResultCount"
+msgstr[0] "{0} result found"
+msgstr[1] "{0} results found"

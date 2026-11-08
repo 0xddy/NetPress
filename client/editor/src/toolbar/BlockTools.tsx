@@ -1051,6 +1051,29 @@ function SingleBlockTools(props: SingleProps) {
         <>
           <ToolbarGroup class="npe-wbt__group--controls">
             {defaultEditing && <ButtonGroupLayout store={store} target={target} run={run} />}
+            {defaultEditing && definition?.name === "core/query-total" && (
+              <ToolbarMenu
+                label={__("QueryTotal.Display")}
+                icon="list-view"
+                groups={[{ items: [
+                  { value: "total-results", label: __("QueryTotal.Total") },
+                  { value: "range-display", label: __("QueryTotal.Range") },
+                ].map(({ value, label }) => ({
+                  id: `query-total:${value}`,
+                  label,
+                  radio: true,
+                  checked: (target.node.attrs.displayType ?? "total-results") === value,
+                  disabled: !can(setBlockAttr("displayType", value)),
+                  onSelect: () => {
+                    if ((target.node.attrs.displayType ?? "total-results") === value) return;
+                    run((state, dispatch) => setBlockAttr("displayType", value)(state,
+                      dispatch ? (tr) => dispatch(closeHistory(tr)) : undefined));
+                    view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
+                  },
+                })) }]}
+                onClose={focus}
+              />
+            )}
             {defaultEditing && definition?.name === "core/post-title" && <ToolbarMenu label={__("PostLeafSettings.Level")} icon="heading"
               groups={[{ items: postTitleLevels(target.node).map(level => ({ id: `post-level:${level}`,
                 label: level ? `H${level}` : __("PostLeafSettings.Paragraph"), radio: true, checked: target.node.attrs.level === level,

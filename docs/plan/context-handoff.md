@@ -138,3 +138,11 @@ TT5-S09A 提交 d76048c9。继续复用 Docker 原版 8095 的 98 项逐条证�
 NetPress 5137 真实宿主桌面 1440 与 390 无溢出。两个视口各验 62 个新项计算样式和样例，共 124 项，Logo Rounded、标签云 Outline 与默认独立。真实侧栏改折叠标题与最新文章链接，保存前访客不变，复核发布后访客和正文编辑器均更新，作者字号 21px 保留。RSS 样例是未配置状态，无外网读取。无音频、Logo、术语描述时显示暂无预览。证据 `style-catalog-expanded-audit.json`、`style-catalog-expanded-live.json` 及 stable 日志。Release/Debug 首轮各 771 过/58 跳过，三项失败定向解决，最终两配置各 7 条查询及样式测试、各 4 条本地化、NP/UI 246、Release 零警告、格式、CLI、宿主与 1 条主题设计 E2E 通过。
 
 下一批 TT5-S09C 从冻结表中的首页链接、查询结果总数、滤镜、元素和高级控件继续；排版手册 14 个原版样例仍需实际复刻。原工作区脏文件排除。校验源副本仍为 `stylebook-root.txt`，其中 pnpm 已重新建立依赖链接，可复用。归并只从 `style-catalog-expanded-owned.txt` 列出的已验文件取提交。
+
+## TT5-S09C-1 目录缺项与排版手册
+
+接续 TT5-S09B 提交 1395bbbb。真实 Docker 原版 WordPress 7.1.3、Twenty Twenty-Five 1.5 的补审冻结记录为 `style-parity-last-discovery.json`。补齐 core/home-link 与 core/query-total 的访客渲染、块编辑、查询上下文、原生 WXR 与全局样式，目录达到 98 项，排版页有 14 个实块样例。原版 Home Link 的编辑首页入口仍需对齐。
+
+隔离 NetPress 5138 在 1440px 和 390px 通过实际浏览器验收。首页当前态、前台两页真实总数及零结果、追加器搜索并插入首页链接、查询总数切换与撤销、移除 WXR 私有元数据的往返都通过。证据 `style-parity-last-live.json`。Release 零警告、前端构建与类型检查、NP/UI 246、真实宿主主题设计 E2E、格式、CLI 和健康检查通过。Debug、Release 首轮各 773 过、58 跳过、1 项间距预期失败，修正后两配置各自定向通过。编辑器首轮 976 过、3 项失败，相关四个文件集中复验 9 项通过。
+
+下批 TT5-S09C-2 先收齐并冻结原版全局双调色和其他高级样式入口及其作用目标，连同同一面板的交互、撤销与发布行为统一验收。现有作者级双调色、全局样式级联和访客草稿隔离都纳入。整站目标保持开放。本批仍复用 `stylebook-root.txt` 的隔离副本，提交从 `style-parity-last-owned.txt` 逐文件提取。原工作区其他修改排除。

@@ -3,14 +3,16 @@ import { h, render } from "preact";
 import { NavigationOverlayPreview } from "../../inspector/NavigationOverlayPreview";
 import { layoutStyle } from "../../schema/layout";
 import { __, previewKey } from "@netpress/editor-sdk";
-import type { Node } from "prosemirror-model";
+import { DOMSerializer, type Node } from "prosemirror-model";
 import { NodeSelection } from "prosemirror-state";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
 import { flexLayoutClasses, nodeName } from "../../schema/schema";
 import { addNavigationLink, isSharedNavigation } from "../navigation-menu";
+import { GROUP_APPEND_EVENT, type GroupAppendRequest } from "../group-appender";
 import { findById } from "../../serialize/ids";
+import { parseInline } from "../../serialize/inline";
 import { blockOf, type Codec } from "../../serialize/json";
 import type { ViewContext } from "./types";
 import { button, el } from "./chrome";
@@ -27,6 +29,8 @@ export class NavigationMenuView implements NodeView {
   private readonly region: RegionNavigation | undefined;
   private readonly submenuToggle: HTMLButtonElement | undefined;
   private readonly submenuObserver: MutationObserver | undefined;
+  private readonly description: HTMLElement | undefined;
+  private descriptionValue: unknown;
   private classes: string[] = [];
   private preview: NavigationPreview | null = null;
   private readonly trigger = el("div");
@@ -41,12 +45,14 @@ export class NavigationMenuView implements NodeView {
     private readonly codec: Codec,
   ) {
     const menu = definition.name === "core/navigation";
-    const link = definition.name === "core/navigation-link";
+    const home = definition.name === "core/home-link";
+    const link = definition.name === "core/navigation-link" || home;
     this.dom = el(
       menu ? "nav" : "div",
       menu ? "npe-navigation np-navigation" : link ? "npe-navigation-link" : "npe-navigation-submenu",
     );
     this.dom.dataset.block = definition.name;
+    if (home) this.dom.classList.add("np-navigation-item", "np-block-home-link", "wp-block-home-link");
     this.contentDOM = el(
       link ? "span" : "div",
       link ? "npe-navigation-label" : "npe-navigation-items",
@@ -58,7 +64,15 @@ export class NavigationMenuView implements NodeView {
     if (menu && context.regionNavigation)
       this.region = new RegionNavigation(this.dom, this.view, this.getPos);
     const itemsHost = this.region?.panel ?? this.dom;
-    itemsHost.append(this.contentDOM);
+    if (home) {
+      const content = el("span", "np-navigation-item__content wp-block-home-link__content");
+      this.contentDOM.classList.add("np-navigation-item__label");
+      this.description = el("span", "np-navigation-item__description");
+      this.description.contentEditable = "false";
+      this.description.hidden = true;
+      content.append(this.contentDOM, this.description);
+      itemsHost.append(content);
+    } else itemsHost.append(this.contentDOM);
     if (!menu && !link && context.regionNavigation) {
       const selectedChild = () => this.contentDOM.querySelector(
         `:scope > :not(:first-child)${selectionClass}, :scope > :not(:first-child) ${selectionClass}`,
@@ -81,7 +95,7 @@ export class NavigationMenuView implements NodeView {
           this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)));
       });
     }
-    if (link) this.contentDOM.dataset.placeholder = __("Navigation.LinkPlaceholder");
+    if (link) this.contentDOM.dataset.placeholder = home ? __("ThemeDesign.Home") : __("Navigation.LinkPlaceholder");
     this.appendButton = link
       ? null
       : button({
@@ -90,6 +104,12 @@ export class NavigationMenuView implements NodeView {
           onClick: () => {
             const pos = this.getPos();
             if (pos === undefined) return;
+            const appender = this.appendButton;
+            const id: unknown = this.node.attrs.id;
+            // 带插入器的画布让作者选择子项，独立画布仍可插入自定义链接。
+            if (menu && appender && typeof id === "string" && !this.view.dom.dispatchEvent(
+              new CustomEvent<GroupAppendRequest>(GROUP_APPEND_EVENT, { cancelable: true, detail: { id, button: appender } }),
+            )) return;
             this.view.dispatch(
               this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)),
             );
@@ -100,6 +120,7 @@ export class NavigationMenuView implements NodeView {
     if (this.appendButton) {
       this.appendButton.contentEditable = "false";
       this.appendButton.classList.add("npe-navigation-appender");
+      if (menu) this.appendButton.setAttribute("aria-haspopup", "dialog");
       itemsHost.append(this.appendButton);
     }
     this.paint();
@@ -119,6 +140,18 @@ export class NavigationMenuView implements NodeView {
     this.classes = (attrs.class?.split(/\s+/).filter(Boolean) ?? [])
       .filter((name) => !layout || (name !== layout.className && name !== `is-layout-${layout.mode}`));
     this.dom.classList.add(...this.classes);
+    if (this.definition.name === "core/home-link") {
+      this.dom.style.cssText = attrs.style ?? "";
+      const value = this.node.attrs.description;
+      if (this.description && value !== this.descriptionValue) {
+        this.descriptionValue = value;
+        const schema = this.view.state.schema;
+        const content = typeof value === "string" ? parseInline(schema, value, this.node) : null;
+        this.description.replaceChildren();
+        if (content?.size) this.description.append(DOMSerializer.fromSchema(schema).serializeFragment(content));
+        this.description.hidden = !content?.size;
+      }
+    }
     if (attrs.id) this.dom.id = attrs.id;
     else this.dom.removeAttribute("id");
     this.dom.dataset.empty = String(

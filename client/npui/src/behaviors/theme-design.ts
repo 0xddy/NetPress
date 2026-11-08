@@ -410,7 +410,9 @@ class Workspace {
     }
     for (const group of book.querySelectorAll<HTMLElement>("[data-np-style-book-group]")) {
       const kind = group.dataset["npStyleBookGroup"];
-      group.hidden = this.bookView === "overview" ? kind === "blocks" : kind !== this.bookView;
+      group.hidden = this.bookView === "overview"
+        ? kind !== "color" && kind !== "fontFamily"
+        : kind !== this.bookView && !(kind === "typography-samples" && this.bookView === "fontFamily");
     }
     for (const sample of samples) {
       const selected = sample === active;

@@ -128,7 +128,8 @@ export function InserterLibrary(props: InserterLibraryProps) {
   const catalog = useMemo(() => buildCatalog([...codec.definitions.values()], preferences.hiddenBlockTypes), [codec, preferences.hiddenBlockTypes]);
   const point: InsertionPoint = insertionPoint(state, at);
   const parentDefinition = definitionOf(codec, point.parent.type);
-  const restricted = parentDefinition?.content.allowed ?? [];
+  const restricted = parentDefinition?.content.allowed ??
+    (point.parent.type.spec.topLevelBlocks as readonly string[] | undefined) ?? [];
   const allowedDefinitions: BlockDefinition[] = restricted
     .map((name) => codec.definitions.get(name))
     .filter((d): d is BlockDefinition => d !== undefined && inInserter(d) && !preferences.hiddenBlockTypes.includes(d.name));
@@ -314,7 +315,9 @@ export function InserterLibrary(props: InserterLibraryProps) {
   const trimmed = query.trim();
   let groups: CatalogGroup[] = [];
   let help: string | null = null;
-  if (restricted.length > 0 && parentDefinition) {
+  if (restricted.length > 0 && !parentDefinition) {
+    groups = [{ key: "allowed", label: __("InserterLibrary.Blocks"), items: searchCatalog(allowedItems, trimmed) }];
+  } else if (restricted.length > 0 && parentDefinition) {
     const rest = catalog.filter((item) => !restricted.includes(item.definition.name));
     groups = [
       {

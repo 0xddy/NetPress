@@ -18,6 +18,12 @@ internal static partial class ThemeStyleBook
 {
     private sealed record BookSample(string Type, Block? Root, string Target, bool WithPost = false, int PreviewPage = 1);
 
+    private static readonly string[] TypographySampleTypes =
+    [
+        "core/heading", "core/paragraph", "core/list", "core/quote", "core/code", "core/details", "core/math",
+        "core/preformatted", "core/pullquote", "core/table", "core/verse", "core/navigation-link", "core/post-content", "core/home-link",
+    ];
+
     /// <summary>构造样例；图片地址由调用方从可信资源中选择。</summary>
     internal static async Task<IReadOnlyDictionary<string, object?>> DataAsync(
         HttpContext http,
@@ -31,16 +37,12 @@ internal static partial class ThemeStyleBook
         long? video,
         string? audioUrl)
     {
-        var samples = new List<(string Category, Dictionary<string, object?> Sample)>();
+        var samples = new List<(string Type, string Category, Dictionary<string, object?> Sample)>();
         var unavailable = translator["InserterPreview.NoPreviewAvailable"].Value;
         var quotation = Text("Examples.GoodWritingFeelsLikeSomeoneSittingBesideYouTalkingTo");
         var citation = Text("Examples.AWriter");
         Add("core/paragraph", Paragraph("Examples.WriteYourFirstParagraphHereParagraphsAreTheBasicBuilding"));
-        Add("core/heading", Node("core/heading", new JsonObject
-        {
-            ["text"] = Text("Examples.SectionHeading"),
-            ["level"] = 3,
-        }));
+        Add("core/heading", Heading(3, "Examples.SectionHeading"));
         Add("core/code", Node("core/code", new JsonObject { ["text"] = "p {\n  color: currentColor;\n}" }));
         var list = Node("core/list", null,
             ListItem(translator["Examples.ListTheMainPoints"].Value),
@@ -168,7 +170,7 @@ internal static partial class ThemeStyleBook
                         assets?.AddInlineStyle(style);
                 }
             }
-            samples.Add((definition.Category, new Dictionary<string, object?>
+            samples.Add((sample.Type, definition.Category, new Dictionary<string, object?>
             {
                 ["type"] = sample.Type,
                 ["label"] = translator[definition.Title].Value,
@@ -179,6 +181,20 @@ internal static partial class ThemeStyleBook
             }));
         }
 
+        var typeLabel = translator["ThemeDesignVariations.Typography"].Value;
+        var blocksLabel = translator["InserterLibrary.Blocks"].Value;
+        var typographySamples = TypographySampleTypes.Join(samples, type => type, sample => sample.Type,
+            (type, entry) => type == "core/heading" ? HeadingSpecimen(entry.Sample) : entry.Sample,
+            StringComparer.Ordinal).ToArray();
+        var blockCategories = samples.GroupBy(sample => sample.Category, StringComparer.Ordinal)
+            .OrderBy(category => CategoryOrder(category.Key))
+            .ThenBy(category => category.Key, StringComparer.Ordinal)
+            .Select(category => new Dictionary<string, object?>
+            {
+                ["slug"] = category.Key,
+                ["label"] = CategoryLabel(category.Key),
+                ["samples"] = category.Select(sample => sample.Sample).ToArray(),
+            }).ToArray();
         var themeColors = new HashSet<string>(StringComparer.Ordinal);
         CollectColors(model.Parent?.Settings, themeColors);
         CollectColors(model.Theme.Settings, themeColors);
@@ -186,16 +202,22 @@ internal static partial class ThemeStyleBook
         {
             ["title"] = translator["ThemeDesign.StyleBook"].Value,
             ["overviewLabel"] = translator["ThemeDesign.StyleBookOverview"].Value,
-            ["blocksLabel"] = translator["InserterLibrary.Blocks"].Value,
-            ["categories"] = samples.GroupBy(sample => sample.Category, StringComparer.Ordinal)
-                .OrderBy(category => CategoryOrder(category.Key))
-                .ThenBy(category => category.Key, StringComparer.Ordinal)
-                .Select(category => new Dictionary<string, object?>
+            ["blocksLabel"] = blocksLabel,
+            ["categories"] = blockCategories,
+            ["sampleGroups"] = new[]
+            {
+                new Dictionary<string, object?>
                 {
-                    ["slug"] = category.Key,
-                    ["label"] = CategoryLabel(category.Key),
-                    ["samples"] = category.Select(sample => sample.Sample).ToArray(),
-                }).ToArray(),
+                    ["kind"] = "typography-samples",
+                    ["categories"] = new[] { new Dictionary<string, object?> { ["samples"] = typographySamples } },
+                },
+                new Dictionary<string, object?>
+                {
+                    ["kind"] = "blocks",
+                    ["label"] = blocksLabel,
+                    ["categories"] = blockCategories,
+                },
+            },
             ["colors"] = palette.Colors.Where(color => themeColors.Contains(color.Slug)).Select(color => new Dictionary<string, object?>
             {
                 ["slug"] = color.Slug,
@@ -203,7 +225,7 @@ internal static partial class ThemeStyleBook
             }).ToArray(),
             ["colorLabel"] = translator["ThemeDesignVariations.Colors"].Value,
             ["noColorsLabel"] = translator["ColorControl.TheThemeHasNoColorPalette"].Value,
-            ["typeLabel"] = translator["ThemeDesignVariations.Typography"].Value,
+            ["typeLabel"] = typeLabel,
         };
 
         void Add(string type, Block? block, string? target = null, bool contextual = false)
@@ -212,7 +234,7 @@ internal static partial class ThemeStyleBook
             if (registry.Find(type) is not { } definition || tree.Flatten().Any(node => registry.Find(node.Type) is null))
                 return;
 
-            samples.Add((definition.Category, new Dictionary<string, object?>
+            samples.Add((type, definition.Category, new Dictionary<string, object?>
             {
                 ["type"] = type,
                 ["label"] = translator[definition.Title].Value,
@@ -223,6 +245,15 @@ internal static partial class ThemeStyleBook
                 ["placeholder"] = block is null || contextual ? unavailable : null,
             }));
         }
+
+        Dictionary<string, object?> HeadingSpecimen(Dictionary<string, object?> sample) => new(sample)
+        {
+            ["label"] = translator["Toolsdialog.Headings"].Value,
+            ["tree"] = new BlockTree
+            {
+                Blocks = Enumerable.Range(1, 6).Select(level => Heading(level, $"Editor.HeadingLevel{level}")).ToArray(),
+            }.ToJson(),
+        };
 
         string CategoryLabel(string category) => category switch
         {
@@ -240,6 +271,7 @@ internal static partial class ThemeStyleBook
 
         string Text(string key) => WebUtility.HtmlEncode(translator[key].Value);
         Block Paragraph(string key) => BlockTree.Paragraph(Text(key));
+        Block Heading(int level, string key) => Node("core/heading", new JsonObject { ["text"] = Text(key), ["level"] = level });
         Block Link(string key, string url) => Node("core/navigation-link", new JsonObject { ["label"] = Text(key), ["url"] = url });
     }
 
