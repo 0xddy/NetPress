@@ -1,3 +1,7 @@
+import { initSitePageDirectory } from './site-page-directory.js';
+
+const bulkFields = ['status', 'publishedAt', 'authorId', 'commentsOpen'];
+
 // 站点目录菜单使用原生折叠控件，并在 Escape 时恢复焦点。
 function handleMenuKey(event, menu) {
   if (!menu) return;
@@ -70,6 +74,7 @@ export default function mount(root) {
   }
   const page = root.querySelector('[data-site-pages]');
   if (!page) return () => controller.abort();
+  initSitePageDirectory(page, signal);
   const sidebar = () => root.querySelector('[data-site-sidebar]');
   const toggle = root.querySelector('[data-site-sidebar-toggle]');
   const csrf = document.querySelector('meta[name="np-csrf"]');
@@ -83,11 +88,36 @@ export default function mount(root) {
     timeZone: page.dataset.zone, dateStyle: 'medium', timeStyle: 'short',
   });
   let selected = null;
+  let quick = null;
   let busy = false;
   let fieldPopup = null;
+  const parentOptions = new WeakMap();
 
   function returnUrl() {
-    return page.querySelector('[data-site-add-state]').dataset.return;
+    const url = new URL(page.querySelector('[data-site-add-state]').dataset.return, location.href);
+    return withoutQuickEdit(url);
+  }
+
+  function withoutQuickEdit(url) {
+    if (url.searchParams.has('quickEdit')) {
+      url.search = url.search.slice(1).split('&').filter(part => !new URLSearchParams(part).has('quickEdit')).join('&');
+    }
+    return url.pathname + url.search + url.hash;
+  }
+
+  function quickUrl(workspace) {
+    const url = new URL(location.href);
+    const base = withoutQuickEdit(url);
+    const state = { ...history.state };
+    if (workspace) {
+      const ids = workspace.rows.map(row => row.id).join(',');
+      url.search += (url.search ? '&' : '?') + 'quickEdit=' + ids;
+      if (workspace.bulk) state.sitePageBulkQuick = ids;
+      else delete state.sitePageBulkQuick;
+    } else {
+      delete state.sitePageBulkQuick;
+    }
+    history.replaceState(state, '', workspace ? url : base);
   }
 
   function closeMenus(except) {
@@ -102,7 +132,8 @@ export default function mount(root) {
   }
 
   function siteInstant(value) {
-    const local = value.replace(' ', 'T');
+    const local = value.trim().replace(' ', 'T');
+    if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(local)) return null;
     const wall = Date.parse(local + 'Z');
     if (!Number.isFinite(wall)) return null;
     let instant = wall;
@@ -136,20 +167,24 @@ export default function mount(root) {
     fieldPopup = { panel, button };
     panel.hidden = false;
     button.setAttribute('aria-expanded', 'true');
-    (panel.querySelector('input:checked, input:not([type=radio]), select') || button).focus({ preventScroll: true });
+    (panel.querySelector('input:checked:not(:disabled), input:not([type=radio]):not(:disabled), select:not(:disabled)')
+      || panel.querySelector('input:not(:disabled)') || button).focus({ preventScroll: true });
+    if (button.closest('[data-page-field="parentId"]') && quick) void searchParents(quick);
     panel.scrollIntoView({ block: 'nearest' });
   }
 
   function summary(group) {
     const selected = group.querySelector('select');
-    const choice = group.querySelector('input:checked');
-    const text = group.querySelector('input:not([type=radio])');
-    let label = selected?.selectedOptions[0]?.textContent || choice?.parentElement?.textContent || text?.value || '';
-    if (text?.type === 'datetime-local' && text.value) {
+    const choice = group.querySelector('input[type=radio]:checked');
+    const text = group.querySelector('input[name]:not([type=radio]):not([type=password])');
+    let label = selected?.selectedOptions[0]?.textContent || choice?.dataset.pageStatusLabel
+      || choice?.labels?.[0]?.textContent || text?.value || '';
+    if ((text?.type === 'datetime-local' || text?.dataset.npDate === 'datetime') && text.value) {
       const value = siteInstant(text.value);
       if (value) label = displayDate.format(new Date(value));
     }
-    group.querySelector('[data-page-summary]').textContent = label.trim() || '—';
+    const output = group.querySelector('[data-page-summary]');
+    output.textContent = label.trim() || (group.dataset.pageMixed === 'true' ? quick?.dialog.dataset.mixedLabel : '') || '—';
   }
 
   function featured(form, record) {
@@ -170,66 +205,352 @@ export default function mount(root) {
     field.querySelector('[data-np-media-clear]').hidden = !hasImage;
   }
 
-  async function request(path, method, body, version) {
+  async function request(path, method, body, version, requestSignal = signal) {
     const response = await fetch('/api/v1' + path, {
-      method, credentials: 'same-origin', signal,
+      method, credentials: 'same-origin', signal: requestSignal,
       headers: version === undefined ? headers : { ...headers, 'If-Match': 'W/"' + version + '"' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw Error([409, 412].includes(response.status)
-      ? page.dataset.conflict : result.detail || result.title || page.dataset.writeError);
+    if (!response.ok) {
+      const message = [409, 412].includes(response.status)
+        ? page.dataset.conflict : result.detail || result.title || page.dataset.writeError;
+      throw Object.assign(Error(message), { status: response.status });
+    }
     return result;
   }
 
-  async function quickRead(dialog, row) {
-    const form = dialog.querySelector('form');
-    const submit = form.querySelector('[type=submit]');
-    const body = form.querySelector('.pg-site-editor__quick-body');
-    busy = true;
-    body.inert = true;
-    submit.disabled = true;
-    try {
-      const record = await request('/content/page/' + row.id + '?context=edit&include=featured', 'GET');
-      if (!dialog.open || selected !== row) return;
-      row.version = record.version;
-      for (const field of form.elements) {
-        if (!field.name) continue;
-        if (field.type === 'radio') field.checked = field.value === String(record[field.name]);
-        else if (field.name === 'publishedAt') field.value = record.publishedAt ? localTime(new Date(record.publishedAt)) : '';
-        else if (field.name === 'parentId') {
-          let depth = null;
-          for (const option of field.options) {
-            const level = Number(option.dataset.level);
-            if (depth !== null && level <= depth) depth = null;
-            if (option.value === String(row.id)) depth = level;
-            option.disabled = depth !== null;
-          }
-          field.value = String(record.parentId ?? 0);
-        } else {
-          const value = String(record[field.name] ?? '');
-          if (field.tagName === 'SELECT' && ![...field.options].some(x => x.value === value)) {
-            field.add(new Option(value, value));
-          }
-          field.value = value;
+  function quickPath(row) {
+    return '/content/page/' + row.id + '?context=site-quick-edit';
+  }
+
+  function showSection(section, show) {
+    if (!section) return;
+    section.hidden = !show;
+    for (const control of section.querySelectorAll('button, input, select')) control.disabled = !show;
+  }
+
+  function syncPassword(workspace) {
+    const { form, bulk } = workspace;
+    const toggle = form.querySelector('[data-page-password-toggle]');
+    const input = form.querySelector('[data-page-password-value]');
+    const show = !bulk && new FormData(form).get('status') !== 'private';
+    showSection(toggle.closest('[data-page-single-only]'), show);
+    input.hidden = input.disabled = !show || !toggle.checked;
+  }
+
+  function syncTemplate(workspace, record) {
+    showSection(workspace.form.querySelector('[data-page-field="template"]'), !workspace.bulk && record.canEditTemplate === true);
+  }
+
+  function recordValue(record, name) {
+    if (name === 'publishedAt') return record.publishedAt ? localTime(new Date(record.publishedAt)) : '';
+    if (name === 'parentId' || name === 'featuredMediaId') return String(record[name] ?? 0);
+    return String(record[name] ?? '');
+  }
+
+  function quickFields(workspace) {
+    const fields = new FormData(workspace.form);
+    if (fields.has('publishedAt')) fields.set('publishedAt', fields.get('publishedAt').trim().replace(' ', 'T'));
+    return fields;
+  }
+
+  function fillQuick(workspace, records) {
+    const { form, bulk } = workspace;
+    const [record] = records;
+    syncTemplate(workspace, record);
+    for (const field of form.elements) {
+      if (!field.name || field.name === 'password' || field.disabled) continue;
+      const first = recordValue(record, field.name);
+      const mixed = records.some(item => recordValue(item, field.name) !== first);
+      const value = mixed ? '' : first;
+      const group = field.closest('[data-page-field]');
+      if (group) group.dataset.pageMixed = String(mixed);
+      if (field.type === 'radio') {
+        field.checked = field.value === value;
+      } else if (field.tagName === 'SELECT') {
+        for (const option of field.querySelectorAll('[data-page-temporary-option]')) option.remove();
+        if (field.name === 'parentId') {
+          if (!parentOptions.has(field)) parentOptions.set(field, [...field.options].map(option => option.cloneNode(true)));
+          field.replaceChildren(...parentOptions.get(field).map(option => option.cloneNode(true)));
+        }
+        if (!Array.from(field.options).some(option => option.value === value)) {
+          const option = new Option(mixed ? workspace.dialog.dataset.mixedLabel : value, value);
+          option.dataset.pageTemporaryOption = '';
+          field.prepend(option);
+        }
+        field.value = value;
+      } else {
+        field.value = field.dataset.npDate === 'datetime' ? value.replace('T', ' ') : value;
+        if (field.name === 'publishedAt') {
+          field.removeAttribute('aria-invalid');
+          field.dispatchEvent(new Event('input', { bubbles: true }));
         }
       }
+    }
+    if (!bulk) {
+      workspace.hasPassword = record.hasPassword === true;
+      form.querySelector('[data-page-password-toggle]').checked = workspace.hasPassword;
       featured(form, record);
-      for (const group of form.querySelectorAll('[data-page-field]')) summary(group);
       form.querySelector('[data-page-quick-updated]').textContent = record.updatedAt
         ? page.dataset.updated.replace('{0}', displayDate.format(new Date(record.updatedAt))) : '';
-      row.fields = new FormData(form);
-      submit.disabled = false;
+      const parent = form.elements.parentId;
+      if (parent) {
+        const search = form.querySelector('[data-page-parent-search]');
+        search.value = '';
+        // 实际候选由有权限检查的搜索接口提供，SSR 数据仅用于当前父级名称。
+        for (const option of [...parent.options]) {
+          if (option.value !== '0' && !option.selected) option.remove();
+        }
+      }
+    }
+    syncPassword(workspace);
+    for (const group of form.querySelectorAll('[data-page-field]')) summary(group);
+    workspace.baseline = quickFields(workspace);
+  }
+
+  async function searchParents(workspace) {
+    const { form, rows } = workspace;
+    const search = form.querySelector('[data-page-parent-search]');
+    const select = form.elements.parentId;
+    if (!search || select.disabled) return;
+    workspace.parentRequest?.abort();
+    const pending = new AbortController();
+    workspace.parentRequest = pending;
+    try {
+      const matches = await request(quickPath(rows[0]) + '&parentSearch=' + encodeURIComponent(search.value.trim()),
+        'GET', undefined, undefined, AbortSignal.any([pending.signal, signal]));
+      if (pending.signal.aborted || quick !== workspace) return;
+      const current = select.value;
+      const options = new Map([...select.options].filter(option => option.value === '0' || option.selected)
+        .map(option => [option.value, option]));
+      for (const match of matches) {
+        options.set(String(match.id), new Option(match.title || String(match.id), String(match.id)));
+      }
+      select.replaceChildren(...options.values());
+      select.value = current;
+      summary(select.closest('[data-page-field]'));
+    } catch (error) {
+      if (!pending.signal.aborted && !signal.aborted && quick === workspace) feedback(workspace.dialog, error.message);
+    }
+  }
+
+  function updateQuickFeedback(workspace) {
+    const { dialog, rows, bulk, submit } = workspace;
+    const errors = dialog.querySelector('[data-page-bulk-errors]');
+    const failed = rows.filter(row => row.error);
+    if (bulk) {
+      dialog.querySelector('[data-page-dialog-name]').textContent =
+        dialog.querySelector('[data-page-bulk-summary]').dataset.countLabel.replace('{0}', rows.length);
+      errors.replaceChildren(...failed.map(row => {
+        const item = document.createElement('li');
+        item.textContent = row.title + ' — ' + row.error;
+        return item;
+      }));
+      errors.hidden = !failed.length;
+    } else {
+      feedback(dialog, failed[0]?.error ?? '');
+    }
+    submit.textContent = failed.length ? dialog.dataset.retryLabel : workspace.doneLabel;
+  }
+
+  async function readQuickRecord(row) {
+    const record = await request(quickPath(row) + '&include=featured', 'GET');
+    if (record.id !== row.id || !Number.isSafeInteger(record.version)) throw Error(page.dataset.writeError);
+    row.record = record;
+    row.refresh = false;
+  }
+
+  function setQuickBusy(workspace, value) {
+    busy = value;
+    workspace.body.inert = value;
+    workspace.submit.disabled = value;
+  }
+
+  async function quickRead(workspace) {
+    setQuickBusy(workspace, true);
+    try {
+      const results = await Promise.allSettled(workspace.rows.map(readQuickRecord));
+      if (signal.aborted || quick !== workspace || !workspace.dialog.open) return;
+      const records = [];
+      workspace.rows.forEach((row, index) => {
+        const result = results[index];
+        row.error = result.status === 'rejected' ? result.reason.message : '';
+        if (row.record) records.push(row.record);
+      });
+      if (records.length) fillQuick(workspace, records);
+      updateQuickFeedback(workspace);
+    } catch (error) {
+      if (!signal.aborted && quick === workspace) feedback(workspace.dialog, error.message);
+    } finally {
+      if (quick === workspace) {
+        setQuickBusy(workspace, false);
+        workspace.body.inert = !workspace.baseline;
+      }
+    }
+  }
+
+  function quickChanges(workspace) {
+    const fields = quickFields(workspace);
+    const values = {};
+    for (const [name, value] of fields) {
+      if (name === 'password' || value === workspace.baseline.get(name)) continue;
+      if (workspace.bulk && (!bulkFields.includes(name) || value === '')) continue;
+      if (name === 'publishedAt') {
+        const instant = siteInstant(value);
+        if (!instant) throw Error(page.dataset.writeError);
+        values[name] = instant;
+      } else if (name === 'commentsOpen') {
+        values[name] = value === 'true';
+      } else {
+        values[name] = ['authorId', 'parentId', 'featuredMediaId'].includes(name) ? Number(value) : value;
+      }
+    }
+    if (!workspace.bulk) {
+      const toggle = workspace.form.querySelector('[data-page-password-toggle]');
+      if (!toggle.disabled && toggle.checked && fields.get('password')) values.password = fields.get('password');
+      else if (!toggle.disabled && !toggle.checked && workspace.hasPassword) values.password = '';
+    }
+    return values;
+  }
+
+  async function quickWrite(workspace) {
+    if (!workspace.baseline) {
+      await quickRead(workspace);
+      return;
+    }
+    const { dialog, bulk } = workspace;
+    const pending = [];
+    const password = workspace.form.querySelector('[data-page-password-value]');
+    const date = workspace.form.elements.publishedAt;
+    if (date?.dataset.npDate) date.dispatchEvent(new Event('change', { bubbles: true }));
+    if (!password.disabled && !workspace.hasPassword && !password.value) {
+      const button = password.closest('[data-page-field]').querySelector('[data-page-field-toggle]');
+      if (fieldPopup?.button !== button) openField(button);
+      password.focus();
+      password.required = true;
+      password.reportValidity();
+      password.required = false;
+      return;
+    }
+    setQuickBusy(workspace, true);
+    feedback(dialog, '');
+    try {
+      const changes = quickChanges(workspace);
+      for (const row of workspace.rows) {
+        if (quick !== workspace || !dialog.isConnected || signal.aborted) break;
+        row.error = '';
+        try {
+          if (!Object.keys(changes).length) continue;
+          const needsConfirmation = row.refresh;
+          if (!row.record || needsConfirmation) await readQuickRecord(row);
+          if (needsConfirmation) {
+            row.error = page.dataset.conflict;
+            pending.push(row);
+            if (!bulk) syncTemplate(workspace, row.record);
+            continue;
+          }
+          const values = Object.fromEntries(Object.entries(changes).filter(([name, value]) => {
+            if (name === 'password') return value !== '' || row.record.hasPassword;
+            const requested = name === 'publishedAt' ? localTime(new Date(value)) : String(value);
+            return requested !== recordValue(row.record, name);
+          }));
+          if (!Object.keys(values).length) continue;
+          const { version } = row.record;
+          await request(quickPath(row), 'PUT', { ...values, version }, version);
+          workspace.saved = true;
+          if (bulk) setChecked(row.element, false);
+        } catch (error) {
+          row.error = error.message;
+          pending.push(row);
+          const conflict = error.status === 409 || error.status === 412;
+          if (conflict || (!bulk && error.status === 422 && 'template' in changes)) {
+            row.refresh = conflict;
+            try {
+              await readQuickRecord(row);
+              if (!bulk) syncTemplate(workspace, row.record);
+            } catch {
+              // 若版本读回失败，后续点击只重新获取版本。
+            }
+          }
+        }
+      }
+      if (signal.aborted || quick !== workspace || !dialog.isConnected) return;
+      if (!pending.length) {
+        dialog.close();
+        return;
+      }
+      workspace.rows = pending;
+      quickUrl(workspace);
+      updateQuickFeedback(workspace);
     } catch (error) {
       if (!signal.aborted) feedback(dialog, error.message);
     } finally {
-      body.inert = false;
-      busy = false;
+      if (quick === workspace) setQuickBusy(workspace, false);
     }
+  }
+
+  function setChecked(row, checked) {
+    const checkbox = row.querySelector('[data-site-select]');
+    if (checkbox && checkbox.checked !== checked) {
+      checkbox.checked = checked;
+      checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+
+  function quickRows() {
+    return [...page.querySelectorAll('[data-page-id][data-page-can-edit="true"]')]
+      .filter(row => !row.closest('[hidden]'));
+  }
+
+  function openQuick(elements, bulk, focus) {
+    const dialog = page.querySelector('[data-page-dialog="quick"]');
+    if (!dialog || !elements.length) return;
+    const form = dialog.querySelector('form');
+    const rows = elements.map(element => ({
+      element, id: Number(element.dataset.pageId),
+      title: element.querySelector('.pg-site-editor__name')?.textContent.trim() || element.dataset.pageTitle,
+    }));
+    const submit = form.querySelector('[type=submit]');
+    const workspace = {
+      dialog, form, bulk, rows, submit, body: form.querySelector('.pg-site-editor__quick-body'),
+      doneLabel: submit.dataset.pageDoneLabel ?? submit.textContent,
+    };
+    submit.dataset.pageDoneLabel = workspace.doneLabel;
+    submit.textContent = workspace.doneLabel;
+    quick = workspace;
+    form.reset();
+    for (const section of form.querySelectorAll('[data-page-single-only]')) showSection(section, !bulk);
+    syncTemplate(workspace, {});
+    syncPassword(workspace);
+    form.querySelector('[data-page-bulk-summary]').hidden = !bulk;
+    dialog.querySelector('[data-page-dialog-name]').textContent = bulk
+      ? form.querySelector('[data-page-bulk-summary]').dataset.countLabel.replace('{0}', rows.length) : rows[0].title;
+    form.querySelector('[data-page-bulk-errors]').hidden = true;
+    feedback(dialog, '');
+    closeMenus();
+    quickUrl(workspace);
+    setQuickBusy(workspace, true);
+    dialog.showModal();
+    dialog.addEventListener('close', () => {
+      workspace.parentRequest?.abort();
+      if (quick !== workspace) return;
+      closeField();
+      quick = null;
+      busy = false;
+      quickUrl(null);
+      if (workspace.saved) location.reload();
+      else focus?.focus({ preventScroll: true });
+    }, { once: true, signal });
+    void quickRead(workspace);
   }
 
   async function write(dialog, form, action) {
     if (busy) return;
+    if (action === 'quick') {
+      if (quick?.dialog === dialog) await quickWrite(quick);
+      return;
+    }
     const row = selected;
     const submit = form.querySelector('[type=submit]');
     submit.disabled = true;
@@ -249,27 +570,9 @@ export default function mount(root) {
         await request('/settings/reading', 'PUT', values);
         location.assign(returnUrl());
       } else {
-        let values = {};
-        if (action === 'rename') values.title = fields.get('title').trim();
-        else if (action === 'order') values.sortOrder = Number(fields.get('sortOrder'));
-        else {
-          for (const name of new Set([...fields.keys(), ...row.fields.keys()])) {
-            const value = fields.get(name);
-            if (value === row.fields.get(name)) continue;
-            if (name === 'publishedAt') {
-              const instant = value && siteInstant(value);
-              if (!instant) throw Error(page.dataset.writeError);
-              values[name] = instant;
-            } else if (name === 'commentsOpen') values[name] = value === 'true';
-            else values[name] = ['authorId', 'parentId', 'featuredMediaId'].includes(name) ? Number(value) : value;
-          }
-        }
-        if (Object.keys(values).length) {
-          await request(contentPath, 'PUT', { ...values, version: row.version }, row.version);
-          location.assign(returnUrl());
-        } else {
-          dialog.close();
-        }
+        const values = action === 'rename' ? { title: fields.get('title').trim() } : { sortOrder: Number(fields.get('sortOrder')) };
+        await request(contentPath, 'PUT', { ...values, version: row.version }, row.version);
+        location.assign(returnUrl());
       }
     } catch (error) {
       if (!signal.aborted) feedback(dialog, error.message);
@@ -290,7 +593,11 @@ export default function mount(root) {
       closeField(true);
       return;
     }
-    if (fieldPopup && !fieldPopup.panel.contains(el)) closeField();
+    const calendar = el.closest('.np-picker--float');
+    if (fieldPopup && !fieldPopup.panel.contains(el)
+      && (!calendar || fieldPopup.panel.querySelector('[data-np-date]')?.getAttribute('aria-controls') !== calendar.id)) {
+      closeField();
+    }
     if (el.closest('[data-site-sidebar-toggle]')) {
       const open = sidebar().classList.toggle('is-open');
       toggle.setAttribute('aria-expanded', String(open));
@@ -304,6 +611,15 @@ export default function mount(root) {
     const trigger = el.closest('[data-page-open]');
     if (trigger && !busy) {
       const action = trigger.dataset.pageOpen;
+      if (action === 'quick' || action === 'bulk-quick') {
+        event.preventDefault();
+        const bulk = action === 'bulk-quick';
+        const rows = quickRows().filter(row => bulk
+          ? row.querySelector('[data-site-select]')?.checked
+          : row === trigger.closest('[data-page-id]'));
+        openQuick(rows, bulk, trigger.closest('details')?.querySelector('summary') ?? trigger);
+        return;
+      }
       const dialog = page.querySelector(`[data-page-dialog="${action}"]`);
       if (!dialog) return;
       event.preventDefault();
@@ -326,7 +642,6 @@ export default function mount(root) {
         closeField();
         focus.focus({ preventScroll: true });
       }, { once: true, signal });
-      if (action === 'quick') void quickRead(dialog, selected);
       return;
     }
     closeMenus(el.closest('[data-site-menu]'));
@@ -344,13 +659,23 @@ export default function mount(root) {
   }, { signal });
 
   root.addEventListener('change', event => {
-    if (event.target.matches('[data-site-select-all]')) {
-      for (const check of root.querySelectorAll('[data-site-select]')) check.checked = event.target.checked;
+    const all = page.querySelector('[data-site-select-all]');
+    if (event.target === all) {
+      for (const check of page.querySelectorAll('[data-site-select]:not(:disabled)')) check.checked = all.checked;
+    } else if (all && event.target.matches('[data-site-select]')) {
+      const checks = [...page.querySelectorAll('[data-site-select]:not(:disabled)')];
+      const checked = checks.filter(check => check.checked).length;
+      all.checked = checked === checks.length;
+      all.indeterminate = checked > 0 && !all.checked;
     }
+    if (quick && event.target.matches('[name=status], [data-page-password-toggle]')) syncPassword(quick);
+    const group = event.target.closest('[data-page-field]');
+    if (group) queueMicrotask(() => summary(group));
   }, { signal });
   root.addEventListener('input', event => {
     const group = event.target.closest('[data-page-field]');
     if (group) summary(group);
+    if (quick && event.target.matches('[data-page-parent-search]')) void searchParents(quick);
   }, { signal });
 
   root.addEventListener('cancel', event => {
@@ -358,6 +683,12 @@ export default function mount(root) {
   }, { signal, capture: true });
 
   root.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing) return;
+    if (event.key === 'Enter' && quick && event.target.matches('[data-page-parent-search]')) {
+      event.preventDefault();
+      void searchParents(quick);
+      return;
+    }
     const menu = event.target.closest('[data-site-menu][open]');
     if (event.key === 'Escape' && fieldPopup) {
       event.preventDefault();
@@ -371,5 +702,27 @@ export default function mount(root) {
       handleMenuKey(event, menu);
     }
   }, { signal });
+
+  document.addEventListener('np:content-replaced', () => {
+    if (!quick || quick.dialog.isConnected) return;
+    quick.parentRequest?.abort();
+    closeField();
+    quick = null;
+    busy = false;
+  }, { signal });
+
+  const urlIds = new URL(location.href).searchParams.get('quickEdit');
+  if (urlIds !== null) {
+    const ids = urlIds.split(',');
+    const rows = quickRows().filter(row => ids.includes(row.dataset.pageId));
+    if (rows.length && page.querySelector('[data-page-dialog="quick"]')) {
+      const bulk = ids.length > 1 || history.state?.sitePageBulkQuick === urlIds;
+      if (bulk) rows.forEach(row => setChecked(row, true));
+      const focus = bulk ? page.querySelector('[data-page-open="bulk-quick"]') : rows[0].querySelector('summary');
+      openQuick(rows, bulk, focus);
+    } else {
+      quickUrl(null);
+    }
+  }
   return () => controller.abort();
 }

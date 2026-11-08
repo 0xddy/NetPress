@@ -1,6 +1,6 @@
 // 日期 / 日期时间选择器（规范 C11）。挂载：.np-app 里的 input[type="date"] 与 input[type="datetime-local"]。
 // 没有脚本时就是原生输入框；有脚本时换成文本框（2026-10-25、2026-10-25 08:00）+ 左侧日历图标 + 有值时右侧清除，
-// 点一下或按 ↓ 弹 NP/UI 面板（挂在 body 上，np-scope）：
+// 点一下或按 ↓ 弹 NP/UI 面板（挂在打开的原生 dialog 或 body 上，np-scope）：
 // - 日期面板：周一开头，今天加粗带圆点，选中石墨实心；不在本月的日子也能点（跳到那个月）；点标题切到月份；点日子就写回并关闭。
 // - 日期时间面板：左日历、右时 / 分两列（分钟步长默认 5，已有值不在步长上也列出来），点「确定」才写回；「现在」按站点时区填入。
 // 直接键入也行：认 2026-10-23、2026/10/23、20261023（日期时间再跟 08:00），失焦后统一写法；写错保留原文并标 aria-invalid。
@@ -30,6 +30,7 @@ interface State {
   input: HTMLInputElement;
   kind: Kind;
   panel: HTMLElement;
+  dialog: HTMLDialogElement | null;
   /** 正在看的月份。 */
   view: { y: number; m: number };
   mode: "days" | "months";
@@ -65,7 +66,9 @@ export function init(): void {
 
   installed = true;
   document.addEventListener("click", onClick);
+  document.addEventListener("keydown", onDialogEscape, true);
   document.addEventListener("keydown", onKeyDown);
+  document.addEventListener("close", onDialogClose, true);
   document.addEventListener("focusin", onFocusIn);
   document.addEventListener("change", onChange);
   document.addEventListener("input", onInput);
@@ -168,6 +171,33 @@ function onClick(event: MouseEvent): void {
   }
 }
 
+/** 日期面板先于外层弹窗及其内部弹层处理 Escape。 */
+function onDialogEscape(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || open === null || open.dialog === null) {
+    return;
+  }
+
+  const { input, panel } = open;
+  if (event.target !== input && !panel.contains(event.target as Node)) {
+    return;
+  }
+
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.target === input) {
+    normalize(input);
+  }
+
+  close(true);
+}
+
+function onDialogClose(event: Event): void {
+  const dialog = open?.dialog;
+  if (dialog && dialog === event.target && !dialog.open) {
+    close(false);
+  }
+}
+
 function onKeyDown(event: KeyboardEvent): void {
   const input = closestFrom<HTMLInputElement>(event.target, "input[data-np-date]");
   if (input !== null) {
@@ -243,6 +273,7 @@ function show(input: HTMLInputElement, focusGrid: boolean): void {
   const kind = input.dataset["npDate"] === "date" ? "date" : "datetime";
   const sel = parse(input.value, kind);
   const base: Day = sel ?? siteNow();
+  const dialog = input.closest<HTMLDialogElement>("dialog[open]");
   const panel = make("div", "np-scope np-picker np-picker--float");
   panel.id = `np-date-panel-${String(++serial)}`;
   panel.setAttribute("role", "dialog");
@@ -254,13 +285,24 @@ function show(input: HTMLInputElement, focusGrid: boolean): void {
     input,
     kind,
     panel,
+    dialog,
     view: { y: base.y, m: base.m },
     mode: "days",
     sel,
     focus: dayOf(base),
   };
   render();
-  document.body.append(panel);
+  (dialog ?? document.body).append(panel);
+  if (dialog !== null && typeof panel.showPopover === "function") {
+    // 留在 dialog 的交互范围内，同时避免受抽屉的动画变换和 overflow 裁剪。
+    panel.setAttribute("popover", "manual");
+    panel.style.inset = "auto";
+    panel.style.margin = "0";
+    panel.style.border = "0";
+    panel.style.padding = "0";
+    panel.showPopover();
+  }
+
   input.setAttribute("aria-expanded", "true");
   input.setAttribute("aria-controls", panel.id);
   place();
@@ -292,12 +334,20 @@ function place(): void {
 
   const anchor = open.input.closest<HTMLElement>(".np-input-wrap, .np-range") ?? open.input;
   const rect = anchor.getBoundingClientRect();
-  const box = open.panel.getBoundingClientRect();
   // 可视区不含页面滚动条：贴右边时别压到滚动条下面
   const { clientWidth: width, clientHeight: height } = document.documentElement;
+  if (open.dialog !== null) {
+    open.panel.style.maxHeight = `${String(Math.max(0, height - EDGE * 2))}px`;
+  }
+
+  const box = open.panel.getBoundingClientRect();
   let top = rect.bottom + GAP;
   if (top + box.height > height - EDGE && rect.top - GAP - box.height >= EDGE) {
     top = rect.top - GAP - box.height;
+  }
+
+  if (open.dialog !== null) {
+    top = Math.max(EDGE, Math.min(top, height - EDGE - box.height));
   }
 
   const left = Math.max(EDGE, Math.min(rect.left, width - EDGE - box.width));

@@ -16,6 +16,18 @@ internal sealed class EditorNoteStore(NetPressDbContext db, IContentStore conten
     private const string StatusKey = "_wp_note_status";
     private IQueryable<CommentRecord> Notes => db.Comments.IgnoreQueryFilters().Where(static row => row.IsEditorNote);
 
+    public async ValueTask<IReadOnlyDictionary<long, int>> CountThreadsAsync(IReadOnlyList<long> contentIds, CancellationToken cancellationToken = default)
+    {
+        if (contentIds.Count == 0)
+        {
+            return new Dictionary<long, int>();
+        }
+        return await Notes.Where(row => row.ParentId == null && contentIds.Contains(row.ContentId))
+            .GroupBy(static row => row.ContentId)
+            .Select(static group => new { Id = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(static item => item.Id, static item => item.Count, cancellationToken);
+    }
+
     public async ValueTask<CommentPage> QueryAsync(long contentId, int page = 1, int pageSize = 100, CancellationToken cancellationToken = default)
     {
         page = Math.Max(1, page);

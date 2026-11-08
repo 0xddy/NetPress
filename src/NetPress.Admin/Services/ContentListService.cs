@@ -1,9 +1,11 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Localization;
+using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Themes;
 using NetPress.UI;
@@ -286,6 +288,7 @@ public sealed class ContentListService(
         }
 
         var readPrivate = owned.Contains(Capabilities.Content(group, Capabilities.ReadPrivate));
+        var sitePages = query.Path == AdminPaths.SiteEditorPages;
         var definition = lists.Find(type.Name);
         var attached = taxonomies.All.Where(t => t.ShowInAdmin && t.AppliesTo(type)).ToList();
 
@@ -295,9 +298,25 @@ public sealed class ContentListService(
         {
             baseQuery = baseQuery with { AuthorId = admin.UserId ?? -1 };
         }
+        else if (sitePages)
+        {
+            var authors = query.Values("author").Select(static value => long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0)
+                .Where(static id => id > 0).Distinct().Take(100).ToArray();
+            baseQuery = query.Text("authorOperator") == "exclude"
+                ? baseQuery with { ExcludeAuthorIds = authors }
+                : baseQuery with { AuthorIds = authors };
+        }
         else if (query.Author is { } author)
         {
             baseQuery = baseQuery with { AuthorId = author };
+        }
+        if (sitePages)
+        {
+            baseQuery = baseQuery with
+            {
+                PublicationFrom = DirectoryDate(query.Text("dateFrom"), end: false),
+                PublicationUntil = DirectoryDate(query.Text("dateTo"), end: true),
+            };
         }
 
         foreach (var taxonomy in attached)
@@ -331,16 +350,24 @@ public sealed class ContentListService(
             current = null;
         }
 
-        var tabs = new List<ContentStatusTab> { new(null, translator["PatternsPanel.All"].Value, all, query.With("status", null), current is null) };
-        tabs.AddRange(visibleStatuses.Select(s => new ContentStatusTab(s.Name, admin.Localize(s.PluginId, s.Label), counts.GetValueOrDefault(s.Name), query.With("status", s.Name), current == s.Name)));
-        tabs.Add(new ContentStatusTab(ContentStatus.Trashed, translator["Format.Trash"].Value, counts.GetValueOrDefault(ContentStatus.Trashed), query.With("status", ContentStatus.Trashed), current == ContentStatus.Trashed));
+        var tabQuery = sitePages ? ListQuery.Parse(query.Without(["pageStatus"])) : query;
+        var tabs = new List<ContentStatusTab> { new(null, translator["PatternsPanel.All"].Value, all, tabQuery.With("status", null), current is null) };
+        tabs.AddRange(visibleStatuses.Select(s => new ContentStatusTab(s.Name, admin.Localize(s.PluginId, s.Label), counts.GetValueOrDefault(s.Name), tabQuery.With("status", s.Name), current == s.Name)));
+        tabs.Add(new ContentStatusTab(ContentStatus.Trashed, translator["Format.Trash"].Value, counts.GetValueOrDefault(ContentStatus.Trashed), tabQuery.With("status", ContentStatus.Trashed), current == ContentStatus.Trashed));
         var inTrash = current == ContentStatus.Trashed;
 
         // 排序与分页
         var (order, fieldOrder, sortKey, descending) = ParseOrder(query.Order, definition, type);
+        if (sitePages)
+        {
+            order = SitePagesOrder(query, order);
+        }
+        var selectedStatuses = sitePages ? query.Values("pageStatus").ToHashSet(StringComparer.Ordinal) : [];
+        var visibleNames = visibleStatuses.Select(static s => s.Name).ToArray();
+        var matchingStatuses = visibleNames.Where(selectedStatuses.Contains).ToArray();
         var pageQuery = baseQuery with
         {
-            Statuses = current is null ? [.. visibleStatuses.Select(static s => s.Name)] : [current],
+            Statuses = current is not null ? [current] : matchingStatuses.Length > 0 ? matchingStatuses : visibleNames,
             Page = query.Page,
             PageSize = query.PageSize,
             Order = order,
@@ -352,6 +379,10 @@ public sealed class ContentListService(
         var columns = BuildColumns(type, attached, definition, query, sortKey, descending);
         var expanded = await services.GetRequiredService<PostListMode>().ExpandedAsync(cancellationToken);
         var rows = await BuildRowsAsync(type, page.Items, columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), expanded, cancellationToken);
+        if (sitePages)
+        {
+            await LoadSitePagePropertiesAsync(type, query, rows, cancellationToken);
+        }
 
         // 芯片与分类法下拉
         var chips = new List<ContentListChip>();
@@ -377,7 +408,7 @@ public sealed class ContentListService(
             authorOptions = (await users.QueryAsync(new UserQuery { PageSize = 100, Order = UserOrder.DisplayName }, cancellationToken)).Items;
         }
 
-        if (editOthers && query.Author is { } selectedAuthor)
+        if (!sitePages && editOthers && query.Author is { } selectedAuthor)
         {
             var name = rows.FirstOrDefault(r => r.Content.AuthorId == selectedAuthor)?.AuthorName ?? (await users.ForIdsAsync([selectedAuthor], cancellationToken)).Values.FirstOrDefault()?.DisplayName ?? selectedAuthor.ToString(System.Globalization.CultureInfo.InvariantCulture);
             chips.Add(new ContentListChip(translator["Rows.Author"].Value, name, query.With("author", null)));
@@ -447,6 +478,73 @@ public sealed class ContentListService(
             QuickEdit = quick,
             CanEmptyTrash = inTrash && page.Total > 0 && rows.Any(static r => r.CanDelete),
         };
+    }
+
+    private DateTimeOffset? DirectoryDate(string? value, bool end)
+    {
+        if (!DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ||
+            date.Year is < 2 or > 9998)
+        {
+            return null;
+        }
+        var local = (end ? date.AddDays(1) : date).ToDateTime(TimeOnly.MinValue);
+        return new DateTimeOffset(local, clock.Zone.GetUtcOffset(local));
+    }
+
+    private static ContentOrder SitePagesOrder(ListQuery query, ContentOrder fallback)
+    {
+        var descending = query.Text("direction") == "desc";
+        return query.Text("sortBy") switch
+        {
+            "title" => descending ? ContentOrder.TitleDescending : ContentOrder.TitleAscending,
+            "published" => descending ? ContentOrder.PublishedDescending : ContentOrder.PublishedAscending,
+            "updated" => descending ? ContentOrder.UpdatedDescending : ContentOrder.UpdatedAscending,
+            "slug" => descending ? ContentOrder.SlugDescending : ContentOrder.SlugAscending,
+            "author" => descending ? ContentOrder.AuthorDescending : ContentOrder.AuthorAscending,
+            "parent" => descending ? ContentOrder.ParentDescending : ContentOrder.ParentAscending,
+            "discussion" => descending ? ContentOrder.DiscussionDescending : ContentOrder.DiscussionAscending,
+            _ => fallback,
+        };
+    }
+
+    private async Task LoadSitePagePropertiesAsync(ContentTypeDefinition type, ListQuery query, List<ContentListRow> rows, CancellationToken cancellationToken)
+    {
+        var properties = query.Values("property");
+        if (rows.Count == 0 || properties.Count == 0)
+        {
+            return;
+        }
+        var images = properties.Contains("image") && services.GetService<IMediaLibrary>() is { } media
+            ? await media.ForIdsAsync(rows.Select(static row => row.Content.FeaturedMediaId).OfType<long>().Distinct().ToArray(), cancellationToken)
+            : null;
+        var parents = new Dictionary<long, string>();
+        if (properties.Contains("parent"))
+        {
+            var ids = rows.Select(static row => row.Content.ParentId).OfType<long>().Distinct().ToArray();
+            if (ids.Length > 0)
+            {
+                var page = await contents.QueryAsync(ContentQuery.For(type.Name) with { Ids = ids, PageSize = ids.Length, NoCache = true }, cancellationToken);
+                foreach (var parent in page.Items)
+                {
+                    if (await authorizer.CanAsync(admin.Principal, ContentOperation.Read, parent, cancellationToken))
+                    {
+                        parents[parent.Id] = parent.Title;
+                    }
+                }
+            }
+        }
+        var notes = properties.Contains("notes") && type.Has(ContentFeature.EditorNotes) && services.GetService<IEditorNoteStore>() is { } store
+            ? await store.CountThreadsAsync(rows.Where(static row => row.CanEdit).Select(static row => row.Content.Id).ToArray(), cancellationToken)
+            : null;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            var cells = new Dictionary<string, string?>(row.Cells, StringComparer.Ordinal);
+            cells["site-image"] = row.Content.FeaturedMediaId is { } image ? images?.GetValueOrDefault(image)?.Url : null;
+            cells["site-parent"] = row.Content.ParentId is { } parent ? parents.GetValueOrDefault(parent) : null;
+            cells["site-notes"] = row.CanEdit && notes is not null ? notes.GetValueOrDefault(row.Content.Id).ToString(CultureInfo.InvariantCulture) : null;
+            rows[i] = row with { Cells = cells };
+        }
     }
 
     /// <summary>快速编辑保存后重画的那一行（WordPress 的 inline-save 回一行 <c>tr</c>）：列与地址照列表页的算法。</summary>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -7,6 +8,7 @@ using Microsoft.Extensions.Primitives;
 using NetPress.Api.Models;
 using NetPress.Blocks;
 using NetPress.Contents;
+using NetPress.Settings;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
@@ -175,7 +177,7 @@ public static class ContentEndpoints
         return (query, null);
     }
 
-    private static async Task<IResult> GetAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ContentJson writer, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ContentJson writer, ISiteOptions site, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
@@ -188,7 +190,8 @@ public static class ContentEndpoints
             return Problems.NotFound("BlockPreviewContext.ContentDoesNotExist", id);
         }
 
-        if (type == NavigationContent.Type && http.Request.Query["context"] == "edit" &&
+        var quickEdit = SitePageQuickEdit(http, type);
+        if ((quickEdit || type == NavigationContent.Type && http.Request.Query["context"] == "edit") &&
             !await authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken))
         {
             return Denied(http, authorizer, ContentOperation.Edit, content, translator);
@@ -198,8 +201,36 @@ public static class ContentEndpoints
             return Denied(http, authorizer, ContentOperation.Read, content, translator);
         }
 
+        if (quickEdit && http.Request.Query.TryGetValue("parentSearch", out var parentSearch))
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+            var search = parentSearch.ToString().Trim();
+            if (search.Length > 200)
+            {
+                return Problems.BadRequest("EditorNotes.InvalidSearch");
+            }
+            var matches = await contents.QueryAsync(ContentQuery.For("page") with
+            {
+                Search = search,
+                ExcludeIds = [id],
+                Statuses = [.. ContentStatus.All.Where(static status => status != ContentStatus.Trashed)],
+                PageSize = 25,
+                Order = ContentOrder.TitleAscending,
+                NoCache = true,
+            }, cancellationToken);
+            var options = new JsonArray();
+            foreach (var match in matches.Items)
+            {
+                if (await ValidQuickParentAsync(contents, authorizer, http, id, match.Id, cancellationToken))
+                {
+                    options.Add(new JsonObject { ["id"] = match.Id, ["title"] = match.Title });
+                }
+            }
+            return Results.Ok(options);
+        }
+
         // 修订数量随编辑权限和历史保留策略变化，文章版本不能单独验证这种表示。
-        if (http.Request.Query["revisionCount"] == "1")
+        if (quickEdit || http.Request.Query["revisionCount"] == "1")
         {
             http.Response.Headers.CacheControl = "private, no-store";
         }
@@ -209,7 +240,14 @@ public static class ContentEndpoints
         }
 
         Etags.Write(http, content.Version);
-        return Results.Ok(await writer.WriteAsync(content, IncludeSet.Parse(Value(http.Request.Query["include"])), http, cancellationToken));
+        var response = await writer.WriteAsync(content, IncludeSet.Parse(Value(http.Request.Query["include"])), http, cancellationToken);
+        if (quickEdit)
+        {
+            response.Remove("password");
+            response["hasPassword"] = content.IsProtected;
+            response["canEditTemplate"] = await CanQuickEditTemplateAsync(site, content.Id, cancellationToken);
+        }
+        return Results.Ok(response);
     }
 
     private static async Task<IResult> CreateAsync(HttpContext http, string type, ContentWriteRequest body, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ICapabilityChecker checker, ContentJson writer, IStringLocalizer translator, CancellationToken cancellationToken)
@@ -262,7 +300,7 @@ public static class ContentEndpoints
         return Results.Created($"/api/v1/content/{content.Type}/{content.Id.ToString(CultureInfo.InvariantCulture)}", await writer.WriteAsync(content, IncludeSet.None, http, cancellationToken));
     }
 
-    private static async Task<IResult> UpdateAsync(HttpContext http, string type, long id, ContentWriteRequest body, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ICapabilityChecker checker, ContentJson writer, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateAsync(HttpContext http, string type, long id, ContentWriteRequest body, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ICapabilityChecker checker, ContentJson writer, ISiteOptions site, TimeProvider time, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
@@ -286,7 +324,43 @@ public static class ContentEndpoints
             return Problems.PreconditionFailed();
         }
 
-        var draft = Apply(existing.ToDraft(), body);
+        var quickEdit = SitePageQuickEdit(http, type);
+        if (quickEdit && body.Version is null && (http.Request.Headers.IfMatch.Count == 0 || http.Request.Headers.IfMatch == "*"))
+        {
+            return Results.StatusCode(StatusCodes.Status428PreconditionRequired);
+        }
+
+        var original = existing.ToDraft();
+        var draft = Apply(original, body);
+        if (quickEdit)
+        {
+            draft = draft with { Format = original.Format };
+            if (draft.Template != existing.Template && !await CanQuickEditTemplateAsync(site, id, cancellationToken))
+            {
+                return Problems.Rejected([translator["SiteEditor.ReadingTemplateLocked"].Value]);
+            }
+            if (draft.ParentId is { } parentId && draft.ParentId != existing.ParentId &&
+                !await ValidQuickParentAsync(contents, authorizer, http, id, parentId, cancellationToken))
+            {
+                return Problems.Rejected([translator["SiteEditor.InvalidParent"].Value]);
+            }
+
+            var now = time.GetUtcNow();
+            if (existing.Status == ContentStatus.Scheduled && draft.Status != ContentStatus.Scheduled &&
+                existing.PublishedAt > now && body.PublishedAt is null)
+            {
+                draft = draft with { PublishedAt = now };
+            }
+            if (draft.Status == ContentStatus.Private && draft.Status != existing.Status)
+            {
+                draft = draft with { Password = null };
+            }
+            if (draft.Status == ContentStatus.Scheduled && (draft.Status != existing.Status || draft.PublishedAt != existing.PublishedAt) &&
+                (draft.PublishedAt is not { } scheduled || scheduled <= now))
+            {
+                return Problems.Rejected([translator["SiteEditor.FutureDateRequired"].Value]);
+            }
+        }
         if (existing.Status != ContentStatus.Trashed && draft.Status == ContentStatus.Trashed &&
             !await authorizer.CanAsync(user, ContentOperation.Delete, existing, cancellationToken))
         {
@@ -314,7 +388,12 @@ public static class ContentEndpoints
         }
 
         Etags.Write(http, result.Content!.Version);
-        return Results.Ok(await writer.WriteAsync(result.Content!, IncludeSet.None, http, cancellationToken));
+        var response = await writer.WriteAsync(result.Content!, IncludeSet.None, http, cancellationToken);
+        if (quickEdit)
+        {
+            response.Remove("password");
+        }
+        return Results.Ok(response);
     }
 
     private static async Task<IResult> DeleteAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, IStringLocalizer translator, CancellationToken cancellationToken)
@@ -517,6 +596,37 @@ public static class ContentEndpoints
     }
 
     private static bool NeedsPublish(string status) => status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private;
+
+    private static bool SitePageQuickEdit(HttpContext http, string type) =>
+        type == "page" && http.Request.Query["context"] == "site-quick-edit";
+
+    private static async Task<bool> CanQuickEditTemplateAsync(ISiteOptions site, long id, CancellationToken cancellationToken)
+    {
+        var reading = await site.ReadingAsync(cancellationToken);
+        return reading.PostsPageId != id && (reading.FrontPage != FrontPageMode.Page || reading.FrontPageId != id);
+    }
+
+    private static async Task<bool> ValidQuickParentAsync(IContentStore contents, IContentAuthorizer authorizer, HttpContext http,
+        long id, long parentId, CancellationToken cancellationToken)
+    {
+        var seen = new HashSet<long> { id };
+        var parent = await contents.GetAsync(parentId, cancellationToken);
+        if (parent is not { Type: "page" } || parent.Status == ContentStatus.Trashed ||
+            !await authorizer.CanAsync(http.User, ContentOperation.Read, parent, cancellationToken))
+        {
+            return false;
+        }
+
+        while (parent is not null)
+        {
+            if (!seen.Add(parent.Id))
+            {
+                return false;
+            }
+            parent = parent.ParentId is { } ancestor ? await contents.GetAsync(ancestor, cancellationToken) : null;
+        }
+        return true;
+    }
 
     private static IResult Denied(HttpContext http, IContentAuthorizer authorizer, ContentOperation operation, Content content, IStringLocalizer translator) =>
         RequestIdentity.IsAuthenticated(http.User)

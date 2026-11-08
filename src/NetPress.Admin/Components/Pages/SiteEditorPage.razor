@@ -30,6 +30,10 @@
   return;
 }
 <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-editor.css" />
+@if (_pages)
+{
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-editor-quick-fields.css" />
+}
 @if (_identity)
 {
   <link rel="stylesheet" href="/_content/NetPress.Admin/pages/media-settings.css" />

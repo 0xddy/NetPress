@@ -27129,6 +27129,45 @@ msgstr "Discussion"
 msgid "SiteEditor.Done"
 msgstr "Done"
 
+msgid "SiteEditor.ReadingTemplateLocked"
+msgstr "The template is fixed for the front page and posts page."
+
+msgid "SiteEditor.InvalidParent"
+msgstr "Choose an available parent page outside this page’s descendants."
+
+msgid "SiteEditor.FutureDateRequired"
+msgstr "Choose a date and time in the future to schedule this page."
+
+msgid "SiteEditor.BulkPageCount"
+msgstr "{0} Pages"
+
+msgid "SiteEditor.BulkQuickEditDescription"
+msgstr "Changes will be applied to all selected pages."
+
+msgid "SiteEditor.SearchParentPages"
+msgstr "Search parent pages"
+
+msgid "SiteEditor.MixedValues"
+msgstr "Mixed values"
+
+msgid "SiteEditor.Retry"
+msgstr "Retry"
+
+msgid "SiteEditor.DateFrom"
+msgstr "On or after"
+
+msgid "SiteEditor.DateTo"
+msgstr "On or before"
+
+msgid "SiteEditor.SortAscending"
+msgstr "Sort ascending"
+
+msgid "SiteEditor.SortDescending"
+msgstr "Sort descending"
+
+msgid "SiteEditor.Notes"
+msgstr "Notes"
+
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:7
 msgid "SiteEditor.DraftNewPage"
 msgstr "Draft new: Page"
@@ -27177,10 +27216,6 @@ msgstr "Items per page"
 msgid "SiteEditor.LastModified"
 msgstr "Last modified"
 
-#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:247
-msgid "SiteEditor.Newest"
-msgstr "Newest first"
-
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:234
 msgid "SiteEditor.NextPage"
 msgstr "Next page"
@@ -27196,10 +27231,6 @@ msgstr "None"
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:9
 msgid "SiteEditor.NoTitle"
 msgstr "No title"
-
-#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:247
-msgid "SiteEditor.Oldest"
-msgstr "Oldest first"
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:180
 msgid "SiteEditor.Open"
@@ -27268,14 +27299,6 @@ msgstr "Status"
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:57
 msgid "SiteEditor.Styles"
 msgstr "Styles"
-
-#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:247
-msgid "SiteEditor.TitleAscending"
-msgstr "Title (ascending)"
-
-#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:247
-msgid "SiteEditor.TitleDescending"
-msgstr "Title (descending)"
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:201
 msgid "SiteEditor.View"

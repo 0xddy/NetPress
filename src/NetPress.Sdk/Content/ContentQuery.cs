@@ -106,6 +106,33 @@ public enum ContentOrder
 
     /// <summary>前台搜索相关性，再按发布时间倒序。</summary>
     SearchRelevance,
+
+    /// <summary>别名正序。</summary>
+    SlugAscending,
+
+    /// <summary>别名倒序。</summary>
+    SlugDescending,
+
+    /// <summary>作者 ID 正序。</summary>
+    AuthorAscending,
+
+    /// <summary>作者 ID 倒序。</summary>
+    AuthorDescending,
+
+    /// <summary>父内容 ID 正序。</summary>
+    ParentAscending,
+
+    /// <summary>父内容 ID 倒序。</summary>
+    ParentDescending,
+
+    /// <summary>关闭讨论的内容在前。</summary>
+    DiscussionAscending,
+
+    /// <summary>开放讨论的内容在前。</summary>
+    DiscussionDescending,
+
+    /// <summary>更新时间正序。</summary>
+    UpdatedAscending,
 }
 
 /// <summary>
@@ -148,6 +175,9 @@ public sealed record ContentQuery
     /// <summary>匹配任一作者；空不限制，与 <see cref="AuthorId"/> 叠加。</summary>
     public IReadOnlyList<long> AuthorIds { get; init; } = [];
 
+    /// <summary>排除这些作者，保留未分配作者的内容。</summary>
+    public IReadOnlyList<long> ExcludeAuthorIds { get; init; } = [];
+
     /// <summary>仅把私密状态限制为该作者；其他状态不受影响。空为不限，调用方仍须结合状态及权限决定查询范围。</summary>
     public long? PrivateAuthorId { get; init; }
 
@@ -180,6 +210,12 @@ public sealed record ContentQuery
 
     /// <summary>发布时间不晚于此（定时发布任务用）。</summary>
     public DateTimeOffset? PublishedBefore { get; init; }
+
+    /// <summary>目录日期下限（含），无发布时间时用创建时间。</summary>
+    public DateTimeOffset? PublicationFrom { get; init; }
+
+    /// <summary>目录日期上限（不含），无发布时间时用创建时间。</summary>
+    public DateTimeOffset? PublicationUntil { get; init; }
 
     /// <summary>发布时间与 ID 严格位于此游标之前；不改变 <see cref="Order"/>，可用于稳定的上一篇查询。</summary>
     public ContentCursor? PublishedBeforeCursor { get; init; }

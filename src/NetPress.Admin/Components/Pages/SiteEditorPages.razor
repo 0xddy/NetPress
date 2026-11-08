@@ -3,6 +3,14 @@
 @using NetPress.Settings
 @inject IStringLocalizer T
 
+@{
+    var selectedAuthors = Model.Query.Values("author");
+    IReadOnlyList<string> selectedStatuses = Model.Tabs.FirstOrDefault(static tab => tab.IsCurrent)?.Key is { } status
+        ? [status] : Model.Query.Values("pageStatus");
+    var selectedProperties = SelectedProperties;
+    var orderedProperties = selectedProperties.Concat(AvailableProperties.Except(selectedProperties)).ToArray();
+}
+
 <section class="pg-site-editor__pages" aria-labelledby="site-pages-title" data-site-pages
          data-zone="@BlockEditorPage.IanaZone(Clock.Zone.Id)" data-write-error="@T["Comments.NothingWasSaved"].Value"
          data-updated="@T["SiteEditor.LastEdited", "{0}"].Value"
@@ -29,80 +37,127 @@
     <div data-site-options class="pg-site-editor__options">
     <details data-site-menu>
       <summary aria-label="@T["SiteEditor.AddFilter"].Value">@T["SiteEditor.AddFilter"].Value</summary>
-      <form class="pg-site-editor__menu" action="@AdminPaths.SiteEditorPages" method="get">
-        @QueryInputs("author", "status")
+      <form class="pg-site-editor__menu pg-site-editor__filter-menu" action="@AdminPaths.SiteEditorPages" method="get" data-site-page-filters>
+        @QueryInputs("author", "authorOperator", "dateFrom", "dateTo", "status", "pageStatus")
+        @if (Model.InTrash)
+        {
+          <input type="hidden" name="status" value="@ContentStatus.Trashed" data-site-trash-filter />
+        }
         @if (Model.Authors.Count > 0)
         {
-          <label>@T["SiteEditor.Author"].Value
-            <select name="author" class="np-select">
-              <option value="">@T["ContentList.AllAuthors"].Value</option>
+          <details>
+            <summary>@T["SiteEditor.Author"].Value</summary>
+            <fieldset aria-label="@T["SiteEditor.Author"].Value">
+              <label class="pg-site-editor__check"><input type="radio" name="authorOperator" value="include" checked="@(Model.Query.Text("authorOperator") != "exclude")" /> @T["QueryPanel.Include"].Value</label>
+              <label class="pg-site-editor__check"><input type="radio" name="authorOperator" value="exclude" checked="@(Model.Query.Text("authorOperator") == "exclude")" /> @T["QueryPanel.Exclude"].Value</label>
               @foreach (var author in Model.Authors)
               {
-                <option value="@author.Id" selected="@(author.Id == Model.Query.Author)">@author.DisplayName</option>
+                var id = author.Id.ToString(CultureInfo.InvariantCulture);
+                <label class="pg-site-editor__check"><input type="checkbox" name="author" value="@id" checked="@selectedAuthors.Contains(id)" /> @author.DisplayName</label>
               }
-            </select>
-          </label>
+              @foreach (var id in selectedAuthors.Except(Model.Authors.Select(author => author.Id.ToString(CultureInfo.InvariantCulture))))
+              {
+                <label class="pg-site-editor__check"><input type="checkbox" name="author" value="@id" checked /> @id</label>
+              }
+            </fieldset>
+          </details>
         }
-        <label>@T["SiteEditor.Status"].Value
-          <select name="status" class="np-select">
-            @foreach (var tab in Model.Tabs)
+        <details>
+          <summary>@T["SiteEditor.Date"].Value</summary>
+          <fieldset aria-label="@T["SiteEditor.Date"].Value">
+            <label>@T[I18n.Mark("SiteEditor.DateFrom")].Value
+              <input type="date" class="np-input" name="dateFrom" value="@Model.Query.Text("dateFrom")" />
+            </label>
+            <label>@T[I18n.Mark("SiteEditor.DateTo")].Value
+              <input type="date" class="np-input" name="dateTo" value="@Model.Query.Text("dateTo")" />
+            </label>
+          </fieldset>
+        </details>
+        <details>
+          <summary>@T["SiteEditor.Status"].Value</summary>
+          <fieldset aria-label="@T["SiteEditor.Status"].Value">
+            @foreach (var tab in Model.Tabs.Where(static tab => tab.Key is not null and not ContentStatus.Trashed))
             {
-              <option value="@tab.Key" selected="@tab.IsCurrent">@StatusLabel(T, tab, directory: true)</option>
+              <label class="pg-site-editor__check"><input type="checkbox" name="pageStatus" value="@tab.Key" checked="@selectedStatuses.Contains(tab.Key!)" /> @StatusLabel(T, tab, directory: true)</label>
             }
-          </select>
-        </label>
-        <button class="np-btn" type="submit">@T["Linktoolbar.Apply"].Value</button>
+          </fieldset>
+        </details>
+        <div class="pg-site-editor__menu-footer">
+          <a href="@Model.Query.Without(["author", "authorOperator", "dateFrom", "dateTo", "status", "pageStatus"])">@T["ContentList.ClearFilters"].Value</a>
+          <button class="np-btn" type="submit">@T["Linktoolbar.Apply"].Value</button>
+        </div>
       </form>
     </details>
     <details data-site-menu>
       <summary aria-label="@T["LayoutPanel.Layout"].Value">@T["LayoutPanel.Layout"].Value</summary>
-      <div class="pg-site-editor__menu" role="menu" aria-label="@T["LayoutPanel.Layout"].Value">
+      <div class="pg-site-editor__menu pg-site-editor__layout-menu" role="menu" aria-label="@T["LayoutPanel.Layout"].Value">
         @foreach (var (view, key) in Views)
         {
-          <a href="@Model.Query.With("view", view)" role="menuitemradio" aria-checked="@(View == view ? "true" : "false")">@T[key].Value</a>
+          <a href="@Model.Query.With("view", view, resetPage: false)" role="menuitemradio" aria-checked="@(View == view ? "true" : "false")">@T[key].Value</a>
         }
       </div>
     </details>
     <details data-site-menu>
       <summary aria-label="@T["SiteEditor.ViewOptions"].Value">@T["SiteEditor.ViewOptions"].Value</summary>
-      <form class="pg-site-editor__menu" method="get" action="@AdminPaths.SiteEditorPages">
-        @QueryInputs("order", "density", "pageSize", "property")
+      <form class="pg-site-editor__menu pg-site-editor__view-menu" method="get" action="@AdminPaths.SiteEditorPages">
+        @QueryInputs("order", "sortBy", "direction", "density", "pageSize", "property")
+        <h3>@T["Preferences.Appearance"].Value</h3>
         <label>@T["TemplateWorkspace.SortBy"].Value
-          <select class="np-select" name="order">
+          <select class="np-select" name="sortBy">
             @foreach (var (order, label) in Orders)
             {
-              <option value="@order" selected="@(Model.Query.Order == order)">@T[label].Value</option>
-            }
-          </select>
-        </label>
-        <label>@T["SiteEditor.Density"].Value
-          <select class="np-select" name="density">
-            @foreach (var (density, key) in Densities)
-            {
-              <option value="@density" selected="@(Density == density)">@T[key].Value</option>
-            }
-          </select>
-        </label>
-        <label>@T["SiteEditor.ItemsPerPage"].Value
-          <select class="np-select" name="pageSize">
-            @foreach (var size in new[] { 10, 20, 50, 100 })
-            {
-              <option value="@size" selected="@(Model.Page.PageSize == size)">@size</option>
+              <option value="@order" selected="@(SortBy == order)">@T[label].Value</option>
             }
           </select>
         </label>
         <fieldset>
+          <legend>@T["Rows.Order"].Value</legend>
+          <div class="pg-site-editor__view-choices">
+            <label class="pg-site-editor__check"><input type="radio" name="direction" value="asc" checked="@(!SortDescending)" /> @T[I18n.Mark("SiteEditor.SortAscending")].Value</label>
+            <label class="pg-site-editor__check"><input type="radio" name="direction" value="desc" checked="@SortDescending" /> @T[I18n.Mark("SiteEditor.SortDescending")].Value</label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>@T["SiteEditor.Density"].Value</legend>
+          <div class="pg-site-editor__view-choices">
+            @foreach (var (density, key) in Densities)
+            {
+              <label class="pg-site-editor__check"><input type="radio" name="density" value="@density" checked="@(Density == density)" /> @T[key].Value</label>
+            }
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>@T["SiteEditor.ItemsPerPage"].Value</legend>
+          <div class="pg-site-editor__view-choices">
+            @foreach (var size in PageSizes.Append(Model.Page.PageSize).Distinct().Order())
+            {
+              <label class="pg-site-editor__check"><input type="radio" name="pageSize" value="@size" checked="@(Model.Page.PageSize == size)" /> @size</label>
+            }
+          </div>
+        </fieldset>
+        <fieldset>
           <legend>@T["SiteEditor.Properties"].Value</legend>
           <input type="hidden" name="property" value="custom" />
-          @foreach (var (property, key) in Properties)
-          {
-            <label class="pg-site-editor__check">
-              <input type="checkbox" name="property" value="@property" checked="@Shown(property)" /> @T[key].Value
-            </label>
-          }
+          <ul class="pg-site-editor__property-list" data-site-page-properties>
+            <li>@T["Decorations.Title"].Value</li>
+            @for (var i = 0; i < orderedProperties.Length; i++)
+            {
+              var (property, key) = orderedProperties[i];
+              var labelId = $"site-page-property-{property}";
+              <li data-site-page-property>
+                <span class="pg-site-editor__property-handle" data-site-page-property-handle draggable="true" aria-hidden="true">⠿</span>
+                <label class="pg-site-editor__check">
+                  <input type="checkbox" name="property" value="@property" checked="@selectedProperties.Contains(orderedProperties[i])" />
+                  <span id="@labelId">@T[key].Value</span>
+                </label>
+                <button type="button" class="np-btn" data-site-page-move="up" aria-disabled="@(i == 0 ? "true" : "false")" aria-label="@T["ListView.MoveUp"].Value" aria-describedby="@labelId">↑</button>
+                <button type="button" class="np-btn" data-site-page-move="down" aria-disabled="@(i == orderedProperties.Length - 1 ? "true" : "false")" aria-label="@T["ListView.MoveDown"].Value" aria-describedby="@labelId">↓</button>
+              </li>
+            }
+          </ul>
         </fieldset>
         <div class="pg-site-editor__menu-footer">
-          <a href="@Model.Query.Without(["order", "view", "density", "pageSize", "property"])">@T["SiteEditor.ResetView"].Value</a>
+          <a href="@Model.Query.Without(["order", "sortBy", "direction", "view", "density", "pageSize", "property"])">@T["SiteEditor.ResetView"].Value</a>
           <button class="np-btn" type="submit">@T["Linktoolbar.Apply"].Value</button>
         </div>
       </form>
@@ -122,18 +177,25 @@
         <input type="hidden" name="type" value="page" />
         <input type="hidden" name="returnUrl" value="@Model.Query.ToString()" />
       </form>
-      @if (Model.BulkActions.Count > 0)
+      @if (Model.BulkActions.Count > 0 || Model.QuickEdit is not null)
       {
         <div class="pg-site-editor__bulk">
           <label><input type="checkbox" data-site-select-all /> @T["SiteEditor.SelectAll"].Value</label>
-          <select name="action" class="np-select" form="site-page-actions" aria-label="@T["CommentList.BulkActions"].Value">
-            <option value="">@T["CommentList.BulkActions"].Value</option>
-            @foreach (var action in Model.BulkActions.Where(static action => action.Id is "trash" or "restore" or "publish"))
-            {
-              <option value="@action.Id">@action.Label</option>
-            }
-          </select>
-          <button type="submit" form="site-page-actions" class="np-btn">@T["Linktoolbar.Apply"].Value</button>
+          @if (Model.QuickEdit is not null)
+          {
+            <button type="button" class="np-btn" data-page-open="bulk-quick" aria-haspopup="dialog">@T["SiteEditor.QuickEdit"].Value</button>
+          }
+          @if (Model.BulkActions.Any(static action => action.Id is "trash" or "restore" or "publish"))
+          {
+            <select name="action" class="np-select" form="site-page-actions" aria-label="@T["CommentList.BulkActions"].Value">
+              <option value="">@T["CommentList.BulkActions"].Value</option>
+              @foreach (var action in Model.BulkActions.Where(static action => action.Id is "trash" or "restore" or "publish"))
+              {
+                <option value="@action.Id">@action.Label</option>
+              }
+            </select>
+            <button type="submit" form="site-page-actions" class="np-btn">@T["Linktoolbar.Apply"].Value</button>
+          }
         </div>
       }
       <div role="grid" aria-label="@T["Linkoptions.Pages"].Value" class="pg-site-editor__results is-@View density-@Density">
@@ -144,6 +206,7 @@
           var edit = EditLink(content.Id);
           var state = Model.Tabs.FirstOrDefault(tab => tab.Key == content.Status) is { } tab ? StatusLabel(T, tab) : content.Status;
           <article role="row" class="pg-site-editor__row" data-page-id="@content.Id" data-page-version="@content.Version"
+                   data-page-can-edit="@(row.CanEdit && !Model.InTrash ? "true" : null)"
                    data-page-title="@content.Title" data-page-order="@content.SortOrder" data-page-home="@(Reading.FrontPageId == content.Id ? "true" : null)" data-page-posts="@(Reading.PostsPageId == content.Id ? "true" : null)">
             <div role="gridcell" class="pg-site-editor__title-cell">
               @if (row.CanDelete || row.CanEdit)
@@ -167,7 +230,7 @@
                 <small class="pg-site-editor__badge">@T["SiteEditor.PostsPage"].Value</small>
               }
             </div>
-            @foreach (var (property, key) in Properties.Where(x => Shown(x.Name)))
+            @foreach (var (property, key) in selectedProperties)
             {
               <div role="gridcell" class="pg-site-editor__property" data-property="@property">
                 <span>@T[key].Value</span>
@@ -179,6 +242,14 @@
                   case "slug": <text>@content.Slug</text> break;
                   case "template": <text>@(content.Template ?? T["SiteEditor.DefaultTemplate"].Value)</text> break;
                   case "discussion": <text>@T[content.CommentsOpen ? I18n.Mark("SiteEditor.Open") : I18n.Mark("SiteEditor.Closed")].Value</text> break;
+                  case "image":
+                    @if (row.Cells.GetValueOrDefault("site-image") is { } image)
+                    {
+                      <img class="pg-site-editor__property-image" src="@image" alt="" loading="lazy" />
+                    }
+                    break;
+                  case "parent": <text>@row.Cells.GetValueOrDefault("site-parent")</text> break;
+                  case "notes": <text>@row.Cells.GetValueOrDefault("site-notes")</text> break;
                 }
               </div>
             }
@@ -246,11 +317,47 @@
     [Parameter] public bool CanSettings { get; set; }
     [Parameter] public bool CanChooseMedia { get; set; }
     private static readonly (string Value, string Key)[] Views = [("list", "LatestPosts.List"), ("grid", "LatestPosts.Grid"), ("table", "Common.Table")];
-    private static readonly (string Value, string Key)[] Orders = [("title", I18n.Mark("SiteEditor.TitleAscending")), ("-title", I18n.Mark("SiteEditor.TitleDescending")), ("-published", I18n.Mark("SiteEditor.Newest")), ("published", I18n.Mark("SiteEditor.Oldest")), ("-updated", I18n.Mark("SiteEditor.LastModified"))];
+    private static readonly (string Value, string Key)[] Orders =
+    [
+        ("author", "SiteEditor.Author"), ("published", "SiteEditor.Date"), ("updated", I18n.Mark("SiteEditor.LastModified")),
+        ("slug", "SiteEditor.Slug"), ("parent", "SiteEditor.Parent"), ("discussion", I18n.Mark("SiteEditor.Discussion")), ("title", "Decorations.Title"),
+    ];
     private static readonly (string Value, string Key)[] Densities = [("comfortable", I18n.Mark("SiteEditor.Comfortable")), ("balanced", I18n.Mark("SiteEditor.Balanced")), ("compact", I18n.Mark("SiteEditor.Compact"))];
-    private static readonly (string Name, string Key)[] Properties = [("author", "SiteEditor.Author"), ("status", "SiteEditor.Status"), ("date", "SiteEditor.Date"), ("slug", "SiteEditor.Slug"), ("template", "Rows.Templates"), ("discussion", I18n.Mark("SiteEditor.Discussion"))];
+    private static readonly int[] PageSizes = [10, 20, 50, 100];
+    private static readonly (string Name, string Key)[] Properties =
+    [
+        ("image", "PostSummary.FeaturedImage"), ("author", "SiteEditor.Author"), ("status", "SiteEditor.Status"),
+        ("date", "SiteEditor.Date"), ("slug", "SiteEditor.Slug"), ("parent", "SiteEditor.Parent"),
+        ("discussion", "SiteEditor.Discussion"), ("template", "TemplateWorkbench.Template"), ("notes", I18n.Mark("SiteEditor.Notes")),
+    ];
     private string View => Model.Query.Text("view") is "grid" or "table" ? Model.Query.Text("view")! : "list";
     private string Density => Model.Query.Text("density") is "comfortable" or "compact" ? Model.Query.Text("density")! : "balanced";
+    private string? ExplicitSort => Model.Query.Text("sortBy") is { } sort && Orders.Any(order => order.Value == sort) ? sort : null;
+    private string SortBy => ExplicitSort ?? (Model.Query.Order switch
+    {
+        null or "title" or "-title" => "title",
+        "updated" or "-updated" => "updated",
+        _ => "published",
+    });
+    private bool SortDescending => ExplicitSort is not null ? Model.Query.Text("direction") == "desc"
+        : Model.Query.Order is "updated" || Model.Query.Order?.StartsWith('-') == true;
+    private IEnumerable<(string Name, string Key)> AvailableProperties => Properties.Where(property =>
+        property.Name != "notes" || Model.Type.Has(ContentFeature.EditorNotes));
+    private IReadOnlyList<(string Name, string Key)> SelectedProperties
+    {
+        get
+        {
+            var choices = Model.Query.Values("property");
+            var available = AvailableProperties;
+            if (choices.Count == 0)
+            {
+                return [.. available.Where(property => property.Name is "author" or "status" || View == "table" && property.Name == "date")];
+            }
+
+            var byName = available.ToDictionary(static property => property.Name, StringComparer.Ordinal);
+            return [.. choices.Distinct(StringComparer.Ordinal).Where(byName.ContainsKey).Select(name => byName[name])];
+        }
+    }
     internal static string StatusLabel(IStringLocalizer localizer, ContentStatusTab tab, bool directory = false) => tab.Key switch
     {
         null => localizer[I18n.Mark("SiteEditor.AllPages")].Value,
@@ -264,9 +371,6 @@
         ContentStatus.Trashed => localizer["Format.Trash"].Value,
         _ => tab.Label,
     };
-    private bool Shown(string name) => Model.Query.Hidden().Where(static field => field.Key == "property").Select(static field => field.Value).ToArray() is { Length: > 0 } choices
-        ? choices.Contains(name, StringComparer.Ordinal) : name is "author" or "status" || View == "table" && name == "date";
-
     private string EditLink(long? id) => QueryHelpers.AddQueryString((id is { } key ? AdminPaths.ContentEdit("page", key) : AdminPaths.ContentNew("page")) + "?editor=block", "siteEditorBack", Model.Query.ToString());
 
     private RenderFragment QueryInputs(params string[] except) => @<text>

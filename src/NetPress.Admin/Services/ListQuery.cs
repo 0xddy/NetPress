@@ -61,6 +61,10 @@ public sealed class ListQuery
     /// <returns>值。</returns>
     public string? Text(string key) => _values.TryGetValue(key, out var values) && values.Count > 0 && !string.IsNullOrWhiteSpace(values[^1]) ? values[^1]!.Trim() : null;
 
+    internal IReadOnlyList<string> Values(string key) => _values.TryGetValue(key, out var values)
+        ? [.. values.OfType<string>().Where(static value => !string.IsNullOrWhiteSpace(value))]
+        : [];
+
     /// <summary>读一个整数参数。</summary>
     /// <param name="key">参数名。</param>
     /// <returns>值；不是整数为 <see langword="null"/>。</returns>

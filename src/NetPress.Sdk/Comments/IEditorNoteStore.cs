@@ -16,6 +16,24 @@ public interface IEditorNoteStore
     /// <returns>批注页，不包含普通评论。</returns>
     ValueTask<CommentPage> QueryAsync(long contentId, int page = 1, int pageSize = 100, CancellationToken cancellationToken = default);
 
+    /// <summary>统计各内容的根批注。调用方须先按所属内容筛选可编辑 ID。</summary>
+    async ValueTask<IReadOnlyDictionary<long, int>> CountThreadsAsync(IReadOnlyList<long> contentIds, CancellationToken cancellationToken = default)
+    {
+        var counts = new Dictionary<long, int>();
+        foreach (var id in contentIds.Distinct())
+        {
+            var page = await QueryAsync(id, pageSize: CommentQuery.MaxPageSize, cancellationToken: cancellationToken);
+            var count = page.Items.Count(static note => note.ParentId is null);
+            for (var index = 2; index <= page.TotalPages; index++)
+            {
+                var next = await QueryAsync(id, index, CommentQuery.MaxPageSize, cancellationToken);
+                count += next.Items.Count(static note => note.ParentId is null);
+            }
+            counts[id] = count;
+        }
+        return counts;
+    }
+
     /// <summary>读取一条批注；ID 必须同时属于指定内容。</summary>
     /// <param name="contentId">所属内容。</param>
     /// <param name="id">批注 ID。</param>

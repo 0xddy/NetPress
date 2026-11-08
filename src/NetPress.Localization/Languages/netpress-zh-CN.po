@@ -27129,6 +27129,45 @@ msgstr "讨论"
 msgid "SiteEditor.Done"
 msgstr "完成"
 
+msgid "SiteEditor.ReadingTemplateLocked"
+msgstr "指定首页和文章页的模板由站点设置决定。"
+
+msgid "SiteEditor.InvalidParent"
+msgstr "请选择可用的父页面，并避开当前页面及其后代。"
+
+msgid "SiteEditor.FutureDateRequired"
+msgstr "请选择未来的日期和时间来定时发布此页面。"
+
+msgid "SiteEditor.BulkPageCount"
+msgstr "{0} 个页面"
+
+msgid "SiteEditor.BulkQuickEditDescription"
+msgstr "更改将应用到所有选中的页面。"
+
+msgid "SiteEditor.SearchParentPages"
+msgstr "搜索父级页面"
+
+msgid "SiteEditor.MixedValues"
+msgstr "值不一致"
+
+msgid "SiteEditor.Retry"
+msgstr "重试"
+
+msgid "SiteEditor.DateFrom"
+msgstr "不早于"
+
+msgid "SiteEditor.DateTo"
+msgstr "不晚于"
+
+msgid "SiteEditor.SortAscending"
+msgstr "升序排列"
+
+msgid "SiteEditor.SortDescending"
+msgstr "降序排列"
+
+msgid "SiteEditor.Notes"
+msgstr "备注"
+
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:7
 msgid "SiteEditor.DraftNewPage"
 msgstr "新建草稿：页面"
@@ -27177,10 +27216,6 @@ msgstr "每页条数"
 msgid "SiteEditor.LastModified"
 msgstr "最近修改"
 
-#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:247
-msgid "SiteEditor.Newest"
-msgstr "最新优先"
-
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:234
 msgid "SiteEditor.NextPage"
 msgstr "下一页"
@@ -27196,10 +27231,6 @@ msgstr "无"
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:9
 msgid "SiteEditor.NoTitle"
 msgstr "无标题"
-
-#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:247
-msgid "SiteEditor.Oldest"
-msgstr "最早优先"
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:180
 msgid "SiteEditor.Open"
@@ -27268,14 +27299,6 @@ msgstr "状态"
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:57
 msgid "SiteEditor.Styles"
 msgstr "样式"
-
-#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:247
-msgid "SiteEditor.TitleAscending"
-msgstr "标题（升序）"
-
-#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:247
-msgid "SiteEditor.TitleDescending"
-msgstr "标题（降序）"
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:201
 msgid "SiteEditor.View"

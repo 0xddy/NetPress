@@ -596,6 +596,12 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             rows = rows.Where(c => c.AuthorId.HasValue && authors.Contains(c.AuthorId.Value));
         }
 
+        if (query.ExcludeAuthorIds.Count > 0)
+        {
+            var excluded = query.ExcludeAuthorIds;
+            rows = rows.Where(c => !c.AuthorId.HasValue || !excluded.Contains(c.AuthorId.Value));
+        }
+
         if (query.Sticky is { } sticky)
         {
             rows = rows.Where(c => c.Sticky == sticky);
@@ -615,6 +621,18 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         {
             var cutoff = publishedBefore.UtcDateTime;
             rows = rows.Where(c => c.PublishedAt != null && c.PublishedAt <= cutoff);
+        }
+
+        if (query.PublicationFrom is { } fromDate)
+        {
+            var from = fromDate.UtcDateTime;
+            rows = rows.Where(c => (c.PublishedAt ?? c.CreatedAt) >= from);
+        }
+
+        if (query.PublicationUntil is { } untilDate)
+        {
+            var until = untilDate.UtcDateTime;
+            rows = rows.Where(c => (c.PublishedAt ?? c.CreatedAt) < until);
         }
 
         // 已发布/定时内容直接比较非空发布时间，保留既有索引路径；其他状态按排序规则回退创建时间。
@@ -776,6 +794,15 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             ContentOrder.PublishedAscending when publishedOnly => rows.OrderBy(c => c.PublishedAt).ThenBy(c => c.Id),
             ContentOrder.PublishedAscending => rows.OrderBy(c => c.PublishedAt ?? c.CreatedAt).ThenBy(c => c.Id),
             ContentOrder.UpdatedDescending => rows.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id),
+            ContentOrder.UpdatedAscending => rows.OrderBy(c => c.UpdatedAt).ThenBy(c => c.Id),
+            ContentOrder.SlugAscending => rows.OrderBy(c => c.Slug).ThenBy(c => c.Id),
+            ContentOrder.SlugDescending => rows.OrderByDescending(c => c.Slug).ThenByDescending(c => c.Id),
+            ContentOrder.AuthorAscending => rows.OrderBy(c => c.AuthorId ?? 0).ThenBy(c => c.Id),
+            ContentOrder.AuthorDescending => rows.OrderByDescending(c => c.AuthorId ?? 0).ThenByDescending(c => c.Id),
+            ContentOrder.ParentAscending => rows.OrderBy(c => c.ParentId ?? 0).ThenBy(c => c.Id),
+            ContentOrder.ParentDescending => rows.OrderByDescending(c => c.ParentId ?? 0).ThenByDescending(c => c.Id),
+            ContentOrder.DiscussionAscending => rows.OrderBy(c => EF.Property<bool>(c, nameof(ContentRecord.CommentsOpen))).ThenBy(c => c.Id),
+            ContentOrder.DiscussionDescending => rows.OrderByDescending(c => EF.Property<bool>(c, nameof(ContentRecord.CommentsOpen))).ThenByDescending(c => c.Id),
             ContentOrder.TitleAscending => rows.OrderBy(c => c.Title).ThenBy(c => c.Id),
             ContentOrder.TitleDescending => rows.OrderByDescending(c => c.Title).ThenByDescending(c => c.Id),
             ContentOrder.SortOrder => rows.OrderBy(c => c.SortOrder).ThenBy(c => c.Title).ThenBy(c => c.Id),
@@ -788,6 +815,15 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             ContentOrder.PublishedAscending when publishedOnly => rows.ThenBy(c => c.PublishedAt).ThenBy(c => c.Id),
             ContentOrder.PublishedAscending => rows.ThenBy(c => c.PublishedAt ?? c.CreatedAt).ThenBy(c => c.Id),
             ContentOrder.UpdatedDescending => rows.ThenByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id),
+            ContentOrder.UpdatedAscending => rows.ThenBy(c => c.UpdatedAt).ThenBy(c => c.Id),
+            ContentOrder.SlugAscending => rows.ThenBy(c => c.Slug).ThenBy(c => c.Id),
+            ContentOrder.SlugDescending => rows.ThenByDescending(c => c.Slug).ThenByDescending(c => c.Id),
+            ContentOrder.AuthorAscending => rows.ThenBy(c => c.AuthorId ?? 0).ThenBy(c => c.Id),
+            ContentOrder.AuthorDescending => rows.ThenByDescending(c => c.AuthorId ?? 0).ThenByDescending(c => c.Id),
+            ContentOrder.ParentAscending => rows.ThenBy(c => c.ParentId ?? 0).ThenBy(c => c.Id),
+            ContentOrder.ParentDescending => rows.ThenByDescending(c => c.ParentId ?? 0).ThenByDescending(c => c.Id),
+            ContentOrder.DiscussionAscending => rows.ThenBy(c => EF.Property<bool>(c, nameof(ContentRecord.CommentsOpen))).ThenBy(c => c.Id),
+            ContentOrder.DiscussionDescending => rows.ThenByDescending(c => EF.Property<bool>(c, nameof(ContentRecord.CommentsOpen))).ThenByDescending(c => c.Id),
             ContentOrder.TitleAscending => rows.ThenBy(c => c.Title).ThenBy(c => c.Id),
             ContentOrder.TitleDescending => rows.ThenByDescending(c => c.Title).ThenByDescending(c => c.Id),
             ContentOrder.SortOrder => rows.ThenBy(c => c.SortOrder).ThenBy(c => c.Title).ThenBy(c => c.Id),
@@ -823,6 +859,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         text.Append(query.AuthorId?.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.AppendJoin(',', query.ParentIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         text.AppendJoin(',', query.AuthorIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
+        text.AppendJoin(',', query.ExcludeAuthorIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         AppendValue(query.Search).Append('|');
         text.Append(query.SearchBody ? 'b' : '-').Append('|');
         text.Append(query.Page.ToString(CultureInfo.InvariantCulture)).Append('|');
@@ -853,6 +890,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
 
         text.Append('|').Append(query.PublishedBefore?.UtcTicks.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.PublicationFrom?.UtcTicks.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.PublicationUntil?.UtcTicks.ToString(CultureInfo.InvariantCulture));
         text.Append('|').Append(query.PublishedBeforeCursor?.PublishedAt.UtcTicks.ToString(CultureInfo.InvariantCulture)).Append(':').Append(query.PublishedBeforeCursor?.Id.ToString(CultureInfo.InvariantCulture));
         text.Append('|').Append(query.PublishedAfterCursor?.PublishedAt.UtcTicks.ToString(CultureInfo.InvariantCulture)).Append(':').Append(query.PublishedAfterCursor?.Id.ToString(CultureInfo.InvariantCulture));
         text.Append('|').Append(query.PrivateAuthorId?.ToString(CultureInfo.InvariantCulture));

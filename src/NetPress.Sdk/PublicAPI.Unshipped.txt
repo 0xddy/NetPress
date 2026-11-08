@@ -1,4 +1,5 @@
 #nullable enable
+NetPress.Comments.IEditorNoteStore.CountThreadsAsync(System.Collections.Generic.IReadOnlyList<long>! contentIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<long, int>!>
 NetPress.Themes.IThemeSettingsPreview
 NetPress.Themes.IThemeSettingsPreview.ApplyAsync(Microsoft.AspNetCore.Http.HttpContext! http, string! themeId, NetPress.Themes.ThemeSettings! settings, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.ThemeSettingsSaveResult!>!
 NetPress.Admin.ClassicEditorSettings
@@ -2489,6 +2490,21 @@ static NetPress.Localization.I18n.Source.get -> Microsoft.Extensions.Localizatio
 NetPress.Users.ICapabilityRegistry.GetDescription(string! name, Microsoft.Extensions.Localization.IStringLocalizer! translator) -> string!
 NetPress.Contents.ContentOrder.TitleDescending = 5 -> NetPress.Contents.ContentOrder
 NetPress.Contents.ContentOrder.SearchRelevance = 6 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.SlugAscending = 7 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.SlugDescending = 8 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.AuthorAscending = 9 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.AuthorDescending = 10 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.ParentAscending = 11 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.ParentDescending = 12 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.DiscussionAscending = 13 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.DiscussionDescending = 14 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.UpdatedAscending = 15 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentQuery.ExcludeAuthorIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Contents.ContentQuery.ExcludeAuthorIds.init -> void
+NetPress.Contents.ContentQuery.PublicationFrom.get -> System.DateTimeOffset?
+NetPress.Contents.ContentQuery.PublicationFrom.init -> void
+NetPress.Contents.ContentQuery.PublicationUntil.get -> System.DateTimeOffset?
+NetPress.Contents.ContentQuery.PublicationUntil.init -> void
 NetPress.Contents.ContentQuery.SearchBody.get -> bool
 NetPress.Contents.ContentQuery.SearchBody.init -> void
 NetPress.Contents.TermFilter.Exclude.get -> bool

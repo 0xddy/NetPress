@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W09 页面目录 A～E 统一浏览器验收完成。真实 WordPress 8096 经 18097、修前 NetPress 5167、修后隔离 5168。证据 `artifacts/twentytwentyfive/wp-parity/site-page-edit-workspace-{freeze,acceptance-final}.json` 与 47 台账 `#site-editor-page-workspace`。两宽通过实际多选四字段、取消、部分冲突与仅重试失败页、密码和日期、父页搜索、阅读模板守卫、目录筛选排序、调序与块画布返回。桌面属性实拖，390px 菜单不裁切。原版及本站临时阅读设置已恢复，参考页与临时账号已清理，隔离站夹具已回收。下一步从 45、47 台账和原版源码复核整站剩余内页与动效，继续整页冻结、批修和统一验收。临时文件继续在 G 盘。
+
 - TT5-W08 在真实 Docker WordPress 7.1.3 与 Twenty Twenty-Five 1.5 完成两宽排版、字号预设、渐变和手机原版配色保存核对。NetPress 5167 通过 1440px、390px 整批验收，覆盖五个排版内页和 H1、字号改名删除及流式预设、三处轨道、真实触屏拖放、一次撤销重做、访客隔离和发布。原版两宽通过选色加点、键盘每步 10 个百分点和删点。原版触屏拖动未观察到 CSS 变化，本站支持。原版样式与修订已恢复，精确转场时长仍待核对。证据见 47 台账 `#site-editor-typography-detail` 及 `artifacts/twentytwentyfive/wp-parity/site-typography-detail-{freeze,native-persist,native-gradient-actions,acceptance-final,gates}.json`。双配置各 773 过、64 门控跳过，NP/UI 247 过。下一批从原版设计页面目录与本站 `/admin/site-editor/pages` 集中对照快速编辑、行操作、详情与实际块画布往返。复用 W01/W02 证据，已知元数据原版分项编辑、本站集中抽屉，核对每项现行差异后统一冻结。后续构建和浏览器临时目录继续指向 G 盘，旧验收宿主结束后释放对应输出。
 
 - 2026-11-08 应用户要求完成块编辑器 E-052～E-061 集中修复。真实宿主 Chromium 十组场景通过，验证 1440/390px 的 Spacer、五个视口的文档概览、Classic 入口和回焦、三类空态按钮、五档字号与六档下拉、图库动态字段、三个重复排版、特色图比例和尺寸往返、六类移动空态及中英文递归提示。证据在 `artifacts/editor-visual-repair-20261108/index.html`、`browser.json` 与 45 号台账 `#editor-visual-repair-20261108`。G 盘 Release 零警告、Debug 和 Release 各 775 项通过和 58 项门控跳过，前端 983 项通过。额外启用的绑定 E2E 在导航添加器等待超时。未配对条件画布、角色与全部动效组合继续保留在原台账。用户要求后续构建使用 G 盘，空间不足优先清理 `artifacts` 中可重建的构建产物。

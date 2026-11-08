@@ -1,0 +1,11 @@
+.pg-site-editor__dialog--quick [data-page-single-only][hidden] { display: none; }
+.pg-site-editor__dialog--quick [data-page-bulk-summary] { margin-block-start: 4px; color: #646464; }
+.pg-site-editor__dialog--quick [data-page-bulk-errors] { max-height: 24vh; margin-block-start: 8px; padding-inline-start: 20px; overflow-y: auto; color: #b32d2e; }
+.pg-site-editor__dialog--quick .pg-site-editor__status-choices { display: grid; gap: 8px; }
+.pg-site-editor__status-description { margin-inline-start: 20px; color: #646464; }
+.pg-site-editor__password { margin-block-start: 12px; padding-block-start: 10px; border-top: 1px solid #ddd; }
+.pg-site-editor__password > .np-input { margin-block-start: 8px; }
+.pg-site-editor__parent-options { display: grid; gap: 8px; }
+.pg-site-editor__dialog--quick > .np-picker--float .np-calendar { width: min(280px, calc(100vw - 113px)); padding-inline: 10px; }
+.pg-site-editor__dialog--quick > .np-picker--float .np-day { max-width: 100%; }
+.pg-site-editor__dialog--quick > .np-picker--float .np-timecol { width: 48px; }
