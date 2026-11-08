@@ -26,17 +26,21 @@ internal sealed partial class BlockGlobalStyles
     private static Dictionary<string, IReadOnlyList<string>> BuildCatalog(IBlockRegistry registry, IBlockStyleRegistry variants)
     {
         var catalog = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        var advanced = AdvancedCatalog();
         foreach (var (type, keys) in Supported)
-            catalog[type] = Array.AsReadOnly(ScopedProperties(type, keys, variants));
+            catalog[type] = PropertiesFor(type, keys);
         foreach (var type in ExpandedBlocks)
         {
             if (registry.Find(type) is not { Render.Kind: not BlockRenderKind.None } definition)
                 continue;
             var keys = AuthoringProperties(definition).ToArray();
             if (keys.Length != 0)
-                catalog[type] = Array.AsReadOnly(ScopedProperties(type, keys, variants));
+                catalog[type] = PropertiesFor(type, keys);
         }
         return catalog;
+
+        IReadOnlyList<string> PropertiesFor(string type, IEnumerable<string> keys) =>
+            Array.AsReadOnly(ScopedProperties(type, [.. keys.Concat(advanced.GetValueOrDefault(type) ?? []).Append("css").Distinct(StringComparer.Ordinal)], variants));
     }
 
     private static IEnumerable<string> AuthoringProperties(BlockDefinition definition)
@@ -100,5 +104,4 @@ internal sealed partial class BlockGlobalStyles
         return $":is(.np-block-{slug},.wp-block-{slug},.np-{slug})";
     }
 
-    internal static bool HasExpandedElementStyles(string type) => ExpandedBlocks.Contains(type);
 }

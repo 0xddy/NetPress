@@ -21303,21 +21303,33 @@ msgstr "Purple and green"
 msgid "Duotone.BlueOrange"
 msgstr "Blue and orange"
 
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:108
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:137
 msgid "ImageDuotone.Apply"
 msgstr "Apply duotone filter"
 
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:126
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:133
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:179
 msgid "ImageDuotone.Title"
 msgstr "Duotone"
 
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:134
 msgid "ImageDuotone.Description"
 msgstr "Create a two-tone effect without losing your original image."
 
+#: client/editor/src/inspector/ShadowControl.tsx:30
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:167
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:168
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:263
 msgid "ImageDuotone.Unset"
 msgstr "Unset"
 
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:207
 msgid "ImageDuotone.Shadow"
 msgstr "Shadows"
 
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:207
 msgid "ImageDuotone.Highlight"
 msgstr "Highlights"
 
@@ -26152,10 +26164,6 @@ msgstr "Colors"
 msgid "ThemeDesign.BlockElements"
 msgstr "Elements"
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:126
-msgid "ThemeDesign.BlockHeadingColor"
-msgstr "Heading color"
-
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:51
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:73
 msgid "ThemeDesign.BlockInherited"
@@ -26686,3 +26694,35 @@ msgid "QueryTotal.ResultCount"
 msgid_plural "QueryTotal.ResultCount"
 msgstr[0] "{0} result found"
 msgstr[1] "{0} results found"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:31
+msgid "ThemeDesign.BlockCssHelp"
+msgstr "Add CSS declarations for this block, or nest selectors to style its contents."
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:180
+msgid "ThemeDesign.BlockExpandOnClick"
+msgstr "Enlarge on click"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:112
+msgid "ThemeDesign.BlockFilters"
+msgstr "Filters"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:183
+msgid "ThemeDesign.BlockIndentAll"
+msgstr "Indent all paragraphs"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:258
+msgid "ThemeDesign.BlockJustify"
+msgstr "Justify"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:177
+msgid "ThemeDesign.BlockLinkHoverColor"
+msgstr "Link hover color"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:260
+msgid "ThemeDesign.BlockVerticalLr"
+msgstr "Vertical, left to right"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:259
+msgid "ThemeDesign.BlockVerticalRl"
+msgstr "Vertical, right to left"

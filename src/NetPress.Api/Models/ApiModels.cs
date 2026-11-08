@@ -1414,6 +1414,12 @@ public sealed class BlockPaletteResponse
     /// <summary>活动主题的双色过滤器。</summary>
     public IReadOnlyList<NetPress.Themes.ThemeDuotonePreset> Duotones { get; set; } = [];
 
+    /// <summary>各区块及变体的全局双色过滤器。</summary>
+    public IReadOnlyDictionary<string, NetPress.Themes.ThemeDuotonePreset?> BlockDuotones { get; set; } = new Dictionary<string, NetPress.Themes.ThemeDuotonePreset?>();
+
+    /// <summary>覆盖全局图片放大设置的变体。</summary>
+    public IReadOnlyDictionary<string, bool> ImageLightboxVariants { get; set; } = new Dictionary<string, bool>();
+
     /// <summary>是否允许为图片自定义双色过滤器。</summary>
     public bool SupportsCustomDuotone { get; set; } = true;
 

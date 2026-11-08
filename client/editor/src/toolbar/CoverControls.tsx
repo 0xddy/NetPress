@@ -277,7 +277,7 @@ export function CoverSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
-      {!props.contentOnly && image && <ImageDuotoneControl props={props} />}
+      {!props.contentOnly && (image || attrs.useFeaturedImage) && <ImageDuotoneControl props={props} />}
       {!props.contentOnly && <>
       <div ref={anchor} class="npe-wbt__menu">
         <ToolbarButton

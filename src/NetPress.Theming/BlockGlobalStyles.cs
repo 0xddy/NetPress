@@ -82,7 +82,7 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         {
             var prefix = name.Length == 0 ? "" : $"variant.{name}.";
             if (prefix.Length != 0)
-                result.AddRange(keys.Where(static key => key is not ("linkColor" or "headingColor" or "width") && !BackgroundKeys.Contains(key, StringComparer.Ordinal)).Select(key => prefix + key));
+                result.AddRange(keys.Where(static key => key != "width").Select(key => prefix + key));
             if (type == "core/button")
             {
                 foreach (var state in States)
@@ -113,7 +113,7 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         if ((row?.Version ?? -1) != version)
         {
             // 写入已成功但响应丢失时，重试同一补丁不应制造冲突或再次递增版本。
-            if (changes.All(entry => Matches(entry.Key, StyleMerge.Get(stored.Styles, "styles.blocks." + entry.Key), entry.Value)))
+            if (changes.All(entry => Matches(entry.Key, stored.Styles, entry.Value)))
             {
                 return Describe(row);
             }
@@ -143,16 +143,13 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
                 block.Remove(group);
             foreach (var (name, value) in entry.Value)
             {
-                if (StyleField.Parse(name) is { Scoped: true } address)
+                var address = StyleField.Parse(name);
+                if (address.Property == "lightboxEnabled")
+                    WriteNested(root, ["settings", .. LightboxPath(entry.Key, address.Variant)], value.Length == 0 ? null : JsonValue.Create(value == "true"));
+                else if (address.Scoped)
                     WriteScoped(block, address, value);
-                else if (ElementTarget(name) is { } target)
-                    SetElementText(block, target, value);
-                else if (value == "")
-                    block.Remove(name);
-                else if (name == "backgroundImage")
-                    block[name] = JsonNode.Parse(ImageValue(value)!);
                 else
-                    block[name] = value;
+                    WriteField(block, name, value);
             }
         }
         return settings with { Styles = JsonSerializer.SerializeToElement(root, JsonNodeContext.Default.JsonObject) };
@@ -174,17 +171,28 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         {
             Theme = ActiveTheme,
             Version = row?.Version ?? -1,
-            Values = Values(runtime.EffectiveStyles(stored)),
-            Inherited = Values(runtime.EffectiveStyles(stored, includeUser: false)),
+            Values = Values(runtime.EffectiveStyles(stored), runtime.EffectiveSettings(stored)),
+            Inherited = Values(runtime.EffectiveStyles(stored, includeUser: false), runtime.EffectiveSettings(stored, includeUser: false)),
         };
     }
 
-    private Dictionary<string, Dictionary<string, string>> Values(JsonElement? merged)
+    private Dictionary<string, Dictionary<string, string>> Values(JsonElement? merged, JsonElement? settings)
     {
         var result = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         foreach (var (type, keys) in Properties)
         {
             var values = result[type] = new(StringComparer.Ordinal);
+            foreach (var key in keys)
+            {
+                if (StyleField.Parse(key) is not { Property: "lightboxEnabled" } lightbox)
+                    continue;
+                var enabled = StyleMerge.Get(settings, string.Join('.', LightboxPath(type, lightbox.Variant)));
+                if (lightbox.Variant is null)
+                    enabled ??= StyleMerge.Get(settings, "lightbox.enabled");
+                if (TextValue(enabled) is { } text)
+                    values[key] = text;
+            }
+
             if (StyleMerge.Get(merged, "blocks." + type) is not { ValueKind: JsonValueKind.Object } block)
                 continue;
             if (type != Separator)
@@ -199,23 +207,8 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
                         values[key] = scoped;
                     continue;
                 }
-                if (ElementTarget(key) is { } target)
-                {
-                    if (ReadElementText(block, target) is { } text)
-                        values[key] = text;
-                    continue;
-                }
-                if (!block.TryGetProperty(key, out var value))
-                    continue;
-                if (BackgroundKeys.Contains(key, StringComparer.Ordinal))
-                {
-                    if (BlockBackground.Read(key, value) is { } background)
-                        values[key] = background;
-                }
-                else if (value.ValueKind is JsonValueKind.String or JsonValueKind.Number)
-                {
-                    values[key] = value.ToString();
-                }
+                if (key != "lightboxEnabled" && ReadField(block, key) is { } value)
+                    values[key] = value;
             }
         }
         return result;
@@ -307,23 +300,25 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         }
     }
 
-    private static bool Matches(string type, JsonElement? block, Dictionary<string, string> changes) =>
-        block is { ValueKind: JsonValueKind.Object } styles &&
-        !ReplacedShorthands(type, changes).Any(group => styles.TryGetProperty(group, out _)) &&
-        changes.All(pair => MatchesValue(styles, pair.Key, pair.Value));
+    private static bool Matches(string type, JsonElement? root, Dictionary<string, string> changes)
+    {
+        var styles = StyleMerge.Get(root, "styles.blocks." + type) ?? default;
+        return !ReplacedShorthands(type, changes).Any(group => styles.ValueKind == JsonValueKind.Object && styles.TryGetProperty(group, out _)) &&
+            changes.All(pair => StyleField.Parse(pair.Key) is { Property: "lightboxEnabled" } address
+                ? TextValue(StyleMerge.Get(root, "settings." + string.Join('.', LightboxPath(type, address.Variant)))) == (pair.Value.Length == 0 ? null : pair.Value)
+                : MatchesValue(styles, pair.Key, pair.Value));
+    }
 
     private static bool MatchesValue(JsonElement styles, string key, string expected)
     {
-        if (StyleField.Parse(key) is { Scoped: true } address)
-            return ScopedValue(styles, address) == (expected.Length == 0 ? null : expected);
-        if (ElementTarget(key) is { } target)
-            return ReadElementText(styles, target) == BlockBorder.Color(BlockElements.StoredColor(expected));
+        var address = StyleField.Parse(key);
+        var actual = address.Scoped ? ScopedValue(styles, address) : ReadField(styles, key);
+        key = address.Property;
         if (IsReset(key, expected))
-            return !styles.TryGetProperty(key, out _);
-        if (!styles.TryGetProperty(key, out var value))
-            return false;
-        return key == "backgroundImage" ? BlockBackground.Read(key, value) == ImageValue(expected)
-            : value.ValueKind == JsonValueKind.String && value.GetString() == expected;
+            return actual is null;
+        return key == "backgroundImage" ? actual == ImageValue(expected)
+            : ElementPath(key) is not null && !key.EndsWith("Gradient", StringComparison.Ordinal)
+                ? actual == BlockBorder.Color(BlockElements.StoredColor(expected)) : actual == expected;
     }
 
     // 表单键保留兼容的字典格式，存储则按变体、交互状态独立分层。
@@ -349,14 +344,7 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         JsonElement? scope = address.Variant is { } variant ? StyleMerge.Get(block, "variations." + variant) : block;
         if (address.State is { } state)
             scope = StyleMerge.Get(scope, "states." + state);
-        if (scope is not { ValueKind: JsonValueKind.Object } value || !value.TryGetProperty(address.Property, out var raw))
-            return null;
-        return raw.ValueKind switch
-        {
-            JsonValueKind.String => raw.GetString(),
-            JsonValueKind.Number => raw.ToString(),
-            _ => null,
-        };
+        return scope is { ValueKind: JsonValueKind.Object } value ? ReadField(value, address.Property) : null;
     }
 
     private static void WriteScoped(JsonObject block, StyleField address, string value)
@@ -364,49 +352,15 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         var scope = address.Variant is { } variant ? Child(Child(block, "variations"), variant) : block;
         if (address.State is { } state)
             scope = Child(Child(scope, "states"), state);
-        if (value.Length > 0)
-        {
-            scope[address.Property] = value;
-        }
-        else
-        {
-            scope.Remove(address.Property);
-            while (scope.Count == 0 && scope != block && scope.Parent is JsonObject parent)
-            {
-                parent.Remove(scope.GetPropertyName());
-                scope = parent;
-            }
-        }
-    }
-
-    private static string? ElementTarget(string key) => key switch { "linkColor" => "link", "headingColor" => "heading", _ => null };
-
-    private static string? ReadElementText(JsonElement block, string target) =>
-        block.TryGetProperty("elements", out var elements) ? BlockElements.TextColor(elements, target) : null;
-
-    private static void SetElementText(JsonObject block, string target, string value)
-    {
-        if (value.Length > 0)
-        {
-            Child(Child(Child(block, "elements"), target), "color")["text"] = BlockElements.StoredColor(value);
-            return;
-        }
-        if (block["elements"] is not JsonObject elements || elements[target] is not JsonObject entry || entry["color"] is not JsonObject colors)
-            return;
-        colors.Remove("text");
-        if (colors.Count == 0)
-            entry.Remove("color");
-        if (entry.Count == 0)
-            elements.Remove(target);
-        if (elements.Count == 0)
-            block.Remove("elements");
+        WriteField(scope, address.Property, value);
+        RemoveEmptyParents(scope, block);
     }
 
     private static string? ImageValue(string value) => BlockBackground.Read("backgroundImage", JsonSerializer.SerializeToElement(value));
 
     private static bool IsReset(string name, string? value) =>
-        value == "" && (StyleField.Parse(name).Scoped || ElementTarget(name) is not null || BorderCss.ContainsKey(name) || BackgroundKeys.Contains(name, StringComparer.Ordinal) ||
-            name is "shadow" or "width" or "rowGap" or "columnGap" or "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
+        value == "" && (StyleField.Parse(name).Scoped || ElementPath(name) is not null || BorderCss.ContainsKey(name) || BackgroundKeys.Contains(name, StringComparer.Ordinal) ||
+            name is "shadow" or "width" or "css" or "duotone" or "lightboxEnabled" or "writingMode" or "textIndent" or "textIndentAll" or "textColumns" or "minWidth" or "aspectRatio" or "rowGap" or "columnGap" or "marginTop" or "marginRight" or "marginBottom" or "marginLeft" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft");
 
     // 保留早期 SDK 与 REST 客户端使用的分隔符单区块视图。
     async Task<SeparatorStyleState> ISeparatorGlobalStyles.GetAsync(CancellationToken cancellationToken) =>
@@ -424,9 +378,17 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
     internal static bool Accepts(string name, string? value) => value is { Length: > 0 and <= 8192 } && name switch
     {
         "width" => BlockButtonWidth.IsValid(value),
+        "css" => IsScopedCss(value),
+        "duotone" => TokenCss.IsSlug(value),
+        "lightboxEnabled" or "textIndentAll" => value is "true" or "false",
+        "writingMode" => BlockTextFlow.IsWritingMode(value),
+        "textIndent" => BlockTextFlow.IsIndent(value),
+        "textColumns" => BlockTextFlow.ParseColumns(value) is >= 1 and <= 6,
+        "aspectRatio" => IsAspectRatio(value),
         "shadow" => BlockShadow.Css(value) is not null,
         "backgroundImage" => ImageValue(value) is not null,
-        "linkColor" or "headingColor" => BlockElements.StoredColor(value) is not null,
+        _ when ElementPath(name) is not null => name.EndsWith("Gradient", StringComparison.Ordinal)
+            ? BlockGradient.IsValid(value) || GradientPreset().IsMatch(value) : BlockElements.StoredColor(value) is not null,
         "backgroundSize" or "backgroundPosition" or "backgroundRepeat" or "backgroundAttachment" => BlockBackground.Read(name, JsonSerializer.SerializeToElement(value)) is not null,
         "backgroundColor" or "color" => Hex().IsMatch(value) || ColorPreset().IsMatch(value),
         "gradient" => BlockGradient.IsValid(value) || GradientPreset().IsMatch(value),
@@ -434,11 +396,11 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         "fontSize" => FontSize().IsMatch(value),
         "fontStyle" => value is "normal" or "italic",
         "fontWeight" => Weight().IsMatch(value),
-        "textAlign" => value is "left" or "center" or "right",
+        "textAlign" => value is "left" or "center" or "right" or "justify",
         "textDecoration" => value is "none" or "underline" or "line-through",
         "textTransform" => value is "none" or "uppercase" or "lowercase" or "capitalize",
         "letterSpacing" => value == "normal" || Length().IsMatch(value),
-        "minHeight" => value[0] != '-' && Length().IsMatch(value),
+        "minHeight" or "minWidth" => value[0] != '-' && Length().IsMatch(value),
         "blockGap" or "rowGap" or "columnGap" or "paddingTop" or "paddingRight" or "paddingBottom" or "paddingLeft" => value[0] != '-' && (Length().IsMatch(value) || SpacingPreset().IsMatch(value)),
         "lineHeight" => LineHeight().IsMatch(value),
         "marginTop" or "marginRight" or "marginBottom" or "marginLeft" => Length().IsMatch(value) || SpacingPreset().IsMatch(value),

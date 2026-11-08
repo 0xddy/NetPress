@@ -6,6 +6,7 @@ import { closeHistory } from "prosemirror-history";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { bindingsOf } from "../bindings/service";
 import { blockTarget, setBlockMarkup } from "../canvas/blocks";
+import { imageLightboxOverride, inheritedImageLightbox } from "../canvas/views/image-duotone";
 import type { MediaInfo } from "../media/service";
 import { imageSource } from "../schema/schema";
 import { findById } from "../serialize/ids";
@@ -39,12 +40,9 @@ export function GalleryLinkControl({ props }: { readonly props: SegmentProps }) 
     if (["link", "lightbox", "linkDestination"].some((key) => bindings[key])) return false;
     if ((mode === "media" || mode === "attachment") && (bindings.src || bindings.media))
       return false;
-    const lightbox = node.attrs.lightbox as { enabled?: boolean } | null;
-    const enabled = lightbox
-      ? lightbox.enabled === true
-      : store.palette.imageLightboxEnabled === true;
-    const desired =
-      mode === "none" ? store.palette.imageLightboxEnabled === true : mode === "lightbox";
+    const inherited = inheritedImageLightbox(node.attrs, store.palette);
+    const enabled = imageLightboxOverride(node.attrs) ?? inherited;
+    const desired = mode === "none" ? inherited : mode === "lightbox";
     return store.palette.canEditImageLightbox !== false || enabled === desired;
   };
   const command =
@@ -86,7 +84,7 @@ export function GalleryLinkControl({ props }: { readonly props: SegmentProps }) 
           mode,
           node.attrs,
           media.get(node.attrs.media as number),
-          store.palette.imageLightboxEnabled === true,
+          inheritedImageLightbox(node.attrs, store.palette),
         ),
       );
       if (dispatch) {

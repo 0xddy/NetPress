@@ -2819,6 +2819,8 @@ static NetPress.Themes.ThemeDuotonePreset.operator ==(NetPress.Themes.ThemeDuoto
 NetPress.Themes.ThemeDuotonePreset.Highlight.get -> string!
 NetPress.Themes.ThemeDuotonePreset.Highlight.init -> void
 NetPress.Themes.IThemePalette.Duotones.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeDuotonePreset!>!
+NetPress.Themes.IThemePalette.BlockDuotones.get -> System.Collections.Generic.IReadOnlyDictionary<string!, NetPress.Themes.ThemeDuotonePreset?>!
+NetPress.Themes.IThemePalette.ImageLightboxVariants.get -> System.Collections.Generic.IReadOnlyDictionary<string!, bool>!
 NetPress.Themes.IThemePalette.SupportsCustomDuotone.get -> bool
 
 override NetPress.Themes.ThemeDuotonePreset.ToString() -> string!

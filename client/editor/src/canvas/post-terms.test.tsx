@@ -71,7 +71,7 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
     postState = { ...postState, [field]: value }; postText.notify();
   });
   const postText = new PostTextPort("owned-draft", () => postState, postWrites);
-  const leafMarkup = (title: string, id = foreignLeaf ? 999 : postState.contentId ?? 3) => `<h2 class="np-post-title" data-np-post-id="${id}" data-np-post-type="post"><a href="/post">${title}</a></h2><div class="np-post-excerpt" data-np-post-id="${id}" data-np-post-type="post" data-np-excerpt-source="自动摘要初值"><p class="np-post-excerpt__excerpt">正文摘要</p><p class="np-post-excerpt__more"><a class="np-post-excerpt__more-link" href="/post">更多</a></p></div><div class="np-post-author"><div class="np-post-author__avatar"><img src="/avatar.png" width="48" height="48"></div><div class="np-post-author__content"><p class="np-post-author__byline">服务端署名</p><p class="np-post-author__name"><a href="/author">真实作者</a></p><p class="np-post-author__bio">作者简介</p></div></div>`;
+  const leafMarkup = (title: string, id = foreignLeaf ? 999 : postState.contentId ?? 3) => `<h2 class="np-post-title" data-np-post-id="${id}" data-np-post-type="post"><a href="/post">${title}</a></h2><div class="np-post-excerpt" data-np-post-id="${id}" data-np-post-type="post" data-np-excerpt-source="自动摘要初值"><p class="np-post-excerpt__excerpt">正文摘要</p><p class="np-post-excerpt__more"><a class="np-post-excerpt__more-link" href="/post">更多</a></p></div><div class="np-post-author"><div class="np-post-author__avatar"><svg width="0" height="0"><defs><filter id="np-duotone-server" onload="unexpected()"><feComponentTransfer><feFuncR type="table" tableValues="0 1"/><feFuncG type="table" tableValues="0 1"/><feFuncB type="table" tableValues="0 1"/><feFuncA type="table" tableValues="1 1"/></feComponentTransfer></filter></defs></svg><img src="/avatar.png" width="48" height="48" style="filter:url(#np-duotone-server)"></div><div class="np-post-author__content"><p class="np-post-author__byline">服务端署名</p><p class="np-post-author__name"><a href="/author">真实作者</a></p><p class="np-post-author__bio">作者简介</p></div></div>`;
   const authorMarkup = (name: string) => `<div class="np-post-author-name"><a class="np-post-author-name__link" href="#author-pseudo-link">${name}</a></div>`;
   const preview = vi.fn(async (block: Block): Promise<PreviewResult> => {
     if (fail) throw new Error("offline");
@@ -417,8 +417,18 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
     expect(sidebar.querySelector('[id$="-showAvatar"]')).not.toBeNull();
     expect(sidebar.querySelector('[id$="-byline"]')).toBeNull();
     expect(sidebar.querySelector('[id$="-avatarSize"]')?.tagName).toBe("SELECT");
+    const avatar = () => root("leaf-author").querySelector<HTMLImageElement>(".np-post-author__avatar img")!;
+    const filters = () => root("leaf-author").querySelectorAll(".np-post-author__avatar filter");
+    expect(avatar().style.filter).toContain("#np-duotone-server");
+    expect(filters()).toHaveLength(1);
+    expect(filters()[0]?.hasAttribute("onload")).toBe(false);
     patch("duotone", ["#112233", "#eeddcc"], "leaf-author"); await flush(330);
-    expect(root("leaf-author").querySelector<HTMLImageElement>(".np-post-author__avatar img")?.style.filter).toContain("#np-duotone-");
+    expect(avatar().style.filter).toContain("#np-duotone-");
+    expect(avatar().style.filter).not.toContain("#np-duotone-server");
+    expect(filters()).toHaveLength(1);
+    patch("duotonePreset", "unset", "leaf-author");
+    expect(avatar().style.filter).toBe("");
+    expect(filters()).toHaveLength(0);
     expect(root("leaf-author").style.filter).toBe("");
     const byline = quoteInlineView(root("leaf-author").querySelector(".npe-post-leaf__inline")!)!;
     expect(byline.state.doc.textContent).toBe("撰写");

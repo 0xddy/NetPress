@@ -109,7 +109,7 @@ export class SiteLogoView implements NodeView {
       const frame = el("span", "npe-site-logo__image"); this.dom.prepend(frame);
       const img = el("img", "custom-logo"); img.src = info.url; img.alt = info.alt; img.draggable = false;
       img.style.width = `${Number(this.node.attrs.width) > 0 ? this.node.attrs.width : 120}px`;
-      const svg = imageDuotone(img, this.node.attrs, this.context.events);
+      const svg = imageDuotone(img, "core/site-logo", this.node.attrs, this.context.events);
       if (this.node.attrs.isLink !== false) {
         const link = el("a"); link.href = snapshot?.url || "/"; link.target = String(this.node.attrs.linkTarget || "_self");
         link.addEventListener("click", (event) => event.preventDefault()); link.append(img); frame.append(link);

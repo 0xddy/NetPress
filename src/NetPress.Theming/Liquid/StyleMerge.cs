@@ -56,7 +56,7 @@ public static class StyleMerge
         foreach (var (name, value) in source)
         {
             // 更换引用的背景附件时，旧图的 ID 和标题不能随新 URL 继承。
-            if (name == "backgroundImage" && source.Parent is JsonObject blocks && ReferenceEquals(blocks["core/quote"], source))
+            if (name == "backgroundImage")
             {
                 target[name] = value?.DeepClone();
             }

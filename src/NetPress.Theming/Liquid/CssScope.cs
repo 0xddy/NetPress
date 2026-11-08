@@ -21,7 +21,7 @@ public static partial class CssScope
     {
         ArgumentNullException.ThrowIfNull(css);
         ArgumentException.ThrowIfNullOrWhiteSpace(scope);
-        var stripped = Comments().Replace(css, "");
+        var stripped = Comments().Replace(css, static match => match.Value[0] == '/' ? "" : match.Value);
         var output = new StringBuilder(stripped.Length + 256);
         ScopeBlock(stripped, 0, stripped.Length, scope, output);
         return output.ToString();
@@ -96,7 +96,8 @@ public static partial class CssScope
                 }
                 else
                 {
-                    output.Append(prelude).Append('{').Append(css.AsSpan(bodyStart, bodyEnd - bodyStart).Trim()).Append("}\n");
+                    output.Append(name == "scope" ? ScopePrelude(prelude, scope) : prelude)
+                        .Append('{').Append(css.AsSpan(bodyStart, bodyEnd - bodyStart).Trim()).Append("}\n");
                 }
             }
             else if (prelude.Length > 0)
@@ -106,6 +107,18 @@ public static partial class CssScope
 
             i = close + 1;
         }
+    }
+
+    private static string ScopePrelude(string prelude, string scope)
+    {
+        var start = prelude.IndexOf('(');
+        if (start < 0)
+            return "@scope (" + scope + ")";
+        var end = SkipParens(prelude, start, prelude.Length);
+        if (end <= start + 1 || prelude[end - 1] != ')')
+            return prelude;
+        var selectors = prelude[(start + 1)..(end - 1)];
+        return "@scope (" + ScopeSelectors(selectors, scope) + ")" + prelude[end..];
     }
 
     private static string AtName(string prelude)
@@ -181,6 +194,11 @@ public static partial class CssScope
                 continue;
             }
 
+            if (c == '\\')
+            {
+                i += 2;
+                continue;
+            }
             if (c == '{')
             {
                 depth++;
@@ -251,7 +269,7 @@ public static partial class CssScope
         return scope + rest;
     }
 
-    [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
+    [GeneratedRegex(""" "(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|/\*.*?\*/ """, RegexOptions.Singleline | RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex Comments();
 
     [GeneratedRegex(@"^(?::root|html|body)(?=$|[\s.:\[>+~#])")]

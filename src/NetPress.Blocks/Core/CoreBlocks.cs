@@ -768,6 +768,8 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("height", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Enum("scale", ["cover", "contain"]) with { Default = null })
             .Attribute(BlockAttributeDefinition.WholeNumber("dimRatio", defaultValue: 0, min: 0, max: 100))
+            .Attribute(BlockAttributeDefinition.List("duotone", BlockAttributeType.Text) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Text("duotonePreset", defaultValue: null))
             .Content(BlockContent.None)
             .UsesContext(PostContext)
             .Supports(new BlockSupports { Align = WideAligns })

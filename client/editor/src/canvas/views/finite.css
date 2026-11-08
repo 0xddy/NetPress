@@ -1,7 +1,7 @@
 /* 编辑态只通过局部装饰控制可见性，不加载访客交互脚本。 */
 .npe-finite[data-npe-expanded="false"] > :not(summary, .wp-block-accordion-heading) { display: none; }
 .npe-finite [data-npe-active="false"] { display: none; }
-.wp-block-tab-list.npe-finite { display: flex; gap: 0.5em; flex-wrap: wrap; }
+.wp-block-tab-list.npe-finite { display: flex; gap: var(--np-finite-global-gap, 0.5em); flex-wrap: wrap; }
 .wp-block-tab-list__tab { padding: 0.5em 1em; border: 1px solid currentcolor; cursor: text; }
 .wp-block-tab-list__tab[aria-selected="true"] { border-bottom-width: 3px; }
 .wp-block-accordion-heading.npe-finite { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; }

@@ -244,7 +244,7 @@ export class CoverView implements NodeView {
       if (background instanceof HTMLImageElement) background.draggable = false;
       if (background instanceof HTMLVideoElement) background.muted = true;
       else {
-        const filter = imageDuotone(background, a, this.context.events);
+        const filter = imageDuotone(background, "core/cover", a, this.context.events);
         if (filter) this.surface.appendChild(filter);
       }
       this.surface.appendChild(background);

@@ -7,6 +7,7 @@ import type { Command } from "prosemirror-state";
 import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
 import { setBlockMarkup } from "../canvas/blocks";
+import { duotoneColors } from "../canvas/views/image-duotone";
 import { bindingsOf } from "../bindings/service";
 import { ColorRow } from "../inspector/colors/ColorRow";
 import { imageSource } from "../schema/schema";
@@ -26,15 +27,11 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
   const [expanded, setExpanded] = useState<readonly boolean[]>([false, false]);
   const presets = palette.duotones ?? [];
   const custom = palette.supportsCustomDuotone !== false;
-  const selected = presets.find((item) => item.slug === attrs.duotonePreset);
-  const hasValue = !!attrs.duotonePreset || Array.isArray(attrs.duotone);
-  const colors: readonly string[] = attrs.duotonePreset
-    ? selected
-      ? [selected.shadow, selected.highlight]
-      : []
-    : Array.isArray(attrs.duotone) && attrs.duotone.length === 2
-      ? (attrs.duotone as string[])
-      : [];
+  const block = props.definition.name;
+  const inherited = duotoneColors(block, { className: attrs.className, style: attrs.style }, palette);
+  const hasOverride = !!attrs.duotonePreset || Array.isArray(attrs.duotone);
+  const colors = duotoneColors(block, attrs, palette) ?? [];
+  const hasValue = colors.length > 0;
   const preview = colors.length ? colors : ["#333", "#CCC"];
   const gradient = `linear-gradient(90deg, ${preview[0]} 0%, ${preview[0]} 50%, ${preview[1]} 50%, ${preview[1]} 100%)`;
   const close = () => {
@@ -50,7 +47,7 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
       const target = findById(state.doc, id);
       if (
         !target ||
-        !["core_image", "core_cover", "core_site_logo", "core_avatar", "core_post_author"].includes(target.node.type.name)
+        !["core_image", "core_cover", "core_site_logo", "core_avatar", "core_post_author", "core_post_featured_image"].includes(target.node.type.name)
       )
         return false;
       const bindings = bindingsOf(target.node);
@@ -70,10 +67,12 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
     if (disabled) close();
   }, [disabled]);
   const available =
-    (custom || presets.length > 0 || hasValue) &&
+    (custom || presets.length > 0 || hasOverride || !!inherited) &&
     !!(
-      props.definition.name === "core/avatar" ||
-      props.definition.name === "core/post-author" ||
+      block === "core/avatar" ||
+      block === "core/post-author" ||
+      block === "core/post-featured-image" ||
+      (block === "core/cover" && attrs.useFeaturedImage && canvas.featuredMediaId?.()) ||
       imageSource(attrs) ||
       attrs.media ||
       (props.definition.name === "core/site-logo" && canvas.siteIdentity?.get().logoId)
@@ -95,12 +94,7 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
     if (!next || !colord(next).isValid()) return;
     // 首次选色的另一端使用黑白默认值，而非未设置时的灰色预览。
     const latest = typeof id === "string" ? findById(props.store.state.doc, id)?.node.attrs : null;
-    const preset = presets.find((item) => item.slug === latest?.duotonePreset);
-    const pair = preset
-      ? [preset.shadow, preset.highlight]
-      : !latest?.duotonePreset && Array.isArray(latest?.duotone) && latest.duotone.length === 2
-        ? ([...latest.duotone] as string[])
-        : ["#000000", "#FFFFFF"];
+    const pair = [...(duotoneColors(block, latest ?? attrs, palette) ?? ["#000000", "#FFFFFF"])];
     pair[index] = colord(next).toHex();
     apply(pair);
   };
@@ -171,9 +165,10 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
               type="button"
               role="option"
               aria-label={__("ImageDuotone.Unset")}
-              aria-selected={!hasValue}
+              title={__("ImageDuotone.Unset")}
+              aria-selected={attrs.duotonePreset === "unset"}
               class="npe-image-duotone__unset"
-              onClick={() => apply(null)}
+              onClick={() => apply(null, "unset")}
             />
             {presets.map((item) => (
               <button
@@ -243,8 +238,8 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
             </>
           )}
           <div class="npe-image-duotone__actions">
-            <Button variant="tertiary" disabled={!hasValue} onClick={() => apply(null)}>
-              {__("RefControl.Clear")}
+            <Button variant="tertiary" disabled={!hasOverride} onClick={() => apply(null)}>
+              {inherited ? __("Common.Default") : __("RefControl.Clear")}
             </Button>
           </div>
         </Popover>

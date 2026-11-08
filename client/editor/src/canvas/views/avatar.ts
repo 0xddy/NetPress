@@ -22,20 +22,20 @@ export function avatarView(context: ViewContext, codec: Codec, definition: Block
   } });
   return (...args: Parameters<typeof factory>) => {
     const preview = factory(...args);
-    let node = args[0], disposed = false, cleanup = () => {}, filter: SVGSVGElement | null = null;
+    let node = args[0], disposed = false, cleanup = () => {};
     let current: HTMLImageElement | null = null;
     const sync = () => {
       if (disposed) return;
       observer.disconnect();
       const img = preview.dom.querySelector<HTMLImageElement>(".np-block-avatar img");
       if (img !== current) { cleanup(); cleanup = () => {}; current = img; }
-      filter?.remove(); filter = null;
       if (img) {
         const wrapper = img.closest<HTMLElement>(".np-block-avatar")!;
         const attrs = wrapperAttrs(definition, node.attrs);
         const projected = document.createElement("div"); projected.style.cssText = attrs.style ?? "";
         const borderColor = projected.style.getPropertyValue("border-color");
-        img.style.cssText = "";
+        for (const name of Array.from(img.style))
+          if (name.startsWith("border")) img.style.removeProperty(name);
         for (const name of Array.from(projected.style)) if (name.startsWith("border")) {
           img.style.setProperty(name, projected.style.getPropertyValue(name)); projected.style.removeProperty(name);
         }
@@ -48,7 +48,8 @@ export function avatarView(context: ViewContext, codec: Codec, definition: Block
         img.className = ["avatar", `avatar-${avatarSize(node.attrs.size)}`, "photo", "np-block-avatar__image", ...border].join(" ");
         img.width = img.height = avatarSize(node.attrs.size);
         img.style.width = img.style.height = `${avatarSize(node.attrs.size)}px`;
-        filter = imageDuotone(img, node.attrs, context.events); if (filter) wrapper.append(filter);
+        const filter = imageDuotone(img, definition.name, node.attrs, context.events);
+        if (filter) img.parentElement?.append(filter);
         cleanup(); cleanup = attachAvatarResize(args[1], node, preview.dom, img);
       }
       observer.observe(preview.dom, { childList: true, subtree: true });
@@ -61,7 +62,7 @@ export function avatarView(context: ViewContext, codec: Codec, definition: Block
     preview.update = next => { node = next; const result = update(next); sync(); return result; };
     preview.dom.addEventListener("click", event => { if (event.target instanceof Element && event.target.closest("a")) event.preventDefault(); });
     context.events.addEventListener(duotonePaletteChanged, sync);
-    preview.destroy = () => { disposed = true; observer.disconnect(); cleanup(); filter?.remove(); context.events.removeEventListener(duotonePaletteChanged, sync); destroy(); };
+    preview.destroy = () => { disposed = true; observer.disconnect(); cleanup(); context.events.removeEventListener(duotonePaletteChanged, sync); destroy(); };
     sync(); return preview;
   };
 }

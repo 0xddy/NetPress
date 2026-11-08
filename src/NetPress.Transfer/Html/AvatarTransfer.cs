@@ -12,14 +12,6 @@ internal static class AvatarTransfer
         var result = ContextualBlockTransfer.Import(source, false, regularAlign: true);
         ImageTransfer.ImportDuotone(result, source);
         RemapUser(result, options);
-        if ((result["duotone"] is not null || result["duotonePreset"] is not null) && result["style"] is JsonObject style && style["color"] is JsonObject color)
-        {
-            color.Remove("duotone");
-            if (color.Count == 0)
-                style.Remove("color");
-            if (style.Count == 0)
-                result.Remove("style");
-        }
         return result;
     }
 
@@ -48,14 +40,7 @@ internal static class AvatarTransfer
             if (source?[key] is { } value)
                 result[key] = value.DeepClone();
         }
-        if (ImageTransfer.ExportDuotone(source) is { } filter)
-        {
-            if (result["style"] is not JsonObject)
-                result["style"] = new JsonObject();
-            if (result["style"]!["color"] is not JsonObject)
-                result["style"]!["color"] = new JsonObject();
-            result["style"]!["color"]!["duotone"] = filter;
-        }
+        ImageTransfer.WriteDuotone(result, source);
         result.Remove("duotone");
         result.Remove("duotonePreset");
         return result.ToJsonString();

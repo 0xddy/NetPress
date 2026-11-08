@@ -1,4 +1,6 @@
 // 区块目录与属性编辑共用主题工作区的草稿、预览及撤销栈。
+import { pickMedia } from "./media-picker";
+
 type RecordValue = Record<string, unknown>;
 type ShadowPreset = { slug: string; name: string; value: string };
 
@@ -8,6 +10,8 @@ const colorPreset = /^var\(--np-color-([a-z0-9][a-z0-9-]*)\)$/;
 const length = /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))$/;
 const spacingPreset = /^var\(--np-spacing-[a-z0-9][a-z0-9-]*\)$/;
 const lineStyles = ["none", "solid", "dashed", "dotted"];
+const imageOptions = ["backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment"];
+const elementField = /^(link|heading|button|h[1-6])(BackgroundColor|Color|Gradient)$/;
 
 /** 绑定区块目录与控件，草稿的实际合并仍由服务端校验。 */
 export function initThemeBlocks(form: HTMLFormElement): void {
@@ -28,11 +32,17 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   const buttons = [...directory.querySelectorAll<HTMLButtonElement>("[data-np-block-type]")];
   const controls = [...editor.querySelectorAll<HTMLElement>("[data-np-block-property]")];
   const groups = [...editor.querySelectorAll<HTMLDetailsElement>("[data-np-block-group]")];
+  const elementGroups = [...editor.querySelectorAll<HTMLDetailsElement>("[data-np-block-element]")];
+  const imageControl = controls.find((control) => control.dataset["npBlockProperty"] === "backgroundImage");
+  const imagePicker = imageControl?.querySelector<HTMLButtonElement>("[data-np-block-image-pick]");
+  const focal = editor.querySelector<HTMLElement>("[data-np-block-focal]");
+  const widthPresets = editor.querySelector<HTMLElement>('[data-np-block-property="width"] [data-np-block-presets]');
   const shadowControl = controls.find((control) => control.dataset["npBlockProperty"] === "shadow");
   const shadowSelect = shadowControl?.querySelector<HTMLSelectElement>("[data-np-block-preset]");
   const shadowOptions = [...shadowSelect?.options ?? []].slice(1);
   const originalShadowSlugs = new Set(userShadows(parse(form.dataset["npThemeStyles"])).map((preset) => preset.slug));
   let source: RecordValue = {};
+  let settings: RecordValue = {};
   let selected: HTMLButtonElement | undefined;
   let properties: string[] = [];
   const variantPrefix = () => variant?.value ? `variant.${variant.value}.` : "";
@@ -44,7 +54,13 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     const scope = variant?.value ? record(record(block["variations"])[variant.value]) : block;
     return state?.value ? record(record(scope["states"])[state.value]) : scope;
   };
-  const current = (key: string) => effective(base(), changes(), key, prefix());
+  const previous = (key: string) => {
+    if (key !== "lightboxEnabled") return override(base(), key);
+    const block = record(record(settings["blocks"])[selected?.dataset["npBlockType"] ?? ""]);
+    const scope = variant?.value ? record(record(block["variations"])[variant.value]) : block;
+    return stored(record(scope["lightbox"])["enabled"]);
+  };
+  const current = (key: string) => effective(base(), changes(), key, prefix(), previous(key));
   const publishScope = (active = true) => {
     form.dispatchEvent(new CustomEvent("np:theme-block-scope", { detail: {
       type: active ? selected?.dataset["npBlockType"] : undefined,
@@ -63,15 +79,16 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     stateField.hidden = !any;
   };
   const refresh = () => {
-    const scope = base();
-    const patch = changes();
-    const selectedPrefix = prefix();
+    const url = imageUrl(current("backgroundImage"));
+    if (focal) focal.style.backgroundImage = url ? "url(" + JSON.stringify(url) + ")" : "";
+    const imageActive = supports("backgroundImage") && Boolean(url);
     for (const control of controls) {
       const key = control.dataset["npBlockProperty"] ?? "";
-      control.hidden = !supports(key);
-      if (!control.hidden) render(control, effective(scope, patch, key, selectedPrefix));
+      control.hidden = !supports(key) || imageOptions.includes(key) && !imageActive;
+      if (!control.hidden) render(control, current(key));
     }
-    for (const group of groups) {
+    if (widthPresets) widthPresets.hidden = selected?.dataset["npBlockType"] !== "core/button";
+    for (const group of [...groups, ...elementGroups]) {
       group.hidden = !group.querySelector("[data-np-block-property]:not([hidden])");
     }
   };
@@ -102,13 +119,13 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     refresh();
     if (changed) {
       const first = groups.find((group) => !group.hidden);
-      for (const group of groups) group.open = group === first;
+      for (const group of editor.querySelectorAll<HTMLDetailsElement>("[data-np-block-fold]")) group.open = group === first;
     }
     publishScope();
     title.focus();
   };
 
-  const commit = (control: HTMLElement, value: string) => {
+  const commit = (control: HTMLElement, value: string, extras: Record<string, string> = {}) => {
     const type = selected?.dataset["npBlockType"];
     const key = control.dataset["npBlockProperty"];
     if (!type || !key || !supports(key)) return;
@@ -117,7 +134,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     const changes = record(patch[type]);
     const block = base();
     const path = prefix() + key;
-    const previous = override(block, key);
+    const before = previous(key);
     const shorthand = prefix() ? undefined : shorthandFor(key);
     const remaining = value === "" && shorthand && stored(block[shorthand.name]) && shorthand.keys.every(supports)
       ? shorthand.keys.map((item) => [item, item === key ? "" : effective(block, changes, item)] as const)
@@ -125,17 +142,24 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     // 后端收到完整分组才清除旧简写。重置其中一边时保留其余边的原值。
     if (remaining.length && remaining.every(([item, storedValue]) => !storedValue || valid(item, storedValue))) {
       for (const [item, storedValue] of remaining) changes[item] = storedValue;
-    } else if (previous === value && (!shorthand || !shorthand.keys.every((item) => Object.hasOwn(changes, item)))) {
+    } else if (before === value && (!shorthand || !shorthand.keys.every((item) => Object.hasOwn(changes, item)))) {
       delete changes[path];
     } else {
       changes[path] = value;
     }
+    for (const [related, next] of Object.entries(extras)) {
+      if (!supports(related)) continue;
+      if (previous(related) === next) delete changes[prefix() + related];
+      else changes[prefix() + related] = next;
+    }
     if (Object.keys(changes).length) patch[type] = changes;
     else delete patch[type];
     const next = Object.keys(patch).length ? JSON.stringify(patch) : "";
-    render(control, effective(block, changes, key, prefix()));
-    if (next === field.value) return;
+    const changed = field.value !== next;
     field.value = next;
+    if (key === "backgroundImage") refresh();
+    else render(control, current(key));
+    if (!changed) return;
     if (shorthand) {
       for (const sibling of controls) {
         const property = sibling.dataset["npBlockProperty"] ?? "";
@@ -143,6 +167,31 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       }
     }
     field.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+
+  const removeImage = (control: HTMLElement) => {
+    commit(control, "", Object.fromEntries(imageOptions.map((key) => [key, ""])));
+    imagePicker?.focus();
+  };
+
+  const chooseImage = () => {
+    if (!imagePicker || !imageControl) return;
+    const choice = selected;
+    const scope = prefix();
+    imagePicker.focus();
+    void pickMedia({ mime: "image/", title: imagePicker.dataset["title"] }).then((items) => {
+      const image = items?.[0];
+      if (!image || !root.isConnected || editor.hidden || selected !== choice || prefix() !== scope || !safeImageUrl(image.url)) return;
+      const value = JSON.stringify({ url: image.url, id: image.id, source: "core-media", title: image.title.slice(0, 1024) });
+      if (value.length > 8192) return;
+      const defaults: Record<string, string> = {};
+      if (!imageUrl(current("backgroundImage"))) {
+        for (const [key, initial] of [["backgroundSize", "cover"], ["backgroundPosition", "center center"], ["backgroundRepeat", "no-repeat"]] as const) {
+          if (!current(key)) defaults[key] = initial;
+        }
+      }
+      commit(imageControl, value, defaults);
+    });
   };
 
   const refreshShadows = (custom: ShadowPreset[]) => {
@@ -158,6 +207,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     }
     const placeholder = shadowSelect.options[0];
     if (placeholder) shadowSelect.replaceChildren(placeholder, ...options.values());
+    renderShadowCards(shadowControl, [...options.values()]);
     if (!shadowControl.hidden) {
       updatePreset(shadowControl, current("shadow"));
     }
@@ -201,15 +251,34 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       showDirectory(true);
     } else if (button === clear) {
       resetSearch();
-    } else if (button.hasAttribute("data-np-block-reset")) {
+    } else {
       const control = button.closest<HTMLElement>("[data-np-block-property]");
-      if (control) commit(control, "");
+      const key = control?.dataset["npBlockProperty"];
+      if (!control || !key) return;
+      const choice = button.dataset["npBlockChoice"];
+      if (choice !== undefined) {
+        commit(control, choice);
+      } else if (button === imagePicker) {
+        chooseImage();
+      } else if (button.hasAttribute("data-np-block-image-remove")) {
+        removeImage(control);
+      } else if (button.hasAttribute("data-np-block-reset")) {
+        const hadFocus = document.activeElement === button;
+        commit(control, "");
+        if (hadFocus) {
+          control.querySelector<HTMLElement>("[data-np-block-input], [data-np-block-toggle], [data-np-block-number], [data-np-block-choice], [data-np-block-preset]")?.focus();
+        }
+      } else if (button.hasAttribute("data-np-block-step")) {
+        const value = Math.max(1, Math.min(6, (Number(current(key)) || 1) + Number(button.dataset["npBlockStep"])));
+        commit(control, String(value));
+      }
     }
   });
 
   root.addEventListener("change", (event) => {
     const input = event.target;
-    if (input === field || !(input instanceof HTMLInputElement || input instanceof HTMLSelectElement)) return;
+    if (input === field || !(input instanceof HTMLInputElement || input instanceof HTMLSelectElement || input instanceof HTMLTextAreaElement)) return;
+    event.stopPropagation();
     if (input === variant || input === state) {
       configureStates();
       refresh();
@@ -220,10 +289,26 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     const control = input.closest<HTMLElement>("[data-np-block-property]");
     if (!control) return;
     const key = control.dataset["npBlockProperty"] ?? "";
+    if (input instanceof HTMLInputElement && input.hasAttribute("data-np-block-toggle")) {
+      commit(control, String(input.checked));
+      return;
+    }
+    if (input.hasAttribute("data-np-block-unit") || input.hasAttribute("data-np-block-number")) {
+      const number = control.querySelector<HTMLInputElement>("[data-np-block-number]");
+      const unit = control.querySelector<HTMLSelectElement>("[data-np-block-unit]");
+      if (!number || !unit) return;
+      if (number.validity.badInput) { showError(control, true); return; }
+      if (number.value === "" && input === unit) return;
+      const value = number.value === "" ? "" : number.value + unit.value;
+      if (value && !valid(key, value)) { showError(control, true); return; }
+      commit(control, value);
+      return;
+    }
     if (input instanceof HTMLSelectElement) {
       if (input.value || !control.querySelector("[data-np-block-input]")) commit(control, input.value);
       return;
     }
+    if (input instanceof HTMLInputElement && input.validity.badInput) { showError(control, true); return; }
     const text = input.value.trim();
     if (key === "backgroundImage" && text) {
       const value = current(key);
@@ -237,7 +322,8 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       showError(control, true);
       return;
     }
-    commit(control, value);
+    if (key === "backgroundImage" && !text) removeImage(control);
+    else commit(control, value);
   });
 
   root.addEventListener("keydown", (event) => {
@@ -246,8 +332,18 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       resetSearch();
       return;
     }
+    if (event.key === "Escape" && !event.isComposing && !editor.hidden && event.target instanceof Element && editor.contains(event.target)) {
+      event.preventDefault();
+      event.stopPropagation();
+      const fold = event.target.closest<HTMLDetailsElement>("[data-np-block-fold][open]");
+      if (fold) {
+        fold.open = false;
+        fold.querySelector("summary")?.focus();
+      } else showDirectory(true);
+      return;
+    }
     if (event.key !== "Enter" || event.isComposing || !(event.target instanceof HTMLInputElement) ||
-      (event.target !== search && !event.target.hasAttribute("data-np-block-input"))) return;
+      (event.target !== search && !event.target.matches("[data-np-block-input], [data-np-block-number]"))) return;
     event.preventDefault();
     if (event.target === search) {
       const result = buttons.find((button) => !button.hidden);
@@ -266,6 +362,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   form.addEventListener("np:theme-style-sync", (event) => {
     const styles = record((event as CustomEvent<{ styles: unknown }>).detail?.styles);
     source = record(record(styles["styles"])["blocks"]);
+    settings = record(styles["settings"]);
     const shadowPatch = form.elements.namedItem("styleShadowPresets");
     const shadows = shadowPatch instanceof HTMLInputElement && shadowPatch.value
       ? readShadows(json(shadowPatch.value)) : userShadows(styles);
@@ -279,10 +376,20 @@ export function initThemeBlocks(form: HTMLFormElement): void {
 
 function render(control: HTMLElement, value: string): void {
   const key = control.dataset["npBlockProperty"];
-  const text = control.querySelector<HTMLInputElement>("[data-np-block-input]");
+  const text = control.querySelector<HTMLInputElement | HTMLTextAreaElement>("[data-np-block-input]");
+  const toggle = control.querySelector<HTMLInputElement>("[data-np-block-toggle]");
+  const number = control.querySelector<HTMLInputElement>("[data-np-block-number]");
+  const unit = control.querySelector<HTMLSelectElement>("[data-np-block-unit]");
   const reset = control.querySelector<HTMLButtonElement>("[data-np-block-reset]");
   const inherited = control.querySelector<HTMLElement>("[data-np-block-inherited]");
-  if (text) text.value = key === "backgroundImage" ? imageUrl(value) : value;
+  if (text && text !== number) text.value = key === "backgroundImage" ? imageUrl(value) : value;
+  if (toggle) toggle.checked = value === "true";
+  if (number && unit) {
+    const match = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|em|rem|ch|%|vw|vh)?$/.exec(value);
+    number.value = match?.[1] ?? "";
+    if (match?.[2]) unit.value = match[2];
+  }
+  if (key === "backgroundImage") renderImage(control, value);
   if (reset) reset.disabled = !value;
   if (inherited) inherited.hidden = Boolean(value);
   showError(control, false);
@@ -296,11 +403,18 @@ function updatePreset(control: HTMLElement, value: string): void {
   const sample = control.querySelector<HTMLElement>("[data-np-block-sample]");
   const preset = [...select?.options ?? []].find((option) => option.value === value);
   if (select) select.value = preset?.value ?? "";
-  const visual = preset?.dataset["sample"] ?? value;
+  const selected = key === "backgroundPosition" ? normalizedPosition(value) : key === "aspectRatio" ? value.replace(/\s+/g, "") : value;
+  const buttons = [...control.querySelectorAll<HTMLButtonElement>("[data-np-block-choice]")];
+  for (const button of buttons) {
+    button.setAttribute("aria-pressed", String(Boolean(selected) && button.dataset["npBlockChoice"] === selected));
+  }
+  const swatch = buttons.find((button) => button.dataset["npBlockChoice"] === selected)
+    ?.querySelector<HTMLElement>(".pg-design__block-swatch");
+  const visual = preset?.dataset["sample"] ?? (swatch?.style.backgroundColor || swatch?.style.backgroundImage || value);
   if (color) {
     const short = /^#([\da-f])([\da-f])([\da-f])[\da-f]?$/i.exec(visual);
     color.value = short ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`
-      : /^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(visual) ? visual.slice(0, 7) : "#000000";
+      : /^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(visual) ? visual.slice(0, 7) : rgbHex(visual);
   }
   if (sample) {
     const property = key === "shadow" ? "box-shadow" : "background-image";
@@ -312,29 +426,37 @@ function updatePreset(control: HTMLElement, value: string): void {
 
 function showError(control: HTMLElement, invalid: boolean): void {
   const error = control.querySelector<HTMLElement>("[data-np-block-error]");
-  const input = control.querySelector<HTMLInputElement>("[data-np-block-input]");
+  const input = control.querySelector<HTMLElement>("[data-np-block-input], [data-np-block-number]");
   if (error) error.hidden = !invalid;
   if (invalid) input?.setAttribute("aria-invalid", "true");
   else input?.removeAttribute("aria-invalid");
 }
 
-function effective(block: RecordValue, patch: RecordValue, key: string, prefix = ""): string {
+function effective(block: RecordValue, patch: RecordValue, key: string, prefix = "", previous?: string): string {
   const value = patch[prefix + key];
-  return typeof value === "string" ? value : override(block, key);
+  return typeof value === "string" ? value : previous ?? override(block, key);
 }
 
 function override(block: RecordValue, key: string): string {
-  if (key === "linkColor" || key === "headingColor") {
-    const target = record(record(block["elements"])[key === "linkColor" ? "link" : "heading"]);
-    return stored(record(target["color"])["text"])
+  const element = elementField.exec(key);
+  if (element || key === "linkHoverColor") {
+    const target = record(record(block["elements"])[element?.[1] ?? "link"]);
+    const color = record((key === "linkHoverColor" ? record(target[":hover"]) : target)["color"]);
+    const part = element?.[2] === "BackgroundColor" ? "background" : element?.[2] === "Gradient" ? "gradient" : "text";
+    return stored(color[part])
+      .replace(/^var:preset\|gradient\|([a-z0-9-]+)$/, "var(--wp--preset--gradient--$1)")
       .replace(/^var:preset\|color\|([a-z0-9-]+)$/, "var(--np-color-$1)")
       .replace(/^var\(--wp--preset--color--([a-z0-9-]+)\)$/, "var(--np-color-$1)");
   }
-  const value = block[key];
+  if (key === "duotone") return stored(record(block["filter"])["duotone"])
+    .replace(/^var:preset\|duotone\|([a-z0-9-]+)$/, "$1")
+    .replace(/^var\(--wp--preset--duotone--([a-z0-9-]+)\)$/, "$1");
+  const value = block[key] ?? (key.startsWith("background") ? record(block["background"])[key]
+    : ["writingMode", "textIndent", "textColumns"].includes(key) ? record(block["typography"])[key] : undefined);
   if (key === "backgroundImage") return value && typeof value === "object" ? JSON.stringify(value) : stored(value);
   if (key === "shadow") return stored(value).replace(/^var:preset\|shadow\|([a-z0-9-]+)$/, "var(--np-shadow-$1)")
     .replace(/^var\(--wp--preset--shadow--([a-z0-9-]+)\)$/, "var(--np-shadow-$1)");
-  const direct = stored(value);
+  const direct = key === "gradient" ? stored(value).replace(/^var:preset\|gradient\|([a-z0-9-]+)$/, "var(--wp--preset--gradient--$1)") : stored(value);
   if (direct) return direct;
 
   const group = shorthandFor(key);
@@ -367,13 +489,20 @@ function valid(key: string, value: string): boolean {
   if (key.startsWith("border")) return key.endsWith("Style") ? lineStyles.includes(value) : value.length <= 64 && length.test(value);
   if (key.startsWith("margin") && value.startsWith("-")) return value !== "-0" && length.test(value.slice(1));
   if (key.startsWith("margin") || key.startsWith("padding") || key.endsWith("Gap")) return length.test(value) || spacingPreset.test(value);
+  if (key.endsWith("Gradient")) return validGradient(value);
   switch (key) {
+    case "css": return validCss(value);
+    case "textColumns": return /^[1-6]$/.test(value);
+    case "textIndent": return /^(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|ch|%|vw|vh))$/.test(value);
+    case "aspectRatio": return /^\s*(?:\d+(?:\.\d+)?|\.\d+)\s*(?:\/\s*(?:\d+(?:\.\d+)?|\.\d+)\s*)?$/.test(value)
+      && value.split("/").every((part) => Number(part) > 0);
     case "fontFamily": return /^var\(--np-font-family-[a-z0-9][a-z0-9-]*\)$/.test(value);
     case "fontSize": return length.test(value) && !value.endsWith("%") || /^var\(--np-font-size-[a-z0-9][a-z0-9-]*\)$/.test(value);
     case "fontWeight": return /^(?:normal|bold|[1-9]\d{0,2}|1000)$/.test(value);
     case "lineHeight": return /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(value);
     case "letterSpacing": return value === "normal" || length.test(value) || value.startsWith("-") && value !== "-0" && length.test(value.slice(1));
-    case "minHeight": return length.test(value);
+    case "minHeight":
+    case "minWidth": return length.test(value);
     case "width": return value.length <= 64 && length.test(value) || value.length <= 128 && /^var:preset\|dimension\|[a-z0-9][a-z0-9-]*$/.test(value);
     case "backgroundImage": return safeImageUrl(value);
     case "backgroundSize": return value.length <= 64 && (length.test(value) || ["cover", "contain", "auto"].includes(value));
@@ -382,6 +511,38 @@ function valid(key: string, value: string): boolean {
     case "gradient": return validGradient(value);
     default: return false;
   }
+}
+
+function validCss(value: string): boolean {
+  if (value.length > 8192 || /[<\0]/.test(value)) return false;
+  let depth = 0;
+  let quote = "";
+  for (let i = 0; i < value.length; i++) {
+    const char = value[i];
+    if (char === "\\") {
+      if (++i === value.length) return false;
+    } else if (quote) {
+      if (char === quote) quote = "";
+      else if (char === "\r" || char === "\n" || char === "\f") return false;
+    } else if (char === '"' || char === "'") quote = char;
+    else if (char === "/" && value[i + 1] === "*") {
+      const close = value.indexOf("*/", i + 2);
+      if (close < 0) return false;
+      i = close + 1;
+    } else if (char === "{") depth++;
+    else if (char === "}" && --depth < 0) return false;
+  }
+  return depth === 0 && quote === "";
+}
+
+function rgbHex(value: string): string {
+  const rgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i.exec(value);
+  return rgb ? "#" + rgb.slice(1, 4).map((channel) => Number(channel).toString(16).padStart(2, "0")).join("") : "#000000";
+}
+
+function normalizedPosition(value: string): string {
+  return value.replace(/left|top/g, "0%").replace(/center/g, "50%").replace(/right|bottom/g, "100%")
+    .split(" ").map((part) => part === "0" ? "0%" : part).join(" ");
 }
 
 function validPosition(value: string): boolean {
@@ -427,7 +588,50 @@ function safeImageUrl(value: string): boolean {
 }
 
 function imageUrl(value: string): string {
-  return stored(parse(value)["url"]);
+  const url = stored(parse(value)["url"]) || value;
+  return safeImageUrl(url) ? url : "";
+}
+
+function renderImage(control: HTMLElement, value: string): void {
+  const image = parse(value);
+  const url = imageUrl(value);
+  const thumb = control.querySelector<HTMLElement>("[data-np-block-image-thumb]");
+  const name = control.querySelector<HTMLElement>("[data-np-block-image-name]");
+  const picker = control.querySelector<HTMLButtonElement>("[data-np-block-image-pick]");
+  const remove = control.querySelector<HTMLButtonElement>("[data-np-block-image-remove]");
+  if (thumb) {
+    if (url && thumb.querySelector("img")?.getAttribute("src") !== url) {
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = url;
+      thumb.replaceChildren(img);
+    } else if (!url) thumb.replaceChildren();
+    thumb.hidden = !url;
+  }
+  if (name) name.textContent = url ? stored(image["title"]) || url : "";
+  if (picker) picker.textContent = picker.dataset[url ? "replace" : "select"] ?? "";
+  if (remove) remove.hidden = !url;
+}
+
+function renderShadowCards(control: HTMLElement, options: HTMLOptionElement[]): void {
+  const cards = control.querySelector<HTMLElement>("[data-np-block-cards]");
+  const template = control.querySelector<HTMLTemplateElement>("[data-np-block-shadow-template]");
+  if (!cards || !template) return;
+  const existing = new Map([...cards.querySelectorAll<HTMLButtonElement>("button")].map((button) => [button.dataset["npBlockChoice"], button]));
+  options.forEach((option, index) => {
+    const button = existing.get(option.value) ?? template.content.querySelector("button")?.cloneNode(true) as HTMLButtonElement | undefined;
+    if (!button) return;
+    existing.delete(option.value);
+    button.dataset["npBlockChoice"] = option.value;
+    const label = button.querySelector<HTMLElement>("[data-np-block-choice-label]");
+    const sample = button.querySelector<HTMLElement>(".pg-design__block-sample");
+    const visual = option.dataset["sample"] ?? "";
+    if (label) label.textContent = option.text;
+    if (sample) sample.style.boxShadow = validShadow(visual) ? visual : "";
+    const at = cards.children[index];
+    if (at !== button) cards.insertBefore(button, at ?? null);
+  });
+  for (const button of existing.values()) button.remove();
 }
 
 function userShadows(styles: RecordValue): ShadowPreset[] {
@@ -458,5 +662,5 @@ function record(value: unknown): RecordValue {
 }
 
 function stored(value: unknown): string {
-  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : "";
 }

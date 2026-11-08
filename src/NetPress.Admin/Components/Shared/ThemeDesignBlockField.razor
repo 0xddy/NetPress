@@ -1,0 +1,189 @@
+<div class="pg-design__field" data-np-block-property="@Property" hidden>
+  @if (Property == "backgroundImage")
+  {
+    <label id="@(Id + "-label")" for="@(Id + "-pick")">@Label</label>
+    <div class="np-media-field np-media-field--wide">
+      <span class="np-media-field__thumb np-media-field__thumb--wide" data-np-block-image-thumb hidden></span>
+      <span class="np-media-field__body">
+        <span class="np-media-field__name" data-np-block-image-name></span>
+        <span class="np-row">
+          <button type="button" id="@(Id + "-pick")" class="np-btn np-btn--sm" data-np-block-image-pick
+                  data-select="@T["MediaControl.Select"].Value" data-replace="@T["MediaControl.Replace"].Value"
+                  data-title="@Label" aria-describedby="@(Id + "-label")" aria-haspopup="dialog">@T["MediaControl.Select"].Value</button>
+          <button type="button" class="np-btn np-btn--sm np-btn--ghost" data-np-block-image-remove hidden>@T["MediaControl.Remove"].Value</button>
+        </span>
+      </span>
+    </div>
+    <details class="pg-design__block-subgroup" data-np-block-fold>
+      <summary>@T["ThemeDesign.BlockBackgroundImageUrl"].Value</summary>
+      <div class="pg-design__fields">
+        <input id="@Id" type="text" inputmode="url" class="np-input" maxlength="4096" placeholder="@Example"
+               aria-label="@T["ThemeDesign.BlockBackgroundImageUrl"].Value" aria-describedby="@Description"
+               autocomplete="off" spellcheck="false" data-np-block-input />
+      </div>
+    </details>
+  }
+  else if (Property == "css")
+  {
+    <label for="@Id">@Label</label>
+    <textarea id="@Id" rows="6" class="np-textarea np-mono" maxlength="8192" spellcheck="false"
+              aria-describedby="@(Description + " " + Id + "-help")" data-np-block-input></textarea>
+    <p id="@(Id + "-help")" class="pg-design__note">@T[I18n.Mark("ThemeDesign.BlockCssHelp")].Value</p>
+  }
+  else if (Property is "lightboxEnabled" or "textIndentAll")
+  {
+    <div class="pg-design__block-switch">
+      <label for="@Id">@Label</label>
+      <input id="@Id" type="checkbox" role="switch" aria-describedby="@(Id + "-state")" data-np-block-toggle />
+    </div>
+  }
+  else if (Property == "textColumns")
+  {
+    <label for="@Id">@Label</label>
+    <div class="pg-design__block-counter">
+      <button type="button" class="np-btn np-btn--sm" data-np-block-step="-1"
+              aria-label="@T["TypographyPanel.DecreaseColumns"].Value">−</button>
+      <input id="@Id" type="number" class="np-input" min="1" max="6" step="1" placeholder="1"
+             aria-describedby="@Description" data-np-block-input />
+      <button type="button" class="np-btn np-btn--sm" data-np-block-step="1"
+              aria-label="@T["TypographyPanel.IncreaseColumns"].Value">+</button>
+    </div>
+  }
+  else if (Property is "minWidth" or "minHeight" or "textIndent")
+  {
+    <label for="@Id">@Label</label>
+    <div class="pg-design__block-unit">
+      <input id="@Id" type="number" class="np-input" step="any" min="@(Property == "textIndent" ? null : "0")" placeholder="0"
+             aria-describedby="@Description" data-np-block-number data-np-block-input="@(Property == "minHeight" ? "" : null)" />
+      <select class="np-select" aria-label="@T["UnitInput.SelectUnit"].Value" data-np-block-unit>
+        @foreach (var unit in Units())
+        {
+          <option value="@unit">@unit</option>
+        }
+      </select>
+    </div>
+  }
+  else
+  {
+    <label id="@(Id + "-label")" for="@Id">@Label</label>
+    @if (Property == "backgroundPosition")
+    {
+      <div class="pg-design__block-focal" role="group" aria-label="@T["BackgroundImage.FocalPoint"].Value" data-np-block-focal>
+        @foreach (var y in Points)
+        {
+          @foreach (var x in Points)
+          {
+            var position = $"{x}% {y}%";
+            var label = $"{T["BackgroundImage.FocalLeft"].Value} {x}%, {T["BackgroundImage.FocalTop"].Value} {y}%";
+            <button type="button" class="np-btn np-btn--sm" aria-label="@label" title="@label"
+                    aria-pressed="false" data-np-block-choice="@position"><span aria-hidden="true"></span></button>
+          }
+        }
+      </div>
+    }
+    @if (Property is "shadow" or "duotone")
+    {
+      <div class="pg-design__block-cards" role="group" aria-labelledby="@(Id + "-label")" data-np-block-cards>
+        @if (Property == "duotone")
+        {
+          @foreach (var option in Options)
+          {
+            <button type="button" class="np-btn pg-design__block-card" aria-pressed="false" data-np-block-choice="@option.Value">
+              @if (option.Sample is not null && option.Highlight is not null)
+              {
+                <span class="pg-design__block-duotone" aria-hidden="true"
+                      style="@($"--np-duotone-shadow:{option.Sample};--np-duotone-light:{option.Highlight}")"></span>
+              }
+              <span>@option.Name</span>
+            </button>
+          }
+        }
+      </div>
+      @if (Property == "shadow")
+      {
+        <template data-np-block-shadow-template>
+          <button type="button" class="np-btn pg-design__block-card" aria-pressed="false" data-np-block-choice>
+            <span class="pg-design__block-sample" aria-hidden="true"></span><span data-np-block-choice-label></span>
+          </button>
+        </template>
+      }
+    }
+    else if ((IsColor || IsGradient || Segmented) && Options.Count > 0)
+    {
+      <div class="pg-design__block-choices" role="group" aria-labelledby="@(Id + "-label")">
+        @foreach (var option in Options)
+        {
+          var swatchStyle = option.Sample is null ? null : IsColor ? $"background-color:{option.Sample}" : $"background-image:{option.Sample}";
+          <button type="button" class="np-btn np-btn--sm" aria-label="@option.Name" title="@option.Name"
+                  aria-pressed="false" data-np-block-choice="@option.Value">
+            @if (IsColor || IsGradient)
+            {
+              <span class="pg-design__block-swatch" style="@swatchStyle" aria-hidden="true"></span>
+            }
+            else
+            {
+              <span>@option.Name</span>
+            }
+          </button>
+        }
+      </div>
+    }
+    @if (!FixedChoices)
+    {
+      <div class="pg-design__block-input">
+        @if (IsColor)
+        {
+          <input type="color" class="np-input pg-ts__color" aria-label="@Label" data-np-block-color />
+        }
+        <input id="@Id" type="text" class="np-input np-mono" maxlength="8192"
+               placeholder="@(Example ?? T["ThemeDesign.BlockInherited"].Value)" aria-describedby="@Description"
+               autocomplete="off" spellcheck="false" data-np-block-input />
+      </div>
+    }
+    @if ((!IsColor && !IsGradient && !Segmented && Property != "duotone" && (Options.Count > 0 || FixedChoices)) || Property == "shadow")
+    {
+      <div class="pg-design__block-presets" data-np-block-presets>
+        <select id="@(FixedChoices ? Id : Id + "-preset")" class="np-select" aria-describedby="@(Id + "-state")"
+                aria-label="@(FixedChoices ? null : T["ThemeDesign.BlockPresetFor", Label].Value)" data-np-block-preset>
+          <option value="">@T[FixedChoices ? "ThemeDesign.BlockInherited" : "DimensionsPanel.UsePreset"].Value</option>
+          @foreach (var option in Options)
+          {
+            <option value="@option.Value" data-sample="@option.Sample">@option.Name</option>
+          }
+        </select>
+      </div>
+    }
+    @if (Property == "shadow" || IsGradient)
+    {
+      <span class="pg-design__block-sample" data-np-block-sample aria-hidden="true" hidden></span>
+    }
+  }
+  @if (Property != "backgroundImage")
+  {
+    <div class="pg-design__block-state">
+      <span id="@(Id + "-state")" class="pg-design__note" data-np-block-inherited>@T["ThemeDesign.BlockInherited"].Value</span>
+      <NpButton Type="button" Size="NpSize.Sm" aria-label="@T["ThemeDesign.ResetToken", Label].Value" data-np-block-reset disabled>@T["Common.Reset"].Value</NpButton>
+    </div>
+  }
+  <p id="@(Id + "-error")" class="np-field-error" role="status" data-np-block-error hidden>@T["ThemeDesign.BlockInvalidValue"].Value</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Property { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<Preset> Options { get; set; } = [];
+    [Parameter] public bool FixedChoices { get; set; }
+    [Parameter] public string? Example { get; set; }
+
+    private string Id => "np-design-block-" + Property;
+    private string Description => Property == "backgroundImage" ? Id + "-error" : Id + "-state " + Id + "-error";
+    private bool IsColor => Property == "color" || Property.EndsWith("Color", StringComparison.Ordinal);
+    private bool IsGradient => Property == "gradient" || Property.EndsWith("Gradient", StringComparison.Ordinal);
+    private bool Segmented => Property is "writingMode" or "textAlign" or "textDecoration" or "textTransform";
+    private static readonly int[] Points = [0, 50, 100];
+
+    private IEnumerable<string> Units() => Property == "textIndent"
+        ? ["px", "em", "rem", "ch", "%", "vw", "vh"] : ["px", "em", "rem", "%", "vw", "vh"];
+
+    public sealed record Preset(string Value, string Name, string? Sample = null, string? Highlight = null);
+}

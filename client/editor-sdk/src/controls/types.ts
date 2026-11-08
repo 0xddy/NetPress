@@ -12,14 +12,19 @@ export interface ThemePreset {
   readonly value: string;
 }
 
+/** 主题的双色预设或已解析的全局双色配置。 */
+export interface ThemeDuotonePreset {
+  readonly slug: string;
+  readonly name: string;
+  readonly shadow: string;
+  readonly highlight: string;
+}
+
 /** 当前主题的预设。 */
 export interface ThemePalette {
-  readonly duotones?: readonly {
-    readonly slug: string;
-    readonly name: string;
-    readonly shadow: string;
-    readonly highlight: string;
-  }[];
+  readonly duotones?: readonly ThemeDuotonePreset[];
+  /** 以区块名或区块名/变体为键；null 显式关闭双色。 */
+  readonly blockDuotones?: Readonly<Record<string, ThemeDuotonePreset | null>>;
   readonly supportsCustomDuotone?: boolean;
   readonly gradients?: readonly ThemePreset[];
   /** 主题允许选择的阴影预设。 */
@@ -34,6 +39,7 @@ export interface ThemePalette {
   /** 主题 settings.position.sticky。 */
   readonly supportsStickyPosition?: boolean;
   readonly imageLightboxEnabled?: boolean;
+  readonly imageLightboxVariants?: Readonly<Record<string, boolean>>;
   readonly canEditImageLightbox?: boolean;
 }
 

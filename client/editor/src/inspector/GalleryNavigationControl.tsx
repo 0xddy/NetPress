@@ -2,6 +2,7 @@
 import { __ } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { bindingsOf } from "../bindings/service";
+import { imageLightboxEnabled } from "../canvas/views/image-duotone";
 import type { EditorStore } from "../ui/store";
 import { FieldFrame } from "./controls";
 import "./GalleryNavigationControl.css";
@@ -20,9 +21,7 @@ export function GalleryNavigationControl({
   let hasLightbox = false;
   node.forEach((child) => {
     if (child.type.name !== "core_image") return;
-    const override = child.attrs.lightbox as { enabled?: boolean } | null;
-    if (override ? override.enabled === true : store.palette.imageLightboxEnabled === true)
-      hasLightbox = true;
+    if (imageLightboxEnabled(child.attrs, store.palette)) hasLightbox = true;
   });
   if (!hasLightbox) return null;
   const value = node.attrs.navigationButtonType || "icon";

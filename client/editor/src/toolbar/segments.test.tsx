@@ -542,11 +542,11 @@ it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳�
     expect(document.activeElement).toBe(namedButton(ui, __("Common.Link")));
     await open();
     await press(panel(), __("ImageLink.DisableEnlarge"));
-    expect(attrs().lightbox).toBeNull();
+    expect(attrs().lightbox).toEqual({ enabled: false });
     expect(document.activeElement).toBe(field(panel()));
     await press(panel(), __("ImageLink.ToAttachment"));
     expect(attrs().link).toBe("/attachment/7");
-    expect(attrs().lightbox).toBeNull();
+    expect(attrs().lightbox).toEqual({ enabled: false });
     await press(panel(), __("Common.Edit"));
     await fill(field(panel()), "");
     option("ImageLink.Enlarge").click();
@@ -579,13 +579,21 @@ it("图片链接与点击放大遵守主题覆盖、互斥、键盘回焦及稳�
     expect(attrs().src).toBe("/replacement.png");
     expect(attrs().lightbox).toEqual({ enabled: true });
     expect(canvas.view.dom.querySelector('[role="dialog"]')).toBeNull();
-    store.setPalette({ ...store.palette, imageLightboxEnabled: true });
-    await patchBlock(canvas, { link: "", lightbox: null });
+    store.setPalette({
+      ...store.palette, imageLightboxEnabled: true,
+      imageLightboxVariants: { blocked: false, enlarged: true },
+    });
+    await patchBlock(canvas, { link: "", lightbox: null, style: "enlarged", className: "is-style-blocked is-style-unknown" });
     await select("image");
+    await open();
+    expect(option("ImageLink.Enlarge")).toBeDefined();
+    await escape(panel());
+    await patchBlock(canvas, { className: "is-style-blocked is-style-enlarged" });
     await open();
     await press(panel(), __("ImageLink.DisableEnlarge"));
     expect(attrs().lightbox).toEqual({ enabled: false });
-    option("ImageLink.Enlarge").click();
+    expect(option("ImageLink.Enlarge")).toBeDefined();
+    await press(panel(), __("Common.Default"));
     await flush();
     expect(attrs().lightbox).toBeNull();
     await escape(panel());
@@ -714,7 +722,7 @@ it("图库父链接四项批改真实图片，单图覆写、说明和导航外�
     await flush();
     await press(ui, __("Common.Link"));
     await press(dialog(__("Segments.ImageLink")), __("ImageLink.DisableEnlarge"));
-    expect(attrs("a").lightbox).toBeNull();
+    expect(attrs("a").lightbox).toEqual({ enabled: false });
     expect(attrs("gallery").linkTo).toBe("lightbox");
     await escape(dialog(__("Segments.ImageLink")));
     await batch(__("ImageLink.Enlarge"));
@@ -722,11 +730,18 @@ it("图库父链接四项批改真实图片，单图覆写、说明和导航外�
     await batch(__("ColorControl.None"));
     expect(attrs("a").linkDestination).toBe("none");
     expect(navigation()).toBeNull();
-    store.setPalette({ ...store.palette, imageLightboxEnabled: true });
+    store.setPalette({
+      ...store.palette, imageLightboxEnabled: true,
+      imageLightboxVariants: { "no-lightbox": false },
+    });
+    const variant = findById(canvas.view.state.doc, "a")!;
+    canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(variant.pos, "style", "no-lightbox"));
     await batch(__("ImageLink.Enlarge"));
-    expect(attrs("a").lightbox).toBeNull();
+    expect(attrs("a").lightbox).toEqual({ enabled: true });
+    expect(attrs("b").lightbox).toBeNull();
     await batch(__("GalleryLink.ToMedia"));
-    expect(attrs("a").lightbox).toEqual({ enabled: false });
+    expect(attrs("a").lightbox).toBeNull();
+    expect(attrs("b").lightbox).toEqual({ enabled: false });
     store.setPalette({ ...store.palette, canEditImageLightbox: false });
     await press(ui, __("Common.Link"));
     const enlarge = [
@@ -2877,7 +2892,22 @@ describe("工具栏共用区块控件", () => {
     await press(duotone(), __("ImageDuotone.Unset"));
     await press(highlight, "紫色");
     expect(attrs().duotone).toEqual(["#000000", "#503aa8"]);
+    const global = { slug: "warm", name: "暖色", shadow: "#222222", highlight: "#dddddd" };
+    store.setPalette({ ...store.palette, blockDuotones: { "core/image": global, "core/image/neutral": null } });
+    await patchBlock(canvas, { style: "neutral" });
+    await press(duotone(), __("RefControl.Clear"));
+    const filter = () => canvas.view.dom.querySelector<HTMLImageElement>(".npe-image img")?.style.filter;
+    expect(filter()).toBe("");
+    await patchBlock(canvas, { style: null });
+    expect(filter()).toContain("#np-duotone-");
     await press(duotone(), __("ImageDuotone.Unset"));
+    expect(attrs().duotonePreset).toBe("unset");
+    expect(filter()).toBe("");
+    await press(duotone(), __("Common.Default"));
+    expect(filter()).toContain("#np-duotone-");
+    expect(canvas.view.dom.querySelectorAll(".npe-image__duotone")).toHaveLength(1);
+    store.setPalette({ ...store.palette, blockDuotones: {} });
+    expect(filter()).toBe("");
     await escape(duotone());
     expect(document.activeElement).toBe(namedButton(ui, __("ImageDuotone.Apply")));
     await press(ui, __("ImageDuotone.Apply"));

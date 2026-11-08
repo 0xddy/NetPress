@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { closeHistory } from "prosemirror-history";
 import { DropdownMenu } from "../app/components/DropdownMenu";
 import { SelectControl, ToggleControl } from "../app/sidebar/controls/controls";
+import { imageLightboxEnabled } from "../canvas/views/image-duotone";
 import type { MediaInfo } from "../media/service";
 import type { EditorStore } from "../ui/store";
 import { GalleryNavigationControl } from "./GalleryNavigationControl";
@@ -107,10 +108,7 @@ export function GallerySettingsPanel({
   };
   const resetAll: Record<string, unknown> = { ...defaults };
   if ((attrs.sizeSlug || "large") === "large") delete resetAll.sizeSlug;
-  const hasLightbox = galleryImages(node).some(({ node }) => {
-    const override = node.attrs.lightbox as { enabled?: boolean } | null;
-    return override ? override.enabled === true : store.palette.imageLightboxEnabled === true;
-  });
+  const hasLightbox = galleryImages(node).some(({ node }) => imageLightboxEnabled(node.attrs, store.palette));
   const fields = [
     ...(dynamic ? [{ key: "dynamicContent", label: __("QueryPanel.Order"), modified: !!attrs.dynamicContent?.args }] : []),
     ...(count > 1

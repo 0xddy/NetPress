@@ -82,7 +82,11 @@ internal static partial class ImageTransfer
     {
         var color = (source?["style"] as JsonObject)?["color"] as JsonObject;
         var value = color?["duotone"];
-        if (Text(value) is { } reference && reference.StartsWith("var:preset|duotone|", StringComparison.Ordinal) &&
+        if (Text(value) == "unset")
+        {
+            target["duotonePreset"] = "unset";
+        }
+        else if (Text(value) is { } reference && reference.StartsWith("var:preset|duotone|", StringComparison.Ordinal) &&
             Slug(reference[19..]) is { } slug)
         {
             target["duotonePreset"] = slug;
@@ -90,6 +94,19 @@ internal static partial class ImageTransfer
         else if (Pair(value) is { } pair)
         {
             target["duotone"] = pair;
+        }
+        else
+        {
+            return;
+        }
+        // 已映射的样式只保留在作者属性，重置后不能从原生样式复活。
+        if (target["style"] is JsonObject style && style["color"] is JsonObject colors)
+        {
+            colors.Remove("duotone");
+            if (colors.Count == 0)
+                style.Remove("color");
+            if (style.Count == 0)
+                target.Remove("style");
         }
     }
 
@@ -127,17 +144,7 @@ internal static partial class ImageTransfer
             result["focalPoint"] = point;
         if (Lightbox(native?["lightbox"]) is { } lightbox)
             result["lightbox"] = lightbox;
-        var duotone = ExportDuotone(native);
-        if (duotone is not null)
-        {
-            var style = result["style"] as JsonObject ?? new JsonObject();
-            var color = style["color"] as JsonObject ?? new JsonObject();
-            color["duotone"] = duotone;
-            if (style["color"] is null)
-                style["color"] = color;
-            if (result["style"] is null)
-                result["style"] = style;
-        }
+        WriteDuotone(result, native);
         WriteEffects(block, result, [], []);
         return result;
     }
@@ -162,7 +169,20 @@ internal static partial class ImageTransfer
     }
 
     internal static JsonNode? ExportDuotone(JsonObject? native) =>
-        Slug(Text(native?["duotonePreset"])) is { } preset ? JsonValue.Create("var:preset|duotone|" + preset) : Pair(native?["duotone"]);
+        Slug(Text(native?["duotonePreset"])) is { } preset
+            ? JsonValue.Create(preset == "unset" ? "unset" : "var:preset|duotone|" + preset)
+            : Pair(native?["duotone"]);
+
+    internal static void WriteDuotone(JsonObject target, JsonObject? source)
+    {
+        if (ExportDuotone(source) is not { } filter)
+            return;
+        if (target["style"] is not JsonObject style)
+            target["style"] = style = new JsonObject();
+        if (style["color"] is not JsonObject color)
+            style["color"] = color = new JsonObject();
+        color["duotone"] = filter;
+    }
 
     internal static (string? Attributes, string Html)? Export(Block block, IElement? figure)
     {

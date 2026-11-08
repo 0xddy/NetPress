@@ -777,6 +777,111 @@ public sealed class ThemeStyleTests
         Assert.DoesNotContain("#345678", resetCss.Body, StringComparison.Ordinal);
     }
 
+    /// <summary>同一份草稿的元素、CSS、背景、排版和图片设置一起保存，局部作者值与变体继续优先。</summary>
+    [Fact]
+    public async Task 全局高级样式保留作用域及图片覆盖()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>();
+        var styles = scope.ServiceProvider.GetRequiredService<IBlockGlobalStyles>();
+        var drafts = scope.ServiceProvider.GetRequiredService<IBlockGlobalStyleDrafts>();
+        var settings = new ThemeSettings
+        {
+            Styles = Element("""
+                {"settings":{"color":{"duotone":[{"slug":"audit","name":"Audit","colors":["#102030","#ffe0a0"]}]}},
+                 "styles":{"css":".site-note{color:purple}"}}
+                """),
+        };
+        Assert.False((await store.SaveAsync("aurora", settings, Ct)).Vetoed);
+        var before = await styles.GetAsync(Ct);
+        var changes = new Dictionary<string, Dictionary<string, string>>
+        {
+            ["core/group"] = new()
+            {
+                ["css"] = "outline:5px solid red; & > p { text-decoration:underline; content:\"/* literal */\"; }",
+                ["minWidth"] = "12rem",
+                ["h2Color"] = "#123456",
+                ["linkHoverColor"] = "#654321",
+                ["buttonBackgroundColor"] = "#ffaabb",
+                ["backgroundImage"] = """{"id":42,"url":"/media/audit.png","source":"file","title":"Audit"}""",
+                ["backgroundSize"] = "cover",
+            },
+            ["core/image"] = new()
+            {
+                ["duotone"] = "audit",
+                ["lightboxEnabled"] = "true",
+                ["variant.rounded.duotone"] = "unset",
+                ["variant.rounded.lightboxEnabled"] = "false",
+                ["shadow"] = "2px 3px 4px #000",
+            },
+            ["core/paragraph"] = new() { ["textIndent"] = "24px", ["textColumns"] = "2", ["writingMode"] = "vertical-rl" },
+            ["core/cover"] = new() { ["aspectRatio"] = "16/9" },
+            ["core/columns"] = new() { ["shadow"] = "1px 1px 6px #123456" },
+        };
+        var draft = drafts.Apply(settings, changes);
+        Assert.NotNull(draft);
+        Assert.Equal(before.Version, (await styles.GetAsync(Ct)).Version);
+        Assert.Equal("var:preset|duotone|audit", StyleMerge.Get(draft.Styles, "styles.blocks.core/image.filter.duotone")?.GetString());
+        Assert.Equal(JsonValueKind.True, StyleMerge.Get(draft.Styles, "settings.blocks.core/image.lightbox.enabled")?.ValueKind);
+        Assert.Equal(JsonValueKind.False, StyleMerge.Get(draft.Styles, "settings.blocks.core/image.variations.rounded.lightbox.enabled")?.ValueKind);
+        Assert.Null(drafts.Apply(draft, new Dictionary<string, Dictionary<string, string>>
+        {
+            ["core/group"] = new() { ["css"] = "}body{display:none" },
+        }));
+        Assert.Null(drafts.Apply(draft, new Dictionary<string, Dictionary<string, string>>
+        {
+            ["core/group"] = new() { ["css"] = "color:red</style>" },
+        }));
+
+        var saved = await styles.ApplyAsync("aurora", before.Version, changes, Ct);
+        Assert.NotNull(saved);
+        Assert.Equal("audit", saved.Values["core/image"]["duotone"]);
+        Assert.Equal("unset", saved.Values["core/image"]["variant.rounded.duotone"]);
+        Assert.Equal("false", saved.Values["core/image"]["variant.rounded.lightboxEnabled"]);
+        Assert.Equal(saved.Version, (await styles.ApplyAsync("aurora", before.Version, changes, Ct))?.Version);
+
+        var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
+        var css = (await site.SendAsync($"/_themes/_styles/{runtime.StylesHash}.css", Ct)).Body;
+        Assert.Contains("@scope (.np-group){:scope{outline:5px solid red; & > p", css, StringComparison.Ordinal);
+        Assert.Contains(".np-block-paragraph + .np-block-paragraph{text-indent:24px}", css, StringComparison.Ordinal);
+        Assert.Contains(":where(.np-group) h2{color:#123456}", css, StringComparison.Ordinal);
+        Assert.Contains(".np-image img{box-shadow:", css, StringComparison.Ordinal);
+        Assert.Contains("background-image:url(\"/media/audit.png\");background-size:cover", css, StringComparison.Ordinal);
+        Assert.Contains("aspect-ratio:16/9;min-height:0", css, StringComparison.Ordinal);
+        Assert.Contains(".site-note{color:purple}", css, StringComparison.Ordinal);
+        var canvas = (await site.SendAsync("/_np/editor/styles.css", Ct)).Body;
+        Assert.Contains("@scope (.npe-canvas:where(:not([data-np-theme-styles=\"false\"])) .np-group)", canvas, StringComparison.Ordinal);
+        Assert.Contains("content:\"/* literal */\"", canvas, StringComparison.Ordinal);
+
+        await using var renderScope = site.CreateScope();
+        var renderer = renderScope.ServiceProvider.GetRequiredService<IBlockRenderer>();
+        var images = BlockTree.Parse("""
+            {"v":1,"blocks":[
+                {"id":"default","type":"core/image","attrs":{"src":"/media/audit.png"}},
+                {"id":"variant","type":"core/image","attrs":{"src":"/media/audit.png","style":"rounded"}},
+                {"id":"local","type":"core/image","attrs":{"src":"/media/audit.png","duotonePreset":"unset","lightbox":{"enabled":false}}},
+                {"id":"override","type":"core/image","attrs":{"src":"/media/audit.png","style":"rounded","duotone":["#000","#fff"],"lightbox":{"enabled":true}}}
+            ]}
+            """);
+        var html = (await renderer.RenderAsync(images, cancellationToken: Ct)).Value;
+        Assert.Equal(2, html.Split("filter:url(#np-duotone-", StringSplitOptions.None).Length - 1);
+        Assert.Equal(2, html.Split("class=\"np-image__enlarge", StringSplitOptions.None).Length - 1);
+
+        var reset = new Dictionary<string, Dictionary<string, string>>
+        {
+            ["core/image"] = new() { ["variant.rounded.duotone"] = "", ["variant.rounded.lightboxEnabled"] = "" },
+            ["core/group"] = new() { ["css"] = "", ["h2Color"] = "" },
+        };
+        var resetState = await styles.ApplyAsync("aurora", saved.Version, reset, Ct);
+        Assert.NotNull(resetState);
+        Assert.DoesNotContain("variant.rounded.duotone", resetState.Values["core/image"].Keys);
+        Assert.DoesNotContain("variant.rounded.lightboxEnabled", resetState.Values["core/image"].Keys);
+        Assert.Equal("audit", resetState.Values["core/image"]["duotone"]);
+        Assert.Equal("#654321", resetState.Values["core/group"]["linkHoverColor"]);
+    }
+
     private static JsonElement Element(string json)
     {
         using var document = JsonDocument.Parse(json);

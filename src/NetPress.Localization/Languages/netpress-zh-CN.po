@@ -21303,21 +21303,33 @@ msgstr "紫色与绿色"
 msgid "Duotone.BlueOrange"
 msgstr "蓝色与橙色"
 
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:108
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:137
 msgid "ImageDuotone.Apply"
 msgstr "应用双色过滤器"
 
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:126
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:133
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:179
 msgid "ImageDuotone.Title"
 msgstr "双色"
 
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:134
 msgid "ImageDuotone.Description"
 msgstr "在不丢失原始图片的情况下创建双色调效果。"
 
+#: client/editor/src/inspector/ShadowControl.tsx:30
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:167
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:168
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:263
 msgid "ImageDuotone.Unset"
 msgstr "取消设置"
 
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:207
 msgid "ImageDuotone.Shadow"
 msgstr "阴影"
 
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:207
 msgid "ImageDuotone.Highlight"
 msgstr "高亮"
 
@@ -26152,10 +26164,6 @@ msgstr "配色"
 msgid "ThemeDesign.BlockElements"
 msgstr "元素"
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:126
-msgid "ThemeDesign.BlockHeadingColor"
-msgstr "标题颜色"
-
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:51
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:73
 msgid "ThemeDesign.BlockInherited"
@@ -26686,3 +26694,35 @@ msgid "QueryTotal.ResultCount"
 msgid_plural "QueryTotal.ResultCount"
 msgstr[0] "找到 {0} 项结果"
 msgstr[1] "找到 {0} 项结果"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:31
+msgid "ThemeDesign.BlockCssHelp"
+msgstr "添加应用于此区块的 CSS 声明，或使用嵌套选择器设置其内容的样式。"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:180
+msgid "ThemeDesign.BlockExpandOnClick"
+msgstr "点击放大"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:112
+msgid "ThemeDesign.BlockFilters"
+msgstr "滤镜"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:183
+msgid "ThemeDesign.BlockIndentAll"
+msgstr "缩进所有段落"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:258
+msgid "ThemeDesign.BlockJustify"
+msgstr "两端对齐"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:177
+msgid "ThemeDesign.BlockLinkHoverColor"
+msgstr "链接悬停颜色"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:260
+msgid "ThemeDesign.BlockVerticalLr"
+msgstr "竖排，从左到右"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:259
+msgid "ThemeDesign.BlockVerticalRl"
+msgstr "竖排，从右到左"

@@ -96,6 +96,7 @@ public static class BlockBaseCss
         .np-block-icon svg.is-flip-vertical{transform:scaleY(-1)}
         .np-block-icon svg.is-flip-horizontal.is-flip-vertical{transform:scaleX(-1) scaleY(-1)}
         :where(.np-block-icon) svg{width:100%;height:100%}
+        .wp-block-tab-list{gap:var(--np-finite-global-gap,var(--wp--style--block-gap,.5em))}
         .np-post-comments-form{box-sizing:border-box}
         :where(.np-post-comments-form textarea,.np-post-comments-form input:not([type=submit])){border:1px solid #949494;font-size:1em;font-family:inherit}
         :where(.np-post-comments-form textarea,.np-post-comments-form input:not([type=submit]):not([type=checkbox]):not([type=hidden])){padding:calc(.667em + 2px)}
@@ -348,7 +349,7 @@ public static class BlockBaseCss
         @keyframes np-lightbox-fade-in{from{opacity:0}to{opacity:1}}
         @keyframes np-lightbox-fade-out{from{opacity:1}to{opacity:0}}
         .np-post-template{list-style:none;margin:0;padding:0;display:block}
-        .np-post-template:is(.is-layout-flow,.is-layout-constrained)>li{margin-block-start:var(--np-parent-block-gap,1.25em);margin-block-end:0}
+        .np-post-template:is(.is-layout-flow,.is-layout-constrained)>li{margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.25em));margin-block-end:0}
         .np-post-template:is(.is-layout-flow,.is-layout-constrained)>li:first-child{margin-block-start:0}
         .np-post-template.is-grid:not(.is-layout-flow,.is-layout-constrained,.is-layout-grid){display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))}
         .np-post-template__item{margin:0}

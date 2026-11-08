@@ -501,6 +501,8 @@ public static class SiteEndpoints
             Gradients = Presets(palette?.Gradients, translator),
             Shadows = Presets(palette?.Shadows, translator),
             Duotones = palette is null ? [] : [.. palette.Duotones.Select(p => p with { Name = ApiText.Translate(translator, p.Name) })],
+            BlockDuotones = palette?.BlockDuotones ?? new Dictionary<string, ThemeDuotonePreset?>(),
+            ImageLightboxVariants = palette?.ImageLightboxVariants ?? new Dictionary<string, bool>(),
             SupportsCustomDuotone = palette?.SupportsCustomDuotone ?? true,
             Spacing = Presets(palette?.Spacing, translator),
             SpacingUnits = palette?.SpacingUnits,

@@ -4244,7 +4244,7 @@ public sealed class TransferTests
             <!-- wp:image {"id":{{{{{{asset.Id}}}}}},"sizeSlug":"full","align":"center","style":{"color":{"duotone":["#FFEE58","#503AA8"]}}} -->
             <figure class="wp-block-image aligncenter size-full"><a href="/original"><img src="/original.png" alt="山湖" width="120" height="80" class="wp-image-{{{{{{asset.Id}}}}}}"/></a><figcaption class="wp-element-caption">示例<strong>说明</strong></figcaption></figure><!-- /wp:image -->
             <!-- wp:image {"style":{"color":{"duotone":"var:preset|duotone|unknown-theme-preset"}}} --><figure class="wp-block-image"><img src="/preset.png" alt="主题"/></figure><!-- /wp:image -->
-            <!-- wp:image --><figure class="wp-block-image"><img src="/cleared.png" alt="清除"/></figure><!-- /wp:image -->
+            <!-- wp:image {"style":{"color":{"duotone":"unset"}},"lightbox":{"enabled":false}} --><figure class="wp-block-image"><img src="/cleared.png" alt="清除"/></figure><!-- /wp:image -->
             <!-- wp:image {"width":"123px","height":"77px","aspectRatio":"123/77","scale":"contain","focalPoint":{"x":0.2,"y":0.8},"metadata":{"bindings":{"url":{"source":"core/post-meta","args":{"key":"dimension-image"}}}}} --><figure class="wp-block-image"><a href="/dimensions-link"><img src="/dimensions.png" alt="尺寸图"/></a><figcaption class="wp-element-caption">尺寸<strong>说明</strong></figcaption></figure><!-- /wp:image -->
             <!-- wp:image {"width":"auto","height":"77.5px","aspectRatio":"1.618","scale":"cover","focalPoint":{"x":0,"y":1}} --><figure class="wp-block-image"><img src="/decimal.png" alt="小数图"/></figure><!-- /wp:image -->
             """;
@@ -4269,8 +4269,14 @@ public sealed class TransferTests
                 attributes["metadata"] = JsonNode.Parse("""{"bindings":{"url":{"source":"core/post-meta","args":{"key":"unit-image"}}}}""");
             source += "<!-- wp:image " + attributes.ToJsonString() + " --><figure class=\"wp-block-image\"><a href=\"/unit-link-" + index + "\"><img src=\"/unit-" + index + ".png\" alt=\"单位图\"/></a><figcaption class=\"wp-element-caption\">单位<strong>说明</strong></figcaption></figure><!-- /wp:image -->";
         }
+        source += """
+            <!-- wp:post-featured-image {"sizeSlug":"full","style":{"color":{"duotone":"unset"}}} /-->
+            <!-- wp:post-featured-image {"style":{"color":{"duotone":["#123","#456"]}}} /-->
+            """;
         var tree = converter.Convert(source, new HtmlConvertOptions { MapMediaId = static id => id });
-        Assert.Equal(5 + unitWidths.Length, tree.Blocks.Count);
+        Assert.Equal(7 + unitWidths.Length, tree.Blocks.Count);
+        Assert.Equal("unset", tree.Blocks[2].GetString("duotonePreset"));
+        Assert.Equal("unset", tree.Blocks[^2].GetString("duotonePreset"));
         // 沿用整数 px 的入站数值规范化；其它有符号与指数写法保持原文。
         for (var index = 0; index < unitWidths.Length; index++)
         {
@@ -4305,6 +4311,8 @@ public sealed class TransferTests
         var html = item.Element(content + "encoded")!.Value;
         Assert.Contains("\"style\":{\"color\":{\"duotone\":[\"#FFEE58\",\"#503AA8\"]}}", html, StringComparison.Ordinal);
         Assert.Contains("var:preset|duotone|unknown-theme-preset", html, StringComparison.Ordinal);
+        Assert.Contains("\"duotone\":\"unset\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("var:preset|duotone|unset", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<svg", html, StringComparison.Ordinal);
         Assert.DoesNotContain("filter:", html, StringComparison.Ordinal);
         Assert.Contains("\"width\":\"120px\",\"height\":\"80px\"", html, StringComparison.Ordinal);
@@ -4318,7 +4326,7 @@ public sealed class TransferTests
         using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html))
         {
             var images = document.QuerySelectorAll("img");
-            Assert.Equal(tree.Blocks.Count, images.Length);
+            Assert.Equal(5 + unitWidths.Length, images.Length);
             for (var index = 0; index < unitWidths.Length; index++)
             {
                 var unitImage = images[index + 5];
@@ -4358,6 +4366,12 @@ public sealed class TransferTests
         Assert.Equal(80, image.GetInt32("height"));
         Assert.Equal("unknown-theme-preset", restored.Body.Blocks[1].GetString("duotonePreset"));
         Assert.False(restored.Body.Blocks[2].Attrs!.Value.TryGetProperty("duotone", out _));
+        Assert.Equal("unset", restored.Body.Blocks[2].GetString("duotonePreset"));
+        Assert.False(restored.Body.Blocks[2].Attrs!.Value.GetProperty("lightbox").GetProperty("enabled").GetBoolean());
+        Assert.Equal("core/post-featured-image", restored.Body.Blocks[^2].Type);
+        Assert.Equal("unset", restored.Body.Blocks[^2].GetString("duotonePreset"));
+        Assert.Equal("full", restored.Body.Blocks[^2].GetString("size"));
+        Assert.Equal("#456", restored.Body.Blocks[^1].Attrs!.Value.GetProperty("duotone")[1].GetString());
         var dimensions = restored.Body.Blocks[3];
         Assert.Equal(123, dimensions.GetInt32("width"));
         Assert.Equal(77, dimensions.GetInt32("height"));

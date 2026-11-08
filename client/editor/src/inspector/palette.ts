@@ -2,10 +2,13 @@
  * 当前主题的预设（调色板 / 字号 / 间距）：GET {apiBase}/blocks/palette。取不到就是空的（控件各自显示「主题没有调色板」）。
  */
 import { EMPTY_PALETTE, type ThemePalette, type ThemePreset } from "./controls/types";
+import type { ThemeDuotonePreset } from "@netpress/editor-sdk";
 import { buttonWidthValue } from "../schema/layout";
 
 interface PaletteResponse {
   readonly duotones?: ThemePalette["duotones"];
+  readonly blockDuotones?: ThemePalette["blockDuotones"];
+  readonly imageLightboxVariants?: ThemePalette["imageLightboxVariants"];
   readonly supportsCustomDuotone?: boolean;
   readonly gradients?: readonly ThemePreset[];
   readonly shadows?: readonly ThemePreset[];
@@ -26,6 +29,15 @@ function presets(list: readonly ThemePreset[] | undefined): readonly ThemePreset
   );
 }
 
+function isDuotone(preset: ThemeDuotonePreset | null): preset is ThemeDuotonePreset {
+  return (
+    !!preset &&
+    [preset.slug, preset.name, preset.shadow, preset.highlight].every(
+      (value) => typeof value === "string",
+    )
+  );
+}
+
 /** 取主题预设。 */
 export async function loadPalette(
   apiBase: string,
@@ -40,11 +52,22 @@ export async function loadPalette(
     const body = (await response.json()) as PaletteResponse;
     return {
       colors: presets(body.colors),
-      ...(body.duotones
+      ...(Array.isArray(body.duotones) ? { duotones: body.duotones.filter(isDuotone) } : {}),
+      ...(body.blockDuotones && typeof body.blockDuotones === "object"
         ? {
-            duotones: body.duotones.filter(
-              (p) =>
-                p && [p.slug, p.name, p.shadow, p.highlight].every((v) => typeof v === "string"),
+            blockDuotones: Object.fromEntries(
+              Object.entries(body.blockDuotones).filter(
+                ([, preset]) => preset === null || isDuotone(preset),
+              ),
+            ),
+          }
+        : {}),
+      ...(body.imageLightboxVariants && typeof body.imageLightboxVariants === "object"
+        ? {
+            imageLightboxVariants: Object.fromEntries(
+              Object.entries(body.imageLightboxVariants).filter(
+                ([, enabled]) => typeof enabled === "boolean",
+              ),
             ),
           }
         : {}),

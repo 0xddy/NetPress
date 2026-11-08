@@ -8,15 +8,17 @@ import { canRemoveBlock } from "../canvas/locks";
 import { IMAGE_ASPECT_RATIOS, imageAspectRatio, imageDimension } from "../schema/dimensions";
 import type { BlockDefinition } from "../schema/definitions";
 import { findById } from "../serialize/ids";
+import { ImageDuotoneControl } from "../toolbar/ImageDuotoneControl";
 import type { EditorStore } from "../ui/store";
 import { NumberControl, SelectControl, TextControl, ToggleControl } from "./controls";
 import { QuerySection } from "./query/QueryPanel";
 
-export function PostFeaturedImagePanel({ store, node, definition, prefix }: {
+export function PostFeaturedImagePanel({ store, node, definition, prefix, announce }: {
   readonly store: EditorStore; readonly node: Node; readonly definition: BlockDefinition;
   readonly prefix: string; readonly announce: (text: string) => void;
 }) {
   const view = store.canvas.view;
+  const target = blockTarget(view.state);
   const can = (patch: Record<string, unknown>) => {
     if (view.isDestroyed || !view.editable || blockTarget(view.state)?.node !== node) return false;
     const live = findById(view.state.doc, String(node.attrs.id));
@@ -48,5 +50,8 @@ export function PostFeaturedImagePanel({ store, node, definition, prefix }: {
     {(["width", "height"] as const).map(key => <TextControl id={`${prefix}-${key}`} label={__(key === "width" ? "Common.Width" : "Spacer.Height")} value={node.attrs[key] || ""} disabled={!can({ [key]: null })} onChange={value => dimension(key, value)} />)}
     {scale && <SelectControl id={`${prefix}-scale`} label={__("ImageDimensions.Scale")} value={node.attrs.scale || "cover"} disabled={!can({ scale: "cover" })} options={[{ value: "cover", label: __("BackgroundImage.Cover") }, { value: "contain", label: __("BackgroundImage.Contain") }]} onChange={value => change({ scale: value })} />}
     <NumberControl id={`${prefix}-dimRatio`} label={__("Cover.Opacity")} value={node.attrs.dimRatio || 0} min={0} max={100} step={1} disabled={!can({ dimRatio: 0 })} onChange={value => change({ dimRatio: Math.max(0, Math.min(100, Math.round(Number(value) || 0))) })} />
+    {target?.node === node && <ImageDuotoneControl props={{ store, target, definition, announce,
+      openLink: () => {}, can: command => can({ duotone: null, duotonePreset: null }) && command(view.state),
+      run: command => { if (can({ duotone: null, duotonePreset: null })) command(view.state, view.dispatch); } }} />}
   </QuerySection>;
 }

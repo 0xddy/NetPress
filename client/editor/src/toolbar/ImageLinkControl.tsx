@@ -10,6 +10,7 @@ import { TextControl, ToggleControl } from "../app/sidebar/controls/controls";
 import { bindingsOf } from "../bindings/service";
 import { blockTarget, setBlockMarkup } from "../canvas/blocks";
 import { normalizeHref } from "../canvas/marks";
+import { imageLightboxOverride, inheritedImageLightbox } from "../canvas/views/image-duotone";
 import { useContentSearch } from "../content-search";
 import { imageSource } from "../schema/schema";
 import { findById } from "../serialize/ids";
@@ -38,11 +39,11 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
   const relationHelpId = `${relationId}-help`;
   const relationHelp = __("ImageLink.RelationHelp").split(/<a>(.*?)<\/a>/);
   const link = typeof attrs.link === "string" ? attrs.link : "";
-  const setting = store.palette.imageLightboxEnabled === true;
+  const setting = inheritedImageLightbox(attrs, store.palette);
   const allow = store.palette.canEditImageLightbox !== false;
-  const override = attrs.lightbox as { enabled?: boolean } | null;
-  const enabled = override ? override.enabled === true : setting;
-  const showLightbox = allow || (!!override && override.enabled !== setting);
+  const override = imageLightboxOverride(attrs);
+  const enabled = override ?? setting;
+  const showLightbox = allow || (override !== undefined && override !== setting);
   const summary = enabled && showLightbox && !link && !editing;
   const editor = !summary && (!link || editing);
   const hits = useContentSearch(store.context, open && editor ? draft.trim() : "");
@@ -136,13 +137,9 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
     change(preset && !enabled ? values : { ...values, lightbox: { enabled: false } });
   };
   const enlarge = (value: boolean) => {
-    if (
-      store.palette.canEditImageLightbox === false &&
-      value !== (store.palette.imageLightboxEnabled === true)
-    )
-      return;
-    // 与 WP onSetLightbox 一致：同于主题值时移除覆盖，异于主题值时显式保存。
-    const lightbox = value === setting ? null : { enabled: value };
+    if (!allow && value !== setting) return;
+    // 关闭是作者决定；重置覆盖才会继续继承变体。
+    const lightbox = value && setting ? null : { enabled: value };
     change(
       value
         ? { link: "", lightbox, linkDestination: "none", isDecorative: false }
@@ -356,7 +353,7 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
                     change({
                       link: "",
                       linkDestination: "none",
-                      lightbox: setting && allow ? { enabled: false } : null,
+                      lightbox: override === false || (setting && allow) ? { enabled: false } : null,
                     })
                   }
                 />
@@ -367,6 +364,18 @@ export function ImageLinkControl({ props }: { readonly props: SegmentProps }) {
                   aria-expanded={settingsOpen}
                   onClick={() => setSettingsOpen(!settingsOpen)}
                 />
+              </div>
+            )}
+            {!link && override !== undefined && (
+              <div class="npe-image-link__options">
+                <button
+                  type="button"
+                  class="npe-image-link__option"
+                  disabled={!props.can(command({ lightbox: null }))}
+                  onClick={() => change({ lightbox: null })}
+                >
+                  {__("Common.Default")}
+                </button>
               </div>
             )}
             {!summary && settingsOpen && (

@@ -16,7 +16,7 @@ import { closePostTextHistory, editPostText } from "../post-text";
 import { safeAddress } from "../figure-html";
 import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
 import { QuoteInlineEditor } from "../quote-inline";
-import { duotonePaletteChanged, imageDuotone } from "./image-duotone";
+import { duotonePaletteChanged, imageDuotone, safePreviewDuotone } from "./image-duotone";
 import type { ViewContext } from "./types";
 import "./post-leaf.css";
 
@@ -39,7 +39,6 @@ export class PostLeafView implements NodeView {
   private controller?: AbortController;
   private timer?: ReturnType<typeof setTimeout>;
   private unsubscribe: (() => void) | undefined;
-  private filter: SVGSVGElement | null = null;
   private destroyed = false;
   constructor(private node: Node, private readonly view: EditorView,
     private readonly getPos: () => number | undefined, private readonly definition: BlockDefinition,
@@ -195,6 +194,7 @@ export class PostLeafView implements NodeView {
     const identityKey = JSON.stringify([previewKey(stableBlock), indices, ctx?.contentId, ctx?.contentType]);
     if (identityKey !== this.identityKey) { this.identityKey = identityKey; this.identity = null; this.excerptSource = ""; }
     this.attachEntity();
+    this.paintFilter();
     if (key === this.key) return;
     const first = !this.key;
     this.key = key;
@@ -222,7 +222,10 @@ export class PostLeafView implements NodeView {
         this.identity = root.hasAttribute("data-np-post-id") && Number.isFinite(id) && type ? { id, type } : null;
         this.excerptSource = root.dataset.npExcerptSource ?? "";
         // 预览只接受显示标签；链接地址复用画布的安全地址规则。
+        const img = this.filterImage(root);
+        const filter = img && safePreviewDuotone(img);
         for (const element of Array.from(root.querySelectorAll("*"))) {
+          if (filter?.contains(element)) continue;
           if (!["A", "IMG", "SPAN", "DIV", "P", "STRONG", "EM", "S", "MARK", "BR"].includes(element.tagName)) { element.remove(); continue; }
           for (const attr of Array.from(element.attributes))
             if (attr.name.startsWith("on") || attr.name === "srcdoc" || ((attr.name === "href" || attr.name === "src") && !safeAddress(attr.value, true))) element.removeAttribute(attr.name);
@@ -307,10 +310,16 @@ export class PostLeafView implements NodeView {
       content.querySelector(".np-post-author__name")?.before(prefix);
     }
   }
+  private filterImage(root: ParentNode): HTMLImageElement | null {
+    if (this.definition.name === "core/post-author")
+      return root.querySelector<HTMLImageElement>(".np-post-author__avatar img");
+    return this.definition.name === "core/post-featured-image" ? root.querySelector("img") : null;
+  }
   private readonly paintFilter = () => {
-    this.filter?.remove(); this.filter = null;
-    const img = this.body.querySelector<HTMLImageElement>(".np-post-author__avatar img");
-    if (img) { img.style.filter = ""; this.filter = imageDuotone(img, this.node.attrs, this.context.events); if (this.filter) this.dom.append(this.filter); }
+    const img = this.filterImage(this.body);
+    if (!img) return;
+    const filter = imageDuotone(img, this.definition.name, this.node.attrs, this.context.events);
+    if (filter) img.parentElement?.append(filter);
   };
   destroy() {
     this.destroyed = true; this.controller?.abort(); clearTimeout(this.timer); this.unsubscribe?.(); this.unsubscribeText?.(); this.editor?.destroy(); this.entityEditor?.destroy();

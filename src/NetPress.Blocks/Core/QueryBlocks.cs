@@ -489,11 +489,14 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
         var variant = size != "full" && item.Variants.TryGetValue(size, out var found) ? found : null;
         var source = variant is null ? item.Url : library.UrlFor(item, size);
         var image = new StringBuilder(160);
+        var filter = ImageDuotone.AppendDefinition(image, context.Block, context.Services);
         image.Append("<img src=\"").Append(Html.Escape(source)).Append("\" alt=\"").Append(Html.Escape(item.Alt)).Append('"');
         var effects = ImageEffects.Build(context.Definition, context.Attrs);
         var styles = new List<string>();
         if (effects.Style is { Length: > 0 } effectStyle)
             styles.Add(effectStyle);
+        if (filter is not null)
+            styles.Add("filter:url(#" + filter + ")");
         var ratio = ImageDimensions.Ratio(context.TypedAttrs?.AspectRatio);
         var cssWidth = ImageDimensions.Length(context.TypedAttrs?.Width);
         var cssHeight = ImageDimensions.Length(context.TypedAttrs?.Height);

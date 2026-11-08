@@ -26,6 +26,7 @@ export type {
   SelectControlProps,
   SelectOption,
   TextControlProps,
+  ThemeDuotonePreset,
   ThemePalette,
   ThemePreset,
   ToggleControlProps,

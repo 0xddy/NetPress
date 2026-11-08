@@ -11,11 +11,12 @@ internal static class ImageDuotone
 {
     internal static string? AppendDefinition(StringBuilder html, Block block, IServiceProvider services)
     {
+        var palette = services.GetService<IThemePalette>();
         string? shadow = null;
         string? highlight = null;
         if (block.GetString("duotonePreset") is { Length: > 0 } slug)
         {
-            var preset = services.GetService<IThemePalette>()?.Duotones.FirstOrDefault(item => item.Slug == slug);
+            var preset = slug == "unset" ? null : palette?.Duotones.FirstOrDefault(item => item.Slug == slug);
             shadow = preset?.Shadow;
             highlight = preset?.Highlight;
         }
@@ -25,6 +26,12 @@ internal static class ImageDuotone
         {
             shadow = pair[0].GetString();
             highlight = pair[1].GetString();
+        }
+
+        else if (Global(block, palette) is { } global)
+        {
+            shadow = global.Shadow;
+            highlight = global.Highlight;
         }
 
         if (!BlockDuotone.TryColor(shadow, out var dark) || !BlockDuotone.TryColor(highlight, out var light))
@@ -45,5 +52,31 @@ internal static class ImageDuotone
             html.Append("<feFunc").Append(channel).Append(" type=\"table\" tableValues=\"")
                 .Append((from / 255d).ToString("G", CultureInfo.InvariantCulture)).Append(' ')
                 .Append((to / 255d).ToString("G", CultureInfo.InvariantCulture)).Append("\"/>");
+    }
+
+    private static ThemeDuotonePreset? Global(Block block, IThemePalette? palette)
+    {
+        var filters = palette?.BlockDuotones;
+        if (filters is not { Count: > 0 })
+            return null;
+        foreach (var variant in Variants(block))
+        {
+            if (filters.TryGetValue(block.Type + "/" + variant, out var preset))
+                return preset;
+        }
+        return filters.GetValueOrDefault(block.Type);
+    }
+
+    internal static IEnumerable<string> Variants(Block block)
+    {
+        const string prefix = "is-style-";
+        var custom = (block.GetString("className") ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        foreach (var name in custom.Reverse())
+        {
+            if (name.StartsWith(prefix, StringComparison.Ordinal))
+                yield return name[prefix.Length..];
+        }
+        if (block.GetString("style") is { Length: > 0 } selected)
+            yield return selected;
     }
 }

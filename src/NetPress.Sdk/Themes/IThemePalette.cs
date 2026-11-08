@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace NetPress.Themes;
 
 /// <summary>主题 theme.json 里的一个预设槽（颜色、字号、间距）。</summary>
@@ -31,6 +33,9 @@ public interface IThemePalette
     /// <summary>主题允许选择的双色过滤器。</summary>
     IReadOnlyList<ThemeDuotonePreset> Duotones => [];
 
+    /// <summary>按区块类型或「区块类型/变体」索引的全局双色过滤器，空值表示显式关闭。</summary>
+    IReadOnlyDictionary<string, ThemeDuotonePreset?> BlockDuotones => FrozenDictionary<string, ThemeDuotonePreset?>.Empty;
+
     /// <summary>是否允许为图片自定义阴影与高亮。</summary>
     bool SupportsCustomDuotone => true;
 
@@ -54,6 +59,9 @@ public interface IThemePalette
 
     /// <summary>独立图片默认是否在访客页提供放大查看。</summary>
     bool ImageLightboxEnabled => false;
+
+    /// <summary>覆盖全局图片放大设置的区块变体。</summary>
+    IReadOnlyDictionary<string, bool> ImageLightboxVariants => FrozenDictionary<string, bool>.Empty;
 
     /// <summary>是否允许作者为单张图片覆盖放大设置。</summary>
     bool CanEditImageLightbox => true;

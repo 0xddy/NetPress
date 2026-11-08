@@ -66,7 +66,7 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         var fullSource = source;
         var decorative = attrs?.IsDecorative == true;
         var link = decorative ? null : BlockSchema.NavigationUrl(attrs?.Link);
-        var enlarge = !decorative && link is null && LightboxEnabled(attrs?.Lightbox, context.Services);
+        var enlarge = !decorative && link is null && LightboxEnabled(context.Block, attrs?.Lightbox, context.Services);
         var gallery = context.Context.GetValueOrDefault(GalleryBlock.MediaContextKey) as GalleryBlock.MediaLookup;
         if (attrs?.Media is { } id && id > 0)
         {
@@ -185,13 +185,22 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         return new Html(html.ToString());
     }
 
-    private static bool LightboxEnabled(JsonElement? lightbox, IServiceProvider services)
+    private static bool LightboxEnabled(Block block, JsonElement? lightbox, IServiceProvider services)
     {
         if (lightbox is { ValueKind: JsonValueKind.Object } setting && setting.TryGetProperty("enabled", out var enabled) &&
             enabled.ValueKind is JsonValueKind.True or JsonValueKind.False)
         {
             return enabled.GetBoolean();
         }
-        return services.GetService<IThemePalette>()?.ImageLightboxEnabled == true;
+        var palette = services.GetService<IThemePalette>();
+        if (palette is null)
+            return false;
+        var variants = palette.ImageLightboxVariants;
+        foreach (var variant in ImageDuotone.Variants(block))
+        {
+            if (variants.TryGetValue(variant, out var enabledForVariant))
+                return enabledForVariant;
+        }
+        return palette.ImageLightboxEnabled;
     }
 }

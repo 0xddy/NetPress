@@ -230,17 +230,12 @@ export class ImageView implements NodeView {
   }
 
   private readonly refreshDuotone = () => {
-    if (!this.node.attrs.duotonePreset) return;
     const img = this.chrome.querySelector("img");
-    if (img) {
-      this.chrome.querySelector("svg.npe-image__duotone")?.remove();
-      img.style.removeProperty("filter");
-      this.applyDuotone(img);
-    }
+    if (img) this.applyDuotone(img);
   };
 
   private applyDuotone(img: HTMLImageElement): void {
-    const svg = imageDuotone(img, this.node.attrs, this.context.events);
+    const svg = imageDuotone(img, "core/image", this.node.attrs, this.context.events, this.chrome);
     if (svg) {
       svg.classList.add("npe-image__duotone");
       this.chrome.appendChild(svg);

@@ -76,7 +76,8 @@ public static class StyleCss
     };
 
     private static readonly (string Key, string Property)[] BlockProperties = [
-        ("minHeight", "min-height"), ("blockGap", "--np-child-block-gap"),
+        ("minHeight", "min-height"), ("minWidth", "min-width"), ("aspectRatio", "aspect-ratio"),
+        ("blockGap", "--np-child-block-gap"),
         ("gradient", "background-image"),
         ("marginTop", "margin-top"), ("marginRight", "margin-right"), ("marginBottom", "margin-bottom"), ("marginLeft", "margin-left"),
         ("paddingTop", "padding-top"), ("paddingRight", "padding-right"), ("paddingBottom", "padding-bottom"), ("paddingLeft", "padding-left"),
@@ -213,18 +214,20 @@ public static class StyleCss
                     AppendRule(css, ".np-block-table", spacing);
                     declarations.RemoveAll(IsSpacing);
                 }
-                AppendRule(css, selector, declarations);
+                AppendBlockRule(css, block.Name, selector, block.Value, declarations);
                 if (block.Name == "core/button" && block.Value.TryGetProperty("width", out var width) && width.ValueKind == JsonValueKind.String &&
                     BlockButtonWidth.BoxStyle(width.GetString(), ThemePalette.ReadButtonWidths(settings), global: true) is { } buttonWidth)
                 {
                     AppendRule(css, ".np-block-button-box", [buttonWidth]);
                 }
-                if (block.Value.TryGetProperty("elements", out var blockElements))
+                if (block.Name == "core/quote" && StyleMerge.Get(block.Value, "elements") is { } quoteElements)
                 {
-                    if (block.Name == "core/quote" && BlockElements.ThemeStyles(blockElements) is { Length: > 0 } elementRules)
-                        css.Append(elementRules).Append('\n');
-                    else if (BlockGlobalStyles.HasExpandedElementStyles(block.Name) && BlockElements.Scoped(blockElements) is { } local)
-                        css.Append(local.Stylesheet.Replace("." + local.ClassName, $":where({selector})", StringComparison.Ordinal)).Append('\n');
+                    if (BlockElements.ThemeStyles(quoteElements) is { Length: > 0 } quoteCss)
+                        css.Append(quoteCss).Append('\n');
+                }
+                else
+                {
+                    AppendBlockElements(css, selector, block.Value);
                 }
             }
         }
@@ -241,10 +244,109 @@ public static class StyleCss
                 AppendScopedBlock(css, block, tokens);
         }
 
+        if (root.TryGetProperty("blocks", out var customBlocks) && customBlocks.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var block in customBlocks.EnumerateObject())
+                AppendBlockCustomCss(css, block);
+        }
+
         if (customCssLast && !string.IsNullOrEmpty(custom))
             css.Append(custom).Append('\n');
 
         return css.Length == 0 ? null : css.ToString();
+    }
+
+    private static void AppendBlockElements(StringBuilder css, string selector, JsonElement block)
+    {
+        if (StyleMerge.Get(block, "elements") is { } elements && BlockElements.Scoped(elements) is { } local)
+        {
+            // 祖先用零权重匹配，作者的局部元素类仍可覆盖；标题级别由 BlockElements 排在统称之后。
+            css.Append(local.Stylesheet.Replace("." + local.ClassName, $":where({selector})", StringComparison.Ordinal)).Append('\n');
+        }
+    }
+
+    private static void AppendBlockRule(StringBuilder css, string type, string selector, JsonElement block, List<string> declarations)
+    {
+        var indentAll = StyleMerge.Get(block, "textIndentAll");
+        if (type == "core/paragraph" && (indentAll?.ValueKind == JsonValueKind.False ||
+            indentAll is { ValueKind: JsonValueKind.String } flag && flag.GetString() == "false"))
+        {
+            var indent = declarations.Where(static value => value.StartsWith("text-indent:", StringComparison.Ordinal)).ToList();
+            if (indent.Count > 0)
+            {
+                declarations.RemoveAll(static value => value.StartsWith("text-indent:", StringComparison.Ordinal));
+                AppendRule(css, $"{SelectorFor(type)} + {selector}", indent);
+            }
+        }
+
+        if (type == "core/cover" && declarations.Any(static value => value.StartsWith("aspect-ratio:", StringComparison.Ordinal)) &&
+            !declarations.Any(static value => value.StartsWith("min-height:", StringComparison.Ordinal)))
+        {
+            declarations.Add("min-height:0");
+        }
+
+        if (type == "core/post-excerpt")
+        {
+            var columns = declarations.Where(static value => value.StartsWith("column-count:", StringComparison.Ordinal)).ToList();
+            declarations.RemoveAll(static value => value.StartsWith("column-count:", StringComparison.Ordinal));
+            AppendRule(css, selector + " > .np-post-excerpt__excerpt", columns);
+        }
+
+        if (type is "core/image" or "core/post-featured-image" or "core/icon")
+        {
+            var effects = declarations.Where(static value => value.StartsWith("border", StringComparison.Ordinal) ||
+                value.StartsWith("box-shadow:", StringComparison.Ordinal)).ToList();
+            if (type == "core/icon")
+            {
+                effects.AddRange(declarations.Where(static value => value.StartsWith("color:", StringComparison.Ordinal) ||
+                    value.StartsWith("background", StringComparison.Ordinal) || value.StartsWith("padding", StringComparison.Ordinal)));
+                if (StyleMerge.Get(block, "width") is { ValueKind: JsonValueKind.String } width && BlockBorder.IsLength(width.GetString()))
+                    effects.Add("width:" + width.GetString());
+            }
+            foreach (var effect in effects)
+                declarations.Remove(effect);
+            AppendRule(css, type == "core/icon" ? selector + " > svg" : selector + " img", effects);
+        }
+        AppendRule(css, selector, declarations);
+        if (StyleMerge.Get(block, "blockGap") is { ValueKind: JsonValueKind.String } gap &&
+            BlockGlobalStyles.Accepts("blockGap", gap.GetString()))
+        {
+            if (type is "core/accordion" or "core/accordion-item" or "core/accordion-panel" or "core/tabs" or "core/tab-panel")
+            {
+                AppendRule(css, $":where({selector}) > * + *", ["margin-block-start:var(--np-child-block-gap,var(--np-finite-global-gap))"]);
+            }
+            if (type == "core/latest-posts")
+            {
+                AppendRule(css, selector + ":where(.is-grid)", ["gap:var(--np-child-block-gap,var(--np-style-block-gap))"]);
+                AppendRule(css, selector + ":where(:not(.is-grid)) > li + li", ["margin-block-start:var(--np-child-block-gap,var(--np-style-block-gap))"]);
+            }
+        }
+    }
+
+    private static void AppendBlockCustomCss(StringBuilder css, JsonProperty block)
+    {
+        if (!BlockGlobalStyles.Supports(block.Name) || block.Value.ValueKind != JsonValueKind.Object)
+            return;
+        var selector = block.Name == "core/table" ? ".np-block-table" : SelectorFor(block.Name);
+        if (selector is null)
+            return;
+        AppendScope(selector, block.Value);
+        if (StyleMerge.Get(block.Value, "variations") is not { ValueKind: JsonValueKind.Object } variations)
+            return;
+        foreach (var variant in variations.EnumerateObject())
+        {
+            if (TokenCss.IsSlug(variant.Name))
+                AppendScope(selector + $":where(.is-style-{variant.Name})", variant.Value);
+        }
+
+        void AppendScope(string target, JsonElement styles)
+        {
+            if (StyleMerge.Get(styles, "css") is { ValueKind: JsonValueKind.String } raw &&
+                raw.GetString() is { Length: > 0 and <= 8192 } rules && BlockGlobalStyles.IsScopedCss(rules))
+            {
+                css.Append("@scope (").Append(target).Append("){:scope{").Append(rules).Append("\n}}\n");
+            }
+        }
     }
 
     private static void AppendManagedDeclarations(List<string> declarations, string type, JsonElement block)
@@ -265,7 +367,9 @@ public static class StyleCss
                     declarations.Add(property + ":" + raw.GetString());
             }
         }
-        if (type is "core/quote" or "core/group" or "core/pullquote" && BlockBackground.Declarations(block) is { } background)
+        if (StyleMerge.Get(block, "background") is { } nestedBackground && BlockBackground.Declarations(nestedBackground) is { } nativeBackground)
+            declarations.Add(nativeBackground);
+        if (BlockBackground.Declarations(block) is { } background)
             declarations.Add(background);
         if (block.TryGetProperty("shadow", out var shadow) && shadow.ValueKind == JsonValueKind.String && BlockShadow.Css(shadow.GetString()) is { } boxShadow)
             declarations.Add("box-shadow:" + boxShadow);
@@ -282,8 +386,10 @@ public static class StyleCss
     private static string GapProperty(string type) => type switch
     {
         "core/columns" => "gap",
+        "core/accordion" or "core/accordion-item" or "core/accordion-panel" or "core/tab-list" or "core/tabs" or "core/tab-panel" => "--np-finite-global-gap",
         "core/gallery" => "--np-gallery-gap-default",
-        "core/cover" or "core/column" or "core/navigation" or "core/query-pagination" or "core/social-links" or "core/details" => "--np-style-block-gap",
+        "core/cover" or "core/column" or "core/navigation" or "core/query-pagination" or "core/social-links" or "core/details" or
+            "core/post-content" or "core/post-template" or "core/term-template" or "core/latest-posts" => "--np-style-block-gap",
         _ => "--np-child-block-gap",
     };
 
@@ -319,7 +425,8 @@ public static class StyleCss
                 AppendRule(css, ".np-block-table" + suffix, spacing);
                 declarations.RemoveAll(IsSpacing);
             }
-            AppendRule(css, target, declarations);
+            AppendBlockRule(css, type, target, variant.Value, declarations);
+            AppendBlockElements(css, target, variant.Value);
         }
         if (type == "core/button")
         {
