@@ -1,4 +1,4 @@
-import type { EditingContext } from "../canvas/editing-mode";
+import { blockEditingMode, type EditingContext } from "../canvas/editing-mode";
 /**
  * 样板的文档操作（纯 ProseMirror 命令）：插样板、把选中的区块换成同步样板、脱离同步。
  * 都是一个事务（撤销一步回去）；界面在 inserter/ 与 toolbar/ 里。
@@ -7,13 +7,14 @@ import type { Block, BlockTree } from "@netpress/editor-sdk";
 import { Fragment, type Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
 import { Selection, type Command, type Transaction } from "prosemirror-state";
-import { globalInsertionPoint, insertionPoint } from "../canvas/blocks";
+import { globalInsertionPoint, insertionPoint, setBlockMarkup } from "../canvas/blocks";
 import { allowsBlockNodes } from "../canvas/allowed-blocks";
 import { canChangeBlocks, canInsertChildren } from "../canvas/locks";
 import { nodeName } from "../schema/schema";
 import { blockOf, blocksToNodes, type Codec } from "../serialize/json";
 import { newId } from "../serialize/ids";
 import { PATTERN_REF, type PatternInfo } from "./service";
+import { projectPattern } from "./overrides";
 
 /** 区块的深拷贝，为每层分配新 ID；未知区块的原始子树也有独立身份。 */
 export function copyBlocks(blocks: readonly Block[]): Block[] {
@@ -35,6 +36,23 @@ export function patternRefNode(codec: Codec, ref: number): Node | null {
 /** 是不是同步样板的引用块。 */
 export function isPatternRef(node: Node): boolean {
   return node.type.name === nodeName(PATTERN_REF);
+}
+
+/** 实例正文只写引用的内容映射；外层编辑器继续负责历史、草稿和保存。 */
+export function setPatternInstanceContent(pos: number, content: Readonly<Record<string, unknown>>, separate = false): Command {
+  return (state, dispatch, view) => {
+    const node = state.doc.nodeAt(pos);
+    if (!node || !isPatternRef(node) || view?.editable === false || node.attrs.lock?.editing === true ||
+        blockEditingMode(state, pos) === "disabled") return false;
+    const value = Object.keys(content).length > 0 ? content : null;
+    if (JSON.stringify(node.attrs.content ?? null) === JSON.stringify(value)) return false;
+    if (dispatch) {
+      const transaction = separate ? closeHistory(state.tr) : state.tr;
+      dispatch(setBlockMarkup(transaction, pos, { ...node.attrs, content: value }));
+      if (separate && view && !view.isDestroyed) view.dispatch(closeHistory(view.state.tr));
+    }
+    return true;
+  };
 }
 
 /** 样板插进来是哪些节点：同步样板是一个引用块，别的是内容的副本（不认识的类型照树里的规矩进未知节点）。 */
@@ -124,7 +142,7 @@ export function detachPatternRef(codec: Codec, pos: number, tree: BlockTree): Co
   return (state, dispatch) => {
     const node = state.doc.nodeAt(pos);
     if (!node || !isPatternRef(node)) return false;
-    let nodes = blocksToNodes(codec, copyBlocks(tree.blocks));
+    let nodes = blocksToNodes(codec, copyBlocks(projectPattern(tree, node.attrs.content).blocks));
     const paragraph = codec.schema.nodes[nodeName("core/paragraph")];
     if (nodes.length === 0 && paragraph) nodes = [paragraph.create()];
     const tr = state.tr;

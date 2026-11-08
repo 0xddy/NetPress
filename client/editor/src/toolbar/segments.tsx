@@ -19,6 +19,7 @@ import { closeHistory } from "prosemirror-history";
 import { useLayoutEffect, useState } from "preact/hooks";
 import type { MenuEntry, MenuGroup } from "../app/components/DropdownMenu";
 import { blockTarget, setBlockAttrs, type BlockTarget } from "../canvas/blocks";
+import { isPatternInstance } from "../canvas/editing-mode";
 import { CLASSIC_EDIT_EVENT } from "../canvas/views/classic-block";
 import { convertClassic } from "../canvas/classic-convert";
 import { convertNavigationSubmenuToLink } from "../canvas/navigation";
@@ -46,6 +47,8 @@ import { EMBED_STATE_EVENT } from "../canvas/views/types";
 import { canDetachPattern, DetachPatternDialog } from "../patterns/DetachPatternDialog";
 import { usePatternInfo } from "../inspector/PatternRefPanel";
 import { PATTERN_REF, patternEditUrl } from "../patterns/service";
+import { setPatternInstanceContent } from "../patterns/commands";
+import { hasPatternContent } from "../patterns/overrides";
 import { blockEditProps } from "../plugins/props";
 import { useModule } from "../plugins/useModule";
 import { ModuleSlot } from "../plugins/ModuleSlot";
@@ -296,7 +299,7 @@ function ImageSegment(props: SegmentProps) {
     <>
       <Sep />
       {!props.contentOnly && <ImageDuotoneControl props={props} />}
-      <ImageLinkControl props={props} />
+      {!isPatternInstance(props.store.state) && <ImageLinkControl props={props} />}
       {!props.contentOnly && <ImageCropControl props={props} />}
       {!props.contentOnly && hasImage && (
         <ToolbarButton
@@ -594,23 +597,26 @@ function ListSegment(props: SegmentProps) {
 }
 
 export function navigationLinkEdit(
-  _store: EditorStore,
+  store: EditorStore,
   target: BlockTarget,
   run: SegmentProps["run"],
 ): LinkEdit {
   const attrs = target.node.attrs;
+  const instance = isPatternInstance(store.state);
   return {
     label: __("Common.Link"),
     value: typeof attrs.url === "string" ? attrs.url : "",
     newTab: attrs.opensInNewTab === true,
-    onApply: (url, newTab) => run(setNavigationLink(String(attrs.id), url, newTab)),
-    onRemove: () => run(setNavigationLink(String(attrs.id), "", false)),
+    ...(instance && { newTabDisabled: true }),
+    onApply: (url, newTab) => run(setNavigationLink(String(attrs.id), url, instance ? attrs.opensInNewTab === true : newTab)),
+    onRemove: () => run(setNavigationLink(String(attrs.id), "", instance && attrs.opensInNewTab === true)),
   };
 }
 
 function NavigationSegment(props: SegmentProps) {
   const menu = props.definition.name === "core/navigation";
   const link = props.definition.name === "core/navigation-link";
+  const instance = isPatternInstance(props.store.state);
   const edit = navigationLinkEdit(props.store, props.target, props.run);
   const convert = convertNavigationSubmenuToLink(props.store.canvas.codec);
   return (
@@ -626,7 +632,7 @@ function NavigationSegment(props: SegmentProps) {
           onClick={() => props.openLink(edit)}
         />
       )}
-      {!menu && !link && (
+      {!instance && !menu && !link && (
         <ToolbarButton label={__("Navigation.ConvertToLink")}
           disabled={!props.can(convert)} onClick={() => props.run(convert)}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
@@ -634,7 +640,7 @@ function NavigationSegment(props: SegmentProps) {
           </svg>
         </ToolbarButton>
       )}
-      {link ? (
+      {!instance && (link ? (
         <IconButton
           label={__("Navigation.AddSubmenu")}
           icon="format-indent"
@@ -648,7 +654,7 @@ function NavigationSegment(props: SegmentProps) {
           disabled={!props.can(addNavigationLink())}
           onClick={() => props.run(addNavigationLink())}
         />
-      )}
+      ))}
     </>
   );
 }
@@ -825,6 +831,8 @@ function PatternRefSegment(props: SegmentProps) {
   return <>
     <Sep />
     {pattern?.canEdit === true && <ToolbarButton label={__("Segments.EditOriginalPattern")} href={patternEditUrl(ref)} target="_blank">{__("Segments.EditOriginalPattern")}</ToolbarButton>}
+    {hasPatternContent(target.node.attrs.content) && <TextButton label={__("Common.Reset")}
+      onClick={() => props.run(setPatternInstanceContent(target.pos, {}, true))} />}
     <TextButton label={__("Segments.Detach")} disabled={!canDetachPattern(store, target.pos)}
       onClick={() => setConfirming(true)} />
     {confirming && <DetachPatternDialog key={`${String(target.node.attrs.id)}:${ref}`} store={store}

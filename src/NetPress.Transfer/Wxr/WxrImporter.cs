@@ -789,7 +789,7 @@ public sealed partial class WxrImporter : IWxrImporter
             {
                 var tree = BlockTree.Parse(state.RewriteUrlsIn(json));
                 RemapMediaIds(tree, state);
-                RemapPatternRefs(tree, state);
+                RemapPatternRefs(tree, convertOptions);
                 foreach (var block in tree.Flatten())
                 {
                     if (block.Type is not ("core/latest-posts" or "core/terms-query" or "core/avatar" or "core/query") || block.Attrs is not { ValueKind: JsonValueKind.Object } attrs)
@@ -1027,16 +1027,13 @@ public sealed partial class WxrImporter : IWxrImporter
         marker.TryGetProperty("origin", out var source) && source.ValueKind == JsonValueKind.String && source.GetString() == origin &&
         marker.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out var value) && value > 0 ? value : null;
 
-    /// <summary>NetPress 之间往返的区块树：同步样板引用的 <c>ref</c> 是原站的内容 ID，换成本站的；换不出来（样板没导进来）的成 0（前台不输出）。</summary>
-    private static void RemapPatternRefs(BlockTree tree, ImportState state)
+    /// <summary>NetPress 之间往返时只重映射样板引用的内容 ID 与覆盖中的媒体 ID。</summary>
+    private static void RemapPatternRefs(BlockTree tree, HtmlConvertOptions options)
     {
         foreach (var block in tree.Flatten())
         {
-            if (block.Type == PatternContent.RefBlock && block.Attrs is { ValueKind: JsonValueKind.Object } attrs && attrs.TryGetProperty("ref", out var reference) && reference.TryGetInt64(out var id))
-            {
-                using var document = JsonDocument.Parse(new JsonObject { ["ref"] = state.ContentIds.TryGetValue(id, out var mapped) ? mapped : 0 }.ToJsonString());
-                block.Attrs = document.RootElement.Clone();
-            }
+            if (block.Type == PatternContent.RefBlock)
+                PatternReferenceTransfer.RemapNative(block, options);
         }
     }
 
@@ -1061,7 +1058,7 @@ public sealed partial class WxrImporter : IWxrImporter
 
         foreach (var block in tree.Flatten())
         {
-            if (block.Attrs is not { ValueKind: JsonValueKind.Object } attrs)
+            if (block.Type == PatternContent.RefBlock || block.Attrs is not { ValueKind: JsonValueKind.Object } attrs)
             {
                 continue;
             }

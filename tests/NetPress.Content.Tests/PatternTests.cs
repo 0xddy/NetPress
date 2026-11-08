@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Data;
+using NetPress.Kernel.Shells;
 using NetPress.Modules.Posts;
 using NetPress.Transfer;
 using NetPress.Transfer.Html;
+using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
@@ -279,6 +281,224 @@ public sealed class PatternTests
             var result = await contents.SaveAsync(change((await contents.GetAsync(id, Ct))!), Ct);
             Assert.False(result.Vetoed, string.Join("；", result.Messages));
         }
+    }
+
+    [Fact]
+    public async Task 同步样板覆盖经公开正文与备份树跨站往返()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)],
+            configure: null, theme: null, themesPath: null, install: true, Ct,
+            hostServices: host => host.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) =>
+                shell.AddSingleton<IAttachmentFetcher, PatternAttachmentFetcher>())));
+        var users = await TestUsers.CreateAsync(site, Ct);
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        const string imageUrl = "https://pattern-source.invalid/override.png";
+        const string source = """
+            <!-- wp:heading {"metadata":{"name":"Main -- title","bindings":{"__default":{"source":"core/pattern-overrides"}}}} -->
+            <h2>Shared heading</h2>
+            <!-- /wp:heading -->
+            <!-- wp:image {"metadata":{"name":"Main image","bindings":{"id":{"source":"core/pattern-overrides"},"url":{"source":"core/pattern-overrides"}}}} -->
+            <figure class="wp-block-image"><img src="/default.png" alt=""></figure>
+            <!-- /wp:image -->
+            <!-- wp:paragraph {"metadata":{"name":"Wrapped","bindings":{"__default":{"source":"core/pattern-overrides"}}}} -->
+            <p>Shared paragraph</p>
+            <!-- /wp:paragraph -->
+            """;
+        const string overrides = """
+            {"Main -- title":{"content":"<em>Local heading -- kept</em><script>bad()</script>","unknown":{"id":80003}},
+             "Main image":{"id":80003,"url":"https://pattern-source.invalid/override.png"},
+             "Missing image":{"id":99999,"url":"/keep.png"},"Wrapped":{"values":{"content":"Inactive legacy value"}},
+             "Malformed":[true,null]}
+            """;
+        var publicReference = $$"""<!-- wp:block {"ref":80001,"content":{{overrides}}} /-->""";
+        var backupReference = $$$$"""
+            {"v":1,"blocks":[{"type":"core/pattern-ref","attrs":{"ref":80001,"content":{{{{overrides}}}},"items":[80003],"custom":{"keep":true}}}]}
+            """;
+        XElement Meta(string key, string value) => new(wp + "postmeta", new XElement(wp + "meta_key", key), new XElement(wp + "meta_value", new XCData(value)));
+        XElement Item(long id, string type, string slug, params XElement[] values) => new("item", new XElement("title", slug),
+            new XElement(wp + "post_id", id), new XElement(wp + "post_name", slug), new XElement(wp + "post_type", type),
+            new XElement(wp + "status", "publish"), values);
+        XElement Encoded(string html) => new(content + "encoded", new XCData(html));
+        var feed = new XDocument(new XElement("rss", new XAttribute(XNamespace.Xmlns + "wp", wp), new XAttribute(XNamespace.Xmlns + "content", content),
+            new XElement("channel", new XElement(wp + "wxr_version", "1.2"), new XElement(wp + "base_site_url", "https://pattern-source.invalid"),
+                Item(80002, "page", "public-pattern-overrides", Encoded(publicReference)),
+                Item(80001, "wp_block", "source-pattern-overrides", Encoded(source)),
+                Item(80003, "attachment", "override-image", new XElement(wp + "attachment_url", imageUrl)),
+                Item(80004, "page", "backup-pattern-overrides", Encoded("正文不参与备份导入"), Meta("_netpress_blocks", backupReference)))));
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var contents = services.GetRequiredService<IContentStore>();
+        var importer = services.GetRequiredService<IWxrImporter>();
+        var options = new WxrImportOptions { FetchAttachments = true, FallbackAuthorId = users.Admin.GetUserId() };
+        using var input = new MemoryStream(Encoding.UTF8.GetBytes(feed.ToString()));
+        var imported = await importer.ImportAsync(input, options, Ct);
+        Assert.Equal(3, imported.Contents);
+        Assert.Equal(1, imported.Media);
+        Assert.Empty(imported.Problems);
+        var pattern = (await contents.FindAsync(PatternContent.Type, "source-pattern-overrides", Ct))!;
+        var media = (await contents.FindAsync("media", "override-image", Ct))!;
+        Assert.NotEqual(80001, pattern.Id);
+        Assert.NotEqual(80003, media.Id);
+        Assert.Equal("Main -- title", pattern.Body.Blocks[0].Name);
+        Assert.Equal("core/pattern-overrides", pattern.Body.Blocks[0].Bindings!["__default"].Source);
+        Assert.Equal("core/pattern-overrides", pattern.Body.Blocks[1].Bindings!["media"].Source);
+
+        foreach (var slug in new[] { "public-pattern-overrides", "backup-pattern-overrides" })
+        {
+            var page = (await contents.FindAsync("page", slug, Ct))!;
+            var attrs = Assert.Single(page.Body.Blocks).Attrs!.Value;
+            Assert.Equal(pattern.Id, attrs.GetProperty("ref").GetInt64());
+            var values = attrs.GetProperty("content");
+            Assert.Equal(media.Id, values.GetProperty("Main image").GetProperty("id").GetInt64());
+            Assert.DoesNotContain(imageUrl, values.GetProperty("Main image").GetProperty("url").GetString()!, StringComparison.Ordinal);
+            Assert.Equal(80003, values.GetProperty("Main -- title").GetProperty("unknown").GetProperty("id").GetInt64());
+            Assert.False(values.GetProperty("Missing image").TryGetProperty("id", out _));
+            Assert.Equal("/keep.png", values.GetProperty("Missing image").GetProperty("url").GetString());
+            Assert.Equal(JsonValueKind.Array, values.GetProperty("Malformed").ValueKind);
+            if (slug == "backup-pattern-overrides")
+            {
+                Assert.Equal(80003, attrs.GetProperty("items")[0].GetInt64());
+                Assert.True(attrs.GetProperty("custom").GetProperty("keep").GetBoolean());
+            }
+
+            var visitor = await site.SendAsync("/" + slug, Ct);
+            Assert.Equal(StatusCodes.Status200OK, visitor.StatusCode);
+            Assert.Contains("<em>Local heading -- kept</em>", visitor.Body, StringComparison.Ordinal);
+            Assert.Contains("Shared paragraph", visitor.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("Shared heading", visitor.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("Inactive legacy value", visitor.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("<script>bad()", visitor.Body, StringComparison.Ordinal);
+        }
+
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions(), Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        string PublicBody(string slug) => exported.Descendants("item").Single(item => item.Element(wp + "post_name")?.Value == slug).Element(content + "encoded")!.Value;
+        var converter = new HtmlBlockConverter();
+        var exportedPattern = converter.Convert(PublicBody("source-pattern-overrides"));
+        Assert.Equal("Main -- title", exportedPattern.Blocks[0].Name);
+        Assert.Equal("core/pattern-overrides", exportedPattern.Blocks[0].Bindings!["__default"].Source);
+        Assert.Equal("core/pattern-overrides", exportedPattern.Blocks[1].Bindings!["media"].Source);
+        var publicBody = PublicBody("public-pattern-overrides");
+        Assert.DoesNotContain("Local heading -- kept", publicBody, StringComparison.Ordinal);
+        var exportedRef = Assert.Single(converter.Convert(publicBody).Blocks).Attrs!.Value;
+        Assert.Equal(pattern.Id, exportedRef.GetProperty("ref").GetInt64());
+        var exportedValues = exportedRef.GetProperty("content");
+        Assert.Equal("<em>Local heading -- kept</em>", exportedValues.GetProperty("Main -- title").GetProperty("content").GetString());
+        Assert.Equal(media.Id, exportedValues.GetProperty("Main image").GetProperty("id").GetInt64());
+
+        // 删除私有备份再提交实际导出的文件，验证公开格式可单独恢复新的内容 ID 与实例值。
+        foreach (var item in exported.Descendants("item").ToArray())
+        {
+            var slug = item.Element(wp + "post_name");
+            if (slug?.Value is not ("source-pattern-overrides" or "public-pattern-overrides"))
+            {
+                item.Remove();
+                continue;
+            }
+            slug.Value += "-restored";
+            item.Element("title")!.Value = slug.Value;
+            item.Elements(wp + "postmeta").Where(entry => entry.Element(wp + "meta_key")?.Value == "_netpress_blocks").Remove();
+        }
+        using var roundTrip = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var restored = await importer.ImportAsync(roundTrip, options with { FetchAttachments = false }, Ct);
+        Assert.Equal(2, restored.Contents);
+        Assert.Empty(restored.Problems);
+        var restoredSource = (await contents.FindAsync(PatternContent.Type, "source-pattern-overrides-restored", Ct))!;
+        var restoredPage = (await contents.FindAsync("page", "public-pattern-overrides-restored", Ct))!;
+        Assert.NotEqual(pattern.Id, restoredSource.Id);
+        Assert.Equal(restoredSource.Id, Assert.Single(restoredPage.Body.Blocks).Attrs!.Value.GetProperty("ref").GetInt64());
+        Assert.Contains("<em>Local heading -- kept</em>", (await site.SendAsync("/public-pattern-overrides-restored", Ct)).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 同步样板嵌套引用隔离覆盖并保留缓存依赖()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var renderer = scope.ServiceProvider.GetRequiredService<IBlockRenderer>();
+        var inner = await SaveAsync("内层", Source("内层默认"));
+        var outerTree = Source("外层默认");
+        var outer = await SaveAsync("外层", new BlockTree
+        {
+            Blocks =
+            [
+                outerTree.Blocks[0],
+                Reference(inner, """{"标题":{"content":"内层单独覆盖"}}"""),
+                Reference(inner, """{"标题":{"content":false},"陌生名称":{"content":"不应出现"}}"""),
+            ],
+        });
+        var document = new BlockTree
+        {
+            Blocks =
+            [
+                Reference(outer, """{"标题":{"content":"<em>外层覆盖</em><script>unsafe()</script>"}}"""),
+                Reference(outer, """{"标题":{"content":""}}"""),
+                Reference(outer),
+            ],
+        };
+
+        var result = await renderer.RenderDocumentAsync(document, cancellationToken: Ct);
+        Assert.Contains("<em>外层覆盖</em>", result.Html.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script>", result.Html.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("不应出现", result.Html.Value, StringComparison.Ordinal);
+        Assert.Equal(3, result.Html.Value.Split("内层单独覆盖", StringSplitOptions.None).Length - 1);
+        Assert.Equal(3, result.Html.Value.Split("内层默认", StringSplitOptions.None).Length - 1);
+        Assert.Equal(1, result.Html.Value.Split("外层默认", StringSplitOptions.None).Length - 1);
+        Assert.Contains($"content:{inner}", result.CacheTags);
+        Assert.Contains($"content:{outer}", result.CacheTags);
+
+        var current = (await store.GetAsync(inner, Ct))!;
+        var update = await store.SaveAsync(new ContentDraft(PatternContent.Type)
+        {
+            Id = inner,
+            Version = current.Version,
+            Title = current.Title,
+            Status = ContentStatus.Published,
+            Body = Source("内层更新"),
+        }, Ct);
+        Assert.False(update.Vetoed, string.Join("；", update.Messages));
+        var after = await renderer.RenderDocumentAsync(document, cancellationToken: Ct);
+        Assert.Contains("内层更新", after.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("内层单独覆盖", after.Html.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("内层默认", after.Html.Value, StringComparison.Ordinal);
+
+        async Task<long> SaveAsync(string title, BlockTree body)
+        {
+            var saved = await store.SaveAsync(new ContentDraft(PatternContent.Type)
+            {
+                Title = title,
+                Status = ContentStatus.Published,
+                Body = body,
+            }, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            return saved.Content!.Id;
+        }
+
+        static BlockTree Source(string text) => BlockTree.Parse(JsonSerializer.Serialize(new
+        {
+            v = 1,
+            blocks = new[]
+            {
+                new { type = "core/heading", name = "标题", attrs = new { text, level = 2 }, bindings = new { __default = new { source = "core/pattern-overrides" } } },
+            },
+        }));
+
+        static Block Reference(long id, string content = "{}") => new()
+        {
+            Type = PatternContent.RefBlock,
+            Attrs = JsonSerializer.SerializeToElement(new { @ref = id, content = JsonSerializer.Deserialize<JsonElement>(content) }),
+        };
+    }
+
+    private sealed class PatternAttachmentFetcher : IAttachmentFetcher
+    {
+        public Task<FetchedAttachment?> FetchAsync(Uri url, CancellationToken cancellationToken = default) =>
+            Task.FromResult<FetchedAttachment?>(new FetchedAttachment(new MemoryStream(ApiClient.Pixel), url.Segments[^1], "image/png"));
     }
 
     /// <summary>本机 WordPress 参考站 zh_CN 原生 navigation-overlay-centered-with-extras.php 的返回内容。</summary>

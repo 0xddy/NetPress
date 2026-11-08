@@ -232,7 +232,7 @@ export function createNodeViews(
     else if (definition.name === "core/query-total")
       views[name] = (node, view, getPos) => new QueryTotalView(node, view, getPos, definition, context, codec);
     else if (definition.name === PATTERN_REF)
-      views[name] = patternRefView(context, codec, definition);
+      views[name] = patternRefView(context, codec, definition, definitions);
     else if (definition.name === "core/template-part")
       views[name] = pluginView(context, codec, definition, {
         tag: (node) => typeof node.attrs.slug === "string" ? node.attrs.slug : __("Navigation.TemplatePart"),

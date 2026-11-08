@@ -255,7 +255,7 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             // 2. 属性：迁移、缺省值、Blocks.Attributes
             var migrated = BlockSchema.Migrate(definition, block);
             var attrs = BlockSchema.ApplyDefaults(definition, migrated.Attrs);
-            if (migrated.Bindings is { Count: > 0 } && _bindings is not null)
+            if (migrated.Bindings is { Count: > 0 })
             {
                 attrs = await BindAsync(definition, migrated, attrs, context).ConfigureAwait(false);
             }
@@ -538,7 +538,18 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             JsonObject? node = null;
             foreach (var (name, binding) in block.Bindings!)
             {
-                if (definition.Attributes.FirstOrDefault(a => a.Name == name) is not { } attribute || _bindings!.Find(binding.Source) is not { } source)
+                if (definition.Attribute(name) is not { } attribute)
+                {
+                    continue;
+                }
+
+                if (binding.Source == PatternOverrides.Source)
+                {
+                    ApplyPatternOverride(name, attribute);
+                    continue;
+                }
+
+                if (_bindings?.Find(binding.Source) is not { } source)
                 {
                     continue;
                 }
@@ -554,14 +565,57 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
                     continue;
                 }
 
-                if (value is not null && Coerce(block.Type, attribute, value) is { } coerced)
+                Apply(name, attribute, value);
+            }
+
+            if (block.Bindings!.GetValueOrDefault(PatternOverrides.Default)?.Source == PatternOverrides.Source &&
+                context.GetValueOrDefault(PatternRefBlock.OverridesKey) is JsonElement)
+            {
+                foreach (var slot in PatternOverrides.Slots)
                 {
-                    node ??= JsonNode.Parse(attrs.ValueKind == JsonValueKind.Object ? attrs.GetRawText() : "{}") as JsonObject ?? [];
-                    node[name] = coerced;
+                    if (slot.Type == block.Type && !block.Bindings.ContainsKey(slot.Local) && definition.Attribute(slot.Local) is { } attribute)
+                        ApplyPatternOverride(slot.Local, attribute);
                 }
             }
 
             return node is null ? attrs : JsonSerializer.SerializeToElement(node, BlockRenderer.JsonOptions);
+
+            void ApplyPatternOverride(string name, BlockAttributeDefinition attribute)
+            {
+                if (block.Name is not { Length: > 0 } label ||
+                    context.GetValueOrDefault(PatternRefBlock.OverridesKey) is not JsonElement { ValueKind: JsonValueKind.Object } overrides ||
+                    !overrides.TryGetProperty(label, out var fields) || fields.ValueKind != JsonValueKind.Object)
+                {
+                    return;
+                }
+
+                var slot = Array.Find(PatternOverrides.Slots, item => item.Type == block.Type && item.Local == name);
+                if (slot.Native is null || !fields.TryGetProperty(slot.Native, out var raw))
+                    return;
+
+                if (attribute.Type == BlockAttributeType.Media
+                    ? raw.ValueKind == JsonValueKind.Number && raw.TryGetInt64(out var media) && media is > 0 and <= 9_007_199_254_740_991
+                    : raw.ValueKind == JsonValueKind.String)
+                {
+                    // 空链接是实例明确移除链接，仍应覆盖原件。
+                    if (attribute.Type == BlockAttributeType.Url && raw.GetString() == "")
+                        Write(name, JsonValue.Create("")!);
+                    else
+                        Apply(name, attribute, new BlockBindingValue(raw, IsHtml: true));
+                }
+            }
+
+            void Apply(string name, BlockAttributeDefinition attribute, BlockBindingValue? value)
+            {
+                if (value is not null && Coerce(block.Type, attribute, value) is { } coerced)
+                    Write(name, coerced);
+            }
+
+            void Write(string name, JsonNode value)
+            {
+                node ??= JsonNode.Parse(attrs.ValueKind == JsonValueKind.Object ? attrs.GetRawText() : "{}") as JsonObject ?? [];
+                node[name] = value;
+            }
         }
 
         /// <summary>数据源的值 → 属性值：文字类要字符串（数字也行，转成文字），整数、布尔、媒体照类型；地址只认 http / https、站内路径、mailto、tel。</summary>
@@ -631,6 +685,8 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
                 material.Append("|scopes=").Append(_scopeCacheKey);
             material.Append("|visibility=").Append(ready.Visibility?.GetRawText() ?? "unset");
             material.Append("|name=").Append(ready.Name?.Length ?? -1).Append(':').Append(ready.Name);
+            if (context.GetValueOrDefault(PatternRefBlock.OverridesKey) is JsonElement { ValueKind: JsonValueKind.Object } overrides)
+                material.Append("|pattern-overrides=").Append(overrides.GetRawText());
             if (ready.Children.Count > 0)
             {
                 material.Append('|').Append(new BlockTree { Blocks = ready.Children }.ToJson());

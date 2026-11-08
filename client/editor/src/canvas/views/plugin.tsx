@@ -48,6 +48,7 @@ export class PluginBlockView implements NodeView {
   private readonly unsubscribe: () => void;
   private readonly unsubscribeTag: () => void;
   private destroyed = false;
+  private previewSuspended = false;
 
   constructor(
     node: ProseMirrorNode,
@@ -147,6 +148,14 @@ export class PluginBlockView implements NodeView {
     if (this.context.plugins) forgetModuleFailure(this.context.plugins, String(this.node.attrs.id));
   }
 
+  /** 由已挂载的内联编辑视图接管时，暂停隐藏的服务端预览。 */
+  protected suspendPreview(suspended: boolean): void {
+    if (this.previewSuspended === suspended) return;
+    this.previewSuspended = suspended;
+    if (suspended) render(null, this.body);
+    else this.render();
+  }
+
   private tagText(): string {
     return this.options.tag
       ? this.options.tag(this.node)
@@ -179,6 +188,7 @@ export class PluginBlockView implements NodeView {
   }
 
   private render(): void {
+    if (this.previewSuspended) return;
     const state = this.state();
     this.dom.dataset.state = state;
     const plugins = this.context.plugins;

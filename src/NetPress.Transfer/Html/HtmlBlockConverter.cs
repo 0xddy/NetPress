@@ -511,11 +511,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 return string.IsNullOrWhiteSpace(inner) ? [] : [Make("core/html", Attrs(("html", inner.Trim())))];
 
             case "core/block":
-            {
-                // 同步样板的引用（wp_block）：ref 换成本站样板的 ID；换不出来（样板没导进来）就丢掉这个引用
-                long? reference = Int(attrs, "ref") is { } id and > 0 ? options.MapContentId is { } map ? map(id) : id : null;
-                return reference is > 0 ? [Make(PatternContent.RefBlock, Attrs(("ref", reference.Value)))] : [];
-            }
+                return PatternReferenceTransfer.Import(attrs, options) is { } reference ? [reference] : [];
 
             case "core/freeform":
                 return string.IsNullOrWhiteSpace(inner) ? [] : [Make("core/freeform", Attrs(("html", inner.Trim())))];
@@ -1307,7 +1303,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
     }
 
-    private static bool SafeLink(string? href) => !string.IsNullOrWhiteSpace(href) &&
+    internal static bool SafeLink(string? href) => !string.IsNullOrWhiteSpace(href) &&
         !href.Contains('\\', StringComparison.Ordinal) && !href.Any(char.IsControl) &&
         Uri.TryCreate(new Uri("https://netpress.invalid/"), href, out var uri) && uri.Scheme is "http" or "https" or "mailto" or "tel";
 

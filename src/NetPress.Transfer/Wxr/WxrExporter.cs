@@ -757,9 +757,9 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
             // 同步样板的引用：照 WordPress 写成自闭合的 wp:block 注释，不展开样板内容
             if (block.Type == PatternContent.RefBlock)
             {
-                if (block.GetInt32("ref") is var reference and > 0)
+                if (PatternReferenceTransfer.Export(block, value => _richText?.SanitizeBlockInline(value) ?? WebUtility.HtmlEncode(value)) is { } attrs)
                 {
-                    var referenceAttributes = SavedAttributes(block, "{\"ref\":" + reference.ToString(CultureInfo.InvariantCulture) + "}");
+                    var referenceAttributes = SavedAttributes(block, attrs);
                     html.Append("<!-- wp:block ").Append(referenceAttributes).Append(" /-->\n\n");
                 }
 

@@ -12,6 +12,7 @@ import { DateTimePicker } from "../app/sidebar/post/DateTimePicker";
 import { fromZoned, is12Hour, safeZone, zonedParts } from "../app/sidebar/post/format";
 import { panelBindingsOf } from "../bindings/service";
 import { blockTarget, setBlockAttrs, setBlockMarkup } from "../canvas/blocks";
+import { isPatternInstance } from "../canvas/editing-mode";
 import { queryContext } from "../canvas/query";
 import { findById } from "../serialize/ids";
 import type { SegmentProps } from "./segments";
@@ -23,7 +24,7 @@ function dateSource(node: Node, props: SegmentProps): "custom" | "post" | null {
   if (binding) {
     return binding.source === "core/content" && binding.args?.key === "date" ? "post" : null;
   }
-  if (node.attrs.datetime) return "custom";
+  if (node.attrs.datetime || isPatternInstance(props.store.state)) return "custom";
   return node.attrs.displayType === "modified" ? null : "post";
 }
 

@@ -11,16 +11,10 @@ internal static class WordPressFieldBindings
 
     private static readonly (string Type, string Native, string Local)[] Slots =
     [
-        ("core/paragraph", "content", "text"), ("core/heading", "content", "text"),
-        ("core/list-item", "content", "text"), ("core/post-date", "datetime", "datetime"),
+        .. PatternOverrides.Slots,
         ("core/details", "summary", "summary"), ("core/accordion-heading", "title", "title"),
         ("core/file", "fileName", "fileName"), ("core/file", "href", "href"),
         ("core/file", "textLinkHref", "textLinkHref"), ("core/file", "downloadButtonText", "downloadButtonText"),
-        ("core/image", "url", "src"), ("core/image", "alt", "alt"), ("core/image", "caption", "caption"),
-        ("core/image", "id", "media"), ("core/image", "title", "title"),
-        ("core/navigation-link", "url", "url"), ("core/navigation-submenu", "url", "url"),
-        ("core/button", "text", "text"), ("core/button", "url", "url"),
-        ("core/button", "linkTarget", "target"), ("core/button", "rel", "rel"),
     ];
 
     private static JsonElement? OpaqueDeclarations(Block block) => block.Attrs is { ValueKind: JsonValueKind.Object } attrs &&
@@ -49,11 +43,24 @@ internal static class WordPressFieldBindings
         foreach (var (name, value) in declarations)
         {
             var slot = Array.Find(Slots, slot => slot.Type == block.Type && slot.Native == name);
-            if (slot.Local is not null && Parse(slot.Type, value) is { } binding)
+            var local = slot.Local;
+            BlockBinding? binding = null;
+            if (value is JsonObject { Count: 1 } pattern && pattern["source"] is JsonValue source &&
+                source.TryGetValue<string>(out var id) && id == PatternOverrides.Source &&
+                PatternOverrides.Slots.Any(item => item.Type == block.Type && (name == PatternOverrides.Default || item.Native == name)))
+            {
+                local = name == PatternOverrides.Default ? name : local;
+                binding = new BlockBinding { Source = PatternOverrides.Source };
+            }
+            else if (local is not null)
+            {
+                binding = Parse(block.Type, value);
+            }
+            if (local is not null && binding is not null)
             {
                 bindings ??= block.Bindings is null ? new(StringComparer.Ordinal) : new(block.Bindings, StringComparer.Ordinal);
                 // 旧副本可能同时带显式绑定。保留作者最后的选择，同时消费过时的影子声明。
-                bindings.TryAdd(slot.Local, binding);
+                bindings.TryAdd(local, binding);
             }
             else
             {
@@ -104,6 +111,12 @@ internal static class WordPressFieldBindings
         }
         if (block.Bindings is { Count: > 0 } bindings)
         {
+            if (bindings.GetValueOrDefault(PatternOverrides.Default)?.Source == PatternOverrides.Source &&
+                PatternOverrides.Slots.Any(slot => slot.Type == block.Type))
+            {
+                declarations ??= new JsonObject();
+                declarations[PatternOverrides.Default] = new JsonObject { ["source"] = PatternOverrides.Source };
+            }
             foreach (var (type, native, local) in Slots)
             {
                 if (type != block.Type || !bindings.TryGetValue(local, out var binding))
@@ -113,6 +126,8 @@ internal static class WordPressFieldBindings
                     declaration = new JsonObject { ["source"] = NativeSource, ["args"] = JsonNode.Parse(args.GetRawText()) };
                 else if (type == "core/post-date" && binding.Source == BlockBindingSources.Content && binding.Arg("key") is "date" or "modified")
                     declaration = new JsonObject { ["source"] = "core/post-data", ["args"] = new JsonObject { ["field"] = binding.Arg("key") } };
+                else if (binding.Source == PatternOverrides.Source && PatternOverrides.Slots.Contains((type, native, local)))
+                    declaration = new JsonObject { ["source"] = PatternOverrides.Source };
                 else
                     continue;
                 declarations ??= new JsonObject();

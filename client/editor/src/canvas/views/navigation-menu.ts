@@ -10,6 +10,7 @@ import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
 import { flexLayoutClasses, nodeName } from "../../schema/schema";
 import { addNavigationLink, isSharedNavigation } from "../navigation-menu";
+import { blockEditingMode } from "../editing-mode";
 import { GROUP_APPEND_EVENT, type GroupAppendRequest } from "../group-appender";
 import { findById } from "../../serialize/ids";
 import { parseInline } from "../../serialize/inline";
@@ -73,6 +74,17 @@ export class NavigationMenuView implements NodeView {
       content.append(this.contentDOM, this.description);
       itemsHost.append(content);
     } else itemsHost.append(this.contentDOM);
+    if (context.insidePatternInstance && !menu) {
+      this.dom.addEventListener("mousedown", (event) => {
+        const pos = this.getPos();
+        if (event.button !== 0 || !(event.target instanceof Element) ||
+            event.target.closest("[data-block]") !== this.dom ||
+            pos === undefined || blockEditingMode(view.state, pos) !== "contentOnly") return;
+        event.preventDefault();
+        view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+        view.focus();
+      });
+    }
     if (!menu && !link && context.regionNavigation) {
       const selectedChild = () => this.contentDOM.querySelector(
         `:scope > :not(:first-child)${selectionClass}, :scope > :not(:first-child) ${selectionClass}`,
@@ -96,7 +108,7 @@ export class NavigationMenuView implements NodeView {
       });
     }
     if (link) this.contentDOM.dataset.placeholder = home ? __("ThemeDesign.Home") : __("Navigation.LinkPlaceholder");
-    this.appendButton = link
+    this.appendButton = link || context.insidePatternInstance
       ? null
       : button({
           label: __("Navigation.AddLink"),

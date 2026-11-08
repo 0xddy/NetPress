@@ -6118,12 +6118,15 @@ msgstr "您的站点有应当立即处理的关键问题，这些问题影响站
 msgid "Dashboard.YourSiteSHealthLooksGoodButThereAreStill"
 msgstr "您的站点健康状况看起来不错，但仍有一些方法可以提高其性能和安全性。"
 
+#: client/editor/src/toolbar/PostDateControls.tsx
 msgid "DateToolbar.ChangeDate"
 msgstr "更改日期"
 
+#: client/editor/src/toolbar/PostDateControls.tsx
 msgid "DateToolbar.Date"
 msgstr "日期"
 
+#: client/editor/src/toolbar/PostDateControls.tsx
 msgid "DateToolbar.PublishDate"
 msgstr "发布日期"
 
@@ -21090,39 +21093,51 @@ msgstr "打开媒体库"
 msgid "ImageReplace.Upload"
 msgstr "上传"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.Reset"
 msgstr "重置"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.CurrentURL"
 msgstr "当前媒体网址："
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.EditURL"
 msgstr "编辑链接"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.CopyURL"
 msgstr "复制链接"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.Copied"
 msgstr "链接已复制。"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.CopyFailed"
 msgstr "无法复制链接，请重试。"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.Cancel"
 msgstr "取消"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.Apply"
 msgstr "应用"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.InvalidURL"
 msgstr "请输入有效的图片网址。"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.Loading"
 msgstr "正在加载媒体网址…"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.NoURL"
 msgstr "无法获取媒体网址"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.Retry"
 msgstr "重试"
 
@@ -21262,6 +21277,7 @@ msgstr "宽幅 - 16:9"
 msgid "ImageDialog.AspectTall"
 msgstr "高幅 - 9:16"
 
+#: client/editor/src/canvas/views/pattern-instance.tsx
 msgid "ImageDialog.Title"
 msgstr "标题"
 
@@ -25212,6 +25228,46 @@ msgstr "拆分后，这些区块将不再与原始区块样板同步。"
 msgid "Pattern.DetachConfirm"
 msgstr "拆分"
 
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.Label"
+msgstr "覆盖"
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.EnableTitle"
+msgstr "启用覆盖"
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.DisableTitle"
+msgstr "停用覆盖"
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.Help"
+msgstr "允许在此样板的各个实例中更改这个区块。"
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.LinkedImageHelp"
+msgstr "覆盖目前不支持图片链接。请先移除链接，再启用覆盖。"
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.EnableHelp"
+msgstr "覆盖是对同步样板实例中区块所做的更改。使用覆盖可根据不同场景自定义同步样板实例。请为此区块命名，以指定要覆盖的区块。"
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.NameHelp"
+msgstr "例如，创建食谱样板时，可以使用「食谱标题」「食谱描述」等名称。"
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.DisableHelp"
+msgstr "确定要停用覆盖吗？停用后，此样板的所有实例中对该区块所做的覆盖都将还原。"
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.Enable"
+msgstr "启用"
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.Disable"
+msgstr "停用"
+
 #: client/editor/src/canvas/views/gallery.ts
 msgid "Gallery.UseAttachedImages"
 msgstr "使用附加图片"
@@ -26805,7 +26861,7 @@ msgstr "请输入 1 到 200 个字符的名称。"
 msgid "PatternTools.JsonFile"
 msgstr "JSON 文件"
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:170
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:170
 msgid "PatternTools.Name"
 msgstr "名称"
 

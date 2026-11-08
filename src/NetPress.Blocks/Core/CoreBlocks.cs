@@ -549,12 +549,13 @@ internal static partial class CoreBlocks
             .RenderWith<FreeformBlock>());
 
         // 同步样板的引用（WordPress 的 core/block）：只由插入器的「样板」页签与「创建样板」插入，所以不进区块列表；
-        // 属性只有样板的内容 ID，渲染时现读样板，改一处处处变
+        // 现读原件，引用可保存按块名与 WordPress 属性键组织的实例覆盖。
         registry.AddCore(PatternContent.RefBlock, b => b
             .Title(I18n.Mark("PatternsPanel.SyncedPattern")).Category(BlockCategories.Design).Icon("layout")
             .Description(I18n.Mark("CoreBlocks.ReferencesASyncedPatternWhenThePatternChangesEveryPlace"))
             .Keywords(I18n.Mark("PostsPlugin.Pattern"), I18n.Mark("PostsPlugin.Synced"), "pattern")
             .Attribute(BlockAttributeDefinition.WholeNumber("ref", I18n.Mark("PostsPlugin.Pattern"), min: 1))
+            .Attribute(BlockAttributeDefinition.Record("content"))
             .Content(BlockContent.None)
             .Supports(new BlockSupports { ClassName = false, Inserter = false })
             .RenderWith<PatternRefBlock>());

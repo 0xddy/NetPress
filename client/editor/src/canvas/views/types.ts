@@ -24,6 +24,7 @@ export interface PluginSupport {
 
 /** 节点视图拿到的依赖。 */
 export interface ViewContext {
+  readonly insidePatternInstance?: boolean | undefined;
   readonly regionNavigation?: boolean | undefined;
   readonly postText?: PostTextEditor | undefined;
   readonly discussion?: PostDiscussionEditor | undefined;

@@ -6118,12 +6118,15 @@ msgstr "Your site has critical issues that should be addressed as soon as possib
 msgid "Dashboard.YourSiteSHealthLooksGoodButThereAreStill"
 msgstr "Your site's health looks good, but there are still some things you can do to improve its performance and security."
 
+#: client/editor/src/toolbar/PostDateControls.tsx
 msgid "DateToolbar.ChangeDate"
 msgstr "Change date"
 
+#: client/editor/src/toolbar/PostDateControls.tsx
 msgid "DateToolbar.Date"
 msgstr "Date"
 
+#: client/editor/src/toolbar/PostDateControls.tsx
 msgid "DateToolbar.PublishDate"
 msgstr "Publish date"
 
@@ -21090,39 +21093,51 @@ msgstr "Open Media Library"
 msgid "ImageReplace.Upload"
 msgstr "Upload"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.Reset"
 msgstr "Reset"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.CurrentURL"
 msgstr "Current media URL:"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.EditURL"
 msgstr "Edit link"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.CopyURL"
 msgstr "Copy link"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.Copied"
 msgstr "Link copied."
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.CopyFailed"
 msgstr "Unable to copy link. Try again."
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.Cancel"
 msgstr "Cancel"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.Apply"
 msgstr "Apply"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.InvalidURL"
 msgstr "Enter a valid image URL."
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.Loading"
 msgstr "Loading media URL…"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.NoURL"
 msgstr "Media URL unavailable"
 
+#: client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.Retry"
 msgstr "Retry"
 
@@ -21262,6 +21277,7 @@ msgstr "Wide - 16:9"
 msgid "ImageDialog.AspectTall"
 msgstr "Tall - 9:16"
 
+#: client/editor/src/canvas/views/pattern-instance.tsx
 msgid "ImageDialog.Title"
 msgstr "Title"
 
@@ -25212,6 +25228,46 @@ msgstr "These blocks will no longer be synced with the original pattern."
 msgid "Pattern.DetachConfirm"
 msgstr "Detach"
 
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.Label"
+msgstr "Overrides"
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.EnableTitle"
+msgstr "Enable overrides"
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.DisableTitle"
+msgstr "Disable overrides"
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.Help"
+msgstr "Allow changes to this block throughout instances of this pattern."
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.LinkedImageHelp"
+msgstr "Overrides currently don't support image links. Remove the link first before enabling overrides."
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.EnableHelp"
+msgstr "Overrides are changes you make to a block within a synced pattern instance. Use overrides to customize a synced pattern instance to suit its new context. Name this block to specify an override."
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.NameHelp"
+msgstr "For example, if you are creating a recipe pattern, you use \"Recipe Title\", \"Recipe Description\", etc."
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.DisableHelp"
+msgstr "Are you sure you want to disable overrides? Disabling overrides will revert all applied overrides for this block throughout instances of this pattern."
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.Enable"
+msgstr "Enable"
+
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx
+msgid "PatternOverrides.Disable"
+msgstr "Disable"
+
 #: client/editor/src/canvas/views/gallery.ts
 msgid "Gallery.UseAttachedImages"
 msgstr "Use attached images"
@@ -26805,7 +26861,7 @@ msgstr "Enter a name of 1 to 200 characters."
 msgid "PatternTools.JsonFile"
 msgstr "JSON file"
 
-#: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:170
+#: client/editor/src/patterns/PatternOverrideAuthoring.tsx src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:170
 msgid "PatternTools.Name"
 msgstr "Name"
 

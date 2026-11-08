@@ -1,6 +1,7 @@
 import { findById } from "../../serialize/ids";
 import { render } from "preact";
 import { act } from "preact/test-utils";
+import { undo } from "prosemirror-history";
 import { NodeSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setTranslations } from "@netpress/editor-sdk";
@@ -160,6 +161,60 @@ async function setup(record: Partial<PostRecord> = {}, pageData: EditorPageData 
 
 const texts = (root: HTMLElement, selector: string) =>
   [...root.querySelectorAll(selector)].map((el) => el.textContent?.trim());
+
+it("同步样板原件可为区块命名、取消停用及单独撤销，其他绑定仍保留", async () => {
+  const overrideName = "  配方名称  ";
+  const explicit = { text: { source: "core/post-meta", args: { key: "excerpt" } } };
+  const original = { id: "p", type: "core/paragraph", attrs: { text: "样板正文" }, bindings: explicit };
+  const other = { id: "duplicate", type: "core/paragraph", name: overrideName };
+  const { app, ui } = await setup({ type: "pattern", body: { v: 1, blocks: [original, other] } }, {
+    ...data, type: { ...data.type, name: "pattern", label: "样板" },
+  });
+  const { canvas } = app.store;
+  const { view } = canvas;
+  const dispatch = view.props.dispatchTransaction!;
+  view.setProps({ dispatchTransaction(tr) { dispatch.call(view, tr); app.store.notify(tr); } });
+  await act(() => app.ui.set({ sidebarTab: "block" }));
+  const trigger = ui.querySelector<HTMLButtonElement>(".npe-pattern-overrides__trigger")!;
+  trigger.closest("details")!.open = true;
+  const dialog = () => document.querySelector<HTMLElement>(".npe-pattern-overrides-dialog");
+  const confirm = () => dialog()!.querySelector<HTMLButtonElement>("button[type=submit]")!;
+  await act(() => trigger.click());
+  const input = dialog()!.querySelector("input")!;
+  expect(document.activeElement).toBe(input);
+  expect(confirm().getAttribute("aria-disabled")).toBe("true");
+  await act(() => {
+    input.value = overrideName;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(confirm().getAttribute("aria-disabled")).toBe("false");
+  await act(() => confirm().click());
+  const enabled = { ...explicit, __default: { source: "core/pattern-overrides" } };
+  expect(canvas.getTree().blocks[0]).toMatchObject({ name: overrideName, bindings: enabled });
+  expect(document.activeElement).toBe(trigger);
+
+  await act(() => trigger.click());
+  expect(dialog()!.querySelector("input")).toBeNull();
+  await act(() => dialog()!.querySelector<HTMLButtonElement>(".is-tertiary")!.click());
+  expect(canvas.getTree().blocks[0]!.bindings).toEqual(enabled);
+  expect(document.activeElement).toBe(trigger);
+  await act(() => trigger.click());
+  await act(() => confirm().click());
+  expect(canvas.getTree().blocks[0]!.name).toBe(overrideName);
+  expect(canvas.getTree().blocks[0]!.bindings).toEqual(explicit);
+  expect(document.activeElement).toBe(trigger);
+
+  await act(() => { expect(undo(view.state, view.dispatch)).toBe(true); });
+  expect(canvas.getTree().blocks[0]!.bindings).toEqual(enabled);
+  await act(() => { expect(undo(view.state, view.dispatch)).toBe(true); });
+  expect(canvas.getTree().blocks[0]).toMatchObject(original);
+  expect(canvas.getTree().blocks[0]!.name).toBeUndefined();
+  await act(() => {
+    app.post.edit({ fields: { sync_status: "unsynced" } });
+    app.store.notify();
+  });
+  expect(ui.querySelector(".npe-pattern-overrides__trigger")).toBeNull();
+});
 
 describe("设置栏的「文章」标签", () => {
   it("正式修订随读取与保存更新，至少两版时按 WP 顺序显示真实对比链接", async () => {

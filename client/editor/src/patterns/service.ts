@@ -68,8 +68,8 @@ export interface PatternService {
   subscribe(listener: () => void): () => void;
   /** 整棵树的服务端预览 HTML；同样的树只渲染一次。 */
   preview(tree: BlockTree): Promise<string>;
-  /** 读原样板的区块树。 */
-  read(id: number): Promise<BlockTree>;
+  /** 读原样板的区块树。引用内编辑要求原件已公开，与服务端预览一致。 */
+  read(id: number, publishedOnly?: boolean): Promise<BlockTree>;
   /** 创建样板，新的一项进内存里的列表；失败抛 Error，message 能给用户看。 */
   create(pattern: NewPattern): Promise<PatternInfo>;
 }
@@ -244,8 +244,9 @@ export function createPatternService(
       }
       return found;
     },
-    async read(id) {
-      const body = await request<{ body?: unknown }>(`/content/pattern/${id}`);
+    async read(id, publishedOnly) {
+      const body = await request<{ body?: unknown; status?: string; protected?: boolean }>(`/content/pattern/${id}`);
+      if (publishedOnly && (body.status !== "published" || body.protected === true)) return EMPTY_TREE;
       return readTree(body.body);
     },
     async create(pattern) {

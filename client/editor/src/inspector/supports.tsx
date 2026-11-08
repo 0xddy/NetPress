@@ -11,6 +11,8 @@ import { blockTarget } from "../canvas/blocks";
  */
 import type { Node } from "prosemirror-model";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
+import { useContext } from "preact/hooks";
+import { AppContext } from "../app/services";
 import type { BlockDefinition } from "../schema/definitions";
 import { isAnchor, supportsClassName } from "../schema/supports";
 import { PADDING_ATTRIBUTES, SPACING_SIDES } from "../schema/spacing";
@@ -36,6 +38,7 @@ import { AllowedBlocksControl } from "./AllowedBlocksDialog";
 import { editableElementTargets } from "../schema/elements";
 import { ElementsPanel } from "./ElementsPanel";
 import { GroupPositionPanel } from "./GroupPositionPanel";
+import { PatternOverrideAuthoring, patternOverrideAuthoringMode } from "../patterns/PatternOverrideAuthoring";
 
 export interface SupportsPanelsProps {
   readonly store?: EditorStore | undefined;
@@ -158,7 +161,11 @@ export function SupportsPanels({
   section,
 }: SupportsPanelsProps) {
   const grid = useGridContext(store, node);
+  const app = useContext(AppContext);
   const target = store && blockTarget(store.canvas.view.state);
+  const overrideMode = section !== "styles" && app && app.store === store && target?.node === node
+    ? patternOverrideAuthoringMode(app, target, definition.name)
+    : null;
   const parentLayout = target?.node === node ? target.parent.attrs.layout : null;
   const flex =
     parentLayout?.type === "flex"
@@ -185,7 +192,7 @@ export function SupportsPanels({
     (definition.name === "core/buttons" && !!definition.attributes.buttonGap) ||
     (definition.name === "core/button" && !!definition.attributes.buttonWidth);
   const hasBlockCss = definition.name.startsWith("core/") && !!definition.attributes.customCss;
-  const hasAdvanced = !!advancedContent || hasBlockCss ||
+  const hasAdvanced = !!advancedContent || !!overrideMode || hasBlockCss ||
     supports?.anchor === true ||
     supportsClassName(definition) ||
     (["core/group", "core/post-content"].includes(definition.name) && !!definition.attributes.tagName?.values?.length);
@@ -607,6 +614,16 @@ export function SupportsPanels({
                 { value: "div", label: "<div>" },
               ]}
               onChange={(value) => onChange("tagName", value)}
+            />
+          )}
+          {overrideMode && app && target && (
+            <PatternOverrideAuthoring
+              key={String(node.attrs.id)}
+              app={app}
+              target={target}
+              type={definition.name}
+              mode={overrideMode}
+              announce={announce}
             />
           )}
           {[

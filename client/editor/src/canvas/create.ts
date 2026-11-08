@@ -140,6 +140,11 @@ export interface CanvasOptions {
   readonly plugins?: PluginSupport | undefined;
   /** 样板服务（插入器的「样板」页签、同步样板、创建样板）；没有就是空服务。 */
   readonly patterns?: PatternService | undefined;
+  /** 实例投影只接受原件开放的属性，正文事务保存在外层引用。 */
+  readonly patternInstance?: {
+    readonly fields: ReadonlySet<string>;
+    accepts(before: BlockTree, after: BlockTree): boolean;
+  } | undefined;
 }
 
 /** 同一正文的附加视图，不另建文档与撤销栈。 */
@@ -531,12 +536,17 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       siteIdentity: options.siteIdentity, announce, events: viewEvents,
       plugins: options.plugins, patterns, featuredMediaId: options.featuredMediaId,
       bindingForm: options.bindingForm, regionNavigation: options.regionNavigation,
+      insidePatternInstance: !!options.patternInstance,
     }, codec, options.definitions,
   );
   let activeView: EditorView | undefined;
   const plugins = () => [
     nativeSelectionPlugin(),
-    editingModePlugin(options.isIsolatedEditor),
+    editingModePlugin(options.isIsolatedEditor, options.patternInstance?.fields),
+    ...(options.patternInstance ? [new Plugin({
+      filterTransaction: (transaction, state) => !transaction.docChanged ||
+        options.patternInstance!.accepts(docToTree(codec, state.doc), docToTree(codec, transaction.doc)),
+    })] : []),
     canvasPreferencesPlugin(),
     filePlugin(),
     finitePlugin(options.definitions),
@@ -580,7 +590,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     ancestorPlugin(),
     blockMarksPlugin(),
     // 文件先于文本粘贴：剪贴板里有图就上传
-    filesPlugin({ media, announce }),
+    ...(options.patternInstance ? [] : [filesPlugin({ media, announce })]),
     createPastePlugin(codec, announce),
     announcePlugin(announce),
     // 表格的鼠标矩形选区与 Shift + 方向键放在末尾，让现有区块操作优先处理。
