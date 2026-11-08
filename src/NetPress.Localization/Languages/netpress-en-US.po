@@ -27430,3 +27430,192 @@ msgstr "The header typically contains the site title, logo, and main navigation.
 
 msgid "PatternWorkspace.FooterPartDescription"
 msgstr "The footer typically contains site credits, social links, or other blocks."
+
+msgid "ThemeDesign.ResetStyles"
+msgstr "Reset styles"
+
+msgid "ThemeDesignElements.Description"
+msgstr "Palette colors and the application of those colors on site elements."
+
+msgid "ThemeDesignElements.PaletteDescription"
+msgstr "The combination of colors used across the site and in color pickers."
+
+msgid "ThemeDesignElements.EditPalette"
+msgstr "Edit palette"
+
+msgid "ThemeDesignElements.ElementsOptions"
+msgstr "Elements options"
+
+msgid "ThemeDesignElements.ResetAll"
+msgstr "Reset all"
+
+msgid "ThemeDesignElements.NoColor"
+msgstr "No color selected"
+
+msgid "ThemeDesignElements.NoGradient"
+msgstr "No gradient selected"
+
+msgid "ThemeDesignElements.ColorOptions"
+msgstr "Color options"
+
+msgid "ThemeDesignElements.AddColor"
+msgstr "Add color"
+
+msgid "ThemeDesignElements.AddGradient"
+msgstr "Add gradient"
+
+msgid "ThemeDesignElements.Palettes"
+msgstr "Palettes"
+
+msgid "ThemeDesignElements.PresetName"
+msgstr "Preset name"
+
+msgid "ThemeDesignElements.HexColor"
+msgstr "Hex color"
+
+msgid "ThemeDesignElements.InvalidColor"
+msgstr "Enter a valid hex color."
+
+msgid "ThemeDesignElements.InvalidGradient"
+msgstr "Enter a valid linear or radial CSS gradient."
+
+msgid "ThemeDesignFonts.Fonts"
+msgstr "Fonts"
+
+msgid "ThemeDesignFonts.ManageFonts"
+msgstr "Manage fonts"
+
+msgid "ThemeDesignFonts.Library"
+msgstr "Library"
+
+msgid "ThemeDesignFonts.Upload"
+msgstr "Upload"
+
+msgid "ThemeDesignFonts.UploadFont"
+msgstr "Upload font"
+
+msgid "ThemeDesignFonts.UploadDescription"
+msgstr "Uploaded fonts appear in your library and can be used in your theme. Supported formats: .ttf, .otf, .woff, and .woff2."
+
+msgid "ThemeDesignFonts.Update"
+msgstr "Update"
+
+msgid "ThemeDesignFonts.OneVariant"
+msgstr "1 variant"
+
+msgid "ThemeDesignFonts.Variants"
+msgstr "{0} variants"
+
+msgid "ThemeDesignFonts.ActiveCount"
+msgstr "{0} of {1} active"
+
+msgid "ThemeDesignFonts.VariantDescription"
+msgstr "Choose font variants. Keep in mind that too many variants could make your site slower."
+
+msgid "ThemeDesignFonts.Normal"
+msgstr "Normal"
+
+msgid "ThemeDesignFonts.Italic"
+msgstr "Italic"
+
+msgid "ThemeDesignFonts.Empty"
+msgstr "No fonts found."
+
+msgid "ThemeDesignFonts.Retry"
+msgstr "Try again"
+
+msgid "ThemeDesignFonts.Updated"
+msgstr "Font family updated successfully."
+
+msgid "ThemeDesignFonts.Installed"
+msgstr "Fonts were installed successfully."
+
+msgid "ThemeDesignFonts.Deleted"
+msgstr "Font deleted successfully."
+
+msgid "ThemeDesignFonts.Error"
+msgstr "Could not update the font library. Try again."
+
+msgid "ThemeDesignFonts.LoadError"
+msgstr "Could not load the font library. Try again."
+
+msgid "ThemeDesignFonts.Conflict"
+msgstr "Styles changed in another session. Reload the page to update fonts."
+
+msgid "ThemeDesignFonts.UploadError"
+msgstr "One or more fonts could not be installed."
+
+msgid "ThemeDesignFonts.ActivationError"
+msgstr "Fonts were installed but could not be activated. Select their variants and try Update again."
+
+msgid "ThemeDesignFonts.InUse"
+msgstr "This font is used by an unsaved typography change. Change that selection before disabling the font."
+
+msgid "ThemeDesignFonts.Unavailable"
+msgstr "{0} (unavailable)"
+
+msgid "ThemeDesignFonts.DeleteVariant"
+msgstr "Delete {0}"
+
+msgid "ThemeDesignFonts.DiscardTitle"
+msgstr "Discard font changes?"
+
+msgid "ThemeDesignFonts.DiscardDescription"
+msgstr "Font activation changes have not been saved."
+
+msgid "ThemeDesignFonts.DeleteTitle"
+msgstr "Delete font?"
+
+msgid "ThemeDesignFonts.DeleteDescription"
+msgstr "This permanently removes the selected font from your library."
+
+msgid "ThemeDesignFonts.FontSizes"
+msgstr "Font Sizes"
+
+msgid "ThemeDesignFonts.FontSizePresets"
+msgstr "Font size presets"
+
+msgid "ThemeDesignFonts.SizeDescription"
+msgstr "Create and edit the presets used for font sizes across the site."
+
+msgid "ThemeDesignFonts.Text"
+msgstr "Text"
+
+msgid "ThemeDesignFonts.Links"
+msgstr "Links"
+
+msgid "ThemeDesignFonts.Headings"
+msgstr "Headings"
+
+msgid "ThemeDesignFonts.Captions"
+msgstr "Captions"
+
+msgid "ThemeDesignFonts.Buttons"
+msgstr "Buttons"
+
+msgid "ThemeDesignFonts.TextDescription"
+msgstr "Manage the fonts used on the site."
+
+msgid "ThemeDesignFonts.LinksDescription"
+msgstr "Manage the fonts and typography used on the links."
+
+msgid "ThemeDesignFonts.HeadingsDescription"
+msgstr "Manage the fonts and typography used on headings."
+
+msgid "ThemeDesignFonts.CaptionsDescription"
+msgstr "Manage the fonts and typography used on captions."
+
+msgid "ThemeDesignFonts.ButtonsDescription"
+msgstr "Manage the fonts and typography used on buttons."
+
+msgid "ThemeDesignFonts.HeadingLevel"
+msgstr "Select heading level"
+
+msgid "ThemeDesignFonts.AllHeadings"
+msgstr "All headings"
+
+msgid "ThemeDesignFonts.Heading"
+msgstr "Heading {0}"
+
+msgid "ThemeDesignFonts.All"
+msgstr "All"

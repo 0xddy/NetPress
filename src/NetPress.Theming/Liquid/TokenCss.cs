@@ -41,6 +41,14 @@ public static class TokenCss
             if (typography.TryGetProperty("fontFamilies", out var families))
             {
                 AddSlugValues(tokens, "font-family", families, "fontFamily");
+                foreach (var slug in DisabledFontFamilies(root))
+                {
+                    var key = "font-family-" + slug;
+                    if (!tokens.TryGetValue(key, out var stack))
+                        continue;
+                    var comma = stack.IndexOf(',', StringComparison.Ordinal);
+                    tokens[key] = comma < 0 ? "sans-serif" : stack[(comma + 1)..].Trim();
+                }
             }
 
             if (typography.TryGetProperty("fontSizes", out var sizes))
@@ -142,6 +150,17 @@ public static class TokenCss
         }
 
         return builder.ToString();
+    }
+
+    internal static IEnumerable<string> DisabledFontFamilies(JsonElement? settings)
+    {
+        if (StyleMerge.Get(settings, "typography.disabledFontFamilies") is not { ValueKind: JsonValueKind.Array } disabled)
+            yield break;
+        foreach (var item in disabled.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.String && item.GetString() is { } slug && IsSlug(slug))
+                yield return slug;
+        }
     }
 
     private static void AddSlugValues(Dictionary<string, string> tokens, string prefix, JsonElement array, string alias)

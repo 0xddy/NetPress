@@ -1,0 +1,201 @@
+@using NetPress.Themes
+@inject IThemeSettingsStore SettingsStore
+
+<div class="pg-typography" data-site-style-panel="typography" hidden="@Hidden" data-np-theme-fonts
+     data-theme-styles="@Model.Theme.Styles?.GetRawText()" data-parent-styles="@Model.Parent?.Styles?.GetRawText()"
+     data-variant-one="@T["ThemeDesignFonts.OneVariant"].Value" data-variants="@T["ThemeDesignFonts.Variants", "{0}"].Value"
+     data-active-count="@T["ThemeDesignFonts.ActiveCount", "{0}", "{1}"].Value"
+     data-updated="@T["ThemeDesignFonts.Updated"].Value" data-installed="@T["ThemeDesignFonts.Installed"].Value"
+     data-deleted="@T["ThemeDesignFonts.Deleted"].Value" data-error="@T["ThemeDesignFonts.Error"].Value"
+     data-load-error="@T["ThemeDesignFonts.LoadError"].Value" data-conflict="@T["ThemeDesignFonts.Conflict"].Value"
+     data-upload-error="@T["ThemeDesignFonts.UploadError"].Value" data-activation-error="@T["ThemeDesignFonts.ActivationError"].Value"
+     data-in-use="@T["ThemeDesignFonts.InUse"].Value" data-unavailable="@T["ThemeDesignFonts.Unavailable", "{0}"].Value"
+     data-delete-label="@T["ThemeDesignFonts.DeleteVariant", "{0}"].Value"
+     data-normal="@T["ThemeDesignFonts.Normal"].Value" data-italic="@T["ThemeDesignFonts.Italic"].Value">
+  <input type="hidden" name="styleFontPatch" value="" />
+  <div data-np-theme-ui-only hidden>
+    @foreach (var token in Model.Tokens.SelectMany(static group => group.Tokens)
+                 .Where(static token => token.Name.StartsWith(FontToken, StringComparison.Ordinal)))
+    {
+      <span data-theme-font="@(token.Name[FontToken.Length..])" data-label="@token.Label" data-stack="@(token.Value ?? token.ThemeValue)"
+            data-bundled="@(IsTwentyTwentyFive ? token.Name[FontToken.Length..] : null)"></span>
+    }
+    @foreach (var variation in SettingsStore.Variations(Model.Theme.Id))
+    {
+      <span data-font-variation="@variation.Id" data-styles="@variation.Styles?.GetRawText()"></span>
+    }
+  </div>
+  <div data-np-theme-ui-only data-fonts-directory>
+    <section class="pg-typography__section">
+      <div class="pg-typography__section-head">
+        <h4 id="np-typography-fonts">@T["ThemeDesignFonts.Fonts"].Value</h4>
+        <button type="button" class="pg-typography__icon" data-fonts-open aria-haspopup="dialog"
+                aria-label="@T["ThemeDesignFonts.ManageFonts"].Value" title="@T["ThemeDesignFonts.ManageFonts"].Value">
+          <NpIcon Name="settings" Size="18" />
+        </button>
+      </div>
+      <ul class="pg-typography__list" data-fonts-summary aria-labelledby="np-typography-fonts" hidden></ul>
+    </section>
+    <section class="pg-typography__section">
+      <h4 id="np-typography-elements">@T["ThemeDesign.BlockElements"].Value</h4>
+      <ul class="pg-typography__list" aria-labelledby="np-typography-elements">
+        @foreach (var (target, label, description) in Elements())
+        {
+          <li>
+            <button type="button" class="pg-typography__row" data-fonts-element="@target" data-label="@label" data-description="@description">
+              <span class="pg-typography__sample" data-font-sample="@target" aria-hidden="true">Aa</span><span>@label</span>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+    @if (FontSizePresets is not null)
+    {
+      <section class="pg-typography__section">
+        <h4>@T["ThemeDesignFonts.FontSizes"].Value</h4>
+        <button type="button" class="pg-typography__row pg-typography__list" data-fonts-open-sizes>
+          <span>@T["ThemeDesignFonts.FontSizePresets"].Value</span><NpIcon Name="chevron-right" Size="20" />
+        </button>
+      </section>
+    }
+  </div>
+  <section data-np-theme-ui-only data-fonts-element-panel hidden>
+    <header class="pg-typography__subhead">
+      <button type="button" class="pg-typography__icon" data-fonts-leaf-back aria-label="@T["Navigation.Back"].Value">
+        <NpIcon Name="chevron-left" Size="20" />
+      </button>
+      <h3 data-fonts-element-title tabindex="-1"></h3>
+    </header>
+    <p class="pg-typography__description" data-fonts-element-description></p>
+    <div class="pg-typography__preview" data-fonts-element-sample aria-hidden="true">Aa</div>
+    <fieldset class="pg-typography__levels" data-fonts-heading-levels hidden>
+      <legend class="np-sr">@T["ThemeDesignFonts.HeadingLevel"].Value</legend>
+      <label>
+        <input type="radio" name="np-font-heading-level" value="heading" checked aria-label="@T["ThemeDesignFonts.AllHeadings"].Value" />
+        <span>@T["ThemeDesignFonts.All"].Value</span>
+      </label>
+      @for (var level = 1; level <= 6; level++)
+      {
+        <label>
+          <input type="radio" name="np-font-heading-level" value="@($"h{level}")" aria-label="@T["ThemeDesignFonts.Heading", level].Value" />
+          <span>@($"H{level}")</span>
+        </label>
+      }
+    </fieldset>
+    <div class="pg-typography__control">
+      <h4>@T["ThemeDesignVariations.Typography"].Value</h4>
+      <label for="np-typography-font-choice">@T["TypographyPanel.Font"].Value</label>
+      <select id="np-typography-font-choice" class="np-select" data-fonts-choice data-default="@T["Common.Default"].Value"></select>
+    </div>
+  </section>
+  @if (FontSizePresets is not null)
+  {
+    <section data-fonts-sizes-panel hidden>
+      <header class="pg-typography__subhead">
+        <button type="button" class="pg-typography__icon" data-np-theme-ui-only data-fonts-leaf-back aria-label="@T["Navigation.Back"].Value">
+          <NpIcon Name="chevron-left" Size="20" />
+        </button>
+        <h3 tabindex="-1">@T["ThemeDesignFonts.FontSizePresets"].Value</h3>
+      </header>
+      <p class="pg-typography__description">@T["ThemeDesignFonts.SizeDescription"].Value</p>
+      @FontSizePresets
+    </section>
+  }
+  <dialog class="pg-font-library" data-np-theme-ui-only data-fonts-dialog aria-labelledby="np-font-library-title">
+    <div class="pg-font-library__layout">
+      <header class="pg-font-library__header">
+        <h2 id="np-font-library-title">@T["ThemeDesignFonts.Fonts"].Value</h2>
+        <button type="button" class="pg-typography__icon" data-fonts-close autofocus aria-label="@T["Common.Close"].Value">
+          <NpIcon Name="close" Size="24" />
+        </button>
+      </header>
+      <div class="pg-font-library__tabs" role="tablist" aria-label="@T["ThemeDesignFonts.Fonts"].Value">
+        <button type="button" id="np-font-library-tab" role="tab" aria-selected="true" aria-controls="np-font-library-panel" data-fonts-tab="library">
+          @T["ThemeDesignFonts.Library"].Value
+        </button>
+        <button type="button" id="np-font-upload-tab" role="tab" aria-selected="false" aria-controls="np-font-upload-panel" data-fonts-tab="upload" tabindex="-1">
+          @T["ThemeDesignFonts.Upload"].Value
+        </button>
+      </div>
+      <div class="pg-font-library__status" data-fonts-status role="status" aria-atomic="true"></div>
+      <div id="np-font-library-panel" class="pg-font-library__panel" role="tabpanel" aria-labelledby="np-font-library-tab" data-fonts-panel="library">
+        <div class="pg-font-library__body" data-fonts-scroll>
+          <div data-fonts-index>
+            <section data-fonts-group="theme" hidden>
+              <h3 id="np-font-theme-list">@T["PatternWorkspace.Theme"].Value</h3>
+              <ul class="pg-typography__list" aria-labelledby="np-font-theme-list"></ul>
+            </section>
+            <section data-fonts-group="custom" hidden>
+              <h3 id="np-font-custom-list">@T["ColorRow.Custom"].Value</h3>
+              <ul class="pg-typography__list" aria-labelledby="np-font-custom-list"></ul>
+            </section>
+            <p data-fonts-empty hidden>@T["ThemeDesignFonts.Empty"].Value</p>
+            <button type="button" class="pg-font-library__action" data-fonts-retry hidden>@T["ThemeDesignFonts.Retry"].Value</button>
+          </div>
+          <div data-fonts-detail hidden>
+            <header class="pg-typography__subhead">
+              <button type="button" class="pg-typography__icon" data-fonts-back aria-label="@T["Navigation.Back"].Value">
+                <NpIcon Name="chevron-left" Size="20" />
+              </button>
+              <h3 data-fonts-family-title></h3>
+            </header>
+            <p class="pg-typography__description">@T["ThemeDesignFonts.VariantDescription"].Value</p>
+            <label class="pg-font-library__variant">
+              <input type="checkbox" data-fonts-select-all />
+              <span>@T["SiteEditor.SelectAll"].Value</span>
+            </label>
+            <ul class="pg-typography__list" data-fonts-variants aria-labelledby="np-font-library-title"></ul>
+          </div>
+        </div>
+        <footer class="pg-font-library__footer">
+          <button type="button" class="pg-font-library__action pg-font-library__action--danger" data-fonts-delete hidden>@T["Common.Delete"].Value</button>
+          <button type="button" class="pg-font-library__action pg-font-library__action--primary" data-fonts-update disabled>@T["ThemeDesignFonts.Update"].Value</button>
+        </footer>
+      </div>
+      <div id="np-font-upload-panel" class="pg-font-library__panel" role="tabpanel" aria-labelledby="np-font-upload-tab" data-fonts-panel="upload" hidden>
+        <div class="pg-font-library__body">
+          <div class="pg-font-library__upload" data-fonts-drop>
+            <button type="button" data-fonts-pick aria-describedby="np-font-upload-description">@T["ThemeDesignFonts.UploadFont"].Value</button>
+            <input type="file" accept=".ttf,.otf,.woff,.woff2" multiple data-fonts-file hidden />
+            <p id="np-font-upload-description">@T["ThemeDesignFonts.UploadDescription"].Value</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <dialog class="pg-font-library__confirm" data-fonts-confirm aria-labelledby="np-font-confirm-title">
+      <h2 id="np-font-confirm-title" data-fonts-discard-title hidden>@T["ThemeDesignFonts.DiscardTitle"].Value</h2>
+      <h2 id="np-font-delete-title" data-fonts-delete-title hidden>@T["ThemeDesignFonts.DeleteTitle"].Value</h2>
+      <p data-fonts-discard-description hidden>@T["ThemeDesignFonts.DiscardDescription"].Value</p>
+      <p data-fonts-delete-description hidden>@T["ThemeDesignFonts.DeleteDescription"].Value</p>
+      <strong data-fonts-delete-name hidden></strong>
+      <div class="pg-font-library__confirm-actions">
+        <button type="button" class="pg-font-library__action" data-fonts-cancel autofocus>@T["Common.Cancel"].Value</button>
+        <button type="button" class="pg-font-library__action pg-font-library__action--danger" data-fonts-confirm-discard hidden>@T["NpText.DiscardChanges"].Value</button>
+        <button type="button" class="pg-font-library__action pg-font-library__action--danger" data-fonts-confirm-delete hidden>@T["Common.Delete"].Value</button>
+      </div>
+    </dialog>
+  </dialog>
+</div>
+
+@code {
+    private const string FontToken = "token.fontFamily.";
+    private bool IsTwentyTwentyFive => Model.Theme.Id == "twentytwentyfive" || Model.Parent?.Id == "twentytwentyfive";
+
+    /// <summary>站点编辑器的主题设计模型。</summary>
+    [Parameter, EditorRequired] public ThemeSettingsModel Model { get; set; } = null!;
+
+    /// <summary>当前编辑器分组是否隐藏排版面板。</summary>
+    [Parameter] public bool Hidden { get; set; }
+
+    /// <summary>参与样式草稿提交的字号预设字段。</summary>
+    [Parameter] public RenderFragment? FontSizePresets { get; set; }
+
+    private (string Target, string Label, string Description)[] Elements() =>
+    [
+        ("text", T["ThemeDesignFonts.Text"].Value, T["ThemeDesignFonts.TextDescription"].Value),
+        ("link", T["ThemeDesignFonts.Links"].Value, T["ThemeDesignFonts.LinksDescription"].Value),
+        ("heading", T["ThemeDesignFonts.Headings"].Value, T["ThemeDesignFonts.HeadingsDescription"].Value),
+        ("caption", T["ThemeDesignFonts.Captions"].Value, T["ThemeDesignFonts.CaptionsDescription"].Value),
+        ("button", T["ThemeDesignFonts.Buttons"].Value, T["ThemeDesignFonts.ButtonsDescription"].Value),
+    ];
+}

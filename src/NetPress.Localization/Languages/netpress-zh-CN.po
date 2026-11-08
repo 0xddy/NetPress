@@ -27430,3 +27430,192 @@ msgstr "页眉通常包含站点标题、标志和主导航。"
 
 msgid "PatternWorkspace.FooterPartDescription"
 msgstr "页脚通常包含站点署名、社交链接或其他区块。"
+
+msgid "ThemeDesign.ResetStyles"
+msgstr "重置样式"
+
+msgid "ThemeDesignElements.Description"
+msgstr "管理调色板，以及这些颜色在站点元素上的应用。"
+
+msgid "ThemeDesignElements.PaletteDescription"
+msgstr "站点和颜色选择器使用的颜色组合。"
+
+msgid "ThemeDesignElements.EditPalette"
+msgstr "编辑调色板"
+
+msgid "ThemeDesignElements.ElementsOptions"
+msgstr "元素选项"
+
+msgid "ThemeDesignElements.ResetAll"
+msgstr "全部重置"
+
+msgid "ThemeDesignElements.NoColor"
+msgstr "未选择颜色"
+
+msgid "ThemeDesignElements.NoGradient"
+msgstr "未选择渐变"
+
+msgid "ThemeDesignElements.ColorOptions"
+msgstr "颜色选项"
+
+msgid "ThemeDesignElements.AddColor"
+msgstr "添加颜色"
+
+msgid "ThemeDesignElements.AddGradient"
+msgstr "添加渐变"
+
+msgid "ThemeDesignElements.Palettes"
+msgstr "调色板"
+
+msgid "ThemeDesignElements.PresetName"
+msgstr "预设名称"
+
+msgid "ThemeDesignElements.HexColor"
+msgstr "十六进制颜色"
+
+msgid "ThemeDesignElements.InvalidColor"
+msgstr "请输入有效的十六进制颜色。"
+
+msgid "ThemeDesignElements.InvalidGradient"
+msgstr "请输入有效的线性或径向 CSS 渐变。"
+
+msgid "ThemeDesignFonts.Fonts"
+msgstr "字体"
+
+msgid "ThemeDesignFonts.ManageFonts"
+msgstr "管理字体"
+
+msgid "ThemeDesignFonts.Library"
+msgstr "字体库"
+
+msgid "ThemeDesignFonts.Upload"
+msgstr "上传"
+
+msgid "ThemeDesignFonts.UploadFont"
+msgstr "上传字体"
+
+msgid "ThemeDesignFonts.UploadDescription"
+msgstr "上传的字体将显示在字体库中，可用于主题。支持 .ttf、.otf、.woff 和 .woff2 格式。"
+
+msgid "ThemeDesignFonts.Update"
+msgstr "更新"
+
+msgid "ThemeDesignFonts.OneVariant"
+msgstr "1 种变体"
+
+msgid "ThemeDesignFonts.Variants"
+msgstr "{0} 种变体"
+
+msgid "ThemeDesignFonts.ActiveCount"
+msgstr "已启用 {0}/{1}"
+
+msgid "ThemeDesignFonts.VariantDescription"
+msgstr "选择字体变体。启用过多变体可能降低网站速度。"
+
+msgid "ThemeDesignFonts.Normal"
+msgstr "常规"
+
+msgid "ThemeDesignFonts.Italic"
+msgstr "斜体"
+
+msgid "ThemeDesignFonts.Empty"
+msgstr "没有字体。"
+
+msgid "ThemeDesignFonts.Retry"
+msgstr "重试"
+
+msgid "ThemeDesignFonts.Updated"
+msgstr "字体族已更新。"
+
+msgid "ThemeDesignFonts.Installed"
+msgstr "字体已安装。"
+
+msgid "ThemeDesignFonts.Deleted"
+msgstr "字体已删除。"
+
+msgid "ThemeDesignFonts.Error"
+msgstr "无法更新字体库。请重试。"
+
+msgid "ThemeDesignFonts.LoadError"
+msgstr "无法加载字体库。请重试。"
+
+msgid "ThemeDesignFonts.Conflict"
+msgstr "另一会话已更新样式。请重新加载页面后再更新字体。"
+
+msgid "ThemeDesignFonts.UploadError"
+msgstr "部分字体未能安装。"
+
+msgid "ThemeDesignFonts.ActivationError"
+msgstr "字体已安装，但未能启用。请选择字体变体并重新更新。"
+
+msgid "ThemeDesignFonts.InUse"
+msgstr "未保存的排版更改正在使用此字体。请先更改该字体选项。"
+
+msgid "ThemeDesignFonts.Unavailable"
+msgstr "{0}（不可用）"
+
+msgid "ThemeDesignFonts.DeleteVariant"
+msgstr "删除 {0}"
+
+msgid "ThemeDesignFonts.DiscardTitle"
+msgstr "放弃字体更改？"
+
+msgid "ThemeDesignFonts.DiscardDescription"
+msgstr "字体启用状态的更改尚未保存。"
+
+msgid "ThemeDesignFonts.DeleteTitle"
+msgstr "删除字体？"
+
+msgid "ThemeDesignFonts.DeleteDescription"
+msgstr "此操作将从字体库中永久删除所选字体。"
+
+msgid "ThemeDesignFonts.FontSizes"
+msgstr "字号"
+
+msgid "ThemeDesignFonts.FontSizePresets"
+msgstr "字号预设"
+
+msgid "ThemeDesignFonts.SizeDescription"
+msgstr "创建和编辑全站使用的字号预设。"
+
+msgid "ThemeDesignFonts.Text"
+msgstr "文本"
+
+msgid "ThemeDesignFonts.Links"
+msgstr "链接"
+
+msgid "ThemeDesignFonts.Headings"
+msgstr "标题"
+
+msgid "ThemeDesignFonts.Captions"
+msgstr "说明文字"
+
+msgid "ThemeDesignFonts.Buttons"
+msgstr "按钮"
+
+msgid "ThemeDesignFonts.TextDescription"
+msgstr "管理网站使用的字体。"
+
+msgid "ThemeDesignFonts.LinksDescription"
+msgstr "管理链接使用的字体和排版。"
+
+msgid "ThemeDesignFonts.HeadingsDescription"
+msgstr "管理标题使用的字体和排版。"
+
+msgid "ThemeDesignFonts.CaptionsDescription"
+msgstr "管理说明文字使用的字体和排版。"
+
+msgid "ThemeDesignFonts.ButtonsDescription"
+msgstr "管理按钮使用的字体和排版。"
+
+msgid "ThemeDesignFonts.HeadingLevel"
+msgstr "选择标题级别"
+
+msgid "ThemeDesignFonts.AllHeadings"
+msgstr "所有标题"
+
+msgid "ThemeDesignFonts.Heading"
+msgstr "标题 {0}"
+
+msgid "ThemeDesignFonts.All"
+msgstr "全部"

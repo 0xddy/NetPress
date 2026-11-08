@@ -1,0 +1,815 @@
+type Channel = "text" | "hoverText" | "background" | "gradient";
+type Kind = "colors" | "gradients";
+type Preset = { slug: string; name: string; value: string };
+type Palette = Record<Kind, Preset[]>;
+type Colors = Record<string, Partial<Record<Channel, string>>>;
+type Layer = { settings: unknown; styles: unknown };
+type Edit = { kind: Kind; preset: Preset | undefined; trigger: HTMLButtonElement };
+
+const KINDS = ["colors", "gradients"] as const;
+const KEYS = { colors: "palette", gradients: "gradients" } as const;
+const TYPES = { colors: "color", gradients: "gradient" } as const;
+const BACKGROUND_FIELDS = { background: "color", gradient: "gradient" } as const;
+const HEX = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i;
+const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const PREFIX = "np-custom-";
+const MAX = 50;
+const GRADIENT = "linear-gradient(135deg, #3858e9 0%, #ffffff 100%)";
+
+/** 接入站点样式颜色分面；只有真实修改才写回工作区草稿。 */
+export function initThemeElements(form: HTMLFormElement): void {
+  const root = form.querySelector<HTMLElement>("[data-np-elements]");
+  if (!root) return;
+
+  const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-elements-${key}]`)!;
+  const all = <T extends HTMLElement = HTMLElement>(key: string) => [...root.querySelectorAll<T>(`[data-elements-${key}]`)];
+  const elementField = form.querySelector<HTMLInputElement>('input[name="styleElementColorPatch"]')!;
+  const paletteField = form.querySelector<HTMLInputElement>('input[name="stylePalettePatch"]')!;
+  const backgroundField = form.querySelector<HTMLInputElement>('input[name="styleBackgroundPatch"]')!;
+  const rows = all("row");
+  const tabs = all<HTMLButtonElement>("channel");
+  const kinds = all<HTMLButtonElement>("palette-kind");
+  const levels = all<HTMLInputElement>("level").filter((input) => !input.disabled);
+  const variationButtons = all<HTMLButtonElement>("variation-choice");
+  const layers: Layer[] = ["parent", "theme"].map((key) => ({
+    settings: json(root.dataset[`${key}Settings`]), styles: json(root.dataset[`${key}Styles`]),
+  }));
+  const variations = new Map(all("variation").map((item) => [
+    item.dataset["elementsVariation"]!, { settings: json(item.dataset["settings"]), styles: json(item.dataset["styles"]) },
+  ]));
+  const picker = get("picker");
+  const options = get("options-menu");
+  const optionsButton = get<HTMLButtonElement>("options");
+  const channelPanel = get("channel-panel");
+  const palettePage = get("palette");
+  const addButton = get<HTMLButtonElement>("add");
+  const themeFields = root.querySelector<HTMLElement>("[data-elements-theme-fields]");
+  const themeOptions = root.querySelector<HTMLButtonElement>("[data-elements-theme-options]");
+  const editor = get("editor");
+  const nameInput = get<HTMLInputElement>("name");
+  const valueInput = get<HTMLInputElement>("value");
+  const solid = get<HTMLInputElement>("solid");
+  const type = get<HTMLSelectElement>("gradient-type");
+  const angle = get<HTMLInputElement>("gradient-angle");
+  const start = get<HTMLInputElement>("gradient-start");
+  const end = get<HTMLInputElement>("gradient-end");
+  const editValue = get<HTMLButtonElement>("edit-value");
+  const palettePanel = root.querySelector<HTMLElement>("#np-style-palette-panel")!;
+  const applyButton = get<HTMLButtonElement>("apply");
+
+  let source: unknown;
+  let base: Colors = {};
+  let values: Colors = {};
+  let inherited: Colors = {};
+  let customBase: Palette = { colors: [], gradients: [] };
+  let custom: Palette = { colors: [], gradients: [] };
+  let available: Palette = { colors: [], gradients: [] };
+  let paletteKind: Kind = "colors";
+  let anchor: HTMLButtonElement | undefined;
+  let element = "";
+  let channel: Channel = "text";
+  let editing: Edit | undefined;
+  const visibility = new Map<string, boolean>();
+
+  const radios = () => [...form.querySelectorAll<HTMLInputElement>('input[name="variation"]')];
+  const variationId = () => radios().find((input) => input.checked)?.value ?? "";
+  const layersFor = (id: string) => [...layers, variations.get(id)];
+  const tokenField = (slug: string) => {
+    const field = form.elements.namedItem(`token.color.${slug}`);
+    return field instanceof HTMLInputElement ? field : undefined;
+  };
+
+  function presetsFor(kind: Kind, id: string, user = false): Preset[] {
+    const map = new Map<string, Preset>();
+    for (const layer of layersFor(id)) {
+      for (const item of presets(read(layer?.settings, "color", KEYS[kind]), kind)) map.set(item.slug, item);
+    }
+    if (user) {
+      for (const item of presets(read(source, "settings", "color", KEYS[kind]), kind, false)) map.set(item.slug, item);
+      if (kind === "colors") {
+        for (const item of map.values()) {
+          const value = tokenField(item.slug)?.value;
+          if (value) map.set(item.slug, { ...item, value });
+        }
+      }
+    }
+    return [...map.values()];
+  }
+
+  function sync(styles: unknown): void {
+    source = styles;
+    const patch = json(elementField.value);
+    base = {};
+    values = {};
+    for (const row of rows) {
+      const key = row.dataset["elementsRow"]!;
+      const stored = colorNode(read(source, "styles"), key);
+      const baseFields: Colors[string] = base[key] = {};
+      const fields: Colors[string] = values[key] = {};
+      for (const field of channelsFor(key)) {
+        baseFields[field] = readColor(stored, field);
+        fields[field] = key === "background" ? baseFields[field] : string(read(patch, key, field)) ?? baseFields[field];
+      }
+    }
+    syncBackground();
+    const palettePatch = json(paletteField.value);
+    for (const kind of KINDS) {
+      customBase[kind] = presets(read(source, "settings", "color", KEYS[kind]), kind, true);
+      const list = read(palettePatch, kind);
+      custom[kind] = Array.isArray(list) ? presets(list, kind, true, true) : customBase[kind];
+    }
+    closeEditor(editor.contains(document.activeElement));
+    render();
+  }
+
+  function syncBackground(): boolean {
+    const patch = json(backgroundField.value);
+    const fields = values["background"] ??= {};
+    let changed = false;
+    for (const [field, key] of Object.entries(BACKGROUND_FIELDS)) {
+      const channel = field as keyof typeof BACKGROUND_FIELDS;
+      const value = string(read(patch, key)) ?? base["background"]?.[channel] ?? "";
+      if (fields[channel] !== value) {
+        fields[channel] = value;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function commitElements(removeBackgroundImage = false): void {
+    const patch: Colors = {};
+    for (const [key, fields] of Object.entries(values)) {
+      if (key === "background") continue;
+      for (const field of channelsFor(key)) {
+        if (fields[field] !== base[key]?.[field]) (patch[key] ??= {})[field] = fields[field] ?? "";
+      }
+    }
+    // 两个入口操作同一份站点背景草稿，编辑颜色时保留图片和其他背景属性。
+    const backgroundPatch = { ...record(json(backgroundField.value)) };
+    for (const [field, key] of Object.entries(BACKGROUND_FIELDS)) {
+      const channel = field as keyof typeof BACKGROUND_FIELDS;
+      const value = values["background"]?.[channel] ?? "";
+      if (value === (base["background"]?.[channel] ?? "")) delete backgroundPatch[key];
+      else backgroundPatch[key] = value;
+    }
+    if (removeBackgroundImage) {
+      for (const key of ["media", "backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment"]) backgroundPatch[key] = "";
+    }
+    write([
+      [elementField, serialize(patch)],
+      [backgroundField, serialize(backgroundPatch)],
+    ]);
+  }
+
+  function commitPalette(): void {
+    const patch: Partial<Palette> = {};
+    for (const kind of KINDS) {
+      if (JSON.stringify(custom[kind]) !== JSON.stringify(customBase[kind])) patch[kind] = custom[kind];
+    }
+    write([[paletteField, serialize(patch)]]);
+  }
+
+  function render(): void {
+    const id = variationId();
+    inherited = {};
+    for (const layer of layersFor(id)) {
+      for (const row of rows) {
+        const key = row.dataset["elementsRow"]!;
+        const fields = inherited[key] ??= {};
+        for (const field of channelsFor(key)) {
+          const color = readColor(colorNode(layer?.styles, key), field);
+          if (color) fields[field] = color;
+        }
+      }
+    }
+    for (const kind of KINDS) available[kind] = presetsFor(kind, id, true);
+    renderRows();
+    renderPalette();
+    if (anchor?.closest("[hidden]")) {
+      const refocus = picker.contains(document.activeElement);
+      closePicker(false);
+      if (refocus) optionsButton.focus();
+    } else if (anchor) renderPicker();
+  }
+
+  const effective = (key: string, field: Channel) => values[key]?.[field] || inherited[key]?.[field] || "";
+  const changed = (key: string) => channelsFor(key).some((field) => Boolean(values[key]?.[field]));
+  const visible = (key: string) => visibility.get(key) ?? changed(key);
+
+  function describe(value: string, kind: Kind): { label: string; value: string } {
+    const slug = presetSlug(value, kind);
+    const item = slug && [...custom[kind], ...available[kind]].find((preset) => preset.slug === slug);
+    const empty = root!.dataset[kind === "colors" ? "empty" : "emptyGradient"] ?? "";
+    return item ? { label: item.name, value: item.value } : { label: slug ?? (value || empty), value: slug ? "" : value };
+  }
+
+  function renderRows(): void {
+    fill(get("summary"), available.colors.slice(0, 5).map((preset) => preset.value));
+    for (const row of rows) {
+      const key = row.dataset["elementsRow"]!;
+      const fields: Channel[] = key === "caption" || key === "text" ? ["text"] :
+        key === "background" ? ["background"] : key === "link" ? ["text", "hoverText"] : ["text", "background"];
+      const colors = fields.map((field) => {
+        const gradient = field === "background" && effective(key, "gradient");
+        return gradient ? describe(gradient, "gradients").value : describe(effective(key, field), "colors").value;
+      });
+      fill(row.querySelector("[data-elements-row-samples]")!, colors);
+      row.querySelector<HTMLButtonElement>("[data-elements-reset]")!.hidden = !changed(key);
+      if (/^h[1-6]$/.test(key)) row.hidden = !visible(key);
+    }
+    for (const input of levels) input.checked = visible(input.dataset["elementsLevel"]!);
+    get<HTMLButtonElement>("reset-all").disabled = !Object.keys(values).some(changed);
+  }
+
+  function renderPalette(): void {
+    if (palettePage.hidden) return;
+    const kind = paletteKind;
+    get("palette-theme").hidden = available[kind].length === 0 && (kind === "gradients" || !themeOptions);
+    get("theme-swatches").replaceChildren(...available[kind].map((item) => {
+      if (kind === "colors" && tokenField(item.slug)) {
+        const button = swatchButton(item);
+        button.dataset["elementsThemeSlug"] = item.slug;
+        return button;
+      }
+      const node = swatch(item.value);
+      node.title = item.name;
+      node.setAttribute("role", "img");
+      node.setAttribute("aria-label", item.name);
+      return node;
+    }));
+    if (themeOptions) themeOptions.hidden = kind !== "colors";
+    if (kind !== "colors") showThemeFields(false);
+    get("custom-swatches").replaceChildren(...custom[kind].map((item) => {
+      const button = swatchButton(item);
+      button.dataset["elementsCustomSlug"] = item.slug;
+      return button;
+    }));
+    addButton.setAttribute("aria-label", addButton.dataset[kind === "colors" ? "addColor" : "addGradient"] ?? "");
+    addButton.disabled = custom[kind].length >= MAX;
+    get("variations").hidden = kind !== "colors" || variationButtons.length <= 1;
+    for (const button of variationButtons) {
+      const id = button.dataset["elementsVariationChoice"] ?? "";
+      const colors = presetsFor("colors", id);
+      const sample = ["base", "contrast", "accent-1", "accent-2"]
+        .map((slug) => colors.find((item) => item.slug === slug)?.value);
+      fill(button, sample.every(Boolean) ? sample as string[] : colors.slice(0, 4).map((item) => item.value));
+      button.setAttribute("aria-pressed", String(id === variationId()));
+    }
+  }
+
+  function renderPicker(focus?: string): void {
+    if (!anchor) return;
+    const kind = channel === "gradient" ? "gradients" : "colors";
+    const current = effective(element, channel);
+    const shown = describe(current, kind);
+    paint(get("selected-sample"), shown.value, true);
+    get("selected-label").textContent = shown.label;
+    get("selected-value").textContent = shown.label === shown.value ? "" : shown.value;
+    editValue.setAttribute("aria-label", `${root!.dataset[kind === "colors" ? "colorName" : "gradientName"]}: ${shown.label}`);
+    get("clear").hidden = !values[element]?.[channel];
+    const groups = [
+      { label: get("theme-label").textContent ?? "", items: available[kind] },
+      { label: get("custom-label").textContent ?? "", items: custom[kind] },
+    ];
+    const body = get("picker-options");
+    body.replaceChildren(...groups.filter(({ items }) => items.length).map(({ label, items }) => {
+      const group = document.createElement("div");
+      const heading = document.createElement("h4");
+      heading.className = "pg-element-colors__eyebrow";
+      heading.textContent = label;
+      const swatches = document.createElement("div");
+      swatches.className = "pg-element-colors__swatches";
+      swatches.setAttribute("role", "group");
+      swatches.setAttribute("aria-label", label);
+      swatches.append(...items.map((item) => {
+        const button = swatchButton(item);
+        button.dataset["elementsPickSlug"] = item.slug;
+        button.setAttribute("aria-pressed", String(presetSlug(current, kind) === item.slug));
+        return button;
+      }));
+      group.append(heading, swatches);
+      return group;
+    }));
+    if (focus) all<HTMLButtonElement>("pick-slug").find((button) => button.dataset["elementsPickSlug"] === focus)?.focus({ preventScroll: true });
+    positionPicker();
+  }
+
+  function choose(value: string): void {
+    const fields = values[element] ??= {};
+    const current = fields[channel] ?? "";
+    const kind = channel === "gradient" ? "gradients" : "colors";
+    const slug = presetSlug(value, kind);
+    const initial = inherited[element]?.[channel] ?? "";
+    const other = channel === "background" ? "gradient" : channel === "gradient" && element !== "background" ? "background" : undefined;
+    const prior = current || initial;
+    const same = prior === value || (slug !== undefined && slug === presetSlug(prior, kind));
+    const clearOther = Boolean(value && other && fields[other]);
+    const removeBackgroundImage = Boolean(value && channel === "gradient" && element === "background" && hasBackgroundImage());
+    if (!clearOther && !removeBackgroundImage && (same || !current && !value)) return;
+    if (clearOther && other) fields[other] = "";
+    if (!same) fields[channel] = value;
+    commitElements(removeBackgroundImage);
+    renderRows();
+    renderPicker(slug);
+  }
+
+  function hasBackgroundImage(): boolean {
+    const media = string(read(json(backgroundField.value), "media"));
+    if (media !== undefined) return Boolean(media);
+    const image = read(source, "styles", "backgroundImage");
+    return Boolean(string(read(typeof image === "string" ? json(image) : image, "url")));
+  }
+
+  function resetElement(key: string): void {
+    for (const field of channelsFor(key)) (values[key] ??= {})[field] = "";
+  }
+
+  function openPicker(button: HTMLButtonElement): void {
+    if (anchor === button) {
+      closePicker(true);
+      return;
+    }
+    closePicker(false);
+    closeOptions();
+    anchor = button;
+    element = button.dataset["elementsOpen"]!;
+    button.setAttribute("aria-expanded", "true");
+    picker.setAttribute("aria-labelledby", button.id);
+    const fields = channelsFor(element);
+    for (const tab of tabs) {
+      const id = tab.dataset["elementsChannel"]!;
+      tab.hidden = element === "link" && id === "text" || id === "default" && element !== "link" ||
+        !fields.includes(tabChannel(tab));
+    }
+    const first = tabs.find((tab) => !tab.hidden)!;
+    first.parentElement!.hidden = fields.length === 1;
+    picker.showPopover();
+    setChannel(first);
+    (fields.length === 1 ? editValue : first).focus({ preventScroll: true });
+  }
+
+  function closePicker(focus: boolean): void {
+    if (!anchor) return;
+    closeEditor(false);
+    picker.hidePopover();
+    anchor.setAttribute("aria-expanded", "false");
+    if (focus && !anchor.closest("[hidden]")) anchor.focus({ preventScroll: true });
+    anchor = undefined;
+  }
+
+  function positionPicker(): void {
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const frame = root!.closest<HTMLElement>(".pg-design__controls")?.getBoundingClientRect();
+    const { clientHeight: height, clientWidth: width } = document.documentElement;
+    const size = picker.offsetWidth;
+    const left = frame && frame.left >= size + 10
+      ? frame.left - size - 6
+      : Math.min(width - size - 6, Math.max(6, rect.right - size));
+    picker.style.left = `${left}px`;
+    picker.style.top = `${Math.max(6, Math.min(rect.top, height - picker.offsetHeight - 6))}px`;
+  }
+
+  function setChannel(tab: HTMLButtonElement): void {
+    closeEditor(false);
+    channel = tabChannel(tab);
+    selectTab(tabs, tab);
+    const single = channelsFor(element).length === 1;
+    channelPanel.setAttribute("role", single ? "group" : "tabpanel");
+    channelPanel.setAttribute("aria-labelledby", single ? anchor!.id : tab.id);
+    renderPicker();
+  }
+
+  function closeOptions(focus = false): void {
+    options.hidden = true;
+    optionsButton.setAttribute("aria-expanded", "false");
+    if (focus) optionsButton.focus();
+  }
+
+  function showThemeFields(open: boolean): void {
+    if (themeFields) themeFields.hidden = !open;
+    themeOptions?.setAttribute("aria-expanded", String(open));
+  }
+
+  function showPalette(open: boolean, focus = true): void {
+    closePicker(false);
+    closeOptions();
+    closeEditor(false);
+    get("directory").hidden = open;
+    palettePage.hidden = !open;
+    showThemeFields(false);
+    if (open) {
+      renderPalette();
+      if (focus) get("palette-title").focus({ preventScroll: true });
+    } else if (focus) get("open-palette").focus({ preventScroll: true });
+  }
+
+  function openEditor(trigger: HTMLButtonElement, kind: Kind, preset?: Preset): void {
+    editing = { kind, preset, trigger };
+    const inPicker = picker.contains(trigger);
+    const initial = preset?.value ?? describe(effective(element, channel), kind).value;
+    get(inPicker ? "picker-editor" : "palette-editor").append(editor);
+    editor.hidden = false;
+    editValue.setAttribute("aria-expanded", String(inPicker));
+    get("name-field").hidden = inPicker;
+    nameInput.value = preset?.name ?? "";
+    get("remove").hidden = !preset;
+    get("solid-fields").hidden = kind !== "colors";
+    get("gradient-fields").hidden = kind !== "gradients";
+    get("value-title").textContent = kind === "colors" ? root!.dataset["hexColor"] ?? "" : root!.dataset["gradientName"] ?? "";
+    valueInput.value = kind === "gradients" ? (validGradient(initial) ? initial : GRADIENT) : (HEX.test(initial) ? initial : "#3858e9");
+    updateEditor();
+    positionPicker();
+    const input = inPicker ? valueInput : nameInput;
+    input.focus();
+    input.select();
+  }
+
+  function closeEditor(focus: boolean): void {
+    if (!editing) return;
+    const previous = editing;
+    editing = undefined;
+    editor.hidden = true;
+    editValue.setAttribute("aria-expanded", "false");
+    positionPicker();
+    if (focus) {
+      if (previous.trigger.isConnected && !previous.trigger.disabled) previous.trigger.focus({ preventScroll: true });
+      else if (previous.preset) focusPreset(previous.preset.slug);
+    }
+  }
+
+  function focusPreset(slug?: string): void {
+    (all<HTMLButtonElement>("custom-slug").find((button) => button.dataset["elementsCustomSlug"] === slug) ?? addButton)
+      .focus({ preventScroll: true });
+  }
+
+  function updateEditor(updateTools = true): void {
+    if (!editing) return;
+    const css = valueInput.value.trim();
+    const kind = editing.kind;
+    const valid = kind === "colors" ? HEX.test(css) : validGradient(css);
+    const error = get("error");
+    error.hidden = valid;
+    error.textContent = valid ? "" : root!.dataset[kind === "colors" ? "invalidColor" : "invalidGradient"] ?? "";
+    valueInput.setAttribute("aria-invalid", String(!valid));
+    applyButton.disabled = !valid;
+    paint(get("editor-sample"), valid ? css : "", true);
+    if (!updateTools) return;
+    if (kind === "colors") {
+      if (valid) solid.value = hexInput(css);
+    } else {
+      const gradient = basicGradient(css);
+      type.value = gradient?.type ?? "linear";
+      angle.value = gradient?.angle ?? "135";
+      start.value = gradient ? hexInput(gradient.start) : "#3858e9";
+      end.value = gradient ? hexInput(gradient.end) : "#ffffff";
+      for (const input of [type, angle, start, end]) input.disabled = !gradient;
+      get("angle-field").hidden = gradient?.type === "radial";
+    }
+  }
+
+  function applyEditor(): void {
+    if (!editing || applyButton.disabled) return;
+    const value = valueInput.value.trim();
+    const { kind, preset } = editing;
+    if (preset) {
+      const name = nameInput.value.trim() || preset.name;
+      custom[kind] = custom[kind].map((item) => item.slug === preset.slug ? { ...item, name, value } : item);
+      commitPalette();
+      closeEditor(false);
+      renderPalette();
+      focusPreset(preset.slug);
+    } else {
+      choose(value);
+      closeEditor(true);
+    }
+  }
+
+  function add(trigger: HTMLButtonElement): void {
+    const kind = paletteKind;
+    const label = root!.dataset[kind === "colors" ? "colorName" : "gradientName"] ?? "";
+    let number = 1;
+    while (custom[kind].some((item) => item.name === `${label} ${number}`)) number++;
+    const slug = PREFIX + crypto.getRandomValues(new Uint32Array(2)).join("-");
+    const preset = { slug, name: `${label} ${number}`, value: kind === "gradients" ? GRADIENT : "#3858e9" };
+    custom[kind] = [...custom[kind], preset];
+    commitPalette();
+    renderPalette();
+    openEditor(trigger, kind, preset);
+  }
+
+  function removePreset(): void {
+    const preset = editing?.preset;
+    if (!editing || !preset) return;
+    const kind = editing.kind;
+    const index = custom[kind].findIndex((item) => item.slug === preset.slug);
+    custom[kind] = custom[kind].filter((item) => item.slug !== preset.slug);
+    commitPalette();
+    closeEditor(false);
+    renderPalette();
+    focusPreset((custom[kind][index] ?? custom[kind][index - 1])?.slug);
+  }
+
+  function chooseKind(tab: HTMLButtonElement): void {
+    closeEditor(false);
+    paletteKind = tab.dataset["elementsPaletteKind"] as Kind;
+    selectTab(kinds, tab);
+    palettePanel.setAttribute("aria-labelledby", tab.id);
+    renderPalette();
+  }
+
+  root.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button") : null;
+    if (!button || button.disabled) return;
+    const data = button.dataset;
+    if (data["elementsChannel"] || data["elementsPaletteKind"]) {
+      // 外层也处理 tab；这里的 tab 不属于主表单导航。
+      event.stopPropagation();
+      if (data["elementsChannel"]) setChannel(button);
+      else chooseKind(button);
+    } else if (data["elementsOpen"]) openPicker(button);
+    else if (button === optionsButton) {
+      closePicker(false);
+      if (options.hidden) {
+        options.hidden = false;
+        optionsButton.setAttribute("aria-expanded", "true");
+        levels[0]?.focus();
+      } else closeOptions();
+    } else if (button.hasAttribute("data-elements-reset-all")) {
+      for (const key of Object.keys(values)) resetElement(key);
+      commitElements();
+      renderRows();
+      closeOptions(true);
+    } else if (data["elementsReset"]) {
+      resetElement(data["elementsReset"]);
+      commitElements();
+      renderRows();
+      const row = button.closest<HTMLElement>("[data-elements-row]");
+      (row?.hidden ? optionsButton : row?.querySelector<HTMLButtonElement>("[data-elements-open]"))?.focus();
+    } else if (button.hasAttribute("data-elements-clear")) {
+      choose("");
+      editValue.focus();
+    } else if (data["elementsPickSlug"]) {
+      closeEditor(false);
+      choose(`var:preset|${channel === "gradient" ? "gradient" : "color"}|${data["elementsPickSlug"]}`);
+    } else if (button === editValue) {
+      if (editing) closeEditor(true);
+      else openEditor(button, channel === "gradient" ? "gradients" : "colors");
+    } else if (button.hasAttribute("data-elements-open-palette")) showPalette(true);
+    else if (button.hasAttribute("data-elements-back")) showPalette(false);
+    else if (button === themeOptions) {
+      const open = themeFields?.hidden === true;
+      showThemeFields(open);
+      if (open) themeFields?.querySelector<HTMLElement>('input[type="color"]')?.focus();
+    } else if (data["elementsThemeSlug"]) {
+      showThemeFields(true);
+      tokenField(data["elementsThemeSlug"])?.parentElement?.querySelector<HTMLInputElement>('input[type="color"]')?.focus();
+    } else if (data["elementsVariationChoice"] !== undefined) {
+      const radio = radios().find((input) => input.value === data["elementsVariationChoice"]);
+      if (radio && !radio.checked) radio.click();
+    } else if (button === addButton) add(button);
+    else if (data["elementsCustomSlug"]) {
+      const preset = custom[paletteKind].find((item) => item.slug === data["elementsCustomSlug"]);
+      if (preset) openEditor(button, paletteKind, preset);
+    } else if (button === applyButton) applyEditor();
+    else if (button.hasAttribute("data-elements-cancel")) closeEditor(true);
+    else if (button.hasAttribute("data-elements-remove")) removePreset();
+    else if (button.hasAttribute("data-np-theme-token-reset")) queueMicrotask(render);
+  });
+
+  root.addEventListener("change", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement && levels.includes(target)) {
+      visibility.set(target.dataset["elementsLevel"]!, target.checked);
+      renderRows();
+    }
+  });
+
+  root.addEventListener("input", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest("[data-np-theme-ui-only]")) return;
+    event.stopPropagation();
+    if (!editing) return;
+    if (target === solid) valueInput.value = solid.value;
+    else if (target === type || target === angle || target === start || target === end) {
+      get("angle-field").hidden = type.value === "radial";
+      if (type.value === "linear" && (!angle.validity.valid || !Number.isFinite(angle.valueAsNumber))) {
+        applyButton.disabled = true;
+        return;
+      }
+      const prefix = type.value === "radial" ? "radial-gradient(circle" : `linear-gradient(${angle.valueAsNumber}deg`;
+      valueInput.value = `${prefix}, ${start.value} 0%, ${end.value} 100%)`;
+    } else if (target !== valueInput) return;
+    updateEditor(target === valueInput);
+  });
+
+  root.addEventListener("keydown", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    if (event.key === "Escape") {
+      if (editing && editor.contains(target)) closeEditor(true);
+      else if (anchor) closePicker(true);
+      else if (!options.hidden) closeOptions(true);
+      else if (themeFields && !themeFields.hidden) {
+        showThemeFields(false);
+        themeOptions?.focus();
+      } else if (!palettePage.hidden) showPalette(false);
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+    } else if (target instanceof HTMLInputElement && editor.contains(target) && event.key === "Enter" && !event.isComposing &&
+      target.type !== "color") {
+      event.preventDefault();
+      applyEditor();
+    } else if (target instanceof HTMLButtonElement) {
+      const group = target.hasAttribute("data-elements-channel") ? tabs.filter((tab) => !tab.hidden)
+        : target.hasAttribute("data-elements-palette-kind") ? kinds : undefined;
+      const next = group && nextTab(group, target, event.key);
+      if (!next) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (group === kinds) chooseKind(next);
+      else setChannel(next);
+      next.focus();
+    }
+  });
+
+  form.addEventListener("click", (event) => {
+    const path = event.composedPath();
+    if (!options.hidden && !path.includes(options) && !path.includes(optionsButton)) closeOptions();
+    if (anchor && !path.includes(picker) && !path.includes(anchor)) closePicker(false);
+  });
+  form.addEventListener("change", (event) => {
+    if (event.target === backgroundField && syncBackground()) render();
+    if (event.target instanceof HTMLInputElement && (event.target.name === "variation" || event.target.matches("[data-np-theme-color]"))) {
+      // 工作区在同一事件里更新现有主题令牌的真实值。
+      queueMicrotask(render);
+    }
+  });
+  root.closest<HTMLElement>(".pg-design__controls")?.addEventListener("scroll", positionPicker, { passive: true });
+  const size = new ResizeObserver(positionPicker);
+  size.observe(root);
+  size.observe(picker);
+  const navigation = new MutationObserver(() => {
+    if (root.hidden) showPalette(false, false);
+    else if (form.classList.contains("is-style-preview") && !root.getClientRects().length) closePicker(false);
+  });
+  navigation.observe(form, { attributes: true, attributeFilter: ["class"] });
+  navigation.observe(root, { attributes: true, attributeFilter: ["hidden"] });
+
+  form.addEventListener("np:theme-style-sync", (event) => {
+    if (event instanceof CustomEvent) sync(read(event.detail, "styles"));
+  });
+  sync(json(form.dataset["npThemeStyles"]));
+}
+
+function serialize(patch: Record<string, unknown>): string {
+  return Object.keys(patch).length ? JSON.stringify(patch) : "";
+}
+
+function write(changes: [HTMLInputElement, string][]): void {
+  const changed = changes.filter(([field, value]) => field.value !== value);
+  for (const [field, value] of changed) field.value = value;
+  for (const [field] of changed) {
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+}
+
+function json(value: string | undefined): unknown {
+  try { return JSON.parse(value ?? ""); } catch { return undefined; }
+}
+
+function read(value: unknown, ...path: string[]): unknown {
+  for (const key of path) value = record(value)?.[key];
+  return value;
+}
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+}
+
+function string(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function channelsFor(key: string): readonly Channel[] {
+  if (key === "link") return ["text", "hoverText"];
+  if (key === "caption" || key === "text") return ["text"];
+  return key === "background" ? ["background", "gradient"] : ["text", "background", "gradient"];
+}
+
+function tabChannel(tab: HTMLButtonElement): Channel {
+  const id = tab.dataset["elementsChannel"];
+  return id === "default" ? "text" : id as Channel;
+}
+
+function colorNode(styles: unknown, element: string): unknown {
+  return element === "text" || element === "background" ? styles : read(styles, "elements", element);
+}
+
+function readColor(node: unknown, channel: Channel): string {
+  if (channel === "hoverText") return readColor(read(node, ":hover"), "text");
+  return string(read(node, "color", channel)) ?? string(read(node, channel === "text" ? "color" : channel)) ?? "";
+}
+
+function presetSlug(value: string, kind: Kind): string | undefined {
+  const native = `var:preset|${TYPES[kind]}|`;
+  const css = `var(--np-${TYPES[kind]}-`;
+  const slug = value.startsWith(native) ? value.slice(native.length)
+    : value.startsWith(css) && value.endsWith(")") ? value.slice(css.length, -1) : undefined;
+  return slug && SLUG.test(slug) ? slug : undefined;
+}
+
+function presets(raw: unknown, kind: Kind, custom?: boolean, patch = false): Preset[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    const slug = string(read(item, "slug"));
+    const value = string(read(item, "value")) ?? string(read(item, TYPES[kind]));
+    const isCustom = patch || read(item, "npCustom") === true;
+    if (!slug || !SLUG.test(slug) || !value || custom !== undefined && (custom !== isCustom || custom && !slug.startsWith(PREFIX))) return [];
+    return [{ slug, name: string(read(item, "name")) || slug, value }];
+  });
+}
+
+function paint(node: HTMLElement, value: string, checkers = false): void {
+  const color = !/[\\]|\b(?:var|url)\s*\(/i.test(value) && CSS.supports("color", value);
+  const gradient = !color && validGradient(value);
+  node.style.removeProperty("--element-sample");
+  node.style.removeProperty("--element-overlay");
+  node.dataset["sampleEmpty"] = String(!color && !gradient);
+  node.dataset["sampleCheckers"] = String(checkers || value === "transparent");
+  if (color || gradient) {
+    node.style.setProperty("--element-sample", value);
+    node.style.setProperty("--element-overlay", color ? `linear-gradient(${value}, ${value})` : value);
+  }
+}
+
+function swatch(value: string): HTMLSpanElement {
+  const node = document.createElement("span");
+  node.className = "pg-element-colors__swatch";
+  paint(node, value);
+  return node;
+}
+
+function swatchButton(item: Preset): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "pg-element-colors__swatch-button";
+  button.title = item.name;
+  button.setAttribute("aria-label", item.name);
+  button.append(swatch(item.value));
+  return button;
+}
+
+function fill(container: HTMLElement, samples: string[]): void {
+  container.replaceChildren(...samples.map(swatch));
+}
+
+function selectTab(tabs: HTMLButtonElement[], selected: HTMLButtonElement): void {
+  for (const tab of tabs) {
+    tab.setAttribute("aria-selected", String(tab === selected));
+    tab.tabIndex = tab === selected ? 0 : -1;
+  }
+}
+
+function nextTab(tabs: HTMLButtonElement[], current: HTMLButtonElement, key: string): HTMLButtonElement | undefined {
+  const index = tabs.indexOf(current);
+  if (key === "Home") return tabs[0];
+  if (key === "End") return tabs.at(-1);
+  if (key === "ArrowRight") return tabs[(index + 1) % tabs.length];
+  if (key === "ArrowLeft") return tabs[(index - 1 + tabs.length) % tabs.length];
+  return undefined;
+}
+
+function hexInput(value: string): string {
+  const digits = value.slice(1);
+  return `#${digits.length <= 4 ? [...digits.slice(0, 3)].map((digit) => digit.repeat(2)).join("") : digits.slice(0, 6)}`;
+}
+
+// 与服务端 BlockGradient 的颜色和位置范围一致；CSS 字段可编辑更多色标。
+function validGradient(value: string): boolean {
+  if (value.length > 4096 || !CSS.supports("background-image", value)) return false;
+  const stops = /^(?:linear-gradient\((?:-?\d{1,3}(?:\.\d+)?deg, *)?|radial-gradient\((?:circle, *)?)([^\r\n]+)\)$/.exec(value)?.[1]
+    ?.split(/, *(?![^()]*\))/);
+  if (!stops || stops.length < 2 || stops.length > 32) return false;
+  let previous = 0;
+  for (const stop of stops) {
+    const match = /^(?:#(?:[a-fA-F0-9]{3,4}|[a-fA-F0-9]{6}|[a-fA-F0-9]{8})|rgba?\( *\d{1,3} *, *\d{1,3} *, *\d{1,3}(?: *, *(?:0?\.\d+|[01](?:\.0+)?))? *\))(?: +(\d{1,3}(?:\.\d+)?)%)?$/.exec(stop);
+    if (!match) return false;
+    if (match[1] === undefined) continue;
+    const position = Number(match[1]);
+    if (position < previous || position > 100) return false;
+    previous = position;
+  }
+  return true;
+}
+
+function basicGradient(css: string): { type: string; angle: string; start: string; end: string } | undefined {
+  const match = /^(?:linear-gradient\((?:(-?\d{1,3}(?:\.\d+)?)deg, *)?|(radial)-gradient\((?:circle, *)?)(#[a-fA-F0-9]{3,8})(?: 0%)?, *(#[a-fA-F0-9]{3,8})(?: 100%)?\)$/.exec(css);
+  if (!match?.[3] || !match[4] || !HEX.test(match[3]) || !HEX.test(match[4])) return undefined;
+  // 颜色输入没有 alpha 控件，含透明度的色标留在原始 CSS 字段。
+  if ([5, 9].includes(match[3].length) || [5, 9].includes(match[4].length)) return undefined;
+  return { type: match[2] ?? "linear", angle: match[1] ?? "180", start: match[3], end: match[4] };
+}

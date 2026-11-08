@@ -22,10 +22,16 @@ public static class StyleCss
         ["h4"] = "h4",
         ["h5"] = "h5",
         ["h6"] = "h6",
-        ["button"] = "button,.button,input[type=submit]",
+        ["button"] = "button,.button,input[type=submit],.np-button,.wp-element-button,.wp-block-button__link",
         ["caption"] = "figcaption",
         ["cite"] = "cite",
         ["code"] = "code",
+    };
+
+    private static readonly Dictionary<string, string> ElementColorAliases = new(StringComparer.Ordinal)
+    {
+        ["text"] = "color",
+        ["background"] = "backgroundColor",
     };
 
     private static readonly Dictionary<string, string> BlockSelectors = new(StringComparer.Ordinal)
@@ -124,7 +130,7 @@ public static class StyleCss
     /// <returns>样式表；没有任何规则为 <see langword="null"/>。</returns>
     public static string? Compile(JsonElement? styles, JsonElement? settings) => Compile(styles, settings, customCssLast: true);
 
-    internal static string? Compile(JsonElement? styles, JsonElement? settings, bool customCssLast)
+    internal static string? Compile(JsonElement? styles, JsonElement? settings, bool customCssLast, JsonElement? userStyles = null)
     {
         if (styles is not { ValueKind: JsonValueKind.Object } root)
         {
@@ -139,8 +145,7 @@ public static class StyleCss
         if (root.TryGetProperty("color", out var color) && color.ValueKind == JsonValueKind.Object)
         {
             AppendDeclarations(body, color, tokens, new Dictionary<string, string>(StringComparer.Ordinal) { ["background"] = "background", ["text"] = "color" });
-            if (color.TryGetProperty("gradient", out var gradient) && gradient.ValueKind == JsonValueKind.String && BlockGradient.IsValid(gradient.GetString()))
-                body.Add("background-image:" + gradient.GetString());
+            AppendGradient(body, StyleMerge.Get(color, "gradient"), tokens);
         }
 
         if (BlockBackground.Declarations(root) is { } siteBackground)
@@ -167,9 +172,12 @@ public static class StyleCss
                     continue;
                 }
 
-                var declarations = new List<string>();
-                AppendDeclarations(declarations, element.Value, tokens, null);
-                AppendRule(css, selector, declarations);
+                AppendElementRule(css, selector, element.Value, tokens);
+                if (element.Value.TryGetProperty(":hover", out var hover) && hover.ValueKind == JsonValueKind.Object)
+                {
+                    var hoverSelector = string.Join(',', selector.Split(',').Select(static part => part + ":where(:hover)"));
+                    AppendElementRule(css, hoverSelector, hover, tokens);
+                }
             }
         }
 
@@ -230,6 +238,20 @@ public static class StyleCss
                     AppendBlockElements(css, selector, block.Value);
                 }
             }
+        }
+
+        // 用户的元素级设置盖住按钮块的主题默认值，块自身的作者设置仍优先。
+        if (StyleMerge.Get(userStyles, "elements.button") is { ValueKind: JsonValueKind.Object } userButton)
+        {
+            var declarations = ElementDeclarations(userButton, tokens);
+            if (StyleMerge.Get(userStyles, "blocks.core/button") is { ValueKind: JsonValueKind.Object } userBlock)
+            {
+                var local = ElementDeclarations(userBlock, tokens);
+                AppendManagedDeclarations(local, "core/button", userBlock);
+                var overridden = local.Select(static declaration => declaration[..declaration.IndexOf(':', StringComparison.Ordinal)]).ToHashSet(StringComparer.Ordinal);
+                declarations.RemoveAll(declaration => overridden.Contains(declaration[..declaration.IndexOf(':', StringComparison.Ordinal)]));
+            }
+            AppendRule(css, ".np-block-button", declarations);
         }
 
         var custom = root.TryGetProperty("css", out var rawCss) && rawCss.ValueKind == JsonValueKind.String
@@ -468,6 +490,7 @@ public static class StyleCss
     public static string? Presets(JsonElement? settings)
     {
         var css = new StringBuilder(1024);
+        AppendInstalledFonts(css, settings);
         foreach (var preset in ThemePalette.Read(settings, ThemePalette.ColorsPath, "color"))
         {
             // 区段变体的颜色有两个类的权重，作者明确选择的预设也需要同等权重。
@@ -552,6 +575,7 @@ public static class StyleCss
         var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
         {
             ["color"] = Slugs(StyleMerge.Get(settings, "color.palette")),
+            ["gradient"] = ThemePalette.ReadGradients(settings, forStyles: true).Select(static preset => preset.Slug).ToHashSet(StringComparer.Ordinal),
             ["font-family"] = Slugs(StyleMerge.Get(settings, "typography.fontFamilies")),
             ["font-size"] = Slugs(StyleMerge.Get(settings, "typography.fontSizes")),
             ["spacing"] = ThemePalette.Read(settings, ThemePalette.SpacingPath, "size").Select(static preset => preset.Slug).ToHashSet(StringComparer.Ordinal),
@@ -573,6 +597,66 @@ public static class StyleCss
             }
 
             return slugs;
+        }
+    }
+
+    private static void AppendElementRule(StringBuilder css, string selector, JsonElement style, Dictionary<string, HashSet<string>> tokens)
+        => AppendRule(css, selector, ElementDeclarations(style, tokens));
+
+    private static List<string> ElementDeclarations(JsonElement style, Dictionary<string, HashSet<string>> tokens)
+    {
+        var declarations = new List<string>();
+        AppendDeclarations(declarations, style, tokens, null);
+        var color = StyleMerge.Get(style, "color");
+        if (color is { ValueKind: JsonValueKind.Object } nested)
+            AppendDeclarations(declarations, nested, tokens, ElementColorAliases);
+        AppendGradient(declarations, StyleMerge.Get(color, "gradient") ?? StyleMerge.Get(style, "gradient"), tokens);
+        return declarations;
+    }
+
+    private static void AppendGradient(List<string> declarations, JsonElement? gradient, Dictionary<string, HashSet<string>> tokens)
+    {
+        if (gradient is { ValueKind: JsonValueKind.String } declared && declared.GetString() is { } value)
+        {
+            const string preset = "var:preset|gradient|";
+            if (value.StartsWith(preset, StringComparison.Ordinal) && tokens["gradient"].Contains(value[preset.Length..]))
+                declarations.Add("background-image:var(--wp--preset--gradient--" + value[preset.Length..] + ")");
+            else if (BlockGradient.IsValid(value))
+                declarations.Add("background-image:" + value);
+        }
+    }
+
+    private static void AppendInstalledFonts(StringBuilder css, JsonElement? settings)
+    {
+        if (StyleMerge.Get(settings, ThemePalette.FontFamiliesPath) is not { ValueKind: JsonValueKind.Array } families)
+            return;
+        foreach (var family in families.EnumerateArray())
+        {
+            if (StyleMerge.Get(family, "slug") is not { ValueKind: JsonValueKind.String } key ||
+                key.GetString() is not { Length: 32 } slug || !slug.StartsWith("np-font-", StringComparison.Ordinal) ||
+                !slug[8..].All(char.IsAsciiHexDigitLower) ||
+                StyleMerge.Get(family, "npInstalledFaces") is not { ValueKind: JsonValueKind.Array } faces)
+            {
+                continue;
+            }
+            foreach (var face in faces.EnumerateArray())
+            {
+                if (StyleMerge.Get(face, "id") is not { ValueKind: JsonValueKind.String } id ||
+                    !Guid.TryParseExact(id.GetString(), "N", out var file) ||
+                    StyleMerge.Get(face, "style") is not { ValueKind: JsonValueKind.String } style ||
+                    style.GetString() is not ("normal" or "italic" or "oblique") ||
+                    StyleMerge.Get(face, "weight") is not { ValueKind: JsonValueKind.Number } weight ||
+                    !weight.TryGetInt32(out var min) || min is < 1 or > 1000 ||
+                    StyleMerge.Get(face, "maxWeight") is not { ValueKind: JsonValueKind.Number } limit ||
+                    !limit.TryGetInt32(out var max) || max < min || max > 1000)
+                {
+                    continue;
+                }
+                css.Append(CultureInfo.InvariantCulture, $"@font-face{{font-family:{slug};font-style:{style.GetString()};font-weight:{min}");
+                if (max > min)
+                    css.Append(CultureInfo.InvariantCulture, $" {max}");
+                css.Append(CultureInfo.InvariantCulture, $";font-display:swap;src:url(\"/_np/theme-fonts/{file:N}\")}}\n");
+            }
         }
     }
 
@@ -618,6 +702,10 @@ public static class StyleCss
         {
             return value;
         }
+
+        var nativePrefix = "var:preset|" + prefix + "|";
+        if (value.StartsWith(nativePrefix, StringComparison.Ordinal) && names.Contains(value[nativePrefix.Length..]))
+            return $"var(--np-{prefix}-{value[nativePrefix.Length..]})";
 
         if (names.Contains(value))
         {

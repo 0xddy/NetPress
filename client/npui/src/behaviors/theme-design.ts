@@ -1,15 +1,21 @@
 // 主题设计工作区：在单一表单上维护草稿，通过沙箱 iframe 请求真实站点预览。
 import { initThemeBackground } from "./theme-design-background";
 import { initThemeBlocks } from "./theme-design-blocks";
+import { initThemeElements } from "./theme-design-elements";
+import { initThemeFonts } from "./theme-design-fonts";
 import { initThemeShadows } from "./theme-design-shadows";
 import { initStyleOutline } from "./site-style-outline";
 
 const FORM = "form[data-np-theme-design]";
-const TAB = 'button[role="tab"]';
+const TAB = 'button.np-tabs__item[role="tab"]';
 const COLOR = 'input[type="color"][data-np-theme-color]';
 const COLOR_VALUE = "input[data-np-theme-color-value]";
 const REVISION = "styleRevision";
-const PATCH_FIELDS = ["styleBlockPatch", "styleBackgroundPatch", "styleShadowPresets"] as const;
+const RESET = "styleReset";
+const PATCH_FIELDS = [
+  "styleBlockPatch", "styleBackgroundPatch", "styleShadowPresets", "styleElementColorPatch", "stylePalettePatch",
+  "styleFontPatch", RESET,
+] as const;
 const METADATA = new Set(["_handler", "__RequestVerificationToken", "theme", "designTab", "designVersion", "styleSection", "target"]);
 const PREVIEW_DELAY = 250;
 
@@ -55,6 +61,7 @@ class Workspace {
   private readonly scrollPositions = new Map<string, number>();
   private revision: HTMLButtonElement | undefined;
   private timer: number | undefined;
+  private previewRequest: AbortController | undefined;
   private blockScope: BlockScope | undefined;
   private bookView: BookView = "overview";
   private bookVariant: { element: Element; classes: string[] } | undefined;
@@ -77,12 +84,15 @@ class Workspace {
     initThemeBlocks(this.form);
     initThemeBackground(this.form);
     initThemeShadows(this.form);
+    initThemeElements(this.form);
+    initThemeFonts(this.form);
     this.syncStyles();
     this.frame?.addEventListener("load", () => this.frameLoaded());
     this.form.addEventListener("np:theme-block-scope", (event) => {
       this.blockScope = (event as CustomEvent<BlockScope>).detail;
       this.showBook("blocks");
     });
+    this.form.addEventListener("np:theme-font-library-saved", (event) => this.fontLibrarySaved(event));
     this.form.addEventListener("change", (event) => {
       if (isField(event.target)) this.edit(event.target, true);
     });
@@ -180,6 +190,9 @@ class Workspace {
       this.restore(0);
       this.history.splice(1);
       this.updateHistoryButtons();
+    } else if (button.hasAttribute("data-np-theme-reset-styles")) {
+      event.preventDefault();
+      this.resetStyles(button);
     } else if (button.hasAttribute("data-np-theme-token-reset")) {
       event.preventDefault();
       this.resetToken(button);
@@ -281,8 +294,49 @@ class Workspace {
   private syncStyles(): void {
     const applied = this.input(REVISION)?.value;
     const revision = [...this.revisions()].find((entry) => entry.dataset["npThemeRevision"] === applied);
-    const styles = parseRecord(revision?.dataset["styles"] ?? this.form.dataset["npThemeStyles"]);
-    this.form.dispatchEvent(new CustomEvent("np:theme-style-sync", { detail: { styles } }));
+    const styles = this.input(RESET)?.value === "1"
+      ? {} : parseRecord(revision?.dataset["styles"] ?? this.form.dataset["npThemeStyles"]);
+    const storedStyles = parseRecord(this.form.dataset["npThemeStyles"]);
+    this.form.dispatchEvent(new CustomEvent("np:theme-style-sync", { detail: { styles, storedStyles } }));
+  }
+
+  private fontLibrarySaved(event: Event): void {
+    const result = record((event as CustomEvent<unknown>).detail);
+    const version = this.input("designVersion");
+    if (!version || typeof result["version"] !== "number" || !Number.isSafeInteger(result["version"])) return;
+    const styles = record(result["styles"]);
+    version.value = String(result["version"]);
+    this.form.dataset["npThemeStyles"] = JSON.stringify(styles);
+    this.form.toggleAttribute("data-np-theme-stored-style",
+      Object.keys(styles).length > 0 || Boolean(this.form.dataset["npThemeStoredVariation"]));
+    this.syncStyles();
+    this.updateHistoryButtons();
+    this.preview();
+  }
+
+  private resetStyles(button: HTMLButtonElement): void {
+    const reset = this.input(RESET);
+    if (!reset) return;
+
+    this.record();
+    this.selectRevision(undefined);
+    for (const field of this.fields) {
+      if (field.name === "variation" && field instanceof HTMLInputElement && field.type === "radio") {
+        field.checked = field.value === "";
+      } else if (isStyleValue(field.name)) {
+        field.value = "";
+      }
+    }
+    reset.value = this.form.hasAttribute("data-np-theme-stored-style") ? "1" : "";
+    this.syncColorInputs();
+    this.syncStyles();
+    this.record();
+    this.preview();
+    const menu = button.closest("details");
+    if (menu) {
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    }
   }
 
   private applyRevision(): void {
@@ -326,15 +380,16 @@ class Workspace {
 
   private preview(debounce = false): void {
     window.clearTimeout(this.timer);
+    this.previewRequest?.abort();
     if (debounce) {
-      this.timer = window.setTimeout(() => this.postPreview(), PREVIEW_DELAY);
+      this.timer = window.setTimeout(() => { void this.postPreview(); }, PREVIEW_DELAY);
     } else {
-      this.postPreview();
+      void this.postPreview();
     }
   }
 
-  private postPreview(): void {
-    if (!this.form.isConnected || !this.frame?.name) return;
+  private async postPreview(): Promise<void> {
+    if (!this.form.isConnected || !this.frame) return;
     const path = this.form.dataset["npThemeDesign"];
     if (!path) return;
     const endpoint = new URL(path, location.href);
@@ -351,26 +406,33 @@ class Workspace {
       data.set("stylePreviewRevision", this.revision.dataset["npThemeRevision"]);
     }
 
-    const transport = document.createElement("form");
-    transport.method = "post";
-    transport.target = this.frame.name;
-    transport.action = endpoint.href;
-    transport.hidden = true;
+    const body = new URLSearchParams();
     for (const [name, value] of data) {
-      if (typeof value !== "string") continue;
-      const input = document.createElement("input");
-      input.type = "hidden";
-      input.name = name;
-      input.value = value;
-      transport.append(input);
+      if (typeof value === "string") body.append(name, value);
     }
 
+    const request = new AbortController();
+    this.previewRequest = request;
     this.previewStatus("loading");
-    document.body.append(transport);
     try {
-      HTMLFormElement.prototype.submit.call(transport);
+      const response = await fetch(endpoint, { method: "POST", body, signal: request.signal, redirect: "error" });
+      if (!response.ok) {
+        this.previewStatus("error");
+        return;
+      }
+      const html = await response.text();
+      const preview = this.frame.contentDocument;
+      if (request.signal.aborted || !preview || !this.form.isConnected) return;
+      const base = document.createElement("base");
+      base.href = endpoint.href;
+      // 只替换沙箱文档，避免 iframe 的 POST 导航挤进分面的浏览器历史。
+      preview.open();
+      preview.write(html.replace(/<head(?:\s[^>]*)?>/i, (head) => head + base.outerHTML));
+      preview.close();
+    } catch {
+      if (!request.signal.aborted) this.previewStatus("error");
     } finally {
-      transport.remove();
+      if (this.previewRequest === request) this.previewRequest = undefined;
     }
   }
 
@@ -485,6 +547,12 @@ class Workspace {
   }
 
   private openTokenGroup(kind: string): void {
+    if (this.outline && (kind === "color" || kind === "fontFamily" || kind === "fontSize")) {
+      this.outline.open(kind === "color" ? "colors" : "typography");
+      const control = kind === "color" ? "[data-elements-open-palette]" : kind === "fontSize" ? "[data-fonts-open-sizes]" : "";
+      if (control) this.form.querySelector<HTMLButtonElement>(control)?.click();
+      return;
+    }
     const tab = this.form.querySelector<HTMLButtonElement>("#np-theme-design-tab-styles");
     const group = this.form.querySelector<HTMLDetailsElement>(`details[data-np-theme-token-group="${CSS.escape(kind)}"]`);
     if (!group) return;
@@ -597,6 +665,13 @@ class Workspace {
     this.disable("undo", this.step === 0 && !pending);
     this.disable("redo", this.step === this.history.length - 1 || pending);
     this.disable("discard", !dirty && this.history.length === 1);
+    const reset = this.form.querySelector<HTMLButtonElement>("[data-np-theme-reset-styles]");
+    if (reset) {
+      const hasStored = this.form.hasAttribute("data-np-theme-stored-style") && this.input(RESET)?.value !== "1";
+      reset.disabled = !hasStored && !this.fields.some((field) => field.name === "variation"
+        ? field instanceof HTMLInputElement && field.checked && field.value !== ""
+        : isStyleValue(field.name) && field.name !== RESET && field.value !== "");
+    }
   }
 
   private disable(action: "undo" | "redo" | "discard", disabled: boolean): void {
@@ -648,6 +723,10 @@ function isDesignField(control: Element): control is Field {
   if (control.matches(COLOR) || control.closest("[data-np-theme-ui-only]")) return false;
   return control.name.length > 0 && !METADATA.has(control.name) &&
     !control.matches('input:is([type="button"], [type="submit"], [type="reset"], [type="image"], [type="file"])');
+}
+
+function isStyleValue(name: string): boolean {
+  return name === REVISION || name === "css" || name.startsWith("token.") || PATCH_FIELDS.some((field) => field === name);
 }
 
 function isCheckable(input: HTMLInputElement): boolean {

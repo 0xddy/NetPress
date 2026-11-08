@@ -218,11 +218,12 @@ internal static partial class ThemeStyleBook
                     ["categories"] = blockCategories,
                 },
             },
-            ["colors"] = palette.Colors.Where(color => themeColors.Contains(color.Slug)).Select(color => new Dictionary<string, object?>
-            {
-                ["slug"] = color.Slug,
-                ["label"] = translator[color.Name].Value,
-            }).ToArray(),
+            ["colors"] = palette.Colors.Where(color => themeColors.Contains(color.Slug) ||
+                color.Slug.StartsWith(ThemeSettingsService.CustomPalettePrefix, StringComparison.Ordinal)).Select(color => new Dictionary<string, object?>
+                {
+                    ["slug"] = color.Slug,
+                    ["label"] = translator[color.Name].Value,
+                }).ToArray(),
             ["colorLabel"] = translator["ThemeDesignVariations.Colors"].Value,
             ["noColorsLabel"] = translator["ColorControl.TheThemeHasNoColorPalette"].Value,
             ["typeLabel"] = typeLabel,

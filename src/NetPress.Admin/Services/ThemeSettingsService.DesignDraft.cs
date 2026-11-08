@@ -17,6 +17,9 @@ public sealed partial class ThemeSettingsService
     internal const string BlockPatchField = "styleBlockPatch";
     internal const string BackgroundPatchField = "styleBackgroundPatch";
     internal const string ShadowPresetsField = "styleShadowPresets";
+    internal const string ElementColorPatchField = "styleElementColorPatch";
+    internal const string PalettePatchField = "stylePalettePatch";
+    internal const string ResetStyleField = "styleReset";
 
     private static readonly string[] BackgroundProperties = ["backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment"];
 
@@ -25,6 +28,9 @@ public sealed partial class ThemeSettingsService
         var options = Options(model.Declarations, read.Values);
         var previewRevision = previewing ? form[PreviewRevisionField].ToString() : "";
         var revision = previewRevision.Length > 0 ? previewRevision : form[DesignRevisionField].ToString();
+        var reset = form[ResetStyleField].ToString();
+        if (reset is not ("" or "1") || (reset == "1" && previewRevision.Length == 0 && revision.Length > 0))
+            return null;
         if (revision.Length > 0)
         {
             if (!int.TryParse(revision, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ||
@@ -40,6 +46,9 @@ public sealed partial class ThemeSettingsService
                 return restored;
             model = model with { Stored = restored };
         }
+
+        if (reset == "1")
+            model = model with { Stored = model.Stored with { Variation = null, Styles = null } };
 
         var draft = model.Stored with
         {
@@ -63,7 +72,10 @@ public sealed partial class ThemeSettingsService
 
             var background = form[BackgroundPatchField].ToString();
             var shadowPresets = form[ShadowPresetsField].ToString();
-            if (background.Length == 0 && shadowPresets.Length == 0)
+            var colors = form[ElementColorPatchField].ToString();
+            var palette = form[PalettePatchField].ToString();
+            var fonts = form[FontPatchField].ToString();
+            if (background.Length == 0 && shadowPresets.Length == 0 && colors.Length == 0 && palette.Length == 0 && fonts.Length == 0)
                 return draft;
 
             var root = draft.Styles is { ValueKind: JsonValueKind.Object } styles
@@ -76,7 +88,13 @@ public sealed partial class ThemeSettingsService
             }
             if (shadowPresets.Length > 0 && !ApplyShadows(root, shadowPresets))
                 return null;
-            return draft with { Styles = JsonSerializer.Deserialize(root.ToJsonString(), ThemeSettingsJsonContext.Default.JsonElement) };
+            if (colors.Length > 0 && !ApplyElementColors(root, colors))
+                return null;
+            if (palette.Length > 0 && !ApplyPalette(root, palette))
+                return null;
+            if (fonts.Length > 0 && !ApplyFontChoices(root, model, fonts))
+                return null;
+            return draft with { Styles = root.Count == 0 ? null : JsonSerializer.Deserialize(root.ToJsonString(), ThemeSettingsJsonContext.Default.JsonElement) };
         }
         catch (JsonException)
         {
@@ -93,10 +111,10 @@ public sealed partial class ThemeSettingsService
                 return false;
             switch (name)
             {
-                case "color" when value == "" || BlockBorder.Color(value) == value:
+                case "color" when ValidColor("background", value):
                     SetProperty(style, "color", "background", value.Length == 0 ? null : value);
                     break;
-                case "gradient" when value == "" || BlockGradient.IsValid(value):
+                case "gradient" when ValidColor("gradient", value):
                     SetProperty(style, "color", "gradient", value.Length == 0 ? null : value);
                     break;
                 case "media" when value == "":
@@ -175,4 +193,5 @@ internal sealed class ThemeDesignShadow
 [JsonSerializable(typeof(Dictionary<string, string>), TypeInfoPropertyName = "BackgroundPatch")]
 [JsonSerializable(typeof(Dictionary<string, Dictionary<string, string>>), TypeInfoPropertyName = "BlockPatch")]
 [JsonSerializable(typeof(ThemeDesignShadow[]), TypeInfoPropertyName = "Shadows")]
+[JsonSerializable(typeof(ThemeDesignPalettePatch))]
 internal sealed partial class ThemeDesignDraftJsonContext : JsonSerializerContext;

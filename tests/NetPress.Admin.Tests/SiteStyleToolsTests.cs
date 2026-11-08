@@ -1,0 +1,193 @@
+using System.Globalization;
+using System.Security.Claims;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Modules.Posts;
+using NetPress.Testing;
+using NetPress.Themes;
+
+namespace NetPress.Admin.Tests;
+
+/// <summary>站点编辑器的配色、字体安装与启用、预览、保存和恢复默认。</summary>
+public sealed partial class SiteStyleToolsTests
+{
+    private const string Theme = "twentytwentyfive";
+    private const string DesignPath = "/admin/site-editor/styles";
+    private const string FontPath = "/api/v1/admin/theme-fonts";
+    private const string PreviewPath = "/_np/theme-settings-preview";
+    private const string TokenField = "__RequestVerificationToken";
+    private const string Preset = "np-custom-ocean";
+    private const string Color = "#13579b";
+    private const string Hover = "#8642ac";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 配色字体预览保存和重置互不覆盖()
+    {
+        var themes = Path.Combine(RepositoryRoot(), "themes");
+        var font = await File.ReadAllBytesAsync(Path.Combine(themes, Theme, "assets", "fonts", "fira-sans", "FiraSans-Regular.woff2"), Ct);
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, Theme, Ct);
+        var page = await site.GetAsync(DesignPath, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        var token = TokenPattern().Match(page.Body).Groups[1].Value;
+        Assert.NotEmpty(token);
+        var cookie = page.Headers.SetCookie.Select(static value => value!.Split(';')[0]).First(static value => value.StartsWith("np_csrf=", StringComparison.Ordinal));
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
+
+        // 先保存布局选项；后续的字体库操作必须保留它。
+        AssertSaved(await DesignAsync((await TimelineAsync()).Version));
+        var layout = await TimelineAsync();
+        Assert.Equal("text", layout.Settings.Options!.Value.GetProperty("blogLayout").GetString());
+        Assert.Null(layout.Settings.Styles);
+
+        // 拒绝未授权、缺少防伪令牌和伪装成字体的上传。
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.GetAsync(FontPath, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await UploadAsync(font, token, site.Author)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await UploadAsync(font, "", site.Admin)).StatusCode);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await UploadAsync(new byte[64], token, site.Admin)).StatusCode);
+        Assert.Equal(0, ReadJson(await site.GetAsync(FontPath, site.Admin, Ct)).GetArrayLength());
+
+        // 安装不会启用字形，也不会修改主题设计的并发版本。
+        var installed = ReadJson(await UploadAsync(font, token, site.Admin));
+        var fontId = installed.GetProperty("id").GetGuid();
+        var slug = installed.GetProperty("slug").GetString()!;
+        var url = $"/_np/theme-fonts/{fontId:N}";
+        Assert.Equal("Fira Sans", installed.GetProperty("family").GetString());
+        Assert.Equal("normal", installed.GetProperty("style").GetString());
+        Assert.Equal(400, installed.GetProperty("weight").GetInt32());
+        Assert.Equal(400, installed.GetProperty("maxWeight").GetInt32());
+        Assert.Equal(url, installed.GetProperty("url").GetString());
+        var resource = await site.GetAsync(url, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, resource.StatusCode);
+        Assert.Equal("font/woff2", resource.Headers.ContentType.ToString());
+        Assert.StartsWith("wOF2", resource.Body, StringComparison.Ordinal);
+        var afterUpload = await TimelineAsync();
+        Assert.Equal(layout.Version, afterUpload.Version);
+        Assert.Null(afterUpload.Settings.Styles);
+
+        // 独立启用字形；过期的停用请求不能覆盖这个版本。
+        var activated = ReadJson(await ActivateAsync(layout.Version, $$"""{"active":["{{fontId:D}}"],"disabled":[]}"""));
+        var fontVersion = activated.GetProperty("version").GetInt32();
+        Assert.Equal(layout.Version + 1, fontVersion);
+        var activatedStyles = activated.GetProperty("styles");
+        var family = Assert.Single(activatedStyles.GetProperty("settings").GetProperty("typography").GetProperty("fontFamilies").EnumerateArray());
+        Assert.Equal(slug, family.GetProperty("slug").GetString());
+        var face = Assert.Single(family.GetProperty("npInstalledFaces").EnumerateArray());
+        Assert.Equal(fontId.ToString("N"), face.GetProperty("id").GetString());
+        Assert.Equal(StatusCodes.Status409Conflict, (await ActivateAsync(layout.Version, """{"active":[],"disabled":[]}""")).StatusCode);
+
+        // 同一份设计表单提交自定义预设、链接默认及悬停配色和字体分配。
+        (string Name, string Value)[] changes =
+        [
+            ("styleElementColorPatch", $$"""{"link":{"text":"var:preset|color|{{Preset}}","hoverText":"{{Hover}}"} }"""),
+            ("stylePalettePatch", $$"""{"colors":[{"slug":"{{Preset}}","name":"深海","value":"{{Color}}"}]}"""),
+            ("styleFontPatch", $$"""{"link":"{{slug}}"}"""),
+        ];
+        var preview = await site.FormAsync(PreviewPath, DesignFields(fontVersion, [.. changes, ("target", "home")]), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+        Assert.Contains("<style id=\"np-styles\"", preview.Body, StringComparison.Ordinal);
+        Assert.Contains($"--np-color-{Preset}:{Color};", preview.Body, StringComparison.Ordinal);
+        AssertStyleCss(preview.Body);
+        var afterPreview = await TimelineAsync();
+        Assert.Equal(fontVersion, afterPreview.Version);
+        Assert.True(JsonElement.DeepEquals(activatedStyles, afterPreview.Settings.Styles!.Value));
+        Assert.True(JsonElement.DeepEquals(layout.Settings.Options!.Value, afterPreview.Settings.Options!.Value));
+
+        AssertSaved(await DesignAsync(fontVersion, changes));
+        var saved = await TimelineAsync();
+        Assert.Equal(fontVersion + 1, saved.Version);
+        var savedStyles = saved.Settings.Styles!.Value;
+        var link = savedStyles.GetProperty("styles").GetProperty("elements").GetProperty("link");
+        Assert.Equal($"var:preset|color|{Preset}", link.GetProperty("color").GetString());
+        Assert.Equal(Hover, link.GetProperty(":hover").GetProperty("color").GetProperty("text").GetString());
+        Assert.Equal($"var:preset|font-family|{slug}", link.GetProperty("typography").GetProperty("fontFamily").GetString());
+        var custom = Assert.Single(savedStyles.GetProperty("settings").GetProperty("color").GetProperty("palette").EnumerateArray());
+        Assert.Equal(Preset, custom.GetProperty("slug").GetString());
+        Assert.Equal(Color, custom.GetProperty("value").GetString());
+        var home = await site.GetAsync("/", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, home.StatusCode);
+        Assert.Contains($"--np-color-{Preset}:{Color};", home.Body, StringComparison.Ordinal);
+        var stylesheet = PublishedStylesPattern().Match(home.Body).Groups[1].Value;
+        Assert.NotEmpty(stylesheet);
+        var css = await site.GetAsync(stylesheet, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, css.StatusCode);
+        AssertStyleCss(css.Body);
+
+        // 恢复默认只撤销风格覆盖，布局和已安装的字体仍在。
+        AssertSaved(await DesignAsync(saved.Version, ("styleReset", "1")));
+        var reset = await TimelineAsync();
+        Assert.Null(reset.Settings.Styles);
+        Assert.True(JsonElement.DeepEquals(layout.Settings.Options!.Value, reset.Settings.Options!.Value));
+        var remaining = Assert.Single(ReadJson(await site.GetAsync(FontPath, site.Admin, Ct)).EnumerateArray());
+        Assert.True(JsonElement.DeepEquals(installed, remaining));
+        Assert.Equal(StatusCodes.Status200OK, (await site.GetAsync(url, cancellationToken: Ct)).StatusCode);
+
+        var deleted = await site.FormAsync(FontPath,
+            [new(TokenField, token), new("action", "delete"), new("slug", slug), new("id", fontId.ToString("D"))], site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status204NoContent, deleted.StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(url, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(0, ReadJson(await site.GetAsync(FontPath, site.Admin, Ct)).GetArrayLength());
+
+        async Task<ThemeStyleTimeline> TimelineAsync()
+        {
+            await using var scope = site.Site.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<IThemeStyleHistory>().ListAsync(Theme, Ct);
+        }
+
+        Task<TestResponse> UploadAsync(byte[] bytes, string formToken, ClaimsPrincipal user) => site.MultipartAsync(FontPath,
+            [("font", "fixture.woff2", bytes, "font/woff2")], [new(TokenField, formToken), new("action", "upload")], user, headers, Ct);
+
+        Task<TestResponse> ActivateAsync(int version, string activation) => site.FormAsync(FontPath,
+            [new(TokenField, token), new("action", "update"), new("theme", Theme), new("designVersion", Version(version)), new("activation", activation)], site.Admin, headers, Ct);
+
+        KeyValuePair<string, string>[] DesignFields(int version, (string Name, string Value)[] fields) =>
+            [new(TokenField, token), new("_handler", "design"), new("theme", Theme), new("designVersion", Version(version)),
+                new("designTab", "styles"), new("field.blogLayout", "text"), .. fields.Select(static field => KeyValuePair.Create(field.Name, field.Value))];
+
+        Task<TestResponse> DesignAsync(int version, params (string Name, string Value)[] fields) =>
+            site.FormAsync(DesignPath, DesignFields(version, fields), site.Admin, headers, Ct);
+
+        void AssertStyleCss(string stylesheetBody)
+        {
+            Assert.Matches($@"a\{{[^}}]*color:var\(--np-color-{Preset}\)", stylesheetBody);
+            Assert.Matches($@"a\{{[^}}]*font-family:var\(--np-font-family-{slug}\)", stylesheetBody);
+            Assert.Contains($"a:where(:hover){{color:{Hover}}}", stylesheetBody, StringComparison.Ordinal);
+            Assert.Contains($"@font-face{{font-family:{slug};font-style:normal;font-weight:400;font-display:swap;src:url(\"{url}\")}}", stylesheetBody, StringComparison.Ordinal);
+        }
+    }
+
+    private static void AssertSaved(TestResponse response)
+    {
+        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+        Assert.Equal(DesignPath, new Uri(new Uri("http://localhost"), response.Headers.Location!).AbsolutePath);
+    }
+
+    private static JsonElement ReadJson(TestResponse response)
+    {
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        using var document = JsonDocument.Parse(response.Body);
+        return document.RootElement.Clone();
+    }
+
+    private static string Version(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static string RepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "NetPress.slnx")))
+                return directory.FullName;
+        }
+
+        throw new InvalidOperationException("从测试输出目录往上没找到 NetPress.slnx，无法定位仓库根。");
+    }
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
+    private static partial Regex TokenPattern();
+
+    [GeneratedRegex("id=\"np-styles\" href=\"(/_themes/_styles/[^\"]+)\"")]
+    private static partial Regex PublishedStylesPattern();
+}

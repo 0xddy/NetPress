@@ -221,7 +221,15 @@ public sealed class ThemePalette : IThemePalette
     public IReadOnlyList<ThemePreset> FontSizes => _runtime.EditorFontSizes;
 
     /// <inheritdoc />
-    public IReadOnlyList<ThemePreset> FontFamilies => Read(_runtime.Settings, FontFamiliesPath, "fontFamily");
+    public IReadOnlyList<ThemePreset> FontFamilies
+    {
+        get
+        {
+            var settings = _runtime.Settings;
+            var disabled = TokenCss.DisabledFontFamilies(settings).ToHashSet(StringComparer.Ordinal);
+            return [.. Read(settings, FontFamiliesPath, "fontFamily").Where(preset => !disabled.Contains(preset.Slug))];
+        }
+    }
 
     /// <inheritdoc />
     public IReadOnlyList<ThemePreset> Spacing => Read(_runtime.Settings, SpacingPath, "size");

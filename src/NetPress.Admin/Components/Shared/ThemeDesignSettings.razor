@@ -4,9 +4,13 @@
 @if (InSiteEditor)
 {
   <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-editor.css" />
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-style-elements.css" />
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-style-typography.css" />
 }
 <form method="post" @formname="design" @onsubmit="OnSave" data-np-theme-design="@ThemeSettingsPreviewPipeline.Path"
       data-np-theme-styles="@(Model.Stored.Styles?.GetRawText() ?? "{}")" data-np-theme-rejected="@RejectedPatches()"
+      data-np-theme-stored-style="@(HasStoredStyle ? "true" : null)"
+      data-np-theme-stored-variation="@Model.Stored.Variation"
       data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-design @(InSiteEditor ? "pg-site-editor is-styles" : null)"
       data-site-style-shell="@(InSiteEditor ? AdminPaths.SiteEditorStyles : null)" data-site-style-section="@(InSiteEditor ? StyleSection : null)"
       data-enhance-nav="@(InSiteEditor ? "false" : null)">
@@ -18,6 +22,7 @@
   @if (InSiteEditor)
   {
     <input type="hidden" name="styleSection" value="@StyleSection" />
+    <input type="hidden" name="@ThemeSettingsService.ResetStyleField" value="@Submitted(ThemeSettingsService.ResetStyleField, null)" />
     <aside class="pg-site-editor__sidebar pg-style__sidebar" aria-label="@T["CommandPalette.Navigation"].Value">
       <header>
         <a href="@AdminPaths.Root" aria-label="@T["SiteEditor.GoToDashboard"].Value" class="pg-style__dashboard">‹</a>
@@ -41,6 +46,7 @@
           <div class="pg-style__menu" aria-label="@T["Common.More"].Value">
             @StyleLink("history", T["ThemeDesign.StyleHistory"].Value)
             @StyleLink("css", T["ThemeSettingsPage.CustomCSS"].Value)
+            <button type="button" class="np-btn" data-np-theme-reset-styles disabled="@(!HasStoredStyle)">@T["ThemeDesign.ResetStyles"].Value</button>
             <button type="button" class="np-btn" data-np-theme-discard>@T["NpText.DiscardChanges"].Value</button>
           </div>
         </details>
@@ -66,6 +72,8 @@
       <div data-site-style-panel="variations typography" hidden="@(Hidden("variations") && Hidden("typography"))">
         <ThemeDesignVariations Model="Model" Value="@Submitted(ThemeSettingsService.VariationField, Model.Stored.Variation)" />
       </div>
+      <ThemeDesignElementColors Model="Model" Hidden="@Hidden("colors")" ThemePalette="@TokenGroups("color")" />
+      <ThemeDesignTypography Model="Model" Hidden="@Hidden("typography")" FontSizePresets="@TokenGroups("fontSize")" />
       @StyleGroups()
     }
     <div class="pg-design__actions">
@@ -158,6 +166,8 @@
     private static readonly string[] MainSections = ["typography", "colors", "background", "shadows", "layout", "blocks"];
     private bool Hidden(string section) => InSiteEditor && section != StyleSection;
     private bool HiddenSubheader => StyleSection == "overview";
+    private bool HasStoredStyle => !string.IsNullOrEmpty(Model.Stored.Variation) ||
+        Model.Stored.Styles is { ValueKind: JsonValueKind.Object } styles && styles.EnumerateObject().Any();
 
     private static string TokenSection(string token) => token.Split('.')[1] switch
     {
@@ -204,36 +214,9 @@
     <summary>@T["ThemeDesign.Shadows"].Value</summary>
     <div class="pg-design__fields"><ThemeDesignShadows /></div>
   </details>
-  @foreach (var group in Model.Tokens)
+  @foreach (var group in Model.Tokens.Where(group => !InSiteEditor || TokenKind(group) is not ("color" or "fontFamily" or "fontSize")))
   {
-    <details class="pg-design__group" open="@(InSiteEditor || group.Tokens.Any(static token => token.Color))" hidden="@Hidden(TokenSection(group.Tokens[0].Name))"
-             data-site-style-panel="@TokenSection(group.Tokens[0].Name)"
-             data-np-theme-token-group="@(group.Tokens[0].Name.Split('.')[1])">
-      <summary>@T[group.Label].Value</summary>
-      <div class="pg-design__fields">
-        @foreach (var token in group.Tokens)
-        {
-          var id = "np-design-" + token.Name;
-          <div class="pg-design__field">
-            <label for="@id">@T[token.Label].Value</label>
-            @if (token.Color)
-            {
-              var value = Submitted(token.Name, token.Value);
-              <div class="pg-design__color">
-                <input id="@id" class="np-input pg-ts__color" type="color" value="@(value.Length == 0 ? token.ThemeValue : value)"
-                       data-default="@token.ThemeValue" data-np-theme-color="@("--np-color-" + token.Name["token.color.".Length..])" />
-                <input type="hidden" name="@token.Name" value="@value" data-np-theme-color-value />
-                <NpButton Type="button" Size="NpSize.Sm" data-np-theme-token-reset aria-label="@T["ThemeDesign.ResetToken", T[token.Label].Value].Value">@T["Common.Reset"].Value</NpButton>
-              </div>
-            }
-            else
-            {
-              <input id="@id" class="np-input np-mono" type="text" name="@token.Name" value="@Submitted(token.Name, token.Value)" placeholder="@token.ThemeValue" />
-            }
-          </div>
-        }
-      </div>
-    </details>
+    @TokenGroup(group, TokenSection(group.Tokens[0].Name))
   }
   <details class="pg-design__group" data-site-style-panel="css" hidden="@Hidden("css")" open="@InSiteEditor">
     <summary>@T["ThemeSettingsPage.CustomCSS"].Value</summary>
@@ -275,6 +258,45 @@
   </details>
 </div>;
 
+    private static string TokenKind(ThemeTokenGroup group) => group.Tokens[0].Name.Split('.')[1];
+
+    private RenderFragment TokenGroups(string kind) => @<div>
+      @foreach (var group in Model.Tokens.Where(group => TokenKind(group) == kind))
+      {
+        @TokenGroup(group, null)
+      }
+    </div>;
+
+    private RenderFragment TokenGroup(ThemeTokenGroup group, string? panel) => @<details
+              class="pg-design__group" open="@(InSiteEditor || group.Tokens.Any(static token => token.Color))" hidden="@(panel is not null && Hidden(panel))"
+              data-site-style-panel="@panel"
+              data-np-theme-token-group="@TokenKind(group)">
+      <summary>@T[group.Label].Value</summary>
+      <div class="pg-design__fields">
+        @foreach (var token in group.Tokens)
+        {
+          var id = "np-design-" + token.Name;
+          <div class="pg-design__field">
+            <label for="@id">@T[token.Label].Value</label>
+            @if (token.Color)
+            {
+              var value = Submitted(token.Name, token.Value);
+              <div class="pg-design__color">
+                <input id="@id" class="np-input pg-ts__color" type="color" value="@(value.Length == 0 ? token.ThemeValue : value)"
+                       data-default="@token.ThemeValue" data-np-theme-color="@("--np-color-" + token.Name["token.color.".Length..])" />
+                <input type="hidden" name="@token.Name" value="@value" data-np-theme-color-value />
+                <NpButton Type="button" Size="NpSize.Sm" data-np-theme-token-reset aria-label="@T["ThemeDesign.ResetToken", T[token.Label].Value].Value">@T["Common.Reset"].Value</NpButton>
+              </div>
+            }
+            else
+            {
+              <input id="@id" class="np-input np-mono" type="text" name="@token.Name" value="@Submitted(token.Name, token.Value)" placeholder="@token.ThemeValue" />
+            }
+          </div>
+        }
+      </div>
+    </details>;
+
     private string Submitted(string name, string? fallback) =>
         RejectedForm is not null && RejectedForm.TryGetValue(name, out var value) ? value.ToString() : fallback ?? "";
 
@@ -284,5 +306,9 @@
             [ThemeSettingsService.BlockPatchField] = Submitted(ThemeSettingsService.BlockPatchField, null),
             [ThemeSettingsService.BackgroundPatchField] = Submitted(ThemeSettingsService.BackgroundPatchField, null),
             [ThemeSettingsService.ShadowPresetsField] = Submitted(ThemeSettingsService.ShadowPresetsField, null),
+            [ThemeSettingsService.ElementColorPatchField] = Submitted(ThemeSettingsService.ElementColorPatchField, null),
+            [ThemeSettingsService.PalettePatchField] = Submitted(ThemeSettingsService.PalettePatchField, null),
+            [ThemeSettingsService.FontPatchField] = Submitted(ThemeSettingsService.FontPatchField, null),
+            [ThemeSettingsService.ResetStyleField] = Submitted(ThemeSettingsService.ResetStyleField, null),
         }, ThemeDesignDraftJsonContext.Default.BackgroundPatch);
 }

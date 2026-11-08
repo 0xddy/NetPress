@@ -99,6 +99,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<TemplateDraftService>();
             shell.AddScoped<PatternWorkspaceService>();
             shell.AddScoped<ThemeSettingsService>();
+            shell.AddScoped<ThemeFontLibrary>();
             shell.AddScoped<RegionAdminService>();
             shell.AddScoped<SiteTemplatePartsService>();
             shell.AddScoped<ThemeListService>();
@@ -237,6 +238,7 @@ public static class ServiceCollectionExtensions
             Endpoints.NavigationManagerEndpoints.Map(endpoints);
             Endpoints.AccountActionEndpoints.Map(endpoints);
             Endpoints.ThemeActionEndpoints.Map(endpoints);
+            Endpoints.ThemeFontEndpoints.Map(endpoints);
             Endpoints.TemplateActionEndpoints.Map(endpoints);
             Endpoints.TemplateWorkbenchEndpoints.Map(endpoints);
             Endpoints.NavigationDestinationEndpoints.Map(endpoints);

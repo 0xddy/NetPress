@@ -74,7 +74,7 @@ export function initThemeBackground(form: HTMLFormElement): void {
     refreshSwatches();
 
     const select = field("gradient");
-    const gradient = values.gradient || "";
+    const gradient = gradientValue(values.gradient || "");
     if (select instanceof HTMLSelectElement) {
       select.value = [...select.options].some((option) => option.value === gradient) ? gradient : "custom";
     }
@@ -120,6 +120,14 @@ export function initThemeBackground(form: HTMLFormElement): void {
     set("backgroundAttachment", values.backgroundAttachment || "");
   }
 
+  function gradientValue(value: string): string {
+    const slug = /^var:preset\|gradient\|([a-z0-9][a-z0-9-]*)$/.exec(value)?.[1];
+    if (!slug) return value;
+    const preview = frame?.contentDocument;
+    return preview?.defaultView?.getComputedStyle(preview.documentElement)
+      .getPropertyValue(`--wp--preset--gradient--${slug}`).trim() || value;
+  }
+
   function refreshSwatches(): void {
     const preview = frame?.contentDocument;
     const computed = preview?.body && preview.defaultView?.getComputedStyle(preview.body);
@@ -149,6 +157,8 @@ export function initThemeBackground(form: HTMLFormElement): void {
     }
     render();
   });
+  hidden.addEventListener("input", render);
+  hidden.addEventListener("change", render);
 
   // 临时控件不会交给表单离开提示；只有已写入的草稿会标记为未保存。
   panel.addEventListener("input", (event) => {
@@ -251,7 +261,7 @@ export function initThemeBackground(form: HTMLFormElement): void {
     });
   });
 
-  frame?.addEventListener("load", refreshSwatches);
+  frame?.addEventListener("load", render);
   render();
 }
 
@@ -263,7 +273,7 @@ function readPatch(raw: string): Patch {
   const values = object(parse(raw));
   const result: Patch = {};
   for (const key of KEYS) {
-    if (typeof values[key] === "string") result[key] = values[key];
+    if (typeof values[key] === "string") result[key] = key === "color" ? colorToken(values[key]) : values[key];
   }
   return result;
 }
