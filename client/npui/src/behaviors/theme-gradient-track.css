@@ -1,0 +1,124 @@
+.np-gradient-track {
+  --np-gradient-checkerboard: conic-gradient(var(--npa-border-light) 25%, var(--npa-surface) 0 50%, var(--npa-border-light) 0 75%, var(--npa-surface) 0) 0 0 / 16px 16px;
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  max-width: 244px;
+  grid-column: 1 / -1;
+}
+
+.np-gradient-track [hidden],
+.np-gradient-track[hidden] { display: none; }
+
+.np-gradient-track [data-gradient-rail] {
+  position: relative;
+  isolation: isolate;
+  height: 48px;
+  margin-inline: 13px;
+  direction: ltr;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+
+.np-gradient-track [data-gradient-rail]::before,
+.np-gradient-track [data-gradient-rail]::after {
+  position: absolute;
+  inset: 0 -13px;
+  pointer-events: none;
+  content: "";
+}
+
+.np-gradient-track [data-gradient-rail]::before { background: var(--np-gradient-checkerboard); }
+.np-gradient-track [data-gradient-rail]::after {
+  background:
+    var(--np-gradient-rail) center / calc(100% - 26px) 100% no-repeat,
+    linear-gradient(var(--np-gradient-first), var(--np-gradient-first)) left / 13px 100% no-repeat,
+    linear-gradient(var(--np-gradient-last), var(--np-gradient-last)) right / 13px 100% no-repeat;
+}
+
+.np-gradient-track__stop {
+  position: absolute;
+  z-index: var(--npa-z-raise);
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 48px;
+  margin-left: -13px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+}
+
+.np-gradient-track__stop:active { cursor: grabbing; }
+.np-gradient-track__stop::after {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--npa-surface);
+  border-radius: var(--npa-r-full);
+  background: var(--np-gradient-stop);
+  outline: 1px solid var(--npa-text);
+  content: "";
+}
+
+.np-gradient-track__stop[data-gradient-selected="true"] { z-index: calc(var(--npa-z-raise) + 1); }
+.np-gradient-track__stop:focus-visible { z-index: calc(var(--npa-z-raise) + 2); outline: 0; }
+.np-gradient-track__stop[data-gradient-selected="true"]::after,
+.np-gradient-track__stop:focus-visible::after { box-shadow: var(--npa-focus-shadow-check); }
+
+.np-gradient-track__toolbar,
+.np-gradient-track__settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+}
+
+.np-gradient-track__settings { flex: 1 1 140px; }
+.np-gradient-track__settings [data-gradient-position] {
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.np-gradient-track__settings label {
+  display: grid;
+  gap: 2px;
+  font-size: var(--npa-fs-xs);
+}
+
+.np-gradient-track__settings input[data-gradient-color] { width: 38px; padding: 2px; }
+.np-gradient-track__settings input[data-gradient-opacity] { width: 80px; padding-inline: 8px; }
+
+.np-gradient-track :is([data-gradient-add], [data-gradient-remove]) {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: var(--npa-r-md);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.np-gradient-track :is([data-gradient-add], [data-gradient-remove]):focus-visible {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: 2px;
+}
+
+.np-gradient-track :is([data-gradient-add], [data-gradient-remove]):disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .np-gradient-track :is([data-gradient-add], [data-gradient-remove]) { min-width: 38px; min-height: 38px; }
+}
+
+@media (forced-colors: active) {
+  .np-gradient-track [data-gradient-rail] { forced-color-adjust: none; }
+  .np-gradient-track__stop:focus-visible { outline: 2px solid Highlight; }
+}

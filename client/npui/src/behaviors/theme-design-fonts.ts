@@ -80,6 +80,7 @@ export function initThemeFonts(form: HTMLFormElement): void {
   let loaded = false;
   let loading: Promise<void> | undefined;
   let deletion: { slug: string; id?: string } | undefined;
+  const sizesPanel = root.querySelector<HTMLElement>("[data-fonts-sizes-panel]");
 
   function message(key: string, ...values: (string | number)[]): string {
     return (root.dataset[key] ?? "").replace(/\{(\d+)\}/g, (token, index: string) => String(values[Number(index)] ?? token));
@@ -157,6 +158,43 @@ export function initThemeFonts(form: HTMLFormElement): void {
       }
     }
     choice.value = [...choice.options].some((option) => option.value === value) ? value : "";
+    const family = active.find((entry) => entry.slug === choice.value);
+    const faces = family?.faces.filter((face) => enabled(family, face, draft)) ?? [];
+    form.dispatchEvent(new CustomEvent("np:theme-typography-target", { detail: { target, faces } }));
+  }
+
+  function openLeaf(button: HTMLButtonElement, focus: boolean): void {
+    element = button.dataset["fontsElement"] ?? "";
+    leafOpening = button;
+    root.dataset["fontsLeaf"] = element || "sizes";
+    find("directory").hidden = true;
+    find("element-panel").hidden = !element;
+    if (sizesPanel) sizesPanel.hidden = Boolean(element);
+    if (!element) {
+      if (focus) sizesPanel?.querySelector("h3")?.focus();
+      return;
+    }
+    const title = find("element-title");
+    title.textContent = button.dataset["label"] ?? "";
+    find("element-description").textContent = button.dataset["description"] ?? "";
+    const levels = find("heading-levels");
+    levels.hidden = element !== "heading";
+    levels.querySelector<HTMLInputElement>('input[value="heading"]')!.checked = true;
+    renderChoice();
+    if (focus) title.focus();
+  }
+
+  function closeLeaf(focus: boolean): void {
+    element = "";
+    delete root.dataset["fontsLeaf"];
+    find("directory").hidden = false;
+    find("element-panel").hidden = true;
+    if (sizesPanel) sizesPanel.hidden = true;
+    if (focus) leafOpening?.focus();
+  }
+
+  function navigateLeaf(detail: string): void {
+    form.dispatchEvent(new CustomEvent("np:theme-style-detail", { detail: { detail } }));
   }
 
   function row(family: Family, text: string, summary = false): HTMLLIElement {
@@ -493,6 +531,35 @@ export function initThemeFonts(form: HTMLFormElement): void {
     if (event.target instanceof HTMLInputElement && event.target.name === "variation") renderChoice();
   });
 
+  form.addEventListener("np:theme-reset-typography-target", (event) => {
+    const target = record((event as CustomEvent<unknown>).detail)["target"];
+    if (typeof target !== "string" || target !== currentTarget()) return;
+    const values = json(patch.value);
+    const before = patch.value;
+    if (fontValue(draftStyles, target)) values[target] = "";
+    else delete values[target];
+    patch.value = Object.keys(values).length ? JSON.stringify(values) : "";
+    form.dispatchEvent(new CustomEvent("np:theme-reset-element-color", { detail: { target } }));
+    if (patch.value !== before) {
+      patch.dispatchEvent(new Event("input", { bubbles: true }));
+      patch.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    renderChoice();
+  });
+
+  form.addEventListener("np:theme-style-detail-restore", (event) => {
+    const detail = record((event as CustomEvent<unknown>).detail)["detail"];
+    const leaf = typeof detail === "string" && detail.startsWith("sizes/") ? "sizes" : detail;
+    if (typeof leaf !== "string" || !leaf) {
+      if (root.hasAttribute("data-fonts-leaf")) closeLeaf(false);
+      return;
+    }
+    if (root.dataset["fontsLeaf"] === leaf) return;
+    const opening = root.querySelector<HTMLButtonElement>(leaf === "sizes"
+      ? "[data-fonts-open-sizes]" : `[data-fonts-element="${CSS.escape(leaf)}"]`);
+    if (opening) openLeaf(opening, false);
+  });
+
   root.addEventListener("change", (event) => {
     const target = event.target;
     if (target === choice) {
@@ -577,30 +644,12 @@ export function initThemeFonts(form: HTMLFormElement): void {
       if (family && !family.theme) ask(family, family.faces.find((face) => face.id === button.dataset["fontsRemoveFace"]));
     }
     if (button.dataset["fontsElement"] || button.hasAttribute("data-fonts-open-sizes")) {
-      element = button.dataset["fontsElement"] ?? "";
-      leafOpening = button;
-      root.dataset["fontsLeaf"] = element || "sizes";
-      find("directory").hidden = true;
-      find("element-panel").hidden = !element;
-      const sizes = root.querySelector<HTMLElement>("[data-fonts-sizes-panel]");
-      if (sizes) sizes.hidden = Boolean(element);
-      if (element) {
-        find("element-title").textContent = button.dataset["label"] ?? "";
-        find("element-description").textContent = button.dataset["description"] ?? "";
-        find("heading-levels").hidden = element !== "heading";
-        find("heading-levels").querySelector<HTMLInputElement>('input[value="heading"]')!.checked = true;
-        renderChoice();
-        find("element-title").focus();
-      } else sizes?.querySelector("h3")?.focus();
+      openLeaf(button, true);
+      navigateLeaf(element || "sizes");
     }
     if (button.hasAttribute("data-fonts-leaf-back")) {
-      element = "";
-      delete root.dataset["fontsLeaf"];
-      find("directory").hidden = false;
-      find("element-panel").hidden = true;
-      const sizes = root.querySelector<HTMLElement>("[data-fonts-sizes-panel]");
-      if (sizes) sizes.hidden = true;
-      leafOpening?.focus();
+      closeLeaf(true);
+      navigateLeaf("");
     }
   });
 

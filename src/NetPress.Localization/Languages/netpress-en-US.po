@@ -26512,14 +26512,6 @@ msgstr "Custom shadows"
 msgid "ThemeDesign.DefaultShadows"
 msgstr "Default shadows"
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:50
-msgid "ThemeDesign.GradientEnd"
-msgstr "End color"
-
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:48
-msgid "ThemeDesign.GradientStart"
-msgstr "Start color"
-
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:91
 msgid "ThemeDesign.HistoryDescription"
 msgstr "Select a version to preview it. Apply it to continue editing and save."
@@ -27619,3 +27611,87 @@ msgstr "Heading {0}"
 
 msgid "ThemeDesignFonts.All"
 msgstr "All"
+
+msgid "ThemeDesignTypography.ItalicFormat"
+msgstr "{0} Italic"
+
+msgid "ThemeDesignTypography.ObliqueFormat"
+msgstr "{0} Oblique"
+
+msgid "ThemeDesignTypography.TextAlignment"
+msgstr "Text alignment"
+
+msgid "ThemeDesignTypography.JustifyText"
+msgstr "Justify text"
+
+msgid "ThemeDesignTypography.Size"
+msgstr "Size"
+
+msgid "ThemeDesignTypography.SizeSmall"
+msgstr "Small"
+
+msgid "ThemeDesignTypography.SizeMedium"
+msgstr "Medium"
+
+msgid "ThemeDesignTypography.SizeLarge"
+msgstr "Large"
+
+msgid "ThemeDesignTypography.SizeExtraLarge"
+msgstr "Extra Large"
+
+msgid "ThemeDesignTypography.SizeExtraExtraLarge"
+msgstr "Extra Extra Large"
+
+msgid "ThemeDesignFontSizes.Add"
+msgstr "Add font size"
+
+msgid "ThemeDesignFontSizes.Options"
+msgstr "Font size options"
+
+msgid "ThemeDesignFontSizes.Manage"
+msgstr "Manage the font size {0}."
+
+msgid "ThemeDesignFontSizes.New"
+msgstr "New Font Size {0}"
+
+msgid "ThemeDesignFontSizes.Size"
+msgstr "Size"
+
+msgid "ThemeDesignFontSizes.Fluid"
+msgstr "Fluid typography"
+
+msgid "ThemeDesignFontSizes.FluidHelp"
+msgstr "Scale the font size dynamically to fit the screen or viewport."
+
+msgid "ThemeDesignFontSizes.Bounds"
+msgstr "Custom fluid values"
+
+msgid "ThemeDesignFontSizes.BoundsHelp"
+msgstr "Set custom min and max values for the fluid font size."
+
+msgid "ThemeDesignFontSizes.Minimum"
+msgstr "Minimum"
+
+msgid "ThemeDesignFontSizes.Maximum"
+msgstr "Maximum"
+
+msgid "ThemeDesignFontSizes.InvalidSize"
+msgstr "Enter a size from 0.1 to 1000 with up to four decimal places."
+
+msgid "ThemeDesignFontSizes.InvalidBounds"
+msgstr "The minimum must be less than or equal to the maximum."
+
+msgid "ThemeDesignFontSizes.Name"
+msgstr "Font size name"
+
+msgid "ThemeDesignFontSizes.Rename"
+msgstr "Rename font size"
+
+msgid "ThemeDesignFontSizes.Delete"
+msgstr "Delete font size"
+
+msgid "ThemeDesignFontSizes.DeletePrompt"
+msgstr "Delete {0}?"
+
+msgid "ThemeDesignFontSizes.Limit"
+msgstr "You can create up to 50 custom font sizes."

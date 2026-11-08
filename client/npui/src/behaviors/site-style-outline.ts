@@ -7,6 +7,7 @@ interface StyleOutline {
 export function initStyleOutline(form: HTMLFormElement, navigate: (section: string, book: boolean) => void): StyleOutline | undefined {
   const route = form.dataset["siteStyleShell"];
   const field = form.querySelector<HTMLInputElement>('input[name="styleSection"]');
+  const detailField = form.querySelector<HTMLInputElement>('input[name="styleDetail"]');
   const subheader = form.querySelector<HTMLElement>("[data-site-style-subheader]");
   const heading = form.querySelector<HTMLElement>("[data-site-style-title]");
   if (!route || !field || !subheader || !heading) return;
@@ -17,6 +18,7 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   const bookButton = form.querySelector<HTMLButtonElement>("[data-site-style-book]");
   const documentKey = crypto.getRandomValues(new Uint32Array(2)).join(":");
   let book = false;
+  let detail = "";
 
   const address = () => new URL(location.href);
   const entry = () => ({ ...history.state, npStyleOutline: documentKey });
@@ -25,6 +27,8 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     if (url.pathname !== route) return;
     if (field.value === "overview") url.searchParams.delete("section");
     else url.searchParams.set("section", field.value);
+    if (detail) url.searchParams.set("detail", detail);
+    else url.searchParams.delete("detail");
     if (book) url.searchParams.set("preview", "stylebook");
     else url.searchParams.delete("preview");
     if (url.href !== location.href) history.pushState(entry(), "", url);
@@ -34,11 +38,18 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     bookButton?.setAttribute("aria-pressed", String(active));
   };
 
-  const show = (requested: string, updateUrl: boolean, focus: boolean) => {
+  const setDetail = (next: unknown) => {
+    detail = field.value === "typography" && typeof next === "string" &&
+      /^(?:text|link|heading|caption|button|sizes(?:\/[a-z0-9][a-z0-9-]{0,63})?)$/.test(next) ? next : "";
+    if (detailField) detailField.value = detail;
+  };
+
+  const show = (requested: string, updateUrl: boolean, focus: boolean, requestedDetail = "") => {
     const previous = field.value;
     const link = links.find((item) => item.dataset["siteStyleLink"] === requested);
     const section = link ? requested : "overview";
     field.value = section;
+    setDetail(requestedDetail);
     form.dataset["siteStyleSection"] = section;
     for (const panel of panels) panel.hidden = !panel.dataset["siteStylePanel"]?.split(" ").includes(section);
     subheader.hidden = section === "overview";
@@ -50,7 +61,14 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
       destination?.focus({ preventScroll: true });
     }
     navigate(section, book);
+    form.dispatchEvent(new CustomEvent("np:theme-style-detail-restore", { detail: { detail } }));
   };
+
+  form.addEventListener("np:theme-style-detail", (event) => {
+    if (field.value !== "typography" || !(event instanceof CustomEvent)) return;
+    setDetail(event.detail?.detail);
+    push();
+  });
 
   form.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
@@ -90,7 +108,7 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     const active = url.searchParams.get("preview") === "stylebook";
     syncBook(active);
     form.classList.toggle("is-style-preview", active);
-    show(url.searchParams.get("section") ?? "overview", false, false);
+    show(url.searchParams.get("section") ?? "overview", false, false, url.searchParams.get("detail") ?? "");
   };
   // 同文档分面由此处还原，避免 Blazor 增强导航用服务端表单值覆盖草稿。
   const onHistory = (event: PopStateEvent) => {

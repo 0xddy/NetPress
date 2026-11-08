@@ -75,8 +75,13 @@ public sealed partial class ThemeSettingsService
             var colors = form[ElementColorPatchField].ToString();
             var palette = form[PalettePatchField].ToString();
             var fonts = form[FontPatchField].ToString();
-            if (background.Length == 0 && shadowPresets.Length == 0 && colors.Length == 0 && palette.Length == 0 && fonts.Length == 0)
+            var typography = form[TypographyPatchField].ToString();
+            var fontSizes = form[FontSizePresetsField].ToString();
+            if (background.Length == 0 && shadowPresets.Length == 0 && colors.Length == 0 && palette.Length == 0 &&
+                fonts.Length == 0 && typography.Length == 0 && fontSizes.Length == 0)
+            {
                 return draft;
+            }
 
             var root = draft.Styles is { ValueKind: JsonValueKind.Object } styles
                 ? JsonNode.Parse(styles.GetRawText())!.AsObject() : new JsonObject();
@@ -93,6 +98,10 @@ public sealed partial class ThemeSettingsService
             if (palette.Length > 0 && !ApplyPalette(root, palette))
                 return null;
             if (fonts.Length > 0 && !ApplyFontChoices(root, model, fonts))
+                return null;
+            if (fontSizes.Length > 0 && !ApplySizePresets(root, model, fontSizes))
+                return null;
+            if (typography.Length > 0 && !ApplyTypography(root, model, typography))
                 return null;
             return draft with { Styles = root.Count == 0 ? null : JsonSerializer.Deserialize(root.ToJsonString(), ThemeSettingsJsonContext.Default.JsonElement) };
         }
@@ -194,4 +203,5 @@ internal sealed class ThemeDesignShadow
 [JsonSerializable(typeof(Dictionary<string, Dictionary<string, string>>), TypeInfoPropertyName = "BlockPatch")]
 [JsonSerializable(typeof(ThemeDesignShadow[]), TypeInfoPropertyName = "Shadows")]
 [JsonSerializable(typeof(ThemeDesignPalettePatch))]
+[JsonSerializable(typeof(ThemeDesignSizePatch))]
 internal sealed partial class ThemeDesignDraftJsonContext : JsonSerializerContext;

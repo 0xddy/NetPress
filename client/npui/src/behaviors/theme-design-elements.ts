@@ -1,10 +1,12 @@
+import { gradientAngle, gradientWithDirection, initGradientTrack, parseGradient } from "./theme-gradient-track";
+
 type Channel = "text" | "hoverText" | "background" | "gradient";
 type Kind = "colors" | "gradients";
 type Preset = { slug: string; name: string; value: string };
 type Palette = Record<Kind, Preset[]>;
 type Colors = Record<string, Partial<Record<Channel, string>>>;
 type Layer = { settings: unknown; styles: unknown };
-type Edit = { kind: Kind; preset: Preset | undefined; trigger: HTMLButtonElement };
+type Edit = { kind: Kind; preset: Preset | undefined; trigger: HTMLButtonElement; initial: string; newPreset: boolean };
 
 const KINDS = ["colors", "gradients"] as const;
 const KEYS = { colors: "palette", gradients: "gradients" } as const;
@@ -51,11 +53,13 @@ export function initThemeElements(form: HTMLFormElement): void {
   const solid = get<HTMLInputElement>("solid");
   const type = get<HTMLSelectElement>("gradient-type");
   const angle = get<HTMLInputElement>("gradient-angle");
-  const start = get<HTMLInputElement>("gradient-start");
-  const end = get<HTMLInputElement>("gradient-end");
   const editValue = get<HTMLButtonElement>("edit-value");
   const palettePanel = root.querySelector<HTMLElement>("#np-style-palette-panel")!;
   const applyButton = get<HTMLButtonElement>("apply");
+  const track = initGradientTrack(editor.querySelector<HTMLElement>("[data-np-gradient-track]")!, {
+    preview: setGradientDraft,
+    commit: setGradientDraft,
+  });
 
   let source: unknown;
   let base: Colors = {};
@@ -67,6 +71,7 @@ export function initThemeElements(form: HTMLFormElement): void {
   let paletteKind: Kind = "colors";
   let anchor: HTMLButtonElement | undefined;
   let element = "";
+  let typographyTarget = "text";
   let channel: Channel = "text";
   let editing: Edit | undefined;
   const visibility = new Map<string, boolean>();
@@ -206,6 +211,7 @@ export function initThemeElements(form: HTMLFormElement): void {
 
   function renderRows(): void {
     fill(get("summary"), available.colors.slice(0, 5).map((preset) => preset.value));
+    renderTypographySwatch();
     for (const row of rows) {
       const key = row.dataset["elementsRow"]!;
       const fields: Channel[] = key === "caption" || key === "text" ? ["text"] :
@@ -220,6 +226,11 @@ export function initThemeElements(form: HTMLFormElement): void {
     }
     for (const input of levels) input.checked = visible(input.dataset["elementsLevel"]!);
     get<HTMLButtonElement>("reset-all").disabled = !Object.keys(values).some(changed);
+  }
+
+  function renderTypographySwatch(): void {
+    const swatch = form.querySelector<HTMLElement>("[data-typography-color-swatch]");
+    if (swatch) paint(swatch, describe(effective(typographyTarget, "text"), "colors").value);
   }
 
   function renderPalette(): void {
@@ -325,7 +336,7 @@ export function initThemeElements(form: HTMLFormElement): void {
     for (const field of channelsFor(key)) (values[key] ??= {})[field] = "";
   }
 
-  function openPicker(button: HTMLButtonElement): void {
+  function openPicker(button: HTMLButtonElement, target = button.dataset["elementsOpen"]!): void {
     if (anchor === button) {
       closePicker(true);
       return;
@@ -333,8 +344,18 @@ export function initThemeElements(form: HTMLFormElement): void {
     closePicker(false);
     closeOptions();
     anchor = button;
-    element = button.dataset["elementsOpen"]!;
+    element = target;
+    if (!root!.contains(button)) {
+      get("directory").hidden = false;
+      palettePage.hidden = true;
+      root!.setAttribute("data-external", "");
+      // 后台全局隐藏规则同样作用于弹层的祖先，外部入口必须先显示面板容器。
+      root!.hidden = false;
+      const panel = button.closest("[data-site-style-panel]");
+      if (panel) externalNavigation.observe(panel, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    }
     button.setAttribute("aria-expanded", "true");
+    button.setAttribute("aria-controls", picker.id);
     picker.setAttribute("aria-labelledby", button.id);
     const fields = channelsFor(element);
     for (const tab of tabs) {
@@ -354,6 +375,11 @@ export function initThemeElements(form: HTMLFormElement): void {
     closeEditor(false);
     picker.hidePopover();
     anchor.setAttribute("aria-expanded", "false");
+    if (root!.hasAttribute("data-external")) {
+      root!.removeAttribute("data-external");
+      root!.hidden = form.dataset["siteStyleSection"] !== "colors";
+    }
+    externalNavigation.disconnect();
     if (focus && !anchor.closest("[hidden]")) anchor.focus({ preventScroll: true });
     anchor = undefined;
   }
@@ -405,8 +431,7 @@ export function initThemeElements(form: HTMLFormElement): void {
     } else if (focus) get("open-palette").focus({ preventScroll: true });
   }
 
-  function openEditor(trigger: HTMLButtonElement, kind: Kind, preset?: Preset): void {
-    editing = { kind, preset, trigger };
+  function openEditor(trigger: HTMLButtonElement, kind: Kind, preset?: Preset, newPreset = false): void {
     const inPicker = picker.contains(trigger);
     const initial = preset?.value ?? describe(effective(element, channel), kind).value;
     get(inPicker ? "picker-editor" : "palette-editor").append(editor);
@@ -414,11 +439,13 @@ export function initThemeElements(form: HTMLFormElement): void {
     editValue.setAttribute("aria-expanded", String(inPicker));
     get("name-field").hidden = inPicker;
     nameInput.value = preset?.name ?? "";
-    get("remove").hidden = !preset;
+    get("remove").hidden = !preset || newPreset;
     get("solid-fields").hidden = kind !== "colors";
     get("gradient-fields").hidden = kind !== "gradients";
     get("value-title").textContent = kind === "colors" ? root!.dataset["hexColor"] ?? "" : root!.dataset["gradientName"] ?? "";
     valueInput.value = kind === "gradients" ? (validGradient(initial) ? initial : GRADIENT) : (HEX.test(initial) ? initial : "#3858e9");
+    editing = { kind, preset, trigger, initial: valueInput.value, newPreset };
+    track.setValue(kind === "gradients" ? valueInput.value : "", true);
     updateEditor();
     positionPicker();
     const input = inPicker ? valueInput : nameInput;
@@ -430,6 +457,8 @@ export function initThemeElements(form: HTMLFormElement): void {
     if (!editing) return;
     const previous = editing;
     editing = undefined;
+    track.setValue("", true);
+    angle.disabled = true;
     editor.hidden = true;
     editValue.setAttribute("aria-expanded", "false");
     positionPicker();
@@ -448,7 +477,8 @@ export function initThemeElements(form: HTMLFormElement): void {
     if (!editing) return;
     const css = valueInput.value.trim();
     const kind = editing.kind;
-    const valid = kind === "colors" ? HEX.test(css) : validGradient(css);
+    const gradient = kind === "gradients" ? parseGradient(css) : undefined;
+    const valid = kind === "colors" ? HEX.test(css) : Boolean(gradient);
     const error = get("error");
     error.hidden = valid;
     error.textContent = valid ? "" : root!.dataset[kind === "colors" ? "invalidColor" : "invalidGradient"] ?? "";
@@ -459,29 +489,36 @@ export function initThemeElements(form: HTMLFormElement): void {
     if (kind === "colors") {
       if (valid) solid.value = hexInput(css);
     } else {
-      const gradient = basicGradient(css);
       type.value = gradient?.type ?? "linear";
-      angle.value = gradient?.angle ?? "135";
-      start.value = gradient ? hexInput(gradient.start) : "#3858e9";
-      end.value = gradient ? hexInput(gradient.end) : "#ffffff";
-      for (const input of [type, angle, start, end]) input.disabled = !gradient;
+      angle.value = gradient ? gradientAngle(gradient) : "135";
+      type.disabled = !gradient;
+      angle.disabled = gradient?.type !== "linear";
       get("angle-field").hidden = gradient?.type === "radial";
+      track.setValue(css);
     }
+  }
+
+  function setGradientDraft(css: string): void {
+    if (editing?.kind !== "gradients") return;
+    valueInput.value = css;
+    updateEditor(false);
   }
 
   function applyEditor(): void {
     if (!editing || applyButton.disabled) return;
     const value = valueInput.value.trim();
-    const { kind, preset } = editing;
+    const { kind, preset, newPreset, initial } = editing;
     if (preset) {
       const name = nameInput.value.trim() || preset.name;
-      custom[kind] = custom[kind].map((item) => item.slug === preset.slug ? { ...item, name, value } : item);
+      const next = { ...preset, name, value };
+      custom[kind] = newPreset ? [...custom[kind], next] : custom[kind].map((item) => item.slug === preset.slug ? next : item);
       commitPalette();
       closeEditor(false);
       renderPalette();
       focusPreset(preset.slug);
     } else {
-      choose(value);
+      // 只打开并确认已选渐变，不把预设引用或继承值替换为 CSS 副本。
+      if (kind !== "gradients" || value !== initial || !effective(element, channel)) choose(value);
       closeEditor(true);
     }
   }
@@ -493,6 +530,10 @@ export function initThemeElements(form: HTMLFormElement): void {
     while (custom[kind].some((item) => item.name === `${label} ${number}`)) number++;
     const slug = PREFIX + crypto.getRandomValues(new Uint32Array(2)).join("-");
     const preset = { slug, name: `${label} ${number}`, value: kind === "gradients" ? GRADIENT : "#3858e9" };
+    if (kind === "gradients") {
+      openEditor(trigger, kind, preset, true);
+      return;
+    }
     custom[kind] = [...custom[kind], preset];
     commitPalette();
     renderPalette();
@@ -592,16 +633,28 @@ export function initThemeElements(form: HTMLFormElement): void {
     event.stopPropagation();
     if (!editing) return;
     if (target === solid) valueInput.value = solid.value;
-    else if (target === type || target === angle || target === start || target === end) {
+    else if (target === type || target === angle) {
+      const gradient = parseGradient(valueInput.value.trim());
+      if (!gradient) return;
       get("angle-field").hidden = type.value === "radial";
+      angle.disabled = type.value === "radial";
+      if (target === type && !angle.disabled && (!angle.validity.valid || !angle.value)) angle.value = "135";
       if (type.value === "linear" && (!angle.validity.valid || !Number.isFinite(angle.valueAsNumber))) {
         applyButton.disabled = true;
         return;
       }
-      const prefix = type.value === "radial" ? "radial-gradient(circle" : `linear-gradient(${angle.valueAsNumber}deg`;
-      valueInput.value = `${prefix}, ${start.value} 0%, ${end.value} 100%)`;
+      const css = gradientWithDirection(gradient, type.value === "radial" ? "radial" : "linear", angle.valueAsNumber);
+      if (css === undefined) {
+        updateEditor();
+        return;
+      }
+      valueInput.value = css;
+      track.setValue(css);
     } else if (target !== valueInput) return;
     updateEditor(target === valueInput);
+  });
+  angle.addEventListener("change", () => {
+    if (!angle.disabled && (!angle.validity.valid || !angle.value)) updateEditor();
   });
 
   root.addEventListener("keydown", (event) => {
@@ -651,8 +704,13 @@ export function initThemeElements(form: HTMLFormElement): void {
   const size = new ResizeObserver(positionPicker);
   size.observe(root);
   size.observe(picker);
+  const externalNavigation = new MutationObserver(() => {
+    if (anchor?.closest("[hidden]")) closePicker(false);
+  });
   const navigation = new MutationObserver(() => {
-    if (root.hidden) showPalette(false, false);
+    if (root.hasAttribute("data-external")) {
+      if (root.hidden || form.classList.contains("is-style-preview") || anchor?.closest("[hidden]")) closePicker(false);
+    } else if (root.hidden) showPalette(false, false);
     else if (form.classList.contains("is-style-preview") && !root.getClientRects().length) closePicker(false);
   });
   navigation.observe(form, { attributes: true, attributeFilter: ["class"] });
@@ -660,6 +718,27 @@ export function initThemeElements(form: HTMLFormElement): void {
 
   form.addEventListener("np:theme-style-sync", (event) => {
     if (event instanceof CustomEvent) sync(read(event.detail, "styles"));
+  });
+  form.addEventListener("np:theme-open-element-color", (event) => {
+    if (!(event instanceof CustomEvent)) return;
+    const target = typographyElement(string(read(event.detail, "target")));
+    const button = read(event.detail, "anchor");
+    if (!target || !rows.some((row) => row.dataset["elementsRow"] === target) ||
+      !(button instanceof HTMLButtonElement) || !form.contains(button) || button.closest("[hidden]")) return;
+    openPicker(button, target);
+  });
+  form.addEventListener("np:theme-reset-element-color", (event) => {
+    const target = event instanceof CustomEvent ? typographyElement(string(read(event.detail, "target"))) : undefined;
+    if (!target || !rows.some((row) => row.dataset["elementsRow"] === target)) return;
+    resetElement(target);
+    commitElements();
+    render();
+  });
+  form.addEventListener("np:theme-typography-target", (event) => {
+    const target = event instanceof CustomEvent ? string(read(event.detail, "target")) : undefined;
+    if (!target) return;
+    typographyTarget = typographyElement(target)!;
+    renderTypographySwatch();
   });
   sync(json(form.dataset["npThemeStyles"]));
 }
@@ -700,6 +779,10 @@ function channelsFor(key: string): readonly Channel[] {
   return key === "background" ? ["background", "gradient"] : ["text", "background", "gradient"];
 }
 
+function typographyElement(target: string | undefined): string | undefined {
+  return target === "site" ? "text" : target;
+}
+
 function tabChannel(tab: HTMLButtonElement): Channel {
   const id = tab.dataset["elementsChannel"];
   return id === "default" ? "text" : id as Channel;
@@ -717,8 +800,10 @@ function readColor(node: unknown, channel: Channel): string {
 function presetSlug(value: string, kind: Kind): string | undefined {
   const native = `var:preset|${TYPES[kind]}|`;
   const css = `var(--np-${TYPES[kind]}-`;
+  const wp = `var(--wp--preset--${TYPES[kind]}--`;
+  const prefix = [css, wp].find((item) => value.startsWith(item));
   const slug = value.startsWith(native) ? value.slice(native.length)
-    : value.startsWith(css) && value.endsWith(")") ? value.slice(css.length, -1) : undefined;
+    : prefix && value.endsWith(")") ? value.slice(prefix.length, -1) : undefined;
   return slug && SLUG.test(slug) ? slug : undefined;
 }
 
@@ -788,28 +873,6 @@ function hexInput(value: string): string {
   return `#${digits.length <= 4 ? [...digits.slice(0, 3)].map((digit) => digit.repeat(2)).join("") : digits.slice(0, 6)}`;
 }
 
-// 与服务端 BlockGradient 的颜色和位置范围一致；CSS 字段可编辑更多色标。
 function validGradient(value: string): boolean {
-  if (value.length > 4096 || !CSS.supports("background-image", value)) return false;
-  const stops = /^(?:linear-gradient\((?:-?\d{1,3}(?:\.\d+)?deg, *)?|radial-gradient\((?:circle, *)?)([^\r\n]+)\)$/.exec(value)?.[1]
-    ?.split(/, *(?![^()]*\))/);
-  if (!stops || stops.length < 2 || stops.length > 32) return false;
-  let previous = 0;
-  for (const stop of stops) {
-    const match = /^(?:#(?:[a-fA-F0-9]{3,4}|[a-fA-F0-9]{6}|[a-fA-F0-9]{8})|rgba?\( *\d{1,3} *, *\d{1,3} *, *\d{1,3}(?: *, *(?:0?\.\d+|[01](?:\.0+)?))? *\))(?: +(\d{1,3}(?:\.\d+)?)%)?$/.exec(stop);
-    if (!match) return false;
-    if (match[1] === undefined) continue;
-    const position = Number(match[1]);
-    if (position < previous || position > 100) return false;
-    previous = position;
-  }
-  return true;
-}
-
-function basicGradient(css: string): { type: string; angle: string; start: string; end: string } | undefined {
-  const match = /^(?:linear-gradient\((?:(-?\d{1,3}(?:\.\d+)?)deg, *)?|(radial)-gradient\((?:circle, *)?)(#[a-fA-F0-9]{3,8})(?: 0%)?, *(#[a-fA-F0-9]{3,8})(?: 100%)?\)$/.exec(css);
-  if (!match?.[3] || !match[4] || !HEX.test(match[3]) || !HEX.test(match[4])) return undefined;
-  // 颜色输入没有 alpha 控件，含透明度的色标留在原始 CSS 字段。
-  if ([5, 9].includes(match[3].length) || [5, 9].includes(match[4].length)) return undefined;
-  return { type: match[2] ?? "linear", angle: match[1] ?? "180", start: match[3], end: match[4] };
+  return Boolean(parseGradient(value));
 }

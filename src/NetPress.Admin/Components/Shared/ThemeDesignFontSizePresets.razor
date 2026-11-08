@@ -1,0 +1,133 @@
+<div class="pg-font-sizes" data-np-font-sizes
+     data-manage="@T["ThemeDesignFontSizes.Manage", "{0}"].Value" data-new="@T["ThemeDesignFontSizes.New", "{0}"].Value"
+     data-delete-prompt="@T["ThemeDesignFontSizes.DeletePrompt", "{0}"].Value"
+     data-invalid-size="@T["ThemeDesignFontSizes.InvalidSize"].Value" data-invalid-bounds="@T["ThemeDesignFontSizes.InvalidBounds"].Value">
+  <div data-font-size-index>
+    <header class="pg-typography__subhead">
+      <button type="button" class="pg-typography__icon" data-fonts-leaf-back aria-label="@T["Navigation.Back"].Value">
+        <NpIcon Name="chevron-left" Size="20" />
+      </button>
+      <h3 data-font-size-index-title tabindex="-1">@T["ThemeDesignFonts.FontSizePresets"].Value</h3>
+    </header>
+    <p class="pg-typography__description">@T["ThemeDesignFonts.SizeDescription"].Value</p>
+    <section class="pg-typography__section" data-font-size-theme-group hidden>
+      <h4 id="np-font-sizes-theme">@T["PatternWorkspace.Theme"].Value</h4>
+      <ul class="pg-typography__list" aria-labelledby="np-font-sizes-theme" data-font-size-theme></ul>
+    </section>
+    <section class="pg-typography__section">
+      <div class="pg-typography__section-head">
+        <h4 id="np-font-sizes-custom">@T["ColorRow.Custom"].Value</h4>
+        <button type="button" class="pg-typography__icon" data-font-size-add
+                aria-label="@T["ThemeDesignFontSizes.Add"].Value" title="@T["ThemeDesignFontSizes.Add"].Value">
+          <NpIcon Name="plus" Size="18" />
+        </button>
+      </div>
+      <ul class="pg-typography__list" aria-labelledby="np-font-sizes-custom" data-font-size-custom hidden></ul>
+      <p class="pg-font-sizes__help" data-font-size-limit hidden>@T["ThemeDesignFontSizes.Limit"].Value</p>
+    </section>
+  </div>
+  <section data-font-size-detail hidden aria-labelledby="np-font-size-title">
+    <header class="pg-typography__subhead">
+      <button type="button" class="pg-typography__icon" data-font-size-back aria-label="@T["Navigation.Back"].Value">
+        <NpIcon Name="chevron-left" Size="20" />
+      </button>
+      <h3 id="np-font-size-title" data-font-size-title tabindex="-1"></h3>
+      <details class="pg-font-sizes__options" data-font-size-options hidden>
+        <summary class="pg-typography__icon" aria-label="@T["ThemeDesignFontSizes.Options"].Value"><NpIcon Name="more" Size="18" /></summary>
+        <div class="pg-font-sizes__actions">
+          <button type="button" data-font-size-reset hidden>@T["Common.Reset"].Value</button>
+          <button type="button" data-font-size-rename hidden>@T["ListView.Rename"].Value</button>
+          <button type="button" data-font-size-delete hidden>@T["Common.Delete"].Value</button>
+        </div>
+      </details>
+    </header>
+    <p class="pg-typography__description" data-font-size-description></p>
+    <div class="pg-font-sizes__sample" aria-hidden="true" data-font-size-sample>Aa</div>
+    @Measure("size", T["ThemeDesignFontSizes.Size"].Value, SizeUnits)
+    <label class="np-switch pg-font-sizes__toggle">
+      <input type="checkbox" data-font-size-fluid aria-describedby="np-font-size-fluid-help" />
+      <span class="np-switch__track" aria-hidden="true"></span>
+      <span>@T["ThemeDesignFontSizes.Fluid"].Value</span>
+    </label>
+    <p id="np-font-size-fluid-help" class="pg-font-sizes__help pg-font-sizes__toggle-help">@T["ThemeDesignFontSizes.FluidHelp"].Value</p>
+    <div data-font-size-bounds-toggle hidden>
+      <label class="np-switch pg-font-sizes__toggle">
+        <input type="checkbox" data-font-size-bounded aria-describedby="np-font-size-bounds-help" />
+        <span class="np-switch__track" aria-hidden="true"></span>
+        <span>@T["ThemeDesignFontSizes.Bounds"].Value</span>
+      </label>
+      <p id="np-font-size-bounds-help" class="pg-font-sizes__help pg-font-sizes__toggle-help">@T["ThemeDesignFontSizes.BoundsHelp"].Value</p>
+    </div>
+    <div data-font-size-bounds hidden>
+      @Measure("min", T["ThemeDesignFontSizes.Minimum"].Value, BoundUnits)
+      @Measure("max", T["ThemeDesignFontSizes.Maximum"].Value, BoundUnits)
+    </div>
+    <p id="np-font-size-error" class="pg-font-sizes__error" data-font-size-error role="alert" hidden></p>
+  </section>
+  <dialog class="pg-font-library__confirm pg-font-sizes__dialog" data-font-size-dialog aria-labelledby="np-font-size-dialog-title">
+    <h2 id="np-font-size-dialog-title">
+      <span data-font-size-rename-title hidden>@T["ThemeDesignFontSizes.Rename"].Value</span>
+      <span data-font-size-delete-title hidden>@T["ThemeDesignFontSizes.Delete"].Value</span>
+    </h2>
+    <label class="pg-font-sizes__name" data-font-size-name-field hidden>
+      <span>@T["ThemeDesignFontSizes.Name"].Value</span>
+      <input type="text" class="np-input" data-font-size-name maxlength="100" />
+    </label>
+    <p data-font-size-delete-prompt hidden></p>
+    <div class="pg-font-library__confirm-actions">
+      <button type="button" class="pg-font-library__action" data-font-size-cancel>@T["Common.Cancel"].Value</button>
+      <button type="button" class="pg-font-library__action pg-font-library__action--primary" data-font-size-save-name hidden>@T["Common.Save"].Value</button>
+      <button type="button" class="pg-font-library__action pg-font-library__action--danger" data-font-size-confirm-delete hidden>@T["Common.Delete"].Value</button>
+    </div>
+  </dialog>
+  <template data-font-size-row-template>
+    <li>
+      <button type="button" class="pg-typography__row" data-font-size-open>
+        <span></span><NpIcon Name="chevron-right" Size="20" />
+      </button>
+    </li>
+  </template>
+  <div hidden>
+    @foreach (var token in Model.Tokens.SelectMany(static group => group.Tokens)
+                 .Where(static token => token.Name.StartsWith(SizeToken, StringComparison.Ordinal)))
+    {
+      var slug = token.Name[SizeToken.Length..];
+      <span data-font-size-token="@slug" data-label="@SizeLabel(slug, token.Label)" data-value="@token.ThemeValue"></span>
+    }
+  </div>
+</div>
+
+@code {
+    private const string SizeToken = "token.fontSize.";
+    private static readonly string[] BoundUnits = ["px", "em", "rem"];
+    private static readonly string[] SizeUnits = [.. BoundUnits, "vw", "vh"];
+
+    /// <summary>提供主题声明的字号预设及显示名称。</summary>
+    [Parameter, EditorRequired] public ThemeSettingsModel Model { get; set; } = null!;
+
+    private string SizeLabel(string slug, string label) => (slug, label) switch
+    {
+        ("small", "Small") => T["ThemeDesignTypography.SizeSmall"].Value,
+        ("medium", "Medium") => T["ThemeDesignTypography.SizeMedium"].Value,
+        ("large", "Large") => T["ThemeDesignTypography.SizeLarge"].Value,
+        ("x-large", "Extra Large") => T["ThemeDesignTypography.SizeExtraLarge"].Value,
+        ("xx-large", "Extra Extra Large") => T["ThemeDesignTypography.SizeExtraExtraLarge"].Value,
+        _ => T[label].Value,
+    };
+
+    private RenderFragment Measure(string kind, string label, string[] units) => @<div class="pg-font-sizes__measure">
+      <label for="@($"np-font-size-{kind}")">@label</label>
+      <div class="pg-font-sizes__measure-tools">
+        <div class="pg-font-sizes__number">
+          <input type="number" id="@($"np-font-size-{kind}")" step="any" data-font-size-number="@kind" aria-describedby="np-font-size-error" />
+          <select data-font-size-unit="@kind" aria-label="@($"{label} – {T["UnitInput.SelectUnit"].Value}")">
+            @foreach (var unit in units)
+            {
+              <option value="@unit">@unit</option>
+            }
+          </select>
+        </div>
+        <input type="range" data-font-size-slider="@kind" aria-label="@label" />
+      </div>
+    </div>;
+}

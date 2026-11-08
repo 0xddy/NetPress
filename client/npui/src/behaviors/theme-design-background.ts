@@ -1,16 +1,15 @@
 import { pickMedia } from "./media-picker";
+import { gradientAngle, gradientWithDirection, initGradientTrack, parseGradient } from "./theme-gradient-track";
 
 type Key = "color" | "gradient" | "media" | "backgroundSize" | "backgroundPosition" | "backgroundRepeat" | "backgroundAttachment";
 type Patch = Partial<Record<Key, string>>;
 type Control = HTMLInputElement | HTMLSelectElement;
 type Image = { id: string; url: string; title: string };
-type Gradient = { type: "linear" | "radial"; angle: number; stops: string[] };
 
 const IMAGE_KEYS = ["backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment"] as const;
 const KEYS: readonly Key[] = ["color", "gradient", "media", ...IMAGE_KEYS];
 const SIZE = /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|%|em|rem|vw|vh))$/;
 const DEFAULT_GRADIENT = "linear-gradient(135deg,#ffceec 0%,#9896f0 100%)";
-const GRADIENT_STOP = /^(?:#(?:[\da-fA-F]{3,4}|[\da-fA-F]{6}|[\da-fA-F]{8})|rgba?\( *\d{1,3} *, *\d{1,3} *, *\d{1,3}(?: *, *(?:0?\.\d+|[01](?:\.0+)?))? *\))(?: +\d{1,3}(?:\.\d+)?%)?$/;
 const initialized = new WeakSet<HTMLElement>();
 
 /** 将站点背景控件接到设计草稿、预览和撤销历史。 */
@@ -26,8 +25,14 @@ export function initThemeBackground(form: HTMLFormElement): void {
   const frame = form.querySelector<HTMLIFrameElement>("iframe[data-np-theme-frame]");
   const picker = panel.querySelector<HTMLButtonElement>("[data-np-bg-pick]");
   const swatches = [...panel.querySelectorAll<HTMLButtonElement>("[data-np-bg-color]")];
+  const sample = panel.querySelector<HTMLElement>("[data-np-bg-gradient-sample]");
+  const track = initGradientTrack(panel.querySelector<HTMLElement>("[data-np-gradient-track]")!, {
+    preview: paintGradient,
+    commit: commitGradient,
+  });
   let base: Patch = {};
   let baseImage: Image | undefined;
+  let gradientPresets = new Map<string, string>();
 
   function field(name: string): Control | null {
     return panel.querySelector<Control>(`[data-np-bg-field="${name}"]`);
@@ -62,6 +67,14 @@ export function initThemeBackground(form: HTMLFormElement): void {
     if (changed) hidden.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
+  function commitGradient(gradient: string): void {
+    commit({ gradient, ...(gradient && hasImage() ? removeImage() : {}) });
+  }
+
+  function paintGradient(css: string): void {
+    if (sample) sample.style.backgroundImage = css;
+  }
+
   function render(): void {
     const patch = readPatch(hidden.value);
     const values = { ...base, ...patch };
@@ -79,16 +92,17 @@ export function initThemeBackground(form: HTMLFormElement): void {
       select.value = [...select.options].some((option) => option.value === gradient) ? gradient : "custom";
     }
     const parts = parseGradient(gradient);
-    const sample = panel.querySelector<HTMLElement>("[data-np-bg-gradient-sample]");
-    if (sample) sample.style.backgroundImage = parts ? gradient : "";
+    // 预览框重新载入时可能仍在拖动；仅当来源变化时重绘轨道和采样。
+    if (sample?.dataset["gradientSource"] !== gradient) {
+      if (sample) sample.dataset["gradientSource"] = gradient;
+      paintGradient(parts ? gradient : "");
+    }
     show("[data-np-bg-gradient-sample]", Boolean(parts));
-    show("[data-np-bg-gradient-editor]", Boolean(gradient));
-    const edit = parts ?? defaultGradient();
-    set("gradientType", edit.type);
-    set("gradientAngle", String(edit.angle));
-    set("gradientStart", colorInput(edit.stops[0] || "", "#ffceec"));
-    set("gradientEnd", colorInput(edit.stops.at(-1) || "", "#9896f0"));
-    show("[data-np-bg-gradient-angle]", edit.type === "linear");
+    show("[data-np-bg-gradient-editor]", Boolean(parts));
+    track.setValue(gradient);
+    set("gradientType", parts?.type ?? "linear");
+    set("gradientAngle", parts ? gradientAngle(parts, true) : "135");
+    show("[data-np-bg-gradient-angle]", parts?.type === "linear");
 
     const thumb = panel.querySelector<HTMLElement>("[data-np-bg-image-thumb]");
     const url = safeImageUrl(image?.url);
@@ -121,11 +135,17 @@ export function initThemeBackground(form: HTMLFormElement): void {
   }
 
   function gradientValue(value: string): string {
-    const slug = /^var:preset\|gradient\|([a-z0-9][a-z0-9-]*)$/.exec(value)?.[1];
+    const slug = /^var:preset\|gradient\|([a-z0-9][a-z0-9-]*)$/.exec(value)?.[1] ??
+      /^var\(--(?:wp--preset--gradient--|np-gradient-)([a-z0-9][a-z0-9-]*)\)$/.exec(value)?.[1];
     if (!slug) return value;
     const preview = frame?.contentDocument;
-    return preview?.defaultView?.getComputedStyle(preview.documentElement)
-      .getPropertyValue(`--wp--preset--gradient--${slug}`).trim() || value;
+    const selected = field("gradient");
+    const themePreset = selected instanceof HTMLSelectElement
+      ? [...selected.options].find((option) => option.dataset["gradientSlug"] === slug)?.value : undefined;
+    const patch = object(parse(form.querySelector<HTMLInputElement>('input[name="stylePalettePatch"]')?.value ?? ""));
+    const updatedPreset = Array.isArray(patch["gradients"]) ? readGradients(patch["gradients"]).get(slug) : undefined;
+    return updatedPreset || gradientPresets.get(slug) || preview?.defaultView?.getComputedStyle(preview.documentElement)
+      .getPropertyValue(`--wp--preset--gradient--${slug}`).trim() || themePreset || value;
   }
 
   function refreshSwatches(): void {
@@ -148,6 +168,7 @@ export function initThemeBackground(form: HTMLFormElement): void {
     const draft = object(object(event.detail)["styles"]);
     const styles = object(draft["styles"]);
     const color = object(styles["color"]);
+    gradientPresets = readGradients(object(object(draft["settings"])["color"])["gradients"]);
     base = { color: colorToken(text(color["background"])), gradient: text(color["gradient"]) };
     for (const key of IMAGE_KEYS) base[key] = text(styles[key]);
     baseImage = readImage(styles["backgroundImage"]);
@@ -159,6 +180,9 @@ export function initThemeBackground(form: HTMLFormElement): void {
   });
   hidden.addEventListener("input", render);
   hidden.addEventListener("change", render);
+  form.addEventListener("change", (event) => {
+    if (event.target instanceof HTMLInputElement && event.target.name === "stylePalettePatch") render();
+  });
 
   // 临时控件不会交给表单离开提示；只有已写入的草稿会标记为未保存。
   panel.addEventListener("input", (event) => {
@@ -176,26 +200,24 @@ export function initThemeBackground(form: HTMLFormElement): void {
         commit({ color: value, ...(current().gradient ? { gradient: "" } : {}) });
         break;
       case "gradient":
-        commit({ gradient: value === "custom" ? current().gradient || DEFAULT_GRADIENT : value, ...(value && hasImage() ? removeImage() : {}) });
+        if (value === "custom") {
+          const selected = current().gradient || "";
+          commitGradient(parseGradient(gradientValue(selected)) ? selected : DEFAULT_GRADIENT);
+        } else commitGradient(value);
         break;
       case "gradientType":
-      case "gradientAngle":
-      case "gradientStart":
-      case "gradientEnd": {
+      case "gradientAngle": {
         if (!control.validity.valid || !value) {
           render();
           return;
         }
-        const parts = parseGradient(current().gradient || "") ?? defaultGradient();
-        if (name === "gradientType") parts.type = value === "radial" ? "radial" : "linear";
-        if (name === "gradientAngle") parts.angle = Number(value);
-        if (name === "gradientStart" || name === "gradientEnd") {
-          const index = name === "gradientStart" ? 0 : parts.stops.length - 1;
-          const offset = parts.stops[index]?.match(/ +\d+(?:\.\d+)?%$/)?.[0] || "";
-          parts.stops[index] = value + offset;
-        }
-        const direction = parts.type === "linear" ? `${decimalText(parts.angle)}deg` : "circle";
-        commit({ gradient: `${parts.type}-gradient(${direction},${parts.stops.join(",")})`, ...(hasImage() ? removeImage() : {}) });
+        const parts = parseGradient(gradientValue(current().gradient || ""));
+        if (!parts) return;
+        const type = name === "gradientType" ? (value === "radial" ? "radial" : "linear") : parts.type;
+        const angle = name === "gradientAngle" ? Number(value) : Number(gradientAngle(parts));
+        const css = gradientWithDirection(parts, type, angle);
+        if (css === undefined) render();
+        else commitGradient(css);
         break;
       }
       case "backgroundSize":
@@ -325,17 +347,15 @@ function colorInput(value: string, fallback: string): string {
   return rgb ? "#" + rgb.slice(1, 4).map((channel) => Math.min(255, Number(channel)).toString(16).padStart(2, "0")).join("") : fallback;
 }
 
-function parseGradient(raw: string): Gradient | undefined {
-  const match = /^(?:linear-gradient\((?:(-?\d{1,3}(?:\.\d+)?)deg, *)?|radial-gradient\((?:circle, *)?)([^\r\n]+)\)$/.exec(raw);
-  const stops = match?.[2]?.split(/, *(?![^()]*\))/);
-  if (!stops || stops.length < 2 || stops.length > 32 || !stops.every((stop) => GRADIENT_STOP.test(stop))) return undefined;
-  const type = raw.startsWith("radial") ? "radial" : "linear";
-  const angle = ((Number(match?.[1] ?? (type === "linear" ? 180 : 135)) % 360) + 360) % 360;
-  return { type, angle, stops };
-}
-
-function defaultGradient(): Gradient {
-  return { type: "linear", angle: 135, stops: ["#ffceec 0%", "#9896f0 100%"] };
+function readGradients(raw: unknown): Map<string, string> {
+  const gradients = new Map<string, string>();
+  if (Array.isArray(raw)) for (const item of raw) {
+    const value = object(item);
+    const slug = text(value["slug"]);
+    const css = text(value["gradient"]) || text(value["value"]);
+    if (slug && parseGradient(css)) gradients.set(slug, css);
+  }
+  return gradients;
 }
 
 function decimalText(value: number): string {

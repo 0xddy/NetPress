@@ -6,6 +6,8 @@
   <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-editor.css" />
   <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-style-elements.css" />
   <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-style-typography.css" />
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-style-typography-controls.css" />
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-style-font-sizes.css" />
 }
 <form method="post" @formname="design" @onsubmit="OnSave" data-np-theme-design="@ThemeSettingsPreviewPipeline.Path"
       data-np-theme-styles="@(Model.Stored.Styles?.GetRawText() ?? "{}")" data-np-theme-rejected="@RejectedPatches()"
@@ -22,6 +24,7 @@
   @if (InSiteEditor)
   {
     <input type="hidden" name="styleSection" value="@StyleSection" />
+    <input type="hidden" name="styleDetail" value="@StyleDetail" />
     <input type="hidden" name="@ThemeSettingsService.ResetStyleField" value="@Submitted(ThemeSettingsService.ResetStyleField, null)" />
     <aside class="pg-site-editor__sidebar pg-style__sidebar" aria-label="@T["CommandPalette.Navigation"].Value">
       <header>
@@ -73,7 +76,7 @@
         <ThemeDesignVariations Model="Model" Value="@Submitted(ThemeSettingsService.VariationField, Model.Stored.Variation)" />
       </div>
       <ThemeDesignElementColors Model="Model" Hidden="@Hidden("colors")" ThemePalette="@TokenGroups("color")" />
-      <ThemeDesignTypography Model="Model" Hidden="@Hidden("typography")" FontSizePresets="@TokenGroups("fontSize")" />
+      <ThemeDesignTypography Model="Model" Hidden="@Hidden("typography")" />
       @StyleGroups()
     }
     <div class="pg-design__actions">
@@ -160,6 +163,7 @@
     [Parameter] public EventCallback OnSave { get; set; }
     [Parameter] public bool InSiteEditor { get; set; }
     [Parameter] public string StyleSection { get; set; } = "overview";
+    [Parameter] public string StyleDetail { get; set; } = "";
     [Parameter] public bool CanSettings { get; set; }
     [Parameter] public bool CanPages { get; set; }
 
@@ -309,6 +313,8 @@
             [ThemeSettingsService.ElementColorPatchField] = Submitted(ThemeSettingsService.ElementColorPatchField, null),
             [ThemeSettingsService.PalettePatchField] = Submitted(ThemeSettingsService.PalettePatchField, null),
             [ThemeSettingsService.FontPatchField] = Submitted(ThemeSettingsService.FontPatchField, null),
+            [ThemeSettingsService.TypographyPatchField] = Submitted(ThemeSettingsService.TypographyPatchField, null),
+            [ThemeSettingsService.FontSizePresetsField] = Submitted(ThemeSettingsService.FontSizePresetsField, null),
             [ThemeSettingsService.ResetStyleField] = Submitted(ThemeSettingsService.ResetStyleField, null),
         }, ThemeDesignDraftJsonContext.Default.BackgroundPatch);
 }

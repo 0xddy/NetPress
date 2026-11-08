@@ -21,6 +21,8 @@ public sealed partial class SiteStyleToolsTests
     private const string Preset = "np-custom-ocean";
     private const string Color = "#13579b";
     private const string Hover = "#8642ac";
+    private const string FontSizePreset = "np-size-editorial";
+    private const string FluidSize = "clamp(18px, 1.125rem + ((1vw - 3.2px) * 1.176), 30px)";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -79,24 +81,34 @@ public sealed partial class SiteStyleToolsTests
         Assert.Equal(fontId.ToString("N"), face.GetProperty("id").GetString());
         Assert.Equal(StatusCodes.Status409Conflict, (await ActivateAsync(layout.Version, """{"active":[],"disabled":[]}""")).StatusCode);
 
-        // 同一份设计表单提交自定义预设、链接默认及悬停配色和字体分配。
+        // 同一份设计表单提交自定义预设、元素排版、链接配色和字体分配。
         (string Name, string Value)[] changes =
         [
             ("styleElementColorPatch", $$"""{"link":{"text":"var:preset|color|{{Preset}}","hoverText":"{{Hover}}"} }"""),
             ("stylePalettePatch", $$"""{"colors":[{"slug":"{{Preset}}","name":"深海","value":"{{Color}}"}]}"""),
             ("styleFontPatch", $$"""{"link":"{{slug}}"}"""),
+            ("styleFontSizePresets", $$$"""{"theme":{"small":{"size":"18px","mode":"auto"}},"custom":[{"slug":"{{{FontSizePreset}}}","name":"编辑字号","size":"24px","mode":"bounded","min":"18px","max":"30px"}]}"""),
+            ("styleTypographyPatch", $$$"""{"text":{"fontSize":"var:preset|font-size|{{{FontSizePreset}}}","fontWeight":"700","fontStyle":"italic","lineHeight":"1.65","letterSpacing":"0.45px","textTransform":"uppercase","textAlign":"center"},"link":{"textDecoration":"underline"},"button":{"fontSize":"24px","fontWeight":"700"},"h1":{"fontSize":"32px"}}"""),
         ];
+        var rejectedTypography = await site.FormAsync(PreviewPath,
+            DesignFields(fontVersion, [("styleTypographyPatch", """{"text":{"lineHeight":"1; color:red"}}"""), ("target", "home")]),
+            site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, rejectedTypography.StatusCode);
         var preview = await site.FormAsync(PreviewPath, DesignFields(fontVersion, [.. changes, ("target", "home")]), site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
         Assert.Contains("<style id=\"np-styles\"", preview.Body, StringComparison.Ordinal);
         Assert.Contains($"--np-color-{Preset}:{Color};", preview.Body, StringComparison.Ordinal);
+        Assert.Contains($"--np-font-size-{FontSizePreset}:{FluidSize};", preview.Body, StringComparison.Ordinal);
         AssertStyleCss(preview.Body);
         var afterPreview = await TimelineAsync();
         Assert.Equal(fontVersion, afterPreview.Version);
         Assert.True(JsonElement.DeepEquals(activatedStyles, afterPreview.Settings.Styles!.Value));
         Assert.True(JsonElement.DeepEquals(layout.Settings.Options!.Value, afterPreview.Settings.Options!.Value));
 
-        AssertSaved(await DesignAsync(fontVersion, changes));
+        var published = await DesignAsync(fontVersion, [.. changes, ("styleSection", "typography"), ("styleDetail", "sizes/" + FontSizePreset)]);
+        AssertSaved(published);
+        var destination = new Uri(new Uri("http://localhost"), published.Headers.Location!);
+        Assert.Equal("sizes/" + FontSizePreset, Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(destination.Query)["detail"].ToString());
         var saved = await TimelineAsync();
         Assert.Equal(fontVersion + 1, saved.Version);
         var savedStyles = saved.Settings.Styles!.Value;
@@ -104,12 +116,25 @@ public sealed partial class SiteStyleToolsTests
         Assert.Equal($"var:preset|color|{Preset}", link.GetProperty("color").GetString());
         Assert.Equal(Hover, link.GetProperty(":hover").GetProperty("color").GetProperty("text").GetString());
         Assert.Equal($"var:preset|font-family|{slug}", link.GetProperty("typography").GetProperty("fontFamily").GetString());
+        Assert.Equal("underline", link.GetProperty("typography").GetProperty("textDecoration").GetString());
+        var typography = savedStyles.GetProperty("styles").GetProperty("typography");
+        Assert.Equal("0.45px", typography.GetProperty("letterSpacing").GetString());
+        Assert.Equal("uppercase", typography.GetProperty("textTransform").GetString());
+        var sizes = savedStyles.GetProperty("settings").GetProperty("typography").GetProperty("fontSizes");
+        Assert.Equal("18px", sizes[1].GetProperty("fluid").GetProperty("min").GetString());
+        Assert.Equal("30px", sizes[1].GetProperty("fluid").GetProperty("max").GetString());
+        await using (var scope = site.Site.CreateScope())
+        {
+            var fontSizes = scope.ServiceProvider.GetRequiredService<IThemePalette>().FontSizes;
+            Assert.Equal(FluidSize, Assert.Single(fontSizes, static size => size.Slug == FontSizePreset).Value);
+        }
         var custom = Assert.Single(savedStyles.GetProperty("settings").GetProperty("color").GetProperty("palette").EnumerateArray());
         Assert.Equal(Preset, custom.GetProperty("slug").GetString());
         Assert.Equal(Color, custom.GetProperty("value").GetString());
         var home = await site.GetAsync("/", cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, home.StatusCode);
         Assert.Contains($"--np-color-{Preset}:{Color};", home.Body, StringComparison.Ordinal);
+        Assert.Contains($"--np-font-size-{FontSizePreset}:{FluidSize};", home.Body, StringComparison.Ordinal);
         var stylesheet = PublishedStylesPattern().Match(home.Body).Groups[1].Value;
         Assert.NotEmpty(stylesheet);
         var css = await site.GetAsync(stylesheet, cancellationToken: Ct);
@@ -155,6 +180,9 @@ public sealed partial class SiteStyleToolsTests
             Assert.Matches($@"a\{{[^}}]*color:var\(--np-color-{Preset}\)", stylesheetBody);
             Assert.Matches($@"a\{{[^}}]*font-family:var\(--np-font-family-{slug}\)", stylesheetBody);
             Assert.Contains($"a:where(:hover){{color:{Hover}}}", stylesheetBody, StringComparison.Ordinal);
+            Assert.Matches($@"body\{{[^}}]*font-size:var\(--np-font-size-{FontSizePreset}\)[^}}]*line-height:1.65", stylesheetBody);
+            Assert.Matches(@"\.np-block-button\{[^}]*font-size:24px", stylesheetBody);
+            Assert.Matches(@"h1\{[^}]*font-size:32px", stylesheetBody);
             Assert.Contains($"@font-face{{font-family:{slug};font-style:normal;font-weight:400;font-display:swap;src:url(\"{url}\")}}", stylesheetBody, StringComparison.Ordinal);
         }
     }

@@ -26512,14 +26512,6 @@ msgstr "自定义阴影"
 msgid "ThemeDesign.DefaultShadows"
 msgstr "默认阴影"
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:50
-msgid "ThemeDesign.GradientEnd"
-msgstr "结束颜色"
-
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:48
-msgid "ThemeDesign.GradientStart"
-msgstr "起始颜色"
-
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:91
 msgid "ThemeDesign.HistoryDescription"
 msgstr "选择版本以预览，应用后可继续编辑并保存。"
@@ -27619,3 +27611,87 @@ msgstr "标题 {0}"
 
 msgid "ThemeDesignFonts.All"
 msgstr "全部"
+
+msgid "ThemeDesignTypography.ItalicFormat"
+msgstr "{0}斜体"
+
+msgid "ThemeDesignTypography.ObliqueFormat"
+msgstr "{0}倾斜体"
+
+msgid "ThemeDesignTypography.TextAlignment"
+msgstr "文本对齐"
+
+msgid "ThemeDesignTypography.JustifyText"
+msgstr "两端对齐"
+
+msgid "ThemeDesignTypography.Size"
+msgstr "字号"
+
+msgid "ThemeDesignTypography.SizeSmall"
+msgstr "小"
+
+msgid "ThemeDesignTypography.SizeMedium"
+msgstr "中"
+
+msgid "ThemeDesignTypography.SizeLarge"
+msgstr "大"
+
+msgid "ThemeDesignTypography.SizeExtraLarge"
+msgstr "特大"
+
+msgid "ThemeDesignTypography.SizeExtraExtraLarge"
+msgstr "超大"
+
+msgid "ThemeDesignFontSizes.Add"
+msgstr "添加字号"
+
+msgid "ThemeDesignFontSizes.Options"
+msgstr "字号选项"
+
+msgid "ThemeDesignFontSizes.Manage"
+msgstr "管理字号 {0}。"
+
+msgid "ThemeDesignFontSizes.New"
+msgstr "新字号 {0}"
+
+msgid "ThemeDesignFontSizes.Size"
+msgstr "大小"
+
+msgid "ThemeDesignFontSizes.Fluid"
+msgstr "流式排版"
+
+msgid "ThemeDesignFontSizes.FluidHelp"
+msgstr "根据屏幕或视口动态调整字号。"
+
+msgid "ThemeDesignFontSizes.Bounds"
+msgstr "自定义流式值"
+
+msgid "ThemeDesignFontSizes.BoundsHelp"
+msgstr "为流式字号设置自定义最小值和最大值。"
+
+msgid "ThemeDesignFontSizes.Minimum"
+msgstr "最小值"
+
+msgid "ThemeDesignFontSizes.Maximum"
+msgstr "最大值"
+
+msgid "ThemeDesignFontSizes.InvalidSize"
+msgstr "请输入 0.1 到 1000 之间的字号，最多保留四位小数。"
+
+msgid "ThemeDesignFontSizes.InvalidBounds"
+msgstr "最小值必须小于或等于最大值。"
+
+msgid "ThemeDesignFontSizes.Name"
+msgstr "字号名称"
+
+msgid "ThemeDesignFontSizes.Rename"
+msgstr "重命名字号"
+
+msgid "ThemeDesignFontSizes.Delete"
+msgstr "删除字号"
+
+msgid "ThemeDesignFontSizes.DeletePrompt"
+msgstr "删除 {0}？"
+
+msgid "ThemeDesignFontSizes.Limit"
+msgstr "最多可创建 50 个自定义字号。"

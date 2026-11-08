@@ -317,11 +317,11 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         var variation = Variations.FirstOrDefault(v => v.Id == stored.Variation);
         var userSettings = StyleMerge.Get(stored.Styles, "settings");
         var userStyles = StyleMerge.Get(stored.Styles, "styles");
-        var settings = MergeSettings(variation, userSettings);
+        var settings = FluidFontSizes.Resolve(MergeSettings(variation, userSettings));
         var styles = MergeStyles(variation, userStyles);
         // 仅从编辑器候选项排除默认字号，保留已保存区块引用的字号令牌和 CSS。
         var editorFontSettings = StyleMerge.Get(settings, "typography.defaultFontSizes")?.ValueKind == JsonValueKind.False
-            ? MergeSettings(variation, userSettings, includeCore: false)
+            ? FluidFontSizes.Resolve(MergeSettings(variation, userSettings, includeCore: false))
             : settings;
         var editorFontSizes = ThemePalette.Read(editorFontSettings, ThemePalette.FontSizesPath, "size");
 

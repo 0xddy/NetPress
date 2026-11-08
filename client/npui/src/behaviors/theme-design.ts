@@ -2,8 +2,10 @@
 import { initThemeBackground } from "./theme-design-background";
 import { initThemeBlocks } from "./theme-design-blocks";
 import { initThemeElements } from "./theme-design-elements";
+import { initThemeFontSizes } from "./theme-design-font-sizes";
 import { initThemeFonts } from "./theme-design-fonts";
 import { initThemeShadows } from "./theme-design-shadows";
+import { initThemeTypography } from "./theme-design-typography";
 import { initStyleOutline } from "./site-style-outline";
 
 const FORM = "form[data-np-theme-design]";
@@ -14,9 +16,9 @@ const REVISION = "styleRevision";
 const RESET = "styleReset";
 const PATCH_FIELDS = [
   "styleBlockPatch", "styleBackgroundPatch", "styleShadowPresets", "styleElementColorPatch", "stylePalettePatch",
-  "styleFontPatch", RESET,
+  "styleFontPatch", "styleTypographyPatch", "styleFontSizePresets", RESET,
 ] as const;
-const METADATA = new Set(["_handler", "__RequestVerificationToken", "theme", "designTab", "designVersion", "styleSection", "target"]);
+const METADATA = new Set(["_handler", "__RequestVerificationToken", "theme", "designTab", "designVersion", "styleSection", "styleDetail", "target"]);
 const PREVIEW_DELAY = 250;
 
 type Target = "home" | "post" | "page" | "book";
@@ -86,6 +88,8 @@ class Workspace {
     initThemeShadows(this.form);
     initThemeElements(this.form);
     initThemeFonts(this.form);
+    initThemeFontSizes(this.form);
+    initThemeTypography(this.form);
     this.syncStyles();
     this.frame?.addEventListener("load", () => this.frameLoaded());
     this.form.addEventListener("np:theme-block-scope", (event) => {

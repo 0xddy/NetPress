@@ -29,6 +29,7 @@
 {
   <ThemeDesignSettings Model="m" LeaveMessage="@LeaveMessage" RegionsUrl="@AdminPaths.Regions("current")"
                        RejectedForm="_rejectedForm" OnSave="SaveDesignAsync" InSiteEditor="true" StyleSection="@_styleSection"
+                       StyleDetail="@_styleDetail"
                        CanSettings="_canSettings" CanPages="_canPages" />
   return;
 }
@@ -245,6 +246,7 @@ else
     private string _title = "";
     private IFormCollection? _rejectedForm;
     private string _styleSection = "overview";
+    private string _styleDetail = "";
     private bool _styleBook;
     private bool _canSettings;
     private bool _canPages;
@@ -293,6 +295,7 @@ else
             }
             _title = T["SiteEditor.Styles"].Value;
             _styleSection = AdminPaths.StyleSection(query.Text("section"));
+            _styleDetail = StyleDetail(_styleSection, query.Text("detail"));
             _styleBook = query.Text("preview") == "stylebook";
             var caps = await Admin.GetCapabilitiesAsync(Aborted);
             _canSettings = caps.Contains(NetPress.Users.Capabilities.SiteSettings);
@@ -339,6 +342,7 @@ else
         if (InSiteEditor)
         {
             _styleSection = AdminPaths.StyleSection(form["styleSection"]);
+            _styleDetail = StyleDetail(_styleSection, form["styleDetail"]);
         }
         var tab = ThemeSettingsTabs.Normalize(form["designTab"]);
         if (tab == ThemeSettingsTabs.Regions)
@@ -464,7 +468,22 @@ else
             return AdminPaths.ThemeSettings(Id ?? "current") + "?tab=" + tab + (reset ? "&reset=1" : "");
         }
         var path = AdminPaths.StyleWorkspace(_styleSection);
+        if (_styleDetail.Length > 0)
+            path = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(path, "detail", _styleDetail);
         return _styleBook ? Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(path, "preview", "stylebook") : path;
+    }
+
+    private static string StyleDetail(string section, string? value)
+    {
+        if (section != "typography" || value is null)
+            return "";
+        if (value is "text" or "link" or "heading" or "caption" or "button" or "sizes")
+            return value;
+        if (!value.StartsWith("sizes/", StringComparison.Ordinal))
+            return "";
+        var slug = value["sizes/".Length..];
+        return slug.Length is > 0 and <= 64 && char.IsAsciiLetterOrDigit(slug[0]) &&
+            slug.All(static c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-') ? value : "";
     }
 
     private static IReadOnlyList<FieldDefinition> One(FieldDefinition field) => [field];

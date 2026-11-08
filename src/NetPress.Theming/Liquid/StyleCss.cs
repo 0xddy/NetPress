@@ -172,7 +172,7 @@ public static class StyleCss
                     continue;
                 }
 
-                AppendElementRule(css, selector, element.Value, tokens);
+                AppendElementRule(css, selector, element.Value, tokens, StyleMerge.Get(userStyles, $"elements.{element.Name}.typography"));
                 if (element.Value.TryGetProperty(":hover", out var hover) && hover.ValueKind == JsonValueKind.Object)
                 {
                     var hoverSelector = string.Join(',', selector.Split(',').Select(static part => part + ":where(:hover)"));
@@ -600,8 +600,15 @@ public static class StyleCss
         }
     }
 
-    private static void AppendElementRule(StringBuilder css, string selector, JsonElement style, Dictionary<string, HashSet<string>> tokens)
-        => AppendRule(css, selector, ElementDeclarations(style, tokens));
+    private static void AppendElementRule(StringBuilder css, string selector, JsonElement style, Dictionary<string, HashSet<string>> tokens,
+        JsonElement? userTypography = null)
+    {
+        var declarations = ElementDeclarations(style, tokens);
+        // 主题的旧式平面字段与作者的原生排版对象共存，作者的属性优先。
+        if (userTypography is { ValueKind: JsonValueKind.Object } typography)
+            AppendDeclarations(declarations, typography, tokens, null);
+        AppendRule(css, selector, declarations);
+    }
 
     private static List<string> ElementDeclarations(JsonElement style, Dictionary<string, HashSet<string>> tokens)
     {

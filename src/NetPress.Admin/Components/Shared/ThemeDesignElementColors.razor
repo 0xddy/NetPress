@@ -120,13 +120,16 @@
       <label>@T["ColorRow.Color"].Value <input class="np-input" type="color" data-elements-solid /></label>
     </div>
     <div class="pg-element-colors__gradient-editor" data-elements-gradient-fields>
+      <div class="np-gradient-track" id="np-elements-gradient-track" data-np-gradient-track hidden
+           data-gradient-label="@T["GradientRow.Gradient"].Value" data-gradient-instructions="@T["GradientRow.Instructions"].Value"
+           data-gradient-stop-label="@T["GradientRow.Stop"].Value" data-gradient-add-label="@T["GradientRow.AddStop"].Value"
+           data-gradient-remove-label="@T["GradientRow.RemoveStop"].Value" data-gradient-color-label="@T["ColorRow.Color"].Value"
+           data-gradient-opacity-label="@T["Cover.Opacity"].Value"></div>
       <label>@T["GradientRow.Type"].Value <select class="np-select" data-elements-gradient-type>
         <option value="linear">@T["GradientRow.Linear"].Value</option>
         <option value="radial">@T["GradientRow.Radial"].Value</option>
       </select></label>
       <label data-elements-angle-field>@T["GradientRow.Angle"].Value <input type="number" class="np-input" min="-360" max="360" step="any" data-elements-gradient-angle /></label>
-      <label>@T["ThemeDesign.GradientStart"].Value <input type="color" class="np-input" data-elements-gradient-start /></label>
-      <label>@T["ThemeDesign.GradientEnd"].Value <input type="color" class="np-input" data-elements-gradient-end /></label>
     </div>
     <label data-elements-value-label><span data-elements-value-title></span><input class="np-input np-mono" type="text" maxlength="4096" spellcheck="false" data-elements-value /></label>
     <span class="pg-element-colors__editor-sample" data-elements-editor-sample aria-hidden="true"></span>

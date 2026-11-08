@@ -29,12 +29,17 @@
       <option value="">@T["Common.Default"].Value</option>
       @foreach (var preset in Palette.Gradients.Count > 0 ? Palette.Gradients : FallbackGradients)
       {
-        <option value="@preset.Value">@T[preset.Name].Value</option>
+        <option value="@preset.Value" data-gradient-slug="@preset.Slug">@T[preset.Name].Value</option>
       }
       <option value="custom">@T["ColorRow.Custom"].Value</option>
     </select>
     <span class="np-input" data-np-bg-gradient-sample aria-hidden="true" hidden></span>
     <div class="pg-design__field" data-np-bg-gradient-editor hidden>
+      <div class="np-gradient-track" id="np-background-gradient-track" data-np-gradient-track hidden
+           data-gradient-label="@T["GradientRow.Gradient"].Value" data-gradient-instructions="@T["GradientRow.Instructions"].Value"
+           data-gradient-stop-label="@T["GradientRow.Stop"].Value" data-gradient-add-label="@T["GradientRow.AddStop"].Value"
+           data-gradient-remove-label="@T["GradientRow.RemoveStop"].Value" data-gradient-color-label="@T["ColorRow.Color"].Value"
+           data-gradient-opacity-label="@T["Cover.Opacity"].Value"></div>
       <label for="np-style-bg-gradient-type">@T["GradientRow.Type"].Value</label>
       <select id="np-style-bg-gradient-type" class="np-select" data-np-bg-field="gradientType">
         <option value="linear">@T["GradientRow.Linear"].Value</option>
@@ -43,12 +48,6 @@
       <div class="pg-design__field" data-np-bg-gradient-angle>
         <label for="np-style-bg-gradient-angle">@T["GradientRow.Angle"].Value</label>
         <input id="np-style-bg-gradient-angle" type="number" class="np-input" min="0" max="360" step="any" data-np-bg-field="gradientAngle" />
-      </div>
-      <div class="pg-design__color">
-        <label for="np-style-bg-gradient-start">@T["ThemeDesign.GradientStart"].Value</label>
-        <input id="np-style-bg-gradient-start" type="color" class="np-input pg-ts__color" data-np-bg-field="gradientStart" />
-        <label for="np-style-bg-gradient-end">@T["ThemeDesign.GradientEnd"].Value</label>
-        <input id="np-style-bg-gradient-end" type="color" class="np-input pg-ts__color" data-np-bg-field="gradientEnd" />
       </div>
     </div>
   </div>

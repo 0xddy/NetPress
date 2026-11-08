@@ -3,6 +3,7 @@
 
 <div class="pg-typography" data-site-style-panel="typography" hidden="@Hidden" data-np-theme-fonts
      data-theme-styles="@Model.Theme.Styles?.GetRawText()" data-parent-styles="@Model.Parent?.Styles?.GetRawText()"
+     data-theme-settings="@Model.Theme.Settings?.GetRawText()" data-parent-settings="@Model.Parent?.Settings?.GetRawText()"
      data-variant-one="@T["ThemeDesignFonts.OneVariant"].Value" data-variants="@T["ThemeDesignFonts.Variants", "{0}"].Value"
      data-active-count="@T["ThemeDesignFonts.ActiveCount", "{0}", "{1}"].Value"
      data-updated="@T["ThemeDesignFonts.Updated"].Value" data-installed="@T["ThemeDesignFonts.Installed"].Value"
@@ -13,6 +14,8 @@
      data-delete-label="@T["ThemeDesignFonts.DeleteVariant", "{0}"].Value"
      data-normal="@T["ThemeDesignFonts.Normal"].Value" data-italic="@T["ThemeDesignFonts.Italic"].Value">
   <input type="hidden" name="styleFontPatch" value="" />
+  <input type="hidden" name="@ThemeSettingsService.TypographyPatchField" value="" />
+  <input type="hidden" name="@ThemeSettingsService.FontSizePresetsField" value="" />
   <div data-np-theme-ui-only hidden>
     @foreach (var token in Model.Tokens.SelectMany(static group => group.Tokens)
                  .Where(static token => token.Name.StartsWith(FontToken, StringComparison.Ordinal)))
@@ -22,7 +25,7 @@
     }
     @foreach (var variation in SettingsStore.Variations(Model.Theme.Id))
     {
-      <span data-font-variation="@variation.Id" data-styles="@variation.Styles?.GetRawText()"></span>
+      <span data-font-variation="@variation.Id" data-styles="@variation.Styles?.GetRawText()" data-settings="@variation.Settings?.GetRawText()"></span>
     }
   </div>
   <div data-np-theme-ui-only data-fonts-directory>
@@ -49,15 +52,12 @@
         }
       </ul>
     </section>
-    @if (FontSizePresets is not null)
-    {
-      <section class="pg-typography__section">
-        <h4>@T["ThemeDesignFonts.FontSizes"].Value</h4>
-        <button type="button" class="pg-typography__row pg-typography__list" data-fonts-open-sizes>
-          <span>@T["ThemeDesignFonts.FontSizePresets"].Value</span><NpIcon Name="chevron-right" Size="20" />
-        </button>
-      </section>
-    }
+    <section class="pg-typography__section">
+      <h4>@T["ThemeDesignFonts.FontSizes"].Value</h4>
+      <button type="button" class="pg-typography__row pg-typography__list" data-fonts-open-sizes>
+        <span>@T["ThemeDesignFonts.FontSizePresets"].Value</span><NpIcon Name="chevron-right" Size="20" />
+      </button>
+    </section>
   </div>
   <section data-np-theme-ui-only data-fonts-element-panel hidden>
     <header class="pg-typography__subhead">
@@ -82,25 +82,16 @@
         </label>
       }
     </fieldset>
-    <div class="pg-typography__control">
-      <h4>@T["ThemeDesignVariations.Typography"].Value</h4>
-      <label for="np-typography-font-choice">@T["TypographyPanel.Font"].Value</label>
-      <select id="np-typography-font-choice" class="np-select" data-fonts-choice data-default="@T["Common.Default"].Value"></select>
-    </div>
+    <ThemeDesignTypographyControls Model="Model">
+      <div class="pg-typography__control">
+        <label for="np-typography-font-choice">@T["TypographyPanel.Font"].Value</label>
+        <select id="np-typography-font-choice" class="np-select" data-fonts-choice data-default="@T["Common.Default"].Value"></select>
+      </div>
+    </ThemeDesignTypographyControls>
   </section>
-  @if (FontSizePresets is not null)
-  {
-    <section data-fonts-sizes-panel hidden>
-      <header class="pg-typography__subhead">
-        <button type="button" class="pg-typography__icon" data-np-theme-ui-only data-fonts-leaf-back aria-label="@T["Navigation.Back"].Value">
-          <NpIcon Name="chevron-left" Size="20" />
-        </button>
-        <h3 tabindex="-1">@T["ThemeDesignFonts.FontSizePresets"].Value</h3>
-      </header>
-      <p class="pg-typography__description">@T["ThemeDesignFonts.SizeDescription"].Value</p>
-      @FontSizePresets
-    </section>
-  }
+  <section data-np-theme-ui-only data-fonts-sizes-panel hidden>
+    <ThemeDesignFontSizePresets Model="Model" />
+  </section>
   <dialog class="pg-font-library" data-np-theme-ui-only data-fonts-dialog aria-labelledby="np-font-library-title">
     <div class="pg-font-library__layout">
       <header class="pg-font-library__header">
@@ -186,9 +177,6 @@
 
     /// <summary>当前编辑器分组是否隐藏排版面板。</summary>
     [Parameter] public bool Hidden { get; set; }
-
-    /// <summary>参与样式草稿提交的字号预设字段。</summary>
-    [Parameter] public RenderFragment? FontSizePresets { get; set; }
 
     private (string Target, string Label, string Description)[] Elements() =>
     [
