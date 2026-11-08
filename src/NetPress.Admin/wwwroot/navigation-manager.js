@@ -1,5 +1,6 @@
 // The manager edits shared records; references in posts are never rewritten.
 let active = null;
+let writing = false;
 function root() { return document.querySelector('[data-np-navigation-manager]'); }
 function saveNotice(message) { try { sessionStorage.setItem('np-navigation-notice', message || ''); } catch {} }
 function error(message, dialog) {
@@ -8,12 +9,13 @@ function error(message, dialog) {
 }
 async function write(action, title, dialog) {
   const page = root();
-  if (!active || !page) return;
+  if (!active || !page || writing) return;
   const { id, version } = active;
   const csrf = document.querySelector('meta[name="np-csrf"]');
   const headers = { 'Content-Type': 'application/json', 'If-Match': `W/"${version}"` };
   if (csrf) headers[csrf.dataset.header || 'X-CSRF-Token'] = csrf.content;
-  const buttons = [...page.querySelectorAll('button')];
+  const buttons = [...page.querySelectorAll('.pg-navigation-manager__actions button:enabled, [data-nav-form] button:enabled')];
+  writing = true;
   buttons.forEach(button => button.disabled = true);
   try {
     const response = await fetch(action === 'duplicate' ? `/api/v1/navigation-menus/${id}/duplicate` : `/api/v1/content/navigation/${id}`, {
@@ -35,7 +37,10 @@ async function write(action, title, dialog) {
       window.location.assign(`/admin/site-editor/navigation/${content.id}`);
     }
   } catch (e) { error(page.dataset.error, dialog); }
-  finally { buttons.forEach(button => button.disabled = false); }
+  finally {
+    writing = false;
+    buttons.forEach(button => button.disabled = false);
+  }
 }
 document.addEventListener('click', event => {
   const page = root();

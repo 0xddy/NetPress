@@ -2659,6 +2659,7 @@ export const sourceMessages: Record<string, string> = {
   "TextGlobal.TextColor": "\u6587\u5B57\u989C\u8272",
   "TextGlobal.TextDecoration": "\u6587\u672C\u88C5\u9970",
   "ThemeDesign.Home": "\u9996\u9875",
+  "ThemeDesign.ReviewChanges": "\u590D\u6838\u66F4\u6539",
   "ThemeSettingsPage.NoContent": "\u6CA1\u6709\u5185\u5BB9",
   "Themes.AreYouSureYouWantToDeleteThisThemeCancel": "\u60A8\u786E\u8BA4\u5220\u9664\u6B64\u4E3B\u9898\u5417\uFF1F\n\n\u70B9\u51FB\u300C\u53D6\u6D88\u300D\u653E\u5F03\uFF0C\u70B9\u51FB\u300C\u786E\u5B9A\u300D\u5220\u9664\u3002",
   "Themes.DeleteFailed": "\u5220\u9664\u5931\u8D25\uFF1A{0}",

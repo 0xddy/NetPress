@@ -26295,6 +26295,7 @@ msgstr "无法加载预览。"
 msgid "ThemeDesign.ResetToken"
 msgstr "重置{0}"
 
+#: client/editor/src/app/NavigationWorkspacePanel.tsx:62
 msgid "ThemeDesign.ReviewChanges"
 msgstr "复核更改"
 

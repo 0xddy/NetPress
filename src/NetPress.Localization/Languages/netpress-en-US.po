@@ -26295,6 +26295,7 @@ msgstr "The preview could not load."
 msgid "ThemeDesign.ResetToken"
 msgstr "Reset {0}"
 
+#: client/editor/src/app/NavigationWorkspacePanel.tsx:62
 msgid "ThemeDesign.ReviewChanges"
 msgstr "Review changes"
 

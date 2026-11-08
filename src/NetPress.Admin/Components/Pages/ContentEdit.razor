@@ -112,6 +112,10 @@
     [Parameter]
     public long? Id { get; set; }
 
+    /// <summary>在导航管理工作区内呈现同一个区块编辑会话。</summary>
+    [Parameter]
+    public bool NavigationWorkspace { get; set; }
+
     private string SaveLabel => _model?.Existing is { Status: ContentStatus.Published or ContentStatus.Private or ContentStatus.Scheduled }
         ? T["Common.Save"].Value
         : _model?.Input.Status == ContentStatus.Pending ? T["Classic.SaveAsPending"].Value : T["SavedState.SaveDraft"].Value;
@@ -161,7 +165,7 @@
         _screen = AdminScreenOptions.Read(HttpContext, "edit." + Type);
         _canSwitch = await Editors.CanSwitchAsync(_definition, cancellationToken);
         var editor = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query).TryGetValue("editor", out var chosen) ? chosen.ToString() : null;
-        var model = await Edit.LoadEditorPageAsync(_definition, Id, Admin.Principal, editor, cancellationToken);
+        var model = await Edit.LoadEditorPageAsync(_definition, Id, Admin.Principal, NavigationWorkspace ? "block" : editor, cancellationToken);
         if (model is null)
         {
             _definition = null;
@@ -757,7 +761,7 @@
         <NpBanner Tone="NpTone.Warning" Icon="trash">@T["ContentEdit.YouCannotEditThisItemBecauseItIsInThe"].Value <a href="@(AdminPaths.ContentList(_definition.Name) + "?status=" + ContentStatus.Trashed)">@T["ContentEdit.GoToTrash"].Value</a></NpBanner>
         return;
       }
-      <div class="pg-block-editor" data-np-mount="module" data-np-module="@AdminImportMap.EditorSpecifier" data-np-style="@AdminImportMap.EditorStyle" data-np-canvas-style="@AdminImportMap.CanvasStyle" data-np-content-type="@_definition.Name" data-np-content-id="@_existing?.Id" data-enhance-nav="false">
+      <div class="pg-block-editor" data-np-mount="module" data-np-module="@AdminImportMap.EditorSpecifier" data-np-style="@AdminImportMap.EditorStyle" data-np-canvas-style="@AdminImportMap.CanvasStyle" data-np-content-type="@_definition.Name" data-np-content-id="@_existing?.Id" data-np-navigation-workspace="@(NavigationWorkspace ? "" : null)" data-enhance-nav="false">
         <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_editorContext)</script>
         <noscript>
           <NpBanner Tone="NpTone.Warning">@T["ContentEdit.TheBlockEditorRequiresJavaScript"].Value@if (_canSwitch) { <a href="@EditorSwitchUrl("classic")">@T["MoreMenu.SwitchToTheClassicEditor"].Value</a> }</NpBanner>

@@ -24,15 +24,18 @@
     <p>@(Id.HasValue ? T["SharedNavigation.Description"].Value : T["SharedNavigation.ManageDescription"].Value)</p>
     @if (_selected is not null)
     {
-      <ul class="pg-navigation-manager__outline">
-        @foreach (var entry in _outline)
-        {
-          <li style="padding-inline-start:@(entry.Depth * 16)px">
-            <a href="@(Editor(_selected) + "&navigationItem=" + entry.Index)" data-nav-item="@entry.Index"><span aria-hidden="true">↪</span>@entry.Label</a>
-          </li>
-        }
-      </ul>
-      <a class="pg-navigation-manager__add" data-nav-add href="@(Editor(_selected) + "&addNavigationLink=1")" aria-label="@T["Navigation.AddLink"].Value">+</a>
+      <div data-nav-workspace-panel></div>
+      <div class="pg-navigation-manager__fallback">
+        <ul class="pg-navigation-manager__outline">
+          @foreach (var entry in _outline)
+          {
+            <li style="padding-inline-start:@(entry.Depth * 16)px">
+              <a href="@(Editor(_selected) + "&navigationItem=" + entry.Index)" data-nav-item="@entry.Index"><span aria-hidden="true">↪</span>@entry.Label</a>
+            </li>
+          }
+        </ul>
+        <a class="pg-navigation-manager__add" data-nav-add href="@(Editor(_selected) + "&addNavigationLink=1")" aria-label="@T["Navigation.AddLink"].Value">+</a>
+      </div>
     }
     else if (Id.HasValue)
     {
@@ -56,13 +59,16 @@
     }
     <p role="status" aria-live="polite" data-nav-notice></p>
     <p role="alert" data-nav-error hidden></p>
-    <footer class="pg-navigation-manager__saved"><span aria-hidden="true">✓</span> @T["SavedState.Saved"].Value</footer>
+    <footer class="pg-navigation-manager__saved pg-navigation-manager__fallback"><span aria-hidden="true">✓</span> @T["SavedState.Saved"].Value</footer>
   </aside>
-  <div class="pg-navigation-manager__preview">
+  <div class="pg-navigation-manager__preview @(_selected is null ? null : "has-menu-editor")">
     @if (_selected is not null)
     {
-      <nav aria-label="@_selected.Title" inert><ul>@((MarkupString)_preview)</ul></nav>
-      <a class="pg-navigation-manager__edit-preview" href="@Editor(_selected)" aria-label="@T["Common.Edit"].Value"></a>
+      <div class="pg-navigation-manager__fallback pg-navigation-manager__preview-fallback">
+        <nav aria-label="@_selected.Title" inert><ul>@((MarkupString)_preview)</ul></nav>
+        <a class="pg-navigation-manager__edit-preview" href="@Editor(_selected)" aria-label="@T["Common.Edit"].Value"></a>
+      </div>
+      <ContentEdit Type="@NavigationContent.Type" Id="@_selected.Id" NavigationWorkspace="true" />
     }
     else
     {
@@ -95,7 +101,7 @@
         <summary role="button" aria-label="@T["MoreMenu.Options"].Value">⋮</summary>
         <div class="pg-navigation-manager__actions" role="menu">
           <button type="button" role="menuitem" data-nav-action="rename">@T["ListView.Rename"].Value</button>
-          <a role="menuitem" href="@Editor(menu)">@T["Common.Edit"].Value</a>
+          <a role="menuitem" href="@Editor(menu)" data-nav-workspace-edit>@T["Common.Edit"].Value</a>
           <button type="button" role="menuitem" data-nav-action="duplicate">@T["ListView.Duplicate"].Value</button>
           <button type="button" role="menuitem" data-nav-action="delete">@T["Common.Delete"].Value</button>
         </div>

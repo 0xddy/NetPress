@@ -13,7 +13,8 @@ import { __ } from "@netpress/editor-sdk";
 import { BlockLockDialog } from "../toolbar/BlockLockDialog";
 import { BlockRenameDialog } from "../toolbar/BlockRenameDialog";
 import { BlockVisibilityDialog } from "../toolbar/BlockVisibilityDialog";
-import { useCallback, useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { createPortal } from "preact";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { OpenVisualRevisions, useRevisionNavigation } from "../revisions/visual-navigation";
 import { VisualRevisionView } from "../revisions/VisualRevisionView";
 import { TemplateRevisionView } from "../revisions/TemplateRevisionView";
@@ -43,16 +44,18 @@ import { useNavigationMenus } from "../navigation-menus";
 import { useNavigationOverlays } from "./navigation-overlays";
 import { NavigationOverlayEditor } from "./NavigationOverlayEditor";
 import { InlineTemplatePart, useInlineTemplateParts } from "./InlineTemplatePart";
+import { NavigationWorkspacePanel } from "./NavigationWorkspacePanel";
 import { isRelatedEditorFrame, RelatedEditorContext, RelatedEditorFrame, useRelatedEditor } from "./related-editor";
 
 export interface AppProps {
   readonly services: AppServices;
   /** createCanvas 起好视图的元素。 */
   readonly canvasHost: HTMLElement;
+  readonly navigationPanel?: HTMLElement | null;
 }
 
 /** 外壳。 */
-export function App({ services, canvasHost }: AppProps) {
+export function App({ services, canvasHost, navigationPanel }: AppProps) {
   useRelatedDiscussions(services.store.canvas.relatedDiscussions);
   const overlays = useNavigationOverlays(services);
   const anchor = overlays.inlineAnchor;
@@ -65,6 +68,34 @@ export function App({ services, canvasHost }: AppProps) {
   const menus = useNavigationMenus(services);
   const rootUi = useUi(services.ui);
   const ui = useUi(editor.ui);
+  const [navigationEditing, setNavigationEditing] = useState(false);
+  const navigationBrowsing = !!navigationPanel && !navigationEditing;
+  const editNavigation = useCallback(() => {
+    setNavigationEditing(true);
+    requestAnimationFrame(() => {
+      const view = services.store.canvas.view;
+      if (!view.isDestroyed) view.focus();
+    });
+  }, [services.store]);
+  const returnToNavigation = () => {
+    setNavigationEditing(false);
+    requestAnimationFrame(() => navigationPanel?.querySelector<HTMLButtonElement>(".npe-navigation-workspace__edit")?.focus());
+  };
+  useEffect(() => {
+    const manager = navigationPanel?.closest<HTMLElement>("[data-np-navigation-manager]");
+    if (!manager) return;
+    const onEdit = (event: MouseEvent) => {
+      if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const action = event.target instanceof Element ? event.target.closest("[data-nav-workspace-edit]") : null;
+      if (!action) return;
+      event.preventDefault();
+      const menu = action.closest("details");
+      if (menu) menu.open = false;
+      editNavigation();
+    };
+    manager.addEventListener("click", onEdit);
+    return () => manager.removeEventListener("click", onEdit);
+  }, [navigationPanel, editNavigation]);
   const compact = useViewportMatch("(max-width: 782px)");
   const coverAll = compact && ui.publishPanel !== null;
   const notesAreaChange = useCallback((area: "all" | "floating" | null) => {
@@ -125,6 +156,7 @@ export function App({ services, canvasHost }: AppProps) {
 
   const classes = [
     "npe-app",
+    navigationPanel ? navigationBrowsing ? "npe-app--navigation-browser" : "npe-app--navigation-canvas" : "",
     ui.fullscreen || embeddedDestination ? "is-fullscreen" : "",
     embeddedDestination ? "is-related-destination" : "",
     ui.distractionFree && !browsing ? "is-distraction-free" : "",
@@ -141,14 +173,15 @@ export function App({ services, canvasHost }: AppProps) {
     <RelatedEditorContext.Provider value={related.open}>
       <IconLabelsContext.Provider value={ui.showIconLabels}>
       <OpenVisualRevisions.Provider value={revisions.open}>
+        {navigationBrowsing && navigationPanel && createPortal(<NavigationWorkspacePanel target={navigationPanel} edit={editNavigation} />, navigationPanel)}
         <div class={classes} style={browsing || focusedOverlay || relatedOpen ? { display: "none" } : undefined} inert={browsing || !!focusedOverlay || relatedOpen}>
-          <Header covered={coverAll} />
+          {!navigationBrowsing && <Header covered={coverAll} onBack={navigationPanel ? returnToNavigation : undefined} />}
           <div class="npe-app__body">
-            <SecondarySidebar covered={coverAll || (compact && (ui.sidebarOpen || ui.notesArea !== null))} />
+            {!navigationBrowsing && <SecondarySidebar covered={coverAll || (compact && (ui.sidebarOpen || ui.notesArea !== null))} />}
             <div
               class="npe-app__content"
               inert={
-                compact && (ui.secondary !== null || ui.sidebarOpen || ui.notesArea !== null || ui.publishPanel !== null)
+                navigationBrowsing || (compact && (ui.secondary !== null || ui.sidebarOpen || ui.notesArea !== null || ui.publishPanel !== null))
               }
               role="region"
               aria-label={__("App.EditorContent")}
@@ -156,20 +189,23 @@ export function App({ services, canvasHost }: AppProps) {
             >
               <AppContext.Provider value={services}>
                 <ReviewNotice />
-                <Canvas canvasHost={canvasHost} inactive={!!inline} />
+                <Canvas canvasHost={canvasHost} inactive={!!inline || navigationBrowsing} />
                 <MetaBoxes />
                 <CustomFields />
               </AppContext.Provider>
               {inline && anchor && <InlineTemplatePart overlays={overlays} session={inline} anchor={anchor} paused={relatedOpen} />}
               <Snackbars notices={services.notices} />
             </div>
-            <Sidebar covered={coverAll} />
+            {!navigationBrowsing && <Sidebar covered={coverAll} />}
             <AppContext.Provider value={services}>
               <Notes active={!browsing && !overlays.active && !relatedOpen} area={rootUi.notesArea} onAreaChange={notesAreaChange}
                 pinned={rootUi.notesPinned} onPinnedChange={notesPinnedChange} onAvailabilityChange={notesAvailabilityChange} />
             </AppContext.Provider>
           </div>
-          {ui.showBlockBreadcrumbs && ui.mode === "visual" && !ui.distractionFree && <div
+          {navigationBrowsing && !compact && ui.publishPanel === null && (
+            <button type="button" class="npe-navigation-workspace__edit-preview" aria-label={__("Common.Edit")} onClick={editNavigation} />
+          )}
+          {!navigationBrowsing && ui.showBlockBreadcrumbs && ui.mode === "visual" && !ui.distractionFree && <div
             class="npe-app__footer"
             inert={coverAll}
             role="region"

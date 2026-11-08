@@ -176,7 +176,10 @@ function DocumentBar() {
 }
 
 /** 顶栏。 */
-export function Header({ covered = false }: { readonly covered?: boolean } = {}) {
+export function Header({ covered = false, onBack }: {
+  readonly covered?: boolean;
+  readonly onBack?: (() => void) | undefined;
+} = {}) {
   const app = useApp();
   const overlays = useNavigationOverlays(app);
   const ui = useUi(app.ui);
@@ -190,17 +193,17 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
       aria-label={__("Header.EditorTopBar")}
       tabIndex={-1}
     >
-      <div class={app.overlayRoot && overlays.active?.part ? "npe-header__back is-part-back" : "npe-header__back"}>
+      <div class={onBack || (app.overlayRoot && overlays.active?.part) ? "npe-header__back is-part-back" : "npe-header__back"}>
         <Button
           size="compact"
           icon="chevron-left"
           label={
-            app.overlayRoot
+            app.overlayRoot || onBack
               ? __("Navigation.Back")
               : sprintf(__("Actions.View"), app.data.type.label)
           }
-          href={app.overlayRoot ? undefined : app.data.urls.list}
-          onClick={app.overlayRoot ? () => overlays.close(true) : undefined}
+          href={app.overlayRoot || onBack ? undefined : app.data.urls.list}
+          onClick={onBack ?? (app.overlayRoot ? () => overlays.close(true) : undefined)}
           showTooltip
         />
       </div>

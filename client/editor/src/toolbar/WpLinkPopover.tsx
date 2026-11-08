@@ -11,7 +11,7 @@ import { linkAt, normalizeHref, removeLink, setLink } from "../canvas/marks";
 import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
 import type { EditorStore } from "../ui/store";
-import { useContentSearch } from "../content-search";
+import { useContentSearch, type SearchHit } from "../content-search";
 import "./link-search.css";
 import type { EditorView } from "prosemirror-view";
 import type { EditorState } from "prosemirror-state";
@@ -46,13 +46,15 @@ export interface WpLinkPopoverProps {
   readonly label?: string | undefined;
   readonly onApply?:
     ((href: string, newTab: boolean, nofollow?: boolean) => boolean | void) | undefined;
+  /** 插入新实体时保留被选中的站内搜索结果。 */
+  readonly onInsert?: ((href: string, newTab: boolean, hit?: SearchHit) => boolean | void) | undefined;
   readonly onRemove?: (() => boolean | void) | undefined;
 }
 
 /** 链接浮层。 */
 export function WpLinkPopover(props: WpLinkPopoverProps) {
   const view = props.view ?? props.store.canvas.view;
-  const attrMode = props.onApply !== undefined;
+  const attrMode = props.onApply !== undefined || props.onInsert !== undefined;
   const link = attrMode ? null : linkAt(props.state ?? view.state);
   const current = attrMode ? (props.value ?? "") : (link?.href ?? "");
   const hasLink = current !== "";
@@ -95,7 +97,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
     view.focus();
   };
 
-  const apply = (url = href, text?: string) => {
+  const apply = (url = href, hit?: SearchHit) => {
     const value = normalizeHref(url);
     if (!value) {
       setBad(true);
@@ -106,13 +108,14 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       setEditing(false);
       return;
     }
-    if (props.onApply) {
-      const applied =
-        props.nofollow === undefined
-          ? props.onApply(value, newTab)
-          : props.onApply(value, newTab, nofollow);
+    if (props.onInsert) {
+      if (props.onInsert(value, newTab, hit) === false) return;
+    } else if (props.onApply) {
+      const applied = props.nofollow === undefined
+        ? props.onApply(value, newTab)
+        : props.onApply(value, newTab, nofollow);
       if (applied === false) return;
-    } else if (!setLink(value, newTab, props.insertAtCaret, text)(view.state, view.dispatch))
+    } else if (!setLink(value, newTab, props.insertAtCaret, hit?.title)(view.state, view.dispatch))
       return;
     props.announce?.(__("LinkPopover.LinkAdded"));
     if (props.advancedOptions) setEditing(false);
@@ -150,7 +153,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   const drop = () => {
     if (props.onRemove) {
       if (props.onRemove() === false) return;
-    } else removeLink(view.state, view.dispatch);
+    } else if (!props.onInsert) removeLink(view.state, view.dispatch);
     props.announce?.(__("WpLinkPopover.LinkRemoved"));
     close();
   };
@@ -200,7 +203,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                   } else if (event.key === "Enter") {
                     event.preventDefault();
                     event.stopPropagation();
-                    apply(hits[active]?.url ?? href, hits[active]?.title);
+                    apply(hits[active]?.url ?? href, hits[active]);
                   }
                 }}
               />
@@ -240,7 +243,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                     // 建议项不夺走输入焦点，画布中的 ProseMirror 选区保持原样。
                     onMouseDown={(event) => event.preventDefault()}
                     onMouseEnter={() => setActive(index)}
-                    onClick={() => apply(hit.url, hit.title)}
+                    onClick={() => apply(hit.url, hit)}
                   >
                     <WpIcon name="page" size={24} />
                     <span class="npe-wlink-search__text">

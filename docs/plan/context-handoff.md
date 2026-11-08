@@ -248,3 +248,13 @@ TT5-B05a～c 在隔离 5144 实施并统一验收。主题 1.0.5 普通和宽幅
 最终 5152 六组浏览器验收通过。桌面真实拖放、撤销重做，390px 触屏原位编辑及返回，页脚深滚动键盘往返，模板与部件分别保存和访客发布，只读修订及模板／页眉／站点标题三项选择性保存均覆盖。退出页脚时恢复原选区、引用焦点和滚动位置。首轮脚本光标问题单列，返修仅复验受影响路径。汇总 template-parts-parity-acceptance.json，原始分批报告为 template-parts-parity-acceptance-5152.json 和 template-parts-parity-acceptance-return.json。
 
 标准目录 Release 零警告，Debug 和 Release 全量各 775 项通过、58 项条件跳过。编辑器全量 983 项，最终关联 11 项，两配置本地化提取各 2 项，类型、资产、格式、CLI 和宿主健康均通过。隔离源及提交范围见 template-parts-parity-gates-root.txt 和 template-parts-parity-owned.txt。整站核对继续按页面合批推进。
+
+## TT5-N02 共享导航菜单详情
+
+从 7654b59e 接续。Docker 8095 的真实 WordPress 7.1.3 / Twenty Twenty-Five 1.5 和修前 NetPress 5152 集中对照目录、空态、嵌套行选中、动作、添加与独立画布。原版 1440 与 390px 的临时菜单实际执行顶层上移、嵌套下移与删除。桌面搜索添加页面保存 ID，手机直接提交地址。两端临时记录已清理。发现和冻结见 navigation-manager-discovery.json、navigation-manager-flow-discovery.json、navigation-manager-wp-actions.json 与 navigation-manager-freeze.json。
+
+NetPress 5153 的详情侧栏挂接实际块列表和同一画布、历史及版本化保存。首验确认添加、侧栏结构及分项复核在两宽度正常，集中修正链接选择器既有参数、复核翻译、搜索建议保存实体 ID 及中心预览。完整画布入口与返回保持同一会话和 URL。
+
+最终隔离 5154 十三组管理页加一组真实访客页通过。包括直接拖放、内层移除、站内搜索实体 ID、英文复核、保存重开、移动版 Esc 回焦、权限及版本保护。原始管理报告有一次目录 iframe 加载等待超时，定向修正只等待目录文档后通过。访客保存前旧序，保存后顺序和链接同步。390px 减少动效为零。汇总 navigation-manager-acceptance-summary.json，验收记录已清理。
+
+Release 零警告，Debug 和 Release 全量各 775 项通过、58 项条件跳过。编辑器首轮 980 项通过，链接调用修正后关联 56 项通过。工作区类型、资源、格式、本地化提取、CLI 及宿主健康通过。隔离根与提交范围见 navigation-manager-root.txt 和 navigation-manager-owned.txt。空目录自动创建默认菜单、单菜单落点、链接浮层创建页面及未核原版动效留待整站后续对照。

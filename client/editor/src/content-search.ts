@@ -3,7 +3,8 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import type { MountContext } from "./context";
 
 /** 与站点搜索接口及命令面板共用的内容字段。未生成永久链接的内容没有 URL。 */
-interface SearchHit {
+export interface SearchHit {
+  readonly id?: number;
   readonly title: string;
   readonly url: string | null;
   readonly type: string;

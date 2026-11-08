@@ -296,7 +296,10 @@ export function startApp(
   const root = document.createElement("div");
   root.className = "npe-app-root";
   element.appendChild(root);
-  render(h(App, { services, canvasHost }), root);
+  const navigationPanel = element.hasAttribute("data-np-navigation-workspace")
+    ? element.closest("[data-np-navigation-manager]")?.querySelector<HTMLElement>("[data-nav-workspace-panel]")
+    : undefined;
+  render(h(App, { services, canvasHost, navigationPanel: navigationPanel ?? null }), root);
   void loadPalette(context.apiBase).then((palette) => store?.setPalette(palette));
   if (record.id === null && data.type.supports.includes("title")) {
     queueMicrotask(() => element.querySelector<HTMLElement>(".npe-post-title")?.focus());
