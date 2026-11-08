@@ -83,6 +83,8 @@ h1,h2,h3,h4,h5,h6,blockquote,caption,figcaption,p{text-wrap: pretty;}
 .np-twentytwentyfive.error404>#main>main.np-group,
 .np-twentytwentyfive>#main>:is(.np-columns.is-tt5-vertical-layout,.is-tt5-left-header){width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-twentytwentyfive .is-tt5-vertical-layout>.np-column{box-sizing:content-box}
+/* 原版在铺满视口的正文容器内为普通订阅列表保留全局留白。 */
+.np-post-content.alignfull.is-layout-constrained>:where(.np-block-rss:not(.alignfull,.alignwide,.alignleft,.alignright)){inline-size:calc(100% - var(--np-spacing-50) * 2)}
 /* 对齐宽度的标题在弹性组中由布局控制，展开的页眉约束组补上全局留白。 */
 .np-twentytwentyfive .np-group.is-layout-flex>.np-post-title.alignwide{margin-inline:0}
 .np-twentytwentyfive :is(.is-tt5-left-header,:is(.is-tt5-offset-header,.is-tt5-news-search-header)>.np-group.is-layout-constrained){padding-inline:var(--np-spacing-50)}

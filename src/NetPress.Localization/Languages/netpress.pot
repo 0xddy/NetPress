@@ -2289,59 +2289,59 @@ msgstr ""
 msgid "BlockLockDialog.PreventRemoval"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:157
+#: client/editor/src/inspector/BlockPanel.tsx:158
 msgid "BlockPanel.Block"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:482
+#: client/editor/src/inspector/BlockPanel.tsx:485
 #: client/editor/src/list-view/Row.tsx:165
 msgid "BlockPanel.BlockIsHidden"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:484
+#: client/editor/src/inspector/BlockPanel.tsx:487
 msgid "BlockPanel.BlockIsHiddenOn"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:190
+#: client/editor/src/inspector/BlockPanel.tsx:195
 msgid "BlockPanel.ChangeTheSettingsForOneBlockAtATime"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:156
+#: client/editor/src/inspector/BlockPanel.tsx:157
 msgid "BlockPanel.FromPlugin"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:198
-#: client/editor/src/inspector/BlockPanel.tsx:236
+#: client/editor/src/inspector/BlockPanel.tsx:202
+#: client/editor/src/inspector/BlockPanel.tsx:239
 msgid "BlockPanel.NoBlockSelected"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:199
+#: client/editor/src/inspector/BlockPanel.tsx:203
 msgid "BlockPanel.SelectABlockInTheCanvasToSeeItsSettings"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:214
-#: client/editor/src/inspector/BlockPanel.tsx:230
+#: client/editor/src/inspector/BlockPanel.tsx:218
+#: client/editor/src/inspector/BlockPanel.tsx:234
 msgid "BlockPanel.ThisPluginIsInactiveItsContentCannotBeEditedHere"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:508
-#: client/editor/src/inspector/BlockPanel.tsx:515
+#: client/editor/src/inspector/BlockPanel.tsx:511
+#: client/editor/src/inspector/BlockPanel.tsx:518
 msgid "BlockPanel.Transform"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:809
+#: client/editor/src/inspector/BlockPanel.tsx:812
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:816
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:824
 msgid "BlockPanel.Typography"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:207
+#: client/editor/src/inspector/BlockPanel.tsx:211
 #: client/editor/src/list-view/labels.ts:115
 msgid "BlockPanel.UnknownBlock"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:508
-#: client/editor/src/inspector/BlockPanel.tsx:515
+#: client/editor/src/inspector/BlockPanel.tsx:511
+#: client/editor/src/inspector/BlockPanel.tsx:518
 #: client/editor/src/toolbar/BlockToolbar.tsx:435
 #: client/editor/src/toolbar/BlockTools.tsx:899
 #: client/editor/src/toolbar/typeMenu.ts:57
@@ -3645,7 +3645,7 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:119
 #: client/editor/src/app/sidebar/RegionTab.tsx:105
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:142
-#: client/editor/src/inspector/BlockPanel.tsx:558
+#: client/editor/src/inspector/BlockPanel.tsx:561
 #: client/editor/src/revisions/RevisionsApp.tsx:796
 #: client/npui/src/behaviors/cmdk.ts:228
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:120
@@ -5113,7 +5113,7 @@ msgstr ""
 #: client/editor/src/inspector/PageListPanel.tsx:248
 #: client/editor/src/inspector/PlaylistPanel.tsx:137
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:134
-#: client/editor/src/inspector/RssPanel.tsx:62
+#: client/editor/src/inspector/RssPanel.tsx:61
 #: client/editor/src/inspector/SearchPanel.tsx:59
 #: client/editor/src/inspector/SocialLinksPanel.tsx:97
 #: client/editor/src/toolbar/FileControls.tsx:16
@@ -6341,7 +6341,7 @@ msgstr ""
 
 #: client/editor/src/inspector/ArchivesPanel.tsx:61
 #: client/editor/src/inspector/AvatarPanel.tsx:70
-#: client/editor/src/inspector/BlockPanel.tsx:560
+#: client/editor/src/inspector/BlockPanel.tsx:563
 #: client/editor/src/inspector/BreadcrumbsPanel.tsx:55
 #: client/editor/src/inspector/CategoriesPanel.tsx:105
 #: client/editor/src/inspector/CategoriesPanel.tsx:112
@@ -6381,7 +6381,7 @@ msgstr ""
 msgid "Cover.Settings"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:561
+#: client/editor/src/inspector/BlockPanel.tsx:564
 #: client/editor/src/inspector/CategoriesPanel.tsx:105
 #: client/editor/src/inspector/CoverInspector.tsx:96
 #: client/editor/src/inspector/LatestPostsPanel.tsx:537
@@ -6440,7 +6440,7 @@ msgid "Create.BlockDeleted"
 msgstr ""
 
 #: client/editor/src/canvas/create.ts:244
-#: client/editor/src/inspector/BlockPanel.tsx:189
+#: client/editor/src/inspector/BlockPanel.tsx:194
 #: client/editor/src/toolbar/BlockToolbar.tsx:200
 #: client/editor/src/toolbar/BlockTools.tsx:548
 msgid "Create.BlocksSelected"
@@ -9354,7 +9354,7 @@ msgstr ""
 #: client/editor/src/inspector/PageListPanel.tsx:170
 #: client/editor/src/inspector/PlaylistPanel.tsx:131
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:124
-#: client/editor/src/inspector/RssPanel.tsx:53
+#: client/editor/src/inspector/RssPanel.tsx:52
 #: client/editor/src/inspector/SocialLinksPanel.tsx:91
 msgid "GallerySettings.Options"
 msgstr ""
@@ -9388,7 +9388,7 @@ msgstr ""
 #: client/editor/src/inspector/PlaylistPanel.tsx:146
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:58
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:147
-#: client/editor/src/inspector/RssPanel.tsx:72
+#: client/editor/src/inspector/RssPanel.tsx:71
 #: client/editor/src/inspector/SearchPanel.tsx:61
 #: client/editor/src/inspector/SocialLinksPanel.tsx:106
 msgid "GallerySettings.ResetAll"
@@ -10713,7 +10713,7 @@ msgstr ""
 msgid "ImageLink.LinkClass"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:595
+#: client/editor/src/inspector/BlockPanel.tsx:598
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:249
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:44
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:52
@@ -11200,7 +11200,7 @@ msgid "InserterLibrary.InsertedSyncedPattern"
 msgstr ""
 
 #: client/editor/src/inserter/InserterLibrary.tsx:325
-#: client/editor/src/inspector/BlockPanel.tsx:159
+#: client/editor/src/inspector/BlockPanel.tsx:160
 msgid "InserterLibrary.Inside"
 msgstr ""
 
@@ -11315,7 +11315,7 @@ msgstr ""
 msgid "Inspector.Documents"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:522
+#: client/editor/src/inspector/BlockPanel.tsx:525
 #: client/editor/src/inspector/Inspector.tsx:35
 msgid "Inspector.Sidebar"
 msgstr ""
@@ -11601,7 +11601,7 @@ msgid "LatestCommentsBlock.Title"
 msgstr ""
 
 #: src/NetPress.Blocks/Core/LatestPostsBlock.cs:80
-#: src/NetPress.Blocks/Core/RssBlock.cs:71
+#: src/NetPress.Blocks/Core/RssBlock.cs:77
 msgid "LatestPosts.Byline"
 msgstr ""
 
@@ -11716,7 +11716,7 @@ msgstr ""
 #: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs:21
 #: src/NetPress.Blocks/Core/QueryBlocks.cs:411
 #: src/NetPress.Blocks/Core/QueryBlocks.cs:425
-#: src/NetPress.Blocks/Core/RssBlock.cs:77
+#: src/NetPress.Blocks/Core/RssBlock.cs:83
 msgid "LatestPosts.WordCountType"
 msgstr ""
 
@@ -12050,7 +12050,7 @@ msgstr ""
 msgid "ListInspector.ListStyle"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:556
+#: client/editor/src/inspector/BlockPanel.tsx:559
 #: client/editor/src/inspector/ListInspector.tsx:38
 msgid "ListInspector.ListView"
 msgstr ""
@@ -14598,7 +14598,7 @@ msgstr ""
 msgid "Navigation.SelectOverlayHelp"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:581
+#: client/editor/src/inspector/BlockPanel.tsx:584
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:76
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:79
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:88
@@ -15259,7 +15259,7 @@ msgstr ""
 #: client/editor/src/page-list.ts:251
 #: src/NetPress.Blocks/Core/CategoriesBlock.cs:96
 #: src/NetPress.Blocks/Core/LatestPostsBlock.cs:74
-#: src/NetPress.Blocks/Core/RssBlock.cs:49
+#: src/NetPress.Blocks/Core/RssBlock.cs:55
 msgid "PageList.NoTitle"
 msgstr ""
 
@@ -17379,23 +17379,23 @@ msgid_plural "PostDateSettings.Minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:262
+#: client/editor/src/inspector/BlockPanel.tsx:265
 #: client/editor/src/inspector/PostDateSettingsPanel.tsx:140
 msgid "PostDateSettings.ModifiedDate"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:268
+#: client/editor/src/inspector/BlockPanel.tsx:271
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:720
 msgid "PostDateSettings.ModifiedDateDescription"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:264
+#: client/editor/src/inspector/BlockPanel.tsx:267
 #: client/editor/src/inspector/PostDateSettingsPanel.tsx:139
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:719
 msgid "PostDateSettings.PostDate"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:270
+#: client/editor/src/inspector/BlockPanel.tsx:273
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:719
 msgid "PostDateSettings.PostDateDescription"
 msgstr ""
@@ -18150,13 +18150,13 @@ msgid "Preview.ThisBlock"
 msgstr ""
 
 #: client/editor/src/app/header/PreviewDropdown.tsx:22
-#: client/editor/src/inspector/BlockPanel.tsx:486
+#: client/editor/src/inspector/BlockPanel.tsx:489
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:50
 msgid "PreviewDropdown.Desktop"
 msgstr ""
 
 #: client/editor/src/app/header/PreviewDropdown.tsx:34
-#: client/editor/src/inspector/BlockPanel.tsx:489
+#: client/editor/src/inspector/BlockPanel.tsx:492
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:52
 msgid "PreviewDropdown.Mobile"
 msgstr ""
@@ -18182,7 +18182,7 @@ msgid "PreviewDropdown.PreviewTheTabletViewport"
 msgstr ""
 
 #: client/editor/src/app/header/PreviewDropdown.tsx:28
-#: client/editor/src/inspector/BlockPanel.tsx:488
+#: client/editor/src/inspector/BlockPanel.tsx:491
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:51
 msgid "PreviewDropdown.Tablet"
 msgstr ""
@@ -19991,23 +19991,23 @@ msgstr ""
 msgid "Rss.Apply"
 msgstr ""
 
-#: client/editor/src/inspector/RssPanel.tsx:138
+#: client/editor/src/inspector/RssPanel.tsx:139
 msgid "Rss.Columns"
 msgstr ""
 
-#: client/editor/src/inspector/RssPanel.tsx:133
+#: client/editor/src/inspector/RssPanel.tsx:134
 msgid "Rss.Count"
 msgstr ""
 
-#: client/editor/src/inspector/RssPanel.tsx:134
+#: client/editor/src/inspector/RssPanel.tsx:135
 msgid "Rss.DisplayAuthor"
 msgstr ""
 
-#: client/editor/src/inspector/RssPanel.tsx:135
+#: client/editor/src/inspector/RssPanel.tsx:136
 msgid "Rss.DisplayDate"
 msgstr ""
 
-#: client/editor/src/inspector/RssPanel.tsx:136
+#: client/editor/src/inspector/RssPanel.tsx:137
 msgid "Rss.DisplayExcerpt"
 msgstr ""
 
@@ -20015,7 +20015,7 @@ msgstr ""
 msgid "Rss.EditURL"
 msgstr ""
 
-#: client/editor/src/inspector/RssPanel.tsx:137
+#: client/editor/src/inspector/RssPanel.tsx:138
 msgid "Rss.ExcerptLength"
 msgstr ""
 
@@ -20023,12 +20023,12 @@ msgstr ""
 msgid "Rss.GridView"
 msgstr ""
 
-#: client/editor/src/inspector/RssPanel.tsx:247
+#: client/editor/src/inspector/RssPanel.tsx:248
 #: client/editor/src/inspector/SocialLinksPanel.tsx:253
 msgid "Rss.LinkRelation"
 msgstr ""
 
-#: client/editor/src/inspector/RssPanel.tsx:248
+#: client/editor/src/inspector/RssPanel.tsx:249
 #: client/editor/src/inspector/SocialLinksPanel.tsx:254
 msgid "Rss.LinkRelationHelp"
 msgstr ""
@@ -20037,7 +20037,7 @@ msgstr ""
 msgid "Rss.ListView"
 msgstr ""
 
-#: client/editor/src/inspector/RssPanel.tsx:139
+#: client/editor/src/inspector/RssPanel.tsx:140
 msgid "Rss.OpenInNewTab"
 msgstr ""
 
@@ -20066,7 +20066,8 @@ msgid "RssBlock.Description"
 msgstr ""
 
 #: client/editor/src/canvas/views/rss.tsx:33
-#: src/NetPress.Blocks/Core/RssBlock.cs:37
+#: src/NetPress.Blocks/Core/RssBlock.cs:23
+#: src/NetPress.Blocks/Core/RssBlock.cs:43
 msgid "RssBlock.EmptyError"
 msgstr ""
 
@@ -20076,13 +20077,17 @@ msgid "RssBlock.FeedKeyword"
 msgstr ""
 
 #: client/editor/src/canvas/views/rss.tsx:181
-#: src/NetPress.Blocks/Core/RssBlock.cs:26
-#: src/NetPress.Blocks/Core/RssBlock.cs:34
+#: src/NetPress.Blocks/Core/RssBlock.cs:28
+#: src/NetPress.Blocks/Core/RssBlock.cs:40
 msgid "RssBlock.FetchError"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/RssBlock.cs:24
+#: src/NetPress.Blocks/Core/RssBlock.cs:26
 msgid "RssBlock.HomepageError"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/RssBlock.cs:36
+msgid "RssBlock.HttpError"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1481
@@ -21362,7 +21367,7 @@ msgstr ""
 msgid "SiteIdentity.Icon"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:584
+#: client/editor/src/inspector/BlockPanel.tsx:587
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:23
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:860
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1165
@@ -25154,7 +25159,7 @@ msgstr ""
 msgid "VideoSettings.SetPoster"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:807
+#: client/editor/src/inspector/BlockPanel.tsx:810
 msgid "VideoSettings.Source"
 msgstr ""
 
@@ -25507,7 +25512,7 @@ msgstr ""
 msgid "WpLinkPopover.LinkRemoved"
 msgstr ""
 
-#: client/editor/src/inspector/BlockPanel.tsx:594
+#: client/editor/src/inspector/BlockPanel.tsx:597
 #: client/editor/src/toolbar/WpLinkPopover.tsx:312
 msgid "WpLinkPopover.OpenInNewTab"
 msgstr ""

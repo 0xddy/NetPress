@@ -19,6 +19,8 @@ public sealed class RssBlock : BlockRenderer
         context.Services.GetService<IHttpContextAccessor>()?.HttpContext?.Features.Get<IPageCacheFeature>()?.Exclude();
         var translator = PostData.Translator(context.Services);
         var url = context.Block.GetString("feedURL")?.Trim() ?? "";
+        if (url.Length == 0)
+            return Error(NetPress.Localization.I18n.Mark("RssBlock.EmptyError"));
         var home = context.Services.GetService<ISiteInfo>()?.Current.Url;
         if (home is not null && url.TrimEnd('/').Equals(home.TrimEnd('/'), StringComparison.Ordinal))
             return Error(NetPress.Localization.I18n.Mark("RssBlock.HomepageError"));
@@ -28,6 +30,10 @@ public sealed class RssBlock : BlockRenderer
         try
         {
             feed = await reader.ReadAsync(url, context.CancellationToken).ConfigureAwait(false);
+        }
+        catch (RssFeedException error) when (error.Status is { } status)
+        {
+            return Error(NetPress.Localization.I18n.Mark("RssBlock.HttpError"), (int)status);
         }
         catch (RssFeedException)
         {
@@ -90,6 +96,6 @@ public sealed class RssBlock : BlockRenderer
         }
         return new Html(output.Append("</ul>").ToString());
 
-        Html Error(string key) => new("<div" + context.Wrapper("np-block-rss components-placeholder") + "><div class=\"notice notice-error\">" + Html.Escape(translator[key].Value) + "</div></div>");
+        Html Error(string key, params object[] args) => new("<div" + context.Wrapper("np-block-rss components-placeholder") + "><div class=\"notice notice-error\">" + Html.Escape(translator[key, args].Value) + "</div></div>");
     }
 }

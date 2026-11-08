@@ -1,6 +1,6 @@
 /** RSS 原生设置与独立链接关系；修改、重置各占一条历史。 */
-import { __, WpIcon } from "@netpress/editor-sdk";
-import { useRef, useState } from "preact/hooks";
+import { __ } from "@netpress/editor-sdk";
+import { useRef } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
@@ -12,7 +12,6 @@ import type { EditorStore } from "../ui/store";
 import { DropdownMenu } from "../app/components/DropdownMenu";
 import { NumberControl, TextControl, ToggleControl } from "./controls";
 import { SupportsPanels } from "./supports";
-import { useRssEditing } from "../canvas/views/rss-state";
 import "./RssPanel.css";
 type Patch = Readonly<Record<string, unknown>>;
 interface Item {
@@ -93,6 +92,8 @@ export function RssPanel({
   definition,
   prefix,
   sidebar,
+  editing,
+  section,
   announce,
   beforeAdvanced,
 }: {
@@ -101,12 +102,12 @@ export function RssPanel({
   readonly definition: BlockDefinition;
   readonly prefix: string;
   readonly sidebar: boolean;
+  readonly editing: boolean;
+  readonly section?: "settings" | "styles" | undefined;
   readonly announce: (text: string) => void;
   readonly beforeAdvanced?: ComponentChildren;
 }) {
-  const [tab, setTab] = useState<"settings" | "styles">("settings");
   const attrs = node.attrs;
-  const editing = useRssEditing(store.canvas.events, String(attrs.id), !attrs.feedURL);
   const can = (patch: Patch) => {
     const view = store.canvas.view;
     return (
@@ -151,26 +152,6 @@ export function RssPanel({
       />
     ),
   });
-  const number = (
-    key: string,
-    label: string,
-    min: number,
-    max: number,
-    fallback: number | null,
-  ) => (
-    <NumberControl
-      id={`${prefix}-${key}`}
-      label={labels[label] ?? label}
-      value={typeof attrs[key] === "number" ? attrs[key] : fallback}
-      min={min}
-      max={max}
-      disabled={!can({ [key]: fallback })}
-      onChange={(value) => {
-        if (value === null || (Number.isInteger(value) && value >= min && value <= max))
-          change({ [key]: value ?? fallback });
-      }}
-    />
-  );
   const defaults = {
     itemsToShow: 5,
     displayAuthor: false,
@@ -186,11 +167,49 @@ export function RssPanel({
     min: number,
     max: number,
     fallback: number,
-  ): Item => ({
-    label: labels[label] ?? label,
-    reset: { [key]: fallback },
-    content: number(key, label, min, max, fallback),
-  });
+  ): Item => {
+    const id = `${prefix}-${key}`;
+    const title = labels[label] ?? label;
+    const reset = { [key]: fallback };
+    const value = typeof attrs[key] === "number" ? attrs[key] : fallback;
+    const disabled = !can(reset);
+    const update = (input: number | null) => {
+      const next = input ?? fallback;
+      if (Number.isInteger(next) && next >= min && next <= max) change({ [key]: next });
+    };
+    return {
+      label: title,
+      reset,
+      content: (
+        <div class="npe-rss-settings__number">
+          <label class="np-label" for={`${id}-range`}>
+            {title}
+          </label>
+          <input
+            id={`${id}-range`}
+            type="range"
+            min={min}
+            max={max}
+            step={1}
+            value={value}
+            disabled={disabled}
+            onInput={(event) => update(event.currentTarget.valueAsNumber)}
+          />
+          <NumberControl
+            id={id}
+            label={title}
+            value={value}
+            min={min}
+            max={max}
+            step={1}
+            isShiftStepEnabled={false}
+            disabled={disabled}
+            onChange={update}
+          />
+        </div>
+      ),
+    };
+  };
   const items = [
     numeric("itemsToShow", "Rss.Count", 1, 20, 5),
     toggle("displayAuthor", "Rss.DisplayAuthor"),
@@ -202,46 +221,28 @@ export function RssPanel({
   ];
   return (
     <>
-      <div class="npe-rss-tabs" role="tablist" aria-label={definition.title}>
-        {(["settings", "styles"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            id={`${prefix}-tab-${value}`}
-            aria-selected={tab === value}
-            aria-controls={`${prefix}-${value}`}
-            onClick={() => setTab(value)}
-          >
-            <WpIcon name={value === "settings" ? "settings" : "styles"} />
-            <span class="np-sr">
-              {__(value === "settings" ? "Cover.Settings" : "Cover.Styles")}
-            </span>
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" id={`${prefix}-${tab}`} aria-labelledby={`${prefix}-tab-${tab}`}>
-        {tab === "settings" && !editing && (
-          <ToolsPanel
-            title={__("Rss.Settings")}
-            items={items}
-            defaults={defaults}
-            attrs={attrs}
-            can={can}
-            change={change}
-          />
-        )}
-        <SupportsPanels
-          store={store}
-          node={node}
-          definition={definition}
-          palette={store.palette}
-          prefix={prefix}
-          sidebar={sidebar}
-          section={tab === "settings" ? "advanced" : "styles"}
-          announce={announce}
-          beforeAdvanced={beforeAdvanced}
-          advancedContent={
+      {!editing && section !== "styles" && (
+        <ToolsPanel
+          title={__("Rss.Settings")}
+          items={items}
+          defaults={defaults}
+          attrs={attrs}
+          can={can}
+          change={change}
+        />
+      )}
+      <SupportsPanels
+        store={store}
+        node={node}
+        definition={definition}
+        palette={store.palette}
+        prefix={prefix}
+        sidebar={sidebar}
+        section={section === "settings" ? "advanced" : section}
+        announce={announce}
+        beforeAdvanced={beforeAdvanced}
+        advancedContent={
+          !editing && section !== "styles" && (
             <TextControl
               id={`${prefix}-rel`}
               label={__("Rss.LinkRelation")}
@@ -252,11 +253,11 @@ export function RssPanel({
                 if (value.length <= 1024) change({ rel: value });
               }}
             />
-          }
-          onChange={(name, value) => change({ [name]: value })}
-          onChangeMany={change}
-        />
-      </div>
+          )
+        }
+        onChange={(name, value) => change({ [name]: value })}
+        onChangeMany={change}
+      />
     </>
   );
 }

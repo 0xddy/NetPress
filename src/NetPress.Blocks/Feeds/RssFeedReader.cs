@@ -17,7 +17,11 @@ internal sealed record RssFeedItem(string Title, string Link, string Author, str
 internal sealed record RssFeed(IReadOnlyList<RssFeedItem> Items);
 
 /// <summary>订阅读取的稳定错误，不向访客暴露网络异常或服务器内部地址。</summary>
-internal sealed class RssFeedException(string message, Exception? inner = null) : Exception(message, inner);
+internal sealed class RssFeedException(string message, Exception? inner = null, HttpStatusCode? status = null) : Exception(message, inner)
+{
+    /// <summary>HTTP 响应状态。连接失败时不包含外部消息或内部地址。</summary>
+    internal HttpStatusCode? Status { get; } = status;
+}
 
 /// <summary>按站点缓存 RSS/Atom；公开地址检查绑定实际连接，并限制重定向、时长、解压后大小和 XML 深度。</summary>
 internal sealed class RssFeedReader : IDisposable
@@ -87,7 +91,7 @@ internal sealed class RssFeedReader : IDisposable
                     continue;
                 }
                 if (!response.IsSuccessStatusCode)
-                    throw new RssFeedException("fetch");
+                    throw new RssFeedException("fetch", status: response.StatusCode);
                 if (response.Content.Headers.ContentLength > MaxBytes)
                     throw new RssFeedException("size");
                 await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);

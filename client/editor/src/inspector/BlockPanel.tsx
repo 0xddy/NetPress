@@ -74,6 +74,7 @@ import { TermsQueryPanel } from "./TermsQueryPanel";
 import { PostTimeToReadPanel } from "./PostTimeToReadPanel";
 import { PostTermsPanel } from "./PostTermsPanel";
 import { RssPanel } from "./RssPanel";
+import { useRssEditing } from "../canvas/views/rss-state";
 import { LatestPostsPanel } from "./LatestPostsPanel";
 import { TagCloudPanel } from "./TagCloudPanel";
 import { PageListPanel } from "./PageListPanel";
@@ -177,10 +178,14 @@ export function BlockPanel({
 }: BlockPanelProps) {
   const [tabState, setTab] = useState<{ id: unknown; tab: InspectorTab } | null>(null);
   const state = useEditorState(store);
-  const selectedId = blockTarget(state)?.node.attrs.id;
-  // 换块后回到该区块的默认页签。
-  useLayoutEffect(() => setTab(null), [selectedId]);
   const { view, codec } = store.canvas;
+  const target = blockTarget(state);
+  const selectedId = target?.node.attrs.id;
+  const definition = target ? definitionOf(codec, target.node.type) : undefined;
+  const rss = definition?.name === "core/rss";
+  const rssEditing = useRssEditing(store.canvas.events, String(selectedId ?? ""), !target?.node.attrs.feedURL, rss);
+  // 换块或结束订阅地址编辑时回到默认页签。
+  useLayoutEffect(() => setTab(null), [selectedId, rssEditing]);
   const sidebar = variant === "sidebar";
   const range = blockRange(state);
   if (range)
@@ -191,7 +196,6 @@ export function BlockPanel({
         variant={variant}
       />
     );
-  const target = blockTarget(state);
   if (!target)
     return (
       <Empty
@@ -232,7 +236,6 @@ export function BlockPanel({
       </div>
     );
   }
-  const definition = definitionOf(codec, node.type);
   if (!definition) return <Empty title={__("BlockPanel.NoBlockSelected")} variant={variant} />;
   const mode = blockEditingMode(state, target.pos);
   const sectionRoot = editingSection(state, target.pos);
@@ -244,7 +247,7 @@ export function BlockPanel({
   const detailsSidebar = sidebar && defaultEditing && definition.name === "core/details";
   const populatedAudio = definition.name === "core/audio" && (Boolean(node.attrs.src) || Number(node.attrs.media) > 0);
   const populatedFile = definition.name === "core/file" && Boolean(node.attrs.href);
-  const dataSidebar = sidebar && defaultEditing && (populatedAudio || populatedFile || DATA_SETTINGS_STYLES.has(definition.name));
+  const dataSidebar = sidebar && defaultEditing && (populatedAudio || populatedFile || (rss && !rssEditing) || DATA_SETTINGS_STYLES.has(definition.name));
   const tabs = imageSidebar ? IMAGE_TABS : accordionSidebar ? ACCORDION_TABS : siteTitleSidebar || detailsSidebar || dataSidebar ? SETTINGS_TABS : null;
   const defaultTab = tabs?.[0] ?? "content";
   const tab =
@@ -710,8 +713,8 @@ export function BlockPanel({
         {["core/playlist", "core/playlist-track"].includes(definition.name) && autoInspector && <PlaylistPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />}
         {populatedFile && dataSection !== "styles" && autoInspector && <FileSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
         {populatedAudio && dataSection !== "styles" && autoInspector && <AudioSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
-        {definition.name === "core/rss" && autoInspector && (
-          <RssPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
+        {rss && autoInspector && (
+          <RssPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} editing={rssEditing} section={dataSection}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
         {definition.name === "core/latest-posts" && autoInspector && (

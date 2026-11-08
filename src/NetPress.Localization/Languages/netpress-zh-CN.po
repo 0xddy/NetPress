@@ -24052,35 +24052,57 @@ msgstr "HTML 元素"
 msgid "CommentsUI.AuthorLink"
 msgstr "链接到作者的网址"
 
+#: client/editor/src/schema/definitions.ts:1481
+#: src/NetPress.Blocks/Core/CoreBlocks.Rss.cs:8
 msgid "RssBlock.Title"
 msgstr "RSS"
 
 #: client/editor/src/canvas/views/rss.tsx:138
 #: client/editor/src/schema/definitions.ts:1482
+#: src/NetPress.Blocks/Core/CoreBlocks.Rss.cs:8
 msgid "RssBlock.Description"
 msgstr "显示来自任意 RSS 或 Atom 订阅的条目。"
 
+#: client/editor/src/schema/definitions.ts:1483
+#: src/NetPress.Blocks/Core/CoreBlocks.Rss.cs:10
 msgid "RssBlock.AtomKeyword"
 msgstr "atom"
 
+#: client/editor/src/schema/definitions.ts:1483
+#: src/NetPress.Blocks/Core/CoreBlocks.Rss.cs:10
 msgid "RssBlock.FeedKeyword"
 msgstr "订阅"
 
+#: src/NetPress.Blocks/Core/RssBlock.cs:26
 msgid "RssBlock.HomepageError"
 msgstr "不支持将本站首页添加为 RSS 订阅，因为这可能会形成循环并拖慢您的站点。请尝试使用其他区块，例如“最新文章”区块，来列出本站文章。"
 
+#: client/editor/src/canvas/views/rss.tsx:181
+#: src/NetPress.Blocks/Core/RssBlock.cs:28
+#: src/NetPress.Blocks/Core/RssBlock.cs:40
 msgid "RssBlock.FetchError"
 msgstr "RSS 错误：无法读取订阅。"
 
+#: src/NetPress.Blocks/Core/RssBlock.cs:36
+msgid "RssBlock.HttpError"
+msgstr "RSS 错误：订阅源返回 HTTP {0}。"
+
+#: client/editor/src/canvas/views/rss.tsx:33
+#: src/NetPress.Blocks/Core/RssBlock.cs:23
+#: src/NetPress.Blocks/Core/RssBlock.cs:43
 msgid "RssBlock.EmptyError"
 msgstr "发生了一个错误，这可能意味着订阅源已停止工作。请稍后再试。"
 
+#: client/editor/src/canvas/views/rss.tsx:136
+#: client/editor/src/canvas/views/rss.tsx:162
 msgid "Rss.URL"
 msgstr "RSS URL"
 
+#: client/editor/src/toolbar/RssTools.tsx:25
 msgid "Rss.EditURL"
 msgstr "编辑 RSS URL"
 
+#: client/editor/src/canvas/views/rss.tsx:163
 msgid "Rss.Placeholder"
 msgstr "在此输入 URL…"
 
@@ -24089,41 +24111,53 @@ msgstr "在此输入 URL…"
 msgid "Rss.Apply"
 msgstr "应用"
 
+#: client/editor/src/toolbar/RssTools.tsx:36
 msgid "Rss.ListView"
 msgstr "列表视图"
 
+#: client/editor/src/toolbar/RssTools.tsx:37
 msgid "Rss.GridView"
 msgstr "网格视图"
 
+#: client/editor/src/inspector/RssPanel.tsx:226
 msgid "Rss.Settings"
 msgstr "设置"
 
+#: client/editor/src/inspector/RssPanel.tsx:134
 msgid "Rss.Count"
 msgstr "项目数量"
 
+#: client/editor/src/inspector/RssPanel.tsx:135
 msgid "Rss.DisplayAuthor"
 msgstr "显示作者"
 
+#: client/editor/src/inspector/RssPanel.tsx:136
 msgid "Rss.DisplayDate"
 msgstr "显示日期"
 
+#: client/editor/src/inspector/RssPanel.tsx:137
 msgid "Rss.DisplayExcerpt"
 msgstr "显示摘要"
 
+#: client/editor/src/inspector/RssPanel.tsx:138
 msgid "Rss.ExcerptLength"
 msgstr "摘要的最大字数"
 
+#: client/editor/src/inspector/RssPanel.tsx:139
 msgid "Rss.Columns"
 msgstr "列数"
 
+#: client/editor/src/inspector/RssPanel.tsx:140
 msgid "Rss.OpenInNewTab"
 msgstr "在新标签页中打开链接"
 
-#: client/editor/src/inspector/RssPanel.tsx:247
+#: client/editor/src/inspector/RssPanel.tsx:248
 #: client/editor/src/inspector/SocialLinksPanel.tsx:253
 msgid "Rss.LinkRelation"
 msgstr "链接关系"
 
+#: client/editor/src/inspector/RssPanel.tsx:249
+#: client/editor/src/inspector/SocialLinksPanel.tsx:254
 msgid "Rss.LinkRelationHelp"
 msgstr "链接关系（rel）属性定义链接资源与当前文档之间的关系。"
 

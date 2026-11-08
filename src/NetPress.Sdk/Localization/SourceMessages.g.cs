@@ -4031,6 +4031,7 @@ internal static class SourceMessages
         ["RssBlock.FeedKeyword"] = ["\u8BA2\u9605"],
         ["RssBlock.FetchError"] = ["RSS \u9519\u8BEF\uFF1A\u65E0\u6CD5\u8BFB\u53D6\u8BA2\u9605\u3002"],
         ["RssBlock.HomepageError"] = ["\u4E0D\u652F\u6301\u5C06\u672C\u7AD9\u9996\u9875\u6DFB\u52A0\u4E3A RSS \u8BA2\u9605\uFF0C\u56E0\u4E3A\u8FD9\u53EF\u80FD\u4F1A\u5F62\u6210\u5FAA\u73AF\u5E76\u62D6\u6162\u60A8\u7684\u7AD9\u70B9\u3002\u8BF7\u5C1D\u8BD5\u4F7F\u7528\u5176\u4ED6\u533A\u5757\uFF0C\u4F8B\u5982\u201C\u6700\u65B0\u6587\u7AE0\u201D\u533A\u5757\uFF0C\u6765\u5217\u51FA\u672C\u7AD9\u6587\u7AE0\u3002"],
+        ["RssBlock.HttpError"] = ["RSS \u9519\u8BEF\uFF1A\u8BA2\u9605\u6E90\u8FD4\u56DE HTTP {0}\u3002"],
         ["RssBlock.Title"] = ["RSS"],
         ["SavedState.SaveAsPending"] = ["\u53E6\u5B58\u4E3A\u5F85\u5BA1"],
         ["SavedState.SaveDraft"] = ["\u4FDD\u5B58\u8349\u7A3F"],

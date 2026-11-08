@@ -248,19 +248,26 @@ public sealed class RssBlockTests
                     Assert.Contains(css, list.GetAttribute("style"), StringComparison.Ordinal);
             });
         }
-        foreach (var path in new[] { "/empty", "/error", "homepage" })
+        foreach (var path in new[] { "blank", "/empty", "/error", "homepage" })
         {
             await Check("错误和空订阅 " + path, async () =>
             {
-                var url = path == "homepage" ? services.GetRequiredService<ISiteInfo>().Current.Url : origin + path;
+                var url = path switch
+                {
+                    "blank" => "",
+                    "homepage" => services.GetRequiredService<ISiteInfo>().Current.Url,
+                    _ => origin + path,
+                };
                 var before = siteHandler.Requests.Count;
                 var block = Rss(new { feedURL = url });
                 var output = await renderer.RenderBlockAsync(block, cancellationToken: Ct);
                 using var doc = new HtmlParser().ParseDocument(output.Html.Value);
                 Assert.NotNull(doc.QuerySelector(".notice-error"));
                 Assert.Null(doc.QuerySelector("ul"));
-                if (path == "homepage")
+                if (path is "blank" or "homepage")
                     Assert.Equal(before, siteHandler.Requests.Count);
+                if (path == "/error")
+                    Assert.Contains("503", doc.QuerySelector(".notice-error")!.TextContent, StringComparison.Ordinal);
             });
         }
         await Check("显示配置缺省及边界", async () =>

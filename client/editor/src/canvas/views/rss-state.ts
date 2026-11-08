@@ -11,14 +11,17 @@ export function setRssEditing(events: EventTarget, id: string, editing: boolean 
   }
   if (editing === null) items.delete(id);
   else items.set(id, editing);
-  events.dispatchEvent(new Event(RSS_STATE_EVENT));
+  events.dispatchEvent(new CustomEvent(RSS_STATE_EVENT, { detail: id }));
 }
-export function useRssEditing(events: EventTarget, id: string, empty: boolean) {
+export function useRssEditing(events: EventTarget, id: string, empty: boolean, enabled = true) {
   const [, tick] = useState(0);
   useLayoutEffect(() => {
-    const update = () => tick((value) => value + 1);
+    if (!enabled) return;
+    const update = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === id) tick((value) => value + 1);
+    };
     events.addEventListener(RSS_STATE_EVENT, update);
     return () => events.removeEventListener(RSS_STATE_EVENT, update);
-  }, [events]);
-  return states.get(events)?.get(id) ?? empty;
+  }, [events, id, enabled]);
+  return enabled && (states.get(events)?.get(id) ?? empty);
 }

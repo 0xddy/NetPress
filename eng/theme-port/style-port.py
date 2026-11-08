@@ -524,7 +524,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.3",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.4",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -571,6 +571,8 @@ FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自�
 .np-twentytwentyfive.error404>#main>main.np-group,
 .np-twentytwentyfive>#main>:is(.np-columns.is-tt5-vertical-layout,.is-tt5-left-header){width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-twentytwentyfive .is-tt5-vertical-layout>.np-column{box-sizing:content-box}
+/* 原版在铺满视口的正文容器内为普通订阅列表保留全局留白。 */
+.np-post-content.alignfull.is-layout-constrained>:where(.np-block-rss:not(.alignfull,.alignwide,.alignleft,.alignright)){inline-size:calc(100% - var(--np-spacing-50) * 2)}
 /* 对齐宽度的标题在弹性组中由布局控制，展开的页眉约束组补上全局留白。 */
 .np-twentytwentyfive .np-group.is-layout-flex>.np-post-title.alignwide{margin-inline:0}
 .np-twentytwentyfive :is(.is-tt5-left-header,:is(.is-tt5-offset-header,.is-tt5-news-search-header)>.np-group.is-layout-constrained){padding-inline:var(--np-spacing-50)}

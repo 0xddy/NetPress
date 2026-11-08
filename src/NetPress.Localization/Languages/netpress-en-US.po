@@ -24052,35 +24052,57 @@ msgstr "HTML element"
 msgid "CommentsUI.AuthorLink"
 msgstr "Link to authors URL"
 
+#: client/editor/src/schema/definitions.ts:1481
+#: src/NetPress.Blocks/Core/CoreBlocks.Rss.cs:8
 msgid "RssBlock.Title"
 msgstr "RSS"
 
 #: client/editor/src/canvas/views/rss.tsx:138
 #: client/editor/src/schema/definitions.ts:1482
+#: src/NetPress.Blocks/Core/CoreBlocks.Rss.cs:8
 msgid "RssBlock.Description"
 msgstr "Display entries from any RSS or Atom feed."
 
+#: client/editor/src/schema/definitions.ts:1483
+#: src/NetPress.Blocks/Core/CoreBlocks.Rss.cs:10
 msgid "RssBlock.AtomKeyword"
 msgstr "atom"
 
+#: client/editor/src/schema/definitions.ts:1483
+#: src/NetPress.Blocks/Core/CoreBlocks.Rss.cs:10
 msgid "RssBlock.FeedKeyword"
 msgstr "feed"
 
+#: src/NetPress.Blocks/Core/RssBlock.cs:26
 msgid "RssBlock.HomepageError"
 msgstr "Adding an RSS feed to this site’s homepage is not supported, as it could lead to a loop that slows down your site. Try using another block, like the Latest Posts block, to list posts from the site."
 
+#: client/editor/src/canvas/views/rss.tsx:181
+#: src/NetPress.Blocks/Core/RssBlock.cs:28
+#: src/NetPress.Blocks/Core/RssBlock.cs:40
 msgid "RssBlock.FetchError"
 msgstr "RSS Error: Unable to read the feed."
 
+#: src/NetPress.Blocks/Core/RssBlock.cs:36
+msgid "RssBlock.HttpError"
+msgstr "RSS Error: The feed returned HTTP {0}."
+
+#: client/editor/src/canvas/views/rss.tsx:33
+#: src/NetPress.Blocks/Core/RssBlock.cs:23
+#: src/NetPress.Blocks/Core/RssBlock.cs:43
 msgid "RssBlock.EmptyError"
 msgstr "An error has occurred, which probably means the feed is down. Try again later."
 
+#: client/editor/src/canvas/views/rss.tsx:136
+#: client/editor/src/canvas/views/rss.tsx:162
 msgid "Rss.URL"
 msgstr "RSS URL"
 
+#: client/editor/src/toolbar/RssTools.tsx:25
 msgid "Rss.EditURL"
 msgstr "Edit RSS URL"
 
+#: client/editor/src/canvas/views/rss.tsx:163
 msgid "Rss.Placeholder"
 msgstr "Enter URL here…"
 
@@ -24089,41 +24111,53 @@ msgstr "Enter URL here…"
 msgid "Rss.Apply"
 msgstr "Apply"
 
+#: client/editor/src/toolbar/RssTools.tsx:36
 msgid "Rss.ListView"
 msgstr "List view"
 
+#: client/editor/src/toolbar/RssTools.tsx:37
 msgid "Rss.GridView"
 msgstr "Grid view"
 
+#: client/editor/src/inspector/RssPanel.tsx:226
 msgid "Rss.Settings"
 msgstr "Settings"
 
+#: client/editor/src/inspector/RssPanel.tsx:134
 msgid "Rss.Count"
 msgstr "Number of items"
 
+#: client/editor/src/inspector/RssPanel.tsx:135
 msgid "Rss.DisplayAuthor"
 msgstr "Display author"
 
+#: client/editor/src/inspector/RssPanel.tsx:136
 msgid "Rss.DisplayDate"
 msgstr "Display date"
 
+#: client/editor/src/inspector/RssPanel.tsx:137
 msgid "Rss.DisplayExcerpt"
 msgstr "Display excerpt"
 
+#: client/editor/src/inspector/RssPanel.tsx:138
 msgid "Rss.ExcerptLength"
 msgstr "Max number of words in excerpt"
 
+#: client/editor/src/inspector/RssPanel.tsx:139
 msgid "Rss.Columns"
 msgstr "Columns"
 
+#: client/editor/src/inspector/RssPanel.tsx:140
 msgid "Rss.OpenInNewTab"
 msgstr "Open links in new tab"
 
-#: client/editor/src/inspector/RssPanel.tsx:247
+#: client/editor/src/inspector/RssPanel.tsx:248
 #: client/editor/src/inspector/SocialLinksPanel.tsx:253
 msgid "Rss.LinkRelation"
 msgstr "Link relation"
 
+#: client/editor/src/inspector/RssPanel.tsx:249
+#: client/editor/src/inspector/SocialLinksPanel.tsx:254
 msgid "Rss.LinkRelationHelp"
 msgstr "The Link Relation attribute defines the relationship between a linked resource and the current document."
 

@@ -138,6 +138,7 @@ it("RSS集中场景：地址、动态预览、原生设置、历史和过期操�
     expect(definition.supports?.fontSize).toBeUndefined();
     expect(preview).not.toHaveBeenCalled();
     expect(sidebar.querySelector(".npe-rss-settings")).toBeNull();
+    expect(sidebar.querySelector('[role="tablist"]')).toBeNull();
     expect(toolbar.querySelector(`[aria-label="${__("Rss.GridView")}"]`)).toBeNull();
     const address = () => root().querySelector<HTMLInputElement>('input[type="url"]')!;
     const typeURL = (value: string) =>
@@ -177,6 +178,22 @@ it("RSS集中场景：地址、动态预览、原生设置、历史和过期操�
         .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })),
     ).toBe(false);
     expect(announce).toHaveBeenCalledWith(__("TermsList.LinksDisabled"));
+    const tabs = [...sidebar.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    expect(tabs).toHaveLength(2);
+    act(() => { tabs[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); });
+    await flush();
+    expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
+    expect(sidebar.querySelector(".npe-rss-settings")).toBeNull();
+    act(() => { tabs[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })); });
+    await flush();
+    const countRange = () => sidebar.querySelector<HTMLInputElement>('input[type="range"][id*="itemsToShow"]')!;
+    expect(countRange()).toMatchObject({ min: "1", max: "20", value: "5" });
+    act(() => {
+      countRange().value = "6";
+      countRange().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await flush();
+    expect(input("itemsToShow").value).toBe("6");
     expect(input("columns")).toBeNull();
     expect(input("excerptLength")).toBeNull();
     const depth = undoDepth(view.state);
