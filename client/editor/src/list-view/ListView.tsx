@@ -8,7 +8,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import { NodeSelection, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { SiblingSelection } from "../canvas/block-selection";
 import { blockEditingMode } from "../canvas/editing-mode";
-import { finiteBlocked } from "../canvas/finite";
+import { finiteBlocked, finiteStructure } from "../canvas/finite";
 import { closeHistory } from "prosemirror-history";
 import { sprintf, __, WpIcon } from "@netpress/editor-sdk";
 import {
@@ -63,7 +63,7 @@ import { Row } from "./Row";
 import type { Node as PmNode } from "prosemirror-model";
 import { usePageList, convertPageList } from "../page-list";
 import { PageListConvertModal } from "../inspector/PageListPanel";
-import { ancestorKeys, buildTree, selectedRows, subtreeEnd, type TreeRow } from "./tree";
+import { ancestorKeys, buildTree, SCOPED_LIST_ROOTS, selectedRows, subtreeEnd, type TreeRow } from "./tree";
 import "./list-view.css";
 
 /** 超过这么多行就只渲染看得见的（上下各多画 OVERSCAN 行）。 */
@@ -115,7 +115,7 @@ export function ListView(props: ListViewProps) {
   const scoped = props.rootId !== undefined;
   const foundRoot = scoped ? findById(state.doc, props.rootId!) : null;
   const root =
-    foundRoot && ["core/list", "core/navigation"].includes(definitionOf(store.canvas.codec, foundRoot.node.type)?.name ?? "")
+    foundRoot && SCOPED_LIST_ROOTS.includes(definitionOf(store.canvas.codec, foundRoot.node.type)?.name ?? "")
       ? foundRoot
       : null;
   const scroller = useRef<HTMLDivElement>(null);
@@ -276,7 +276,7 @@ export function ListView(props: ListViewProps) {
       const current = findById(view.state.doc, props.rootId);
       if (
         !current ||
-        !["core/list", "core/navigation"].includes(definitionOf(store.canvas.codec, current.node.type)?.name ?? "") ||
+        !SCOPED_LIST_ROOTS.includes(definitionOf(store.canvas.codec, current.node.type)?.name ?? "") ||
         pos <= current.pos ||
         pos >= current.pos + current.node.nodeSize - 1
       )
@@ -287,7 +287,7 @@ export function ListView(props: ListViewProps) {
   const scopedDispatch = (tr: Transaction): void => {
     if (props.rootId !== undefined) {
       const current = findById(tr.doc, props.rootId);
-      if (!current || !["core/list", "core/navigation"].includes(definitionOf(store.canvas.codec, current.node.type)?.name ?? ""))
+      if (!current || !SCOPED_LIST_ROOTS.includes(definitionOf(store.canvas.codec, current.node.type)?.name ?? ""))
         return;
       tr.setSelection(NodeSelection.create(tr.doc, current.pos));
     }
@@ -327,8 +327,11 @@ export function ListView(props: ListViewProps) {
 
   const can = (row: TreeRow, command: Command): boolean =>
     (!scoped || rowPosition(row) !== null) && command(stateAt(row), undefined);
+  const accordion = root?.node.type.name === "core_accordion";
   const insertBeside = (row: TreeRow, where: "before" | "after"): Command => {
-    const item = store.canvas.codec.definitions.get(root?.node.type.name === "core_navigation" ? "core/navigation-link" : "core/list-item");
+    if (accordion && row.node.type.name !== "core_accordion_item") return () => false;
+    const itemName = accordion ? "core/accordion-item" : root?.node.type.name === "core_navigation" ? "core/navigation-link" : "core/list-item";
+    const item = store.canvas.codec.definitions.get(itemName);
     return scoped && item
       ? (current, dispatch) => {
           const span = blockSpan(current);
@@ -345,6 +348,7 @@ export function ListView(props: ListViewProps) {
       : insertParagraph(where);
   };
   const appendItem: Command = (current, dispatch) => {
+    if (accordion && props.rootId) return finiteStructure(props.rootId, "add")(current, dispatch, view);
     const target = props.rootId === undefined ? null : findById(current.doc, props.rootId);
     const item = store.canvas.codec.definitions.get("core/list-item");
     if (
@@ -360,7 +364,7 @@ export function ListView(props: ListViewProps) {
     )(current, dispatch);
   };
   const insertionNotice = scoped
-    ? sprintf(__("InserterLibrary.Inserted"), root?.node.type.name === "core_navigation" ? __("Navigation.AddLink") : __("Main.ListItem"))
+    ? sprintf(__("InserterLibrary.Inserted"), accordion ? __("Finite.AccordionItem") : root?.node.type.name === "core_navigation" ? __("Navigation.AddLink") : __("Main.ListItem"))
     : __("Create.ParagraphInserted");
 
   const editDynamicPage = (row: TreeRow): void => {
@@ -1021,12 +1025,12 @@ export function ListView(props: ListViewProps) {
           </tbody>
         </table>
         {scoped
-          ? root && root.node.type.name === "core_list" && (
+          ? (root?.node.type.name === "core_list" || accordion) && (
               <div class="npe-lv__appender">
                 <button
                   type="button"
                   class="npe-lv__append"
-                  aria-label={__("ListView.AddListItem")}
+                  aria-label={accordion ? __("Finite.ItemAdd") : __("ListView.AddListItem")}
                   disabled={!appendItem(state)}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => {

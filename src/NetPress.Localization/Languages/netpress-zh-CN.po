@@ -3993,6 +3993,7 @@ msgstr "{0} 条待审评论"
 
 #. 发表评论
 #: src/NetPress.Theming/core/parts/comments.liquid:32
+#: client/editor/src/canvas/views/post-comments-form.ts:200
 msgid "Comments.PostComment"
 msgstr "发表评论"
 
@@ -9220,7 +9221,8 @@ msgid "ListInspector.ListStyle"
 msgstr "列表样式"
 
 #. 列表视图
-#: client/editor/src/inspector/ListInspector.tsx
+#: client/editor/src/inspector/BlockPanel.tsx:551
+#: client/editor/src/inspector/ListInspector.tsx:38
 msgid "ListInspector.ListView"
 msgstr "列表视图"
 
@@ -20096,6 +20098,7 @@ msgstr "填写站点标题…"
 msgid "SiteIdentity.TaglinePlaceholder"
 msgstr "填写站点副标题…"
 
+#: client/editor/src/toolbar/FiniteControls.tsx:17
 #: client/editor/src/toolbar/segments.tsx:240
 msgid "SiteIdentity.ChangeLevel"
 msgstr "变更等级"
@@ -21368,9 +21371,14 @@ msgstr "封面"
 msgid "Cover.Description"
 msgstr "添加带有文本叠加层的图片或视频。"
 
+#: client/editor/src/canvas/views/cover.ts:185
+#: client/editor/src/canvas/views/media-text.ts:190
 msgid "Cover.Library"
 msgstr "媒体库"
 
+#: client/editor/src/canvas/views/cover.ts:188
+#: client/editor/src/canvas/views/media-text.ts:193
+#: client/editor/src/toolbar/MediaTextControls.tsx:276
 msgid "Cover.UseFeatured"
 msgstr "使用特色图片"
 
@@ -21430,6 +21438,9 @@ msgstr "遮罩"
 msgid "Cover.Opacity"
 msgstr "遮罩不透明度"
 
+#: client/editor/src/toolbar/CoverControls.tsx:365
+#: client/editor/src/toolbar/MediaTextControls.tsx:148
+#: client/editor/src/toolbar/MediaTextControls.tsx:162
 msgid "Cover.AddMedia"
 msgstr "添加媒体"
 
@@ -21544,6 +21555,20 @@ msgstr "两者"
 msgid "GallerySettings.Settings"
 msgstr "设置"
 
+#: client/editor/src/inspector/CategoriesPanel.tsx:117
+#: client/editor/src/inspector/CommentsPanel.tsx:245
+#: client/editor/src/inspector/ContentBoundaryPanel.tsx:62
+#: client/editor/src/inspector/FileSettingsPanel.tsx:24
+#: client/editor/src/inspector/FiniteSettingsPanel.tsx:47
+#: client/editor/src/inspector/GallerySettingsPanel.tsx:181
+#: client/editor/src/inspector/IconPanel.tsx:76
+#: client/editor/src/inspector/LatestPostsPanel.tsx:94
+#: client/editor/src/inspector/MediaTextPanel.tsx:300
+#: client/editor/src/inspector/PageListPanel.tsx:170
+#: client/editor/src/inspector/PlaylistPanel.tsx:130
+#: client/editor/src/inspector/PostTimeToReadPanel.tsx:124
+#: client/editor/src/inspector/RssPanel.tsx:53
+#: client/editor/src/inspector/SocialLinksPanel.tsx:91
 msgid "GallerySettings.Options"
 msgstr "设置 选项"
 
@@ -21583,9 +21608,62 @@ msgstr "大"
 msgid "GallerySettings.Full"
 msgstr "全尺寸"
 
+#: client/editor/src/inspector/ArchivesPanel.tsx:69
+#: client/editor/src/inspector/AvatarPanel.tsx:74
+#: client/editor/src/inspector/BreadcrumbsPanel.tsx:63
+#: client/editor/src/inspector/CategoriesPanel.tsx:136
+#: client/editor/src/inspector/CommentsPanel.tsx:261
+#: client/editor/src/inspector/ContentBoundaryPanel.tsx:83
+#: client/editor/src/inspector/FileSettingsPanel.tsx:26
+#: client/editor/src/inspector/FiniteSettingsPanel.tsx:53
+#: client/editor/src/inspector/GallerySettingsPanel.tsx:203
+#: client/editor/src/inspector/LatestPostsPanel.tsx:113
+#: client/editor/src/inspector/LoginOutPanel.tsx:54
+#: client/editor/src/inspector/MediaTextPanel.tsx:319
+#: client/editor/src/inspector/NavigationQueryTitlePanel.tsx:82
+#: client/editor/src/inspector/PageListPanel.tsx:189
+#: client/editor/src/inspector/PlaylistPanel.tsx:145
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:58
+#: client/editor/src/inspector/PostTimeToReadPanel.tsx:147
+#: client/editor/src/inspector/RssPanel.tsx:72
+#: client/editor/src/inspector/SearchPanel.tsx:61
+#: client/editor/src/inspector/SocialLinksPanel.tsx:106
 msgid "GallerySettings.ResetAll"
 msgstr "重置全部"
 
+#: client/editor/src/inspector/ArchivesPanel.tsx:64
+#: client/editor/src/inspector/AvatarPanel.tsx:72
+#: client/editor/src/inspector/BreadcrumbsPanel.tsx:58
+#: client/editor/src/inspector/CategoriesPanel.tsx:126
+#: client/editor/src/inspector/ColumnsSettingsPanel.tsx:83
+#: client/editor/src/inspector/CommentsPanel.tsx:253
+#: client/editor/src/inspector/ContentBoundaryPanel.tsx:72
+#: client/editor/src/inspector/FileSettingsPanel.tsx:25
+#: client/editor/src/inspector/FiniteSettingsPanel.tsx:50
+#: client/editor/src/inspector/GallerySettingsPanel.tsx:191
+#: client/editor/src/inspector/IconPanel.tsx:86
+#: client/editor/src/inspector/ImageBindingControls.tsx:104
+#: client/editor/src/inspector/ImageBindingControls.tsx:107
+#: client/editor/src/inspector/ImageBindingControls.tsx:138
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:200
+#: client/editor/src/inspector/ImageDimensionsControls.tsx:201
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:94
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:97
+#: client/editor/src/inspector/LatestPostsPanel.tsx:103
+#: client/editor/src/inspector/LoginOutPanel.tsx:52
+#: client/editor/src/inspector/MediaTextPanel.tsx:309
+#: client/editor/src/inspector/PageListPanel.tsx:180
+#: client/editor/src/inspector/PageListPanel.tsx:248
+#: client/editor/src/inspector/PlaylistPanel.tsx:136
+#: client/editor/src/inspector/PostTimeToReadPanel.tsx:134
+#: client/editor/src/inspector/RssPanel.tsx:62
+#: client/editor/src/inspector/SearchPanel.tsx:59
+#: client/editor/src/inspector/SocialLinksPanel.tsx:97
+#: client/editor/src/toolbar/FileControls.tsx:16
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:11
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:86
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:165
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:63
 msgid "Common.Reset"
 msgstr "重置"
 
@@ -21639,6 +21717,8 @@ msgstr "方向"
 msgid "GroupLayout.Alignment"
 msgstr "对齐方式"
 
+#: client/editor/src/inspector/SocialLinksPanel.tsx:223
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:278
 msgid "GroupLayout.Wrap"
 msgstr "换行"
 
@@ -23969,6 +24049,8 @@ msgstr "链接到作者的网址"
 msgid "RssBlock.Title"
 msgstr "RSS"
 
+#: client/editor/src/canvas/views/rss.tsx:138
+#: client/editor/src/schema/definitions.ts:1482
 msgid "RssBlock.Description"
 msgstr "显示来自任意 RSS 或 Atom 订阅的条目。"
 
@@ -23996,6 +24078,8 @@ msgstr "编辑 RSS URL"
 msgid "Rss.Placeholder"
 msgstr "在此输入 URL…"
 
+#: client/editor/src/canvas/views/rss.tsx:170
+#: client/editor/src/canvas/views/social-links.tsx:276
 msgid "Rss.Apply"
 msgstr "应用"
 
@@ -24029,6 +24113,8 @@ msgstr "列数"
 msgid "Rss.OpenInNewTab"
 msgstr "在新标签页中打开链接"
 
+#: client/editor/src/inspector/RssPanel.tsx:247
+#: client/editor/src/inspector/SocialLinksPanel.tsx:253
 msgid "Rss.LinkRelation"
 msgstr "链接关系"
 
@@ -24420,6 +24506,7 @@ msgid "Media.OnlyAudioTags"
 msgstr "只有音频附件可以设置艺术家和专辑。"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/audio.ts:226
 msgid "Audio.Audio"
 msgstr "音频"
 
@@ -24432,10 +24519,13 @@ msgid "Audio.Description"
 msgstr "嵌入一个简单的音频播放器。"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/audio.ts:227
 msgid "Audio.DropAudio"
 msgstr "拖放音频、上传或从媒体库中选择。"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/AudioUrlButton.tsx:28
+#: client/editor/src/canvas/views/AudioUrlButton.tsx:34
 msgid "Audio.InsertURL"
 msgstr "从 URL 插入"
 
@@ -24472,6 +24562,9 @@ msgid "AudioControls.MediaURLCopied"
 msgstr "媒体 URL 已复制"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/toolbar/AudioControls.tsx:174
+#: client/editor/src/toolbar/AudioControls.tsx:180
+#: client/editor/src/toolbar/AudioControls.tsx:187
 msgid "AudioControls.Replace"
 msgstr "替换"
 
@@ -24480,34 +24573,42 @@ msgid "AudioSettings.AutoplayHelp"
 msgstr "自动播放可能会给部分用户带来使用困难。"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/AudioSettingsPanel.tsx:61
 msgid "AudioSettings.BrowserDefault"
 msgstr "浏览器默认"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/AudioSettingsPanel.tsx:56
 msgid "AudioSettings.Preload"
 msgstr "预加载"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/AudioSettingsPanel.tsx:84
 msgid "AudioSettings.ResetAll"
 msgstr "全部重置"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/AudioSettingsPanel.tsx:46
 msgid "AudioSettings.ResetAutoplay"
 msgstr "重置自动播放"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/AudioSettingsPanel.tsx:46
 msgid "AudioSettings.ResetLoop"
 msgstr "重置循环播放"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/AudioSettingsPanel.tsx:70
 msgid "AudioSettings.ResetPreload"
 msgstr "重置预加载"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/AudioSettingsPanel.tsx:27
 msgid "AudioSettings.Title"
 msgstr "设置"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/toolbar/PlaylistTools.tsx:45
 msgid "Playlist.AddTrack"
 msgstr "添加曲目"
 
@@ -24520,10 +24621,12 @@ msgid "Playlist.Artist"
 msgstr "艺术家"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:179
 msgid "Playlist.Ascending"
 msgstr "升序"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:180
 msgid "Playlist.Descending"
 msgstr "降序"
 
@@ -24572,30 +24675,39 @@ msgid "Playlist.SelectTrack"
 msgstr "选择曲目"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:199
 msgid "Playlist.Shape.bars"
 msgstr "竖条"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:199
 msgid "Playlist.Shape.blocks"
 msgstr "方块"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:199
 msgid "Playlist.Shape.dots"
 msgstr "圆点"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:199
 msgid "Playlist.Shape.line"
 msgstr "线条"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:199
 msgid "Playlist.Shape.mirror"
 msgstr "镜像"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:199
 msgid "Playlist.Shape.seekbar"
 msgstr "进度条"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/playlist.ts:161
+#: client/editor/src/schema/definitions.ts:859
+#: client/editor/src/toolbar/BlockTools.tsx:672
 msgid "Playlist.Title"
 msgstr "播放列表"
 
@@ -24628,42 +24740,54 @@ msgid "Playlist.UnknownTitle"
 msgstr "未知曲目"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/canvas/views/playlist.ts:162
+#: client/editor/src/canvas/views/playlist.ts:364
 msgid "Playlist.UploadHelp"
 msgstr "上传音频文件，或从媒体库中选择。"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:126
 msgid "Playlist.Waveform"
 msgstr "波形"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:74
+#: client/editor/src/inspector/PlaylistPanel.tsx:175
 msgid "Playlist.order"
 msgstr "排序"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:71
 msgid "Playlist.showArtists"
 msgstr "显示艺术家"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:72
 msgid "Playlist.showImages"
 msgstr "显示曲目列表图片"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:69
 msgid "Playlist.showNumbers"
 msgstr "显示曲目编号"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:73
 msgid "Playlist.showPlayButtonArtwork"
 msgstr "在播放按钮上显示曲目图片"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:70
 msgid "Playlist.showTrackLength"
 msgstr "显示曲目时长"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:68
 msgid "Playlist.showTracklist"
 msgstr "显示曲目列表"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:78
 msgid "Playlist.waveformBackgroundColor"
 msgstr "波形背景"
 
@@ -24672,6 +24796,7 @@ msgid "Playlist.waveformBackgroundGradient"
 msgstr "波形背景渐变"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:76
 msgid "Playlist.waveformColor"
 msgstr "波形与播放按钮"
 
@@ -24680,6 +24805,8 @@ msgid "Playlist.waveformGradient"
 msgstr "波形渐变"
 
 #. Audio and playlist editor/runtime
+#: client/editor/src/inspector/PlaylistPanel.tsx:75
+#: client/editor/src/inspector/PlaylistPanel.tsx:196
 msgid "Playlist.waveformStyle"
 msgstr "形状"
 
@@ -25253,10 +25380,6 @@ msgid "Finite.Right"
 msgstr "右"
 
 #: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
-msgid "Finite.HeadingLevel"
-msgstr "标题级别"
-
-#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
 msgid "Finite.DefaultTab"
 msgstr "默认标签页"
 
@@ -25284,7 +25407,8 @@ msgstr "向前移动项目"
 msgid "Finite.ItemAfter"
 msgstr "向后移动项目"
 
-#: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs client/editor/src/schema/finite-definitions.ts
+#: client/editor/src/list-view/ListView.tsx:1033
+#: client/editor/src/toolbar/FiniteControls.tsx:34
 msgid "Finite.ItemAdd"
 msgstr "添加项目"
 
@@ -25333,6 +25457,8 @@ msgid "Finite.NameHelp"
 msgstr "将具有相同名称属性的多个详情区块关联起来，每次只展开其中一个。"
 
 #: src/NetPress.Blocks/Core/CoreBlocks.File.cs
+#: client/editor/src/canvas/views/file.ts:66
+#: client/editor/src/schema/definitions.ts:833
 msgid "FileBlock.Title"
 msgstr "文件"
 
@@ -25946,6 +26072,7 @@ msgstr "无标题"
 msgid "QueryPanel.Order"
 msgstr "排序"
 
+#: client/editor/src/inspector/LatestPostsPanel.tsx:464
 msgid "QueryPanel.OrderBy"
 msgstr "排序依据"
 

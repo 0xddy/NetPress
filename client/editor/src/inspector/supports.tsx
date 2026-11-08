@@ -182,7 +182,8 @@ export function SupportsPanels({
     supports?.blockGap === true ||
     (definition.name === "core/buttons" && !!definition.attributes.buttonGap) ||
     (definition.name === "core/button" && !!definition.attributes.buttonWidth);
-  const hasAdvanced = !!advancedContent ||
+  const hasBlockCss = definition.name.startsWith("core/") && !!definition.attributes.customCss;
+  const hasAdvanced = !!advancedContent || hasBlockCss ||
     supports?.anchor === true ||
     supportsClassName(definition) ||
     (["core/group", "core/post-content"].includes(definition.name) && !!definition.attributes.tagName?.values?.length);
@@ -557,16 +558,7 @@ export function SupportsPanels({
               onChange={(value) => onChange("className", value || null)}
             />
           )}
-          {[
-            "core/separator",
-            "core/paragraph",
-            "core/heading",
-            "core/code",
-            "core/list",
-            "core/quote",
-            "core/page-list",
-            "core/button",
-          ].includes(definition.name) && (
+          {hasBlockCss && (
             <AdditionalBlockCss store={store} node={node} prefix={prefix} onChange={onChange} />
           )}
           {definition.name === "core/button" && (

@@ -2,6 +2,7 @@ import { blockEditingMode, editedSectionId, editingSection } from "../canvas/edi
 import { FileSettingsPanel } from "./FileSettingsPanel";
 import { FiniteDetailsName, FiniteSettingsPanel } from "./FiniteSettingsPanel";
 import { FINITE_NAMES } from "../schema/finite-definitions";
+import { ListView } from "../list-view/ListView";
 import { PostLeafSettingsPanel, POST_LEAVES } from "./PostLeafSettingsPanel";
 import { PatternRefPanel } from "./PatternRefPanel";
 import { TableSettingsPanel } from "./TableSettingsPanel";
@@ -158,9 +159,10 @@ export function describeTarget(store: EditorStore, target: BlockTarget): string 
   return parent ? sprintf(__("InserterLibrary.Inside"), parent.title) : "";
 }
 
-type InspectorTab = "content" | "settings" | "styles";
+type InspectorTab = "content" | "list" | "settings" | "styles";
 const IMAGE_TABS: readonly InspectorTab[] = ["content", "settings", "styles"];
-const SITE_TITLE_TABS: readonly InspectorTab[] = ["settings", "styles"];
+const SETTINGS_TABS: readonly InspectorTab[] = ["settings", "styles"];
+const ACCORDION_TABS: readonly InspectorTab[] = ["list", ...SETTINGS_TABS];
 
 /** 区块标签。 */
 export function BlockPanel({
@@ -237,8 +239,10 @@ export function BlockPanel({
   const imageSidebar = sidebar && definition.name === "core/image";
   const siteTitleSidebar =
     sidebar && region && defaultEditing && definition.name === "core/site-title";
-  const tabs = imageSidebar ? IMAGE_TABS : siteTitleSidebar ? SITE_TITLE_TABS : null;
-  const defaultTab = siteTitleSidebar ? "settings" : "content";
+  const accordionSidebar = sidebar && defaultEditing && definition.name === "core/accordion";
+  const detailsSidebar = sidebar && defaultEditing && definition.name === "core/details";
+  const tabs = imageSidebar ? IMAGE_TABS : accordionSidebar ? ACCORDION_TABS : siteTitleSidebar || detailsSidebar ? SETTINGS_TABS : null;
+  const defaultTab = tabs?.[0] ?? "content";
   const tab =
     mode === "default" && tabState && tabState.id === node.attrs.id && tabs?.includes(tabState.tab)
       ? tabState.tab
@@ -262,7 +266,7 @@ export function BlockPanel({
         : termsVariation?.description ?? definition.description;
 
   const prefix = `npe-${String(node.attrs.id ?? target.pos)}`;
-  const tabsPrefix = `${prefix}-${imageSidebar ? "image" : "site-title"}`;
+  const tabsPrefix = `${prefix}-${definition.name.slice(5)}`;
   const plugins = store.canvas.plugins;
   const module = useModule(store, definition);
   if (mode === "disabled") return <BlockCard icon={definition.icon} title={title} name={blockName(node)} description={description} />;
@@ -541,9 +545,11 @@ export function BlockPanel({
                 document.getElementById(`${tabsPrefix}-tab-${next}`)?.focus();
               }}
             >
-              <WpIcon name={name === "content" ? "page" : name === "settings" ? "cog" : "styles"} />
+              <WpIcon name={name === "list" ? "list-view" : name === "content" ? "page" : name === "settings" ? "cog" : "styles"} />
               <span class="np-sr">
-                {name === "content"
+                {name === "list"
+                  ? __("ListInspector.ListView")
+                  : name === "content"
                   ? __("CommandPalette.Content")
                   : name === "settings"
                     ? __("Cover.Settings")
@@ -554,6 +560,7 @@ export function BlockPanel({
         </div>
       )}
       <InspectorTabPanel tabs={tabs} prefix={tabsPrefix} selected={tab}>
+        {accordionSidebar && tab === "list" && <ListView store={store} rootId={String(node.attrs.id)} announce={announce} />}
         {definition.name === "core/site-logo" && autoInspector && (
           <SiteLogoSettingsPanel
             store={store}
@@ -679,7 +686,7 @@ export function BlockPanel({
         {POST_LEAVES.includes(definition.name) && autoInspector && <PostLeafSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/post-featured-image" && autoInspector && <PostFeaturedImagePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/post-template" && autoInspector && <PostTemplatePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
-        {FINITE_NAMES.includes(definition.name) && autoInspector && <FiniteSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
+        {FINITE_NAMES.includes(definition.name) && autoInspector && ((!accordionSidebar && !detailsSidebar) || tab === "settings") && <FiniteSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
         {definition.name === "core/html" && autoInspector && <HtmlSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/pattern-ref" && autoInspector && <PatternRefPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/table" && autoInspector && <TableSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
@@ -782,7 +789,7 @@ export function BlockPanel({
         {definition.name === "core/image" && imageSettings && autoInspector && (
           <ImageResolutionPanel key={prefix} store={store} node={node} prefix={prefix} />
         )}
-        {imageSettings &&
+        {imageSettings && tab !== "list" && !((accordionSidebar || detailsSidebar) && tab === "styles") &&
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&
@@ -831,7 +838,7 @@ export function BlockPanel({
             />
           </div>
         )}
-        {defaultEditing && (!imageSidebar || tab !== "content") &&
+        {defaultEditing && tab !== "list" && (!imageSidebar || tab !== "content") &&
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&

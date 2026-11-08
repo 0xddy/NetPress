@@ -1271,6 +1271,11 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
       expect(finite.getTree().blocks[1]!.attrs!.activeTabIndex).toBe(1);
       expect(undo(finite.view.state, finite.view.dispatch)).toBe(true);
       expect(JSON.stringify(finite.getTree())).toBe(before);
+      const accordion = findById(finite.view.state.doc, "finite-accordion")!;
+      finite.view.dispatch(finite.view.state.tr.setSelection(NodeSelection.create(finite.view.state.doc, accordion.pos)));
+      expect(finiteAttrs("finite-accordion", { autoclose: true })(finite.view.state, finite.view.dispatch, finite.view)).toBe(true);
+      expect(finite.view.state.selection).toMatchObject({ from: accordion.pos, node: { attrs: { id: "finite-accordion", autoclose: true } } });
+      expect(undo(finite.view.state, finite.view.dispatch)).toBe(true);
       finite.view.setProps({ editable: () => false });
       expect(finiteStructure("finite-tabs", "add")(finite.view.state, finite.view.dispatch, finite.view)).toBe(false);
       expect(finiteAttrs("finite-tabs", { activeTabIndex: 1 })(finite.view.state, finite.view.dispatch, finite.view)).toBe(false);

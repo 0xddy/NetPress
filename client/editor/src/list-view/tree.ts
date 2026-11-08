@@ -15,6 +15,8 @@ import { findById } from "../serialize/ids";
 import { rowAnchor, rowImage, rowLabel } from "./labels";
 import { isSharedNavigation } from "../canvas/navigation-menu";
 
+export const SCOPED_LIST_ROOTS = ["core/list", "core/navigation", "core/accordion"];
+
 /** 树里的一行。 */
 export interface TreeRow {
   /** 动态页面只是预览，pos/node 指向所属真实页面列表。 */
@@ -213,7 +215,7 @@ export function buildTree(
   };
   if (rootId !== undefined) {
     const root = findById(doc, rootId);
-    if (!root || !["core/list", "core/navigation"].includes(definitionOf(codec, root.node.type)?.name ?? "")) return rows;
+    if (!root || !SCOPED_LIST_ROOTS.includes(definitionOf(codec, root.node.type)?.name ?? "")) return rows;
     walk(root.node, root.pos + 1, 0, 0, -1, root.pos);
   } else walk(doc, 0, 0, 0, -1, null);
   if (context) {

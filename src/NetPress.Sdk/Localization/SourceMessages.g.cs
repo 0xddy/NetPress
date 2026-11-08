@@ -1693,7 +1693,6 @@ internal static class SourceMessages
         ["Finite.DefaultTab"] = ["\u9ED8\u8BA4\u6807\u7B7E\u9875"],
         ["Finite.Details"] = ["\u8BE6\u60C5"],
         ["Finite.DetailsDescription"] = ["\u663E\u793A\u53EF\u5C55\u5F00\u548C\u6298\u53E0\u7684\u5185\u5BB9\u3002"],
-        ["Finite.HeadingLevel"] = ["\u6807\u9898\u7EA7\u522B"],
         ["Finite.HeadingPlaceholder"] = ["\u624B\u98CE\u7434\u6807\u9898"],
         ["Finite.IconPosition"] = ["\u56FE\u6807\u4F4D\u7F6E"],
         ["Finite.ItemAdd"] = ["\u6DFB\u52A0\u9879\u76EE"],

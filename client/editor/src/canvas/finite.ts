@@ -11,6 +11,7 @@ import { DETAILS_SUMMARY, TAB_LABEL } from "../schema/canvas";
 import { findById, newId } from "../serialize/ids";
 import { parseInline, serializeInline } from "../serialize/inline";
 import { bindingsOf } from "../bindings/service";
+import { setBlockMarkup } from "./blocks";
 import { canInsertChildren, canMoveBlock, canRemoveBlock } from "./locks";
 import { blockEditingMode, editingDocument, templateEditingLock, type EditingContext } from "./editing-mode";
 
@@ -65,7 +66,7 @@ export function finiteAttrs(id: string, patch: Record<string, unknown>): Command
     const target = findById(state.doc, id);
     if (!target || view?.editable === false || finiteBlocked(state, target.pos)) return false;
     if (Object.keys(patch).some(key => bindingsOf(target.node)[key])) return false;
-    dispatch?.(closeHistory(state.tr).setNodeMarkup(target.pos, undefined, { ...target.node.attrs, ...patch }));
+    dispatch?.(setBlockMarkup(closeHistory(state.tr), target.pos, { ...target.node.attrs, ...patch }));
     return true;
   };
 }

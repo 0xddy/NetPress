@@ -5,6 +5,7 @@
 import type { Node } from "prosemirror-model";
 import { imageAttrsFrom } from "../media/service";
 import { EXTRA_ATTRS, imageSource } from "../schema/schema";
+import { BORDER_ATTRIBUTES } from "../schema/border";
 import { consumedAttribute } from "../schema/canvas";
 import type { AttributeSchema, BlockDefinition } from "../schema/definitions";
 import { contentAttribute } from "../schema/definitions";
@@ -55,11 +56,14 @@ const CANVAS_EDITED: Readonly<Record<string, readonly string[]>> = {
   "core/embed": ["provider", "allowResponsive"],
 };
 
+const CORE_APPEARANCE_FIELDS = new Set<string>([...BORDER_ATTRIBUTES, "gradient", "customGradient", "customCss"]);
+
 /** 这个属性要不要在「区块」一组里出控件。 */
 export function isEditableAttribute(definition: BlockDefinition, name: string): boolean {
   if (name === contentAttribute(definition.content)) return false;
   if (name === consumedAttribute(definition)) return false;
   if (name === "align") return false;
+  if (definition.name.startsWith("core/") && CORE_APPEARANCE_FIELDS.has(name)) return false;
   // 已有元素色专用控件时不再暴露同一配置的原始 JSON。
   if (name === "elements" && (definition.supports?.elementColors?.length ?? 0) > 0) return false;
   if (CANVAS_EDITED[definition.name]?.includes(name)) return false;
