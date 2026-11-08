@@ -136,7 +136,7 @@ it("阅读更多整场景：原生文字链接、换行与插段落、设置重�
     expect(linkRequestClosed).toBe(true);
     await press(ui, __("Common.More"));
     expect(document.querySelector('[role="menu"]')!.textContent).not.toContain(
-      __("Footnotes.Title"),
+      __("Footnotes.Insert"),
     );
     await press(document.querySelector('[role="menu"]')!, __("BlockFormats.InlineCode"));
     expect(anchor().querySelector("code")?.textContent).toBe("中文");

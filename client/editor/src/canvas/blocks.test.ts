@@ -536,10 +536,14 @@ describe("区块 HTML 编辑", () => {
       view.dispatch(closeHistory(tr));
       expect(notes()).toEqual([]);
       expect(canvas.getTree().blocks.at(-1)!.type).toBe("core/footnotes");
+      expect(host.querySelectorAll(".is-empty-footnotes .npe-ph")).toHaveLength(1);
       expect(undo(view.state, view.dispatch)).toBe(true);
       expect(canvas.getTree()).toEqual(initial);
+      expect(host.querySelector(".is-empty-footnotes")).toBeNull();
+      expect(host.querySelectorAll("[data-footnote-editable]")).toHaveLength(4);
       expect(redo(view.state, view.dispatch)).toBe(true);
       expect(notes()).toEqual([]);
+      expect(host.querySelectorAll(".is-empty-footnotes .npe-ph")).toHaveLength(1);
     } finally {
       canvas.destroy();
       other.destroy();

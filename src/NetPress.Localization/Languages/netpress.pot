@@ -9054,8 +9054,8 @@ msgstr ""
 msgid "FlexItem.FixedWidthHelp"
 msgstr ""
 
-#: client/editor/src/canvas/footnotes.ts:374
-#: client/editor/src/canvas/footnotes.ts:505
+#: client/editor/src/canvas/footnotes.ts:393
+#: client/editor/src/canvas/footnotes.ts:524
 #: src/NetPress.Blocks/Core/FootnotesBlock.cs:34
 msgid "Footnotes.Backlink"
 msgstr ""
@@ -9065,9 +9065,17 @@ msgstr ""
 msgid "Footnotes.Description"
 msgstr ""
 
+#: client/editor/src/canvas/footnotes.ts:369
+msgid "Footnotes.Empty"
+msgstr ""
+
+#: client/editor/src/toolbar/format-options.ts:12
+msgid "Footnotes.Insert"
+msgstr ""
+
+#: client/editor/src/canvas/footnotes.ts:368
 #: client/editor/src/schema/definitions.ts:1610
 #: client/editor/src/toolbar/QuoteFormatToolbar.tsx:89
-#: client/editor/src/toolbar/format-options.ts:12
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:248
 msgid "Footnotes.Title"
 msgstr ""

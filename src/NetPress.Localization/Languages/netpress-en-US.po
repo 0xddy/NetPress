@@ -20572,10 +20572,18 @@ msgstr "Math"
 
 #: client/editor/src/schema/definitions.ts:191
 #: client/editor/src/toolbar/QuoteFormatToolbar.tsx:88
-#: client/editor/src/toolbar/format-options.ts:12
+#: client/editor/src/canvas/footnotes.ts
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:173
 msgid "Footnotes.Title"
 msgstr "Footnotes"
+
+#: client/editor/src/toolbar/format-options.ts:12
+msgid "Footnotes.Insert"
+msgstr "Footnote"
+
+#: client/editor/src/canvas/footnotes.ts
+msgid "Footnotes.Empty"
+msgstr "Footnotes found in blocks within this document will be displayed here."
 
 #: client/editor/src/schema/definitions.ts:194
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:174

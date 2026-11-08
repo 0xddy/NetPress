@@ -24,6 +24,7 @@ import { definitionOf } from "./blocks";
 import { notifyQuoteFormat } from "./quote-format";
 import { quoteInlineView } from "./quote-inline";
 import { safeAddress } from "./figure-html";
+import { el, placeholderBox, selectOnMouseDown } from "./views/chrome";
 import "./footnotes.css";
 
 const editors = new WeakMap<EditorView, Map<string, EditorView>>();
@@ -326,6 +327,7 @@ export function insertFootnote(store: EditorStore, targetView = store.canvas.vie
 export class FootnotesView implements NodeView {
   readonly dom = document.createElement("ol");
   private node: Node;
+  private emptyState?: HTMLLIElement;
   private readonly children = new Map<string, { li: HTMLLIElement; view: EditorView }>();
   constructor(
     node: Node,
@@ -345,7 +347,6 @@ export class FootnotesView implements NodeView {
       " npe-footnotes" +
       (this.dom.classList.contains("ProseMirror-selectednode") ? " ProseMirror-selectednode" : "");
     this.dom.style.cssText = rendered.style.cssText;
-    this.dom.style.minHeight = "24px";
     if (rendered.id) this.dom.id = rendered.id;
     else this.dom.removeAttribute("id");
     const notes = footnoteNotes(this.node.attrs.notes);
@@ -357,6 +358,24 @@ export class FootnotesView implements NodeView {
         this.children.delete(id);
         editors.get(this.owner)?.delete(id);
       }
+    if (notes.length === 0) {
+      this.dom.classList.add("is-empty-footnotes");
+      this.dom.setAttribute("role", "presentation");
+      if (!this.emptyState) {
+        this.emptyState = el("li");
+        this.emptyState.setAttribute("role", "presentation");
+        const box = placeholderBox({
+          icon: "format-list-numbered", title: __("Footnotes.Title"), media: true,
+          hint: __("Footnotes.Empty"), actions: [],
+        });
+        selectOnMouseDown(box, this.owner, this.getPos);
+        this.emptyState.append(box);
+      }
+      if (this.emptyState.parentElement !== this.dom) this.dom.append(this.emptyState);
+      return;
+    }
+    this.dom.removeAttribute("role");
+    this.emptyState?.remove();
     const schema = noteSchema(this.owner.state.schema);
     for (const [index, note] of notes.entries()) {
       let child = this.children.get(note.id);

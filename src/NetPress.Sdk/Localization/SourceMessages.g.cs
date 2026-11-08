@@ -1738,6 +1738,8 @@ internal static class SourceMessages
         ["FlexItem.FixedWidthHelp"] = ["\u6307\u5B9A\u6700\u5927\u5BBD\u5EA6\u3002"],
         ["Footnotes.Backlink"] = ["\u8DF3\u8F6C\u5230\u811A\u6CE8\u5F15\u7528 {0}"],
         ["Footnotes.Description"] = ["\u663E\u793A\u6DFB\u52A0\u5230\u9875\u9762\u7684\u811A\u6CE8\u3002"],
+        ["Footnotes.Empty"] = ["\u672C\u6587\u6863\u533A\u5757\u4E2D\u7684\u811A\u6CE8\u5C06\u663E\u793A\u5728\u8FD9\u91CC\u3002"],
+        ["Footnotes.Insert"] = ["\u811A\u6CE8"],
         ["Footnotes.Title"] = ["\u811A\u6CE8"],
         ["ForbiddenPanel.Or"] = ["\u300D\u6216\u300C"],
         ["ForbiddenPanel.SorryYouDoNotHavePermissionToOpenThisPage"] = ["\u62B1\u6B49\uFF0C\u60A8\u6CA1\u6709\u6743\u9650\u6253\u5F00\u8FD9\u4E00\u9875\u3002"],

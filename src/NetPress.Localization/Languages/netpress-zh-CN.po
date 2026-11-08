@@ -20572,10 +20572,18 @@ msgstr "数学"
 
 #: client/editor/src/schema/definitions.ts:191
 #: client/editor/src/toolbar/QuoteFormatToolbar.tsx:88
-#: client/editor/src/toolbar/format-options.ts:12
+#: client/editor/src/canvas/footnotes.ts
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:173
 msgid "Footnotes.Title"
 msgstr "脚注"
+
+#: client/editor/src/toolbar/format-options.ts:12
+msgid "Footnotes.Insert"
+msgstr "脚注"
+
+#: client/editor/src/canvas/footnotes.ts
+msgid "Footnotes.Empty"
+msgstr "本文档区块中的脚注将显示在这里。"
 
 #: client/editor/src/schema/definitions.ts:194
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:174

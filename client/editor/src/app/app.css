@@ -811,9 +811,8 @@ html:has(.npe-app) {
   letter-spacing: var(--npa-wp-canvas-letter-spacing);
 }
 
-/* 区域的字号优先由当前主题的根样式决定。 */
-.npe-app .npe-canvas:where(:not(.is-region-stage > .npe-app__frame > .npe-canvas)),
-:where(.is-region-stage > .npe-app__frame > .npe-canvas) {
+/* 启用主题样式时，画布沿用主题的字号，包括流体预设。 */
+:where(.npe-app .npe-canvas) {
   font-size: var(--npa-wp-canvas-font-size);
 }
 

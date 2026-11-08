@@ -9,7 +9,7 @@ export function formatOptions() {
     { mark: "inlineImage", label: __("BlockFormats.InlineImage") },
     { mark: "strike", label: __("Main.Strikethrough"), key: "Shift+Alt+D" },
     { mark: "inlineMath", label: __("InlineMath.Title") },
-    { mark: "footnote", label: __("Footnotes.Title") },
+    { mark: "footnote", label: __("Footnotes.Insert") },
     { mark: "language", label: __("Common.Language") },
     { mark: "kbd", label: __("BlockFormats.KeyboardInput") },
     { mark: "mark", label: __("BlockFormats.Highlight") },

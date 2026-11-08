@@ -788,6 +788,8 @@ export const sourceMessages: Record<string, string> = {
   "FlexItem.FixedWidthHelp": "\u6307\u5B9A\u6700\u5927\u5BBD\u5EA6\u3002",
   "Footnotes.Backlink": "\u8DF3\u8F6C\u5230\u811A\u6CE8\u5F15\u7528 {0}",
   "Footnotes.Description": "\u663E\u793A\u6DFB\u52A0\u5230\u9875\u9762\u7684\u811A\u6CE8\u3002",
+  "Footnotes.Empty": "\u672C\u6587\u6863\u533A\u5757\u4E2D\u7684\u811A\u6CE8\u5C06\u663E\u793A\u5728\u8FD9\u91CC\u3002",
+  "Footnotes.Insert": "\u811A\u6CE8",
   "Footnotes.Title": "\u811A\u6CE8",
   "Format.ASecond": "\u4E00\u79D2",
   "Format.April": "4 \u6708",

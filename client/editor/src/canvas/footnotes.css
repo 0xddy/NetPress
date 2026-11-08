@@ -7,3 +7,23 @@
   white-space: pre-wrap;
   outline: none;
 }
+
+.npe-footnotes.is-empty-footnotes {
+  container: npe-footnotes / inline-size;
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.is-empty-footnotes .npe-ph.npe-ph--media {
+  min-height: 120px;
+}
+
+@container npe-footnotes (width < 480px) {
+  .is-empty-footnotes .npe-ph.npe-ph--media {
+    min-height: 88px;
+  }
+
+  .is-empty-footnotes .npe-ph__hint {
+    display: none;
+  }
+}
