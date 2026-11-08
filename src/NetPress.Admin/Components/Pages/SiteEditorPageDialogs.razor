@@ -1,0 +1,119 @@
+@inject IStringLocalizer T
+
+@if (CanCreate)
+{
+  <dialog class="pg-site-editor__dialog" data-page-dialog="new" aria-labelledby="site-new-title">
+    <form data-page-write="new">
+      <header><h2 id="site-new-title">@T["SiteEditor.DraftNewPage"].Value</h2>@CloseButton()</header>
+      <label>@T["Decorations.Title"].Value
+        <input class="np-input" name="title" type="text" maxlength="512" placeholder="@T["SiteEditor.NoTitle"].Value" autofocus />
+      </label>
+      @Footer(I18n.Mark("SiteEditor.CreateDraft"))
+    </form>
+  </dialog>
+}
+@foreach (var (action, title, save) in SimpleDialogs)
+{
+  <dialog class="pg-site-editor__dialog" data-page-dialog="@action" aria-label="@T[title].Value">
+    <form data-page-write="@action">
+      <header><h2>@T[title].Value</h2>@CloseButton()</header>
+      @if (action == "rename")
+      {
+        <label>@T["Decorations.Title"].Value<input class="np-input" name="title" type="text" maxlength="512" autofocus /></label>
+      }
+      else if (action == "order")
+      {
+        <label>@T["Rows.Order"].Value<input class="np-input" name="sortOrder" type="number" min="-2147483648" max="2147483647" autofocus required /></label>
+      }
+      else
+      {
+        <p data-page-dialog-name></p>
+      }
+      @Footer(save)
+    </form>
+  </dialog>
+}
+@if (Options is { } options)
+{
+  <dialog class="pg-site-editor__dialog pg-site-editor__dialog--quick" data-page-dialog="quick" aria-label="@T["SiteEditor.QuickEdit"].Value">
+    <form data-page-write="quick">
+      <header><h2 data-page-dialog-name>@T["SiteEditor.QuickEdit"].Value</h2>@CloseButton()</header>
+      <div class="pg-site-editor__quick-fields">
+        <label>@T["SiteEditor.Status"].Value
+          <select class="np-select" name="status" autofocus>
+            <option value="draft">@T["Format.Draft"].Value</option>
+            <option value="pending">@T["Format.PendingReview"].Value</option>
+            @if (options.CanPublish)
+            {
+              <option value="published">@T["PublishPanel.Published"].Value</option>
+              <option value="scheduled">@T["ExportPage.Scheduled"].Value</option>
+              <option value="private">@T["Format.Private"].Value</option>
+            }
+          </select>
+        </label>
+        @if (options.CanPublish)
+        {
+          <label>@T["SiteEditor.Date"].Value
+            <input class="np-input" type="datetime-local" name="publishedAt" />
+          </label>
+        }
+        <label>@T["SiteEditor.Slug"].Value<input class="np-input" name="slug" type="text" maxlength="200" /></label>
+        @if (options.Authors.Count > 0)
+        {
+          <label>@T["SiteEditor.Author"].Value
+            <select class="np-select" name="authorId">
+              @foreach (var author in options.Authors)
+              {
+                <option value="@author.Value">@author.Label</option>
+              }
+            </select>
+          </label>
+        }
+        @if (options.HasTemplate)
+        {
+          <label>@T["Rows.Templates"].Value
+            <select class="np-select" name="template">
+              <option value="">@T["SiteEditor.DefaultTemplate"].Value</option>
+              @foreach (var template in options.Templates)
+              {
+                <option value="@template.Value">@template.Label</option>
+              }
+            </select>
+          </label>
+        }
+        @if (options.HasParent)
+        {
+          <label>@T["SiteEditor.Parent"].Value
+            <select class="np-select" name="parentId">
+              <option value="0">@T["SiteEditor.NoParent"].Value</option>
+              @foreach (var parent in options.Parents)
+              {
+                <option value="@parent.Value">@parent.Label</option>
+              }
+            </select>
+          </label>
+        }
+        <label class="pg-site-editor__check"><input name="commentsOpen" type="checkbox" /> @T["SiteEditor.AllowComments"].Value</label>
+      </div>
+      @Footer(I18n.Mark("SiteEditor.Done"))
+    </form>
+  </dialog>
+}
+
+@code {
+    [Parameter] public bool CanCreate { get; set; }
+    [Parameter] public ContentQuickEditOptions? Options { get; set; }
+    private static readonly (string Action, string Title, string Save)[] SimpleDialogs =
+        [("rename", "ListView.Rename", "Common.Save"), ("order", "Rows.Order", "Common.Save"),
+         ("home", "SiteEditor.SetHomepage", "Common.Save"), ("posts", "SiteEditor.SetPostsPage", "Common.Save")];
+
+    private RenderFragment CloseButton() => @<button type="button" class="pg-site-editor__dialog-close" data-page-cancel aria-label="@T["Common.Close"].Value">×</button>;
+
+    private RenderFragment Footer(string save) => @<text>
+      <p role="alert" data-page-error hidden></p>
+      <footer>
+        <button class="np-btn" type="button" data-page-cancel>@T["Common.Cancel"].Value</button>
+        <button class="np-btn np-btn--primary" type="submit">@T[save].Value</button>
+      </footer>
+    </text>;
+}

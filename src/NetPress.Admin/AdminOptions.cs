@@ -180,6 +180,13 @@ public static class AdminPaths
     /// <summary>主题列表。</summary>
     public const string Themes = "/admin/themes";
 
+    internal const string SiteEditor = "/admin/site-editor";
+    internal const string SiteEditorPages = SiteEditor + "/pages";
+    internal const string SiteEditorNavigation = SiteEditor + "/navigation";
+
+    internal static string? SiteEditorReturn(string? value) =>
+        Local(value) is { } local && local.Split('?', 2)[0] is SiteEditor or SiteEditorPages ? local : null;
+
     /// <summary>检查并批量升级主题。</summary>
     public const string ThemeUpdates = "/admin/themes/updates";
 

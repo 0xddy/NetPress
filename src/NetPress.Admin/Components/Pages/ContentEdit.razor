@@ -91,6 +91,7 @@
     private ContentTypeDefinition? _definition;
     private string _editorContext = "{}";
     private string _editorData = "{}";
+    private string? _siteEditorReturn;
     private string _nonce = "";
     private Content? _existing;
     private ContentEditModel? _model;
@@ -164,8 +165,11 @@
         // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交），SubmitAsync 失败时再用用户填的值重组
         _screen = AdminScreenOptions.Read(HttpContext, "edit." + Type);
         _canSwitch = await Editors.CanSwitchAsync(_definition, cancellationToken);
-        var editor = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query).TryGetValue("editor", out var chosen) ? chosen.ToString() : null;
-        var model = await Edit.LoadEditorPageAsync(_definition, Id, Admin.Principal, NavigationWorkspace ? "block" : editor, cancellationToken);
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
+        var editor = query.TryGetValue("editor", out var chosen) ? chosen.ToString() : null;
+        _siteEditorReturn = _definition.Name == "page" && query.TryGetValue("siteEditorBack", out var back)
+            ? AdminPaths.SiteEditorReturn(back.ToString()) : null;
+        var model = await Edit.LoadEditorPageAsync(_definition, Id, Admin.Principal, NavigationWorkspace || _siteEditorReturn is not null ? "block" : editor, cancellationToken);
         if (model is null)
         {
             _definition = null;
@@ -203,7 +207,7 @@
             Types.Find(NetPress.Blocks.PatternContent.Type) is { } patterns && await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.Content(patterns.CapabilityType ?? patterns.Name, NetPress.Users.Capabilities.Edit), cancellationToken),
             ThemePostFormats,
             (await SiteOptions.MediaAsync(cancellationToken)).ImageDefaultSize,
-            _canSwitch), T, Admin);
+            _canSwitch, _siteEditorReturn), T, Admin);
 
     private async Task SubmitAsync()
     {

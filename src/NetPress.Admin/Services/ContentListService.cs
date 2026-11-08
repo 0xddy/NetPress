@@ -759,7 +759,7 @@ public sealed class ContentListService(
         return value switch
         {
             "updated" => (ContentOrder.UpdatedDescending, null, "updated", true),
-            "title" => (ContentOrder.TitleAscending, null, "title", false),
+            "title" => (descending ? ContentOrder.TitleDescending : ContentOrder.TitleAscending, null, "title", descending),
             _ => (descending ? ContentOrder.PublishedDescending : ContentOrder.PublishedAscending, null, "published", descending),
         };
     }

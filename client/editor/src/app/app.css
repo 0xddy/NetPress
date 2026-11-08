@@ -397,25 +397,25 @@ html:has(.npe-app) {
     padding-right: 0;
   }
 
-  .npe-app__header:has(> .is-part-back) {
+  .npe-app__header:has(> :is(.is-part-back, .is-workspace-back)) {
     grid-template-columns: auto auto minmax(0, 1fr) auto;
   }
 
-  .npe-header__back.is-part-back {
+  .npe-header__back:is(.is-part-back, .is-workspace-back) {
     display: block;
     grid-column: 1;
     margin: 0;
   }
 
-  .is-part-back ~ .npe-header__toolbar {
+  :is(.is-part-back, .is-workspace-back) ~ .npe-header__toolbar {
     grid-column: 2;
   }
 
-  .is-part-back ~ :is(.npe-header__center, .npe-header__block-tools) {
+  :is(.is-part-back, .is-workspace-back) ~ :is(.npe-header__center, .npe-header__block-tools) {
     grid-column: 3;
   }
 
-  .is-part-back ~ .npe-header__settings {
+  :is(.is-part-back, .is-workspace-back) ~ .npe-header__settings {
     grid-column: 4;
   }
 

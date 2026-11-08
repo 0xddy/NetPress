@@ -17,7 +17,7 @@
   <script type="application/json" data-np-ctx nonce="@ScriptNonce">@((MarkupString)_ctx)</script>
   <aside class="pg-navigation-manager__sidebar">
     <header class="pg-navigation-manager__heading" data-nav-record="@(_selected is null ? null : "")" data-id="@_selected?.Id" data-title="@_selected?.Title" data-version="@_selected?.Version">
-      <a class="pg-navigation-manager__back" href="@(Id.HasValue ? "/admin/site-editor/navigation" : "/admin/menus")" aria-label="@(Id.HasValue ? T["CommandPalette.Navigation"].Value : T["MenusPlugin.Menus"].Value)">‹</a>
+      <a class="pg-navigation-manager__back" href="@(Id.HasValue ? AdminPaths.SiteEditorNavigation : AdminPaths.SiteEditor)" aria-label="@T["Navigation.Back"].Value">‹</a>
       <h1>@(_selected?.Title ?? T["CommandPalette.Navigation"].Value)</h1>
       @if (_selected is not null) { @Actions(_selected) }
     </header>

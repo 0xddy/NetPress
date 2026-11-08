@@ -1,0 +1,284 @@
+@using System.Globalization
+@using Microsoft.AspNetCore.WebUtilities
+@using NetPress.Settings
+@inject IStringLocalizer T
+
+<section class="pg-site-editor__pages" aria-labelledby="site-pages-title" data-site-pages
+         data-zone="@BlockEditorPage.IanaZone(Clock.Zone.Id)" data-write-error="@T["Comments.NothingWasSaved"].Value"
+         data-conflict="@T["ConflictDialog.ThisContentWasChangedAfterYouOpenedIt"].Value">
+  <header class="pg-site-editor__pages-header">
+    <button type="button" class="pg-site-editor__mobile" data-site-sidebar-toggle aria-expanded="false"
+            aria-label="@T["SiteEditor.GoToEditor"].Value">☰</button>
+    <h2 id="site-pages-title">@T["Linkoptions.Pages"].Value</h2>
+    @if (Model.CanCreate)
+    {
+      <a href="@EditLink(null)" class="np-btn np-btn--primary" data-page-open="new" aria-haspopup="dialog">@T["SiteEditor.AddPage"].Value</a>
+    }
+  </header>
+  <div class="pg-site-editor__toolbar">
+    <form role="search" method="get" action="@AdminPaths.SiteEditorPages">
+      @QueryInputs("q")
+      <label class="np-sr" for="site-pages-search">@T["Common.Search"].Value</label>
+      <input type="search" id="site-pages-search" class="np-input" name="q" value="@Model.Query.Search" placeholder="@T["Common.Search"].Value"
+             data-np-live-search data-np-live-min="0" data-np-live-target="[data-site-results]|[data-site-search-reset]|[data-site-add-state]|[data-site-sidebar]|[data-site-options]"
+             data-np-live-found="@T["SiteEditor.ItemsFound"].Value" data-np-live-none="@T["SiteEditor.NoPages"].Value" />
+      <button type="submit" class="np-sr">@T["Common.Search"].Value</button>
+    </form>
+    <a href="@Model.Query.With("q", null)" data-site-search-reset hidden="@(Model.Query.Search is null)">@T["SearchControl.ResetSearch"].Value</a>
+    <div data-site-options class="pg-site-editor__options">
+    <details data-site-menu>
+      <summary aria-label="@T["SiteEditor.AddFilter"].Value">@T["SiteEditor.AddFilter"].Value</summary>
+      <form class="pg-site-editor__menu" action="@AdminPaths.SiteEditorPages" method="get">
+        @QueryInputs("author", "status")
+        @if (Model.Authors.Count > 0)
+        {
+          <label>@T["SiteEditor.Author"].Value
+            <select name="author" class="np-select">
+              <option value="">@T["ContentList.AllAuthors"].Value</option>
+              @foreach (var author in Model.Authors)
+              {
+                <option value="@author.Id" selected="@(author.Id == Model.Query.Author)">@author.DisplayName</option>
+              }
+            </select>
+          </label>
+        }
+        <label>@T["SiteEditor.Status"].Value
+          <select name="status" class="np-select">
+            @foreach (var tab in Model.Tabs)
+            {
+              <option value="@tab.Key" selected="@tab.IsCurrent">@StatusLabel(T, tab, directory: true)</option>
+            }
+          </select>
+        </label>
+        <button class="np-btn" type="submit">@T["Linktoolbar.Apply"].Value</button>
+      </form>
+    </details>
+    <details data-site-menu>
+      <summary aria-label="@T["LayoutPanel.Layout"].Value">@T["LayoutPanel.Layout"].Value</summary>
+      <div class="pg-site-editor__menu" role="menu" aria-label="@T["LayoutPanel.Layout"].Value">
+        @foreach (var (view, key) in Views)
+        {
+          <a href="@Model.Query.With("view", view)" role="menuitemradio" aria-checked="@(View == view ? "true" : "false")">@T[key].Value</a>
+        }
+      </div>
+    </details>
+    <details data-site-menu>
+      <summary aria-label="@T["SiteEditor.ViewOptions"].Value">@T["SiteEditor.ViewOptions"].Value</summary>
+      <form class="pg-site-editor__menu" method="get" action="@AdminPaths.SiteEditorPages">
+        @QueryInputs("order", "density", "pageSize", "property")
+        <label>@T["TemplateWorkspace.SortBy"].Value
+          <select class="np-select" name="order">
+            @foreach (var (order, label) in Orders)
+            {
+              <option value="@order" selected="@(Model.Query.Order == order)">@T[label].Value</option>
+            }
+          </select>
+        </label>
+        <label>@T["SiteEditor.Density"].Value
+          <select class="np-select" name="density">
+            @foreach (var (density, key) in Densities)
+            {
+              <option value="@density" selected="@(Density == density)">@T[key].Value</option>
+            }
+          </select>
+        </label>
+        <label>@T["SiteEditor.ItemsPerPage"].Value
+          <select class="np-select" name="pageSize">
+            @foreach (var size in new[] { 10, 20, 50, 100 })
+            {
+              <option value="@size" selected="@(Model.Page.PageSize == size)">@size</option>
+            }
+          </select>
+        </label>
+        <fieldset>
+          <legend>@T["SiteEditor.Properties"].Value</legend>
+          <input type="hidden" name="property" value="custom" />
+          @foreach (var (property, key) in Properties)
+          {
+            <label class="pg-site-editor__check">
+              <input type="checkbox" name="property" value="@property" checked="@Shown(property)" /> @T[key].Value
+            </label>
+          }
+        </fieldset>
+        <div class="pg-site-editor__menu-footer">
+          <a href="@Model.Query.Without(["order", "view", "density", "pageSize", "property"])">@T["SiteEditor.ResetView"].Value</a>
+          <button class="np-btn" type="submit">@T["Linktoolbar.Apply"].Value</button>
+        </div>
+      </form>
+    </details>
+    </div>
+  </div>
+  <div data-site-add-state data-return="@Model.Query.ToString()"></div>
+  <div data-site-results>
+    @if (Model.Rows.Count == 0)
+    {
+      <p role="status" class="pg-site-editor__empty">@T["SiteEditor.NoPages"].Value</p>
+    }
+    else
+    {
+      <form method="post" action="@NetPress.Admin.Endpoints.AdminActionEndpoints.ContentPath" id="site-page-actions">
+        <AntiforgeryToken />
+        <input type="hidden" name="type" value="page" />
+        <input type="hidden" name="returnUrl" value="@Model.Query.ToString()" />
+      </form>
+      @if (Model.BulkActions.Count > 0)
+      {
+        <div class="pg-site-editor__bulk">
+          <label><input type="checkbox" data-site-select-all /> @T["SiteEditor.SelectAll"].Value</label>
+          <select name="action" class="np-select" form="site-page-actions" aria-label="@T["CommentList.BulkActions"].Value">
+            <option value="">@T["CommentList.BulkActions"].Value</option>
+            @foreach (var action in Model.BulkActions.Where(static action => action.Id is "trash" or "restore" or "publish"))
+            {
+              <option value="@action.Id">@action.Label</option>
+            }
+          </select>
+          <button type="submit" form="site-page-actions" class="np-btn">@T["Linktoolbar.Apply"].Value</button>
+        </div>
+      }
+      <div role="grid" aria-label="@T["Linkoptions.Pages"].Value" class="pg-site-editor__results is-@View density-@Density">
+        @foreach (var row in Model.Rows)
+        {
+          var content = row.Content;
+          var title = string.IsNullOrWhiteSpace(content.Title) ? T["Header.Untitled"].Value : content.Title;
+          var edit = EditLink(content.Id);
+          var state = Model.Tabs.FirstOrDefault(tab => tab.Key == content.Status) is { } tab ? StatusLabel(T, tab) : content.Status;
+          <article role="row" class="pg-site-editor__row" data-page-id="@content.Id" data-page-version="@content.Version"
+                   data-page-title="@content.Title" data-page-order="@content.SortOrder" data-page-home="@(Reading.FrontPageId == content.Id ? "true" : null)" data-page-posts="@(Reading.PostsPageId == content.Id ? "true" : null)">
+            <div role="gridcell" class="pg-site-editor__title-cell">
+              @if (row.CanDelete || row.CanEdit)
+              {
+                <input type="checkbox" name="ids" value="@content.Id" form="site-page-actions" data-site-select aria-label="@T["SiteEditor.SelectPage", title].Value" />
+              }
+              @if (row.CanEdit && !Model.InTrash)
+              {
+                <a href="@edit" class="pg-site-editor__name" data-enhance-nav="false">@title</a>
+              }
+              else
+              {
+                <span class="pg-site-editor__name">@title</span>
+              }
+              @if (Reading.FrontPage == FrontPageMode.Page && Reading.FrontPageId == content.Id)
+              {
+                <small class="pg-site-editor__badge">@T["SiteEditor.FrontPage"].Value</small>
+              }
+              @if (Reading.PostsPageId == content.Id)
+              {
+                <small class="pg-site-editor__badge">@T["SiteEditor.PostsPage"].Value</small>
+              }
+            </div>
+            @foreach (var (property, key) in Properties.Where(x => Shown(x.Name)))
+            {
+              <div role="gridcell" class="pg-site-editor__property" data-property="@property">
+                <span>@T[key].Value</span>
+                @switch (property)
+                {
+                  case "author": <text>@row.AuthorName</text> break;
+                  case "status": <text>@state</text> break;
+                  case "date": <time datetime="@row.Date.Time.ToString("O", CultureInfo.InvariantCulture)">@Clock.Brief(row.Date.Time)</time> break;
+                  case "slug": <text>@content.Slug</text> break;
+                  case "template": <text>@(content.Template ?? T["SiteEditor.DefaultTemplate"].Value)</text> break;
+                  case "discussion": <text>@T[content.CommentsOpen ? I18n.Mark("SiteEditor.Open") : I18n.Mark("SiteEditor.Closed")].Value</text> break;
+                }
+              </div>
+            }
+            <div role="gridcell" class="pg-site-editor__actions">
+              @if (row.CanEdit && !Model.InTrash)
+              {
+                <a class="np-btn pg-site-editor__row-edit" href="@edit" data-enhance-nav="false">@T["Common.Edit"].Value</a>
+              }
+              <details data-site-menu>
+                <summary aria-label="@T["SiteEditor.Actions"].Value">⋮</summary>
+                <div class="pg-site-editor__menu" role="menu" aria-label="@T["SiteEditor.Actions"].Value">
+                  @if (row.CanEdit && !Model.InTrash)
+                  {
+                    <button type="button" role="menuitem" data-page-open="quick">@T["SiteEditor.QuickEdit"].Value</button>
+                    <a href="@edit" role="menuitem" data-enhance-nav="false">@T["Common.Edit"].Value</a>
+                    <button type="button" role="menuitem" data-page-open="rename">@T["ListView.Rename"].Value</button>
+                    <button type="button" role="menuitem" data-page-open="order">@T["Rows.Order"].Value</button>
+                  }
+                  @if ((row.Url ?? row.PreviewUrl) is { } view)
+                  {
+                    <a href="@view" role="menuitem" target="_blank" rel="noopener">@T["SiteEditor.View"].Value</a>
+                  }
+                  @if (row.CanEdit && CanSettings && content.Status == ContentStatus.Published)
+                  {
+                    @if (Reading.FrontPageId != content.Id || Reading.FrontPage != FrontPageMode.Page)
+                    {
+                      <button type="button" role="menuitem" data-page-open="home">@T["SiteEditor.SetHomepage"].Value</button>
+                    }
+                    @if (Reading.PostsPageId != content.Id)
+                    {
+                      <button type="button" role="menuitem" data-page-open="posts">@T["SiteEditor.SetPostsPage"].Value</button>
+                    }
+                  }
+                  @if (row.CanDelete)
+                  {
+                    <button type="submit" role="menuitem" name="action" value="@(Model.InTrash ? $"restore:{content.Id}" : $"trash:{content.Id}")"
+                            form="site-page-actions">@T[Model.InTrash ? I18n.Mark("SiteEditor.Restore") : "Format.Trash"].Value</button>
+                  }
+                </div>
+              </details>
+            </div>
+          </article>
+        }
+      </div>
+    }
+    <footer class="pg-site-editor__pagination" aria-label="@T["SiteEditor.ItemsFound"].Value">
+      <span>@T["SiteEditor.ItemsCount", Model.Page.Total].Value</span>
+      @if (Model.Page.Page > 1)
+      {
+        <a href="@Model.Query.With("page", (Model.Page.Page - 1).ToString(CultureInfo.InvariantCulture), resetPage: false)">@T["SiteEditor.PreviousPage"].Value</a>
+      }
+      @if (Model.Page.HasNext)
+      {
+        <a href="@Model.Query.With("page", (Model.Page.Page + 1).ToString(CultureInfo.InvariantCulture), resetPage: false)">@T["SiteEditor.NextPage"].Value</a>
+      }
+    </footer>
+    <SiteEditorPageDialogs Options="@Model.QuickEdit" CanCreate="@Model.CanCreate" />
+  </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ContentListModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public AdminClock Clock { get; set; } = null!;
+    [Parameter, EditorRequired] public ReadingSettings Reading { get; set; } = null!;
+    [Parameter] public bool CanSettings { get; set; }
+    private static readonly (string Value, string Key)[] Views = [("list", "LatestPosts.List"), ("grid", "LatestPosts.Grid"), ("table", "Common.Table")];
+    private static readonly (string Value, string Key)[] Orders = [("title", I18n.Mark("SiteEditor.TitleAscending")), ("-title", I18n.Mark("SiteEditor.TitleDescending")), ("-published", I18n.Mark("SiteEditor.Newest")), ("published", I18n.Mark("SiteEditor.Oldest")), ("-updated", I18n.Mark("SiteEditor.LastModified"))];
+    private static readonly (string Value, string Key)[] Densities = [("comfortable", I18n.Mark("SiteEditor.Comfortable")), ("balanced", I18n.Mark("SiteEditor.Balanced")), ("compact", I18n.Mark("SiteEditor.Compact"))];
+    private static readonly (string Name, string Key)[] Properties = [("author", "SiteEditor.Author"), ("status", "SiteEditor.Status"), ("date", "SiteEditor.Date"), ("slug", "SiteEditor.Slug"), ("template", "Rows.Templates"), ("discussion", I18n.Mark("SiteEditor.Discussion"))];
+    private string View => Model.Query.Text("view") is "grid" or "table" ? Model.Query.Text("view")! : "list";
+    private string Density => Model.Query.Text("density") is "comfortable" or "compact" ? Model.Query.Text("density")! : "balanced";
+    internal static string StatusLabel(IStringLocalizer localizer, ContentStatusTab tab, bool directory = false) => tab.Key switch
+    {
+        null => localizer[I18n.Mark("SiteEditor.AllPages")].Value,
+        ContentStatus.Published => localizer["PublishPanel.Published"].Value,
+        ContentStatus.Scheduled => localizer["ExportPage.Scheduled"].Value,
+        ContentStatus.Draft when directory => localizer[I18n.Mark("SiteEditor.Drafts")].Value,
+        ContentStatus.Draft => localizer["Format.Draft"].Value,
+        ContentStatus.Pending when directory => localizer[I18n.Mark("SiteEditor.Pending")].Value,
+        ContentStatus.Pending => localizer["Format.PendingReview"].Value,
+        ContentStatus.Private => localizer["Format.Private"].Value,
+        ContentStatus.Trashed => localizer["Format.Trash"].Value,
+        _ => tab.Label,
+    };
+    private bool Shown(string name) => Model.Query.Hidden().Where(static field => field.Key == "property").Select(static field => field.Value).ToArray() is { Length: > 0 } choices
+        ? choices.Contains(name, StringComparer.Ordinal) : name is "author" or "status" || View == "table" && name == "date";
+
+    private string EditLink(long? id) => QueryHelpers.AddQueryString((id is { } key ? AdminPaths.ContentEdit("page", key) : AdminPaths.ContentNew("page")) + "?editor=block", "siteEditorBack", Model.Query.ToString());
+
+    private RenderFragment QueryInputs(params string[] except) => @<text>
+      @foreach (var field in Model.Query.Hidden().Where(field => !except.Contains(field.Key, StringComparer.Ordinal)))
+      {
+        <input type="hidden" name="@field.Key" value="@field.Value" />
+      }
+      @if (!except.Contains("q", StringComparer.Ordinal) && Model.Query.Search is { } search)
+      {
+        <input type="hidden" name="q" value="@search" />
+      }
+      @if (!except.Contains("pageSize", StringComparer.Ordinal) && Model.Query.Number("pageSize") is { } size)
+      {
+        <input type="hidden" name="pageSize" value="@size" />
+      }
+    </text>;
+}

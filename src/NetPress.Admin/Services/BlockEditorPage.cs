@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Localization;
 using NetPress.Blocks;
 using NetPress.Contents;
@@ -34,6 +35,7 @@ public static class BlockEditorPage
     /// <param name="PostFormats">当前主题为文章提供的非标准形式。</param>
     /// <param name="ImageDefaultSize">站点媒体设置中的默认图片尺寸。</param>
     /// <param name="CanSwitchEditor">当前用户能切换到经典编辑器。</param>
+    /// <param name="SiteEditorReturn">从站点设计工作区进入时使用的已验证返回地址。</param>
     public sealed record Input(
         ContentEditModel Model,
         SiteInfo Site,
@@ -44,7 +46,8 @@ public static class BlockEditorPage
         bool CanManagePatterns,
         IReadOnlyList<string>? PostFormats = null,
         string ImageDefaultSize = "large",
-        bool CanSwitchEditor = false);
+        bool CanSwitchEditor = false,
+        string? SiteEditorReturn = null);
 
     /// <summary>内容类型支持的功能（前端用的名字）。</summary>
     /// <param name="type">内容类型。</param>
@@ -147,6 +150,7 @@ public static class BlockEditorPage
         }
 
         var basePath = id is { } existingId ? AdminPaths.ContentEdit(type.Name, existingId) : AdminPaths.ContentNew(type.Name);
+        var workspace = type.Name == "page" ? AdminPaths.SiteEditorReturn(input.SiteEditorReturn) : null;
         var data = new JsonObject
         {
             ["preferenceScope"] = $"{input.Site.Url}|{admin.Principal.GetUserId()}",
@@ -193,9 +197,9 @@ public static class BlockEditorPage
             },
             ["urls"] = new JsonObject
             {
-                ["list"] = type.Name == NavigationContent.Type ? "/admin/site-editor/navigation" : AdminPaths.ContentList(type.Name),
-                ["new"] = AdminPaths.ContentNew(type.Name),
-                ["edit"] = AdminPaths.ContentEdit(type.Name, 0).Replace("/0", "/{id}", StringComparison.Ordinal),
+                ["list"] = workspace ?? (type.Name == NavigationContent.Type ? AdminPaths.SiteEditorNavigation : AdminPaths.ContentList(type.Name)),
+                ["new"] = WithWorkspace(AdminPaths.ContentNew(type.Name)),
+                ["edit"] = WithWorkspace(AdminPaths.ContentEdit(type.Name, 0).Replace("/0", "/{id}", StringComparison.Ordinal)),
                 ["classic"] = input.CanSwitchEditor ? basePath + "?editor=classic" : null,
                 ["samplePermalink"] = Endpoints.ContentEditEndpoints.SamplePermalinkPath,
                 ["revisions"] = type.Has(ContentFeature.Revisions) ? AdminPaths.ContentRevisions(type.Name, 0).Replace("/0/", "/{id}/", StringComparison.Ordinal) : null,
@@ -217,7 +221,12 @@ public static class BlockEditorPage
                 }
                 : null,
         };
+        if (workspace is not null)
+            data["siteEditor"] = true;
         return data.ToJsonString();
+
+        string WithWorkspace(string url) => workspace is null ? url
+            : QueryHelpers.AddQueryString(url + "?editor=block", "siteEditorBack", workspace);
     }
 
     /// <summary>区域编辑页（42 第 4 周）的页面数据：同一个外壳，文档栏「区域名 · 区域」，右上「保存」走区域的 REST。</summary>

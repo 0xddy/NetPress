@@ -27068,3 +27068,231 @@ msgstr "This template will apply only to the item you choose."
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:82
 msgid "TemplateWorkbench.WizardLoadFailed"
 msgstr "Could not load this step. Try again or open the full page."
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:190 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:191
+msgid "SiteEditor.Actions"
+msgstr "Actions"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:30 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:30
+msgid "SiteEditor.AddFilter"
+msgstr "Add filter"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:15
+msgid "SiteEditor.AddPage"
+msgstr "Add Page"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:254
+msgid "SiteEditor.AllPages"
+msgstr "All Pages"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:96
+msgid "SiteEditor.AllowComments"
+msgstr "Allow comments"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:63 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:35 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:249
+msgid "SiteEditor.Author"
+msgstr "Author"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:248
+msgid "SiteEditor.Balanced"
+msgstr "Balanced"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:180
+msgid "SiteEditor.Closed"
+msgstr "Closed"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:248
+msgid "SiteEditor.Comfortable"
+msgstr "Comfortable"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:248
+msgid "SiteEditor.Compact"
+msgstr "Compact"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:11
+msgid "SiteEditor.CreateDraft"
+msgstr "Create draft"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:56 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:249
+msgid "SiteEditor.Date"
+msgstr "Date"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:76 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:179
+msgid "SiteEditor.DefaultTemplate"
+msgstr "Default template"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:77
+msgid "SiteEditor.Density"
+msgstr "Density"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:96
+msgid "SiteEditor.Design"
+msgstr "Design"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:51
+msgid "SiteEditor.DesignDescription"
+msgstr "Customize the appearance of your website using the block editor."
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:249
+msgid "SiteEditor.Discussion"
+msgstr "Discussion"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:98
+msgid "SiteEditor.Done"
+msgstr "Done"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:7
+msgid "SiteEditor.DraftNewPage"
+msgstr "Draft new: Page"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:257
+msgid "SiteEditor.Drafts"
+msgstr "Drafts"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:79
+msgid "SiteEditor.EditSite"
+msgstr "Edit site"
+
+#: src/NetPress.Admin/ServiceCollectionExtensions.cs:173
+msgid "SiteEditor.Editor"
+msgstr "Editor"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:162
+msgid "SiteEditor.FrontPage"
+msgstr "Homepage"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:37
+msgid "SiteEditor.GoToDashboard"
+msgstr "Go to the Dashboard"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:11
+msgid "SiteEditor.GoToEditor"
+msgstr "Go to Site Editor"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:55
+msgid "SiteEditor.Identity"
+msgstr "Identity"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:227
+msgid "SiteEditor.ItemsCount"
+msgstr "{0} items"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:24 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:226
+msgid "SiteEditor.ItemsFound"
+msgstr "Pages found"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:85
+msgid "SiteEditor.ItemsPerPage"
+msgstr "Items per page"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:247
+msgid "SiteEditor.LastModified"
+msgstr "Last modified"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:247
+msgid "SiteEditor.Newest"
+msgstr "Newest first"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:234
+msgid "SiteEditor.NextPage"
+msgstr "Next page"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:24 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:115
+msgid "SiteEditor.NoPages"
+msgstr "No pages found."
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:88
+msgid "SiteEditor.NoParent"
+msgstr "None"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:9
+msgid "SiteEditor.NoTitle"
+msgstr "No title"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:247
+msgid "SiteEditor.Oldest"
+msgstr "Oldest first"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:180
+msgid "SiteEditor.Open"
+msgstr "Open"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:86
+msgid "SiteEditor.Parent"
+msgstr "Parent"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:63
+msgid "SiteEditor.Patterns"
+msgstr "Patterns"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:259
+msgid "SiteEditor.Pending"
+msgstr "Pending"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:166
+msgid "SiteEditor.PostsPage"
+msgstr "Posts page"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:230
+msgid "SiteEditor.PreviousPage"
+msgstr "Previous page"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:94
+msgid "SiteEditor.Properties"
+msgstr "Properties"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:38 src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:40 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:194
+msgid "SiteEditor.QuickEdit"
+msgstr "Quick Edit"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:104
+msgid "SiteEditor.ResetView"
+msgstr "Reset view"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:217
+msgid "SiteEditor.Restore"
+msgstr "Restore"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:127
+msgid "SiteEditor.SelectAll"
+msgstr "Select all"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:150
+msgid "SiteEditor.SelectPage"
+msgstr "Select {0}"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:108 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:207
+msgid "SiteEditor.SetHomepage"
+msgstr "Set as homepage"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:108 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:211
+msgid "SiteEditor.SetPostsPage"
+msgstr "Set as posts page"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:60 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:249
+msgid "SiteEditor.Slug"
+msgstr "Slug"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:42 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:45 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:249
+msgid "SiteEditor.Status"
+msgstr "Status"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:57
+msgid "SiteEditor.Styles"
+msgstr "Styles"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:247
+msgid "SiteEditor.TitleAscending"
+msgstr "Title (ascending)"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:247
+msgid "SiteEditor.TitleDescending"
+msgstr "Title (descending)"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:201
+msgid "SiteEditor.View"
+msgstr "View"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:66 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:66
+msgid "SiteEditor.ViewOptions"
+msgstr "View options"

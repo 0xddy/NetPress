@@ -48,6 +48,8 @@ export interface AuthorOption {
 
 /** 页面数据。 */
 export interface EditorPageData {
+  /** 从站点设计工作区进入，保留显式的目录返回入口。 */
+  readonly siteEditor?: boolean;
   /** 当前站点和账号的偏好存储范围；旧宿主可省略。 */
   readonly preferenceScope?: string;
   /** 内容类型名与显示名（文档栏「标题 · 文章」）。 */

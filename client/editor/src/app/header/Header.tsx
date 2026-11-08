@@ -185,6 +185,8 @@ export function Header({ covered = false, onBack }: {
   const ui = useUi(app.ui);
   const mobile = useViewportMatch("(max-width: 781px)");
   const phone = useViewportMatch("(width < 600px)");
+  const backClass = onBack || (app.overlayRoot && overlays.active?.part)
+    ? "is-part-back" : app.data.siteEditor ? "is-workspace-back" : "";
   return (
     <div
       inert={covered}
@@ -193,12 +195,12 @@ export function Header({ covered = false, onBack }: {
       aria-label={__("Header.EditorTopBar")}
       tabIndex={-1}
     >
-      <div class={onBack || (app.overlayRoot && overlays.active?.part) ? "npe-header__back is-part-back" : "npe-header__back"}>
+      <div class={`npe-header__back ${backClass}`}>
         <Button
           size="compact"
           icon="chevron-left"
           label={
-            app.overlayRoot || onBack
+            app.overlayRoot || onBack || app.data.siteEditor
               ? __("Navigation.Back")
               : sprintf(__("Actions.View"), app.data.type.label)
           }

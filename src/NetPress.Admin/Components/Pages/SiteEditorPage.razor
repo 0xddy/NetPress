@@ -1,0 +1,145 @@
+@page "/admin/site-editor"
+@page "/admin/site-editor/pages"
+@inherits AdminPage
+@using Microsoft.AspNetCore.WebUtilities
+@using Microsoft.Extensions.DependencyInjection
+@using NetPress.Kernel.Shells
+@using NetPress.Settings
+@using NetPress.Themes
+@inject NavigationManager Navigation
+@inject ShellBuildContext Shell
+@inject ISiteOptions Options
+@inject IServiceProvider Services
+@inject IContentTypeRegistry Types
+@inject IContentAuthorizer Authorizer
+@inject IContentStore Contents
+@inject ContentListService Lists
+@inject AdminNonce Nonce
+@inject AdminModuleContextFactory ModuleContext
+
+<PageTitle>@Heading · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="@Heading" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (!_ready)
+{
+  return;
+}
+<link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-editor.css" />
+<section class="pg-site-editor @(_pages ? "is-pages" : "is-design")" data-site-editor data-np-mount="module"
+         data-np-module="/_content/NetPress.Admin/site-editor.js" data-np-style="/_content/NetPress.Admin/pages/site-editor.css" data-enhance-nav="false">
+  <script type="application/json" data-np-ctx nonce="@ScriptNonce">@((MarkupString)_context)</script>
+  <aside class="pg-site-editor__sidebar" aria-label="@T["CommandPalette.Navigation"].Value" data-site-sidebar>
+    <header>
+      <a href="@(_pages ? AdminPaths.SiteEditor : AdminPaths.Root)" aria-label="@T[_pages ? "Navigation.Back" : I18n.Mark("SiteEditor.GoToDashboard")].Value">‹</a>
+      <h1>@Heading</h1>
+    </header>
+    @if (_model is { } model)
+    {
+      <nav aria-label="@T["CommentList.FilterByStatus"].Value">
+        @foreach (var tab in model.Tabs)
+        {
+          <a href="@tab.Url" aria-current="@(tab.IsCurrent ? "page" : null)">@SiteEditorPages.StatusLabel(T, tab, directory: true)</a>
+        }
+      </nav>
+    }
+    else if (!_pages)
+    {
+      <p>@T["SiteEditor.DesignDescription"].Value</p>
+      <nav aria-label="@Heading">
+        @if (_canSettings)
+        {
+          @Destination(AdminPaths.Settings, I18n.Mark("SiteEditor.Identity"))
+        }
+        @Destination(AdminPaths.ThemeSettings("current"), I18n.Mark("SiteEditor.Styles"))
+        @if (_canPages)
+        {
+          @Destination(AdminPaths.SiteEditorPages, "Linkoptions.Pages")
+        }
+        @Destination(AdminPaths.SiteEditorNavigation, "CommandPalette.Navigation")
+        @Destination(AdminPaths.PatternWorkspace, I18n.Mark("SiteEditor.Patterns"))
+        @Destination(AdminPaths.ThemeTemplateWorkspace("current"), "Rows.Templates")
+      </nav>
+    }
+    <footer><button type="button" disabled>@T["SavedState.Saved"].Value</button></footer>
+  </aside>
+  @if (_model is { } directory)
+  {
+    <SiteEditorPages Model="directory" Clock="@Clock" CanSettings="_canSettings" Reading="_reading" />
+  }
+  else if (!_pages)
+  {
+    <div class="pg-site-editor__preview">
+      <iframe title="@T["ThemeDesign.SitePreview"].Value" src="/" sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
+      @if (_editHome is { } edit)
+      {
+        <a href="@edit" class="pg-site-editor__edit-preview" aria-label="@T["SiteEditor.EditSite"].Value" data-enhance-nav="false"></a>
+      }
+    </div>
+  }
+</section>
+
+@code {
+    [Inject] private AdminClock Clock { get; set; } = null!;
+    private ContentListModel? _model;
+    private ReadingSettings _reading = new();
+    private bool _ready;
+    private bool _pages;
+    private bool _canPages;
+    private bool _canSettings;
+    private string? _editHome;
+    private string _context = "{}";
+    private string ScriptNonce => HttpContext is { } current ? AdminNonce.For(current) : Nonce.Value;
+    private string Heading => T[_pages ? "Linkoptions.Pages" : I18n.Mark("SiteEditor.Design")].Value;
+
+    private RenderFragment Destination(string path, string key) => @<a href="@path" data-enhance-nav="false">@T[key].Value <span aria-hidden="true">›</span></a>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var uri = new Uri(Navigation.Uri);
+        _pages = uri.AbsolutePath.TrimEnd('/') == AdminPaths.SiteEditorPages;
+        if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
+            return;
+
+        var ct = HttpContext?.RequestAborted ?? CancellationToken.None;
+        var capabilities = await Admin.GetCapabilitiesAsync(ct);
+        _canSettings = capabilities.Contains(NetPress.Users.Capabilities.SiteSettings);
+        _canPages = capabilities.Contains(NetPress.Users.Capabilities.Content("page", NetPress.Users.Capabilities.Edit))
+            || capabilities.Contains(NetPress.Users.Capabilities.Content("page", NetPress.Users.Capabilities.EditOthers));
+        _reading = await Options.ReadingAsync(ct);
+        if (_pages)
+        {
+            if (!_canPages)
+            {
+                Forbid([NetPress.Users.Capabilities.Content("page", NetPress.Users.Capabilities.Edit)]);
+                return;
+            }
+            if (Types.Find("page") is not { } type)
+            {
+                Navigation.NotFound();
+                return;
+            }
+
+            var query = ListQuery.Parse(AdminPaths.SiteEditorPages + uri.Query);
+            if (query.Order is null)
+                query = ListQuery.Parse(query.With("order", "title", resetPage: false));
+            _model = await Lists.LoadAsync(type, query, ct);
+        }
+        else if (_reading.FrontPage == FrontPageMode.Page && _reading.FrontPageId is { } id)
+        {
+            if (await Contents.GetAsync(id, ct) is { Type: "page", Status: ContentStatus.Published } page
+                && await Authorizer.CanAsync(Admin.Principal, ContentOperation.Edit, page, ct))
+                _editHome = QueryHelpers.AddQueryString(AdminPaths.ContentEdit("page", id) + "?editor=block", "siteEditorBack", AdminPaths.SiteEditor);
+        }
+        else if (Shell.Descriptor.Theme is { } theme && Services.GetService<IVisualTemplateStore>() is { } store
+            && await store.OpenFrontPageAsync(ct) is { } template)
+        {
+            _editHome = QueryHelpers.AddQueryString(AdminPaths.ThemeTemplateWorkspace(theme) + "/edit", "path", template.Path);
+        }
+        _context = await ModuleContext.WriteAsync(Admin, HttpContext, uri.AbsolutePath, Heading, RegistrySet.CorePluginId, ct);
+        _ready = true;
+    }
+}
