@@ -48,13 +48,13 @@ public sealed class ContentWriteRequest
     /// <summary>文章形式；standard 清除已有形式，缺省保留。</summary>
     public string? Format { get; set; }
 
-    /// <summary>特色图媒体 ID。</summary>
+    /// <summary>特色图媒体 ID，0 清除，缺省保留。</summary>
     public long? FeaturedMediaId { get; set; }
 
     /// <summary>作者；缺省为当前用户。</summary>
     public long? AuthorId { get; set; }
 
-    /// <summary>父内容。</summary>
+    /// <summary>父内容 ID，0 清除，缺省保留。</summary>
     public long? ParentId { get; set; }
 
     /// <summary>排序值。</summary>

@@ -38,9 +38,23 @@
   <dialog class="pg-site-editor__dialog pg-site-editor__dialog--quick" data-page-dialog="quick" aria-label="@T["SiteEditor.QuickEdit"].Value">
     <form data-page-write="quick">
       <header><h2 data-page-dialog-name>@T["SiteEditor.QuickEdit"].Value</h2>@CloseButton()</header>
-      <div class="pg-site-editor__quick-fields">
-        <label>@T["SiteEditor.Status"].Value
-          <select class="np-select" name="status" autofocus>
+      <div class="pg-site-editor__quick-body">
+        <div data-np-media-field data-page-featured data-np-media-mime="image/" data-np-media-title="@T["PostSummary.FeaturedImage"].Value"
+             data-np-media-button="@T["Content.SetFeaturedImage"].Value">
+          <input type="hidden" name="featuredMediaId" />
+          <div class="pg-site-editor__quick-image" data-np-media-thumb data-np-media-no-placeholder data-np-media-when="set" hidden></div>
+          @if (CanChooseMedia)
+          {
+            <button class="np-btn pg-site-editor__choose-media" type="button" data-np-media-pick data-np-media-keep-label
+                    data-np-media-when="empty">@T["Content.SetFeaturedImage"].Value</button>
+            <button class="np-btn" type="button" data-np-media-pick data-np-media-keep-label
+                    data-np-media-when="set" hidden>@T["MediaControl.Replace"].Value</button>
+          }
+          <button class="np-btn" type="button" data-np-media-clear hidden>@T["ContentEdit.RemoveFeaturedImage"].Value</button>
+        </div>
+        <p class="pg-site-editor__quick-updated" data-page-quick-updated></p>
+        <div class="pg-site-editor__quick-fields">
+          @QuickField("status", T["SiteEditor.Status"].Value, @<select class="np-select" name="status" aria-label="@T["SiteEditor.Status"].Value">
             <option value="draft">@T["Format.Draft"].Value</option>
             <option value="pending">@T["Format.PendingReview"].Value</option>
             @if (options.CanPublish)
@@ -49,51 +63,47 @@
               <option value="scheduled">@T["ExportPage.Scheduled"].Value</option>
               <option value="private">@T["Format.Private"].Value</option>
             }
-          </select>
-        </label>
-        @if (options.CanPublish)
-        {
-          <label>@T["SiteEditor.Date"].Value
-            <input class="np-input" type="datetime-local" name="publishedAt" />
-          </label>
-        }
-        <label>@T["SiteEditor.Slug"].Value<input class="np-input" name="slug" type="text" maxlength="200" /></label>
-        @if (options.Authors.Count > 0)
-        {
-          <label>@T["SiteEditor.Author"].Value
-            <select class="np-select" name="authorId">
+          </select>)
+          @if (options.CanPublish)
+          {
+            @QuickField("publishedAt", T["SiteEditor.Date"].Value, @<input class="np-input" type="datetime-local" name="publishedAt" aria-label="@T["SiteEditor.Date"].Value" />)
+          }
+          @QuickField("slug", T["SiteEditor.Slug"].Value, @<input class="np-input" name="slug" type="text" maxlength="200" aria-label="@T["SiteEditor.Slug"].Value" />)
+          @if (options.Authors.Count > 0)
+          {
+            @QuickField("authorId", T["SiteEditor.Author"].Value, @<select class="np-select" name="authorId" aria-label="@T["SiteEditor.Author"].Value">
               @foreach (var author in options.Authors)
               {
                 <option value="@author.Value">@author.Label</option>
               }
-            </select>
-          </label>
-        }
-        @if (options.HasTemplate)
-        {
-          <label>@T["Rows.Templates"].Value
-            <select class="np-select" name="template">
+            </select>)
+          }
+          @if (options.HasTemplate)
+          {
+            @QuickField("template", T["TemplateWorkbench.Template"].Value, @<select class="np-select" name="template" aria-label="@T["TemplateWorkbench.Template"].Value">
               <option value="">@T["SiteEditor.DefaultTemplate"].Value</option>
               @foreach (var template in options.Templates)
               {
                 <option value="@template.Value">@template.Label</option>
               }
-            </select>
-          </label>
-        }
-        @if (options.HasParent)
-        {
-          <label>@T["SiteEditor.Parent"].Value
-            <select class="np-select" name="parentId">
-              <option value="0">@T["SiteEditor.NoParent"].Value</option>
+            </select>)
+          }
+          @QuickField("commentsOpen", T["SiteEditor.Discussion"].Value, @<fieldset>
+            <legend class="np-sr">@T["SiteEditor.Discussion"].Value</legend>
+            <label class="pg-site-editor__check"><input name="commentsOpen" type="radio" value="false" /> @T["SiteEditor.Closed"].Value</label>
+            <label class="pg-site-editor__check"><input name="commentsOpen" type="radio" value="true" /> @T["SiteEditor.Open"].Value</label>
+          </fieldset>)
+          @if (options.HasParent)
+          {
+            @QuickField("parentId", T["SiteEditor.Parent"].Value, @<select class="np-select" name="parentId" aria-label="@T["SiteEditor.Parent"].Value">
+              <option value="0" data-level="-1">@T["SiteEditor.NoParent"].Value</option>
               @foreach (var parent in options.Parents)
               {
-                <option value="@parent.Value">@parent.Label</option>
+                <option value="@parent.Value" data-level="@parent.Level">@parent.Label</option>
               }
-            </select>
-          </label>
-        }
-        <label class="pg-site-editor__check"><input name="commentsOpen" type="checkbox" /> @T["SiteEditor.AllowComments"].Value</label>
+            </select>)
+          }
+        </div>
       </div>
       @Footer(I18n.Mark("SiteEditor.Done"))
     </form>
@@ -102,10 +112,23 @@
 
 @code {
     [Parameter] public bool CanCreate { get; set; }
+    [Parameter] public bool CanChooseMedia { get; set; }
     [Parameter] public ContentQuickEditOptions? Options { get; set; }
     private static readonly (string Action, string Title, string Save)[] SimpleDialogs =
         [("rename", "ListView.Rename", "Common.Save"), ("order", "Rows.Order", "Common.Save"),
          ("home", "SiteEditor.SetHomepage", "Common.Save"), ("posts", "SiteEditor.SetPostsPage", "Common.Save")];
+
+    private RenderFragment QuickField(string name, string label, RenderFragment control) => @<div class="pg-site-editor__quick-row" data-page-field="@name">
+      <span>@label</span>
+      <button type="button" class="pg-site-editor__quick-value" aria-label="@T["SiteEditor.EditField", label].Value"
+              aria-expanded="false" aria-controls="@("site-quick-" + name)" data-page-field-toggle>
+        <span data-page-summary>—</span>
+      </button>
+      <div id="@("site-quick-" + name)" class="pg-site-editor__field-popover" data-page-field-panel role="dialog" aria-label="@label" hidden>
+        <header><strong>@label</strong><button type="button" class="pg-site-editor__dialog-close" data-page-field-close aria-label="@T["Common.Close"].Value">×</button></header>
+        @control
+      </div>
+    </div>;
 
     private RenderFragment CloseButton() => @<button type="button" class="pg-site-editor__dialog-close" data-page-cancel aria-label="@T["Common.Close"].Value">×</button>;
 

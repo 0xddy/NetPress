@@ -27085,10 +27085,6 @@ msgstr "新建页面"
 msgid "SiteEditor.AllPages"
 msgstr "全部页面"
 
-#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:96
-msgid "SiteEditor.AllowComments"
-msgstr "允许评论"
-
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:63 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:35 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:249
 msgid "SiteEditor.Author"
 msgstr "作者"
@@ -27296,3 +27292,39 @@ msgstr "查看"
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:66 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:66
 msgid "SiteEditor.ViewOptions"
 msgstr "视图选项"
+
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:83
+msgid "SiteEditor.ChooseIcon"
+msgstr "选择图标"
+
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:83
+msgid "SiteEditor.ChooseLogo"
+msgstr "选择标志"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:123
+msgid "SiteEditor.EditField"
+msgstr "编辑{0}"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:8
+msgid "SiteEditor.LastEdited"
+msgstr "最后编辑于 {0}"
+
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:88
+msgid "SiteEditor.LogoDescription"
+msgstr "通过站点标志区块显示在站点布局中。"
+
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:87
+msgid "SiteEditor.RemoveLogo"
+msgstr "移除标志"
+
+#: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:89
+msgid "SiteEditor.ResizeIdentity"
+msgstr "拖动调整大小"
+
+#: client/editor/src/app/site-identity-workspace.ts:38
+msgid "SiteEditor.ReviewCount"
+msgstr "复核 {0} 项更改…"
+
+#: client/editor/src/app/site-identity-workspace.ts:38
+msgid "SiteEditor.ReviewOne"
+msgstr "复核 1 项更改…"

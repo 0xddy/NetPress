@@ -320,7 +320,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
           fields,
           customFields: post.customFields ?? {},
           terms: post.terms,
-          featuredMediaId: post.featuredMediaId,
+          featuredMediaId: post.featuredMediaId ?? (sentEdits.featuredMediaId === null ? 0 : null),
           template: post.template,
           publishedAt: post.publishedAt,
           password: post.password,
@@ -329,6 +329,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
         if (post.slug) payload.slug = post.slug;
         if (post.authorId !== null) payload.authorId = post.authorId;
         if (post.parentId !== null) payload.parentId = post.parentId;
+        else if (sentEdits.parentId === null) payload.parentId = 0;
         // 新文章首次正式保存要保留非标准默认值；后续仅提交用户明确修改的形式。
         if (
           post.type === "post" &&

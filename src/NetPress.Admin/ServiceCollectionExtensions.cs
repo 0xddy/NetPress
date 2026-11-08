@@ -125,6 +125,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IShellPipelineContributor, AdminSecurityHeaders>();
         services.AddSingleton<IShellPipelineContributor, SetupGate>();
         services.AddSingleton<IShellPipelineContributor, ThemeSettingsPreviewPipeline>();
+        services.AddSingleton<IShellPipelineContributor, SiteIdentityPreviewPipeline>();
         services.AddSingleton<IShellPipelineContributor, TemplateWorkspacePreviewPipeline>();
         return services;
     }

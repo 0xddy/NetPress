@@ -5,6 +5,7 @@
 
 <section class="pg-site-editor__pages" aria-labelledby="site-pages-title" data-site-pages
          data-zone="@BlockEditorPage.IanaZone(Clock.Zone.Id)" data-write-error="@T["Comments.NothingWasSaved"].Value"
+         data-updated="@T["SiteEditor.LastEdited", "{0}"].Value"
          data-conflict="@T["ConflictDialog.ThisContentWasChangedAfterYouOpenedIt"].Value">
   <header class="pg-site-editor__pages-header">
     <button type="button" class="pg-site-editor__mobile" data-site-sidebar-toggle aria-expanded="false"
@@ -234,7 +235,7 @@
         <a href="@Model.Query.With("page", (Model.Page.Page + 1).ToString(CultureInfo.InvariantCulture), resetPage: false)">@T["SiteEditor.NextPage"].Value</a>
       }
     </footer>
-    <SiteEditorPageDialogs Options="@Model.QuickEdit" CanCreate="@Model.CanCreate" />
+    <SiteEditorPageDialogs Options="@Model.QuickEdit" CanCreate="@Model.CanCreate" CanChooseMedia="@CanChooseMedia" />
   </div>
 </section>
 
@@ -243,6 +244,7 @@
     [Parameter, EditorRequired] public AdminClock Clock { get; set; } = null!;
     [Parameter, EditorRequired] public ReadingSettings Reading { get; set; } = null!;
     [Parameter] public bool CanSettings { get; set; }
+    [Parameter] public bool CanChooseMedia { get; set; }
     private static readonly (string Value, string Key)[] Views = [("list", "LatestPosts.List"), ("grid", "LatestPosts.Grid"), ("table", "Common.Table")];
     private static readonly (string Value, string Key)[] Orders = [("title", I18n.Mark("SiteEditor.TitleAscending")), ("-title", I18n.Mark("SiteEditor.TitleDescending")), ("-published", I18n.Mark("SiteEditor.Newest")), ("published", I18n.Mark("SiteEditor.Oldest")), ("-updated", I18n.Mark("SiteEditor.LastModified"))];
     private static readonly (string Value, string Key)[] Densities = [("comfortable", I18n.Mark("SiteEditor.Comfortable")), ("balanced", I18n.Mark("SiteEditor.Balanced")), ("compact", I18n.Mark("SiteEditor.Compact"))];

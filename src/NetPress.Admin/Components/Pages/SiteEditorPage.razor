@@ -1,5 +1,6 @@
 @page "/admin/site-editor"
 @page "/admin/site-editor/pages"
+@page "/admin/site-editor/identity"
 @inherits AdminPage
 @using Microsoft.AspNetCore.WebUtilities
 @using Microsoft.Extensions.DependencyInjection
@@ -29,12 +30,21 @@
   return;
 }
 <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-editor.css" />
-<section class="pg-site-editor @(_pages ? "is-pages" : "is-design")" data-site-editor data-np-mount="module"
-         data-np-module="/_content/NetPress.Admin/site-editor.js" data-np-style="/_content/NetPress.Admin/pages/site-editor.css" data-enhance-nav="false">
+@if (_identity)
+{
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/media-settings.css" />
+}
+<section class="pg-site-editor @(_pages ? "is-pages" : _identity ? "is-identity" : "is-design")" data-site-editor data-np-mount="module"
+         data-site-identity="@(_identity ? "" : null)" data-np-module="@(_identity ? AdminImportMap.EditorSpecifier : "/_content/NetPress.Admin/site-editor.js")"
+         data-np-style="/_content/NetPress.Admin/pages/site-editor.css" data-enhance-nav="false">
   <script type="application/json" data-np-ctx nonce="@ScriptNonce">@((MarkupString)_context)</script>
   <aside class="pg-site-editor__sidebar" aria-label="@T["CommandPalette.Navigation"].Value" data-site-sidebar>
     <header>
       <a href="@(_pages ? AdminPaths.SiteEditor : AdminPaths.Root)" aria-label="@T[_pages ? "Navigation.Back" : I18n.Mark("SiteEditor.GoToDashboard")].Value">‹</a>
+      @if (_identity)
+      {
+        <a href="@AdminPaths.SiteEditor" class="pg-site-editor__identity-back" aria-label="@T["Navigation.Back"].Value">‹</a>
+      }
       <h1>@Heading</h1>
     </header>
     @if (_model is { } model)
@@ -52,7 +62,7 @@
       <nav aria-label="@Heading">
         @if (_canSettings)
         {
-          @Destination(AdminPaths.Settings, I18n.Mark("SiteEditor.Identity"))
+          @Destination(AdminPaths.SiteEditorIdentity, I18n.Mark("SiteEditor.Identity"), _identity)
         }
         @Destination(AdminPaths.ThemeSettings("current"), I18n.Mark("SiteEditor.Styles"))
         @if (_canPages)
@@ -64,16 +74,23 @@
         @Destination(AdminPaths.ThemeTemplateWorkspace("current"), "Rows.Templates")
       </nav>
     }
-    <footer><button type="button" disabled>@T["SavedState.Saved"].Value</button></footer>
+    <footer><button type="button" data-identity-review-open="@(_identity ? "" : null)" disabled>@T["SavedState.Saved"].Value</button></footer>
   </aside>
   @if (_model is { } directory)
   {
-    <SiteEditorPages Model="directory" Clock="@Clock" CanSettings="_canSettings" Reading="_reading" />
+    <SiteEditorPages Model="directory" Clock="@Clock" CanSettings="_canSettings" CanChooseMedia="_canChooseMedia" Reading="_reading" />
   }
   else if (!_pages)
   {
+    @if (_identity)
+    {
+      <SiteIdentityWorkspace Site="@Admin.Site" CanChooseMedia="_canChooseMedia" />
+      <div class="pg-site-editor__identity-resize" data-identity-resize role="separator" aria-orientation="vertical"
+           aria-label="@T["SiteEditor.ResizeIdentity"].Value" aria-valuemin="280" aria-valuemax="540" aria-valuenow="380" tabindex="0"></div>
+    }
     <div class="pg-site-editor__preview">
-      <iframe title="@T["ThemeDesign.SitePreview"].Value" src="/" sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
+      <iframe title="@T["ThemeDesign.SitePreview"].Value" src="/" name="@(_identity ? "np-identity-preview" : null)"
+              data-identity-preview-frame="@(_identity ? "" : null)" sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
       @if (_editHome is { } edit)
       {
         <a href="@edit" class="pg-site-editor__edit-preview" aria-label="@T["SiteEditor.EditSite"].Value" data-enhance-nav="false"></a>
@@ -88,25 +105,34 @@
     private ReadingSettings _reading = new();
     private bool _ready;
     private bool _pages;
+    private bool _identity;
     private bool _canPages;
     private bool _canSettings;
+    private bool _canChooseMedia;
     private string? _editHome;
     private string _context = "{}";
     private string ScriptNonce => HttpContext is { } current ? AdminNonce.For(current) : Nonce.Value;
     private string Heading => T[_pages ? "Linkoptions.Pages" : I18n.Mark("SiteEditor.Design")].Value;
 
-    private RenderFragment Destination(string path, string key) => @<a href="@path" data-enhance-nav="false">@T[key].Value <span aria-hidden="true">›</span></a>;
+    private RenderFragment Destination(string path, string key, bool current = false) => @<a href="@path" data-enhance-nav="false" aria-current="@(current ? "page" : null)">@T[key].Value <span aria-hidden="true">›</span></a>;
 
     protected override async Task OnInitializedAsync()
     {
         var uri = new Uri(Navigation.Uri);
         _pages = uri.AbsolutePath.TrimEnd('/') == AdminPaths.SiteEditorPages;
+        _identity = uri.AbsolutePath.TrimEnd('/') == AdminPaths.SiteEditorIdentity;
         if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
             return;
 
         var ct = HttpContext?.RequestAborted ?? CancellationToken.None;
         var capabilities = await Admin.GetCapabilitiesAsync(ct);
         _canSettings = capabilities.Contains(NetPress.Users.Capabilities.SiteSettings);
+        _canChooseMedia = capabilities.Contains(NetPress.Users.Capabilities.MediaUpload);
+        if (_identity && !_canSettings)
+        {
+            Forbid([NetPress.Users.Capabilities.SiteSettings]);
+            return;
+        }
         _canPages = capabilities.Contains(NetPress.Users.Capabilities.Content("page", NetPress.Users.Capabilities.Edit))
             || capabilities.Contains(NetPress.Users.Capabilities.Content("page", NetPress.Users.Capabilities.EditOthers));
         _reading = await Options.ReadingAsync(ct);

@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using NetPress.Assets;
 using NetPress.Caching;
 using NetPress.Hooks;
+using NetPress.Sites;
 using NetPress.Themes;
 using NetPress.Users;
 
@@ -189,7 +190,8 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             }
 
             _hooks = _services.GetService<IHooks>();
-            _cache = _services.GetService<IObjectCache>();
+            _cache = owner._http?.HttpContext?.Features.Get<SiteInfo>() is null
+                ? _services.GetService<IObjectCache>() : null;
             _styles = _services.GetService<IBlockStyleRegistry>();
             _scopeClasses = _services.GetService<IBlockStyleScopes>()?.Classes;
             if (_scopeClasses is { Count: > 0 })

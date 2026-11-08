@@ -182,6 +182,7 @@ public static class AdminPaths
 
     internal const string SiteEditor = "/admin/site-editor";
     internal const string SiteEditorPages = SiteEditor + "/pages";
+    internal const string SiteEditorIdentity = SiteEditor + "/identity";
     internal const string SiteEditorNavigation = SiteEditor + "/navigation";
 
     internal static string? SiteEditorReturn(string? value) =>

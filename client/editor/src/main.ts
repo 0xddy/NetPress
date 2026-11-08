@@ -7,6 +7,7 @@ import type { BlockTree } from "@netpress/editor-sdk";
 import { h, render } from "preact";
 import { createCanvas, type Canvas } from "./canvas/create";
 import type { MountContext } from "./context";
+import { mountSiteIdentity } from "./app/site-identity-workspace";
 import type { BlockDefinition } from "./schema/definitions";
 import { loadCatalog } from "./schema/load";
 import { createBindingModules } from "./plugins/binding-modules";
@@ -204,6 +205,7 @@ function ensureStylesheet(href: string): () => void {
 
 /** 挂载编辑器；返回卸载函数。定义是异步取的，卸载早于取回时画布不再创建。 */
 export default function mount(element: HTMLElement, context: MountContext): () => void {
+  if (element.hasAttribute("data-site-identity")) return mountSiteIdentity(element, context);
   // 区块编辑页（WordPress 式外壳，文章走 REST）：页面上带 script#np-editor-data
   const page = readPageData();
   if (page) {

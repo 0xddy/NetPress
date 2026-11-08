@@ -262,6 +262,8 @@ public sealed class FluidPageRenderer : IPageRenderer
     private async Task<TemplateContext> CreateContextAsync(HttpContext http, IRequestContext request, CancellationToken cancellationToken)
     {
         var site = _site.Current;
+        if (http.Features.Get<NetPress.Sites.SiteInfo>() is { } identity)
+            site = site with { Name = identity.Name, Description = identity.Description, LogoId = identity.LogoId, IconId = identity.IconId };
         var baseUrl = _siteOptions.Value.UrlFromRequest && http.Request.Host.HasValue
             ? $"{http.Request.Scheme}://{http.Request.Host.Value}"
             : site.PrimaryUrl;
