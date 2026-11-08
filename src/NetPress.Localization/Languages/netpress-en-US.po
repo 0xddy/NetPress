@@ -27718,3 +27718,15 @@ msgstr "Delete {0}?"
 
 msgid "ThemeDesignFontSizes.Limit"
 msgstr "You can create up to 50 custom font sizes."
+
+msgid "PostPassword.Prompt"
+msgstr "This content is password-protected. To view it, please enter the password below."
+
+msgid "PostPassword.Label"
+msgstr "Password:"
+
+msgid "PostPassword.Enter"
+msgstr "Enter"
+
+msgid "PostPassword.Invalid"
+msgstr "Invalid password."

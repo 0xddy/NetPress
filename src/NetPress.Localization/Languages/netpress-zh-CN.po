@@ -27718,3 +27718,15 @@ msgstr "删除 {0}？"
 
 msgid "ThemeDesignFontSizes.Limit"
 msgstr "最多可创建 50 个自定义字号。"
+
+msgid "PostPassword.Prompt"
+msgstr "此内容受密码保护。如需查阅，请在下列字段中输入您的密码。"
+
+msgid "PostPassword.Label"
+msgstr "密码："
+
+msgid "PostPassword.Enter"
+msgstr "进入"
+
+msgid "PostPassword.Invalid"
+msgstr "密码无效。"

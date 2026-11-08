@@ -442,4 +442,18 @@
 <p>隔离 5170 完成 A～D 统一验收。总览新增五个真实区块样例，排版补充实际标题与段落。两宽色板分别为三列与一列，画布宽度为 728px 和 390px，无横向溢出。14 个排版样例与 98 个区块样例均可访问。桌面手册移除额外预览工具栏，手机留有样式和预览切换。方向键从段落移到列表，Enter 打开对应控件，浏览器返回聚焦可见入口。样例正文继续隔离。</p>
 <p>调色板、单区块和变体使用同一套详情地址。按钮 Outline 实测直接打开、刷新、前进后退和显式返回。无效区块回到目录，无效变体回到区块默认。两宽实际修改变体颜色、预览、提交无效数据、保留草稿并校验有效发布和复原。样例切换保持原 iframe，回到目录恢复滚动位置。默认动效采集到逐帧回顶，减少动效直接到达。另实测总览图像解码，补齐隔离站的标志图片夹具。</p>
 <p>证据见 <code>site-style-book-acceptance.json</code>、<code>site-style-book-transaction.json</code>、<code>site-style-book-media-recheck.json</code> 和 W10 复验 <code>site-style-book-motion-regression.json</code>。Debug 和 Release 均零构建警告，各 774 项通过及 64 项条件跳过。NP/UI 247 项、类型检查、正式资产、格式、CLI 和宿主冒烟通过。</p>
+<h2 id="visitor-content-visibility">TT5-W12 访客受保护内容与发布状态</h2>
+<p>发现已冻结。以 Docker 8096 的 WordPress 7.1.3、Twenty Twenty-Five 1.5 和当前 NetPress 隔离 5171、5172 对照。在 1440px 和 390px 核对公开文章、带评论的保护文章、普通与无标题保护页、不同密码、私密文章和页面、草稿页及定时文章。对照原版安装的 <code>post-template.php</code>、<code>wp-login.php</code>、查询源码与主题模板。证据见 <code>site-visitor-visibility-freeze.json</code> 和三份 <code>site-visitor-visibility-discovery*.json</code>。</p>
+<table><thead><tr><th>编号</th><th>已确认的差异</th><th>统一验收范围</th></tr></thead><tbody>
+<tr><td>W12-A</td><td>原版英语表单有圆角 Enter 按钮，输错后显示提示并由密码字段引用。本站英语页面显示中文，按钮为直角，输错只返回锁页。390px 原版表单宽 330px，本站宽 270px。</td><td>两宽、中文和英文、必填、错密、正确密码、回车与触屏、刷新、同密码共享、不同密码隔离和带查询返回。保留现有防伪与密码 cookie。</td></tr>
+<tr><td>W12-B</td><td>本站锁页隐藏正文和已审核评论，但原始 HTML 的 <code>og:description</code> 与 JSON-LD 输出了测试摘要。原版同一锁页没有这两处摘要。</td><td>锁定、解锁和新访客的原始 HTML、SEO 字段、正文、评论、搜索及公开 JSON。保留普通内容的 SEO 数据。</td></tr>
+<tr><td>W12-C</td><td>本站默认 RSS 输出锁定文章摘要。开启全文后，RSS 与 Atom 均因同步区块渲染返回 500。原版两种全文订阅均为 200，解锁后只显示密码匹配的条目正文和摘要。</td><td>RSS 与 Atom 的摘要和全文模式、匿名锁定、同密码解锁与新访客。全文用异步渲染，带授权的响应与公共订阅缓存隔离。</td></tr>
+<tr><td>W12-D</td><td>匿名普通地址均对私密、草稿与定时内容返回 404。原版作者可从所测普通地址进入，本站从显式预览可看。本站预览匿名为 401，授权预览带 <code>noindex</code> 与 <code>no-store</code>。</td><td>显式预览权限和公开出口回归。授权私密固定链接及原版普通草稿、定时地址的差异继续单独核对，避免放宽匿名可见性。</td></tr>
+</tbody></table>
+<p>首轮原版 REST 因 API 请求未走浏览器代理超时，补采改用同源浏览器请求，两宽均成功。三轮合成夹具均已从原版移除，隔离 NetPress 夹具已回收。原版样式、修订及主题保持原值。</p>
+<p>源码复核从实际安装的 <code>post-template.php</code> 追踪密码 Cookie、错误提示、正文和摘要，到 <code>feed-rss2.php</code>、<code>feed-atom.php</code> 与 <code>feed.php</code> 确认订阅的正文、摘要入口。原版 <code>WP_Query</code> 对未发布普通地址在登录后分别检查私密内容的读取权限与草稿、定时内容的编辑权限。本站 <code>FrontController</code> 的普通地址只查已发布内容，显式预览由 <code>ContentPreviewHandler</code> 检查编辑权限。这两种访问入口的授权差异单独留待核对。</p>
+<p>修后用隔离 5173 和 5174 在 1440px、390px 统一复验。英语和中文密码表单均显示可访问的错密提示，窄屏表单从 270px 对齐到 330px，按钮采用原版圆角样式。键盘回车、触屏点击、同密码共享、异密码隔离、无标题模板和带查询参数返回通过。锁页 HTML、SEO 元数据、搜索与公开 JSON 均不输出受保护正文或摘要，正确密码后可显示正文、已审核评论和摘要。</p>
+<p>RSS 与 Atom 的摘要和全文模式均返回 200。匿名时保留保护条目的标题，隐藏正文和摘要。正确密码只解锁匹配条目，清除 Cookie 后恢复匿名输出。含保护条目的订阅按 Cookie 隔离并禁止共享缓存，全文也禁用缓存。匿名普通私密、草稿与定时地址仍为 404，显式预览匿名为 401，授权预览为 200，带 <code>noindex</code> 和 <code>no-store</code>。四轮验收夹具均清理，原版主题、样式和修订哈希未变。292 项浏览器断言通过，报告见 <code>site-visitor-visibility-acceptance*.json</code>，截图见 <code>screens/w12-final-*.jpg</code>。</p>
+<p>截图仍有两处差异。原版锁页保留空评论标题，本站隐藏评论区。两边都不显示已审核的评论或评论表单。本站密码按钮在两种宽度下均比原版矮 4px。</p>
+<p>Debug 和 Release 均零构建警告。全量测试仅有翻译模板行号校验失败，重提取后两种配置的 CLI 测试各 14 项通过。合计各 774 项通过、64 项条件跳过。格式检查、CLI 帮助、两套宿主和主题 CSS 生成一致性检查通过。</p>
 </article></main></body></html>

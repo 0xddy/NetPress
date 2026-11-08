@@ -3,8 +3,11 @@ using System.Net;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
+using NetPress.Localization;
 
 namespace NetPress.Routing;
 
@@ -18,12 +21,14 @@ public sealed class ContentPasswordGate : IContentPasswordGate
     private readonly IHttpContextAccessor _http;
     private readonly IDataProtector _protector;
     private readonly TimeProvider _time;
+    private readonly IStringLocalizer _translator;
 
     /// <summary>创建。</summary>
     /// <param name="http">请求访问器。</param>
     /// <param name="dataProtection">数据保护。</param>
     /// <param name="time">时钟。</param>
-    public ContentPasswordGate(IHttpContextAccessor http, IDataProtectionProvider dataProtection, TimeProvider time)
+    /// <param name="translator">站点翻译。</param>
+    public ContentPasswordGate(IHttpContextAccessor http, IDataProtectionProvider dataProtection, TimeProvider time, IStringLocalizer? translator = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(dataProtection);
@@ -31,6 +36,7 @@ public sealed class ContentPasswordGate : IContentPasswordGate
         _http = http;
         _protector = dataProtection.CreateProtector(Purpose);
         _time = time;
+        _translator = translator ?? I18n.Source;
     }
 
     /// <inheritdoc />
@@ -71,8 +77,11 @@ public sealed class ContentPasswordGate : IContentPasswordGate
     {
         ArgumentNullException.ThrowIfNull(content);
         var http = _http.HttpContext;
-        var id = content.Id.ToString(CultureInfo.InvariantCulture);
+        var id = "pwbox-" + content.Id.ToString(CultureInfo.InvariantCulture);
         var returnUrl = http is null ? "/" : http.Request.Path.Value + http.Request.QueryString.Value;
+        var prompt = _translator["PostPassword.Prompt"].Value;
+        var label = _translator["PostPassword.Label"].Value;
+        var submit = _translator["PostPassword.Enter"].Value;
         var csrf = "";
         if (http?.RequestServices.GetService<IAntiforgery>() is { } antiforgery)
         {
@@ -80,16 +89,30 @@ public sealed class ContentPasswordGate : IContentPasswordGate
             csrf = $"<input type=\"hidden\" name=\"{tokens.FormFieldName}\" value=\"{WebUtility.HtmlEncode(tokens.RequestToken ?? "")}\">";
         }
 
-        // 照 WordPress get_the_password_form() 的结构（class、label、按钮文字），字段名换成 NetPress 的
+        var attempted = Remembered();
+        var incorrect = attempted is not null && !Matches(content, attempted) && SamePageReferrer(http?.Request);
+        var errorId = "error-" + id;
+        var error = incorrect
+            ? $"<div class=\"post-password-form-invalid-password\" role=\"alert\"><p id=\"{errorId}\">{WebUtility.HtmlEncode(_translator["PostPassword.Invalid"].Value)}</p></div>"
+            : "";
+        var describedBy = incorrect ? $" aria-invalid=\"true\" aria-describedby=\"{errorId}\"" : "";
         return new Html(
             $"<form class=\"post-password-form\" method=\"post\" action=\"{ContentPassword.FormAction}\">" +
-            $"<p>{ContentPassword.ProtectedExcerpt}</p>" +
-            $"<p><label for=\"pwbox-{id}\">密码： <input name=\"password\" id=\"pwbox-{id}\" type=\"password\" spellcheck=\"false\" size=\"20\" autocomplete=\"current-password\" required></label> " +
-            "<input type=\"submit\" name=\"submit\" value=\"提交\"></p>" +
+            error +
+            $"<p>{WebUtility.HtmlEncode(prompt)}</p>" +
+            $"<p><label for=\"{id}\">{WebUtility.HtmlEncode(label)} <input name=\"password\" id=\"{id}\" type=\"password\" spellcheck=\"false\" size=\"20\" autocomplete=\"current-password\" required{describedBy}></label> " +
+            $"<span class=\"wp-block-button\"><input type=\"submit\" name=\"submit\" class=\"wp-block-button__link wp-element-button\" value=\"{WebUtility.HtmlEncode(submit)}\"></span></p>" +
             csrf +
             $"<input type=\"hidden\" name=\"returnUrl\" value=\"{WebUtility.HtmlEncode(returnUrl)}\">" +
             "</form>");
     }
+
+    // 同一页面返回且浏览器已有有效的密码 cookie 时才显示错误。
+    private static bool SamePageReferrer(HttpRequest? request) =>
+        request is not null &&
+        Uri.TryCreate(request.Headers.Referer.ToString(), UriKind.Absolute, out var referrer) &&
+        Uri.TryCreate(request.GetEncodedUrl(), UriKind.Absolute, out var current) &&
+        Uri.Compare(referrer, current, UriComponents.HttpRequestUrl, UriFormat.UriEscaped, StringComparison.Ordinal) == 0;
 
     private string? Remembered()
     {

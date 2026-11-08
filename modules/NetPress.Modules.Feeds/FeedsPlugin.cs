@@ -99,6 +99,7 @@ internal static class FeedHandler
 
         var site = services.GetRequiredService<ISiteInfo>().Current;
         var page = await services.GetRequiredService<IContentStore>().QueryAsync(query, cancellationToken);
+        var hasProtected = page.Items.Any(static content => content.IsProtected);
         var items = await ItemsAsync(page.Items, settings.FullText, site, router, services, cancellationToken);
         var updated = items.Count > 0 ? items.Max(static i => i.Updated) : services.GetRequiredService<TimeProvider>().GetUtcNow();
         var channel = new FeedChannel(
@@ -110,7 +111,8 @@ internal static class FeedHandler
             updated,
             items);
         var xml = atom ? FeedWriter.Atom(channel) : FeedWriter.Rss(channel);
-        return Takeover.Handled<IResult>(new StaticResult(xml, atom ? "application/atom+xml; charset=utf-8" : "application/rss+xml; charset=utf-8", maxAge: 300));
+        var cacheControl = hasProtected || settings.FullText ? "private, no-store" : "public,max-age=300";
+        return Takeover.Handled<IResult>(new StaticResult(xml, atom ? "application/atom+xml; charset=utf-8" : "application/rss+xml; charset=utf-8", cacheControl, varyByCookie: hasProtected));
     }
 
     /// <summary><c>&lt;head&gt;</c> 里的 feed 链接：站点 feed，列表页再加本列表的 feed。</summary>
@@ -153,6 +155,7 @@ internal static class FeedHandler
     {
         var authors = await services.GetRequiredService<IUserDirectory>().ForIdsAsync(contents.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct().ToList(), cancellationToken);
         var terms = await services.GetRequiredService<ITermStore>().ForContentsAsync(contents.Select(static c => c.Id).ToList(), cancellationToken);
+        var passwordGate = services.GetService<IContentPasswordGate>();
         var blocks = fullText ? services.GetRequiredService<IBlockRenderer>() : null;
         var items = new List<FeedItem>(contents.Count);
         foreach (var content in contents)
@@ -160,8 +163,22 @@ internal static class FeedHandler
             var link = site.Absolute(router.PermalinkFor(content) ?? "/");
             var categories = terms.TryGetValue(content.Id, out var byTaxonomy) ? byTaxonomy.Values.SelectMany(static t => t).Select(static t => t.Name).ToList() : [];
             var author = content.AuthorId is { } authorId && authors.TryGetValue(authorId, out var user) ? user.DisplayName : null;
-            var summary = Plain(content.Excerpt);
-            var body = blocks?.Render(content.Body).Value;
+            var locked = content.IsProtected && (passwordGate?.IsLocked(content) ?? true);
+            var summary = locked ? null : Plain(content.Excerpt);
+            string? body = null;
+            if (!locked && blocks is not null)
+            {
+                var options = new BlockRenderOptions
+                {
+                    Context = new Dictionary<string, object?>(StringComparer.Ordinal)
+                    {
+                        [BlockContextKeys.ContentId] = content.Id,
+                        [BlockContextKeys.ContentType] = content.Type,
+                    },
+                };
+                body = (await blocks.RenderAsync(content.Body, options, cancellationToken: cancellationToken)).Value;
+            }
+
             items.Add(new FeedItem(content.Title, link, content.PublishedAt ?? content.CreatedAt, content.UpdatedAt, author, categories, summary, string.IsNullOrWhiteSpace(body) ? null : body));
         }
 

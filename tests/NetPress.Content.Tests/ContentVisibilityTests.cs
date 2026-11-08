@@ -3,7 +3,9 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
+using NetPress.Modules.Feeds;
 using NetPress.Modules.Posts;
+using NetPress.Modules.Seo;
 using NetPress.Settings;
 using NetPress.Testing;
 
@@ -20,7 +22,7 @@ public sealed partial class ContentVisibilityTests
     public async Task 密码去空白置顶只对文章前台先出密码表单输对了记在cookie里()
     {
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(FeedsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
         var clock = factory.Fixture.Clock;
@@ -65,6 +67,8 @@ public sealed partial class ContentVisibilityTests
         Assert.Contains("action=\"" + ContentPassword.FormAction + "\"", locked.Body, StringComparison.Ordinal);
         Assert.Contains(ContentPassword.ProtectedExcerpt, locked.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("机密正文", locked.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("真正的摘要", locked.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("post-password-form-invalid-password", locked.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("id=\"comments\"", locked.Body, StringComparison.Ordinal);
         using (var passwordForm = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(locked.Body))
         {
@@ -93,8 +97,25 @@ public sealed partial class ContentVisibilityTests
         var wrong = await PostPasswordAsync(site, token, csrf, "nope", "/secret");
         Assert.Equal(StatusCodes.Status302Found, wrong.StatusCode);
         Assert.Equal("/secret", wrong.Headers.Location.ToString());
-        var stillLocked = await site.SendAsync(new TestRequest("/secret") { Headers = ApiClient.Headers(("Cookie", ApiClient.Cookie(wrong, ContentPassword.CookieName))) }, Ct);
+        var wrongCookie = ApiClient.Cookie(wrong, ContentPassword.CookieName);
+        var stillLocked = await site.SendAsync(new TestRequest("/secret")
+        {
+            Headers = ApiClient.Headers(("Cookie", wrongCookie), ("Referer", "http://localhost/secret")),
+        }, Ct);
         Assert.Contains("post-password-form", stillLocked.Body, StringComparison.Ordinal);
+        Assert.Contains("post-password-form-invalid-password", stillLocked.Body, StringComparison.Ordinal);
+        using (var retry = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(stillLocked.Body))
+        {
+            var describedBy = retry.QuerySelector(".post-password-form input[name=password]")!.GetAttribute("aria-describedby");
+            Assert.NotNull(describedBy);
+            Assert.Equal("密码无效。", retry.GetElementById(describedBy)!.TextContent);
+        }
+
+        var unrelated = await site.SendAsync(new TestRequest("/secret")
+        {
+            Headers = ApiClient.Headers(("Cookie", wrongCookie), ("Referer", "http://localhost/about")),
+        }, Ct);
+        Assert.DoesNotContain("post-password-form-invalid-password", unrelated.Body, StringComparison.Ordinal);
 
         // 输对：带着 cookie 再来就看得到正文，摘要也是真的
         var right = await PostPasswordAsync(site, token, csrf, "open-sesame", "/secret");
@@ -106,6 +127,29 @@ public sealed partial class ContentVisibilityTests
         Assert.DoesNotContain("post-password-form", unlocked.Body, StringComparison.Ordinal);
         var frontUnlocked = await site.SendAsync(new TestRequest("/") { Headers = ApiClient.Headers(("Cookie", postpass)) }, Ct);
         Assert.Contains("真正的摘要", frontUnlocked.Body, StringComparison.Ordinal);
+
+        // 共享订阅按请求处理密码，匿名请求不会收到已解锁的摘要或全文。
+        var settings = scope.ServiceProvider.GetRequiredService<ISettingStore>();
+        foreach (var fullText in new[] { false, true })
+        {
+            await settings.SaveAsync(FeedSettings.Key, JsonSerializer.SerializeToElement(new { fullText }), cancellationToken: Ct);
+            foreach (var path in new[] { "/feed", "/feed/atom" })
+            {
+                var readable = await site.SendAsync(new TestRequest(path) { Headers = ApiClient.Headers(("Cookie", postpass)) }, Ct);
+                Assert.Equal(200, readable.StatusCode);
+                Assert.Contains("真正的摘要", readable.Body, StringComparison.Ordinal);
+                Assert.Equal(fullText, readable.Body.Contains("机密正文", StringComparison.Ordinal));
+                Assert.Contains("private", readable.Headers.CacheControl.ToString(), StringComparison.Ordinal);
+                Assert.Contains("no-store", readable.Headers.CacheControl.ToString(), StringComparison.Ordinal);
+                Assert.Contains("Cookie", readable.Headers.Vary.ToString(), StringComparison.OrdinalIgnoreCase);
+
+                var redacted = await site.SendAsync(path, Ct);
+                Assert.Equal(200, redacted.StatusCode);
+                Assert.Contains("机密", redacted.Body, StringComparison.Ordinal);
+                Assert.DoesNotContain("真正的摘要", redacted.Body, StringComparison.Ordinal);
+                Assert.DoesNotContain("机密正文", redacted.Body, StringComparison.Ordinal);
+            }
+        }
 
         // 没有防伪令牌不收
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.FormAsync(site, ContentPassword.FormAction, new Dictionary<string, string>(StringComparer.Ordinal) { ["password"] = "open-sesame" }, cancellationToken: Ct)).StatusCode);

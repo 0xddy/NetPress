@@ -17976,6 +17976,22 @@ msgstr ""
 msgid "PostNavigation.Unfiltered"
 msgstr ""
 
+#: src/NetPress.Routing/ContentPasswordGate.cs:84
+msgid "PostPassword.Enter"
+msgstr ""
+
+#: src/NetPress.Routing/ContentPasswordGate.cs:96
+msgid "PostPassword.Invalid"
+msgstr ""
+
+#: src/NetPress.Routing/ContentPasswordGate.cs:83
+msgid "PostPassword.Label"
+msgstr ""
+
+#: src/NetPress.Routing/ContentPasswordGate.cs:82
+msgid "PostPassword.Prompt"
+msgstr ""
+
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:134
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:91
 #: client/npui/src/behaviors/media-picker.ts:442

@@ -524,7 +524,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.5",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.6",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -571,8 +571,11 @@ FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自�
 .np-twentytwentyfive>#main>:is(.np-columns.is-tt5-vertical-layout,.is-tt5-left-header){width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-twentytwentyfive .is-tt5-vertical-layout>.np-column{box-sizing:content-box}
 /* 全宽正文和全宽组保持铺满，普通及宽幅子块使用主题的全局留白。 */
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained):not([style*="padding"],[class*="has-padding-"])>:where(:not(.alignfull,.alignwide,.alignleft,.alignright)){max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),calc(100% - var(--np-spacing-50) * 2))}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained):not([style*="padding"],[class*="has-padding-"])>:where(:not(.alignfull,.alignwide,.alignleft,.alignright,.post-password-form)){max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),calc(100% - var(--np-spacing-50) * 2))}
 :is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained):not([style*="padding"],[class*="has-padding-"])>.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),calc(100% - var(--np-spacing-50) * 2))}
+.np-post-content>.post-password-form{max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),100%)}
+.post-password-form>:is(p,.post-password-form-invalid-password)+p{margin-block-start:var(--np-style-block-gap,1.2rem)}
+.post-password-form .wp-element-button{border:0}
 /* 对齐宽度的标题在弹性组中由布局控制，展开的页眉约束组补上全局留白。 */
 .np-twentytwentyfive .np-group.is-layout-flex>.np-post-title.alignwide{margin-inline:0}
 .np-twentytwentyfive :is(.is-tt5-left-header,:is(.is-tt5-offset-header,.is-tt5-news-search-header)>.np-group.is-layout-constrained){padding-inline:var(--np-spacing-50)}
