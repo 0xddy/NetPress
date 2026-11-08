@@ -4,6 +4,7 @@
  */
 import { createContext } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
+import type { TemplatePartPickerRequest } from "./template-part-actions";
 
 /** 左侧次栏。 */
 export type SecondaryPanel = "inserter" | "listView" | null;
@@ -62,7 +63,7 @@ export interface UiState extends EditorPreferences {
   readonly regionPreviewWidth: number | null;
   readonly mode: "visual" | "code";
   /** 打开的对话框（「keyboard-shortcuts」等）。 */
-  readonly modal: string | null;
+  readonly modal: string | TemplatePartPickerRequest | null;
   /** 正在修改锁定选项的区块。 */
   readonly lockBlockId: string | null;
   /** 正在重命名的区块。 */

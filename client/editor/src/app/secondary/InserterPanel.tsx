@@ -9,6 +9,7 @@ import { groupInsertAt } from "../../canvas/group-appender";
 import { useEditorState } from "../../ui/store";
 import { InserterLibrary } from "../../inserter/InserterLibrary";
 import { useApp, usePost } from "../services";
+import { openTemplatePartInserter, templateParts, TEMPLATE_PART_BLOCK } from "../template-part-actions";
 import { useUi, type InserterTab } from "../ui";
 import { useViewportMatch } from "../components/useViewportMatch";
 
@@ -45,8 +46,12 @@ export function InserterPanel({ onClose }: { readonly onClose: () => void }) {
         onClose={onClose}
         announce={app.announce}
         contentId={post.record.id}
+        blockChooser={templateParts(app).length ? {
+          type: TEMPLATE_PART_BLOCK,
+          open: (at, onInserted) => openTemplatePartInserter(app, at, onInserted),
+        } : undefined}
         onInserted={(origin) => {
-          if (compact && (origin === "explorer" || insertFocusTarget(app.store.canvas.view))) {
+          if (compact && (origin || insertFocusTarget(app.store.canvas.view))) {
             // 插入后焦点交给区块配置。手动收起时才回工具栏入口。
             app.ui.set({ secondary: null, insertAt: null });
           } else if (app.ui.get().insertAt !== null) app.ui.set({ insertAt: null });

@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { redo, undo } from "prosemirror-history";
-import { NodeSelection } from "prosemirror-state";
+import { NodeSelection, type Transaction } from "prosemirror-state";
 import { afterEach, expect, it, vi } from "vitest";
 import { createCanvas } from "../canvas/create";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
@@ -29,9 +29,10 @@ import { treeToDoc } from "../serialize/json";
 
 const cleanup: (() => void)[] = [];
 afterEach(() => { for (const dispose of cleanup.splice(0)) dispose(); vi.unstubAllGlobals(); });
-function setup(extraDefinitions: readonly BlockDefinition[] = []) {
+function setup(extraDefinitions: readonly BlockDefinition[] = [], onTransaction?: (transaction: Transaction) => void) {
   const host = document.createElement("div");
   const canvas = createCanvas(host, { definitions: [...CORE_BLOCKS, ...extraDefinitions],
+    ...(onTransaction ? { onTransaction } : {}),
     tree: { v: 1, blocks: [{ id: "root", type: "core/paragraph", attrs: { text: "文章正文" } }] } });
   const context = { apiBase: "/tenant/api/v1", csrf: { header: "X-CSRF", token: "test" }, user: { id: 1, name: "A", capabilities: ["site:themes"] }, locale: "zh-CN", page: { url: "/edit", title: "", pluginId: "netpress" } };
   const data: AppServices["data"] = {
@@ -238,6 +239,96 @@ it("整页模板从选中引用或列表打开共享组件，保留独立草稿�
   expect(footer.store.canvas.getTree()).toEqual(footerDraft);
   expect(canvas.getTree().blocks[0]!.attrs?.slug).toBe("header");
   expect(rootPost.isDirty()).toBe(true);
+});
+
+it("模板插入器和区块选项选择已存部件，替换保持引用 ID 和属性并可撤销", async () => {
+  let onTransaction: ((transaction: Transaction) => void) | undefined;
+  const { app: original, canvas } = setup([{
+    name: "core/template-part", title: "模板组件", category: "theme", icon: "layout",
+    content: { kind: "none" },
+    attributes: { slug: { type: "string" }, tagName: { type: "string" } },
+    supports: { inserter: false },
+  }], (transaction) => onTransaction?.(transaction));
+  const parts = [
+    { name: "header", label: "默认页眉", apiPath: "/parts/header" },
+    { name: "custom", label: "自定义页眉", apiPath: "/parts/custom", area: "header", previewUrl: "/parts/custom/preview" },
+    { name: "footer", label: "自定义页脚", apiPath: "/parts/footer", area: "footer" },
+  ] as const;
+  const region = {
+    theme: "theme-a", themeName: "测试主题", name: "template", label: "模板",
+    apiPath: "/admin/template-workbench?path=single", saved: true, defaultBody: null,
+    versioned: true, parts,
+  };
+  const header = { id: "header-ref", type: "core/template-part", attrs: { slug: "header", tagName: "header" } };
+  const initial = treeToDoc(canvas.codec, { v: 1, blocks: [header, ...canvas.getTree().blocks] });
+  const { view } = canvas;
+  const replace = view.state.tr.replaceWith(0, view.state.doc.content.size, initial.content);
+  view.dispatch(replace.setSelection(NodeSelection.create(replace.doc, 0)).setMeta("addToHistory", false));
+  const post = createRegionStore({ context: original.context, region, getBody: () => canvas.getTree(),
+    initial: { ...emptyPost("region"), title: region.label, status: "published", body: canvas.getTree() } });
+  const app: AppServices = {
+    ...original, post, data: { ...original.data, region },
+    ui: createUiStore({ secondary: "inserter", fixedToolbar: true }),
+  };
+  onTransaction = (transaction) => {
+    app.store.notify(transaction);
+    if (transaction.docChanged) post.markBodyChanged();
+  };
+  const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ items: [], html: "" }));
+  vi.stubGlobal("fetch", fetcher);
+  const host = document.createElement("div");
+  document.body.append(host);
+  cleanup.push(() => { render(null, host); host.remove(); });
+  await act(() => render(<App services={app} canvasHost={view.dom.parentElement!} />, host));
+
+  const dialog = () => document.querySelector<HTMLElement>(".npe-template-part-picker")!;
+  const options = () => [...dialog().querySelectorAll<HTMLButtonElement>('[role="option"]')];
+  const inserter = host.querySelector<HTMLButtonElement>('[data-key="core/template-part"]')!;
+  expect(inserter.draggable).toBe(false);
+  await act(() => { inserter.focus(); inserter.click(); });
+  expect(document.activeElement).toBe(dialog().querySelector('input[type="search"]'));
+  expect(post.isDirty()).toBe(false);
+  await act(async () => {
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 220));
+  });
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(inserter);
+  expect(view.state.doc.eq(initial)).toBe(true);
+  await act(() => inserter.click());
+  await act(() => options().find((option) => option.textContent === "自定义页脚")!.click());
+  expect(canvas.getTree().blocks[1]).toMatchObject({ type: "core/template-part", attrs: { slug: "footer" } });
+  expect(post.isDirty()).toBe(true);
+
+  await act(() => app.ui.set({ secondary: null }));
+  await act(() => view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0))));
+  const more = host.querySelector<HTMLButtonElement>(`.npe-wbt button[aria-label="${__("MoreMenu.Options")}"]`)!;
+  await act(() => more.click());
+  await act(() => {
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((item) => item.textContent === __("MediaControl.Replace"))!.click();
+  });
+  expect(dialog().getAttribute("aria-label")).toBe(__("TemplatePartPicker.ChooseHeader"));
+  expect(options().map((option) => option.textContent)).toEqual(["自定义页眉"]);
+  expect(dialog().querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-same-origin");
+  const search = dialog().querySelector<HTMLInputElement>('input[type="search"]')!;
+  await act(() => { search.value = "页脚"; search.dispatchEvent(new Event("input", { bubbles: true })); });
+  expect(options()).toHaveLength(0);
+  await act(() => { search.value = "custom"; search.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(() => { search.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
+  expect(document.activeElement).toBe(options()[0]);
+  await act(() => options()[0]!.click());
+  expect(canvas.getTree().blocks[0]).toEqual({ ...header, attrs: { ...header.attrs, slug: "custom" } });
+  expect(view.state.selection).toBeInstanceOf(NodeSelection);
+
+  await act(() => { expect(undo(view.state, view.dispatch)).toBe(true); });
+  expect(canvas.getTree().blocks[0]).toEqual(header);
+  await act(() => { expect(undo(view.state, view.dispatch)).toBe(true); });
+  expect(view.state.doc.eq(initial)).toBe(true);
+  await act(() => { expect(redo(view.state, view.dispatch)).toBe(true); });
+  await act(() => { expect(redo(view.state, view.dispatch)).toBe(true); });
+  expect(canvas.getTree().blocks[0]!.attrs?.slug).toBe("custom");
+  expect(fetcher.mock.calls.some(([, init]) => init?.method === "PUT" || init?.method === "POST")).toBe(false);
 });
 
 it("保存面板同时列模板和文章；模板成功、文章失败后只重试剩余文章", async () => {

@@ -99,14 +99,19 @@ export interface InserterLibraryProps {
   /** 当前内容的 ID（媒体页签的「附加的图片」按它筛）。 */
   readonly contentId?: number | null | undefined;
   /** 插进去了一个（外壳据此清掉插入点）。 */
-  readonly onInserted?: ((origin?: "explorer") => void) | undefined;
+  readonly onInserted?: ((origin?: "explorer" | "chooser") => void) | undefined;
+  /** 需要先选现有实体的区块；不允许拖出无引用的空区块。 */
+  readonly blockChooser?: {
+    readonly type: string;
+    readonly open: (at: number | undefined, onInserted: () => void) => void;
+  } | undefined;
   /** 分类面板挂没挂着（外壳据此收起右侧栏）。 */
   readonly onPanel?: ((mounted: boolean) => void) | undefined;
 }
 
 /** 区块库。 */
 export function InserterLibrary(props: InserterLibraryProps) {
-  const { store, at, tab, onTab, onClose, announce, contentId, onInserted, onPanel } = props;
+  const { store, at, tab, onTab, onClose, announce, contentId, onInserted, onPanel, blockChooser } = props;
   const state = useEditorState(store);
   const { view, codec, patterns } = store.canvas;
   const context: MountContext | null = store.context;
@@ -125,14 +130,16 @@ export function InserterLibrary(props: InserterLibraryProps) {
   const uid = useId();
 
   const preferences = canvasPreferences(state);
-  const catalog = useMemo(() => buildCatalog([...codec.definitions.values()], preferences.hiddenBlockTypes), [codec, preferences.hiddenBlockTypes]);
+  const chooserType = blockChooser?.type;
+  const catalog = useMemo(() => buildCatalog([...codec.definitions.values()], preferences.hiddenBlockTypes, chooserType), [codec, preferences.hiddenBlockTypes, chooserType]);
   const point: InsertionPoint = insertionPoint(state, at);
   const parentDefinition = definitionOf(codec, point.parent.type);
   const restricted = parentDefinition?.content.allowed ??
     (point.parent.type.spec.topLevelBlocks as readonly string[] | undefined) ?? [];
   const allowedDefinitions: BlockDefinition[] = restricted
     .map((name) => codec.definitions.get(name))
-    .filter((d): d is BlockDefinition => d !== undefined && inInserter(d) && !preferences.hiddenBlockTypes.includes(d.name));
+    .filter((d): d is BlockDefinition => d !== undefined &&
+      (inInserter(d) || d.name === chooserType) && !preferences.hiddenBlockTypes.includes(d.name));
   const allowedItems: CatalogItem[] = allowedDefinitions.flatMap((d) => catalogItems(d));
 
   const fits = (definition: BlockDefinition): boolean => {
@@ -196,6 +203,15 @@ export function InserterLibrary(props: InserterLibraryProps) {
   }, [hovered]);
 
   const insert = (item: CatalogItem) => {
+    if (blockChooser && item.definition.name === chooserType) {
+      setHovered(null);
+      blockChooser.open(at, () => {
+        pushRecent(item.key, undefined, preferences.scope);
+        announce(sprintf(__("InserterLibrary.Inserted"), item.title));
+        onInserted?.("chooser");
+      });
+      return;
+    }
     const attrs = item.variation?.attributes;
     if (!insertGlobalBlockWith(codec, item.definition, attrs, at)(view.state, view.dispatch)) {
       announce(sprintf(__("InserterLibrary.CannotBeInsertedHere"), item.title));
@@ -443,6 +459,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
                     label={group.label}
                     onSelect={insert}
                     onDragStart={startDrag}
+                    canDrag={(item) => item.definition.name !== chooserType}
                     onDragEnd={() => {
                       view.dragging = null;
                     }}
@@ -592,7 +609,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
           />
         )}
       </CategoryPanel>
-      {hovered && origin && (
+      {hovered && origin && hovered.definition.name !== chooserType && (
         <InserterPreview
           item={hovered}
           codec={codec}

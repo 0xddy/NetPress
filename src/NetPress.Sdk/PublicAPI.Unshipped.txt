@@ -3468,3 +3468,11 @@ static NetPress.Themes.VisualTemplateRevision.operator !=(NetPress.Themes.Visual
 static NetPress.Themes.VisualTemplateRevision.operator ==(NetPress.Themes.VisualTemplateRevision? left, NetPress.Themes.VisualTemplateRevision? right) -> bool
 static NetPress.Themes.VisualTemplateSnapshot.operator !=(NetPress.Themes.VisualTemplateSnapshot? left, NetPress.Themes.VisualTemplateSnapshot? right) -> bool
 static NetPress.Themes.VisualTemplateSnapshot.operator ==(NetPress.Themes.VisualTemplateSnapshot? left, NetPress.Themes.VisualTemplateSnapshot? right) -> bool
+NetPress.Blocks.TemplatePartContent
+const NetPress.Blocks.TemplatePartContent.AreaField = "part_area" -> string!
+const NetPress.Blocks.TemplatePartContent.SlugField = "part_slug" -> string!
+const NetPress.Blocks.TemplatePartContent.ThemeField = "part_theme" -> string!
+const NetPress.Blocks.TemplatePartContent.Type = "template-part" -> string!
+static NetPress.Blocks.TemplatePartContent.HasValidIdentity(NetPress.Contents.ContentDraft! draft) -> bool
+static NetPress.Blocks.TemplatePartContent.Identify(NetPress.Contents.Content! content, string! theme) -> (string! Slug, string! Area)?
+static NetPress.Blocks.TemplatePartContent.StorageSlug(string! theme, string! slug) -> string!

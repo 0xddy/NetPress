@@ -31,9 +31,12 @@ public sealed record RegionEditModel(string ThemeId, string ThemeName, string Re
 /// </summary>
 public sealed class RegionAdminService(IThemeCatalog themes, IThemeFileCatalog files, IRegionStore regions)
 {
-    internal static async Task<string?> RenderPreviewAsync(RegionEditModel? model, IBlockRenderer renderer, CancellationToken ct)
+    internal static Task<string?> RenderPreviewAsync(RegionEditModel? model, IBlockRenderer renderer, CancellationToken ct) =>
+        RenderBodyPreviewAsync(model?.Saved?.Body ?? model?.Default, renderer, ct);
+
+    internal static async Task<string?> RenderBodyPreviewAsync(BlockTree? body, IBlockRenderer renderer, CancellationToken ct)
     {
-        if ((model?.Saved?.Body ?? model?.Default) is not { IsEmpty: false } body)
+        if (body is not { IsEmpty: false })
         {
             return null;
         }

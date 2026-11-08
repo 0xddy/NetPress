@@ -27353,6 +27353,22 @@ msgstr "All template parts"
 msgid "PatternWorkspace.HeaderParts"
 msgstr "Header"
 
+#: client/editor/src/app/template-part-actions.ts
+msgid "TemplatePartPicker.ChooseTemplatePart"
+msgstr "Choose a template part"
+
+#: client/editor/src/app/template-part-actions.ts
+msgid "TemplatePartPicker.ChooseHeader"
+msgstr "Choose a header"
+
+#: client/editor/src/app/template-part-actions.ts
+msgid "TemplatePartPicker.ChooseFooter"
+msgstr "Choose a footer"
+
+#: client/editor/src/app/TemplatePartPicker.tsx
+msgid "TemplatePartPicker.ExistingTemplateParts"
+msgstr "Existing template parts"
+
 #. @source: Footer
 msgid "PatternWorkspace.FooterParts"
 msgstr "Footer"
@@ -27384,3 +27400,33 @@ msgstr "Blocks"
 #. @source: Colors
 msgid "SiteEditor.StyleColors"
 msgstr "Colors"
+
+msgid "PatternWorkspace.AddTemplatePart"
+msgstr "Add Template Part"
+
+msgid "PatternWorkspace.RenameTemplatePart"
+msgstr "Rename template part"
+
+msgid "PatternWorkspace.DeleteTemplatePart"
+msgstr "Delete template part"
+
+msgid "PatternWorkspace.DeleteTemplatePartConfirm"
+msgstr "Permanently delete “{0}”?"
+
+msgid "PatternWorkspace.SearchParts"
+msgstr "Search template parts"
+
+msgid "PatternWorkspace.PartsFoundD"
+msgstr "%d template parts found"
+
+msgid "PatternWorkspace.NoMatchingParts"
+msgstr "No matching template parts."
+
+msgid "PatternWorkspace.GeneralPartDescription"
+msgstr "General template parts are not tied to a particular area."
+
+msgid "PatternWorkspace.HeaderPartDescription"
+msgstr "The header typically contains the site title, logo, and main navigation."
+
+msgid "PatternWorkspace.FooterPartDescription"
+msgstr "The footer typically contains site credits, social links, or other blocks."

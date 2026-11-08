@@ -44,6 +44,7 @@ import { useNavigationMenus } from "../navigation-menus";
 import { useNavigationOverlays } from "./navigation-overlays";
 import { NavigationOverlayEditor } from "./NavigationOverlayEditor";
 import { InlineTemplatePart, useInlineTemplateParts } from "./InlineTemplatePart";
+import { TemplatePartPicker } from "./TemplatePartPicker";
 import { NavigationWorkspacePanel } from "./NavigationWorkspacePanel";
 import { isRelatedEditorFrame, RelatedEditorContext, RelatedEditorFrame, useRelatedEditor } from "./related-editor";
 
@@ -120,7 +121,8 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
   const browsing = revisions.selection !== null;
   const restored = useRef(false);
   const wasBrowsing = useRef(false);
-  useShortcuts(editor, !browsing && !focusedOverlay && !relatedOpen);
+  const partPicker = rootUi.modal && typeof rootUi.modal === "object" ? rootUi.modal : null;
+  useShortcuts(editor, !browsing && !focusedOverlay && !relatedOpen && !partPicker);
   useInlineTemplateParts(overlays, !browsing && !focusedOverlay && !relatedOpen && rootUi.mode === "visual" && !rootUi.zoomedOut);
   useLayoutEffect(() => {
     const returning = !browsing && wasBrowsing.current;
@@ -233,6 +235,16 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
           )}
           {ui.modal === "preferences" && <PreferencesModal onClose={() => editor.ui.set({ modal: null })} />}
           {ui.modal === "welcome-guide" && <WelcomeGuide onClose={() => editor.ui.set({ modal: null })} />}
+          {partPicker && (
+            <TemplatePartPicker request={partPicker} onClose={() => services.ui.set({ modal: null })}
+              onChosen={() => {
+                services.ui.set({ modal: null, ...(compact && ui.secondary === "listView" ? { secondary: null } : {}) });
+                queueMicrotask(() => {
+                  const { view } = services.store.canvas;
+                  if (!view.isDestroyed && !view.dom.closest("[inert]")) view.focus();
+                });
+              }} />
+          )}
           <AppContext.Provider value={services}>
             <StarterPatterns />
             <ConflictDialog />

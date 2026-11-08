@@ -5,7 +5,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
 using NetPress.Blocks;
 using NetPress.Kernel.Shells;
@@ -17,6 +19,9 @@ namespace NetPress.Admin.Endpoints;
 internal static class TemplateWorkbenchEndpoints
 {
     internal const string ApiPath = "/admin/template-workbench";
+    internal const string PartActionPath = "/api/v1" + ApiPath + "/parts/action";
+    internal static string PartPath(string slug) => ApiPath + "/parts/" + Uri.EscapeDataString(slug);
+    internal static string PartPreviewPath(string slug) => "/api/v1" + PartPath(slug) + "/preview";
 
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
@@ -28,6 +33,8 @@ internal static class TemplateWorkbenchEndpoints
         group.MapPost("/reset", ResetAsync).DisableAntiforgery();
         group.MapGet("/parts/{region}", ReadPartAsync);
         group.MapPut("/parts/{region}", SavePartAsync).DisableAntiforgery();
+        group.MapGet("/parts/{region}/preview", PreviewPartAsync);
+        group.MapPost("/parts/action", ChangePartAsync).DisableAntiforgery();
     }
 
     private static async ValueTask<object?> AuthorizeAsync(EndpointFilterInvocationContext invocation, EndpointFilterDelegate next)
@@ -98,23 +105,94 @@ internal static class TemplateWorkbenchEndpoints
         return await store.ResetAsync(path!, expected, ct) ? Results.NoContent() : Results.Conflict();
     }
 
-    private static async Task<IResult> ReadPartAsync(string region, ShellBuildContext shell, RegionAdminService regions, CancellationToken ct)
+    private static async Task<IResult> ReadPartAsync(string region, ShellBuildContext shell, SiteTemplatePartsService parts, CancellationToken ct)
     {
-        if (shell.Descriptor.Theme is not { } theme || await regions.LoadAsync(theme, region, ct) is not { } model)
+        if (shell.Descriptor.Theme is not { } theme || await parts.GetAsync(theme, region, ct) is not { } part)
             return Results.NotFound();
-        var saved = model.Saved;
-        return Canvas(saved?.Body ?? model.Default ?? new BlockTree(), saved is null ? null : new(saved.Id, saved.Version), saved?.UpdatedAt);
+        return Canvas(part.Body ?? BlockTree.Empty, part.Version, part.UpdatedAt);
     }
 
-    private static async Task<IResult> SavePartAsync(HttpContext http, string region, ShellBuildContext shell, RegionAdminService regions, IRegionStore store, CancellationToken ct)
+    private static async Task<IResult> SavePartAsync(HttpContext http, string region, ShellBuildContext shell, SiteTemplatePartsService parts, ICapabilityChecker capabilities, CancellationToken ct)
     {
-        if (shell.Descriptor.Theme is not { } theme || !regions.Declared(theme).Any(item => item.Name == region))
+        if (shell.Descriptor.Theme is not { } theme || await parts.GetAsync(theme, region, ct) is not { } part)
             return Results.NotFound();
         if (await ReadBodyAsync(http, ct) is not { Body: { } body } request)
             return Results.BadRequest();
-        return await store.TrySaveAsync(theme, region, body, request.EntityVersion, ct) is { } saved
-            ? Canvas(saved.Body, new(saved.Id, saved.Version), saved.UpdatedAt) : Results.Conflict();
+        if (request.EntityVersion != part.Version)
+            return Results.Conflict();
+        var unfiltered = await capabilities.HasAsync(http.User, Capabilities.HtmlUnfiltered, ct);
+        var result = await parts.SaveAsync(theme, part, body, unfiltered, http.User.GetUserId(), ct);
+        return result.Part is { Body: { } saved } updated ? Canvas(saved, updated.Version, updated.UpdatedAt) : PartError(result.Status);
     }
+
+    private static async Task<IResult> PreviewPartAsync(HttpContext http, string region, ShellBuildContext shell, SiteTemplatePartsService parts, IBlockRenderer renderer, CancellationToken ct)
+    {
+        if (shell.Descriptor.Theme is not { } theme || await parts.GetAsync(theme, region, ct) is not { } part)
+            return Results.NotFound();
+        var preview = await RegionAdminService.RenderBodyPreviewAsync(part.Body, renderer, ct);
+        http.Response.Headers.ContentSecurityPolicy = "sandbox allow-same-origin; default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; frame-ancestors 'self'; base-uri 'self'";
+        return Results.Content(preview ?? "<!doctype html><meta charset=\"utf-8\">", "text/html; charset=utf-8");
+    }
+
+    private static async Task<IResult> ChangePartAsync(HttpContext http, ShellBuildContext shell, SiteTemplatePartsService parts, ICapabilityChecker capabilities, IStringLocalizer translator, CancellationToken ct)
+    {
+        if (shell.Descriptor.Theme is not { } theme || !http.Request.HasFormContentType)
+            return Results.BadRequest();
+
+        var form = await http.Request.ReadFormAsync(ct);
+        var operation = form["operation"].ToString();
+        var title = form["title"].ToString();
+        var area = form["area"].ToString();
+        var author = http.User.GetUserId();
+        var unfiltered = await capabilities.HasAsync(http.User, Capabilities.HtmlUnfiltered, ct);
+        var back = AdminPaths.PatternWorkspaceReturn(form["back"]) ?? AdminPaths.SiteEditorPatterns + "?kind=parts";
+
+        TemplatePartWrite result;
+        if (operation == "create")
+        {
+            result = await parts.CreateAsync(theme, title, area, BlockTree.Empty, author, unfiltered, ct);
+        }
+        else
+        {
+            if (operation is not ("duplicate" or "rename" or "delete"))
+                return Results.BadRequest();
+            if (await parts.GetAsync(theme, form["slug"].ToString(), ct) is not { } part)
+                return ChangeError(TemplatePartWriteStatus.Missing);
+
+            var expected = long.TryParse(form["expectedId"], out var id) && int.TryParse(form["expectedVersion"], out var version)
+                ? new VisualEntityVersion(id, version) : null;
+            if (expected != part.Version)
+                return ChangeError(TemplatePartWriteStatus.Conflict);
+
+            result = operation switch
+            {
+                "duplicate" => await parts.CreateAsync(theme, title, area, part.Body ?? BlockTree.Empty, author, unfiltered, ct),
+                "rename" => await parts.RenameAsync(theme, part, title, unfiltered, ct),
+                _ => await parts.DeleteAsync(part, ct),
+            };
+        }
+        if (result.Status != TemplatePartWriteStatus.Saved)
+            return ChangeError(result.Status);
+
+        return Results.LocalRedirect(result.Part is { } created && operation is "create" or "duplicate"
+            ? QueryHelpers.AddQueryString(AdminPaths.SiteEditorPatternParts + "/" + Uri.EscapeDataString(created.Slug), "siteEditorBack", back) : back);
+
+        IResult ChangeError(TemplatePartWriteStatus status)
+        {
+            if (http.Request.GetTypedHeaders().Accept?.Any(static item => item.MediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase)) != true)
+                return PartError(status);
+            AdminFlash.Error(http.Response, translator[status is TemplatePartWriteStatus.Conflict or TemplatePartWriteStatus.Missing
+                ? "AdminAction.TheFormHasExpiredPleaseTryAgain" : "Actions.SavingFailed"].Value);
+            return Results.LocalRedirect(back);
+        }
+    }
+
+    private static IResult PartError(TemplatePartWriteStatus status) => status switch
+    {
+        TemplatePartWriteStatus.Missing => Results.NotFound(),
+        TemplatePartWriteStatus.Conflict => Results.Conflict(),
+        _ => Results.BadRequest(),
+    };
 
     private static async Task<TemplateWorkbenchWrite?> ReadBodyAsync(HttpContext http, CancellationToken ct)
     {

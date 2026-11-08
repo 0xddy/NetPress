@@ -18,6 +18,7 @@ export interface BlockTypesListProps {
   /** 从网格拖出一个新区块，由画布接管放置。 */
   readonly onDragStart?: ((item: CatalogItem, event: DragEvent) => void) | undefined;
   readonly onDragEnd?: (() => void) | undefined;
+  readonly canDrag?: ((item: CatalogItem) => boolean) | undefined;
   /** 鼠标移进 / 移出一项（悬停预览与插入线）。 */
   readonly onHover?: ((item: CatalogItem | null) => void) | undefined;
   /** 同步样板的引用块之类用紫色画。 */
@@ -40,6 +41,7 @@ export function BlockTypesList({
   onSelect,
   onDragStart,
   onDragEnd,
+  canDrag,
   onHover,
   isSynced,
   isDisabled,
@@ -58,6 +60,7 @@ export function BlockTypesList({
         <div class="npe-ins-types__row" role="presentation" key={r}>
           {row.map((item, c) => {
             const off = isDisabled?.(item) === true;
+            const drag = !off && canDrag?.(item) !== false ? onDragStart : undefined;
             return (
               <div class="npe-ins-types__cell" key={item.key}>
                 <button
@@ -69,7 +72,7 @@ export function BlockTypesList({
                   data-ins-item=""
                   data-key={item.key}
                   tabIndex={r === 0 && c === 0 ? 0 : -1}
-                  draggable={!!onDragStart && !off}
+                  draggable={!!drag}
                   onPointerDown={() => {
                     dragged.current = false;
                   }}
@@ -85,10 +88,10 @@ export function BlockTypesList({
                     onSelect(item);
                   }}
                   onDragStart={
-                    onDragStart && !off
+                    drag
                       ? (event) => {
                           dragged.current = true;
-                          onDragStart(item, event);
+                          drag(item, event);
                         }
                       : undefined
                   }

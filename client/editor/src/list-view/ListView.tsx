@@ -29,6 +29,7 @@ import { canRenameBlock } from "../canvas/names";
 import { htmlDraft } from "../canvas/inline-html";
 import { editableHtmlTag } from "../canvas/block-html";
 import { AppContext } from "../app/services";
+import { templatePartReplaceOption } from "../app/template-part-actions";
 import type { StyleTarget } from "../canvas/styles";
 import { pasteStyles, styleMenu } from "../toolbar/styles";
 import { canChangeVisibility, currentViewport, isBlockHidden } from "../canvas/visibility";
@@ -657,6 +658,8 @@ export function ListView(props: ListViewProps) {
     const lock = lockAt(state, row.pos);
     const definition = definitionOf(store.canvas.codec, row.node.type);
     const canInsert = canInsertChildren(state, row.parentPos);
+    const replacePart = !scoped && app?.store === store && (selection?.rows.length ?? 0) <= 1
+      ? templatePartReplaceOption(app, row.node, row.pos) : null;
     const groups: readonly MenuGroup[] = [
       {
         items: [
@@ -737,6 +740,13 @@ export function ListView(props: ListViewProps) {
       styleMenu(store, styleRows(row), notifyStyle),
       {
         items: [
+          ...(replacePart ? [{
+            ...replacePart,
+            onSelect: () => {
+              scroller.current?.querySelector<HTMLElement>(`[data-row="${rows.indexOf(row)}"] .npe-lv__menu-cell button`)?.focus();
+              replacePart.onSelect?.();
+            },
+          }] : []),
           ...(definition?.name === "core/group" && can(row, ungroupBlocks)
             ? [
                 {

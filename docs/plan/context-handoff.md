@@ -316,3 +316,13 @@ Debug 和 Release 均零构建警告，全量各通过 771 项、64 项按条件
 隔离 5163 的设计样式入口复用真实预览和保存服务。分面挂在同一份表单，样式手册可直接进入区块设置，概览色板和文字使用当前预览值。两宽度统一验收分面、草稿、样式手册和预览。桌面可拖动或用键盘调宽，初始导航、控件和预览分别为 300、380 和 728px。触屏可以切换控件与预览，测试启用减少动效。首验的地址栏后退草稿丢失已修复，两宽度复验通过。独立浏览器探针验证前进与后退均留在同一文档。桌面通过取消复核、保存前访客隔离、发布、回读、恢复及原入口。汇总 site-styles-acceptance-summary.json。
 
 Debug 和 Release 最终构建零警告。首轮两配置全量各通过 771 项、64 项按条件跳过，最终相关后台测试各通过 1 项。NP/UI 最终通过 247 项，类型、正式资源、翻译生成、格式检查、CLI 和宿主健康通过。字体库、完整的元素级调色板和原版恢复默认样式动作仍有差异。后续按原版页面继续核对这些动作及 W04 已登记的独立模板部件。隔离目录与提交范围见 site-styles-root.txt 和 site-styles-commit-owned.txt。
+
+## TT5-W06 独立模板部件与画布分配
+
+从 257d8505 接续。使用真实 Docker 8096 的 WordPress 7.1.3 / Twenty Twenty-Five 1.5 和 NetPress 5163，对照模板部件目录、添加与复制弹层、独立块画布、行操作、块菜单替换和访客页面。原版新建时立即保存指定用途的空部件，复制会带上原区块树，用途可改。用户部件可改名和删除。桌面实际输入段落并保存，桌面和 390px 触屏从区块的选项菜单打开同用途替换面板，选择部件后保存模板引用。访客临时页面读取到独立保存的段落。手机面板 390×900px，减少动效时动画与过渡为零。桌面和手机实际删除通过，临时模板、部件、访客页面已清理。
+
+完整冻结见 `site-template-parts-freeze.json`。原版证据见 `site-template-parts-persisted.json`、`site-template-parts-targeted.json`、`site-template-parts-assignment.json`、`site-template-parts-assignment-mobile.json`、`site-template-parts-delete-mobile.json` 和 `site-template-parts-guest.json`。NetPress 基线见 `site-template-parts-discovery.json` 的两种宽度，既有部件可用真实画布并返回保留分类及搜索。Docker Windows 端口转发超时，容器网络中的 Apache 正常。临时 WSL 回环转发保留 `127.0.0.1:8096` 的浏览器来源并完成验证，未重启 Docker。参考数据清理见 `site-template-parts-cleanup.json`。
+
+W06-A 至 W06-E 在隔离 5164 接通。用户部件使用独立的 `TemplatePartContent`，导航覆盖层复用既有内容类型和选择器，主题默认区域继续使用原区域存储。权限、防伪、版本检查、同主题边界及访客缓存失效均纳入保存和渲染。桌面与 390px 统一验收目录、实际块编辑、复制改名删除、缩略图、插入、替换、撤销重做、保存重开及访客隔离。首轮定位手机顶栏重叠、删除回焦及英文脚本文案，修后定向复验。选择器实测桌面 1360×820、手机 390×900，减少动效时为零。桌面补验主题原件复制、真实拖放、覆盖层在导航块选中。汇总 `site-template-parts-acceptance-summary.json`。
+
+Debug 和 Release 全方案构建零警告，Debug 全量 772 项通过、64 项条件跳过。Release 全量 771 项通过、64 项条件跳过，有 1 项插件解包在较深的 Windows 临时目录中被拒，改短 G 盘路径后相关 5 项通过。前端全量 983 项通过，有 1 项文章术语输入法检查单独复验通过，最终相关前端 70 项、两配置目录后端各 4 项通过。工作区类型、正式资产、双语生成、格式、CLI 和宿主健康均通过。编译和验收使用 G 盘的独立输出与数据，继续从整站剩余页面和 W05 样式工作区登记的差异对照。

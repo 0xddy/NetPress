@@ -1,5 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Caching;
+using NetPress.Contents;
 using NetPress.Hooks;
 using NetPress.Rendering;
 using NetPress.Themes;
@@ -18,7 +20,7 @@ internal sealed class ThemeTemplateParts(ThemeRuntime runtime, RegionStore regio
     {
         ArgumentNullException.ThrowIfNull(context);
         var names = context.Context.GetValueOrDefault(TemplateNamesKey) as IReadOnlySet<string>;
-        if (!runtime.CreateThemeView().Regions.ContainsKey(name) || names?.Contains(name) != true &&
+        if (names?.Contains(name) != true &&
             (!context.Options.Preview || !await capabilities.HasAsync(user.Principal, Capabilities.SiteThemes, context.CancellationToken)))
         {
             return null;
@@ -28,8 +30,24 @@ internal sealed class ThemeTemplateParts(ThemeRuntime runtime, RegionStore regio
         if (chain.Length >= 32 || chain.Contains(name, StringComparer.Ordinal))
             return null;
 
-        context.AddCacheTag(CacheTags.Theme);
-        var tree = await runtime.RegionContentAsync(regions, name, context.CancellationToken).ConfigureAwait(false);
+        BlockTree? tree;
+        if (runtime.CreateThemeView().Regions.ContainsKey(name))
+        {
+            context.AddCacheTag(CacheTags.Theme);
+            tree = await runtime.RegionContentAsync(regions, name, context.CancellationToken).ConfigureAwait(false);
+        }
+        else if (runtime.Theme?.Id is { } theme && NavigationOverlayTemplate.ResolveSlug(name, theme) == name &&
+            context.Services.GetService<IContentStore>() is { } contents &&
+            await contents.FindAsync(TemplatePartContent.Type, TemplatePartContent.StorageSlug(theme, name), context.CancellationToken).ConfigureAwait(false) is { } part &&
+            TemplatePartContent.Identify(part, theme) is { Slug: var slug } && slug == name)
+        {
+            context.AddCacheTag(CacheTags.Content(part.Id));
+            tree = part.Body;
+        }
+        else
+        {
+            return null;
+        }
         var html = tree is null ? Html.Empty : await context.RenderContentAsync(tree, new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             [ChainKey] = (string[])[.. chain, name],

@@ -27353,6 +27353,22 @@ msgstr "所有模板部件"
 msgid "PatternWorkspace.HeaderParts"
 msgstr "页眉"
 
+#: client/editor/src/app/template-part-actions.ts
+msgid "TemplatePartPicker.ChooseTemplatePart"
+msgstr "选择模板部件"
+
+#: client/editor/src/app/template-part-actions.ts
+msgid "TemplatePartPicker.ChooseHeader"
+msgstr "选择页眉"
+
+#: client/editor/src/app/template-part-actions.ts
+msgid "TemplatePartPicker.ChooseFooter"
+msgstr "选择页脚"
+
+#: client/editor/src/app/TemplatePartPicker.tsx
+msgid "TemplatePartPicker.ExistingTemplateParts"
+msgstr "现有模板部件"
+
 #. @source: Footer
 msgid "PatternWorkspace.FooterParts"
 msgstr "页脚"
@@ -27384,3 +27400,33 @@ msgstr "区块"
 #. @source: Colors
 msgid "SiteEditor.StyleColors"
 msgstr "颜色"
+
+msgid "PatternWorkspace.AddTemplatePart"
+msgstr "添加模板部件"
+
+msgid "PatternWorkspace.RenameTemplatePart"
+msgstr "重命名模板部件"
+
+msgid "PatternWorkspace.DeleteTemplatePart"
+msgstr "删除模板部件"
+
+msgid "PatternWorkspace.DeleteTemplatePartConfirm"
+msgstr "永久删除“{0}”？"
+
+msgid "PatternWorkspace.SearchParts"
+msgstr "搜索模板部件"
+
+msgid "PatternWorkspace.PartsFoundD"
+msgstr "找到 %d 个模板部件"
+
+msgid "PatternWorkspace.NoMatchingParts"
+msgstr "没有匹配的模板部件。"
+
+msgid "PatternWorkspace.GeneralPartDescription"
+msgstr "通用模板部件不限定在特定区域。"
+
+msgid "PatternWorkspace.HeaderPartDescription"
+msgstr "页眉通常包含站点标题、标志和主导航。"
+
+msgid "PatternWorkspace.FooterPartDescription"
+msgstr "页脚通常包含站点署名、社交链接或其他区块。"

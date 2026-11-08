@@ -89,7 +89,7 @@ public sealed class PostsPlugin : Plugin
             .Internal().Capabilities(authors: [], contributors: []).Admin(show: false).BlockEditorOnly());
         shell.Hooks.Filter(AuthHooks.RequiredCapabilities, static (required, args) =>
         {
-            if (args.ContentType == NavigationOverlayTemplate.Type)
+            if (args.ContentType is NavigationOverlayTemplate.Type or TemplatePartContent.Type)
                 return [Capabilities.SiteThemes];
             if (args.ContentType != NavigationContent.Type)
                 return required;
@@ -119,6 +119,25 @@ public sealed class PostsPlugin : Plugin
             .Fields(fields =>
             {
                 foreach (var name in new[] { NavigationOverlayTemplate.ThemeField, NavigationOverlayTemplate.SlugField })
+                    fields.Add(new FieldDefinition { Name = name, Label = name, Type = FieldTypes.Text, Required = true, Indexed = true });
+            })
+            .Internal().Capabilities(authors: [], contributors: []).Admin(show: false).BlockEditorOnly());
+        shell.Hooks.On(ContentHooks.Saving.For(TemplatePartContent.Type), static (saving, context) =>
+        {
+            var draft = saving.Draft;
+            if (!TemplatePartContent.HasValidIdentity(draft) || saving.Before is { } before && before.Slug != draft.Slug)
+            {
+                var translator = context.Services.GetRequiredService<IStringLocalizer>();
+                saving.Veto(translator["Navigation.InvalidTemplateIdentity"].Value);
+            }
+            return ValueTask.CompletedTask;
+        }, id: "template-part-identity");
+        shell.ContentTypes.Add(TemplatePartContent.Type, t => t
+            .Label(I18n.Mark("Navigation.TemplatePart"))
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Revisions | ContentFeature.Author)
+            .Fields(fields =>
+            {
+                foreach (var name in new[] { TemplatePartContent.ThemeField, TemplatePartContent.SlugField, TemplatePartContent.AreaField })
                     fields.Add(new FieldDefinition { Name = name, Label = name, Type = FieldTypes.Text, Required = true, Indexed = true });
             })
             .Internal().Capabilities(authors: [], contributors: []).Admin(show: false).BlockEditorOnly());

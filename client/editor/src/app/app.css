@@ -522,6 +522,23 @@ html:has(.npe-app) {
     grid-column: 3;
   }
 
+  .npe-app__header.is-template-workbench {
+    column-gap: 4px;
+    padding-inline: 4px;
+  }
+
+  .npe-app__header.is-template-workbench:has(> .is-workspace-back) {
+    grid-template-columns: max-content max-content minmax(0, 1fr);
+  }
+
+  .is-template-workbench .is-workspace-back ~ .npe-header__settings {
+    grid-column: 3;
+  }
+
+  .is-template-workbench :is(.npe-header__tools, .npe-header__settings) {
+    gap: 2px;
+  }
+
   .npe-header__center,
   .npe-header__block-tools,
   .npe-saved-state__text {

@@ -25,10 +25,20 @@ export default function mount(root) {
     if (operation) {
       operation.close();
       operation.showModal();
+      const cancel = operation.querySelector('[data-site-pattern-cancel]');
       operation.addEventListener('cancel', event => {
         event.preventDefault();
-        operation.querySelector('[data-site-pattern-cancel]').click();
+        cancel?.click();
       }, { signal });
+      operation.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        event.preventDefault();
+        cancel?.click();
+      }, { signal });
+      operation.dataset.sitePatternReady = '';
+    } else if (location.hash.startsWith('#np-template-part-')) {
+      const trigger = document.getElementById(location.hash.slice(1));
+      if (root.contains(trigger)) trigger.focus({ preventScroll: true });
     }
     root.addEventListener('click', event => {
       const opener = event.target.closest('[data-site-pattern-create]');

@@ -100,6 +100,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<PatternWorkspaceService>();
             shell.AddScoped<ThemeSettingsService>();
             shell.AddScoped<RegionAdminService>();
+            shell.AddScoped<SiteTemplatePartsService>();
             shell.AddScoped<ThemeListService>();
             shell.AddScoped<ThemeInstallService>();
             shell.AddScoped<TransferService>();

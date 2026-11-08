@@ -145,11 +145,17 @@ export interface RegionInfo {
   readonly historyPath?: string;
   readonly previewUrl?: string;
   readonly sampleContentId?: number;
-  readonly parts?: readonly {
-    readonly name: string;
-    readonly label: string;
-    readonly apiPath: string;
-  }[];
+  readonly parts?: readonly TemplatePartInfo[];
+}
+
+export type TemplatePartArea = "general" | "header" | "footer";
+
+export interface TemplatePartInfo {
+  readonly name: string;
+  readonly label: string;
+  readonly apiPath: string;
+  readonly area?: TemplatePartArea;
+  readonly previewUrl?: string;
 }
 
 /** 读页面数据；没有（测试、验证页）给 null。 */

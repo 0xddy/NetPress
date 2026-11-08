@@ -7,7 +7,7 @@
 @inject IServiceProvider Services
 @inject TemplateWorkspaceService Workspace
 @inject TemplateDraftService Drafts
-@inject RegionAdminService Regions
+@inject SiteTemplatePartsService Parts
 @inject AdminClock Clock
 @inject NavigationManager Navigation
 @inject AdminNonce Nonce
@@ -110,11 +110,13 @@
         region["newTemplate"] = creating;
         region["historyPath"] = TemplateWorkbenchEndpoints.ApiPath + "/history" + query;
         region["previewUrl"] = TemplateWorkspaceService.PreviewUrl(snapshot.Path);
-        region["parts"] = new JsonArray([.. Regions.Declared(theme).Select(part => new JsonObject
+        region["parts"] = new JsonArray([.. (await Parts.ListAsync(theme, ct)).Where(part => part.Area != SiteTemplatePartsService.OverlayArea).Select(part => new JsonObject
         {
-            ["name"] = part.Name,
-            ["label"] = T[part.Label].Value,
-            ["apiPath"] = TemplateWorkbenchEndpoints.ApiPath + "/parts/" + Uri.EscapeDataString(part.Name),
+            ["name"] = part.Slug,
+            ["label"] = part.Title,
+            ["area"] = part.Area,
+            ["apiPath"] = TemplateWorkbenchEndpoints.PartPath(part.Slug),
+            ["previewUrl"] = TemplateWorkbenchEndpoints.PartPreviewPath(part.Slug),
         })]);
         if (entry is not null && await Workspace.SampleAsync(entry, ct) is { Content: { } sample })
             region["sampleContentId"] = sample.Id;

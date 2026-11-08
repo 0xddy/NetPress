@@ -3,7 +3,7 @@
  * 菜单第一组选画布宽度（单选，打勾），第二组「在新标签页中预览 ↗」（先存后看）。
  */
 import { useViewportMatch } from "../components/useViewportMatch";
-import { __ } from "@netpress/editor-sdk";
+import { __, WpIcon } from "@netpress/editor-sdk";
 import { openPreview, previewUrl } from "../actions";
 import { DropdownMenu } from "../components/DropdownMenu";
 import { useApp, usePost } from "../services";
@@ -42,9 +42,10 @@ export function PreviewDropdown() {
   const phone = useViewportMatch("(max-width: 599px)");
   if (phone) {
     const id = post.record.id;
+    const iconOnly = !!app.data.region?.parts?.length;
     return (
       <a
-        class="npe-preview-link npe-c-button is-compact"
+        class={`npe-preview-link npe-c-button is-compact${iconOnly ? " has-icon" : ""}`}
         {...(id === null ? { role: "link", tabIndex: 0 } : { href: previewUrl(id) })}
         target="np-preview"
         rel="noopener"
@@ -65,7 +66,7 @@ export function PreviewDropdown() {
           openPreview(app);
         }}
       >
-        {__("ContentEdit.Preview")}
+        {iconOnly ? <WpIcon name="external" size={20} /> : __("ContentEdit.Preview")}
       </a>
     );
   }

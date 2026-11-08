@@ -112,9 +112,10 @@ export function inInserter(definition: Pick<BlockDefinition, "supports">): boole
  * 能从插入器里直接插的区块：只能出现在特定父级里的（栏、列表项）不列，它们由所在容器的限定给出；
  * 声明了不进插入器的也不列。斜杠菜单用的是同一份目录。
  */
-export function buildCatalog(definitions: readonly BlockDefinition[], hiddenBlockTypes: readonly string[] = []): CatalogItem[] {
+export function buildCatalog(definitions: readonly BlockDefinition[], hiddenBlockTypes: readonly string[] = [], chooserType?: string): CatalogItem[] {
   return definitions
-    .filter((d) => (!d.parent || d.parent.length === 0) && inInserter(d) && !hiddenBlockTypes.includes(d.name))
+    .filter((d) => (!d.parent || d.parent.length === 0) &&
+      (inInserter(d) || d.name === chooserType) && !hiddenBlockTypes.includes(d.name))
     .flatMap((definition) => catalogItems(definition));
 }
 

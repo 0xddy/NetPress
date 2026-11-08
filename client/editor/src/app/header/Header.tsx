@@ -185,12 +185,13 @@ export function Header({ covered = false, onBack }: {
   const ui = useUi(app.ui);
   const mobile = useViewportMatch("(max-width: 781px)");
   const phone = useViewportMatch("(width < 600px)");
+  const templateWorkbench = !app.overlayRoot && !!app.data.region?.parts?.length;
   const backClass = onBack || (app.overlayRoot && overlays.active?.part)
     ? "is-part-back" : app.data.siteEditor ? "is-workspace-back" : "";
   return (
     <div
       inert={covered}
-      class="npe-app__header"
+      class={`npe-app__header${templateWorkbench ? " is-template-workbench" : ""}`}
       role="region"
       aria-label={__("Header.EditorTopBar")}
       tabIndex={-1}

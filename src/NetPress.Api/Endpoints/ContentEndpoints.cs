@@ -123,7 +123,7 @@ public static class ContentEndpoints
         };
 
         // 模板管理集合可列出所有主题，访问权限与管理模板的端点保持一致。
-        if (definition.Name == NavigationOverlayTemplate.Type && !await checker.HasAsync(user, Capabilities.SiteThemes, cancellationToken))
+        if (definition.Name is NavigationOverlayTemplate.Type or TemplatePartContent.Type && !await checker.HasAsync(user, Capabilities.SiteThemes, cancellationToken))
             return (query, RequestIdentity.IsAuthenticated(user) ? CapabilityEndpointExtensions.Forbidden([Capabilities.SiteThemes]) : CapabilityEndpointExtensions.Unauthenticated());
 
         var restricted = requested.Count == 0 || requested.Any(s => statuses.Find(s)?.IsPublic != true);

@@ -49,6 +49,98 @@ public sealed partial class PatternWorkspaceTests
         Assert.Equal(ContentStatus.Draft, saved?.Status);
     }
 
+    /// <summary>模板部件正文、名称及导航覆盖层共享既有写入管线，并核对版本及主题边界。</summary>
+    [Fact]
+    public async Task 独立模板部件可编辑复制并按版本删除()
+    {
+        const string directory = "/admin/site-editor/patterns?kind=parts&category=header&q=Shared";
+        const string prefix = "/api/v1/admin/template-workbench/parts/";
+        const string tokenField = "__RequestVerificationToken";
+        var ct = TestContext.Current.CancellationToken;
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], AdminSite.ThemesPath, "aurora", ct);
+        var (token, headers) = Antiforgery(await site.GetAsync(directory, site.Admin, ct));
+        headers["X-CSRF-Token"] = token;
+
+        var create = await ActionAsync("create", "Shared header", "header");
+        var slug = PartSlug(create);
+        Assert.Equal(directory, QueryHelpers.ParseQuery(new Uri("http://localhost" + create.Headers.Location).Query)["siteEditorBack"]);
+        var canvas = await site.GetAsync(create.Headers.Location.ToString(), site.Admin, ct);
+        Assert.Contains("\"versioned\":true", canvas.Body, StringComparison.Ordinal);
+        Assert.Contains("Shared header", canvas.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.GetAsync(prefix + slug, null, ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(prefix + slug + "/preview", site.Subscriber, ct)).StatusCode);
+
+        var original = await ReadAsync(slug);
+        Assert.Empty(original.GetProperty("body").GetProperty("blocks").EnumerateArray());
+        var version = original.GetProperty("entityVersion");
+        var paragraph = BlockTree.FromText("Saved through the shared part canvas");
+        var saved = await site.Site.SendAsync(new TestRequest(prefix + slug)
+        {
+            Method = "PUT",
+            User = site.Admin,
+            ContentType = "application/json",
+            Headers = headers,
+            Body = $$"""{"body":{{paragraph.ToJson()}},"entityVersion":{{version.GetRawText()}}}""",
+        }, ct);
+        Assert.Equal(StatusCodes.Status200OK, saved.StatusCode);
+        Assert.Equal(StatusCodes.Status409Conflict, (await ActionAsync("delete", "", "", slug, version)).StatusCode);
+        var preview = await site.GetAsync(prefix + slug + "/preview", site.Admin, ct);
+        Assert.Contains("Saved through the shared part canvas", preview.Body, StringComparison.Ordinal);
+        Assert.Contains("sandbox", preview.Headers.ContentSecurityPolicy.ToString(), StringComparison.Ordinal);
+
+        var source = await ReadAsync(slug);
+        var copy = PartSlug(await ActionAsync("duplicate", "Shared copy", "footer", slug, source.GetProperty("entityVersion")));
+        Assert.NotEqual(slug, copy);
+        var copied = await ReadAsync(copy);
+        Assert.Equal(source.GetProperty("body").GetRawText(), copied.GetProperty("body").GetRawText());
+        var copyVersion = copied.GetProperty("entityVersion");
+        Assert.Equal(directory, (await ActionAsync("rename", "Shared renamed", "", copy, copyVersion)).Headers.Location.ToString());
+        Assert.Equal(StatusCodes.Status409Conflict, (await ActionAsync("delete", "", "", copy, copyVersion)).StatusCode);
+        Assert.Equal(directory, (await ActionAsync("delete", "", "", copy, (await ReadAsync(copy)).GetProperty("entityVersion"))).Headers.Location.ToString());
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(prefix + copy, site.Admin, ct)).StatusCode);
+        Assert.Equal(source.GetProperty("body").GetRawText(), (await ReadAsync(slug)).GetProperty("body").GetRawText());
+
+        var overlay = PartSlug(await ActionAsync("create", "Shared overlay", "navigation-overlay"));
+        await using var scope = site.Site.CreateScope();
+        var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        Assert.NotNull(await contents.FindAsync(NavigationOverlayTemplate.Type, NavigationOverlayTemplate.StorageSlug("aurora", overlay), ct));
+        var foreign = await contents.SaveAsync(new ContentDraft(TemplatePartContent.Type)
+        {
+            Title = "Foreign part",
+            Status = ContentStatus.Published,
+            Slug = TemplatePartContent.StorageSlug("other-theme", "foreign"),
+            Fields = new Dictionary<string, JsonElement>
+            {
+                [TemplatePartContent.ThemeField] = JsonSerializer.SerializeToElement("other-theme"),
+                [TemplatePartContent.SlugField] = JsonSerializer.SerializeToElement("foreign"),
+                [TemplatePartContent.AreaField] = JsonSerializer.SerializeToElement("header"),
+            },
+        }, ct);
+        Assert.NotNull(foreign.Content);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(prefix + "foreign", site.Admin, ct)).StatusCode);
+
+        Task<TestResponse> ActionAsync(string operation, string title, string area, string name = "", JsonElement? expected = null) =>
+            site.FormAsync(prefix + "action", [new(tokenField, token), new("operation", operation), new("back", directory),
+                new("title", title), new("area", area), new("slug", name), new("expectedId", expected?.GetProperty("id").GetRawText() ?? ""),
+                new("expectedVersion", expected?.GetProperty("version").GetRawText() ?? "")], site.Admin, headers, ct);
+
+        async Task<JsonElement> ReadAsync(string name)
+        {
+            var response = await site.GetAsync(prefix + name, site.Admin, ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            using var json = JsonDocument.Parse(response.Body);
+            return json.RootElement.Clone();
+        }
+
+        static string PartSlug(TestResponse response)
+        {
+            Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+            var url = new Uri("http://localhost" + response.Headers.Location);
+            Assert.StartsWith("/admin/site-editor/patterns/parts/", url.AbsolutePath, StringComparison.Ordinal);
+            return url.Segments[^1];
+        }
+    }
+
     /// <summary>管理员能浏览主题样板并预览渲染结果，低权限请求无法访问。</summary>
     [Fact]
     public async Task 主题样板目录与独立预览按权限开放()

@@ -45,6 +45,7 @@ import { editableHtmlTag } from "../canvas/block-html";
 import { currentViewport, isBlockHidden, visibilityTargets } from "../canvas/visibility";
 import { styleTargets } from "../canvas/styles";
 import { AppContext } from "../app/services";
+import { templatePartReplaceOption } from "../app/template-part-actions";
 import { styleMenu } from "./styles";
 import { isBlockMoving, moveBlocksAnimated } from "../canvas/move";
 import { BLOCK_CONTEXT_MENU_EVENT, canvasPreferences, type BlockContextMenuRequest } from "../canvas/preferences";
@@ -283,6 +284,7 @@ export function BlockTools(props: BlockToolsProps) {
   const designCommand = target && typeof blockId === "string" && editingSection(state, target.pos)?.id === blockId
     ? editedSectionId(state) === blockId ? exitDesignEditing : enterDesignEditing(blockId) : null;
   const designLabel = editedSectionId(state) === blockId ? __("DesignSection.ExitPattern") : __("DesignSection.EditPattern");
+  const replacePart = target ? templatePartReplaceOption(app, target.node, target.pos) : null;
   const visibilitySelection = visibilityTargets(codec, state);
   const hidden =
     visibilitySelection.length > 0 &&
@@ -404,6 +406,7 @@ export function BlockTools(props: BlockToolsProps) {
     styleMenu(store, styleTargets(view.state), notifyStyle),
     {
       items: [
+        ...(replacePart ? [replacePart] : []),
         ...(can(wrapBlocks(codec, "core/group"))
           ? [
               {
