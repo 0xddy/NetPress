@@ -218,7 +218,7 @@ public sealed class ThemePalette : IThemePalette
         StyleMerge.Get(_runtime.Settings, "blocks.core/image.color." + name) ?? StyleMerge.Get(_runtime.Settings, "color." + name);
 
     /// <inheritdoc />
-    public IReadOnlyList<ThemePreset> FontSizes => Read(_runtime.Settings, FontSizesPath, "size");
+    public IReadOnlyList<ThemePreset> FontSizes => _runtime.EditorFontSizes;
 
     /// <inheritdoc />
     public IReadOnlyList<ThemePreset> FontFamilies => Read(_runtime.Settings, FontFamiliesPath, "fontFamily");

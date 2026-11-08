@@ -150,6 +150,8 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
 
     internal IReadOnlyDictionary<string, ThemeDuotonePreset?> BlockDuotones => CurrentStyles.BlockDuotones;
 
+    internal IReadOnlyList<ThemePreset> EditorFontSizes => CurrentStyles.EditorFontSizes;
+
     IReadOnlyDictionary<string, string> IBlockStyleScopes.Classes => CurrentStyles.ScopeClasses;
 
     /// <summary>全局样式表（核心区块基础样式 + 三级样式编译结果 + 预设与对齐类）；基础样式总在，所以实际不会为 <see langword="null"/>。</summary>
@@ -304,8 +306,8 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         return MergeSettings(variation, includeUser ? StyleMerge.Get(stored.Styles, "settings") : null);
     }
 
-    private JsonElement? MergeSettings(StyleVariation? variation, JsonElement? userSettings) =>
-        StyleMerge.Merge([ParseConstant(CoreTheme.SettingsJson), .. Chain.Reverse().Select(static theme => theme.Manifest.Settings), variation?.Settings, userSettings]);
+    private JsonElement? MergeSettings(StyleVariation? variation, JsonElement? userSettings, bool includeCore = true) =>
+        StyleMerge.Merge([includeCore ? ParseConstant(CoreTheme.SettingsJson) : null, .. Chain.Reverse().Select(static theme => theme.Manifest.Settings), variation?.Settings, userSettings]);
 
     private JsonElement? MergeStyles(StyleVariation? variation, JsonElement? userStyles) =>
         StyleMerge.Merge([ParseConstant(CoreTheme.StylesJson), .. Chain.Reverse().Select(static theme => theme.Manifest.Styles), variation?.Styles, userStyles]);
@@ -317,6 +319,11 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         var userStyles = StyleMerge.Get(stored.Styles, "styles");
         var settings = MergeSettings(variation, userSettings);
         var styles = MergeStyles(variation, userStyles);
+        // 仅从编辑器候选项排除默认字号，保留已保存区块引用的字号令牌和 CSS。
+        var editorFontSettings = StyleMerge.Get(settings, "typography.defaultFontSizes")?.ValueKind == JsonValueKind.False
+            ? MergeSettings(variation, userSettings, includeCore: false)
+            : settings;
+        var editorFontSizes = ThemePalette.Read(editorFontSettings, ThemePalette.FontSizesPath, "size");
 
         // 核心区块的基础布局在最前、三级规则居中、预设与对齐的类规则在后：主题的 theme.json 压得住基础布局
         //（见 BlockBaseCss），编辑器里选的颜色与间距又压得住主题默认（见 StyleCss.Presets）。
@@ -347,7 +354,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
             if (StyleMerge.Get(styles, "blocks." + type) is { ValueKind: JsonValueKind.Object } block && block.EnumerateObject().Any())
                 scopes[type] = "np-block-" + type["core/".Length..];
         }
-        return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, editorStyles, css is null ? null : StyleCss.Hash(css), options, variation?.Id, scopes.ToFrozenDictionary(StringComparer.Ordinal), ThemePalette.ReadBlockDuotones(styles, settings).ToFrozenDictionary(StringComparer.Ordinal));
+        return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, editorStyles, css is null ? null : StyleCss.Hash(css), options, variation?.Id, scopes.ToFrozenDictionary(StringComparer.Ordinal), ThemePalette.ReadBlockDuotones(styles, settings).ToFrozenDictionary(StringComparer.Ordinal), editorFontSizes);
     }
 
     /// <summary>两段样式表拼起来；都没有为 <see langword="null"/>。</summary>
@@ -366,7 +373,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     }
 
     /// <summary>一次合并的结果（不可变，整体替换）。</summary>
-    private sealed record ThemeStyleSet(JsonElement? Settings, JsonElement? Styles, string? TokensCss, string? StylesCss, string? EditorStylesCss, string? StylesHash, IReadOnlyDictionary<string, object?> Options, string? Variation, IReadOnlyDictionary<string, string> ScopeClasses, IReadOnlyDictionary<string, ThemeDuotonePreset?> BlockDuotones);
+    private sealed record ThemeStyleSet(JsonElement? Settings, JsonElement? Styles, string? TokensCss, string? StylesCss, string? EditorStylesCss, string? StylesHash, IReadOnlyDictionary<string, object?> Options, string? Variation, IReadOnlyDictionary<string, string> ScopeClasses, IReadOnlyDictionary<string, ThemeDuotonePreset?> BlockDuotones, IReadOnlyList<ThemePreset> EditorFontSizes);
 
     /// <summary>主题链，子主题在前；无主题为空。</summary>
     public IReadOnlyList<ThemeInfo> Chain { get; }

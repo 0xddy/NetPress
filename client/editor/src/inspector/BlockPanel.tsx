@@ -281,6 +281,8 @@ export function BlockPanel({
   // 原生 InspectorControls 的内容模式只接 content/list 两组；各设置面板属于默认组。
   const contentInspector = definition.name === "core/image" || NAVIGATION_BLOCKS.includes(definition.name);
   const autoInspector = module?.autoInspector !== false && (defaultEditing || contentInspector);
+  const navigationQueryTitle = ["core/post-navigation-link", "core/query-title"].includes(definition.name);
+  const tabbedSupports = autoInspector && (navigationQueryTitle || definition.name === "core/loginout");
   // 改属性：看不见的那几类（对齐、样式、间距、开关）顺手播一句
   const setAttrs = (patch: Readonly<Record<string, unknown>>, separateHistory = false) => {
     if (!view.editable) return;
@@ -677,8 +679,9 @@ export function BlockPanel({
           <PostTimeToReadPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
-        {["core/post-navigation-link", "core/query-title"].includes(definition.name) && autoInspector && (
-          <NavigationQueryTitlePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} />
+        {navigationQueryTitle && autoInspector && (
+          <NavigationQueryTitlePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
+            beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
         {definition.name === "core/search" && autoInspector && (
           <SearchPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} />
@@ -850,6 +853,7 @@ export function BlockPanel({
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&
+          !tabbedSupports &&
           !["core/table", "core/columns", "core/column"].includes(definition.name) &&
           definition.name !== "core/icon" && definition.name !== "core/search" && definition.name !== "core/avatar" && definition.name !== "core/cover" && definition.name !== "core/media-text" && definition.name !== "core/read-more" && definition.name !== "core/categories" && definition.name !== "core/archives" && definition.name !== "core/breadcrumbs" && definition.name !== "core/post-terms" && definition.name !== "core/post-time-to-read" && definition.name !== "core/rss" && definition.name !== "core/social-links" && definition.name !== "core/social-link" && definition.name !== "core/latest-posts" && definition.name !== "core/tag-cloud" && !["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description", "core/playlist", "core/playlist-track"].includes(definition.name) && (
             <SupportsPanels

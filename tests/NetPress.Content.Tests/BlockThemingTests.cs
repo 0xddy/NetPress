@@ -305,6 +305,13 @@ public sealed class BlockThemingTests
         // 风格变体改了颜色，调色板跟着变
         runtime.ApplySettings(new ThemeSettings { Variation = "dark" });
         Assert.Equal("#8ab4f8", palette.Colors[0].Value);
+
+        runtime.ApplySettings(new ThemeSettings
+        {
+            Styles = Json("""{"settings":{"typography":{"defaultFontSizes":false,"fontSizes":[{"slug":"reading","name":"正文","size":"19px"}]}}}""")
+        });
+        Assert.Equal(["md", "xl", "reading"], palette.FontSizes.Select(static item => item.Slug));
+        Assert.Contains("--np-font-size-sm:0.875rem", runtime.TokensCss, StringComparison.Ordinal);
     }
 
     private static System.Text.Json.JsonElement Json(string json)

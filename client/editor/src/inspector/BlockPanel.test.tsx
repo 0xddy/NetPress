@@ -103,6 +103,57 @@ const THREE: BlockTree = {
   ],
 };
 
+it("动态标题、相邻文章与登录区块只在样式页提供一套排版，并在设置页保留绑定", async () => {
+  const names = ["core/query-title", "core/post-navigation-link", "core/loginout"];
+  const { canvas, store, ui } = setup({
+    v: 1,
+    blocks: names.map((type) => ({
+      id: type.slice(5),
+      type,
+      ...(type === "core/query-title" ? { attrs: { type: "archive" } } : {}),
+    })),
+  });
+  const { view } = canvas;
+  store.setPalette({ ...store.palette, fontSizes: [{ slug: "medium", name: "中等", value: "22px" }] });
+  render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
+  const openTab = async (tab: "settings" | "styles") => {
+    ui.querySelector<HTMLButtonElement>(`.npe-navigation-query-tabs [id$="-tab-${tab}"]`)!.click();
+    await flush();
+  };
+  try {
+    for (const name of names) {
+      const id = name.slice(5);
+      const target = () => findById(view.state.doc, id)!;
+      const size = () => ui.querySelector<HTMLButtonElement>(`#npe-${id}-fontSize [role="radio"]`)!;
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, target().pos)));
+      await flush();
+      expect(ui.querySelector(".npe-typography-panels")).toBeNull();
+      await openTab("styles");
+      expect(ui.querySelectorAll(".npe-typography-panels")).toHaveLength(1);
+      expect(ui.querySelectorAll(`#npe-${id}-fontSize`)).toHaveLength(1);
+      expect(size().disabled).toBe(false);
+      size().click();
+      await flush();
+      expect(target().node.attrs.fontSize).toBe("medium");
+      view.dispatch(view.state.tr.setNodeAttribute(target().pos, BINDINGS_ATTR, { fontSize: { source: "test" } }));
+      await flush();
+      expect(size().disabled).toBe(true);
+      expect(ui.querySelector(".npe-bindings")).toBeNull();
+      await openTab("settings");
+      expect(ui.querySelectorAll(".npe-bindings")).toHaveLength(1);
+      expect(ui.querySelector(".npe-typography-panels")).toBeNull();
+      view.dispatch(view.state.tr.setNodeAttribute(target().pos, BINDINGS_ATTR, null));
+      view.setProps({ editable: () => false });
+      store.notify();
+      await openTab("styles");
+      expect(size().disabled).toBe(true);
+      view.setProps({ editable: () => true });
+    }
+  } finally {
+    canvas.destroy();
+  }
+});
+
 it("媒体和文本设置按实际媒体显示，宽度、填充焦点与分辨率支持撤销并保留正文", async () => {
   const media = fakeMediaService({
     items: {

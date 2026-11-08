@@ -103,9 +103,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         var expected = JsonNode.Parse(Fixture)!;
         AssertJson(expected, JsonNode.Parse(await FetchBodyAsync(page, id))!);
         var palette = await ReadPaletteAsync(page);
-        Assert.True(palette.FontSizes.Length > 5, "主题与核心合并后的字号预设应通过下拉框完整呈现。");
-        foreach (var slug in new[] { "small", "medium", "large", "x-large", "xx-large" })
-            Assert.Single(palette.FontSizes, item => item.Slug == slug);
+        Assert.Equal(["small", "medium", "large", "x-large", "xx-large"], palette.FontSizes.Select(item => item.Slug));
         Assert.NotEmpty(palette.FontFamilies);
         var size = palette.FontSizes[^1];
         var family = palette.FontFamilies[^1];
@@ -118,20 +116,21 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-typography > .npe-typography__heading > h2")).ToHaveTextAsync(["排版", "背景", "边框", "元素"]);
         await Assertions.Expect(page.Locator(".npe-typography details, .npe-typography summary")).ToHaveCountAsync(0);
         await Assertions.Expect(panel.GetByRole(AriaRole.Button, new() { Name = "颜色", Exact = true })).ToHaveCountAsync(1);
-        await Assertions.Expect(panel.GetByRole(AriaRole.Combobox)).ToHaveCountAsync(1);
+        await Assertions.Expect(panel.GetByRole(AriaRole.Combobox)).ToHaveCountAsync(0);
         await Assertions.Expect(panel.GetByRole(AriaRole.Spinbutton)).ToHaveCountAsync(0);
-        var sizes = panel.GetByRole(AriaRole.Combobox, new() { Name = "字号", Exact = true });
-        await Assertions.Expect(sizes).ToHaveTextAsync("默认");
-        await sizes.PressAsync("ArrowDown");
-        var sizeList = page.GetByRole(AriaRole.Listbox, new() { Name = "字号", Exact = true });
-        await Assertions.Expect(sizeList.GetByRole(AriaRole.Option)).ToHaveTextAsync(["默认", .. palette.FontSizes.Select(item => item.Name)]);
-        await page.Keyboard.PressAsync("Escape");
-        await Assertions.Expect(sizeList).ToBeHiddenAsync();
+        var sizes = panel.GetByRole(AriaRole.Radiogroup, new() { Name = "字号", Exact = true });
+        var radios = sizes.GetByRole(AriaRole.Radio);
+        await Assertions.Expect(radios).ToHaveTextAsync(["S", "M", "L", "XL", "XXL"]);
+        await Assertions.Expect(sizes.Locator("[aria-checked=true]")).ToHaveCountAsync(0);
         await ScreenshotAsync(page, "01-default-sections");
         await ScanAccessibilityAsync(page, "01-default");
 
         // 字号预设、自定义模式与真实滑块键盘操作，模式切换本身保持保存值。
-        await ChooseAsync(page, "字号", size.Name);
+        await radios.First.PressAsync("ArrowRight");
+        await Assertions.Expect(radios.Nth(1)).ToBeFocusedAsync();
+        await Assertions.Expect(radios.Nth(1)).ToHaveAttributeAsync("aria-checked", "true");
+        var selectedSize = sizes.GetByRole(AriaRole.Radio, new() { Name = size.Name, Exact = true });
+        await selectedSize.ClickAsync();
         BlockAttrs(expected, 0)["fontSize"] = size.Slug;
         await SaveAndAssertAsync(page, id, expected);
         var presetPixels = await LengthPixelsAsync(page, size.Value);
@@ -139,7 +138,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await panel.GetByRole(AriaRole.Button, new() { Name = "设置自定义尺寸", Exact = true }).ClickAsync();
         await SaveAndAssertAsync(page, id, expected);
         await panel.GetByRole(AriaRole.Button, new() { Name = "使用预设尺寸", Exact = true }).ClickAsync();
-        await Assertions.Expect(sizes).ToHaveTextAsync(size.Name);
+        await Assertions.Expect(selectedSize).ToHaveAttributeAsync("aria-checked", "true");
         await SaveAndAssertAsync(page, id, expected);
         await panel.GetByRole(AriaRole.Button, new() { Name = "设置自定义尺寸", Exact = true }).ClickAsync();
         var sizeInput = panel.GetByRole(AriaRole.Spinbutton, new() { Name = "字号", Exact = true });
@@ -166,7 +165,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await SaveAndAssertAsync(page, id, expected);
         await Assertions.Expect(Paragraph(page)).ToHaveCSSAsync("font-size", CssPixels(await LengthPixelsAsync(page, "1.6rem")));
         await panel.GetByRole(AriaRole.Button, new() { Name = "使用预设尺寸", Exact = true }).ClickAsync();
-        await Assertions.Expect(sizes).ToHaveTextAsync("默认");
+        await Assertions.Expect(sizes.Locator("[aria-checked=true]")).ToHaveCountAsync(0);
         await SaveAndAssertAsync(page, id, expected);
         await panel.GetByRole(AriaRole.Button, new() { Name = "设置自定义尺寸", Exact = true }).ClickAsync();
         await Assertions.Expect(sizeInput).ToHaveValueAsync("1.6");

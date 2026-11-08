@@ -327,6 +327,7 @@ function FontSizeControl({
           icon="settings"
           size="small"
           label={custom ? __("TypographyPanel.UseSizePreset") : __("TypographyPanel.SetCustomSize")}
+          disabled={disabled}
           pressed={custom}
           onClick={() => setCustom(!custom)}
         />
