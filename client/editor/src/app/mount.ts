@@ -26,7 +26,7 @@ import { loadPalette } from "../inspector/palette";
 import { watchEditorPreferences } from "./preferences-runtime";
 import { createMediaService } from "../media/service";
 import { createPatternService } from "../patterns/service";
-import type { BlockDefinition } from "../schema/definitions";
+import { NAVIGATION_ROOT_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { createAnnouncer } from "../ui/announce";
 import { createStore, type EditorStore } from "../ui/store";
 import { createPluginSupport } from "../main";
@@ -124,7 +124,7 @@ export function startApp(
     isIsolatedEditor: !!data.region,
     regionNavigation: !!data.region || (!navigationDocument && data.type.name !== "navigation-overlay"),
     postText,
-    ...(navigationDocument ? { topLevelBlocks: ["core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link"] } : {}),
+    ...(navigationDocument ? { topLevelBlocks: NAVIGATION_ROOT_BLOCKS } : {}),
     siteIdentity,
     relatedDiscussions,
     definitions,

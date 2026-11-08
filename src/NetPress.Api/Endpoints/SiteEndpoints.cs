@@ -613,6 +613,7 @@ public static class SiteEndpoints
     {
         var q = ContentEndpoints.Value(http.Request.Query["q"]) ?? ContentEndpoints.Value(http.Request.Query["search"]);
         var suggestions = string.Equals(http.Request.Query["suggestions"].ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        var suggestionType = suggestions ? ContentEndpoints.Value(http.Request.Query["type"]) : null;
         if (string.IsNullOrWhiteSpace(q) && !suggestions)
         {
             return Problems.BadRequest("Site.TheSearchTermQIsRequired");
@@ -624,7 +625,9 @@ public static class SiteEndpoints
             page = 1;
             size = Math.Min(size, 20);
         }
-        var publicTypes = types.All.Where(t => t.IsPublic && (!suggestions || t.Name != NetPress.Media.MediaContentType.Name)).Select(static t => t.Name).ToList();
+        var publicTypes = types.All.Where(t => t.IsPublic &&
+            (!suggestions || t.Name != NetPress.Media.MediaContentType.Name) &&
+            (suggestionType is null || t.Name == suggestionType)).Select(static t => t.Name).ToList();
         if (publicTypes.Count == 0)
         {
             return Results.Ok(new PageResponse<SearchHit>([], page, size, 0));

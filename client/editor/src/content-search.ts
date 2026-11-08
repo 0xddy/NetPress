@@ -11,10 +11,11 @@ export interface SearchHit {
 }
 
 /** 输入停顿后搜索，改词或卸载时取消同一个请求。 */
-export function useContentSearch(context: MountContext | null, query: string, options?: { readonly suggestions?: boolean; readonly scope?: unknown }) {
+export function useContentSearch(context: MountContext | null, query: string, options?: { readonly suggestions?: boolean; readonly scope?: unknown; readonly type?: string | undefined }) {
   const suggestions = options?.suggestions === true;
   const scope = options?.scope;
-  const [result, setResult] = useState<{ context: MountContext; query: string; suggestions: boolean; scope: unknown; hits: (SearchHit & { readonly url: string })[] } | null>(null);
+  const type = options?.type;
+  const [result, setResult] = useState<{ context: MountContext; query: string; suggestions: boolean; scope: unknown; type: string | undefined; hits: (SearchHit & { readonly url: string })[] } | null>(null);
 
   useLayoutEffect(() => {
     setResult(null);
@@ -23,12 +24,12 @@ export function useContentSearch(context: MountContext | null, query: string, op
     const timer = window.setTimeout(() => {
       void apiFetch<{ items: SearchHit[] }>(
         context,
-        `${context.apiBase}/search?q=${encodeURIComponent(query)}${suggestions ? "&suggestions=true" : ""}`,
+        `${context.apiBase}/search?q=${encodeURIComponent(query)}${suggestions ? "&suggestions=true" : ""}${type ? "&type=" + encodeURIComponent(type) : ""}`,
         { signal: controller.signal },
       ).then(
         ({ items }) => {
           if (controller.signal.aborted) return;
-          setResult({ context, query, suggestions, scope, hits: items.filter((hit): hit is SearchHit & { url: string } => Boolean(hit.url)) });
+          setResult({ context, query, suggestions, scope, type, hits: items.filter((hit): hit is SearchHit & { url: string } => Boolean(hit.url)) });
         },
         () => {
           // 搜索不可用时仍可直接应用输入的网址。
@@ -39,7 +40,7 @@ export function useContentSearch(context: MountContext | null, query: string, op
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [context, query, suggestions, scope]);
+  }, [context, query, suggestions, scope, type]);
 
-  return result?.query === query && result.context === context && result.suggestions === suggestions && result.scope === scope ? result.hits : [];
+  return result?.query === query && result.context === context && result.suggestions === suggestions && result.scope === scope && result.type === type ? result.hits : [];
 }

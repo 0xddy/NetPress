@@ -13791,6 +13791,18 @@ msgstr "Removed {0}"
 msgid "Navigation.AddLink"
 msgstr "Add link"
 
+#: client/editor/src/app/NavigationBlockInserter.tsx
+msgid "Navigation.ChooseBlock"
+msgstr "Choose a block to add to your Navigation."
+
+#: client/editor/src/app/NavigationBlockInserter.tsx
+msgid "Navigation.CustomLink"
+msgstr "Custom Link"
+
+#: client/editor/src/app/NavigationBlockInserter.tsx
+msgid "Navigation.PageLink"
+msgstr "Page link"
+
 #: client/editor/src/app/NavigationPageCreator.tsx:49 client/editor/src/app/NavigationPageCreator.tsx:53 client/editor/src/app/NavigationPageCreator.tsx:72 client/editor/src/toolbar/WpLinkPopover.tsx:272
 msgid "Navigation.CreatePage"
 msgstr "Create page"

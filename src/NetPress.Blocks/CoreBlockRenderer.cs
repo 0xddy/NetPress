@@ -230,10 +230,12 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
         public async ValueTask<Html> RenderAsync(Block block, IReadOnlyDictionary<string, object?> context, int index = 0, HashSet<string>? parentStyles = null)
         {
             var path = context.TryGetValue(RenderPathKey, out var parentPath) ? parentPath + "." : "";
-            context = new Dictionary<string, object?>(context, StringComparer.Ordinal)
+            var blockContext = new Dictionary<string, object?>(context, StringComparer.Ordinal)
             {
                 [RenderPathKey] = path + index.ToString(System.Globalization.CultureInfo.InvariantCulture),
             };
+            var inNavigationList = blockContext.Remove(NavigationBlock.ListItems);
+            context = blockContext;
 
             // 完全省略不会执行子树、绑定或渲染钩子；编辑器预览仍取原内容供恢复编辑。
             if (!Options.Preview && BlockVisibilitySupport.IsOmitted(block))
@@ -297,7 +299,7 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
                 {
                     RegisterStyles(BlockStyles(definition, attrs, ready.Children), parentStyles);
 
-                    return Rendered(definition, takeover.Value, args);
+                    return Finish(takeover.Value);
                 }
             }
 
@@ -320,7 +322,13 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             Tags.UnionWith(rendered.Tags);
             RegisterStyles(rendered.Styles, parentStyles);
             // 6. 过滤
-            return Rendered(definition, rendered.Html, args);
+            return Finish(rendered.Html);
+
+            Html Finish(Html html)
+            {
+                var filtered = Rendered(definition, html, args);
+                return inNavigationList ? NavigationBlock.WrapListItem(block.Type, filtered, context.ContainsKey(NavigationItemBlock.InsideSubmenu)) : filtered;
+            }
         }
 
         private static IEnumerable<string> BlockStyles(BlockDefinition definition, JsonElement attrs, IReadOnlyList<Block> children)

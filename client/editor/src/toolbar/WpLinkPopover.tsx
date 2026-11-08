@@ -49,8 +49,10 @@ export interface WpLinkPopoverProps {
   /** 插入新实体时保留被选中的站内搜索结果。 */
   readonly onInsert?: ((href: string, newTab: boolean, hit?: SearchHit) => boolean | void) | undefined;
   readonly initialQuery?: string | undefined;
-  readonly focusCreatePage?: boolean | undefined;
+  readonly linkMode?: "page" | "custom" | undefined;
+  readonly returnTo?: "page" | "block" | undefined;
   readonly onCreatePage?: ((query: string, newTab: boolean) => void) | undefined;
+  readonly onAddBlock?: ((query: string, newTab: boolean) => void) | undefined;
   readonly onRemove?: (() => boolean | void) | undefined;
 }
 
@@ -62,7 +64,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   const current = attrMode ? (props.value ?? "") : (link?.href ?? "");
   const hasLink = current !== "";
   const input = useRef<HTMLInputElement>(null);
-  const createPage = useRef<HTMLSpanElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(!hasLink);
   const wasEditing = useRef(editing);
   const preview = useRef<HTMLAnchorElement>(null);
@@ -71,7 +73,12 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   const [nofollow, setNofollow] = useState(props.nofollow ?? false);
   const [advanced, setAdvanced] = useState(false);
   const [bad, setBad] = useState(false);
-  const hits = useContentSearch(props.store.context, editing ? href.trim() : "");
+  const query = editing ? href.trim() : "";
+  const pageOnly = props.linkMode === "page";
+  const hits = useContentSearch(props.store.context, query, {
+    suggestions: editing && props.linkMode !== undefined,
+    type: pageOnly || (props.linkMode === "custom" && !query) ? "page" : undefined,
+  });
   const [active, setActive] = useState(-1);
   const listId = useId();
   const advancedId = useId();
@@ -84,7 +91,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   // 编辑结束后仍保留弹层焦点，Escape 和后续 Tab 才能继续操作链接预览。
   useLayoutEffect(() => {
     if (editing) {
-      const action = props.focusCreatePage ? createPage.current?.querySelector("button") : null;
+      const action = props.returnTo ? actions.current?.querySelector<HTMLButtonElement>(`[data-link-action="${props.returnTo}"] button`) : null;
       if (action) action.focus();
       else {
         input.current?.focus();
@@ -92,7 +99,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       }
     } else if (props.advancedOptions && wasEditing.current) preview.current?.focus();
     wasEditing.current = editing;
-  }, [editing, props.advancedOptions, props.focusCreatePage]);
+  }, [editing, props.advancedOptions, props.returnTo]);
 
   useLayoutEffect(() => {
     list.current
@@ -106,6 +113,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   };
 
   const apply = (url = href, hit?: SearchHit) => {
+    if (pageOnly && !hit) return;
     const value = normalizeHref(url);
     if (!value) {
       setBad(true);
@@ -221,7 +229,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                   icon="keyboard-return"
                   label={__("Linktoolbar.Apply")}
                   size="compact"
-                  disabled={href.trim() === ""}
+                  disabled={pageOnly || href.trim() === ""}
                   onClick={() => apply()}
                 />
               )}
@@ -265,13 +273,21 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                 ))}
               </div>
             )}
-            {props.onCreatePage && (
-              <span ref={createPage}>
-                <Button class="npe-wlink__create-page" icon="plus" size="compact"
-                  onClick={() => props.onCreatePage?.(href, newTab)} aria-haspopup="dialog">
-                  {__("Navigation.CreatePage")}
-                </Button>
-              </span>
+            {(props.onCreatePage || props.onAddBlock) && (
+              <div ref={actions} class="npe-wlink__insert-actions">
+                {props.onCreatePage && <span data-link-action="page">
+                  <Button icon="plus" size="compact"
+                    onClick={() => props.onCreatePage?.(href, newTab)} aria-haspopup="dialog">
+                    {__("Navigation.CreatePage")}
+                  </Button>
+                </span>}
+                {props.onAddBlock && <span data-link-action="block">
+                  <Button icon="plus" size="compact"
+                    onClick={() => props.onAddBlock?.(href, newTab)} aria-haspopup="dialog">
+                    {__("ListView.AddBlock")}
+                  </Button>
+                </span>}
+              </div>
             )}
             {props.advancedOptions ? (
               <>

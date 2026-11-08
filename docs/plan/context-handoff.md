@@ -268,3 +268,11 @@ Release 零警告，Debug 和 Release 全量各 775 项通过、58 项条件跳�
 5155 经典主菜单和 5157 无经典菜单各通过两标签页并发、唯一菜单原址和多菜单详情。5157 额外通过动态页面列表转换、失败重试、低权及三组创建页面实操。发布后菜单仍需复核，草稿菜单链接对访客隐藏。390px 取消零写入并保留查询及焦点。两宽度浮层无横向溢出，两端计算入场动画与过渡为 0 秒。汇总 navigation-entry-acceptance-summary.json，原始验收夹具已回收。
 
 Release 零警告，Debug 和 Release 全量各 775 项、58 项条件跳过，编辑器 983 项与最终关联 45 项通过。类型、正式资源、格式、本地化提取、CLI 及宿主健康通过。隔离目录和提交范围见 navigation-entry-root.txt、navigation-entry-owned.txt。整站继续按页面合批核对，导航的独立「添加区块」子面板与精确弹层锚点仍有差异。
+
+## TT5-N04 菜单快速插入区块
+
+从 cf909cd1 接续。使用真实 Docker 8096 的 WordPress 7.1.3 / Twenty Twenty-Five 1.5，在 1440 和 390px 核对「添加链接 → 添加区块」的六项、返回、焦点、Esc、入场动效及保存。原版页面链接和自定义链接打开各自的选择器，四类内容块替换临时链接。参考端测试夹具已删除。证据为 navigation-inserter-discovery.json、navigation-inserter-candidates.json、navigation-inserter-link-types.json 与 navigation-inserter-freeze.json。
+
+NetPress 在同一菜单树插入实块，页面链接选择器请求页面范围，自定义链接接受 URL。按钮默认附空子按钮。统一验收发现空按钮输入不可见及长动态页面列表挤压，合批修复后只复验受影响的桌面画布及保存链路。窄屏使用可读的 350px 网格，锚点沿用 NetPress 触发按钮。未完成的链接留在弹层，访客端使用单个有效列表并将同一 DOM 移进移动覆盖层。
+
+隔离 5158 桌面和触屏均通过，含六项、真实键盘方向键与回车、返回焦点、取消零写入、画布编辑按钮、撤销重做、版本化复核、重开和访客搜索提交。创建页面三组回归通过。证据见 navigation-inserter-desktop-final.json、navigation-inserter-acceptance.json、navigation-inserter-create-regression.json。编辑器 983 项通过，两配置全量各 774 项通过、58 项条件跳过，更新生成参考后各复验 1 项通过。类型、资产、格式、CLI、两配置零警告和宿主健康通过。下一批继续从整站发现冻结清单核销待验项，按页面集中比较和验收。

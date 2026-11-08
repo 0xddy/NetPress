@@ -395,6 +395,7 @@ public static class BlockBaseCss
         .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) a.np-navigation-item__content{color:inherit;text-decoration:none}
         .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) a.np-navigation-item__content:hover{text-decoration:underline}
         .np-navigation__list{display:flex;flex-wrap:wrap;align-items:center;gap:var(--np-style-block-gap,1.2rem);list-style:none;margin:0;padding:0}
+        .np-navigation-item--page-list{display:contents;flex-flow:inherit;justify-content:inherit;align-items:inherit;gap:inherit}
         .np-page-list{box-sizing:border-box}.np-page-list.is-navigation-child{display:flex;flex-flow:inherit;justify-content:inherit;align-items:inherit;gap:inherit;list-style:none;margin:0;padding:0}.np-page-list:not(.is-navigation-child) .np-navigation__submenu-list{list-style:revert;margin-block:0;padding-inline-start:revert}
         .np-navigation__submenu-list{list-style:none;margin:0;padding-inline-start:1em}
         .np-navigation-submenu--interactive{position:relative;display:flex;align-items:center}

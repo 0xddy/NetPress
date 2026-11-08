@@ -19,7 +19,7 @@ public sealed class NavigationBlock : BlockRenderer
         const string nested = "netpress.insideNavigation";
         if (context.Context.ContainsKey(nested))
             return Html.Empty;
-        var childContext = new Dictionary<string, object?>(context.Context, StringComparer.Ordinal) { [nested] = true };
+        var childContext = new Dictionary<string, object?>(context.Context, StringComparer.Ordinal) { [nested] = true, [ListItems] = true };
         childContext[SubmenuVisibility] = context.Attrs.TryGetProperty("openSubmenusOnClick", out var legacy) && legacy.ValueKind is JsonValueKind.True or JsonValueKind.False
             ? (legacy.GetBoolean() ? "click" : "hover") : context.Block.GetString("submenuVisibility") ?? "hover";
         childContext[SubmenuIcons] = context.Block.GetBoolean("showSubmenuIcon", fallback: true);
@@ -83,8 +83,24 @@ public sealed class NavigationBlock : BlockRenderer
     }
 
     private const string OverlayContext = "netpress.insideNavigationOverlay";
+    internal const string ListItems = "netpress.navigation.listItems";
     internal const string SubmenuVisibility = "netpress.navigation.submenuVisibility";
     internal const string SubmenuIcons = "netpress.navigation.submenuIcons";
+
+    // 响应式菜单移动同一棵列表。通用区块保留自身标记，外面补一个合法的列表项。
+    internal static Html WrapListItem(string type, Html content, bool insideSubmenu)
+    {
+        if (content.Value.Length == 0)
+            return content;
+        var classes = type switch
+        {
+            "core/page-list" when !insideSubmenu => "np-navigation-item np-navigation-item--page-list",
+            "core/buttons" or "core/search" or "core/social-links" or "core/spacer" or "core/icon" or
+                "core/site-title" or "core/site-logo" or "core/loginout" => "np-navigation-item",
+            _ => null,
+        };
+        return classes is null ? content : new Html($"<li class=\"{classes}\">{content.Value}</li>");
+    }
     private const string HandleIcon = "<svg fill=\"currentColor\" aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"7.5\" width=\"16\" height=\"1.5\"/><rect x=\"4\" y=\"15\" width=\"16\" height=\"1.5\"/></svg>";
     private const string MenuIcon = "<svg fill=\"currentColor\" aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M5 5v1.5h14V5H5zm0 7.8h14v-1.5H5v1.5zM5 19h14v-1.5H5V19z\"/></svg>";
 
@@ -127,7 +143,11 @@ public sealed class NavigationBlock : BlockRenderer
 public sealed class NavigationItemBlock : BlockRenderer
 {
     internal const string InsideSubmenu = "netpress.navigation.insideSubmenu";
-    private static readonly IReadOnlyDictionary<string, object?> SubmenuContext = new Dictionary<string, object?> { [InsideSubmenu] = true };
+    private static readonly IReadOnlyDictionary<string, object?> SubmenuContext = new Dictionary<string, object?>
+    {
+        [InsideSubmenu] = true,
+        [NavigationBlock.ListItems] = true,
+    };
 
     /// <inheritdoc />
     public override async ValueTask<Html> RenderAsync(BlockRenderContext context)

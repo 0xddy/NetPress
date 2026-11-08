@@ -76,6 +76,13 @@ export function allowedChildren(content: ContentModel): readonly string[] | unde
   return content.allowed && content.allowed.length > 0 ? content.allowed : undefined;
 }
 
+/** 导航容器和独立菜单编辑器使用同一组根区块。 */
+export const NAVIGATION_ROOT_BLOCKS = [
+  "core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link",
+  "core/buttons", "core/search", "core/social-links", "core/spacer", "core/icon",
+  "core/site-title", "core/site-logo", "core/loginout",
+] as const;
+
 /** 通用能力（服务端 BlockSupports）：声明了的，检查器自动给控件，渲染与画布都包上 class。 */
 export interface BlockSupportsModel {
   readonly contentRole?: boolean;
@@ -1394,7 +1401,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
       openSubmenusOnClick: { type: "boolean" },
       overlay: { type: "string" },
     },
-    content: { kind: "blocks", allowed: ["core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link"] },
+    content: { kind: "blocks", allowed: NAVIGATION_ROOT_BLOCKS },
     supports: { ...TYPOGRAPHY, anchor: true, layout: true },
   },
   {
@@ -1579,7 +1586,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
       ? {
           kind: "textblocks",
           attribute: "label",
-          allowed: ["core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link"],
+          allowed: ["core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link", "core/loginout"],
         }
       : { kind: "inline", attribute: "label" },
     supports: { ...TYPOGRAPHY, anchor: true },

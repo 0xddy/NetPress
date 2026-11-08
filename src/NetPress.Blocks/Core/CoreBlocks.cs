@@ -822,7 +822,8 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Boolean("hasIcon", defaultValue: true))
             .Attribute(BlockAttributeDefinition.Enum("icon", ["handle", "menu"], defaultValue: "handle"))
             .Attribute(BlockAttributeDefinition.WholeNumber("ref", min: 0))
-            .Content(BlockContent.Blocks("core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link"))
+            .Content(BlockContent.Blocks("core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link",
+                "core/buttons", "core/search", "core/social-links", "core/spacer", "core/icon", "core/site-title", "core/site-logo", "core/loginout"))
             .RendersChildren()
             .Supports(Typography with { Anchor = true, Layout = true })
             .RenderWith<NavigationBlock>());
@@ -1181,7 +1182,7 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("rel", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Boolean("opensInNewTab", I18n.Mark("ImageLink.OpenInNewWindow")))
             .Parent("core/navigation", "core/navigation-submenu")
-            .Content(submenu ? BlockContent.TextBlocks("label", "core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link") : BlockContent.Inline("label"))
+            .Content(submenu ? BlockContent.TextBlocks("label", "core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link", "core/loginout") : BlockContent.Inline("label"))
             .Supports(Typography with { Anchor = true })
             .RenderWith<NavigationItemBlock>();
         if (submenu)
