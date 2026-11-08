@@ -1,17 +1,26 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AngleSharp.Html.Parser;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using NetPress.Assets;
 using NetPress.Blocks;
+using NetPress.Contents;
+using NetPress.Routing;
 using NetPress.Themes;
 
 namespace NetPress.Admin.Services;
 
 /// <summary>为样式手册生成可由当前主题渲染的核心区块样例。</summary>
-internal static class ThemeStyleBook
+internal static partial class ThemeStyleBook
 {
+    private sealed record BookSample(string Type, Block? Root, string Target, bool WithPost = false, int PreviewPage = 1);
+
     /// <summary>构造样例；图片地址由调用方从可信资源中选择。</summary>
-    internal static IReadOnlyDictionary<string, object?> Data(
+    internal static async Task<IReadOnlyDictionary<string, object?>> DataAsync(
+        HttpContext http,
         IBlockRegistry registry,
         IStringLocalizer translator,
         IReadOnlyDictionary<string, IReadOnlyList<string>> editable,
@@ -19,7 +28,8 @@ internal static class ThemeStyleBook
         ThemeSettingsModel model,
         IReadOnlyList<string> images,
         long? audio,
-        long? video)
+        long? video,
+        string? audioUrl)
     {
         var samples = new List<(string Category, Dictionary<string, object?> Sample)>();
         var unavailable = translator["InserterPreview.NoPreviewAvailable"].Value;
@@ -106,6 +116,68 @@ internal static class ThemeStyleBook
         AddPost("core/read-more", ".np-block-read-more");
         Add("core/query-pagination", Query(Node("core/query-pagination", null,
             Node("core/query-pagination-numbers"), Node("core/query-pagination-next"))), target: ".np-query-pagination", contextual: true);
+
+        var services = http.RequestServices;
+        var cancellationToken = http.RequestAborted;
+        var posts = await services.GetRequiredService<IContentStore>().QueryAsync(
+            new ContentQuery { Types = ["post"], Statuses = [ContentStatus.Published], PageSize = 5 }, cancellationToken);
+        var post = posts.Items.FirstOrDefault(item => !item.IsProtected);
+        var postUrl = post is null ? null : services.GetRequiredService<IPermalinkRouter>().PermalinkFor(post);
+        var options = new BlockRenderOptions { Preview = true, ProcessShortcodes = false };
+        var postOptions = post is null ? options : options with
+        {
+            Context = new Dictionary<string, object?>
+            {
+                [BlockContextKeys.ContentId] = post.Id,
+                [BlockContextKeys.ContentType] = post.Type,
+                [BlockContextKeys.ContentRef] = post.Ref,
+                [BlockContextKeys.Content] = post,
+            },
+        };
+        var renderer = services.GetRequiredService<IBlockRenderer>();
+        var sanitizer = services.GetRequiredService<IBlockSanitizer>();
+        var assets = services.GetService<IAssetQueue>();
+        var parser = new HtmlParser();
+        var additional = WidgetSamples(translator, image, audio, postUrl, audioUrl)
+            .Concat(ContentSamples(translator)).Concat(StructureSamples(translator));
+        foreach (var sample in additional)
+        {
+            if (registry.Find(sample.Type) is not { } definition || !editable.ContainsKey(sample.Type))
+                continue;
+            string? markup = null;
+            if (sample.Root is { } root)
+            {
+                var tree = sanitizer.Sanitize(new BlockTree { Blocks = [root] }, new SanitizeContext(false));
+                var sampleOptions = sample.WithPost ? postOptions : options;
+                if (sample.PreviewPage > 1)
+                {
+                    sampleOptions = sampleOptions with
+                    {
+                        Context = new Dictionary<string, object?>(sampleOptions.Context)
+                        {
+                            [BlockContextKeys.QueryPreviewPage] = sample.PreviewPage,
+                        },
+                    };
+                }
+                var rendered = await renderer.RenderDocumentAsync(tree, sampleOptions, cancellationToken);
+                using var document = parser.ParseDocument(rendered.Html.Value);
+                if (document.QuerySelector(sample.Target) is not null)
+                {
+                    markup = rendered.Html.Value;
+                    foreach (var style in rendered.Styles)
+                        assets?.AddInlineStyle(style);
+                }
+            }
+            samples.Add((definition.Category, new Dictionary<string, object?>
+            {
+                ["type"] = sample.Type,
+                ["label"] = translator[definition.Title].Value,
+                ["editable"] = true,
+                ["markup"] = markup,
+                ["target"] = sample.Target,
+                ["placeholder"] = markup is null ? unavailable : null,
+            }));
+        }
 
         var themeColors = new HashSet<string>(StringComparer.Ordinal);
         CollectColors(model.Parent?.Settings, themeColors);

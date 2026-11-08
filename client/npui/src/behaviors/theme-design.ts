@@ -373,6 +373,9 @@ class Workspace {
     });
     if (!this.revision) this.refreshColors(preview);
     this.applyBookScope();
+    const book = preview.querySelector("[data-np-style-book]");
+    book?.removeAttribute("inert");
+    book?.removeAttribute("aria-busy");
     this.renderedTarget = this.target;
     const scroll = this.target !== "book" && this.scrollPositions.get(this.target);
     if (scroll) preview.defaultView?.scrollTo(0, scroll);

@@ -70,6 +70,7 @@ public static class StyleCss
         ["core/search"] = ".np-block-search",
         ["core/list-item"] = ".np-block-list-item",
         ["core/navigation-link"] = ":is(.np-block-navigation-link,.npe-navigation-link)",
+        ["core/navigation-overlay-close"] = ".np-navigation__custom-close",
         ["core/social-links"] = ".np-social-links",
         ["core/details"] = ".wp-block-details",
     };
@@ -180,7 +181,7 @@ public static class StyleCss
                     continue;
                 }
 
-                var selector = BlockSelectors.TryGetValue(block.Name, out var known) ? known : BlockSelector(block.Name);
+                var selector = SelectorFor(block.Name);
                 if (selector is null)
                 {
                     continue;
@@ -218,10 +219,12 @@ public static class StyleCss
                 {
                     AppendRule(css, ".np-block-button-box", [buttonWidth]);
                 }
-                if (block.Name == "core/quote" && block.Value.TryGetProperty("elements", out var quoteElements) &&
-                    BlockElements.ThemeStyles(quoteElements) is { Length: > 0 } elementRules)
+                if (block.Value.TryGetProperty("elements", out var blockElements))
                 {
-                    css.Append(elementRules).Append('\n');
+                    if (block.Name == "core/quote" && BlockElements.ThemeStyles(blockElements) is { Length: > 0 } elementRules)
+                        css.Append(elementRules).Append('\n');
+                    else if (BlockGlobalStyles.HasExpandedElementStyles(block.Name) && BlockElements.Scoped(blockElements) is { } local)
+                        css.Append(local.Stylesheet.Replace("." + local.ClassName, $":where({selector})", StringComparison.Ordinal)).Append('\n');
                 }
             }
         }
@@ -289,7 +292,7 @@ public static class StyleCss
         var type = block.Name;
         if (!BlockGlobalStyles.Supports(type) || block.Value.ValueKind != JsonValueKind.Object)
             return;
-        var selector = BlockSelectors.GetValueOrDefault(type) ?? BlockSelector(type);
+        var selector = SelectorFor(type);
         if (selector is null)
             return;
 
@@ -540,6 +543,9 @@ public static class StyleCss
 
         css.Append(selector).Append('{').Append(string.Join(';', declarations)).Append("}\n");
     }
+
+    private static string? SelectorFor(string type) =>
+        BlockSelectors.GetValueOrDefault(type) ?? BlockGlobalStyles.ExpandedSelector(type) ?? BlockSelector(type);
 
     private static string? BlockSelector(string type)
     {

@@ -114,7 +114,7 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
                     .Items.Select(item => media.UrlFor(item, "medium")).ToArray();
             var audio = await SampleMediaAsync(media, "audio/", ct);
             var video = await SampleMediaAsync(media, "video/", ct);
-            var data = ThemeStyleBook.Data(registry, translator, editable, palette, model, images, audio, video);
+            var data = await ThemeStyleBook.DataAsync(http, registry, translator, editable, palette, model, images, audio?.Id, video?.Id, audio?.Url);
             await services.GetRequiredService<IPageRenderer>().RenderPageAsync(http, "theme-style-book", data, cancellationToken: ct);
             return;
         }
@@ -138,12 +138,12 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
         }
     }
 
-    private static async Task<long?> SampleMediaAsync(IMediaLibrary? media, string mimePrefix, CancellationToken ct)
+    private static async Task<MediaItem?> SampleMediaAsync(IMediaLibrary? media, string mimePrefix, CancellationToken ct)
     {
         if (media is null)
             return null;
         var items = (await media.QueryAsync(new MediaQuery { MimePrefix = mimePrefix, PageSize = 1 }, ct)).Items;
-        return items.Count == 0 ? null : items[0].Id;
+        return items.Count == 0 ? null : items[0];
     }
 
     private static async Task<PathString> SamplePathAsync(IServiceProvider services, string target, CancellationToken ct)

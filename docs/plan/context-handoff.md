@@ -130,3 +130,11 @@
 上一批 TT5-T02 已提交 3cf52b91。Docker WordPress Twenty Twenty-Five 8095 与 NetPress 5135 全量打开两端样式目录及 98 / 34 个面板，核对两宽、搜索、回退、原版手册 55 个集合样例和 14 个排版样例、键盘跳转和单块变体。真实注册接口查明目录差额 64 中有 62 个已注册，原版 `core/home-link` 和 `core/query-total` 未注册。原始证据 `style-coverage-discovery.json`，逐项冻结 `style-coverage-freeze.json`。TT5-S09B/C 应从已有注册及原版控件矩阵推进，先按是否需要父区块、动态文章、评论、分类或导航上下文分组，不能用空预览替代真实渲染。
 
 TT5-S09A 批量修复手册范围、真实样例分组、目录与样例互跳、搜索清除和回焦。隔离 NetPress 5136 浏览器 1440/390 均通过，手机滚动锚定修后原位 4300px，桌面原位 2838px。实测按钮 Outline、悬停、撤销、访客隔离、窄屏及减少动效。初轮 Debug/Release 各 774 过、58 按条件跳过，最终仅手册滚动 CSS 调整后 Release 零警告、真实宿主 E2E 和两宽复验通过，NP/UI 246 过，前端构建、格式、CLI、宿主健康通过。见 47 文档和 `stylebook-navigation-acceptance.json`。本批仍有 34 样例，排版仅字样，手机手册入口保留。工作区原有脏文件排除。隔离目录 `stylebook-root.txt` 有已还原依赖及构建，可复用以节省 C 盘。
+
+## TT5-S09B 已注册区块的全局样式
+
+TT5-S09A 提交 d76048c9。继续复用 Docker 原版 8095 的 98 项逐条证据。62 个已注册缺项的样式目录与真实手册样例接通，现 96 项。能力来自实际区块注册，保留原有选择器与作者优先级。样例可用已发布正文、评论、术语、图片、音频和必要父树。上一页手册明确预览实际第二页，旧正文预览保持原行为。iframe 手册加载后再开放点击。
+
+NetPress 5137 真实宿主桌面 1440 与 390 无溢出。两个视口各验 62 个新项计算样式和样例，共 124 项，Logo Rounded、标签云 Outline 与默认独立。真实侧栏改折叠标题与最新文章链接，保存前访客不变，复核发布后访客和正文编辑器均更新，作者字号 21px 保留。RSS 样例是未配置状态，无外网读取。无音频、Logo、术语描述时显示暂无预览。证据 `style-catalog-expanded-audit.json`、`style-catalog-expanded-live.json` 及 stable 日志。Release/Debug 首轮各 771 过/58 跳过，三项失败定向解决，最终两配置各 7 条查询及样式测试、各 4 条本地化、NP/UI 246、Release 零警告、格式、CLI、宿主与 1 条主题设计 E2E 通过。
+
+下一批 TT5-S09C 从冻结表中的首页链接、查询结果总数、滤镜、元素和高级控件继续；排版手册 14 个原版样例仍需实际复刻。原工作区脏文件排除。校验源副本仍为 `stylebook-root.txt`，其中 pnpm 已重新建立依赖链接，可复用。归并只从 `style-catalog-expanded-owned.txt` 列出的已验文件取提交。

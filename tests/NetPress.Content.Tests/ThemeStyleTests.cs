@@ -705,9 +705,15 @@ public sealed class ThemeStyleTests
         Assert.Contains("minHeight", drafts.Properties["core/pullquote"]);
         Assert.Contains("color", drafts.Properties["core/table"]);
         Assert.Contains("blockGap", drafts.Properties["core/cover"]);
+        Assert.Contains("fontSize", drafts.Properties["core/accordion-heading"]);
+        Assert.Contains("marginTop", drafts.Properties["core/embed"]);
+        Assert.DoesNotContain("backgroundColor", drafts.Properties["core/embed"]);
+        Assert.Contains("fontFamily", drafts.Properties["core/comment-author-name"]);
         var changes = new Dictionary<string, Dictionary<string, string>>
         {
             [button] = new() { [outlineColor] = "#123456", [hoverColor] = "#345678", [outlineFocusBackground] = "#abcdef" },
+            ["core/latest-posts"] = new() { ["linkColor"] = "#5239a4", ["marginTop"] = "16px" },
+            ["core/accordion-heading"] = new() { ["fontSize"] = "28px" },
         };
         Assert.All(changes[button].Keys, key => Assert.Contains(key, drafts.Properties[button]));
 
@@ -734,6 +740,8 @@ public sealed class ThemeStyleTests
         Assert.NotNull(saved);
         Assert.True(saved.Version > before.Version);
         Assert.Equal("#234567", saved.Values[button]["color"]);
+        Assert.Equal("#5239a4", saved.Values["core/latest-posts"]["linkColor"]);
+        Assert.Equal("28px", saved.Values["core/accordion-heading"]["fontSize"]);
         foreach (var (key, value) in changes[button])
             Assert.Equal(value, saved.Values[button][key]);
         Assert.True(JsonElement.DeepEquals(expected, StyleMerge.Get((await store.GetAsync(theme, Ct)).Styles, buttonPath)!.Value));
@@ -746,6 +754,8 @@ public sealed class ThemeStyleTests
         var css = await site.SendAsync($"/_themes/_styles/{runtime.StylesHash}.css", Ct);
         Assert.Equal(StatusCodes.Status200OK, css.StatusCode);
         Assert.All(new[] { defaultRule, outlineRule, hoverRule, outlineFocusRule }, rule => Assert.Contains(rule, css.Body, StringComparison.Ordinal));
+        Assert.Contains(".wp-block-accordion-heading,.np-accordion-heading){font-size:28px}", css.Body, StringComparison.Ordinal);
+        Assert.Contains(".wp-block-latest-posts,.np-latest-posts)) a:where(:not(.np-button,.wp-element-button,.wp-block-button__link)){color:#5239a4}", css.Body, StringComparison.Ordinal);
 
         var reset = new Dictionary<string, Dictionary<string, string>> { [button] = new() { [outlineColor] = "", [hoverColor] = "" } };
         var resetDraft = drafts.Apply(draft, reset);

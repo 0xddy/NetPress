@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {% head %}
   <style nonce="{{ csp_nonce }}">
-    /* 工作区按预览范围恢复滚动，避免浏览器在集合重新出现时再次调整位置。 */
+    /* The Style Book restores its own scroll position. */
     html { overflow-anchor: none; }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
@@ -114,7 +114,7 @@
   </style>
 </head>
 <body class="{{ request.body_class }}">
-  <main data-np-style-book>
+  <main data-np-style-book inert aria-busy="true">
     <h1>{{ page.title }}</h1>
     <div class="np-style-book__views" role="group" aria-label="{{ page.title }}">
       <button type="button" data-np-style-book-view="overview" aria-pressed="true" aria-controls="np-style-book-colors np-style-book-type">{{ page.overviewLabel }}</button>
@@ -147,7 +147,9 @@
             {% for sample in category.samples %}
               <section class="np-style-book__sample" data-np-style-book-sample="{{ sample.type }}"{% if sample.target %} data-np-style-book-target="{{ sample.target }}"{% endif %}>
                 <h4>{% if sample.editable %}<button type="button" data-np-style-book-block="{{ sample.type }}">{{ sample.label }}</button>{% else %}{{ sample.label }}{% endif %}</h4>
-                {% if sample.contextual or sample.placeholder == nil %}
+                {% if sample.markup %}
+                  <div class="np-style-book__example" inert>{{ sample.markup | raw }}</div>
+                {% elsif sample.contextual or sample.placeholder == nil %}
                   <div class="np-style-book__example{% if sample.contextual %} np-style-book__example--contextual{% endif %}" inert>{% blocks sample.tree %}</div>
                 {% endif %}
                 {% if sample.placeholder %}

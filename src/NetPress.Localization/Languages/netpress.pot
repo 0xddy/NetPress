@@ -1479,6 +1479,7 @@ msgid "Audio.ThisAudioCouldNotBeFoundItHasBeenDeleted"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:844
+#: src/NetPress.Admin/Services/ThemeStyleBook.Widgets.cs:59
 #: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:11
 msgid "Audio.Title"
 msgstr ""
@@ -3004,14 +3005,14 @@ msgid "Button.ElementHelpButton"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1243
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:68
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:78
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:128
 msgid "Button.Fill"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1249
 #: client/editor/src/schema/definitions.ts:1667
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:68
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:78
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:129
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:135
 msgid "Button.Outline"
@@ -3201,7 +3202,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:150
 #: client/editor/src/inserter/catalog.ts:69
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:12
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:159
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:231
 msgid "Catalog.Design"
 msgstr ""
 
@@ -3215,7 +3216,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:490
 #: client/editor/src/schema/definitions.ts:1205
 #: client/editor/src/schema/definitions.ts:1555
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:157
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:229
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:110
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:121
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:144
@@ -3243,12 +3244,12 @@ msgstr ""
 #: src/NetPress.Admin/Services/AuditListService.cs:310
 #: src/NetPress.Admin/Services/AuditListService.cs:377
 #: src/NetPress.Admin/Services/TemplateEditorService.cs:158
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:161
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:233
 msgid "Catalog.Themes"
 msgstr ""
 
 #: client/editor/src/inserter/catalog.ts:72
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:160
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:232
 msgid "Catalog.Widgets"
 msgstr ""
 
@@ -3474,7 +3475,7 @@ msgid "ColorControl.None"
 msgstr ""
 
 #: client/editor-sdk/src/controls/ColorControl.tsx:19
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:133
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:205
 msgid "ColorControl.TheThemeHasNoColorPalette"
 msgstr ""
 
@@ -8288,7 +8289,7 @@ msgstr ""
 #: client/editor/src/inserter/catalog.ts:78
 #: client/editor/src/schema/definitions.ts:984
 #: client/editor/src/schema/schema.ts:541
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:162
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:234
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:402
 msgid "Embed.Embed"
 msgstr ""
@@ -8398,7 +8399,7 @@ msgid "Examples.AGroupBringsSeveralBlocksTogetherWithSharedBackgroundSpacing"
 msgstr ""
 
 #: client/editor/src/inserter/examples.ts:40
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:41
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:51
 msgid "Examples.AWriter"
 msgstr ""
 
@@ -8407,21 +8408,24 @@ msgid "Examples.GoodWritingFeelsLikeSomeoneSittingBesideYouTalkingTo"
 msgstr ""
 
 #: client/editor/src/inserter/examples.ts:26
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:36
+#: src/NetPress.Admin/Services/ThemeStyleBook.Structure.cs:25
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:46
 msgid "Examples.ListTheMainPoints"
 msgstr ""
 
 #: client/editor/src/inserter/examples.ts:27
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:37
+#: src/NetPress.Admin/Services/ThemeStyleBook.Structure.cs:27
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:47
 msgid "Examples.OneItemPerLine"
 msgstr ""
 
 #: client/editor/src/inserter/examples.ts:20
+#: src/NetPress.Admin/Services/ThemeStyleBook.Structure.cs:24
 msgid "Examples.SectionHeading"
 msgstr ""
 
 #: client/editor/src/inserter/examples.ts:52
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:66
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:76
 msgid "Examples.TakeAction"
 msgstr ""
 
@@ -8434,7 +8438,8 @@ msgid "Examples.TextInTheRightColumnDisplayedAlongsideTheLeftColumn"
 msgstr ""
 
 #: client/editor/src/inserter/examples.ts:28
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:38
+#: src/NetPress.Admin/Services/ThemeStyleBook.Structure.cs:28
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:48
 msgid "Examples.TheOrderCanBeChanged"
 msgstr ""
 
@@ -11133,7 +11138,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:1277
 #: client/editor/src/toolbar/styles.ts:68
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:325
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:117
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:189
 msgid "InserterLibrary.Blocks"
 msgstr ""
 
@@ -11196,7 +11201,7 @@ msgstr ""
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:195
 #: src/NetPress.Admin/Services/AuditListService.cs:283
 #: src/NetPress.Admin/Services/AuditListService.cs:307
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:158
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:230
 #: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:13
 #: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:43
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:259
@@ -11269,7 +11274,7 @@ msgid "InserterLibrary.WhatToInsert"
 msgstr ""
 
 #: client/editor/src/inserter/InserterPreview.tsx:82
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:25
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:35
 msgid "InserterPreview.NoPreviewAvailable"
 msgstr ""
 
@@ -11660,6 +11665,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/latest-posts.tsx:28
 #: client/editor/src/canvas/views/latest-posts.tsx:96
+#: src/NetPress.Admin/Services/ThemeStyleBook.Content.cs:34
 msgid "LatestPosts.NoPosts"
 msgstr ""
 
@@ -18925,7 +18931,7 @@ msgstr ""
 #: client/editor/src/inserter/PatternExplorer.tsx:123
 #: client/editor/src/schema/query-definitions.ts:71
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:640
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:122
+#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:126
 #: src/NetPress.Theming/core/parts/comments.liquid:10
 #: src/NetPress.UI/NpText.cs:26
 msgid "Querypagination.NextPage"
@@ -18942,7 +18948,7 @@ msgstr ""
 #: client/editor/src/schema/query-definitions.ts:46
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:25
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:604
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:100
+#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:104
 msgid "Querypagination.Pagination"
 msgstr ""
 
@@ -18951,7 +18957,7 @@ msgstr ""
 #: client/editor/src/inserter/PatternExplorer.tsx:120
 #: client/editor/src/schema/query-definitions.ts:57
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:618
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:122
+#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:126
 #: src/NetPress.Theming/core/parts/comments.liquid:9
 #: src/NetPress.UI/NpText.cs:25
 msgid "Querypagination.PreviousPage"
@@ -23315,11 +23321,11 @@ msgid "ThemeDesign.StaleDraft"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:127
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:115
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:187
 msgid "ThemeDesign.StyleBook"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:116
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:188
 msgid "ThemeDesign.StyleBookOverview"
 msgstr ""
 
@@ -23421,7 +23427,7 @@ msgid "ThemeDesignOptions.ShowSidebar"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignVariations.razor:80
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:132
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:204
 msgid "ThemeDesignVariations.Colors"
 msgstr ""
 
@@ -23434,7 +23440,7 @@ msgid "ThemeDesignVariations.Global"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignVariations.razor:81
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:134
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:206
 msgid "ThemeDesignVariations.Typography"
 msgstr ""
 

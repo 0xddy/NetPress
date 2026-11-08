@@ -26,7 +26,11 @@ internal sealed record QueryPaginationState(ContentPage Result, Func<int, string
     }
 
     internal static int RequestedPage(BlockRenderContext context, string parameter)
-        => !context.Options.Preview && int.TryParse(Http(context)?.Query[parameter], NumberStyles.None, CultureInfo.InvariantCulture, out var page) && page > 0 ? page : 1;
+    {
+        if (context.Options.Preview)
+            return context.Context.GetValueOrDefault(BlockContextKeys.QueryPreviewPage) is int previewPage and > 0 ? previewPage : 1;
+        return int.TryParse(Http(context)?.Query[parameter], NumberStyles.None, CultureInfo.InvariantCulture, out var page) && page > 0 ? page : 1;
+    }
 
     internal static QueryPaginationState Independent(BlockRenderContext context, ContentPage result, string parameter)
     {

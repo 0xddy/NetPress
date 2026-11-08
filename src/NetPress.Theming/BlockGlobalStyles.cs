@@ -9,7 +9,7 @@ using NetPress.Theming.Liquid;
 namespace NetPress.Theming;
 
 /// <summary>只合并确认过的区块样式，保留当前主题的其他设置。</summary>
-internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSettingsStore store, IBlockStyleRegistry variants) : IBlockGlobalStyles, ISeparatorGlobalStyles, IBlockGlobalStyleDrafts
+internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSettingsStore store, IBlockStyleRegistry variants, IBlockRegistry registry) : IBlockGlobalStyles, ISeparatorGlobalStyles, IBlockGlobalStyleDrafts
 {
     private const string Separator = "core/separator";
     private static readonly string[] SeparatorKeys = ["backgroundColor", "gradient", "marginTop", "marginBottom"];
@@ -67,12 +67,11 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
 
     };
 
-    internal static IEnumerable<string> ScopedBlocks => Supported.Keys.Where(static type => type != Separator);
+    internal static IEnumerable<string> ScopedBlocks => Supported.Keys.Where(static type => type != Separator).Concat(ExpandedBlocks);
 
-    internal static bool Supports(string type) => Supported.ContainsKey(type);
+    internal static bool Supports(string type) => Supported.ContainsKey(type) || ExpandedBlocks.Contains(type);
 
-    public IReadOnlyDictionary<string, IReadOnlyList<string>> Properties { get; } = Supported.ToDictionary(
-        static pair => pair.Key, pair => (IReadOnlyList<string>)Array.AsReadOnly(ScopedProperties(pair.Key, pair.Value, variants)), StringComparer.Ordinal);
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Properties { get; } = BuildCatalog(registry, variants);
 
     private static string[] ScopedProperties(string type, string[] keys, IBlockStyleRegistry registry)
     {
@@ -183,16 +182,16 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
     private Dictionary<string, Dictionary<string, string>> Values(JsonElement? merged)
     {
         var result = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
-        foreach (var type in Supported.Keys)
+        foreach (var (type, keys) in Properties)
         {
             var values = result[type] = new(StringComparer.Ordinal);
             if (StyleMerge.Get(merged, "blocks." + type) is not { ValueKind: JsonValueKind.Object } block)
                 continue;
             if (type != Separator)
                 ReadBorderShorthands(block, values);
-            ReadShorthand(block, "margin", Supported[type], values);
-            ReadShorthand(block, "padding", Supported[type], values);
-            foreach (var key in Properties[type])
+            ReadShorthand(block, "margin", keys, values);
+            ReadShorthand(block, "padding", keys, values);
+            foreach (var key in keys)
             {
                 if (StyleField.Parse(key) is { Scoped: true } address)
                 {
@@ -272,7 +271,7 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         }
     }
 
-    private static void ReadShorthand(JsonElement block, string group, string[] keys, Dictionary<string, string> values)
+    private static void ReadShorthand(JsonElement block, string group, IReadOnlyList<string> keys, Dictionary<string, string> values)
     {
         if (!block.TryGetProperty(group, out var shorthand) || shorthand.ValueKind != JsonValueKind.String)
             return;

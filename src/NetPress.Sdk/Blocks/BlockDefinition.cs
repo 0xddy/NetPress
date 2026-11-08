@@ -177,6 +177,9 @@ public static class BlockContextKeys
     /// <summary>查询循环的查询（<see cref="Contents.ContentQuery"/>，<c>core/query</c> 给它的子区块；WordPress 的 <c>query</c>）。</summary>
     public const string Query = "query";
 
+    /// <summary>预览独立查询时显示的页码；访客页仍按请求分页。</summary>
+    public const string QueryPreviewPage = "queryPreviewPage";
+
     /// <summary>分类项查询的原生设置对象（<see cref="JsonElement"/>）。</summary>
     public const string TermQuery = "termQuery";
 

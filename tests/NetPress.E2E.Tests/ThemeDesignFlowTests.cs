@@ -49,6 +49,7 @@ public sealed class ThemeDesignFlowTests(HostFixture host) : E2EFlow(host)
 
         await page.Locator("[data-np-theme-target=book]").ClickAsync();
         var book = frame.Locator("[data-np-style-book]");
+        await Assertions.Expect(book).ToHaveAttributeAsync("data-np-style-book-position", "book:overview");
         await Assertions.Expect(book.Locator(".np-style-book__swatches li").First).ToBeVisibleAsync();
         await Assertions.Expect(book.Locator("[data-np-style-book-group=blocks]")).ToBeHiddenAsync();
         await book.Locator("[data-np-style-book-view=color]").ClickAsync();
