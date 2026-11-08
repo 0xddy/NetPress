@@ -2,6 +2,10 @@
 
 ## 当前入口
 
+- TT5-W13 A～C 已统一验收。原版 Docker WordPress 8096/18097，修前隔离 5175，修后 5176/5177。1440px、390px 的 32 组角色会话覆盖普通地址、显式编辑预览、REST 与公开出口，671 项浏览器断言通过。普通固定链接按 private Read 与 draft/pending/scheduled Edit 对齐原版，保留显式预览的编辑授权及独立自动保存。两种地址实测缓存、正文分页和状态变化。密码锁页四种讨论状态、静态标题、按钮行高和焦点通过。原版样式与设置哈希一致，夹具已清理。Debug、Release 各 774 项通过、64 项条件跳过，零构建警告，格式、CLI 与宿主通过。证据在 `artifacts/twentytwentyfive/wp-parity/site-unpublished-links-{discovery-final,lock-discovery,freeze,acceptance-*}.json` 和 `w13-wp-source-index.json`，台账 `#unpublished-permalinks`。
+
+- 接续 W14 的登录态私密文章。A 已有首页、搜索与 RSS 的原版和本站差异，下一轮集中采集归档、分页总数、Atom、本人范围、角色变化与缓存。B 已核对原版 `wp_handle_comment_submission` 与本站 `CommentStore.SaveAsync`，后续两站实测私密文章留言提交、审核和返回链接。可复用 W13 角色与隔离宿主。整个页面组集中发现、冻结、批量修复并统一验收，临时文件放 G 盘。
+
 - TT5-W12 访客受保护内容与发布状态已完成 A～C，D 的匿名访问和显式预览回归通过。真 WordPress 8096（18097 转接），修前隔离 5171/5172，修后 5173/5174，1440px/390px。合批修复密码表单语言、错密、窄屏宽度、锁页 SEO 摘要泄出及 RSS/Atom 全文 500 和摘要泄出。292 项浏览器断言通过，真实原版与隔离站夹具均清理。Debug 和 Release 各 774 项通过、64 项条件跳过，含翻译模板重提取后的 CLI 复验。证据 `artifacts/twentytwentyfive/wp-parity/site-visitor-visibility-{freeze,discovery*,acceptance*}.json`、原版安装源码 `w12-wp-*.php/html`、台账 `#visitor-content-visibility`。原版样式及修订哈希未变。下一批从原版 `WP_Query` 和 `map_meta_cap`、本站 `FrontController` 和 `ContentAuthorizer` 核对未发布内容的普通链接，对照匿名、作者、其他编辑角色及缓存。锁页空评论标题及按钮高度差异亦留有截图。临时文件继续用 G 盘。
 
 - TT5-W11 样式手册 A～D 已统一验收。Docker 8096（18097 转接）、修前 5169、修后 5170，1440px/390px × 默认/减少动效。原版手机通过 `canvas=edit` 进入画布。修后总览五个真实区块、排版样张、三列与一列色板、14 排版和 98 区块样例通过。方向键、Enter、焦点、调色板和块变体深链接、历史、无效路径、实际保存与拒绝后的地址和草稿均通过。默认平滑回顶、减少动效即时、目录恢复滚动及原 iframe 复用通过。证据 `artifacts/twentytwentyfive/wp-parity/site-style-book-{freeze,discovery,discovery-extra,discovery-mobile,acceptance,transaction,media-recheck,motion-regression}.json`，台账 `#site-editor-style-book`。Debug 与 Release 各 774 过、64 条件跳过，NP/UI 247 过，格式、类型检查、正式资产、CLI 和宿主通过。原版样式及修订哈希均未改。下一批以 45、47 台账已有证据核对其余外层导航和访客条件状态，先查源码并按整页收口。临时文件继续用 G 盘。

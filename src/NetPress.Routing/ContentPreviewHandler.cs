@@ -9,7 +9,7 @@ namespace NetPress.Routing;
 /// <summary>
 /// 草稿预览（<see cref="ContentPreview.Prefix"/> + 内容 ID）：登录且能编辑这条内容的人，按前台模板看任何状态的内容
 /// （草稿、待审、定时、私有都行，回收站 404）。<c>?autosave=1</c> 把最近一条自动保存覆盖到内容上再渲染。
-/// 不走固定链接路由与主查询（主查询只取已发布的），所以匿名访问草稿的固定链接仍然是 404。请求作用域。
+/// 预览独立于固定链接的读取授权。普通地址读取已保存内容，自动保存只在显式预览中使用。请求作用域。
 /// </summary>
 internal sealed class ContentPreviewHandler
 {

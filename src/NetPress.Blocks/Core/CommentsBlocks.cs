@@ -12,9 +12,27 @@ public sealed class CommentsBlock : BlockRenderer
     {
         ArgumentNullException.ThrowIfNull(context);
         var data = await CommentBlockData.ReadAsync(context).ConfigureAwait(false);
-        if (!data.Visible || data.Content is null && !context.Options.Preview)
+        if (data.Content is null && !context.Options.Preview)
             return Html.Empty;
         var legacy = context.Block.GetBoolean("legacy");
+        if (data is { Visible: false, Content: { } content })
+        {
+            if (legacy)
+                return Html.Empty;
+
+            // 密码锁定时只保留作者已有的静态标题，不进入动态评论模板。
+            var headings = context.Block.Children.Where(static child => child.Type == "core/heading" &&
+                child.Children.Count == 0 && child.Bindings is null or { Count: 0 }).ToArray();
+            if (headings.Length == 0)
+                return Html.Empty;
+            var isOpen = await PostCommentsData.Scope(context).IsOpenAsync(context, content).ConfigureAwait(false);
+            if (!isOpen && await data.CountAsync(context).ConfigureAwait(false) == 0)
+                return Html.Empty;
+
+            var locked = await context.RenderContentAsync(new BlockTree { Blocks = headings }).ConfigureAwait(false);
+            return string.IsNullOrWhiteSpace(locked.Value) ? Html.Empty : Wrap(context, locked, legacy: false);
+        }
+
         if (legacy || HasTemplate(context.Block))
             await data.PageAsync(context).ConfigureAwait(false);
         if (!context.Options.Preview && data.Content?.CommentsOpen != true && await data.CountAsync(context).ConfigureAwait(false) == 0)
@@ -23,6 +41,11 @@ public sealed class CommentsBlock : BlockRenderer
         var inner = legacy
             ? await context.RenderContentAsync(new BlockTree { Blocks = CommentBlockData.DefaultTemplate(context.Block.Id ?? "legacy-comments") }, shared).ConfigureAwait(false)
             : await context.RenderChildrenAsync(shared).ConfigureAwait(false);
+        return Wrap(context, inner, legacy);
+    }
+
+    private static Html Wrap(BlockRenderContext context, Html inner, bool legacy)
+    {
         var tag = context.Block.GetString("tagName") is "section" or "aside" ? context.Block.GetString("tagName")! : "div";
         return new Html("<" + tag + context.Wrapper("np-block-comments wp-block-comments" + (legacy ? " wp-block-post-comments" : "")) + ">" + inner.Value + "</" + tag + ">\n");
     }

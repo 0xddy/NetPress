@@ -1,5 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
+using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
@@ -27,6 +29,7 @@ public sealed class FrontController
     private readonly IContentTypeRegistry _types;
     private readonly ISiteOptions? _siteOptions;
     private readonly IMediaLibrary? _media;
+    private readonly IContentAuthorizer? _authorizer;
 
     /// <summary>创建前端控制器。</summary>
     /// <param name="router">固定链接路由器。</param>
@@ -39,12 +42,14 @@ public sealed class FrontController
     /// <param name="types">内容类型（猜旧链接时找公开的类型）。</param>
     /// <param name="siteOptions">站点选项（「阅读」设置：静态首页、文章页、每页篇数）；没有就按缺省。</param>
     /// <param name="media">媒体库（附件页要媒体的文件信息）；没有媒体子系统时附件页只有内容行。</param>
-    public FrontController(IPermalinkRouter router, IContentStore contents, ITermStore terms, IUserDirectory users, RequestContext request, IPageRenderer renderer, IHooks hooks, IContentTypeRegistry types, ISiteOptions? siteOptions = null, IMediaLibrary? media = null)
+    /// <param name="authorizer">普通地址访问未发布内容的授权。</param>
+    public FrontController(IPermalinkRouter router, IContentStore contents, ITermStore terms, IUserDirectory users, RequestContext request, IPageRenderer renderer, IHooks hooks, IContentTypeRegistry types, ISiteOptions? siteOptions = null, IMediaLibrary? media = null, IContentAuthorizer? authorizer = null)
     {
         ArgumentNullException.ThrowIfNull(types);
         _types = types;
         _siteOptions = siteOptions;
         _media = media;
+        _authorizer = authorizer;
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(contents);
         ArgumentNullException.ThrowIfNull(terms);
@@ -122,7 +127,8 @@ public sealed class FrontController
         var cancellationToken = http.RequestAborted;
 
         // 1. 解析
-        var route = _hooks.Apply(RequestHooks.Routing, _router.Match(http.Request.Path, http.Request.Query), http);
+        var matched = _router.Match(http.Request.Path, http.Request.Query);
+        var route = _hooks.Apply(RequestHooks.Routing, matched, http);
         var reading = _siteOptions is null ? new ReadingSettings() : await _siteOptions.ReadingAsync(cancellationToken);
         route = await ApplyReadingAsync(route, reading, http.Request.Query, cancellationToken);
 
@@ -162,8 +168,13 @@ public sealed class FrontController
 
             query = _hooks.Apply(QueryHooks.Building, query, new QueryBuildArgs(route, IsMain: true));
             if (query.NoCache)
-                http.Features.Get<NetPress.Caching.IPageCacheFeature>()?.Exclude();
+                http.Features.Get<IPageCacheFeature>()?.Exclude();
             contents = await _contents.QueryAsync(query, cancellationToken);
+            if (contents.Items.Count == 0 && matched.Kind == RouteKind.Singular && route.Kind == RouteKind.Singular &&
+                !route.StaticFrontPage && query.Statuses is [ContentStatus.Published])
+            {
+                contents = await ReadUnpublishedAsync(http, matched, query, cancellationToken);
+            }
         }
 
         // 2b. 单页没查到：slug 改过的话 301 到新地址
@@ -182,6 +193,10 @@ public sealed class FrontController
         {
             redirect = await GuessAsync(route, http, cancellationToken);
         }
+
+        // 普通地址的匿名 404 也不缓存，登录后同一地址需要按身份重新解析。
+        if (matched.Kind == RouteKind.Singular && route.Kind == RouteKind.Singular && redirect is null && contents.Items.Count == 0)
+            http.Response.Headers.CacheControl = "no-store";
 
         // 2d. 附件页：媒体的文件信息（地址、类型、尺寸、说明）随请求上下文给模板
         MediaItem? attachment = null;
@@ -216,5 +231,53 @@ public sealed class FrontController
 
         // 7. 收尾
         await _hooks.DoAsync(RequestHooks.Completed, new RequestCompleted(_request, http.Response.StatusCode), cancellationToken);
+    }
+
+    private async Task<ContentPage> ReadUnpublishedAsync(HttpContext http, RouteValues matched, ContentQuery query, CancellationToken cancellationToken)
+    {
+        if (_authorizer is null || !(HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method)) ||
+            !http.User.Identities.Any(static identity => identity.IsAuthenticated))
+        {
+            return ContentPage.Empty;
+        }
+
+        var candidates = await _contents.QueryAsync(query with
+        {
+            Statuses = [ContentStatus.Private, ContentStatus.Draft, ContentStatus.Pending, ContentStatus.Scheduled],
+            NoCache = true,
+        }, cancellationToken);
+        if (candidates.Items is not [var content, ..] || _types.Find(content.Type)?.IsPublic != true ||
+            !matched.Types.Contains(content.Type, StringComparer.Ordinal) ||
+            (matched.ContentId is { } id && content.Id != id) ||
+            (matched.Slug is { } slug && !string.Equals(content.Slug, slug, StringComparison.Ordinal)) ||
+            !MatchesPermalink(http.Request, matched.Page, content))
+        {
+            return ContentPage.Empty;
+        }
+
+        var operation = content.Status == ContentStatus.Private ? ContentOperation.Read : ContentOperation.Edit;
+        if (!await _authorizer.CanAsync(http.User, operation, content, cancellationToken))
+            return ContentPage.Empty;
+
+        http.Features.Get<IPageCacheFeature>()?.Exclude();
+        http.Response.Headers.CacheControl = "private, no-store";
+        http.Response.Headers["X-Robots-Tag"] = "noindex";
+        return new ContentPage([content], 1, 1, 1);
+    }
+
+    private bool MatchesPermalink(HttpRequest request, int page, Content content)
+    {
+        if (_router.PermalinkFor(content) is not { } permalink)
+            return false;
+
+        // 路由模式可匹配任意日期段；未发布内容只接受它实际的固定链接。
+        var parts = permalink.Split('?', 2);
+        var canonicalPath = PathString.FromUriComponent(parts[0]).Value!.TrimEnd('/');
+        var requestedPath = request.Path.Value?.TrimEnd('/');
+        var pagedPath = canonicalPath + "/page/" + page.ToString(CultureInfo.InvariantCulture);
+        return (string.Equals(requestedPath, canonicalPath, StringComparison.Ordinal) ||
+                string.Equals(requestedPath, pagedPath, StringComparison.Ordinal)) &&
+            (parts.Length == 1 || QueryHelpers.ParseQuery(parts[1]).All(pair =>
+                request.Query.TryGetValue(pair.Key, out var actual) && actual.SequenceEqual(pair.Value)));
     }
 }
