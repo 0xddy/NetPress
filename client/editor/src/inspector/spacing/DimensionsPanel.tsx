@@ -82,13 +82,14 @@ export function SpacingRow({
   readonly placeholder?: string;
   readonly side?: RowSide;
   readonly label?: string;
-  readonly kind: Exclude<DimensionKind, "gridSpan" | "flexItem" | "aspectRatio">;
+  readonly kind: Exclude<DimensionKind, "gridSpan" | "flexItem" | "aspectRatio"> | "spacerHeight";
   readonly value: SpacingValue;
   readonly presets: readonly ThemePreset[];
   readonly disabled: boolean;
   readonly onChange: (value: SpacingValue) => void;
 }) {
   const minimum = kind === "minHeight" || kind === "minWidth";
+  const spacerHeight = kind === "spacerHeight";
   const nonnegative = kind !== "margin";
   const [customMode, setCustomMode] = useState<boolean | null>(null);
   const [emptyUnit, setEmptyUnit] = useState("px");
@@ -101,7 +102,12 @@ export function SpacingRow({
   const quantity = parsed?.[1] ?? raw;
   const unit = parsed?.[2] ?? emptyUnit;
   const step =
-    unit === "em" || unit === "rem" ? 0.01 : kind === "buttonWidth" && unit !== "px" ? 0.1 : 1;
+    unit === "em" || unit === "rem"
+      ? 0.01
+      : (spacerHeight || kind === "buttonWidth") && unit !== "px"
+        ? 0.1
+        : 1;
+  // 上限仅用于滑杆，数字框仍可录入并保留更大的高度。
   const maximum =
     unit === "px"
       ? minimum
@@ -114,13 +120,15 @@ export function SpacingRow({
         : 100;
   const label =
     labelOverride ??
-    (kind === "buttonWidth" || kind === "width"
-      ? __("Common.Width")
-      : kind === "blockGap" || kind === "buttonGap"
-        ? `${side ? `${sideLabel(side)} ` : ""}${__("DimensionsPanel.BlockSpacing")}`
-        : minimum
-          ? minimumLabel(kind)
-          : `${sideLabel(side!)} ${kindLabel(kind)}`);
+    (spacerHeight
+      ? __("Spacer.Height")
+      : kind === "buttonWidth" || kind === "width"
+        ? __("Common.Width")
+        : kind === "blockGap" || kind === "buttonGap"
+          ? `${side ? `${sideLabel(side)} ` : ""}${__("DimensionsPanel.BlockSpacing")}`
+          : minimum
+            ? minimumLabel(kind)
+            : `${sideLabel(side!)} ${kindLabel(kind)}`);
   const rangeValue = custom
     ? parsed
       ? Math.max(0, Math.min(maximum, Number(quantity)))

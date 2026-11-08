@@ -40,7 +40,10 @@ export function SpacerSettings({ node, palette, store, onChangeMany }: SupportsP
                   disabled: readonly || (!resetHeight && !resetWidth),
                   onSelect: () =>
                     onChangeMany(
-                      { ...(resetHeight ? { height: "100px" } : {}), ...(resetWidth ? { width: null } : {}) },
+                      {
+                        ...(resetHeight ? { height: "100px" } : {}),
+                        ...(resetWidth ? { width: null } : {}),
+                      },
                       true,
                     ),
                 },
@@ -51,21 +54,22 @@ export function SpacerSettings({ node, palette, store, onChangeMany }: SupportsP
       </div>
       <fieldset class="npe-spacing-control">
         <legend>{__("Spacer.Height")}</legend>
-        <SpacingRow
-          kind="minHeight"
-          label={__("Spacer.Height")}
-          value={{ preset, custom: preset ? null : raw }}
-          presets={palette.spacing}
-          disabled={disabled}
-          onChange={(value) => {
-            if (!disabled)
-              onChangeMany({
-                height: value.preset
-                  ? `var:preset|spacing|${value.preset}`
-                  : (value.custom ?? "100px"),
-              });
-          }}
-        />
+        <div class="npe-spacing-control__rows">
+          <SpacingRow
+            kind="spacerHeight"
+            value={{ preset, custom: preset ? null : raw }}
+            presets={palette.spacing}
+            disabled={disabled}
+            onChange={(value) => {
+              if (!disabled)
+                onChangeMany({
+                  height: value.preset
+                    ? `var:preset|spacing|${value.preset}`
+                    : (value.custom ?? "100px"),
+                });
+            }}
+          />
+        </div>
       </fieldset>
     </section>
   );

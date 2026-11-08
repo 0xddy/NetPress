@@ -71,9 +71,11 @@ function ZoomToggle() {
 }
 
 /** 文档工具。 */
-function DocumentTools() {
+function DocumentTools({ phone }: { readonly phone: boolean }) {
   const app = useApp();
   const ui = useUi(app.ui);
+  const textPhone = phone && ui.showIconLabels;
+  const inserterOpen = ui.secondary === "inserter";
   const state = useEditorState(app.store);
   const { view } = app.store.canvas;
   const run = (command: typeof undo, said: string) => {
@@ -90,13 +92,17 @@ function DocumentTools() {
       >
         <Button
           class="npe-header__inserter-toggle"
-          variant={ui.secondary === "inserter" ? undefined : "primary"}
+          variant={inserterOpen ? undefined : "primary"}
           size="compact"
           icon="plus"
-          label={__("CommandPalette.BlockInserter")}
-          showTooltip
-          pressed={ui.secondary === "inserter"}
-          aria-expanded={ui.secondary === "inserter"}
+          label={
+            textPhone
+              ? (inserterOpen ? __("Common.Close") : __("Common.Add"))
+              : __("CommandPalette.BlockInserter")
+          }
+          showTooltip={!textPhone}
+          pressed={inserterOpen}
+          aria-expanded={inserterOpen}
           onMouseDown={keep}
           onClick={() => app.ui.toggleSecondary("inserter")}
         />
@@ -122,7 +128,7 @@ function DocumentTools() {
           onMouseDown={keep}
           onClick={() => run(redo, __("Header.Redone"))}
         />
-        <Button
+        {!textPhone && <Button
           class="npe-header__overview-toggle"
           size="compact"
           icon="list-view"
@@ -132,7 +138,7 @@ function DocumentTools() {
           aria-expanded={ui.secondary === "listView"}
           onMouseDown={keep}
           onClick={() => app.ui.toggleSecondary("listView")}
-        />
+        />}
       </div>
     </div>
   );
@@ -175,6 +181,7 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
   const overlays = useNavigationOverlays(app);
   const ui = useUi(app.ui);
   const mobile = useViewportMatch("(max-width: 781px)");
+  const phone = useViewportMatch("(width < 600px)");
   return (
     <div
       inert={covered}
@@ -197,7 +204,7 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
           showTooltip
         />
       </div>
-      <DocumentTools />
+      <DocumentTools phone={phone} />
       {ui.fixedToolbar && !mobile ? (
         <div id="npe-toolbar-dock" class="npe-header__block-tools" />
       ) : (
@@ -208,12 +215,12 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
         {!app.overlayRoot && <PreviewDropdown />}
         {!app.overlayRoot && app.data.region?.versioned && !!app.data.region.parts?.length && <TemplatePartsControl />}
         <ZoomToggle />
-        {ui.notesAvailable && ui.notesPinned && !app.overlayRoot && ui.mode === "visual" && !ui.distractionFree && <Button
+        {!phone && ui.notesAvailable && ui.notesPinned && !app.overlayRoot && ui.mode === "visual" && !ui.distractionFree && <Button
           size="compact" icon="comment" label={__("Notes.AllNotes")} pressed={ui.notesArea === "all"}
           aria-expanded={ui.notesArea === "all"} onMouseDown={keep}
           onClick={() => app.ui.set({ notesArea: ui.notesArea === "all" ? null : "all", sidebarOpen: false })}
         />}
-        <Button
+        {(!phone || !ui.showIconLabels) && <Button
           class="npe-header__sidebar-toggle"
           size="compact"
           icon="drawer-right"
@@ -223,7 +230,7 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
           aria-expanded={ui.sidebarOpen && ui.notesArea === null}
           onMouseDown={keep}
           onClick={() => app.ui.set({ notesArea: null, sidebarOpen: ui.notesArea !== null || !ui.sidebarOpen })}
-        />
+        />}
         <PublishButton />
         {!app.overlayRoot && <MoreMenu />}
       </div>

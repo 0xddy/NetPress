@@ -690,7 +690,7 @@ msgstr ""
 
 #: client/editor/src/app/actions.ts:137
 #: client/editor/src/app/actions.ts:173
-#: client/editor/src/app/header/Header.tsx:193
+#: client/editor/src/app/header/Header.tsx:200
 #: client/editor/src/app/sidebar/PublishPanel.tsx:129
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:59
 msgid "Actions.View"
@@ -2097,7 +2097,7 @@ msgstr ""
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:344
 #: client/editor/src/inspector/query/QueryPanel.tsx:300
 #: client/editor/src/inspector/query/QueryPanel.tsx:357
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:644
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:652
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:831
 msgid "BindingsPanel.HideAndReset"
 msgstr ""
@@ -2124,7 +2124,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:319
 #: client/editor/src/inspector/query/QueryPanel.tsx:372
 #: client/editor/src/inspector/query/QueryPanel.tsx:442
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:667
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:675
 #: client/editor/src/inspector/supports.tsx:246
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:858
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:990
@@ -2139,7 +2139,7 @@ msgstr ""
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:344
 #: client/editor/src/inspector/query/QueryPanel.tsx:301
 #: client/editor/src/inspector/query/QueryPanel.tsx:358
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:644
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:652
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:831
 msgid "BindingsPanel.Show"
 msgstr ""
@@ -3457,9 +3457,9 @@ msgstr ""
 #: client/editor/src/inspector/announce.ts:63
 #: client/editor/src/inspector/labels.ts:9
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:94
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:131
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:136
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:296
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:139
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:144
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:304
 #: client/editor/src/inspector/supports.tsx:98
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:658
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:682
@@ -3541,7 +3541,7 @@ msgstr ""
 #: client/editor/src/inspector/colors/GradientRow.tsx:207
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:112
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:134
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:636
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:644
 #: client/editor/src/inspector/supports.tsx:237
 #: client/editor/src/toolbar/AudioControls.tsx:222
 #: client/editor/src/toolbar/VideoControls.tsx:195
@@ -3615,7 +3615,7 @@ msgid "Columns.TwoThirdsOneThird"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:75
-#: client/editor/src/app/header/Header.tsx:96
+#: client/editor/src/app/header/Header.tsx:101
 #: client/editor/src/inserter/InserterLibrary.tsx:381
 msgid "CommandPalette.BlockInserter"
 msgstr ""
@@ -3725,7 +3725,7 @@ msgid "CommandPalette.SearchCommandsAndSettings"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:81
-#: client/editor/src/app/header/Header.tsx:220
+#: client/editor/src/app/header/Header.tsx:227
 #: client/editor/src/app/sidebar/Sidebar.tsx:63
 #: client/editor/src/inspector/CommentsPanel.tsx:268
 #: client/editor/src/inspector/CommentsPanel.tsx:270
@@ -4601,6 +4601,7 @@ msgstr ""
 msgid "Common.ASingleColumnWithinAColumnsBlock"
 msgstr ""
 
+#: client/editor/src/app/header/Header.tsx:100
 #: client/editor/src/canvas/views/gallery.ts:276
 #: client/editor/src/patterns/CreatePatternDialog.tsx:294
 #: client/editor/src/toolbar/segments.tsx:355
@@ -4736,6 +4737,7 @@ msgstr ""
 #: client/editor/src/app/canvas/ConflictDialog.tsx:22
 #: client/editor/src/app/components/Modal.tsx:114
 #: client/editor/src/app/components/Popover.tsx:260
+#: client/editor/src/app/header/Header.tsx:100
 #: client/editor/src/app/secondary/ListViewPanel.tsx:34
 #: client/editor/src/app/sidebar/controls/controls.tsx:50
 #: client/editor/src/canvas/views/classic-block.tsx:163
@@ -5249,15 +5251,15 @@ msgstr ""
 #: client/editor/src/inspector/FlexItemControl.tsx:21
 #: client/editor/src/inspector/ImageDimensionsControls.tsx:155
 #: client/editor/src/inspector/LatestPostsPanel.tsx:366
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:118
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:510
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:519
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:532
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:736
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:737
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:740
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:809
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:811
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:126
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:518
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:527
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:540
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:744
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:745
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:748
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:817
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:819
 #: client/editor/src/schema/definitions.ts:1153
 #: client/editor/src/toolbar/BlockToolbar.tsx:486
 #: client/editor/src/toolbar/BlockToolbar.tsx:491
@@ -7647,15 +7649,15 @@ msgid "Diff.RowsColumns"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:324
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:120
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:513
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:516
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:843
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:845
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:895
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:897
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:953
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:955
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:128
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:521
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:524
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:851
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:853
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:903
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:905
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:961
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:963
 #: client/editor/src/schema/definitions.ts:1176
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:173
 msgid "DimensionsPanel.BlockSpacing"
@@ -7666,19 +7668,19 @@ msgstr ""
 msgid "DimensionsPanel.Bottom"
 msgstr ""
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:769
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:777
 msgid "DimensionsPanel.ColumnSpan"
 msgstr ""
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:304
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:312
 msgid "DimensionsPanel.Custom"
 msgstr ""
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:605
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:613
 msgid "DimensionsPanel.DimensionsOptions"
 msgstr ""
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:526
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:534
 msgid "DimensionsPanel.GridSpan"
 msgstr ""
 
@@ -7688,7 +7690,7 @@ msgid "DimensionsPanel.Horizontal"
 msgstr ""
 
 #: client/editor/src/inspector/BorderPanel.tsx:383
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:423
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:431
 msgid "DimensionsPanel.LinkSides"
 msgstr ""
 
@@ -7708,22 +7710,22 @@ msgid "DimensionsPanel.MinimumWidth"
 msgstr ""
 
 #: client/editor/src/inspector/SpacerSettings.tsx:31
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:641
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:649
 #: client/editor/src/inspector/supports.tsx:235
 msgid "DimensionsPanel.Reset"
 msgstr ""
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:770
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:778
 msgid "DimensionsPanel.RowSpan"
 msgstr ""
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:375
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:383
 msgid "DimensionsPanel.SetCustomValue"
 msgstr ""
 
 #: client/editor/src/inspector/BackgroundImageRow.tsx:365
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:601
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:619
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:609
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:627
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:546
 #: client/editor/src/schema/definitions.ts:674
 #: client/npui/src/behaviors/media-picker.ts:626
@@ -7738,11 +7740,11 @@ msgid "DimensionsPanel.Top"
 msgstr ""
 
 #: client/editor/src/inspector/BorderPanel.tsx:383
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:423
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:431
 msgid "DimensionsPanel.UnlinkSides"
 msgstr ""
 
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:375
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:383
 msgid "DimensionsPanel.UsePreset"
 msgstr ""
 
@@ -9302,8 +9304,8 @@ msgstr ""
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:284
 #: client/editor/src/inspector/ImageDimensionsControls.tsx:154
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:47
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:522
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:704
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:530
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:712
 msgid "GallerySettings.AspectRatio"
 msgstr ""
 
@@ -9361,7 +9363,7 @@ msgstr ""
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:288
 #: client/editor/src/inspector/ImageDimensionsControls.tsx:223
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:48
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:714
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:722
 msgid "GallerySettings.Original"
 msgstr ""
 
@@ -9723,25 +9725,25 @@ msgstr ""
 msgid "GroupLayout.WrapAsRow"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:129
+#: client/editor/src/app/header/Header.tsx:135
 #: client/editor/src/app/secondary/ListViewPanel.tsx:31
 #: client/editor/src/app/secondary/SecondarySidebar.tsx:46
 msgid "Header.DocumentOverview"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:88
+#: client/editor/src/app/header/Header.tsx:90
 msgid "Header.DocumentTools"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:183
+#: client/editor/src/app/header/Header.tsx:190
 msgid "Header.EditorTopBar"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:157
+#: client/editor/src/app/header/Header.tsx:163
 msgid "Header.OpenCommandPaletteCtrlK"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:118
+#: client/editor/src/app/header/Header.tsx:124
 #: client/editor/src/classic/tools-dialog.ts:391
 #: client/editor/src/ui/Bar.tsx:65
 #: client/editor/src/ui/Bar.tsx:66
@@ -9749,14 +9751,14 @@ msgstr ""
 msgid "Header.Redo"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:123
+#: client/editor/src/app/header/Header.tsx:129
 #: client/editor/src/canvas/create.ts:268
 #: client/editor/src/canvas/create.ts:269
 #: client/editor/src/ui/Bar.tsx:69
 msgid "Header.Redone"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:107
+#: client/editor/src/app/header/Header.tsx:113
 #: client/editor/src/app/mount.ts:291
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:142
 #: client/editor/src/classic/tools-dialog.ts:390
@@ -9770,14 +9772,14 @@ msgstr ""
 msgid "Header.Undo"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:112
+#: client/editor/src/app/header/Header.tsx:118
 #: client/editor/src/canvas/create.ts:267
 #: client/editor/src/ui/Bar.tsx:58
 msgid "Header.Undone"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:158
-#: client/editor/src/app/header/Header.tsx:163
+#: client/editor/src/app/header/Header.tsx:164
+#: client/editor/src/app/header/Header.tsx:169
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:89
 msgid "Header.Untitled"
 msgstr ""
@@ -10640,7 +10642,7 @@ msgid "ImageDimensions.Cover"
 msgstr ""
 
 #: client/editor/src/inspector/ImageDimensionsControls.tsx:243
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:731
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:739
 msgid "ImageDimensions.Custom"
 msgstr ""
 
@@ -11722,7 +11724,7 @@ msgstr ""
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:172
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:169
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:382
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:686
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:694
 msgid "LayoutPanel.AllOptionsReset"
 msgstr ""
 
@@ -11742,7 +11744,7 @@ msgstr ""
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:136
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:153
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:354
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:655
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:663
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:848
 msgid "LayoutPanel.IsNowVisible"
 msgstr ""
@@ -14336,7 +14338,7 @@ msgid "Navigation.AddSubmenu"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:41
-#: client/editor/src/app/header/Header.tsx:192
+#: client/editor/src/app/header/Header.tsx:199
 #: client/editor/src/app/header/PreferencesModal.tsx:146
 #: client/editor/src/app/related-editor.tsx:86
 #: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:61
@@ -14679,7 +14681,7 @@ msgstr ""
 msgid "Notes.AddReply"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:212
+#: client/editor/src/app/header/Header.tsx:219
 #: client/editor/src/app/header/MoreMenu.tsx:130
 #: client/editor/src/app/notes/Notes.tsx:219
 #: client/editor/src/app/notes/Notes.tsx:220
@@ -18523,7 +18525,7 @@ msgstr ""
 #: client/editor/src/inspector/bindings/BindingsPanel.tsx:408
 #: client/editor/src/inspector/query/QueryPanel.tsx:527
 #: client/editor/src/inspector/query/QueryPanel.tsx:568
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:696
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:704
 msgid "QueryPanel.AllOptionsAreCurrentlyHidden"
 msgstr ""
 
@@ -22005,9 +22007,9 @@ msgstr ""
 #: client/editor/src/inspector/SpacerSettings.tsx:28
 #: client/editor/src/inspector/SpacerSettings.tsx:31
 #: client/editor/src/inspector/SpacerSettings.tsx:32
-#: client/editor/src/inspector/SpacerSettings.tsx:53
 #: client/editor/src/inspector/SpacerSettings.tsx:56
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:532
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:124
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:540
 msgid "Spacer.Height"
 msgstr ""
 
@@ -24697,7 +24699,7 @@ msgstr ""
 #: client/editor/src/inspector/ImageDimensionsControls.tsx:276
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:273
 #: client/editor/src/inspector/layout/UnitInput.tsx:114
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:259
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:267
 #: client/editor/src/inspector/typography/TextIndentControl.tsx:38
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:265
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:58

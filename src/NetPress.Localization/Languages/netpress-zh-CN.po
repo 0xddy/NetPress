@@ -2269,7 +2269,7 @@ msgstr "间隔"
 msgid "Spacer.SettingsOptions"
 msgstr "设置 选项"
 
-#: client/editor/src/canvas/views/image-resize.ts:115 client/editor/src/inspector/FlexItemControl.tsx:21 client/editor/src/inspector/ImageDimensionsControls.tsx:156 client/editor/src/inspector/SpacerSettings.tsx:28 client/editor/src/inspector/SpacerSettings.tsx:31 client/editor/src/inspector/SpacerSettings.tsx:32 client/editor/src/inspector/SpacerSettings.tsx:53 client/editor/src/inspector/SpacerSettings.tsx:56 client/editor/src/inspector/spacing/DimensionsPanel.tsx:532
+#: client/editor/src/canvas/views/image-resize.ts:115 client/editor/src/inspector/FlexItemControl.tsx:21 client/editor/src/inspector/ImageDimensionsControls.tsx:156 client/editor/src/inspector/SpacerSettings.tsx:28 client/editor/src/inspector/SpacerSettings.tsx:31 client/editor/src/inspector/SpacerSettings.tsx:32 client/editor/src/inspector/SpacerSettings.tsx:56 client/editor/src/inspector/spacing/DimensionsPanel.tsx:124 client/editor/src/inspector/spacing/DimensionsPanel.tsx:540
 msgid "Spacer.Height"
 msgstr "高度"
 
@@ -4055,6 +4055,7 @@ msgid "Common.ASingleColumnWithinAColumnsBlock"
 msgstr "多栏区块中的一栏。"
 
 #. 添加
+#: client/editor/src/app/header/Header.tsx:100
 #: client/editor/src/canvas/views/gallery.ts:187
 #: client/editor/src/patterns/CreatePatternDialog.tsx:294
 #: client/editor/src/toolbar/segments.tsx:196
@@ -4167,6 +4168,7 @@ msgstr "出处"
 #. 关闭
 #: client/editor/src/app/components/Modal.tsx:97
 #: client/editor/src/app/components/Popover.tsx:252
+#: client/editor/src/app/header/Header.tsx:100
 #: client/editor/src/app/secondary/ListViewPanel.tsx:33
 #: client/editor/src/app/sidebar/controls/controls.tsx:50
 #: client/editor/src/classic/link-options.ts:85

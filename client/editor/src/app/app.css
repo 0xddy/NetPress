@@ -480,7 +480,18 @@ html:has(.npe-app) {
   }
 }
 
-@media (max-width: 599px) {
+@media (width < 600px) {
+  .npe-app__header,
+  .has-fixed-toolbar .npe-app__header {
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 4px;
+  }
+
+  .npe-header__settings {
+    grid-column: 2;
+    gap: 6px;
+  }
+
   .npe-header__center,
   .npe-header__block-tools,
   .npe-saved-state__text {
@@ -506,6 +517,16 @@ html:has(.npe-app) {
   .has-fixed-toolbar .npe-app__header {
     gap: 0;
     padding-left: 8px;
+  }
+
+  .npe-header__tools,
+  .npe-header__settings {
+    gap: 4px;
+  }
+
+  .npe-header__settings > .npe-preview-link,
+  .npe-header__settings > .npe-header__publish {
+    padding-inline: 8px;
   }
 }
 
