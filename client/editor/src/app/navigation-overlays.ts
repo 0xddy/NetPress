@@ -35,14 +35,17 @@ export interface OverlaySession {
 interface TemplatePartSession {
   readonly name: string;
   readonly apiPath: string;
+  readonly historyPath?: string | undefined;
+  readonly classicHistoryUrl?: string | undefined;
   entityVersion: RegionEntityVersion | null;
 }
 
-interface TemplatePartRecord {
+export interface TemplatePartRecord {
   readonly body: BlockTree;
   readonly entityVersion: RegionEntityVersion | null;
   readonly version: number;
   readonly updatedAt: string | null;
+  readonly title?: string | null;
 }
 
 /** 覆盖层和共享模板组件使用独立画布与历史，主文档继续使用原有保存服务。 */
@@ -90,7 +93,7 @@ export class NavigationOverlays {
       if (!request.signal.aborted && (!anchor || anchor.isConnected)) {
         const { entityVersion, ...record } = json;
         this.activate({ ...record, theme: region.theme, slug, title: part.label },
-          { name: part.name, apiPath: part.apiPath, entityVersion }, anchor);
+          { name: part.name, apiPath: part.apiPath, historyPath: part.historyPath, classicHistoryUrl: part.classicHistoryUrl, entityVersion }, anchor);
       }
     } catch (error) {
       if (!request.signal.aborted) throw error;
@@ -147,7 +150,9 @@ export class NavigationOverlays {
       const app: AppServices = {
         ...this.root, store, overlayRoot: this.root,
         ui: createUiStore({ sidebarTab: "block", mode: "visual", zoomedOut: false, fixedToolbar: false }),
-        data: { ...this.root.data, type: { name: part ? "template-part" : "navigation-overlay", label: __("Navigation.TemplatePart"), icon: "layout", supports: [] }, metaBoxes: null },
+        data: { ...this.root.data, type: { name: part ? "template-part" : "navigation-overlay", label: __("Navigation.TemplatePart"), icon: "layout", supports: [] },
+          ...(part && this.root.data.region && { region: { ...this.root.data.region, name: part.name, label: record.title, apiPath: part.apiPath } }),
+          metaBoxes: null },
       };
       session = { record, ...(part ? { part } : {}), host, store, app, savedBody: JSON.stringify(canvas.getTree()), savedTitle: record.title };
       this.sessions.set(key, session);
@@ -245,6 +250,19 @@ export class NavigationOverlays {
         throw new Error(session.part ? __("TemplateWorkbench.PartConflict") : __("Navigation.OverlayConflict"));
       throw error;
     } finally { this.notify(); }
+  }
+  /** 恢复后只更新这个共享部件及其保存基线，其他画布和草稿仍在原会话。 */
+  acceptPartRestore(session: OverlaySession, restored: TemplatePartRecord) {
+    if (!session.part || !restored.entityVersion || session.store.canvas.view.isDestroyed) return;
+    const title = restored.title ?? session.record.title;
+    session.part.entityVersion = restored.entityVersion;
+    session.record = { ...session.record, title, body: restored.body, version: restored.version, updatedAt: restored.updatedAt };
+    session.store.canvas.setTree(restored.body);
+    session.savedBody = JSON.stringify(session.store.canvas.getTree());
+    session.savedTitle = title;
+    session.store.notify();
+    this.root.store.canvas.plugins?.preview.invalidate?.();
+    this.notify();
   }
   async duplicate(session: OverlaySession, title: string) {
     if (!flushBlockHtml(session.store.canvas.view, session.store.canvas.codec)) throw new Error(__("Actions.SavingFailed"));

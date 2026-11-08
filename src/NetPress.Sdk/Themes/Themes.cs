@@ -179,6 +179,10 @@ public interface IRegionStore
     Task<RegionContent?> TrySaveAsync(string themeId, string region, BlockTree body, VisualEntityVersion? expected, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 
+    /// <summary>当前区域及其正式保存的快照，最新版本在前；缺少覆盖时为空。</summary>
+    Task<IReadOnlyList<RegionContent>> HistoryAsync(string themeId, string region, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<RegionContent>>([]);
+
     /// <summary>清空区域。</summary>
     /// <param name="themeId">主题 ID。</param>
     /// <param name="region">区域名。</param>

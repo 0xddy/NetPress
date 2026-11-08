@@ -96,10 +96,10 @@ export function RegionTab({ region }: { readonly region: RegionInfo }) {
         <h2 class="npe-post-card__title">{region.label}</h2>
       </div>
     </div>
-    {region.historyPath && <div class="npe-post-revisions">
+    {region.historyPath && (!region.partHistory || readRegionEntityVersion(post.record)) && <div class="npe-post-revisions">
       <Button variant="tertiary" onClick={openHistory}>{__("TemplateWorkbench.Revisions")}</Button>
     </div>}
-    {region.historyPath && readRegionEntityVersion(post.record) && <Button variant="tertiary" disabled={resetting || app.post.isDirty()}
+    {region.historyPath && !region.partHistory && readRegionEntityVersion(post.record) && <Button variant="tertiary" disabled={resetting || app.post.isDirty()}
       onClick={() => void reset()}>{__("TemplateWorkbench.ResetTemplate")}</Button>}
     {region.historyPath && error && <p role="alert">{error}</p>}
     {content.length > 0 && <PanelBody title={__("CommandPalette.Content")}>

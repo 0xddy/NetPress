@@ -1,5 +1,5 @@
 import { __, ApiError, sprintf, type Block } from "@netpress/editor-sdk";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { NodeSelection } from "prosemirror-state";
 import { definitionOf } from "../../canvas/blocks";
 import type { Canvas } from "../../canvas/create";
@@ -7,6 +7,7 @@ import { PreviewFrame, localHtml } from "../../inserter/PreviewFrame";
 import type { PatternInfo } from "../../patterns/service";
 import { newId } from "../../serialize/ids";
 import { useEditorState } from "../../ui/store";
+import { OpenVisualRevisions } from "../../revisions/visual-navigation";
 import { Button } from "../components/Button";
 import { DropdownMenu } from "../components/DropdownMenu";
 import { Modal } from "../components/Modal";
@@ -85,6 +86,7 @@ export function TemplateDesign({ pattern, canvas, onSelect, region = false }: { 
 /** 模板组件的设置只读模板实体；文章属性与发布设置留在根编辑器。 */
 export function TemplatePartTab() {
   const app = useApp();
+  const openHistory = useContext(OpenVisualRevisions);
   const manager = useNavigationOverlays(app);
   const state = useEditorState(app.store);
   const session = manager.active!;
@@ -139,6 +141,9 @@ export function TemplatePartTab() {
       </div>
       {session.record.updatedAt && <p class="npe-post-info__line">{lastEditedLabel(session.record.updatedAt)}</p>}
     </div>
+    {session.part?.historyPath && session.part.entityVersion && <div class="npe-post-revisions">
+      <Button variant="tertiary" onClick={openHistory}>{__("TemplateWorkbench.Revisions")}</Button>
+    </div>}
     {contents.length > 0 && <PanelBody title={__("CommandPalette.Content")}>
       <div class="npe-template-content">{contents.map((item) => <Button key={item.id} variant="tertiary" onClick={() => {
         const { view } = app.store.canvas;

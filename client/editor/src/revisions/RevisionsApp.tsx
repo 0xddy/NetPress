@@ -60,6 +60,12 @@ export interface VersionBody {
   readonly body: BlockTree;
 }
 
+/** 主题画布复用对比交互，并用其自身的版本标识读写。 */
+export interface RevisionSource {
+  readonly read: (revisionId: number | null) => Promise<unknown>;
+  readonly restore: (revisionId: number) => Promise<unknown>;
+}
+
 export interface RevisionsAppProps {
   readonly context: MountContext;
   readonly contentType: string;
@@ -67,6 +73,7 @@ export interface RevisionsAppProps {
   readonly editUrl: string;
   readonly payload: RevisionsPayload;
   readonly definitions: readonly BlockDefinition[];
+  readonly revisionSource?: RevisionSource | undefined;
   /** 地址栏的查询串（?revision= / ?from=&to= / ?compare=mine）。 */
   readonly search?: string | undefined;
   /** `?compare=mine`：先选我的自动保存（冲突对话框过来的）。 */
@@ -291,7 +298,7 @@ function pageStep(count: number): number {
 
 /** 对比页。 */
 export function RevisionsApp(props: RevisionsAppProps) {
-  const { payload, context, contentType, contentId, fetcher } = props;
+  const { payload, context, contentType, contentId, fetcher, revisionSource } = props;
   const definitions = useMemo(() => indexDefinitions(props.definitions), [props.definitions]);
   const positions = useMemo(() => buildPositions(payload), [payload]);
   const count = positions.length;
@@ -331,11 +338,13 @@ export function RevisionsApp(props: RevisionsAppProps) {
           [
             p.key,
             asBody(
-              await apiFetch(
-                context,
-                p.revisionId === null ? base : `${base}/revisions/${p.revisionId}`,
-                { fetcher },
-              ),
+              revisionSource
+                ? await revisionSource.read(p.revisionId)
+                : await apiFetch(
+                    context,
+                    p.revisionId === null ? base : `${base}/revisions/${p.revisionId}`,
+                    { fetcher },
+                  ),
             ),
           ] as const,
       ),
@@ -354,7 +363,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
     return () => {
       cancelled = true;
     };
-  }, [bodies, fromPos, toPos, context, contentType, contentId, fetcher]);
+  }, [bodies, fromPos, toPos, context, contentType, contentId, fetcher, revisionSource]);
 
   const toBody = bodies.get(toPos.key);
   const fromBody = fromPos === undefined ? EMPTY_BODY : bodies.get(fromPos.key);
@@ -588,11 +597,13 @@ export function RevisionsApp(props: RevisionsAppProps) {
     if (toPos.current || toPos.revisionId === null) return;
     setRestoring(true);
     try {
-      await apiFetch(
-        context,
-        `${context.apiBase}/content/${contentType}/${contentId}/revisions/${toPos.revisionId}/restore`,
-        { method: "POST", body: {}, ifMatch: `W/"${payload.current.version}"`, fetcher },
-      );
+      if (revisionSource) await revisionSource.restore(toPos.revisionId);
+      else
+        await apiFetch(
+          context,
+          `${context.apiBase}/content/${contentType}/${contentId}/revisions/${toPos.revisionId}/restore`,
+          { method: "POST", body: {}, ifMatch: `W/"${payload.current.version}"`, fetcher },
+        );
       announce?.(__("RevisionsApp.Restored"));
       // 编辑页打开时弹一句（同静态页表单的闪存 cookie，toast.ts 读完就删）
       const item = payload.revisions.find((r) => r.id === toPos.revisionId);

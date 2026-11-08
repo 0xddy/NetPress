@@ -37,6 +37,13 @@
       </header>
       <p>@T["SiteEditor.DesignDescription"].Value</p>
       <SiteEditorDesignLinks CanSettings="CanSettings" CanPages="CanPages" Current="styles" />
+      @if (Model.Timeline?.Revisions.Count(static revision => revision.Version >= 0) is > 0 and var revisionCount)
+      {
+        <a href="@AdminPaths.StyleWorkspace("history")" class="pg-style__history-shortcut"
+           data-site-style-link="history" data-style-label="@T["ThemeDesign.StyleHistory"].Value">
+          @T["ThemeDesign.RevisionCount", revisionCount].Value
+        </a>
+      }
       <footer><button type="button" data-site-style-save data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button></footer>
     </aside>
   }
@@ -248,10 +255,11 @@
       else
       {
         <p class="pg-design__note">@T["ThemeDesign.HistoryDescription"].Value</p>
-        <div class="pg-design__revisions" role="group" aria-label="@T["ThemeDesign.StyleHistory"].Value">
-          @foreach (var revision in timeline.Revisions)
+        <div class="pg-design__revisions" role="listbox" aria-label="@T["ThemeDesign.StyleHistory"].Value">
+          @for (var index = 0; index < timeline.Revisions.Count; index++)
           {
-            <button type="button" class="np-btn pg-design__revision" aria-pressed="false"
+            var revision = timeline.Revisions[index];
+            <button type="button" class="np-btn pg-design__revision" role="option" aria-selected="false" tabindex="@(index == 0 ? 0 : -1)"
                     data-np-theme-revision="@revision.Version.ToString(CultureInfo.InvariantCulture)"
                     data-variation="@revision.Variation" data-styles="@(revision.Styles?.GetRawText() ?? "{}")">
               <time datetime="@revision.SavedAt.ToString("O", CultureInfo.InvariantCulture)">@revision.SavedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</time>

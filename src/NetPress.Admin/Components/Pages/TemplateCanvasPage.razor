@@ -109,6 +109,7 @@
         region["versioned"] = true;
         region["newTemplate"] = creating;
         region["historyPath"] = TemplateWorkbenchEndpoints.ApiPath + "/history" + query;
+        region["classicHistoryUrl"] = AdminPaths.SiteEditor + "/revisions" + query;
         region["previewUrl"] = TemplateWorkspaceService.PreviewUrl(snapshot.Path);
         region["parts"] = new JsonArray([.. (await Parts.ListAsync(theme, ct)).Where(part => part.Area != SiteTemplatePartsService.OverlayArea).Select(part => new JsonObject
         {
@@ -116,6 +117,8 @@
             ["label"] = part.Title,
             ["area"] = part.Area,
             ["apiPath"] = TemplateWorkbenchEndpoints.PartPath(part.Slug),
+            ["historyPath"] = TemplateWorkbenchEndpoints.PartHistoryPath(part.Slug),
+            ["classicHistoryUrl"] = AdminPaths.SiteEditor + "/revisions?part=" + Uri.EscapeDataString(part.Slug),
             ["previewUrl"] = TemplateWorkbenchEndpoints.PartPreviewPath(part.Slug),
         })]);
         if (entry is not null && await Workspace.SampleAsync(entry, ct) is { Content: { } sample })

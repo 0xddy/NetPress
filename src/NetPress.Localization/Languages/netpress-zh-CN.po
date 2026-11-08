@@ -13958,6 +13958,7 @@ msgstr "覆盖层模板允许您自定义按下菜单按钮时打开的对话框
 msgid "Navigation.OverlayTemplateTitle"
 msgstr "导航覆盖层"
 
+#: client/editor/src/app/navigation-overlays.ts
 msgid "Navigation.TemplatePart"
 msgstr "模板组件"
 
@@ -20928,117 +20929,155 @@ msgstr "无法读取此视图的设置。"
 msgid "SavedViews.ApplyFailed"
 msgstr "未能应用视图。请重新打开列表后重试。"
 
+#: client/editor/src/revisions/VisualRevisionView.tsx
 msgid "VisualRevision.DiscardEdits"
 msgstr "恢复此修订版本并放弃未保存的更改？"
 
+#: client/editor/src/revisions/VisualRevisionView.tsx
 msgid "VisualRevision.VersionConflict"
 msgstr "有人已更新这篇内容。请退出修订版本，重新加载编辑器后再恢复。"
 
+#: client/editor/src/revisions/VisualRevisionView.tsx
 msgid "VisualRevision.RestoreFailed"
 msgstr "未能恢复此修订版本。"
 
+#: client/editor/src/app/App.tsx
 msgid "VisualRevision.Missing"
 msgstr "此修订版本不可用。"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Added"
 msgstr "已添加"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Removed"
 msgstr "已删除"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Moved"
 msgstr "已移动"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Changed"
 msgstr "已更改"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Unchanged"
 msgstr "无变化"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Revisions"
 msgstr "修订版本"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Exit"
 msgstr "退出"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.ShowChanges"
 msgstr "显示更改"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Settings"
 msgstr "设置"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.NoRevisions"
 msgstr "暂无修订版本。"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Restoring"
 msgstr "正在恢复…"
 
+#: client/editor/src/revisions/VisualRevisionView.tsx
 msgid "VisualRevision.Restore"
 msgstr "恢复"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Options"
 msgstr "选项"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Retry"
 msgstr "重试"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Loading"
 msgstr "正在加载修订版本…"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.NextChangedBlock"
 msgstr "前往已修改的区块"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Block"
 msgstr "区块"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.CloseSettings"
 msgstr "关闭设置"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Untitled"
 msgstr "（无标题）"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Classic"
 msgstr "打开经典修订版本界面"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Autosave"
 msgstr "自动保存"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Author"
 msgstr "作者"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.NoBlock"
 msgstr "未选择区块。"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.JumpSelected"
 msgstr "跳至选中区块"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.MovedPosition"
 msgstr "从第 {0} 项移至第 {1} 项"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Content"
 msgstr "内容"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.ChangedAttributes"
 msgstr "已更改的属性"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.ChangedBlocks"
 msgstr "已修改的区块"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.ReadingTime"
 msgstr "{0} 字，阅读时间 {1} 分钟。"
 
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
 msgid "VisualCanvas.Title"
 msgstr "修订版本内容"
 
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
 msgid "VisualCanvas.Unavailable"
 msgstr "此区块无法提供安全的可视预览。"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.BackToEditor"
 msgstr "返回编辑器"
 
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
 msgid "VisualCanvas.Changes"
 msgstr "修订版本更改"
 
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
 msgid "VisualCanvas.GoToBlock"
 msgstr "前往已修改的区块：{0}"
 
@@ -26620,6 +26659,10 @@ msgstr "主题设置已有更新。请重新打开工作区，再应用这份改
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:58
 msgid "ThemeDesign.StyleBook"
 msgstr "样式手册"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor
+msgid "ThemeDesign.RevisionCount"
+msgstr "{0} 个修订版本"
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:83
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:92

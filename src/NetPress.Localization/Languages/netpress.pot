@@ -658,14 +658,14 @@ msgstr ""
 #: client/editor/src/app/InlineTemplatePart.tsx:26
 #: client/editor/src/app/actions.ts:55
 #: client/editor/src/app/header/TemplatePartsControl.tsx:31
-#: client/editor/src/app/navigation-overlays.ts:216
-#: client/editor/src/app/navigation-overlays.ts:250
+#: client/editor/src/app/navigation-overlays.ts:221
+#: client/editor/src/app/navigation-overlays.ts:268
 #: client/editor/src/app/sidebar/RegionTab.tsx:69
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:71
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:77
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:186
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:46
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:102
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:47
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:104
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:47
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:52
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:57
@@ -1275,12 +1275,12 @@ msgstr ""
 msgid "ApiSupport.TheVersionSpecifiedByIfMatchIsNotTheCurrent"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:189
+#: client/editor/src/app/App.tsx:207
 #: client/editor/src/app/NavigationOverlayEditor.tsx:41
 msgid "App.EditorContent"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:214
+#: client/editor/src/app/App.tsx:232
 msgid "App.EditorFooter"
 msgstr ""
 
@@ -3210,9 +3210,9 @@ msgid "CapabilityRegistry.ViewDiagnostics"
 msgstr ""
 
 #: client/editor/src/app/sidebar/RegionTab.tsx:114
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:150
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:155
 #: client/editor/src/inserter/catalog.ts:69
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:43
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:50
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:290
 msgid "Catalog.Design"
 msgstr ""
@@ -3668,9 +3668,9 @@ msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:119
 #: client/editor/src/app/sidebar/RegionTab.tsx:105
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:142
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:147
 #: client/editor/src/inspector/BlockPanel.tsx:564
-#: client/editor/src/revisions/RevisionsApp.tsx:796
+#: client/editor/src/revisions/RevisionsApp.tsx:807
 #: client/npui/src/behaviors/cmdk.ts:228
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:120
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:332
@@ -4709,7 +4709,7 @@ msgstr ""
 #: client/editor/src/app/notes/Notes.tsx:258
 #: client/editor/src/app/sidebar/PublishPanel.tsx:183
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:106
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:63
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:64
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:113
 #: client/editor/src/canvas/views/classic-block.tsx:214
 #: client/editor/src/classic/link-options.ts:116
@@ -4764,8 +4764,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/SiteIconCropDialog.razor:21
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:139
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:78
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:159
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:266
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:166
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:274
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:163
 #: src/NetPress.Theming/core/templates/account-authorize.liquid:17
 #: src/NetPress.UI/NpText.cs:14
@@ -4887,9 +4887,9 @@ msgstr ""
 #: client/editor/src/app/notes/Notes.tsx:196
 #: client/editor/src/app/notes/Notes.tsx:249
 #: client/editor/src/app/notes/Notes.tsx:258
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:27
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:65
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:137
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:28
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:66
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:139
 #: client/editor/src/list-view/ListView.tsx:841
 #: client/editor/src/toolbar/BlockToolbar.tsx:257
 #: client/editor/src/toolbar/BlockToolbar.tsx:415
@@ -4960,7 +4960,7 @@ msgstr ""
 msgid "Common.DisplayMultipleImagesInARichGallery"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:208
+#: client/editor/src/app/App.tsx:226
 #: client/editor/src/app/NavigationWorkspacePanel.tsx:100
 #: client/editor/src/canvas/views/pattern-instance.tsx:281
 #: client/editor/src/classic/link-toolbar.ts:89
@@ -5112,8 +5112,8 @@ msgstr ""
 
 #: client/editor/src/classic/schema.ts:150
 #: client/editor/src/toolbar/BlockFormats.tsx:251
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:51
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:52
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:58
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:59
 #: src/NetPress.UI/NpText.cs:52
 msgid "Common.More"
 msgstr ""
@@ -5195,7 +5195,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:85
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:165
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:38
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:301
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:309
 msgid "Common.Reset"
 msgstr ""
 
@@ -5206,14 +5206,14 @@ msgstr ""
 msgid "Common.Rows"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:223
+#: client/editor/src/app/App.tsx:241
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/PublishButton.tsx:52
 #: client/editor/src/app/header/PublishButton.tsx:64
 #: client/editor/src/app/header/PublishButton.tsx:81
 #: client/editor/src/app/header/PublishButton.tsx:98
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:121
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:65
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:66
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:121
 #: client/editor/src/canvas/views/classic-block.tsx:223
 #: client/editor/src/toolbar/BlockRenameDialog.tsx:117
@@ -5231,7 +5231,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:791
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:41
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:79
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:160
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:167
 #: src/NetPress.UI/NpText.cs:61
 msgid "Common.Save"
 msgstr ""
@@ -5411,7 +5411,7 @@ msgstr ""
 msgid "Content.ParentLabel"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:223
+#: client/editor/src/app/App.tsx:241
 #: client/editor/src/app/NavigationPageCreator.tsx:65
 #: client/editor/src/app/header/PublishButton.tsx:111
 #: client/editor/src/app/sidebar/PublishPanel.tsx:157
@@ -6004,25 +6004,31 @@ msgid "ContentList.Yes"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:99
+#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:143
 #: src/NetPress.Blocks/Core/QueryBlocks.cs:739
 msgid "ContentRevisions.Ago"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:36
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:140
+#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:30
+#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:93
 msgid "ContentRevisions.CompareRevisionsOf"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:47
+#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:39
 msgid "ContentRevisions.ComparingTwoVersionsRequiresScriptingTheRevisionsAreListedBelow"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:23
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:38
+#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:32
 msgid "ContentRevisions.GoToTheEditor"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:93
+#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:144
 msgid "ContentRevisions.MMMDYyyyHHMm"
 msgstr ""
 
@@ -6624,7 +6630,7 @@ msgstr ""
 msgid "CreatePatternDialog.CreationFailed"
 msgstr ""
 
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:58
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:59
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:81
 #: client/editor/src/patterns/CreatePatternDialog.tsx:169
 #: client/editor/src/toolbar/BlockRenameDialog.tsx:90
@@ -7177,7 +7183,7 @@ msgstr ""
 #: client/editor/src/app/NavigationPageCreator.tsx:58
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:150
 #: client/editor/src/canvas/decorations.ts:30
-#: client/editor/src/revisions/RevisionsApp.tsx:780
+#: client/editor/src/revisions/RevisionsApp.tsx:791
 #: client/editor/src/schema/definitions.ts:315
 #: client/editor/src/schema/post-definitions.ts:15
 #: client/npui/src/behaviors/media-library.ts:923
@@ -8099,7 +8105,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:139
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:166
 #: src/NetPress.Admin/Components/Pages/WritingSettingsPage.razor:63
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:94
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:101
 msgid "DiscussionSettingsPage.SaveChanges"
 msgstr ""
 
@@ -10222,7 +10228,7 @@ msgstr ""
 msgid "IconLibrary.Description"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:141
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:148
 #: src/NetPress.Blocks/Icons/core-icons.json:174
 msgid "IconLibrary.Desktop"
 msgstr ""
@@ -10307,7 +10313,7 @@ msgstr ""
 msgid "IconLibrary.Menu"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:143
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:150
 #: src/NetPress.Blocks/Icons/core-icons.json:269
 msgid "IconLibrary.Mobile"
 msgstr ""
@@ -10433,7 +10439,7 @@ msgstr ""
 msgid "IconLibrary.Table"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:142
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:149
 #: src/NetPress.Blocks/Icons/core-icons.json:419
 msgid "IconLibrary.Tablet"
 msgstr ""
@@ -10717,7 +10723,7 @@ msgid "ImageDialog.MediaDetails"
 msgstr ""
 
 #: client/editor/src/media/ImageEditorDialog.tsx:538
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:90
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:97
 msgid "ImageDialog.Redo"
 msgstr ""
 
@@ -10759,7 +10765,7 @@ msgid "ImageDialog.Unattached"
 msgstr ""
 
 #: client/editor/src/media/ImageEditorDialog.tsx:532
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:89
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:96
 msgid "ImageDialog.Undo"
 msgstr ""
 
@@ -12387,8 +12393,8 @@ msgstr ""
 msgid "ListView.PickUp"
 msgstr ""
 
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:27
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:136
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:28
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:138
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:29
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:66
 #: client/editor/src/list-view/ListView.tsx:780
@@ -14540,7 +14546,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:68
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:7
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:31
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:62
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:69
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:64
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:128
 msgid "Navigation.Back"
@@ -14555,7 +14561,7 @@ msgstr ""
 msgid "Navigation.CloseMenu"
 msgstr ""
 
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:57
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:58
 msgid "Navigation.ConfirmDelete"
 msgstr ""
 
@@ -14603,7 +14609,7 @@ msgstr ""
 msgid "Navigation.DefaultMenuTitle"
 msgstr ""
 
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:42
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:43
 msgid "Navigation.Deleted"
 msgstr ""
 
@@ -14619,17 +14625,17 @@ msgstr ""
 msgid "Navigation.DiscardMenu"
 msgstr ""
 
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:65
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:135
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:66
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:137
 msgid "Navigation.DuplicateAction"
 msgstr ""
 
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:27
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:28
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:783
 msgid "Navigation.DuplicateTemplatePart"
 msgstr ""
 
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:39
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:40
 msgid "Navigation.Duplicated"
 msgstr ""
 
@@ -14722,7 +14728,7 @@ msgid "Navigation.MissingOverlayWarning"
 msgstr ""
 
 #: client/editor/src/app/sidebar/RegionTab.tsx:117
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:153
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:158
 msgid "Navigation.NoDesigns"
 msgstr ""
 
@@ -14754,12 +14760,12 @@ msgstr ""
 msgid "Navigation.OverlayCloseDisplay"
 msgstr ""
 
-#: client/editor/src/app/navigation-overlays.ts:245
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:46
+#: client/editor/src/app/navigation-overlays.ts:250
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:47
 msgid "Navigation.OverlayConflict"
 msgstr ""
 
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:23
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:24
 #: src/NetPress.Api/Endpoints/NavigationOverlayEndpoints.cs:124
 msgid "Navigation.OverlayCopyTitle"
 msgstr ""
@@ -14878,11 +14884,11 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/TemplatePartsControl.tsx:49
 #: client/editor/src/app/mount.ts:391
-#: client/editor/src/app/navigation-overlays.ts:150
+#: client/editor/src/app/navigation-overlays.ts:153
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:218
 #: client/editor/src/canvas/views/index.ts:238
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:136
-#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:81
+#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:79
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:564
 msgid "Navigation.TemplatePart"
 msgstr ""
@@ -15175,8 +15181,8 @@ msgstr ""
 msgid "NpText.Decrease"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:56
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:101
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:63
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:108
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:164
 #: src/NetPress.UI/NpText.cs:62
 msgid "NpText.DiscardChanges"
@@ -15889,7 +15895,7 @@ msgstr ""
 msgid "PatternsPanel.Items"
 msgstr ""
 
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:152
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:157
 #: client/editor/src/inserter/PatternsPanel.tsx:180
 msgid "PatternsPanel.LoadingPatterns"
 msgstr ""
@@ -18045,7 +18051,7 @@ msgstr ""
 msgid "PostPassword.Prompt"
 msgstr ""
 
-#: client/editor/src/app/sidebar/TemplatePartTab.tsx:134
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:136
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:91
 #: client/npui/src/behaviors/media-picker.ts:442
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:215
@@ -18070,7 +18076,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:186
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:191
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:193
-#: client/editor/src/revisions/RevisionsApp.tsx:802
+#: client/editor/src/revisions/RevisionsApp.tsx:813
 #: client/editor/src/schema/post-definitions.ts:17
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:551
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:425
@@ -18114,6 +18120,9 @@ msgid "PostSummary.Replace"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:103
+#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:15
+#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:18
+#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:141
 #: src/NetPress.Admin/Services/ContentEditService.cs:1441
 msgid "PostSummary.Revisions"
 msgstr ""
@@ -19683,7 +19692,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:15
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:23
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:170
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:119
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:126
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:180
 msgid "RegionEditorPage.Area"
 msgstr ""
@@ -19810,96 +19819,96 @@ msgstr ""
 msgid "ReviewNotice.Unavailable"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:243
+#: client/editor/src/revisions/RevisionsApp.tsx:250
 msgid "Revisions.AddedLabel"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:227
+#: client/editor/src/revisions/RevisionsApp.tsx:234
 msgid "Revisions.DeletedLabel"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:209
+#: client/editor/src/revisions/RevisionsApp.tsx:216
 msgid "RevisionsApp.Added"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:774
+#: client/editor/src/revisions/RevisionsApp.tsx:785
 msgid "RevisionsApp.AnErrorOccurredWhileLoadingTheComparisonPleaseReloadThe"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:264
+#: client/editor/src/revisions/RevisionsApp.tsx:271
 msgid "RevisionsApp.AutosaveBy"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:655
+#: client/editor/src/revisions/RevisionsApp.tsx:666
 msgid "RevisionsApp.CompareAnyTwoRevisions"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:413
+#: client/editor/src/revisions/RevisionsApp.tsx:422
 msgid "RevisionsApp.ComparisonLoaded"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:412
+#: client/editor/src/revisions/RevisionsApp.tsx:421
 msgid "RevisionsApp.ComparisonOfTheTwoRevisionsLoaded"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:266
+#: client/editor/src/revisions/RevisionsApp.tsx:273
 msgid "RevisionsApp.CurrentRevisionBy"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:208
+#: client/editor/src/revisions/RevisionsApp.tsx:215
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:202
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:385
 msgid "RevisionsApp.Deleted"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:742
+#: client/editor/src/revisions/RevisionsApp.tsx:753
 msgid "RevisionsApp.From"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:678
+#: client/editor/src/revisions/RevisionsApp.tsx:689
 msgid "RevisionsApp.Next"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:668
+#: client/editor/src/revisions/RevisionsApp.tsx:679
 msgid "RevisionsApp.Previous"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:758
+#: client/editor/src/revisions/RevisionsApp.tsx:769
 msgid "RevisionsApp.RestoreThisAutosave"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:759
+#: client/editor/src/revisions/RevisionsApp.tsx:770
 msgid "RevisionsApp.RestoreThisRevision"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:596
+#: client/editor/src/revisions/RevisionsApp.tsx:607
 #: client/editor/src/revisions/VisualRevisionView.tsx:97
 msgid "RevisionsApp.Restored"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:599
+#: client/editor/src/revisions/RevisionsApp.tsx:610
 #: src/NetPress.Admin/Services/ContentEditService.cs:661
 msgid "RevisionsApp.RestoredToThatVersion"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:267
+#: client/editor/src/revisions/RevisionsApp.tsx:274
 msgid "RevisionsApp.RevisionBy"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:701
+#: client/editor/src/revisions/RevisionsApp.tsx:712
 msgid "RevisionsApp.SelectARevision"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:749
+#: client/editor/src/revisions/RevisionsApp.tsx:760
 msgid "RevisionsApp.To"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:219
-#: client/editor/src/revisions/RevisionsApp.tsx:235
+#: client/editor/src/revisions/RevisionsApp.tsx:226
+#: client/editor/src/revisions/RevisionsApp.tsx:242
 msgid "RevisionsApp.Unchanged"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:703
+#: client/editor/src/revisions/RevisionsApp.tsx:714
 msgid "RevisionsApp.UseTheLeftAndRightArrowKeysToChangeRevisions"
 msgstr ""
 
@@ -20553,7 +20562,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:73
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:20
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:24
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:40
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:47
 msgid "SavedState.Saved"
 msgstr ""
 
@@ -21595,7 +21604,7 @@ msgstr ""
 msgid "SiteEditor.Balanced"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:194
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:201
 msgid "SiteEditor.BrowseStyles"
 msgstr ""
 
@@ -21833,7 +21842,7 @@ msgid "SiteEditor.ResetView"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:82
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:126
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:133
 msgid "SiteEditor.ResizeIdentity"
 msgstr ""
 
@@ -21896,19 +21905,19 @@ msgstr ""
 msgid "SiteEditor.Status"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:200
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:207
 msgid "SiteEditor.StyleBlocks"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:196
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:203
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:253
 msgid "SiteEditor.StyleColors"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:301
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:47
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:133
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:203
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:54
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:140
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:210
 msgid "SiteEditor.Styles"
 msgstr ""
 
@@ -23385,7 +23394,7 @@ msgid "TemplateWorkbench.OpenCanvas"
 msgstr ""
 
 #: client/editor/src/app/canvas/ConflictDialog.tsx:20
-#: client/editor/src/app/navigation-overlays.ts:245
+#: client/editor/src/app/navigation-overlays.ts:250
 msgid "TemplateWorkbench.PartConflict"
 msgstr ""
 
@@ -23394,6 +23403,7 @@ msgid "TemplateWorkbench.ResetTemplate"
 msgstr ""
 
 #: client/editor/src/app/sidebar/RegionTab.tsx:100
+#: client/editor/src/app/sidebar/TemplatePartTab.tsx:145
 msgid "TemplateWorkbench.Revisions"
 msgstr ""
 
@@ -24075,14 +24085,14 @@ msgstr ""
 msgid "ThemeDesign.AddShadowLayer"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:267
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:275
 msgid "ThemeDesign.ApplyToDraft"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:166
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:175
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:197
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:223
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:204
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:230
 msgid "ThemeDesign.Background"
 msgstr ""
 
@@ -24191,7 +24201,7 @@ msgid "ThemeDesign.BlockState"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:20
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:219
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:226
 msgid "ThemeDesign.BlockStyles"
 msgstr ""
 
@@ -24219,13 +24229,13 @@ msgstr ""
 msgid "ThemeDesign.DefaultShadows"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:250
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:257
 msgid "ThemeDesign.HistoryDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/navigation-menu.ts:110
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:112
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:135
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:142
 #: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:129
 msgid "ThemeDesign.Home"
 msgstr ""
@@ -24234,37 +24244,37 @@ msgstr ""
 msgid "ThemeDesign.InvalidDraft"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:107
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:199
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:114
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:206
 msgid "ThemeDesign.Layout"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:246
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:253
 msgid "ThemeDesign.NoStyleHistory"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:137
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:144
 msgid "ThemeDesign.Page"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:136
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:143
 msgid "ThemeDesign.Post"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:53
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:140
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:147
 msgid "ThemeDesign.PreviewDevice"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:148
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:155
 msgid "ThemeDesign.PreviewLoading"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:130
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:137
 msgid "ThemeDesign.PreviewPage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:149
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:156
 msgid "ThemeDesign.PreviewUnavailable"
 msgstr ""
 
@@ -24272,25 +24282,29 @@ msgstr ""
 msgid "ThemeDesign.ReplaceShadow"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:55
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:62
 msgid "ThemeDesign.ResetStyles"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:165
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:41
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:42
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:301
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:309
 msgid "ThemeDesign.ResetToken"
 msgstr ""
 
 #: client/editor/src/app/NavigationWorkspacePanel.tsx:121
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:29
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:156
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:163
 msgid "ThemeDesign.ReviewChanges"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:157
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:164
 msgid "ThemeDesign.ReviewDescription"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:44
+msgid "ThemeDesign.RevisionCount"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:392
@@ -24321,16 +24335,16 @@ msgstr ""
 msgid "ThemeDesign.ShadowSpread"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:198
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:227
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:205
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:234
 msgid "ThemeDesign.Shadows"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:85
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:47
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:48
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:128
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:150
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:55
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:135
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:157
 msgid "ThemeDesign.SitePreview"
 msgstr ""
 
@@ -24338,8 +24352,8 @@ msgstr ""
 msgid "ThemeDesign.StaleDraft"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:49
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:138
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:56
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:145
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:223
 msgid "ThemeDesign.StyleBook"
 msgstr ""
@@ -24348,18 +24362,19 @@ msgstr ""
 msgid "ThemeDesign.StyleBookOverview"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:53
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:201
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:242
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:251
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:43
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:60
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:208
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:249
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:258
 msgid "ThemeDesign.StyleHistory"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:98
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:105
 msgid "ThemeDesign.UnsavedChanges"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:146
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:153
 msgid "ThemeDesign.ViewingRevision"
 msgstr ""
 
@@ -24832,7 +24847,7 @@ msgstr ""
 msgid "ThemeDesignVariations.Global"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:195
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:202
 #: src/NetPress.Admin/Components/Shared/ThemeDesignVariations.razor:81
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:189
 msgid "ThemeDesignVariations.Typography"
@@ -25335,10 +25350,10 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:160
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:162
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:54
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:202
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:235
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:237
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:61
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:209
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:242
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:244
 msgid "ThemeSettingsPage.CustomCSS"
 msgstr ""
 
@@ -25371,7 +25386,7 @@ msgid "ThemeSettingsPage.ForNowYouCanOnlyClearItOrFillIt"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:144
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:113
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:120
 msgid "ThemeSettingsPage.GlobalStyles"
 msgstr ""
 
@@ -25421,14 +25436,14 @@ msgid "ThemeSettingsPage.Settings"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:80
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:106
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:113
 msgid "ThemeSettingsPage.SettingsGroup"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:125
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:135
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:136
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:110
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:117
 #: src/NetPress.Admin/Components/Shared/ThemeDesignVariations.razor:6
 msgid "ThemeSettingsPage.StyleVariations"
 msgstr ""
@@ -26574,156 +26589,157 @@ msgstr ""
 msgid "VisualCanvas.Unavailable"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:34
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:293
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:35
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:303
 msgid "VisualRevision.Added"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:396
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:406
 msgid "VisualRevision.Author"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:393
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:403
 msgid "VisualRevision.Autosave"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:158
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:159
-msgid "VisualRevision.BackToEditor"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:338
-msgid "VisualRevision.Block"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:40
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:294
-msgid "VisualRevision.Changed"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:448
-msgid "VisualRevision.ChangedAttributes"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:465
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:466
-msgid "VisualRevision.ChangedBlocks"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:366
-msgid "VisualRevision.Classic"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:343
-msgid "VisualRevision.CloseSettings"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:432
-msgid "VisualRevision.Content"
-msgstr ""
-
-#: client/editor/src/revisions/TemplateRevisionView.tsx:54
-#: client/editor/src/revisions/VisualRevisionView.tsx:85
-msgid "VisualRevision.DiscardEdits"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:236
-msgid "VisualRevision.Exit"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:419
-msgid "VisualRevision.JumpSelected"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:272
-msgid "VisualRevision.Loading"
-msgstr ""
-
-#: client/editor/src/revisions/TemplateRevisionView.tsx:77
-#: client/editor/src/revisions/VisualRevisionView.tsx:123
-msgid "VisualRevision.Missing"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:38
-msgid "VisualRevision.Moved"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:424
-msgid "VisualRevision.MovedPosition"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:299
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:300
-msgid "VisualRevision.NextChangedBlock"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:411
-msgid "VisualRevision.NoBlock"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:203
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:286
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:371
-msgid "VisualRevision.NoRevisions"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:249
-msgid "VisualRevision.Options"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:387
-msgid "VisualRevision.ReadingTime"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:36
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:292
-msgid "VisualRevision.Removed"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:244
-msgid "VisualRevision.Restore"
-msgstr ""
-
-#: client/editor/src/revisions/TemplateRevisionView.tsx:66
-#: client/editor/src/revisions/VisualRevisionView.tsx:105
-msgid "VisualRevision.RestoreFailed"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:244
-msgid "VisualRevision.Restoring"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:267
-msgid "VisualRevision.Retry"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:153
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:201
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:326
-msgid "VisualRevision.Revisions"
-msgstr ""
-
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:227
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:228
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:313
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:315
-msgid "VisualRevision.Settings"
 msgstr ""
 
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:168
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:169
+msgid "VisualRevision.BackToEditor"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:348
+msgid "VisualRevision.Block"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:41
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:304
+msgid "VisualRevision.Changed"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:458
+msgid "VisualRevision.ChangedAttributes"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:475
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:476
+msgid "VisualRevision.ChangedBlocks"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:376
+msgid "VisualRevision.Classic"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:353
+msgid "VisualRevision.CloseSettings"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:442
+msgid "VisualRevision.Content"
+msgstr ""
+
+#: client/editor/src/revisions/TemplateRevisionView.tsx:62
+#: client/editor/src/revisions/VisualRevisionView.tsx:85
+msgid "VisualRevision.DiscardEdits"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:246
+msgid "VisualRevision.Exit"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:429
+msgid "VisualRevision.JumpSelected"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:282
+msgid "VisualRevision.Loading"
+msgstr ""
+
+#: client/editor/src/app/App.tsx:134
+#: client/editor/src/revisions/TemplateRevisionView.tsx:85
+#: client/editor/src/revisions/VisualRevisionView.tsx:123
+msgid "VisualRevision.Missing"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:39
+msgid "VisualRevision.Moved"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:434
+msgid "VisualRevision.MovedPosition"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:309
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:310
+msgid "VisualRevision.NextChangedBlock"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:421
+msgid "VisualRevision.NoBlock"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:213
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:296
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:381
+msgid "VisualRevision.NoRevisions"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:259
+msgid "VisualRevision.Options"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:397
+msgid "VisualRevision.ReadingTime"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:37
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:302
+msgid "VisualRevision.Removed"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:254
+msgid "VisualRevision.Restore"
+msgstr ""
+
+#: client/editor/src/revisions/TemplateRevisionView.tsx:74
+#: client/editor/src/revisions/VisualRevisionView.tsx:105
+msgid "VisualRevision.RestoreFailed"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:254
+msgid "VisualRevision.Restoring"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:277
+msgid "VisualRevision.Retry"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:163
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:211
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:336
+msgid "VisualRevision.Revisions"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:237
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:238
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:323
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:325
+msgid "VisualRevision.Settings"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:178
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:179
 msgid "VisualRevision.ShowChanges"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:42
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:43
 msgid "VisualRevision.Unchanged"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:362
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:372
 msgid "VisualRevision.Untitled"
 msgstr ""
 
-#: client/editor/src/revisions/TemplateRevisionView.tsx:65
+#: client/editor/src/revisions/TemplateRevisionView.tsx:73
 #: client/editor/src/revisions/VisualRevisionView.tsx:102
 msgid "VisualRevision.VersionConflict"
 msgstr ""

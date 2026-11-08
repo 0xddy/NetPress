@@ -33,6 +33,7 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   const documentKey = outlineDocumentKey ??= crypto.getRandomValues(new Uint32Array(2)).join(":");
   let book = false;
   let detail = "";
+  const sectionOpeners = new Map<string, HTMLAnchorElement>();
 
   const address = () => new URL(location.href);
   const entry = () => ({ ...history.state, npStyleOutline: documentKey });
@@ -76,9 +77,13 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   };
 
   const focusOverview = (previous: string) => {
-    const opener = links.find((item) => item.dataset["siteStyleLink"] === previous);
-    const destination = opener && more?.contains(opener) ? more.querySelector("summary") :
-      opener ?? links.find((item) => item.getClientRects().length);
+    const destinationFor = (opener: HTMLAnchorElement | undefined) =>
+      opener && more?.contains(opener) ? more.querySelector("summary") : opener;
+    const remembered = destinationFor(sectionOpeners.get(previous));
+    const destinations = links.filter((item) => item.dataset["siteStyleLink"] === previous).map(destinationFor);
+    const destination = remembered?.getClientRects().length ? remembered :
+      destinations.find((item) => item?.getClientRects().length) ?? destinations[0] ??
+      links.find((item) => item.getClientRects().length);
     destination?.focus();
   };
 
@@ -117,6 +122,7 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
       const section = link.dataset["siteStyleLink"] ?? "overview";
+      if (section !== "overview") sectionOpeners.set(section, link);
       changeStyleScreen(form, section === "overview", () => show(section, true, true), section !== field.value);
     } else if (event.target.closest("[data-site-style-book]")) {
       syncBook(!book);

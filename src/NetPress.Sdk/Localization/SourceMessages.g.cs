@@ -4919,6 +4919,7 @@ internal static class SourceMessages
         ["ThemeDesign.ResetToken"] = ["\u91CD\u7F6E{0}"],
         ["ThemeDesign.ReviewChanges"] = ["\u590D\u6838\u66F4\u6539"],
         ["ThemeDesign.ReviewDescription"] = ["\u4FDD\u5B58\u9884\u89C8\u4E2D\u7684\u5E03\u5C40\u3001\u98CE\u683C\u53D8\u4F53\u548C\u5168\u5C40\u6837\u5F0F\u3002"],
+        ["ThemeDesign.RevisionCount"] = ["{0} \u4E2A\u4FEE\u8BA2\u7248\u672C"],
         ["ThemeDesign.Saved"] = ["\u4E3B\u9898\u8BBE\u8BA1\u5DF2\u4FDD\u5B58\u3002"],
         ["ThemeDesign.ShadowBlur"] = ["\u6A21\u7CCA"],
         ["ThemeDesign.ShadowCustomValue"] = ["\u6B64\u9634\u5F71\u4F7F\u7528\u65E0\u6CD5\u5206\u5C42\u7F16\u8F91\u7684 CSS\u3002"],

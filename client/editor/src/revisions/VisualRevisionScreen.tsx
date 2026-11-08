@@ -1,5 +1,6 @@
 import { __, sprintf, WpIcon, Icon, type BlockTree } from "@netpress/editor-sdk";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useViewportMatch } from "../app/components/useViewportMatch";
 import { treeToDoc } from "../serialize/json";
 import { outlineStats, READING_RATE } from "../list-view/outline";
 import { diffTrees, type BlockRow, type ChangeKind } from "./diff";
@@ -66,6 +67,7 @@ function AttributeValue({ value }: { value: unknown }) {
 /** 可视修订外壳仅管理浏览状态，正文与恢复操作由宿主提供。 */
 export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
   const { app, entries, selectedId, snapshot, previous, loading, restoring, error } = props;
+  const compact = useViewportMatch("(width < 782px)");
   const [showChanges, setShowChanges] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [tab, setTab] = useState<"revisions" | "block">("revisions");
@@ -111,20 +113,28 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
     if (id === selectedBlockId) jumpToBlock();
     setSelectedBlockId(id);
     setTab("block");
-    setSidebarOpen(true);
+    if (!compact) setSidebarOpen(true);
   }
 
   function jumpToBlock() {
     if (!selectedBlockId) return;
     // 再次点击同一区块时也将焦点送回画布。
-    const canvas = root.current?.querySelector<HTMLIFrameElement>(
-      "iframe.npe-visual-revision-canvas",
-    );
-    const element = Array.from(
-      canvas?.contentDocument?.querySelectorAll<HTMLElement>("[data-revision-block-id]") ?? [],
-    ).find((node) => node.dataset.revisionBlockId === selectedBlockId);
-    element?.scrollIntoView({ block: "center" });
-    element?.focus({ preventScroll: true });
+    const focus = () => {
+      const canvas = root.current?.querySelector<HTMLIFrameElement>(
+        "iframe.npe-visual-revision-canvas",
+      );
+      const element = Array.from(
+        canvas?.contentDocument?.querySelectorAll<HTMLElement>("[data-revision-block]") ?? [],
+      ).find((node) => node.dataset.revisionBlock === selectedBlockId);
+      element?.scrollIntoView?.({ block: "center", behavior: "instant" });
+      element?.focus({ preventScroll: true });
+    };
+    if (compact && sidebarOpen) {
+      setSidebarOpen(false);
+      requestAnimationFrame(focus);
+    } else {
+      focus();
+    }
   }
 
   function nextChange() {
@@ -254,7 +264,7 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
         </div>
       </header>
       <div class="npe-vr__workspace">
-        <main class="npe-vr__main" aria-busy={loading}>
+        <main class="npe-vr__main" aria-busy={loading} inert={compact && sidebarOpen}>
           {error ? (
             <div class="npe-vr__message" role="alert">
               <p>{error}</p>
@@ -362,7 +372,7 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
                     {snapshot?.title || selected?.title || __("VisualRevision.Untitled")}
                   </strong>
                 </div>
-                {props.classicHref && <a href={props.classicHref}>
+                {props.classicHref && <a href={props.classicHref} target="_blank" rel="noopener">
                   {__("VisualRevision.Classic")}
                   <span aria-hidden="true"> ↗</span>
                 </a>}

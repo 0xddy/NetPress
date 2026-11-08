@@ -47,7 +47,7 @@
   text-align: start;
   white-space: normal;
 }
-.pg-design__revision[aria-pressed="true"] {
+.pg-design__revision[aria-selected="true"] {
   color: var(--npa-accent);
   border-color: currentcolor;
 }

@@ -15,6 +15,10 @@ internal enum TemplatePartWriteStatus { Saved, Missing, Conflict, Invalid }
 
 internal sealed record TemplatePartWrite(TemplatePartWriteStatus Status, SiteTemplatePart? Part = null);
 
+internal sealed record PartRevisionDocument(string Title, BlockTree Body);
+
+internal sealed record PartRevision(long Version, DateTimeOffset SavedAt, PartRevisionDocument Document, long? AuthorId = null, string? AuthorName = null);
+
 /// <summary>在同一目录中管理主题默认部件、独立部件和导航覆盖层。</summary>
 internal sealed class SiteTemplatePartsService(
     RegionAdminService regions, IRegionStore regionStore, IContentStore contents, IUserDirectory users,
@@ -110,6 +114,62 @@ internal sealed class SiteTemplatePartsService(
         return await regionStore.TrySaveAsync(theme, part.Slug, body, part.Version, ct) is { } saved
             ? new(TemplatePartWriteStatus.Saved, part with { Body = saved.Body, Version = new(saved.Id, saved.Version), UpdatedAt = saved.UpdatedAt })
             : new(TemplatePartWriteStatus.Conflict);
+    }
+
+    internal async Task<IReadOnlyList<PartRevision>> HistoryAsync(string theme, SiteTemplatePart part, CancellationToken ct)
+    {
+        if (part.Content is not { } content)
+        {
+            var history = await regionStore.HistoryAsync(theme, part.Slug, ct);
+            return [.. history.Select(item => new PartRevision(item.Version, item.UpdatedAt, new(part.Title, item.Body)))];
+        }
+
+        var revisions = await contents.RevisionsAsync(content.Id, cancellationToken: ct);
+        var authors = new Dictionary<long, string?>();
+        var result = new List<PartRevision>(revisions.Count);
+        foreach (var revision in revisions)
+        {
+            string? name = null;
+            if (revision.AuthorId is { } id && !authors.TryGetValue(id, out name))
+                authors[id] = name = (await users.GetAsync(id, ct))?.DisplayName;
+            result.Add(new(revision.Id, revision.CreatedAt, new(revision.Title, revision.Body), revision.AuthorId, name));
+        }
+        return result;
+    }
+
+    internal async Task<TemplatePartWrite> RestoreAsync(string theme, SiteTemplatePart part, long revisionId, bool unfiltered, long? author, CancellationToken ct)
+    {
+        if (part.Version is null)
+            return new(TemplatePartWriteStatus.Conflict);
+        if (part.Content is { } content)
+        {
+            if (await contents.GetRevisionAsync(revisionId, ct) is not { } revision ||
+                revision.ContentId != content.Id || revision.Kind == RevisionKind.Autosave)
+            {
+                return new(TemplatePartWriteStatus.Missing);
+            }
+            try
+            {
+                var result = await contents.RestoreAsync(content.Id, revisionId, content.Version, ct);
+                return result.Content is { } restored && Describe(restored, theme, null) is { } updated
+                    ? new(TemplatePartWriteStatus.Saved, updated with { FromTheme = part.FromTheme }) : new(TemplatePartWriteStatus.Invalid);
+            }
+            catch (ContentNotFoundException)
+            {
+                return new(TemplatePartWriteStatus.Missing);
+            }
+            catch (ContentConflictException)
+            {
+                return new(TemplatePartWriteStatus.Conflict);
+            }
+        }
+
+        var history = await regionStore.HistoryAsync(theme, part.Slug, ct);
+        if (history.Count == 0 || part.Version != new VisualEntityVersion(history[0].Id, history[0].Version))
+            return new(TemplatePartWriteStatus.Conflict);
+        var snapshot = history.FirstOrDefault(item => item.Version == revisionId);
+        return snapshot is null ? new(TemplatePartWriteStatus.Missing) :
+            await SaveAsync(theme, part, snapshot.Body, unfiltered, author, ct);
     }
 
     internal Task<TemplatePartWrite> RenameAsync(string theme, SiteTemplatePart part, string title, bool unfiltered, CancellationToken ct) =>

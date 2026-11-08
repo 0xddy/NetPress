@@ -119,11 +119,29 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
     )),
   );
   const browsing = revisions.selection !== null;
+  const historySession = revisions.part && services.data.region
+    ? overlays.sessions.get(`${services.data.region.theme}//part:${revisions.part}`) : null;
+  const openHistory = () => revisions.open(overlays.active?.part?.name ?? null);
   const restored = useRef(false);
   const wasBrowsing = useRef(false);
   const partPicker = rootUi.modal && typeof rootUi.modal === "object" ? rootUi.modal : null;
   useShortcuts(editor, !browsing && !focusedOverlay && !relatedOpen && !partPicker);
   useInlineTemplateParts(overlays, !browsing && !focusedOverlay && !relatedOpen && rootUi.mode === "visual" && !rootUi.zoomedOut);
+  useEffect(() => {
+    if (!revisions.part || historySession) return;
+    const part = services.data.region?.parts?.find(item => item.name === revisions.part);
+    const unavailable = () => {
+      services.notices.notify(__("VisualRevision.Missing"));
+      revisions.exit();
+    };
+    if (!part?.historyPath) {
+      unavailable();
+      return;
+    }
+    let active = true;
+    void overlays.openPart(part.name).catch(() => { if (active) unavailable(); });
+    return () => { active = false; };
+  }, [revisions.part, historySession, overlays, services]);
   useLayoutEffect(() => {
     const returning = !browsing && wasBrowsing.current;
     wasBrowsing.current = browsing;
@@ -131,7 +149,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
     // 等浏览器完成历史遍历和 iframe 的卸载，再把焦点交还给入口。
     const frame = requestAnimationFrame(() =>
       document
-        .querySelector<HTMLButtonElement>(".npe-post-revisions button")
+        .querySelector<HTMLButtonElement>(".npe-app:not([inert]) .npe-post-revisions button")
         ?.focus({ preventScroll: true }),
     );
     return () => cancelAnimationFrame(frame);
@@ -174,7 +192,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
     <AppContext.Provider value={editor}>
     <RelatedEditorContext.Provider value={related.open}>
       <IconLabelsContext.Provider value={ui.showIconLabels}>
-      <OpenVisualRevisions.Provider value={revisions.open}>
+      <OpenVisualRevisions.Provider value={openHistory}>
         {navigationBrowsing && navigationPanel && createPortal(<NavigationWorkspacePanel target={navigationPanel} edit={editNavigation} />, navigationPanel)}
         <div class={classes} style={browsing || focusedOverlay || relatedOpen ? { display: "none" } : undefined} inert={browsing || !!focusedOverlay || relatedOpen}>
           {!navigationBrowsing && <Header covered={coverAll} onBack={navigationPanel ? returnToNavigation : undefined} />}
@@ -273,9 +291,20 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
         </div>
       </OpenVisualRevisions.Provider>
       </IconLabelsContext.Provider>
-      {focusedOverlay && <NavigationOverlayEditor key={`${focusedOverlay.record.theme}//${focusedOverlay.record.slug}`} session={focusedOverlay} paused={relatedOpen} />}
-      {revisions.selection !== null && (templateHistory ? (
+      {focusedOverlay && !browsing && <OpenVisualRevisions.Provider value={openHistory}>
+        <NavigationOverlayEditor key={`${focusedOverlay.record.theme}//${focusedOverlay.record.slug}`} session={focusedOverlay} paused={relatedOpen} />
+      </OpenVisualRevisions.Provider>}
+      {revisions.selection !== null && (revisions.part ? historySession?.part?.historyPath && (
+        <TemplateRevisionView key={historySession.part.name} app={historySession.app} historyPath={historySession.part.historyPath}
+          classicHistoryUrl={historySession.part.classicHistoryUrl} selection={revisions.selection}
+          part={{ title: historySession.record.title, version: historySession.part.entityVersion, dirty: () => overlays.dirty(historySession) }}
+          select={revisions.select} exit={revisions.exit} restored={(record) => {
+            overlays.acceptPartRestore(historySession, record);
+            revisions.exit();
+          }} />
+      ) : templateHistory ? (
         <TemplateRevisionView app={services} historyPath={templateHistory} selection={revisions.selection}
+          classicHistoryUrl={services.data.region?.classicHistoryUrl}
           select={revisions.select} exit={revisions.exit} restored={() => {
             restored.current = true;
             window.location.replace(revisions.restoredUrl());

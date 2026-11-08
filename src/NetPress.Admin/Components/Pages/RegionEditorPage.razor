@@ -76,13 +76,13 @@
         {
             data["siteEditor"] = true;
             data["urls"]!["list"] = AdminPaths.PatternWorkspaceReturn(Back) ?? AdminPaths.SiteEditorPatterns + "?kind=parts";
-            if (part is not null)
-            {
-                data["type"]!["label"] = T["Navigation.TemplatePart"].Value;
-                data["region"]!["label"] = part.Title;
-                data["region"]!["apiPath"] = NetPress.Admin.Endpoints.TemplateWorkbenchEndpoints.PartPath(part.Slug);
-                data["region"]!["versioned"] = true;
-            }
+            data["type"]!["label"] = T["Navigation.TemplatePart"].Value;
+            data["region"]!["label"] = _title;
+            data["region"]!["apiPath"] = NetPress.Admin.Endpoints.TemplateWorkbenchEndpoints.PartPath(model.Region);
+            data["region"]!["versioned"] = true;
+            data["region"]!["partHistory"] = true;
+            data["region"]!["historyPath"] = NetPress.Admin.Endpoints.TemplateWorkbenchEndpoints.PartHistoryPath(model.Region);
+            data["region"]!["classicHistoryUrl"] = AdminPaths.SiteEditor + "/revisions?part=" + Uri.EscapeDataString(model.Region);
             _editorData = data.ToJsonString();
         }
     }

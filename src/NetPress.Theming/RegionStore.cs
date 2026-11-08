@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Blocks;
 using NetPress.Caching;
@@ -72,6 +73,17 @@ public sealed class RegionStore : IRegionStore
     public Task<RegionContent?> TrySaveAsync(string themeId, string region, BlockTree body, VisualEntityVersion? expected, CancellationToken cancellationToken = default) =>
         SaveCoreAsync(themeId, region, body, expected, true, cancellationToken);
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<RegionContent>> HistoryAsync(string themeId, string region, CancellationToken cancellationToken = default)
+    {
+        if (await GetAsync(themeId, region, cancellationToken) is not { } current)
+            return [];
+
+        var archived = await ThemeBlockHistory.ReadAsync(_db, HistoryKey(current.Id), cancellationToken);
+        return [current, .. archived.Where(revision => revision.Version < current.Version)
+            .Select(revision => current with { Body = BlockTree.Parse(revision.Source), UpdatedAt = revision.SavedAt, Version = revision.Version })];
+    }
+
     private async Task<RegionContent?> SaveCoreAsync(string themeId, string region, BlockTree body, VisualEntityVersion? expected, bool checkVersion, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
@@ -87,14 +99,18 @@ public sealed class RegionStore : IRegionStore
             return null;
         }
         var creating = row is null;
+        var json = sanitized.ToJson();
+        SettingRecord? history = null;
         if (row is null)
         {
-            row = new ThemeRegionRecord { ThemeId = themeId, Region = region, Body = sanitized.ToJson() };
+            row = new ThemeRegionRecord { ThemeId = themeId, Region = region, Body = json };
             _db.ThemeRegions.Add(row);
         }
         else
         {
-            row.Body = sanitized.ToJson();
+            if (!string.Equals(row.Body, json, StringComparison.Ordinal))
+                history = await ThemeBlockHistory.StageAsync(_db, HistoryKey(row.Id), new(row.Version, Utc(row.UpdatedAt), row.Body), cancellationToken);
+            row.Body = json;
         }
 
         try
@@ -105,15 +121,18 @@ public sealed class RegionStore : IRegionStore
         {
             return null;
         }
-        catch (DbUpdateException) when (checkVersion && creating)
+        catch (DbUpdateException) when (checkVersion && (creating || history is not null))
         {
-            if (await _db.ThemeRegions.AsNoTracking().AnyAsync(r => r.ThemeId == themeId && r.Region == region, cancellationToken))
+            var saved = await _db.ThemeRegions.AsNoTracking().SingleOrDefaultAsync(r => r.ThemeId == themeId && r.Region == region, cancellationToken);
+            if (expected != (saved is null ? null : new VisualEntityVersion(saved.Id, saved.Version)))
                 return null;
             throw;
         }
         finally
         {
             _db.Entry(row).State = EntityState.Detached;
+            if (history is not null)
+                _db.Entry(history).State = EntityState.Detached;
         }
         _cache.Remove(Key(themeId, region));
         return Map(row);
@@ -124,13 +143,41 @@ public sealed class RegionStore : IRegionStore
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         ArgumentException.ThrowIfNullOrWhiteSpace(region);
-        var deleted = await _db.ThemeRegions.Where(r => r.ThemeId == themeId && r.Region == region).ExecuteDeleteAsync(cancellationToken);
+        var row = await _db.ThemeRegions.AsNoTracking().SingleOrDefaultAsync(r => r.ThemeId == themeId && r.Region == region, cancellationToken);
+        if (row is null)
+        {
+            _cache.Remove(Key(themeId, region));
+            return false;
+        }
+        var key = HistoryKey(row.Id);
+        var history = await _db.Settings.AsNoTracking().SingleOrDefaultAsync(s => s.Key == key, cancellationToken);
+        _db.ThemeRegions.Remove(row);
+        if (history is not null)
+            _db.Settings.Remove(history);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+        finally
+        {
+            _db.Entry(row).State = EntityState.Detached;
+            if (history is not null)
+                _db.Entry(history).State = EntityState.Detached;
+        }
         _cache.Remove(Key(themeId, region));
-        return deleted > 0;
+        return true;
     }
 
     private static string Key(string themeId, string region) => $"theme:region:{themeId}:{region}";
 
+    private static string HistoryKey(long id) => "netpress.region.history." + id.ToString(CultureInfo.InvariantCulture);
+
+    private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
+
     private static RegionContent Map(ThemeRegionRecord row) =>
-        new(row.Id, row.ThemeId, row.Region, BlockTree.Parse(row.Body), new DateTimeOffset(DateTime.SpecifyKind(row.UpdatedAt, DateTimeKind.Utc)), row.Version);
+        new(row.Id, row.ThemeId, row.Region, BlockTree.Parse(row.Body), Utc(row.UpdatedAt), row.Version);
 }

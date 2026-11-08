@@ -13958,6 +13958,7 @@ msgstr "Overlay templates let you customize the appearance of the dialog that op
 msgid "Navigation.OverlayTemplateTitle"
 msgstr "Navigation Overlay"
 
+#: client/editor/src/app/navigation-overlays.ts
 msgid "Navigation.TemplatePart"
 msgstr "Template part"
 
@@ -20928,117 +20929,155 @@ msgstr "The settings for this view could not be read."
 msgid "SavedViews.ApplyFailed"
 msgstr "The view could not be applied. Reopen the list and try again."
 
+#: client/editor/src/revisions/TemplateRevisionView.tsx
 msgid "VisualRevision.DiscardEdits"
 msgstr "Restore this revision and discard your unsaved changes?"
 
+#: client/editor/src/revisions/VisualRevisionView.tsx
 msgid "VisualRevision.VersionConflict"
 msgstr "Someone else has updated this post. Exit revisions and reload the editor before restoring."
 
+#: client/editor/src/revisions/VisualRevisionView.tsx
 msgid "VisualRevision.RestoreFailed"
 msgstr "This revision could not be restored."
 
+#: client/editor/src/app/App.tsx
 msgid "VisualRevision.Missing"
 msgstr "This revision is unavailable."
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Added"
 msgstr "Added"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Removed"
 msgstr "Removed"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Moved"
 msgstr "Moved"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Changed"
 msgstr "Changed"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Unchanged"
 msgstr "Unchanged"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Revisions"
 msgstr "Revisions"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Exit"
 msgstr "Exit"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.ShowChanges"
 msgstr "Show changes"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Settings"
 msgstr "Settings"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.NoRevisions"
 msgstr "No revisions available."
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Restoring"
 msgstr "Restoring…"
 
+#: client/editor/src/revisions/VisualRevisionView.tsx
 msgid "VisualRevision.Restore"
 msgstr "Restore"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Options"
 msgstr "Options"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Retry"
 msgstr "Retry"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Loading"
 msgstr "Loading revision…"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.NextChangedBlock"
 msgstr "Go to modified block"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Block"
 msgstr "Block"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.CloseSettings"
 msgstr "Close settings"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Untitled"
 msgstr "(no title)"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Classic"
 msgstr "Open the classic revisions interface"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Autosave"
 msgstr "Autosave"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Author"
 msgstr "Author"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.NoBlock"
 msgstr "No block selected."
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.JumpSelected"
 msgstr "Jump to selected block"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.MovedPosition"
 msgstr "Moved from position {0} to {1}"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Content"
 msgstr "Content"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.ChangedAttributes"
 msgstr "Changed attributes"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.ChangedBlocks"
 msgstr "Modified blocks"
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.ReadingTime"
 msgstr "{0} words, {1} minute read."
 
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
 msgid "VisualCanvas.Title"
 msgstr "Revision content"
 
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
 msgid "VisualCanvas.Unavailable"
 msgstr "A safe visual preview is unavailable for this block."
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.BackToEditor"
 msgstr "Back to editor"
 
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
 msgid "VisualCanvas.Changes"
 msgstr "Revision changes"
 
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
 msgid "VisualCanvas.GoToBlock"
 msgstr "Go to modified block: {0}"
 
@@ -26620,6 +26659,10 @@ msgstr "The theme settings have changed. Reopen the workspace before applying th
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:58
 msgid "ThemeDesign.StyleBook"
 msgstr "Style Book"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor
+msgid "ThemeDesign.RevisionCount"
+msgstr "{0} Revisions"
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:83
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:92

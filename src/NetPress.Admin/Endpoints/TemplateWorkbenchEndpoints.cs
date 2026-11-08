@@ -22,6 +22,7 @@ internal static class TemplateWorkbenchEndpoints
     internal const string PartActionPath = "/api/v1" + ApiPath + "/parts/action";
     internal static string PartPath(string slug) => ApiPath + "/parts/" + Uri.EscapeDataString(slug);
     internal static string PartPreviewPath(string slug) => "/api/v1" + PartPath(slug) + "/preview";
+    internal static string PartHistoryPath(string slug) => PartPath(slug) + "/history";
 
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
@@ -34,6 +35,8 @@ internal static class TemplateWorkbenchEndpoints
         group.MapGet("/parts/{region}", ReadPartAsync);
         group.MapPut("/parts/{region}", SavePartAsync).DisableAntiforgery();
         group.MapGet("/parts/{region}/preview", PreviewPartAsync);
+        group.MapGet("/parts/{region}/history", PartHistoryAsync);
+        group.MapPost("/parts/{region}/history/restore", RestorePartAsync).DisableAntiforgery();
         group.MapPost("/parts/action", ChangePartAsync).DisableAntiforgery();
     }
 
@@ -132,6 +135,30 @@ internal static class TemplateWorkbenchEndpoints
         var preview = await RegionAdminService.RenderBodyPreviewAsync(part.Body, renderer, ct);
         http.Response.Headers.ContentSecurityPolicy = "sandbox allow-same-origin; default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; frame-ancestors 'self'; base-uri 'self'";
         return Results.Content(preview ?? "<!doctype html><meta charset=\"utf-8\">", "text/html; charset=utf-8");
+    }
+
+    private static async Task<IResult> PartHistoryAsync(string region, ShellBuildContext shell, SiteTemplatePartsService parts, CancellationToken ct)
+    {
+        if (shell.Descriptor.Theme is not { } theme || await parts.GetAsync(theme, region, ct) is not { } part)
+            return Results.NotFound();
+        return Results.Ok(await parts.HistoryAsync(theme, part, ct));
+    }
+
+    private static async Task<IResult> RestorePartAsync(HttpContext http, string region, long revision, ShellBuildContext shell,
+        SiteTemplatePartsService parts, ICapabilityChecker capabilities, CancellationToken ct)
+    {
+        if (await ReadBodyAsync(http, ct) is not { EntityVersion: { } expected })
+            return Results.BadRequest();
+        if (shell.Descriptor.Theme is not { } theme || await parts.GetAsync(theme, region, ct) is not { } part)
+            return Results.NotFound();
+        if (expected != part.Version)
+            return Results.Conflict();
+
+        var unfiltered = await capabilities.HasAsync(http.User, Capabilities.HtmlUnfiltered, ct);
+        var result = await parts.RestoreAsync(theme, part, revision, unfiltered, http.User.GetUserId(), ct);
+        return result.Part is { Body: { } body } updated
+            ? Results.Ok(new { body, entityVersion = updated.Version, version = updated.Version?.Version ?? 0, updated.UpdatedAt, updated.Title })
+            : PartError(result.Status);
     }
 
     private static async Task<IResult> ChangePartAsync(HttpContext http, ShellBuildContext shell, SiteTemplatePartsService parts, ICapabilityChecker capabilities, IStringLocalizer translator, CancellationToken ct)

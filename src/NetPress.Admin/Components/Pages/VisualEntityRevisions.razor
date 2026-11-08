@@ -1,0 +1,147 @@
+@page "/admin/site-editor/revisions"
+@inherits AdminPage
+@using System.Globalization
+@using System.Text.Json
+@using NetPress.Admin.Endpoints
+@using NetPress.Themes
+@inject IServiceProvider Services
+@inject SiteTemplatePartsService Parts
+@inject TemplateWorkspaceService Workspace
+@inject NavigationManager Navigation
+@inject AdminModuleContextFactory ModuleContext
+@inject AdminNonce Nonce
+@inject AdminClock Clock
+
+<PageTitle>@(_title ?? T["PostSummary.Revisions"].Value) · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="@T["PostSummary.Revisions"].Value" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_title is null)
+{
+  return;
+}
+@{
+  var titleLink = "<a href=\"" + WebUtility.HtmlEncode(_editUrl) + "\">" + WebUtility.HtmlEncode(_displayTitle) + "</a>";
+}
+<div class="np-page-head pg-revs__head">
+  <h1 class="np-h1 pg-revs__title">@((MarkupString)T["ContentRevisions.CompareRevisionsOf", titleLink].Value)</h1>
+</div>
+<a class="pg-revs__back" href="@_editUrl">&larr; @T["ContentRevisions.GoToTheEditor"].Value</a>
+<div class="pg-revisions" data-np-mount="module" data-np-module="@AdminImportMap.RevisionsSpecifier" data-np-style="@AdminImportMap.RevisionsStyle"
+     data-np-content-id="@_entityId" data-np-edit-url="@_editUrl" data-np-history-path="@_historyPath" data-enhance-nav="false">
+  <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_context)</script>
+  <script type="application/json" data-np-revisions nonce="@_nonce">@((MarkupString)_revisions)</script>
+  <div class="np-card pg-revisions__nojs">
+    <div class="np-card__body">
+      <p class="np-help">@T["ContentRevisions.ComparingTwoVersionsRequiresScriptingTheRevisionsAreListedBelow"].Value</p>
+      <ul class="np-list">
+        @foreach (var item in _versions)
+        {
+          <li class="np-list__item">
+            <span class="np-list__main">
+              <span class="np-text-sm">@item.Author</span>
+              <span class="np-list__meta"><time datetime="@item.CreatedAt.ToString("O")">@item.At</time> · @item.Title</span>
+            </span>
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "path")]
+    public string? TemplatePath { get; set; }
+
+    [SupplyParameterFromQuery(Name = "part")]
+    public string? PartSlug { get; set; }
+
+    private string? _title;
+    private string _displayTitle = "";
+    private string _editUrl = "";
+    private string _historyPath = "";
+    private long _entityId;
+    private IReadOnlyList<ContentRevisionsItem> _versions = [];
+    private string _context = "{}";
+    private string _revisions = "[]";
+    private string _nonce = "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _title = null;
+        if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
+            return;
+
+        var ct = HttpContext?.RequestAborted ?? CancellationToken.None;
+        if ((TemplatePath is null) == (PartSlug is null) || Admin.Descriptor.Theme is not { } theme)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        var entity = TemplatePath is not null ? await LoadTemplateAsync(theme, ct) : await LoadPartAsync(theme, ct);
+        if (entity is null || _versions.Count == 0)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        _entityId = entity.Id;
+        _title = T["ContentRevisions.CompareRevisionsOf", _displayTitle].Value;
+        _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
+        _context = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, _title, NetPress.Kernel.Shells.RegistrySet.CorePluginId, ct);
+        var latest = _versions[0];
+        _revisions = JsonSerializer.Serialize(new ContentRevisionsPayload(
+            new ContentRevisionsCurrent(_displayTitle, latest.Author, latest.At, latest.AtFull, entity.Version, Admin.UserId)
+            { Ago = latest.Ago, DateShort = latest.DateShort }, _versions), ContentRevisionsJsonContext.Default.ContentRevisionsPayload);
+    }
+
+    private async Task<VisualEntityVersion?> LoadTemplateAsync(string theme, CancellationToken ct)
+    {
+        if (TemplatePath is not { Length: > 0 and <= 240 } path ||
+            Services.GetService(typeof(IVisualTemplateStore)) is not IVisualTemplateStore templates ||
+            await templates.OpenAsync(path, ct) is not { Version: { } entity } template)
+            return null;
+
+        var history = await templates.HistoryAsync(template.Path, ct);
+        if (history.Count == 0 || history[0].Version != entity.Version)
+            return null;
+        _displayTitle = template.Document.Title
+            ?? (await Workspace.ListAsync(theme, ct))?.FirstOrDefault(item => item.File.Path == path)?.Title
+            ?? System.IO.Path.GetFileNameWithoutExtension(template.Path);
+        var query = QueryString.Create("path", template.Path);
+        _historyPath = TemplateWorkbenchEndpoints.ApiPath + "/history" + query;
+        _editUrl = AdminPaths.SiteEditorTemplates + "/edit" + query;
+        _versions = [.. history.Select(item => Item(item.Version, item.SavedAt, item.Document.Title ?? _displayTitle, null, null, item.Version == entity.Version))];
+        return entity;
+    }
+
+    private async Task<VisualEntityVersion?> LoadPartAsync(string theme, CancellationToken ct)
+    {
+        if (PartSlug is not { Length: > 0 and <= 100 } slug ||
+            await Parts.GetAsync(theme, slug, ct) is not { Version: { } entity } part)
+            return null;
+
+        var history = await Parts.HistoryAsync(theme, part, ct);
+        if (history.Count == 0 || !string.Equals(history[0].Document.Title, part.Title, StringComparison.Ordinal) ||
+            !history[0].Document.Body.Equals(part.Body))
+            return null;
+        _displayTitle = part.Title;
+        _historyPath = TemplateWorkbenchEndpoints.PartHistoryPath(part.Slug);
+        _editUrl = AdminPaths.SiteEditorPatternParts + "/" + Uri.EscapeDataString(part.Slug);
+        var current = history[0].Version;
+        _versions = [.. history.Select(item => Item(item.Version, item.SavedAt, item.Document.Title, item.AuthorId, item.AuthorName, item.Version == current))];
+        return entity;
+    }
+
+    private ContentRevisionsItem Item(long id, DateTimeOffset at, string title, long? authorId, string? author, bool current) =>
+        new(id, "manual", T["PostSummary.Revisions"].Value, author ?? "—", authorId, at, Clock.Brief(at), Clock.Full(at), title, current)
+        {
+            Ago = T["ContentRevisions.Ago", ContentDates.Diff(T, at, Clock.Now)].Value,
+            DateShort = Clock.Local(at).ToString(T["ContentRevisions.MMMDYyyyHHMm"].Value, CultureInfo.InvariantCulture),
+            RevisionDate = ContentDates.Revision(T, Clock.Local(at)),
+        };
+}

@@ -15,6 +15,7 @@ const TAB = 'button.np-tabs__item[role="tab"]';
 const COLOR = 'input[type="color"][data-np-theme-color]';
 const COLOR_VALUE = "input[data-np-theme-color-value]";
 const REVISION = "styleRevision";
+const REVISION_OPTION = "button[data-np-theme-revision]";
 const RESET = "styleReset";
 const PATCH_FIELDS = [
   "styleBlockPatch", "styleBackgroundPatch", "styleShadowPresets", "styleElementColorPatch", "stylePalettePatch",
@@ -244,6 +245,11 @@ class Workspace {
     });
     this.form.addEventListener("click", (event) => this.click(event));
     this.form.addEventListener("keydown", (event) => this.tabKey(event));
+    this.form.addEventListener("focusin", (event) => {
+      if (event.target instanceof HTMLButtonElement && event.target.matches(REVISION_OPTION)) {
+        this.roveRevision(event.target);
+      }
+    });
     this.form.addEventListener("submit", (event) => this.submit(event));
     const revisions = this.form.querySelector<HTMLDetailsElement>("details[data-np-theme-revisions]");
     revisions?.addEventListener("toggle", () => {
@@ -354,7 +360,8 @@ class Workspace {
     } else if (button.hasAttribute("data-np-theme-token-reset")) {
       event.preventDefault();
       this.resetToken(button);
-    } else if (button.hasAttribute("data-np-theme-revision")) {
+    } else if (button.matches(REVISION_OPTION)) {
+      this.roveRevision(button);
       this.selectRevision(button);
       this.preview();
     } else if (button.hasAttribute("data-np-theme-revision-cancel")) {
@@ -375,7 +382,12 @@ class Workspace {
 
   private tabKey(event: KeyboardEvent): void {
     const button = event.target;
-    if (!(button instanceof HTMLButtonElement) || !button.matches(TAB)) return;
+    if (!(button instanceof HTMLButtonElement)) return;
+    if (button.matches(REVISION_OPTION)) {
+      this.revisionKey(event, button);
+      return;
+    }
+    if (!button.matches(TAB)) return;
 
     const tabs = this.tabs(button).filter((tab) => !tab.disabled);
     const index = tabs.indexOf(button);
@@ -434,14 +446,31 @@ class Workspace {
   }
 
   private revisions(): NodeListOf<HTMLButtonElement> {
-    return this.form.querySelectorAll("button[data-np-theme-revision]");
+    return this.form.querySelectorAll(REVISION_OPTION);
+  }
+
+  private roveRevision(active: HTMLButtonElement): void {
+    for (const option of this.revisions()) option.tabIndex = option === active ? 0 : -1;
+  }
+
+  private revisionKey(event: KeyboardEvent, active: HTMLButtonElement): void {
+    const options = [...this.revisions()];
+    const index = options.indexOf(active);
+    if (index < 0) return;
+
+    const offset = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+    if (!offset && event.key !== "Home" && event.key !== "End") return;
+    const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 :
+      Math.min(Math.max(index + offset, 0), options.length - 1);
+    event.preventDefault();
+    options[next]?.focus();
   }
 
   private selectRevision(revision: HTMLButtonElement | undefined): void {
     if (this.revision === revision) return;
     this.revision = revision;
     for (const option of this.revisions()) {
-      option.setAttribute("aria-pressed", String(option === revision));
+      option.setAttribute("aria-selected", String(option === revision));
     }
     for (const indicator of this.form.querySelectorAll<HTMLElement>("[data-np-theme-revision-actions], [data-np-theme-historical]")) {
       indicator.hidden = !revision;

@@ -49,6 +49,72 @@ public sealed partial class PatternWorkspaceTests
         Assert.Equal(ContentStatus.Draft, saved?.Status);
     }
 
+    [Fact]
+    public async Task 部件历史恢复按当前实体版本和主题隔离()
+    {
+        const string parts = "/api/v1/admin/template-workbench/parts/";
+        var ct = TestContext.Current.CancellationToken;
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], AdminSite.ThemesPath, "aurora", ct);
+        var (token, headers) = Antiforgery(await site.GetAsync("/admin/site-editor/patterns?kind=parts", site.Admin, ct));
+        headers["X-CSRF-Token"] = token;
+        var creation = await site.FormAsync(parts + "action", [new("__RequestVerificationToken", token), new("operation", "create"),
+            new("title", "Revision fixture"), new("area", "header")], site.Admin, headers, ct);
+        Assert.Equal(StatusCodes.Status302Found, creation.StatusCode);
+        var slug = new Uri("http://localhost" + creation.Headers.Location).Segments[^1];
+        var custom = await SaveTwiceAsync(slug);
+        var region = await SaveTwiceAsync("sidebar");
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.GetAsync(parts + slug + "/history", null, ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(parts + slug + "/history", site.Subscriber, ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(parts + "missing/history", site.Admin, ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status409Conflict, (await RestoreAsync(slug, custom.Revision, custom.First)).StatusCode);
+        Assert.Equal(StatusCodes.Status409Conflict, (await RestoreAsync("sidebar", region.Revision, custom.Current)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await RestoreAsync(slug, long.MaxValue, custom.Current)).StatusCode);
+
+        foreach (var (name, fixture) in new[] { (slug, custom), ("sidebar", region) })
+        {
+            var restored = await RestoreAsync(name, fixture.Revision, fixture.Current);
+            Assert.Equal(StatusCodes.Status200OK, restored.StatusCode);
+            var saved = Json(restored);
+            Assert.Contains("first snapshot", saved.GetProperty("body").GetRawText(), StringComparison.Ordinal);
+            Assert.Equal(fixture.Current.GetProperty("id").GetInt64(), saved.GetProperty("entityVersion").GetProperty("id").GetInt64());
+            Assert.True(saved.GetProperty("entityVersion").GetProperty("version").GetInt32() > fixture.Current.GetProperty("version").GetInt32());
+            var read = await site.GetAsync(parts + name, site.Admin, ct);
+            Assert.Contains("first snapshot", read.Body, StringComparison.Ordinal);
+        }
+
+        async Task<(long Revision, JsonElement First, JsonElement Current)> SaveTwiceAsync(string name)
+        {
+            var initial = Json(await site.GetAsync(parts + name, site.Admin, ct)).GetProperty("entityVersion");
+            var first = Json(await WriteAsync(parts + name, "PUT", initial, "first snapshot")).GetProperty("entityVersion");
+            var current = Json(await WriteAsync(parts + name, "PUT", first, "second snapshot")).GetProperty("entityVersion");
+            var timeline = Json(await site.GetAsync(parts + name + "/history", site.Admin, ct));
+            var revision = Assert.Single(timeline.EnumerateArray(), item => item.GetProperty("document").GetProperty("body").GetRawText().Contains("first snapshot", StringComparison.Ordinal));
+            Assert.Contains("second snapshot", timeline[0].GetProperty("document").GetProperty("body").GetRawText(), StringComparison.Ordinal);
+            return (revision.GetProperty("version").GetInt64(), first, current);
+        }
+
+        Task<TestResponse> RestoreAsync(string name, long revision, JsonElement version) =>
+            WriteAsync(parts + name + "/history/restore?revision=" + revision.ToString(CultureInfo.InvariantCulture), "POST", version);
+
+        Task<TestResponse> WriteAsync(string url, string method, JsonElement version, string? body = null) =>
+            site.Site.SendAsync(new TestRequest(url)
+            {
+                Method = method,
+                User = site.Admin,
+                ContentType = "application/json",
+                Headers = headers,
+                Body = JsonSerializer.Serialize(new { entityVersion = version, body = body is null ? null : BlockTree.FromText(body) }),
+            }, ct);
+
+        static JsonElement Json(TestResponse response)
+        {
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            using var json = JsonDocument.Parse(response.Body);
+            return json.RootElement.Clone();
+        }
+    }
+
     /// <summary>模板部件正文、名称及导航覆盖层共享既有写入管线，并核对版本及主题边界。</summary>
     [Fact]
     public async Task 独立模板部件可编辑复制并按版本删除()

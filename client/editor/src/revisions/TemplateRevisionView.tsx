@@ -1,7 +1,7 @@
 import { __, ApiError, apiFetch, type BlockTree } from "@netpress/editor-sdk";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { blockGlobals } from "../app/block-global";
-import { navigationOverlays } from "../app/navigation-overlays";
+import { navigationOverlays, type TemplatePartRecord } from "../app/navigation-overlays";
 import { readRegionEntityVersion } from "../app/region";
 import type { AppServices } from "../app/services";
 import { VisualRevisionScreen } from "./VisualRevisionScreen";
@@ -10,6 +10,8 @@ import type { VisualRevisionSnapshot } from "./visual-model";
 interface TemplateRevision {
   readonly version: number;
   readonly savedAt: string;
+  readonly authorId?: number | null;
+  readonly authorName?: string | null;
   readonly document: { readonly title: string | null; readonly body: BlockTree };
 }
 
@@ -19,11 +21,13 @@ interface Props {
   readonly selection: string;
   readonly select: (id: number) => void;
   readonly exit: () => void;
-  readonly restored: () => void;
+  readonly restored: (record: TemplatePartRecord) => void;
+  readonly classicHistoryUrl?: string | undefined;
+  readonly part?: { readonly version: TemplatePartRecord["entityVersion"]; readonly title: string; readonly dirty: () => boolean } | undefined;
 }
 
 /** 模板历史沿用区块差异画布，恢复时核对当前模板实体的版本。 */
-export function TemplateRevisionView({ app, historyPath, selection, select, exit, restored }: Props) {
+export function TemplateRevisionView({ app, historyPath, selection, select, exit, restored, classicHistoryUrl, part }: Props) {
   const endpoint = app.context.apiBase + historyPath;
   const [entries, setEntries] = useState<readonly TemplateRevision[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,8 +37,12 @@ export function TemplateRevisionView({ app, historyPath, selection, select, exit
   const latest = entries?.at(-1)?.version;
   const selected = selection === "latest" ? latest : Number(selection);
   const index = entries?.findIndex((entry) => entry.version === selected) ?? -1;
+  const fallbackTitle = part?.title ?? app.post.current().title;
   const snapshot = (entry: TemplateRevision | undefined): VisualRevisionSnapshot | null => entry
-    ? { title: entry.document.title || app.post.current().title, excerpt: null, body: entry.document.body } : null;
+    ? { title: entry.document.title || fallbackTitle, excerpt: null, body: entry.document.body } : null;
+  const classic = classicHistoryUrl && index >= 0 && selected !== undefined
+    ? new URL(classicHistoryUrl, window.location.href) : null;
+  if (classic && selected !== undefined) classic.searchParams.set("revision", String(selected));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -48,9 +56,9 @@ export function TemplateRevisionView({ app, historyPath, selection, select, exit
   }, [selection, latest, select]);
 
   const restore = async () => {
-    const entityVersion = readRegionEntityVersion(app.post.get().record);
+    const entityVersion = part ? part.version : readRegionEntityVersion(app.post.get().record);
     if (pending.current || selected === undefined || index < 0 || !entityVersion) return;
-    if ((app.post.isDirty() || blockGlobals(app.store).pending || navigationOverlays(app).pending.length > 0) &&
+    if ((part ? part.dirty() : app.post.isDirty() || blockGlobals(app.store).pending || navigationOverlays(app).pending.length > 0) &&
         !window.confirm(__("VisualRevision.DiscardEdits"))) return;
     pending.current = true;
     setRestoring(true);
@@ -59,8 +67,8 @@ export function TemplateRevisionView({ app, historyPath, selection, select, exit
       const url = new URL(endpoint, window.location.origin);
       url.pathname += "/restore";
       url.searchParams.set("revision", String(selected));
-      await apiFetch(app.context, url.href, { method: "POST", body: { entityVersion } });
-      restored();
+      const record = await apiFetch<TemplatePartRecord>(app.context, url.href, { method: "POST", body: { entityVersion } });
+      restored(record);
     } catch (failure) {
       setError(failure instanceof ApiError && failure.status === 409 ? __("VisualRevision.VersionConflict") :
         failure instanceof Error ? failure.message : __("VisualRevision.RestoreFailed"));
@@ -70,11 +78,11 @@ export function TemplateRevisionView({ app, historyPath, selection, select, exit
   };
 
   return <VisualRevisionScreen app={app} entries={(entries ?? []).map((entry) => ({
-    id: entry.version, kind: "revision", authorId: null, authorName: null, createdAt: entry.savedAt,
-    title: entry.document.title || app.post.current().title,
+    id: entry.version, kind: "revision", authorId: entry.authorId ?? null, authorName: entry.authorName ?? null, createdAt: entry.savedAt,
+    title: entry.document.title || fallbackTitle,
   }))} selectedId={index >= 0 ? selected ?? null : null} snapshot={snapshot(entries?.[index])}
     previous={snapshot(entries?.[index - 1])} loading={entries === null && error === null} restoring={restoring}
-    error={error ?? (entries?.length && index < 0 ? __("VisualRevision.Missing") : null)} classicHref={null}
+    error={error ?? (entries?.length && index < 0 ? __("VisualRevision.Missing") : null)} classicHref={classic?.href ?? null}
     onSelect={select} onExit={exit} onRestore={() => void restore()} onRetry={() => {
       setError(null);
       setEntries(null);

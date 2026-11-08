@@ -143,6 +143,8 @@ export interface RegionInfo {
   /** 新模板尚待首次保存。 */
   readonly newTemplate?: boolean;
   readonly historyPath?: string;
+  readonly partHistory?: boolean;
+  readonly classicHistoryUrl?: string;
   readonly previewUrl?: string;
   readonly sampleContentId?: number;
   readonly parts?: readonly TemplatePartInfo[];
@@ -154,6 +156,8 @@ export interface TemplatePartInfo {
   readonly name: string;
   readonly label: string;
   readonly apiPath: string;
+  readonly historyPath?: string;
+  readonly classicHistoryUrl?: string;
   readonly area?: TemplatePartArea;
   readonly previewUrl?: string;
 }
