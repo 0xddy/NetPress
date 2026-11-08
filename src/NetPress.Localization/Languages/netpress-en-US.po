@@ -13791,6 +13791,26 @@ msgstr "Removed {0}"
 msgid "Navigation.AddLink"
 msgstr "Add link"
 
+#: client/editor/src/app/NavigationPageCreator.tsx:49 client/editor/src/app/NavigationPageCreator.tsx:53 client/editor/src/app/NavigationPageCreator.tsx:72 client/editor/src/toolbar/WpLinkPopover.tsx:272
+msgid "Navigation.CreatePage"
+msgstr "Create page"
+
+#: client/editor/src/app/NavigationPageCreator.tsx:56
+msgid "Navigation.CreatePageDescription"
+msgstr "Create a new page to add to your Navigation."
+
+#: client/editor/src/app/NavigationPageCreator.tsx:67
+msgid "Navigation.CreatePageDraftHelp"
+msgstr "Turn off to save a draft. Publish it to show it on the site."
+
+#: client/editor/src/app/NavigationPageCreator.tsx:41
+msgid "Navigation.PageCreatedLinkFailed"
+msgstr "The page exists. Adding its link failed."
+
+#: client/editor/src/app/NavigationPageCreator.tsx:43
+msgid "Navigation.PageCreationFailed"
+msgstr "Could not create the page. Please try again."
+
 msgid "Navigation.AddSubmenu"
 msgstr "Add submenu"
 

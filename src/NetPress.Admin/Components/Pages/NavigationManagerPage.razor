@@ -21,7 +21,7 @@
       <h1>@(_selected?.Title ?? T["CommandPalette.Navigation"].Value)</h1>
       @if (_selected is not null) { @Actions(_selected) }
     </header>
-    <p>@(Id.HasValue ? T["SharedNavigation.Description"].Value : T["SharedNavigation.ManageDescription"].Value)</p>
+    <p>@(_selected is not null || Id.HasValue ? T["SharedNavigation.Description"].Value : T["SharedNavigation.ManageDescription"].Value)</p>
     @if (_selected is not null)
     {
       <div data-nav-workspace-panel></div>
@@ -43,7 +43,8 @@
     }
     else if (_items.Count == 0)
     {
-      <p>@T["SharedNavigation.Empty"].Value</p>
+      <p role="status" data-nav-fallback="@Endpoints.NavigationManagerEndpoints.FallbackPath">@T["SharedNavigation.Empty"].Value</p>
+      <button type="button" class="np-btn" data-nav-fallback-retry hidden>@T["SiteChanges.Retry"].Value</button>
     }
     else
     {
@@ -120,26 +121,7 @@
         if (Id is { } id)
         {
             if (await Contents.GetAsync(id, ct) is { Type: NavigationContent.Type } menu && menu.Status != ContentStatus.Trashed)
-            {
                 _selected = menu;
-                _preview = (await Renderer.RenderAsync(menu.Body, new BlockRenderOptions { Preview = true }, ct)).Value;
-                var parser = new AngleSharp.Html.Parser.HtmlParser();
-                var index = 0;
-                AddItems(menu.Body.Blocks, 0);
-
-                void AddItems(IReadOnlyList<Block> blocks, int depth)
-                {
-                    foreach (var block in blocks)
-                    {
-                        if (block.Type is not ("core/navigation-submenu" or "core/navigation-link" or "core/page-list"))
-                            continue;
-                        using var label = parser.ParseDocument(block.GetString("label") ?? "");
-                        _outline.Add((index++, depth, label.Body?.TextContent is { Length: > 0 } text ? text :
-                            block.GetString("url") ?? (block.Type == "core/page-list" ? T["PageList.Title"].Value : T["MenuEditor.CustomLinks"].Value)));
-                        AddItems(block.Children, depth + 1);
-                    }
-                }
-            }
         }
         else
         {
@@ -150,7 +132,32 @@
                 if (!batch.HasNext)
                     break;
             }
+            if (_items is [var single])
+                _selected = single;
         }
+        if (_selected is { } selected)
+            await LoadPreviewAsync(selected, ct);
         _ctx = await ModuleContext.WriteAsync(Admin, HttpContext, Id.HasValue ? $"/admin/site-editor/navigation/{Id.Value}" : "/admin/site-editor/navigation", T["CommandPalette.Navigation"].Value, NetPress.Kernel.Shells.RegistrySet.CorePluginId, ct);
+    }
+
+    private async Task LoadPreviewAsync(Content menu, CancellationToken ct)
+    {
+        _preview = (await Renderer.RenderAsync(menu.Body, new BlockRenderOptions { Preview = true }, ct)).Value;
+        var parser = new AngleSharp.Html.Parser.HtmlParser();
+        var index = 0;
+        AddItems(menu.Body.Blocks, 0);
+
+        void AddItems(IReadOnlyList<Block> blocks, int depth)
+        {
+            foreach (var block in blocks)
+            {
+                if (block.Type is not ("core/navigation-submenu" or "core/navigation-link" or "core/page-list"))
+                    continue;
+                using var label = parser.ParseDocument(block.GetString("label") ?? "");
+                _outline.Add((index++, depth, label.Body?.TextContent is { Length: > 0 } text ? text :
+                    block.GetString("url") ?? (block.Type == "core/page-list" ? T["PageList.Title"].Value : T["MenuEditor.CustomLinks"].Value)));
+                AddItems(block.Children, depth + 1);
+            }
+        }
     }
 }

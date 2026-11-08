@@ -231,6 +231,7 @@ public static class ServiceCollectionExtensions
             Endpoints.TermActionEndpoints.Map(endpoints);
             Endpoints.MediaActionEndpoints.Map(endpoints);
             Endpoints.MenuActionEndpoints.Map(endpoints);
+            Endpoints.NavigationManagerEndpoints.Map(endpoints);
             Endpoints.AccountActionEndpoints.Map(endpoints);
             Endpoints.ThemeActionEndpoints.Map(endpoints);
             Endpoints.TemplateActionEndpoints.Map(endpoints);

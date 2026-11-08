@@ -13791,6 +13791,26 @@ msgstr "已移除{0}"
 msgid "Navigation.AddLink"
 msgstr "添加链接"
 
+#: client/editor/src/app/NavigationPageCreator.tsx:49 client/editor/src/app/NavigationPageCreator.tsx:53 client/editor/src/app/NavigationPageCreator.tsx:72 client/editor/src/toolbar/WpLinkPopover.tsx:272
+msgid "Navigation.CreatePage"
+msgstr "创建页面"
+
+#: client/editor/src/app/NavigationPageCreator.tsx:56
+msgid "Navigation.CreatePageDescription"
+msgstr "创建一个新页面并将其添加到导航。"
+
+#: client/editor/src/app/NavigationPageCreator.tsx:67
+msgid "Navigation.CreatePageDraftHelp"
+msgstr "关闭此选项可存为草稿。发布后将在站点上显示。"
+
+#: client/editor/src/app/NavigationPageCreator.tsx:41
+msgid "Navigation.PageCreatedLinkFailed"
+msgstr "页面已创建。添加链接失败。"
+
+#: client/editor/src/app/NavigationPageCreator.tsx:43
+msgid "Navigation.PageCreationFailed"
+msgstr "无法创建页面，请重试。"
+
 msgid "Navigation.AddSubmenu"
 msgstr "添加子菜单"
 

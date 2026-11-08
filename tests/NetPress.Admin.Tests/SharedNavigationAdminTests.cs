@@ -79,5 +79,11 @@ public sealed class SharedNavigationAdminTests
         Assert.DoesNotContain("data-nav-record data-id=\"" + menu.Id.ToString(CultureInfo.InvariantCulture) + "\"", unavailable.Body, StringComparison.Ordinal);
         Assert.Equal(menu.Id, (await store.GetAsync(second.Id, Ct))!.Body.Blocks[0].Attrs!.Value.GetProperty("ref").GetInt64());
         Assert.NotNull(await store.GetAsync(draft.Id, Ct));
+        var lastMenu = await site.GetAsync(manager, site.Admin, Ct);
+        using var lastMenuDocument = new HtmlParser().ParseDocument(lastMenu.Body);
+        Assert.Equal(draft.Title, lastMenuDocument.QuerySelector("h1")!.TextContent);
+        Assert.Equal(draft.Id.ToString(CultureInfo.InvariantCulture),
+            lastMenuDocument.QuerySelector("[data-np-navigation-workspace]")?.GetAttribute("data-np-content-id"));
+        Assert.Null(lastMenuDocument.QuerySelector("[data-nav-fallback]"));
     }
 }

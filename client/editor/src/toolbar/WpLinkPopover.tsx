@@ -48,6 +48,9 @@ export interface WpLinkPopoverProps {
     ((href: string, newTab: boolean, nofollow?: boolean) => boolean | void) | undefined;
   /** 插入新实体时保留被选中的站内搜索结果。 */
   readonly onInsert?: ((href: string, newTab: boolean, hit?: SearchHit) => boolean | void) | undefined;
+  readonly initialQuery?: string | undefined;
+  readonly focusCreatePage?: boolean | undefined;
+  readonly onCreatePage?: ((query: string, newTab: boolean) => void) | undefined;
   readonly onRemove?: (() => boolean | void) | undefined;
 }
 
@@ -59,10 +62,11 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   const current = attrMode ? (props.value ?? "") : (link?.href ?? "");
   const hasLink = current !== "";
   const input = useRef<HTMLInputElement>(null);
+  const createPage = useRef<HTMLSpanElement>(null);
   const [editing, setEditing] = useState(!hasLink);
   const wasEditing = useRef(editing);
   const preview = useRef<HTMLAnchorElement>(null);
-  const [href, setHref] = useState(current);
+  const [href, setHref] = useState(current || props.initialQuery || "");
   const [newTab, setNewTab] = useState(props.newTab ?? link?.newTab ?? false);
   const [nofollow, setNofollow] = useState(props.nofollow ?? false);
   const [advanced, setAdvanced] = useState(false);
@@ -80,11 +84,15 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   // 编辑结束后仍保留弹层焦点，Escape 和后续 Tab 才能继续操作链接预览。
   useLayoutEffect(() => {
     if (editing) {
-      input.current?.focus();
-      input.current?.select();
+      const action = props.focusCreatePage ? createPage.current?.querySelector("button") : null;
+      if (action) action.focus();
+      else {
+        input.current?.focus();
+        input.current?.select();
+      }
     } else if (props.advancedOptions && wasEditing.current) preview.current?.focus();
     wasEditing.current = editing;
-  }, [editing, props.advancedOptions]);
+  }, [editing, props.advancedOptions, props.focusCreatePage]);
 
   useLayoutEffect(() => {
     list.current
@@ -256,6 +264,14 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                   </button>
                 ))}
               </div>
+            )}
+            {props.onCreatePage && (
+              <span ref={createPage}>
+                <Button class="npe-wlink__create-page" icon="plus" size="compact"
+                  onClick={() => props.onCreatePage?.(href, newTab)} aria-haspopup="dialog">
+                  {__("Navigation.CreatePage")}
+                </Button>
+              </span>
             )}
             {props.advancedOptions ? (
               <>

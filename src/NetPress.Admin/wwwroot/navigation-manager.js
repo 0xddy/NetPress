@@ -34,7 +34,10 @@ async function write(action, title, dialog) {
     } else {
       const content = await response.json();
       if (action === 'rename') saveNotice(page.dataset.renamed);
-      window.location.assign(`/admin/site-editor/navigation/${content.id}`);
+      if (action === 'rename' && window.location.pathname === '/admin/site-editor/navigation')
+        window.location.reload();
+      else
+        window.location.assign(`/admin/site-editor/navigation/${content.id}`);
     }
   } catch (e) { error(page.dataset.error, dialog); }
   finally {
@@ -85,5 +88,37 @@ function notice() {
   if (!target) return;
   try { target.textContent = sessionStorage.getItem('np-navigation-notice') || ''; sessionStorage.removeItem('np-navigation-notice'); } catch {}
 }
-export default function mount() { notice(); }
+export default function mount(page) {
+  notice();
+  const fallback = page.querySelector('[data-nav-fallback]');
+  if (!fallback) return;
+  const retry = page.querySelector('[data-nav-fallback-retry]');
+  const controller = new AbortController();
+  const prepare = async () => {
+    if (fallback.hasAttribute('aria-busy')) return;
+    fallback.setAttribute('aria-busy', 'true');
+    retry.hidden = true;
+    page.querySelector('[data-nav-error]').hidden = true;
+    const csrf = document.querySelector('meta[name="np-csrf"]');
+    try {
+      const response = await fetch(fallback.dataset.navFallback, {
+        method: 'POST', credentials: 'same-origin', signal: controller.signal,
+        headers: csrf ? { [csrf.dataset.header || 'X-CSRF-Token']: csrf.content } : {},
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      window.location.reload();
+    } catch {
+      if (controller.signal.aborted) return;
+      fallback.removeAttribute('aria-busy');
+      error(page.dataset.error);
+      retry.hidden = false;
+    }
+  };
+  retry.addEventListener('click', prepare);
+  void prepare();
+  return () => {
+    controller.abort();
+    retry.removeEventListener('click', prepare);
+  };
+}
 document.addEventListener('blazor:enhancedload', notice);

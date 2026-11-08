@@ -258,3 +258,13 @@ NetPress 5153 的详情侧栏挂接实际块列表和同一画布、历史及版
 最终隔离 5154 十三组管理页加一组真实访客页通过。包括直接拖放、内层移除、站内搜索实体 ID、英文复核、保存重开、移动版 Esc 回焦、权限及版本保护。原始管理报告有一次目录 iframe 加载等待超时，定向修正只等待目录文档后通过。访客保存前旧序，保存后顺序和链接同步。390px 减少动效为零。汇总 navigation-manager-acceptance-summary.json，验收记录已清理。
 
 Release 零警告，Debug 和 Release 全量各 775 项通过、58 项条件跳过。编辑器首轮 980 项通过，链接调用修正后关联 56 项通过。工作区类型、资源、格式、本地化提取、CLI 及宿主健康通过。隔离根与提交范围见 navigation-manager-root.txt 和 navigation-manager-owned.txt。空目录自动创建默认菜单、单菜单落点、链接浮层创建页面及未核原版动效留待整站后续对照。
+
+## TT5-N03 导航目录入口与创建页面
+
+从 209e8aea 接续。WordPress 7.1.3 / Twenty Twenty-Five 1.5 独立 Docker 8096，原参考 8095 数据未改。真实空目录生成已发布动态页面列表，经典菜单夹具验证主菜单优先，唯一菜单保持目录地址。1440 与 390px 实测新建页面的已发布、草稿、取消和菜单独立复核。冻结与证据见 navigation-entry-freeze.json、navigation-entry-native-empty.json、navigation-entry-native-classic.json 和 navigation-entry-native-discovery.json。
+
+实现管理页打开时显式初始化共享导航，带权限和防伪检查、锁及二次查询。访客和无脚本 GET 不写入。动态页面列表转换、创建页面与菜单独立保存均复用现有内容和块编辑服务。截图补测对齐 350px 浮层、返回初始焦点、英文占位与入场动画。
+
+5155 经典主菜单和 5157 无经典菜单各通过两标签页并发、唯一菜单原址和多菜单详情。5157 额外通过动态页面列表转换、失败重试、低权及三组创建页面实操。发布后菜单仍需复核，草稿菜单链接对访客隐藏。390px 取消零写入并保留查询及焦点。两宽度浮层无横向溢出，两端计算入场动画与过渡为 0 秒。汇总 navigation-entry-acceptance-summary.json，原始验收夹具已回收。
+
+Release 零警告，Debug 和 Release 全量各 775 项、58 项条件跳过，编辑器 983 项与最终关联 45 项通过。类型、正式资源、格式、本地化提取、CLI 及宿主健康通过。隔离目录和提交范围见 navigation-entry-root.txt、navigation-entry-owned.txt。整站继续按页面合批核对，导航的独立「添加区块」子面板与精确弹层锚点仍有差异。

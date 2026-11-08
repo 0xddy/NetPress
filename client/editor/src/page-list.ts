@@ -181,7 +181,9 @@ export function pageListNavigation(doc: Node, pos: number): number | null {
     if (isSharedNavigation(parent)) return null;
     if (parent.type.name === nodeName("core/navigation")) return resolved.before(depth);
   }
-  return null;
+  // 共享导航实体本身就是菜单，根里直接保存链接与页面列表。
+  const topLevel = doc.type.spec.topLevelBlocks as readonly string[] | undefined;
+  return resolved.depth === 0 && topLevel?.includes("core/navigation-link") ? pos : null;
 }
 /** 选择父级或重置属于一次作者编辑；未编辑的跨站待解析标记保持原样。 */
 export function setPageListParent(id: string, parentPageID: number): Command {
@@ -239,7 +241,8 @@ export function convertPageList(
       return false;
     const navigation = pageListNavigation(state.doc, found.pos);
     const resolved = state.doc.resolve(found.pos);
-    if (navigation === null || !canInsertChildren(state, resolved.before(resolved.depth)))
+      const parent = resolved.depth > 0 ? resolved.before(resolved.depth) : null;
+      if (navigation === null || !canInsertChildren(state, parent))
       return false;
     const branches = pageBranches(pages, Number(found.node.attrs.parentPageID ?? 0));
     if (!branches.length) return false;
