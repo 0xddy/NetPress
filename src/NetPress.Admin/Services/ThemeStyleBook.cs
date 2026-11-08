@@ -21,7 +21,7 @@ internal static class ThemeStyleBook
         long? audio,
         long? video)
     {
-        var samples = new List<Dictionary<string, object?>>();
+        var samples = new List<(string Category, Dictionary<string, object?> Sample)>();
         var unavailable = translator["InserterPreview.NoPreviewAvailable"].Value;
         var quotation = Text("Examples.GoodWritingFeelsLikeSomeoneSittingBesideYouTalkingTo");
         var citation = Text("Examples.AWriter");
@@ -113,13 +113,24 @@ internal static class ThemeStyleBook
         return new Dictionary<string, object?>
         {
             ["title"] = translator["ThemeDesign.StyleBook"].Value,
-            ["samples"] = samples,
+            ["overviewLabel"] = translator["ThemeDesign.StyleBookOverview"].Value,
+            ["blocksLabel"] = translator["InserterLibrary.Blocks"].Value,
+            ["categories"] = samples.GroupBy(sample => sample.Category, StringComparer.Ordinal)
+                .OrderBy(category => CategoryOrder(category.Key))
+                .ThenBy(category => category.Key, StringComparer.Ordinal)
+                .Select(category => new Dictionary<string, object?>
+                {
+                    ["slug"] = category.Key,
+                    ["label"] = CategoryLabel(category.Key),
+                    ["samples"] = category.Select(sample => sample.Sample).ToArray(),
+                }).ToArray(),
             ["colors"] = palette.Colors.Where(color => themeColors.Contains(color.Slug)).Select(color => new Dictionary<string, object?>
             {
                 ["slug"] = color.Slug,
                 ["label"] = translator[color.Name].Value,
             }).ToArray(),
             ["colorLabel"] = translator["ThemeDesignVariations.Colors"].Value,
+            ["noColorsLabel"] = translator["ColorControl.TheThemeHasNoColorPalette"].Value,
             ["typeLabel"] = translator["ThemeDesignVariations.Typography"].Value,
         };
 
@@ -129,7 +140,7 @@ internal static class ThemeStyleBook
             if (registry.Find(type) is not { } definition || tree.Flatten().Any(node => registry.Find(node.Type) is null))
                 return;
 
-            samples.Add(new Dictionary<string, object?>
+            samples.Add((definition.Category, new Dictionary<string, object?>
             {
                 ["type"] = type,
                 ["label"] = translator[definition.Title].Value,
@@ -138,8 +149,19 @@ internal static class ThemeStyleBook
                 ["target"] = target,
                 ["contextual"] = contextual,
                 ["placeholder"] = block is null || contextual ? unavailable : null,
-            });
+            }));
         }
+
+        string CategoryLabel(string category) => category switch
+        {
+            BlockCategories.Text => translator["Catalog.Text"].Value,
+            BlockCategories.Media => translator["InserterLibrary.Media"].Value,
+            BlockCategories.Design => translator["Catalog.Design"].Value,
+            BlockCategories.Widgets => translator["Catalog.Widgets"].Value,
+            BlockCategories.Theme => translator["Catalog.Themes"].Value,
+            BlockCategories.Embed => translator["Embed.Embed"].Value,
+            _ => category,
+        };
 
         void AddPost(string type, string target, JsonObject? attrs = null) =>
             Add(type, Query(Node("core/post-template", null, Node(type, attrs))), target, contextual: true);
@@ -148,6 +170,18 @@ internal static class ThemeStyleBook
         Block Paragraph(string key) => BlockTree.Paragraph(Text(key));
         Block Link(string key, string url) => Node("core/navigation-link", new JsonObject { ["label"] = Text(key), ["url"] = url });
     }
+
+    // 与编辑器插入器保持一致；其他分类按名称排在核心分类后面。
+    private static int CategoryOrder(string category) => category switch
+    {
+        BlockCategories.Text => 0,
+        BlockCategories.Media => 1,
+        BlockCategories.Design => 2,
+        BlockCategories.Widgets => 3,
+        BlockCategories.Theme => 4,
+        BlockCategories.Embed => 5,
+        _ => 6,
+    };
 
     private static void CollectColors(JsonElement? settings, HashSet<string> slugs)
     {

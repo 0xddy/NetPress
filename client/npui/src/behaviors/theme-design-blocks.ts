@@ -15,6 +15,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   const field = root?.querySelector<HTMLInputElement>('input[name="styleBlockPatch"]');
   const directory = root?.querySelector<HTMLElement>("[data-np-block-directory]");
   const search = root?.querySelector<HTMLInputElement>("[data-np-block-search]");
+  const clear = root?.querySelector<HTMLButtonElement>("[data-np-block-clear]");
   const empty = root?.querySelector<HTMLElement>("[data-np-block-empty]");
   const editor = root?.querySelector<HTMLElement>("[data-np-block-editor]");
   const title = editor?.querySelector<HTMLElement>("[data-np-block-title]");
@@ -162,16 +163,33 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     }
   };
 
-  root.addEventListener("input", (event) => {
-    // 无名的搜索和编辑控件只在写入草稿字段后才标记工作区为脏。
-    event.stopPropagation();
-    if (event.target !== search) return;
+  const filter = () => {
     const query = search.value.trim().toLocaleLowerCase();
     for (const button of buttons) {
       const text = `${button.dataset["label"]} ${button.dataset["npBlockType"]} ${button.dataset["keywords"]}`;
       button.hidden = !text.toLocaleLowerCase().includes(query);
     }
     empty.hidden = buttons.some((button) => !button.hidden);
+    if (clear) clear.hidden = search.value === "";
+  };
+
+  const resetSearch = () => {
+    search.value = "";
+    filter();
+    search.focus();
+  };
+
+  const showDirectory = (returnFocus = false) => {
+    editor.hidden = true;
+    directory.hidden = false;
+    publishScope(false);
+    if (returnFocus) (selected && !selected.hidden ? selected : search).focus();
+  };
+
+  root.addEventListener("input", (event) => {
+    // 无名的搜索和编辑控件只在写入草稿字段后才标记工作区为脏。
+    event.stopPropagation();
+    if (event.target === search) filter();
   });
 
   root.addEventListener("click", (event) => {
@@ -180,10 +198,9 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     if (button.hasAttribute("data-np-block-type")) {
       open(button);
     } else if (button.hasAttribute("data-np-block-back")) {
-      editor.hidden = true;
-      directory.hidden = false;
-      publishScope(false);
-      (selected && !selected.hidden ? selected : search).focus();
+      showDirectory(true);
+    } else if (button === clear) {
+      resetSearch();
     } else if (button.hasAttribute("data-np-block-reset")) {
       const control = button.closest<HTMLElement>("[data-np-block-property]");
       if (control) commit(control, "");
@@ -224,6 +241,11 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   });
 
   root.addEventListener("keydown", (event) => {
+    if (event.target === search && event.key === "Escape" && search.value && !event.isComposing) {
+      event.preventDefault();
+      resetSearch();
+      return;
+    }
     if (event.key !== "Enter" || event.isComposing || !(event.target instanceof HTMLInputElement) ||
       (event.target !== search && !event.target.hasAttribute("data-np-block-input"))) return;
     event.preventDefault();
@@ -240,6 +262,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     const button = buttons.find((entry) => entry.dataset["npBlockType"] === type);
     if (button) open(button);
   });
+  form.addEventListener("np:theme-block-directory", () => showDirectory());
   form.addEventListener("np:theme-style-sync", (event) => {
     const styles = record((event as CustomEvent<{ styles: unknown }>).detail?.styles);
     source = record(record(styles["styles"])["blocks"]);

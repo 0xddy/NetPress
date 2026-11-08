@@ -13,6 +13,7 @@ const METADATA = new Set(["_handler", "__RequestVerificationToken", "theme", "de
 const PREVIEW_DELAY = 250;
 
 type Target = "home" | "post" | "page" | "book";
+type BookView = "overview" | "color" | "fontFamily" | "blocks";
 type Device = "desktop" | "tablet" | "mobile";
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 type Snapshot = (string | boolean | boolean[])[];
@@ -49,10 +50,11 @@ class Workspace {
   private step = 0;
   private target: Target = "home";
   private renderedTarget: Target | undefined;
-  private readonly scrollPositions = new Map<Target, number>();
+  private readonly scrollPositions = new Map<string, number>();
   private revision: HTMLButtonElement | undefined;
   private timer: number | undefined;
   private blockScope: BlockScope | undefined;
+  private bookView: BookView = "overview";
   private bookVariant: { element: Element; classes: string[] } | undefined;
   private approving = false;
   private submitter: HTMLElement | null = null;
@@ -76,7 +78,7 @@ class Workspace {
     this.frame?.addEventListener("load", () => this.frameLoaded());
     this.form.addEventListener("np:theme-block-scope", (event) => {
       this.blockScope = (event as CustomEvent<BlockScope>).detail;
-      this.applyBookScope();
+      this.showBook("blocks");
     });
     this.form.addEventListener("change", (event) => {
       if (isField(event.target)) this.edit(event.target, true);
@@ -118,7 +120,15 @@ class Workspace {
   }
 
   private click(event: MouseEvent): void {
-    const button = event.target instanceof Element ? event.target.closest("button") : null;
+    if (!(event.target instanceof Element)) return;
+    const summary = event.target.closest("summary");
+    const group = summary?.parentElement;
+    if (group instanceof HTMLDetailsElement && !group.open) {
+      const view = asBookView(group.dataset["npThemeTokenGroup"]);
+      if (view) this.showBook(view);
+      else if (group.hasAttribute("data-np-theme-block-directory")) this.showBook("blocks");
+    }
+    const button = event.target.closest("button");
     if (!button || button.disabled) return;
 
     const target = asTarget(button.dataset["npThemeTarget"]);
@@ -306,7 +316,8 @@ class Workspace {
     if (endpoint.origin !== location.origin) return;
 
     if (this.renderedTarget && this.frame.contentWindow) {
-      this.scrollPositions.set(this.renderedTarget, this.frame.contentWindow.scrollY);
+      const position = this.frame.contentDocument?.querySelector<HTMLElement>("[data-np-style-book]")?.dataset["npStyleBookPosition"];
+      this.scrollPositions.set(position ?? this.renderedTarget, this.frame.contentWindow.scrollY);
     }
     const data = new FormData(this.form);
     data.delete("_handler");
@@ -353,15 +364,24 @@ class Workspace {
       const element = event.target as Element | null;
       const type = element?.closest<HTMLElement>("[data-np-style-book-block]")?.dataset["npStyleBookBlock"];
       const group = element?.closest<HTMLElement>("[data-np-style-book-section]")?.dataset["npStyleBookSection"];
+      const view = asBookView(element?.closest<HTMLElement>("[data-np-style-book-view]")?.dataset["npStyleBookView"]);
       if (type) this.openBlock(type);
       else if (group) this.openTokenGroup(group);
+      else if (view === "blocks") this.openBlockDirectory();
+      else if (view === "overview") this.showBook(view);
+      else if (view) this.openTokenGroup(view);
     });
     if (!this.revision) this.refreshColors(preview);
     this.applyBookScope();
     this.renderedTarget = this.target;
-    const scroll = this.scrollPositions.get(this.target);
+    const scroll = this.target !== "book" && this.scrollPositions.get(this.target);
     if (scroll) preview.defaultView?.scrollTo(0, scroll);
     this.previewStatus();
+  }
+
+  private showBook(view: BookView): void {
+    this.bookView = view;
+    this.applyBookScope();
   }
 
   private applyBookScope(): void {
@@ -372,11 +392,26 @@ class Workspace {
       this.bookVariant = undefined;
     }
     const preview = this.frame?.contentDocument;
-    const book = preview?.querySelector("[data-np-style-book]");
-    if (!book) return;
-    for (const sample of book.querySelectorAll<HTMLElement>("[data-np-style-book-sample]")) {
-      const { type, variant, state } = this.blockScope ?? { variant: "", state: "" };
-      const selected = type === sample.dataset["npStyleBookSample"];
+    const book = preview?.querySelector<HTMLElement>("[data-np-style-book]");
+    if (!book || !preview?.defaultView) return;
+    const samples = [...book.querySelectorAll<HTMLElement>("[data-np-style-book-sample]")];
+    const { type, variant, state } = this.blockScope ?? { variant: "", state: "" };
+    const active = this.bookView === "blocks" && samples.find((sample) => sample.dataset["npStyleBookSample"] === type);
+    const position = active ? `book:blocks:${type}` : `book:${this.bookView}`;
+    const previous = book.dataset["npStyleBookPosition"];
+    if (previous && previous !== position) this.scrollPositions.set(previous, preview.defaultView.scrollY);
+    book.dataset["npStyleBookPosition"] = position;
+
+    for (const view of book.querySelectorAll<HTMLButtonElement>("[data-np-style-book-view]")) {
+      view.setAttribute("aria-pressed", String(view.dataset["npStyleBookView"] === this.bookView));
+    }
+    for (const group of book.querySelectorAll<HTMLElement>("[data-np-style-book-group]")) {
+      const kind = group.dataset["npStyleBookGroup"];
+      group.hidden = this.bookView === "overview" ? kind === "blocks" : kind !== this.bookView;
+    }
+    for (const sample of samples) {
+      const selected = sample === active;
+      sample.hidden = Boolean(active) && !selected;
       if (selected && state) sample.dataset["npStyleBookState"] = state;
       else sample.removeAttribute("data-np-style-book-state");
       if (!selected || !variant || !/^[a-z0-9][a-z0-9-]*$/.test(variant)) continue;
@@ -389,16 +424,28 @@ class Workspace {
       element.classList.add(`is-style-${variant}`);
       this.bookVariant = { element, classes };
     }
+    for (const category of book.querySelectorAll<HTMLElement>("[data-np-style-book-category]")) {
+      category.hidden = Boolean(active) && !category.contains(active || null);
+    }
+    if (previous !== position) preview.defaultView.scrollTo(0, this.scrollPositions.get(position) ?? 0);
   }
 
-  private openBlock(type: string): void {
+  private revealBlocks(): boolean {
     const blocks = this.form.querySelector<HTMLElement>("[data-np-style-blocks]");
     const tab = this.form.querySelector<HTMLButtonElement>("#np-theme-design-tab-styles");
-    if (!blocks || !tab) return;
+    if (!blocks || !tab) return false;
     this.selectTab(tab);
     const group = blocks.closest("details");
     if (group) group.open = true;
-    this.form.dispatchEvent(new CustomEvent("np:theme-open-block", { detail: { type } }));
+    return true;
+  }
+
+  private openBlockDirectory(): void {
+    if (this.revealBlocks()) this.form.dispatchEvent(new Event("np:theme-block-directory"));
+  }
+
+  private openBlock(type: string): void {
+    if (this.revealBlocks()) this.form.dispatchEvent(new CustomEvent("np:theme-open-block", { detail: { type } }));
   }
 
   private openTokenGroup(kind: string): void {
@@ -407,6 +454,8 @@ class Workspace {
     if (!tab || !group) return;
     this.selectTab(tab);
     group.open = true;
+    const view = asBookView(kind);
+    if (view) this.showBook(view);
     group.querySelector("summary")?.focus();
   }
 
@@ -561,6 +610,10 @@ function same(first: Snapshot, second: Snapshot | undefined): boolean {
 
 function asTarget(value: string | undefined): Target | undefined {
   return value === "home" || value === "post" || value === "page" || value === "book" ? value : undefined;
+}
+
+function asBookView(value: string | undefined): BookView | undefined {
+  return value === "overview" || value === "color" || value === "fontFamily" || value === "blocks" ? value : undefined;
 }
 
 function record(value: unknown): Record<string, unknown> {

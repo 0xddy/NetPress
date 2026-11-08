@@ -124,3 +124,9 @@
 `docs/plan/47-twentytwentyfive.html#template-workbench` 冻结 TT5-T02A～E。隔离 NetPress 5134/5135 完成目录三视图与筛选、真实草稿和六类模板应用、整页可信拖放与撤销重做、独立页眉草稿选择保存、可视修订恢复、删除模板回退和权限检查。证据在 `artifacts/twentytwentyfive/wp-parity/template-workbench-acceptance.json` 和截图。共享 `core/template-part` 接现有 RegionStore 与真实区块模板渲染。相同页面模板的 `.liquid` 和视觉覆盖合并展示，保留已有源码入口。
 
 剩余对齐项记录在 47 文档。当前新建向导是独立页面，目录按来源排序，共享组件在同一会话内打开独立块画布。继续按用户要求将相关交互收齐后一起施工和验收，整站目标仍开放。本批清单 `template-workbench-owned.txt`，隔离目录 `template-workbench-root.txt`。原工作区同时有媒体、排版、翻译和文档改动，提交从隔离副本逐文件取本批增量。
+
+## TT5-S09 样式目录与手册补审
+
+上一批 TT5-T02 已提交 3cf52b91。Docker WordPress Twenty Twenty-Five 8095 与 NetPress 5135 全量打开两端样式目录及 98 / 34 个面板，核对两宽、搜索、回退、原版手册 55 个集合样例和 14 个排版样例、键盘跳转和单块变体。真实注册接口查明目录差额 64 中有 62 个已注册，原版 `core/home-link` 和 `core/query-total` 未注册。原始证据 `style-coverage-discovery.json`，逐项冻结 `style-coverage-freeze.json`。TT5-S09B/C 应从已有注册及原版控件矩阵推进，先按是否需要父区块、动态文章、评论、分类或导航上下文分组，不能用空预览替代真实渲染。
+
+TT5-S09A 批量修复手册范围、真实样例分组、目录与样例互跳、搜索清除和回焦。隔离 NetPress 5136 浏览器 1440/390 均通过，手机滚动锚定修后原位 4300px，桌面原位 2838px。实测按钮 Outline、悬停、撤销、访客隔离、窄屏及减少动效。初轮 Debug/Release 各 774 过、58 按条件跳过，最终仅手册滚动 CSS 调整后 Release 零警告、真实宿主 E2E 和两宽复验通过，NP/UI 246 过，前端构建、格式、CLI、宿主健康通过。见 47 文档和 `stylebook-navigation-acceptance.json`。本批仍有 34 样例，排版仅字样，手机手册入口保留。工作区原有脏文件排除。隔离目录 `stylebook-root.txt` 有已还原依赖及构建，可复用以节省 C 盘。

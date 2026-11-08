@@ -26628,3 +26628,7 @@ msgstr "Revisions"
 #: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:85
 msgid "TemplateWorkbench.Template"
 msgstr "Template"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:116
+msgid "ThemeDesign.StyleBookOverview"
+msgstr "Overview"

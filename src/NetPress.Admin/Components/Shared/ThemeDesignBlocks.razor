@@ -12,7 +12,11 @@
   <input type="hidden" name="@ThemeSettingsService.BlockPatchField" value="" />
   <div class="pg-design__fields" data-np-block-directory>
     <label class="np-sr" for="np-design-block-search">@T["Preferences.SearchBlocks"].Value</label>
-    <input id="np-design-block-search" class="np-input" type="search" placeholder="@T["Preferences.SearchBlocks"].Value" data-np-block-search />
+    <div class="pg-design__block-search">
+      <input id="np-design-block-search" class="np-input" type="search" placeholder="@T["Preferences.SearchBlocks"].Value" data-np-block-search />
+      <button type="button" class="np-btn pg-design__block-clear" aria-label="@T["SearchControl.ResetSearch"].Value"
+              data-np-block-clear hidden><NpIcon Name="close-small" Size="20" /></button>
+    </div>
     <div class="pg-design__block-list" role="group" aria-label="@T["ThemeDesign.BlockStyles"].Value">
       @foreach (var block in Catalog())
       {

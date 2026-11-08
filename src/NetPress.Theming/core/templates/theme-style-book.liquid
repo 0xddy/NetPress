@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {% head %}
   <style nonce="{{ csp_nonce }}">
+    /* 工作区按预览范围恢复滚动，避免浏览器在集合重新出现时再次调整位置。 */
+    html { overflow-anchor: none; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
     [data-np-style-book] {
       box-sizing: border-box;
       inline-size: 100%;
@@ -14,6 +19,35 @@
       overflow-wrap: anywhere;
     }
     [data-np-style-book] > h1 { margin: 0 0 clamp(1rem, 3vw, 2rem); }
+    [data-np-style-book] :is([data-np-style-book-group], [data-np-style-book-category], [data-np-style-book-sample])[hidden] {
+      display: none !important;
+    }
+    .np-style-book__views {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+      margin-block-end: clamp(1rem, 3vw, 2rem);
+    }
+    [data-np-style-book-view] {
+      appearance: none;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      padding: .5rem .75rem;
+      border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+      border-radius: .25rem;
+      background: transparent;
+      color: inherit;
+      font: 600 .875rem/1.4 system-ui, sans-serif;
+      text-align: start;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+    [data-np-style-book-view][aria-pressed="true"] {
+      border-color: currentColor;
+      background: color-mix(in srgb, currentColor 12%, transparent);
+      text-decoration: underline;
+      text-underline-offset: .15em;
+    }
     .np-style-book__section { margin-block: 0 clamp(1.5rem, 4vw, 3rem); }
     .np-style-book__section > h2 { margin: 0 0 1rem; font: 600 .875rem/1.4 system-ui, sans-serif; }
     .np-style-book__swatches {
@@ -28,9 +62,11 @@
       border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
     }
     .np-style-book__specimen { margin: 0; font-size: var(--np-font-size-x-large, 2.5rem); line-height: 1.12; }
+    .np-style-book__category:not([hidden]) ~ .np-style-book__category { margin-block-start: clamp(1.5rem, 4vw, 3rem); }
+    .np-style-book__category > h3 { margin: 0 0 .75rem; font: 600 1rem/1.4 system-ui, sans-serif; }
     .np-style-book__grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
     @media (min-width: 46rem) {
-      .np-style-book__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .np-style-book__grid:has(> :not([hidden]) ~ :not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .np-style-book__sample {
       position: relative;
@@ -39,7 +75,7 @@
       border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
       border-radius: .5rem;
     }
-    .np-style-book__sample > h2 { margin: 0 0 .75rem; font: 600 .875rem/1.4 system-ui, sans-serif; }
+    .np-style-book__sample > h4 { margin: 0 0 .75rem; font: 600 .875rem/1.4 system-ui, sans-serif; }
     [data-np-style-book] :is([data-np-style-book-block], [data-np-style-book-section]) {
       appearance: none;
       padding: .25rem 0;
@@ -53,10 +89,13 @@
       cursor: pointer;
     }
     .np-style-book__sample [data-np-style-book-block]::after { position: absolute; inset: 0; content: ""; }
-    .np-style-book__sample:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
-    .np-style-book__example { display: flow-root; min-inline-size: 0; }
+    [data-np-style-book] :is([data-np-style-book-view], [data-np-style-book-block], [data-np-style-book-section]):focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 2px;
+    }
+    .np-style-book__example { display: flow-root; min-inline-size: 0; overflow: auto; }
     .np-style-book__example :where(pre) { white-space: pre-wrap; }
-    .np-style-book__example :where(img:not(.np-cover__media)) { max-block-size: 18rem; object-fit: contain; }
+    .np-style-book__example :where(img:not(.np-cover__media)) { max-inline-size: 100%; max-block-size: 18rem; object-fit: contain; }
     .np-style-book__example :where(audio, video) { max-inline-size: 100%; }
     .np-style-book__example--contextual:not(:has(.np-site-title, .np-site-tagline, .np-post-title, .np-post-date, .np-post-excerpt, .np-post-featured-image, .np-block-read-more, .np-query-pagination)),
     .np-style-book__example--contextual:has(.np-site-title, .np-site-tagline, .np-post-title, .np-post-date, .np-post-excerpt, .np-post-featured-image, .np-block-read-more, .np-query-pagination) + .np-style-book__placeholder {
@@ -77,33 +116,49 @@
 <body class="{{ request.body_class }}">
   <main data-np-style-book>
     <h1>{{ page.title }}</h1>
-    {% if page.colors.size > 0 %}
-      <section class="np-style-book__section">
-        <h2><button type="button" data-np-style-book-section="color">{{ page.colorLabel }}</button></h2>
+    <div class="np-style-book__views" role="group" aria-label="{{ page.title }}">
+      <button type="button" data-np-style-book-view="overview" aria-pressed="true" aria-controls="np-style-book-colors np-style-book-type">{{ page.overviewLabel }}</button>
+      <button type="button" data-np-style-book-view="color" aria-pressed="false" aria-controls="np-style-book-colors">{{ page.colorLabel }}</button>
+      <button type="button" data-np-style-book-view="fontFamily" aria-pressed="false" aria-controls="np-style-book-type">{{ page.typeLabel }}</button>
+      <button type="button" data-np-style-book-view="blocks" aria-pressed="false" aria-controls="np-style-book-blocks">{{ page.blocksLabel }}</button>
+    </div>
+    <section id="np-style-book-colors" class="np-style-book__section" data-np-style-book-group="color">
+      <h2><button type="button" data-np-style-book-section="color">{{ page.colorLabel }}</button></h2>
+      {% if page.colors.size > 0 %}
         <ul class="np-style-book__swatches">
           {% for color in page.colors %}
             <li class="has-{{ color.slug }}-background-color" aria-label="{{ color.label }}" title="{{ color.label }}"></li>
           {% endfor %}
         </ul>
-      </section>
-    {% endif %}
-    <section class="np-style-book__section">
+      {% else %}
+        <p>{{ page.noColorsLabel }}</p>
+      {% endif %}
+    </section>
+    <section id="np-style-book-type" class="np-style-book__section" data-np-style-book-group="fontFamily">
       <h2><button type="button" data-np-style-book-section="fontFamily">{{ page.typeLabel }}</button></h2>
       <p class="np-style-book__specimen">AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz0123456789</p>
     </section>
-    <div class="np-style-book__grid">
-      {% for sample in page.samples %}
-        <section class="np-style-book__sample" data-np-style-book-sample="{{ sample.type }}"{% if sample.target %} data-np-style-book-target="{{ sample.target }}"{% endif %}>
-          <h2>{% if sample.editable %}<button type="button" data-np-style-book-block="{{ sample.type }}">{{ sample.label }}</button>{% else %}{{ sample.label }}{% endif %}</h2>
-          {% if sample.contextual or sample.placeholder == nil %}
-            <div class="np-style-book__example{% if sample.contextual %} np-style-book__example--contextual{% endif %}" inert>{% blocks sample.tree %}</div>
-          {% endif %}
-          {% if sample.placeholder %}
-            <p class="np-style-book__placeholder" inert>{{ sample.placeholder }}</p>
-          {% endif %}
+    <section id="np-style-book-blocks" class="np-style-book__section" data-np-style-book-group="blocks" hidden>
+      <h2>{{ page.blocksLabel }}</h2>
+      {% for category in page.categories %}
+        <section class="np-style-book__category" data-np-style-book-category="{{ category.slug }}">
+          <h3>{{ category.label }}</h3>
+          <div class="np-style-book__grid">
+            {% for sample in category.samples %}
+              <section class="np-style-book__sample" data-np-style-book-sample="{{ sample.type }}"{% if sample.target %} data-np-style-book-target="{{ sample.target }}"{% endif %}>
+                <h4>{% if sample.editable %}<button type="button" data-np-style-book-block="{{ sample.type }}">{{ sample.label }}</button>{% else %}{{ sample.label }}{% endif %}</h4>
+                {% if sample.contextual or sample.placeholder == nil %}
+                  <div class="np-style-book__example{% if sample.contextual %} np-style-book__example--contextual{% endif %}" inert>{% blocks sample.tree %}</div>
+                {% endif %}
+                {% if sample.placeholder %}
+                  <p class="np-style-book__placeholder" inert>{{ sample.placeholder }}</p>
+                {% endif %}
+              </section>
+            {% endfor %}
+          </div>
         </section>
       {% endfor %}
-    </div>
+    </section>
   </main>
   {% footer %}
 </body>

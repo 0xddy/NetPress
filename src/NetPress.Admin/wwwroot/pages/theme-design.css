@@ -67,6 +67,23 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
+.pg-design__block-search {
+  position: relative;
+}
+.pg-design__block-search > input {
+  width: 100%;
+  padding-inline-end: 38px;
+}
+.pg-design__block-search > input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.pg-design__block-clear {
+  position: absolute;
+  inset-block: 3px;
+  inset-inline-end: 3px;
+  min-width: 30px;
+  padding: 0;
+}
 .pg-design__block-choice, .pg-design__shadow-card {
   min-width: 0;
   white-space: normal;
