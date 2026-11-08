@@ -228,3 +228,13 @@ TT5-B05a～c 在隔离 5144 实施并统一验收。主题 1.0.5 普通和宽幅
 隔离源 stylebook-root.txt，提交范围 typography-owned.txt。并行工作区的媒体、主题和检查器改动按文件合并，实站验收以隔离版本为准。G 盘曾短时耗尽，验收数据移到 C 盘隔离目录后恢复。
 
 编辑器全量 981 项、真实宿主排版 E2E 1 项、类型及正式资产通过。Release 与 Debug 全量各 774 项通过、58 项按条件跳过，唯一初验失败为新增的旧字号测试对 Aurora 候选项和渲染形式的预期。调整为保留主题声明项并断言核心旧令牌后，两配置相关测试各 3 项通过。Release 构建零警告，C# 行尾格式经定向复验通过。宿主、CLI 和本地化提取编译均通过。
+
+## TT5-T03 模板新建向导与目录往返
+
+原版 WordPress 7.1.3 / Twenty Twenty-Five 1.5 在 Docker 8095。NetPress 修前 5147，以 1440 和 390px 对照新建、范围、命名、返回与共享页眉。冻结见 template-wizard-parity-freeze.json，修前交互和尺寸见 template-wizard-parity-discovery*.json。初始参考 61979a04，最终合入并行媒体改动 bf566af7。
+
+修后 5148 七组通过。目录弹层维持 URL，200ms 框及 100ms 遮罩，窄屏减少动效为零。即时搜索、范围搜索、重名保留、空白和起始内容、草稿至保存及重开、Esc 回焦和网络回退均覆盖。共享页眉首验文本受延迟预览影响，改用区块树比较后通过。起始内容在进入画布前选定，模板部件的原版内联编辑留在整站范围内。
+
+隔离根见 stylebook-root.txt，审计数据在该根的 artifacts/template-wizard-parity-data。原隔离范围 Debug 与 Release 各 775 项通过和 58 项条件跳过，NP/UI 246 项、编辑器 981 项。类型、正式资产、格式、CLI 和本地化编译通过。
+
+合入版 5149 七组、Release 零警告、翻译提取 2 项与工作区类型通过。最终证据 template-wizard-parity-acceptance-merged.json，提交范围 template-wizard-parity-owned.txt。

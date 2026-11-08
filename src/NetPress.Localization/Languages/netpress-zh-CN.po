@@ -27015,3 +27015,23 @@ msgstr "使用经典编辑器添加内容。"
 #: client/editor/src/canvas/views/classic-block.tsx:43
 msgid "ClassicBlock.EditContents"
 msgstr "编辑内容"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:69
+msgid "TemplateWorkbench.CustomDescription"
+msgstr "为模板命名。此模板可分配给任意文章或页面。"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:36
+msgid "TemplateWorkbench.ScopeDescription"
+msgstr "选择模板适用于全部项目还是指定项目。"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:39
+msgid "TemplateWorkbench.SpecificItem"
+msgstr "指定项"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:44
+msgid "TemplateWorkbench.TargetDescription"
+msgstr "此模板仅适用于你选择的项目。"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:82
+msgid "TemplateWorkbench.WizardLoadFailed"
+msgstr "无法加载此步骤。请重试或打开完整页面。"

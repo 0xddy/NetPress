@@ -71,10 +71,19 @@
       <Actions>
         @if (_canCreateTemplate)
         {
-          <NpButton Href="@(PagePath + "/new")" Size="NpSize.Sm" Variant="NpVariant.Primary" data-np-template-add>@T["TemplateWorkbench.AddTemplate"].Value</NpButton>
+          <NpButton Href="@CreateUrl" Size="NpSize.Sm" Variant="NpVariant.Primary" aria-haspopup="dialog" data-np-template-add>@T["TemplateWorkbench.AddTemplate"].Value</NpButton>
         }
       </Actions>
     </NpPageHeader>
+    @if (_canCreateTemplate)
+    {
+      <NpDialog Id="np-template-wizard" Title="@T["TemplateWorkbench.AddTemplate"].Value" Size="NpDialog.DialogSize.Lg" Closable
+                class="pg-template-wizard" data-np-template-wizard>
+        <p role="status" data-np-template-wizard-status data-loading="@T["Linkoptions.Loading"].Value" data-error="@T["TemplateWorkbench.WizardLoadFailed"].Value"></p>
+        <a href="@CreateUrl" hidden data-np-template-wizard-fallback>@T["TemplateWorkbench.AddTemplate"].Value</a>
+        <div data-np-template-wizard-body></div>
+      </NpDialog>
+    }
     @if (!string.IsNullOrEmpty(SelectedPath))
     {
       <p class="pg-template-workspace__empty pg-template-workspace__missing">@T["TemplateWorkspace.MissingTemplate"].Value</p>
@@ -88,7 +97,7 @@
         <label class="np-sr" for="np-template-search">@T["TemplateWorkspace.SearchTemplates"].Value</label>
         <input class="np-input" id="np-template-search" type="search" name="q" value="@_query" placeholder="@T["TemplateWorkspace.SearchTemplates"].Value"
                data-np-live-search data-np-live-min="0"
-               data-np-live-target=".pg-template-workspace__missing|.pg-template-workspace__reset|#np-template-filter-query|.pg-template-workspace__views|.pg-template-workspace__results"
+               data-np-live-target=".pg-template-workspace__missing|.pg-template-workspace__reset|#np-template-filter-query|.pg-template-workspace__views|.pg-template-workspace__results|[data-np-template-add]"
                data-np-live-found="@T["TemplateWorkspace.TemplatesFoundD"].Value" data-np-live-none="@T["TemplateWorkspace.NoMatches"].Value" />
         <NpButton Type="submit" Size="NpSize.Sm">@T["Common.Search"].Value</NpButton>
         <span class="pg-template-workspace__reset" hidden="@(_query.Length == 0)"><a href="@WorkspaceUrl(clearSearch: true)">@T["SearchControl.ResetSearch"].Value</a></span>
@@ -309,6 +318,8 @@
             query = query.Add("q", _query);
         return PagePath + query;
     }
+
+    private string CreateUrl => PagePath + "/new" + WorkspaceUrl()[PagePath.Length..];
 
     private string CanvasUrl(string path) => PagePath + "/edit" + WorkspaceUrl(path)[PagePath.Length..];
 

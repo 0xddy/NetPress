@@ -354,6 +354,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:228
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:44
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:72
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:109
 #: src/NetPress.Admin/Services/AuditListService.cs:126
 msgid "AccountPage.Create"
@@ -5178,9 +5179,11 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:239
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:240
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:243
-#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:51
-#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:52
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:93
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:47
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:48
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:120
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:121
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:102
 #: src/NetPress.Admin/Services/MediaListService.cs:285
 #: src/NetPress.UI/NpText.cs:18
 msgid "Common.Search"
@@ -5199,9 +5202,9 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:561
 #: client/editor/src/schema/definitions.ts:1005
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:513
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:104
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:116
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:143
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:113
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:125
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:152
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:243
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:406
 msgid "Common.Source"
@@ -5219,7 +5222,7 @@ msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1258
 #: client/editor/src/toolbar/segments.tsx:516
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:98
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:107
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:525
 msgid "Common.Table"
 msgstr ""
@@ -11325,7 +11328,7 @@ msgstr ""
 msgid "Inspector.Sidebar"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:332
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:343
 #: src/NetPress.Admin/Services/TemplateEditorService.cs:157
 msgid "JobList.Core"
 msgstr ""
@@ -11663,7 +11666,7 @@ msgid "LatestPosts.FullPost"
 msgstr ""
 
 #: client/editor/src/toolbar/LatestPostsTools.tsx:47
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:97
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:106
 msgid "LatestPosts.Grid"
 msgstr ""
 
@@ -11685,7 +11688,7 @@ msgid "LatestPosts.LinkImage"
 msgstr ""
 
 #: client/editor/src/toolbar/LatestPostsTools.tsx:47
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:99
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:108
 msgid "LatestPosts.List"
 msgstr ""
 
@@ -11909,6 +11912,7 @@ msgstr ""
 #: client/editor/src/classic/link-options.ts:169
 #: client/editor/src/inspector/PosterImageControl.tsx:172
 #: client/editor/src/inspector/query/QueryTermPicker.tsx:318
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:82
 #: src/NetPress.UI/NpText.cs:16
 msgid "Linkoptions.Loading"
 msgstr ""
@@ -12010,7 +12014,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:308
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:104
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:291
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:125
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:134
 #: src/NetPress.Admin/Components/Pages/Terms.razor:151
 #: src/NetPress.Admin/Components/Pages/Terms.razor:247
 #: src/NetPress.Admin/Components/Pages/UserList.razor:359
@@ -14346,7 +14350,8 @@ msgstr ""
 #: client/editor/src/app/header/Header.tsx:199
 #: client/editor/src/app/header/PreferencesModal.tsx:146
 #: client/editor/src/app/related-editor.tsx:86
-#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:61
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:130
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:253
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:37
 msgid "Navigation.Back"
 msgstr ""
@@ -15734,12 +15739,12 @@ msgid "Playlist.Artist"
 msgstr ""
 
 #: client/editor/src/inspector/PlaylistPanel.tsx:181
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:121
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:130
 msgid "Playlist.Ascending"
 msgstr ""
 
 #: client/editor/src/inspector/PlaylistPanel.tsx:182
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:122
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:131
 msgid "Playlist.Descending"
 msgstr ""
 
@@ -17657,7 +17662,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:91
 #: client/npui/src/behaviors/media-picker.ts:442
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:215
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:144
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:153
 #: src/NetPress.Api/Endpoints/AbilityEndpoints.cs:24
 msgid "PostSummary.Actions"
 msgstr ""
@@ -18150,6 +18155,7 @@ msgstr ""
 #: client/editor/src/inspector/CategoriesPanel.tsx:152
 #: client/editor/src/inspector/LatestPostsPanel.tsx:513
 #: client/npui/src/behaviors/media-picker.ts:1171
+#: client/npui/src/behaviors/template-wizard.ts:109
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:340
 #: src/NetPress.UI/NpText.cs:24
 msgid "Preview.Retry"
@@ -18741,6 +18747,7 @@ msgid "QueryStarter.BlockVariations"
 msgstr ""
 
 #: client/editor/src/canvas/views/QueryStarter.tsx:176
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:160
 msgid "QueryStarter.ChooseAPattern"
 msgstr ""
 
@@ -19868,7 +19875,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:698
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:452
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:405
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:119
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:128
 #: src/NetPress.Admin/Services/AuditListService.cs:367
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:588
 msgid "Rows.Order"
@@ -19977,7 +19984,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:13
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:25
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:70
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:139
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:148
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:33
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:301
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:315
@@ -20280,7 +20287,7 @@ msgstr ""
 
 #: client/editor/src/inserter/SearchControl.tsx:75
 #: client/editor/src/inspector/AllowedBlocksDialog.tsx:145
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:94
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:103
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:17
 msgid "SearchControl.ResetSearch"
 msgstr ""
@@ -22340,7 +22347,7 @@ msgstr ""
 msgid "TemplateAction.YouDoNotHavePermissionToEditTemplates"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:331
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:342
 #: src/NetPress.Admin/Services/TemplateEditorService.cs:156
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:164
 msgid "TemplateEditor.ParentTheme"
@@ -22492,15 +22499,19 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:6
 #: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:7
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:159
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:74
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:80
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:83
 msgid "TemplateWorkbench.AddTemplate"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:44
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:38
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:113
 msgid "TemplateWorkbench.AllItems"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:42
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:111
 msgid "TemplateWorkbench.ApplyTo"
 msgstr ""
 
@@ -22514,12 +22525,17 @@ msgstr ""
 msgid "TemplateWorkbench.CategoryArchives"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:19
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:27
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:87
 msgid "TemplateWorkbench.ChooseScope"
 msgstr ""
 
 #: client/editor/src/app/sidebar/RegionTab.tsx:60
 msgid "TemplateWorkbench.ConfirmReset"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:69
+msgid "TemplateWorkbench.CustomDescription"
 msgstr ""
 
 #: src/NetPress.Admin/Services/TemplateDraftService.cs:41
@@ -22531,7 +22547,8 @@ msgstr ""
 msgid "TemplateWorkbench.DateArchives"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:56
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:78
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:125
 msgid "TemplateWorkbench.FallbackContent"
 msgstr ""
 
@@ -22539,7 +22556,7 @@ msgstr ""
 msgid "TemplateWorkbench.FrontPage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:62
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:131
 msgid "TemplateWorkbench.OpenCanvas"
 msgstr ""
 
@@ -22556,15 +22573,25 @@ msgstr ""
 msgid "TemplateWorkbench.Revisions"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:32
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:36
+msgid "TemplateWorkbench.ScopeDescription"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:22
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:100
 msgid "TemplateWorkbench.ScopeUnavailable"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:57
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:39
+msgid "TemplateWorkbench.SpecificItem"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:79
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:126
 msgid "TemplateWorkbench.StartBlank"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:54
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:123
 msgid "TemplateWorkbench.StartingContent"
 msgstr ""
 
@@ -22573,15 +22600,24 @@ msgstr ""
 msgid "TemplateWorkbench.TagArchives"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:44
+msgid "TemplateWorkbench.TargetDescription"
+msgstr ""
+
 #: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:85
 msgid "TemplateWorkbench.Template"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:38
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:68
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:107
 msgid "TemplateWorkbench.TemplateTitle"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:106
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:82
+msgid "TemplateWorkbench.WizardLoadFailed"
+msgstr ""
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:115
 msgid "TemplateWorkspace.AllSources"
 msgstr ""
 
@@ -22593,12 +22629,12 @@ msgstr ""
 msgid "TemplateWorkspace.BlogHome"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:110
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:326
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:119
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:337
 msgid "TemplateWorkspace.CustomSource"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:96
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:105
 msgid "TemplateWorkspace.DirectoryView"
 msgstr ""
 
@@ -22615,7 +22651,7 @@ msgid "TemplateWorkspace.EditSampleContent"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:36
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:337
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:348
 msgid "TemplateWorkspace.EditSource"
 msgstr ""
 
@@ -22623,21 +22659,22 @@ msgstr ""
 msgid "TemplateWorkspace.Index"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:80
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:89
 msgid "TemplateWorkspace.MissingTemplate"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:92
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:135
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:52
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:101
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:144
 msgid "TemplateWorkspace.NoMatches"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:64
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:177
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:186
 msgid "TemplateWorkspace.NoSample"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:131
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:140
 msgid "TemplateWorkspace.NoTemplates"
 msgstr ""
 
@@ -22645,16 +22682,16 @@ msgstr ""
 msgid "TemplateWorkspace.NotFound"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:352
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:363
 msgid "TemplateWorkspace.Original"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:348
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:359
 msgid "TemplateWorkspace.Override"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:64
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:177
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:186
 msgid "TemplateWorkspace.PreviewInactive"
 msgstr ""
 
@@ -22662,8 +22699,8 @@ msgstr ""
 msgid "TemplateWorkspace.SearchResults"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:88
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:89
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:97
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:98
 msgid "TemplateWorkspace.SearchTemplates"
 msgstr ""
 
@@ -22671,20 +22708,20 @@ msgstr ""
 msgid "TemplateWorkspace.SinglePosts"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:113
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:122
 msgid "TemplateWorkspace.SortBy"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:115
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:142
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:124
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:151
 msgid "TemplateWorkspace.TemplateName"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:92
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:101
 msgid "TemplateWorkspace.TemplatesFoundD"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:330
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:341
 msgid "TemplateWorkspace.ThemeSource"
 msgstr ""
 

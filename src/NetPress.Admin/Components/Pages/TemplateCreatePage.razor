@@ -13,14 +13,82 @@
 
 @if (_ready)
 {
-  <section class="pg-template-create" data-np-template-create>
-    @if (_kind is null)
+  <section class="pg-template-create" data-np-template-create data-np-template-stage="@(_wizard ? _stage : null)">
+    @if (_wizard)
+    {
+      <h2 data-np-template-stage-title>@WizardTitle</h2>
+      @if (_invalid)
+      {
+        <p role="alert" class="np-field-error">@T["TemplateWorkbench.ScopeUnavailable"].Value</p>
+      }
+      @switch (_stage)
+      {
+        case "kind":
+          <p>@T["TemplateWorkbench.ChooseScope"].Value</p>
+          <ul class="pg-template-create__choices" role="list">
+            @foreach (var option in TemplateDraftService.Kinds)
+            {
+              <li><NpButton Href="@WizardUrl(option.Key)" data-np-template-step data-np-template-kind="@option.Key">@T[option.LabelKey].Value</NpButton></li>
+            }
+          </ul>
+          break;
+        case "scope":
+          <p>@T["TemplateWorkbench.ScopeDescription"].Value</p>
+          <ul class="pg-template-create__choices" role="list">
+            <li><NpButton Href="@WizardUrl(_kind!.Key, "starter")" data-np-template-step data-np-template-scope="all">@T["TemplateWorkbench.AllItems"].Value</NpButton></li>
+            <li><NpButton Href="@WizardUrl(_kind!.Key, "targets")" data-np-template-step data-np-template-scope="specific">@T["TemplateWorkbench.SpecificItem"].Value</NpButton></li>
+          </ul>
+          @WizardBack(WizardUrl())
+          break;
+        case "targets":
+          <p>@T["TemplateWorkbench.TargetDescription"].Value</p>
+          <form method="get" action="@CreatePath" class="pg-template-create__form" data-np-template-step>
+            @WizardFields(_kind!.Key, "targets")
+            <NpInput Id="np-template-draft-search" Name="targetSearch" Label="@T["Common.Search"].Value" Value="@_search" />
+            <NpButton Type="submit">@T["Common.Search"].Value</NpButton>
+          </form>
+          @if (_targets.Count == 0)
+          {
+            <p role="status">@T["TemplateWorkspace.NoMatches"].Value</p>
+          }
+          else
+          {
+            <ul class="pg-template-create__choices" role="list">
+              @foreach (var item in _targets)
+              {
+                <li><NpButton Href="@WizardUrl(_kind!.Key, "starter", target: item.Id, search: _search)" data-np-template-step data-np-template-target="@item.Id">@item.Label</NpButton></li>
+              }
+            </ul>
+          }
+          @WizardBack(WizardUrl(_kind!.Key, "scope"))
+          break;
+        case "name":
+          <form method="get" action="@CreatePath" class="pg-template-create__form" data-np-template-step>
+            @WizardFields("custom", "starter")
+            <NpInput Id="np-template-draft-title" Name="draftTitle" Label="@T["TemplateWorkbench.TemplateTitle"].Value" Value="@(_request?.Title ?? "")" MaxLength="120" Required data-np-template-focus />
+            <p>@T["TemplateWorkbench.CustomDescription"].Value</p>
+            <div class="pg-template-create__actions">
+              @WizardBack(WizardUrl())
+              <NpButton Type="submit" Variant="NpVariant.Primary" data-np-template-next>@T["AccountPage.Create"].Value</NpButton>
+            </div>
+          </form>
+          break;
+        case "starter":
+          <ul class="pg-template-create__choices" role="list">
+            <li><NpButton Href="@WizardUrl(_kind!.Key, "starter", _request?.Title, _request?.Target, _search, starter: true)" Variant="NpVariant.Primary" data-np-template-step data-np-template-create-submit="starter">@T["TemplateWorkbench.FallbackContent"].Value</NpButton></li>
+            <li><NpButton Href="@WizardUrl(_kind!.Key, "starter", _request?.Title, _request?.Target, _search, starter: false)" data-np-template-step data-np-template-create-submit="blank">@T["TemplateWorkbench.StartBlank"].Value</NpButton></li>
+          </ul>
+          @WizardBack(WizardPrevious())
+          break;
+      }
+    }
+    else if (_kind is null)
     {
       <h2>@T["TemplateWorkbench.ChooseScope"].Value</h2>
       <ul class="pg-template-create__choices" role="list">
         @foreach (var option in TemplateDraftService.Kinds)
         {
-          <li><NpButton Href="@(NewUrl + QueryString.Create("draftKind", option.Key))" data-np-template-kind="@option.Key">@T[option.LabelKey].Value</NpButton></li>
+          <li><NpButton Href="@(CreatePath + DirectoryQuery.Add("draftKind", option.Key))" data-np-template-kind="@option.Key">@T[option.LabelKey].Value</NpButton></li>
         }
       </ul>
     }
@@ -31,7 +99,8 @@
       {
         <NpBanner Tone="NpTone.Warning">@T["TemplateWorkbench.ScopeUnavailable"].Value</NpBanner>
       }
-      <form method="get" action="@NewUrl" class="pg-template-create__form">
+      <form method="get" action="@CreatePath" class="pg-template-create__form">
+        @DirectoryFields()
         <input type="hidden" name="draftKind" value="@_kind.Key" />
         @if (_kind.Key == "custom")
         {
@@ -72,12 +141,25 @@
 
     private bool _ready;
     private bool _invalid;
+    private bool _wizard;
+    private string _stage = "kind";
+    private IReadOnlyList<KeyValuePair<string, string?>> _directory = [];
     private string _search = "";
     private TemplateDraftKind? _kind;
     private TemplateDraftRequest? _request;
     private IReadOnlyList<TemplateDraftTarget> _targets = [];
-    private string DirectoryUrl => AdminPaths.ThemeTemplateWorkspace(Id);
-    private string NewUrl => DirectoryUrl + "/new";
+    private string DirectoryPath => AdminPaths.ThemeTemplateWorkspace(Id);
+    private QueryString DirectoryQuery => QueryString.Create(_directory);
+    private string DirectoryUrl => DirectoryPath + DirectoryQuery;
+    private string CreatePath => DirectoryPath + "/new";
+    private string NewUrl => CreatePath + DirectoryQuery;
+    private bool Scoped => _kind is { } kind && (kind.Key == "author" || kind.Taxonomy is not null);
+    private string WizardTitle => _stage switch
+    {
+        "kind" => T["TemplateWorkbench.AddTemplate"].Value,
+        "starter" => T["QueryStarter.ChooseAPattern"].Value,
+        _ => T[_kind!.LabelKey].Value,
+    };
 
     protected override async Task OnParametersSetAsync()
     {
@@ -90,6 +172,10 @@
         }
 
         var query = http.Request.Query;
+        _directory = [.. new[] { "view", "source", "sort", "dir", "q" }
+            .Select(key => new KeyValuePair<string, string?>(key, query[key].ToString()))
+            .Where(pair => pair.Value is { Length: > 0 and <= 240 })];
+        _wizard = query["wizard"] == "1";
         _request = TemplateDraftRequest.Read(query);
         _kind = TemplateDraftService.Kinds.FirstOrDefault(kind => kind.Key == _request?.Kind);
         _search = query["targetSearch"].ToString().Trim();
@@ -98,12 +184,71 @@
         {
             if (await Drafts.SeedAsync(theme, request, http.RequestAborted) is { } seed)
             {
-                Navigation.NavigateTo(DirectoryUrl + "/edit" + QueryString.Create("path", seed.Path).Add(request.Query()));
+                Navigation.NavigateTo(DirectoryPath + "/edit" + QueryString.Create("path", seed.Path).Add(request.Query()).Add(DirectoryQuery));
                 return;
             }
             _invalid = true;
         }
-        _targets = _kind is null ? [] : await Drafts.TargetsAsync(_kind, _search, http.RequestAborted);
+        if (_wizard)
+        {
+            var stage = query["stage"].ToString();
+            _stage = _kind switch
+            {
+                null => "kind",
+                { Key: "custom" } when stage != "starter" || _invalid => "name",
+                { Key: "custom" } => "starter",
+                _ when Scoped && stage == "targets" => "targets",
+                _ when Scoped && stage != "starter" => "scope",
+                _ => "starter",
+            };
+            if (_stage == "starter" && _kind?.Key == "custom" && _request is { } candidate &&
+                await Drafts.SeedAsync(theme, candidate with { Starter = false }, http.RequestAborted) is null)
+            {
+                _stage = "name";
+                _invalid = true;
+            }
+        }
+        _targets = _kind is not null && (!_wizard || _stage == "targets")
+            ? await Drafts.TargetsAsync(_kind, _search, http.RequestAborted) : [];
         _ready = true;
     }
+
+    private string WizardUrl(string? kind = null, string? stage = null, string? title = null, long? target = null, string? search = null, bool? starter = null)
+    {
+        var query = DirectoryQuery.Add("wizard", "1");
+        if (kind is not null)
+            query = query.Add("draftKind", kind);
+        if (stage is not null)
+            query = query.Add("stage", stage);
+        if (!string.IsNullOrEmpty(title))
+            query = query.Add("draftTitle", title);
+        if (target is { } id)
+            query = query.Add("draftTarget", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (!string.IsNullOrEmpty(search))
+            query = query.Add("targetSearch", search);
+        if (starter is { } include)
+            query = query.Add("draftStarter", include ? "1" : "0").Add("ready", "1");
+        return CreatePath + query;
+    }
+
+    private string WizardPrevious() => _kind!.Key == "custom" ? WizardUrl("custom", "name", _request?.Title)
+        : Scoped && _request?.Target is not null ? WizardUrl(_kind.Key, "targets", search: _search)
+        : Scoped ? WizardUrl(_kind.Key, "scope")
+        : WizardUrl();
+
+    private RenderFragment DirectoryFields() => @<text>
+      @foreach (var pair in _directory)
+      {
+        <input type="hidden" name="@pair.Key" value="@pair.Value" />
+      }
+    </text>;
+
+    private RenderFragment WizardFields(string kind, string stage) => @<text>
+      @DirectoryFields()
+      <input type="hidden" name="wizard" value="1" />
+      <input type="hidden" name="draftKind" value="@kind" />
+      <input type="hidden" name="stage" value="@stage" />
+    </text>;
+
+    private RenderFragment WizardBack(string url) => @<NpButton Href="@url" data-np-template-step data-np-template-back>@T["Navigation.Back"].Value</NpButton>;
 }

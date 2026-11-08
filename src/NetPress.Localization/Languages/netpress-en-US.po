@@ -27015,3 +27015,23 @@ msgstr "Use the classic editor to add content."
 #: client/editor/src/canvas/views/classic-block.tsx:43
 msgid "ClassicBlock.EditContents"
 msgstr "Edit contents"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:69
+msgid "TemplateWorkbench.CustomDescription"
+msgstr "Give the template a name. It can be assigned to any post or page."
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:36
+msgid "TemplateWorkbench.ScopeDescription"
+msgstr "Choose whether this template applies to all items or just one."
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:39
+msgid "TemplateWorkbench.SpecificItem"
+msgstr "Specific item"
+
+#: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:44
+msgid "TemplateWorkbench.TargetDescription"
+msgstr "This template will apply only to the item you choose."
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:82
+msgid "TemplateWorkbench.WizardLoadFailed"
+msgstr "Could not load this step. Try again or open the full page."

@@ -48,6 +48,7 @@ import * as saveState from "./behaviors/save-state";
 import * as savedListViews from "./behaviors/saved-list-views";
 import * as sidebar from "./behaviors/sidebar";
 import * as slide from "./behaviors/slide";
+import * as templateWizard from "./behaviors/template-wizard";
 import * as themes from "./behaviors/themes";
 import * as themeDesign from "./behaviors/theme-design";
 import * as tagSuggest from "./behaviors/tag-suggest";
@@ -112,6 +113,7 @@ function init(): void {
   pluginModal.init();
   themes.init();
   themeDesign.init();
+  templateWizard.init();
   tree.init();
   fileEditor.init();
   saveState.init();

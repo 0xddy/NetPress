@@ -351,4 +351,8 @@
 <p>隔离 5147 六组浏览器验收通过。桌面文章和 390px 页面各有五档，可用方向键选字号，输入自定义值、清除并保存重开。原版共享字号组件用六档样本实测切换下拉，本站通过注入第六个预设验证下拉、键盘与回焦。旧核心 md 预设在本站画布与匿名访客均为 16px。</p>
 <p>查询标题、相邻文章链接、登录／退出均为设置页零组排版、样式页一组。两种内容实体实按条件开关和样式页签，保存重开保持字号。绑定与只读由三块定向检查覆盖。原版相邻文章链接的文字颜色默认折叠，本站默认展开，纳入 E-037/E-039 后续条件核对。汇总见 <code>typography-acceptance.json</code>，原版预设阈值和菜单见 <code>typography-native-conditions.json</code>。</p>
 <p>编辑器全量 981 项、真实宿主排版 E2E 1 项、类型及正式资产通过。Release 与 Debug 全量各 774 项通过、58 项按条件跳过，唯一初验失败为新增的旧字号测试对 Aurora 候选项和渲染形式的预期。调整为保留主题声明项并断言核心旧令牌后，两配置相关测试各 3 项通过。Release 构建零警告，C# 行尾格式经定向复验通过。宿主、CLI 和本地化提取编译均通过。</p>
+<h2 id="template-wizard-parity">TT5-T03 模板新建向导与目录往返</h2>
+<p>对照 Docker 原版 WordPress 7.1.3 与 Twenty Twenty-Five 1.5 的 8095，在 1440 和 390px 核对六种用途、分类范围、指定项、命名、返回、Esc、尺寸和动效。原版在目录内完成命名，接着进入画布选择样板。NetPress 修前 5147 每步换页且新建时丢失目录条件。冻结见 <code>template-wizard-parity-freeze.json</code>，证据见 <code>template-wizard-parity-discovery*.json</code>。</p>
+<p>向导现保留目录 URL，提供用途、全部或指定范围、目标搜索、命名与起始内容。新增模板在编辑器保存时写入。首批验收覆盖桌面 832px 和窄屏全宽、200ms 弹层和 100ms 遮罩、减少动效、Esc 回焦、即时搜索条件传递、重复名停在命名页、空白与起始内容、网络失败回退、独立入口和共享页眉往返。共享区块仍使用现有独立画布，起始内容在进入画布前选定。验收见 <code>template-wizard-parity-acceptance.json</code>。</p>
+<p>合入并行媒体修复后的隔离 5149 再跑七组，全部通过。该版本 Release 构建零警告，工作区类型、正式资产及翻译提取测试通过。原隔离范围 Debug 与 Release 各 775 项通过，58 项条件跳过，NP/UI 246 项与编辑器 981 项通过。最终浏览器证据为 <code>template-wizard-parity-acceptance-merged.json</code>。</p>
 </article></main></body></html>
