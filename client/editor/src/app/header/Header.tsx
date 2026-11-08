@@ -203,7 +203,7 @@ export function Header({ covered = false }: { readonly covered?: boolean } = {})
       ) : (
         <DocumentBar />
       )}
-      <div class="npe-header__settings">
+      <div key="settings" class="npe-header__settings">
         {!app.overlayRoot && <SavedState />}
         {!app.overlayRoot && <PreviewDropdown />}
         {!app.overlayRoot && app.data.region?.versioned && !!app.data.region.parts?.length && <TemplatePartsControl />}

@@ -1,5 +1,5 @@
 /** 原生四页偏好；所有开关由现有用户范围状态源保存。 */
-import { useRef, useState } from "preact/hooks";
+import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { __ } from "@netpress/editor-sdk";
 import { Modal } from "../components/Modal";
 import { Button } from "../components/Button";
@@ -16,11 +16,54 @@ const PAGES: readonly Page[] = ["General", "Appearance", "Accessibility", "Block
 export function PreferencesModal({ onClose }: { readonly onClose: () => void }) {
   const app = useApp();
   const ui = useUi(app.ui);
-  const compact = useViewportMatch("(max-width: 782px)");
-  const [page, setPage] = useState<Page | null>(compact ? null : "General");
+  const compact = useViewportMatch("(width < 782px)");
+  const [page, setPage] = useState<Page>("General");
+  const [compactPageOpen, setCompactPageOpen] = useState(!compact);
   const [custom, setCustom] = useState(ui.customFieldsEnabled);
   const [search, setSearch] = useState("");
-  const heading = useRef<HTMLHeadingElement>(null);
+  const layout = useRef<HTMLDivElement>(null);
+  const previousCompact = useRef(compact);
+  const pendingFocus = useRef<Page | "back" | null>(null);
+  const id = useId();
+  const showPage = !compact || compactPageOpen;
+  const entryId = (name: Page) => `${id}-entry-${name}`;
+  const panelId = (name: Page) => `${id}-panel-${name}`;
+  const backId = `${id}-back`;
+  const focus = (targetId: string) => layout.current?.ownerDocument.getElementById(targetId)?.focus();
+  // 断点切换前记录焦点是否在内容区，提交后仅在原控件消失时补回焦点。
+  const focusedBeforeResize =
+    previousCompact.current !== compact &&
+    layout.current?.contains(layout.current.ownerDocument.activeElement);
+  useLayoutEffect(() => {
+    previousCompact.current = compact;
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    const owner = layout.current?.ownerDocument;
+    if (target === "back") focus(compact ? backId : entryId(page));
+    else if (target !== null) focus(entryId(target));
+    else if (focusedBeforeResize && owner?.activeElement === owner?.body) {
+      focus(compact && showPage ? backId : entryId(page));
+    }
+  }, [compact, page, showPage]);
+  const selectPage = (name: Page) => {
+    if (compact) pendingFocus.current = "back";
+    else if (name !== page) pendingFocus.current = name;
+    else focus(entryId(name));
+    setPage(name);
+    setCompactPageOpen(true);
+  };
+  const moveTab = (event: KeyboardEvent, name: Page) => {
+    const index = PAGES.indexOf(name);
+    let next: number;
+    if (event.key === "ArrowUp") next = (index - 1 + PAGES.length) % PAGES.length;
+    else if (event.key === "ArrowDown") next = (index + 1) % PAGES.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = PAGES.length - 1;
+    else return;
+    event.preventDefault();
+    const nextPage = PAGES[next];
+    if (nextPage) selectPage(nextPage);
+  };
   const title = (name: Page) =>
     name === "General"
       ? __("Preferences.General")
@@ -58,34 +101,56 @@ export function PreferencesModal({ onClose }: { readonly onClose: () => void }) 
       (!search || definition.title.toLocaleLowerCase().includes(search.toLocaleLowerCase())),
   );
   return (
-    <Modal title={__("Preferences.Title")} size="large" class="npe-preferences" onClose={onClose}>
-      <div class={`npe-preferences__layout ${page ? "has-page" : ""}`}>
-        {(!compact || !page) && (
-          <nav class="npe-preferences__nav" aria-label={__("Preferences.Title")}>
+    <Modal title={__("Preferences.Title")} class="npe-preferences" onClose={onClose}>
+      <div ref={layout} class="npe-preferences__layout">
+        {(!compact || !showPage) && (
+          <nav
+            class="npe-preferences__nav"
+            aria-label={__("Preferences.Title")}
+            role={compact ? undefined : "tablist"}
+            aria-orientation={compact ? undefined : "vertical"}
+          >
             {PAGES.map((name) => (
               <Button
                 key={name}
-                pressed={page === name}
-                onClick={() => {
-                  setPage(name);
-                  requestAnimationFrame(() => heading.current?.focus());
-                }}
+                id={entryId(name)}
+                role={compact ? undefined : "tab"}
+                aria-selected={compact ? undefined : page === name}
+                aria-controls={compact ? undefined : panelId(name)}
+                tabIndex={compact ? undefined : page === name ? 0 : -1}
+                class={!compact && page === name ? "is-pressed" : undefined}
+                onClick={() => selectPage(name)}
+                onKeyDown={compact ? undefined : (event) => moveTab(event, name)}
               >
                 {title(name)}
               </Button>
             ))}
           </nav>
         )}
-        {page && (
-          <div class="npe-preferences__page">
+        {!compact &&
+          PAGES.filter((name) => name !== page).map((name) => (
+            <div key={name} id={panelId(name)} role="tabpanel" aria-labelledby={entryId(name)} hidden />
+          ))}
+        {showPage && (
+          <div
+            class="npe-preferences__page"
+            id={compact ? undefined : panelId(page)}
+            role={compact ? undefined : "tabpanel"}
+            aria-labelledby={compact ? undefined : entryId(page)}
+            tabIndex={compact ? undefined : 0}
+          >
             {compact && (
-              <Button icon="chevron-left" onClick={() => setPage(null)}>
-                {__("Preferences.Title")}
-              </Button>
+              <Button
+                id={backId}
+                icon="chevron-left"
+                label={__("Navigation.Back")}
+                onClick={() => {
+                  pendingFocus.current = page;
+                  setCompactPageOpen(false);
+                }}
+              />
             )}
-            <h2 ref={heading} tabIndex={-1}>
-              {title(page)}
-            </h2>
+            <h2>{title(page)}</h2>
             {page === "General" && (
               <>
                 <section>
@@ -95,11 +160,12 @@ export function PreferencesModal({ onClose }: { readonly onClose: () => void }) 
                     __("Preferences.AlwaysListView"),
                     __("Preferences.AlwaysListViewHelp"),
                   )}
-                  {toggle(
-                    "showBlockBreadcrumbs",
-                    __("Preferences.Breadcrumbs"),
-                    __("Preferences.BreadcrumbsHelp"),
-                  )}
+                  {!compact &&
+                    toggle(
+                      "showBlockBreadcrumbs",
+                      __("Preferences.Breadcrumbs"),
+                      __("Preferences.BreadcrumbsHelp"),
+                    )}
                   {toggle(
                     "allowRightClickOverrides",
                     __("Preferences.RightClick"),

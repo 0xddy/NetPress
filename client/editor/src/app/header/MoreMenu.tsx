@@ -93,11 +93,12 @@ export function MoreMenu() {
     {
       label: __("MoreMenu.Tools"),
       items: [
-        { id: "welcome-guide", label: __("Preferences.WelcomeGuide"), onSelect: () => app.ui.set({ modal: "welcome-guide" }) },
+        { id: "welcome-guide", label: __("Preferences.WelcomeGuide"), closeOnSelect: false, onSelect: () => app.ui.set({ modal: "welcome-guide" }) },
         {
           id: "shortcuts",
           label: __("CommandPalette.KeyboardShortcuts"),
           shortcut: "Shift+Alt+H",
+          closeOnSelect: false,
           onSelect: () => app.ui.set({ modal: "keyboard-shortcuts" }),
         },
         {
@@ -127,7 +128,7 @@ export function MoreMenu() {
       ],
     },
     ...(ui.notesAvailable ? [{ items: [{ id: "notes", label: __("Notes.AllNotes"), checked: ui.notesArea === "all", onSelect: () => app.ui.set({ notesArea: "all" as const }) }] }] : []),
-    { items: [{ id: "preferences", label: __("Preferences.Title"), onSelect: () => app.ui.set({ modal: "preferences" }) }] },
+    { items: [{ id: "preferences", label: __("Preferences.Title"), closeOnSelect: false, onSelect: () => app.ui.set({ modal: "preferences" }) }] },
   ];
   return (
     <DropdownMenu

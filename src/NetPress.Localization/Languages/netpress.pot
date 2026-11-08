@@ -3660,7 +3660,7 @@ msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:51
 #: client/editor/src/app/header/MoreMenu.tsx:30
-#: client/editor/src/app/header/PreferencesModal.tsx:173
+#: client/editor/src/app/header/PreferencesModal.tsx:239
 msgid "CommandPalette.DistractionFree"
 msgstr ""
 
@@ -3745,7 +3745,7 @@ msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:57
 #: client/editor/src/app/header/MoreMenu.tsx:38
-#: client/editor/src/app/header/PreferencesModal.tsx:182
+#: client/editor/src/app/header/PreferencesModal.tsx:248
 msgid "CommandPalette.SpotlightMode"
 msgstr ""
 
@@ -3759,7 +3759,7 @@ msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:45
 #: client/editor/src/app/header/MoreMenu.tsx:23
-#: client/editor/src/app/header/PreferencesModal.tsx:166
+#: client/editor/src/app/header/PreferencesModal.tsx:232
 msgid "CommandPalette.TopToolbar"
 msgstr ""
 
@@ -6585,7 +6585,7 @@ msgstr ""
 
 #: client/editor/src/app/canvas/CustomFields.tsx:88
 #: client/editor/src/app/canvas/CustomFields.tsx:97
-#: client/editor/src/app/header/PreferencesModal.tsx:140
+#: client/editor/src/app/header/PreferencesModal.tsx:206
 msgid "CustomFields.Title"
 msgstr ""
 
@@ -14239,15 +14239,15 @@ msgstr ""
 msgid "MoreMenu.AccessAllBlockAndDocumentToolsInASinglePlace"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:118
+#: client/editor/src/app/header/MoreMenu.tsx:119
 msgid "MoreMenu.AllContentCopied"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:105
+#: client/editor/src/app/header/MoreMenu.tsx:106
 msgid "MoreMenu.CopyAllBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:119
+#: client/editor/src/app/header/MoreMenu.tsx:120
 msgid "MoreMenu.CopyFailedPleasePressCtrlAThenCtrlC"
 msgstr ""
 
@@ -14270,11 +14270,11 @@ msgstr ""
 msgid "MoreMenu.FullscreenModeEnabled"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:125
+#: client/editor/src/app/header/MoreMenu.tsx:126
 msgid "MoreMenu.ManagePatterns"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:136
+#: client/editor/src/app/header/MoreMenu.tsx:137
 #: client/editor/src/inserter/MediaPanel.tsx:453
 #: client/editor/src/inserter/OpenversePanel.tsx:205
 #: client/editor/src/list-view/ListView.tsx:971
@@ -14337,6 +14337,7 @@ msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/Header.tsx:192
+#: client/editor/src/app/header/PreferencesModal.tsx:146
 #: client/editor/src/app/related-editor.tsx:86
 #: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:61
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:37
@@ -14679,7 +14680,7 @@ msgid "Notes.AddReply"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:212
-#: client/editor/src/app/header/MoreMenu.tsx:129
+#: client/editor/src/app/header/MoreMenu.tsx:130
 #: client/editor/src/app/notes/Notes.tsx:219
 #: client/editor/src/app/notes/Notes.tsx:220
 #: client/editor/src/app/notes/Notes.tsx:224
@@ -17658,7 +17659,7 @@ msgstr ""
 msgid "PostSummary.ConfirmTrash"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:122
+#: client/editor/src/app/header/PreferencesModal.tsx:188
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:186
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:191
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:193
@@ -17675,7 +17676,7 @@ msgstr ""
 msgid "PostSummary.Excerpt"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:121
+#: client/editor/src/app/header/PreferencesModal.tsx:187
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:127
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:718
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:719
@@ -17895,168 +17896,167 @@ msgstr ""
 msgid "PostsPlugin.Synced"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:30
+#: client/editor/src/app/header/PreferencesModal.tsx:73
 msgid "Preferences.Accessibility"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:138
+#: client/editor/src/app/header/PreferencesModal.tsx:204
 msgid "Preferences.Advanced"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:95
+#: client/editor/src/app/header/PreferencesModal.tsx:160
 msgid "Preferences.AlwaysListView"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:96
+#: client/editor/src/app/header/PreferencesModal.tsx:161
 msgid "Preferences.AlwaysListViewHelp"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:28
+#: client/editor/src/app/header/PreferencesModal.tsx:71
 msgid "Preferences.Appearance"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:164
+#: client/editor/src/app/header/PreferencesModal.tsx:230
 msgid "Preferences.AppearanceHelp"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:221
+#: client/editor/src/app/header/PreferencesModal.tsx:287
 msgid "Preferences.BlockVisibility"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:222
+#: client/editor/src/app/header/PreferencesModal.tsx:288
 msgid "Preferences.BlockVisibilityHelp"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:31
+#: client/editor/src/app/header/PreferencesModal.tsx:74
 msgid "Preferences.Blocks"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:100
+#: client/editor/src/app/header/PreferencesModal.tsx:166
 msgid "Preferences.Breadcrumbs"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:101
+#: client/editor/src/app/header/PreferencesModal.tsx:167
 msgid "Preferences.BreadcrumbsHelp"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:196
+#: client/editor/src/app/header/PreferencesModal.tsx:262
 msgid "Preferences.ContainCaret"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:197
+#: client/editor/src/app/header/PreferencesModal.tsx:263
 msgid "Preferences.ContainCaretHelp"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:124
+#: client/editor/src/app/header/PreferencesModal.tsx:190
 msgid "Preferences.Discussion"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:115
+#: client/editor/src/app/header/PreferencesModal.tsx:181
 msgid "Preferences.DocumentSettings"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:116
+#: client/editor/src/app/header/PreferencesModal.tsx:182
 msgid "Preferences.DocumentSettingsHelp"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:92
+#: client/editor/src/app/header/PreferencesModal.tsx:157
 msgid "Preferences.Editor"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:26
+#: client/editor/src/app/header/PreferencesModal.tsx:69
 msgid "Preferences.General"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:154
+#: client/editor/src/app/header/PreferencesModal.tsx:220
 msgid "Preferences.HideReload"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:204
+#: client/editor/src/app/header/PreferencesModal.tsx:270
 msgid "Preferences.IconLabels"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:205
+#: client/editor/src/app/header/PreferencesModal.tsx:271
 msgid "Preferences.IconLabelsHelp"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:213
+#: client/editor/src/app/header/PreferencesModal.tsx:279
 msgid "Preferences.Inserter"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:201
+#: client/editor/src/app/header/PreferencesModal.tsx:267
 msgid "Preferences.Interface"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:216
+#: client/editor/src/app/header/PreferencesModal.tsx:282
 msgid "Preferences.MostUsed"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:217
+#: client/editor/src/app/header/PreferencesModal.tsx:283
 msgid "Preferences.MostUsedHelp"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:193
+#: client/editor/src/app/header/PreferencesModal.tsx:259
 msgid "Preferences.Navigation"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:245
+#: client/editor/src/app/header/PreferencesModal.tsx:311
 msgid "Preferences.NoBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:131
+#: client/editor/src/app/header/PreferencesModal.tsx:197
 msgid "Preferences.PublishChecks"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:132
+#: client/editor/src/app/header/PreferencesModal.tsx:198
 msgid "Preferences.PublishChecksHelp"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:128
+#: client/editor/src/app/header/PreferencesModal.tsx:194
 msgid "Preferences.Publishing"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:146
+#: client/editor/src/app/header/PreferencesModal.tsx:212
 msgid "Preferences.ReloadHelp"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:105
+#: client/editor/src/app/header/PreferencesModal.tsx:171
 msgid "Preferences.RightClick"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:106
+#: client/editor/src/app/header/PreferencesModal.tsx:172
 msgid "Preferences.RightClickHelp"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:224
+#: client/editor/src/app/header/PreferencesModal.tsx:290
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:14
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:16
 msgid "Preferences.SearchBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:154
+#: client/editor/src/app/header/PreferencesModal.tsx:220
 msgid "Preferences.ShowReload"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:110
+#: client/editor/src/app/header/PreferencesModal.tsx:176
 msgid "Preferences.StarterPatterns"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:111
+#: client/editor/src/app/header/PreferencesModal.tsx:177
 msgid "Preferences.StarterPatternsHelp"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:185
+#: client/editor/src/app/header/PreferencesModal.tsx:251
 msgid "Preferences.ThemeStyles"
 msgstr ""
 
-#: client/editor/src/app/header/PreferencesModal.tsx:186
+#: client/editor/src/app/header/PreferencesModal.tsx:252
 msgid "Preferences.ThemeStylesHelp"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:130
-#: client/editor/src/app/header/PreferencesModal.tsx:61
-#: client/editor/src/app/header/PreferencesModal.tsx:64
-#: client/editor/src/app/header/PreferencesModal.tsx:83
+#: client/editor/src/app/header/MoreMenu.tsx:131
+#: client/editor/src/app/header/PreferencesModal.tsx:104
+#: client/editor/src/app/header/PreferencesModal.tsx:109
 msgid "Preferences.Title"
 msgstr ""
 

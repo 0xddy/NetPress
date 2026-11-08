@@ -2406,7 +2406,7 @@ async function verifyEditorPreferences() {
     mounted = startApp(host, context, { ...data, type: { ...data.type, supports: ["body", "title", "excerpt", "featuredImage", "comments", "customFields"] }, taxonomies: [{ name: "categories", label: "分类测试", itemLabel: "分类", hierarchical: true, canCreate: false, terms: [] }] }, CORE_BLOCKS, {
       ...emptyPost("posts"), id: 7, title: "偏好场景", body: { v: 1, blocks: [{ id: "prefs", type: "core/paragraph", attrs: { text: "正文" } }] },
     });
-    mounted.services.ui.set({ modal: "preferences", sidebarOpen: true, sidebarTab: "post" });
+    mounted.services.ui.set({ sidebarOpen: true, sidebarTab: "post" });
     await vi.advanceTimersByTimeAsync(0);
   });
   const dialog = () => document.querySelector<HTMLElement>(".npe-preferences")!;
@@ -2418,6 +2418,21 @@ async function verifyEditorPreferences() {
     const label = [...dialog().querySelectorAll<HTMLLabelElement>("label")].find(item => item.textContent === text)!;
     expect(label).toBeTruthy(); (document.getElementById(label.htmlFor) as HTMLInputElement).click(); await vi.advanceTimersByTimeAsync(0);
   });
+  const menuTrigger = host.querySelector<HTMLButtonElement>(".npe-more-menu > button")!;
+  await act(async () => { menuTrigger.focus(); menuTrigger.click(); await vi.advanceTimersByTimeAsync(0); });
+  const preferenceItem = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(item => item.textContent?.trim() === __("Preferences.Title"))!;
+  await act(async () => { preferenceItem.focus(); preferenceItem.click(); await vi.advanceTimersByTimeAsync(0); });
+  const tabs = [...dialog().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  expect(tabs).toHaveLength(4);
+  await act(async () => {
+    tabs[0]!.focus();
+    tabs[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
+  expect(document.activeElement).toBe(tabs[1]);
+  expect(menuTrigger.getAttribute("aria-expanded")).toBe("true");
+  await click(dialog(), __("Preferences.General"));
   expect(host.querySelector(".npe-post-featured")).not.toBeNull();
   await toggle(__("PostSummary.FeaturedImage"));
   await toggle(__("PostSummary.Excerpt"));
@@ -2437,6 +2452,13 @@ async function verifyEditorPreferences() {
   await toggle(__("CommandPalette.TopToolbar"));
   expect(mounted.services.ui.get().fixedToolbar).toBe(true);
   expect(mounted.services.post.isDirty()).toBe(false);
+  expect(host.querySelector(".npe-more-menu > button")).toBe(menuTrigger);
+  await act(async () => {
+    dialog().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await vi.advanceTimersByTimeAsync(200);
+  });
+  expect(mounted.services.ui.get().modal).toBeNull();
+  expect(document.activeElement).toBe(preferenceItem);
   await act(async () => { mounted.services.ui.set({ modal: "welcome-guide" }); await vi.advanceTimersByTimeAsync(0); });
   expect(document.querySelector(".npe-welcome h2")?.textContent).toBe(__("Welcome.Editor"));
   for (const title of ["Welcome.Customize", "Welcome.Explore", "Welcome.Learn"]) {

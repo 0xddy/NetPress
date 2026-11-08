@@ -1,3 +1,7 @@
+.npe-c-modal__frame.npe-preferences {
+  width: 750px;
+  min-width: 0;
+}
 .npe-preferences .npe-c-modal__content {
   padding: 0;
 }
@@ -69,7 +73,7 @@
 .npe-welcome p {
   line-height: 1.6;
 }
-@media (max-width: 782px) {
+@media (width < 782px) {
   .npe-preferences__layout {
     min-height: 0;
   }
@@ -79,5 +83,10 @@
   }
   .npe-preferences__page {
     padding: 16px;
+  }
+}
+@media (width < 600px) {
+  .npe-c-modal__frame.npe-preferences {
+    max-width: 100%;
   }
 }
