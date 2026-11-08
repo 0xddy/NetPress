@@ -1,4 +1,5 @@
 // 主题设计工作区：在单一表单上维护草稿，通过沙箱 iframe 请求真实站点预览。
+import { openWorkspaceReview, notifyWorkspace, registerWorkspaceChange } from "../../../site-workspace";
 import { initThemeBackground } from "./theme-design-background";
 import { initThemeBlocks } from "./theme-design-blocks";
 import { initThemeElements } from "./theme-design-elements";
@@ -21,6 +22,7 @@ const PATCH_FIELDS = [
 ] as const;
 const METADATA = new Set(["_handler", "__RequestVerificationToken", "theme", "designTab", "designVersion", "styleSection", "styleDetail", "stylePreview", "target"]);
 const PREVIEW_DELAY = 250;
+const WORKSPACE_SAVE = "X-NetPress-Workspace-Style";
 
 type Target = "home" | "post" | "page" | "book";
 type BookView = "overview" | "color" | "fontFamily" | "blocks";
@@ -28,12 +30,31 @@ type Device = "desktop" | "tablet" | "mobile";
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 type Snapshot = (string | boolean | boolean[])[];
 type BlockScope = { type?: string; variant: string; state: string; restoring?: boolean };
+type Draft = {
+  fields: string[];
+  current: Snapshot;
+  history: Snapshot[];
+  step: number;
+  version: string;
+  styles: string;
+  variation: string;
+  storedStyle: boolean;
+  body: URLSearchParams | undefined;
+};
 
 const workspaces = new WeakMap<HTMLFormElement, Workspace>();
+const styleSessions = new Map<string, StyleSession>();
+const mountedWorkspaces = new Set<Workspace>();
 let installed = false;
 
 /** 装上主题设计工作区行为；同一表单只初始化一次。 */
 export function init(): void {
+  for (const workspace of mountedWorkspaces) {
+    if (!workspace.connected) {
+      workspace.destroy();
+      mountedWorkspaces.delete(workspace);
+    }
+  }
   if (!installed) {
     installed = true;
     // leave.ts 在 document 标脏；此处用快照校正回到初始值的编辑。
@@ -48,8 +69,62 @@ export function init(): void {
     if (!workspaces.has(form)) {
       const workspace = new Workspace(form);
       workspaces.set(form, workspace);
+      mountedWorkspaces.add(workspace);
       workspace.start();
     }
+  }
+}
+
+/** 样式分项的版本、表单内容和历史独立于增强导航更换的页面。 */
+class StyleSession {
+  draft: Draft | undefined;
+  view: Workspace | undefined;
+  conflict: HTMLFormElement | undefined;
+  target: Exclude<Target, "book"> = "home";
+  device: Device = "desktop";
+
+  constructor(theme: string, private readonly endpoint: URL, label: string) {
+    registerWorkspaceChange({
+      key: `styles:${theme}`, label,
+      title: () => label,
+      dirty: () => Boolean(this.draft?.body),
+      save: () => this.save(),
+    });
+  }
+
+  private async save(): Promise<boolean> {
+    const submitted = this.draft;
+    if (!submitted?.body) return true;
+
+    const response = await fetch(this.endpoint, {
+      method: "POST", body: submitted.body, redirect: "error", headers: { [WORKSPACE_SAVE]: "1" },
+    });
+    const result = response.headers.get(WORKSPACE_SAVE);
+    if (!result) return false;
+    const page = new DOMParser().parseFromString(await response.text(), "text/html");
+    const fresh = page.querySelector<HTMLFormElement>(`${FORM}[data-site-style-shell]`);
+    if (!response.ok) {
+      if (result === "conflict" && fresh) this.conflict = fresh;
+      const errors = [...page.querySelectorAll(`${FORM} .np-errsum__list li`)].map((item) => item.textContent?.trim());
+      if (errors.some(Boolean)) throw new Error(errors.join("\n"));
+      return false;
+    }
+    if (result !== "saved" || !fresh) return false;
+    // 导航时可能重建草稿对象；相同版本、相同字段值仍是这次提交。
+    const current = this.draft;
+    if (current && (current.version !== submitted.version || !same(current.current, submitted.current))) {
+      this.conflict = fresh;
+      return true;
+    }
+    this.clear();
+    this.view?.replace(fresh);
+    return true;
+  }
+
+  clear(): void {
+    this.draft = undefined;
+    this.conflict = undefined;
+    notifyWorkspace();
   }
 }
 
@@ -71,6 +146,9 @@ class Workspace {
   private approving = false;
   private submitter: HTMLElement | null = null;
   private outline: ReturnType<typeof initStyleOutline>;
+  private readonly session: StyleSession | undefined;
+  private readonly fieldKeys: string[];
+  private readonly listeners = new AbortController();
 
   constructor(private readonly form: HTMLFormElement) {
     this.frame = form.querySelector("iframe[data-np-theme-frame]");
@@ -80,7 +158,69 @@ class Workspace {
       if (field && typeof rejected[name] === "string") field.value = rejected[name];
     }
     this.fields = Array.from(form.elements).filter(isDesignField);
+    const counts = new Map<string, number>();
+    this.fieldKeys = this.fields.map((field) => {
+      const key = field instanceof HTMLInputElement && isCheckable(field)
+        ? JSON.stringify([field.name, field.value]) : field.name;
+      const index = counts.get(key) ?? 0;
+      counts.set(key, index + 1);
+      return JSON.stringify([key, index]);
+    });
     this.history = [this.snapshot()];
+    const route = form.dataset["siteStyleShell"];
+    const theme = this.input("theme")?.value;
+    const label = form.dataset["siteStyleChangeLabel"];
+    if (route && theme && label) {
+      const endpoint = new URL(route, location.href);
+      if (endpoint.origin !== location.origin) return;
+      this.session = styleSessions.get(theme) ?? new StyleSession(theme, endpoint, label);
+      styleSessions.set(theme, this.session);
+      this.session.view = this;
+      const draft = this.session.draft;
+      if (draft) {
+        const version = this.input("designVersion");
+        if (version && version.value !== draft.version) this.session.conflict = form.cloneNode(true) as HTMLFormElement;
+        const base = this.history[0]!;
+        const indexes = new Map(draft.fields.map((key, index) => [key, index]));
+        const restore = (snapshot: Snapshot) => this.fieldKeys.map((key, index) =>
+          snapshot[indexes.get(key) ?? -1] ?? base[index]!);
+        this.history.splice(0, 1, ...draft.history.map(restore));
+        this.step = draft.step;
+        this.applySnapshot(restore(draft.current));
+        if (version) version.value = draft.version;
+        form.dataset["npThemeStyles"] = draft.styles;
+        form.dataset["npThemeStoredVariation"] = draft.variation;
+        form.toggleAttribute("data-np-theme-stored-style", draft.storedStyle);
+      }
+    }
+  }
+
+  get connected(): boolean { return this.form.isConnected; }
+
+  destroy(): void {
+    this.outline?.destroy();
+    this.listeners.abort();
+    window.clearTimeout(this.timer);
+    this.previewRequest?.abort();
+    if (this.session?.view === this) this.session.view = undefined;
+  }
+
+  replace(form: HTMLFormElement): void {
+    if (!this.connected) return;
+    const focus = this.form.contains(document.activeElement);
+    const review = document.activeElement?.closest("dialog[data-site-workspace-dialog]");
+    this.form.replaceWith(form);
+    init();
+    const focusHeading = () => {
+      if (!form.isConnected) return;
+      const target = [
+        "[data-site-style-title]", ".pg-style__header h2", "[data-site-style-controls]",
+      ].map((selector) => form.querySelector<HTMLElement>(selector)).find((item) => item?.getClientRects().length);
+      target?.focus({ preventScroll: true });
+    };
+    if (focus) focusHeading();
+    else review?.addEventListener("close", focusHeading, { once: true });
+    document.dispatchEvent(new Event("np:content-replaced"));
   }
 
   start(): void {
@@ -90,7 +230,8 @@ class Workspace {
     initThemeElements(this.form);
     initThemeFonts(this.form);
     initThemeFontSizes(this.form);
-    initThemeTypography(this.form);
+    initThemeTypography(this.form, this.listeners.signal);
+    if (this.session?.draft) this.syncColorInputs();
     this.syncStyles();
     this.frame?.addEventListener("load", () => this.frameLoaded());
     this.form.addEventListener("np:theme-block-scope", (event) => {
@@ -116,8 +257,8 @@ class Workspace {
 
     const target = this.form.querySelector<HTMLElement>('[data-np-theme-target][aria-pressed="true"]');
     const device = this.form.querySelector<HTMLElement>('[data-np-theme-device][aria-pressed="true"]');
-    this.setTarget(asTarget(target?.dataset["npThemeTarget"]) ?? "home");
-    this.setDevice(asDevice(device?.dataset["npThemeDevice"]) ?? "desktop");
+    this.setTarget(this.session?.target ?? asTarget(target?.dataset["npThemeTarget"]) ?? "home");
+    this.setDevice(this.session?.device ?? asDevice(device?.dataset["npThemeDevice"]) ?? "desktop");
     this.outline = initStyleOutline(this.form, (section, book) => this.navigateStyle(section, book));
     this.form.querySelector("dialog[data-np-theme-review]")?.addEventListener("close", () => this.submitter?.focus({ preventScroll: true }));
     this.updateHistoryButtons();
@@ -197,6 +338,13 @@ class Workspace {
       this.restore(this.step + 1);
     } else if (button.hasAttribute("data-np-theme-discard")) {
       event.preventDefault();
+      const fresh = this.session?.conflict;
+      if (fresh && this.session) {
+        fresh.querySelector(".np-errsum")?.remove();
+        this.session.clear();
+        this.replace(fresh);
+        return;
+      }
       this.restore(0);
       this.history.splice(1);
       this.updateHistoryButtons();
@@ -271,7 +419,10 @@ class Workspace {
 
   private setTarget(target: Target): void {
     this.target = target;
-    if (target !== "book") this.siteTarget = target;
+    if (target !== "book") {
+      this.siteTarget = target;
+      if (this.session) this.session.target = target;
+    }
     for (const button of this.form.querySelectorAll<HTMLElement>("[data-np-theme-target]")) {
       button.setAttribute("aria-pressed", String(button.dataset["npThemeTarget"] === target));
     }
@@ -381,6 +532,7 @@ class Workspace {
   }
 
   private setDevice(device: Device): void {
+    if (this.session) this.session.device = device;
     const stage = this.form.querySelector<HTMLElement>("[data-np-theme-stage]");
     if (stage) stage.dataset["device"] = device;
     for (const button of this.form.querySelectorAll<HTMLElement>("[data-np-theme-device]")) {
@@ -641,6 +793,15 @@ class Workspace {
     const snapshot = this.history[step];
     if (!snapshot) return;
     this.step = step;
+    this.applySnapshot(snapshot);
+    this.selectRevision(undefined);
+    this.syncColorInputs();
+    this.syncStyles();
+    this.updateHistoryButtons(snapshot);
+    this.preview();
+  }
+
+  private applySnapshot(snapshot: Snapshot): void {
     this.fields.forEach((field, index) => {
       const value = snapshot[index];
       if (typeof value === "string") field.value = value;
@@ -649,11 +810,6 @@ class Workspace {
         [...field.options].forEach((option, position) => { option.selected = value[position] ?? false; });
       }
     });
-    this.selectRevision(undefined);
-    this.syncColorInputs();
-    this.syncStyles();
-    this.updateHistoryButtons(snapshot);
-    this.preview();
   }
 
   private syncColorInputs(): void {
@@ -679,10 +835,21 @@ class Workspace {
   private updateHistoryButtons(snapshot = this.snapshot()): void {
     const dirty = !same(snapshot, this.history[0]);
     this.form.toggleAttribute("data-np-dirty", dirty);
-    const save = this.form.querySelector<HTMLButtonElement>("[data-site-style-save]");
-    if (save) {
-      save.disabled = !dirty || Boolean(this.revision);
-      save.textContent = (dirty ? save.dataset["review"] : save.dataset["saved"]) ?? "";
+    if (this.session) {
+      const body = dirty ? new URLSearchParams() : undefined;
+      if (body) {
+        for (const [name, value] of new FormData(this.form)) {
+          if (typeof value === "string") body.append(name, value);
+        }
+      }
+      this.session.draft = dirty || this.history.length > 1 ? {
+        fields: this.fieldKeys, current: snapshot, history: [...this.history], step: this.step,
+        version: this.input("designVersion")?.value ?? "",
+        styles: this.form.dataset["npThemeStyles"] ?? "{}",
+        variation: this.form.dataset["npThemeStoredVariation"] ?? "",
+        storedStyle: this.form.hasAttribute("data-np-theme-stored-style"), body,
+      } : undefined;
+      notifyWorkspace();
     }
     for (const indicator of this.form.querySelectorAll<HTMLElement>("[data-np-theme-dirty]")) {
       if (indicator instanceof HTMLInputElement) indicator.value = String(dirty);
@@ -709,6 +876,12 @@ class Workspace {
   }
 
   private submit(event: SubmitEvent): void {
+    if (this.session) {
+      event.preventDefault();
+      event.stopPropagation();
+      openWorkspaceReview();
+      return;
+    }
     if (this.revision) {
       event.preventDefault();
       event.stopPropagation();

@@ -1,0 +1,84 @@
+/** A versioned entity participating in the current site editor session. */
+export interface WorkspaceChange {
+  readonly key: string;
+  readonly label: string;
+  title(): string;
+  dirty(): boolean;
+  save(): Promise<boolean>;
+}
+
+interface WorkspaceSession {
+  readonly changes: Map<string, WorkspaceChange>;
+  readonly sources: Set<() => WorkspaceChange[]>;
+  readonly events: EventTarget;
+}
+
+declare global {
+  interface Window {
+    netpressSiteWorkspace?: WorkspaceSession;
+  }
+}
+
+/** NP/UI and the block editor are delivered in separate bundles. */
+export function siteWorkspace(): WorkspaceSession {
+  return (window.netpressSiteWorkspace ??= {
+    changes: new Map(),
+    sources: new Set(),
+    events: new EventTarget(),
+  });
+}
+
+export function notifyWorkspace(): void {
+  siteWorkspace().events.dispatchEvent(new Event("change"));
+}
+
+export function pendingWorkspaceChanges(): WorkspaceChange[] {
+  const { changes, sources } = siteWorkspace();
+  const pending = new Map([...changes].filter(([, change]) => change.dirty()));
+  for (const source of sources) {
+    for (const change of source()) {
+      if (!pending.has(change.key) && change.dirty()) pending.set(change.key, change);
+    }
+  }
+  return [...pending.values()];
+}
+
+export function registerWorkspaceSource(source: () => WorkspaceChange[]): () => void {
+  const { sources } = siteWorkspace();
+  sources.add(source);
+  notifyWorkspace();
+  return () => {
+    sources.delete(source);
+    notifyWorkspace();
+  };
+}
+
+export function registerWorkspaceChange(change: WorkspaceChange): () => void {
+  const { changes } = siteWorkspace();
+  changes.set(change.key, change);
+  notifyWorkspace();
+  return () => {
+    if (changes.get(change.key) === change) {
+      changes.delete(change.key);
+      notifyWorkspace();
+    }
+  };
+}
+
+export function openWorkspaceReview(): void {
+  siteWorkspace().events.dispatchEvent(new Event("review"));
+}
+
+const SITE_EDITOR =
+  /^\/admin\/site-editor(?:\/(?:pages|styles|templates(?:\/edit)?|patterns(?:\/parts\/[^/]+)?|navigation(?:\/\d+)?))?\/?$/;
+
+/** Standalone content editors only join through a validated design return path. */
+export function isWorkspaceUrl(url: URL): boolean {
+  if (url.origin !== location.origin) return false;
+  if (SITE_EDITOR.test(url.pathname)) return true;
+  if (url.searchParams.get("editor") !== "block") return false;
+  if (/^\/admin\/content\/navigation\/\d+\/?$/.test(url.pathname)) return true;
+  if (!/^\/admin\/content\/(?:page|pattern)\/(?:new|\d+)\/?$/.test(url.pathname)) return false;
+  const back = url.searchParams.get("siteEditorBack");
+  return back !== null && SITE_EDITOR.test(back.split(/[?#]/, 1)[0] ?? "");
+}

@@ -2,6 +2,11 @@
 let active = null;
 let writing = false;
 function root() { return document.querySelector('[data-np-navigation-manager]'); }
+function visit(url, replaceHistoryEntry = false) {
+  if (window.Blazor?.navigateTo) window.Blazor.navigateTo(url, { forceLoad: false, replaceHistoryEntry });
+  else if (replaceHistoryEntry) window.location.replace(url);
+  else window.location.assign(url);
+}
 function saveNotice(message) { try { sessionStorage.setItem('np-navigation-notice', message || ''); } catch {} }
 function error(message, dialog) {
   const target = dialog?.querySelector('[data-nav-dialog-error]') || root()?.querySelector('[data-nav-error]');
@@ -30,14 +35,14 @@ async function write(action, title, dialog) {
     }
     if (action === 'delete') {
       saveNotice(page.dataset.deleted);
-      window.location.assign('/admin/site-editor/navigation');
+      visit('/admin/site-editor/navigation');
     } else {
       const content = await response.json();
       if (action === 'rename') saveNotice(page.dataset.renamed);
       if (action === 'rename' && window.location.pathname === '/admin/site-editor/navigation')
-        window.location.reload();
+        visit(window.location.href, true);
       else
-        window.location.assign(`/admin/site-editor/navigation/${content.id}`);
+        visit(`/admin/site-editor/navigation/${content.id}`);
     }
   } catch (e) { error(page.dataset.error, dialog); }
   finally {
@@ -106,7 +111,7 @@ export default function mount(page) {
         headers: csrf ? { [csrf.dataset.header || 'X-CSRF-Token']: csrf.content } : {},
       });
       if (!response.ok) throw new Error(String(response.status));
-      window.location.reload();
+      visit(window.location.href, true);
     } catch {
       if (controller.signal.aborted) return;
       fallback.removeAttribute('aria-busy');

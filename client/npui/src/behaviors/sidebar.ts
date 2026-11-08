@@ -13,6 +13,7 @@
 //    不支持视图过渡、减少动态效果、有未保存改动（让 leave.ts 去问）、带修饰键、新窗口、下载、data-enhance-nav="false" 时都照常导航。
 
 import { __ } from "@netpress/i18n";
+import { isWorkspaceUrl, pendingWorkspaceChanges } from "../../../site-workspace";
 
 import { closestFrom } from "./util";
 
@@ -343,7 +344,8 @@ function transitionTarget(event: MouseEvent): string | null {
   }
 
   // 有未保存的改动：交给 leave.ts 问
-  if (document.querySelector("form[data-np-confirm-leave][data-np-dirty]") !== null) {
+  if (document.querySelector("form[data-np-confirm-leave][data-np-dirty]") !== null ||
+      (isWorkspaceUrl(new URL(location.href)) && pendingWorkspaceChanges().length)) {
     return null;
   }
 

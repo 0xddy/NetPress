@@ -200,7 +200,9 @@ function ensureStylesheet(href: string): () => void {
   link.href = href;
   link.setAttribute("data-npe-canvas", "");
   document.head.appendChild(link);
-  return () => link.remove();
+  return () => {
+    if (link.hasAttribute("data-npe-canvas") && link.getAttribute("href") === href) link.remove();
+  };
 }
 
 /** 挂载编辑器；返回卸载函数。定义是异步取的，卸载早于取回时画布不再创建。 */

@@ -186,8 +186,9 @@ export function Header({ covered = false, onBack }: {
   const mobile = useViewportMatch("(max-width: 781px)");
   const phone = useViewportMatch("(width < 600px)");
   const templateWorkbench = !app.overlayRoot && !!app.data.region?.parts?.length;
-  const backClass = onBack || (app.overlayRoot && overlays.active?.part)
-    ? "is-part-back" : app.data.siteEditor ? "is-workspace-back" : "";
+  const workspaceBack = onBack !== undefined || app.data.siteEditor;
+  const backClass = app.overlayRoot && overlays.active?.part
+    ? "is-part-back" : workspaceBack ? "is-workspace-back" : "";
   return (
     <div
       inert={covered}
@@ -201,7 +202,7 @@ export function Header({ covered = false, onBack }: {
           size="compact"
           icon="chevron-left"
           label={
-            app.overlayRoot || onBack || app.data.siteEditor
+            app.overlayRoot || workspaceBack
               ? __("Navigation.Back")
               : sprintf(__("Actions.View"), app.data.type.label)
           }

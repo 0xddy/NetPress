@@ -15,6 +15,8 @@
       data-np-theme-stored-variation="@Model.Stored.Variation"
       data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-design @(InSiteEditor ? "pg-site-editor is-styles" : null)"
       data-site-style-shell="@(InSiteEditor ? AdminPaths.SiteEditorStyles : null)" data-site-style-section="@(InSiteEditor ? StyleSection : null)"
+      data-site-workspace-draft="@(InSiteEditor ? "true" : null)"
+      data-site-style-change-label="@(InSiteEditor ? T["SiteChanges.CustomStyles"].Value : null)"
       data-enhance-nav="@(InSiteEditor ? "false" : null)">
   <AntiforgeryToken />
   <input type="hidden" name="theme" value="@Model.Theme.Id" />
@@ -35,14 +37,14 @@
       </header>
       <p>@T["SiteEditor.DesignDescription"].Value</p>
       <SiteEditorDesignLinks CanSettings="CanSettings" CanPages="CanPages" Current="styles" />
-      <footer><button type="submit" data-site-style-save data-saved="@T["SavedState.Saved"].Value" data-review="@T["ThemeDesign.ReviewChanges"].Value" disabled>@T["SavedState.Saved"].Value</button></footer>
+      <footer><button type="button" data-site-style-save data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button></footer>
     </aside>
   }
   <section class="pg-design__controls" aria-label="@T["Catalog.Design"].Value">
     @if (InSiteEditor)
     {
       <header class="pg-style__header">
-        <h2>@T["SiteEditor.Styles"].Value</h2>
+        <h2 tabindex="-1">@T["SiteEditor.Styles"].Value</h2>
         <NpButton Type="button" Size="NpSize.Sm" class="pg-style__mobile-preview" data-site-style-preview>@T["ThemeDesign.SitePreview"].Value</NpButton>
         <NpIconButton Type="button" Size="NpSize.Sm" Icon="eye" Label="@T["ThemeDesign.StyleBook"].Value" Pressed="false" data-site-style-book />
         <details class="pg-style__more" data-site-style-more>
@@ -148,14 +150,17 @@
       <iframe title="@T["ThemeDesign.SitePreview"].Value" name="np-theme-settings-frame" sandbox="allow-same-origin" data-np-theme-frame></iframe>
     </div>
   </section>
-  <dialog class="pg-design__review" aria-labelledby="np-theme-review-title" data-np-theme-review>
-    <h2 id="np-theme-review-title">@T["ThemeDesign.ReviewChanges"].Value</h2>
-    <p>@T["ThemeDesign.ReviewDescription"].Value</p>
-    <div class="pg-design__review-actions">
-      <NpButton Type="button" data-np-theme-review-cancel>@T["Common.Cancel"].Value</NpButton>
-      <NpButton Type="button" Variant="NpVariant.Primary" data-np-theme-review-save>@T["Common.Save"].Value</NpButton>
-    </div>
-  </dialog>
+  @if (!InSiteEditor)
+  {
+    <dialog class="pg-design__review" aria-labelledby="np-theme-review-title" data-np-theme-review>
+      <h2 id="np-theme-review-title">@T["ThemeDesign.ReviewChanges"].Value</h2>
+      <p>@T["ThemeDesign.ReviewDescription"].Value</p>
+      <div class="pg-design__review-actions">
+        <NpButton Type="button" data-np-theme-review-cancel>@T["Common.Cancel"].Value</NpButton>
+        <NpButton Type="button" Variant="NpVariant.Primary" data-np-theme-review-save>@T["Common.Save"].Value</NpButton>
+      </div>
+    </dialog>
+  }
 </form>
 
 @code {

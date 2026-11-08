@@ -11,7 +11,7 @@ const sizePrefix = "var:preset|font-size|";
 const targets = new Set(["text", "link", "heading", "caption", "button", "h1", "h2", "h3", "h4", "h5", "h6"]);
 const initialized = new WeakSet<HTMLFormElement>();
 
-export function initThemeTypography(form: HTMLFormElement): void {
+export function initThemeTypography(form: HTMLFormElement, signal: AbortSignal): void {
   const panel = form.querySelector<HTMLElement>("[data-np-theme-fonts]");
   const controls = panel?.querySelector<HTMLElement>("[data-np-theme-typography]");
   const field = form.querySelector<HTMLInputElement>('input[name="styleTypographyPatch"]');
@@ -400,7 +400,7 @@ export function initThemeTypography(form: HTMLFormElement): void {
 
   document.addEventListener("click", (event) => {
     if (event.target instanceof Node && !menu.contains(event.target) && !options.contains(event.target)) closeMenu();
-  });
+  }, { signal });
   menu.addEventListener("focusout", (event) => {
     if (event.relatedTarget instanceof Node && !menu.contains(event.relatedTarget) && !options.contains(event.relatedTarget)) closeMenu();
   });

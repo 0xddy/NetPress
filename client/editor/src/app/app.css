@@ -514,25 +514,17 @@ html:has(.npe-app) {
     gap: 6px;
   }
 
-  .npe-app__header:has(> .is-part-back) {
+  .npe-app__header:has(> :is(.is-part-back, .is-workspace-back)) {
     grid-template-columns: max-content max-content minmax(0, 1fr);
   }
 
-  .is-part-back ~ .npe-header__settings {
+  :is(.is-part-back, .is-workspace-back) ~ .npe-header__settings {
     grid-column: 3;
   }
 
   .npe-app__header.is-template-workbench {
     column-gap: 4px;
     padding-inline: 4px;
-  }
-
-  .npe-app__header.is-template-workbench:has(> .is-workspace-back) {
-    grid-template-columns: max-content max-content minmax(0, 1fr);
-  }
-
-  .is-template-workbench .is-workspace-back ~ .npe-header__settings {
-    grid-column: 3;
   }
 
   .is-template-workbench :is(.npe-header__tools, .npe-header__settings) {

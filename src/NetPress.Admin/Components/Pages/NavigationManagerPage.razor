@@ -60,7 +60,7 @@
     }
     <p role="status" aria-live="polite" data-nav-notice></p>
     <p role="alert" data-nav-error hidden></p>
-    <footer class="pg-navigation-manager__saved pg-navigation-manager__fallback"><span aria-hidden="true">✓</span> @T["SavedState.Saved"].Value</footer>
+    <footer class="pg-navigation-manager__saved"><button type="button" class="np-btn" data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button></footer>
   </aside>
   <div class="pg-navigation-manager__preview @(_selected is null ? null : "has-menu-editor")">
     @if (_selected is not null)

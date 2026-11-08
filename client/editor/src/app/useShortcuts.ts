@@ -6,10 +6,11 @@ import { canRenameBlock } from "../canvas/names";
 import { visibilityTargets } from "../canvas/visibility";
 import { styleTargets } from "../canvas/styles";
 import { pasteStyles } from "../toolbar/styles";
-import { isPublished, saveDraft, saveNavigationOverlay, switchEditorMode, update } from "./actions";
+import { isPublished, saveDraft, saveNavigationOverlay, switchEditorMode, update, workspaceNeedsReview } from "./actions";
 import { blockGlobals } from "./block-global";
 import { navigationOverlays } from "./navigation-overlays";
 import type { AppServices } from "./services";
+import { openWorkspaceReview, pendingWorkspaceChanges } from "../../../site-workspace";
 
 /** 外壳级快捷键（同 WP 的 core/editor、core/edit-post 注册的那些）。 */
 export function useShortcuts(app: AppServices, active: boolean) {
@@ -129,6 +130,10 @@ export function useShortcuts(app: AppServices, active: boolean) {
       }
       if (mod && !event.shiftKey && !event.altKey && key === "s") {
         event.preventDefault();
+        if ((app.overlayRoot ?? app).workspace && workspaceNeedsReview(app, pendingWorkspaceChanges().length)) {
+          openWorkspaceReview();
+          return;
+        }
         if (app.overlayRoot) { void saveNavigationOverlay(app); return; }
         if (app.post.get().saving || blockGlobals(app.store).busy || app.store.canvas.relatedDiscussions?.busy) return;
         if (navigationMenus(app.context).pending.length || app.siteIdentity?.pending.length || blockGlobals(app.store).pending || navigationOverlays(app).pending.length || app.store.canvas.relatedDiscussions?.pending.length || ui.publishPanel === "save") {

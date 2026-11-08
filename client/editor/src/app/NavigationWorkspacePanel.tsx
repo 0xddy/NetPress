@@ -115,11 +115,11 @@ export function NavigationWorkspacePanel({ target, edit }: {
           onInsert={add} announce={app.announce} onClose={close}
           onCreatePage={canCreatePage && panel.request.mode !== "custom" ? (query, newTab) => open("page", query, newTab) : undefined}
           onAddBlock={(query, newTab) => open("block", query, newTab)} />)}
-    <footer class="pg-navigation-manager__saved">
+    {!app.workspace && <footer class="pg-navigation-manager__saved">
       <Button size="compact" variant={dirty ? "primary" : "tertiary"} busy={saving !== null}
         disabled={!dirty || saving !== null} onClick={() => app.ui.set({ publishPanel: "save" })}>
         {dirty ? __("ThemeDesign.ReviewChanges") : __("SavedState.Saved")}
       </Button>
-    </footer>
+    </footer>}
   </div>;
 }

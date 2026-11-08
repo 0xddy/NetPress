@@ -245,6 +245,7 @@ else
 }
 
 @code {
+    private const string WorkspaceStyleHeader = "X-NetPress-Workspace-Style";
     private ThemeSettingsModel? _model;
     private string _themeId = "";
     private string _title = "";
@@ -343,6 +344,7 @@ else
         }
 
         var form = HttpContext.Request.Form;
+        var workspaceSave = InSiteEditor && HttpContext.Request.Headers[WorkspaceStyleHeader] == "1";
         if (InSiteEditor)
         {
             _styleSection = AdminPaths.StyleSection(form["styleSection"]);
@@ -359,8 +361,31 @@ else
             : new ThemeSettingsOutcome([.. read.Errors.Values], read.Errors);
         if (!result.Succeeded)
         {
+            if (workspaceSave)
+            {
+                // 版本可能在本次页面初始化之后更新；冲突返回最新的已保存表单供放弃草稿时使用。
+                var latest = read.IsValid ? await Themes.LoadAsync(_themeId, tab, false, Admin.Descriptor.Theme, Aborted) : null;
+                var conflict = latest?.Timeline is { } timeline &&
+                    (!int.TryParse(form[ThemeSettingsService.DesignVersionField], System.Globalization.NumberStyles.Integer,
+                        System.Globalization.CultureInfo.InvariantCulture, out var version) || version != timeline.Version);
+                HttpContext.Response.Headers[WorkspaceStyleHeader] = conflict ? "conflict" : "invalid";
+                HttpContext.Response.StatusCode = conflict ? StatusCodes.Status409Conflict : StatusCodes.Status422UnprocessableEntity;
+                if (conflict)
+                {
+                    _model = latest! with { Errors = result.Errors };
+                    return;
+                }
+            }
             _rejectedForm = form;
             _model = model with { Tab = tab, Values = ThemeSettingsService.Redisplay(model, read), FieldErrors = result.FieldErrors, Errors = result.Errors };
+            return;
+        }
+
+        if (workspaceSave)
+        {
+            // 用同一命名表单返回归一化样式和新版本；提交另一个分项时不跳转当前页面。
+            _model = await Themes.LoadAsync(_themeId, tab, false, Admin.Descriptor.Theme, Aborted);
+            HttpContext.Response.Headers[WorkspaceStyleHeader] = "saved";
             return;
         }
 

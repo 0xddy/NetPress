@@ -2,11 +2,13 @@
 
 ## 当前入口
 
+- TT5-W15 A～E 已实施并统一验收，原版 8096、修前 5183/5185、修后隔离 5186。核对 Docker 原版 `edit-site.js`、`core-data.js` 和滑入 CSS 后，五区通过现有增强导航，编辑器与样式草稿跨分区保留，统一复核复用各实体版本写入。原版与修后各 20 次入口，桌面三个区为 140ms 滑入，减少动效时停止。两宽验证可见焦点、前进后退、筛选返回、深链、实际块拖拽、重开页面后的撤销重做、六分项仅保存页面、匿名回读、样式独立保存、版本冲突覆盖重试和单次离开保护。空导航生成一个默认菜单，单菜单和多菜单的指针与键盘返回已复验，隔离站菜单及样式恢复。证据 `w15-validation-reference-routes.json`、`w15-validation-routes-final.json`、`w15-workspace-acceptance.json`、`w15-style-selective-acceptance.json`、`w15-nav-topologies-final.json`，台账 `#site-editor-cross-section-discovery`。双配置 775 过、64 按条件跳过，编辑器 984 过、NP/UI 248 过，格式、CLI、宿主均过。所有本轮临时产物放 G 盘。后续内页依旧先合并浏览与对应源码证据、冻结整页差异，再批修与统一验收。
+
 - TT5-W14 A～E 已统一验收。修前 `96ea05d9`，原版 8096/18097，修后隔离 5181 摘要与评论、5182 全文。1440px/390px 共 80 组会话、2,248 条列表订阅请求，另有同会话撤权恢复、真实表单、JSON 与落库检查。4,950 项浏览器断言通过。登录态私密条目在计数前按作者和类型权限过滤，日期与搜索 RSS/Atom 保留查询，评论按实际文章、密码与父评论校验。源码复核 `WP_Query`、`WP::parse_request`、评论提交与 REST。原版忽略朴素标签 ID 及显式页面搜索类型。验收用正确标签 URL，本站沿用页面类型筛选，锁定正文与摘要在通过密码前不参与匹配。原版主题、选项与样式指纹一致，合成数据已清理。仅持评论审核权限时的私密评论 REST 行为另列实站核对。证据 `site-private-visibility-acceptance-*.json`、`w14-feed-collision-recheck.json`、`w14-final-browser-verify.log`、`w14-final-source-index.json`，台账 `#authenticated-private-visibility`。
 
 - W14 双配置构建零警告，Release 775 过、64 门控跳过。Debug 全量运行中个别插件与主题包测试偶发失败，两类串行各 5 项复跑通过。格式、CLI 和两套宿主冒烟通过。W14 临时产物均在 G 盘。另将 23 个旧 NetPress 测试日志和隔离数据库从 C 盘用户临时目录移到 G 盘，释放 151.8 MiB，清理后 C 盘可用约 205.0 GiB。清单见 `artifacts/twentytwentyfive/wp-parity/c-temp-recovery-20261109/move-report.json`。
 
-- 下一批从完整设计外壳进入。沿页面、模板、样板、导航和样式的实际入口集中复核跨区草稿、返回与回焦、块画布拖放和转场。逐入口同时追踪原版站点编辑器及本站端点和客户端事件源码，结合 45、47 两份台账区分已交付行为与新差异，覆盖完整后再冻结施工。
+- W15 施工前冻结基线为 `3d73aa8e`，原版与修前来源、40 次入口和跨区草稿复现见 `w15-shell-freeze.json` 及 `w15-shell-{discovery,coverage}-verify.log`。两站手机从 404 模板返回均重置滚动。九次直接调用增强导航的可行性证据见 `w15-enhanced-navigation-spike.json`。
 
 - TT5-W13 A～C 已统一验收。原版 Docker WordPress 8096/18097，修前隔离 5175，修后 5176/5177。1440px、390px 的 32 组角色会话覆盖普通地址、显式编辑预览、REST 与公开出口，671 项浏览器断言通过。普通固定链接按 private Read 与 draft/pending/scheduled Edit 对齐原版，保留显式预览的编辑授权及独立自动保存。两种地址实测缓存、正文分页和状态变化。密码锁页四种讨论状态、静态标题、按钮行高和焦点通过。原版样式与设置哈希一致，夹具已清理。Debug、Release 各 774 项通过、64 项条件跳过，零构建警告，格式、CLI 与宿主通过。证据在 `artifacts/twentytwentyfive/wp-parity/site-unpublished-links-{discovery-final,lock-discovery,freeze,acceptance-*}.json` 和 `w13-wp-source-index.json`，台账 `#unpublished-permalinks`。
 

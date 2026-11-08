@@ -66,10 +66,11 @@
       <SiteEditorDesignLinks CanSettings="_canSettings" CanPages="_canPages" Current="@(_identity ? "identity" : null)"
                              StylesUrl="@(Shell.Descriptor.Theme == "twentytwentyfive" ? AdminPaths.SiteEditorStyles : AdminPaths.ThemeSettings("current"))" />
     }
-    <footer><button type="button" data-identity-review-open="@(_identity ? "" : null)" disabled>@T["SavedState.Saved"].Value</button></footer>
+    <footer><button type="button" data-identity-review-open="@(_identity ? "" : null)" data-site-workspace-review="@(_identity ? null : "")" disabled>@T["SavedState.Saved"].Value</button></footer>
   </aside>
   @if (_model is { } directory)
   {
+    <button type="button" class="pg-site-editor__mobile pg-site-editor__mobile-review" data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button>
     <SiteEditorPages Model="directory" Clock="@Clock" CanSettings="_canSettings" CanChooseMedia="_canChooseMedia" Reading="_reading" />
   }
   else if (!_pages)

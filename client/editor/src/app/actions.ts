@@ -32,6 +32,12 @@ export function isPublished(status: string): boolean {
   return status === STATUS.published || status === STATUS.private || status === STATUS.scheduled;
 }
 
+/** 站点级更改通过复核；只改当前页面或样板时沿用文档的保存入口。 */
+export function workspaceNeedsReview(app: AppServices, pending: number): boolean {
+  return !!((app.overlayRoot ?? app).workspace && pending && (app.overlayRoot || app.data.region ||
+    app.data.type.name === "navigation" || pending > Number(app.post.isDirty())));
+}
+
 /** 发布时间在将来（主按钮叫「计划…」）。 */
 export function isFuture(publishedAt: string | null, now = Date.now()): boolean {
   if (!publishedAt) return false;

@@ -3,7 +3,10 @@ import { changeStyleScreen } from "./site-style-motion";
 interface StyleOutline {
   open(section: string, detail?: string, showControls?: boolean): void;
   syncBook(active: boolean): void;
+  destroy(): void;
 }
+
+let outlineDocumentKey: string | undefined;
 
 /** 在同一个表单里切换样式分面。URL 可直接打开，前进和后退保留当前草稿。 */
 export function initStyleOutline(form: HTMLFormElement, navigate: (section: string, book: boolean) => void): StyleOutline | undefined {
@@ -27,7 +30,7 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   ]));
   let previewFocus: HTMLElement | undefined;
   const isMobile = () => window.matchMedia("(max-width: 782px)").matches;
-  const documentKey = crypto.getRandomValues(new Uint32Array(2)).join(":");
+  const documentKey = outlineDocumentKey ??= crypto.getRandomValues(new Uint32Array(2)).join(":");
   let book = false;
   let detail = "";
 
@@ -222,6 +225,9 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
       syncBook(active);
       push();
       if (active) (isMobile() ? controlsButton : bookButton)?.focus();
+    },
+    destroy() {
+      window.removeEventListener("popstate", onHistory, true);
     },
   };
 }

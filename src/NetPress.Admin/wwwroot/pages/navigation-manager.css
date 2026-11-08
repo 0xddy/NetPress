@@ -76,7 +76,7 @@
 .npe-navigation-workspace .pg-navigation-manager__saved { padding-block: 16px; }
 .npe-navigation-workspace .pg-navigation-manager__saved button { width: 100%; }
 .npe-navigation-workspace .pg-navigation-manager__saved button:disabled { color: inherit; }
-.pg-navigation-manager .npe-app:is(.npe-app--navigation-browser, .npe-app--navigation-canvas) {
+.pg-navigation-manager__preview [data-np-navigation-workspace] > .npe-app-root > .npe-app {
   position: absolute;
   inset: 0;
 }
@@ -131,10 +131,13 @@
 .pg-navigation-manager:has(.npe-app--navigation-canvas) { grid-template-columns: minmax(0, 1fr); }
 .pg-navigation-manager:has(.npe-app--navigation-canvas) > .pg-navigation-manager__sidebar { display: none; }
 .pg-navigation-manager__preview:has(.npe-app--navigation-canvas) { margin: 0; border-radius: 0; }
-@media (max-width: 760px) {
+@media (max-width: 782px) {
   .pg-navigation-manager { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); }
   .pg-navigation-manager__preview { display: none; }
-  .pg-navigation-manager__preview.has-menu-editor { display: block; position: absolute; inset: 0; margin: 0; }
+  .pg-navigation-manager__preview:has(.npe-app:is(.npe-app--navigation-browser, .npe-app--navigation-canvas)) {
+    display: block; position: absolute; inset: 0; margin: 0;
+  }
+  /* 侧栏模式只保留由它打开的浮层；预览及加载前的编辑链接都不覆盖侧栏。 */
   .pg-navigation-manager__preview:has(.npe-app--navigation-browser) { pointer-events: none; background: transparent; }
   .pg-navigation-manager .npe-app--navigation-browser .npe-app__body { visibility: hidden; }
   .npe-app--navigation-browser :is(.npe-app__actions, .npe-app__popovers) { pointer-events: auto; }

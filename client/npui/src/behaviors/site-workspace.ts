@@ -1,0 +1,262 @@
+import { __, sprintf } from "@netpress/i18n";
+import {
+  isWorkspaceUrl,
+  openWorkspaceReview,
+  pendingWorkspaceChanges,
+  siteWorkspace,
+} from "../../../site-workspace";
+import { closestFrom, make } from "./util";
+
+const SURFACES: Readonly<Record<string, string>> = {
+  "/admin/site-editor": "[data-site-editor].is-design",
+  "/admin/site-editor/pages": "[data-site-editor].is-pages:has([data-site-pages])",
+  "/admin/site-editor/styles": "[data-site-style-shell]",
+  "/admin/site-editor/patterns": "[data-site-directory]:has(.pg-pattern-workspace)",
+  "/admin/site-editor/templates": "[data-site-directory]:has(.pg-template-workspace)",
+  "/admin/site-editor/navigation": "[data-np-navigation-manager]",
+};
+const MOTION = /^\/admin\/site-editor\/(?:pages|patterns|navigation)\/?$/;
+let installed = false;
+let previousPath = location.pathname;
+let review: HTMLDialogElement | undefined;
+let writing = false;
+
+export function init(): void {
+  if (!installed) {
+    installed = true;
+    document.addEventListener("click", navigate);
+    document.addEventListener("submit", submit);
+    siteWorkspace().events.addEventListener("change", updateControls);
+    siteWorkspace().events.addEventListener("review", showReview);
+    window.addEventListener("beforeunload", (event) => {
+      if (!pendingWorkspaceChanges().length) return;
+      event.preventDefault();
+      event.returnValue = "";
+    });
+  }
+
+  const current = new URL(location.href);
+  const surfaceSelector = SURFACES[current.pathname];
+  const surface = surfaceSelector ? document.querySelector<HTMLElement>(surfaceSelector) : null;
+  if (previousPath !== current.pathname && surface) {
+    const entering = MOTION.test(current.pathname);
+    const returning = current.pathname === "/admin/site-editor" && MOTION.test(previousPath);
+    if (
+      (entering || returning) &&
+      matchMedia("(min-width: 761px) and (prefers-reduced-motion: no-preference)").matches
+    ) {
+      const sidebar = surface.querySelector<HTMLElement>("aside");
+      sidebar?.animate?.(
+        [
+          { transform: `translateX(${entering ? 50 : -50}px)`, opacity: 0 },
+          { transform: "none", opacity: 1 },
+        ],
+        { duration: 140, easing: "ease-out", id: "np-site-section-slide" },
+      );
+    }
+    focusSurface(surface);
+  }
+  if (surface || !surfaceSelector) previousPath = current.pathname;
+  updateControls();
+}
+
+function focusSurface(surface: HTMLElement): void {
+  requestAnimationFrame(() => {
+    if (!surface.isConnected) return;
+    const active = document.activeElement;
+    if (
+      active &&
+      surface.contains(active) &&
+      active.getClientRects().length &&
+      getComputedStyle(active).visibility === "visible"
+    )
+      return;
+    const selector = matchMedia("(max-width: 760px)").matches
+      ? "input[type=search], h1, h2"
+      : "h1, h2";
+    const target = [...surface.querySelectorAll<HTMLElement>(selector)].find(
+      (item) => item.getClientRects().length && getComputedStyle(item).visibility === "visible",
+    );
+    if (target) {
+      if (target.matches("h1, h2") && !target.hasAttribute("tabindex")) target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+    }
+  });
+}
+
+function navigate(event: MouseEvent): void {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.shiftKey
+  )
+    return;
+  const link = closestFrom<HTMLAnchorElement>(event.target, "a[href]");
+  if (
+    !link ||
+    (link.target && link.target !== "_self") ||
+    link.hasAttribute("download") ||
+    link.closest("[contenteditable=true], [data-site-style-link]") ||
+    link.getAttribute("href")?.startsWith("#")
+  )
+    return;
+  const current = new URL(location.href);
+  if (!isWorkspaceUrl(current)) return;
+  const next = new URL(link.href);
+  if (
+    next.origin !== current.origin ||
+    (next.pathname === current.pathname && next.search === current.search)
+  )
+    return;
+  const blazor = window.Blazor;
+  if (!blazor?.navigateTo) return;
+  const within = isWorkspaceUrl(next);
+  if (!within && !pendingWorkspaceChanges().length) return;
+  event.preventDefault();
+  blazor.navigateTo(next.href, { forceLoad: !within });
+}
+
+function submit(event: SubmitEvent): void {
+  if (event.defaultPrevented || !(event.target instanceof HTMLFormElement)) return;
+  const form = event.target;
+  const submitter = event.submitter;
+  const method = submitter?.getAttribute("formmethod") ?? form.method;
+  const target = submitter?.getAttribute("formtarget") ?? form.target;
+  if (
+    method.toLowerCase() !== "get" ||
+    (target && target !== "_self") ||
+    !isWorkspaceUrl(new URL(location.href))
+  )
+    return;
+  const url = new URL(submitter?.getAttribute("formaction") ?? form.action, location.href);
+  const blazor = window.Blazor;
+  if (!isWorkspaceUrl(url) || !blazor?.navigateTo) return;
+  const params = new URLSearchParams();
+  for (const [name, value] of new FormData(form, submitter))
+    params.append(name, typeof value === "string" ? value : value.name);
+  url.search = params.toString();
+  event.preventDefault();
+  blazor.navigateTo(url.href, { forceLoad: false });
+}
+
+function updateControls(): void {
+  if (!isWorkspaceUrl(new URL(location.href))) return;
+  const count = pendingWorkspaceChanges().length;
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    "[data-site-workspace-review]",
+  )) {
+    button.disabled = count === 0 || writing;
+    button.textContent =
+      count === 0
+        ? __("SavedState.Saved")
+        : count === 1
+          ? __("SiteEditor.ReviewOne")
+          : sprintf(__("SiteEditor.ReviewCount"), count);
+    button.setAttribute("aria-haspopup", "dialog");
+    button.onclick = openWorkspaceReview;
+  }
+}
+
+function showReview(): void {
+  if ((review?.open && review.isConnected) || writing || !isWorkspaceUrl(new URL(location.href)))
+    return;
+  const changes = pendingWorkspaceChanges();
+  if (!changes.length) return;
+  const previous = document.activeElement;
+  const dialog = make("dialog", "np-dialog np-scope");
+  review = dialog;
+  dialog.dataset.siteWorkspaceDialog = "";
+  const form = document.createElement("form");
+  const head = make("header", "np-dialog__head");
+  const title = make("h2", "np-dialog__title", __("SiteChanges.ReadyToSave"));
+  title.id = "np-workspace-review-title";
+  dialog.setAttribute("aria-labelledby", title.id);
+  head.append(title);
+  const body = make("div", "np-dialog__body");
+  body.append(make("p", "", sprintf(__("SiteChanges.PendingCount"), changes.length)));
+  const foot = make("footer", "np-dialog__foot");
+  const cancel = make("button", "np-btn", __("Common.Cancel"));
+  cancel.type = "button";
+  const save = make("button", "np-btn np-btn--primary", __("Common.Save"));
+  save.type = "submit";
+  const rows = changes.map((change) => {
+    const row = make("label", "np-check");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = true;
+    row.append(
+      input,
+      make(
+        "span",
+        "",
+        change.title() === change.label ? change.label : `${change.title()} · ${change.label}`,
+      ),
+    );
+    body.append(row);
+    return { change, row, input };
+  });
+  const error = make("p", "np-inline-alert np-inline-alert--danger");
+  error.setAttribute("role", "alert");
+  foot.append(cancel, save);
+  form.append(head, body, foot);
+  dialog.append(form);
+  document.body.append(dialog);
+
+  const sync = () => {
+    for (const item of rows) item.input.disabled = writing;
+    cancel.disabled = writing;
+    save.disabled = writing || !rows.some(({ change, input }) => input.checked && change.dirty());
+    save.textContent = writing ? __("PublishButton.Saving") : __("Common.Save");
+  };
+  form.addEventListener("change", sync);
+  cancel.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("cancel", (event) => {
+    if (writing) event.preventDefault();
+  });
+  dialog.addEventListener(
+    "close",
+    () => {
+      dialog.remove();
+      if (review === dialog) review = undefined;
+      if (previous instanceof HTMLElement && previous.isConnected)
+        previous.focus({ preventScroll: true });
+    },
+    { once: true },
+  );
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (writing || save.disabled) return;
+    void (async () => {
+      writing = true;
+      error.remove();
+      sync();
+      updateControls();
+      const failures: string[] = [];
+      try {
+        for (const { change, input, row } of rows) {
+          if (!input.checked || !change.dirty()) continue;
+          try {
+            if (!(await change.save())) throw new Error(__("Actions.SavingFailed"));
+            if (!change.dirty()) row.remove();
+          } catch (reason) {
+            failures.push(
+              `${change.title()} · ${reason instanceof Error ? reason.message : __("Actions.SavingFailed")}`,
+            );
+          }
+        }
+        if (failures.length) {
+          error.textContent = failures.join("\n");
+          body.append(error);
+        } else dialog.close();
+      } finally {
+        writing = false;
+        sync();
+        updateControls();
+      }
+    })();
+  });
+  dialog.showModal();
+}

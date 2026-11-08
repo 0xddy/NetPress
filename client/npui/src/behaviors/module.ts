@@ -42,7 +42,7 @@ export type Importer = (url: string) => Promise<AdminModule>;
 
 const MOUNT = '[data-np-mount="module"]';
 
-const mounted = new Map<HTMLElement, Unmount | null>();
+const mounted = new Map<HTMLElement, { unmount: Unmount | null }>();
 
 /** 挂上了的标记：增强导航按服务端 HTML 同步后它会被拿掉，据此知道要重挂。 */
 const STAMP = "data-np-mounted";
@@ -57,20 +57,23 @@ export function init(): void {
     window.addEventListener("pagehide", unmountAll);
   }
 
+  sweep();
   void mountModules();
 }
 
 /** 把页面上还没挂的挂载点都挂起来。 */
 export async function mountModules(load: Importer = importModule): Promise<void> {
   for (const el of document.querySelectorAll<HTMLElement>(MOUNT)) {
-    if (mounted.has(el)) {
+    if (!el.isConnected) continue;
+    const current = mounted.get(el);
+    if (current) {
       if (el.hasAttribute(STAMP)) {
         continue;
       }
 
       // 元素被复用了，但里面已经换回服务端的样子：旧的卸掉再挂
-      run(mounted.get(el) ?? null);
       mounted.delete(el);
+      run(current.unmount);
     }
 
     await mount(el, load);
@@ -84,7 +87,8 @@ function importModule(url: string): Promise<AdminModule> {
 
 async function mount(el: HTMLElement, load: Importer): Promise<void> {
   // 先占位：同一轮里不会挂两次，失败后也不会反复重试
-  mounted.set(el, null);
+  const current = { unmount: null as Unmount | null };
+  mounted.set(el, current);
   el.setAttribute(STAMP, "");
   const url = el.dataset["npModule"] ?? "";
   if (url.length === 0) {
@@ -101,15 +105,20 @@ async function mount(el: HTMLElement, load: Importer): Promise<void> {
   style(el.dataset["npStyle"]);
   try {
     const module = await load(url);
+    if (!el.isConnected || mounted.get(el) !== current || !el.hasAttribute(STAMP)) return;
     if (typeof module.default !== "function") {
       fail(el, sprintf(__("Module.ModuleDoesNotExportADefaultMountElCtxFunction"), url));
       return;
     }
 
     const result = await module.default(el, ctx);
-    mounted.set(el, typeof result === "function" ? result : null);
+    current.unmount = typeof result === "function" ? result : null;
+    if (mounted.get(el) !== current || !el.isConnected || !el.hasAttribute(STAMP)) {
+      if (mounted.get(el) === current) mounted.delete(el);
+      run(current.unmount);
+    }
   } catch (error) {
-    fail(el, error);
+    if (el.isConnected && mounted.get(el) === current && el.hasAttribute(STAMP)) fail(el, error);
   }
 }
 
@@ -159,18 +168,18 @@ function fail(el: HTMLElement, reason: unknown): void {
 
 /** 换页之后：已经被摘掉的挂载点调 unmount。 */
 function sweep(): void {
-  for (const [el, unmount] of mounted) {
+  for (const [el, current] of mounted) {
     if (!el.isConnected) {
       mounted.delete(el);
-      run(unmount);
+      run(current.unmount);
     }
   }
 }
 
 /** 离开页面：全部卸掉。 */
 function unmountAll(): void {
-  for (const unmount of mounted.values()) {
-    run(unmount);
+  for (const current of mounted.values()) {
+    run(current.unmount);
   }
 
   mounted.clear();

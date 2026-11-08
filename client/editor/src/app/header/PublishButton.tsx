@@ -7,7 +7,9 @@
  * 正在发 / 存的时候按钮带条纹（is-busy）、文字换成「正在发布…」「正在保存…」。
  */
 import { __ } from "@netpress/editor-sdk";
-import { isFuture, isPublished, navigationOverlayNeedsReview, saveNavigationOverlay, update } from "../actions";
+import { useLayoutEffect, useState } from "preact/hooks";
+import { openWorkspaceReview, pendingWorkspaceChanges, siteWorkspace } from "../../../../site-workspace";
+import { isFuture, isPublished, navigationOverlayNeedsReview, saveNavigationOverlay, update, workspaceNeedsReview } from "../actions";
 import { Button } from "../components/Button";
 import { useApp, usePost } from "../services";
 import { openPublish } from "../sidebar/publish";
@@ -28,9 +30,28 @@ export function PublishButton() {
   const overlays = useNavigationOverlays(app);
   const menus = useNavigationMenus(app);
   const identity = useSiteIdentity(app.siteIdentity);
+  const workspace = (app.overlayRoot ?? app).workspace;
+  const [, refresh] = useState(0);
+  useLayoutEffect(() => {
+    if (!workspace) return;
+    const { events } = siteWorkspace();
+    const update = () => refresh((value) => value + 1);
+    events.addEventListener("change", update);
+    return () => events.removeEventListener("change", update);
+  }, [workspace]);
   const current = app.post.current();
   const status = post.record.status;
   if (status === "trashed") return null;
+  const pending = workspace ? pendingWorkspaceChanges() : [];
+  const siteEntity = app.data.region || app.overlayRoot || app.data.type.name === "navigation";
+  if (workspace && (siteEntity || (isPublished(status) && workspaceNeedsReview(app, pending.length)))) {
+    const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null || related?.busy === true;
+    return <Button class="npe-header__publish" variant="primary" size="compact" busy={busy}
+      disabled={busy || pending.length === 0} accessibleWhenDisabled shortcut="Ctrl+S"
+      aria-haspopup="dialog" onClick={openWorkspaceReview}>
+      {busy ? __("PublishButton.Saving") : __("Common.Save")}
+    </Button>;
+  }
   if (app.overlayRoot && overlays.active) {
     const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null || related?.busy === true;
     const review = navigationOverlayNeedsReview(app);

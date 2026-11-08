@@ -14,7 +14,7 @@ import { createAutosave } from "../autosave/autosave";
 import { createCanvas } from "../canvas/create";
 import { isInitialMathProjection } from "../canvas/math-projection";
 import { SiteIdentityStore } from "../site-identity";
-import { isNavigationMenuOnly } from "../navigation-menus";
+import { isNavigationMenuOnly, navigationMenus } from "../navigation-menus";
 import { isFieldEditOnly } from "../bindings/field-edits";
 import { PostTextPort } from "../post-text";
 import { POST_DISCUSSION_CHANGED } from "../post-discussion";
@@ -40,10 +40,14 @@ import { createRegionStore, loadRegion } from "./region";
 import { createAutosaveHub, type AppServices } from "./services";
 import { createUiStore } from "./ui";
 import { navigationOverlays } from "./navigation-overlays";
+import { isPublished } from "./actions";
+import { isWorkspaceUrl, notifyWorkspace, registerWorkspaceSource, type WorkspaceChange } from "../../../site-workspace";
 
 /** 起好的外壳（测试用）。 */
 export interface MountedApp {
   readonly services: AppServices;
+  attach(element: HTMLElement): void;
+  detach(): void;
   destroy(): void;
 }
 
@@ -55,6 +59,7 @@ export function startApp(
   definitions: readonly BlockDefinition[],
   record: PostRecord,
   bindingEditors?: Readonly<Record<string, string>>,
+  workspace = false,
 ): MountedApp {
   // 钩子区块实体化进内容（同 WP 编辑器拿到的内容已插好钩子区块）；正文的根是 core/post-content，区域的根不是锚点
   const known = new Map(definitions.map((definition) => [definition.name, definition]));
@@ -64,7 +69,10 @@ export function startApp(
   };
   const navigationDocument = data.type.name === "navigation" && !data.region;
   const canvasHost = document.createElement("div");
-  const announcer = createAnnouncer(element);
+  const announcementHost = document.createElement("np-editor-announcer");
+  announcementHost.style.display = "contents";
+  const announcer = createAnnouncer(announcementHost);
+  let activeElement: HTMLElement | null = null;
   const content = data.region ? { id: null, type: null } : { id: record.id, type: data.type.name };
   const media = createMediaService(context, undefined, record.id, data.site.imageDefaultSize);
   const plugins = createPluginSupport(context, content, bindingEditors);
@@ -191,6 +199,9 @@ export function startApp(
         data,
         initial: record,
         getBody: () => canvas.getTree(),
+        replaceUrl: (url) => {
+          if (activeElement?.isConnected) window.history.replaceState(window.history.state, "", url);
+        },
         onCreated: (created) => {
           content.id = created.id;
           if (created.id !== null && !navigationDocument) startAutosave(created.id);
@@ -277,11 +288,11 @@ export function startApp(
     post,
     data,
     context,
+    workspace,
     notices: createNotices(),
     announce: announcer.announce,
     autosave,
   };
-  const stopPreferences = watchEditorPreferences(services, canvasHost);
   // 外壳渲染进自己的容器：直接渲染进挂载点会让 Preact 认领挂载点里现成的元素（播报区）当根
   const globals = blockGlobals(store);
   globals.onApply = (title) => {
@@ -293,21 +304,36 @@ export function startApp(
     );
     services.announce(message);
   };
-  const root = document.createElement("div");
+  // 使用独立标签，避免增强导航把编辑器根复用为服务端目录的 div。
+  const root = document.createElement("np-editor-app");
   root.className = "npe-app-root";
-  element.appendChild(root);
-  const navigationPanel = element.hasAttribute("data-np-navigation-workspace")
-    ? element.closest("[data-np-navigation-manager]")?.querySelector<HTMLElement>("[data-nav-workspace-panel]")
-    : undefined;
-  render(h(App, { services, canvasHost, navigationPanel: navigationPanel ?? null }), root);
+  root.style.display = "block";
+  let stopPreferences: (() => void) | undefined;
   void loadPalette(context.apiBase).then((palette) => store?.setPalette(palette));
   if (record.id === null && data.type.supports.includes("title")) {
     queueMicrotask(() => element.querySelector<HTMLElement>(".npe-post-title")?.focus());
   }
-  return {
+  const app: MountedApp = {
     services,
+    attach(target) {
+      activeElement = target;
+      target.append(announcementHost, root);
+      const navigationPanel = target.hasAttribute("data-np-navigation-workspace")
+        ? target.closest("[data-np-navigation-manager]")?.querySelector<HTMLElement>("[data-nav-workspace-panel]")
+        : undefined;
+      stopPreferences = watchEditorPreferences(services, canvasHost);
+      render(h(App, { services, canvasHost, navigationPanel: navigationPanel ?? null }), root);
+    },
+    detach() {
+      stopPreferences?.();
+      stopPreferences = undefined;
+      activeElement = null;
+      render(null, root);
+      root.remove();
+      announcementHost.remove();
+    },
     destroy() {
-      stopPreferences();
+      app.detach();
       navigationOverlays(services).destroy();
       relatedDiscussions.dispose();
       globals.destroy();
@@ -316,10 +342,95 @@ export function startApp(
       postText?.destroy();
       if (previewTimer !== null) clearTimeout(previewTimer);
       autosave.current?.destroy();
-      render(null, root);
-      root.remove();
       canvas.destroy();
       announcer.destroy();
+    },
+  };
+  app.attach(element);
+  return app;
+}
+
+interface WorkspaceEditor {
+  readonly app: MountedApp;
+  pending(): boolean;
+  destroy(): void;
+}
+
+const retainedEditors = new Map<string, WorkspaceEditor>();
+
+function editorKey(context: MountContext, data: EditorPageData, id = data.contentId): string {
+  return entityKey(context, data.region?.apiPath ?? data.type.name, data.region ? null : id);
+}
+
+function entityKey(context: MountContext, type: string, id: number | string | null = null): string {
+  return JSON.stringify([context.apiBase, context.user.id, type, id]);
+}
+
+function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor {
+  const { post, data, context, store, siteIdentity } = app.services;
+  const overlays = navigationOverlays(app.services);
+  const globals = blockGlobals(store);
+  const menus = navigationMenus(context);
+  const related = store.canvas.relatedDiscussions;
+  const subscriptions = [post.subscribe(notifyWorkspace), overlays.subscribe(notifyWorkspace), globals.subscribe(notifyWorkspace),
+    menus.subscribe(notifyWorkspace), siteIdentity?.subscribe(notifyWorkspace), related?.subscribe(notifyWorkspace)];
+  const unregister = registerWorkspaceSource(() => {
+    const changes: WorkspaceChange[] = [{
+      key: editorKey(context, data, post.current().id),
+      label: data.type.label,
+      title: () => post.current().title || data.region?.label || data.type.label,
+      dirty: () => post.isDirty(),
+      async save() {
+        const result = await post.save(data.region || isPublished(post.current().status) ? "save" : "draft");
+        if (!result.ok && result.message) throw new Error(result.message);
+        return result.ok;
+      },
+    }];
+    for (const session of overlays.pending) changes.push({
+      key: entityKey(context, session.part?.apiPath ?? `navigation-overlay:${session.record.theme}:${session.record.slug}`),
+      label: __("Navigation.TemplatePart"),
+      title: () => session.record.title,
+      dirty: () => overlays.dirty(session),
+      async save() { await overlays.save(session); return true; },
+    });
+    for (const menu of menus.pending) changes.push({
+      key: entityKey(context, "navigation", menu.record.id),
+      label: __("CommandPalette.Navigation"),
+      title: () => menu.record.title,
+      dirty: () => menus.pending.includes(menu),
+      async save() { await menus.save(menu); return true; },
+    });
+    for (const item of related?.pending ?? []) changes.push({
+      key: `${key}:discussion:${item.key}`,
+      label: __("Rows.Discussion"),
+      title: () => item.owner.title,
+      dirty: () => related!.pending.some((draft) => draft.key === item.key),
+      async save() { await related!.save([item.key]); return true; },
+    });
+    if (globals.pending) changes.push({
+      key: `${key}:global-styles`,
+      label: __("SiteChanges.GlobalStyles"),
+      title: () => __("SiteChanges.SeparatorBlocks"),
+      dirty: () => globals.pending,
+      async save() { await globals.save(); return true; },
+    });
+    for (const field of siteIdentity?.pending ?? []) changes.push({
+      key: `${key}:identity:${field}`,
+      label: __("SetupPage.SiteTitle"),
+      title: () => String(siteIdentity!.get()[field]),
+      dirty: () => siteIdentity!.pending.includes(field),
+      async save() { await siteIdentity!.save([field]); return true; },
+    });
+    return changes;
+  });
+  return {
+    app,
+    pending: () => post.isDirty() || post.get().saving !== null || overlays.pending.length > 0 || globals.pending ||
+      menus.pending.length > 0 || !!siteIdentity?.pending.length || !!related?.pending.length,
+    destroy() {
+      unregister();
+      for (const unsubscribe of subscriptions) unsubscribe?.();
+      app.destroy();
     },
   };
 }
@@ -332,35 +443,57 @@ export function mountApp(
   loadCatalog: (apiBase: string) => Promise<BlockCatalog>,
 ): () => void {
   let app: MountedApp | null = null;
+  let workspace: WorkspaceEditor | undefined;
   let disposed = false;
-  void (async () => {
-    try {
-      const [catalog, record] = await Promise.all([
-        loadCatalog(context.apiBase),
-        data.region
-          ? loadRegion(context, data.region)
-          : data.contentId === null
-            ? Promise.resolve(emptyPost(data.type.name))
-            : loadPost(context, data.type.name, data.contentId, data),
-      ]);
-      if (disposed) return;
-      app = startApp(element, context, data, catalog.items, record, catalog.bindingEditors);
-    } catch (error) {
-      if (disposed) return;
-      console.error("[editor] 打开编辑器失败", error); // i18n: ignore — 开发者诊断。
-      const note = document.createElement("p");
-      note.className = "np-banner np-banner--danger npe-app-error";
-      note.setAttribute("role", "alert");
-      note.textContent = sprintf(
-        __("Mount.CouldNotOpenTheEditor"),
-        error instanceof Error ? error.message : String(error),
-      );
-      element.replaceChildren(note);
-    }
-  })();
+  const url = new URL(location.href);
+  const key = isWorkspaceUrl(url) ? editorKey(context, data) : null;
+  const retained = key === null ? undefined : retainedEditors.get(key);
+  if (key !== null && retained) {
+    retainedEditors.delete(key);
+    workspace = retained;
+    app = retained.app;
+    Object.assign(app.services.data.urls, data.urls);
+    app.attach(element);
+  } else {
+    void (async () => {
+      try {
+        const [catalog, record] = await Promise.all([
+          loadCatalog(context.apiBase),
+          data.region
+            ? loadRegion(context, data.region)
+            : data.contentId === null
+              ? Promise.resolve(emptyPost(data.type.name))
+              : loadPost(context, data.type.name, data.contentId, data),
+        ]);
+        if (disposed || !element.isConnected) return;
+        app = startApp(element, context, data, catalog.items, record, catalog.bindingEditors, key !== null);
+        if (key !== null) workspace = registerWorkspaceEditor(app, key);
+      } catch (error) {
+        if (disposed || !element.isConnected) return;
+        console.error("[editor] 打开编辑器失败", error); // i18n: ignore — 开发者诊断。
+        const note = document.createElement("p");
+        note.className = "np-banner np-banner--danger npe-app-error";
+        note.setAttribute("role", "alert");
+        note.textContent = sprintf(
+          __("Mount.CouldNotOpenTheEditor"),
+          error instanceof Error ? error.message : String(error),
+        );
+        element.replaceChildren(note);
+      }
+    })();
+  }
   return () => {
     disposed = true;
-    app?.destroy();
+    if (workspace && key !== null) {
+      if (workspace.pending()) {
+        workspace.app.detach();
+        retainedEditors.set(editorKey(context, data, workspace.app.services.post.current().id), workspace);
+      } else {
+        workspace.destroy();
+      }
+    } else {
+      app?.destroy();
+    }
     app = null;
   };
 }

@@ -58,6 +58,7 @@ export interface AppServices {
   readonly post: PostStore;
   readonly data: EditorPageData;
   readonly context: MountContext;
+  readonly workspace?: boolean;
   readonly notices: Notices;
   readonly announce: (text: string) => void;
   readonly autosave: AutosaveHub;

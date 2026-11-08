@@ -2,6 +2,12 @@ import { initSitePageDirectory } from './site-page-directory.js';
 
 const bulkFields = ['status', 'publishedAt', 'authorId', 'commentsOpen'];
 
+function visit(url, replaceHistoryEntry = false) {
+  if (window.Blazor?.navigateTo) window.Blazor.navigateTo(url, { forceLoad: false, replaceHistoryEntry });
+  else if (replaceHistoryEntry) location.replace(url);
+  else location.assign(url);
+}
+
 // 站点目录菜单使用原生折叠控件，并在 Escape 时恢复焦点。
 function handleMenuKey(event, menu) {
   if (!menu) return;
@@ -539,7 +545,7 @@ export default function mount(root) {
       quick = null;
       busy = false;
       quickUrl(null);
-      if (workspace.saved) location.reload();
+      if (workspace.saved) visit(location.href, true);
       else focus?.focus({ preventScroll: true });
     }, { once: true, signal });
     void quickRead(workspace);
@@ -562,17 +568,17 @@ export default function mount(root) {
       if (action === 'new') {
         const saved = await request(contentPath, 'POST', { title: fields.get('title').trim(), status: 'draft' });
         if (!Number.isSafeInteger(saved.id)) throw Error(page.dataset.writeError);
-        location.assign('/admin/content/page/' + saved.id + '?editor=block&siteEditorBack=' + encodeURIComponent(returnUrl()));
+        visit('/admin/content/page/' + saved.id + '?editor=block&siteEditorBack=' + encodeURIComponent(returnUrl()));
       } else if (action === 'home' || action === 'posts') {
         const values = action === 'home'
           ? { frontPage: 'page', frontPageId: row.id, ...(row.posts ? { postsPageId: 0 } : {}) }
           : { postsPageId: row.id, ...(row.home ? { frontPage: 'posts', frontPageId: 0 } : {}) };
         await request('/settings/reading', 'PUT', values);
-        location.assign(returnUrl());
+        visit(returnUrl(), true);
       } else {
         const values = action === 'rename' ? { title: fields.get('title').trim() } : { sortOrder: Number(fields.get('sortOrder')) };
         await request(contentPath, 'PUT', { ...values, version: row.version }, row.version);
-        location.assign(returnUrl());
+        visit(returnUrl(), true);
       }
     } catch (error) {
       if (!signal.aborted) feedback(dialog, error.message);

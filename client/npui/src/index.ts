@@ -47,6 +47,7 @@ import * as roles from "./behaviors/roles";
 import * as saveState from "./behaviors/save-state";
 import * as savedListViews from "./behaviors/saved-list-views";
 import * as sidebar from "./behaviors/sidebar";
+import * as siteWorkspace from "./behaviors/site-workspace";
 import * as slide from "./behaviors/slide";
 import * as templateWizard from "./behaviors/template-wizard";
 import * as themes from "./behaviors/themes";
@@ -92,6 +93,7 @@ function init(): void {
   document.documentElement.classList.add("np-js");
   anchor.init();
   dismiss.init();
+  siteWorkspace.init();
   sidebar.init();
   cmdk.init();
   reveal.init();

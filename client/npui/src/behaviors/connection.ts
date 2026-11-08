@@ -25,7 +25,7 @@ interface BlazorApi {
   addEventListener?: (type: string, handler: () => void) => void;
   removeEventListener?: (type: string, handler: () => void) => void;
   /** 静态服务端渲染的页面上走增强导航。 */
-  navigateTo?: (url: string) => void;
+  navigateTo?: (url: string, options?: { forceLoad?: boolean }) => void;
 }
 
 declare global {

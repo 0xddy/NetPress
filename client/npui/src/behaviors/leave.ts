@@ -31,7 +31,7 @@ function isDirty(): boolean {
 }
 
 function dirtyForm(): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`${FORM}[${DIRTY}]`);
+  return document.querySelector<HTMLElement>(`${FORM}[${DIRTY}]:not([data-site-workspace-draft])`);
 }
 
 /** 提醒的话：脏表单的 data-np-leave-message 或 data-np-confirm-leave 写了就用它（模板编辑器、主题设置、菜单页用 WordPress 的原话），否则用缺省的。 */
