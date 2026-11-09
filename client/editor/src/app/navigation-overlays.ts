@@ -53,9 +53,11 @@ export interface TemplatePartRecord {
 export class NavigationOverlays {
   active: OverlaySession | null = null;
   inlineAnchor: HTMLElement | null = null;
+  focusInlineCanvas = true;
   readonly sessions = new Map<string, OverlaySession>();
   private readonly listeners = new Set<() => void>();
   private partRequest: AbortController | null = null;
+  private readonly partLoads = new Map<string, { request: AbortController; result: Promise<OverlaySession | null> }>();
   private partReturn: { readonly reference: HTMLElement; readonly viewport: HTMLElement | null; readonly top: number } | null = null;
   busy = false;
   indexRevision = 0;
@@ -72,40 +74,70 @@ export class NavigationOverlays {
   get pending() { return [...this.sessions.values()].filter((session) => this.dirty(session)); }
   async open(record: OverlayRecord) {
     this.partRequest?.abort();
-    this.activate(record);
+    this.show(this.session(record), null);
   }
   /** 仅打开当前模板声明的区域；再次进入时保留该区域的草稿与历史。 */
   async openPart(name: string, anchor: HTMLElement | null = null) {
-    const region = this.root.data.region;
-    const part = region?.versioned ? region.parts?.find((item) => item.name === name) : null;
-    if (!region || !part || (anchor && !anchor.isConnected)) return;
+    if (anchor && !anchor.isConnected) return;
     this.partRequest?.abort();
-    // 导航覆盖层的 slug 不含冒号，避免同名区域共用草稿或复核选项。
-    const slug = `part:${part.name}`;
-    const existing = this.sessions.get(`${region.theme}//${slug}`);
-    if (existing) {
-      this.show(existing, anchor);
-      return;
-    }
     const request = new AbortController();
     this.partRequest = request;
     try {
-      const json = await apiFetch<TemplatePartRecord>(this.root.context, this.partURL(part), { signal: request.signal });
-      if (!request.signal.aborted && (!anchor || anchor.isConnected)) {
-        const { entityVersion, ...record } = json;
-        this.activate({ ...record, theme: region.theme, slug, title: part.label },
-          { name: part.name, apiPath: part.apiPath, historyPath: part.historyPath, classicHistoryUrl: part.classicHistoryUrl, entityVersion }, anchor);
-      }
+      const session = await this.preparePart(name);
+      if (session && !request.signal.aborted && (!anchor || anchor.isConnected)) this.show(session, anchor);
     } catch (error) {
       if (!request.signal.aborted) throw error;
     } finally {
       if (this.partRequest === request) this.partRequest = null;
     }
   }
+  partSession(name: string) {
+    return this.sessions.get(`${this.root.data.region?.theme}//part:${name}`);
+  }
+  /** 展开树的分支时读取部件，保留当前画布及选区。 */
+  async preparePart(name: string): Promise<OverlaySession | null> {
+    const region = this.root.data.region;
+    const part = region?.versioned ? region.parts?.find((item) => item.name === name) : null;
+    if (!region || !part) return null;
+    const existing = this.partSession(name);
+    if (existing) return existing;
+    const pending = this.partLoads.get(name);
+    if (pending) return pending.result;
+    const request = new AbortController();
+    const result = apiFetch<TemplatePartRecord>(this.root.context, this.partURL(part), { signal: request.signal })
+      .then((json) => {
+        if (request.signal.aborted) return null;
+        const { entityVersion, ...record } = json;
+        const session = this.session({ ...record, theme: region.theme, slug: `part:${part.name}`, title: part.label },
+          { name, apiPath: part.apiPath, historyPath: part.historyPath, classicHistoryUrl: part.classicHistoryUrl, entityVersion });
+        this.notify();
+        return session;
+      }).finally(() => this.partLoads.delete(name));
+    this.partLoads.set(name, { request, result });
+    return result;
+  }
+  selectListDocument(referencePos: number | null, name?: string) {
+    this.partRequest?.abort();
+    if (referencePos === null) {
+      if (this.inlineAnchor && this.active) {
+        const { secondary, sidebarOpen, fixedToolbar, device } = this.active.app.ui.get();
+        this.root.ui.set({ secondary, sidebarOpen, fixedToolbar, device });
+        this.close();
+      }
+      return true;
+    }
+    const session = name && this.partSession(name);
+    const reference = this.root.store.canvas.view.nodeDOM(referencePos);
+    const anchor = reference instanceof HTMLElement
+      ? reference.querySelector<HTMLElement>(":scope > .npe-plugin__inline") : null;
+    if (!session || !anchor?.isConnected || this.busy) return false;
+    if (anchor !== this.inlineAnchor) this.show(session, anchor, false);
+    return true;
+  }
   private partURL(part: Pick<TemplatePartSession, "apiPath">) {
     return `${this.root.context.apiBase}${part.apiPath}`;
   }
-  private activate(record: OverlayRecord, part?: TemplatePartSession, anchor: HTMLElement | null = null) {
+  private session(record: OverlayRecord, part?: TemplatePartSession) {
     const key = `${record.theme}//${record.slug}`;
     let session = this.sessions.get(key);
     if (!session) {
@@ -159,9 +191,9 @@ export class NavigationOverlays {
       session = { record, ...(part ? { part } : {}), host, store, app, savedBody: JSON.stringify(canvas.getTree()), savedTitle: record.title };
       this.sessions.set(key, session);
     }
-    this.show(session, anchor);
+    return session;
   }
-  private show(session: OverlaySession, anchor: HTMLElement | null) {
+  private show(session: OverlaySession, anchor: HTMLElement | null, focus = true) {
     const view = this.root.store.canvas.view;
     const { selection } = view.state;
     const selectedReference = session.part && selection instanceof NodeSelection &&
@@ -171,7 +203,7 @@ export class NavigationOverlays {
     const viewport = reference?.closest<HTMLElement>(".npe-app__canvas") ?? null;
     this.partReturn = reference ? { reference, viewport, top: viewport?.scrollTop ?? 0 } : null;
     if (anchor) {
-      const ui = this.root.ui.get();
+      const ui = (this.inlineAnchor && this.active ? this.active.app : this.root).ui.get();
       session.app.ui.set({
         mode: "visual", secondary: ui.secondary, sidebarOpen: ui.sidebarOpen,
         sidebarTab: "block", fixedToolbar: ui.fixedToolbar, publishPanel: null, device: ui.device,
@@ -179,6 +211,7 @@ export class NavigationOverlays {
     }
     this.active = session;
     this.inlineAnchor = anchor;
+    this.focusInlineCanvas = focus;
     this.notify();
   }
   close(restoreFocus = false) {
@@ -295,6 +328,8 @@ export class NavigationOverlays {
   }
   destroy() {
     this.partRequest?.abort();
+    for (const { request } of this.partLoads.values()) request.abort();
+    this.partLoads.clear();
     for (const session of this.sessions.values()) session.store.canvas.destroy();
     this.sessions.clear();
     this.listeners.clear();

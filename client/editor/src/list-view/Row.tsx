@@ -85,6 +85,7 @@ export function Row({ row, index, flags, actions, selectOnMenuOpen = true }: Row
       role="row"
       data-row={index}
       data-block-id={row.id ?? undefined}
+      data-list-key={row.key}
       data-page-id={row.dynamicPage?.pageId}
       data-page-list-id={row.dynamicPage?.ownerId}
       aria-level={row.depth + 1}

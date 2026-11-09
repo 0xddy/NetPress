@@ -247,6 +247,64 @@ it("整页模板从选中引用或列表打开共享组件，保留独立草稿�
   expect(rootPost.isDirty()).toBe(true);
 });
 
+it("父模板概览按引用展开共享部件，切换选区时保留独立草稿", async () => {
+  const { app: original, canvas } = setup([{
+    name: "core/template-part", title: "模板组件", category: "theme", icon: "layout",
+    content: { kind: "none" }, attributes: { slug: { type: "string" } },
+  }]);
+  const region = {
+    theme: record.theme, themeName: "测试主题", name: "template", label: "模板",
+    apiPath: "/admin/template-workbench?path=single", saved: true, defaultBody: null,
+    versioned: true, parts: [{ name: "header", label: "页眉", apiPath: "/admin/template-workbench/parts/header" }],
+  };
+  const refs = ["first-header", "second-header"].map(id => ({
+    id, type: "core/template-part", attrs: { slug: "header" },
+  }));
+  canvas.setTree({ v: 1, blocks: [refs[0]!, ...canvas.getTree().blocks, refs[1]!] });
+  const app = {
+    ...original, data: { ...original.data, region, type: { ...original.data.type, name: "template" } },
+    ui: createUiStore({ secondary: "listView", sidebarOpen: false }, "part-overview-test"),
+  };
+  const manager = navigationOverlays(app);
+  cleanup.push(() => manager.destroy());
+  const fetcher = vi.fn(async (url: string) => Response.json(url.endsWith("/parts/header")
+    ? { body: record.body, entityVersion: null, version: 0, updatedAt: null } : { html: "", items: [] }));
+  vi.stubGlobal("fetch", fetcher);
+  const host = document.createElement("div");
+  document.body.append(host);
+  cleanup.push(() => { render(null, host); host.remove(); });
+  await act(() => render(<App services={app} canvasHost={canvas.view.dom.parentElement!} />, host));
+  const list = () => [...host.querySelectorAll<HTMLElement>(".npe-lv__leaf")];
+  const expand = (id: string) => host.querySelector<HTMLButtonElement>(`[data-block-id="${id}"] .npe-lv__expander`)!;
+  const choose = (row: HTMLElement, shiftKey = false) => {
+    row.querySelector(".npe-lv__button")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey }));
+  };
+  await act(async () => {
+    expand("first-header").click();
+    expand("second-header").click();
+    await manager.preparePart("header");
+  });
+  expect(manager.active).toBeNull();
+  expect(list().map(row => [row.dataset.blockId, row.getAttribute("aria-level")]))
+    .toEqual([["first-header", "1"], ["overlay", "2"], ["root", "1"], ["second-header", "1"], ["overlay", "2"]]);
+  expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/parts/header"))).toHaveLength(1);
+  await act(() => choose(list()[1]!));
+  const session = manager.active!;
+  const firstAnchor = manager.inlineAnchor;
+  await act(() => choose(list()[4]!, true));
+  expect(manager.inlineAnchor).toBe(firstAnchor);
+  await act(() => session.store.canvas.view.dispatch(session.store.state.tr.insertText("共享草稿", 1)));
+  await act(() => choose(list()[4]!));
+  expect(manager.active).toBe(session);
+  expect(manager.inlineAnchor).not.toBe(firstAnchor);
+  expect(list().filter(row => row.getAttribute("aria-selected") === "true")).toEqual([list()[4]]);
+  await act(() => choose(list()[2]!));
+  expect(manager.active).toBeNull();
+  expect(manager.pending).toEqual([session]);
+  expect(canvas.view.state.doc.textContent).toBe("文章正文");
+  expect(session.store.state.doc.textContent).toContain("共享草稿");
+});
+
 it("模板插入器和区块选项选择已存部件，替换保持引用 ID 和属性并可撤销", async () => {
   let onTransaction: ((transaction: Transaction) => void) | undefined;
   const { app: original, canvas } = setup([{

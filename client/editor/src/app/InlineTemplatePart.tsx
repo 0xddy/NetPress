@@ -119,10 +119,10 @@ export function InlineTemplatePart({ overlays, session, anchor, paused }: {
   readonly paused: boolean;
 }) {
   useLayoutEffect(() => {
-    if (paused) return;
+    if (paused || !overlays.focusInlineCanvas) return;
     const frame = requestAnimationFrame(() => session.store.canvas.view.focus());
     return () => cancelAnimationFrame(frame);
-  }, [anchor, paused, session]);
+  }, [anchor, overlays, paused, session]);
   return createPortal(
     <div data-template-part-inline={session.part?.name} onKeyDownCapture={(event) => {
       const view = session.store.canvas.view;

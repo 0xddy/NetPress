@@ -298,6 +298,7 @@ describe("列表视图", () => {
     const ui = createUiStore({ secondary: "listView" });
     const app = {
       store: h.store,
+      data: {},
       ui,
       announce: (text: string) => {
         h.said.push(text);

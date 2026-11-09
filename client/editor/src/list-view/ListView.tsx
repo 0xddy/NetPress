@@ -64,7 +64,8 @@ import { Row } from "./Row";
 import type { Node as PmNode } from "prosemirror-model";
 import { usePageList, convertPageList } from "../page-list";
 import { PageListConvertModal } from "../inspector/PageListPanel";
-import { ancestorKeys, buildTree, SCOPED_LIST_ROOTS, selectedRows, subtreeEnd, type TreeRow } from "./tree";
+import { ancestorKeys, buildTree, SCOPED_LIST_ROOTS, selectedRows, type TreeRow } from "./tree";
+import { listEntries, type ListDocuments, type ListEntry } from "./documents";
 import "./list-view.css";
 
 /** 超过这么多行就只渲染看得见的（上下各多画 OVERSCAN 行）。 */
@@ -72,9 +73,11 @@ const LONG = 300;
 const OVERSCAN = 12;
 /** 没量到滚动区高度时按这个算（jsdom）。 */
 const VIEWPORT = 640;
+const NO_EXPANSION: ReadonlySet<string> = new Set();
 
 export interface ListViewProps {
   readonly store: EditorStore;
+  readonly documents?: ListDocuments | undefined;
   /** 仅展示该父列表的子树；目标不存在时保持空视图。 */
   readonly rootId?: string;
   /** Esc 与行菜单之外的关闭（次栏的 × 自己管）。 */
@@ -105,7 +108,7 @@ function dragGhost(): HTMLImageElement {
 
 /** 列表视图。 */
 export function ListView(props: ListViewProps) {
-  const { store } = props;
+  const { store, documents } = props;
   const app = useContext(AppContext);
   const notifyStyle = (text: string) => {
     app?.notices.notify(text);
@@ -113,6 +116,9 @@ export function ListView(props: ListViewProps) {
   };
   const view = store.canvas.view;
   const state = useEditorState(store);
+  const documentStore = documents?.root ?? store;
+  const documentState = useEditorState(documentStore);
+  const instance = documents?.active ?? null;
   const scoped = props.rootId !== undefined;
   const foundRoot = scoped ? findById(state.doc, props.rootId!) : null;
   const root =
@@ -123,11 +129,14 @@ export function ListView(props: ListViewProps) {
   const appender = useRef<HTMLButtonElement>(null);
   const [quickOpen, setQuickOpen] = useState(false);
   const [context, setContext] = useState<{ readonly request: BlockContextMenuRequest; readonly key: string } | null>(null);
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set<string>());
-  const [cursor, setCursor] = useState(0);
+  const [expansions, setExpansions] = useState<ReadonlyMap<string | null, ReadonlySet<string>>>(() => new Map());
+  const [expandedParts, setExpandedParts] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const [plainCursor, setPlainCursor] = useState(0);
+  const [cursorKey, setCursorKey] = useState<string | null>(null);
   const [grabbed, setGrabbed] = useState(false);
   const [scrollTop, setScrollTop] = useState(0);
-  const [source, setSource] = useState<DragSource | null>(null);
+  const [drag, setDrag] = useState<{ source: DragSource; doc: PmNode; store: EditorStore; instance: string | null } | null>(null);
+  const source = drag?.store === store && drag.doc === state.doc && drag.instance === instance ? drag.source : null;
   const dragTimer = useRef<number | undefined>(undefined);
   const [drop, setDrop] = useState<DropTarget | null>(null);
   const [chip, setChip] = useState<{ readonly x: number; readonly y: number } | null>(null);
@@ -142,10 +151,34 @@ export function ListView(props: ListViewProps) {
   }, [state.doc]);
   const pageSnapshot = usePageList(view, store.context?.apiBase, hasPageList);
   const [pageEdit, setPageEdit] = useState<{ node: PmNode; key: string } | null>(null);
-  const rows = useMemo(
-    () => buildTree(store.canvas.codec, state.doc, expanded, props.rootId, pageSnapshot.pages, state),
-    [store.canvas.codec, state, expanded, props.rootId, pageSnapshot.pages],
-  );
+  const expansion = (reference: string | null) => expansions.get(reference) ?? NO_EXPANSION;
+  const expanded = expansion(instance);
+  const rootExpanded = expansion(null);
+  const rows = useMemo(() =>
+    buildTree(store.canvas.codec, state.doc, expanded, props.rootId, pageSnapshot.pages, state),
+    [store.canvas.codec, state, expanded, props.rootId, pageSnapshot.pages]);
+  const rootRows = useMemo(() => documentStore === store ? rows :
+    buildTree(documentStore.canvas.codec, documentState.doc, rootExpanded, undefined, [], documentState),
+    [documentStore, documentState, store, rows, rootExpanded]);
+  const entries = listEntries(documentStore, rootRows, documents, expandedParts, (owner, reference) =>
+    owner === store && reference === instance ? rows :
+      buildTree(owner.canvas.codec, owner.state.doc, expansion(reference), undefined, [], owner.state));
+  const isActive = (entry: ListEntry | undefined): boolean =>
+    !!entry && entry.store === store && (entry.reference?.key ?? null) === instance;
+  const activeIndices = new Map<number, number>();
+  for (const [index, entry] of entries.entries()) if (isActive(entry)) activeIndices.set(entry.local, index);
+  const toVisual = (index: number) => activeIndices.get(index) ?? -1;
+  const cursor = documents ? Math.max(0, entries.findIndex(entry => entry.row.key === cursorKey)) : plainCursor;
+  const setCursor = (index: number) => {
+    if (!documents) {
+      setPlainCursor(index);
+      return;
+    }
+    const entry = entries[index];
+    if (entry) setCursorKey(entry.row.key);
+  };
+  const cursorEntry = entries[cursor];
+  const cursorLocal = cursorEntry && isActive(cursorEntry) ? cursorEntry.local : -1;
   const selection = selectedRows(rows, state, props.rootId);
 
   // 折叠其它分支时保留首个目标的完整祖先链，选区不写回画布。
@@ -153,14 +186,25 @@ export function ListView(props: ListViewProps) {
     const host = scroller.current;
     if (!host || host.closest('[inert], [hidden]') || getComputedStyle(host).display === "none") return false;
     const target = fromCanvas ? rows[selection?.rows[0] ?? -1] :
-      rows[selection?.rows.includes(cursor) ? selection.rows[0]! : cursor];
+      rows[selection?.rows.includes(cursorLocal) ? selection.rows[0]! : cursorLocal];
     if (!target) return false;
     const next = new Set(ancestorKeys(view.state.doc, target.pos));
     const nextRows = buildTree(store.canvas.codec, view.state.doc, next, props.rootId, pageSnapshot.pages, view.state);
     const index = nextRows.findIndex(row => row.key === target.key);
     if (index < 0) return false;
-    setExpanded(next);
-    setCursor(index);
+    if (instance !== null) {
+      const reference = cursorEntry?.reference ?? entries.find(isActive)?.reference;
+      if (!reference) return false;
+      setExpansions(new Map<string | null, ReadonlySet<string>>([
+        [null, new Set(ancestorKeys(documentState.doc, reference.pos))],
+        [instance, next],
+      ]));
+      setExpandedParts(new Set([instance]));
+    } else {
+      setExpansions(new Map([[null, next]]));
+      setExpandedParts(new Set());
+    }
+    setCursor(toVisual(rows.indexOf(target)));
     setGrabbed(false);
     return true;
   };
@@ -186,7 +230,7 @@ export function ListView(props: ListViewProps) {
             ? new DOMMatrixReadOnly(getComputedStyle(element).transform)
             : null;
           return [
-            element.dataset.blockId!,
+            element.dataset.listKey ?? element.dataset.blockId!,
             {
               x: rect.left - origin.left - (preview?.m41 ?? 0),
               y: rect.top - origin.top - (preview?.m42 ?? 0),
@@ -203,7 +247,7 @@ export function ListView(props: ListViewProps) {
     // 先统一读布局，再播放；平铺的列表行没有画布那样的父子位移继承。
     const changes = [...host.querySelectorAll<HTMLElement>(".npe-lv__leaf[data-block-id]")].flatMap(
       (element) => {
-        const before = previousPositions.get(element.dataset.blockId!);
+        const before = previousPositions.get(element.dataset.listKey ?? element.dataset.blockId!);
         if (!before) return [];
         const rect = element.getBoundingClientRect();
         const x = before.x - (rect.left - origin.left);
@@ -229,22 +273,37 @@ export function ListView(props: ListViewProps) {
     if (selectedPos < 0) return;
     const keys = ancestorKeys(state.doc, selectedPos);
     if (keys.length === 0) return;
-    setExpanded((prev) => {
-      if (keys.every((key) => prev.has(key))) return prev;
-      const next = new Set(prev);
+    setExpansions((prev) => {
+      const open = prev.get(instance) ?? NO_EXPANSION;
+      if (keys.every((key) => open.has(key))) return prev;
+      const next = new Set(open);
       for (const key of keys) next.add(key);
-      return next;
+      return new Map(prev).set(instance, next);
     });
     // 只在选中的位置变了之后找一次祖先（文档本身变了不必重算展开）
-  }, [selectedPos, state.doc]);
+  }, [selectedPos, state.doc, instance]);
+  useEffect(() => {
+    if (instance === null) return;
+    const part = rootRows.find(row => row.key === instance);
+    const at = part?.pos ?? (documentState.selection instanceof NodeSelection ? documentState.selection.from : -1);
+    if (at >= 0) {
+      const ancestors = ancestorKeys(documentState.doc, at);
+      if (ancestors.length > 0) setExpansions(prev => {
+        const open = prev.get(null) ?? NO_EXPANSION;
+        return ancestors.every(key => open.has(key)) ? prev : new Map(prev).set(null, new Set([...open, ...ancestors]));
+      });
+    }
+    setExpandedParts(prev => prev.has(instance) ? prev : new Set([...prev, instance]));
+  }, [instance, documentState.doc]);
 
   // 当前行跟着画布的选区走
-  const activeRow =
+  const localActive =
     (state.selection.anchor > state.selection.head ? selection?.rows[0] : selection?.rows.at(-1)) ??
     -1;
+  const activeRow = toVisual(localActive);
   useEffect(() => {
     if (activeRow >= 0) setCursor(activeRow);
-  }, [activeRow]);
+  }, [activeRow, store, instance]);
 
   // 当前行滚进视野（jsdom 里没有 scrollIntoView）
   useEffect(() => {
@@ -263,7 +322,7 @@ export function ListView(props: ListViewProps) {
     mounted.current = true;
     if (!inside && !focusOnOpen) return;
     host.querySelector<HTMLElement>(`[data-row="${cursor}"] .npe-lv__button`)?.focus();
-  }, [cursor, props.rootId]);
+  }, [cursor, cursorKey, props.rootId]);
 
   const run = (command: Command): boolean => command(view.state, view.dispatch);
   const rowPosition = (row: TreeRow): number | null => {
@@ -401,28 +460,52 @@ export function ListView(props: ListViewProps) {
   };
 
   /** 把两端提升至较浅一行的层级；只有同父的行可以组成范围。 */
+  const selectEntry = (entry: ListEntry, focusCanvas = false) => {
+    if (!isActive(entry) && !documents?.activate(entry.reference)) return false;
+    const { view: owner } = entry.store.canvas;
+    const pos = entry.row.id ? findById(owner.state.doc, entry.row.id)?.pos : entry.row.pos;
+    if (pos === undefined || !selectBlockAt(pos)(owner.state, owner.dispatch)) return false;
+    if (focusCanvas) {
+      if (documents) documents.focusCanvas(entry.store);
+      else owner.focus();
+    }
+    return true;
+  };
   const select = (index: number, event: MouseEvent | KeyboardEvent, fallback = index): void => {
-    const row = rows[index];
-    if (!row) return;
+    const entry = entries[index];
+    if (!entry) return;
+    const { row } = entry;
+    if (!isActive(entry)) {
+      if (event.shiftKey) {
+        event.preventDefault();
+        return;
+      }
+      if (selectEntry(entry)) {
+        setCursor(index);
+        props.announce?.(sprintf(__("ListView.Selected"), row.title));
+      }
+      return;
+    }
     setCursor(index);
     if (row.dynamicPage) {
       if (event.type !== "keydown") editDynamicPage(row);
       return;
     }
-    if (rows[fallback]?.dynamicPage && event.shiftKey) return;
+    const from = entries[fallback];
+    if (event.shiftKey && (!from || !isActive(from) || from.row.dynamicPage)) return;
     if (event.shiftKey && (selection || event.type === "keydown")) {
       event.preventDefault();
       const reversed = state.selection.anchor > state.selection.head;
       const anchor = reversed ? selection?.rows.at(-1) : selection?.rows[0];
-      const focused = rows[fallback]!;
+      const focused = rows[from!.local]!;
       const fromFocus =
         event.type === "keydown" &&
         !selection?.rows.some((at) => {
           const picked = rows[at]!;
           return focused.pos >= picked.pos && focused.pos < picked.pos + picked.node.nodeSize;
         });
-      let start = rows[fromFocus ? fallback : (anchor ?? fallback)]!;
-      let end = row;
+      let start = rows[fromFocus ? from!.local : (anchor ?? from!.local)]!;
+      let end = rows[entry.local]!;
       while (start.depth > end.depth) start = rows[start.parent]!;
       while (end.depth > start.depth) end = rows[end.parent]!;
       if (start.parent !== end.parent || start.parentPos !== end.parentPos) return;
@@ -439,22 +522,35 @@ export function ListView(props: ListViewProps) {
     if (run(selectBlockAt(row.pos))) props.announce?.(sprintf(__("ListView.Selected"), row.title));
   };
 
-  const setOpen = (row: TreeRow, open: boolean): void => {
+  const setOpen = (entry: ListEntry, open: boolean): void => {
+    const { row } = entry;
     if (!row.expandable) return;
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (open) next.add(row.key);
-      else next.delete(row.key);
-      return next;
+    if (entry.name) {
+      const name = entry.name;
+      setExpandedParts((prev) => {
+        const next = new Set(prev);
+        if (open) next.add(row.key);
+        else next.delete(row.key);
+        return next;
+      });
+      if (open) documents?.loadPart(name);
+      return;
+    }
+    const reference = entry.reference?.key ?? null;
+    const key = entry.localKey;
+    setExpansions((prev) => {
+      const next = new Set(prev.get(reference));
+      if (open) next.add(key);
+      else next.delete(key);
+      return new Map(prev).set(reference, next);
     });
   };
-
-  const toggle = (row: TreeRow): void => setOpen(row, !row.expanded);
 
   /** 多选拖动按整段判断；容器内部的锁由锁契约处理。 */
   const canDrag = (index: number): boolean => {
     const row = rows[index];
     if (!row) return false;
+    if (instance !== null && row.parentPos === null) return false;
     if (row.dynamicPage)
       return (
         row.dynamicPage.navigation &&
@@ -475,8 +571,8 @@ export function ListView(props: ListViewProps) {
 
   /** 拿起之后 ↑↓ 移动这一行对应的区块。 */
   const nudge = (dir: -1 | 1): void => {
-    const row = rows[cursor];
-    if (!row || !canDrag(cursor)) return;
+    const row = rows[cursorLocal];
+    if (!row || !canDrag(cursorLocal)) return;
     if (scoped) {
       act(row, moveBlocks(dir), dir < 0 ? __("Create.MovedUp") : __("Create.MovedDown"));
       const moved = buildTree(store.canvas.codec, view.state.doc, expanded, props.rootId, pageSnapshot.pages, view.state).findIndex(
@@ -491,20 +587,20 @@ export function ListView(props: ListViewProps) {
   };
 
   const grab = (): void => {
-    const row = rows[cursor];
+    const row = rows[cursorLocal];
     if (!row) return;
     if (grabbed) {
       setGrabbed(false);
       props.announce?.(__("Create.Dropped"));
       return;
     }
-    if (!canDrag(cursor)) return;
+    if (!canDrag(cursorLocal)) return;
     if (!scoped) selectForAction(row);
     setGrabbed(true);
     props.announce?.(sprintf(__("ListView.PickUp"), row.title));
   };
 
-  const go = (index: number): void => setCursor(Math.max(0, Math.min(index, rows.length - 1)));
+  const go = (index: number): void => setCursor(Math.max(0, Math.min(index, entries.length - 1)));
 
   const visibilityRows = (row: TreeRow): TreeRow[] => {
     const selected =
@@ -514,12 +610,16 @@ export function ListView(props: ListViewProps) {
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.isComposing) return;
-    const mode = rows[cursor] ? blockEditingMode(view.state, rows[cursor]!.pos) : "default";
+    const focused = documents && event.target instanceof Element
+      ? event.target.closest<HTMLElement>(".npe-lv__leaf[data-row]") : null;
+    const index = focused ? Number(focused.dataset.row) : cursor;
+    const entry = entries[index];
+    const mode = entry ? blockEditingMode(entry.store.state, entry.row.pos) : "default";
     const navigationKey = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Escape", "Tab", "Enter"].includes(event.key);
     if (mode !== "default" && (!navigationKey || event.shiftKey || grabbed) && !((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyC")) return;
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyG") {
       const range = blockRange(view.state);
-      if (!view.editable || scoped || !range || range.count < 2 ||
+      if (!isActive(entry) || !view.editable || scoped || !range || range.count < 2 ||
         event.target instanceof Element && event.target.closest('input, textarea, select, [role="menu"]')) return;
       for (let pos = range.from; pos < range.to;) {
         if (finiteBlocked(view.state, pos, true)) return;
@@ -533,7 +633,7 @@ export function ListView(props: ListViewProps) {
       if (collapseOthers()) { event.preventDefault(); event.stopPropagation(); }
       return;
     }
-    const row = rows[cursor];
+    const row = entry?.row;
     if (
       row?.dynamicPage &&
       !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Escape"].includes(
@@ -551,7 +651,7 @@ export function ListView(props: ListViewProps) {
       !event.shiftKey &&
       event.code === "KeyV"
     ) {
-      if (!row) return;
+      if (!row || !isActive(entry)) return;
       event.preventDefault();
       event.stopPropagation();
       void pasteStyles(store, styleRows(row), notifyStyle);
@@ -563,7 +663,7 @@ export function ListView(props: ListViewProps) {
       event.shiftKey &&
       event.code === "KeyH"
     ) {
-      if (!row || !props.onVisibilityBlock) return;
+      if (!row || !isActive(entry) || !props.onVisibilityBlock) return;
       const targets = visibilityRows(row);
       if (targets.length === 0) return;
       event.preventDefault();
@@ -579,7 +679,7 @@ export function ListView(props: ListViewProps) {
       event.code === "KeyR"
     ) {
       if (
-        !row?.id ||
+        !isActive(entry) || !row?.id ||
         !props.onRenameBlock ||
         !canRenameBlock(store.canvas.codec, row.node) ||
         (selection?.rows.length ?? 0) > 1
@@ -594,43 +694,41 @@ export function ListView(props: ListViewProps) {
     switch (event.key) {
       case "ArrowDown":
         if (grabbed) nudge(1);
-        else if (event.shiftKey) select(Math.min(cursor + 1, rows.length - 1), event, cursor);
-        else go(cursor + 1);
+        else if (event.shiftKey) select(Math.min(index + 1, entries.length - 1), event, index);
+        else go(index + 1);
         break;
       case "ArrowUp":
         if (grabbed) nudge(-1);
-        else if (event.shiftKey) select(Math.max(cursor - 1, 0), event, cursor);
-        else go(cursor - 1);
+        else if (event.shiftKey) select(Math.max(index - 1, 0), event, index);
+        else go(index - 1);
         break;
       case "Home":
-        if (event.shiftKey) select(0, event, cursor);
+        if (event.shiftKey) select(0, event, index);
         else go(0);
         break;
       case "End":
-        if (event.shiftKey) select(rows.length - 1, event, cursor);
-        else go(rows.length - 1);
+        if (event.shiftKey) select(entries.length - 1, event, index);
+        else go(entries.length - 1);
         break;
       case "ArrowRight":
-        if (!row) break;
-        if (row.expandable && !row.expanded) setOpen(row, true);
-        else if (row.expandable) go(cursor + 1);
+        if (!entry || !row) break;
+        if (row.expandable && !row.expanded) setOpen(entry, true);
+        else if (row.expandable) go(index + 1);
         break;
       case "ArrowLeft":
-        if (!row) break;
-        if (row.expandable && row.expanded) setOpen(row, false);
+        if (!entry || !row) break;
+        if (row.expandable && row.expanded) setOpen(entry, false);
         else if (row.parent >= 0) go(row.parent);
         break;
       case "Enter":
         if (grabbed) {
           setGrabbed(false);
           props.announce?.(__("Create.Dropped"));
-        } else if (row) {
-          run(selectBlockAt(row.pos));
-          view.focus();
-        }
+        } else if (entry) selectEntry(entry, true);
         break;
       case " ":
-        grab();
+        if (entry && !isActive(entry)) select(index, event);
+        else grab();
         break;
       case "Escape":
         if (!props.onClose) return;
@@ -743,7 +841,7 @@ export function ListView(props: ListViewProps) {
           ...(replacePart ? [{
             ...replacePart,
             onSelect: () => {
-              scroller.current?.querySelector<HTMLElement>(`[data-row="${rows.indexOf(row)}"] .npe-lv__menu-cell button`)?.focus();
+              scroller.current?.querySelector<HTMLElement>(`[data-row="${toVisual(rows.indexOf(row))}"] .npe-lv__menu-cell button`)?.focus();
               replacePart.onSelect?.();
             },
           }] : []),
@@ -857,17 +955,18 @@ export function ListView(props: ListViewProps) {
     if (row?.dynamicPage) {
       event.preventDefault();
       event.stopPropagation();
-      setCursor(index);
+      setCursor(toVisual(index));
       editDynamicPage(row);
       return;
     }
     const picked = dragSource(rows, index, selection?.rows ?? []);
-    if (!canChangeBlocks(view.state, picked.from, picked.to, "move")) {
+    if (!canDrag(index) || !canChangeBlocks(view.state, picked.from, picked.to, "move")) {
       event.preventDefault();
       return;
     }
     // 浏览器建立原生拖动后再隐藏源行，否则 dragstart 内的重画会取消拖动。
-    dragTimer.current = window.setTimeout(() => setSource(picked), 0);
+    const doc = view.state.doc;
+    dragTimer.current = window.setTimeout(() => setDrag({ source: picked, doc, store, instance }), 0);
     setDrop(null);
     event.dataTransfer?.setData("text/plain", rows[index]?.label ?? "");
     event.dataTransfer?.setDragImage(dragGhost(), 0, 0);
@@ -876,30 +975,60 @@ export function ListView(props: ListViewProps) {
 
   const dragEnd = (): void => {
     window.clearTimeout(dragTimer.current);
-    setSource(null);
+    setDrag(null);
     setDrop(null);
     setChip(null);
   };
 
+  const draggedReferences = new Set<string>();
+  if (source && instance === null)
+    for (const index of source.rows) draggedReferences.add(rows[index]!.key);
+  const visualSource = source && {
+    ...source,
+    rows: new Set(entries.flatMap((entry, index) =>
+      (isActive(entry) && source.rows.has(entry.local)) ||
+      (entry.reference && draggedReferences.has(entry.reference.key)) ? [index] : [])),
+  };
+  const depthOffset = instance === null ? 0 : (entries.find(isActive)?.reference?.depth ?? -1) + 1;
+  const visualDrop = drop && {
+    ...drop,
+    gapBefore: toVisual(drop.gapBefore) >= 0 ? toVisual(drop.gapBefore) :
+      instance === null ? entries.length : toVisual(rows.length - 1) + 1,
+    nestIn: toVisual(drop.nestIn),
+    depth: drop.depth + depthOffset,
+  };
   const onDragOver = (event: DragEvent): void => {
     if (event.target instanceof Element && event.target.closest("[data-page-id]")) {
       setDrop(null);
       return;
     }
-    if (!source) return;
+    if (!source || !visualSource) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
     setChip({ x: event.clientX, y: event.clientY });
     const stage = scroller.current?.querySelector<HTMLElement>(".npe-lv__stage");
     if (!stage) return;
     const box = stage.getBoundingClientRect();
-    const next = dropTarget(
-      view.state,
-      rows,
-      source,
-      { y: event.clientY - box.top, x: event.clientX - box.left },
-      drop,
-    );
+    let y = event.clientY - box.top;
+    if (documents) {
+      const slot = Math.max(0, Math.floor(y / ROW_HEIGHT));
+      const gap = visualDrop ? gapSlot(visualSource, visualDrop) : -1;
+      if (slot === gap) return;
+      const target = entries.filter((_, index) => !visualSource.rows.has(index))[gap >= 0 && slot > gap ? slot - 1 : slot];
+      if (target ? !isActive(target) : instance !== null) {
+        setDrop(null);
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
+        return;
+      }
+      const localGap = drop ? gapSlot(source, drop) : -1;
+      const at = target?.local ?? rows.length;
+      let visible = at;
+      for (const hidden of source.rows) if (hidden < at) visible--;
+      if (localGap >= 0 && visible >= localGap) visible++;
+      y = visible * ROW_HEIGHT + y - slot * ROW_HEIGHT;
+    }
+    const next = dropTarget(view.state, rows, source,
+      { y, x: event.clientX - box.left - depthOffset * INDENT }, drop);
     if (next) setDrop(next);
   };
 
@@ -930,31 +1059,29 @@ export function ListView(props: ListViewProps) {
   };
 
   // 选中与分支（选中的区块的祖先与子孙，淡主题色底）
-  const picked = new Set(selection?.rows ?? []);
+  const picked = new Set(selection?.rows.map(toVisual).filter(index => index >= 0) ?? []);
   const branch = new Set<number>();
-  if (selection) {
-    for (const index of selection.rows) {
-      let parent = rows[index]?.parent ?? -1;
-      while (parent >= 0) {
-        branch.add(parent);
-        parent = rows[parent]!.parent;
-      }
-      for (let i = index + 1; i < subtreeEnd(rows, index); i++) branch.add(i);
+  for (const index of picked) {
+    let parent = entries[index]?.row.parent ?? -1;
+    while (parent >= 0) {
+      branch.add(parent);
+      parent = entries[parent]!.row.parent;
     }
+    for (let i = index + 1; i < entries.length && entries[i]!.row.depth > entries[index]!.row.depth; i++) branch.add(i);
   }
 
   // 很长的文档：只渲染看得见的那一段，前后各垫一行撑高
   let first = 0;
-  let last = rows.length;
-  if (rows.length > LONG) {
+  let last = entries.length;
+  if (entries.length > LONG) {
     const height = scroller.current?.clientHeight || VIEWPORT;
     first = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
-    last = Math.min(rows.length, first + Math.ceil(height / ROW_HEIGHT) + OVERSCAN * 2);
+    last = Math.min(entries.length, first + Math.ceil(height / ROW_HEIGHT) + OVERSCAN * 2);
     first = Math.min(first, cursor);
     last = Math.max(last, cursor + 1);
   }
 
-  const slot = source && drop ? gapSlot(source, drop) : -1;
+  const slot = visualSource && visualDrop ? gapSlot(visualSource, visualDrop) : -1;
 
   return (
     <div
@@ -963,13 +1090,16 @@ export function ListView(props: ListViewProps) {
       onContextMenu={event => {
         if (!view.editable || !view.dom.ownerDocument.hasFocus() || !canvasPreferences(view.state).allowRightClickOverrides || !(event.target instanceof Element)) return;
         const element = event.target.closest<HTMLElement>(".npe-lv__leaf[data-row]");
-        const row = element ? rows[Number(element.dataset.row)] : null;
-        if (!element || !row || row.dynamicPage || rowPosition(row) === null || !definitionOf(store.canvas.codec, row.node.type)) return;
-        if (!menu(row).some(group => group.items.some(item => !item.disabled && (item.onSelect || item.href)))) return;
-        if (!scoped) selectForAction(row);
+        const entry = element ? entries[Number(element.dataset.row)] : null;
+        if (!element || !entry || entry.row.dynamicPage || !definitionOf(entry.store.canvas.codec, entry.row.node.type)) return;
+        if (isActive(entry)) {
+          const row = rows[entry.local]!;
+          if (rowPosition(row) === null || !menu(row).some(group => group.items.some(item => !item.disabled && (item.onSelect || item.href)))) return;
+          if (!scoped) selectForAction(row);
+        } else if (!selectEntry(entry)) return;
         setCursor(Number(element.dataset.row));
         const returnFocus = element.querySelector<HTMLElement>(".npe-lv__button") ?? element;
-        setContext({ request: { left: event.clientX, top: event.clientY, returnFocus }, key: row.key });
+        setContext({ request: { left: event.clientX, top: event.clientY, returnFocus }, key: entry.row.key });
         event.preventDefault();
       }}
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
@@ -977,7 +1107,8 @@ export function ListView(props: ListViewProps) {
       onDrop={onDrop}
     >
       {context && (() => {
-        const row = rows.find(item => item.key === context.key);
+        const entry = entries.find(item => item.row.key === context.key);
+        const row = entry && isActive(entry) ? rows[entry.local] : null;
         return row && !row.dynamicPage && rowPosition(row) !== null ? <ContextMenu request={context.request} groups={menu(row)} label={__("MoreMenu.Options")} onClose={() => setContext(null)} /> : null;
       })()}
       <div class="npe-lv__stage">
@@ -993,9 +1124,12 @@ export function ListView(props: ListViewProps) {
                 <td colSpan={2} />
               </tr>
             )}
-            {rows.slice(first, last).map((row, offset) => {
+            {entries.slice(first, last).map((entry, offset) => {
               const index = first + offset;
-              const lock = lockAt(state, row.pos);
+              const { row, store: owner, local } = entry;
+              const current = isActive(entry);
+              const ownerState = owner.state;
+              const lock = lockAt(ownerState, row.pos);
               return (
                 <Row
                   key={row.key}
@@ -1003,32 +1137,35 @@ export function ListView(props: ListViewProps) {
                   selectOnMenuOpen={!scoped}
                   index={index}
                   flags={{
-                    editingDisabled: blockEditingMode(state, row.pos) === "disabled",
+                    editingDisabled: blockEditingMode(ownerState, row.pos) === "disabled",
                     selected: picked.has(index),
                     branch: branch.has(index),
                     first: picked.has(index) && !picked.has(index - 1),
                     last: picked.has(index) && !picked.has(index + 1),
-                    dragging: source?.rows.has(index) ?? false,
-                    nesting: drop?.nestIn === index,
-                    displace: source ? displacement(source, drop, index) : 0,
+                    dragging: visualSource?.rows.has(index) ?? false,
+                    nesting: visualDrop?.nestIn === index,
+                    displace: visualSource ? displacement(visualSource, visualDrop, index) : 0,
                     focused: index === cursor,
-                    locked: row.dynamicPage ? !canDrag(index) : lock.move || lock.remove,
-                    hidden: isBlockHidden(store.canvas.codec, row.node, currentViewport(state)),
-                    draggable: canDrag(index),
+                    locked: row.dynamicPage ? !current || !canDrag(local) : lock.move || lock.remove,
+                    hidden: isBlockHidden(owner.canvas.codec, row.node, currentViewport(ownerState)),
+                    draggable: current && canDrag(local),
                   }}
                   actions={{
                     select,
-                    toggle,
-                    menu,
-                    hover: (pos) => highlightBlock(view, pos),
-                    dragStart,
+                    toggle: () => setOpen(entry, !row.expanded),
+                    menu: () => current ? menu(rows[local]!) : [],
+                    hover: (pos) => {
+                      if (current) highlightBlock(view, pos);
+                      else highlightBlock(documentStore.canvas.view, pos === null ? null : entry.reference?.pos ?? pos);
+                    },
+                    dragStart: (_, event) => { if (current) dragStart(local, event); },
                     dragEnd,
                   }}
                 />
               );
             })}
-            {last < rows.length && (
-              <tr aria-hidden="true" style={`height: ${(rows.length - last) * ROW_HEIGHT}px`}>
+            {last < entries.length && (
+              <tr aria-hidden="true" style={`height: ${(entries.length - last) * ROW_HEIGHT}px`}>
                 <td colSpan={2} />
               </tr>
             )}
@@ -1080,12 +1217,12 @@ export function ListView(props: ListViewProps) {
                 )}
               </div>
             )}
-        {slot >= 0 && drop && (
+        {slot >= 0 && visualDrop && (
           <div
-            class={`npe-lv__drop ${drop.nestIn >= 0 ? "is-preview" : ""}`}
+            class={`npe-lv__drop ${visualDrop.nestIn >= 0 ? "is-preview" : ""}`}
             aria-hidden="true"
-            style={`top: ${slot * ROW_HEIGHT - (drop.nestIn >= 0 ? 0 : 2)}px; left: ${
-              drop.depth * INDENT
+            style={`top: ${slot * ROW_HEIGHT - (visualDrop.nestIn >= 0 ? 0 : 2)}px; left: ${
+              visualDrop.depth * INDENT
             }px; right: 0`}
           />
         )}
