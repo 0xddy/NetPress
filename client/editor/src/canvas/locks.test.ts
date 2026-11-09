@@ -6,10 +6,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { nodeName } from "../schema/schema";
 import { canDrop, type DragSource } from "../list-view/drag";
+import { buildTree } from "../list-view/tree";
 import { replaceTemplateDesign, replaceWithPattern } from "../patterns/commands";
 import type { PatternInfo } from "../patterns/service";
 import { createCanvas, type Canvas, type CanvasOptions } from "./create";
-import { blockEditingMode, editedSectionId, editingModeKey, editingSection, enterDesignEditing, exitDesignEditing } from "./editing-mode";
+import { blockEditingMode, editedSectionId, editingModeKey, editingSection, enterDesignEditing, exitDesignEditing, setTemplatePartContentOnly } from "./editing-mode";
 import { finiteAttrs, finiteBlocked } from "./finite";
 import { attachNote, clearNote } from "./editor-notes";
 import { createStore } from "../ui/store";
@@ -56,6 +57,52 @@ function select(canvas: Canvas, id: string): void {
     ),
   );
 }
+
+it("原位部件提升内容行，限制结构并保留可编辑的导航项与段落", () => {
+  const canvas = canvasOf([{
+    id: "layout", type: "core/group", children: [
+      { id: "p1", type: "core/paragraph", attrs: { text: "第一段" } },
+      { id: "p2", type: "core/paragraph", attrs: { text: "第二段" } },
+      { id: "space", type: "core/spacer" },
+      { id: "nav", type: "core/navigation", children: [
+        { id: "link-a", type: "core/navigation-link", attrs: { label: "A", url: "/a" } },
+        { id: "link-b", type: "core/navigation-link", attrs: { label: "B", url: "/b" } },
+      ] },
+    ],
+  }], { partContentOnly: true });
+  const view = canvas.view;
+  const original = canvas.getTree();
+  const tree = () => buildTree(canvas.codec, view.state.doc, new Set(["nav"]), undefined, [], view.state);
+  const at = (id: string) => position(canvas, id);
+  expect(tree().map(row => [row.id, row.depth, row.posInSet, row.setSize])).toEqual([
+    ["p1", 0, 1, 3], ["p2", 0, 2, 3], ["nav", 0, 3, 3], ["link-a", 1, 1, 2], ["link-b", 1, 2, 2],
+  ]);
+  expect(blockEditingMode(view.state, at("layout"))).toBe("disabled");
+  expect(canMoveBlock(view.state, at("p1"))).toBe(false);
+  expect(canRemoveBlock(view.state, at("p1"))).toBe(true);
+  expect(canMoveBlock(view.state, at("link-a"))).toBe(true);
+  const layout = at("layout");
+  expect(canInsertChildren(view.state, layout, [canvas.schema.nodes.core_paragraph!])).toBe(true);
+  expect(canInsertChildren(view.state, layout, [canvas.schema.nodes.core_group!])).toBe(false);
+  view.dispatch(view.state.tr.setSelection(SiblingSelection.betweenBlocks(view.state.doc, at("p1"), at("p2"))));
+  expect(view.state.selection).toBeInstanceOf(SiblingSelection);
+  expect(run(canvas, removeBlocks)).toBe(false);
+  const first = view.state.doc.nodeAt(at("p1"))!;
+  const second = view.state.doc.nodeAt(at("p2"))!;
+  view.dispatch(view.state.tr.delete(at("p1"), at("p1") + first.nodeSize + second.nodeSize));
+  expect(canvas.getTree()).toEqual(original);
+  select(canvas, "layout");
+  expect(view.state.selection.from).toBe(at("p1") + 1);
+  setTemplatePartContentOnly(view, false);
+  expect(tree().map(row => row.id)).toEqual(["layout"]);
+  expect(canMoveBlock(view.state, at("layout"))).toBe(true);
+  canvas.setTree(original);
+  expect(blockEditingMode(view.state, at("layout"))).toBe("default");
+  setTemplatePartContentOnly(view, true);
+  expect(blockEditingMode(view.state, at("layout"))).toBe("disabled");
+  expect(undoDepth(view.state)).toBe(0);
+  expect(canvas.getTree()).toEqual(original);
+});
 
 function run(canvas: Canvas, command: Command): boolean {
   return command(canvas.view.state, canvas.view.dispatch, canvas.view);

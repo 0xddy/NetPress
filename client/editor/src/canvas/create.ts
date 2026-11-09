@@ -104,7 +104,7 @@ import type { PostDiscussionEditor } from "../post-discussion";
 import type { RelatedDiscussions } from "../related-discussions";
 import { buildCatalog, pushRecent, searchCatalog } from "../inserter/catalog";
 import { canvasPreferences, canvasPreferencesPlugin } from "./preferences";
-import { editingModePlugin } from "./editing-mode";
+import { editingModePlugin, isTemplatePartContentOnly } from "./editing-mode";
 import { slashPlugin, type SlashOptions } from "../inserter/slash";
 import { fitTextPlugin } from "./fit-text";
 import { canvasPalette, duotonePaletteChanged, setCanvasPalette } from "./views/image-duotone";
@@ -115,6 +115,7 @@ import { setShadowPalette } from "../schema/shadow";
 export interface CanvasOptions {
   /** 独立实体编辑器不把普通样板标记隐式当作内容区段；显式模板锁仍生效。 */
   readonly isIsolatedEditor?: boolean;
+  readonly partContentOnly?: boolean;
   readonly inlinePatternSections?: boolean | undefined;
   /** 区域画布按自身的预览宽度展示导航折叠。 */
   readonly regionNavigation?: boolean | undefined;
@@ -543,9 +544,9 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     }, codec, options.definitions,
   );
   let activeView: EditorView | undefined;
-  const plugins = () => [
+  const plugins = (partContentOnly = options.partContentOnly) => [
     nativeSelectionPlugin(),
-    editingModePlugin(options.isIsolatedEditor, options.patternInstance?.fields, options.inlinePatternSections),
+    editingModePlugin(options.isIsolatedEditor, options.patternInstance?.fields, options.inlinePatternSections, partContentOnly),
     ...(options.patternInstance ? [new Plugin({
       filterTransaction: (transaction, state) => !transaction.docChanged ||
         options.patternInstance!.accepts(docToTree(codec, state.doc), docToTree(codec, transaction.doc)),
@@ -692,7 +693,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     setTree(tree) {
       view.updateState(
         identifyInitialState(
-          EditorState.create({ doc: treeToDoc(codec, tree), plugins: plugins() }),
+          EditorState.create({ doc: treeToDoc(codec, tree), plugins: plugins(isTemplatePartContentOnly(view.state)) }),
           codec,
           view.editable,
         ),

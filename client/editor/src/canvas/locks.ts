@@ -1,8 +1,9 @@
 /** 区块锁定约束编辑结构；正文仍可编辑，撤销与重做照常恢复历史。 */
-import type { Node } from "prosemirror-model";
+import type { Node, NodeType } from "prosemirror-model";
 import { closeHistory, isHistoryTransaction } from "prosemirror-history";
 import { Plugin, type Command, type EditorState, type Transaction } from "prosemirror-state";
-import { blockEditingMode, editedSectionId, editingDocument, hasEditingRestrictions, type EditingContext } from "./editing-mode";
+import { blockEditingMode, editedSectionId, editingDocument, hasEditingRestrictions, hasExplicitEditingLock, isTemplatePartContentOnly, type EditingContext } from "./editing-mode";
+import { nodeName } from "../schema/schema";
 
 export const TEMPLATE_DESIGN_META = "npe.template-design";
 
@@ -13,6 +14,17 @@ export interface BlockLock {
 }
 
 export type TemplateLock = "all" | "insert" | "contentOnly" | false;
+const paragraph = nodeName("core/paragraph");
+
+function paragraphs(parent: Node): number {
+  let count = 0;
+  parent.forEach(child => { if (child.type.name === paragraph) count++; });
+  return count;
+}
+
+function partContentContainer(context: EditingContext, parentPos: number | null): boolean {
+  return parentPos !== null && blockEditingMode(context, parentPos) === "contentOnly";
+}
 
 /** 容器自己的模板锁优先；显式 false 可解除从外层继承的模板锁。 */
 export function templateLockFor(context: EditingContext, parentPos: number | null): TemplateLock {
@@ -33,9 +45,18 @@ export function lockAt(context: EditingContext, pos: number): BlockLock {
   const doc = editingDocument(context);
   const node = doc.nodeAt(pos);
   const $pos = doc.resolve(pos);
-  const inherited = templateLockFor(context, $pos.depth > 0 ? $pos.before() : null);
-  if (blockEditingMode(context, pos) !== "default" || inherited === "contentOnly") return { move: true, remove: true };
+  const parentPos = $pos.depth > 0 ? $pos.before() : null;
+  const inherited = templateLockFor(context, parentPos);
+  const mode = blockEditingMode(context, pos);
   const own = node?.attrs.lock as Partial<BlockLock> | null | undefined;
+  if (mode === "contentOnly" && isTemplatePartContentOnly(context) && inherited !== "contentOnly") {
+    const contentParent = partContentContainer(context, parentPos);
+    return {
+      move: own?.move ?? (inherited === "all" || !contentParent),
+      remove: own?.remove ?? (inherited !== false || !(contentParent || node?.type.name === paragraph && paragraphs($pos.parent) > 1)),
+    };
+  }
+  if (mode !== "default" || inherited === "contentOnly") return { move: true, remove: true };
   return {
     move: typeof own?.move === "boolean" ? own.move : inherited === "all",
     remove: typeof own?.remove === "boolean" ? own.remove : inherited !== false,
@@ -52,7 +73,16 @@ export function canRemoveBlock(context: EditingContext, pos: number): boolean {
   return !lockAt(context, pos).remove;
 }
 
-export function canInsertChildren(context: EditingContext, parentPos: number | null): boolean {
+export function canInsertChildren(context: EditingContext, parentPos: number | null, types?: readonly NodeType[]): boolean {
+  if (isTemplatePartContentOnly(context)) {
+    if (templateLockFor(context, parentPos) !== false ||
+        parentPos !== null && hasExplicitEditingLock(context, parentPos)) return false;
+    const contentParent = partContentContainer(context, parentPos);
+    const doc = editingDocument(context);
+    const parent = parentPos === null ? doc : doc.nodeAt(parentPos);
+    if (!parent || !(contentParent || paragraphs(parent))) return false;
+    return !types || types.every(type => type.spec.contentRole === true && (contentParent || type.name === paragraph));
+  }
   if (parentPos === null ? editedSectionId(context) !== null : blockEditingMode(context, parentPos) !== "default") return false;
   return templateLockFor(context, parentPos) === false;
 }
@@ -67,11 +97,16 @@ export function canChangeBlocks(
   const doc = editingDocument(context);
   const $from = doc.resolve(from);
   let pos = from;
+  let removedParagraphs = 0;
   for (let index = $from.index(); pos < to && index < $from.parent.childCount; index++) {
     if (lockAt(context, pos)[kind]) return false;
-    pos += $from.parent.child(index).nodeSize;
+    const child = $from.parent.child(index);
+    if (kind === "remove" && child.type.name === paragraph) removedParagraphs++;
+    pos += child.nodeSize;
   }
-  return true;
+  return !removedParagraphs || !isTemplatePartContentOnly(context) ||
+    partContentContainer(context, $from.depth > 0 ? $from.before() : null) ||
+    removedParagraphs < paragraphs($from.parent);
 }
 
 /** 按稳定 ID 应用弹窗结果；模板锁未传时保持原值，null 清除本容器的模板锁。 */
@@ -123,19 +158,26 @@ function indexBlocks(doc: Node): Map<string, Entry[]> {
 }
 
 /** 是否向已有容器加入了新区块（重复 ID 的副本也算新增）。 */
-function addedChildren(before: Node, after: Node): boolean {
+function addedChildren(before: Node, after: Node): NodeType[] {
   const counts = new Map<unknown, number>();
   before.forEach((node) => {
     if ("id" in node.attrs) counts.set(node.attrs.id, (counts.get(node.attrs.id) ?? 0) + 1);
   });
-  let added = false;
+  const added: NodeType[] = [];
   after.forEach((node) => {
     if (!("id" in node.attrs)) return;
     const count = counts.get(node.attrs.id) ?? 0;
-    if (count === 0) added = true;
+    if (count === 0) added.push(node.type);
     else counts.set(node.attrs.id, count - 1);
   });
   return added;
+}
+
+function permitsChildren(state: EditorState, parentPos: number | null, before: Node, after: Node): boolean {
+  const added = addedChildren(before, after);
+  if (added.length && !canInsertChildren(state, parentPos, added)) return false;
+  return !isTemplatePartContentOnly(state) || partContentContainer(state, parentPos) ||
+    paragraphs(before) === 0 || paragraphs(after) > 0;
 }
 
 function permitsTransaction(tr: Transaction, state: EditorState): boolean {
@@ -153,7 +195,8 @@ function permitsTransaction(tr: Transaction, state: EditorState): boolean {
   });
   if (!hasLocks) return true;
   const activeSection = editedSectionId(state);
-  if (activeSection && addedChildren(doc, tr.doc)) {
+  if (isTemplatePartContentOnly(state) && !permitsChildren(state, null, doc, tr.doc)) return false;
+  if (activeSection && addedChildren(doc, tr.doc).length) {
     let remains = false;
     tr.doc.descendants(node => { remains ||= node.attrs.id === activeSection; return !remains; });
     if (remains) return false;
@@ -194,8 +237,7 @@ function permitsTransaction(tr: Transaction, state: EditorState): boolean {
     if (
       sameType &&
       current &&
-      !canInsertChildren(state, old.pos) &&
-      addedChildren(old.node, current.node)
+      !permitsChildren(state, old.pos, old.node, current.node)
     )
       return false;
   }

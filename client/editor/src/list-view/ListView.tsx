@@ -7,7 +7,7 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { NodeSelection, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { SiblingSelection } from "../canvas/block-selection";
-import { blockEditingMode } from "../canvas/editing-mode";
+import { blockEditingMode, isTemplatePartContentOnly } from "../canvas/editing-mode";
 import { finiteBlocked, finiteStructure } from "../canvas/finite";
 import { closeHistory, redo, undo } from "prosemirror-history";
 import { sprintf, __, WpIcon } from "@netpress/editor-sdk";
@@ -39,6 +39,7 @@ import {
   canMoveBlock,
   canRemoveBlock,
   lockAt,
+  templateLockFor,
 } from "../canvas/locks";
 import { QuickInserter } from "../inserter/QuickInserter";
 import { copyBlocks } from "../toolbar/clipboard";
@@ -629,7 +630,8 @@ export function ListView(props: ListViewProps) {
     const entry = entries[index];
     const mode = entry ? blockEditingMode(entry.store.state, entry.row.pos) : "default";
     const navigationKey = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Escape", "Tab", "Enter"].includes(event.key);
-    if (mode !== "default" && (!navigationKey || event.shiftKey || grabbed) && !((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyC")) return;
+    const partNavigation = mode === "contentOnly" && isTemplatePartContentOnly(state) && (navigationKey || event.key === " ");
+    if (mode !== "default" && !partNavigation && (!navigationKey || event.shiftKey || grabbed) && !((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyC")) return;
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyG") {
       const range = blockRange(view.state);
       if (!isActive(entry) || !view.editable || scoped || !range || range.count < 2 ||
@@ -959,8 +961,12 @@ export function ListView(props: ListViewProps) {
           ]
         : []),
     ];
-    return blockEditingMode(state, row.pos) === "default" ? groups
-      : groups.map(group => ({ ...group, items: group.items.filter(item => ["copy", "html"].includes(item.id ?? "")) })).filter(group => group.items.length > 0);
+    if (blockEditingMode(state, row.pos) === "default") return groups;
+    const contentCommands = isTemplatePartContentOnly(state)
+      ? ["copy", "cut", "duplicate", "before", "after", "up", "down", "remove"] : ["copy", "html"];
+    return groups.map(group => ({
+      ...group, items: group.items.filter(item => contentCommands.includes(item.id ?? "") && !item.disabled),
+    })).filter(group => group.items.length > 0);
   };
 
   const dragStart = (index: number, event: DragEvent): void => {
@@ -1165,6 +1171,8 @@ export function ListView(props: ListViewProps) {
               const current = isActive(entry);
               const ownerState = owner.state;
               const lock = lockAt(ownerState, row.pos);
+              const explicitLock = row.node.attrs.lock?.move === true || row.node.attrs.lock?.remove === true ||
+                templateLockFor(ownerState, row.parentPos) !== false;
               return (
                 <Row
                   key={row.key}
@@ -1181,7 +1189,8 @@ export function ListView(props: ListViewProps) {
                     nesting: visualDrop?.nestIn === index,
                     displace: visualSource ? displacement(visualSource, visualDrop, index) : 0,
                     focused: index === cursor,
-                    locked: row.dynamicPage ? !current || !canDrag(local) : lock.move || lock.remove,
+                    locked: row.dynamicPage ? !current || !canDrag(local) :
+                      isTemplatePartContentOnly(ownerState) ? explicitLock : lock.move || lock.remove,
                     hidden: isBlockHidden(owner.canvas.codec, row.node, currentViewport(ownerState)),
                     draggable: current && canDrag(local),
                   }}

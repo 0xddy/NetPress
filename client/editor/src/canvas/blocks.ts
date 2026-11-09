@@ -295,10 +295,10 @@ export const duplicateBlocks: Command = (state, dispatch) => {
   const span = blockSpan(state);
   if (!span) return false;
   const $from = state.doc.resolve(span.from);
-  if (!canInsertChildren(state, $from.depth > 0 ? $from.before() : null)) return false;
   const content = state.doc.slice(span.from, span.to).content;
   const children: Node[] = [];
   content.forEach((node) => children.push(node));
+  if (!canInsertChildren(state, $from.depth > 0 ? $from.before() : null, children.map(node => node.type))) return false;
   if (!allowsBlockNodes(span.parent, children)) return false;
   const after = span.index + span.count;
   if (!span.parent.canReplace(after, after, content)) return false;
@@ -332,7 +332,7 @@ export function insertParagraph(where: "before" | "after"): Command {
     if (!span || !paragraph) return false;
     if (!allowsBlockTypes(span.parent, [paragraph])) return false;
     const $from = state.doc.resolve(span.from);
-    if (!canInsertChildren(state, $from.depth > 0 ? $from.before() : null)) return false;
+    if (!canInsertChildren(state, $from.depth > 0 ? $from.before() : null, [paragraph])) return false;
     const index = where === "before" ? span.index : span.index + span.count;
     if (!span.parent.canReplaceWith(index, index, paragraph)) return false;
     if (dispatch) {
@@ -1049,7 +1049,7 @@ export function canInsertAt(context: EditingContext, pos: number, type: NodeType
   const $pos = doc.resolve(pos);
   const index = $pos.index();
   return (
-    canInsertChildren(context, $pos.depth > 0 ? $pos.before() : null) &&
+    canInsertChildren(context, $pos.depth > 0 ? $pos.before() : null, [type]) &&
     allowsBlockTypes($pos.parent, [type]) &&
     $pos.parent.canReplaceWith(index, index, type)
   );
@@ -1079,6 +1079,7 @@ function selectInserted(tr: Transaction, node: Node, pos: number): void {
 /** 新区块放哪：位置、要不要替换掉那里的空段落、所在的父节点。 */
 export interface InsertionPoint {
   readonly doc?: Node;
+  readonly editing?: EditingContext;
   readonly from: number;
   readonly to: number;
   readonly parent: Node;
@@ -1125,6 +1126,7 @@ export function insertionPoint(state: DocState, at?: number, editing: EditingCon
   return {
     from,
     doc: state.doc,
+    editing,
     to,
     parent: $from.parent,
     index: $from.index(),
@@ -1137,6 +1139,10 @@ export function canInsert(point: InsertionPoint, type: NodeType): boolean {
   if (!canAddBlockType(point.doc ?? point.parent, type)) return false;
   if (point.doc && !allowsAncestor(point.doc, point.from, type)) return false;
   const end = point.from === point.to ? point.index : point.index + 1;
+  if (point.editing) {
+    const from = editingDocument(point.editing).resolve(point.from);
+    if (!canInsertChildren(point.editing, from.depth > 0 ? from.before() : null, [type])) return false;
+  }
   return (
     point.allowed &&
     allowsBlockTypes(point.parent, [type]) &&

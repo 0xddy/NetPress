@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W68 基准 `a07befb0`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5301。核读受控部件内容角色、概览过滤、面包屑与移动和插入权限。首页、普通页面、404 的页眉和页脚在 1440／390px 对齐可见内容层级与读屏计数。两宽验证页脚导航键盘排序和撤销、页眉及页脚聚焦时的结构入口、返回原位、嵌套段落保存重开与匿名读回。模式保留在会话，序列化未新增模板锁。W67 跨部件拖放与冲突回归通过。原版聚焦树保留部件名称根行，本站从布局组开始。G 盘证据 `w68-freeze.json`、`w68-acceptance.json`、`w68-nested-save-5301.json`、`w68-linked-regression.json`，台账 `#template-part-content-only`。
+
 - TT5-W67 基准 `5f79c9d7`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5300。核读实际拖放、受控块与实体历史。原版撤销分两次，单选部件保存会产生匿名重复。本站父模板拖入部件后保留区块 ID，双文档历史同时撤销和重做，复核联动选择，事务校验版本后联合落盘。1440px 页脚联合保存、撤销和重做分别再保存、重开与访客唯一读回。390px 页眉模拟源冲突返回 409，存储未变且草稿保留。G 盘证据 `w67-freeze.json`、`w67-wp-discovery.json`、`w67-netpress-acceptance.json`、`w67-netpress-extended.json`，台账 `#template-part-linked-move`。接续核读仅内容编辑的容器层级、可见性和权限，按原装页眉、页脚及聚焦编辑成组处理。
 
 - TT5-W66 基准 `8a4dbd03`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5299。核读安装版受控部件、记录绑定、列表选区和移动权限，统一树展示父模板与按引用展开的部件。390／1440px 实测跨部件选择、Shift 边界、键盘入画布及页脚分项保存、重开与访客读回。桌面验证父模板拖动与撤销。原版可以把父模板段落拖入页脚，两条记录变脏，单次撤销只恢复页脚。接续 S-03 的跨实体拖入、联合撤销、分项持久化及仅内容模式的布局容器层级。G 盘证据 `w66-freeze.json`、`w66-wp-tree.json`、`w66-netpress-tree-5299.json`、`w66-stock-overview.json`，台账 `#template-part-document-overview`。

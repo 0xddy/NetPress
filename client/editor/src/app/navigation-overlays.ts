@@ -4,6 +4,7 @@ import { closeHistory } from "prosemirror-history";
 import { NodeSelection } from "prosemirror-state";
 import { createCanvas } from "../canvas/create";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
+import { isTemplatePartContentOnly, setTemplatePartContentOnly } from "../canvas/editing-mode";
 import { linkMove, type LinkedMove } from "../canvas/linked-history";
 import { createStore, type EditorStore } from "../ui/store";
 import { createModuleRegistry } from "../plugins/modules";
@@ -188,7 +189,7 @@ export class NavigationOverlays {
       });
       updatePreview();
       const canvas = createCanvas(host, {
-        ...(part ? { isIsolatedEditor: true, regionNavigation: true } : {}),
+        ...(part ? { isIsolatedEditor: true, regionNavigation: true, partContentOnly: true } : {}),
         relatedDiscussions: this.root.store.canvas.relatedDiscussions,
         queryDiscussion: this.root.store.canvas.discussion,
         ...(this.root.siteIdentity ? { siteIdentity: this.root.siteIdentity } : {}),
@@ -226,6 +227,7 @@ export class NavigationOverlays {
     return session;
   }
   private show(session: OverlaySession, anchor: HTMLElement | null, focus = true) {
+    const previous = this.active;
     const view = this.root.store.canvas.view;
     const { selection } = view.state;
     const selectedReference = session.part && selection instanceof NodeSelection &&
@@ -244,6 +246,8 @@ export class NavigationOverlays {
     this.active = session;
     this.inlineAnchor = anchor;
     this.focusInlineCanvas = focus;
+    if (previous?.part && previous !== session) setTemplatePartContentOnly(previous.store.canvas.view, true);
+    if (session.part) setTemplatePartContentOnly(session.store.canvas.view, anchor !== null);
     this.notify();
   }
   close(restoreFocus = false) {
@@ -254,6 +258,7 @@ export class NavigationOverlays {
     this.active = null;
     this.inlineAnchor = null;
     this.partReturn = null;
+    if (active?.part) setTemplatePartContentOnly(active.store.canvas.view, true);
     if (active?.app.ui.get().publishPanel) active.app.ui.set({ publishPanel: null });
     this.notify();
     if (restoreFocus && active?.part) requestAnimationFrame(() => {
@@ -276,7 +281,7 @@ export class NavigationOverlays {
   }
   replaceBody(session: OverlaySession, body: BlockTree) {
     const { view, codec } = session.store.canvas;
-    if (!flushBlockHtml(view, codec)) return false;
+    if (isTemplatePartContentOnly(view.state) || !flushBlockHtml(view, codec)) return false;
     const doc = treeToDoc(codec, body);
     const transaction = view.state.tr.replaceWith(0, view.state.doc.content.size, doc.content);
     for (const key of Object.keys(doc.attrs)) transaction.setDocAttribute(key, doc.attrs[key]);

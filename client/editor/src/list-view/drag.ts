@@ -115,7 +115,7 @@ export function canDrop(
   const sourceParent = $from.depth > 0 ? $from.before() : null;
   if (
     sourceParent !== parentPos &&
-    (!canInsertChildren(context, parentPos) || !canChangeBlocks(context, source.from, source.to, "remove"))
+    (!canInsertChildren(context, parentPos, source.nodes.map(node => node.type)) || !canChangeBlocks(context, source.from, source.to, "remove"))
   )
     return false;
   const parent = parentNode(doc, parentPos);
@@ -248,10 +248,11 @@ export function transferableBlocks(from: EditorState, to: EditorState, source: D
 
 export function acceptsTransfer(state: EditorState, content: Fragment, parentPos: number | null, index: number): boolean {
   const parent = parentNode(state.doc, parentPos);
-  if (!parent || index < 0 || index > parent.childCount || !canInsertChildren(state, parentPos)) return false;
+  if (!parent || index < 0 || index > parent.childCount) return false;
   const nodes: Node[] = [];
   content.forEach(node => nodes.push(node));
-  return allowsBlockNodes(parent, nodes) && parent.canReplace(index, index, content);
+  return canInsertChildren(state, parentPos, nodes.map(node => node.type)) &&
+    allowsBlockNodes(parent, nodes) && parent.canReplace(index, index, content);
 }
 
 export function transferredSelection(tr: Transaction, at: number, content: Fragment): Transaction {

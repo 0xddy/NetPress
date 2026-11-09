@@ -5,6 +5,7 @@
  */
 import { __, sprintf } from "@netpress/editor-sdk";
 import { flushBlockHtml } from "../canvas/inline-html";
+import { isTemplatePartContentOnly } from "../canvas/editing-mode";
 import type { AppServices } from "./services";
 import { navigationOverlays } from "./navigation-overlays";
 import { navigationMenus } from "../navigation-menus";
@@ -14,6 +15,11 @@ import { blockGlobals } from "./block-global";
 export function switchEditorMode(app: AppServices, mode: "visual" | "code"): void {
   const { view, codec } = app.store.canvas;
   if (!flushBlockHtml(view, codec)) return;
+  if (mode === "code" && app.overlayRoot && isTemplatePartContentOnly(view.state)) {
+    navigationOverlays(app).selectListDocument(null);
+    switchEditorMode(app.overlayRoot, mode);
+    return;
+  }
   app.ui.set(mode === "code" ? { mode, secondary: null } : { mode });
 }
 

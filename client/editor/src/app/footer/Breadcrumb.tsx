@@ -7,10 +7,12 @@ import { __ } from "@netpress/editor-sdk";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { blockTarget, definitionOf, selectBlockAt } from "../../canvas/blocks";
+import { blockEditingMode, isTemplatePartContentOnly } from "../../canvas/editing-mode";
 import { blockName } from "../../canvas/names";
 import { useEditorState } from "../../ui/store";
 import { Button } from "../components/Button";
 import { useApp } from "../services";
+import { navigationOverlays } from "../navigation-overlays";
 
 interface Crumb {
   readonly label: string;
@@ -22,6 +24,9 @@ export function Breadcrumb() {
   const app = useApp();
   const state = useEditorState(app.store);
   const { codec, view } = app.store.canvas;
+  const overlays = app.overlayRoot && isTemplatePartContentOnly(state) ? navigationOverlays(app) : null;
+  const part = overlays?.inlineAnchor ? overlays.active : null;
+  const rootApp = part && overlays ? overlays.root : app;
   const [blockActive, setBlockActive] = useState(() => view.hasFocus());
   useLayoutEffect(() => {
     const focus = (event: FocusEvent) => {
@@ -36,13 +41,15 @@ export function Breadcrumb() {
   const target =
     blockActive || state.selection instanceof NodeSelection ? blockTarget(state) : null;
   const crumbs: Crumb[] = [];
-  if (target) {
+  if (part) crumbs.push({ label: part.record.title, pos: -1 });
+  if (target && (!part || blockEditingMode(state, target.pos) !== "disabled")) {
     const $pos = state.doc.resolve(target.pos);
     for (let depth = 1; depth <= $pos.depth; depth++) {
       const node = $pos.node(depth);
       const definition = definitionOf(codec, node.type);
-      if (definition)
-        crumbs.push({ label: blockName(node) || definition.title, pos: $pos.before(depth) });
+      const pos = $pos.before(depth);
+      if (definition && (!part || blockEditingMode(state, pos) !== "disabled"))
+        crumbs.push({ label: blockName(node) || definition.title, pos });
     }
     const own = definitionOf(codec, target.node.type);
     crumbs.push({
@@ -52,18 +59,20 @@ export function Breadcrumb() {
   }
   const root = () => {
     setBlockActive(false);
-    const tr = state.tr.setSelection(TextSelection.create(state.doc, 0));
-    view.dispatch(tr);
-    app.ui.set({ sidebarTab: "post" });
+    if (part) overlays?.selectListDocument(null);
+    const rootView = rootApp.store.canvas.view;
+    const tr = rootView.state.tr.setSelection(TextSelection.create(rootView.state.doc, 0));
+    rootView.dispatch(tr);
+    rootApp.ui.set({ sidebarTab: "post" });
   };
   return (
     <ul class="npe-breadcrumb" role="list" aria-label={__("Breadcrumb.BlockNavigation")}>
       <li class="npe-breadcrumb__item" aria-current={crumbs.length === 0 ? "true" : undefined}>
         {crumbs.length === 0 ? (
-          <span class="npe-breadcrumb__current">{app.data.type.label}</span>
+          <span class="npe-breadcrumb__current">{rootApp.data.type.label}</span>
         ) : (
           <Button class="npe-breadcrumb__button" onClick={root}>
-            {app.data.type.label}
+            {rootApp.data.type.label}
           </Button>
         )}
       </li>
@@ -79,6 +88,10 @@ export function Breadcrumb() {
             <Button
               class="npe-breadcrumb__button"
               onClick={() => {
+                if (crumb.pos < 0) {
+                  overlays?.close(true);
+                  return;
+                }
                 selectBlockAt(crumb.pos)(view.state, view.dispatch);
                 view.focus();
               }}

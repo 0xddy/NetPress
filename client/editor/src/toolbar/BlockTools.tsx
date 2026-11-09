@@ -2,7 +2,7 @@ import { canCreateNote, requestNote } from "../canvas/editor-notes";
 import { postTitleLevels } from "../inspector/PostLeafSettingsPanel";
 import { SocialLinksTools } from "./SocialLinksTools";
 import { postTemplateAllowsWidth } from "../canvas/query-navigation";
-import { blockEditingMode, editedSectionId, editingSection, enterDesignEditing, exitDesignEditing } from "../canvas/editing-mode";
+import { blockEditingMode, editedSectionId, editingSection, enterDesignEditing, exitDesignEditing, isTemplatePartContentOnly } from "../canvas/editing-mode";
 import { IconToolbar } from "./IconToolbar";
 import { POST_COMMENTS, transformPostComments } from "../canvas/post-comments";
 import { activeBlockVariation } from "../canvas/names";
@@ -499,14 +499,19 @@ export function BlockTools(props: BlockToolsProps) {
     },
   ];
 
+  const partContent = isTemplatePartContentOnly(state);
   const optionGroups = (title: string): readonly MenuGroup[] => defaultEditing ? fullOptionGroups(title)
-    : fullOptionGroups(title).map(group => ({ ...group, items: group.items.filter(item => ["copy", "html", "add-note"].includes(item.id ?? "")) })).filter(group => group.items.length > 0);
+    : fullOptionGroups(title).map(group => ({
+      ...group, items: group.items.filter(item =>
+        ["copy", "html", "add-note"].includes(item.id ?? "") ||
+        partContent && ["remove", "cut", "duplicate", "before", "after"].includes(item.id ?? "") && !item.disabled),
+    })).filter(group => group.items.length > 0);
 
   const horizontal =
     definition?.name === "core/button" && target?.parent.attrs.layout?.orientation !== "vertical";
-  const movers = defaultEditing && (
+  const movers = (defaultEditing || partContent) && (
     <>
-      {openLock && (lock?.move || lock?.remove) && (
+      {defaultEditing && openLock && (lock?.move || lock?.remove) && (
         <ToolbarButton
           label={__("ListView.Unlock")}
           icon="lock"

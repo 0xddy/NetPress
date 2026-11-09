@@ -3,7 +3,7 @@
  * 照 WordPress 的 ListView：容器缺省收起，展开了的才列孩子；列表项 / 引用在 ProseMirror 里第一段是自己的文字，
  * 那一段不单独列一行。另有选中行的计算（单选 / 同级多选 / 分支）与选中区块的祖先（自动展开用）。
  */
-import { blockEditingMode, editedSectionId, editingSection, type EditingContext } from "../canvas/editing-mode";
+import { blockEditingMode, editedSectionId, editingSection, isTemplatePartContentOnly, type EditingContext } from "../canvas/editing-mode";
 import type { Node } from "prosemirror-model";
 import { __ } from "@netpress/editor-sdk";
 import { pageBranches, pageListNavigation, type PageItem, type PageBranch } from "../page-list";
@@ -225,7 +225,16 @@ export function buildTree(
       rows[index] = { ...rows[index]!, posInSet: order + 1, setSize: group.length };
     });
   }
-  return rows;
+  if (!context || !isTemplatePartContentOnly(context)) return rows;
+  // 隐藏布局层后读屏仍按显示出来的兄弟数报数，结构命令继续使用真实的父块和位置。
+  const siblings = new Map<number, number>();
+  for (const row of rows) siblings.set(row.parent, (siblings.get(row.parent) ?? 0) + 1);
+  const positions = new Map<number, number>();
+  return rows.map(row => {
+    const posInSet = (positions.get(row.parent) ?? 0) + 1;
+    positions.set(row.parent, posInSet);
+    return { ...row, posInSet, setSize: siblings.get(row.parent)! };
+  });
 }
 
 /** 选区所在的区块的祖先（从外到里）的键：选中的区块藏在收起的容器里时，把这些展开。 */

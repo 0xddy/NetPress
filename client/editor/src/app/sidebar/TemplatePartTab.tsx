@@ -2,6 +2,7 @@ import { __, ApiError, sprintf, type Block } from "@netpress/editor-sdk";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { NodeSelection } from "prosemirror-state";
 import { definitionOf } from "../../canvas/blocks";
+import { blockEditingMode, isTemplatePartContentOnly } from "../../canvas/editing-mode";
 import type { Canvas } from "../../canvas/create";
 import { PreviewFrame, localHtml } from "../../inserter/PreviewFrame";
 import type { PatternInfo } from "../../patterns/service";
@@ -105,10 +106,12 @@ export function TemplatePartTab() {
     return () => { current = false; };
   }, [service, isShared]);
   if (!session) return null;
+  const partContentOnly = isTemplatePartContentOnly(state);
   const contents: { pos: number; title: string; id: string }[] = [];
   state.doc.descendants((node, pos) => {
     const definition = definitionOf(app.store.canvas.codec, node.type);
     if (!definition || !node.attrs.id) return true;
+    if (partContentOnly && blockEditingMode(state, pos) !== "contentOnly") return true;
     if (definition.content.kind === "blocks" && definition.name !== "core/navigation") return true;
     contents.push({ pos, id: String(node.attrs.id), title: node.textContent.trim() || String(node.attrs.ariaLabel || definition.title) });
     return false;
@@ -141,7 +144,7 @@ export function TemplatePartTab() {
       </div>
       {session.record.updatedAt && <p class="npe-post-info__line">{lastEditedLabel(session.record.updatedAt)}</p>}
     </div>
-    {session.part?.historyPath && session.part.entityVersion && <div class="npe-post-revisions">
+    {!partContentOnly && session.part?.historyPath && session.part.entityVersion && <div class="npe-post-revisions">
       <Button variant="tertiary" onClick={openHistory}>{__("TemplateWorkbench.Revisions")}</Button>
     </div>}
     {contents.length > 0 && <PanelBody title={__("CommandPalette.Content")}>
