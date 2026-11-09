@@ -968,4 +968,13 @@
 <p>28 项组合断言通过，含四组实际保存重开、八次访客链接跳转。原版与本站试验文章和页面已回收。G 盘 <code>w59-freeze.json</code>、<code>w59-metadata-final-5291.json</code>、<code>w59-metadata-acceptance.json</code> 记录修前、修后和补采。</p>
 <p>补查 W58 全高媒体卡。原版三档的首帧段落使用继承的 21.4496px，内容首次测得 419px。作者字号 16.5872px 随后生效，已赋给 iframe 的 419px 经 <code>100vh</code> 继续作为最小高度。重测后两端稳定内容高度均为 317px。Manrope 在首测已载入，延迟字体的复采也观察到相同的顺序。证据为 <code>w59-preview-timeline-0-1440-768-390.json</code> 与 <code>w59-preview-timeline-850-1440.json</code>。</p>
 <p>Debug 与 Release 构建零警告。全量各 784 项通过、64 项按条件跳过，翻译生成文件同步后，两个配置的两项翻译检查均通过。编辑器 1003 项通过。类型、格式、变更样式、正式资产、CLI 安装和健康检查通过。</p>
+<h2 id="query-title-context-and-index">TT5-W60 查询标题与索引模板</h2>
+<p>基准 <code>4ff9d41c</code>。对照 Docker WordPress 7.1.3／二〇二五 1.5 已安装的查询标题区块元数据、编辑器、PHP 和站点模板目录。原版 8096 经 18097，本站修前 5291、修后 5292。修前集中采样普通页面、查询循环、归档模板、搜索模板与索引入口，再合批处理。</p>
+<table><thead><tr><th>编号</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W60-A · E-019 G30</td><td>分类、指定术语和作者归档模板的画布标题读取模板上下文。两站在 1440px 和 390px 核对前缀开启与关闭的文字。本站通过真实侧栏开关切换，术语名称在回归测试中按纯文本转义。</td></tr>
+<tr><td>W60-B · E-039</td><td>文章类型标题读取所在查询循环的类型，有结果与无结果时均显示。对齐归档设置和画布示例，访客保留原版引号。两站两宽按空格切换三种标题设置，桌面完成撤销与重做，四组保存重开及匿名回读通过。</td></tr>
+<tr><td>W60-C · E-039</td><td>原版默认目录的索引入口直接打开系统模板。两站两宽的索引样板模式、进入与退出设计、查询继承切换和重置、文章模板布局、文章链接及分页重置共 74 项通过。本轮索引操作留在编辑草稿中。实验开关 <code>__experimentalTemplateActivate</code> 在原版默认配置关闭，独立复制和激活流程另行记录。</td></tr>
+</tbody></table>
+<p>G 盘记录 <code>w60-native-source.json</code>、<code>w60-freeze.json</code>、<code>w60-query-final.json</code>、<code>w60-templates-final.json</code> 和 <code>w60-index-acceptance.json</code>。两站临时页面、分类与模板已回收。索引模板的保存与匿名回退仍待配对。</p>
+<p>Debug 与 Release 构建零警告。全量 Debug 784 项、Release 783 项通过，各 64 项按条件跳过。Debug 插件安装一项及 Release 主题安装两项的首次失败均独立复跑通过。编辑器 1003 项通过。类型、格式、生产资产、CLI 安装与宿主健康检查通过。</p>
 </article></main></body></html>

@@ -16,7 +16,7 @@ export function queryTitleView(context: ViewContext, codec: Codec, definition: B
     element.style.cssText = attrs.style ?? "";
     element.style.textAlign = node.attrs.textAlign ?? "";
     element.id = attrs.id ?? "";
-    element.textContent = (node.attrs.type === "archive" ? (node.attrs.showPrefix ? __("QueryTitle.ArchiveExample") : __("QueryTitle.ArchiveTitle")) : (node.attrs.type === "search" ? (node.attrs.showSearchTerm ? __("QueryTitle.SearchExample") : __("QueryTitle.SearchTitle")) : (node.attrs.type === "post-type" ? (node.attrs.showPrefix ? __("QueryTitle.PostTypeExample") : __("QueryTitle.Name")) : __("QueryTitle.UnsupportedType"))));
+    element.textContent = (node.attrs.type === "archive" ? (node.attrs.showPrefix ? __("QueryTitle.ArchiveExample") : __("QueryTitle.ArchivePlaceholder")) : (node.attrs.type === "search" ? (node.attrs.showSearchTerm ? __("QueryTitle.SearchExample") : __("QueryTitle.SearchTitle")) : (node.attrs.type === "post-type" ? (node.attrs.showPrefix ? __("QueryTitle.PostTypeExample") : __("QueryTitle.Name")) : __("QueryTitle.UnsupportedType"))));
     if (!["archive", "search", "post-type"].includes(String(node.attrs.type))) element.setAttribute("role", "alert");
     return element.outerHTML;
   } });

@@ -105,6 +105,7 @@
         data["urls"]!["edit"] = route + "/edit" + pathQuery.Add(backToDesign ? QueryString.Create("from", "design") : directory);
         var region = data["region"]!.AsObject();
         var query = QueryString.Create("path", snapshot.Path);
+        region["templateSlug"] = Path.GetFileNameWithoutExtension(snapshot.Path);
         region["apiPath"] = TemplateWorkbenchEndpoints.ApiPath + (creating ? query.Add(draft!.Query()) : query);
         region["saved"] = true;
         region["versioned"] = true;

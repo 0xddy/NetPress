@@ -3751,7 +3751,7 @@ msgid "CommandPalette.ListView"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:106
-#: client/editor/src/app/mount.ts:415
+#: client/editor/src/app/mount.ts:418
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:209
 #: client/editor/src/canvas/views/navigation-menu.ts:186
 #: client/editor/src/canvas/views/navigation-menu.ts:289
@@ -10091,7 +10091,7 @@ msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:113
-#: client/editor/src/app/mount.ts:318
+#: client/editor/src/app/mount.ts:321
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:142
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -14718,7 +14718,7 @@ msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:25
 #: client/editor/src/app/header/TemplatePartsControl.tsx:30
-#: client/editor/src/app/mount.ts:495
+#: client/editor/src/app/mount.ts:498
 msgid "Mount.CouldNotOpenTheEditor"
 msgstr ""
 
@@ -15088,7 +15088,7 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/TemplatePartsControl.tsx:49
-#: client/editor/src/app/mount.ts:408
+#: client/editor/src/app/mount.ts:411
 #: client/editor/src/app/navigation-overlays.ts:154
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:218
 #: client/editor/src/canvas/views/index.ts:240
@@ -19500,55 +19500,66 @@ msgid "QueryTitle.ArchiveDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/query-title.ts:19
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:29
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:89
 msgid "QueryTitle.ArchiveExample"
 msgstr ""
 
 #: client/editor/src/canvas/views/query-title.ts:19
-#: client/editor/src/schema/definitions.ts:1851
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1083
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:29
-msgid "QueryTitle.ArchiveTitle"
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:89
+msgid "QueryTitle.ArchivePlaceholder"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:82
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:99
-msgid "QueryTitle.Archives"
-msgstr ""
-
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:141
-msgid "QueryTitle.ArchivesPrefix"
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:91
+msgid "QueryTitle.ArchivePreviewName"
 msgstr ""
 
 #: src/NetPress.Blocks/Core/QueryTitleBlock.cs:90
+msgid "QueryTitle.ArchivePreviewWithType"
+msgstr ""
+
+#: client/editor/src/schema/definitions.ts:1851
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1083
+msgid "QueryTitle.ArchiveTitle"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:114
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:131
+msgid "QueryTitle.Archives"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:173
+msgid "QueryTitle.ArchivesPrefix"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:122
 msgid "QueryTitle.Asides"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:97
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:129
 msgid "QueryTitle.Audio"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:116
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:148
 msgid "QueryTitle.AuthorPrefix"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:107
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:139
 msgid "QueryTitle.CategoryPrefix"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:98
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:130
 msgid "QueryTitle.Chats"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:109
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:141
 msgid "QueryTitle.CustomPrefix"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:134
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:166
 msgid "QueryTitle.DayFormat"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:136
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:168
 msgid "QueryTitle.DayPrefix"
 msgstr ""
 
@@ -19557,28 +19568,29 @@ msgstr ""
 msgid "QueryTitle.Description"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:91
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:123
 msgid "QueryTitle.Galleries"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:92
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:124
 msgid "QueryTitle.Images"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:95
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:127
 msgid "QueryTitle.Links"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:134
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:166
 msgid "QueryTitle.MonthFormat"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:136
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:168
 msgid "QueryTitle.MonthPrefix"
 msgstr ""
 
 #: client/editor/src/canvas/views/query-title.ts:19
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:74
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:90
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:106
 msgid "QueryTitle.Name"
 msgstr ""
 
@@ -19588,12 +19600,16 @@ msgid "QueryTitle.PostTypeDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/query-title.ts:19
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:74
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:106
 msgid "QueryTitle.PostTypeExample"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:76
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:108
 msgid "QueryTitle.PostTypeLabel"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:108
+msgid "QueryTitle.PostTypePreviewLabel"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1853
@@ -19601,7 +19617,7 @@ msgstr ""
 msgid "QueryTitle.PostTypeTitle"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:94
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:126
 msgid "QueryTitle.Quotes"
 msgstr ""
 
@@ -19611,11 +19627,11 @@ msgid "QueryTitle.SearchDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/query-title.ts:19
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:30
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:29
 msgid "QueryTitle.SearchExample"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:45
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:44
 msgid "QueryTitle.SearchResultsFor"
 msgstr ""
 
@@ -19625,8 +19641,8 @@ msgid "QueryTitle.SearchResultsTitle"
 msgstr ""
 
 #: client/editor/src/canvas/views/query-title.ts:19
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:30
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:45
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:29
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:44
 msgid "QueryTitle.SearchTitle"
 msgstr ""
 
@@ -19642,11 +19658,11 @@ msgstr ""
 msgid "QueryTitle.ShowSearchTerm"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:96
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:128
 msgid "QueryTitle.Statuses"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:108
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:140
 msgid "QueryTitle.TagPrefix"
 msgstr ""
 
@@ -19657,15 +19673,15 @@ msgstr ""
 
 #: client/editor/src/canvas/views/query-title.ts:19
 #: client/editor/src/inspector/NavigationQueryTitlePanel.tsx:102
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:32
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:31
 msgid "QueryTitle.UnsupportedType"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:93
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:125
 msgid "QueryTitle.Videos"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:136
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:168
 msgid "QueryTitle.YearPrefix"
 msgstr ""
 
@@ -20448,6 +20464,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/ContentListService.cs:414
 #: src/NetPress.Admin/Services/ContentListService.cs:765
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:155
+#: src/NetPress.Blocks/Core/QueryTitleBlock.cs:69
 msgid "Rows.Author"
 msgstr ""
 
@@ -20504,7 +20521,7 @@ msgstr ""
 msgid "Rows.CustomizeTheLastPartOfThePermalink"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:422
+#: client/editor/src/app/mount.ts:425
 #: client/editor/src/app/sidebar/post/rows.tsx:421
 #: client/editor/src/app/sidebar/post/rows.tsx:427
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:441
@@ -21314,7 +21331,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:315
+#: client/editor/src/app/mount.ts:318
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 
@@ -21526,7 +21543,7 @@ msgstr ""
 msgid "SetupPage.SiteInfo"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:436
+#: client/editor/src/app/mount.ts:439
 #: client/editor/src/schema/definitions.ts:1658
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:110
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:8
@@ -21809,7 +21826,7 @@ msgstr ""
 msgid "SiteChanges.CustomStyles"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:429
+#: client/editor/src/app/mount.ts:432
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:158
 msgid "SiteChanges.GlobalStyles"
 msgstr ""
@@ -21833,7 +21850,7 @@ msgstr ""
 msgid "SiteChanges.Retry"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:430
+#: client/editor/src/app/mount.ts:433
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:165
 msgid "SiteChanges.SeparatorBlocks"
 msgstr ""
@@ -23651,7 +23668,7 @@ msgstr ""
 msgid "TemplateWorkbench.DateArchives"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:117
+#: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:118
 #: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:127
 msgid "TemplateWorkbench.FallbackContent"
 msgstr ""

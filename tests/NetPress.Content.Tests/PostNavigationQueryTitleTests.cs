@@ -138,6 +138,16 @@ public sealed class PostNavigationQueryTitleTests
             Assert.NotEmpty(await RenderAsync(Title(new { type }), middle, true));
         using (var paragraph = Parse(await RenderAsync(Title(new { type = "archive", level = 0, textAlign = "center", levelOptions = new[] { 0, 3, 5 } }), middle, true)))
             Assert.NotNull(paragraph.QuerySelector("p.np-block-query-title.has-text-align-center"));
+        var termPreview = await renderer.RenderBlockAsync(Title(new { type = "archive", showPrefix = false }), new BlockRenderOptions
+        {
+            Preview = true,
+            Context = new Dictionary<string, object?> { ["templateSlug"] = "taxonomy-category-nav-parent" },
+        }, Ct);
+        using (var archive = Parse(termPreview.Html.Value))
+        {
+            Assert.Equal(parent.Name, archive.QuerySelector("h1")!.TextContent);
+            Assert.Null(archive.QuerySelector("img"));
+        }
         using (var navigation = Parse(await RenderAsync(imported.Blocks[0], middle, true)))
         {
             var root = navigation.QuerySelector(".np-block-post-navigation-link.has-text-align-right.nav-custom");

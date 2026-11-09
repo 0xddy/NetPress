@@ -62,12 +62,12 @@ export function queryPreviewBlock(codec: Codec, context: QueryContext, block: Bl
 }
 
 /** 从查询渲染结果中取每一篇；不会把嵌套循环的结果误认为外层文章。 */
-export function queryItems(html: string, kind: string | null = "core/post-template"): HTMLElement[] {
+export function queryItems(html: string, kind: string | null = "core/post-template", directSelector = ".np-block-comments"): HTMLElement[] {
   const template = document.createElement("template");
   template.innerHTML = html;
   if (!kind) {
-    const comments = template.content.querySelector<HTMLElement>(".np-block-comments");
-    return comments ? [comments] : [];
+    const container = template.content.querySelector<HTMLElement>(directSelector);
+    return container ? [container] : [];
   }
   const list = template.content.querySelector(kind === "core/comment-template" ? ".np-comment-template" : kind === "core/term-template" ? ".np-term-template" : ".np-post-template");
   if (list && kind === "core/comment-template") {
@@ -86,7 +86,8 @@ export function queryContextItems(html: string, context: QueryContext, includeCo
     html = parent?.innerHTML ?? "";
   }
   const kind = context.template;
-  const items = queryItems(html, kind);
+  const items = kind === null && context.node.type.name === nodeName("core/query")
+    ? queryItems(html, null, ".np-query") : queryItems(html, kind);
   if (!includeCommentReplies && kind === "core/comment-template") {
     for (const item of items) item.querySelector(":scope > ol.children")?.remove();
   }

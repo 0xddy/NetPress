@@ -23172,6 +23172,15 @@ msgstr "根据查询的对象显示文章类型标签。"
 msgid "QueryTitle.ArchiveExample"
 msgstr "归档类型：名称"
 
+msgid "QueryTitle.ArchivePlaceholder"
+msgstr "归档标题"
+
+msgid "QueryTitle.ArchivePreviewWithType"
+msgstr "{0}：{1}"
+
+msgid "QueryTitle.ArchivePreviewName"
+msgstr "{0}名称"
+
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
 msgid "QueryTitle.SearchExample"
 msgstr "「搜索项目」的搜索结果"
@@ -23186,6 +23195,9 @@ msgstr "文章类型：名称"
 
 #: src/NetPress.Blocks/Core/CoreBlocks.cs
 msgid "QueryTitle.PostTypeLabel"
+msgstr "文章类型：「{0}」"
+
+msgid "QueryTitle.PostTypePreviewLabel"
 msgstr "文章类型：「{0}」"
 
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
@@ -23282,7 +23294,7 @@ msgstr "搜索结果标题"
 
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
 msgid "QueryTitle.ShowPrefix"
-msgstr "在标题中显示前缀"
+msgstr "在标题中显示归档类型"
 
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
 msgid "QueryTitle.ShowSearchTerm"

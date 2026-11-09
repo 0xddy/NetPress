@@ -23172,6 +23172,15 @@ msgstr "Display the post type label based on the queried object."
 msgid "QueryTitle.ArchiveExample"
 msgstr "Archive type: Name"
 
+msgid "QueryTitle.ArchivePlaceholder"
+msgstr "Archive title"
+
+msgid "QueryTitle.ArchivePreviewWithType"
+msgstr "{0}: {1}"
+
+msgid "QueryTitle.ArchivePreviewName"
+msgstr "{0} name"
+
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
 msgid "QueryTitle.SearchExample"
 msgstr "Search results for: “search term”"
@@ -23187,6 +23196,9 @@ msgstr "Post Type: Name"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs
 msgid "QueryTitle.PostTypeLabel"
 msgstr "Post Type: “{0}”"
+
+msgid "QueryTitle.PostTypePreviewLabel"
+msgstr "Post Type: \"{0}\""
 
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/canvas/views/query-title.ts
 msgid "QueryTitle.Name"
@@ -23282,7 +23294,7 @@ msgstr "Search Results Title"
 
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
 msgid "QueryTitle.ShowPrefix"
-msgstr "Show prefix in title"
+msgstr "Show archive type in title"
 
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/inspector/NavigationQueryTitlePanel.tsx
 msgid "QueryTitle.ShowSearchTerm"

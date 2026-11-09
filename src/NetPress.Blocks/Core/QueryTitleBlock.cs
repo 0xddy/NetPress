@@ -5,6 +5,7 @@ using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Routing;
 using NetPress.Sites;
+using NetPress.Users;
 
 namespace NetPress.Blocks;
 
@@ -12,9 +13,7 @@ namespace NetPress.Blocks;
 public sealed class QueryTitleBlock : BlockRenderer
 {
     /// <inheritdoc />
-    public override ValueTask<Html> RenderAsync(BlockRenderContext context) => ValueTask.FromResult(Render(context));
-
-    private static Html Render(BlockRenderContext context)
+    public override async ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         var type = context.Block.GetString("type");
@@ -26,7 +25,7 @@ public sealed class QueryTitleBlock : BlockRenderer
         {
             title = type switch
             {
-                "archive" => Html.Escape(translator[prefix ? NetPress.Localization.I18n.Mark("QueryTitle.ArchiveExample") : NetPress.Localization.I18n.Mark("QueryTitle.ArchiveTitle")].Value),
+                "archive" => Html.Escape(await ArchivePreviewTitleAsync(context, prefix).ConfigureAwait(false)),
                 "search" => Html.Escape(translator[search ? NetPress.Localization.I18n.Mark("QueryTitle.SearchExample") : NetPress.Localization.I18n.Mark("QueryTitle.SearchTitle")].Value),
                 "post-type" => PostTypeTitle(context, ResolveType(context, null), prefix, true),
                 _ => Html.Escape(translator["QueryTitle.UnsupportedType"].Value),
@@ -59,6 +58,39 @@ public sealed class QueryTitleBlock : BlockRenderer
         return new Html("<" + tag + context.Wrapper(classes) + ">" + title + "</" + tag + ">\n");
     }
 
+    private static async ValueTask<string> ArchivePreviewTitleAsync(BlockRenderContext context, bool prefix)
+    {
+        var translator = PostData.Translator(context.Services);
+        var slug = context.Context.GetValueOrDefault("templateSlug") as string;
+        string? label = null;
+        string? name = null;
+        if (slug is "author" || slug?.StartsWith("author-", StringComparison.Ordinal) == true)
+        {
+            label = translator["Rows.Author"].Value;
+            if (slug.Length > "author-".Length && context.Services.GetService<IUserDirectory>() is { } users)
+                name = (await users.FindBySlugAsync(slug["author-".Length..], context.CancellationToken).ConfigureAwait(false))?.DisplayName;
+        }
+        else if (slug is not null && context.Services.GetService<ITaxonomyRegistry>() is { } taxonomies)
+        {
+            const string taxonomyPrefix = "taxonomy-";
+            var key = slug.StartsWith(taxonomyPrefix, StringComparison.Ordinal) ? slug[taxonomyPrefix.Length..] : slug;
+            var taxonomy = taxonomies.All.Where(item => item.IsPublic &&
+                (slug.StartsWith(taxonomyPrefix, StringComparison.Ordinal) || item.Name is "category" or "tag") &&
+                (key == item.Name || key.StartsWith(item.Name + "-", StringComparison.Ordinal)))
+                .MaxBy(static item => item.Name.Length);
+            if (taxonomy is not null)
+            {
+                label = Translate(context, taxonomy.PluginId, string.IsNullOrEmpty(taxonomy.ItemLabel) ? taxonomy.Label : taxonomy.ItemLabel);
+                if (key.Length > taxonomy.Name.Length + 1 && context.Services.GetService<ITermStore>() is { } terms)
+                    name = (await terms.FindAsync(taxonomy.Name, key[(taxonomy.Name.Length + 1)..], context.CancellationToken).ConfigureAwait(false))?.Name;
+            }
+        }
+        if (string.IsNullOrEmpty(label))
+            return translator[prefix ? NetPress.Localization.I18n.Mark("QueryTitle.ArchiveExample") : NetPress.Localization.I18n.Mark("QueryTitle.ArchivePlaceholder")].Value;
+        return prefix ? translator["QueryTitle.ArchivePreviewWithType", label, name ?? translator["QueryTitle.Name"].Value].Value :
+            name ?? translator["QueryTitle.ArchivePreviewName", label].Value;
+    }
+
     private static string? ResolveType(BlockRenderContext context, IRequestContext? request)
     {
         if (context.Context.GetValueOrDefault(BlockContextKeys.Query) is ContentQuery query && query.Types.Count > 0)
@@ -73,7 +105,7 @@ public sealed class QueryTitleBlock : BlockRenderer
         if (definition is null)
             return preview ? Html.Escape(translator[prefix ? NetPress.Localization.I18n.Mark("QueryTitle.PostTypeExample") : NetPress.Localization.I18n.Mark("QueryTitle.Name")].Value) : string.Empty;
         var label = Translate(context, definition.PluginId, string.IsNullOrEmpty(definition.ItemLabel) ? definition.Label : definition.ItemLabel);
-        return Html.Escape(prefix ? translator["QueryTitle.PostTypeLabel", label].Value : label);
+        return Html.Escape(prefix ? translator[preview ? NetPress.Localization.I18n.Mark("QueryTitle.PostTypePreviewLabel") : NetPress.Localization.I18n.Mark("QueryTitle.PostTypeLabel"), label].Value : label);
     }
 
     private static string ArchiveTitle(BlockRenderContext context, IRequestContext request, bool showPrefix)

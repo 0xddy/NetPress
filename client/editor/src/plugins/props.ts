@@ -17,6 +17,7 @@ import type { BlockDefinition } from "../schema/definitions";
 import { blockOf, type Codec } from "../serialize/json";
 import { bindingsOf } from "../bindings/service";
 import type { PluginSupport } from "../canvas/views/types";
+import { nodeName } from "../schema/schema";
 import {
   queryContext,
   queryContextItems,
@@ -101,7 +102,13 @@ export function blockEditProps(options: EditPropsOptions): BlockEditProps {
   const { codec, view, plugins, definition, node } = options;
   const block = blockOf(codec, node);
   const attrs = editAttrs(definition, node, block);
-  const query = queryContext(view.state, options.pos());
+  let query = queryContext(view.state, options.pos());
+  if (definition.name === "core/query-title") {
+    // 查询标题读取循环本身的类型，空结果时也需要预览。
+    if (attrs.type !== "post-type") query = null;
+    while (query && query.node.type.name !== nodeName("core/query")) query = query.parent;
+    if (query) query = { ...query, template: null, parent: null, index: 0 };
+  }
   return {
     id: block.id,
     name: definition.name,

@@ -27,9 +27,14 @@ it("相邻文章与查询标题整场景：原生变体、标签历史、设置�
   ] }), { status: 200 }));
   vi.stubGlobal("fetch", fetcher);
   const preview = vi.fn(async (block: Block): Promise<PreviewResult> => {
+    if (block.type === "core/query") {
+      const title = block.children?.find(child => child.type === "core/query-title");
+      const html = title ? '<h1 class="np-block-query-title">文章</h1>' : "";
+      return { html: `<div class="np-query">${html}</div>`, styles: [], cacheTags: [] };
+    }
     const attrs = block.attrs ?? {};
     const type = attrs.type;
-    const text = type === "archive" ? attrs.showPrefix === false ? __("QueryTitle.ArchiveTitle") : __("QueryTitle.ArchiveExample")
+    const text = type === "archive" ? attrs.showPrefix === false ? __("QueryTitle.ArchivePlaceholder") : __("QueryTitle.ArchiveExample")
       : type === "search" ? attrs.showSearchTerm === false ? __("QueryTitle.SearchTitle") : __("QueryTitle.SearchExample")
       : type === "post-type" ? attrs.showPrefix === false ? "书籍" : "内容类型：书籍" : __("QueryTitle.UnsupportedType");
     const tag = attrs.level === 0 ? "p" : `h${attrs.level ?? 1}`;
@@ -38,6 +43,9 @@ it("相邻文章与查询标题整场景：原生变体、标签历史、设置�
   const canvas = createCanvas(mount, { definitions: CORE_BLOCKS, tree: { v: 1, blocks: [
     { id: "nav", type: "core/post-navigation-link", attrs: { label: "<strong>Label</strong>", taxonomy: "genre", future: { kept: true } } },
     ...["archive", "search", "post-type", "future"].map((type, index) => ({ id: type, type: "core/query-title", attrs: { type, level: index === 2 ? 0 : 1, levelOptions: [0, 2, 4], future: "retained" } })),
+    { id: "empty-query", type: "core/query", attrs: { inherit: false, postType: "post", search: "no matches" }, children: [
+      { id: "empty-query-title", type: "core/query-title", attrs: { type: "post-type", showPrefix: false } },
+    ] },
     { id: "imported-nav", type: "core/post-navigation-link", attrs: { type: "future", arrow: "future" } },
   ] }, plugins: { host, preview: { render: preview, getContext: () => host }, modules: createModuleRegistry() } });
   const store = createStore(canvas, { ...host, page: { url: "/", title: "编辑", pluginId: "core" } });
@@ -68,6 +76,7 @@ it("相邻文章与查询标题整场景：原生变体、标签历史、设置�
     expect(nav.supports?.padding).toBe(false);
     expect(nav.supports?.margin).toEqual([]);
     await flush();
+    expect(root("empty-query-title").querySelector("h1")?.textContent).toBe("文章");
     await select("nav");
     expect(sidebar.querySelectorAll('[role="tab"]')).toHaveLength(2);
     const label = root("nav").querySelector<HTMLAnchorElement>(".npe-post-navigation-label")!;

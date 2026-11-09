@@ -143,6 +143,7 @@ export interface RegionInfo {
   readonly versioned?: boolean;
   /** 新模板尚待首次保存。 */
   readonly newTemplate?: boolean;
+  readonly templateSlug?: string;
   readonly templateDesigns?: readonly PatternInfo[];
   readonly templateDesignFallback?: string;
   readonly historyPath?: string;
