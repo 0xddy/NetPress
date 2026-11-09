@@ -402,7 +402,7 @@ export async function applyAudioURL(
 ): Promise<void> {
   url = url.trim();
   if (!safeAddress(url)) return;
-  const info = await media.resolveEmbed(url);
+  const info = media.canUpload ? await media.resolveEmbed(url) : null;
   const id = original.attrs.id;
   const found = typeof id === "string" ? findById(view.state.doc, id) : null;
   if (

@@ -594,4 +594,13 @@
 <p>默认模板的全幅正文补偿 body 留白，普通及宽幅子块按视口限宽。区块布局明确区分作者横向内边距和纵向间距。手机、平板的作者横向值沿用现有设备样式规则。390px 的普通正文与宽幅块为 330px，全幅正文、全幅组和嵌套全幅为 390px。基础或手机左右各 22px 的全幅组内宽 346px，仅纵向留白的全幅组内宽 330px。兼容旧版整体内边距与独立纵向值。768px 和 1440px 普通正文为 645px。密码表单 330px，原返回路径保留。主题资源版本为 1.0.8。</p>
 <p>修后证据 <code>w22-layout-acceptance.json</code> 包含默认文章、默认页面与已有全幅主区夹具在三宽的 9 组验收。<code>w22-route-gutters-acceptance.json</code> 为两端 18 个路由与视口样本，<code>w22-author-blocks-discovery-np-acceptance.json</code> 为实际编辑、拖动、保存重开。样式生成输入与容器原版主题哈希一致。隔离文章已入回收站，临时账号、术语、模板覆盖及上传视频已回收。</p>
 <p>Release 构建零警告。Debug 和 Release 各 779 项通过、64 项按条件跳过。格式检查、CLI 和隔离宿主冒烟均通过。</p>
+<h2 id="audio-file-playlist-authoring">TT5-W23 音频、文件与播放列表作者操作</h2>
+<p>基准 <code>bde32295</code>。Docker WordPress 7.1.3 和 Twenty Twenty-Five 1.5，本站修前 5203、修后 5204。两端分别打开 1440px 作者文章、390px 投稿者文章与 390px 编辑者页面。复用 B03 的音频设置、PDF 滑杆、播放列表排序和资料验收，补实际媒体库、空态、网址输入、保存及重开。核对安装版 <code>block-library.js</code>、<code>block-editor.js</code>、四块 <code>block.json</code> 以及文件和播放列表 PHP 渲染器。</p>
+<table><thead><tr><th>编号</th><th>已证实差异</th><th>同批修后结果</th></tr></thead><tbody>
+<tr><td>W23-A／E-005 文件复制</td><td>原版写入完整 URL。本站 <code>FileControls.tsx</code> 直接复制附件相对路径。</td><td>作者与编辑者通过媒体库插入 PDF，浏览器实际剪贴板收到本机站点的完整 HTTP 地址，保存数据仍使用原附件路径。</td></tr>
+<tr><td>W23-B／E-005 PDF 预览拖动</td><td>原版指针拖动按 10px 吸附。本站拖柄中心的命中元素是外壳，拖动后高度维持 600px。</td><td>两个视口的指针命中拖柄，移动 17px 后预览、区块状态和保存重开均为 620px。</td></tr>
+<tr><td>W23-C／E-005 投稿者音频</td><td>两端空音频提供网址入口。本站投稿者提交公开音频 URL 时，必经需要上传能力的 <code>POST /embeds</code> 并收到 403，保存后地址为空。</td><td>390px 投稿者从画布插入带参数的真实音频 URL，保存返回 200，重开仍保留地址，无嵌入解析请求。具有上传能力的作者与编辑者继续走现有解析流程。</td></tr>
+</tbody></table>
+<p>文件、播放列表及空音轨的原版空态无网址入口。已关联已有网址轨道的原版字符串 ID 保存缺陷。两端作者已从媒体库插入非 PDF 和音轨并保存重开。文件检查器源码均对字面 <code>.pdf</code> 后缀显示 PDF 专用控件，媒体选择可按 MIME 或文件名标记预览。带参数的原版预置样本经低权 REST 保存后触发块验证，相关原版复制与拖动证据已改用画布实际插入的有效 PDF。本站投稿者复用已有附件仍单列授权差异。390px 匿名页在播放器就绪后以 Enter 切换第二首，两端实际请求第二首 WAV，第二行高亮且时间推进到 0:01，页面无横向溢出。首次把换轨与再按播放合在一起的观测由该分离步骤复验替代。证据 <code>w23-native-media-source.json</code>、<code>w23-media-discovery.json</code>、<code>w23-file-valid-actions.json</code>、<code>w23-np-clipboard.json</code>、<code>w23-contributor-audio.json</code>、<code>w23-media-acceptance.json</code> 和 <code>w23-playlist-visitor.json</code>，均在 G 盘 <code>artifacts/twentytwentyfive/wp-parity/</code>。</p>
+<p>Release 构建零警告。两种配置各 778 项首轮通过、64 项按条件跳过，Release 翻译索引更新后 CLI 14 项串行复验通过，Debug 的定时发布取消单项复验通过。编辑器 991 项分轮通过，定向类型、ESLint、Stylelint、格式、CLI 版本和隔离宿主健康检查通过。临时角色、媒体和 WordPress 内容已回收，本站隔离内容已移入回收站。</p>
 </article></main></body></html>

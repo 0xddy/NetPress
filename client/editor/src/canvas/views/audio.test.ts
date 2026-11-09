@@ -251,6 +251,10 @@ it("音频单文档：空态选库、说明、播放设置与撤销、替换重�
         view.state.tr.setNodeMarkup(found().pos, undefined, { ...found().node.attrs, lock: null }),
       ),
     );
+    const contributorMedia = { ...media, canUpload: false, resolveEmbed: vi.fn(async () => null) };
+    await applyAudioURL(view, found().node, "/media/public.wav", contributorMedia, () => true);
+    expect(found().node.attrs.src).toBe("/media/public.wav");
+    expect(contributorMedia.resolveEmbed).not.toHaveBeenCalled();
     await applyAudioURL(
       view,
       found().node,

@@ -1490,7 +1490,8 @@ msgstr ""
 
 #: client/editor/src/toolbar/AudioControls.tsx:277
 #: client/editor/src/toolbar/AudioControls.tsx:287
-#: client/editor/src/toolbar/FileControls.tsx:17
+#: client/editor/src/toolbar/FileControls.tsx:36
+#: client/editor/src/toolbar/FileControls.tsx:42
 msgid "AudioControls.CopyMediaURL"
 msgstr ""
 
@@ -1504,7 +1505,7 @@ msgid "AudioControls.EditMediaURL"
 msgstr ""
 
 #: client/editor/src/toolbar/AudioControls.tsx:282
-#: client/editor/src/toolbar/FileControls.tsx:17
+#: client/editor/src/toolbar/FileControls.tsx:41
 msgid "AudioControls.MediaURLCopied"
 msgstr ""
 
@@ -5216,7 +5217,7 @@ msgstr ""
 #: client/editor/src/inspector/RssPanel.tsx:61
 #: client/editor/src/inspector/SearchPanel.tsx:59
 #: client/editor/src/inspector/SocialLinksPanel.tsx:97
-#: client/editor/src/toolbar/FileControls.tsx:16
+#: client/editor/src/toolbar/FileControls.tsx:31
 #: client/editor/src/toolbar/segments.tsx:834
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:11
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:85
@@ -9433,7 +9434,7 @@ msgstr ""
 #: client/editor/src/canvas/views/video.ts:191
 #: client/editor/src/inspector/BackgroundImageRow.tsx:194
 #: client/editor/src/toolbar/AudioControls.tsx:209
-#: client/editor/src/toolbar/FileControls.tsx:15
+#: client/editor/src/toolbar/FileControls.tsx:30
 #: client/editor/src/toolbar/PlaylistTools.tsx:61
 #: client/editor/src/toolbar/VideoControls.tsx:182
 #: client/editor/src/toolbar/VideoTracks.tsx:344
@@ -13140,7 +13141,7 @@ msgstr ""
 #: client/editor/src/canvas/views/audio.ts:172
 #: client/editor/src/canvas/views/image.ts:206
 #: client/editor/src/canvas/views/video.ts:148
-#: client/editor/src/toolbar/FileControls.tsx:13
+#: client/editor/src/toolbar/FileControls.tsx:28
 #: client/editor/src/toolbar/PlaylistTools.tsx:45
 #: client/npui/src/behaviors/media-field.ts:120
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:58
@@ -13901,7 +13902,7 @@ msgstr ""
 #: client/editor/src/canvas/views/playlist.ts:175
 #: client/editor/src/canvas/views/playlist.ts:382
 #: client/editor/src/canvas/views/video.ts:196
-#: client/editor/src/toolbar/FileControls.tsx:14
+#: client/editor/src/toolbar/FileControls.tsx:29
 #: client/editor/src/toolbar/PlaylistTools.tsx:55
 #: client/npui/src/behaviors/media-picker.ts:451
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:35

@@ -19,6 +19,8 @@
 }
 
 .npe-file__resize {
+  position: relative;
+  z-index: var(--npa-wp-z-resize);
   display: block;
   width: 48px;
   height: 8px;
@@ -27,4 +29,5 @@
   border: 1px solid currentcolor;
   border-radius: var(--npa-wp-r-full);
   cursor: ns-resize;
+  touch-action: none;
 }

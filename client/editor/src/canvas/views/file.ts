@@ -123,10 +123,15 @@ export class FileView implements NodeView {
         handle.addEventListener("pointerdown", event => {
           if (event.button !== 0 || !fileWritable(this.view, this.node, RESIZE_KEYS, true)) return;
           event.preventDefault();
+          this.select();
           this.resizeAbort?.abort(); const controller = new AbortController(); this.resizeAbort = controller;
           const start = event.clientY; const original = this.node;
           const height = original.attrs.previewHeight ?? 600; let next = height;
-          window.addEventListener("pointermove", move => { next = Math.max(200, Math.min(2000, Math.trunc(height + move.clientY - start))); preview.style.height = `${next}px`; }, { signal: controller.signal });
+          window.addEventListener("pointermove", move => {
+            const snapped = Math.round((height + move.clientY - start) / 10) * 10;
+            next = Math.max(200, Math.min(2000, snapped));
+            preview.style.height = `${next}px`;
+          }, { signal: controller.signal });
           window.addEventListener("pointerup", () => {
             controller.abort();
             if (!this.dead && this.node.attrs.href === original.attrs.href && this.node.attrs.previewHeight === original.attrs.previewHeight) fileUpdate(original.attrs.id, { previewHeight: next })(this.view.state, this.view.dispatch, this.view);
