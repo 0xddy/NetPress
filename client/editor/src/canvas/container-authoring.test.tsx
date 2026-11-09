@@ -1034,7 +1034,7 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
       if (id === "post-template") {
         expect.soft(queryAppearance().className).toContain("is-layout-flow");
         const flow = layoutStyle(definition, attrs())!;
-        expect.soft(flow.css).toContain("--np-parent-block-gap:1.25em");
+        expect.soft(flow.css).toContain("--np-parent-block-gap:var(--np-post-template-gap,1.25em)");
         expect.soft(attrs().customBlockGap).toBeNull();
         await toggle(".npe-border", "Border.Title");
         await toggle(".npe-border", "Border.Corners");
@@ -1063,7 +1063,7 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
         await refresh();
         expect.soft(queryAppearance().className).toContain("is-layout-grid");
         expect.soft(layoutStyle(definition, attrs())?.css).toContain("repeat(3,minmax(0,1fr))");
-        expect.soft(layoutStyle(definition, attrs())?.css).toContain("gap:1.25em");
+        expect.soft(layoutStyle(definition, attrs())?.css).toContain("gap:var(--np-post-template-gap,1.25em)");
         expect.soft(root().className).not.toContain("is-layout-grid");
         expect.soft(root().style.fontSize).toBe("");
         expect.soft(root().querySelector("li")?.style.fontSize).toBe("");

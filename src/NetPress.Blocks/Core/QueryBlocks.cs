@@ -564,8 +564,9 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
         var rel = context.TypedAttrs?.Rel ?? "";
         if (newTab)
             rel = string.Join(' ', rel.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Where(static token => !token.Equals("opener", StringComparison.OrdinalIgnoreCase)).Append("noopener").Distinct(StringComparer.OrdinalIgnoreCase));
+        var linkLabel = string.IsNullOrWhiteSpace(content.Title) ? "" : " aria-label=\"" + Html.Escape(content.Title) + "\"";
         var inner = context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url
-            ? $"<a href=\"{Html.Escape(url)}\"{(newTab ? " target=\"_blank\"" : "")}{(rel.Length > 0 ? " rel=\"" + Html.Escape(rel) + "\"" : "")}>{image}</a>"
+            ? $"<a href=\"{Html.Escape(url)}\"{linkLabel}{(newTab ? " target=\"_blank\"" : "")}{(rel.Length > 0 ? " rel=\"" + Html.Escape(rel) + "\"" : "")}>{image}</a>"
             : image.ToString();
         return new Html($"<figure{context.Wrapper("np-post-featured-image")}{PostData.PreviewIdentity(context.Inner, content)}>{inner}</figure>\n");
     }

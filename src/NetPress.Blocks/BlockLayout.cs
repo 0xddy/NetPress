@@ -148,8 +148,12 @@ internal static partial class BlockLayout
         Build(definition, attrs, EffectiveLayout(definition, attrs));
 
     internal static Style? Build(BlockDefinition definition, JsonElement attrs, JsonElement layout) =>
-        Build(definition.Supports, attrs, definition.Name is "core/term-template" or "core/post-template" ? "1.25em" : null,
-            layout, definition.Name == "core/post-template");
+        Build(definition.Supports, attrs, definition.Name switch
+        {
+            "core/post-template" => "var(--np-post-template-gap,1.25em)",
+            "core/term-template" => "1.25em",
+            _ => null,
+        }, layout, definition.Name == "core/post-template");
 
     private static Style? Build(BlockSupports supports, JsonElement attrs, string? defaultGap, JsonElement layout, bool postTemplate)
     {

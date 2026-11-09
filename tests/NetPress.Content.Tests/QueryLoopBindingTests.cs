@@ -429,10 +429,12 @@ public sealed class QueryLoopBindingTests
         Assert.Equal("", (await renderer.RenderBlockAsync(gallery, new BlockRenderOptions { Context = PostData.ContextFor(other) }, Ct)).Html.Value);
 
         var featured = new Block { Type = "core/post-featured-image", Attrs = JsonSerializer.SerializeToElement(new { isLink = true, size = "full", linkTarget = "_blank", rel = "opener nofollow", aspectRatio = "4/3", width = "32vw", height = "12rem", scale = "fill", dimRatio = 35, customOverlayColor = "#123456", customGradient = "linear-gradient(90deg,#123456,#abcdef)" }) };
-        using (var preview = await PreviewAsync(featured, owner.Id, new { featuredMediaId = images[1].Id }))
+        const string draftTitle = "B1 当前草稿 & 特色图";
+        using (var preview = await PreviewAsync(featured, owner.Id, new { title = draftTitle, featuredMediaId = images[1].Id }))
         {
             Assert.Equal("Alpha", Assert.Single(preview.QuerySelectorAll("img")).GetAttribute("alt"));
             var link = Assert.Single(preview.QuerySelectorAll("a"));
+            Assert.Equal(draftTitle, link.GetAttribute("aria-label"));
             Assert.Equal("_blank", link.GetAttribute("target"));
             Assert.Equal("nofollow noopener", link.GetAttribute("rel"));
             var style = preview.QuerySelector("img")!.GetAttribute("style")!;
@@ -1892,10 +1894,10 @@ public sealed class QueryLoopBindingTests
                     "responsive" => "grid-template-columns:repeat(auto-fill,minmax(max(min(14rem,100%),",
                     "legacy" => "grid-template-columns:repeat(auto-fill,minmax(min(14rem,100%),1fr))",
                     "wide" or "full" or "none" => "grid-template-columns:repeat(2,minmax(0,1fr))",
-                    _ => "--np-parent-block-gap:1.25em",
+                    _ => "--np-parent-block-gap:var(--np-post-template-gap,1.25em)",
                 });
                 if (mode == "grid")
-                    AssertLayout(list, css, "gap:1.25em");
+                    AssertLayout(list, css, "gap:var(--np-post-template-gap,1.25em)");
             }
             Assert.Equal(before, variantTree.ToJson());
         }

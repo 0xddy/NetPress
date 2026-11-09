@@ -164,17 +164,17 @@ public sealed class QueryPaginationNumbersBlock : BlockRenderer
         {
             if (last > 0 && page - last > 1)
             {
-                html.Append("<span class=\"page-numbers dots\">…</span>");
+                html.Append("<span class=\"page-numbers dots\">…</span>\n");
             }
 
             var text = page.ToString(CultureInfo.InvariantCulture);
             if (page == result.Page)
             {
-                html.Append("<span class=\"page-numbers current\" aria-current=\"page\">").Append(text).Append("</span>");
+                html.Append("<span class=\"page-numbers current\" aria-current=\"page\">").Append(text).Append("</span>\n");
             }
             else
             {
-                html.Append("<a class=\"page-numbers\" href=\"").Append(Html.Escape(state.Url(page))).Append("\">").Append(text).Append("</a>");
+                html.Append("<a class=\"page-numbers\" href=\"").Append(Html.Escape(state.Url(page))).Append("\">").Append(text).Append("</a>\n");
             }
 
             last = page;

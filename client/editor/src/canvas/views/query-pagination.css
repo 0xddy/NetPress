@@ -35,7 +35,11 @@
   font-weight: 500;
 }
 
-.npe-doc .np-query-pagination-numbers .page-numbers {
+.npe-doc [data-block="core/query-pagination-numbers"] .page-numbers:not(:last-child) {
+  margin-inline-end: 2px;
+}
+
+.npe-doc .wp-block-comments-pagination-numbers .page-numbers {
   margin-right: 2px;
 }
 

@@ -400,13 +400,16 @@ describe("supports 的隐含属性", () => {
 describe("画布设备样式", () => {
   it("固定列文章模板在手机画布回到单列，并保留作者的设备列数", () => {
     const template = CORE_BLOCKS.find((block) => block.name === "core/post-template")!;
+    const terms = CORE_BLOCKS.find((block) => block.name === "core/term-template")!;
     const group = CORE_BLOCKS.find((block) => block.name === "core/group")!;
     const layout = { type: "grid", columnCount: 3 };
+    const postGap = "var(--np-post-template-gap,1.25em)";
     const fixed = layoutStyle(template, { layout })!;
-    expect(atob(fixed.className.slice("np-layout-".length))).toBe("grid|3|0||auto-fill|1.25em|post-template-compact");
-    expect(fixed.css).toBe(`.${fixed.className}{display:grid;gap:1.25em;grid-template-columns:repeat(3,minmax(0,1fr))}` +
+    expect(atob(fixed.className.slice("np-layout-".length))).toBe(`grid|3|0||auto-fill|${postGap}|post-template-compact`);
+    expect(fixed.css).toBe(`.${fixed.className}{display:grid;gap:${postGap};grid-template-columns:repeat(3,minmax(0,1fr))}` +
       `@container npe-canvas-width (width <= 600px){.npe-canvas .${fixed.className}{grid-template-columns:1fr}}`);
     expect(layoutStyle(template, { layout: { type: "grid", minimumColumnWidth: "auto" } })).toEqual(fixed);
+    expect(layoutStyle(terms, { layout })?.css).toContain("gap:1.25em;");
     expect(layoutStyle(group, { layout })?.css).not.toContain("@container");
     const adaptive = layoutStyle(template, { layout: { ...layout, minimumColumnWidth: "10rem" } })!;
     expect(adaptive.css).toContain("repeat(auto-fill,minmax(max(min(10rem,100%)");

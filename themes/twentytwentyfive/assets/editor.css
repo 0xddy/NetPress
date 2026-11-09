@@ -47,6 +47,7 @@
 body{margin:0;box-sizing:border-box;overflow-wrap:break-word}
 *,*::before,*::after{box-sizing:inherit}
 :where(:not(.is-layout-flow):not(.is-layout-constrained))>:where(h1,h2,h3,h4,h5,h6,p,blockquote,figure){margin-block-start:0;margin-block-end:0}
+:where(.np-query-no-results)>p{margin-block:1em}
 :where(.np-post-content)>*+*{margin-block-start:var(--np-style-block-gap,1.2rem)}
 .np-post-content>:where(:not(.alignfull):not(.alignwide)){max-width:var(--np-layout-content);margin-inline:auto}
 .np-post-content>.alignwide{max-width:var(--np-layout-wide);margin-inline:auto}
@@ -86,6 +87,7 @@ h1,h2,h3,h4,h5,h6,blockquote,caption,figcaption,p{text-wrap: pretty;}
 a{text-decoration-thickness: 1px !important;
 	text-underline-offset: .1em;}
 body{--npe-region-root-inset:clamp(30px,5cqw,50px);--npe-root-padding:var(--npe-region-root-inset);--npa-wp-canvas-title-size:var(--np-font-size-xx-large,48px)}
+.npe-doc{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}
 .npe-doc code:where(:not(.np-block-code code)){margin:0;padding:0;background:none;font-family:monospace;font-size:inherit}
 /* 内容表格继承块的排版，画布首尾行对应访客表格分组。 */
 .npe-doc .np-block-table>.npe-table{font-size:inherit;line-height:inherit;box-shadow:none}

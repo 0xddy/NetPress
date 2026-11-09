@@ -15000,7 +15000,7 @@ msgstr "Unable to load items."
 #: src/NetPress.Theming/core/parts/comments.liquid:10
 #: src/NetPress.UI/NpText.cs:26
 msgid "Querypagination.NextPage"
-msgstr "Next page"
+msgstr "Next Page"
 
 #. 下一页链接
 #: client/editor/src/canvas/views/query-pagination.ts:83
@@ -15023,7 +15023,7 @@ msgstr "Pagination"
 #: src/NetPress.Theming/core/parts/comments.liquid:9
 #: src/NetPress.UI/NpText.cs:25
 msgid "Querypagination.PreviousPage"
-msgstr "Previous page"
+msgstr "Previous Page"
 
 #. 上一页链接
 #: client/editor/src/canvas/views/query-pagination.ts:83

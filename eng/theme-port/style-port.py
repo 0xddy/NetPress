@@ -486,6 +486,7 @@ BASE_CSS = """/* 布局和可访问性基线；设计值由可切换的 theme st
 body{margin:0;box-sizing:border-box;overflow-wrap:break-word}
 *,*::before,*::after{box-sizing:inherit}
 :where(:not(.is-layout-flow):not(.is-layout-constrained))>:where(h1,h2,h3,h4,h5,h6,p,blockquote,figure){margin-block-start:0;margin-block-end:0}
+:where(.np-query-no-results)>p{margin-block:1em}
 :where(.np-post-content)>*+*{margin-block-start:var(--np-style-block-gap,1.2rem)}
 .np-post-content>:where(:not(.alignfull):not(.alignwide)){max-width:var(--np-layout-content);margin-inline:auto}
 .np-post-content>.alignwide{max-width:var(--np-layout-wide);margin-inline:auto}
@@ -528,7 +529,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.9",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.10",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -572,6 +573,7 @@ SEARCH_CSS = """/* 搜索按钮沿用主题按钮间距，窄容器优先为输�
 
 
 FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自己的内边距。 */
+body{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}
 .np-twentytwentyfive>#main>:is(.np-columns.is-tt5-vertical-layout,.is-tt5-left-header){width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-twentytwentyfive .is-tt5-vertical-layout>.np-column{box-sizing:content-box}
 /* 将 body 的横向留白移到地标内部，大标题组的底边也延伸至视口边缘。 */
@@ -583,6 +585,27 @@ FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自�
   margin-inline:calc(var(--np-spacing-50) * -1);
   padding-inline:var(--np-spacing-50);
 }
+/* 列表页的页眉内组和主容器承接全局留白。 */
+.np-twentytwentyfive:is(.home,.archive,.search)>#main>header.np-group.alignfull.is-layout-flow:not(.is-tt5-news-search-header)>.np-group.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
+.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding):has(>.np-query){
+  width:calc(100% + var(--np-spacing-50) * 2);
+  max-width:none;
+  margin-inline:calc(var(--np-spacing-50) * -1);
+  padding-inline:var(--np-spacing-50);
+}
+/* 全宽查询和文章正文跨出父容器留白，约束组与正文在各自内部留白。 */
+.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull,
+.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-post-template.alignfull>li>.np-group.alignfull.is-layout-constrained:not(.np-has-inline-padding)>.np-post-content.alignfull.is-layout-constrained{
+  --np-parent-padding-left:var(--np-spacing-50);
+  --np-parent-padding-right:var(--np-spacing-50);
+}
+.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-group.is-layout-constrained:not(.np-has-inline-padding),
+.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-post-template.alignfull>li>.np-group.alignfull.is-layout-constrained:not(.np-has-inline-padding),
+.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-post-template.alignfull>li>.np-group.alignfull.is-layout-constrained>.np-post-content.alignfull.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
+/* 流式查询不限制宽对齐分页外组，宽度由内层分页控制。 */
+.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull.is-layout-flow>.np-group.alignwide.is-layout-constrained:not(.np-has-inline-padding){max-width:none}
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:has(>.np-query))+footer,
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main:has(>main.np-group.is-layout-constrained>.np-query))+footer:where(.site-footer){margin-block-start:var(--np-style-block-gap,1.2rem)}
 /* 默认单篇主容器已在 body 留白内。全宽正文补偿这层留白及父块自己的内边距。 */
 .np-twentytwentyfive.singular>#main>main.is-layout-constrained:not(.alignfull,.alignwide,.alignleft,.alignright)>.np-post-content.alignfull,
 .np-twentytwentyfive.singular>#main>main.is-layout-constrained:not(.alignfull,.alignwide,.alignleft,.alignright)>.alignfull.is-layout-constrained>.np-post-content.alignfull{
@@ -606,10 +629,10 @@ FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自�
 .np-twentytwentyfive.error404>#main main.np-group>.np-group>.np-columns>.np-column>figure.np-image{margin-block-end:0}
 /* 404 插图的实际尺寸为 1048×1342，延迟解码时也为插图保留空间。 */
 .np-twentytwentyfive.error404>#main img[src$="/images/404-image.webp"]{inline-size:min(100%,1048px);aspect-ratio:524/671}
-/* 恢复新闻、照片和纵向搜索结果的插图间距，纵向插图填满结果列。 */
+/* 恢复摄影网格和新闻、纵向搜索结果的插图间距。 */
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main main .np-post-template.is-layout-grid>li)>.np-post-featured-image:where(:not([class*="has-margin-bottom-"])){margin-block-end:1em}
 .np-twentytwentyfive.search>#main:has(>.is-tt5-news-search-header)>main .np-post-template .np-post-featured-image{margin-block-end:0}
 .np-twentytwentyfive.search>#main>.is-tt5-vertical-layout main .np-post-template>li>.np-columns{margin-block-end:1.75em}
-.np-twentytwentyfive.search>#main main .np-post-template.is-layout-grid>li>.np-post-featured-image,
 .np-twentytwentyfive.search>#main>.is-tt5-vertical-layout main .np-post-template>li>.np-post-featured-image{margin-block-end:1em}
 .np-twentytwentyfive.search>#main>.is-tt5-vertical-layout main .np-post-template>li>.np-post-featured-image img{inline-size:100%}
 """ + SEARCH_CSS.replace(".np-block-search", ".np-twentytwentyfive .np-block-search") + """/* 仅给已展开的导航淡入；可见性和焦点仍由导航运行时管理。 */
@@ -672,6 +695,7 @@ def main():
     editor_tokens = (
         "body{--npe-region-root-inset:clamp(30px,5cqw,50px);--npe-root-padding:var(--npe-region-root-inset);"
         "--npa-wp-canvas-title-size:var(--np-font-size-xx-large,48px)}\n"
+        ".npe-doc{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}\n"
     )
     inline_code = (
         ".npe-doc code:where(:not(.np-block-code code))"

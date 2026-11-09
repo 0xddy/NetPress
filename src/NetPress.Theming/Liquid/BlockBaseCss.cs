@@ -371,7 +371,6 @@ public static class BlockBaseCss
         .np-query-pagination{display:flex;flex-wrap:wrap;align-items:center;gap:var(--np-style-block-gap,1.2rem)}
         .np-query-pagination>*{margin:0}
         .np-query-pagination-previous,.np-query-pagination-next{display:inline-flex;align-items:center;gap:.625em;text-decoration:underline}
-        .np-query-pagination-numbers .page-numbers{margin-right:2px}
         .np-query-pagination .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
         .np-post-featured-image{margin:0 0 .75em}
         .np-post-featured-image img{display:block;max-width:100%;height:auto}

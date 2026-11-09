@@ -273,7 +273,12 @@ export function layoutStyle(
   if (!layout) return null;
   if (layout.type != null && typeof layout.type !== "string") return null;
   const mode = text(layout.type) ?? "default";
-  const defaultGap = ["core/term-template", "core/post-template"].includes(definition.name) ? "1.25em" : null;
+  const defaultGap =
+    definition.name === "core/post-template"
+      ? "var(--np-post-template-gap,1.25em)"
+      : definition.name === "core/term-template"
+        ? "1.25em"
+        : null;
   if (mode === "flex") {
     const column = layout.orientation === "vertical";
     const across = flexPosition(
