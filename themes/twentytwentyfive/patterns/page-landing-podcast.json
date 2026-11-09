@@ -445,7 +445,8 @@
               "id": "4dff20ced88d3ac9f6d25a0138832ae7",
               "type": "core/video",
               "attrs": {
-                "playsInline": false
+                "playsInline": false,
+                "keepEmptyFrame": true
               },
               "children": []
             },
@@ -453,7 +454,8 @@
               "id": "704ab17c1659a2cc54bc8b6ab1e376e7",
               "type": "core/video",
               "attrs": {
-                "playsInline": false
+                "playsInline": false,
+                "keepEmptyFrame": true
               },
               "children": []
             },
@@ -461,7 +463,8 @@
               "id": "080a4926a9cc71e1a32af0b34d918ade",
               "type": "core/video",
               "attrs": {
-                "playsInline": false
+                "playsInline": false,
+                "keepEmptyFrame": true
               },
               "children": []
             },
@@ -469,7 +472,8 @@
               "id": "503f87a411b99841cd3339b256cf603e",
               "type": "core/video",
               "attrs": {
-                "playsInline": false
+                "playsInline": false,
+                "keepEmptyFrame": true
               },
               "children": []
             },
@@ -477,7 +481,8 @@
               "id": "a6bc86b0759a8c04843a37eb2608b950",
               "type": "core/video",
               "attrs": {
-                "playsInline": false
+                "playsInline": false,
+                "keepEmptyFrame": true
               },
               "children": []
             },
@@ -485,7 +490,8 @@
               "id": "9629050db7d38cf6c2fa5661c5456956",
               "type": "core/video",
               "attrs": {
-                "playsInline": false
+                "playsInline": false,
+                "keepEmptyFrame": true
               },
               "children": []
             }

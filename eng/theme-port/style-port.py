@@ -497,6 +497,9 @@ body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var
 #main>.alignfull{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-post-date{opacity:1}
 .np-image figcaption,.np-gallery figcaption{font-size:var(--np-font-size-small);opacity:1}
+:is(.is-layout-grid,.is-layout-flex)>.np-image:where(:not([class*="has-margin-bottom-"])){margin-block-end:0}
+.np-group.is-layout-flex>.alignwide{margin-inline:0}
+.np-cover:is(.has-position-top-center,.has-position-bottom-center)>.np-cover__inner.is-layout-constrained{width:100%}
 :where(.np-button,.np-block-button,.wp-element-button){border-radius:9999px;cursor:pointer;text-align:center}
 .np-button-box{max-width:100%}
 .np-block-pullquote{margin-inline:0;text-align:center}
@@ -529,7 +532,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.14",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.15",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -742,12 +745,16 @@ def main():
     fonts = font_faces(documents, source)
     upstream_css = custom_css((source / "style.css").read_text(encoding="utf-8-sig").replace(":where(.wp-site-blocks *:focus)", "body :where(*:focus)"))
     editor_upstream = custom_css((source / "assets/css/editor-style.css").read_text(encoding="utf-8-sig"))
-    # WordPress 用 320–1340px 视口把原版 100px 站点标题缩放到最小 50.171px。
-    large_title = (
+    # WordPress 用 320–1340px 视口缩放这些原版自定义字号。
+    fluid_titles = (
         ".np-site-title.is-tt5-large-site-title,.is-tt5-large-site-title>.np-site-title"
         "{font-size:clamp(50.171px,3.136rem + ((var(--npe-preview-viewport-unit,1vw) - 3.2px) * 4.885),100px)}\n"
+        ".is-tt5-fluid-product-title"
+        "{font-size:clamp(4.371rem,4.371rem + ((var(--npe-preview-viewport-unit,1vw) - 0.2rem) * 8.202),9.6rem)}\n"
+        ".is-tt5-fluid-bio-title"
+        "{font-size:clamp(8.042rem,8.042rem + ((var(--npe-preview-viewport-unit,1vw) - 0.2rem) * 21.895),22rem)}\n"
     )
-    shared = fonts + BASE_CSS + upstream_css + large_title
+    shared = fonts + BASE_CSS + upstream_css + fluid_titles
     write(output / "assets/main.css", "/* Generated from Twenty Twenty-Five 1.5; GPL-2.0-or-later. */\n" + shared + FRONT_CSS)
     # 由 EditorStylesPipeline/CssScope 统一重写选择器；不要手动再加 .npe-canvas。
     editor_tokens = (

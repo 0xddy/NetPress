@@ -59,7 +59,6 @@
                         "text": "What people are saying",
                         "level": 2,
                         "style": "text-annotation",
-                        "fontSize": "x-small",
                         "flexItem": {
                           "selfStretch": "fit",
                           "flexSize": null

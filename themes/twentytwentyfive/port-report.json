@@ -656,7 +656,16 @@
           ]
         }
       ],
-      "customCssAdaptations": [],
+      "customCssAdaptations": [
+        {
+          "type": "core/heading",
+          "offset": 505,
+          "blockId": "977cc1fc3ec19ef37a172803af60e825",
+          "sourcePath": "style.typography.fontSize",
+          "sourceValue": "9.6rem",
+          "nativeControlExtended": false
+        }
+      ],
       "bindingFormatInert": false
     },
     {
@@ -942,7 +951,56 @@
           ]
         }
       ],
-      "customCssAdaptations": [],
+      "customCssAdaptations": [
+        {
+          "type": "core/video",
+          "offset": 1238,
+          "blockId": "d9e475ae7c0afde90a5f3553dffc30b3",
+          "sourcePath": "emptyFigure",
+          "sourceValue": true,
+          "nativeControlExtended": false
+        },
+        {
+          "type": "core/video",
+          "offset": 1347,
+          "blockId": "cc74d38ac391945241f6f65c4feb5144",
+          "sourcePath": "emptyFigure",
+          "sourceValue": true,
+          "nativeControlExtended": false
+        },
+        {
+          "type": "core/video",
+          "offset": 1456,
+          "blockId": "0209aed8774c4afb06d86c0210a6dc3d",
+          "sourcePath": "emptyFigure",
+          "sourceValue": true,
+          "nativeControlExtended": false
+        },
+        {
+          "type": "core/video",
+          "offset": 1565,
+          "blockId": "480c558850c655502e30f0716b28fd29",
+          "sourcePath": "emptyFigure",
+          "sourceValue": true,
+          "nativeControlExtended": false
+        },
+        {
+          "type": "core/video",
+          "offset": 1674,
+          "blockId": "0186b08791a795c0726264650866cc6b",
+          "sourcePath": "emptyFigure",
+          "sourceValue": true,
+          "nativeControlExtended": false
+        },
+        {
+          "type": "core/video",
+          "offset": 1783,
+          "blockId": "73faa352b799ee0671f2e49b08eac1e1",
+          "sourcePath": "emptyFigure",
+          "sourceValue": true,
+          "nativeControlExtended": false
+        }
+      ],
       "bindingFormatInert": false
     },
     {
@@ -1786,7 +1844,16 @@
           ]
         }
       ],
-      "customCssAdaptations": [],
+      "customCssAdaptations": [
+        {
+          "type": "core/heading",
+          "offset": 8205,
+          "blockId": "25e3016480c28a300f8e27f1009a5dc9",
+          "sourcePath": "fontSize",
+          "sourceValue": "x-small",
+          "nativeControlExtended": false
+        }
+      ],
       "bindingFormatInert": false
     },
     {
@@ -1888,7 +1955,16 @@
           ]
         }
       ],
-      "customCssAdaptations": [],
+      "customCssAdaptations": [
+        {
+          "type": "core/heading",
+          "offset": 1320,
+          "blockId": "f639efc05bc402e2f1b5654fdcd7ccb9",
+          "sourcePath": "style.typography.fontSize",
+          "sourceValue": "22rem",
+          "nativeControlExtended": false
+        }
+      ],
       "bindingFormatInert": false
     },
     {
@@ -2346,7 +2422,56 @@
           ]
         }
       ],
-      "customCssAdaptations": [],
+      "customCssAdaptations": [
+        {
+          "type": "core/video",
+          "offset": 8815,
+          "blockId": "4dff20ced88d3ac9f6d25a0138832ae7",
+          "sourcePath": "emptyFigure",
+          "sourceValue": true,
+          "nativeControlExtended": false
+        },
+        {
+          "type": "core/video",
+          "offset": 8924,
+          "blockId": "704ab17c1659a2cc54bc8b6ab1e376e7",
+          "sourcePath": "emptyFigure",
+          "sourceValue": true,
+          "nativeControlExtended": false
+        },
+        {
+          "type": "core/video",
+          "offset": 9033,
+          "blockId": "080a4926a9cc71e1a32af0b34d918ade",
+          "sourcePath": "emptyFigure",
+          "sourceValue": true,
+          "nativeControlExtended": false
+        },
+        {
+          "type": "core/video",
+          "offset": 9142,
+          "blockId": "503f87a411b99841cd3339b256cf603e",
+          "sourcePath": "emptyFigure",
+          "sourceValue": true,
+          "nativeControlExtended": false
+        },
+        {
+          "type": "core/video",
+          "offset": 9251,
+          "blockId": "a6bc86b0759a8c04843a37eb2608b950",
+          "sourcePath": "emptyFigure",
+          "sourceValue": true,
+          "nativeControlExtended": false
+        },
+        {
+          "type": "core/video",
+          "offset": 9360,
+          "blockId": "9629050db7d38cf6c2fa5661c5456956",
+          "sourcePath": "emptyFigure",
+          "sourceValue": true,
+          "nativeControlExtended": false
+        }
+      ],
       "bindingFormatInert": false
     },
     {
@@ -4851,7 +4976,16 @@
           ]
         }
       ],
-      "customCssAdaptations": [],
+      "customCssAdaptations": [
+        {
+          "type": "core/heading",
+          "offset": 864,
+          "blockId": "9b8a584177804785860ff04c9c951e1f",
+          "sourcePath": "fontSize",
+          "sourceValue": "x-small",
+          "nativeControlExtended": false
+        }
+      ],
       "bindingFormatInert": false
     },
     {

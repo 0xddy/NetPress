@@ -32,8 +32,8 @@
               "attrs": {
                 "text": "Our online store.",
                 "level": 2,
-                "customFontSize": "9.6rem",
-                "letterSpacing": "-0.02em"
+                "letterSpacing": "-0.02em",
+                "className": "is-tt5-fluid-product-title"
               },
               "children": []
             },

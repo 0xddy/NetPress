@@ -158,7 +158,7 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         {
             Increment(_inputTypes, block.Type);
             var matched = MatchBlock(tree.Blocks, block.Indices);
-            Adapt(block, matched, adaptations);
+            Adapt(block, matched, expanded, adaptations);
             Audit(block, expanded, differences, matched, adaptations);
         }
         AdaptTemplateLayout(relative, tree.Blocks, templateRoots, templatePartAreas);
@@ -307,14 +307,45 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         return block;
     }
 
-    /// <summary>仅适配官方 1.5 中已经核实的文本样式，不增加生产编辑控件或 CSS 能力。</summary>
-    private static void Adapt(SourceBlock source, Block? target, JsonArray adaptations)
+    /// <summary>补齐官方 1.5 中已核实的表现，区块仍使用原生编辑能力。</summary>
+    private static void Adapt(SourceBlock source, Block? target, string markup, JsonArray adaptations)
     {
         var font = At(source.Attributes, "style.typography.fontSize")?.ToString();
         if (source.Type == "core/site-title" && font == "100px")
         {
             AdaptLargeSiteTitle(source, target, adaptations);
             return;
+        }
+        if (source.Type == "core/video" && markup.AsSpan(source.Start, source.Length)
+            .Contains("<figure class=\"wp-block-video\"><video controls></video></figure>", StringComparison.Ordinal))
+        {
+            AdaptPresentation(source, target, adaptations, "emptyFigure", true,
+                attrs => attrs["keepEmptyFrame"] = true);
+            return;
+        }
+        if (source.Type == "core/heading")
+        {
+            var fluidClass = font switch
+            {
+                "9.6rem" => "is-tt5-fluid-product-title",
+                "22rem" => "is-tt5-fluid-bio-title",
+                _ => null,
+            };
+            if (fluidClass is not null)
+            {
+                AdaptPresentation(source, target, adaptations, "style.typography.fontSize", font!, attrs =>
+                {
+                    attrs.Remove("customFontSize");
+                    AppendClass(attrs, fluidClass);
+                });
+                return;
+            }
+            if (At(source.Attributes, "fontSize")?.ToString() == "x-small"
+                && target?.GetString("style") == "text-annotation")
+            {
+                AdaptPresentation(source, target, adaptations, "fontSize", "x-small",
+                    attrs => attrs.Remove("fontSize"));
+            }
         }
         if (source.Type is not ("core/heading" or "core/paragraph" or "core/button"))
             return;
@@ -357,6 +388,25 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
             throw new InvalidDataException($"现有局部 CSS 能力不支持：{css}");
         attrs["customCss"] = css;
         target.Attrs = JsonSerializer.SerializeToElement(attrs);
+    }
+
+    private static void AdaptPresentation(SourceBlock source, Block? target, JsonArray adaptations,
+        string path, JsonNode value, Action<JsonObject> adapt)
+    {
+        if (target?.Type != source.Type || target.Attrs is not { } raw)
+            throw new InvalidDataException($"不能唯一匹配待适配节点：{source.Type}，偏移 {source.Start.ToString(CultureInfo.InvariantCulture)}。");
+        var attrs = JsonNode.Parse(raw.GetRawText())!.AsObject();
+        adapt(attrs);
+        target.Attrs = JsonSerializer.SerializeToElement(attrs);
+        adaptations.Add(new JsonObject
+        {
+            ["type"] = source.Type,
+            ["offset"] = source.Start,
+            ["blockId"] = target.Id,
+            ["sourcePath"] = path,
+            ["sourceValue"] = value,
+            ["nativeControlExtended"] = false,
+        });
     }
 
     /// <summary>恢复展开模板部件时丢失的地标与整页布局标记，保留已分配的区块 ID。</summary>

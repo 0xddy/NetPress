@@ -907,6 +907,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     icon: "video",
     supports: { align: ["none", "left", "center", "right", "wide", "full"] },
     attributes: {
+      keepEmptyFrame: { type: "boolean", default: false },
       media: {
         type: "media",
         get title() {

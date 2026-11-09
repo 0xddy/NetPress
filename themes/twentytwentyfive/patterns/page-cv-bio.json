@@ -71,11 +71,11 @@
                         "text": "Hey,",
                         "level": 2,
                         "align": "left",
-                        "customFontSize": "22rem",
                         "fontStyle": "normal",
                         "fontWeight": "300",
                         "letterSpacing": "-0.03em",
-                        "lineHeight": "1.4"
+                        "lineHeight": "1.4",
+                        "className": "is-tt5-fluid-bio-title"
                       },
                       "children": []
                     },

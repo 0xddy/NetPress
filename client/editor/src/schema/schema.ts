@@ -1101,6 +1101,17 @@ const MARKS: Record<string, MarkSpec> = {
     toDOM: mark => ["mark", { class: "wp-note", "data-id": String(mark.attrs.id) }, 0],
   },
   mark: { parseDOM: [{ tag: "mark" }], toDOM: () => ["mark", 0] },
+  inlineFontSize: {
+    attrs: { size: {} },
+    parseDOM: [{
+      tag: "span[style]",
+      getAttrs: (element) => {
+        const size = (element as HTMLElement).style.fontSize;
+        return /^[0-9]{1,4}(?:\.[0-9]{1,6})?(?:px|em|rem|vw|vh)$/i.test(size) ? { size } : false;
+      },
+    }],
+    toDOM: (mark) => ["span", { style: `font-size: ${mark.attrs.size};` }, 0],
+  },
   kbd: { parseDOM: [{ tag: "kbd" }], toDOM: () => ["kbd", 0] },
   sub: { parseDOM: [{ tag: "sub" }], toDOM: () => ["sub", 0] },
   sup: { parseDOM: [{ tag: "sup" }], toDOM: () => ["sup", 0] },

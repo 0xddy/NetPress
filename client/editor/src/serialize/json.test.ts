@@ -168,6 +168,17 @@ describe("区块树 ↔ 文档", () => {
       }).firstChild!.textContent,
     ).toBe(literal);
   });
+  it("价格的局部字号在区块往返中保留", () => {
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [{
+        id: "price",
+        type: "core/paragraph",
+        attrs: { text: 'Starting at<br><span style="font-size: 2.63rem;">30€</span><br>/month' },
+      }],
+    };
+    expect(docToTree(codec, treeToDoc(codec, tree))).toEqual(tree);
+  });
   it("键盘输入和语言标记在正文、标题、列表与格式化代码中嵌套往返，DOM剪贴板只保留建模属性", () => {
     const html = '<bdo lang="fr" dir="rtl"><strong><kbd>texte &lt;x&gt;</kbd></strong></bdo>';
     const tree: BlockTree = {

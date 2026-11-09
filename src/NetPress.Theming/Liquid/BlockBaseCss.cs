@@ -126,7 +126,7 @@ public static class BlockBaseCss
         .np-site-logo{box-sizing:border-box;line-height:0}.np-site-logo a{display:inline-block;line-height:0}.np-site-logo img{height:auto;max-width:100%}.np-site-logo.is-default-size img{width:120px}.np-site-logo a,.np-site-logo img{border-radius:inherit}.np-site-logo.is-style-rounded{border-radius:9999px}.np-site-logo.aligncenter{text-align:center;margin-inline:auto}
         :where(:root){--np-font-size-small:.875rem;--np-font-size-medium:clamp(1rem,1rem + ((1vw - .2rem) * .196),1.125rem);--np-font-size-large:clamp(1.125rem,1.125rem + ((1vw - .2rem) * .392),1.375rem);--np-font-size-x-large:clamp(1.75rem,1.75rem + ((1vw - .2rem) * .392),2rem);--np-font-size-xx-large:clamp(2.15rem,2.15rem + ((1vw - .2rem) * 1.333),3rem)}
         .np-group{box-sizing:border-box}:where(.np-group){border:0 solid}
-        .np-cover.is-dark{color:#fff}.np-cover.is-light{color:#000}
+        .np-cover.is-dark:where(:not(.has-text-color)){color:#fff}.np-cover.is-light:where(:not(.has-text-color)){color:#000}
         .np-cover>.np-cover__media,.np-cover>.np-cover__overlay{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;pointer-events:none}
         .np-cover>.np-cover__media{object-fit:cover;z-index:0}
         .np-cover>.np-cover__embed{inset:50% auto auto 50%;width:100vw;height:100vh;min-width:100%;min-height:100%;transform:translate(-50%,-50%);border:0}

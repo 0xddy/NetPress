@@ -395,6 +395,7 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Boolean("controls", I18n.Mark("Common.ShowControls"), defaultValue: true))
             .Attribute(BlockAttributeDefinition.Boolean("playsInline", I18n.Mark("VideoSettings.PlaysInline"), defaultValue: true))
             .Attribute(BlockAttributeDefinition.Enum("preload", ["none", "metadata", "auto"], I18n.Mark("VideoSettings.Preload")) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Boolean("keepEmptyFrame"))
             .Content(BlockContent.None)
             .RenderWith<VideoBlock>());
 

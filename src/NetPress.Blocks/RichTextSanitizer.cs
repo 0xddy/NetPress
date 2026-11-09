@@ -74,15 +74,18 @@ public sealed partial class RichTextSanitizer : IRichTextSanitizer
     [GeneratedRegex("npmath[0-9a-f]{32}")]
     private static partial Regex FormulaToken();
 
+    [GeneratedRegex(@"\Afont-size:\s*([0-9]{1,4}(?:\.[0-9]{1,6})?(?:px|em|rem|vw|vh))\s*;?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex InlineFontSize();
+
     private static HtmlSanitizer Create(IEnumerable<string> tags, bool keepMore = false, bool blockInline = false)
     {
         var sanitizer = new HtmlSanitizer(new HtmlSanitizerOptions
         {
             AllowedTags = new HashSet<string>(tags, StringComparer.OrdinalIgnoreCase),
-            AllowedAttributes = new HashSet<string>(keepMore || blockInline ? [.. Attributes, "style", "data-fn", "data-id"] : Attributes, StringComparer.OrdinalIgnoreCase),
+            AllowedAttributes = new HashSet<string>(keepMore || blockInline ? [.. Attributes, "style", "data-fn", "data-id"] : [.. Attributes, "style"], StringComparer.OrdinalIgnoreCase),
             AllowedSchemes = new HashSet<string>(Schemes, StringComparer.OrdinalIgnoreCase),
             UriAttributes = new HashSet<string>(["href", "src"], StringComparer.OrdinalIgnoreCase),
-            AllowedCssProperties = new HashSet<string>(keepMore || blockInline ? ["width"] : [], StringComparer.OrdinalIgnoreCase),
+            AllowedCssProperties = new HashSet<string>(keepMore || blockInline ? ["width", "font-size"] : ["font-size"], StringComparer.OrdinalIgnoreCase),
             AllowedAtRules = new HashSet<AngleSharp.Css.Dom.CssRuleType>(),
         })
         {
@@ -137,6 +140,8 @@ public sealed partial class RichTextSanitizer : IRichTextSanitizer
             {
                 if (styled.LocalName == "img" && InlineImage.Width(style) is { } width)
                     styled.SetAttribute("style", "width: " + width + ";");
+                else if (styled.LocalName == "span" && InlineFontSize().Match(style) is { Success: true } size)
+                    styled.SetAttribute("style", "font-size: " + size.Groups[1].Value + ";");
                 else
                     styled.RemoveAttribute("style");
             }

@@ -179,12 +179,15 @@ public sealed record VideoAttrs(long? Media, string? Src, string? Poster, bool? 
 
     /// <summary>显式预加载策略，仅接受 none、metadata、auto。</summary>
     public string? Preload { get; init; }
+
+    /// <summary>没有视频地址时保留用于排版的空框。</summary>
+    public bool? KeepEmptyFrame { get; init; }
 }
 
 /// <summary>
 /// <c>core/video</c> 的渲染器：<c>&lt;figure class="np-video"&gt;&lt;video …&gt;&lt;/video&gt;&lt;/figure&gt;</c>。
 /// 布尔属性只在为真时出现；旧记录默认开启 <c>playsinline</c>，预加载仅在显式设置时输出。
-/// 一个地址都没有（媒体查不到、<c>src</c> 也空）时不输出。
+/// 没有地址时，只有显式保留空框的区块才输出 <c>figure</c>。
 /// </summary>
 public sealed class VideoBlock : BlockRenderer<VideoAttrs>
 {
@@ -207,7 +210,7 @@ public sealed class VideoBlock : BlockRenderer<VideoAttrs>
 
         if (source.Length == 0)
         {
-            return Html.Empty;
+            return attrs?.KeepEmptyFrame == true ? new Html($"<figure{context.Wrapper("np-video")}></figure>\n") : Html.Empty;
         }
 
         var html = new StringBuilder(192);

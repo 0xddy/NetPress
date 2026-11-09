@@ -857,4 +857,16 @@
 </tbody></table>
 <p>两端 390px 触摸进入媒体分类，页面无横向溢出并采集减少动效状态。本站两个卡片标题与排版宽度核对通过。原版手机卡片标题未稳定出现，保留截图及分类结果，逐卡视觉比对继续开放。本站两个同步状态夹具已回收。版本为 1.0.14。</p>
 <p>Debug 和 Release 全量各 782 项通过、64 项按条件跳过。目录预览最终调整后两种构建均零警告，各重跑 5 项样板工作区测试通过。CLI 安装和宿主健康检查通过，格式检查退出 0，加载工作区时有警告。G 盘证据为 <code>w48-catalog-source.json</code>、<code>w48-acceptance-final.json</code>、<code>w48-acceptance-mobile-final.json</code>、<code>w48-preview-detail.json</code> 与 <code>w48-stock-checklist.json</code>。后续按区块族推进逐样板页面和块操作，结合清单核对 28 个模板专用项及 WordPress.org 远程来源。</p>
+<h2 id="published-page-banner-and-cta-patterns">TT5-W49 整页、横幅与行动号召样板</h2>
+<p>基准 <code>cfd2dd29</code>。对照 Docker WordPress 7.1.3／二〇二五 1.5 和隔离 NetPress 5261／5262。核读安装版主题的样板 PHP、引用展开、区块渲染和样式，以及 <code>wp-includes/block-supports/typography.php</code> 的自定义流体字号。先发布两站共 48 个页面，覆盖 11 个整页、6 个横幅及 7 个行动号召样板。三种宽度分别为 390、768、1440px，修前和最终各采集 144 个 Chrome 访客视图。问题按 <code>w49-freeze.json</code> 冻结后批量修复。</p>
+<table><thead><tr><th>编号</th><th>源码对应行为与结果</th></tr></thead><tbody>
+<tr><td>W49-A</td><td>商品和简历标题应用 WordPress 的 320–1340px 流体字号，作者仍可覆盖。含无效 <code>x-small</code> 预设的注释标题恢复原样式字号。商品样板在 390px 的正文高度差从 745.6px 降到 1px 以内，简历从 318.6px 降到 1px 以内。</td></tr>
+<tr><td>W49-B</td><td>网格和 Flex 中的图片沿用块间距。宽幅 Flex 子项保持伸展，顶部及底部居中的受约束封面内层保持完整宽度。修后图片网格横幅、活动和简历三档正文高度差均在 1px 内。</td></tr>
+<tr><td>W49-C</td><td>显式文字颜色优先于封面深浅的默认色。海报三种宽度的代表图文位置对齐，保留原版黄色文字。</td></tr>
+<tr><td>W49-D</td><td>播客六个无源视频仍是可编辑的上传占位，访客端保留空框及网格行间距。390、768、1440px 的正文高度差分别由 50、76.8、150px 降到 1px 以内。</td></tr>
+<tr><td>W49-E</td><td>价格行内字号经过白名单清洗和区块序列化后保留。两站三档的 30€ 片段均声明 2.63rem、实测 42.08px。本站插入后保存重开及匿名访问通过。</td></tr>
+</tbody></table>
+<p>最终 72 对正文高度中 67 对误差在 1px 内。144 个视图均可访问，图片解码和字体检测通过，无横向溢出。两站的活动与链接简介样板在桌面和中间视口均实测社交图标悬停缩放，过渡为 0.1 秒，390px 减少动效状态为 0 秒。双站各 24 个发布夹具均回收。正文几何按各自根节点计算，隔离站的默认页头菜单项目与原版夹具不同。</p>
+<p>本站五个代表样板完成插入、保存、重开和访客检查，其中三个桌面样板验证撤销及重做，两个窄屏样板验证触摸插入。两站均验证搜索组的列表视图拖放、保存后顺序和访客提交，原版拖放用预置官方区块的夹具。原版另已验证搜索样板插入和历史，以及 Coming soon 的窄屏插入与保存。其他三个原版样板未从选择器稳定返回，保留验证缺口。</p>
+<p>版本 1.0.15。Debug 和 Release 全量各 783 项通过、64 项按条件跳过，编辑器 999 项通过。两种最终构建均零警告，CLI 安装、宿主健康检查和格式检查通过。G 盘证据含 <code>w49-native-source.json</code>、<code>w49-pages-discovery.json</code>、<code>w49-pages-final.json</code>、<code>w49-comparison-final.json</code>、<code>w49-author-netpress-editor.json</code>、<code>w49-author-native-editor-short.json</code>、<code>w49-author-drag.json</code> 和 <code>w49-author-native-drag.json</code>。商业首页叠放图片和评价区仍有差距，作品集查询需准备相同文章数据再对比。其他区块族、28 个模板专用项与远程来源仍待核对。</p>
 </article></main></body></html>

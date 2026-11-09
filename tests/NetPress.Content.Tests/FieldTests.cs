@@ -196,6 +196,17 @@ public sealed class SanitizerTests
     private readonly RichTextSanitizer _sanitizer = new();
 
     [Fact]
+    public void 行内字号仅保留在富文本片段上()
+    {
+        const string html = "<span style=\"font-size:2.63rem;color:red\" onclick=\"x()\">30€</span>";
+        const string safe = "<span style=\"font-size: 2.63rem;\">30€</span>";
+        Assert.Equal(safe, _sanitizer.SanitizeInline(html));
+        Assert.Equal(safe, _sanitizer.SanitizeBlockInline(safe));
+        Assert.Equal("<span>30€</span>", _sanitizer.SanitizeBlockInline("<span style=\"font-size:var(--unknown)\">30€</span>"));
+        Assert.Equal("<p>30€</p>", _sanitizer.SanitizeBlock("<p style=\"font-size:2.63rem\">30€</p>"));
+    }
+
+    [Fact]
     public void 行内块级与区块树按白名单清洗()
     {
         // —— 步骤：行内白名单去掉脚本、事件与危险协议，保留文本与安全链接 ——
