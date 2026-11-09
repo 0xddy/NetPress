@@ -313,8 +313,11 @@ public static class BlockBaseCss
         :where(.np-block-table)>figcaption{margin-top:.5em;font-size:.875em;opacity:.8}
         .np-embed{margin:0}
         .np-embed iframe{display:block;border:0}
-        .np-embed:not(.np-embed--wordpress,.np-embed--fixed) iframe{width:100%;height:auto;aspect-ratio:var(--np-embed-ratio,16/9)}
+        .np-embed:not(.np-embed--wordpress,.np-embed--fixed,.np-embed--rich) iframe{width:100%;height:auto;aspect-ratio:var(--np-embed-ratio,16/9)}
         .np-embed--fixed iframe{max-width:100%}
+        .np-embed--fixed.np-embed--has-size iframe{width:var(--np-embed-width);height:var(--np-embed-height)}
+        .np-embed--rich iframe{width:100%;border-radius:12px}
+        .np-embed--rich.np-embed--has-size iframe{height:var(--np-embed-height)}
         .np-embed.wp-embed-aspect-21-9{--np-embed-ratio:21/9}
         .np-embed.wp-embed-aspect-18-9{--np-embed-ratio:18/9}
         .np-embed.wp-embed-aspect-16-9{--np-embed-ratio:16/9}

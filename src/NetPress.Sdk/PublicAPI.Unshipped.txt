@@ -2846,6 +2846,29 @@ override NetPress.Themes.ThemeDuotonePreset.GetHashCode() -> int
 override NetPress.Themes.ThemeDuotonePreset.Equals(object? obj) -> bool
 NetPress.Blocks.EmbedResult.BackgroundPlayerUrl.get -> string?
 NetPress.Blocks.EmbedResult.BackgroundPlayerUrl.init -> void
+NetPress.Blocks.EmbedPlayback
+NetPress.Blocks.EmbedPlayback.<Clone>$() -> NetPress.Blocks.EmbedPlayback!
+NetPress.Blocks.EmbedPlayback.Aspect.get -> string?
+NetPress.Blocks.EmbedPlayback.Deconstruct(out string! Url, out int Width, out int Height, out string! Kind) -> void
+NetPress.Blocks.EmbedPlayback.EmbedPlayback(string! Url, int Width, int Height, string! Kind) -> void
+NetPress.Blocks.EmbedPlayback.Equals(NetPress.Blocks.EmbedPlayback? other) -> bool
+NetPress.Blocks.EmbedPlayback.Height.get -> int
+NetPress.Blocks.EmbedPlayback.Height.init -> void
+NetPress.Blocks.EmbedPlayback.Kind.get -> string!
+NetPress.Blocks.EmbedPlayback.Kind.init -> void
+NetPress.Blocks.EmbedPlayback.Matches(string? url) -> bool
+NetPress.Blocks.EmbedPlayback.Url.get -> string!
+NetPress.Blocks.EmbedPlayback.Url.init -> void
+NetPress.Blocks.EmbedPlayback.Width.get -> int
+NetPress.Blocks.EmbedPlayback.Width.init -> void
+NetPress.Blocks.IEmbedPlaybackReader
+NetPress.Blocks.IEmbedPlaybackReader.ReadAsync(NetPress.Blocks.EmbedResult! embed, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Blocks.EmbedPlayback?>
+override NetPress.Blocks.EmbedPlayback.Equals(object? obj) -> bool
+override NetPress.Blocks.EmbedPlayback.GetHashCode() -> int
+override NetPress.Blocks.EmbedPlayback.ToString() -> string!
+static NetPress.Blocks.EmbedPlayback.operator !=(NetPress.Blocks.EmbedPlayback? left, NetPress.Blocks.EmbedPlayback? right) -> bool
+static NetPress.Blocks.EmbedPlayback.operator ==(NetPress.Blocks.EmbedPlayback? left, NetPress.Blocks.EmbedPlayback? right) -> bool
+static NetPress.Blocks.EmbedPlayback.Read(System.Text.Json.JsonElement? value, string? url) -> NetPress.Blocks.EmbedPlayback?
 NetPress.Media.MediaQuery.MimePrefixes.get -> System.Collections.Generic.IReadOnlyList<string!>?
 NetPress.Media.MediaQuery.MimePrefixes.init -> void
 NetPress.Themes.IThemePalette.ImageLightboxEnabled.get -> bool

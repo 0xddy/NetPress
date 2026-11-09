@@ -5,7 +5,7 @@
  *   回车嵌入、Esc 取消；地址不支持时保留作者输入，允许重试或转换为链接。
  * - 有地址 → 解析中显示加载指示，成功后把服务端按白名单生成的 iframe 放进预览框，
  *   iframe 不接鼠标（点一下选中这一块）。地址后来不支持了就恢复带错误的地址表单。
- * 解析走 media.resolveEmbed（服务端 /embeds 才是最终裁判），结果缓存在视图里，属性保存地址、来源、说明与响应式偏好。
+ * 解析走 media.resolveEmbed。作者提交时，把同一规范地址的尺寸和来源一起写进属性。
  */
 import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
@@ -15,7 +15,7 @@ import { closeHistory } from "prosemirror-history";
 import { TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { bindingsOf, hasBindings } from "../../bindings/service";
-import type { EmbedInfo } from "../../media/service";
+import { supportsEmbedPlayback, type EmbedAspect, type EmbedInfo, type EmbedPlayback } from "../../media/service";
 import {
   BINDINGS_ATTR,
   EXTRA_ATTRS,
@@ -39,7 +39,20 @@ const PROVIDERS: Readonly<Record<string, string>> = {
   wordpress: "WordPress",
   youtube: "YouTube",
   vimeo: "Vimeo",
+  spotify: "Spotify",
+  dailymotion: "Dailymotion",
 };
+
+/** 与前台一致，以宽高比乘 100 后的整数匹配原生比例。 */
+const EMBED_ASPECTS: readonly (readonly [EmbedAspect, number, number])[] = [
+  ["21-9", 233, 243],
+  ["18-9", 200, 210],
+  ["16-9", 178, 188],
+  ["4-3", 133, 143],
+  ["1-1", 100, 110],
+  ["9-16", 56, 66],
+  ["1-2", 50, 55],
+];
 
 /** 一次解析的结果。 */
 interface Resolved {
@@ -164,17 +177,36 @@ export class EmbedView implements NodeView {
     const decorations = ["ProseMirror-selectednode", "npe-selected", "npe-empty", "npe-multi", "npe-editing-image-caption"]
       .filter((name) => this.dom.classList.contains(name)).join(" ");
     this.dom.className = `npe-embed np-embed ${attrs.class ?? ""} ${decorations}`;
-    this.paintSizing();
     this.dom.style.cssText = attrs.style ?? "";
+    this.paintSizing();
     this.dom.id = attrs.id ?? "";
     this.dom.dataset.block = this.definition.name;
   }
 
-  private paintSizing(): void {
+  private paintSizing(ready = this.dom.dataset.state === "ready"): void {
+    const { provider, embedResizable } = this.dom.dataset;
+    const value: unknown = this.node.attrs.playback;
+    const playback = ready && validPlayback(value, this.url(), provider ?? "") ? value : null;
+    const size = playback && playback.width > 0 ? playback : null;
+    const aspect = size ? playbackAspect(size) : null;
+    const rich = ready && (playback?.kind ?? (provider === "spotify" ? "rich" : "video")) === "rich";
+    this.dom.classList.toggle("np-embed--rich", rich);
+    this.dom.classList.toggle("np-embed--has-size", !!size);
     this.dom.classList.toggle(
       "np-embed--fixed",
-      this.dom.dataset.embedResizable === "true" && this.node.attrs.allowResponsive === false,
+      ready && !rich && ((size !== null && aspect === null) ||
+        (embedResizable === "true" && this.node.attrs.allowResponsive === false)),
     );
+    const style = this.dom.style;
+    if (size) {
+      style.setProperty("--np-embed-width", `${size.width}px`);
+      style.setProperty("--np-embed-height", `${size.height}px`);
+    } else {
+      style.removeProperty("--np-embed-width");
+      style.removeProperty("--np-embed-height");
+    }
+    if (aspect) style.setProperty("--np-embed-ratio", aspect.replace("-", " / "));
+    else style.removeProperty("--np-embed-ratio");
   }
 
   private setState(
@@ -183,7 +215,7 @@ export class EmbedView implements NodeView {
   ): void {
     if (state === "ready" && resizable) this.dom.dataset.embedResizable = "true";
     else delete this.dom.dataset.embedResizable;
-    this.paintSizing();
+    this.paintSizing(state === "ready");
     if (this.dom.dataset.state === state) return;
     this.dom.dataset.state = state;
     this.context.events.dispatchEvent(new Event(EMBED_STATE_EVENT));
@@ -227,7 +259,8 @@ export class EmbedView implements NodeView {
   private form(): HTMLElement {
     const field = el("div", "npe-embed__placeholder");
     const label = el("div", "npe-embed__label");
-    label.append(iconSvg("embed", 24), el("strong", undefined, __("Embed.EmbedURL")));
+    const variation = this.definition.variations?.find((item) => item.attributes.provider === providerOf(this.node));
+    label.append(iconSvg(variation?.icon ?? "embed", 24), el("strong", undefined, variation?.title ?? __("Embed.EmbedURL")));
     const description = el("p", "npe-embed__description", __("Embed.PasteContentLink"));
     description.id = this.helpId;
     field.append(label, description);
@@ -240,6 +273,7 @@ export class EmbedView implements NodeView {
     input.type = "url";
     input.value = this.draft;
     input.readOnly = !this.view.editable || !!bindingsOf(this.node).url || !!bindingsOf(this.node).provider;
+    if (!input.readOnly && !this.url()) input.setAttribute("data-npe-insert-focus", "");
     input.placeholder = __("Embed.EnterURLToEmbed");
     input.setAttribute("aria-label", __("Embed.EmbedURL"));
     input.setAttribute("aria-describedby", this.helpId);
@@ -302,7 +336,9 @@ export class EmbedView implements NodeView {
     // 服务端按白名单生成的 iframe：原样放进来
     frame.innerHTML = info.html;
     if (info.provider === "wordpress") this.connectFrame(frame);
-    const resizable = info.provider !== "wordpress" && hasIntrinsicSize(frame.querySelector("iframe"));
+    const iframe = frame.querySelector("iframe");
+    const resizable = !!iframe && info.provider !== "wordpress" &&
+      (info.provider === "spotify" || hasIntrinsicSize(iframe));
     this.chrome.appendChild(frame);
     this.setState("ready", resizable);
   }
@@ -401,7 +437,7 @@ export class EmbedView implements NodeView {
     this.setState("loading");
     this.showLoading();
     try {
-      const info = await this.context.media.resolveEmbed(url);
+      const info = await this.context.media.resolveEmbed(url, true);
       if (!this.current(generation, original)) return;
       this.pending = null;
       if (!info || !safeAddress(info.url)) {
@@ -409,7 +445,29 @@ export class EmbedView implements NodeView {
         this.setError(__("Embed.CannotEmbed"));
         return;
       }
-      if (!this.setAttrs({ url: info.url, provider: info.provider })) {
+      const previous = this.node.attrs;
+      const changedUrl = original !== info.url;
+      const sameSource = !changedUrl || (this.resolved?.url === original && this.resolved.info?.url === info.url);
+      const patch: Record<string, unknown> = { url: info.url, provider: info.provider };
+      if (this.definition.attributes.playback) {
+        let playback = info.playback;
+        if (!validPlayback(playback, info.url, info.provider))
+          playback = changedUrl && sameSource && validPlayback(previous.playback, original, info.provider)
+            ? previous.playback : null;
+        if (playback) {
+          const { width, height, kind } = playback;
+          patch.playback = { url: info.url, width, height, kind };
+        } else if (changedUrl) {
+          patch.playback = null;
+        }
+      }
+      if (original && !sameSource && typeof previous.className === "string") {
+        const classes = previous.className.trim().split(/\s+/);
+        const kept = classes.filter((token) => token !== "wp-has-aspect-ratio" &&
+          !EMBED_ASPECTS.some(([aspect]) => token === `wp-embed-aspect-${aspect}`));
+        if (kept.length !== classes.length) patch.className = kept.join(" ") || null;
+      }
+      if (!this.setAttrs(patch)) {
         this.setState(this.editing ? "editing" : "empty");
         return;
       }
@@ -547,6 +605,25 @@ function urlOf(node: Node): string {
 
 function providerOf(node: Node): string {
   return typeof node.attrs.provider === "string" ? node.attrs.provider : "";
+}
+
+function validPlayback(value: unknown, url: string, provider: string): value is EmbedPlayback {
+  if (!supportsEmbedPlayback(provider) || !value || typeof value !== "object") return false;
+  const { url: source, width, height, kind } = value as Partial<EmbedPlayback>;
+  return source === url && (kind === "video" || kind === "rich") &&
+    typeof width === "number" && typeof height === "number" &&
+    ((width === 0 && height === 0) ||
+      (Number.isInteger(width) && Number.isInteger(height) &&
+        width > 0 && width <= 4096 && height > 0 && height <= 4096));
+}
+
+function playbackAspect(playback: EmbedPlayback): EmbedAspect | null {
+  if (playback.kind !== "video") return null;
+  const ratio = (100 * playback.width) / playback.height;
+  const rounded = Math.round(ratio);
+  // .NET 的 Math.Round 在正中间时取偶数。
+  const matched = ratio === rounded - 0.5 && rounded % 2 === 1 ? rounded - 1 : rounded;
+  return EMBED_ASPECTS.find(([, min, max]) => matched >= min && matched <= max)?.[0] ?? null;
 }
 
 function hasIntrinsicSize(iframe: HTMLIFrameElement | null): boolean {

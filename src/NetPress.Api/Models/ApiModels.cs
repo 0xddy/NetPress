@@ -1536,6 +1536,9 @@ public sealed class EmbedRequest
 {
     /// <summary>地址。</summary>
     public string? Url { get; set; }
+
+    /// <summary>作者提交链接时可同时读取播放器尺寸。</summary>
+    public bool IncludePlayback { get; set; }
 }
 
 /// <summary>一个嵌入的解析结果。</summary>
@@ -1547,6 +1550,9 @@ public sealed record EmbedResponse(string Provider, string Html, string? Title, 
 {
     /// <summary>可直接用于静音循环背景的受信任播放器地址。</summary>
     public string? BackgroundPlayerUrl { get; set; }
+
+    /// <summary>已确认的播放器尺寸和类型。</summary>
+    public EmbedPlayback? Playback { get; set; }
 }
 
 /// <summary>搜索命中。</summary>

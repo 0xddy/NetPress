@@ -996,9 +996,40 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     category: "embed",
     icon: "embed",
     supports: { align: ["none", "left", "center", "right", "wide", "full"] },
+    variations: [
+      {
+        name: "youtube",
+        get title() { return __("Embed.YouTubeTitle"); },
+        get description() { return __("Embed.YouTubeDescription"); },
+        attributes: { provider: "youtube" },
+        icon: "social:youtube",
+      },
+      {
+        name: "spotify",
+        get title() { return __("Embed.SpotifyTitle"); },
+        get description() { return __("Embed.SpotifyDescription"); },
+        attributes: { provider: "spotify" },
+        icon: "social:spotify",
+      },
+      {
+        name: "vimeo",
+        get title() { return __("Embed.VimeoTitle"); },
+        get description() { return __("Embed.VimeoDescription"); },
+        attributes: { provider: "vimeo" },
+        icon: "social:vimeo",
+      },
+      {
+        name: "dailymotion",
+        get title() { return __("Embed.DailymotionTitle"); },
+        get description() { return __("Embed.DailymotionDescription"); },
+        attributes: { provider: "dailymotion" },
+        icon: "embed-dailymotion",
+      },
+    ],
     attributes: {
       caption: richtext(() => __("Common.Description")),
       allowResponsive: { type: "boolean", default: true },
+      playback: { type: "object" },
       url: {
         type: "url",
         get title() {

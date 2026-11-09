@@ -621,7 +621,13 @@ public static class SiteEndpoints
             return Problems.Problem(StatusCodes.Status422UnprocessableEntity, "Site.ThisAddressIsNotSupported", "Embed.CannotEmbed");
         }
 
-        return Results.Ok(new EmbedResponse(embed.Provider, embed.Html.ToString(), embed.Title, embed.Url) { BackgroundPlayerUrl = embed.BackgroundPlayerUrl });
+        var playback = body.IncludePlayback && http.RequestServices.GetService<IEmbedPlaybackReader>() is { } reader
+            ? await reader.ReadAsync(embed, cancellationToken).ConfigureAwait(false) : null;
+        return Results.Ok(new EmbedResponse(embed.Provider, embed.Html.ToString(), embed.Title, embed.Url)
+        {
+            BackgroundPlayerUrl = embed.BackgroundPlayerUrl,
+            Playback = playback,
+        });
     }
 
     private static async Task<IResult> SearchAsync(HttpContext http, IContentTypeRegistry types, IContentStore contents, IPermalinkRouter router, ApiOptions options, IStringLocalizer translator, CancellationToken cancellationToken)

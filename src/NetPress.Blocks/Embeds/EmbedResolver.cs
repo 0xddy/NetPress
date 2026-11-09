@@ -5,7 +5,7 @@ using NetPress.Localization;
 namespace NetPress.Blocks;
 
 /// <summary>
-/// 一个嵌入提供者：按地址规则认出自己的视频 ID，再按固定模板给出播放器地址与规范化后的页面地址。
+/// 一个嵌入提供者：按地址规则认出内容 ID，再按固定模板给出播放器地址与规范化后的页面地址。
 /// 核心只按这张表生成 iframe，不请求网络、不解析 oEmbed、不信任用户给的 HTML。
 /// </summary>
 /// <remarks>
@@ -35,7 +35,7 @@ public sealed record EmbedProvider
 }
 
 /// <summary>
-/// <see cref="IEmbedResolver"/> 的核心实现：一张静态提供者表（哔哩哔哩、YouTube、Vimeo），ID 由正则校验，
+/// <see cref="IEmbedResolver"/> 的核心实现：静态提供者表以正则校验内容 ID，
 /// 白名单之外的地址一律返回 <see langword="null"/>（前台渲染成普通链接）。不访问网络，所以解析是同步完成的。
 /// </summary>
 public sealed partial class EmbedResolver : IEmbedResolver
@@ -68,6 +68,23 @@ public sealed partial class EmbedResolver : IEmbedResolver
             Player = static id => $"https://player.vimeo.com/video/{id}",
             BackgroundPlayer = static id => $"https://player.vimeo.com/video/{id}?autoplay=1&muted=1&loop=1&background=1&controls=0",
             Canonical = static id => $"https://vimeo.com/{id}",
+        },
+        new EmbedProvider
+        {
+            Name = "spotify",
+            Title = I18n.Mark("Embed.SpotifyTitle"),
+            Match = static url => Capture(Spotify(), url),
+            Player = static id => $"https://open.spotify.com/embed/{id}",
+            Canonical = static id => $"https://open.spotify.com/{id}",
+        },
+        new EmbedProvider
+        {
+            Name = "dailymotion",
+            Title = I18n.Mark("Embed.DailymotionTitle"),
+            Match = static url => Dailymotion().Match(url) is { Success: true } match
+                ? $"{match.Groups[1].Value}.html?video={match.Groups[2].Value}" : null,
+            Player = static id => $"https://geo.dailymotion.com/player/{id}",
+            Canonical = static id => $"https://geo.dailymotion.com/player/{id}",
         },
     ];
 
@@ -106,9 +123,21 @@ public sealed partial class EmbedResolver : IEmbedResolver
             }
 
             var title = _localizer[provider.Title].Value;
-            var size = provider.Name is "bilibili" or "youtube" or "vimeo" ? " width=\"500\" height=\"281\"" : "";
+            var size = provider.Name switch
+            {
+                "bilibili" or "youtube" or "vimeo" or "dailymotion" => " width=\"500\" height=\"281\"",
+                "spotify" => id.StartsWith("track/", StringComparison.OrdinalIgnoreCase) || id.StartsWith("episode/", StringComparison.OrdinalIgnoreCase)
+                    ? " width=\"100%\" height=\"152\"" : " width=\"100%\" height=\"352\"",
+                _ => "",
+            };
+            var playerOptions = provider.Name switch
+            {
+                "spotify" => " allow=\"encrypted-media; fullscreen; picture-in-picture\"",
+                "dailymotion" => " allow=\"fullscreen; picture-in-picture\" referrerpolicy=\"strict-origin-when-cross-origin\"",
+                _ => "",
+            };
             var html = new Html(
-                $"<iframe src=\"{Html.Escape(provider.Player(id))}\"{size} loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"{Html.Escape(title)}\"></iframe>");
+                $"<iframe src=\"{Html.Escape(provider.Player(id))}\"{size} loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"{Html.Escape(title)}\"{playerOptions}></iframe>");
             return new EmbedResult(provider.Name, html, title, provider.Canonical(id)) { BackgroundPlayerUrl = provider.BackgroundPlayer?.Invoke(id) };
         }
 
@@ -132,4 +161,11 @@ public sealed partial class EmbedResolver : IEmbedResolver
     // 纯数字 ID；player.vimeo.com/video/{id} 也收
     [GeneratedRegex(@"^https?://(?:www\.|player\.)?vimeo\.com/(?:video/)?([0-9]{6,12})(?:[/?#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Vimeo();
+
+    [GeneratedRegex(@"^https?://(?:open|play)\.spotify\.com/(?:intl-[a-z]{2}/)?(?:embed/)?((?:track|episode|show|album|artist|playlist)/[A-Za-z0-9]{22})(?:[/?#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Spotify();
+
+    // 旧的无 Player ID 地址会被提供者拒绝，只使用作者提供的有效播放器入口。
+    [GeneratedRegex(@"^https://geo\.dailymotion\.com/player/([A-Za-z0-9]{1,20})\.html\?video=([A-Za-z0-9]{1,32})(?:[&#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Dailymotion();
 }

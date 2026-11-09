@@ -1,0 +1,86 @@
+using System.Net;
+using System.Text.Json;
+using NetPress.Caching;
+
+namespace NetPress.Blocks;
+
+/// <summary>读取固定的 oEmbed 端点，仅保留尺寸与类型。</summary>
+internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
+{
+    private readonly IObjectCache _cache;
+    private readonly HttpClient _client;
+
+    public EmbedPlaybackReader(IObjectCache cache) : this(cache, new HttpClient(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        AutomaticDecompression = DecompressionMethods.All,
+        MaxResponseHeadersLength = 16,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+    }))
+    {
+    }
+
+    internal EmbedPlaybackReader(IObjectCache cache, HttpClient client)
+    {
+        _cache = cache;
+        _client = client;
+    }
+
+    public async ValueTask<EmbedPlayback?> ReadAsync(EmbedResult embed, CancellationToken cancellationToken = default)
+    {
+        if (!Uri.TryCreate(embed.Url, UriKind.Absolute, out var address) || address.Scheme != Uri.UriSchemeHttps ||
+            !address.IsDefaultPort || address.UserInfo.Length != 0)
+        {
+            return null;
+        }
+        var endpoint = (embed.Provider, address.Host) switch
+        {
+            ("youtube", "www.youtube.com") => "https://www.youtube.com/oembed",
+            ("vimeo", "vimeo.com") => "https://vimeo.com/api/oembed.json",
+            ("spotify", "open.spotify.com") => "https://open.spotify.com/oembed",
+            _ => null,
+        };
+        if (endpoint is null)
+            return null;
+
+        try
+        {
+            return await _cache.GetOrCreateAsync("embed-playback:" + address.AbsoluteUri,
+                token => FetchAsync(embed, endpoint, token), [], TimeSpan.FromMinutes(30), cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (Exception error) when (error is HttpRequestException or IOException or JsonException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private async ValueTask<EmbedPlayback> FetchAsync(EmbedResult embed, string endpoint, CancellationToken cancellationToken)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(3));
+        var target = $"{endpoint}?maxwidth=500&maxheight=750&url={Uri.EscapeDataString(embed.Url)}&dnt=1&format=json";
+        using var response = await _client.GetAsync(target, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        await response.Content.LoadIntoBufferAsync(65536, deadline.Token).ConfigureAwait(false);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false));
+        var root = json.RootElement;
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("provider_name", out var provider) ||
+            provider.ValueKind != JsonValueKind.String || !string.Equals(provider.GetString(), embed.Provider, StringComparison.OrdinalIgnoreCase) ||
+            !root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String ||
+            !root.TryGetProperty("width", out var width) || width.ValueKind != JsonValueKind.Number || !width.TryGetInt32(out var w) ||
+            !root.TryGetProperty("height", out var height) || height.ValueKind != JsonValueKind.Number || !height.TryGetInt32(out var h))
+        {
+            throw new InvalidDataException();
+        }
+        var playback = new EmbedPlayback(embed.Url, w, h, type.GetString()!);
+        return w > 0 && h > 0 && playback.Matches(embed.Url) && (embed.Provider == "spotify" || playback.Kind == "video")
+            ? playback : throw new InvalidDataException();
+    }
+
+    public void Dispose() => _client.Dispose();
+}

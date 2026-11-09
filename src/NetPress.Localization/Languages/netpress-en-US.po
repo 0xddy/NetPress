@@ -7558,6 +7558,57 @@ msgstr "This embed will preserve its aspect ratio when the browser is resized."
 msgid "Embed.ResizeFixedHelp"
 msgstr "This embed may not preserve its aspect ratio when the browser is resized."
 
+#. YouTube 嵌入
+#: client/editor/src/schema/definitions.ts:1002
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:410
+msgid "Embed.YouTubeTitle"
+msgstr "YouTube Embed"
+
+#. 嵌入 YouTube 视频。
+#: client/editor/src/schema/definitions.ts:1003
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:410
+msgid "Embed.YouTubeDescription"
+msgstr "Embed a YouTube video."
+
+#. Spotify 嵌入
+#: client/editor/src/schema/definitions.ts:1009
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:411
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:75
+msgid "Embed.SpotifyTitle"
+msgstr "Spotify Embed"
+
+#. 嵌入 Spotify 内容。
+#: client/editor/src/schema/definitions.ts:1010
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:411
+msgid "Embed.SpotifyDescription"
+msgstr "Embed Spotify content."
+
+#. Vimeo 嵌入
+#: client/editor/src/schema/definitions.ts:1016
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:412
+msgid "Embed.VimeoTitle"
+msgstr "Vimeo Embed"
+
+#. 嵌入 Vimeo 视频。
+#: client/editor/src/schema/definitions.ts:1017
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:412
+msgid "Embed.VimeoDescription"
+msgstr "Embed a Vimeo video."
+
+#. Dailymotion 嵌入
+#: client/editor/src/schema/definitions.ts:1023
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:413
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:83
+msgid "Embed.DailymotionTitle"
+msgstr "Dailymotion Embed"
+
+#. 使用播放器地址嵌入 Dailymotion 视频。
+#: client/editor/src/schema/definitions.ts:1024
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:413
+msgid "Embed.DailymotionDescription"
+msgstr "Embed a Dailymotion video from a player URL."
+
+
 #. 哔哩哔哩视频
 #: src/NetPress.Blocks/Embeds/EmbedResolver.cs:46
 msgid "EmbedResolver.BilibiliVideo"

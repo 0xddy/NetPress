@@ -8,6 +8,30 @@ import { SOCIAL_ICONS } from "./social-icons.g.js";
 
 const FALLBACK = "code";
 
+// Dailymotion 标记取自 W36 的 WordPress 7.1.3 参考站。
+// Gutenberg packages/block-library/src/embed/icons.js，版权归 WordPress 贡献者，GPL-2.0-or-later。
+const EMBED_ICONS: typeof WP_ICONS = {
+  "embed-dailymotion": {
+    viewBox: "0 0 24 24",
+    children: [{
+      tag: "path",
+      attrs: {
+        d: "M11.903 16.568c-1.82 0-3.124-1.281-3.124-2.967a2.987 2.987 0 0 1 2.989-2.989c1.663 0 2.944 1.304 2.944 3.034 0 1.663-1.281 2.922-2.81 2.922ZM17.997 3l-3.308.73v5.107c-.809-1.034-2.045-1.37-3.505-1.37-1.529 0-2.9.561-4.023 1.662-1.259 1.214-1.933 2.764-1.933 4.495 0 1.888.72 3.506 2.113 4.742 1.056.944 2.314 1.415 3.775 1.415 1.438 0 2.517-.382 3.573-1.415v1.415h3.308V3Z",
+        fill: "#333436",
+      },
+    }],
+  },
+};
+
+function wpIcon(name: string) {
+  if (name.startsWith("social:")) {
+    const key = name.slice(7);
+    return Object.hasOwn(SOCIAL_ICONS, key) ? SOCIAL_ICONS[key] : undefined;
+  }
+  if (Object.hasOwn(EMBED_ICONS, name)) return EMBED_ICONS[name];
+  return Object.hasOwn(WP_ICONS, name) ? WP_ICONS[name] : undefined;
+}
+
 /** 图标路径（不认识的名字退回 code）。 */
 export function iconPath(name: string): string {
   return ICON_PATHS[name] ?? ICON_PATHS[FALLBACK] ?? "";
@@ -38,17 +62,29 @@ export function Icon({ name, size = 16 }: { readonly name: string; readonly size
 export function iconSvg(name: string, size = 16): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", "np-icon");
+  const provider = name.startsWith("social:") || Object.hasOwn(EMBED_ICONS, name) ? wpIcon(name) : undefined;
+  svg.setAttribute("class", provider ? "npe-wp-icon" : "np-icon");
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
-  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("viewBox", provider?.viewBox ?? "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  if (provider) {
+    svg.setAttribute("fill", "currentColor");
+    for (const part of provider.children) {
+      const element = document.createElementNS(ns, part.tag);
+      for (const [key, value] of Object.entries(part.attrs)) {
+        element.setAttribute(key === "fillRule" ? "fill-rule" : key === "clipRule" ? "clip-rule" : key, value);
+      }
+      svg.appendChild(element);
+    }
+    return svg;
+  }
   svg.setAttribute("fill", "none");
   svg.setAttribute("stroke", "currentColor");
   svg.setAttribute("stroke-width", "1.75");
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("focusable", "false");
   const path = document.createElementNS(ns, "path");
   path.setAttribute("d", iconPath(name));
   svg.appendChild(path);
@@ -60,7 +96,7 @@ export function iconSvg(name: string, size = 16): SVGSVGElement {
  * 不认识的名字退回规范图标 <Icon>。
  */
 export function WpIcon({ name, size = 24 }: { readonly name: string; readonly size?: number }) {
-  const icon = name.startsWith("social:") ? SOCIAL_ICONS[name.slice(7)] : WP_ICONS[name];
+  const icon = wpIcon(name);
   if (!icon) return <Icon name={name} size={size} />;
   return (
     <svg
@@ -82,5 +118,5 @@ export function WpIcon({ name, size = 24 }: { readonly name: string; readonly si
 
 /** 有没有这个 WordPress 图标。 */
 export function hasWpIcon(name: string): boolean {
-  return name.startsWith("social:") ? name.slice(7) in SOCIAL_ICONS : name in WP_ICONS;
+  return wpIcon(name) !== undefined;
 }

@@ -906,7 +906,7 @@ input.npe-file {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--np-embed-ratio, 16 / 9);
   border-radius: var(--npa-r-sm);
   background: var(--npa-surface-sunken);
 }
@@ -916,15 +916,20 @@ input.npe-file {
   pointer-events: none;
 }
 
-.npe-embed:not(.np-embed--fixed) .npe-embed__body .npe-embed__frame iframe {
+.npe-embed:not(.np-embed--fixed, .np-embed--rich) .npe-embed__body .npe-embed__frame iframe {
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
 }
 
-.npe-embed[data-embed-resizable="true"]:not(.np-embed--fixed) .npe-embed__frame {
-  aspect-ratio: var(--np-embed-ratio, 16 / 9);
-}
+/* 导入的比例在没有同源播放器尺寸时仍可用。 */
+.npe-embed.wp-embed-aspect-21-9 { --np-embed-ratio: 21 / 9; }
+.npe-embed.wp-embed-aspect-18-9 { --np-embed-ratio: 18 / 9; }
+.npe-embed.wp-embed-aspect-16-9 { --np-embed-ratio: 16 / 9; }
+.npe-embed.wp-embed-aspect-4-3 { --np-embed-ratio: 4 / 3; }
+.npe-embed.wp-embed-aspect-1-1 { --np-embed-ratio: 1 / 1; }
+.npe-embed.wp-embed-aspect-9-16 { --np-embed-ratio: 9 / 16; }
+.npe-embed.wp-embed-aspect-1-2 { --np-embed-ratio: 1 / 2; }
 
 /* 固定态沿用 iframe 的尺寸属性，窄画布只限制宽度。 */
 .npe-embed--fixed .npe-embed__frame {
@@ -935,6 +940,24 @@ input.npe-file {
 
 .npe-embed--fixed .npe-embed__frame iframe {
   max-width: 100%;
+}
+
+.npe-embed--fixed.np-embed--has-size .npe-embed__frame iframe {
+  width: var(--np-embed-width);
+  height: var(--np-embed-height);
+}
+
+.npe-embed--rich .npe-embed__frame {
+  aspect-ratio: auto;
+  border-radius: var(--npa-r-xl);
+}
+
+.npe-embed--rich .npe-embed__frame iframe {
+  width: 100%;
+}
+
+.npe-embed--rich.np-embed--has-size .npe-embed__frame iframe {
+  height: var(--np-embed-height);
 }
 
 /* 本站文章按沙箱消息调整高度，说明开态沿用媒体说明插件。 */

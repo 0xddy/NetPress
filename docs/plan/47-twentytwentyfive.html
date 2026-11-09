@@ -721,4 +721,15 @@
 <p>原版桌面本轮的换源脚本未命中工具栏，原版窄屏已完成换源和错误恢复。原版截图还显示 Vimeo 专用标题、图标和说明，本站仍使用通用嵌入块身份。专用变体与提供者覆盖留待同批对照。</p>
 <p>Release 构建零警告。编辑器全量 993 项通过，最后变更后复验 69 项通过。Debug 和 Release 首轮各 769 项通过、64 项按条件跳过，10 项失败涉及 iframe 尺寸预期、基础 CSS 与默认比例类的迁移。修正后两种配置各复验 53 项内容测试和 2 项翻译测试，均通过。类型、定向 ESLint、Stylelint、CLI 和宿主冒烟通过。格式校验退出 0，加载工作区时报告警告。两座隔离宿主已关闭。</p>
 <p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w35-native-embed-source.json</code>、<code>w35-native-embed-aspect.json</code>、<code>w35-provider-http-exact.json</code>、<code>w35-wp-rest-relay.json</code>、<code>w35-freeze.json</code>、<code>w35-embed-browser-reference.json</code>、<code>w35-embed-browser-verified.json</code>、<code>w35-wxr-verified.json</code> 与 <code>w35-final-verification.json</code>。原版临时内容和用户已回收。</p>
+<h2 id="embed-provider-variations-and-native-sizing">TT5-W36 提供者专用嵌入与原始播放器尺寸</h2>
+<p>基准 <code>c2d67933</code>。实际安装 WordPress 7.1.3 和二〇二五 1.5，本站修前 5230、修后 5231。对照安装版 <code>core/embed</code> 变体登记、原生宽高比分档、编辑器和两宽访客输出。原版在插入器显示 YouTube、Vimeo、Spotify 与 Dailymotion 专用入口，运行时没有这四个同块变换选项。</p>
+<table><thead><tr><th>编号</th><th>实测差异</th><th>批量处理</th></tr></thead><tbody>
+<tr><td>W36-A／E-041 提供者身份</td><td>原版 Vimeo 预览的标题、说明与图标随来源更新。本站为通用嵌入块，搜索 Vimeo 无结果。</td><td>四个专用变体共用原有嵌入块。插入器、设置、工具栏、列表和画布空态沿用同一来源身份。保留通用入口和原有换源流程。</td></tr>
+<tr><td>W36-B／E-041 真正的尺寸与类型</td><td>原版竖版 Vimeo 预览约 645×1147px，本站同链接约 645×363px。Spotify 的单曲与专辑分别为 152px、352px 高，另一个实际节目返回 624×351 的视频。修前本站对三者显示不支持。</td><td>作者提交时可从固定 HTTPS 提供者接口取得尺寸和类型，归入当次规范链接。访客和重开使用保存值。Spotify 富媒体沿用固定高度，视频按原版常见比例适配。换源清理旧尺寸，既有数据使用默认或迁入比例。</td></tr>
+<tr><td>W36-C／E-041 Dailymotion</td><td>原版可解析普通网址，但生成的旧播放器会返回 403。含真实 Player ID 的官方播放器地址返回 200。</td><td>解析明确带 Player ID 和视频 ID 的可信地址。未配置播放器的普通网址沿用链接回退。公开 WXR 按支持的媒体类型、提供者和比例输出。</td></tr>
+</tbody></table>
+<p>站外尺寸查询只发生在作者提交时，域名与端点固定，禁重定向并设超时和响应大小限制，只接收提供者类型及数值。播放器 HTML 仍按受信任模板生成。直接粘贴已扩展新来源的地址识别，沿用静态后备尺寸。公开原生 WXR 保存比例类与类型，固定像素尺寸随本站内部区块数据保存。</p>
+<p>128 项浏览器断言通过。实际选择专用变体、提交远端地址、切换尺寸、保存和重开。两组手机插入均关闭区块库并把焦点交给网址字段。竖版 Vimeo 开启时在两宽分别约 645×1147px 和 330×587px，关闭时保留 750px 高。Spotify 单曲、专辑和节目分别覆盖固定短卡、固定长卡和视频比例。首个竖版样本的播放器在原版地址和本站均返回 401，补采使用同为 422×750 的公开样本。最终两宽的 Vimeo、Spotify 和 Dailymotion 播放器文档均返回 200。六个公开 WXR 块由实际原版编辑器解析为有效。</p>
+<p>Release 构建零警告。编辑器全量 995 项通过，手机聚焦调整后定向 39 项通过。Debug 和 Release 全量首轮各 778 项通过、64 项按条件跳过，生成参考和翻译清单各一项失配。重新生成后，两种配置各 3 项 CLI 定向测试通过。类型、定向 ESLint、Stylelint、格式校验、CLI 和宿主冒烟通过。格式工具加载工作区时报告警告。</p>
+<p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w36-native-variations.json</code>、<code>w36-native-sizing-contract.json</code>、<code>w36-embed-browser-baseline.json</code>、<code>w36-freeze.json</code>、<code>w36-embed-browser-confirmed.json</code>、<code>w36-wxr-confirmed.json</code> 与 <code>w36-final-verification.json</code>。隔离宿主已关闭，原版临时夹具已回收。</p>
 </article></main></body></html>

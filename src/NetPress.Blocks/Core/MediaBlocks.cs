@@ -317,6 +317,9 @@ public sealed record EmbedAttrs(string? Url, string? Provider)
 
     /// <summary>提供者和主题均支持时采用响应式视频尺寸。</summary>
     public bool? AllowResponsive { get; set; }
+
+    /// <summary>仅对解析时的地址有效的播放器类型和尺寸。</summary>
+    public JsonElement? Playback { get; set; }
 }
 
 /// <summary>
@@ -346,12 +349,31 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
         if (context.Services.GetService<IEmbedResolver>() is { } resolver
             && await resolver.ResolveAsync(url, context.CancellationToken).ConfigureAwait(false) is { } embed)
         {
+            var wrapper = context.WrapperAttributes;
             var sizing = "";
             if (embed.Provider == "wordpress")
+            {
                 context.Services.GetService<EmbedAssets>()?.Enqueue();
-            else if (context.TypedAttrs.AllowResponsive == false)
-                sizing = " np-embed--fixed";
-            return new Html($"<figure{context.Wrapper($"np-embed np-embed--{embed.Provider}{sizing}")}>{embed.Html.Value}{caption}</figure>\n");
+            }
+            else
+            {
+                var playback = embed.Provider is "youtube" or "vimeo" or "spotify"
+                    ? EmbedPlayback.Read(context.TypedAttrs.Playback, context.TypedAttrs.Url) : null;
+                var rich = (playback?.Kind ?? (embed.Provider == "spotify" ? "rich" : "video")) == "rich";
+                if (rich)
+                    sizing = " np-embed--rich";
+                else if (context.TypedAttrs.AllowResponsive == false || playback is { Width: > 0, Aspect: null })
+                    sizing = " np-embed--fixed";
+                if (playback is { Width: > 0 } size)
+                {
+                    var css = FormattableString.Invariant($";--np-embed-width:{size.Width}px;--np-embed-height:{size.Height}px");
+                    if (size.Aspect is { } ratio)
+                        css += ";--np-embed-ratio:" + ratio.Replace('-', '/');
+                    wrapper = wrapper with { Style = wrapper.Style + css };
+                    sizing += " np-embed--has-size";
+                }
+            }
+            return new Html($"<figure{wrapper.ToAttributes($"np-embed np-embed--{embed.Provider}{sizing}")}>{embed.Html.Value}{caption}</figure>\n");
         }
 
         var escaped = Html.Escape(url);

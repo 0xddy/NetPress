@@ -244,7 +244,7 @@ describe("嵌入节点视图", () => {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
     view.dispatch(view.state.tr.insertText("新", 1));
     expect(dom.querySelector("figcaption")).toBe(caption);
-    expect(resolver).toHaveBeenCalledTimes(1);
+    expect(resolver.mock.calls).toEqual([[VIMEO]]);
     expect(attrs(view).caption).toContain("新");
     expect(attrs(view).allowResponsive).toBe(false);
     expect(docToTree(codec, view.state.doc).blocks[0]?.children).toBeUndefined();
@@ -287,6 +287,65 @@ describe("嵌入节点视图", () => {
     expect(states.at(-1)).toEqual(["unsupported", undefined]);
     // 同一综合场景检查本站协议和访客实际脚本，避免拆散门禁。
     await ownEmbedProtocol();
+  });
+
+  it("作者提交原子保存同源尺寸，重开、换址和媒体设置使用当前播放器数据", async () => {
+    const fake = fakeMedia();
+    const spotify = "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy";
+    const alias = "https://player.vimeo.com/video/76979871";
+    const portrait = { url: VIMEO, width: 422, height: 750, kind: "video" } as const;
+    const vimeo = EMBEDS.get(VIMEO)!;
+    const album = {
+      provider: "spotify", title: "Spotify", url: spotify,
+      html: '<iframe src="https://open.spotify.com/embed/album/4aawyAB9vmqN3uQ7FjRGTy" width="100%" height="352"></iframe>',
+    };
+    const resolver = vi.spyOn(fake.media, "resolveEmbed")
+      .mockResolvedValueOnce({ ...vimeo, playback: { ...portrait, aspect: "9-16" } })
+      .mockResolvedValueOnce(vimeo)
+      .mockResolvedValueOnce({ ...album, playback: portrait })
+      .mockResolvedValueOnce({ ...album, playback: { url: spotify, width: 456, height: 352, kind: "rich" } })
+      .mockResolvedValueOnce(album);
+    const { view, dom } = open({ provider: "vimeo" }, fake);
+    const vimeoTitle = CORE_BLOCKS.find(({ name }) => name === "core/embed")!
+      .variations!.find(({ name }) => name === "vimeo")!.title;
+    expect(dom.querySelector(".npe-embed__label strong")?.textContent).toBe(vimeoTitle);
+    const submit = async (url: string, replace = true) => {
+      if (replace) fake.events.dispatchEvent(new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: 0 } }));
+      press(type(dom, url), "Enter");
+      await flush();
+      expect(dom.dataset.state).toBe("ready");
+    };
+    await submit(alias, false);
+    expect(resolver.mock.calls).toEqual([[alias, true]]);
+    expect(attrs(view)).toMatchObject({ url: VIMEO, provider: "vimeo", playback: portrait });
+    expect(dom.classList.contains("np-embed--has-size")).toBe(true);
+    expect(dom.style.getPropertyValue("--np-embed-ratio")).toBe("9 / 16");
+    const update = (patch: Record<string, unknown>) => view.dispatch(view.state.tr.setNodeMarkup(
+      0, undefined, { ...view.state.doc.firstChild!.attrs, ...patch },
+    ));
+    update({ allowResponsive: false, className: "wp-has-aspect-ratio wp-embed-aspect-9-16 example" });
+    expect(dom.classList.contains("np-embed--fixed")).toBe(true);
+    expect(dom.style.getPropertyValue("--np-embed-width")).toBe("422px");
+    expect(dom.style.getPropertyValue("--np-embed-height")).toBe("750px");
+    await submit(VIMEO);
+    expect(attrs(view).playback).toEqual(portrait);
+    await submit(spotify);
+    expect(attrs(view).playback ?? null).toBeNull();
+    expect(attrs(view).className).toBe("example");
+    expect(attrs(view).allowResponsive).toBe(false);
+    expect(dom.classList.contains("np-embed--rich")).toBe(true);
+    expect(dom.classList.contains("np-embed--fixed")).toBe(false);
+    expect(dom.style.getPropertyValue("--np-embed-width")).toBe("");
+    expect(dom.dataset.embedResizable).toBe("true");
+    await submit(spotify);
+    const stored = docToTree(codec, view.state.doc);
+    const reopened = open(attrs(view), fake);
+    await flush();
+    expect(resolver.mock.calls.at(-1)).toEqual([spotify]);
+    expect(docToTree(codec, reopened.view.state.doc)).toEqual(stored);
+    expect(reopened.dom.classList.contains("np-embed--rich")).toBe(true);
+    expect(reopened.dom.style.getPropertyValue("--np-embed-height")).toBe("352px");
+    expect(reopened.dom.style.getPropertyValue("--np-embed-ratio")).toBe("");
   });
 
   it("地址不再支持：保留原地址表单、重试与转换为链接", async () => {

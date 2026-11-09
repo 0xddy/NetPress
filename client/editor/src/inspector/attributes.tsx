@@ -53,7 +53,7 @@ const CANVAS_EDITED: Readonly<Record<string, readonly string[]>> = {
   "core/tab-panels": ["layout"],
   "core/tab-panel": ["label", "layout"],
   // 地址由画布的解析流程管理，媒体设置按播放器能力单独呈现。
-  "core/embed": ["url", "provider", "allowResponsive"],
+  "core/embed": ["url", "provider", "allowResponsive", "playback"],
 };
 
 const CORE_APPEARANCE_FIELDS = new Set<string>([...BORDER_ATTRIBUTES, "gradient", "customGradient", "customCss"]);

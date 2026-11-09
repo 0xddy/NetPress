@@ -1,7 +1,6 @@
 /**
- * 「粘贴一个视频地址就变成嵌入区块」的客户端粗筛。
- * 只认单行的 http(s) 视频地址，而且只认服务端白名单里的三家（哔哩哔哩 / YouTube / Vimeo）——
- * 这里判得宽一点都没关系，节点视图随后会调 `POST /embeds`，服务端才是最终裁判；
+ * 「粘贴一个媒体地址就变成嵌入区块」的客户端粗筛。
+ * 只认服务端白名单中单行的 http(s) 媒体地址，节点视图随后会调 `POST /embeds` 确认；
  * 判得严是为了别把普通链接（文章、主页）也吞成嵌入区块。
  */
 
@@ -15,9 +14,13 @@ const PATTERNS: readonly RegExp[] = [
   /^https?:\/\/youtu\.be\/[\w-]{6,}(?:[?#].*)?$/i,
   // Vimeo：/76979871、/video/76979871
   /^https?:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?\d+(?:[/?#].*)?$/i,
+  // Spotify：曲目、单集、节目、专辑、艺人和播放列表。
+  /^https?:\/\/(?:open|play)\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:embed\/)?(?:track|episode|show|album|artist|playlist)\/[a-z0-9]{22}(?:[/?#].*)?$/i,
+  // Dailymotion：必须显式提供 Player ID 和视频 ID。
+  /^https:\/\/geo\.dailymotion\.com\/player\/[a-z0-9]{1,20}\.html\?video=[a-z0-9]{1,32}(?:[&#].*)?$/i,
 ];
 
-/** 剪贴板里的这段文字是不是一个能嵌入的视频地址；是就给规范化（去首尾空白）后的地址，不是给 null。 */
+/** 返回去掉首尾空白的可嵌入媒体地址，其他内容返回 null。 */
 export function embedUrlOf(text: string): string | null {
   const url = text.trim();
   // 单行、整段就是一个地址：中间有空白的（一句话里带链接）不算

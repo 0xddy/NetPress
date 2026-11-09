@@ -1,9 +1,11 @@
+using System.Net;
 using System.Text.Json;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Blocks;
+using NetPress.Caching;
 using NetPress.Media;
 using NetPress.Theming.Assets;
 
@@ -122,6 +124,15 @@ public sealed class CoreBlockRendererHtmlTests
                 Assert.Equal("281", iframe.GetAttribute("height"));
             }
         }
+
+        var portrait = await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "https://vimeo.com/1114019396", "playback": { "url": "https://vimeo.com/1114019396", "width": 422, "height": 750, "kind": "video" } } }""");
+        Assert.Contains("np-embed--has-size", portrait.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("--np-embed-width:422px;--np-embed-height:750px;--np-embed-ratio:9/16", portrait.Html.Value, StringComparison.Ordinal);
+        var changedSource = await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "https://vimeo.com/76979871", "playback": { "url": "https://vimeo.com/1114019396", "width": 422, "height": 750, "kind": "video" } } }""");
+        Assert.DoesNotContain("--np-embed-height", changedSource.Html.Value, StringComparison.Ordinal);
+        var album = await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy" } }""");
+        Assert.Contains("np-embed--rich", album.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("width=\"100%\" height=\"352\"", album.Html.Value, StringComparison.Ordinal);
 
         // —— 步骤：图片按媒体补地址与尺寸，并可包链接 ——
         var image = await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "link": "/go", "caption": "说明", "align": "wide", "anchor": "pic" } }""");
@@ -1312,6 +1323,47 @@ public sealed class EmbedResolverTests
     public void 不认识的地址与坏ID都不嵌入(string url)
     {
         Assert.Null(Resolver.Resolve(url));
+    }
+
+    [Fact]
+    public async Task 媒体嵌入使用可信播放器且只接收匹配的尺寸元数据()
+    {
+        const string vimeoUrl = "https://vimeo.com/1114019396";
+        const string explicitPlayer = "https://geo.dailymotion.com/player/x8lr5.html?video=x84sh87";
+        var ct = TestContext.Current.CancellationToken;
+        var handler = new PlaybackHandler();
+        using var reader = new EmbedPlaybackReader(new MemoryObjectCache(TimeProvider.System), new HttpClient(handler));
+        var vimeo = Assert.IsType<EmbedResult>(Resolver.Resolve(vimeoUrl));
+        var measured = await reader.ReadAsync(vimeo, ct);
+        Assert.Equal(new EmbedPlayback(vimeoUrl, 422, 750, "video"), measured);
+        Assert.Equal("9-16", measured!.Aspect);
+        Assert.Equal(measured, await reader.ReadAsync(vimeo, ct));
+        Assert.Single(handler.Requests);
+        Assert.StartsWith("https://vimeo.com/api/oembed.json?maxwidth=500", handler.Requests[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("attacker.example", vimeo.Html.Value, StringComparison.Ordinal);
+        Assert.Null(await reader.ReadAsync(vimeo with { Url = "https://attacker.example/video" }, ct));
+        Assert.Single(handler.Requests);
+        var spotify = Assert.IsType<EmbedResult>(Resolver.Resolve("https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl?si=abc"));
+        Assert.Contains("https://open.spotify.com/embed/track/11dFghVXANMlKmJXsNCbNl", spotify.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("encrypted-media", spotify.Html.Value, StringComparison.Ordinal);
+        Assert.Null(await reader.ReadAsync(spotify, ct)); // 处理器返回 Vimeo 元数据，不能借给 Spotify。
+        Assert.Equal(explicitPlayer, Resolver.Resolve(explicitPlayer)?.Url);
+        Assert.Null(Resolver.Resolve("https://www.dailymotion.com/video/x84sh87"));
+        Assert.Null(Resolver.Resolve("https://geo.dailymotion.com/player.html?video=x84sh87"));
+    }
+
+    private sealed class PlaybackHandler : HttpMessageHandler
+    {
+        internal List<string> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request.RequestUri!.AbsoluteUri);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"provider_name":"Vimeo","type":"video","width":422,"height":750,"html":"<iframe src='https://attacker.example'></iframe>"}"""),
+            });
+        }
     }
 
     [Fact]

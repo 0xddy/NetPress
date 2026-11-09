@@ -308,7 +308,7 @@ export function BlockPanel({
   const tabsPrefix = `${prefix}-${definition.name.slice(5)}`;
   const plugins = store.canvas.plugins;
   const module = useModule(store, definition);
-  if (mode === "disabled") return <BlockCard icon={definition.icon} title={title} name={blockName(node)} description={description} />;
+  if (mode === "disabled") return <BlockCard icon={termsVariation?.icon ?? definition.icon} title={title} name={blockName(node)} description={description} />;
   // 原生 InspectorControls 的内容模式只接 content/list 两组；各设置面板属于默认组。
   const contentInspector = definition.name === "core/image" || NAVIGATION_BLOCKS.includes(definition.name);
   const autoInspector = module?.autoInspector !== false && (defaultEditing || contentInspector);

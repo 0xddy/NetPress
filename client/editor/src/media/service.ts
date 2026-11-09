@@ -43,9 +43,26 @@ export interface MediaInfo {
   readonly display?: MediaDisplay | undefined;
 }
 
+export type EmbedAspect = "21-9" | "18-9" | "16-9" | "4-3" | "1-1" | "9-16" | "1-2";
+
+/** 绑定到规范地址的播放器尺寸与类型。 */
+export interface EmbedPlayback {
+  readonly url: string;
+  readonly width: number;
+  readonly height: number;
+  readonly kind: "video" | "rich";
+  readonly aspect?: EmbedAspect | null;
+}
+
+/** 这些来源支持在作者提交时读取播放器数据。 */
+export function supportsEmbedPlayback(provider: string): boolean {
+  return provider === "youtube" || provider === "vimeo" || provider === "spotify";
+}
+
 /** 解析好的嵌入（`POST /embeds` 的回应）。 */
 export interface EmbedInfo {
   readonly backgroundPlayerUrl?: string | null;
+  readonly playback?: EmbedPlayback | null;
   readonly provider: string;
   readonly title: string | null;
   /** 规范化后的地址（存进区块属性的是它）。 */
@@ -77,8 +94,8 @@ export interface MediaService {
     onProgress?: UploadProgress,
     metadata?: { readonly caption?: string; readonly signal?: AbortSignal },
   ): Promise<MediaInfo>;
-  /** 把地址解析成嵌入；不支持的地址给 null；网络错误抛 Error。同一地址只解析一次。 */
-  resolveEmbed(url: string): Promise<EmbedInfo | null>;
+  /** 解析嵌入；不支持给 null，网络错误抛 Error。按地址和是否请求作者尺寸分别缓存。 */
+  resolveEmbed(url: string, includePlayback?: boolean): Promise<EmbedInfo | null>;
   /** 打开宿主的媒体选择器；取消给 null。 */
   pick(options?: PickOptions): Promise<readonly MediaInfo[] | null>;
 }
@@ -354,8 +371,9 @@ export function createMediaService(
       changes.dispatchEvent(new Event("change"));
       return info;
     },
-    resolveEmbed(url) {
-      const key = url.trim();
+    resolveEmbed(url, includePlayback = false) {
+      const address = url.trim();
+      const key = `${includePlayback}:${address}`;
       let pending = embeds.get(key);
       if (!pending) {
         pending = (async () => {
@@ -364,7 +382,7 @@ export function createMediaService(
             credentials: "same-origin",
             signal: AbortSignal.timeout(15000),
             headers: headers({ "Content-Type": "application/json" }),
-            body: JSON.stringify({ url: key }),
+            body: JSON.stringify({ url: address, ...(includePlayback ? { includePlayback } : {}) }),
           });
           if (response.status === 422 || response.status === 400) {
             embeds.delete(key);
@@ -372,19 +390,16 @@ export function createMediaService(
           }
           if (!response.ok)
             throw new Error(await problemText(response, __("Service.CouldNotResolveThisURL")));
-          const body = (await response.json()) as {
-            provider: string;
-            backgroundPlayerUrl?: string | null;
-            html: string;
-            title: string | null;
-            url: string;
-          };
+          const body = (await response.json()) as EmbedInfo;
+          if (includePlayback && !body.playback && supportsEmbedPlayback(body.provider))
+            embeds.delete(key);
           return {
             provider: body.provider,
             html: body.html,
             title: body.title,
             url: body.url,
             ...(body.backgroundPlayerUrl ? { backgroundPlayerUrl: body.backgroundPlayerUrl } : {}),
+            ...(includePlayback && body.playback ? { playback: body.playback } : {}),
           };
         })();
         // 失败不缓存：下次再试

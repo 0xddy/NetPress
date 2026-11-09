@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 describe("embedUrlOf", () => {
-  it("认哔哩哔哩 / YouTube / Vimeo 的视频地址", () => {
+  it("识别白名单中的单条媒体地址", () => {
     const urls = [
       "https://www.bilibili.com/video/BV1xx411c7mD",
       "https://bilibili.com/video/BV1xx411c7mD?p=2",
@@ -53,6 +53,9 @@ describe("embedUrlOf", () => {
       "http://youtu.be/dQw4w9WgXcQ",
       "https://vimeo.com/76979871",
       "https://player.vimeo.com/video/76979871",
+      "https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl",
+      "https://play.spotify.com/intl-fr/embed/album/4aawyAB9vmqN3uQ7FjRGTy?si=share",
+      "https://geo.dailymotion.com/player/xzyzw.html?video=x84sh87",
     ];
     for (const url of urls) expect(embedUrlOf(url)).toBe(url);
   });
@@ -72,6 +75,10 @@ describe("embedUrlOf", () => {
       "https://www.bilibili.com/read/cv123",
       "https://www.youtube.com/channel/UC123",
       "https://vimeo.com/channels/staffpicks",
+      "https://open.spotify.com/search/track",
+      "https://open.spotify.com/track/abc",
+      "https://www.dailymotion.com/video/x84sh87",
+      "https://geo.dailymotion.com/player.html?video=x84sh87",
       "ftp://vimeo.com/76979871",
     ];
     for (const text of no) expect(embedUrlOf(text)).toBeNull();
@@ -86,7 +93,7 @@ describe("粘贴视频地址", () => {
     const list = blocks(view);
     expect(list.map((block) => block.type)).toEqual(["core/embed"]);
     expect(list[0]?.attrs?.url).toBe(url);
-    // 来源还没解析：空的（节点视图随后写回）
+    // 直接粘贴先保存地址，预览时再静态解析来源。
     expect(list[0]?.attrs?.provider ?? "").toBe("");
     expect(list[0]?.id).toBeTruthy();
     expect(view.state.selection instanceof NodeSelection).toBe(true);

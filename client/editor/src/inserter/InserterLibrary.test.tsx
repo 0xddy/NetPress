@@ -11,12 +11,14 @@ import { NodeSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
 import type { MountContext } from "../context";
+import { buildTree } from "../list-view/tree";
 import { fakeMediaService, mediaInfo } from "../media/testing";
 import type { MediaInfo } from "../media/service";
 import type { PatternService } from "../patterns/service";
 import { PATTERN_REF_DEFINITION, fakePatternService, patternInfo } from "../patterns/testing";
 import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
+import { BlockTools } from "../toolbar/BlockTools";
 import { createStore } from "../ui/store";
 import { InserterLibrary } from "./InserterLibrary";
 import { BlockTypesList } from "./BlockTypesList";
@@ -298,6 +300,46 @@ describe("区块库", () => {
     expect(blocks[0]!.attrs).toMatchObject({ tagName: "section", backgroundColor: "primary" });
     expect(said).toEqual(["已插入卡片"]);
     expect(document.querySelector(".npe-ins-preview")).toBeNull();
+  });
+
+  it("嵌入来源可搜索，插入后在列表和工具栏沿用来源名称与图标", async () => {
+    const { ui, canvas, store } = setup();
+    const keys = items(ui).map((item) => item.dataset.key);
+    expect(keys.filter((key) => key?.startsWith("core/embed"))).toEqual([
+      "core/embed",
+      "core/embed#youtube",
+      "core/embed#spotify",
+      "core/embed#vimeo",
+      "core/embed#dailymotion",
+    ]);
+
+    const title = __("Embed.DailymotionTitle");
+    type(searchBox(ui), "Dailymotion");
+    await flush();
+    expect(items(ui).map((item) => item.textContent)).toEqual([title]);
+    const [item] = items(ui);
+    const path = item!.querySelector("svg.npe-wp-icon path")!;
+    expect(path.getAttribute("fill")).toBe("#333436");
+    item!.dispatchEvent(new MouseEvent("mouseenter"));
+    await flush();
+    expect(document.querySelector(".npe-ins-preview")?.textContent).toContain(__("Embed.DailymotionDescription"));
+
+    item!.click();
+    const { view, codec } = canvas;
+    expect(canvas.getTree().blocks).toMatchObject([{ type: "core/embed", attrs: { provider: "dailymotion" } }]);
+    expect(buildTree(codec, view.state.doc, new Set())).toMatchObject([{ label: title, icon: "embed-dailymotion" }]);
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+    const toolbar = document.body.appendChild(document.createElement("div"));
+    mounts.push(toolbar);
+    render(<BlockTools store={store} container={null} fixed announce={vi.fn()} />, toolbar);
+    const switcher = toolbar.querySelector<HTMLButtonElement>(".npe-wbt__switcher button")!;
+    expect(switcher.getAttribute("aria-label")).toContain(title);
+    expect(switcher.querySelector("svg.npe-wp-icon path")?.getAttribute("d")).toBe(path.getAttribute("d"));
+    switcher.click();
+    await flush();
+    const menu = document.querySelector('[role="menu"]')!;
+    expect(menu.textContent).toContain(__("BlockPanel.WrapIn"));
+    expect(menu.querySelector('[role="menuitemradio"]')).toBeNull();
   });
 
   it("多列里只能放栏：栏排最前，别的画淡不能点", () => {

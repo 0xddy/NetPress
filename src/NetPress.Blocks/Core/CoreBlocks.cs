@@ -406,6 +406,11 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("provider", I18n.Mark("Common.Source")))
             .Attribute(BlockAttributeDefinition.RichText("caption", I18n.Mark("Common.Description")))
             .Attribute(BlockAttributeDefinition.Boolean("allowResponsive", defaultValue: true))
+            .Attribute(BlockAttributeDefinition.Record("playback"))
+            .Variation("youtube", I18n.Mark("Embed.YouTubeTitle"), new { provider = "youtube" }, "social:youtube", I18n.Mark("Embed.YouTubeDescription"))
+            .Variation("spotify", I18n.Mark("Embed.SpotifyTitle"), new { provider = "spotify" }, "social:spotify", I18n.Mark("Embed.SpotifyDescription"))
+            .Variation("vimeo", I18n.Mark("Embed.VimeoTitle"), new { provider = "vimeo" }, "social:vimeo", I18n.Mark("Embed.VimeoDescription"))
+            .Variation("dailymotion", I18n.Mark("Embed.DailymotionTitle"), new { provider = "dailymotion" }, "embed-dailymotion", I18n.Mark("Embed.DailymotionDescription"))
             .Content(BlockContent.None)
             .RenderWith<EmbedBlock>());
 

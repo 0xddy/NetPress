@@ -1177,6 +1177,11 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         }
         appearance["url"] = url;
         appearance["provider"] = provider;
+        if (provider == "spotify" && QuoteTransfer.Text(source, "type") == "video")
+        {
+            // 原生保存壳只保留类型及比例类，没有播放器宽高。
+            appearance["playback"] = new JsonObject { ["url"] = url, ["width"] = 0, ["height"] = 0, ["kind"] = "video" };
+        }
         if (shell?.Children.FirstOrDefault(static child => child.LocalName == "figcaption")?.InnerHtml.Trim() is { } caption)
             appearance["caption"] = caption;
         if (source?["allowResponsive"] is JsonValue responsive && responsive.TryGetValue<bool>(out var allowResponsive))
