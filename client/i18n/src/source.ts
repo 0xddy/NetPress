@@ -2648,6 +2648,7 @@ export const sourceMessages: Record<string, string> = {
   "Taxonomies.ParentLabel": "\u7236\u7EA7{0}",
   "Taxonomies.Remove": "\u79FB\u9664 {0}",
   "Taxonomies.SeparateWithCommasOrTheEnterKey": "\u7528\u9017\u53F7\u6216\u56DE\u8F66\u5206\u9694\u3002",
+  "TemplatePart.EditOriginal": "\u7F16\u8F91\u539F\u90E8\u4EF6",
   "TemplatePartPicker.ChooseFooter": "\u9009\u62E9\u9875\u811A",
   "TemplatePartPicker.ChooseHeader": "\u9009\u62E9\u9875\u7709",
   "TemplatePartPicker.ChooseTemplatePart": "\u9009\u62E9\u6A21\u677F\u90E8\u4EF6",

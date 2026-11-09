@@ -13,6 +13,7 @@ import type { RegionEntityVersion } from "./region";
 import { createUiStore } from "./ui";
 import { isNavigationMenuOnly } from "../navigation-menus";
 import { treeToDoc } from "../serialize/json";
+import { nodeName } from "../schema/schema";
 
 export interface OverlayRecord {
   readonly theme: string;
@@ -55,7 +56,7 @@ export class NavigationOverlays {
   readonly sessions = new Map<string, OverlaySession>();
   private readonly listeners = new Set<() => void>();
   private partRequest: AbortController | null = null;
-  private inlineScroll: { readonly viewport: HTMLElement; readonly top: number } | null = null;
+  private partReturn: { readonly reference: HTMLElement; readonly viewport: HTMLElement | null; readonly top: number } | null = null;
   busy = false;
   indexRevision = 0;
   constructor(readonly root: AppServices) {}
@@ -161,8 +162,14 @@ export class NavigationOverlays {
     this.show(session, anchor);
   }
   private show(session: OverlaySession, anchor: HTMLElement | null) {
-    const viewport = anchor?.closest<HTMLElement>(".npe-app__canvas");
-    this.inlineScroll = viewport ? { viewport, top: viewport.scrollTop } : null;
+    const view = this.root.store.canvas.view;
+    const { selection } = view.state;
+    const selectedReference = session.part && selection instanceof NodeSelection &&
+      selection.node.type.name === nodeName("core/template-part") && selection.node.attrs.slug === session.part.name
+      ? view.nodeDOM(selection.from) : null;
+    const reference = anchor?.parentElement ?? (selectedReference instanceof HTMLElement ? selectedReference : null);
+    const viewport = reference?.closest<HTMLElement>(".npe-app__canvas") ?? null;
+    this.partReturn = reference ? { reference, viewport, top: viewport?.scrollTop ?? 0 } : null;
     if (anchor) {
       const ui = this.root.ui.get();
       session.app.ui.set({
@@ -177,11 +184,11 @@ export class NavigationOverlays {
   close(restoreFocus = false) {
     this.partRequest?.abort();
     const active = this.active;
-    const reference = this.inlineAnchor?.parentElement;
-    const scroll = this.inlineScroll;
+    const returnTo = this.partReturn;
+    const reference = returnTo?.reference;
     this.active = null;
     this.inlineAnchor = null;
-    this.inlineScroll = null;
+    this.partReturn = null;
     if (active?.app.ui.get().publishPanel) active.app.ui.set({ publishPanel: null });
     this.notify();
     if (restoreFocus && active?.part) requestAnimationFrame(() => {
@@ -195,10 +202,11 @@ export class NavigationOverlays {
         reference.focus({ preventScroll: true });
         if (!(selection instanceof NodeSelection) || selection.from !== pos)
           view.dispatch(view.state.tr.setSelection(NodeSelection.create(doc, pos)));
+        if (reference.ownerDocument.activeElement !== reference) view.focus();
       } else {
         view.focus();
       }
-      if (scroll?.viewport.isConnected) scroll.viewport.scrollTop = scroll.top;
+      if (returnTo?.viewport?.isConnected) returnTo.viewport.scrollTop = returnTo.top;
     });
   }
   replaceBody(session: OverlaySession, body: BlockTree) {

@@ -4749,6 +4749,7 @@ internal static class SourceMessages
         ["TemplateEditorPage.ThisTemplateNoLongerHasAnOverride"] = ["\u8FD9\u4E2A\u6A21\u677F\u5DF2\u7ECF\u6CA1\u6709\u8986\u76D6\u4E86\u3002"],
         ["TemplateEditorPage.UpdateFile"] = ["\u66F4\u65B0\u6587\u4EF6"],
         ["TemplateEditorPage.ValidationResult"] = ["\u6821\u9A8C\u7ED3\u679C"],
+        ["TemplatePart.EditOriginal"] = ["\u7F16\u8F91\u539F\u90E8\u4EF6"],
         ["TemplatePartPicker.ChooseFooter"] = ["\u9009\u62E9\u9875\u811A"],
         ["TemplatePartPicker.ChooseHeader"] = ["\u9009\u62E9\u9875\u7709"],
         ["TemplatePartPicker.ChooseTemplatePart"] = ["\u9009\u62E9\u6A21\u677F\u90E8\u4EF6"],

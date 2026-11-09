@@ -168,7 +168,7 @@ it("整页模板从选中引用或列表打开共享组件，保留独立草稿�
   canvas.view.dispatch(change.setSelection(NodeSelection.create(change.doc, 0)));
   const rootPost = createRegionStore({ context: original.context, region, getBody: () => canvas.getTree(),
     initial: { ...emptyPost("region"), title: region.label, status: "published", body: canvas.getTree() } });
-  const app: AppServices = { ...original, post: rootPost, data: {
+  const app: AppServices = { ...original, post: rootPost, ui: createUiStore({ fixedToolbar: true, sidebarOpen: false }, "part-toolbar-test"), data: {
     ...original.data, region, type: { name: "template", label: region.label, icon: "layout", supports: [] },
   } };
   const manager = navigationOverlays(app);
@@ -196,7 +196,11 @@ it("整页模板从选中引用或列表打开共享组件，保留独立草稿�
     await settle();
   });
   await act(() => render(<App services={app} canvasHost={canvas.view.dom.parentElement!} />, host));
-  await click(".npe-header__edit-template-part");
+  await act(async () => { canvas.view.focus(); await settle(); });
+  const originalPart = [...host.querySelectorAll<HTMLButtonElement>(".npe-wbt button")]
+    .find(button => button.textContent === __("TemplatePart.EditOriginal"));
+  expect(originalPart).toBeDefined();
+  await act(async () => { originalPart!.click(); await settle(); });
   const header = manager.active!;
   expect(host.querySelector('[data-template-part="header"]')).not.toBeNull();
   await act(() => header.app.ui.set({ sidebarOpen: true, sidebarTab: "post" }));
@@ -204,6 +208,8 @@ it("整页模板从选中引用或列表打开共享组件，保留独立草稿�
   expect(host.querySelector('[data-template-part="header"] .npe-post-card button')).toBeNull();
   await act(() => header.store.canvas.view.dispatch(header.store.state.tr.insertText("页眉草稿", 1)));
   await click("[data-template-part] .npe-header__back button");
+  expect(canvas.view.state.selection).toBeInstanceOf(NodeSelection);
+  expect(canvas.view.state.selection.from).toBe(0);
   await click(".npe-header__template-parts > button");
   await act(async () => {
     [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]

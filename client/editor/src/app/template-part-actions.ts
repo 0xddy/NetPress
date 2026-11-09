@@ -1,4 +1,5 @@
 import { __, sprintf } from "@netpress/editor-sdk";
+import { useState } from "preact/hooks";
 import { closeHistory } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
 import { NodeSelection } from "prosemirror-state";
@@ -10,6 +11,7 @@ import { findById } from "../serialize/ids";
 import type { MenuEntry } from "./components/DropdownMenu";
 import type { TemplatePartArea, TemplatePartInfo } from "./data";
 import type { AppServices } from "./services";
+import { useNavigationOverlays } from "./navigation-overlays";
 
 export const TEMPLATE_PART_BLOCK = "core/template-part";
 
@@ -22,6 +24,27 @@ export interface TemplatePartPickerRequest {
 export function templateParts(app: AppServices): readonly TemplatePartInfo[] {
   const region = app.data.region;
   return !app.overlayRoot && region?.versioned ? region.parts ?? [] : [];
+}
+
+/** 顶栏目录与区块工具栏共用同一个聚焦部件入口。 */
+export function useOpenTemplatePart(app: AppServices) {
+  const overlays = useNavigationOverlays(app);
+  const [loading, setLoading] = useState(false);
+  const disabled = loading || overlays.busy;
+  const open = async (name: string) => {
+    if (disabled) return;
+    setLoading(true);
+    try {
+      await overlays.openPart(name);
+    } catch (error) {
+      app.notices.notify(error instanceof Error
+        ? sprintf(__("Mount.CouldNotOpenTheEditor"), error.message)
+        : __("Actions.SavingFailed"), undefined, "template-part-open");
+    } finally {
+      setLoading(false);
+    }
+  };
+  return { disabled, loading, open };
 }
 
 function partArea(part: TemplatePartInfo): TemplatePartArea {

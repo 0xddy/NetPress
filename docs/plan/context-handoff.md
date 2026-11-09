@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W65 基准 `c1dca623`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5297、修后 5298。核读模板部件内层、原部件按钮、站点编辑器导航和当前实体保存。两站在 390／1440px 的父模板页眉和页脚核验原位快捷键、聚焦入口、回焦、窄屏覆盖。四组真实分项保存分别写入页脚、页眉和父模板，匿名按次回读及保存重开通过。台账 `#template-part-original-and-inline-save`，G 盘 `w65-freeze.json`、`w65-browser-verification.json`。接续 S-03／S-07 对照概览中的父模板与部件子树、跨实体选区、收折和拖放范围，复用本批保存结果。
+
 - TT5-W64 基准 `8d3fb371`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5296、修后 5297。核读已安装快捷键、概览和工具栏实现。普通页、索引和独立页脚的 390／1440px 六对会话验证 Shift+Alt+O、列表／大纲、区域轮换和遮挡。普通页另在三种工具栏模式核对 Alt+F10、方向键、Escape、标题转向插入器及输入后撤销。G 盘 `w64-freeze.json`、`w64-browser-verification.json`，台账 `#editor-overview-and-toolbar-shortcuts`。接续从真实父模板进入同路由内联部件，集中核对内部焦点、双层面板、编辑返回和保存范围，复用独立部件及 W61 的多实体结果。
 
 - TT5-W63 基准 `7e54b030`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5295、修后 5296。核读设置、概览、工具栏与过渡的已安装源码，合批修区块设置回画布、概览关闭回顶栏、覆盖层焦点和换宽行为。普通页、索引、独立页脚各 390／768／1440px 共九对会话，术语模板在 390px 不重选即可切网格，保存重开及匿名回读通过。G 盘 `w63-focus-wp-discovery.json`、`w63-focus-acceptance.json`、`w63-browser-verification.json`，台账 `#editor-panel-focus-and-viewport`。下一批 S-07 继续核文档概览已打开时的 Shift+Alt+O、关联区域焦点和窄屏其他入口，复用已有关闭按钮与 Escape 验收。

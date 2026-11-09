@@ -27738,6 +27738,10 @@ msgstr "Header"
 msgid "TemplatePartPicker.ChooseTemplatePart"
 msgstr "Choose a template part"
 
+#: client/editor/src/toolbar/segments.tsx
+msgid "TemplatePart.EditOriginal"
+msgstr "Edit original"
+
 #: client/editor/src/app/template-part-actions.ts
 msgid "TemplatePartPicker.ChooseHeader"
 msgstr "Choose a header"

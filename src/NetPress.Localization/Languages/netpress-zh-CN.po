@@ -27738,6 +27738,10 @@ msgstr "页眉"
 msgid "TemplatePartPicker.ChooseTemplatePart"
 msgstr "选择模板部件"
 
+#: client/editor/src/toolbar/segments.tsx
+msgid "TemplatePart.EditOriginal"
+msgstr "编辑原部件"
+
 #: client/editor/src/app/template-part-actions.ts
 msgid "TemplatePartPicker.ChooseHeader"
 msgstr "选择页眉"

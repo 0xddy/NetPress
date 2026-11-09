@@ -16,7 +16,7 @@ import { bindingControl, stageBindingValue } from "../bindings/control";
 import { BEFORE_BODY_HISTORY } from "../bindings/field-edits";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useContext, useLayoutEffect, useState } from "preact/hooks";
 import type { MenuEntry, MenuGroup } from "../app/components/DropdownMenu";
 import { blockTarget, setBlockAttrs, type BlockTarget } from "../canvas/blocks";
 import { isPatternInstance } from "../canvas/editing-mode";
@@ -76,6 +76,8 @@ import { CoverSegment } from "./CoverControls";
 import { SiteLogoSegment } from "./SiteLogoControls";
 import { PageListEdit } from "../inspector/PageListPanel";
 import { PostDateControls } from "./PostDateControls";
+import { AppContext, type AppServices } from "../app/services";
+import { templateParts, useOpenTemplatePart } from "../app/template-part-actions";
 
 /** 打开属性模式的链接浮层。 */
 export interface LinkEdit {
@@ -125,6 +127,8 @@ export const CODE_LANGUAGES: readonly { readonly id: string; readonly label: str
 /** 中间那一段；没有的区块给 null。 */
 export function BlockSegment(props: SegmentProps) {
   switch (props.definition.name) {
+    case "core/template-part":
+      return <TemplatePartOriginalSegment {...props} />;
     case "core/html":
       return <HtmlControls store={props.store} node={props.target.node} definition={props.definition} announce={props.announce} />;
     case "core/post-template":
@@ -231,6 +235,19 @@ export function BlockSegment(props: SegmentProps) {
     default:
       return <ModuleSegment {...props} />;
   }
+}
+
+function TemplatePartOriginalSegment({ store, target }: SegmentProps) {
+  const app = useContext(AppContext);
+  if (!app || app.store !== store || !store.canvas.view.editable) return null;
+  const part = templateParts(app).find(({ name }) => name === target.node.attrs.slug);
+  return part ? <EditOriginalTemplatePart app={app} name={part.name} /> : null;
+}
+
+function EditOriginalTemplatePart({ app, name }: { readonly app: AppServices; readonly name: string }) {
+  const { disabled, open } = useOpenTemplatePart(app);
+  const label = __("TemplatePart.EditOriginal");
+  return <ToolbarButton label={label} disabled={disabled} onClick={() => void open(name)}>{label}</ToolbarButton>;
 }
 
 function SiteIdentitySegment(props: SegmentProps) {
