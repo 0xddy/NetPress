@@ -45,6 +45,8 @@ export function canMoveBlock(context: EditingContext, pos: number): boolean {
 }
 
 export function canRemoveBlock(context: EditingContext, pos: number): boolean {
+  const $pos = editingDocument(context).resolve(pos);
+  if ($pos.nodeAfter?.type.name === "core_tab_panel" && $pos.parent.type.name === "core_tab_panels" && $pos.parent.childCount === 1) return false;
   return !lockAt(context, pos).remove;
 }
 

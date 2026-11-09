@@ -3,7 +3,7 @@ import { __ } from "@netpress/editor-sdk";
 import { Fragment, type Node, type Schema } from "prosemirror-model";
 import { Plugin, PluginKey, TextSelection, type Command, type EditorState } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { closeHistory } from "prosemirror-history";
+import { closeHistory, isHistoryTransaction } from "prosemirror-history";
 import type { BlockDefinition } from "../schema/definitions";
 import { wrapperAttrs } from "../schema/supports";
 import { nodeName } from "../schema/schema";
@@ -18,6 +18,7 @@ import { blockEditingMode, editingDocument, templateEditingLock, type EditingCon
 interface LocalState { readonly open: ReadonlyMap<string, boolean>; readonly tabs: ReadonlyMap<string, number> }
 export const finiteKey = new PluginKey<LocalState>("finite");
 const is = (node: Node, name: string) => node.type.name === nodeName(`core/${name}`);
+const hasTabPanels = (root: Node) => root.content.content.some(child => is(child, "tab-panels") && child.childCount > 0);
 export function finiteBlocked(context: EditingContext, pos: number, structure = false): boolean {
   const doc = editingDocument(context);
   const mode = blockEditingMode(context, pos);
@@ -142,7 +143,7 @@ export function finiteStructure(id: string, action: FiniteAction): Command {
       const insertIndex = Math.min(index + 1, items.length);
       items.splice(insertIndex, 0, item); if (tabs) labels.splice(insertIndex, 0, state.schema.nodes[TAB_LABEL]!.create()); index = insertIndex;
     } else if (action === "remove") {
-      if (!items[index] || !canRemoveBlock(state, itemPos) || !canInsertChildren(state, containerPos)) return false;
+      if ((tabs && items.length <= 1) || !items[index] || !canRemoveBlock(state, itemPos) || !canInsertChildren(state, containerPos)) return false;
       items.splice(index, 1); if (tabs) labels.splice(index, 1); index = Math.min(index, Math.max(0, items.length - 1));
     } else {
       const next = index + (action === "before" ? -1 : 1);
@@ -263,10 +264,13 @@ export function finitePlugin(definitions: readonly BlockDefinition[]): Plugin {
     },
     filterTransaction(tr, state) {
       if (!tr.docChanged || tr.getMeta("finiteSync")) return true;
+      const history = isHistoryTransaction(tr);
       let allowed = true;
       state.doc.descendants((node, pos) => {
         if (!["details", "accordion", "accordion-item", "accordion-heading", "accordion-panel", "tabs", "tab-list", "tab-panels", "tab-panel"].some(name => is(node, name))) return;
         const next = findById(tr.doc, node.attrs.id)?.node;
+        // 保留仍存在的标签组的最后一个面板；整组删除、旧空容器和历史恢复仍可用。
+        if (!history && next && is(node, "tabs") && is(next, "tabs") && hasTabPanels(node) && !hasTabPanels(next)) allowed = false;
         if (next && !node.content.eq(next.content) && finiteBlocked(state, pos)) allowed = false;
         if (!is(node, "tab-list")) return;
         if (next && !node.content.eq(next.content) && (bindingsOf(node).tabs || finiteBlocked(state, pos))) allowed = false;

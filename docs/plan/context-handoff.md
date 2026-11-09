@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W25 已对齐访客标签方向键只移焦、确认才激活，以及编辑器保留最后一个标签。原版 Docker 8096 经 18097，本站修前 5208、修后 5209，源码覆盖九块、原版编辑器与两份访客脚本。两端 390px 投稿及页面编辑验证成对移位和保存重开。本站 1440px 作者在列表视图鼠标拖动手风琴条目，标签末项删除禁用并重开；原版当轮桌面工具栏采集只作部分证据。访客两端 1440px／390px 同名详情、自动关闭、按键、减少动效和溢出有实测。本站重排保留默认标签身份，原版保留数字索引。证据 `w25-native-finite-source.json`、`w25-freeze.json`、`w25-finite-discovery-{wp,np}-{guest,reorder}.json`、`w25-finite-acceptance.json` 与 `w25-finite-acceptance-desktop.json`，台账 `#finite-container-keyboard-and-order`。接续从原生搜索、简码与 HTML 的既有交互证据核销，按 45 号台账集中补角色、窄屏和真实保存链。
+
 - TT5-W24 已补音频附件详情的特色图设置、更换及移除。原版 8096 经 18097，本站修前 5205、修后 5207、隔离接收方 5206。核对实际经典附件页、编辑与上传源码、原生 WXR 导出，本站 1440px 取消/回焦及替换、390px 移除/回焦、资料保存重开通过。原版音频优先导入 3 个、重导跳过 3 个，本站图片优先导入 5 个、重导跳过 5 个，手改艺术家专辑、自选封面映射及本站明确移除均保留。390px 匿名页用迁入附件和封面播放，音频字节哈希与原件相同。证据 `w24-native-audio-source.json`、`w24-authoring-discovery-wp-selected.json`、`w24-authoring-discovery-wp-remove.json`、`w24-artwork-acceptance.json`，台账 `#audio-attachment-artwork-transfer`。原版未安装导入插件，接收方是本站。下一批回到 E-005／E-019 的详情、手风琴、标签页专用交互，先核销既有 B3 实现及台账浏览器证据，再按组补原生源码、低权和窄屏保存链。
 
 - TT5-W23 的文件复制、PDF 拖动及投稿者音频 URL 已合批修复，基准 `bde32295`，Docker 原版 8096 经 18097，NetPress 修前 5203、修后 5204。源码定位包含 `block-library.js`、`block-editor.js`、四块定义和 PHP 渲染器。两端桌面作者、窄屏投稿者和页面编辑者各一组，本站修后按同一角色矩阵实测完整剪贴板地址、600→620px、公开音频 URL 保存重开。投稿者直接地址绕过要求上传权限的嵌入解析。两端 390px 匿名页实际换第二首，取得 WAV 并计时到 0:01。保留原版网址轨道字符串 ID 边界和本站已有媒体复用能力差异。证据 `w23-native-media-source.json`、`w23-media-discovery.json`、`w23-file-valid-actions.json`、`w23-np-clipboard.json`、`w23-contributor-audio.json`、`w23-media-acceptance.json`、`w23-playlist-visitor.json`，台账 `#audio-file-playlist-authoring`。夹具已回收，证据留 G 盘。接续从 45 号台账 E-005／E-019 音频附件资料、封面和迁移往返，与 W23 浏览器结果分开核销。

@@ -609,4 +609,13 @@
 <p>原版已保存的附件通过原生 <code>export_wp</code> 生成 WXR，音频在图片前导入，3 个附件成功、重导跳过 3 个，手改资料和自选图映射到目标 ID。本站实际导出文件以图片在音频前导入，5 个附件成功、重导跳过 5 个，移除封面保持为空。迁移夹具 URL 仅在隔离站换成实际下载端口，允许本地附件下载的配置仅用于迁入站。原版没有安装 WordPress Importer，迁入操作均在本站。390px 匿名页以 Enter 播放迁入音频，封面可见，MP3 的 SHA-256 与上传样本一致，页面无横向溢出。</p>
 <p>证据 <code>w24-native-audio-source.json</code>、<code>w24-authoring-discovery-wp-selected.json</code>、<code>w24-authoring-discovery-wp-remove.json</code>、<code>w24-authoring-discovery-np-live.json</code>、<code>w24-artwork-acceptance.json</code> 和 <code>w24-artwork-acceptance-empty.json</code>，均在 G 盘 <code>artifacts/twentytwentyfive/wp-parity/</code>。失败的早期采集样本包含选图弹窗初始上传页签、异步隐藏字段和隔离站下载地址定位，由针对这些条件的采集复验替代。</p>
 <p>Release 构建零警告，778 项首轮通过、64 项按条件跳过，翻译索引刷新后原失败项所在的两条检查复验通过。Debug 779 项通过、64 项按条件跳过。NP/UI 250 项、类型、定向 ESLint、格式、CLI 与宿主健康检查通过。媒体页 Stylelint 的 11 条诊断与基线相同。真实附件夹具已回收，隔离宿主已关闭。</p>
+<h2 id="finite-container-keyboard-and-order">TT5-W25 详情、手风琴与标签页</h2>
+<p>基准 <code>50364098</code>。原版为 Docker WordPress 7.1.3 和 Twenty Twenty-Five 1.5，NetPress 修前 5208、修后 5209。核对原版九块 <code>block.json</code>、编辑器 <code>block-library.js</code>、手风琴和标签页的独立前台脚本、区块 CSS 以及本站对应画布、访客渲染和拖动代码。复用 B02 对列表、标题级别、外观与重置的覆盖，补访客按键序列、编辑重排和末项删除。</p>
+<table><thead><tr><th>编号</th><th>修前差异</th><th>修后实测</th></tr></thead><tbody>
+<tr><td>W25-A／E-005 标签页访客按键</td><td>原版方向键、Home 和 End 只移动焦点，本站会同时切换显示正文。</td><td>1440px 和 390px 实际按右键、Enter、Home、空格、左键回绕。焦点在标签间独立移动，确认时才更新选中状态、可见面板及 Tab 键停靠点。嵌套、多容器、动态插入及从右到左方向由集中场景验证。</td></tr>
+<tr><td>W25-B／E-005 最后一个标签</td><td>原版投稿者删到一项时，移除按钮禁用。本站从三项可继续删到零项并保存。</td><td>桌面作者和 390px 投稿者依次减至两项、一项，第三次移除入口禁用，保存重开仍有成对标签和正文。通用编辑事务也保护仍存在的标签组，整组删除和撤销由集中场景验证。</td></tr>
+</tbody></table>
+<p>两端 390px 投稿者与页面编辑者的实际移位按相同顺序移动标签、正文和手风琴内容，保存返回 200。本站桌面通过列表视图实际拖动手风琴条目至末尾，重开后标题和正文仍成对。原版保持默认项的数字索引，本站重排时保留作者原先指定的默认标签，并在移除后采用有效索引。访客两端的同名详情和手风琴自动关闭均通过。桌面手风琴切换观测到 2 项动画，390px 减少动效下为 0，页面无横向溢出。</p>
+<p>证据在 G 盘 <code>artifacts/twentytwentyfive/wp-parity/</code>，包括 <code>w25-native-finite-source.json</code>、<code>w25-freeze.json</code>、两端 <code>w25-finite-discovery-*-guest.json</code> 与 <code>*-reorder.json</code>、修后 <code>w25-finite-acceptance.json</code> 及 <code>w25-finite-acceptance-desktop.json</code>。原版当轮桌面工具栏采集未取得移动按钮，使用原版源码和窄屏实际操作作为本轮重排参照。本站桌面首轮拖动坐标落到组外，改用源行隐藏后的目标坐标并从列表选中标签栏，重跑该桌面组合通过。</p>
+<p>Release 构建零警告，Debug 与 Release 各 779 项通过、64 项按条件跳过。编辑器 991 项、定向 ESLint、类型、格式、CLI 与宿主健康检查通过。临时账号和原版夹具已删除，本站隔离夹具已移入回收站，隔离宿主已关闭。</p>
 </article></main></body></html>

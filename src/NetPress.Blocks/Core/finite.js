@@ -6,7 +6,7 @@
   const rootTabs = "[data-np-tabs]";
   const tabButtons = root => Array.from(root.querySelectorAll('.wp-block-tab-list [role="tab"]')).filter(button => button.closest(rootTabs) === root);
   const tabPanels = root => Array.from(root.querySelectorAll('.wp-block-tab-panel')).filter(panel => panel.closest(rootTabs) === root);
-  const activate = (root, value, focus = false) => {
+  const activate = (root, value) => {
     const buttons = tabButtons(root);
     if (!buttons.length) { tabPanels(root).forEach(panel => panel.hidden = false); return; }
     const index = Math.max(0, Math.min(buttons.length - 1, value));
@@ -14,7 +14,6 @@
     buttons.forEach((button, position) => { button.setAttribute("aria-selected", String(position === index)); button.tabIndex = position === index ? 0 : -1; });
     tabPanels(root).forEach(panel => panel.hidden = panel.id !== selected.getAttribute("aria-controls"));
     root.dataset.npActiveTab = String(index);
-    if (focus) selected.focus();
   };
   const openItem = (item, opened) => {
     const heading = Array.from(item.children).find(child => child.classList.contains("wp-block-accordion-heading"));
@@ -73,7 +72,7 @@
     if (!buttons.length || current < 0 || (!delta && event.key !== "Home" && event.key !== "End")) return;
     event.preventDefault();
     const index = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (current + delta + buttons.length) % buttons.length;
-    if (root) activate(root, index, true); else buttons[index].focus();
+    buttons[index].focus();
   });
   document.addEventListener("beforematch", event => reveal(event.target), true);
   const hash = () => {

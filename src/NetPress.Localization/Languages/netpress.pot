@@ -8921,7 +8921,7 @@ msgstr ""
 msgid "Finite.DetailsDescription"
 msgstr ""
 
-#: client/editor/src/canvas/finite.ts:201
+#: client/editor/src/canvas/finite.ts:202
 msgid "Finite.HeadingPlaceholder"
 msgstr ""
 
@@ -8984,11 +8984,11 @@ msgstr ""
 msgid "Finite.ShowIcon"
 msgstr ""
 
-#: client/editor/src/canvas/finite.ts:200
+#: client/editor/src/canvas/finite.ts:201
 msgid "Finite.SummaryHelp"
 msgstr ""
 
-#: client/editor/src/canvas/finite.ts:200
+#: client/editor/src/canvas/finite.ts:201
 msgid "Finite.SummaryPlaceholder"
 msgstr ""
 
@@ -9038,7 +9038,7 @@ msgstr ""
 msgid "Finite.TabRemove"
 msgstr ""
 
-#: client/editor/src/canvas/finite.ts:225
+#: client/editor/src/canvas/finite.ts:226
 msgid "Finite.TabTitle"
 msgstr ""
 
