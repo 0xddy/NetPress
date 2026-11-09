@@ -942,12 +942,42 @@
   padding: 0;
 }
 
-.is-directory-preview .npe-ins-frame__content :where(.np-columns) {
+.is-directory-preview .npe-ins-frame__content :where(h1, h2, h3, h4, h5, h6):where(:not(.has-text-color)) {
+  color: inherit;
+}
+
+.is-directory-preview .npe-ins-frame__content > :where(h1, h2, h3, h4, h5, h6),
+.is-directory-preview .npe-ins-frame__content :where(.np-media-text__content) > :where(h1, h2, h3, h4, h5, h6, p) {
+  margin-block: revert;
+}
+
+.is-directory-preview .npe-ins-frame__content :where(.np-group.is-layout-constrained):where(:not(.np-has-inline-padding)) {
+  padding-inline: var(--np-pattern-root-padding, 0px);
+}
+
+.is-directory-preview .npe-ins-frame__content :where(.np-group.is-layout-constrained) :where(:not(.alignfull.is-layout-flow) > .np-group.is-layout-constrained:not(.alignfull, .np-has-inline-padding)) {
+  padding-inline: 0;
+}
+
+.is-directory-preview .npe-ins-frame__content > :where(.np-columns) {
   margin-block-end: 1.75em;
 }
 
-.is-directory-preview .npe-ins-frame__content .np-column > figure.np-image:where(:not([class*="has-margin-bottom-"])) {
+.is-directory-preview .npe-ins-frame__content :where(.is-layout-flow, .is-layout-constrained) > figure.np-image:where(:not([class*="has-margin-bottom-"])),
+.is-directory-preview .npe-ins-frame__content :where(.np-gallery) > figure.np-image:where(:not([class*="has-margin-bottom-"])) {
   margin-block-end: 0;
+}
+
+.is-directory-preview .npe-ins-frame__content :where(.is-layout-flow, .is-layout-constrained) > figure.np-image:where(:not(:first-child, [class*="has-margin-top-"])) {
+  margin-block-start: var(--np-parent-block-gap, var(--np-style-block-gap, 1.2rem));
+}
+
+.is-directory-preview .npe-ins-frame__content > figure:where(.np-image, .np-gallery):where(:not([class*="has-margin-bottom-"])) {
+  margin-block-end: 1em;
+}
+
+.is-directory-preview .npe-ins-frame__content :where(ol, ul).np-block-list {
+  padding-inline-start: 40px;
 }
 
 .is-directory-preview .npe-ins-frame__content > p {

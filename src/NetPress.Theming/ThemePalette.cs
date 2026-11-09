@@ -139,7 +139,37 @@ public sealed partial class ThemePalette : IThemePalette
         return [.. slots.Values];
     }
 
-    // WordPress 隐藏默认色板时仍输出这些 CSS 变量，已有文章中的预设类可以继续使用。
+    // WordPress 允许主题隐藏默认色板，但仍给已保存的核心颜色生成 CSS。
+    private static readonly (string Slug, string Value)[] DefaultColors =
+    [
+        ("black", "#000000"),
+        ("cyan-bluish-gray", "#abb8c3"),
+        ("white", "#ffffff"),
+        ("pale-pink", "#f78da7"),
+        ("vivid-red", "#cf2e2e"),
+        ("luminous-vivid-orange", "#ff6900"),
+        ("luminous-vivid-amber", "#fcb900"),
+        ("light-green-cyan", "#7bdcb5"),
+        ("vivid-green-cyan", "#00d084"),
+        ("pale-cyan-blue", "#8ed1fc"),
+        ("vivid-cyan-blue", "#0693e3"),
+        ("vivid-purple", "#9b51e0"),
+    ];
+
+    internal static IReadOnlyList<ThemePreset> ReadColorsForStyles(JsonElement? settings)
+    {
+        var declared = Read(settings, ColorsPath, "color");
+        if (StyleMerge.Get(settings, "color.defaultPalette")?.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            return declared;
+
+        var slots = DefaultColors.ToDictionary(static item => item.Slug,
+            static item => new ThemePreset(item.Slug, item.Slug, item.Value), StringComparer.Ordinal);
+        foreach (var item in declared)
+            slots[item.Slug] = item;
+        return [.. slots.Values];
+    }
+
+    // WordPress 隐藏默认渐变时仍输出这些 CSS 变量，已有文章中的预设类可以继续使用。
     private static readonly ThemePreset[] DefaultGradients =
     [
         new("vivid-cyan-blue-to-vivid-purple", I18n.Mark("GradientPreset.VividCyanBlueToVividPurple"), "linear-gradient(135deg,rgb(6,147,227) 0%,rgb(155,81,224) 100%)"),

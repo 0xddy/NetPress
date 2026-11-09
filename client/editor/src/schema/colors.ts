@@ -73,10 +73,10 @@ export function colorAttrs(
       custom = attrs[customName];
     const separatorColor = definition.name === "core/separator" && property === "background-color";
     if (isColorSlug(preset)) {
-      if (inlinePresets) {
+      if (inlinePresets || (property === "color" && preset === "text"))
         declarations.push(`${property}:var(--np-color-${preset})`);
-        if (separatorColor) declarations.push(`color:var(--np-color-${preset})`);
-      }
+      if (separatorColor && (inlinePresets || preset === "text"))
+        declarations.push(`color:var(--np-color-${preset})`);
       classes.push(marker);
       if (
         property !== "background-color" ||

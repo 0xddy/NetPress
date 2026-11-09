@@ -8308,35 +8308,35 @@ msgstr ""
 msgid "DocumentPanel.Words"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:181
+#: src/NetPress.Theming/ThemePalette.cs:211
 msgid "Duotone.BlueOrange"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:177
+#: src/NetPress.Theming/ThemePalette.cs:207
 msgid "Duotone.BlueRed"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:174
+#: src/NetPress.Theming/ThemePalette.cs:204
 msgid "Duotone.DarkGrayscale"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:175
+#: src/NetPress.Theming/ThemePalette.cs:205
 msgid "Duotone.Grayscale"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:179
+#: src/NetPress.Theming/ThemePalette.cs:209
 msgid "Duotone.MagentaYellow"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:178
+#: src/NetPress.Theming/ThemePalette.cs:208
 msgid "Duotone.Midnight"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:180
+#: src/NetPress.Theming/ThemePalette.cs:210
 msgid "Duotone.PurpleGreen"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:176
+#: src/NetPress.Theming/ThemePalette.cs:206
 msgid "Duotone.PurpleYellow"
 msgstr ""
 
@@ -8514,7 +8514,7 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:248
 #: client/editor/src/canvas/views/embed.ts:445
 #: client/editor/src/canvas/views/embed.ts:484
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:622
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:630
 msgid "Embed.CannotEmbed"
 msgstr ""
 
@@ -9738,54 +9738,54 @@ msgstr ""
 msgid "GapInserter.AddABlockBetweenBlocks"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:152
+#: src/NetPress.Theming/ThemePalette.cs:182
 msgid "GradientPreset.BlushBordeaux"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:107
-#: src/NetPress.Theming/ThemePalette.cs:151
+#: src/NetPress.Theming/ThemePalette.cs:181
 msgid "GradientPreset.BlushLightPurple"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:150
+#: src/NetPress.Theming/ThemePalette.cs:180
 msgid "GradientPreset.CoolToWarmSpectrum"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:155
+#: src/NetPress.Theming/ThemePalette.cs:185
 msgid "GradientPreset.ElectricGrass"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:146
+#: src/NetPress.Theming/ThemePalette.cs:176
 msgid "GradientPreset.LightGreenCyanToVividGreenCyan"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:109
-#: src/NetPress.Theming/ThemePalette.cs:153
+#: src/NetPress.Theming/ThemePalette.cs:183
 msgid "GradientPreset.LuminousDusk"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:147
+#: src/NetPress.Theming/ThemePalette.cs:177
 msgid "GradientPreset.LuminousVividAmberToLuminousVividOrange"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:148
+#: src/NetPress.Theming/ThemePalette.cs:178
 msgid "GradientPreset.LuminousVividOrangeToVividRed"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:156
+#: src/NetPress.Theming/ThemePalette.cs:186
 msgid "GradientPreset.Midnight"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:108
-#: src/NetPress.Theming/ThemePalette.cs:154
+#: src/NetPress.Theming/ThemePalette.cs:184
 msgid "GradientPreset.PaleOcean"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:149
+#: src/NetPress.Theming/ThemePalette.cs:179
 msgid "GradientPreset.VeryLightGrayToCyanBluishGray"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:145
+#: src/NetPress.Theming/ThemePalette.cs:175
 msgid "GradientPreset.VividCyanBlueToVividPurple"
 msgstr ""
 
@@ -19712,7 +19712,7 @@ msgstr ""
 #: client/editor/src/inserter/PatternExplorer.tsx:123
 #: client/editor/src/schema/query-definitions.ts:71
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:650
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:126
+#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:142
 #: src/NetPress.Theming/core/parts/comments.liquid:10
 #: src/NetPress.UI/NpText.cs:26
 msgid "Querypagination.NextPage"
@@ -19729,7 +19729,7 @@ msgstr ""
 #: client/editor/src/schema/query-definitions.ts:46
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:25
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:614
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:104
+#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:108
 msgid "Querypagination.Pagination"
 msgstr ""
 
@@ -19738,7 +19738,7 @@ msgstr ""
 #: client/editor/src/inserter/PatternExplorer.tsx:120
 #: client/editor/src/schema/query-definitions.ts:57
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:628
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:126
+#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:142
 #: src/NetPress.Theming/core/parts/comments.liquid:9
 #: src/NetPress.UI/NpText.cs:25
 msgid "Querypagination.PreviousPage"
@@ -21330,7 +21330,7 @@ msgstr ""
 msgid "SeparatorGlobal.SaveFailed"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:337
+#: client/editor/src/patterns/service.ts:338
 msgid "Service.CouldNotCreateThePatternTheServerDidNotReturn"
 msgstr ""
 
@@ -21702,7 +21702,7 @@ msgstr ""
 msgid "Sidebar.ExpandMenu"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:570
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:578
 msgid "Site.ARegisteredBlockIsRequired"
 msgstr ""
 
@@ -21770,7 +21770,7 @@ msgstr ""
 msgid "Site.TheFrontPageAndThePostsPageCannotBeThe"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:641
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:649
 msgid "Site.TheSearchTermQIsRequired"
 msgstr ""
 
@@ -21782,11 +21782,11 @@ msgstr ""
 msgid "Site.TheTimeFormatIsWrong"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:617
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:625
 msgid "Site.TheUrlIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:622
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:630
 msgid "Site.ThisAddressIsNotSupported"
 msgstr ""
 

@@ -945,4 +945,16 @@
 </tbody></table>
 <p>390、768、1440px 共 12 对缩略图排版宽度与高度一致，四个样板各有实拍。促销横幅在 800px 排版宽度下的 160px 作者字号按原版缩放。其余 48 个英文样板已有 W56 渲染结果，逐张几何对照待补。G 盘证据包括 <code>w57-native-preview-source.json</code>、<code>w56-fluid-native.json</code>、<code>w57-editor-previews-baseline.json</code>、<code>w57-editor-previews-verified.json</code> 和 <code>w57-author-actions.json</code>。</p>
 <p>Release 构建零警告，格式、类型检查、正式资产、CLI 安装及宿主健康检查通过。Debug 全量 783 项、Release 全量 784 项通过，各 64 项按条件跳过；插件包和主题安装的三次失败均独立复跑通过。编辑器全量 1001 项通过，文章术语场景在并发时未及时提交输入法测试值，独立复跑通过。八个受影响文件的 36 项定向测试通过。</p>
+<h2 id="directory-preview-layout-and-placeholders">TT5-W58 目录缩略图的样式与动态占位</h2>
+<p>基准 <code>13ad6b2d</code>。按已安装 WordPress 7.1.3／二〇二五 1.5 的 <code>WP_Theme_JSON</code>、块库样式与 Logo、查询分页编辑源码检查缩略图。英文 52 项在 390、768、1440px 的两站文章插入器逐项测量，匹配标题、文章、分类和主菜单。原版目录响应沿用已安装 REST 控制器的重放结果。同名页脚以实际登记宽度区分。</p>
+<table><thead><tr><th>编号</th><th>源码对应与验收</th></tr></thead><tbody>
+<tr><td>W58-A</td><td>根标题恢复浏览器上下间距，普通标题继承主题文字颜色。隐藏的核心颜色及旧版字号继续应用到作者已选的预设，主题自定义值优先。显式选中的 <code>text</code> 直接绑定令牌；链接颜色标记导入时保留旁边的作者纯色。</td></tr>
+<tr><td>W58-B</td><td>只读卡片在缺失 Logo 时显示原版的 60×60px 外框与 48×48px 图标，真实 Logo 在卡片及访客正文正常解码。匹配菜单后五个远程页眉和社交页脚的高度对齐。</td></tr>
+<tr><td>W58-C</td><td>约束组继承按预览宽度计算的根留白，保持作者设置的边距；封面内窄组与首组图文宽度恢复。全高媒体文字卡在本站为 317px，原版初次测量为 419px。将原版测试 iframe 暂设为 150px 后，原版自动测高在三档均收敛到相同的 317px。初次测高差异仍记录。</td></tr>
+<tr><td>W58-D</td><td>两个查询卡恢复惰性的上一页和下一页，空标签保留行盒。正常单块预览和单页访客保持实际数据判断，匿名请求为 401。多页访客实际前进与返回通过。</td></tr>
+<tr><td>W58-E</td><td>恢复原版根列组、分栏图片、图库、列表及媒体文字的间距。两组错位图片、定价表和活动详情的高度复验通过。</td></tr>
+</tbody></table>
+<p>本站 1440px 点击与 390px Enter 插入均完成撤销、重做、保存重开及访客验证。实机动态验收八项通过，Logo 设置恢复，七个夹具回收。版本 1.0.22。G 盘证据包括 <code>w58-freeze.json</code>、<code>w58-native-padding.json</code>、<code>w58-acceptance-5281-1440-768-390.json</code>、<code>w58-affected-5282-1440-768-390.json</code>、<code>w58-viewport-probe-5279-1440-768-390.json</code> 和 <code>w58-dynamic-acceptance.json</code>。</p>
+<p>最终 156 对宽度一致，153 对高度差在 1px 内，修前为 93 对。可配对的正文与标题颜色一致，图片均解码。最后一次颜色修正复采受影响的 12 张卡片，合并报告为 <code>w58-acceptance-5281-1440-768-390-comparison.json</code>。</p>
+<p>Debug 和 Release 构建零警告。全量各 784 项通过、64 项按条件跳过，Debug 的插件包测试和 Release 的主题安装测试各一项独立复跑通过。最终受影响的样式、颜色和迁移测试通过。编辑器 1003 项通过，颜色返修后四个文件的 24 项定向测试通过。类型、格式、样式、生产资产、CLI 安装与宿主健康检查通过。</p>
 </article></main></body></html>

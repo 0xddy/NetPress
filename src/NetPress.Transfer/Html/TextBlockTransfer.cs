@@ -50,7 +50,7 @@ internal static partial class TextBlockTransfer
         })
         {
             var preset = Text(attrs, key) ?? tokens.FirstOrDefault(token => token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith(suffix, StringComparison.Ordinal) && token.Length > 4 + suffix.Length &&
-                token is not ("has-text-color" or "has-background-color" or "has-border-color") && (!quote || token != "has-link-color") &&
+                token is not ("has-text-color" or "has-background-color" or "has-border-color" or "has-link-color") &&
                 (key != "textColor" || !token.EndsWith("-background-color", StringComparison.Ordinal) && !token.EndsWith("-border-color", StringComparison.Ordinal)))?[4..^suffix.Length];
             var value = Text(attrs, key == "textColor" ? "customTextColor" : "customBackgroundColor") ?? Text(style?["color"] as JsonObject, wp) ?? Css(element, property);
             preset ??= Preset(value, "color");

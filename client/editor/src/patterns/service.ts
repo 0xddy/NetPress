@@ -70,8 +70,8 @@ export interface PatternService {
   subscribe(listener: (changedId?: number) => void): () => void;
   /** 清理旧预览和授权结果，更新已使用的列表及引用。 */
   refresh(id: number): void;
-  /** 整棵树的服务端预览 HTML；同样的树只渲染一次。 */
-  preview(tree: BlockTree): Promise<string>;
+  /** 整棵树的服务端预览 HTML；按树与投影类型复用。 */
+  preview(tree: BlockTree, patternThumbnail?: boolean): Promise<string>;
   /** 读原样板的区块树。引用内编辑要求原件已公开，与服务端预览一致。 */
   read(id: number, publishedOnly?: boolean): Promise<BlockTree>;
   /** 创建样板，新的一项进内存里的列表；失败抛 Error，message 能给用户看。 */
@@ -256,14 +256,15 @@ export function createPatternService(
       notify(id);
       if (usedList) void list().catch(() => {});
     },
-    preview(tree) {
-      const key = JSON.stringify(tree);
+    preview(tree, patternThumbnail = false) {
+      const key = JSON.stringify([patternThumbnail, tree]);
       let found = previews.get(key);
       if (!found) {
         const rendering = request<{ html?: string; styles?: string[] }>("/blocks/render", {
           method: "POST",
           body: {
             tree,
+            ...(patternThumbnail && { patternThumbnail }),
             context: options.previewContext ?? {
               contentId: options.contentId ?? null,
               contentType: options.contentType ?? null,

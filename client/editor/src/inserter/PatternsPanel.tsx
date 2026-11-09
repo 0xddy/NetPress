@@ -224,6 +224,7 @@ export function PatternItem({
   const button = useRef<HTMLButtonElement>(null);
   const [html, setHtml] = useState<string | null>(null);
   const describedBy = useId();
+  const directory = pattern.source === "pattern-directory/core" || pattern.source === "pattern-directory/featured";
 
   // 看得见了才渲染（没有 IntersectionObserver 的环境不发，直接用区块名）
   useLayoutEffect(() => {
@@ -234,7 +235,7 @@ export function PatternItem({
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
-        service.preview(pattern.content).then(
+        service.preview(pattern.content, directory).then(
           (rendered) => {
             if (alive) setHtml(rendered);
           },
@@ -250,11 +251,10 @@ export function PatternItem({
       alive = false;
       observer.disconnect();
     };
-  }, [service, pattern]);
+  }, [service, pattern, directory]);
 
   const rendered = html !== null && html.trim() !== "";
   const draggable = !!drag && (pattern.synced || pattern.content.blocks.length > 0);
-  const directory = pattern.source === "pattern-directory/core" || pattern.source === "pattern-directory/featured";
   return (
     <div class="npe-ins-pattern-item">
       <button

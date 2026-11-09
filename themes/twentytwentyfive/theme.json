@@ -2,7 +2,7 @@
   "$schema": "https://netpress.dev/schemas/theme.v1.json",
   "id": "twentytwentyfive",
   "name": "Twenty Twenty-Five for NetPress",
-  "version": "1.0.21",
+  "version": "1.0.22",
   "author": "WordPress contributors / NetPress",
   "authorUri": "https://wordpress.org/",
   "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
@@ -273,22 +273,22 @@
         {
           "name": "Regular",
           "slug": "50",
-          "value": "clamp(30px, 5vw, 50px)"
+          "value": "clamp(30px, calc(5 * var(--npe-preview-viewport-unit, 1vw)), 50px)"
         },
         {
           "name": "Large",
           "slug": "60",
-          "value": "clamp(30px, 7vw, 70px)"
+          "value": "clamp(30px, calc(7 * var(--npe-preview-viewport-unit, 1vw)), 70px)"
         },
         {
           "name": "X-Large",
           "slug": "70",
-          "value": "clamp(50px, 7vw, 90px)"
+          "value": "clamp(50px, calc(7 * var(--npe-preview-viewport-unit, 1vw)), 90px)"
         },
         {
           "name": "XX-Large",
           "slug": "80",
-          "value": "clamp(70px, 10vw, 140px)"
+          "value": "clamp(70px, calc(10 * var(--npe-preview-viewport-unit, 1vw)), 140px)"
         }
       ],
       "units": [

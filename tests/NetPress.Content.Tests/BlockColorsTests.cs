@@ -77,6 +77,7 @@ public sealed class BlockColorsTests
                  "backgroundColor":"primary","customBackgroundColor":"#123","customTextColor":"#456"}},
               {"id":"mixed-text","type":"core/paragraph","attrs":{"className":"colors-mixed-text","text":"文字预设和自定义背景",
                  "textColor":"muted","customBackgroundColor":"#123","customTextColor":"#456"}},
+              {"id":"text-token","type":"core/paragraph","attrs":{"className":"colors-text-token","text":"名为 text 的预设","textColor":"text"}},
               {"id":"nonstring-preset","type":"core/paragraph","attrs":{"className":"colors-nonstring-preset","text":"非字符串预设不挡自定义",
                  "backgroundColor":12,"textColor":{},"customBackgroundColor":"#0000","customTextColor":"#0000"}},
               {"id":"plain","type":"core/paragraph","attrs":{"className":"colors-plain","text":"旧正文没有颜色属性"}}
@@ -95,6 +96,7 @@ public sealed class BlockColorsTests
             (".colors-fallback", "background-color:#1234;color:#FEDCBA", ["has-background", "has-text-color"]),
             (".colors-mixed-background", "color:#456", ["has-background", "has-primary-background-color", "has-text-color"]),
             (".colors-mixed-text", "background-color:#123", ["has-background", "has-text-color", "has-muted-color"]),
+            (".colors-text-token", "color:var(--np-color-text)", ["has-text-color"]),
             (".colors-nonstring-preset", "background-color:#0000;color:#0000", ["has-background", "has-text-color"]),
             (".colors-plain", null, []),
         };

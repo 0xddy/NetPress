@@ -180,6 +180,9 @@ public static class BlockContextKeys
     /// <summary>预览独立查询时显示的页码；访客页仍按请求分页。</summary>
     public const string QueryPreviewPage = "queryPreviewPage";
 
+    /// <summary>以只读样板缩略图投影动态块的编辑占位（<see langword="bool"/>）。</summary>
+    public const string PatternThumbnail = "netpress.patternThumbnail";
+
     /// <summary>分类项查询的原生设置对象（<see cref="JsonElement"/>）。</summary>
     public const string TermQuery = "termQuery";
 

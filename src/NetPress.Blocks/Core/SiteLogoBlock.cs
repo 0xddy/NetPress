@@ -17,11 +17,11 @@ public sealed class SiteLogoBlock : BlockRenderer
         ArgumentNullException.ThrowIfNull(context);
         var site = context.Services.GetService<ISiteInfo>()?.Current;
         if (site?.LogoId is not long id || context.Services.GetService<IMediaLibrary>() is not { } library)
-            return Html.Empty;
+            return EmptyLogo(context);
         context.AddCacheTag($"media:{id.ToString(CultureInfo.InvariantCulture)}");
         var image = await library.GetAsync(id, context.CancellationToken);
         if (image is not { IsImage: true } || !InlineImage.IsSafeSource(image.Url))
-            return Html.Empty;
+            return EmptyLogo(context);
 
         var block = context.Block;
         var width = block.GetInt32("width");
@@ -77,5 +77,19 @@ public sealed class SiteLogoBlock : BlockRenderer
         if (link)
             html.Append("</a>");
         return new Html(html.Append("</div>\n").ToString());
+    }
+
+    private static Html EmptyLogo(BlockRenderContext context)
+    {
+        if (!context.Options.Preview || context.Context.GetValueOrDefault(BlockContextKeys.PatternThumbnail) is not true)
+        {
+            return Html.Empty;
+        }
+
+        var width = context.Block.GetInt32("width");
+        var wrapper = context.Wrapper(width > 0 ? "np-site-logo" : "np-site-logo is-default-size");
+        var size = width > 0 ? string.Create(CultureInfo.InvariantCulture, $" style=\"--npe-site-logo-thumbnail-width:{width}px\"") : "";
+        const string uploadIcon = """<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" focusable="false"><path d="M18.5 15v3.5H13V6.7l4.5 4.1 1-1.1-6.2-5.8-5.8 5.8 1 1.1 4-4v11.7h-6V15H4v5h16v-5z"/></svg>""";
+        return new Html($"<div{wrapper} aria-hidden=\"true\"><span class=\"npe-site-logo__thumbnail\"{size}><span class=\"npe-site-logo__thumbnail-icon\">{uploadIcon}</span></span></div>\n");
     }
 }

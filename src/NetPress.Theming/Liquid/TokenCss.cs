@@ -31,10 +31,8 @@ public static class TokenCss
         }
 
         var tokens = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (root.TryGetProperty("color", out var color) && color.ValueKind == JsonValueKind.Object && color.TryGetProperty("palette", out var palette))
-        {
-            AddSlugValues(tokens, "color", palette, "color");
-        }
+        foreach (var preset in ThemePalette.ReadColorsForStyles(root))
+            tokens["color-" + preset.Slug] = preset.Value;
 
         if (root.TryGetProperty("typography", out var typography) && typography.ValueKind == JsonValueKind.Object)
         {
@@ -54,6 +52,15 @@ public static class TokenCss
             if (typography.TryGetProperty("fontSizes", out var sizes))
             {
                 AddSlugValues(tokens, "font-size", sizes, "size");
+            }
+
+            // WordPress 的兼容字号来自块库样式，主题可以覆盖这些令牌。
+            if (StyleMerge.Get(settings, "typography.defaultFontSizes")?.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                tokens.TryAdd("font-size-normal", "16px");
+                tokens.TryAdd("font-size-huge", "42px");
+                tokens.TryAdd("font-size-regular", "1em");
+                tokens.TryAdd("font-size-larger", "2.625em");
             }
         }
 

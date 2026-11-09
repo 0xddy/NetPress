@@ -42,12 +42,11 @@ internal static partial class BlockColors
 
             if (Text(attrs, presetName) is { } preset && Slug().IsMatch(preset))
             {
-                if (inlinePresets)
-                {
+                // “text” 与通用 has-text-color 标记同名，作者选中它时直接绑定令牌。
+                if (inlinePresets || property == "color" && preset == "text")
                     declarations.Add(property + ":var(--np-color-" + preset + ")");
-                    if (separator && property == "background-color")
-                        declarations.Add("color:var(--np-color-" + preset + ")");
-                }
+                if (separator && property == "background-color" && (inlinePresets || preset == "text"))
+                    declarations.Add("color:var(--np-color-" + preset + ")");
                 classes.Add(marker);
                 if (property != "background-color" || rawGradient is null && !(separator && presetGradient is not null))
                 {

@@ -6085,7 +6085,7 @@ public sealed class TransferTests
         var converter = new HtmlBlockConverter();
         var imported = converter.Convert("""
             <!-- wp:paragraph {"align":"wide","dropCap":true,"className":"custom is-style-caption","style":{"color":{"text":"#234567","background":"#ffcc00"},"typography":{"fontSize":"21px","lineHeight":"1.6","textAlign":"center"},"spacing":{"margin":{"top":"12px","right":"-2em","bottom":"0","left":"var:preset|spacing|50"}},"css":"  text-decoration: underline;\n opacity: .7; "}} -->
-            <p id="paragraph-anchor" class="has-text-align-center has-drop-cap alignwide custom is-style-caption has-custom-css has-text-color has-background">参考<strong>段落</strong></p>
+            <p id="paragraph-anchor" class="has-text-align-center has-drop-cap alignwide custom is-style-caption has-custom-css has-text-color has-link-color has-background">参考<strong>段落</strong></p>
             <!-- /wp:paragraph -->
             <!-- wp:heading {"level":3,"textAlign":"right","className":"heading-custom","anchor":"heading-anchor","style":{"color":{"text":"#234567","background":"#ffcc00"},"typography":{"fontSize":"21px","lineHeight":"1.6"},"spacing":{"margin":{"top":"12px"}},"css":"  text-decoration: underline;\n opacity: .7; "}} -->
             <h3>参考<em>标题</em></h3>
@@ -6103,6 +6103,8 @@ public sealed class TransferTests
         Assert.Equal("center", imported.Blocks[0].GetString("align"));
         Assert.Equal("caption", imported.Blocks[0].GetString("style"));
         Assert.Equal("custom", imported.Blocks[0].GetString("className"));
+        Assert.Equal("#234567", imported.Blocks[0].GetString("customTextColor"));
+        Assert.Null(imported.Blocks[0].GetString("textColor"));
         Assert.Equal("50", imported.Blocks[0].GetString("marginLeft"));
         Assert.Equal("-2em", imported.Blocks[0].GetString("customMarginRight"));
         Assert.Equal("#234567", imported.Blocks[1].GetString("customTextColor"));

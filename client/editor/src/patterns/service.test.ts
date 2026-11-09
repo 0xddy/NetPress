@@ -92,6 +92,21 @@ it("区域样板刷新预览和授权，迟到的列表不恢复旧编辑权限"
   }
 });
 
+it("目录缩略图的动态占位与普通预览分别缓存", async () => {
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(json({ html: "" }))
+    .mockResolvedValueOnce(json({ html: '<div class="np-site-logo"></div>' }));
+  const service = createPatternService(context, { fetcher });
+  const tree = { v: 1 as const, blocks: [{ id: "logo", type: "core/site-logo" }] };
+
+  expect(await service.preview(tree)).toBe("");
+  expect(await service.preview(tree, true)).toContain("np-site-logo");
+  expect(await service.preview(tree, true)).toContain("np-site-logo");
+  expect(await service.preview(tree)).toBe("");
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(String(fetcher.mock.calls[1]![1]!.body))).toMatchObject({ tree, patternThumbnail: true });
+});
+
 it("添加样板解析已有分类和新名称，创建失败重试时复用已建术语", async () => {
   const fetcher = vi
     .fn<typeof fetch>()

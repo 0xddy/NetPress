@@ -542,6 +542,14 @@ public static class SiteEndpoints
             return error;
         }
 
+        if (body.PatternThumbnail && body.Block is null)
+        {
+            context = new Dictionary<string, object?>(context, StringComparer.Ordinal)
+            {
+                [BlockContextKeys.PatternThumbnail] = true,
+            };
+        }
+
         var options = new BlockRenderOptions { Preview = true, Context = context };
         var clean = new SanitizeContext(await checker.HasAsync(http.User, Capabilities.HtmlUnfiltered, cancellationToken)) { AllowCustomCss = true };
         if (body.Block is { } block)

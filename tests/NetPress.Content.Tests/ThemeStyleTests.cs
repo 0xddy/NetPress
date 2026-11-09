@@ -87,6 +87,11 @@ public sealed class ThemeStyleTests
         var hiddenGradients = Element("""{"color":{"defaultGradients":false,"gradients":[{"slug":"midnight","gradient":"radial-gradient(#abc 0%,#fff 100%)"}]}}""");
         Assert.Contains("--wp--preset--gradient--midnight:radial-gradient(#abc 0%,#fff 100%);", TokenCss.Compile(hiddenGradients), StringComparison.Ordinal);
         Assert.Contains(".has-pale-ocean-gradient-background{", StyleCss.Presets(hiddenGradients), StringComparison.Ordinal);
+        var hiddenPresets = Element("""{"color":{"defaultPalette":false,"palette":[{"slug":"white","color":"#fefefe"}]},"typography":{"defaultFontSizes":false}}""");
+        Assert.Contains("--np-color-white:#fefefe;", TokenCss.Compile(hiddenPresets), StringComparison.Ordinal);
+        Assert.Contains("--np-color-black:#000000;", TokenCss.Compile(hiddenPresets), StringComparison.Ordinal);
+        Assert.Contains("--np-font-size-normal:16px;", TokenCss.Compile(hiddenPresets), StringComparison.Ordinal);
+        Assert.Contains(".has-white-color{color:var(--np-color-white)}", StyleCss.Presets(hiddenPresets), StringComparison.Ordinal);
 
         // 多层会先合并再编译
         Assert.Equal(

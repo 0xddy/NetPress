@@ -491,11 +491,14 @@ public static class StyleCss
     {
         var css = new StringBuilder(1024);
         AppendInstalledFonts(css, settings);
-        foreach (var preset in ThemePalette.Read(settings, ThemePalette.ColorsPath, "color"))
+        foreach (var preset in ThemePalette.ReadColorsForStyles(settings))
         {
             // 区段变体的颜色有两个类的权重，作者明确选择的预设也需要同等权重。
-            css.Append(".has-text-color.has-").Append(preset.Slug).Append("-color:where([class*=\"is-style-section-\"]),.has-")
-                .Append(preset.Slug).Append("-color{color:var(--np-color-").Append(preset.Slug).Append(")}\n");
+            if (preset.Slug != "text")
+            {
+                css.Append(".has-text-color.has-").Append(preset.Slug).Append("-color:where([class*=\"is-style-section-\"]),.has-")
+                    .Append(preset.Slug).Append("-color{color:var(--np-color-").Append(preset.Slug).Append(")}\n");
+            }
             css.Append(".has-background.has-").Append(preset.Slug).Append("-background-color:where([class*=\"is-style-section-\"]),.has-")
                 .Append(preset.Slug).Append("-background-color{background-color:var(--np-color-").Append(preset.Slug).Append(")}\n");
         }
@@ -574,7 +577,7 @@ public static class StyleCss
     {
         var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
         {
-            ["color"] = Slugs(StyleMerge.Get(settings, "color.palette")),
+            ["color"] = ThemePalette.ReadColorsForStyles(settings).Select(static preset => preset.Slug).ToHashSet(StringComparer.Ordinal),
             ["gradient"] = ThemePalette.ReadGradients(settings, forStyles: true).Select(static preset => preset.Slug).ToHashSet(StringComparer.Ordinal),
             ["font-family"] = Slugs(StyleMerge.Get(settings, "typography.fontFamilies")),
             ["font-size"] = Slugs(StyleMerge.Get(settings, "typography.fontSizes")),

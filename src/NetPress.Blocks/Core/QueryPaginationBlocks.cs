@@ -17,6 +17,9 @@ internal sealed record QueryPaginationState(ContentPage Result, Func<int, string
     internal static QueryPaginationState? From(BlockRenderContext context)
         => context.Context.GetValueOrDefault(ContextKey) as QueryPaginationState;
 
+    internal static bool IsPatternThumbnail(BlockRenderContext context)
+        => context.Options.Preview && context.Context.GetValueOrDefault(BlockContextKeys.PatternThumbnail) is true;
+
     internal static string Parameter(BlockRenderContext context)
     {
         var path = context.Context.GetValueOrDefault(CoreBlockRenderer.RenderPathKey) as string ?? "0";
@@ -83,7 +86,8 @@ public sealed class QueryPaginationBlock : BlockRenderer
     public override async ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (QueryPaginationState.From(context) is not { Result.TotalPages: > 1 })
+        if (!QueryPaginationState.IsPatternThumbnail(context) &&
+            QueryPaginationState.From(context) is not { Result.TotalPages: > 1 })
         {
             return Html.Empty;
         }
@@ -113,27 +117,46 @@ public sealed class QueryPaginationLinkBlock : BlockRenderer
     {
         ArgumentNullException.ThrowIfNull(context);
         var previous = context.Block.Type == "core/query-pagination-previous";
-        if (QueryPaginationState.From(context) is not { } state || state.Result.TotalPages < 2
-            || (previous ? !state.Result.HasPrevious : !state.Result.HasNext))
+        var thumbnail = QueryPaginationState.IsPatternThumbnail(context);
+        string destination;
+        if (thumbnail)
         {
-            return new(Html.Empty);
+            destination = " aria-hidden=\"true\"";
+        }
+        else
+        {
+            if (QueryPaginationState.From(context) is not { } state || state.Result.TotalPages < 2
+                || (previous ? !state.Result.HasPrevious : !state.Result.HasNext))
+            {
+                return new(Html.Empty);
+            }
+
+            var number = previous ? Math.Min(state.Result.Page - 1, state.Result.TotalPages) : state.Result.Page + 1;
+            destination = $" href=\"{Html.Escape(state.Url(number))}\" rel=\"{(previous ? "prev" : "next")}\"";
         }
 
-        var translator = PostData.Translator(context.Services);
         var text = context.Block.GetString("label");
-        if (string.IsNullOrEmpty(text))
+        if (!thumbnail && string.IsNullOrEmpty(text))
         {
+            var translator = PostData.Translator(context.Services);
             text = Html.Escape(previous ? translator["Querypagination.PreviousPage"].Value : translator["Querypagination.NextPage"].Value);
         }
 
         var arrowType = context.Context.GetValueOrDefault(QueryPaginationBlock.ArrowKey) as string;
         var arrow = arrowType switch { "arrow" => previous ? "←" : "→", "chevron" => previous ? "«" : "»", _ => "" };
-        var showLabel = arrow.Length == 0 || context.Context.GetValueOrDefault(QueryPaginationBlock.ShowLabelKey) is not false;
+        var showLabel = context.Context.GetValueOrDefault(QueryPaginationBlock.ShowLabelKey) is not false ||
+            !thumbnail && arrow.Length == 0;
         var arrowHtml = arrow.Length == 0 ? "" : $"<span class=\"np-query-pagination__arrow\" aria-hidden=\"true\">{arrow}</span>";
         var labelHtml = $"<span class=\"{(showLabel ? "np-query-pagination__label" : "screen-reader-text")}\">{text}</span>";
-        var number = previous ? Math.Min(state.Result.Page - 1, state.Result.TotalPages) : state.Result.Page + 1;
+        if (thumbnail)
+        {
+            // 编辑态空标签占一个行盒，缩略图中不显示提示文案。
+            labelHtml = !showLabel ? "" : string.IsNullOrEmpty(text)
+                ? """<span class="np-query-pagination__label" style="min-height:1lh"></span>"""
+                : labelHtml;
+        }
         var kind = previous ? "previous" : "next";
-        return new(new Html($"<a{context.Wrapper("np-query-pagination-" + kind)} href=\"{Html.Escape(state.Url(number))}\" rel=\"{(previous ? "prev" : "next")}\">{(previous ? arrowHtml + labelHtml : labelHtml + arrowHtml)}</a>\n"));
+        return new(new Html($"<a{context.Wrapper("np-query-pagination-" + kind)}{destination}>{(previous ? arrowHtml + labelHtml : labelHtml + arrowHtml)}</a>\n"));
     }
 }
 

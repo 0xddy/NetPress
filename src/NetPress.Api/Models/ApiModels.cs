@@ -1289,6 +1289,9 @@ public sealed class BlockRenderRequest
     /// <summary>给画布降级预览返回清洗后的单块 HTML，并省略动态样式。</summary>
     public bool SafeHtml { get; set; }
 
+    /// <summary>整棵树用于只读样板缩略图，动态块可以显示编辑占位。</summary>
+    public bool PatternThumbnail { get; set; }
+
     /// <summary>渲染上下文：这块所在的内容。</summary>
     public BlockRenderContextRequest? Context { get; set; }
 }

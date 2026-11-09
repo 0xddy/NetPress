@@ -56,6 +56,7 @@ NetPress.Blocks.BlockDefinition.Ancestor.init -> void
 NetPress.Blocks.BlockDefinitionBuilder.Ancestor(params System.Collections.Generic.IReadOnlyList<string!>! ancestors) -> NetPress.Blocks.BlockDefinitionBuilder!
 const NetPress.Blocks.BlockContextKeys.TermQuery = "termQuery" -> string!
 const NetPress.Blocks.BlockContextKeys.QueryPreviewPage = "queryPreviewPage" -> string!
+const NetPress.Blocks.BlockContextKeys.PatternThumbnail = "netpress.patternThumbnail" -> string!
 const NetPress.Blocks.BlockContextKeys.TermId = "termId" -> string!
 const NetPress.Blocks.BlockContextKeys.Taxonomy = "taxonomy" -> string!
 const NetPress.Blocks.BlockContextKeys.Term = "netpress.term" -> string!
