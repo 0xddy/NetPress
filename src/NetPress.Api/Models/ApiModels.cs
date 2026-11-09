@@ -2346,6 +2346,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(PageResponse<EditorNoteUserResponse>))]
 [JsonSerializable(typeof(PageResponse<EditorNoteResponse>))]
 [JsonSerializable(typeof(ContentCountsResponse))]
+[JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(SettingsPageResponse))]
 [JsonSerializable(typeof(RevisionResponse))]
 [JsonSerializable(typeof(PageResponse<RevisionResponse>))]

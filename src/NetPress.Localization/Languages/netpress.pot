@@ -1275,12 +1275,12 @@ msgstr ""
 msgid "ApiSupport.TheVersionSpecifiedByIfMatchIsNotTheCurrent"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:207
+#: client/editor/src/app/App.tsx:206
 #: client/editor/src/app/NavigationOverlayEditor.tsx:41
 msgid "App.EditorContent"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:232
+#: client/editor/src/app/App.tsx:230
 msgid "App.EditorFooter"
 msgstr ""
 
@@ -2476,28 +2476,28 @@ msgid "BlockPreviewContext.AContentTypeIsRequired"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/BlockPreviewContext.cs:32
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:190
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:313
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:409
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:422
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:441
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:474
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:497
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:525
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:216
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:339
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:435
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:448
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:467
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:500
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:523
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:551
 msgid "BlockPreviewContext.ContentDoesNotExist"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/BlockPreviewContext.cs:44
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:41
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:77
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:184
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:257
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:307
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:403
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:435
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:468
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:491
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:519
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:42
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:103
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:210
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:283
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:333
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:429
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:461
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:494
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:517
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:545
 #: src/NetPress.Api/Endpoints/TypeEndpoints.cs:56
 msgid "BlockPreviewContext.ContentTypeIsNotRegistered"
 msgstr ""
@@ -4728,6 +4728,7 @@ msgstr ""
 
 #: client/editor/src/app/NavigationPageCreator.tsx:70
 #: client/editor/src/app/canvas/ConflictDialog.tsx:63
+#: client/editor/src/app/canvas/CustomFields.tsx:242
 #: client/editor/src/app/notes/NoteForm.tsx:99
 #: client/editor/src/app/notes/NoteForm.tsx:114
 #: client/editor/src/app/notes/Notes.tsx:258
@@ -4986,7 +4987,7 @@ msgstr ""
 msgid "Common.DisplayMultipleImagesInARichGallery"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:226
+#: client/editor/src/app/App.tsx:224
 #: client/editor/src/app/NavigationWorkspacePanel.tsx:100
 #: client/editor/src/canvas/views/pattern-instance.tsx:281
 #: client/editor/src/classic/link-toolbar.ts:89
@@ -5232,7 +5233,7 @@ msgstr ""
 msgid "Common.Rows"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:241
+#: client/editor/src/app/App.tsx:239
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/PublishButton.tsx:52
 #: client/editor/src/app/header/PublishButton.tsx:64
@@ -5429,7 +5430,7 @@ msgstr ""
 msgid "Content.Autosave"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:508
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:534
 msgid "Content.ContentHasNoRevisionNumbered"
 msgstr ""
 
@@ -5437,7 +5438,7 @@ msgstr ""
 msgid "Content.ParentLabel"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:241
+#: client/editor/src/app/App.tsx:239
 #: client/editor/src/app/NavigationPageCreator.tsx:65
 #: client/editor/src/app/header/PublishButton.tsx:111
 #: client/editor/src/app/sidebar/PublishPanel.tsx:157
@@ -6690,49 +6691,61 @@ msgstr ""
 msgid "CreatePatternDialog.SyncedPatternCreatedTheOriginalBlocksWereKept"
 msgstr ""
 
-#: client/editor/src/app/canvas/CustomFields.tsx:183
+#: client/editor/src/app/canvas/CustomFields.tsx:260
 msgid "CustomFields.Add"
 msgstr ""
 
-#: client/editor/src/app/canvas/CustomFields.tsx:159
+#: client/editor/src/app/canvas/CustomFields.tsx:202
 msgid "CustomFields.AddNew"
 msgstr ""
 
-#: client/editor/src/app/canvas/CustomFields.tsx:139
+#: client/editor/src/app/canvas/CustomFields.tsx:182
 msgid "CustomFields.Delete"
 msgstr ""
 
-#: client/editor/src/app/canvas/CustomFields.tsx:185
+#: client/editor/src/app/canvas/CustomFields.tsx:242
+msgid "CustomFields.EnterNew"
+msgstr ""
+
+#: client/editor/src/app/canvas/CustomFields.tsx:262
 msgid "CustomFields.Help"
 msgstr ""
 
-#: client/editor/src/app/canvas/CustomFields.tsx:49
+#: client/editor/src/app/canvas/CustomFields.tsx:86
 msgid "CustomFields.InvalidName"
 msgstr ""
 
-#: client/editor/src/app/canvas/CustomFields.tsx:108
-#: client/editor/src/app/canvas/CustomFields.tsx:117
-#: client/editor/src/app/canvas/CustomFields.tsx:162
+#: client/editor/src/app/canvas/CustomFields.tsx:151
+#: client/editor/src/app/canvas/CustomFields.tsx:160
+#: client/editor/src/app/canvas/CustomFields.tsx:205
 msgid "CustomFields.Name"
 msgstr ""
 
-#: client/editor/src/app/canvas/CustomFields.tsx:78
+#: client/editor/src/app/canvas/CustomFields.tsx:210
+msgid "CustomFields.NewName"
+msgstr ""
+
+#: client/editor/src/app/canvas/CustomFields.tsx:121
 msgid "CustomFields.Saved"
 msgstr ""
 
-#: client/editor/src/app/canvas/CustomFields.tsx:88
-#: client/editor/src/app/canvas/CustomFields.tsx:97
+#: client/editor/src/app/canvas/CustomFields.tsx:227
+msgid "CustomFields.SelectName"
+msgstr ""
+
+#: client/editor/src/app/canvas/CustomFields.tsx:131
+#: client/editor/src/app/canvas/CustomFields.tsx:140
 #: client/editor/src/app/header/PreferencesModal.tsx:206
 msgid "CustomFields.Title"
 msgstr ""
 
-#: client/editor/src/app/canvas/CustomFields.tsx:131
+#: client/editor/src/app/canvas/CustomFields.tsx:174
 msgid "CustomFields.Update"
 msgstr ""
 
-#: client/editor/src/app/canvas/CustomFields.tsx:109
-#: client/editor/src/app/canvas/CustomFields.tsx:145
-#: client/editor/src/app/canvas/CustomFields.tsx:170
+#: client/editor/src/app/canvas/CustomFields.tsx:152
+#: client/editor/src/app/canvas/CustomFields.tsx:188
+#: client/editor/src/app/canvas/CustomFields.tsx:247
 msgid "CustomFields.Value"
 msgstr ""
 
@@ -8319,7 +8332,7 @@ msgstr ""
 msgid "EditorNotes.Invalid"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:210
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:236
 #: src/NetPress.Api/Endpoints/EditorNoteEndpoints.cs:184
 msgid "EditorNotes.InvalidSearch"
 msgstr ""
@@ -14435,12 +14448,16 @@ msgstr ""
 msgid "MenusPlugin.Menus"
 msgstr ""
 
-#: client/editor/src/app/canvas/MetaBoxes.tsx:52
+#: client/editor/src/app/canvas/MetaBoxes.tsx:53
 msgid "MetaBoxes.CouldNotParseFieldsHTTP"
 msgstr ""
 
-#: client/editor/src/app/canvas/MetaBoxes.tsx:243
+#: client/editor/src/app/canvas/MetaBoxes.tsx:315
 msgid "MetaBoxes.DragToResize"
+msgstr ""
+
+#: client/editor/src/app/canvas/MetaBoxes.tsx:276
+msgid "MetaBoxes.Title"
 msgstr ""
 
 #: client/npui/src/behaviors/module.ts:110
@@ -17589,8 +17606,8 @@ msgstr ""
 msgid "Post.InvalidField"
 msgstr ""
 
-#: client/editor/src/app/canvas/CustomFields.tsx:67
-#: client/editor/src/app/canvas/CustomFields.tsx:81
+#: client/editor/src/app/canvas/CustomFields.tsx:105
+#: client/editor/src/app/canvas/CustomFields.tsx:124
 #: client/editor/src/app/post.ts:383
 #: client/editor/src/app/post.ts:444
 #: client/editor/src/app/region.ts:126
@@ -21769,7 +21786,7 @@ msgstr ""
 msgid "SiteEditor.FrontPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:361
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:387
 msgid "SiteEditor.FutureDateRequired"
 msgstr ""
 
@@ -21790,7 +21807,7 @@ msgstr ""
 msgid "SiteEditor.Identity"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:345
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:371
 msgid "SiteEditor.InvalidParent"
 msgstr ""
 
@@ -21882,7 +21899,7 @@ msgstr ""
 msgid "SiteEditor.QuickEdit"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:340
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:366
 msgid "SiteEditor.ReadingTemplateLocked"
 msgstr ""
 
@@ -26710,7 +26727,7 @@ msgstr ""
 msgid "VisualRevision.Loading"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:134
+#: client/editor/src/app/App.tsx:133
 #: client/editor/src/revisions/TemplateRevisionView.tsx:85
 #: client/editor/src/revisions/VisualRevisionView.tsx:123
 msgid "VisualRevision.Missing"

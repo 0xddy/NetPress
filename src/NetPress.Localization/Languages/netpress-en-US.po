@@ -11400,6 +11400,10 @@ msgstr "Could not parse fields (HTTP {0})"
 msgid "MetaBoxes.DragToResize"
 msgstr "Drag to resize"
 
+#: client/editor/src/app/canvas/MetaBoxes.tsx
+msgid "MetaBoxes.Title"
+msgstr "Meta Boxes"
+
 #. 模块 {0} 没有默认导出的 mount(el, ctx)
 #: client/npui/src/behaviors/module.ts:105
 msgid "Module.ModuleDoesNotExportADefaultMountElCtxFunction"
@@ -25844,6 +25848,10 @@ msgid "CustomFields.Delete"
 msgstr "Delete"
 
 #: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.EnterNew"
+msgstr "Enter new"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
 msgid "CustomFields.Help"
 msgstr "Custom fields add extra information to a post. Updating, deleting, or adding a field saves only custom fields and keeps other unsaved content."
 
@@ -25854,6 +25862,14 @@ msgstr "Enter a field name. Protected fields beginning with an underscore cannot
 #: client/editor/src/app/canvas/CustomFields.tsx
 msgid "CustomFields.Name"
 msgstr "Name"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.NewName"
+msgstr "New custom field name"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.SelectName"
+msgstr "— Select —"
 
 #: client/editor/src/app/canvas/CustomFields.tsx
 msgid "CustomFields.Saved"

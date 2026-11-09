@@ -572,4 +572,14 @@
 <p>W20-F1～F4 已在隔离站 5198 合批验收。同一份原版 WXR 的行和按钮在编辑画布与访客页恢复设备样式。实际操作了布局单选、间距滑杆、背景色板、边框与尺寸，以及按钮四态菜单和画布预览开关。原记录保存重开、撤销重做、按范围清除、匿名指针与键盘状态，以及剥离私有元数据后的公开 WXR 往返通过。实际上传背景图并修改链接色后，手机画布和匿名页均读回，平板沿用基础样式。</p>
 <p>默认及自定、单设备禁用、顺序异常、rem 和无效配置共七组规则，访客测了 28 个配置与宽度组合。编辑器测得默认 479px／781px、自定 499px／899px，禁用的设备入口消失。三设备复验网格轨道与子项跨度、普通流的子项间距、受限内容宽度清除后回退主题值，以及堆叠的对齐轴和换行。手机预览中实拖网格子项，保存后的设备跨度随区块保留。既有排版再次通过七个访客断点、保存重开和公开 WXR 往返。</p>
 <p>修后证据 <code>w20f-netpress-acceptance.json</code>、<code>w20f-authoring-acceptance.json</code>、<code>w20f-media-elements-acceptance.json</code>、<code>w20f-layout-acceptance.json</code> 和 <code>w20f-typography-regression.json</code>。Release 构建零警告，Debug 与 Release 各 778 项通过、64 项条件跳过。编辑器 990 项、NP/UI 250 项通过，格式、命令行和宿主冒烟通过。隔离站主题设置已恢复，夹具和上传媒体已清理。</p>
+<h2 id="custom-field-authoring-and-keyboard">TT5-W21 自定义字段元框与低权限快捷键</h2>
+<p>巡检冻结于 <code>ba517fae</code>。原版为 Docker 8096 的 WordPress 7.1.3、Twenty Twenty-Five 1.5，本站隔离 5199。两端的作者和投稿者在 1440px 与 390px 共八组，实按偏好开关并重载，通过已有字段名或文本输入连续添加同键两个值、改名、删除并重开。同一键值中的中文、表情和标签文本保留。元数据操作期间正文的待保存文字留在编辑器，明确保存正文后才进入存储。各组对他人的草稿编辑地址与直接写入均返回 403。</p>
+<table><thead><tr><th>编号</th><th>修前证实差异</th><th>批量修复</th></tr></thead><tbody>
+<tr><td>W21-A／E-004</td><td>原版自定义字段位于可调高的底部元框区。折叠后的桌面和手机高度分别为 32px、36px，本站为 43px。原版实按两次方向上键，展开区域由 365px／409px 增至 399px／443px，向上拖动后为 451px／495px。本站修前的自定义字段面板只有开合。</td><td>声明字段与任意字段共用底部元框及滚动区，表单在折叠时仍挂载。开合和高度按编辑器偏好保存，方向键和指针均可调高。按原版源码的 549px 断点使用自然高度和短屏滚动，保留部分编辑画布。</td></tr>
+<tr><td>W21-B／E-004</td><td>原版提供已有键下拉及「Enter new」切换。本站修前使用直接输入。</td><td>加入已有键、新建和取消回焦，保留独立增删改与同键多值。候选来自当前记录与已发布、公开且无密码的内容，遵守查询可见性。接口最多返回 30 个有效公开名称并过滤目标类型已声明的键。新建与改名对齐存储层的空白字符处理。</td></tr>
+</tbody></table>
+<p>E-006 先前欠缺的原版手机站内链接建议已补证。八组均打开快捷键帮助，从正文输入 <code>[[</code> 与单个搜索词，键盘选择公开页面，保存返回 200 并在同一记录重开后读回链接。原版连续输入多词标题未触发建议，本站该样本也能找到目标。这个差异和两端成功的单词流程分开记录。</p>
+<p>源码核对包括已安装的 <code>edit-post.js</code> 偏好重载及元框布局、<code>template.php</code> 字段列表和新建切换、<code>ajax-actions.php</code> 行更新及权限、<code>editor.js</code> 站内链接补全和 REST 发布内容过滤。底部元框根元素的开合过渡为 0s，原版键盘调高时测到一个后代动画为 300ms，具体节点待确认。修前证据 <code>w21-authoring-freeze.json</code>、<code>w21-native-source.json</code>、<code>w21-editor-authoring-discovery-panels.json</code>、<code>w21-editor-authoring-discovery-dock.json</code> 和 <code>w21-editor-authoring-discovery-link-save.json</code>。</p>
+<p>修后隔离站 5200。两端作者和投稿者的 1440px／390px 共八组完成偏好重载、折叠、键盘和指针调高、尺寸恢复、字段增删改、正文保存重开、站内链接及 403 拒绝。本站展开、折叠及两次方向键后的高度与原版相同，向上拖动后为 454px／498px。390×540px 时两端均隐藏调高手柄，滚动后可以聚焦值输入，本站元框实测 310px，原版 409px。减少动效时本站手柄过渡为 0s。源码和实测还确认原版列出了他人草稿的测试键，本站候选排除该键和私密、密码保护来源的键。</p>
+<p>实测 <code>w21-editor-authoring-acceptance-both.json</code> 中四项 NetPress 候选断言因选项属性定位超时。复验 <code>w21-editor-authoring-acceptance-np-choices.json</code> 改用实际选择动作，四组均完成复用、进入新建、取消和回焦。声明字段共存、折叠保留表单、空白名称再次复用由组件用例覆盖。Release 构建零警告，Debug 和 Release 各 779 项通过、64 项条件跳过。编辑器 991 项、NP/UI 250 项通过，格式、CLI 与宿主冒烟通过。原版临时账号和夹具已删除，本站隔离账号已删除、夹具已入回收站。</p>
 </article></main></body></html>

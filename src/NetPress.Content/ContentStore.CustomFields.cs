@@ -1,10 +1,47 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using NetPress.Data.Entities;
+using NetPress.Users;
 
 namespace NetPress.Contents;
 
 public sealed partial class ContentStore
 {
+    /// <inheritdoc />
+    public async Task<string[]> ListPublicCustomFieldKeysAsync(string targetType, CancellationToken cancellationToken = default)
+    {
+        if (_types.Find(targetType) is not { } target || !target.Has(ContentFeature.CustomFields))
+            return [];
+
+        var types = _types.All.Where(static type => type.IsPublic && type.Has(ContentFeature.CustomFields)).Select(static type => type.Name).ToArray();
+        if (types.Length == 0)
+            return [];
+
+        var query = new ContentQuery { Types = types, Statuses = [ContentStatus.Published] };
+        var rows = BuildRows(query, _currentUser?.Principal ?? NetPressClaims.SystemPrincipal, [], applyStatuses: true)
+            .Where(row => types.Contains(row.Type) && row.Status == ContentStatus.Published &&
+                EF.Property<string?>(row, nameof(ContentRecord.Password)) == null && EF.Property<string>(row, nameof(ContentRecord.CustomFields)) != "{}")
+            .OrderByDescending(static row => row.Id)
+            .Select(static row => EF.Property<string>(row, nameof(ContentRecord.CustomFields)));
+        const int limit = 30;
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        await foreach (var json in rows.AsAsyncEnumerable().WithCancellation(cancellationToken))
+        {
+            using var document = JsonDocument.Parse(json);
+            foreach (var field in document.RootElement.EnumerateObject())
+            {
+                if (IsCustomFieldKey(target, field.Name) && keys.Add(field.Name) && keys.Count == limit)
+                    return [.. keys.Order(StringComparer.Ordinal)];
+            }
+        }
+
+        return [.. keys.Order(StringComparer.Ordinal)];
+    }
+
+    private static bool IsCustomFieldKey(ContentTypeDefinition type, string key) =>
+        key.Length is > 0 and <= 255 && !key.StartsWith('_') && !key.Any(char.IsControl) && !type.Fields.Any(field => field.Name == key);
+
     // 与声明字段分开校验，不让任意键变成内部配置、附件或关系字段。
     private static (IReadOnlyDictionary<string, IReadOnlyList<string>> Values, IReadOnlyList<string> Errors) NormalizeCustomFields(
         ContentTypeDefinition type, IReadOnlyDictionary<string, IReadOnlyList<string>> submitted)
@@ -18,7 +55,7 @@ public sealed partial class ContentStore
         foreach (var pair in submitted)
         {
             var key = pair.Key.Trim();
-            if (key.Length is 0 or > 255 || key.StartsWith('_') || key.Any(char.IsControl) || type.Fields.Any(field => field.Name == key))
+            if (!IsCustomFieldKey(type, key))
             {
                 errors.Add($"自定义字段键「{key}」无效、受保护或已由内容类型声明");
                 continue;

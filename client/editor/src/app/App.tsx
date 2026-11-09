@@ -23,7 +23,6 @@ import { ConflictDialog } from "./canvas/ConflictDialog";
 import { PreferencesModal } from "./header/PreferencesModal";
 import { WelcomeGuide } from "./header/WelcomeGuide";
 import { StarterPatterns } from "./header/StarterPatterns";
-import { CustomFields } from "./canvas/CustomFields";
 import { MetaBoxes } from "./canvas/MetaBoxes";
 import { Snackbars } from "./components/Snackbars";
 import { ReviewNotice } from "./components/ReviewNotice";
@@ -211,7 +210,6 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
                 <ReviewNotice />
                 <Canvas canvasHost={canvasHost} inactive={!!inline || navigationBrowsing} />
                 <MetaBoxes />
-                <CustomFields />
               </AppContext.Provider>
               {inline && anchor && <InlineTemplatePart overlays={overlays} session={inline} anchor={anchor} paused={relatedOpen} />}
               <Snackbars notices={services.notices} />

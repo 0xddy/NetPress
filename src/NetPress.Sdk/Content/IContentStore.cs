@@ -41,6 +41,12 @@ public interface IContentStore
     /// <returns>结果页。</returns>
     Task<ContentPage> QueryAsync(ContentQuery query, CancellationToken cancellationToken = default);
 
+    /// <summary>列出可复用于目标类型的公开自定义字段名，来源仅限无密码的已发布公开内容。</summary>
+    /// <param name="targetType">使用这些字段名的内容类型。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>字段名，不含字段值。</returns>
+    Task<string[]> ListPublicCustomFieldKeysAsync(string targetType, CancellationToken cancellationToken = default) => Task.FromResult(Array.Empty<string>());
+
     /// <summary>按状态计数（后台列表的状态标签页）：忽略查询里的状态与分页，其余条件照用；没有内容的状态不出现。不走查询缓存。</summary>
     /// <param name="query">查询。</param>
     /// <param name="cancellationToken">取消令牌。</param>

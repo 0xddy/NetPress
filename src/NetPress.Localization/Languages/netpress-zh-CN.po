@@ -11400,6 +11400,10 @@ msgstr "字段解析失败（HTTP {0}）"
 msgid "MetaBoxes.DragToResize"
 msgstr "拖动以调整大小"
 
+#: client/editor/src/app/canvas/MetaBoxes.tsx
+msgid "MetaBoxes.Title"
+msgstr "元框"
+
 #. 模块 {0} 没有默认导出的 mount(el, ctx)
 #: client/npui/src/behaviors/module.ts:105
 msgid "Module.ModuleDoesNotExportADefaultMountElCtxFunction"
@@ -25844,6 +25848,10 @@ msgid "CustomFields.Delete"
 msgstr "删除"
 
 #: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.EnterNew"
+msgstr "输入新名称"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
 msgid "CustomFields.Help"
 msgstr "自定义字段可为文章添加额外信息。每次更新、删除或新增只保存自定义字段，不会保存其它未保存的内容。"
 
@@ -25854,6 +25862,14 @@ msgstr "请输入字段名称；以下划线开头的受保护字段不能在这
 #: client/editor/src/app/canvas/CustomFields.tsx
 msgid "CustomFields.Name"
 msgstr "名称"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.NewName"
+msgstr "新的自定义字段名称"
+
+#: client/editor/src/app/canvas/CustomFields.tsx
+msgid "CustomFields.SelectName"
+msgstr "— 请选择 —"
 
 #: client/editor/src/app/canvas/CustomFields.tsx
 msgid "CustomFields.Saved"

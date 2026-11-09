@@ -24,6 +24,7 @@ public static class ContentEndpoints
         var group = api.MapGroup("/content/{type}").WithTags("内容");  // i18n: ignore
         group.MapGet("/", ListAsync).WithName("ListContent").WithSummary("列出某类型的内容：status、search、slug、author、parent、term.{分类法}、field.{字段}=op:value、order、orderBy、include、page、pageSize");  // i18n: ignore
         group.MapGet("/counts", CountsAsync).WithName("CountContentByStatus").WithSummary("按状态计数：与列表同样的筛选参数（search、author、parent、term.{分类法}、field.{字段}），忽略 status 与分页");  // i18n: ignore
+        group.MapGet("/custom-field-keys", CustomFieldKeysAsync).WithName("ListCustomFieldKeys").Produces<string[]>().WithSummary("列出编辑器可以复用的公开自定义字段名"); // i18n: ignore
         group.MapPost("/", CreateAsync).WithName("CreateContent").WithSummary("创建内容（要 content:{type}:create；发布要 publish）");  // i18n: ignore
         group.MapGet("/{id:long}", GetAsync).WithName("GetContent").WithSummary("读一条内容（带 ETag）");  // i18n: ignore
         group.MapPut("/{id:long}", UpdateAsync).WithName("UpdateContent").WithSummary("修改内容（If-Match 或 version 做并发检查）");  // i18n: ignore
@@ -68,6 +69,31 @@ public static class ContentEndpoints
         Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
         var items = await writer.WriteAsync(result.Items, IncludeSet.Parse(Value(q["include"])), http, cancellationToken);
         return Results.Ok(new PageResponse<System.Text.Json.Nodes.JsonObject>(items, result.Page, result.PageSize, result.Total));
+    }
+
+    private static async Task<IResult> CustomFieldKeysAsync(HttpContext http, string type, long? id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, IStringLocalizer translator, CancellationToken cancellationToken)
+    {
+        if (types.Find(type) is not { } definition || !definition.Has(ContentFeature.CustomFields))
+            return Results.NotFound();
+
+        var user = http.User;
+        if (!RequestIdentity.IsAuthenticated(user))
+            return CapabilityEndpointExtensions.Unauthenticated();
+
+        if (id is { } contentId)
+        {
+            if (await contents.GetAsync(contentId, cancellationToken) is not { } content || content.Type != definition.Name)
+                return Results.NotFound();
+            if (!await authorizer.CanAsync(user, ContentOperation.Edit, content, cancellationToken))
+                return Denied(http, authorizer, ContentOperation.Edit, content, translator);
+        }
+        else if (!await authorizer.CanCreateAsync(user, definition.Name, cancellationToken))
+        {
+            return CapabilityEndpointExtensions.Forbidden(authorizer.RequiredCapabilities(user, ContentOperation.Create, definition.Name, null));
+        }
+
+        http.Response.Headers.CacheControl = "private, no-store";
+        return TypedResults.Ok(await contents.ListPublicCustomFieldKeysAsync(definition.Name, cancellationToken));
     }
 
     private static async Task<IResult> CountsAsync(HttpContext http, string type, IContentTypeRegistry types, IContentStatusRegistry statuses, IContentStore contents, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)

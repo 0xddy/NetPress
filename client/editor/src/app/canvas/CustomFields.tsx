@@ -1,5 +1,5 @@
 /** 独立保存的原生字符串元数据；不触碰类型字段或正文草稿。 */
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { __ } from "@netpress/editor-sdk";
 import { useApp, usePost } from "../services";
 import { useUi } from "../ui";
@@ -17,44 +17,82 @@ export function CustomFields() {
   const app = useApp();
   const ui = useUi(app.ui);
   const post = usePost(app.post);
+  const enabled = ui.customFieldsEnabled && app.data.type.supports.includes("customFields") && Boolean(app.post.saveCustomFields);
+  const { id, customFields } = post.record;
+  const keysUrl = `${app.context.apiBase}/content/${encodeURIComponent(app.data.type.name)}/custom-field-keys${id === null ? "" : `?id=${id}`}`;
   const sequence = useRef(0);
   const [rows, setRows] = useState<readonly FieldRow[]>(() =>
-    Object.entries(app.post.current().customFields ?? {})
+    Object.entries(customFields ?? {})
       .filter(([name]) => !name.startsWith("_"))
       .flatMap(([name, values]) =>
         values.map((value) => ({ id: sequence.current++, name, value })),
       ),
   );
   const saved = useRef(rows);
-  const [name, setName] = useState("");
+  const [publicNames, setPublicNames] = useState<{ url: string; names: readonly string[] } | null>(null);
+  const [newName, setNewName] = useState("");
+  const [selectedName, setSelectedName] = useState("");
+  const [enteringNewName, setEnteringNewName] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const select = useRef<HTMLSelectElement>(null);
+  const focusName = useRef(false);
   const [value, setValue] = useState("");
   const [open, setOpen] = useState(true);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState(false);
-  if (
-    !ui.customFieldsEnabled ||
-    !app.data.type.supports.includes("customFields") ||
-    !app.post.saveCustomFields
-  )
-    return null;
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const response = await fetch(keysUrl, { credentials: "same-origin", signal: controller.signal });
+        if (!response.ok) return;
+        const names: unknown = await response.json();
+        if (!controller.signal.aborted && Array.isArray(names)) {
+          setPublicNames({ url: keysUrl, names: names.filter((name): name is string => typeof name === "string") });
+        }
+      } catch {
+        // 旧宿主或网络故障时仍可使用已保存的名称或直接输入。
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [enabled, keysUrl]);
+
+  const names = [...new Set([
+    ...Object.keys(customFields ?? {}),
+    ...(publicNames?.url === keysUrl ? publicNames.names : []),
+  ])].filter((name) => name.length > 0 && !name.startsWith("_") && !Object.hasOwn(post.record.fields, name)).sort();
+  const showNewName = enteringNewName || names.length === 0;
+  const selection = names.includes(selectedName) ? selectedName : "";
+  useLayoutEffect(() => {
+    if (!focusName.current) return;
+    focusName.current = false;
+    (showNewName ? input.current : select.current)?.focus();
+  }, [showNewName]);
+
+  if (!enabled) return null;
   const disabled = busy || Boolean(post.saving);
   const change = (id: number, patch: Partial<FieldRow>) =>
     setRows((current) => current.map((row) => (row.id === id ? { ...row, ...patch } : row)));
   const persist = async (row: FieldRow, action: "update" | "delete" | "add") => {
     if (pending.current || app.post.get().saving) return;
-    if (action !== "delete" && (!row.name.trim() || row.name.trim().startsWith("_"))) {
+    // 与存储层的 String.Trim 对齐，保留字段名中的其他字符。
+    const name = row.name.replace(/^[\p{Z}\t-\r\u0085]+|[\p{Z}\t-\r\u0085]+$/gu, "");
+    if (action !== "delete" && (!name || name.startsWith("_"))) {
       setError(true);
       setMessage(__("CustomFields.InvalidName"));
       return;
     }
+    const submitted = { ...row, name };
     const next =
       action === "add"
-        ? [...saved.current, row]
+        ? [...saved.current, submitted]
         : action === "delete"
           ? saved.current.filter((item) => item.id !== row.id)
-          : saved.current.map((item) => (item.id === row.id ? row : item));
+          : saved.current.map((item) => (item.id === row.id ? submitted : item));
     const fields: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
     for (const item of next) (fields[item.name] ??= []).push(item.value);
     pending.current = true;
@@ -70,9 +108,14 @@ export function CustomFields() {
       saved.current = next;
       if (action === "delete") setRows((current) => current.filter((item) => item.id !== row.id));
       if (action === "add") {
-        setRows((current) => [...current, row]);
-        setName("");
+        setRows((current) => [...current, submitted]);
+        setNewName("");
+        setSelectedName("");
+        setEnteringNewName(false);
         setValue("");
+      }
+      if (action === "update") {
+        setRows((current) => current.map((item) => (item.id === row.id ? submitted : item)));
       }
       setError(false);
       setMessage(__("CustomFields.Saved"));
@@ -158,14 +201,48 @@ export function CustomFields() {
           )}
           <h3>{__("CustomFields.AddNew")}</h3>
           <div class="npe-custom-fields__new">
-            <label>
-              {__("CustomFields.Name")}
-              <input
-                value={name}
-                disabled={disabled}
-                onInput={(event) => setName(event.currentTarget.value)}
-              />
-            </label>
+            <div class="npe-custom-fields__new-name">
+              <label for="npe-custom-field-name">{__("CustomFields.Name")}</label>
+              {showNewName ? (
+                <input
+                  id="npe-custom-field-name"
+                  ref={input}
+                  aria-label={names.length ? __("CustomFields.NewName") : undefined}
+                  value={newName}
+                  disabled={disabled}
+                  onFocus={() => setEnteringNewName(true)}
+                  onInput={(event) => {
+                    setEnteringNewName(true);
+                    setNewName(event.currentTarget.value);
+                  }}
+                />
+              ) : (
+                <select
+                  id="npe-custom-field-name"
+                  ref={select}
+                  value={selection}
+                  disabled={disabled}
+                  onChange={(event) => setSelectedName(event.currentTarget.value)}
+                >
+                  <option value="">{__("CustomFields.SelectName")}</option>
+                  {names.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              )}
+              {names.length > 0 && (
+                <Button
+                  class="npe-custom-fields__name-toggle"
+                  variant="secondary"
+                  size="small"
+                  disabled={disabled}
+                  onClick={() => {
+                    focusName.current = true;
+                    setEnteringNewName(!showNewName);
+                  }}
+                >
+                  {showNewName ? __("Common.Cancel") : __("CustomFields.EnterNew")}
+                </Button>
+              )}
+            </div>
             <label>
               {__("CustomFields.Value")}
               <textarea
@@ -178,7 +255,7 @@ export function CustomFields() {
           <Button
             variant="secondary"
             disabled={disabled}
-            onClick={() => void persist({ id: sequence.current++, name, value }, "add")}
+            onClick={() => void persist({ id: sequence.current++, name: showNewName ? newName : selection, value }, "add")}
           >
             {__("CustomFields.Add")}
           </Button>

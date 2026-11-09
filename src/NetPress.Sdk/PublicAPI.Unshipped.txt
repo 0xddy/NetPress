@@ -1487,6 +1487,7 @@ static NetPress.Mail.AccountMail.PasswordChanged(Microsoft.Extensions.Localizati
 static NetPress.Mail.AccountMail.PasswordReset(Microsoft.Extensions.Localization.IStringLocalizer! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
 
 NetPress.Contents.Content.IsProtected.get -> bool
+NetPress.Contents.IContentStore.ListPublicCustomFieldKeysAsync(string! targetType, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string![]!>!
 NetPress.Contents.Content.Password.get -> string?
 NetPress.Contents.Content.Password.init -> void
 NetPress.Contents.Content.Sticky.get -> bool

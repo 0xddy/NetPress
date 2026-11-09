@@ -993,7 +993,7 @@ html:has(.npe-app) {
   outline: none;
 }
 
-/* 元框（插件字段，Blazor 渲染）：画布下面一块可开合、可拖高的区域 */
+/* 声明字段与任意字段共用画布下方的开合区和滚动区。 */
 .npe-meta-boxes {
   display: flex;
   flex-direction: column;
@@ -1004,15 +1004,26 @@ html:has(.npe-app) {
   outline: 1px solid transparent;
 }
 
+.npe-meta-boxes[hidden],
+.npe-meta-boxes__liner[hidden] {
+  display: none;
+}
+
 .npe-meta-boxes__presenter {
   position: relative;
   z-index: var(--npa-wp-z-raised);
   display: flex;
   flex-shrink: 0;
   justify-content: center;
-  height: 36px;
+  height: 32px;
   box-shadow: var(--npa-wp-shadow-divider);
   outline: 1px solid transparent;
+}
+
+@media (max-width: 781px) {
+  .npe-meta-boxes__presenter {
+    height: 36px;
+  }
 }
 
 .npe-meta-boxes__toggle {
@@ -1037,6 +1048,10 @@ html:has(.npe-app) {
 .npe-meta-boxes__toggle:focus-visible {
   outline: 1.5px solid var(--npa-wp-accent);
   outline-offset: -3px;
+}
+
+.npe-meta-boxes.is-resizable .npe-meta-boxes__toggle {
+  touch-action: none;
 }
 
 .npe-meta-boxes__separator {
@@ -1074,7 +1089,7 @@ html:has(.npe-app) {
   isolation: isolate;
 }
 
-.npe-meta-boxes__liner > form {
+.npe-meta-boxes__declared > form {
   padding: 16px 24px 24px;
 }
 

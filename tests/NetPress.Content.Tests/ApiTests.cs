@@ -118,6 +118,49 @@ public sealed class ContentApiTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task 作者和投稿者只从公开无密码内容复用字段名()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        await using var scope = site.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+
+        async Task<long> SaveAsync(string type, string title, string status, ClaimsPrincipal user, string? password, params string[] keys)
+        {
+            var saved = await store.SaveAsync(new ContentDraft(type)
+            {
+                Title = title,
+                Status = status,
+                AuthorId = user.GetUserId(),
+                Password = password,
+                CustomFields = keys.ToDictionary(static key => key, static _ => (IReadOnlyList<string>)["字段值不返回"]),
+            }, Ct);
+            return saved.Content!.Id;
+        }
+
+        await SaveAsync("page", "公开页面", ContentStatus.Published, users.Admin, null, "共享名称", "source");
+        await SaveAsync("post", "公开文章", ContentStatus.Published, users.Admin, null, "source");
+        await SaveAsync("page", "密码页面", ContentStatus.Published, users.Admin, "secret", "密码字段");
+        await SaveAsync("post", "私密文章", ContentStatus.Private, users.Admin, null, "私密字段");
+        var foreign = await SaveAsync("post", "他人草稿", ContentStatus.Draft, users.Admin, null, "他人字段");
+        var own = await SaveAsync("post", "投稿草稿", ContentStatus.Draft, users.Contributor, null, "当前稿件字段");
+
+        const string path = "/api/v1/content/post/custom-field-keys";
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, path, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, path, users.Subscriber, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, $"{path}?id={foreign}", users.Contributor, cancellationToken: Ct)).StatusCode);
+        var author = await ApiClient.GetAsync(site, path, users.Author, cancellationToken: Ct);
+        var contributor = await ApiClient.GetAsync(site, $"{path}?id={own}", users.Contributor, cancellationToken: Ct);
+        foreach (var response in new[] { author, contributor })
+        {
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            Assert.Equal("private, no-store", response.Headers.CacheControl.ToString());
+            Assert.Equal(["source", "共享名称"], ApiClient.Json(response).EnumerateArray().Select(static key => key.GetString()));
+        }
+    }
+
+    [Fact]
     public async Task 内容资源的增删改查条件请求过滤与能力矩阵()
     {
         await using var factory = new SiteFactory();

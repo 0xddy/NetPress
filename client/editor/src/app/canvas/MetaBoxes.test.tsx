@@ -8,9 +8,13 @@ import { createPostStore, emptyPost } from "../post";
 import type { AppServices } from "../services";
 import { MetaBoxes } from "./MetaBoxes";
 import { FieldEdit, fieldChanges, writeFieldEdits, bindingFormData } from "../../bindings/field-edits";
+import { createUiStore } from "../ui";
 
-let app: Pick<AppServices, "post" | "data">;
-vi.mock("../services", () => ({ useApp: () => app }));
+let app: Pick<AppServices, "post" | "data" | "ui" | "context">;
+vi.mock("../services", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../services")>()),
+  useApp: () => app,
+}));
 
 const context: MountContext = {
   apiBase: "/api/v1",
@@ -21,7 +25,7 @@ const context: MountContext = {
 };
 
 const data: EditorPageData = {
-  type: { name: "posts", label: "文章", icon: "posts", supports: ["body"] },
+  type: { name: "posts", label: "文章", icon: "posts", supports: ["body", "customFields"] },
   contentId: 7,
   can: { publish: true, delete: true, editOthers: true, unfilteredHtml: true },
   taxonomies: [],
@@ -66,8 +70,9 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>(
-      (url, init) =>
-        new Promise((resolve, reject) => {
+      (url, init) => {
+        if (String(url).includes("/custom-field-keys")) return Promise.resolve(Response.json([]));
+        return new Promise((resolve, reject) => {
           requests.push({
             url: String(url),
             init,
@@ -80,7 +85,8 @@ beforeEach(() => {
               ),
             reject,
           });
-        }),
+        });
+      },
     ),
   );
   // 测试表单只使用简单字段名，补齐 jsdom 缺少的浏览器接口。
@@ -101,7 +107,9 @@ beforeEach(() => {
   rating = form.querySelector<HTMLInputElement>('[name="field.rating"]')!;
   document.body.append(form, host);
   app = {
+    context,
     data,
+    ui: createUiStore(),
     post: createPostStore({
       context,
       data,
@@ -217,7 +225,7 @@ describe("元框字段的预览与保存", () => {
     alt.name = "field.alt";
     alt.dataset.npBindingText = "true";
     form.append(alt);
-    app = { data, post: createPostStore({ context, data,
+    app = { ...app, post: createPostStore({ context, data,
       initial: { ...emptyPost("posts"), id: 7, fields: { rating: 1 } },
       getBody: () => ({ v: 1, blocks: [] }),
     }) };
@@ -270,7 +278,7 @@ describe("元框字段的预览与保存", () => {
       render(null, host);
       document.body.append(form);
       app = {
-        data,
+        ...app,
         post: createPostStore({
           context,
           data,
@@ -391,7 +399,15 @@ describe("元框字段的预览与保存", () => {
   });
 
   it("无效值、缺少字段和请求失败保留上次预览且不报错，后续合法输入可恢复", async () => {
+    act(() => app.ui.set({ customFieldsEnabled: true }));
+    const liner = host.querySelector<HTMLElement>(".npe-meta-boxes__liner")!;
+    const custom = liner.querySelector(".npe-custom-fields");
+    expect(custom).not.toBeNull();
+    expect(liner.hidden).toBe(false);
+    expect(liner.contains(form)).toBe(true);
     act(() => toggle().click());
+    expect(form.closest("[hidden]")).toBe(liner);
+    expect(liner.querySelector(".npe-custom-fields")).toBe(custom);
     enter("无效");
     await tick(300);
     requests[0]!.reply({ fields: { rating: null }, errors: { rating: "请输入数字" } });
@@ -424,6 +440,15 @@ describe("元框字段的预览与保存", () => {
     await tick();
     expect(app.post.current().fields).toEqual({});
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
+
+    const separator = host.querySelector<HTMLButtonElement>('[role="separator"]')!;
+    separator.focus();
+    act(() => {
+      separator.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    });
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(liner.hidden).toBe(false);
+    expect(document.activeElement).toBe(separator);
   });
 
   it("新输入立即取消旧解析，旧请求迟到也不能覆盖新预览", async () => {

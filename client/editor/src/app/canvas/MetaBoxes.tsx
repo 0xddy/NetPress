@@ -1,34 +1,35 @@
 /**
- * 元框（照 WordPress 的 edit-post-meta-boxes-main）：内容类型声明的字段由后台用 Blazor 渲染成一张表单
- * （#np-meta-boxes，页面上先藏着），这里把它搬进画布下面一块可开合、可拖高的区域。
- * 顶上一条 36 高的标题栏（点它开合，中间一条拖动手柄改高度，←↑↓→ 也能改）；高度与开合记在偏好里。
- * 保存时把表单交给后台解析成字段 JSON（同经典编辑页的校验），一起随 REST 存。
+ * 底部元框共用开合与高度。后台渲染的声明字段表单随文章保存，任意字段在同一区域独立保存。
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { useApp } from "../services";
 import { sameFieldFormValues, type FieldsResult } from "../post";
 import { bindingFormData, BindingSavedEvent, reconcileOmittedFields } from "../../bindings/field-edits";
+import { useUi } from "../ui";
+import { useViewportMatch } from "../components/useViewportMatch";
+import { CustomFields } from "./CustomFields";
 
 const PREFS_KEY = "npe.metaBoxes";
-const MIN = 80;
+const CUSTOM_PREFS_KEY = "npe.customMetaBoxes";
+const KEY_STEP = 17;
 
 interface MetaPrefs {
   open?: boolean;
   height?: number;
 }
 
-function readPrefs(): MetaPrefs {
+function readPrefs(key: string): MetaPrefs {
   try {
-    return JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "{}") as MetaPrefs;
+    return (JSON.parse(window.localStorage.getItem(key) ?? "{}") as MetaPrefs | null) ?? {};
   } catch {
     return {};
   }
 }
 
-function writePrefs(prefs: MetaPrefs) {
+function writePrefs(key: string, prefs: MetaPrefs) {
   try {
-    window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    window.localStorage.setItem(key, JSON.stringify(prefs));
   } catch {
     // 记不住就算了
   }
@@ -82,23 +83,58 @@ export function markErrors(
 export function MetaBoxes() {
   const app = useApp();
   const meta = app.data.metaBoxes;
-  const liner = useRef<HTMLDivElement>(null);
+  const ui = useUi(app.ui);
+  const supportsCustom = app.data.type.supports.includes("customFields") && Boolean(app.post.saveCustomFields);
+  const compact = useViewportMatch("(max-width: 781px)");
+  const short = useViewportMatch("(max-height: 549px)");
+  const formSlot = useRef<HTMLDivElement>(null);
   const [form] = useState(() =>
     meta ? document.querySelector<HTMLFormElement>(meta.selector) : null,
   );
+  // 声明字段沿用原偏好；仅显示任意字段时按编辑器偏好范围单独记录。
+  const scope = app.data.preferenceScope;
+  const prefsKey = form ? PREFS_KEY : scope ? `${CUSTOM_PREFS_KEY}:${scope}` : CUSTOM_PREFS_KEY;
   const [prefs, setPrefs] = useState<MetaPrefs>(() => ({
-    open: true,
-    height: 240,
-    ...readPrefs(),
+    open: Boolean(form),
+    ...readPrefs(prefsKey),
   }));
   const box = useRef<HTMLDivElement>(null);
+  const visible = Boolean(form) || (supportsCustom && ui.customFieldsEnabled);
+  const [limit, setLimit] = useState(Infinity);
+  const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const drag = useRef<{ id: number; y: number; height: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
 
-  // 表单搬进来
+  // 用专用容器承接表单，任意字段的重渲染不会重排后台生成的 DOM。
   useLayoutEffect(() => {
-    if (!form || !liner.current) return;
-    liner.current.appendChild(form);
+    if (!form || !formSlot.current) return;
+    formSlot.current.appendChild(form);
     form.hidden = false;
   }, [form]);
+
+  useLayoutEffect(() => {
+    const parent = box.current?.parentElement;
+    if (!visible || !parent) return;
+    const measure = () => {
+      const notice = parent.querySelector<HTMLElement>(":scope > .npe-review-notice");
+      const available = parent.clientHeight - (notice?.offsetHeight ?? 0);
+      if (available > 0) setLimit(available - Math.min(120, Math.floor(available / 3)));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(parent);
+    // 诊断提示条出现时画布尺寸也会变，重新计算元框上限。
+    const canvas = parent.querySelector(":scope > .npe-app__canvas");
+    if (canvas) observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  useLayoutEffect(() => {
+    if (visible && !short) return;
+    drag.current = null;
+    setDragHeight(null);
+  }, [visible, short]);
 
   // 输入只同步合法字段供预览使用；逐字段报错仍由真正保存负责。
   useEffect(() => {
@@ -185,66 +221,103 @@ export function MetaBoxes() {
   const update = (patch: MetaPrefs) => {
     setPrefs((current) => {
       const next = { ...current, ...patch };
-      writePrefs(next);
+      writePrefs(prefsKey, next);
       return next;
     });
   };
 
-  if (!form || !meta) return null;
-  const max = () => Math.max(MIN, (box.current?.parentElement?.clientHeight ?? 600) - 120);
+  if (!form && !supportsCustom) return null;
+  const presenterHeight = compact ? 36 : 32;
+  const defaultHeight = form ? 240 : (compact ? 409 : 365) - presenterHeight;
+  const maxHeight = Math.max(0, limit - presenterHeight);
+  const clamp = (height: number) => Math.min(maxHeight, Math.max(0, height));
+  const height = clamp(dragHeight ?? (prefs.open ? prefs.height ?? defaultHeight : 0));
+  const open = dragHeight === null ? Boolean(prefs.open) : height > 0;
+  const resize = (next: number) => {
+    const height = clamp(next);
+    update(height > 0 ? { open: true, height } : { open: false });
+  };
   const startDrag = (event: PointerEvent) => {
-    event.preventDefault();
-    const target = event.currentTarget as HTMLElement;
+    if (event.button !== 0 || drag.current || !(event.target instanceof Element)) return;
+    const target = event.target.closest("button");
+    if (!target) return;
+    suppressClick.current = false;
     target.setPointerCapture(event.pointerId);
-    const startY = event.clientY;
-    const startHeight = prefs.height ?? 240;
-    const move = (e: PointerEvent) =>
-      update({
-        open: true,
-        height: Math.min(max(), Math.max(MIN, startHeight + startY - e.clientY)),
-      });
-    const up = () => {
-      target.removeEventListener("pointermove", move);
-      target.removeEventListener("pointerup", up);
-    };
-    target.addEventListener("pointermove", move);
-    target.addEventListener("pointerup", up);
+    drag.current = { id: event.pointerId, y: event.clientY, height, moved: false };
+  };
+  const moveDrag = (event: PointerEvent) => {
+    const current = drag.current;
+    if (!current || event.pointerId !== current.id) return;
+    const delta = current.y - event.clientY;
+    if (!current.moved && Math.abs(delta) < 4) return;
+    current.moved = true;
+    setDragHeight(clamp(current.height + delta));
+  };
+  const stopDrag = (event: PointerEvent) => {
+    const current = drag.current;
+    if (!current || event.pointerId !== current.id) return;
+    drag.current = null;
+    setDragHeight(null);
+    if (event.target instanceof HTMLElement && event.target.hasPointerCapture(event.pointerId)) {
+      event.target.releasePointerCapture(event.pointerId);
+    }
+    if (event.type === "pointerup" && current.moved) {
+      suppressClick.current = true;
+      resize(current.height + current.y - event.clientY);
+    }
   };
   const onSeparatorKey = (event: KeyboardEvent) => {
-    const step = event.shiftKey ? 50 : 10;
-    const height = prefs.height ?? 240;
-    if (event.key === "ArrowUp") update({ open: true, height: Math.min(max(), height + step) });
-    else if (event.key === "ArrowDown") update({ height: Math.max(MIN, height - step) });
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "ArrowUp") resize(height + KEY_STEP);
+    else if (event.key === "ArrowDown") resize(height - KEY_STEP);
     else return;
     event.preventDefault();
   };
+  const title = __("MetaBoxes.Title");
   return (
     <div
-      class="npe-meta-boxes"
+      class={`npe-meta-boxes${short ? "" : " is-resizable"}`}
       ref={box}
-      style={{ height: prefs.open ? `${(prefs.height ?? 240) + 36}px` : "36px" }}
+      role="region"
+      aria-label={title}
+      hidden={!visible}
+      style={{
+        height: short && open ? "auto" : `${presenterHeight + height}px`,
+        maxHeight: Number.isFinite(limit) ? `${Math.max(limit, presenterHeight)}px` : undefined,
+      }}
     >
-      <div class="npe-meta-boxes__presenter">
+      <div
+        class="npe-meta-boxes__presenter"
+        onPointerDown={short ? undefined : startDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={stopDrag}
+        onPointerCancel={stopDrag}
+        onLostPointerCapture={stopDrag}
+      >
         <button
           type="button"
           class="npe-meta-boxes__toggle"
-          aria-expanded={prefs.open}
+          aria-expanded={open}
           aria-controls="npe-meta-boxes-liner"
-          onClick={() => update({ open: !prefs.open })}
+          onClick={(event) => {
+            if (!event.detail || !suppressClick.current) update({ open: !open });
+            suppressClick.current = false;
+          }}
         >
-          {meta.title}
-          <WpIcon name={prefs.open ? "chevron-down" : "chevron-up"} />
+          {title}
+          <WpIcon name={open ? "chevron-up" : "chevron-down"} />
         </button>
-        {prefs.open && (
+        {!short && (
           <button
             type="button"
             class="npe-meta-boxes__separator"
             role="separator"
             aria-label={__("MetaBoxes.DragToResize")}
-            aria-valuenow={prefs.height}
-            aria-valuemin={MIN}
+            aria-controls="npe-meta-boxes-liner"
+            aria-valuenow={height}
+            aria-valuemin={0}
+            aria-valuemax={Number.isFinite(maxHeight) ? maxHeight : Math.max(defaultHeight, height)}
             aria-orientation="horizontal"
-            onPointerDown={startDrag}
             onKeyDown={onSeparatorKey}
           />
         )}
@@ -252,9 +325,11 @@ export function MetaBoxes() {
       <div
         class="npe-meta-boxes__liner"
         id="npe-meta-boxes-liner"
-        ref={liner}
-        hidden={!prefs.open}
-      />
+        hidden={!open}
+      >
+        {form && <div class="npe-meta-boxes__declared" ref={formSlot} />}
+        {supportsCustom && <CustomFields />}
+      </div>
     </div>
   );
 }
