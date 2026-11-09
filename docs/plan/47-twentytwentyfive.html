@@ -732,4 +732,14 @@
 <p>128 项浏览器断言通过。实际选择专用变体、提交远端地址、切换尺寸、保存和重开。两组手机插入均关闭区块库并把焦点交给网址字段。竖版 Vimeo 开启时在两宽分别约 645×1147px 和 330×587px，关闭时保留 750px 高。Spotify 单曲、专辑和节目分别覆盖固定短卡、固定长卡和视频比例。首个竖版样本的播放器在原版地址和本站均返回 401，补采使用同为 422×750 的公开样本。最终两宽的 Vimeo、Spotify 和 Dailymotion 播放器文档均返回 200。六个公开 WXR 块由实际原版编辑器解析为有效。</p>
 <p>Release 构建零警告。编辑器全量 995 项通过，手机聚焦调整后定向 39 项通过。Debug 和 Release 全量首轮各 778 项通过、64 项按条件跳过，生成参考和翻译清单各一项失配。重新生成后，两种配置各 3 项 CLI 定向测试通过。类型、定向 ESLint、Stylelint、格式校验、CLI 和宿主冒烟通过。格式工具加载工作区时报告警告。</p>
 <p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w36-native-variations.json</code>、<code>w36-native-sizing-contract.json</code>、<code>w36-embed-browser-baseline.json</code>、<code>w36-freeze.json</code>、<code>w36-embed-browser-confirmed.json</code>、<code>w36-wxr-confirmed.json</code> 与 <code>w36-final-verification.json</code>。隔离宿主已关闭，原版临时夹具已回收。</p>
+<h2 id="ordinary-dimension-and-cover-overlay-tools">TT5-W37 普通样式侧栏、尺寸滑杆与封面叠加渐变</h2>
+<p>基准 <code>607fb331</code>。WordPress 7.1.3 和二〇二五 1.5 运行于 Docker 8096，经 18097 访问。本站修前 5232、修后 5233。对照六个原版区块定义、主题 <code>theme.json</code>、编辑器侧栏及 PHP 样式支持。文章和页面夹具共用 Group、Image、Cover、Column、Button、List Item。尺寸默认值以安装版实际侧栏为准，例如 Group 和 Cover 都直接显示垂直外边距。</p>
+<table><thead><tr><th>编号</th><th>实测差异</th><th>批量处理</th></tr></thead><tbody>
+<tr><td>W37-A／E-039 尺寸</td><td>原版普通模式用带刻度的滑杆调整内外边距。本站在同一主题下使用下拉框，Cover 比例入口初始隐藏。</td><td>普通与设备样式共用滑杆，保留自定义数值和单位。失效的旧预设仍显示原值，实际操作才写入。Cover 默认显示比例和最小高度。</td></tr>
+<tr><td>W37-B／E-039 菜单</td><td>原版元素按钮色位于标题色前，Cover 标题色默认可见。本站边框菜单缺少显示、隐藏及重置的动作名称。联测发现重置后选项禁用时焦点会掉出菜单。</td><td>对齐顺序、默认项和可访问名称。默认工具重置后保持键盘焦点，Escape 可关闭。Button 补文字方向。</td></tr>
+<tr><td>W37-C／E-039 封面</td><td>原版 Overlay 可在纯色与渐变间切换，并能独立重置透明度。本站只有纯色入口。</td><td>叠加层使用同一弹层和共享渐变控件。渐变单独保存于遮罩，保留纯色数据，透明度可独立重置。编辑画布、访客与公开 WXR 均使用校验后的值。</td></tr>
+</tbody></table>
+<p>四组浏览器记录各 66 项断言，覆盖真实拖动和触屏、键盘、19px 自定义间距、隐藏列表项样式、重置、保存重开及匿名页。14 项成对比较的预设及计算样式一致，两种宽度均无横向溢出。公开 WXR 的预设、自定义及无效渐变三组由实际 WordPress 编辑器解析，共 8 项断言。主题默认不提供渐变预设列表，作者界面按当前主题实测自定义渐变，预设经迁移单独核对。</p>
+<p>Release 构建零警告，编辑器全量 996 项通过，键盘焦点调整后复验 6 项通过。Debug 与 Release 全量各通过 779 项、按条件跳过 64 项，更新 Cover 默认项断言后两种配置的失败场景均复验通过。真实宿主间距和检查器 E2E 共 2 项通过，CLI 与宿主冒烟通过。格式工具加载工作区时报告警告。</p>
+<p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w37-native-source.json</code>、<code>w37-freeze.json</code>、<code>w37-browser-native-final.json</code>、<code>w37-browser-verified.json</code>、<code>w37-native-wxr.json</code> 和 <code>w37-final-verification.json</code>。原版临时内容、用户或会话已回收。下一批继续核对 E-039 的查询循环、文章相关块与模板编辑器侧栏条件，优先复用已验证的共享操作。</p>
 </article></main></body></html>

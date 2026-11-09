@@ -132,19 +132,6 @@
   background: var(--npa-wp-surface);
 }
 
-.npe-spacing-row__preset-select {
-  box-sizing: border-box;
-  flex: 1;
-  min-width: 0;
-  height: var(--npa-wp-spacing-row-height);
-  padding: var(--npa-wp-spacing-input-padding);
-  border: var(--npa-wp-spacing-border-width) solid var(--npa-wp-border-control);
-  border-radius: var(--npa-wp-r-xs);
-  background: var(--npa-wp-surface);
-  color: inherit;
-  font: inherit;
-}
-
 .npe-spacing-row__unit-input input {
   box-sizing: border-box;
   width: 100%;
@@ -286,6 +273,14 @@
 .npe-spacing-row__marks i:first-child,
 .npe-spacing-row__marks i:last-child {
   visibility: hidden;
+}
+
+.npe-spacing-row__unresolved {
+  max-width: 40%;
+  overflow: hidden;
+  font-size: var(--npa-wp-fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .npe-spacing-row > .npe-spacing-row__custom {

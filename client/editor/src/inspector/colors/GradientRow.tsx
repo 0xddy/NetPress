@@ -355,6 +355,7 @@ export function GradientRow({
                 <span>
                   <input
                     type="number"
+                    aria-label={__("GradientRow.Angle")}
                     min={0}
                     max={360}
                     value={hasValue ? value.angle : ""}

@@ -19,8 +19,9 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
   };
   const buttons = CORE_BLOCKS.find((item) => item.name === "core/buttons")!;
   const childButton = CORE_BLOCKS.find((item) => item.name === "core/button")!;
+  const cover = CORE_BLOCKS.find((item) => item.name === "core/cover")!;
   const image = CORE_BLOCKS.find((item) => item.name === "core/image")!;
-  const schema = buildSchema([group, paragraph, buttons, childButton, image]);
+  const schema = buildSchema([group, paragraph, buttons, childButton, cover, image]);
   const palette: ThemePalette = {
     colors: [],
     fontSizes: [],
@@ -34,7 +35,7 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
   let currentPalette = palette;
   let disabled = false;
   const announce = vi.fn();
-  const change = vi.fn((patch: Readonly<Record<string, unknown>>) => {
+  const change = vi.fn((patch: Readonly<Record<string, unknown>>, _separateHistory?: boolean) => {
     attrs = { ...attrs, ...patch };
   });
   const show = async () => {
@@ -88,7 +89,7 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
     expect(row("区块间距").querySelector(".npe-spacing-row__icon")).toBeNull();
     expect(row("区块间距").querySelector("input")!.name).toBe("区块间距");
     await click(button("尺寸 选项"));
-    expect(menu("区块间距").disabled).toBe(true);
+    expect(menu("区块间距").getAttribute("aria-disabled")).toBe("true");
     expect(menu("区块间距").getAttribute("aria-checked")).toBe("true");
     await click(button("尺寸 选项"));
     await key(row("区块间距").querySelector("input")!, "End");
@@ -170,7 +171,7 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
     await click(menu("重置 内边距"));
     await show();
     expect(document.querySelector('[role="menu"]')).not.toBeNull();
-    expect(menu("内边距").disabled).toBe(true);
+    expect(menu("内边距").getAttribute("aria-disabled")).toBe("true");
     expect(host.querySelectorAll("fieldset")).toHaveLength(3);
     expect(
       Object.entries(attrs).some(
@@ -231,6 +232,9 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
     expect(row("顶部 内边距").querySelector("input")!.getAttribute("aria-valuetext")).toBe(
       "unknown",
     );
+    expect(row("顶部 内边距").querySelector(".npe-spacing-row__unresolved")?.textContent).toBe(
+      "unknown",
+    );
     await click(row("顶部 内边距").querySelector("button")!);
     expect(row("顶部 内边距").querySelector<HTMLInputElement>('input[type="text"]')!.value).toBe(
       "unknown",
@@ -239,8 +243,19 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
       "calc(1em + 2px)",
     );
     expect(change).not.toHaveBeenCalled();
+    await click(row("顶部 内边距").querySelector("button")!);
+    expect(attrs.paddingTop).toBe("unknown");
+    expect(change).not.toHaveBeenCalled();
+    await act(() => {
+      row("顶部 内边距").querySelector("input")!.dispatchEvent(
+        new PointerEvent("pointerup", { bubbles: true, isPrimary: true, pointerType: "touch" }),
+      );
+    });
+    await show();
+    expect(attrs.customPaddingTop).toBe("0");
+    change.mockClear();
 
-    attrs = { id: "many", customPaddingTop: "0", customPaddingBottom: "0" };
+    attrs = { id: "many" };
     currentPalette = {
       ...palette,
       spacing: Array.from({ length: 8 }, (_, index) => ({
@@ -250,21 +265,50 @@ it("同一编辑场景中视图切换不写值，实际编辑单补丁迁移，�
       })),
     };
     await show();
-    const presetSelect = host.querySelector<HTMLSelectElement>('select[aria-label="垂直 内边距"]')!;
-    expect(presetSelect.options).toHaveLength(9);
-    expect(presetSelect.value).toBe("0");
-    expect(host.querySelector('input[type="range"][aria-label="垂直 内边距"]')).toBeNull();
+    const presetRow = row("垂直 内边距");
+    const presetRange = presetRow.querySelector<HTMLInputElement>('input[type="range"]')!;
+    expect(presetRow.querySelectorAll(".npe-spacing-row__marks i")).toHaveLength(9);
+    expect([presetRange.min, presetRange.max, presetRange.step, presetRange.value]).toEqual([
+      "0", "8", "1", "0",
+    ]);
+    expect(presetRange.getAttribute("aria-valuetext")).toBe("无");
     expect(change).not.toHaveBeenCalled();
-    await act(() => {
-      presetSelect.value = "1";
-      presetSelect.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await key(presetRange, "End");
+    expect(presetRange.getAttribute("aria-valuetext")).toBe("尺寸 7");
+    await input(presetRange, "1");
     expect(change.mock.lastCall![0]).toEqual({
       paddingTop: "size-0",
       customPaddingTop: null,
       paddingBottom: "size-0",
       customPaddingBottom: null,
     });
+    await key(presetRange, "Home");
+    expect(presetRange.getAttribute("aria-valuetext")).toBe("无");
+    expect(attrs.customPaddingTop).toBe("0");
+
+    definition = cover;
+    attrs = { id: "cover", minHeight: "180px" };
+    change.mockClear();
+    await show();
+    const ratio = host.querySelector<HTMLSelectElement>("#test-container-ratio")!;
+    const minimumHeight = () =>
+      row("最小高度").querySelector<HTMLInputElement>('input[type="number"]')!;
+    expect(ratio.value).toBe("auto");
+    expect(minimumHeight().value).toBe("180");
+    expect(change).not.toHaveBeenCalled();
+    await act(() => {
+      ratio.value = "16/9";
+      ratio.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await show();
+    expect(change).toHaveBeenLastCalledWith({ aspectRatio: "16/9" }, true);
+    await click(button("尺寸 选项"));
+    await click(menu("重置 纵横比"));
+    await show();
+    expect(change).toHaveBeenLastCalledWith({ aspectRatio: null }, true);
+    expect(ratio.value).toBe("auto");
+    expect(minimumHeight().value).toBe("180");
+    await click(button("尺寸 选项"));
 
     definition = paragraph;
     attrs = { id: "text" };

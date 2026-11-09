@@ -442,13 +442,15 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
     expect(attrs().aspectRatio).toBe("16/9");
     expect(attrs().minHeight).toBe("430px");
     await menu(".npe-dimensions");
-    await click(item(__("GallerySettings.AspectRatio")));
+    await click(
+      [...document.querySelectorAll('[role="menuitem"]')].find((node) =>
+        node.textContent?.startsWith(__("GallerySettings.AspectRatio")),
+      ),
+    );
     await escape();
     expect(attrs().aspectRatio).toBeNull();
     expect(minimum().value).toBe("430");
-    await menu(".npe-dimensions");
-    await click(item(__("GallerySettings.AspectRatio")));
-    await escape();
+    expect(ratioSelect().value).toBe("auto");
     await change(ratioSelect(), "4/3");
     await act(() => {
       canvas.view.dispatch(

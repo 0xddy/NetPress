@@ -59,6 +59,7 @@ export interface SupportsPanelsProps {
     separateHistory?: boolean,
   ) => void;
   readonly announce: (text: string) => void;
+  readonly afterTypography?: preact.ComponentChildren;
   readonly beforeAdvanced?: preact.ComponentChildren;
   /** 专用区块在通用高级面板中的设置。 */
   readonly advancedContent?: preact.ComponentChildren;
@@ -161,6 +162,7 @@ export function SupportsPanels({
   onChangeMany,
   announce,
   sidebar = false,
+  afterTypography,
   beforeAdvanced,
   advancedContent,
   section,
@@ -323,6 +325,7 @@ export function SupportsPanels({
             : undefined}
         />
       )}
+      {appearance && afterTypography}
       {appearance && hasColor && !sidebar && (
         <Box title={__("ColorRow.Color")} sidebar={sidebar}>
           {supports?.backgroundColor && (

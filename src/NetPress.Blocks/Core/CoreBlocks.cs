@@ -344,6 +344,8 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.WholeNumber("dimRatio", defaultValue: 100, min: 0, max: 100))
             .Attribute(BlockAttributeDefinition.Text("overlayColor", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Text("customOverlayColor", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("overlayGradient", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("customOverlayGradient", defaultValue: null, maxLength: 4096))
             .Attribute(BlockAttributeDefinition.Boolean("isDark", defaultValue: true))
             .Attribute(BlockAttributeDefinition.Enum("contentPosition", CoverBlock.Positions, defaultValue: "center center"))
             .Attribute(BlockAttributeDefinition.Record("focalPoint"))

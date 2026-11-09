@@ -7073,11 +7073,6 @@ msgstr "Block spacing"
 msgid "DimensionsPanel.Bottom"
 msgstr "Bottom"
 
-#. 自定义（{0}）
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:258
-msgid "DimensionsPanel.Custom"
-msgstr "Custom ({0})"
-
 #. 尺寸 选项
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:481
 msgid "DimensionsPanel.DimensionsOptions"
@@ -7128,6 +7123,11 @@ msgstr "Set custom value"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:396
 msgid "DimensionsPanel.Size"
 msgstr "Size"
+
+#. 尺寸
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:595
+msgid "DimensionsPanel.Title"
+msgstr "Dimensions"
 
 #. 顶部
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:32

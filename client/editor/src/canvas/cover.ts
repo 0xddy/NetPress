@@ -78,7 +78,9 @@ export function setCoverBackground(id: string, patch: Readonly<Record<string, un
           patch.media ||
           patch.useFeaturedImage ||
           patch.overlayColor ||
-          patch.customOverlayColor) &&
+          patch.customOverlayColor ||
+          patch.overlayGradient ||
+          patch.customOverlayGradient) &&
         canInsertChildren(state, pos)
       ) {
         const paragraph = state.schema.nodes[nodeName("core/paragraph")];

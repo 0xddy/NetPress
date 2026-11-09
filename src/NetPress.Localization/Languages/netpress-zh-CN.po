@@ -7073,11 +7073,6 @@ msgstr "区块间距"
 msgid "DimensionsPanel.Bottom"
 msgstr "底部"
 
-#. 自定义（{0}）
-#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:258
-msgid "DimensionsPanel.Custom"
-msgstr "自定义（{0}）"
-
 #. 尺寸 选项
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:481
 msgid "DimensionsPanel.DimensionsOptions"
@@ -7127,6 +7122,11 @@ msgstr "设置自定义值"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:141
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:396
 msgid "DimensionsPanel.Size"
+msgstr "尺寸"
+
+#. 尺寸
+#: client/editor/src/inspector/spacing/DimensionsPanel.tsx:595
+msgid "DimensionsPanel.Title"
 msgstr "尺寸"
 
 #. 顶部

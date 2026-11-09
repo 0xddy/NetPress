@@ -751,6 +751,8 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
       dimRatio: { type: "integer", min: 0, max: 100, default: 100 },
       overlayColor: { type: "string" },
       customOverlayColor: { type: "string" },
+      overlayGradient: { type: "string" },
+      customOverlayGradient: { type: "string" },
       isDark: { type: "boolean", default: true },
       contentPosition: {
         type: "enum",
@@ -1273,7 +1275,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
       },
     },
     content: { kind: "inline", attribute: "text" },
-    supports: { ...TYPOGRAPHY, margin: [], anchor: true },
+    supports: { ...TYPOGRAPHY, margin: [], anchor: true, writingMode: true },
     styles: [
       {
         name: "fill",

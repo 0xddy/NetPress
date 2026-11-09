@@ -42,3 +42,52 @@
   grid-template-columns: 1fr 1fr;
   gap: 16px;
 }
+
+.npe-cover-color > .npe-range-number {
+  margin-top: 16px;
+}
+
+.npe-cover-color__popover > .npe-c-popover__content {
+  width: 260px;
+  max-height: calc(100dvh - 16px);
+  padding: 16px;
+}
+
+.npe-cover-color__tabs {
+  display: flex;
+  margin: -16px -16px 16px;
+}
+
+.npe-cover-color__tabs > button {
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.npe-cover-color__tabs > button[aria-selected="true"] {
+  border-bottom-color: var(--npa-wp-text);
+}
+
+.npe-cover-color__tabs > button:focus-visible {
+  outline: none;
+  box-shadow: var(--npa-wp-ring-focus);
+}
+
+.npe-cover-color__tabs > button:disabled {
+  color: var(--npa-wp-text-disabled);
+  cursor: default;
+}
+
+.npe-cover-color__popover .npe-color-palette--inline,
+.npe-cover-color__popover .npe-gradient--inline {
+  width: 100%;
+}
+
+.npe-cover-color__popover .npe-gradient-row {
+  border: 0;
+}

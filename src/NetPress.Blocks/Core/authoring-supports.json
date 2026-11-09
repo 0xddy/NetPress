@@ -188,6 +188,14 @@
       "typography": [
         "fontSize"
       ],
+      "color": [],
+      "elements": [
+        "heading"
+      ],
+      "dimensions": [
+        "aspectRatio",
+        "minHeight"
+      ],
       "spacing": [
         "padding",
         "margin",
@@ -1004,6 +1012,7 @@
   },
   "core/button": {
     "shadow": true,
+    "writingMode": true,
     "interactivity": {
       "clientNavigation": true
     },

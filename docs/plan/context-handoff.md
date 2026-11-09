@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W37 已集中核对 E-039 的普通样式侧栏。基准 `607fb331`，原版 WordPress 7.1.3／二〇二五 1.5 在 Docker 8096 经 18097，本站修前 5232、修后 5233。对照六块注册、检查器、PHP 样式和主题设置。两端 1440px 文章、390px 页面实按 Group、Image、Cover、Column、Button、List Item。本站对齐内外边距滑杆、Cover 比例和默认标题色、叠加渐变及独立透明度重置、Button 文字方向、元素顺序和菜单重置焦点。286 项断言含四组保存重开、14 项成对比较、3 块公开 WXR 由实际 WordPress 解析。证据 `w37-final-verification.json`，台账 `#ordinary-dimension-and-cover-overlay-tools`。接续按整页核 E-039 余下逐值及条件，优先查询循环的文章相关块与模板编辑器侧栏，复用本批共享滑杆和重置证据。验证文件位于 G 盘。
+
 - TT5-W36 批量验收 E-041 的提供者专用身份、Spotify 和显式 Dailymotion、真实视频比例。基准 `c2d67933`，原版 Docker 8096 经 18097，本站修前 5230、修后 5231。原版运行时列出四个插入变体，无同块变换。本站核 1440px 文章、390px 手机插入聚焦、尺寸切换、保存重开与两宽访客播放器文档。竖版 Vimeo 422×750 同源数据及 Spotify 单曲、专辑和视频节目经过真实解析。六块公开 WXR 由实际 WordPress 解析。128 项证据 `w36-final-verification.json`，台账 `#embed-provider-variations-and-native-sizing`。无 Player ID 的 Dailymotion 继续回退，直接粘贴沿用静态尺寸。接续 E-039 余下逐值组合，按页面集中对照源码、控件条件、重置与两宽保存。验证文件位于 G 盘。
 
 - TT5-W35 已对齐 E-041 现有远端视频的媒体设置、固定和流体尺寸、公开 WXR。基准 `50efd284`，WordPress 8096 经 18097，本站修前 5228、修后 5229。已安装源码 `w35-native-embed-source.json`，容器出网超时后由 Windows 侧获取完全一致参数的真实响应，再经过原版 REST 控制器和访客短代码缓存，浏览器实际加载播放器文档。106 项覆盖 1440px 文章、390px 页面及两宽访客。本站切换、换源保留偏好、错误恢复、撤销重做、保存重开，及实际 WordPress 回读公开 WXR 均通过。证据 `w35-final-verification.json`，台账 `#remote-embed-responsive-settings`。E-041 接续并核 Dailymotion、Spotify 等覆盖、新增视频的真实比例，以及原版提供者专用标题、图标和说明。保留原有可信 URL 与 HTML 边界。E-039 余下逐值组合仍开放。G 盘留验证记录和隔离数据。

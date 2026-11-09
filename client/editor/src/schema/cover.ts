@@ -2,6 +2,7 @@ import { colord } from "colord";
 import type { ThemePalette } from "@netpress/editor-sdk";
 import type { DOMOutputSpec } from "prosemirror-model";
 import { normalizeBackgroundImage } from "./background";
+import { parseGradient } from "./gradient";
 
 type Attrs = Readonly<Record<string, unknown>>;
 
@@ -26,12 +27,16 @@ export function coverOverlay(attrs: Attrs, palette?: ThemePalette): string {
   const color = attrs.overlayColor
     ? palette?.colors.find((p) => p.slug === attrs.overlayColor)?.value
     : attrs.customOverlayColor;
+  const gradient = typeof attrs.customOverlayGradient === "string" && parseGradient(attrs.customOverlayGradient)
+    ? attrs.customOverlayGradient
+    : palette?.gradients?.find((p) => p.slug === attrs.overlayGradient)?.value;
   return (
     "opacity:" +
     opacity +
     (typeof color === "string" && colord(color).isValid()
       ? ";background-color:" + colord(color).toHex()
-      : "")
+      : "") +
+    (typeof gradient === "string" && parseGradient(gradient) ? ";background-image:" + gradient : "")
   );
 }
 

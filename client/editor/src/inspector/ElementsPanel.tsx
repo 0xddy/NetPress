@@ -235,15 +235,23 @@ export function ElementsPanel({
               items: targets.map((target) => ({
                 id: target,
                 label: title(target),
-                checked: visible(target),
-                disabled: bound || fixed(target),
+                checked: fixed(target) && configured(target) ? undefined : visible(target),
+                disabled: bound || (fixed(target) && !configured(target)),
+                accessibleWhenDisabled: fixed(target),
                 closeOnSelect: false,
-                ariaLabel: fixed(target) ? undefined : sprintf(
-                  visible(target) ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"),
-                  title(target),
-                ),
+                ariaLabel: fixed(target)
+                  ? configured(target) ? sprintf(__("DimensionsPanel.Reset"), title(target)) : undefined
+                  : sprintf(
+                      visible(target) ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"),
+                      title(target),
+                    ),
                 onSelect: () => {
-                  if (bound || fixed(target) || !targets.includes(target)) return;
+                  if (bound || !targets.includes(target)) return;
+                  if (fixed(target)) {
+                    reset(target);
+                    if (active === target) setActive(null);
+                    return;
+                  }
                   const show = !visible(target);
                   setVisibility((current) => ({ ...current, [target]: show }));
                   if (!show) {

@@ -5,6 +5,7 @@ import { blockCssScopeName } from "./block-css";
 import type { BlockDefinition } from "./definitions";
 export const ELEMENT_TARGETS = [
   "link",
+  "button",
   "heading",
   "h1",
   "h2",
@@ -12,7 +13,6 @@ export const ELEMENT_TARGETS = [
   "h4",
   "h5",
   "h6",
-  "button",
 ] as const;
 export type ElementTarget = (typeof ELEMENT_TARGETS)[number];
 export type ElementField = "text" | "background" | "gradient";

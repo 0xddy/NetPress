@@ -79,7 +79,6 @@ export function SpacingRow({
   disabled,
   onChange,
   placeholder,
-  preferSlider = false,
 }: {
   readonly placeholder?: string;
   readonly side?: RowSide;
@@ -88,7 +87,6 @@ export function SpacingRow({
   readonly value: SpacingValue;
   readonly presets: readonly ThemePreset[];
   readonly disabled: boolean;
-  readonly preferSlider?: boolean | undefined;
   readonly onChange: (value: SpacingValue) => void;
 }) {
   const minimum = kind === "minHeight" || kind === "minWidth";
@@ -99,9 +97,10 @@ export function SpacingRow({
   const drag = useRef<{ id: number; y: number; value: number; active: boolean } | null>(null);
   const custom = !presets.length || (customMode ?? (value.custom !== null && value.custom !== "0"));
   const presetIndex = presets.findIndex((preset) => preset.slug === value.preset);
+  const unresolvedPreset = value.preset !== null && presetIndex < 0;
   const raw =
     value.preset !== null ? (presets[presetIndex]?.value ?? value.preset) : (value.custom ?? "");
-  const parsed = LENGTH.exec(raw);
+  const parsed = unresolvedPreset ? null : LENGTH.exec(raw);
   const quantity = parsed?.[1] ?? raw;
   const unit = parsed?.[2] ?? emptyUnit;
   const iconWidth = kind === "width";
@@ -294,101 +293,73 @@ export function SpacingRow({
           </select>
         </div>
       )}
-      {!custom &&
-        !preferSlider &&
-        kind !== "blockGap" &&
-        kind !== "buttonGap" &&
-        kind !== "buttonWidth" &&
-        presets.length + 1 > 8 ? (
-          <select
-            class="npe-spacing-row__preset-select"
-            aria-label={label}
-            disabled={disabled}
-            value={
-              (value.preset !== null && presetIndex < 0) ||
-              (value.custom !== null && value.custom !== "0")
-                ? "current"
-                : String(presetIndex + 1)
+      <div
+        class="npe-spacing-row__range"
+        style={{ "--npe-spacing-progress": `${(rangeValue / rangeMax) * 100}%` }}
+      >
+        <input
+          type="range"
+          aria-label={label}
+          name={kind === "blockGap" || kind === "buttonGap" ? label : undefined}
+          min={0}
+          max={rangeMax}
+          step={custom ? step : 1}
+          value={rangeValue}
+          aria-valuetext={custom ? undefined : valueLabel}
+          disabled={disabled}
+          onPointerUp={(event) => {
+            if (
+              !custom &&
+              event.button === 0 &&
+              event.isPrimary !== false &&
+              (unresolvedPreset || (value.preset === null && value.custom === null)) &&
+              event.currentTarget.value === "0"
+            )
+              choosePreset(0);
+          }}
+          onKeyDown={(event) => {
+            if (custom || disabled) return;
+            const current = Math.max(0, presetIndex + 1);
+            const next =
+              event.key === "Home"
+                ? 0
+                : event.key === "End"
+                  ? presets.length
+                  : event.key === "ArrowRight" || event.key === "ArrowUp"
+                    ? Math.min(presets.length, current + 1)
+                    : event.key === "ArrowLeft" || event.key === "ArrowDown"
+                      ? Math.max(0, current - 1)
+                      : null;
+            if (next !== null) {
+              event.preventDefault();
+              choosePreset(next);
             }
-            onChange={(event) => {
-              if (event.currentTarget.value === "current") setCustomMode(true);
-              else choosePreset(Number(event.currentTarget.value));
-            }}
-          >
-            <option value="0">{__("ColorControl.None")}</option>
-            {presets.map((preset, index) => (
-              <option key={preset.slug} value={String(index + 1)}>
-                {preset.name || preset.slug}
-              </option>
+          }}
+          onInput={(event) => {
+            if (disabled) return;
+            const next = Number(event.currentTarget.value);
+            if (custom) commit(`${next}${unit}`);
+            else choosePreset(next);
+          }}
+        />
+        {!custom && (
+          <span class="npe-spacing-row__marks" aria-hidden="true">
+            {Array.from({ length: presets.length + 1 }, (_, index) => (
+              <i key={index} />
             ))}
-            {((value.preset !== null && presetIndex < 0) ||
-              (value.custom !== null && value.custom !== "0")) && (
-              <option value="current">{sprintf(__("DimensionsPanel.Custom"), raw)}</option>
-            )}
-          </select>
-        ) : (
-          <div
-            class="npe-spacing-row__range"
-            style={{ "--npe-spacing-progress": `${(rangeValue / rangeMax) * 100}%` }}
-          >
-            <input
-              type="range"
-              aria-label={label}
-              name={kind === "blockGap" || kind === "buttonGap" ? label : undefined}
-              min={0}
-              max={rangeMax}
-              step={custom ? step : 1}
-              value={rangeValue}
-              aria-valuetext={custom ? undefined : valueLabel}
-              disabled={disabled}
-              onPointerUp={(event) => {
-                if (
-                  !custom &&
-                  value.preset === null &&
-                  value.custom === null &&
-                  event.currentTarget.value === "0"
-                )
-                  choosePreset(0);
-              }}
-              onKeyDown={(event) => {
-                if (custom || disabled) return;
-                const current = Math.max(0, presetIndex + 1);
-                const next =
-                  event.key === "Home"
-                    ? 0
-                    : event.key === "End"
-                      ? presets.length
-                      : event.key === "ArrowRight" || event.key === "ArrowUp"
-                        ? Math.min(presets.length, current + 1)
-                        : event.key === "ArrowLeft" || event.key === "ArrowDown"
-                          ? Math.max(0, current - 1)
-                          : null;
-                if (next !== null) {
-                  event.preventDefault();
-                  choosePreset(next);
-                }
-              }}
-              onInput={(event) => {
-                if (disabled) return;
-                const next = Number(event.currentTarget.value);
-                if (custom) commit(`${next}${unit}`);
-                else choosePreset(next);
-              }}
-            />
-            {!custom && (
-              <span class="npe-spacing-row__marks" aria-hidden="true">
-                {Array.from({ length: presets.length + 1 }, (_, index) => (
-                  <i key={index} />
-                ))}
-              </span>
-            )}
-            {(minimum || value.preset !== null || value.custom !== null) && (
-              <span class="npe-spacing-row__tooltip" aria-hidden="true">
-                {custom ? rangeValue : valueLabel}
-              </span>
-            )}
-          </div>
+          </span>
         )}
+        {(minimum || value.preset !== null || value.custom !== null) && (
+          <span class="npe-spacing-row__tooltip" aria-hidden="true">
+            {custom ? rangeValue : valueLabel}
+          </span>
+        )}
+      </div>
+      {!custom && unresolvedPreset && (
+        <span class="npe-spacing-row__unresolved" aria-hidden="true" title={valueLabel}>
+          {valueLabel}
+        </span>
+      )}
       {presets.length > 0 && (
         <Button
           class="npe-spacing-row__custom"
@@ -410,9 +381,8 @@ function SpacingControl({
   node,
   palette,
   onChange,
-  responsive,
   disabled = false,
-}: Pick<DimensionsPanelProps, "node" | "palette" | "onChange" | "responsive"> & {
+}: Pick<DimensionsPanelProps, "node" | "palette" | "onChange"> & {
   readonly kind: SpacingKind;
   readonly sides: readonly SpacingSide[];
   readonly disabled?: boolean;
@@ -462,7 +432,6 @@ function SpacingControl({
               kind={kind}
               value={values[row.sides[0]!]}
               presets={palette.spacing}
-              preferSlider={responsive}
               disabled={rowDisabled}
               onChange={(value) => {
                 if (!rowDisabled) onChange(spacingPatch(kind, node.attrs, row.sides, value));
@@ -493,7 +462,6 @@ function DimensionsSession({
   onChange,
   announce,
   disabled = false,
-  responsive,
   grid,
   flex,
 }: DimensionsPanelProps) {
@@ -562,8 +530,10 @@ function DimensionsSession({
       : []),
   ];
   const spacingDefaults = definition.supports?.defaultControls?.spacing;
+  const dimensionDefaults = definition.supports?.defaultControls?.dimensions;
   const defaultVisible = (kind: DimensionKind) =>
-    (definition.name === "core/cover" && kind === "minHeight") ||
+    (dimensionDefaults?.includes(kind) ??
+      (definition.name === "core/cover" && kind === "minHeight")) ||
     (spacingDefaults !== undefined && ["padding", "margin", "blockGap"].includes(kind)
       ? spacingDefaults.includes(kind)
       : legacyDefaultVisible(kind));
@@ -625,7 +595,7 @@ function DimensionsSession({
   return (
     <section class="npe-dimensions" aria-labelledby={`${prefix}-dimensions-heading`}>
       <div class="npe-dimensions__heading">
-        <h2 id={`${prefix}-dimensions-heading`}>{__("DimensionsPanel.Size")}</h2>
+        <h2 id={`${prefix}-dimensions-heading`}>{__("DimensionsPanel.Title")}</h2>
         <DropdownMenu
           key={disabled ? "disabled" : "editable"}
           icon={empty ? "plus" : "more-vertical"}
@@ -647,7 +617,7 @@ function DimensionsSession({
               items: [
                 ...groups.map(({ kind, label }) => ({
                   id: kind,
-                  accessibleWhenDisabled: image.names.length > 0,
+                  accessibleWhenDisabled: defaultVisible(kind) || image.names.length > 0,
                   label,
                   checked:
                     defaultVisible(kind) && namesFor(kind).some((name) => node.attrs[name] != null)
@@ -1035,7 +1005,6 @@ function DimensionsSession({
               palette={palette}
               onChange={onChange}
               disabled={disabled}
-              responsive={responsive}
             />
           ),
         )}

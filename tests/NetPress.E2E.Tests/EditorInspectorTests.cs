@@ -146,9 +146,11 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(colorPopup).ToHaveCountAsync(0);
 
         // —— 步骤：尺寸面板按轴向选择内边距预设 ——
-        var padding = block.GetByRole(AriaRole.Combobox, new() { Name = "垂直 内边距", Exact = true });
-        await padding.SelectOptionAsync(new SelectOptionValue { Label = "Tiny" });
-        await Assertions.Expect(padding.Locator("option:checked")).ToHaveTextAsync("Tiny");
+        var padding = block.GetByRole(AriaRole.Slider, new() { Name = "垂直 内边距", Exact = true });
+        await padding.PressAsync("ArrowRight");
+        await Assertions.Expect(padding).ToHaveAttributeAsync("aria-valuetext", "最小");
+        await padding.PressAsync("ArrowRight");
+        await Assertions.Expect(padding).ToHaveAttributeAsync("aria-valuetext", "Tiny");
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group")).ToHaveClassAsync(new Regex("has-padding-top-20 has-padding-bottom-20"));
 
         // —— 步骤：画布样式表：来自当前主题，调色板的类在里面有定义 ——

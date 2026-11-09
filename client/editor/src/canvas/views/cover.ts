@@ -74,6 +74,8 @@ export class CoverView implements NodeView {
       !a.useFeaturedImage &&
       !a.overlayColor &&
       !a.customOverlayColor &&
+      !a.overlayGradient &&
+      !a.customOverlayGradient &&
       !this.node.childCount
     );
   }

@@ -105,6 +105,11 @@ public sealed class CoverBlock : BlockRenderer
         html.Append("<span aria-hidden=\"true\" class=\"np-cover__overlay\" style=\"opacity:").Append(opacity.ToString(CultureInfo.InvariantCulture));
         if (BlockDuotone.TryColor(overlay, out var color))
             html.Append(";background-color:").Append(CultureInfo.InvariantCulture, $"#{color.R:x2}{color.G:x2}{color.B:x2}{color.A:x2}");
+        var gradient = block.GetString("customOverlayGradient");
+        if (!BlockGradient.IsValid(gradient) && block.GetString("overlayGradient") is { Length: > 0 } preset)
+            gradient = palette?.Gradients.FirstOrDefault(item => item.Slug == preset)?.Value;
+        if (gradient is not null && BlockGradient.IsValid(gradient))
+            html.Append(";background-image:").Append(Html.Escape(gradient));
         var layout = BlockLayout.Build(context.Definition, context.Attrs);
         var innerClasses = layout is null ? "np-cover__inner" : "np-cover__inner is-layout-" + layout.Mode + " " + layout.ClassName;
         html.Append("\"></span><div class=\"").Append(innerClasses).Append("\">").Append(context.ChildrenHtml.Value).Append("</div></").Append(tag).Append(">\n");

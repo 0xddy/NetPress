@@ -145,9 +145,15 @@ public sealed class BlockContainerAuthoringTests
             Assert.Equal(new[] { "padding", "margin", "blockGap" }, supports.DefaultControls["spacing"]);
             Assert.Equal(new[] { "color", "radius", "style", "width" }, supports.DefaultControls["border"]);
             if (name == "core/cover")
-                Assert.False(supports.DefaultControls.ContainsKey("color"));
+            {
+                Assert.Empty(supports.DefaultControls["color"]);
+                Assert.Equal(new[] { "heading" }, supports.DefaultControls["elements"]);
+                Assert.Equal(new[] { "aspectRatio", "minHeight" }, supports.DefaultControls["dimensions"]);
+            }
             else
+            {
                 Assert.Equal(new[] { "background", "text" }, supports.DefaultControls["color"]);
+            }
             Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(supports.DefaultControls), rest.GetProperty("defaultControls")));
         }
         var sharedChecks = new List<Action>

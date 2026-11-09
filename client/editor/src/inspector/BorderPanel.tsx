@@ -237,21 +237,21 @@ export function BorderPanel({
   const empty = !controls.some(visible);
   const blocked = (name: string) =>
     disabled || (name === "shadow" ? !!bindings.shadow : borderBindingBlocked(name, bindings));
+  const fieldNames = (id: string): readonly string[] => id === "border" ? EDGES : [id];
+  const editableKeys = (name: string) =>
+    name === "borderRadius" ? ["all", ...BORDER_CORNERS] : ["color", "style", "width"].filter(enabled);
+  const canReset = (name: string) =>
+    !blocked(name) && (name === "shadow"
+      ? !!attrs.shadow
+      : editableKeys(name).some((key) => Object.hasOwn(borderRecord(attrs[name]), key)));
   const reset = (fields: readonly string[]) => {
     const patch = Object.fromEntries(
       fields
-        .filter((name) => !blocked(name))
+        .filter(canReset)
         .map((name) => {
           // 重置已知边框值时保留插件扩展字段。
           const rest = Object.fromEntries(
-            Object.entries(borderRecord(attrs[name])).filter(
-              ([key]) =>
-                !(
-                  name === "borderRadius"
-                    ? ["all", ...BORDER_CORNERS]
-                    : ["color", "style", "width"].filter(enabled)
-                ).includes(key),
-            ),
+            Object.entries(borderRecord(attrs[name])).filter(([key]) => !editableKeys(name).includes(key)),
           );
           return [name, name === "shadow" || !Object.keys(rest).length ? null : rest];
         }),
@@ -327,50 +327,43 @@ export function BorderPanel({
           label={sprintf(__("QueryPanel.Options"), title)}
           groups={[
             {
-              items: controls.map((id) => ({
-                id,
-                label:
-                  id === "shadow"
-                    ? __("Shadow.Title")
-                    : id === "border"
-                      ? __("Border.Title")
-                      : __("Border.Corners"),
-                checked:
-                  id !== "shadow" &&
-                  defaultVisible(id) &&
-                  (id === "border" ? EDGES : ["borderRadius"]).some((name) => attrs[name])
-                    ? undefined
-                    : visible(id),
-                disabled:
-                  disabled ||
-                  (id === "shadow"
-                    ? blocked("shadow")
-                    : (id === "border" ? EDGES : ["borderRadius"]).every(blocked) ||
-                      (defaultVisible(id) &&
-                        !(id === "border" ? EDGES : ["borderRadius"]).some(
-                          (name) => attrs[name] && !blocked(name),
-                        ))),
-                closeOnSelect: false,
-                onSelect: () => {
-                  if (disabled || (id === "shadow" && blocked("shadow"))) return;
-                  if (defaultVisible(id)) {
-                    reset(id === "border" ? EDGES : ["borderRadius"]);
-                    return;
-                  }
-                  setVisibility({ ...visibility, [id]: !visible(id) });
-                  if (visible(id)) reset(id === "border" ? EDGES : [id]);
-                },
-              })),
+              items: controls.map((id) => {
+                const label = id === "shadow" ? __("Shadow.Title") :
+                  id === "border" ? __("Border.Title") : __("Border.Corners");
+                const fields = fieldNames(id);
+                const fixed = defaultVisible(id);
+                const shown = visible(id);
+                const resettable = fields.some(canReset);
+                return {
+                  id,
+                  label,
+                  checked: fixed && resettable ? undefined : shown,
+                  disabled: fields.every(blocked) || (fixed && !resettable),
+                  accessibleWhenDisabled: fixed,
+                  ariaLabel: fixed
+                    ? resettable ? sprintf(__("DimensionsPanel.Reset"), label) : undefined
+                    : sprintf(shown ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"), label),
+                  closeOnSelect: false,
+                  onSelect: () => {
+                    if (fixed || shown) reset(fields);
+                    if (!fixed) setVisibility((current) => ({ ...current, [id]: !shown }));
+                  },
+                };
+              }),
             },
             {
               items: [
                 {
                   id: "reset",
                   label: __("BindingsPanel.ResetAll"),
-                  disabled: ![...names, ...(hasShadow ? ["shadow"] : [])].some(
-                    (name) => attrs[name] && !blocked(name),
+                  disabled: !controls.some(
+                    (id) => fieldNames(id).some(canReset) ||
+                      (visibility[id] === true && fieldNames(id).some((name) => !blocked(name))),
                   ),
-                  onSelect: () => reset([...names, ...(hasShadow ? ["shadow"] : [])]),
+                  onSelect: () => {
+                    reset(controls.flatMap(fieldNames));
+                    setVisibility({});
+                  },
                 },
               ],
             },

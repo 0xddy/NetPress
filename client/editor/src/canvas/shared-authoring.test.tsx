@@ -35,6 +35,7 @@ it("共享元素声明整场景：目标、按钮三色、链接悬停、局部�
   for (const name of ["core/group", "core/columns"])
     expect(editableElementTargets(CORE_BLOCKS.find((item) => item.name === name)!)).toEqual([
       "link",
+      "button",
       "heading",
       "h1",
       "h2",
@@ -42,7 +43,6 @@ it("共享元素声明整场景：目标、按钮三色、链接悬停、局部�
       "h4",
       "h5",
       "h6",
-      "button",
     ]);
   const unknown = { extension: true, h4: { color: { text: "#010203" } } };
   const canvas = createCanvas(host, {

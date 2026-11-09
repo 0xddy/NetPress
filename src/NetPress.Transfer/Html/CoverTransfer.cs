@@ -74,6 +74,10 @@ internal static partial class CoverTransfer
             result["overlayColor"] = slug;
         if (Text(source?["customOverlayColor"]) is { } color && BlockDuotone.TryColor(color, out _))
             result["customOverlayColor"] = color;
+        if (Text(source?["overlayGradient"] ?? source?["gradient"]) is { } gradient && SlugPattern().IsMatch(gradient))
+            result["overlayGradient"] = gradient;
+        if (Text(source?["customOverlayGradient"] ?? source?["customGradient"]) is { } customGradient && BlockGradient.IsValid(customGradient))
+            result["customOverlayGradient"] = customGradient;
         if (source?["focalPoint"] is JsonObject point && Number(point["x"]) is >= 0 and <= 1 and var x && Number(point["y"]) is >= 0 and <= 1 and var y)
             result["focalPoint"] = new JsonObject { ["x"] = x, ["y"] = y };
         ImageTransfer.Import(result, source);
@@ -90,6 +94,9 @@ internal static partial class CoverTransfer
     internal static (string? Attributes, string Html) Export(Block block, IElement? rendered, string children, string? mediaSource = null)
     {
         var raw = block.Attrs is { ValueKind: JsonValueKind.Object } attrs ? JsonNode.Parse(attrs.GetRawText()) as JsonObject : null;
+        // 旧本站正文的根节点渐变不是 WordPress 封面的遮罩属性。
+        raw?.Remove("gradient");
+        raw?.Remove("customGradient");
         var native = Import(raw, null, HtmlConvertOptions.Default);
         // 通用样式沿用分组的白名单投影，再替换为封面自己的外壳。
         var group = HtmlBlockConverter.Make("core/group", native);
@@ -132,6 +139,12 @@ internal static partial class CoverTransfer
             if (native[key] is { } value)
                 wp[key == "size" ? "sizeSlug" : key] = value.DeepClone();
         }
+        var gradient = Text(native["overlayGradient"]);
+        var customGradient = Text(native["customOverlayGradient"]);
+        if (gradient is not null)
+            wp["gradient"] = gradient;
+        if (customGradient is not null)
+            wp["customGradient"] = customGradient;
         var ratio = Math.Clamp(block.GetInt32("dimRatio", 100), 0, 100);
         if (ratio != 100)
             wp["dimRatio"] = ratio;
@@ -198,9 +211,19 @@ internal static partial class CoverTransfer
             html.Append(" has-").Append(E(overlay)).Append("-background-color");
         if (ratio != 50)
             html.Append(" has-background-dim-").Append((10 * (int)Math.Floor(ratio / 10d + .5)).ToString(CultureInfo.InvariantCulture));
-        html.Append(" has-background-dim\"");
+        html.Append(" has-background-dim");
+        if (gradient is not null || customGradient is not null)
+            html.Append(" has-background-gradient");
+        if (gradient is not null)
+            html.Append(" has-").Append(E(gradient)).Append("-gradient-background");
+        html.Append('"');
+        var overlayStyle = new List<string>(2);
         if (native["overlayColor"] is null && Text(native["customOverlayColor"]) is { } custom)
-            html.Append(" style=\"background-color:").Append(E(custom)).Append('"');
+            overlayStyle.Add("background-color:" + custom);
+        if (customGradient is not null)
+            overlayStyle.Add("background:" + customGradient);
+        if (overlayStyle.Count > 0)
+            html.Append(" style=\"").Append(E(string.Join(';', overlayStyle))).Append('"');
         html.Append("></span><div class=\"wp-block-cover__inner-container\">").Append(children).Append("</div>");
         // 不经 DOM 往返媒体层，保留 WordPress 的自闭合 img 写法。
         var outer = shell.OuterHtml;

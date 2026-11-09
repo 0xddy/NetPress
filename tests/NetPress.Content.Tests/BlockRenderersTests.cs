@@ -420,7 +420,8 @@ public sealed class CoreBlockRendererHtmlTests
         var parser = new HtmlParser();
         var cover = await RenderAsync("""
             {"type":"core/cover","attrs":{"media":1,"size":"thumbnail","alt":"山 & 湖","dimRatio":50,
-              "customOverlayColor":"#123456","contentPosition":"bottom right","focalPoint":{"x":0.2,"y":0.8},
+              "customOverlayColor":"#123456","customOverlayGradient":"linear-gradient(120deg,#113355 0%,#eeaabb 100%)",
+              "contentPosition":"bottom right","focalPoint":{"x":0.2,"y":0.8},
               "tagName":"section","align":"wide","anchor":"cover","minHeight":"100vh"},"children":[
               {"type":"core/group","children":[{"type":"core/paragraph","attrs":{"text":"独立<strong>正文</strong>"}}]}]}
             """);
@@ -437,6 +438,7 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Equal("true", overlay.GetAttribute("aria-hidden"));
         Assert.Contains("opacity:0.5", overlay.GetAttribute("style"), StringComparison.Ordinal);
         Assert.Contains("background-color:#123456ff", overlay.GetAttribute("style"), StringComparison.Ordinal);
+        Assert.Contains("background-image:linear-gradient(120deg,#113355 0%,#eeaabb 100%)", overlay.GetAttribute("style"), StringComparison.Ordinal);
         Assert.Equal("独立正文", container.QuerySelector(":scope > .np-cover__inner .np-group p")!.TextContent);
         Assert.NotNull(container.QuerySelector(".np-cover__inner strong"));
         Assert.Equal(["media:1"], cover.CacheTags);
@@ -450,7 +452,7 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Equal(["media:7"], missingMedia.CacheTags);
 
         // 空封面实测缺省遮罩为 100；没有文章上下文的特色图模式不会偷用旧源地址。
-        foreach (var attrs in new[] { "{}", """{"useFeaturedImage":true,"src":"/stale.png","media":1}""" })
+        foreach (var attrs in new[] { "{}", """{"useFeaturedImage":true,"src":"/stale.png","media":1}""", """{"customOverlayGradient":"linear-gradient(#111,#222);display:none"}""" })
         {
             var emptyCover = await RenderAsync("{\"type\":\"core/cover\",\"attrs\":" + attrs + "}");
             var empty = parser.ParseDocument(emptyCover.Html.Value);
