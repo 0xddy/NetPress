@@ -2,6 +2,7 @@
 @page "/admin/site-editor/templates/new"
 @inherits AdminPage
 @inject TemplateDraftService Drafts
+@inject TemplateDesignService Designs
 @inject NavigationManager Navigation
 
 <PageTitle>@T["TemplateWorkbench.AddTemplate"].Value · @Admin.Site.Name</PageTitle>
@@ -76,7 +77,7 @@
           break;
         case "starter":
           <ul class="pg-template-create__choices" role="list">
-            <li><NpButton Href="@WizardUrl(_kind!.Key, "starter", _request?.Title, _request?.Target, _search, starter: true)" Variant="NpVariant.Primary" data-np-template-step data-np-template-create-submit="starter">@T["TemplateWorkbench.FallbackContent"].Value</NpButton></li>
+            <li><NpButton Href="@WizardUrl(_kind!.Key, "starter", _request?.Title, _request?.Target, _search, starter: true)" Variant="NpVariant.Primary" data-np-template-step data-np-template-create-submit="starter">@T[_hasDesigns ? "QueryStarter.ChooseAPattern" : "TemplateWorkbench.FallbackContent"].Value</NpButton></li>
             <li><NpButton Href="@WizardUrl(_kind!.Key, "starter", _request?.Title, _request?.Target, _search, starter: false)" data-np-template-step data-np-template-create-submit="blank">@T["TemplateWorkbench.StartBlank"].Value</NpButton></li>
           </ul>
           @WizardBack(WizardPrevious())
@@ -143,6 +144,7 @@
     private bool _ready;
     private bool _invalid;
     private bool _wizard;
+    private bool _hasDesigns;
     private string _stage = "kind";
     private IReadOnlyList<KeyValuePair<string, string?>> _directory = [];
     private string _search = "";
@@ -158,7 +160,7 @@
     private string WizardTitle => _stage switch
     {
         "kind" => T["TemplateWorkbench.AddTemplate"].Value,
-        "starter" => T["QueryStarter.ChooseAPattern"].Value,
+        "starter" => T[_hasDesigns ? "TemplateWorkbench.StartingContent" : "QueryStarter.ChooseAPattern"].Value,
         _ => T[_kind!.LabelKey].Value,
     };
 
@@ -181,11 +183,15 @@
         _kind = TemplateDraftService.Kinds.FirstOrDefault(kind => kind.Key == _request?.Kind);
         _search = query["targetSearch"].ToString().Trim();
         _invalid = false;
+        _hasDesigns = false;
         if (_request is { } request && query["ready"] == "1")
         {
             if (await Drafts.SeedAsync(theme, request, http.RequestAborted) is { } seed)
             {
-                Navigation.NavigateTo(DirectoryPath + "/edit" + QueryString.Create("path", seed.Path).Add(request.Query()).Add(DirectoryQuery));
+                var destination = QueryString.Create("path", seed.Path).Add(request.Query()).Add(DirectoryQuery);
+                if (_wizard && request.Starter && !seed.Document.Body.IsEmpty && (await Designs.ListAsync(seed.Path, true, http.RequestAborted)).Count > 0)
+                    destination = destination.Add("chooseDesign", "1");
+                Navigation.NavigateTo(DirectoryPath + "/edit" + destination);
                 return;
             }
             _invalid = true;
@@ -202,11 +208,15 @@
                 _ when Scoped && stage != "starter" => "scope",
                 _ => "starter",
             };
-            if (_stage == "starter" && _kind?.Key == "custom" && _request is { } candidate &&
-                await Drafts.SeedAsync(theme, candidate with { Starter = false }, http.RequestAborted) is null)
+            if (_stage == "starter" && _request is { } candidate)
             {
-                _stage = "name";
-                _invalid = true;
+                var seed = await Drafts.SeedAsync(theme, candidate with { Starter = true }, http.RequestAborted);
+                if (seed is null && _kind?.Key == "custom")
+                {
+                    _stage = "name";
+                    _invalid = true;
+                }
+                _hasDesigns = seed is not null && !seed.Document.Body.IsEmpty && (await Designs.ListAsync(seed.Path, true, http.RequestAborted)).Count > 0;
             }
         }
         _targets = _kind is not null && (!_wizard || _stage == "targets")

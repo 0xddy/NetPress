@@ -43,6 +43,9 @@ public sealed record BlockPattern
     /// <summary>适配的区块或模板区域，例如 core/template-part/navigation-overlay。</summary>
     public IReadOnlyList<string> BlockTypes { get; init; } = [];
 
+    /// <summary>可以使用此样板替换整页设计的模板类型，例如 <c>home</c>。</summary>
+    public IReadOnlyList<string> TemplateTypes { get; init; } = [];
+
     /// <summary>缩略预览的排版宽度（CSS 像素）；为空时使用编辑器默认值。</summary>
     public int? ViewportWidth { get; init; }
 
@@ -183,7 +186,7 @@ public static class PatternContent
 
 /// <summary>
 /// 样板文件（插件与主题的 <c>patterns/*.json</c>）：一棵区块树（<c>v</c>、<c>blocks</c>）加几个可选的元数据键——
-/// <c>title</c>、<c>description</c>、<c>categories</c>、<c>keywords</c>、<c>contentTypes</c>、<c>blockTypes</c>、<c>viewportWidth</c>、<c>catalogOrderKey</c>、<c>inserter</c>。
+/// <c>title</c>、<c>description</c>、<c>categories</c>、<c>keywords</c>、<c>contentTypes</c>、<c>blockTypes</c>、<c>templateTypes</c>、<c>viewportWidth</c>、<c>catalogOrderKey</c>、<c>inserter</c>。
 /// 有 <c>title</c> 的进插入器；没有的只给模板用（<c>{% blocks 'pattern:名字' %}</c>）。
 /// </summary>
 public static class BlockPatternFiles
@@ -208,6 +211,8 @@ public static class BlockPatternFiles
             return null;
         }
 
+        var templateMetadata = !root.TryGetProperty("templateTypes", out _) &&
+            root.TryGetProperty("upstream", out var upstream) && upstream.ValueKind == JsonValueKind.Object ? upstream : root;
         return new BlockPattern
         {
             Name = name,
@@ -216,6 +221,7 @@ public static class BlockPatternFiles
             Categories = Strings(root, "categories"),
             Keywords = Strings(root, "keywords"),
             BlockTypes = Strings(root, "blockTypes"),
+            TemplateTypes = Strings(templateMetadata, "templateTypes"),
             ContentTypes = Strings(root, "contentTypes"),
             ViewportWidth = root.TryGetProperty("viewportWidth", out var width) && width.ValueKind == JsonValueKind.Number && width.TryGetInt32(out var pixels) && pixels > 0 ? pixels : null,
             CatalogOrderKey = root.TryGetProperty("catalogOrderKey", out var orderKey) && orderKey.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(orderKey.GetString()) ? orderKey.GetString() : null,

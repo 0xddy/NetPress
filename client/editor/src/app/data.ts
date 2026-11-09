@@ -4,6 +4,7 @@
  * 文章本身照 WordPress 的做法走 REST 读写（app/post.ts）。
  */
 import type { BlockTree } from "@netpress/editor-sdk";
+import type { PatternInfo } from "../patterns/service";
 
 /** 分类法（文章标签「分类目录」「标签」这类面板）。 */
 export interface TaxonomyInfo {
@@ -142,6 +143,8 @@ export interface RegionInfo {
   readonly versioned?: boolean;
   /** 新模板尚待首次保存。 */
   readonly newTemplate?: boolean;
+  readonly templateDesigns?: readonly PatternInfo[];
+  readonly templateDesignFallback?: string;
   readonly historyPath?: string;
   readonly partHistory?: boolean;
   readonly classicHistoryUrl?: string;

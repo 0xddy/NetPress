@@ -7,6 +7,7 @@
 @inject IServiceProvider Services
 @inject TemplateWorkspaceService Workspace
 @inject TemplateDraftService Drafts
+@inject TemplateDesignService Designs
 @inject SiteTemplatePartsService Parts
 @inject AdminClock Clock
 @inject NavigationManager Navigation
@@ -108,6 +109,13 @@
         region["saved"] = true;
         region["versioned"] = true;
         region["newTemplate"] = creating;
+        var designs = await Designs.ListAsync(snapshot.Path, creating, ct);
+        if (designs.Count > 0)
+        {
+            region["templateDesigns"] = TemplateDesignService.Write(designs, snapshot.Document);
+            if (creating && draft!.Starter && !snapshot.Document.Body.IsEmpty && HttpContext is { } current && current.Request.Query["chooseDesign"] == "1")
+                region["templateDesignFallback"] = T["TemplateWorkbench.FallbackContent"].Value;
+        }
         region["historyPath"] = TemplateWorkbenchEndpoints.ApiPath + "/history" + query;
         region["classicHistoryUrl"] = AdminPaths.SiteEditor + "/revisions" + query;
         region["previewUrl"] = TemplateWorkspaceService.PreviewUrl(snapshot.Path);

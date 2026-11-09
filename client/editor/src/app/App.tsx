@@ -44,6 +44,7 @@ import { useNavigationOverlays } from "./navigation-overlays";
 import { NavigationOverlayEditor } from "./NavigationOverlayEditor";
 import { InlineTemplatePart, useInlineTemplateParts } from "./InlineTemplatePart";
 import { TemplatePartPicker } from "./TemplatePartPicker";
+import { TemplateDesignStarter } from "./TemplateDesigns";
 import { NavigationWorkspacePanel } from "./NavigationWorkspacePanel";
 import { isRelatedEditorFrame, RelatedEditorContext, RelatedEditorFrame, useRelatedEditor } from "./related-editor";
 
@@ -263,6 +264,8 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
           )}
           <AppContext.Provider value={services}>
             <StarterPatterns />
+            {services.data.region?.templateDesignFallback && services.data.region.templateDesigns &&
+              <TemplateDesignStarter designs={services.data.region.templateDesigns} fallbackTitle={services.data.region.templateDesignFallback} />}
             <ConflictDialog />
           </AppContext.Provider>
           {ui.visibilityBlockIds && (

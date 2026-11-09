@@ -2,7 +2,7 @@ import { __, apiFetch, sprintf, type Block } from "@netpress/editor-sdk";
 import { useContext, useState } from "preact/hooks";
 import { definitionOf, selectBlockAt } from "../../canvas/blocks";
 import { PatternListStatus, usePatternList } from "../../inserter/PatternsPanel";
-import { replaceWithPattern } from "../../patterns/commands";
+import { replaceTemplateDesign, replaceWithPattern } from "../../patterns/commands";
 import type { PatternInfo } from "../../patterns/service";
 import { useEditorState } from "../../ui/store";
 import { Button } from "../components/Button";
@@ -11,6 +11,7 @@ import type { RegionInfo } from "../data";
 import { useApp, usePost } from "../services";
 import { readRegionEntityVersion } from "../region";
 import { TemplateDesign } from "./TemplatePartTab";
+import { TemplateDesigns } from "../TemplateDesigns";
 import { OpenVisualRevisions } from "../../revisions/visual-navigation";
 
 const contentBlocks = new Set(["core/site-title", "core/site-tagline", "core/site-logo", "core/navigation"]);
@@ -83,7 +84,8 @@ export function RegionTab({ region }: { readonly region: RegionInfo }) {
   const apply = (pattern: PatternInfo) => {
     const before = view.state.doc;
     const design = area === "header" ? preserveHeaderMenu(pattern, canvas.getTree().blocks) : pattern;
-    if (!view.editable || !replaceWithPattern(codec, design)(view.state, view.dispatch) || view.state.doc === before) {
+    const replace = area === null ? replaceTemplateDesign : replaceWithPattern;
+    if (!view.editable || !replace(codec, design)(view.state, view.dispatch) || view.state.doc === before) {
       setError(sprintf(__("InserterLibrary.CannotBeInsertedHere"), pattern.title));
       return;
     }
@@ -101,7 +103,7 @@ export function RegionTab({ region }: { readonly region: RegionInfo }) {
     </div>}
     {region.historyPath && !region.partHistory && readRegionEntityVersion(post.record) && <Button variant="tertiary" disabled={resetting || app.post.isDirty()}
       onClick={() => void reset()}>{__("TemplateWorkbench.ResetTemplate")}</Button>}
-    {region.historyPath && error && <p role="alert">{error}</p>}
+    {area === null && error && <p role="alert">{error}</p>}
     {content.length > 0 && <PanelBody title={__("CommandPalette.Content")}>
       <div class="npe-template-content">{content.map(({ pos, title }) =>
         <Button key={pos} variant="tertiary" onClick={() => {
@@ -110,6 +112,9 @@ export function RegionTab({ region }: { readonly region: RegionInfo }) {
           view.focus();
         }}>{title}</Button>
       )}</div>
+    </PanelBody>}
+    {!!region.templateDesigns?.length && <PanelBody title={__("Catalog.Design")} initialOpen={false}>
+      <TemplateDesigns canvas={canvas} designs={region.templateDesigns} label={__("Rows.Templates")} columns={1} onSelect={apply} />
     </PanelBody>}
     {area !== null && patterns.available && <PanelBody title={__("Catalog.Design")}>
       <PatternListStatus service={patterns} state={list} />

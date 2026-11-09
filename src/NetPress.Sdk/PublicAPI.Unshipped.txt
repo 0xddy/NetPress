@@ -2147,6 +2147,8 @@ NetPress.Blocks.BlockPattern.Source.get -> NetPress.Blocks.BlockPatternSource
 NetPress.Blocks.BlockPattern.Source.init -> void
 NetPress.Blocks.BlockPattern.Synced.get -> bool
 NetPress.Blocks.BlockPattern.Synced.init -> void
+NetPress.Blocks.BlockPattern.TemplateTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockPattern.TemplateTypes.init -> void
 NetPress.Blocks.BlockPattern.Title.get -> string!
 NetPress.Blocks.BlockPattern.Title.init -> void
 NetPress.Blocks.BlockPatternCategory

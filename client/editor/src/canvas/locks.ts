@@ -4,6 +4,8 @@ import { closeHistory, isHistoryTransaction } from "prosemirror-history";
 import { Plugin, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { blockEditingMode, editedSectionId, editingDocument, hasEditingRestrictions, type EditingContext } from "./editing-mode";
 
+export const TEMPLATE_DESIGN_META = "npe.template-design";
+
 /** 已解析继承关系的锁定选项。 */
 export interface BlockLock {
   readonly move: boolean;
@@ -137,7 +139,7 @@ function addedChildren(before: Node, after: Node): boolean {
 }
 
 function permitsTransaction(tr: Transaction, state: EditorState): boolean {
-  if (!tr.docChanged || isHistoryTransaction(tr)) return true;
+  if (!tr.docChanged || isHistoryTransaction(tr) || tr.getMeta(TEMPLATE_DESIGN_META) === true) return true;
   const { doc, selection } = state;
   let hasLocks = hasEditingRestrictions(state);
   doc.descendants((node) => {

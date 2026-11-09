@@ -97,6 +97,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<TemplateEditorService>();
             shell.AddScoped<TemplateWorkspaceService>();
             shell.AddScoped<TemplateDraftService>();
+            shell.AddScoped<TemplateDesignService>();
             shell.AddScoped<PatternWorkspaceService>();
             shell.AddScoped<ThemeSettingsService>();
             shell.AddScoped<ThemeFontLibrary>();

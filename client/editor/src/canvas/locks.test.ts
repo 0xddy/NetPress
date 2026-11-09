@@ -6,6 +6,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { nodeName } from "../schema/schema";
 import { canDrop, type DragSource } from "../list-view/drag";
+import { replaceTemplateDesign, replaceWithPattern } from "../patterns/commands";
+import type { PatternInfo } from "../patterns/service";
 import { createCanvas, type Canvas, type CanvasOptions } from "./create";
 import { blockEditingMode, editedSectionId, editingModeKey, editingSection, enterDesignEditing, exitDesignEditing } from "./editing-mode";
 import { finiteAttrs, finiteBlocked } from "./finite";
@@ -75,6 +77,23 @@ const paragraph = (id: string, text: string): Block => ({
   id,
   type: "core/paragraph",
   attrs: { text },
+});
+
+it("切换整页设计可以替换受保护的区块，普通替换和手工删除仍受锁约束", () => {
+  const locked = (id: string, text: string): Block => ({ ...paragraph(id, text), attrs: { text, lock: { remove: true } } });
+  const canvas = canvasOf([locked("original", "原有模板")]);
+  const design: PatternInfo = {
+    name: "theme/design", title: "设计", description: null, categories: [], keywords: [], source: "theme", synced: false, id: null,
+    content: { v: 1, blocks: [locked("design", "替代模板")] },
+  };
+  expect(run(canvas, replaceWithPattern(canvas.codec, design))).toBe(false);
+  expect(run(canvas, replaceTemplateDesign(canvas.codec, design))).toBe(true);
+  expect(canvas.view.state.doc.textContent).toBe("替代模板");
+  expect(canRemoveBlock(canvas.view.state, 0)).toBe(false);
+  expect(run(canvas, undo)).toBe(true);
+  expect(canvas.view.state.doc.textContent).toBe("原有模板");
+  expect(run(canvas, redo)).toBe(true);
+  expect(canvas.view.state.doc.textContent).toBe("替代模板");
 });
 
 function typeText(canvas: Canvas, text: string): void {

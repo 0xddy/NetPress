@@ -9,9 +9,9 @@ import { closeHistory } from "prosemirror-history";
 import { Selection, type Command, type Transaction } from "prosemirror-state";
 import { globalInsertionPoint, insertionPoint, setBlockMarkup } from "../canvas/blocks";
 import { allowsBlockNodes } from "../canvas/allowed-blocks";
-import { canChangeBlocks, canInsertChildren } from "../canvas/locks";
+import { canChangeBlocks, canInsertChildren, TEMPLATE_DESIGN_META } from "../canvas/locks";
 import { nodeName } from "../schema/schema";
-import { blockOf, blocksToNodes, type Codec } from "../serialize/json";
+import { blockOf, blocksToNodes, treeToDoc, type Codec } from "../serialize/json";
 import { newId } from "../serialize/ids";
 import { PATTERN_REF, type PatternInfo } from "./service";
 import { projectPattern } from "./overrides";
@@ -117,6 +117,19 @@ export function replaceWithPattern(codec: Codec, pattern: PatternInfo): Command 
     const tr = closeHistory(state.tr);
     if (!replaceRange(state, tr, 0, state.doc.content.size, nodes)) return false;
     dispatch?.(tr);
+    return true;
+  };
+}
+
+/** 切换模板的整页设计。区块锁继续限制设计内部的手工操作。 */
+export function replaceTemplateDesign(codec: Codec, pattern: PatternInfo): Command {
+  return (state, dispatch) => {
+    if (!pattern.content.blocks.length) return false;
+    const design = treeToDoc(codec, { ...pattern.content, blocks: copyBlocks(pattern.content.blocks) });
+    const tr = closeHistory(state.tr).replaceWith(0, state.doc.content.size, design.content);
+    for (const key of Object.keys(design.attrs)) tr.setDocAttribute(key, design.attrs[key]);
+    tr.setSelection(Selection.atStart(tr.doc));
+    dispatch?.(tr.setMeta(TEMPLATE_DESIGN_META, true));
     return true;
   };
 }
