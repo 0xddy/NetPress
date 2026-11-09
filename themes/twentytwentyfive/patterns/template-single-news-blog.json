@@ -13,7 +13,8 @@
         },
         "layout": {
           "type": "constrained"
-        }
+        },
+        "tagName": "header"
       },
       "children": [
         {

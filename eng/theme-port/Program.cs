@@ -143,6 +143,7 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
             Audit(block, expanded, differences, matched, adaptations);
         }
         AdaptTemplateLayout(relative, tree.Blocks);
+        AdaptQueryPatternIdentity(relative, tree);
         foreach (var block in tree.Flatten())
         {
             Increment(_outputTypes, block.Type);
@@ -341,7 +342,9 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
             "template-search-news-blog" => "is-tt5-news-search-header",
             _ => null,
         };
-        if (headerClass is not null)
+        var largeNewsHeader = relative is "template-home-news-blog" or "template-home-posts-grid-news-blog"
+            or "template-home-with-sidebar-news-blog" or "template-archive-news-blog" or "template-single-news-blog";
+        if (headerClass is not null || largeNewsHeader)
         {
             if (blocks is not [{ Type: "core/group", Attrs: { } headerRaw } header, ..])
             {
@@ -349,7 +352,8 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
             }
             var attrs = JsonNode.Parse(headerRaw.GetRawText())!.AsObject();
             attrs["tagName"] = "header";
-            AppendClass(attrs, headerClass);
+            if (headerClass is not null)
+                AppendClass(attrs, headerClass);
             header.Attrs = JsonSerializer.SerializeToElement(attrs);
             return;
         }
@@ -387,6 +391,42 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
                 Children = [sticky],
             },
         ];
+    }
+
+    /// <summary>恢复已核对的单根查询样板身份，让展开的区段仍可切换内容与设计编辑。</summary>
+    private void AdaptQueryPatternIdentity(string relative, BlockTree tree)
+    {
+        var pattern = relative switch
+        {
+            "templates/home" or "templates/index" or "templates/archive" or "template-query-loop" => "template-query-loop",
+            "template-home-text-blog" or "template-archive-text-blog" or "template-query-loop-text-blog" => "template-query-loop-text-blog",
+            "template-home-photo-blog" or "template-archive-photo-blog" or "template-query-loop-photo-blog" => "template-query-loop-photo-blog",
+            "template-archive-news-blog" or "template-search-news-blog" or "template-query-loop-news-blog" => "template-query-loop-news-blog",
+            "template-home-vertical-header-blog" or "template-archive-vertical-header-blog" or "template-search-vertical-header-blog"
+                or "template-query-loop-vertical-header-blog" => "template-query-loop-vertical-header-blog",
+            _ => null,
+        };
+        if (pattern is null)
+            return;
+
+        var slug = "twentytwentyfive/" + pattern;
+        var source = _sources[_patternKeys[slug]];
+        var queries = tree.Flatten().Where(static block => block.Type == "core/query").ToArray();
+        if (queries is not [{ } query] || !source.Headers.TryGetValue("Title", out var title))
+            throw new InvalidDataException($"不能匹配单根查询样板：{relative}。");
+
+        var attrs = query.Attrs is { } raw ? JsonNode.Parse(raw.GetRawText())!.AsObject() : new JsonObject();
+        var metadata = attrs["metadata"] as JsonObject ?? new JsonObject();
+        metadata["patternName"] = slug;
+        if (source.Headers.GetValueOrDefault("Description") is { Length: > 0 } description)
+            metadata["description"] = description;
+        var categories = Split(source.Headers.GetValueOrDefault("Categories"));
+        if (categories.Length > 0)
+            metadata["categories"] = Strings(categories);
+        if (attrs["metadata"] is not JsonObject)
+            attrs["metadata"] = metadata;
+        query.Name = title;
+        query.Attrs = JsonSerializer.SerializeToElement(attrs);
     }
 
     /// <summary>用主题样式映射原版启用流体排版的 100px 站点标题，作者仍可在字号控件里覆盖主题值。</summary>

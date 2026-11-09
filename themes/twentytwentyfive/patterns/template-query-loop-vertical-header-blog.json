@@ -3,6 +3,7 @@
   "blocks": [
     {
       "id": "d53083324cff55a5bfb73e1abcd9f504",
+      "name": "Right-aligned query loop",
       "type": "core/query",
       "attrs": {
         "postType": "post",
@@ -38,7 +39,10 @@
         "formats": [],
         "termFilters": [],
         "taxonomy": "",
-        "terms": ""
+        "terms": "",
+        "metadata": {
+          "patternName": "twentytwentyfive/template-query-loop-vertical-header-blog"
+        }
       },
       "children": [
         {

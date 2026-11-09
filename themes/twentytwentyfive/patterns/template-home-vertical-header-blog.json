@@ -175,6 +175,7 @@
                 },
                 {
                   "id": "9bfab14cd17557b09160ea73ca544810",
+                  "name": "Right-aligned query loop",
                   "type": "core/query",
                   "attrs": {
                     "postType": "post",
@@ -210,7 +211,10 @@
                     "formats": [],
                     "termFilters": [],
                     "taxonomy": "",
-                    "terms": ""
+                    "terms": "",
+                    "metadata": {
+                      "patternName": "twentytwentyfive/template-query-loop-vertical-header-blog"
+                    }
                   },
                   "children": [
                     {

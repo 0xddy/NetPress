@@ -1764,7 +1764,7 @@ public sealed class QueryLoopBindingTests
         Assert.Equal(expected, tree.ToJson());
 
         // 分页默认值在缺省和 null 下均为 flex；文章模板默认 flow，裸 grid 与显式三列分开检查。
-        foreach (var mode in new[] { "missing", "null", "grid", "grid3", "legacy", "list", "wide", "full", "none" })
+        foreach (var mode in new[] { "missing", "null", "grid", "grid3", "responsive", "legacy", "list", "wide", "full", "none" })
         {
             var variant = PaginationQuery(new { search, perPage = 1 }, "layout-query");
             if (mode == "null")
@@ -1775,6 +1775,8 @@ public sealed class QueryLoopBindingTests
                     ? JsonSerializer.SerializeToElement(new { layout = new { type = "grid" } })
                     : JsonSerializer.SerializeToElement(new { layout = new { type = "grid", columnCount = 3 }, customBlockGap = "31px" });
             }
+            if (mode == "responsive")
+                variant.Children[0].Attrs = JsonSerializer.SerializeToElement(new { layout = new { type = "grid", columnCount = 3, minimumColumnWidth = "14rem" } });
             if (mode is "legacy" or "list")
             {
                 variant.Children[0].Attrs = mode == "legacy"
@@ -1802,7 +1804,13 @@ public sealed class QueryLoopBindingTests
                 Assert.Contains("is-layout-flex", document.QuerySelector("nav.np-query-pagination")!.ClassList);
                 AssertLayout(document.QuerySelector("nav.np-query-pagination")!, css, "display:flex");
                 var list = document.QuerySelector("ul.np-post-template")!;
-                Assert.Contains(mode is "grid" or "grid3" or "legacy" or "wide" or "full" or "none" ? "is-layout-grid" : "is-layout-flow", list.ClassList);
+                Assert.Contains(mode is "grid" or "grid3" or "responsive" or "legacy" or "wide" or "full" or "none" ? "is-layout-grid" : "is-layout-flow", list.ClassList);
+                var layoutKey = Assert.Single(list.ClassList, static value => value.StartsWith("np-layout-", StringComparison.Ordinal));
+                var phoneRule = $"@media (max-width:600px){{.{layoutKey}{{grid-template-columns:1fr}}}}";
+                if (mode is "grid" or "grid3" or "wide" or "full" or "none")
+                    Assert.Contains(phoneRule, css, StringComparison.Ordinal);
+                else
+                    Assert.DoesNotContain(phoneRule, css, StringComparison.Ordinal);
                 if (mode is "wide" or "full" or "none")
                 {
                     Assert.Equal(mode == "wide", list.ClassList.Contains("alignwide"));
@@ -1816,6 +1824,7 @@ public sealed class QueryLoopBindingTests
                 {
                     "grid" => "grid-template-columns:repeat(3,minmax(0,1fr))",
                     "grid3" => "display:grid;gap:31px;grid-template-columns:repeat(3,minmax(0,1fr))",
+                    "responsive" => "grid-template-columns:repeat(auto-fill,minmax(max(min(14rem,100%),",
                     "legacy" => "grid-template-columns:repeat(auto-fill,minmax(min(14rem,100%),1fr))",
                     "wide" or "full" or "none" => "grid-template-columns:repeat(2,minmax(0,1fr))",
                     _ => "--np-parent-block-gap:1.25em",

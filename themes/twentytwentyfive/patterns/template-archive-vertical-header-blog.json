@@ -183,6 +183,7 @@
                 },
                 {
                   "id": "cf4166fec6fef9786f6cb2d3fcdc4951",
+                  "name": "Right-aligned query loop",
                   "type": "core/query",
                   "attrs": {
                     "postType": "post",
@@ -218,7 +219,10 @@
                     "formats": [],
                     "termFilters": [],
                     "taxonomy": "",
-                    "terms": ""
+                    "terms": "",
+                    "metadata": {
+                      "patternName": "twentytwentyfive/template-query-loop-vertical-header-blog"
+                    }
                   },
                   "children": [
                     {

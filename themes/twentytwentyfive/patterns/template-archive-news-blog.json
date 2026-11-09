@@ -13,7 +13,8 @@
         },
         "layout": {
           "type": "constrained"
-        }
+        },
+        "tagName": "header"
       },
       "children": [
         {
@@ -137,12 +138,9 @@
           "children": [
             {
               "id": "e10379c2659ad3cf9f93428da653ed60",
-              "type": "core/query",
               "name": "News blog query loop",
+              "type": "core/query",
               "attrs": {
-                "metadata": {
-                  "patternName": "twentytwentyfive/template-query-loop-news-blog"
-                },
                 "postType": "post",
                 "perPage": 10,
                 "offset": 0,
@@ -176,7 +174,10 @@
                 "formats": [],
                 "termFilters": [],
                 "taxonomy": "",
-                "terms": ""
+                "terms": "",
+                "metadata": {
+                  "patternName": "twentytwentyfive/template-query-loop-news-blog"
+                }
               },
               "children": [
                 {

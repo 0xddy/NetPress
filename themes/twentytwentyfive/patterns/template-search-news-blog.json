@@ -147,6 +147,7 @@
           "children": [
             {
               "id": "d85abdd0bb548e8e84a842ec83eeeb96",
+              "name": "News blog query loop",
               "type": "core/query",
               "attrs": {
                 "postType": "post",
@@ -182,7 +183,10 @@
                 "formats": [],
                 "termFilters": [],
                 "taxonomy": "",
-                "terms": ""
+                "terms": "",
+                "metadata": {
+                  "patternName": "twentytwentyfive/template-query-loop-news-blog"
+                }
               },
               "children": [
                 {

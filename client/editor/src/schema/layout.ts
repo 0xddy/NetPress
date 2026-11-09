@@ -303,6 +303,7 @@ export function layoutStyle(
     const count = positiveCount(layout.columnCount);
     const rows = count > 0 ? positiveCount(layout.rowCount) : 0;
     const minimum = length(layout.minimumColumnWidth);
+    const stackOnPhone = definition.name === "core/post-template" && count > 0 && minimum === null;
     const placement = layout.autoFit === true ? "auto-fit" : "auto-fill";
     const gap =
       (definition.supports.blockGap ? blockGapValue(attrs) : null) ??
@@ -315,11 +316,15 @@ export function layoutStyle(
       count > 0 && minimum == null
         ? `repeat(${count},minmax(0,1fr))`
         : `repeat(${placement},minmax(${track},1fr))`;
-    const className = layoutClassName(["grid", count, rows, minimum, placement, gap].join("|"));
+    const signature = ["grid", count, rows, minimum, placement, gap].join("|");
+    const className = layoutClassName(signature + (stackOnPhone ? "|post-template-compact" : ""));
     let css = `.${className}{display:grid;gap:${gap};grid-template-columns:${columns}`;
     if (count === 0 || minimum != null) css += ";container-type:inline-size";
     if (rows > 0) css += `;grid-template-rows:repeat(${rows},minmax(1rem,auto))`;
-    return { className, mode, css: css + "}" };
+    css += "}";
+    if (stackOnPhone)
+      css += `@container npe-canvas-width (width <= 600px){.npe-canvas .${className}{grid-template-columns:1fr}}`;
+    return { className, mode, css };
   }
   if (mode !== "default" && mode !== "constrained") return null;
   const content = length(layout.contentSize);

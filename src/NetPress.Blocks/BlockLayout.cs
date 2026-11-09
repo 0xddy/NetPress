@@ -149,9 +149,9 @@ internal static partial class BlockLayout
 
     internal static Style? Build(BlockDefinition definition, JsonElement attrs, JsonElement layout) =>
         Build(definition.Supports, attrs, definition.Name is "core/term-template" or "core/post-template" ? "1.25em" : null,
-            layout);
+            layout, definition.Name == "core/post-template");
 
-    private static Style? Build(BlockSupports supports, JsonElement attrs, string? defaultGap, JsonElement layout)
+    private static Style? Build(BlockSupports supports, JsonElement attrs, string? defaultGap, JsonElement layout, bool postTemplate)
     {
         if (!supports.Layout)
             return null;
@@ -166,31 +166,36 @@ internal static partial class BlockLayout
             return Flex(layout, authoredGap ?? defaultGap, inheritedGap: authoredGap is null);
         }
         if (mode == "grid")
-            return Grid(layout, (supports.BlockGap ? Gap(attrs) : null) ?? defaultGap);
+            return Grid(layout, (supports.BlockGap ? Gap(attrs) : null) ?? defaultGap, postTemplate);
         if (mode is not ("default" or "constrained"))
             return null;
         return Flow(supports, attrs, layout, mode, defaultGap);
     }
 
-    private static Style Grid(JsonElement layout, string? spacing)
+    private static Style Grid(JsonElement layout, string? spacing, bool postTemplate)
     {
         var gap = spacing ?? "var(--np-style-block-gap,1.2rem)";
         var count = Count(layout, "columnCount");
         var rows = count > 0 ? Count(layout, "rowCount") : 0;
         var minimum = Length(Text(layout, "minimumColumnWidth"));
+        var stackOnPhone = postTemplate && count > 0 && minimum is null;
         var placement = layout.TryGetProperty("autoFit", out var autoFit) && autoFit.ValueKind == JsonValueKind.True ? "auto-fit" : "auto-fill";
         var track = $"min({minimum ?? "12rem"},100%)";
         if (count > 0 && minimum is not null)
             track = $"max({track},(100% - ({gap} * {count - 1})) / {count})";
         var columns = count > 0 && minimum is null ? $"repeat({count},minmax(0,1fr))" : $"repeat({placement},minmax({track},1fr))";
-        var key = ClassName($"grid|{count}|{rows}|{minimum}|{placement}|{gap}");
+        var key = ClassName($"grid|{count}|{rows}|{minimum}|{placement}|{gap}" + (stackOnPhone ? "|post-template-compact" : ""));
         var css = new StringBuilder().Append('.').Append(key).Append("{display:grid;gap:").Append(gap)
             .Append(";grid-template-columns:").Append(columns);
         if (count == 0 || minimum is not null)
             css.Append(";container-type:inline-size");
         if (rows > 0)
             css.Append(CultureInfo.InvariantCulture, $";grid-template-rows:repeat({rows},minmax(1rem,auto))");
-        return new Style(key, "grid", css.Append('}').ToString());
+        css.Append('}');
+        // 文章模板的固定列在手机上回到单列，自适应网格仍按最小列宽计算。
+        if (stackOnPhone)
+            css.Append("@media (max-width:600px){.").Append(key).Append("{grid-template-columns:1fr}}");
+        return new Style(key, "grid", css.ToString());
     }
 
     private static Style Flex(JsonElement layout, string? spacing, bool inheritedGap)

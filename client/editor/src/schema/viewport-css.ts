@@ -175,7 +175,11 @@ function containerLayout(rules: CssRule[], definition: BlockDefinition, attrs: A
       if (changed) {
         const before = firstLayoutRule(baseline);
         const after = firstLayoutRule(changed);
-        const differences = new Map([...after].filter(([key, value]) => before.get(key) !== value));
+        // 文章模板的手机默认单列可以由明确的作者列数覆盖，即使值与桌面相同。
+        const explicitPostColumns = definition.name === "core/post-template" &&
+          ["columnCount", "minimumColumnWidth", "autoFit"].some((key) => Object.hasOwn(layout, key));
+        const differences = new Map([...after].filter(([key, value]) =>
+          before.get(key) !== value || (key === "grid-template-columns" && explicitPostColumns)));
         if (before.has("grid-template-rows") && !after.has("grid-template-rows"))
           differences.set("grid-template-rows", "none");
         if (before.has("container-type") && !after.has("container-type"))
