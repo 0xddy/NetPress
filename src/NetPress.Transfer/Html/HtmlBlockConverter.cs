@@ -1159,16 +1159,21 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         var appearance = RootAuthoringTransfer.Import("core/embed", source, shell);
         if (QuoteTransfer.Text(source, "providerNameSlug") is { } slug && QuoteTransfer.Text(appearance, "className") is { } classes)
         {
-            // 提供者类由 WordPress 的保存结构生成，作者显式声明的同名类继续保留。
-            var generated = "is-provider-" + slug;
-            if (QuoteTransfer.Text(source, "className")?.Split(' ').Contains(generated, StringComparer.Ordinal) != true)
-            {
-                var custom = string.Join(' ', classes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(token => token != generated));
-                if (custom.Length == 0)
-                    appearance.Remove("className");
-                else
-                    appearance["className"] = custom;
-            }
+            // 原生保存自动生成类型和提供者类，显式作者类与比例类保留。
+            var providerClass = "is-provider-" + slug;
+            var typeClass = QuoteTransfer.Text(source, "type") is { } type ? "is-type-" + type : null;
+            var declared = QuoteTransfer.Text(source, "className")?.Split(' ') ?? [];
+            // 默认宽高比由渲染器提供，无需把导出生成的 16:9 标记带进作者类。
+            var defaultRatio = typeClass == "is-type-video" && slug is "youtube" or "vimeo" &&
+                source?["responsive"] is JsonValue support && support.TryGetValue<bool>(out var enabled) && enabled &&
+                declared.Contains("wp-embed-aspect-16-9", StringComparer.Ordinal) && declared.Contains("wp-has-aspect-ratio", StringComparer.Ordinal);
+            var custom = string.Join(' ', classes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(token =>
+                (!defaultRatio || token is not ("wp-embed-aspect-16-9" or "wp-has-aspect-ratio")) &&
+                ((token != providerClass && token != typeClass) || declared.Contains(token, StringComparer.Ordinal))));
+            if (custom.Length == 0)
+                appearance.Remove("className");
+            else
+                appearance["className"] = custom;
         }
         appearance["url"] = url;
         appearance["provider"] = provider;

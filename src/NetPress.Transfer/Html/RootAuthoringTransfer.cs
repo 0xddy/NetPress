@@ -105,6 +105,10 @@ internal static class RootAuthoringTransfer
     {
         var source = block.Attrs is { } raw ? JsonNode.Parse(raw.GetRawText())!.AsObject() : null;
         var appearance = Import(block.Type, source, null);
+        var nativeVideo = block.Type == "core/embed" && block.GetString("provider") is "youtube" or "vimeo";
+        var allowResponsive = block.GetBoolean("allowResponsive", fallback: true);
+        if (nativeVideo)
+            SetEmbedAspectClasses(appearance, allowResponsive);
         // 只复用共享样式的校验和标准编码；不让 group 的布局/位置改变这四类外壳。
         var group = new Block { Type = "core/group", Attrs = JsonSerializer.SerializeToElement(appearance) };
         var saved = TextBlockTransfer.Export(group, groupContent: "");
@@ -134,8 +138,13 @@ internal static class RootAuthoringTransfer
             attrs["url"] = block.GetString("url");
             if (block.GetString("provider") is { Length: > 0 } provider)
                 attrs["providerNameSlug"] = provider;
-            if (!block.GetBoolean("allowResponsive", fallback: true))
+            if (!allowResponsive)
                 attrs["allowResponsive"] = false;
+            if (nativeVideo)
+            {
+                attrs["type"] = "video";
+                attrs["responsive"] = true;
+            }
             if (string.IsNullOrEmpty(block.GetString("url")))
                 return (attrs.ToJsonString(), "");
             // 公开嵌入仅保存可编辑地址；不把远端提供者的运行时 HTML 固化。
@@ -152,6 +161,8 @@ internal static class RootAuthoringTransfer
         var classes = shell.ClassList.Where(static token => token != "wp-block-group").ToList();
         if (block.Type == "core/embed" && QuoteTransfer.Text(attrs, "providerNameSlug") is { } providerSlug)
         {
+            if (nativeVideo)
+                classes.Add("is-type-video");
             classes.Add("is-provider-" + providerSlug);
             classes.Add("wp-block-embed-" + providerSlug);
             classes = classes.Distinct(StringComparer.Ordinal).ToList();
@@ -167,5 +178,22 @@ internal static class RootAuthoringTransfer
         // 子块的注释和空元素原文已经序列化，不再经 DOM 重写。
         var html = shell.OuterHtml;
         return (attrs.Count > 0 ? attrs.ToJsonString() : null, html[..(html.IndexOf('>') + 1)] + content + "</" + tag + ">");
+    }
+
+    private static void SetEmbedAspectClasses(JsonObject appearance, bool allowResponsive)
+    {
+        var classes = (QuoteTransfer.Text(appearance, "className") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var ratio = classes.FirstOrDefault(static token => token is "wp-embed-aspect-21-9" or "wp-embed-aspect-18-9" or "wp-embed-aspect-16-9" or
+            "wp-embed-aspect-4-3" or "wp-embed-aspect-1-1" or "wp-embed-aspect-9-16" or "wp-embed-aspect-1-2");
+        classes.RemoveAll(static token => token == "wp-has-aspect-ratio" || token.StartsWith("wp-embed-aspect-", StringComparison.Ordinal));
+        if (allowResponsive)
+        {
+            classes.Add(ratio ?? "wp-embed-aspect-16-9");
+            classes.Add("wp-has-aspect-ratio");
+        }
+        if (classes.Count > 0)
+            appearance["className"] = string.Join(' ', classes);
+        else
+            appearance.Remove("className");
     }
 }

@@ -106,8 +106,9 @@ public sealed partial class EmbedResolver : IEmbedResolver
             }
 
             var title = _localizer[provider.Title].Value;
+            var size = provider.Name is "bilibili" or "youtube" or "vimeo" ? " width=\"500\" height=\"281\"" : "";
             var html = new Html(
-                $"<iframe src=\"{Html.Escape(provider.Player(id))}\" loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"{Html.Escape(title)}\"></iframe>");
+                $"<iframe src=\"{Html.Escape(provider.Player(id))}\"{size} loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"{Html.Escape(title)}\"></iframe>");
             return new EmbedResult(provider.Name, html, title, provider.Canonical(id)) { BackgroundPlayerUrl = provider.BackgroundPlayer?.Invoke(id) };
         }
 

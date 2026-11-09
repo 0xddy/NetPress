@@ -709,4 +709,16 @@
 <p>488 项断言覆盖四组浏览器记录，包括实际键盘操作、保存、定宽切换、访客链接及前台表格语义。本站两组完成实际重开。原版桌面在最终采集的重开步骤超时，该步骤引用同安装版与同宽度的前一轮成功记录。两端保存时均可省略默认的后篇属性，按各自块定义和实际重开、访客结果校验。</p>
 <p>Release 构建零警告。Debug 和 Release 各 779 项通过、64 项按条件跳过，编辑器 158 个文件共 992 项通过。正式资产、类型、定向 ESLint、Stylelint、翻译清单、CLI 与宿主冒烟通过。格式校验退出 0，加载工作区时报告警告。两座隔离宿主已关闭，五组 WordPress 临时夹具确认已回收。本站测试内容已移入隔离数据库的回收站，G 盘隔离目录仍在。</p>
 <p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w34-native-source.json</code>、<code>w34-native-contract.json</code>、<code>w34-freeze.json</code>、<code>w34-comparison-reference.json</code>、<code>w34-comparison-acceptance.json</code> 与 <code>w34-final-verification.json</code>。E-039 的其余逐值和组合、E-041 的有效远端提供者继续保留核对。</p>
+<h2 id="remote-embed-responsive-settings">TT5-W35 远端视频的响应式设置、访客尺寸与公开迁移</h2>
+<p>基准 <code>50efd284</code>。实际安装 WordPress 7.1.3 和二〇二五 1.5，本站修前 5228、修后 5229。核对原版 <code>core/embed</code> 定义、检查器的就绪条件、尺寸分支、保存 HTML 和 <code>WP_Embed</code> 的访客缓存。浏览器使用 1440px 文章编辑器、390px 页面编辑器及两宽匿名页。</p>
+<table><thead><tr><th>编号</th><th>修前实测</th><th>批量处理</th></tr></thead><tbody>
+<tr><td>W35-A／E-041 编辑器</td><td>原版可用视频预览显示「媒体设置」和尺寸开关，网址由画布和工具栏管理。本站已有换源、失败恢复与保存路径，另有通用网址输入，响应式值只随数据保存。</td><td>就绪且有固有尺寸的视频显示尺寸开关、说明与重置。切换和重置可分别撤销，复用绑定及只读限制。网址统一通过画布和工具栏管理，换源保留尺寸偏好。样式页继续提供既有四边外边距。</td></tr>
+<tr><td>W35-B／E-041 访客页</td><td>两端 YouTube、Vimeo 播放器文档均可加载。本站开启与关闭都随容器缩放。原版开启时使用比例，关闭时宽度限制在内容区，高度沿用提供者值。</td><td>本站内置视频以 500×281 作为固定尺寸后备，开启时保持宽高比。允许沿用迁入块的原版比例类。站内文章卡片继续按原沙箱消息调整高度。</td></tr>
+<tr><td>W35-C／E-041 WXR</td><td>公开导出保存了 URL、提供者、图注和关闭偏好，未生成原版视频类型及比例标记。</td><td>YouTube、Vimeo 导出补原版类型、响应式能力与启用时的比例类。保留作者类与图注，关闭时写明确的布尔值。运行时 iframe 继续由提供者解析。</td></tr>
+</tbody></table>
+<p>WordPress 容器的四个外部直连请求均超时。Windows 侧按原版编辑器与访客参数分别取得真实提供者响应，交由实际安装的 REST 控制器和测试文章原生短代码缓存处理。浏览器的播放器文档仍向提供者请求。原版 Dailymotion 的 oEmbed 成功，播放器文档返回 403，Spotify 的富媒体播放器文档返回 200。本站对这两种来源仍显示链接，提供者覆盖另行核对。新增视频使用现有白名单及 16:9 后备，迁入比例继续按作者数据呈现。</p>
+<p>106 项断言通过。两端访客开启时分别为 645×362.81px 和 330×185.63px，关闭时为 500×281px 和 330×281px，YouTube 和 Vimeo 在两宽均取得真实播放器文档。本站两宽完成切换、重置、取消换源、正常换源、错误恢复及保存重开。桌面单步撤销和重做通过。原版窄屏重开引用同安装版早一轮的成功记录。公开 WXR 中两提供者的开与关共四块，由实际 WordPress 编辑器解析为有效区块。</p>
+<p>原版桌面本轮的换源脚本未命中工具栏，原版窄屏已完成换源和错误恢复。原版截图还显示 Vimeo 专用标题、图标和说明，本站仍使用通用嵌入块身份。专用变体与提供者覆盖留待同批对照。</p>
+<p>Release 构建零警告。编辑器全量 993 项通过，最后变更后复验 69 项通过。Debug 和 Release 首轮各 769 项通过、64 项按条件跳过，10 项失败涉及 iframe 尺寸预期、基础 CSS 与默认比例类的迁移。修正后两种配置各复验 53 项内容测试和 2 项翻译测试，均通过。类型、定向 ESLint、Stylelint、CLI 和宿主冒烟通过。格式校验退出 0，加载工作区时报告警告。两座隔离宿主已关闭。</p>
+<p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w35-native-embed-source.json</code>、<code>w35-native-embed-aspect.json</code>、<code>w35-provider-http-exact.json</code>、<code>w35-wp-rest-relay.json</code>、<code>w35-freeze.json</code>、<code>w35-embed-browser-reference.json</code>、<code>w35-embed-browser-verified.json</code>、<code>w35-wxr-verified.json</code> 与 <code>w35-final-verification.json</code>。原版临时内容和用户已回收。</p>
 </article></main></body></html>

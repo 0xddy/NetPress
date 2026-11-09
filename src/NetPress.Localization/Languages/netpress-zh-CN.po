@@ -7538,6 +7538,26 @@ msgstr "已嵌入 {0}"
 msgid "Embed.LoadingPreview"
 msgstr "正在加载预览…"
 
+#. 媒体设置
+#: client/editor/src/inspector/EmbedSettingsPanel.tsx:28
+msgid "Embed.MediaSettings"
+msgstr "媒体设置"
+
+#. 为较小设备调整大小
+#: client/editor/src/inspector/EmbedSettingsPanel.tsx:71
+msgid "Embed.ResizeForSmallDevices"
+msgstr "为较小设备调整大小"
+
+#. 浏览器大小变化时，此嵌入将保持宽高比。
+#: client/editor/src/inspector/EmbedSettingsPanel.tsx:73
+msgid "Embed.ResizeResponsiveHelp"
+msgstr "浏览器大小变化时，此嵌入将保持宽高比。"
+
+#. 浏览器大小变化时，此嵌入可能无法保持宽高比。
+#: client/editor/src/inspector/EmbedSettingsPanel.tsx:73
+msgid "Embed.ResizeFixedHelp"
+msgstr "浏览器大小变化时，此嵌入可能无法保持宽高比。"
+
 #. 哔哩哔哩视频
 #: src/NetPress.Blocks/Embeds/EmbedResolver.cs:46
 msgid "EmbedResolver.BilibiliVideo"

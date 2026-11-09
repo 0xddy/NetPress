@@ -3,6 +3,7 @@ import { render } from "preact";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
+import { setBlockAttrs } from "../canvas/blocks";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
 import { findById } from "../serialize/ids";
@@ -190,6 +191,96 @@ const THREE: BlockTree = {
     },
   ],
 };
+
+it("嵌入侧栏仅为就绪视频提供媒体设置，切换和重置独立撤销", async () => {
+  const vimeo = "https://vimeo.com/76979871";
+  const youtube = "https://www.youtube.com/watch?v=M7lc1UVf-VE";
+  const local = "https://site.test/post";
+  const offline = "https://site.test/unavailable";
+  const sources = new Map([[vimeo, "vimeo"], [youtube, "youtube"], [local, "wordpress"]]);
+  vi.spyOn(nullMediaService, "resolveEmbed").mockImplementation(async (url) => {
+    const provider = sources.get(url);
+    if (!provider) throw new Error("离线");
+    return { provider, url, title: null, html: '<iframe width="500" height="281"></iframe>' };
+  });
+  const { canvas, store, ui } = setup({
+    v: 1,
+    blocks: [{ id: "video-embed", type: "core/embed", attrs: { url: vimeo, provider: "vimeo", caption: "原说明" } }],
+  }, (canvas) => canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0))),
+  nullMediaService, null, [...CORE_BLOCKS]);
+  const { view } = canvas;
+  const attrs = () => view.state.doc.firstChild!.attrs;
+  const field = () => ui.querySelector<HTMLInputElement>('.npe-finite-settings [role="switch"]');
+  const help = () => document.getElementById(field()!.getAttribute("aria-describedby")!)?.textContent;
+  const tab = (name: string) => ui.querySelector<HTMLButtonElement>(`[role="tab"][id$="-tab-${name}"]`)!;
+  const options = () => ui.querySelector<HTMLButtonElement>(
+    `button[aria-label="${sprintf(__("QueryPanel.Options"), __("Embed.MediaSettings"))}"]`,
+  )!;
+  const resetAll = () => [...document.querySelectorAll<HTMLButtonElement>('.npe-c-menu [role="menuitem"]')]
+    .find((item) => item.textContent === __("GallerySettings.ResetAll"))!;
+  const setSource = (url: string) => setBlockAttrs({ url, provider: sources.get(url) ?? "" })(view.state, view.dispatch, view);
+  try {
+    render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
+    expect(field()).toBeNull();
+    await flush();
+    expect(field()?.checked).toBe(true);
+    expect(help()).toBe(__("Embed.ResizeResponsiveHelp"));
+    expect(ui.querySelector(`input[aria-label="${__("Common.URL")}"]`)).toBeNull();
+    tab("styles").click();
+    await flush();
+    expect(field()).toBeNull();
+    expect(ui.querySelector(`button[aria-label="${__("DimensionsPanel.DimensionsOptions")}"]`)).not.toBeNull();
+    tab("settings").click();
+    await flush();
+
+    field()!.click();
+    await flush();
+    expect(field()?.checked).toBe(false);
+    expect(help()).toBe(__("Embed.ResizeFixedHelp"));
+    options().click();
+    await flush();
+    resetAll().click();
+    await flush();
+    expect(field()?.checked).toBe(true);
+    expect(undoDepth(view.state)).toBe(2);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    await flush();
+    expect(field()?.checked).toBe(false);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    await flush();
+    expect(field()?.checked).toBe(true);
+    expect(redo(view.state, view.dispatch)).toBe(true);
+    await flush();
+    expect(field()?.checked).toBe(false);
+
+    expect(setSource(youtube)).toBe(true);
+    await flush();
+    expect(field()?.checked).toBe(false);
+    expect(attrs()).toMatchObject({ url: youtube, provider: "youtube", allowResponsive: false });
+    expect(view.state.doc.firstChild!.textContent).toBe("原说明");
+    view.setProps({ editable: () => false });
+    store.notify();
+    await flush();
+    expect(field()?.disabled).toBe(true);
+    view.setProps({ editable: () => true });
+    view.dispatch(view.state.tr.setNodeAttribute(0, BINDINGS_ATTR, { allowResponsive: { source: "core/post-meta" } }));
+    await flush();
+    expect(field()?.disabled).toBe(true);
+    options().click();
+    await flush();
+    expect(resetAll().disabled).toBe(true);
+    expect(attrs().allowResponsive).toBe(false);
+
+    expect(setSource(local)).toBe(true);
+    await flush();
+    expect(field()).toBeNull();
+    expect(setSource(offline)).toBe(true);
+    await flush();
+    expect(field()).toBeNull();
+  } finally {
+    canvas.destroy();
+  }
+});
 
 it("动态标题、相邻文章与登录区块只在样式页提供一套排版，并在设置页保留绑定", async () => {
   const names = ["core/query-title", "core/post-navigation-link", "core/loginout"];

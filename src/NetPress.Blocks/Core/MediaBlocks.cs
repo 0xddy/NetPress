@@ -346,9 +346,12 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
         if (context.Services.GetService<IEmbedResolver>() is { } resolver
             && await resolver.ResolveAsync(url, context.CancellationToken).ConfigureAwait(false) is { } embed)
         {
+            var sizing = "";
             if (embed.Provider == "wordpress")
                 context.Services.GetService<EmbedAssets>()?.Enqueue();
-            return new Html($"<figure{context.Wrapper($"np-embed np-embed--{embed.Provider}")}>{embed.Html.Value}{caption}</figure>\n");
+            else if (context.TypedAttrs.AllowResponsive == false)
+                sizing = " np-embed--fixed";
+            return new Html($"<figure{context.Wrapper($"np-embed np-embed--{embed.Provider}{sizing}")}>{embed.Html.Value}{caption}</figure>\n");
         }
 
         var escaped = Html.Escape(url);

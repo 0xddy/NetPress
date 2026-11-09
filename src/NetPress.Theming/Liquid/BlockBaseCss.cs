@@ -312,8 +312,16 @@ public static class BlockBaseCss
         .np-table caption{caption-side:bottom;margin-top:.5em;font-size:.875em;opacity:.8}
         :where(.np-block-table)>figcaption{margin-top:.5em;font-size:.875em;opacity:.8}
         .np-embed{margin:0}
-        .np-embed iframe{display:block;aspect-ratio:16/9;border:0}
-        .np-embed:not(.np-embed--wordpress) iframe{width:100%}
+        .np-embed iframe{display:block;border:0}
+        .np-embed:not(.np-embed--wordpress,.np-embed--fixed) iframe{width:100%;height:auto;aspect-ratio:var(--np-embed-ratio,16/9)}
+        .np-embed--fixed iframe{max-width:100%}
+        .np-embed.wp-embed-aspect-21-9{--np-embed-ratio:21/9}
+        .np-embed.wp-embed-aspect-18-9{--np-embed-ratio:18/9}
+        .np-embed.wp-embed-aspect-16-9{--np-embed-ratio:16/9}
+        .np-embed.wp-embed-aspect-4-3{--np-embed-ratio:4/3}
+        .np-embed.wp-embed-aspect-1-1{--np-embed-ratio:1/1}
+        .np-embed.wp-embed-aspect-9-16{--np-embed-ratio:9/16}
+        .np-embed.wp-embed-aspect-1-2{--np-embed-ratio:1/2}
         .np-separator{border:0;border-bottom:1px solid currentColor;height:0}
         :is(hr,.np-separator).is-style-wide{width:100%}
         :is(hr,.np-separator).is-style-dots{width:auto;border:0;background:none!important;height:auto;text-align:center}

@@ -13,11 +13,13 @@ import { createCodec, docToTree, treeToDoc } from "../../serialize/json";
 import { imageCaptionPlugin, toggleEmbedCaption, editingImageCaption } from "../image-caption";
 import { EmbedView } from "./embed";
 import { EMBED_EDIT_EVENT, createNodeViews } from "./index";
+import { EMBED_STATE_EVENT } from "./types";
 
 const schema = buildSchema(CORE_BLOCKS);
 const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
 
 const BILI = "https://www.bilibili.com/video/BV1xx411c7mD";
+const VIMEO = "https://vimeo.com/76979871";
 
 const EMBEDS: ReadonlyMap<string, EmbedInfo> = new Map([
   [
@@ -27,6 +29,15 @@ const EMBEDS: ReadonlyMap<string, EmbedInfo> = new Map([
       title: "一个片子",
       url: BILI,
       html: `<iframe src="https://player.bilibili.com/player.html?bvid=BV1xx411c7mD"></iframe>`,
+    },
+  ],
+  [
+    VIMEO,
+    {
+      provider: "vimeo",
+      title: "Vimeo",
+      url: VIMEO,
+      html: '<iframe src="https://player.vimeo.com/video/76979871" width="500" height="281"></iframe>',
     },
   ],
 ]);
@@ -149,6 +160,7 @@ describe("嵌入节点视图", () => {
     expect(attrs(view).provider).toBe("bilibili");
     expect(dom.dataset.state).toBe("ready");
     expect(dom.dataset.provider).toBe("bilibili");
+    expect(dom.dataset.embedResizable).toBeUndefined();
     expect(dom.querySelector(".npe-embed__body")?.textContent).toBe("");
     expect(dom.querySelector(".npe-embed__frame iframe")).not.toBeNull();
     expect(fake.said).toContain("已嵌入 哔哩哔哩");
@@ -204,14 +216,30 @@ describe("嵌入节点视图", () => {
   it("已有地址：先「正在加载预览…」，解析回来换成 iframe", async () => {
     const fake = fakeMedia();
     const resolver = vi.spyOn(fake.media, "resolveEmbed");
-    const { view, dom } = open({ url: BILI, provider: "bilibili", caption: "<strong>说明</strong>", allowResponsive: false }, fake);
+    const { view, dom } = open({ url: VIMEO, provider: "vimeo", caption: "<strong>说明</strong>" }, fake);
+    const states: [string | undefined, string | undefined][] = [];
+    fake.events.addEventListener(EMBED_STATE_EVENT, () => {
+      states.push([dom.dataset.state, dom.dataset.embedResizable]);
+    });
     const caption = dom.querySelector("figcaption")!;
     expect(caption.querySelector("strong")?.textContent).toBe("说明");
     expect(dom.dataset.state).toBe("loading");
+    expect(dom.dataset.embedResizable).toBeUndefined();
     expect(dom.querySelector(".npe-embed__loading")?.textContent).toBe("正在加载预览…");
     await flush();
-    expect(dom.dataset.state).toBe("ready");
-    expect(dom.querySelector(".npe-embed__frame iframe")).not.toBeNull();
+    expect(states).toEqual([["ready", "true"]]);
+    const iframe = dom.querySelector<HTMLIFrameElement>(".npe-embed__frame iframe")!;
+    expect(iframe.width).toBe("500");
+    expect(iframe.height).toBe("281");
+    expect(dom.classList.contains("np-embed--fixed")).toBe(false);
+    const setResponsive = (allowResponsive: boolean) => view.dispatch(
+      view.state.tr.setNodeMarkup(0, undefined, { ...view.state.doc.firstChild!.attrs, allowResponsive }),
+    );
+    for (const responsive of [false, true, false]) {
+      setResponsive(responsive);
+      expect(dom.classList.contains("np-embed--fixed")).toBe(!responsive);
+      expect(dom.querySelector("iframe")).toBe(iframe);
+    }
     expect(dom.querySelector("figcaption")).toBe(caption);
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
     view.dispatch(view.state.tr.insertText("新", 1));
@@ -243,6 +271,20 @@ describe("嵌入节点视图", () => {
       [BINDINGS_ATTR]: { caption: { source: "test", args: {} } },
     }));
     expect(toggleEmbedCaption("e1")(view.state, view.dispatch, view)).toBe(false);
+
+    fake.events.dispatchEvent(new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: 0 } }));
+    expect(states.at(-1)).toEqual(["editing", undefined]);
+    press(type(dom, "https://example.com/edited"), "Escape");
+    expect(states.at(-1)).toEqual(["ready", "true"]);
+    expect(dom.classList.contains("np-embed--fixed")).toBe(true);
+    view.dispatch(view.state.tr.setNodeMarkup(0, undefined, {
+      ...view.state.doc.firstChild!.attrs,
+      url: "https://example.com/unsupported",
+    }));
+    expect(states.at(-1)).toEqual(["loading", undefined]);
+    expect(dom.classList.contains("np-embed--fixed")).toBe(false);
+    await flush();
+    expect(states.at(-1)).toEqual(["unsupported", undefined]);
     // 同一综合场景检查本站协议和访客实际脚本，避免拆散门禁。
     await ownEmbedProtocol();
   });
@@ -469,9 +511,12 @@ async function ownEmbedProtocol(): Promise<void> {
   const fake = fakeMedia();
   const url = "https://example.test/blog/post";
   vi.spyOn(fake.media, "resolveEmbed").mockResolvedValue({ provider: "wordpress", title: "本站文章", url,
-    html: '<iframe class="wp-embedded-content" data-secret="abc123" sandbox="allow-scripts" src="/blog/api/v1/embeds/1#?secret=abc123"></iframe>' });
-  const { view, dom } = open({ url, provider: "wordpress" }, fake);
+    html: '<iframe class="wp-embedded-content" data-secret="abc123" sandbox="allow-scripts" width="500" height="281" src="/blog/api/v1/embeds/1#?secret=abc123"></iframe>' });
+  const { view, dom } = open({ url, provider: "wordpress", allowResponsive: false }, fake);
   await flush();
+  expect(dom.dataset.state).toBe("ready");
+  expect(dom.dataset.embedResizable).toBeUndefined();
+  expect(dom.classList.contains("np-embed--fixed")).toBe(false);
   const frame = dom.querySelector<HTMLIFrameElement>("iframe")!;
   const ready = vi.spyOn(frame.contentWindow!, "postMessage");
   frame.dispatchEvent(new Event("load"));

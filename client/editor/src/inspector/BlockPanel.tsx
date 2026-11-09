@@ -1,5 +1,6 @@
 import { blockEditingMode, editedSectionId, editingSection } from "../canvas/editing-mode";
 import { FileSettingsPanel } from "./FileSettingsPanel";
+import { EmbedSettingsPanel } from "./EmbedSettingsPanel";
 import { FiniteDetailsName, FiniteSettingsPanel } from "./FiniteSettingsPanel";
 import { FINITE_NAMES } from "../schema/finite-definitions";
 import { ListView } from "../list-view/ListView";
@@ -178,7 +179,7 @@ type InspectorTab = "content" | "list" | "settings" | "styles";
 const IMAGE_TABS: readonly InspectorTab[] = ["content", "settings", "styles"];
 const SETTINGS_TABS: readonly InspectorTab[] = ["settings", "styles"];
 const ACCORDION_TABS: readonly InspectorTab[] = ["list", ...SETTINGS_TABS];
-const DATA_SETTINGS_STYLES = new Set(["core/comments", "core/latest-comments", "core/terms-query", "core/term-name", "core/tag-cloud"]);
+const DATA_SETTINGS_STYLES = new Set(["core/comments", "core/latest-comments", "core/terms-query", "core/term-name", "core/tag-cloud", "core/embed"]);
 
 /** 区块标签。 */
 export function BlockPanel({
@@ -276,6 +277,7 @@ export function BlockPanel({
   const detailsSidebar = sidebar && defaultEditing && definition.name === "core/details";
   const populatedAudio = definition.name === "core/audio" && (Boolean(node.attrs.src) || Number(node.attrs.media) > 0);
   const populatedFile = definition.name === "core/file" && Boolean(node.attrs.href);
+  const embed = definition.name === "core/embed";
   const dataSidebar = sidebar && defaultEditing && (populatedAudio || populatedFile || (rss && !rssEditing) || DATA_SETTINGS_STYLES.has(definition.name));
   const tabs = imageSidebar ? IMAGE_TABS : accordionSidebar ? ACCORDION_TABS : siteTitleSidebar || detailsSidebar || dataSidebar ? SETTINGS_TABS : null;
   const defaultTab = tabs?.[0] ?? "content";
@@ -806,6 +808,9 @@ export function BlockPanel({
         {["core/social-links", "core/social-link"].includes(definition.name) && autoInspector && <SocialLinksPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />}
         {["core/playlist", "core/playlist-track"].includes(definition.name) && autoInspector && <PlaylistPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />}
         {populatedFile && dataSection !== "styles" && autoInspector && <FileSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
+        {embed && dataSection !== "styles" && autoInspector && (
+          <EmbedSettingsPanel key={prefix} store={store} target={target} onChange={setAttrs} />
+        )}
         {populatedAudio && dataSection !== "styles" && autoInspector && <AudioSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
         {rss && autoInspector && (
           <RssPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce} editing={rssEditing} section={dataSection}
@@ -892,6 +897,7 @@ export function BlockPanel({
           <ImageResolutionPanel key={prefix} store={store} node={node} prefix={prefix} />
         )}
         {imageSettings && tab !== "list" && !((accordionSidebar || detailsSidebar) && tab === "styles") &&
+          !(embed && dataSection === "styles") &&
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&

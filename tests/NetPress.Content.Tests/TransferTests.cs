@@ -1247,15 +1247,22 @@ public sealed class TransferTests
         {
             (Url: sourceTarget, Provider: "wordpress", Responsive: false),
             (Url: "https://youtu.be/dQw4w9WgXcQ", Provider: "youtube", Responsive: true),
+            (Url: "https://vimeo.com/76979871", Provider: "vimeo", Responsive: false),
             (Url: "https://unknown.example/article?x=1&y=2", Provider: "unknown", Responsive: false),
         };
         var tree = converter.Convert(string.Concat(variants.Select(variant =>
-            "<!-- wp:embed " + JsonSerializer.Serialize(new { url = variant.Url, providerNameSlug = variant.Provider, allowResponsive = variant.Responsive }) + " -->"
+            "<!-- wp:embed " + JsonSerializer.Serialize(new
+            {
+                url = variant.Url,
+                providerNameSlug = variant.Provider,
+                allowResponsive = variant.Responsive,
+                className = variant.Provider == "youtube" ? "wp-embed-aspect-4-3 wp-has-aspect-ratio author-embed" : null,
+            }) + " -->"
             + "<figure class=\"wp-block-embed\"><div class=\"wp-block-embed__wrapper\">" + WebUtility.HtmlEncode(variant.Url)
             + "</div><figcaption class=\"wp-element-caption\"><strong>加粗</strong><em>斜体</em>"
             + $"<a href=\"{externalCaptionUrl}\">说明链接</a><a href=\"{WebUtility.HtmlEncode(variant.Url)}\">嵌入目标</a>" + longText
             + "<script>importCaptionAttack()</script><img src=x onerror=\"captionAttack()\"></figcaption></figure><!-- /wp:embed -->")));
-        Assert.Equal(3, tree.Blocks.Count);
+        Assert.Equal(variants.Length, tree.Blocks.Count);
         var saved = await store.SaveAsync(new ContentDraft("post")
         {
             Title = "嵌入说明公开迁移",
@@ -1283,8 +1290,12 @@ public sealed class TransferTests
         using (var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup))
         {
             var captions = document.QuerySelectorAll("figure.wp-block-embed > figcaption");
-            Assert.Equal(3, captions.Length);
+            Assert.Equal(variants.Length, captions.Length);
             Assert.All(captions, element => Assert.Equal(captionText, element.TextContent));
+            Assert.NotNull(document.QuerySelector("figure.wp-block-embed-youtube.is-type-video.wp-embed-aspect-4-3.wp-has-aspect-ratio.author-embed"));
+            var fixedVideo = document.QuerySelector("figure.wp-block-embed-vimeo.is-type-video");
+            Assert.NotNull(fixedVideo);
+            Assert.DoesNotContain("wp-has-aspect-ratio", fixedVideo.ClassList);
         }
         AssertCaptions(converter.Convert(markup));
         item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();

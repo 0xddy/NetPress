@@ -90,7 +90,7 @@ public sealed class CoreBlockRendererHtmlTests
         // —— 步骤：嵌入按白名单重新生成，不认识的地址渲染成链接 ——
         Assert.Equal(
             "<figure class=\"np-embed np-embed--bilibili\"><iframe src=\"https://player.bilibili.com/player.html?bvid=BV1xx411c7mD&amp;autoplay=0\""
-            + " loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"哔哩哔哩视频\"></iframe></figure>\n",
+            + " width=\"500\" height=\"281\" loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"哔哩哔哩视频\"></iframe></figure>\n",
             (await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "https://www.bilibili.com/video/BV1xx411c7mD" } }""")).Html.Value);
 
         // 存储里的 provider 不作数：白名单之外一律变成链接
@@ -114,6 +114,13 @@ public sealed class CoreBlockRendererHtmlTests
             Assert.Equal("斜体", captionDocument.QuerySelector("figcaption > em")!.TextContent);
             Assert.DoesNotContain("attacker.example", withCaption.Html.Value, StringComparison.Ordinal);
             Assert.Contains("contents", withCaption.CacheTags);
+            if (url.Contains("bilibili.com", StringComparison.Ordinal))
+            {
+                var iframe = captionDocument.QuerySelector("figure.np-embed--fixed > iframe");
+                Assert.NotNull(iframe);
+                Assert.Equal("500", iframe.GetAttribute("width"));
+                Assert.Equal("281", iframe.GetAttribute("height"));
+            }
         }
 
         // —— 步骤：图片按媒体补地址与尺寸，并可包链接 ——
@@ -1287,7 +1294,7 @@ public sealed class EmbedResolverTests
         Assert.Equal(canonical, result.Url);
         Assert.False(string.IsNullOrEmpty(result.Title));
         Assert.Equal(
-            $"<iframe src=\"{player.Replace("&", "&amp;", StringComparison.Ordinal)}\" loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"{result.Title}\"></iframe>",
+            $"<iframe src=\"{player.Replace("&", "&amp;", StringComparison.Ordinal)}\" width=\"500\" height=\"281\" loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"{result.Title}\"></iframe>",
             result.Html.Value);
     }
 

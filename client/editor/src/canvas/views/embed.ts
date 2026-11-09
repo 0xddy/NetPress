@@ -164,12 +164,26 @@ export class EmbedView implements NodeView {
     const decorations = ["ProseMirror-selectednode", "npe-selected", "npe-empty", "npe-multi", "npe-editing-image-caption"]
       .filter((name) => this.dom.classList.contains(name)).join(" ");
     this.dom.className = `npe-embed np-embed ${attrs.class ?? ""} ${decorations}`;
+    this.paintSizing();
     this.dom.style.cssText = attrs.style ?? "";
     this.dom.id = attrs.id ?? "";
     this.dom.dataset.block = this.definition.name;
   }
 
-  private setState(state: "empty" | "editing" | "loading" | "ready" | "error" | "unsupported"): void {
+  private paintSizing(): void {
+    this.dom.classList.toggle(
+      "np-embed--fixed",
+      this.dom.dataset.embedResizable === "true" && this.node.attrs.allowResponsive === false,
+    );
+  }
+
+  private setState(
+    state: "empty" | "editing" | "loading" | "ready" | "error" | "unsupported",
+    resizable = false,
+  ): void {
+    if (state === "ready" && resizable) this.dom.dataset.embedResizable = "true";
+    else delete this.dom.dataset.embedResizable;
+    this.paintSizing();
     if (this.dom.dataset.state === state) return;
     this.dom.dataset.state = state;
     this.context.events.dispatchEvent(new Event(EMBED_STATE_EVENT));
@@ -186,28 +200,26 @@ export class EmbedView implements NodeView {
     this.chrome.replaceChildren();
     const url = this.url();
     if (!url || this.editing) {
-      this.setState(this.editing ? "editing" : "empty");
       this.dom.dataset.provider = providerOf(this.node);
       this.chrome.appendChild(this.form());
+      this.setState(this.editing ? "editing" : "empty");
       return;
     }
     const resolved = this.resolved?.url === url ? this.resolved : null;
-    this.setState(resolved
-      ? resolved.info
-        ? "ready"
-        : resolved.failed
-          ? "error"
-          : "unsupported"
-      : "loading");
     this.dom.dataset.provider = resolved?.info?.provider ?? providerOf(this.node);
-    if (resolved && !resolved.info) {
+    if (resolved?.info) {
+      this.showFrame(resolved.info);
+      return;
+    }
+    if (resolved) {
       this.draft = url;
       this.error = __("Embed.CannotEmbed");
       this.chrome.appendChild(this.form());
+      this.setState(resolved.failed ? "error" : "unsupported");
       return;
     }
-    if (resolved?.info) this.chrome.appendChild(this.frame(resolved.info));
-    else this.showLoading();
+    this.showLoading();
+    this.setState("loading");
     this.resolve();
   }
 
@@ -285,12 +297,14 @@ export class EmbedView implements NodeView {
   }
 
   /** 预览框使用服务端生成的 iframe。 */
-  private frame(info: EmbedInfo): HTMLElement {
+  private showFrame(info: EmbedInfo): void {
     const frame = el("div", "npe-embed__frame");
     // 服务端按白名单生成的 iframe：原样放进来
     frame.innerHTML = info.html;
     if (info.provider === "wordpress") this.connectFrame(frame);
-    return frame;
+    const resizable = info.provider !== "wordpress" && hasIntrinsicSize(frame.querySelector("iframe"));
+    this.chrome.appendChild(frame);
+    this.setState("ready", resizable);
   }
 
   /** 沙箱文章预览只接收本框的高度消息；链接消息不触发编辑器导航。 */
@@ -533,6 +547,14 @@ function urlOf(node: Node): string {
 
 function providerOf(node: Node): string {
   return typeof node.attrs.provider === "string" ? node.attrs.provider : "";
+}
+
+function hasIntrinsicSize(iframe: HTMLIFrameElement | null): boolean {
+  return !!iframe && ["width", "height"].every((name) => {
+    const value = iframe.getAttribute(name)?.trim() ?? "";
+    const size = Number(value);
+    return /^\d+$/.test(value) && Number.isSafeInteger(size) && size > 0;
+  });
 }
 
 /** 来源标签。 */

@@ -912,10 +912,29 @@ input.npe-file {
 }
 
 .npe-embed__frame iframe {
-  width: 100%;
-  height: 100%;
   border: 0;
   pointer-events: none;
+}
+
+.npe-embed:not(.np-embed--fixed) .npe-embed__body .npe-embed__frame iframe {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+.npe-embed[data-embed-resizable="true"]:not(.np-embed--fixed) .npe-embed__frame {
+  aspect-ratio: var(--np-embed-ratio, 16 / 9);
+}
+
+/* 固定态沿用 iframe 的尺寸属性，窄画布只限制宽度。 */
+.npe-embed--fixed .npe-embed__frame {
+  align-self: flex-start;
+  max-width: 100%;
+  aspect-ratio: auto;
+}
+
+.npe-embed--fixed .npe-embed__frame iframe {
+  max-width: 100%;
 }
 
 /* 本站文章按沙箱消息调整高度，说明开态沿用媒体说明插件。 */
@@ -923,7 +942,7 @@ input.npe-file {
   aspect-ratio: auto;
 }
 
-.npe-embed[data-provider="wordpress"] .npe-embed__frame iframe {
+.npe-embed[data-provider="wordpress"] .npe-embed__body .npe-embed__frame iframe {
   height: 200px;
 }
 
