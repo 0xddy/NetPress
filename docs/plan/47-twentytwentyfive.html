@@ -668,4 +668,15 @@
 <p>本站 1440px 管理员、390px 投稿者与 390px 迁入文章作者在三块上各自完成逐次换行、退出与撤销、行内加粗和保存重开。390px 投稿者另实测 Shift+Enter、粘贴、合并、转换与保存。真实 WXR 导入一条、重导跳过一条，公开导出和作者改动后的再导出都通过原版解析。两端访客和回迁后的原版访客显示完全相同的代码正文，含字面简码、独立 URL、首行缩进与空白。</p>
 <p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w30-native-source.json</code>、<code>w30-freeze.json</code>、<code>w30-text-browser*-baseline.json</code>、<code>w30-text-browser-native-transform.json</code>、<code>w30-text-browser-acceptance.json</code>、<code>w30-text-browser-presentation-final.json</code> 和两端截图。原版临时夹具已删除，本站临时账号已删除、文章已移入回收站，隔离宿主已关闭。</p>
 <p>Release 构建零警告。Debug 779 项通过、64 项按条件跳过。Release 首轮 777 项通过、64 项按条件跳过，两条主题安装用例遇到 Windows 暂存目录访问拒绝，隔离目录定向复验该类 5 项通过。编辑器 992 项、定向 ESLint、类型检查、主题生成器与发布 CSS 一致性、CLI 及宿主健康检查通过。格式校验退出 0，加载工作区时报告警告。截图中的预格式行内代码仍带本站通用灰底，归入 E-037／E-039 的共享富文本样式核对。</p>
+<h2 id="plugin-recovery-and-synced-original-permissions">TT5-W31 插件故障恢复与同步样板权限</h2>
+<p>基准 <code>a469a6b0</code>。原版 Docker WordPress 7.1.3、Twenty Twenty-Five 1.5，本站修前 5220、修后 5221。核对原版 <code>BlockCrashBoundary</code>、<code>ReusableBlockControl</code>、样板管理菜单和 REST 读写授权，对照本站插件视图、样板服务和跨窗口编辑。复用原版三处局部警告、本站模块与预览网络故障和两篇访客文章传播证据，再补真实点击和原件保存后的打开页。</p>
+<table><thead><tr><th>编号</th><th>修前实测</th><th>批量处理</th></tr></thead><tbody>
+<tr><td>W31-A／E-027 局部错误警告</td><td>本站的三个回调各在对应块显示一条原版文案，健康同模块块保留。点击坏块警告时，部分位置继续由故障模块接管，无法重新选中。原版 390px 投稿者点击警告选中目标，邻接编辑保存 200，重开可恢复。</td><td>故障提示按普通原子块预览响应选择。正常插件继续处理自己的按钮和输入，故障回调次数、正文和历史保持稳定。</td></tr>
+<tr><td>W31-B／E-038 同步样板原件保存</td><td>本站投稿者无原件编辑链接，直接访问和 PUT 均返回 403。作者能在独立窗口保存自己拥有的原件，两篇已预热的访客文章更新，父编辑页仍停在旧预览。</td><td>同站已打开的编辑器在原件保存成功后刷新样板和预览，清理旧权限结果与缩略图缓存。当前打开的实例刷新原件来源并保留覆盖字段，文章草稿无需重新载入。</td></tr>
+</tbody></table>
+<p>原版文章编辑器在同页进入可编辑原件。本站沿用带 <code>noopener</code> 的独立窗口。原版样板菜单按原件更新能力控制 Disconnect。本站继续允许编辑自己文章的投稿者将已发布引用分离为本地内容，原件编辑入口和写入仍按对象权限判定。缺失引用的分离失败保留引用。</p>
+<p>本站 1440px 管理员、390px 投稿者在三处回调故障下均点警告选中目标，故障只触发一次，健康同模块块继续显示。两组完成邻接输入、撤销重做、保存 200 与实际模块重开。真实模块 URL 的 404 降级，预览 500、网络中断与实际请求恢复分别留证，前后数据仅有空属性对象的规范化差异。</p>
+<p>本站 390px 投稿者的原件访问与写入均返回 403，脱离同步、撤销、重做、保存 200 及重开通过。桌面作者只获自己原件的编辑链接。原件保存 200 后，原编辑页预览和另一打开窗口中的实例都更新。原编辑页保留未保存的段落，实例覆盖字段、两篇访客文章和当前文章的已保存版本均保留。</p>
+<p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w31-native-source.json</code>、<code>w31-native-crash-baseline.json</code>、<code>w31-freeze.json</code>、两组修前证据、<code>w31-final-verification.json</code> 及对应原始记录。原版临时夹具已删除，本站临时账号、测试插件已删除，文章移入回收站，两座隔离宿主已关闭。</p>
+<p>Release 构建零警告，全量 779 项通过、64 项按条件跳过。Debug 全量首轮 778 项通过、64 项按条件跳过，一条主题更新角标用例失败，隔离目录定向复验该类 5 项通过。编辑器 992 项、类型、定向 ESLint、翻译清单、CLI 和宿主健康检查通过。格式校验退出 0，加载工作区时报告警告。</p>
 </article></main></body></html>

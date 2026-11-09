@@ -65,7 +65,7 @@ export interface FakePatternService extends PatternService {
 export function fakePatternService(options: FakePatternOptions = {}): FakePatternService {
   const calls: string[] = [];
   const created: NewPattern[] = [];
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(changedId?: number) => void>();
   let current: PatternList | null = null;
   let nextId = options.nextId ?? 100;
   const notify = () => {
@@ -88,6 +88,9 @@ export function fakePatternService(options: FakePatternOptions = {}): FakePatter
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    refresh(id) {
+      for (const listener of listeners) listener(id);
     },
     preview(tree) {
       calls.push("preview");

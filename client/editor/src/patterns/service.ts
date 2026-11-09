@@ -1,6 +1,6 @@
 /**
  * 样板服务（WordPress 的区块样板与同步样板 wp_block）：插入器的「样板」页签、同步样板的节点视图与工具栏对服务端的依赖都在这里。
- * - `GET {apiBase}/patterns`：主题 / 插件登记的样板、用户样板（同步与否）与分类；一次编辑会话只取一次（第一次打开页签时）；
+ * - `GET {apiBase}/patterns`：主题 / 插件登记的样板、用户样板（同步与否）与分类；首次使用时读取，原样板保存后更新；
  * - `POST {apiBase}/blocks/render` 带 `tree`：整棵树的服务端预览（插入器里样板的缩略图），同样的树只渲染一次；
  * - `GET {apiBase}/content/pattern/{id}`：读原样板（「脱离同步」）；
  * - `POST {apiBase}/content/pattern`：创建样板；分类通过既有术语接口创建或复用，失败时保留表单供重试。
@@ -64,8 +64,10 @@ export interface PatternService {
   list(): Promise<PatternList>;
   /** 已经取回来的列表；还没取过（或正在取）给 null。 */
   loaded(): PatternList | null;
-  /** 列表变了（取回来了、新建了一个）；返回退订函数。 */
-  subscribe(listener: () => void): () => void;
+  /** 列表变了，或一个已保存的原样板需要更新；返回退订函数。 */
+  subscribe(listener: (changedId?: number) => void): () => void;
+  /** 清理旧预览和授权结果，更新已使用的列表及引用。 */
+  refresh(id: number): void;
   /** 整棵树的服务端预览 HTML；同样的树只渲染一次。 */
   preview(tree: BlockTree): Promise<string>;
   /** 读原样板的区块树。引用内编辑要求原件已公开，与服务端预览一致。 */
@@ -99,6 +101,7 @@ export const nullPatternService: PatternService = {
   list: () => Promise.resolve(EMPTY_LIST),
   loaded: () => null,
   subscribe: () => () => {},
+  refresh: () => {},
   preview: () => Promise.reject(new Error(__("Service.PreviewIsNotAvailableHere"))),
   read: () => Promise.reject(new Error(__("Service.PatternsCannotBeLoadedHere"))),
   create: () => Promise.reject(new Error(__("Service.PatternsCannotBeCreatedHere"))),
@@ -169,12 +172,13 @@ export function createPatternService(
   context: MountContext,
   options: PatternServiceOptions = {},
 ): PatternService {
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(changedId?: number) => void>();
   const previews = new Map<string, Promise<string>>();
   let current: PatternList | null = null;
   let pending: Promise<PatternList> | null = null;
-  const notify = () => {
-    for (const listener of listeners) listener();
+  let generation = 0;
+  const notify = (changedId?: number) => {
+    for (const listener of listeners) listener(changedId);
   };
   // 带 cookie 与防伪头；网络不通（不是服务端回的错）换成一句能给用户看的话
   const request = async <T>(path: string, init: { method?: string; body?: unknown } = {}) => {
@@ -189,19 +193,22 @@ export function createPatternService(
     }
   };
 
-  const list = () => {
+  const list = (): Promise<PatternList> => {
     if (current) return Promise.resolve(current);
     // 带上正在编辑的类型：服务端去掉只给别的类型用的样板（WordPress 的 postTypes）
     const query = options.contentType ? `?type=${encodeURIComponent(options.contentType)}` : "";
+    const requested = generation;
     pending ??= request<unknown>(`/patterns${query}`).then(
       (body) => {
-        current = readList(body);
+        if (requested !== generation) return list();
+        const next = readList(body);
+        current = next;
         pending = null;
         notify();
-        return current;
+        return next;
       },
       (error: unknown) => {
-        pending = null;
+        if (requested === generation) pending = null;
         throw error;
       },
     );
@@ -215,6 +222,15 @@ export function createPatternService(
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    refresh(id) {
+      const usedList = current !== null || pending !== null;
+      generation++;
+      current = null;
+      pending = null;
+      previews.clear();
+      notify(id);
+      if (usedList) void list().catch(() => {});
     },
     preview(tree) {
       const key = JSON.stringify(tree);

@@ -285,8 +285,22 @@ describe("编辑模块的检查器与工具栏插槽", () => {
       expect(first.panel.querySelector('input[type="text"]')).not.toBeNull();
       expect(first.bar.querySelectorAll("button").length).toBeGreaterThan(0);
       const frozen = new Map([...calls].filter(([key]) => !key.startsWith("healthy:")));
-      for (const i of [0, 1, 2, 0, 1, 2]) await first.select(i);
+      const { view } = first.canvas;
+      for (const i of [0, 1, 2, 0, 1, 2]) {
+        await first.select(4);
+        const block = view.nodeDOM(i) as HTMLElement;
+        const warning = block.querySelector('[role="alert"]')!;
+        const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 });
+        expect(warning.dispatchEvent(press)).toBe(false);
+        expect(view.state.selection.eq(NodeSelection.create(view.state.doc, i))).toBe(true);
+        await flush();
+      }
       expect(new Map([...calls].filter(([key]) => !key.startsWith("healthy:")))).toEqual(frozen);
+      await first.select(4);
+      const adjacent = view.state.selection;
+      const healthy = (view.nodeDOM(3) as HTMLElement).querySelector(".npe-plugin__edit")!;
+      expect(healthy.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }))).toBe(true);
+      expect(view.state.selection.eq(adjacent)).toBe(true);
       await first.select(3);
       for (const surface of [first.host, first.panel, first.bar]) {
         const button = surface.querySelector<HTMLButtonElement>('button[data-id="healthy"]');

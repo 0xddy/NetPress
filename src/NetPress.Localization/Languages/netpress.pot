@@ -3734,7 +3734,7 @@ msgid "CommandPalette.ListView"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:106
-#: client/editor/src/app/mount.ts:398
+#: client/editor/src/app/mount.ts:414
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:209
 #: client/editor/src/canvas/views/navigation-menu.ts:186
 #: client/editor/src/canvas/views/navigation-menu.ts:289
@@ -4680,7 +4680,7 @@ msgstr ""
 msgid "Common.AddCustomHTMLCodeAndPreviewItAsYouEdit"
 msgstr ""
 
-#: client/editor/src/canvas/views/pattern-instance.tsx:282
+#: client/editor/src/canvas/views/pattern-instance.tsx:290
 #: client/editor/src/inspector/CoverInspector.tsx:204
 #: client/editor/src/inspector/ImageBindingControls.tsx:78
 #: client/editor/src/inspector/ImageBindingControls.tsx:148
@@ -4990,7 +4990,7 @@ msgstr ""
 
 #: client/editor/src/app/App.tsx:224
 #: client/editor/src/app/NavigationWorkspacePanel.tsx:100
-#: client/editor/src/canvas/views/pattern-instance.tsx:281
+#: client/editor/src/canvas/views/pattern-instance.tsx:289
 #: client/editor/src/classic/link-toolbar.ts:89
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:259
 #: client/editor/src/inspector/PageListPanel.tsx:58
@@ -5187,7 +5187,7 @@ msgstr ""
 msgid "Common.Quote"
 msgstr ""
 
-#: client/editor/src/canvas/views/pattern-instance.tsx:288
+#: client/editor/src/canvas/views/pattern-instance.tsx:296
 #: client/editor/src/inspector/ArchivesPanel.tsx:64
 #: client/editor/src/inspector/AudioSettingsPanel.tsx:82
 #: client/editor/src/inspector/AvatarPanel.tsx:72
@@ -9991,7 +9991,7 @@ msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:113
-#: client/editor/src/app/mount.ts:302
+#: client/editor/src/app/mount.ts:317
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:142
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -10841,7 +10841,7 @@ msgstr ""
 msgid "ImageDialog.Saving"
 msgstr ""
 
-#: client/editor/src/canvas/views/pattern-instance.tsx:283
+#: client/editor/src/canvas/views/pattern-instance.tsx:291
 #: client/editor/src/media/ImageEditorDialog.tsx:443
 msgid "ImageDialog.Title"
 msgstr ""
@@ -14605,7 +14605,7 @@ msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:25
 #: client/editor/src/app/header/TemplatePartsControl.tsx:30
-#: client/editor/src/app/mount.ts:478
+#: client/editor/src/app/mount.ts:494
 msgid "Mount.CouldNotOpenTheEditor"
 msgstr ""
 
@@ -14975,7 +14975,7 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/TemplatePartsControl.tsx:49
-#: client/editor/src/app/mount.ts:391
+#: client/editor/src/app/mount.ts:407
 #: client/editor/src/app/navigation-overlays.ts:154
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:218
 #: client/editor/src/canvas/views/index.ts:240
@@ -16396,11 +16396,11 @@ msgstr ""
 msgid "Plugin.BlockCannotBePreviewed"
 msgstr ""
 
-#: client/editor/src/canvas/views/plugin.tsx:213
+#: client/editor/src/canvas/views/plugin.tsx:218
 msgid "Plugin.LoadingTheEditorModule"
 msgstr ""
 
-#: client/editor/src/canvas/views/plugin.tsx:162
+#: client/editor/src/canvas/views/plugin.tsx:167
 msgid "Plugin.Plugin"
 msgstr ""
 
@@ -20353,7 +20353,7 @@ msgstr ""
 msgid "Rows.CustomizeTheLastPartOfThePermalink"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:405
+#: client/editor/src/app/mount.ts:421
 #: client/editor/src/app/sidebar/post/rows.tsx:421
 #: client/editor/src/app/sidebar/post/rows.tsx:427
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:441
@@ -21162,7 +21162,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:299
+#: client/editor/src/app/mount.ts:314
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 
@@ -21180,7 +21180,7 @@ msgstr ""
 msgid "SeparatorGlobal.SaveFailed"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:297
+#: client/editor/src/patterns/service.ts:313
 msgid "Service.CouldNotCreateThePatternTheServerDidNotReturn"
 msgstr ""
 
@@ -21190,21 +21190,21 @@ msgstr ""
 msgid "Service.CouldNotResolveThisURL"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:188
+#: client/editor/src/patterns/service.ts:192
 #: client/npui/src/api.ts:55
 #: client/npui/src/behaviors/media-picker.ts:2001
 msgid "Service.NetworkUnavailablePleaseTryAgainLater"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:104
+#: client/editor/src/patterns/service.ts:107
 msgid "Service.PatternsCannotBeCreatedHere"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:103
+#: client/editor/src/patterns/service.ts:106
 msgid "Service.PatternsCannotBeLoadedHere"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:102
+#: client/editor/src/patterns/service.ts:105
 msgid "Service.PreviewIsNotAvailableHere"
 msgstr ""
 
@@ -21374,7 +21374,7 @@ msgstr ""
 msgid "SetupPage.SiteInfo"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:419
+#: client/editor/src/app/mount.ts:435
 #: client/editor/src/schema/definitions.ts:1623
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:110
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:8
@@ -21657,7 +21657,7 @@ msgstr ""
 msgid "SiteChanges.CustomStyles"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:412
+#: client/editor/src/app/mount.ts:428
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:158
 msgid "SiteChanges.GlobalStyles"
 msgstr ""
@@ -21681,7 +21681,7 @@ msgstr ""
 msgid "SiteChanges.Retry"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:413
+#: client/editor/src/app/mount.ts:429
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:165
 msgid "SiteChanges.SeparatorBlocks"
 msgstr ""

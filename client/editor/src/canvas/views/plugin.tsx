@@ -14,7 +14,7 @@ import type { EditorView, NodeView } from "prosemirror-view";
 import { isPluginBlock } from "../../inserter/catalog";
 import { blockEditProps } from "../../plugins/props";
 import { ModuleSlot } from "../../plugins/ModuleSlot";
-import { forgetModuleFailure } from "../../plugins/module-errors";
+import { forgetModuleFailure, moduleFailed } from "../../plugins/module-errors";
 import { CORE_BLOCKS, type BlockDefinition } from "../../schema/definitions";
 import type { Codec } from "../../serialize/json";
 import { el, inChrome } from "./chrome";
@@ -77,9 +77,9 @@ export class PluginBlockView implements NodeView {
       this.inline.contentEditable = "false";
       this.dom.appendChild(this.inline);
     }
-    // 没有编辑模块时点一下就是选中整块；有模块时交给模块的界面
+    // 预览和崩溃提示可以选中整块；正常模块的界面自己处理输入。
     this.body.addEventListener("mousedown", (event) => {
-      if (this.module || event.button !== 0) return;
+      if (event.button !== 0 || this.moduleOwnsInput()) return;
       const target = event.target;
       if (target instanceof Element && target.closest("button, input, a, textarea, select")) return;
       const pos = this.getPos();
@@ -129,7 +129,7 @@ export class PluginBlockView implements NodeView {
   stopEvent(event: Event): boolean {
     if (event.target instanceof Node && this.inline?.contains(event.target)) return true;
     // 模块的界面自己处理一切（除了拖动把手）；预览里只有「重试」这类按钮是自己的
-    if (this.module) return !event.type.startsWith("drag") && inChrome(event, this.body);
+    if (this.moduleOwnsInput()) return !event.type.startsWith("drag") && inChrome(event, this.body);
     return (
       event.target instanceof Element &&
       event.target.closest("button, input, a, textarea, select") !== null
@@ -138,6 +138,11 @@ export class PluginBlockView implements NodeView {
 
   ignoreMutation(): boolean {
     return true;
+  }
+
+  private moduleOwnsInput(): boolean {
+    const { plugins } = this.context;
+    return !!(plugins && this.module && !moduleFailed(plugins, String(this.node.attrs.id), this.module));
   }
 
   destroy(): void {

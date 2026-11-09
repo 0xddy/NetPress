@@ -84,6 +84,15 @@ export function startApp(
     contentType: data.type.name,
     previewContext: data.region ? { templateSlug: data.region.name } : undefined,
   });
+  const patternUpdates = typeof window.BroadcastChannel === "function"
+    ? new window.BroadcastChannel(`netpress:patterns:${context.apiBase}`) : null;
+  const refreshPattern = (id: number) => {
+    patterns.refresh(id);
+    plugins.preview.invalidate?.();
+  };
+  patternUpdates?.addEventListener("message", ({ data: id }: MessageEvent<unknown>) => {
+    if (typeof id === "number" && Number.isSafeInteger(id) && id > 0) refreshPattern(id);
+  });
   const autosave = createAutosaveHub();
   let store: EditorStore | null = null;
   let post: AppServices["post"] | null = null;
@@ -218,8 +227,14 @@ export function startApp(
       const result = await persistedPost.save(kind, status);
       // 同原生正式保存：成功后结束当前历史组，下一次编辑可撤销至刚保存的状态。
       // 自动保存不经过这里；失败或已卸载的编辑器不改变历史。
-      if (result.ok && !canvas.view.isDestroyed)
+      if (result.ok && !canvas.view.isDestroyed) {
         canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+        const saved = persistedPost.get().record;
+        if (saved.type === "pattern" && saved.id !== null) {
+          refreshPattern(saved.id);
+          patternUpdates?.postMessage(saved.id);
+        }
+      }
       return result;
     },
     subscribe(listener) {
@@ -338,6 +353,7 @@ export function startApp(
       relatedDiscussions.dispose();
       globals.destroy();
       unsubscribePreview();
+      patternUpdates?.close();
       media.changes?.removeEventListener("change", refreshMediaPreview);
       postText?.destroy();
       if (previewTimer !== null) clearTimeout(previewTimer);

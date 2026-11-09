@@ -26,6 +26,7 @@ export class PatternInstanceView extends PluginBlockView {
   private readonly host: HTMLElement;
   private readonly tools: HTMLElement;
   private readonly projection: HTMLElement;
+  private readonly unsubscribeSource: () => void;
   private source: BlockTree | null = null;
   private canvas: Canvas | null = null;
   private store: EditorStore | null = null;
@@ -53,6 +54,12 @@ export class PatternInstanceView extends PluginBlockView {
     this.tools.className = "npe-pattern-instance__tools";
     this.projection = document.createElement("div");
     this.projection.className = "npe-pattern-instance__canvas";
+    this.unsubscribeSource = hostContext.patterns!.subscribe((changedId) => {
+      if (changedId !== this.current.attrs.ref || (!this.canvas && !this.pending)) return;
+      const focused = this.canvas?.view.hasFocus() ?? false;
+      this.close();
+      if (this.active) void this.open(focused);
+    });
     this.dom.addEventListener("click", () => { if (this.active) void this.open(); });
     this.host.addEventListener("keydown", this.onHistoryKey, true);
     this.host.addEventListener("keydown", this.onEscape);
@@ -88,6 +95,7 @@ export class PatternInstanceView extends PluginBlockView {
 
   override destroy(): void {
     this.active = false;
+    this.unsubscribeSource();
     this.owner.dom.removeEventListener("keydown", this.onEnter, true);
     this.close(false);
     super.destroy();

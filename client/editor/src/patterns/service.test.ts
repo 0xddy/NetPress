@@ -11,11 +11,20 @@ const context: MountContext = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
-it("区域保留样板类型筛选，并以站点上下文渲染区块", async () => {
-  const html = "<p>Field Notes</p>";
+it("区域样板刷新预览和授权，迟到的列表不恢复旧编辑权限", async () => {
+  const pattern = { name: "user/8", source: "user", id: 8, synced: true };
+  const editable = { ...pattern, canEdit: true };
+  let resolveOlderList!: (response: Response) => void;
+  const olderResponse = new Promise<Response>((resolve) => { resolveOlderList = resolve; });
+  const originalHtml = "<p>Field Notes</p>";
+  const updatedHtml = "<p>Latest Field Notes</p>";
   const fetcher = vi.fn<typeof fetch>()
-    .mockResolvedValueOnce(json({ items: [] }))
-    .mockResolvedValueOnce(json({ html }));
+    .mockResolvedValueOnce(json({ items: [editable] }))
+    .mockResolvedValueOnce(json({ html: originalHtml }))
+    .mockReturnValueOnce(olderResponse)
+    .mockResolvedValueOnce(json({ detail: "无法读取样板" }, 403))
+    .mockResolvedValueOnce(json({ items: [{ ...pattern, canEdit: false }] }))
+    .mockResolvedValueOnce(json({ html: updatedHtml }));
   const service = createPatternService(context, {
     contentType: "region",
     previewContext: { templateSlug: "header" },
@@ -23,10 +32,40 @@ it("区域保留样板类型筛选，并以站点上下文渲染区块", async (
   });
   const tree = { v: 1 as const, blocks: [{ id: "title", type: "core/site-title" }] };
 
-  await service.list();
-  expect(await service.preview(tree)).toBe(html);
-  expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["/api/v1/patterns?type=region", "/api/v1/blocks/render"]);
-  expect(JSON.parse(String(fetcher.mock.calls[1]![1]!.body))).toEqual({ tree, context: { templateSlug: "header" } });
+  expect((await service.list()).items[0]?.canEdit).toBe(true);
+  expect(await service.preview(tree)).toBe(originalHtml);
+  expect(await service.preview(tree)).toBe(originalHtml);
+  const changes = vi.fn((id?: number) => ({ id, canEdit: service.loaded()?.items[0]?.canEdit }));
+  service.subscribe(changes);
+
+  service.refresh(pattern.id);
+  const olderList = service.list();
+  service.refresh(pattern.id);
+  expect(service.loaded()).toBeNull();
+  await expect(service.list()).rejects.toMatchObject({ status: 403 });
+  expect(service.loaded()).toBeNull();
+  expect((await service.list()).items[0]?.canEdit).toBe(false);
+
+  resolveOlderList(json({ items: [editable] }));
+  expect((await olderList).items[0]?.canEdit).toBe(false);
+  expect(service.loaded()?.items[0]?.canEdit).toBe(false);
+  expect(changes.mock.results.map(({ value }) => value)).toEqual([
+    { id: pattern.id, canEdit: undefined },
+    { id: pattern.id, canEdit: undefined },
+    { id: undefined, canEdit: false },
+  ]);
+  expect(await service.preview(tree)).toBe(updatedHtml);
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+    "/api/v1/patterns?type=region",
+    "/api/v1/blocks/render",
+    "/api/v1/patterns?type=region",
+    "/api/v1/patterns?type=region",
+    "/api/v1/patterns?type=region",
+    "/api/v1/blocks/render",
+  ]);
+  for (const index of [1, 5]) {
+    expect(JSON.parse(String(fetcher.mock.calls[index]![1]!.body))).toEqual({ tree, context: { templateSlug: "header" } });
+  }
 });
 
 it("添加样板解析已有分类和新名称，创建失败重试时复用已建术语", async () => {
