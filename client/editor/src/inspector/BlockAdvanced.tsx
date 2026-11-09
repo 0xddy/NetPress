@@ -149,6 +149,21 @@ export function GroupHTMLElementControl({
           {__("Group.MultipleMainWarning")}
         </p>
       )}
+      {tag === "nav" && definition.attributes.ariaLabel && (
+        <FieldFrame
+          id={`${prefix}-aria-label`}
+          label={definition.attributes.ariaLabel.title ?? __("MenuItemRows.NavigationLabel")}
+        >
+          <input
+            id={`${prefix}-aria-label`}
+            class="np-input np-input--sm"
+            value={node.attrs.ariaLabel ?? ""}
+            maxLength={definition.attributes.ariaLabel.maxLength ?? undefined}
+            disabled={!!bindingsOf(node).ariaLabel || (store ? !store.canvas.view.editable : false)}
+            onInput={(event) => onChange("ariaLabel", event.currentTarget.value || null)}
+          />
+        </FieldFrame>
+      )}
     </>
   );
 }

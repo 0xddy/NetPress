@@ -1375,9 +1375,10 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
         get title() {
           return __("QueryPanel.Tag");
         },
-        values: ["div", "header", "main", "section", "article", "aside", "footer"],
+        values: ["div", "header", "main", "section", "article", "aside", "footer", "nav"],
         default: "div",
       },
+      ariaLabel: { type: "string", maxLength: 256 },
       elements: { type: "object" },
       position: {
         type: "enum",

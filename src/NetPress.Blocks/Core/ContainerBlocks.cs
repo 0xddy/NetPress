@@ -108,15 +108,20 @@ public sealed partial class ColumnBlock : ContainerBlockRenderer
 /// <summary><c>core/group</c> 的渲染器：<c>tagName</c> 决定根元素标签（只认定义里枚举的那几个，其余一律 <c>div</c>）。</summary>
 public sealed class GroupBlock : ContainerBlockRenderer
 {
-    private static readonly string[] Tags = ["div", "header", "main", "section", "article", "aside", "footer"];
+    private static readonly string[] Tags = ["div", "header", "main", "section", "article", "aside", "footer", "nav"];
 
     /// <inheritdoc />
     protected override string ClassName => "group";
 
     /// <inheritdoc />
-    protected override string ExtraAttributes(BlockRenderContext context) =>
-        context.WrapperAttributes.Id == "main" && context.WrapperAttributes.Classes.Contains("np-template-main", StringComparer.Ordinal)
+    protected override string ExtraAttributes(BlockRenderContext context)
+    {
+        if (context.Block.GetString("tagName") == "nav" && context.Block.GetString("ariaLabel") is { } label && !string.IsNullOrWhiteSpace(label))
+            return " aria-label=\"" + Html.Escape(label) + "\"";
+
+        return context.WrapperAttributes.Id == "main" && context.WrapperAttributes.Classes.Contains("np-template-main", StringComparer.Ordinal)
             ? " tabindex=\"-1\"" : "";
+    }
 
     /// <inheritdoc />
     protected override string Tag(BlockRenderContext context)

@@ -505,7 +505,8 @@ internal static partial class CoreBlocks
             .Variation("group-row", I18n.Mark("GroupLayout.Row"), new { layout = new { type = "flex", flexWrap = "nowrap" } }, "row", I18n.Mark("GroupLayout.RowDescription"))
             .Variation("group-stack", I18n.Mark("GroupLayout.Stack"), new { layout = new { type = "flex", orientation = "vertical" } }, "stack", I18n.Mark("GroupLayout.StackDescription"))
             .Variation("group-grid", I18n.Mark("GroupLayout.Grid"), new { layout = new { type = "grid" } }, "grid", I18n.Mark("GroupLayout.GridDescription"))
-            .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "header", "main", "section", "article", "aside", "footer"], I18n.Mark("QueryPanel.Tag"), "div"))
+            .Attribute(BlockAttributeDefinition.Enum("tagName", ["div", "header", "main", "section", "article", "aside", "footer", "nav"], I18n.Mark("QueryPanel.Tag"), "div"))
+            .Attribute(BlockAttributeDefinition.Text("ariaLabel", I18n.Mark("MenuItemRows.NavigationLabel"), defaultValue: null, maxLength: 256))
             .Attribute(BlockAttributeDefinition.Enum("position", ["default", "sticky"], I18n.Mark("Group.Position"), "default"))
             .Content(BlockContent.Blocks())
             .Supports(new BlockSupports

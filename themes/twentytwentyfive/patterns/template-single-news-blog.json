@@ -351,7 +351,8 @@
                   "id": "a6f328f98de6329ff0bc7b2d68a176fb",
                   "type": "core/column",
                   "attrs": {
-                    "width": "25%"
+                    "width": "25%",
+                    "className": "is-tt5-inner-sidebar"
                   },
                   "children": [
                     {
@@ -518,6 +519,8 @@
                   "color": "var:preset|color|accent-6"
                 },
                 "align": "wide",
+                "tagName": "nav",
+                "ariaLabel": "Post navigation",
                 "layout": {
                   "type": "flex",
                   "flexWrap": "nowrap",

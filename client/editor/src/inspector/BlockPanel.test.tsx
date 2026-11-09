@@ -4518,6 +4518,7 @@ describe("检查器 · 区块标签", () => {
       ["article", "<article>"],
       ["aside", "<aside>"],
       ["footer", "<footer>"],
+      ["nav", "<nav>"],
     ]);
     expect(ui.querySelector(`label[for='${tag().id}']`)!.textContent).toBe(
       __("QueryPanel.HTMLElement"),
@@ -4578,6 +4579,14 @@ describe("检查器 · 区块标签", () => {
     expect(tag().getAttribute("aria-describedby")).toContain(`${tag().id}-warning`);
     await changeTag("article");
     expect(ui.querySelector("[role=alert]")).toBeNull();
+    await changeTag("nav");
+    const label = document.getElementById(tag().id.replace(/-tag$/, "-aria-label")) as HTMLInputElement;
+    label.value = "Post navigation";
+    label.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(current().attrs.ariaLabel).toBe("Post navigation");
+    expect(canvas.view.dom.querySelector("nav[aria-label]")?.getAttribute("aria-label")).toBe("Post navigation");
+    await changeTag("article");
     patchGroup({ [BINDINGS_ATTR]: { tagName: { source: "test" } } });
     await flush();
     expect(tag().disabled).toBe(true);

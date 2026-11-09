@@ -280,8 +280,11 @@ internal static partial class TextBlockTransfer
         if (position == "sticky")
             result["position"] = position;
         var tag = Text(attrs, "tagName") ?? element?.LocalName;
-        if (tag is "header" or "main" or "section" or "article" or "aside" or "footer")
+        if (tag is "header" or "main" or "section" or "article" or "aside" or "footer" or "nav")
             result["tagName"] = tag;
+        var label = Text(attrs, "ariaLabel") ?? element?.GetAttribute("aria-label");
+        if (tag == "nav" && label is { Length: <= 256 } && !string.IsNullOrWhiteSpace(label))
+            result["ariaLabel"] = label;
         var minWidth = Text(attrs, "minWidth") ?? Text((attrs?["style"] as JsonObject)?["dimensions"] as JsonObject, "minWidth") ?? Css(element, "min-width");
         if (minWidth is not null && BlockGapLength().IsMatch(minWidth))
             result["minWidth"] = minWidth;
@@ -403,7 +406,7 @@ internal static partial class TextBlockTransfer
             // WordPress 在服务端注入定位类和样式；save 结构只保留标准注释属性。
             if (Text(normalized, "position") == "sticky")
                 style["position"] = new JsonObject { ["type"] = "sticky", ["top"] = "0px" };
-            foreach (var key in new[] { "tagName", "layout", "templateLock" })
+            foreach (var key in new[] { "tagName", "layout", "templateLock", "ariaLabel" })
             {
                 if (normalized[key] is { } value)
                     wp[key] = value.DeepClone();
@@ -716,6 +719,8 @@ internal static partial class TextBlockTransfer
             html += " style=\"" + WebUtility.HtmlEncode(string.Join(';', declarations)) + "\"";
         if (group)
         {
+            if (Text(normalized, "ariaLabel") is { } label)
+                html += " aria-label=\"" + WebUtility.HtmlEncode(label) + "\"";
             html += ">" + groupContent + "</" + tag + ">";
         }
         else if (quote)

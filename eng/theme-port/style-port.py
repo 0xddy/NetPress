@@ -488,8 +488,8 @@ body{margin:0;box-sizing:border-box;overflow-wrap:break-word}
 :where(:not(.is-layout-flow):not(.is-layout-constrained))>:where(h1,h2,h3,h4,h5,h6,p,blockquote,figure){margin-block-start:0;margin-block-end:0}
 :where(.np-query-no-results)>p{margin-block:1em}
 :where(.np-post-content)>*+*{margin-block-start:var(--np-style-block-gap,1.2rem)}
-.np-post-content>:where(:not(.alignfull):not(.alignwide)){max-width:var(--np-layout-content);margin-inline:auto}
-.np-post-content>.alignwide{max-width:var(--np-layout-wide);margin-inline:auto}
+.np-post-content:where(body:not(.singular) *,:not(.is-layout-flow,.is-layout-constrained))>:where(:not(.alignfull):not(.alignwide)){max-width:var(--np-layout-content);margin-inline:auto}
+.np-post-content:where(body:not(.singular) *,:not(.is-layout-flow,.is-layout-constrained))>.alignwide{max-width:var(--np-layout-wide);margin-inline:auto}
 .np-post-content>.alignfull{max-width:none}
 body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var(--np-spacing-50)}
 :where(.site-header,.site-footer,#main){width:100%;max-width:none}
@@ -529,7 +529,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.11",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.12",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -621,12 +621,43 @@ main:where(.np-twentytwentyfive>#main>.is-tt5-news-search-header+main:not([class
 :where(.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.is-tt5-news-layout)~footer:where(:not([class*="has-margin-top-"])),
 :where(.np-twentytwentyfive:is(.home,.archive,.search,.error404)>#main>.is-tt5-vertical-layout)+footer:where(:not([class*="has-margin-top-"])),
 :where(.np-twentytwentyfive:is(.home,.archive,.search)>#main:has(>main.np-group.is-layout-constrained>.np-query))+footer:where(.site-footer:not([class*="has-margin-top-"])){margin-block-start:var(--np-style-block-gap,1.2rem)}
-/* 默认单篇主容器已在 body 留白内。全宽正文补偿这层留白及父块自己的内边距。 */
-.np-twentytwentyfive.singular>#main>main.is-layout-constrained:not(.alignfull,.alignwide,.alignleft,.alignright)>.np-post-content.alignfull,
-.np-twentytwentyfive.singular>#main>main.is-layout-constrained:not(.alignfull,.alignwide,.alignleft,.alignright)>.alignfull.is-layout-constrained>.np-post-content.alignfull{
-  margin-left:calc((var(--np-parent-padding-left,0px) + var(--np-spacing-50)) * -1)!important;
-  margin-right:calc((var(--np-parent-padding-right,0px) + var(--np-spacing-50)) * -1)!important;
+/* 单篇的主地标铺满视口，约束组在内部承接全局留白。 */
+:where(.np-twentytwentyfive.singular>#main)>main.np-group:where(:not(.alignfull,.alignleft,.alignright)){
+  width:calc(100% + var(--np-spacing-50) * 2);
+  max-width:none;
+  margin-inline:calc(var(--np-spacing-50) * -1);
 }
+:where(.np-twentytwentyfive.singular>#main)>main.np-group:where(:not(.alignfull,.alignleft,.alignright,.np-has-inline-padding)),
+:where(.np-twentytwentyfive.singular>#main>main.is-layout-constrained)> .alignfull.is-layout-constrained:where(:not(.np-has-inline-padding)){padding-inline:var(--np-spacing-50)}
+:where(.np-twentytwentyfive.singular>#main>main.is-layout-constrained:not(.alignfull,.np-has-inline-padding))> :is(.alignfull.is-layout-constrained,.np-post-content.alignfull),
+:where(.np-twentytwentyfive.singular>#main>main.is-layout-constrained:not(.alignfull)>.alignfull.is-layout-constrained:not(.np-has-inline-padding))>.alignfull.is-layout-constrained{
+  --np-parent-padding-left:var(--np-spacing-50);
+  --np-parent-padding-right:var(--np-spacing-50);
+}
+:where(.np-twentytwentyfive.singular>#main>main.is-layout-flow:not(.alignfull,.np-has-inline-padding))> .np-post-content.is-layout-constrained:where(:not(.alignfull,.alignwide,.np-has-inline-padding)),
+:where(.np-twentytwentyfive.singular>#main>main.is-layout-flow.alignwide:not(.np-has-inline-padding))>.np-group.is-layout-constrained:where(:not(.np-has-inline-padding)){
+  max-width:none;
+  margin-inline:calc(var(--np-spacing-50) * -1);
+  padding-inline:var(--np-spacing-50);
+}
+/* 新闻页眉及原版页脚部件的根间距，摄影和纯文本的独立间隔块保留。 */
+:where(.np-twentytwentyfive.singular>#main>header:has(.is-tt5-large-site-title))+main:where(:not([class*="has-margin-top-"])),
+:where(.np-twentytwentyfive.singular>#main>:is(main,.is-tt5-vertical-layout))+footer:where(:not([class*="has-margin-top-"])),
+:where(.np-twentytwentyfive.singular>#main:has(>main.np-group))+footer.site-footer:where(:not([class*="has-margin-top-"])){margin-block-start:var(--np-style-block-gap,1.2rem)}
+/* 图像和特色图按所在流式或约束布局计算块间距。 */
+:where(.np-twentytwentyfive.singular main :is(.is-layout-flow,.is-layout-constrained),.np-twentytwentyfive.singular main:is(.is-layout-flow,.is-layout-constrained))>figure:is(.np-image,.np-post-featured-image):where(:not(:first-child,[class*="has-margin-top-"])){margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem))}
+:where(.np-twentytwentyfive.singular main :is(.is-layout-flow,.is-layout-constrained),.np-twentytwentyfive.singular main:is(.is-layout-flow,.is-layout-constrained))>figure:is(.np-image,.np-post-featured-image):where(:not([class*="has-margin-bottom-"])){margin-block-end:0}
+/* 评论区沿用原版标题、字段和记住访客选项的自然间距。 */
+:where(.np-twentytwentyfive.singular .np-block-comments)>h2{margin-block:.83em}
+:where(.np-twentytwentyfive.singular .np-block-comments)>h3{margin-block:1em}
+:where(.np-twentytwentyfive.singular .np-post-comments-form) h3.comment-reply-title{margin-block-start:1em}
+:where(.np-twentytwentyfive.singular .np-post-comments-form) :where(.comment-form p,.comment-notes,.logged-in-as){margin-block:1em}
+:where(.np-twentytwentyfive.singular .np-post-comments-form) .comment-form-cookies-consent{align-items:stretch}
+:where(.np-twentytwentyfive.singular .np-post-comments-form) .comment-form-cookies-consent input[type=checkbox]{margin-block-start:.35em}
+/* 隐藏侧栏部件的直属块在原版独立模板部件中流式排列。 */
+:where(.np-twentytwentyfive.singular .is-tt5-inner-sidebar.is-layout-flow)>h2:first-child:where(:not([class*="has-margin-top-"])){margin-block-start:.83em}
+:where(.np-twentytwentyfive.singular .is-tt5-inner-sidebar.is-layout-flow)>h2:where(:not([class*="has-margin-bottom-"])){margin-block-end:.83em}
+:where(.np-twentytwentyfive.singular .is-tt5-inner-sidebar.is-layout-flow)>:is(.np-block-spacer,.np-query):where(:not([class*="has-margin-top-"])){margin-block-start:0}
 .np-post-content>.post-password-form{max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),100%)}
 /* 按视口限宽。作者设置横向留白时，子块按父块的内容区域限宽。 */
 :is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>*{--np-parent-inline-size:100%}

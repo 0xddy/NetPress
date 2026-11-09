@@ -655,6 +655,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
         {
           class:
             "npe-group np-group" + (node.attrs.position === "sticky" ? " is-position-sticky" : ""),
+          "aria-label": node.attrs.tagName === "nav" ? node.attrs.ariaLabel : null,
         },
         0,
       ];

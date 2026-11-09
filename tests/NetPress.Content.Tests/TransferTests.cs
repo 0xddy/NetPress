@@ -4027,6 +4027,14 @@ public sealed class TransferTests
             AuthorId = authorId,
             Body = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/group","attrs":{"tagName":"article","align":"wide","anchor":"group-anchor","position":"sticky","className":"group-custom","lineHeight":"0.8","elements":{"link":{"color":{"text":"#334455"}}},"textColor":"accent","customBackgroundColor":"#123456","paddingTop":"40","customMarginBottom":"2rem","minHeight":"20vh","minWidth":"10rem","blockGap":"30","layout":{"type":"constrained","contentSize":"640px","wideSize":"960px","justifyContent":"left"}},"children":[{"type":"core/paragraph","attrs":{"text":"分组里的文字"}},{"type":"core/group","attrs":{"tagName":"section"},"children":[{"type":"core/paragraph","attrs":{"text":"嵌套内容"}}]}]},{"type":"core/group","attrs":{"tagName":"main"}}]}"""),
         }, Ct)).Content!;
+        var navigation = new HtmlBlockConverter().Convert("""
+            <!-- wp:group {"tagName":"nav","ariaLabel":"Previous & next"} -->
+            <nav class="wp-block-group" aria-label="Previous &amp; next"></nav><!-- /wp:group -->
+            """);
+        saved = (await contents.SaveAsync(saved.ToDraft() with
+        {
+            Body = new BlockTree { Blocks = [.. saved.Body.Blocks, Assert.Single(navigation.Blocks)] },
+        }, Ct)).Content!;
         XNamespace wp = "http://wordpress.org/export/1.2/";
         XNamespace content = "http://purl.org/rss/1.0/modules/content/";
         async Task<XDocument> Export(string slug)
@@ -4052,12 +4060,13 @@ public sealed class TransferTests
         }
         var exported = await Export(saved.Slug);
         var html = exported.Descendants("item").Single().Element(content + "encoded")!.Value;
-        Assert.Equal(3, CountOf(html, "<!-- wp:group"));
+        Assert.Equal(4, CountOf(html, "<!-- wp:group"));
         Assert.Contains("line-height:0.8", html, StringComparison.Ordinal);
         Assert.Contains("has-link-color", html, StringComparison.Ordinal);
         Assert.Contains("<article", html, StringComparison.Ordinal);
         Assert.Contains("wp-block-group", html, StringComparison.Ordinal);
         Assert.Contains("<main class=\"wp-block-group\"></main>", html, StringComparison.Ordinal);
+        Assert.Contains("<nav class=\"wp-block-group\" aria-label=\"Previous &amp; next\"></nav>", html, StringComparison.Ordinal);
         Assert.Contains("<!-- wp:paragraph -->", html, StringComparison.Ordinal);
         Assert.Contains("\"position\":{\"type\":\"sticky\",\"top\":\"0px\"}", html, StringComparison.Ordinal);
         Assert.DoesNotContain("is-position-", html, StringComparison.Ordinal);

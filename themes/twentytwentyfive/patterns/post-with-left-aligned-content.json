@@ -328,6 +328,8 @@
                     "paddingTop": "40",
                     "paddingBottom": "40",
                     "align": "wide",
+                    "tagName": "nav",
+                    "ariaLabel": "Post navigation",
                     "layout": {
                       "type": "flex",
                       "flexWrap": "nowrap",

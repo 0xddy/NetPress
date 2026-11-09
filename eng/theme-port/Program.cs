@@ -361,6 +361,8 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
     private static void AdaptTemplateLayout(string relative, IReadOnlyList<Block> blocks,
         IReadOnlyList<SourceBlock> templateRoots, IReadOnlyDictionary<string, string> templatePartAreas)
     {
+        AdaptInnerTemplateLayout(relative, blocks);
+
         if (relative is "template-home-news-blog" or "template-home-posts-grid-news-blog"
             or "template-home-with-sidebar-news-blog" or "template-archive-news-blog" or "template-search-news-blog")
         {
@@ -451,6 +453,36 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
     }
 
     /// <summary>通过未展开的部件引用查询其登记区域。</summary>
+    private static void AdaptInnerTemplateLayout(string relative, IReadOnlyList<Block> blocks)
+    {
+        if (relative == "template-single-photo-blog")
+        {
+            var main = blocks.Single(static block => block.Type == "core/group" && block.GetString("tagName") == "main");
+            var metadataGroups = new BlockTree { Blocks = main.Children }.Flatten()
+                .Where(static block => block.Type == "core/group" && block.GetString("blockGap") == "10").ToArray();
+            if (metadataGroups.Length != 2)
+                throw new InvalidDataException($"不能匹配摄影文章的元信息组：{relative}。");
+
+            // 原版主题没有 10 号间距，变量未定义时这两个组的子块间距为零。
+            foreach (var group in metadataGroups)
+            {
+                var attrs = JsonNode.Parse(group.Attrs!.Value.GetRawText())!.AsObject();
+                attrs.Remove("blockGap");
+                attrs["customBlockGap"] = "0px";
+                group.Attrs = JsonSerializer.SerializeToElement(attrs);
+            }
+        }
+
+        if (relative is "template-single-news-blog" or "template-single-vertical-header-blog" or "template-page-vertical-header-blog")
+        {
+            var sidebar = new BlockTree { Blocks = blocks }.Flatten().Single(static block => block.Type == "core/column" &&
+                block.Children is [{ Type: "core/heading" }, { Type: "core/spacer" }, { Type: "core/query" }]);
+            var attrs = sidebar.Attrs is { } raw ? JsonNode.Parse(raw.GetRawText())!.AsObject() : new JsonObject();
+            AppendClass(attrs, "is-tt5-inner-sidebar");
+            sidebar.Attrs = JsonSerializer.SerializeToElement(attrs);
+        }
+    }
+
     private static bool IsTemplatePartArea(SourceBlock source, string area, IReadOnlyDictionary<string, string> templatePartAreas)
         => source.Type == "core/template-part"
             && source.Attributes["slug"]?.GetValue<string>() is { } slug

@@ -190,6 +190,8 @@
                       "color": "var:preset|color|accent-6"
                     },
                     "align": "wide",
+                    "tagName": "nav",
+                    "ariaLabel": "Post navigation",
                     "layout": {
                       "type": "flex",
                       "flexWrap": "nowrap",

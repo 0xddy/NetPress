@@ -170,10 +170,10 @@
                               "type": "core/group",
                               "attrs": {
                                 "fontSize": "small",
-                                "blockGap": "10",
                                 "layout": {
                                   "type": "constrained"
-                                }
+                                },
+                                "customBlockGap": "0px"
                               },
                               "children": [
                                 {
@@ -206,10 +206,10 @@
                               "type": "core/group",
                               "attrs": {
                                 "fontSize": "small",
-                                "blockGap": "10",
                                 "layout": {
                                   "type": "constrained"
-                                }
+                                },
+                                "customBlockGap": "0px"
                               },
                               "children": [
                                 {
@@ -340,6 +340,8 @@
                     "customMarginBottom": "0",
                     "paddingTop": "40",
                     "paddingBottom": "40",
+                    "tagName": "nav",
+                    "ariaLabel": "Post navigation",
                     "layout": {
                       "type": "flex",
                       "flexWrap": "nowrap",

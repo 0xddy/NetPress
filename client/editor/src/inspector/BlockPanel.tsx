@@ -508,7 +508,7 @@ export function BlockPanel({
     ...(["core/latest-posts", "core/rss", "core/social-links", "core/social-link", "core/audio", "core/file", "core/playlist", "core/playlist-track"].includes(definition.name) ? Object.keys(definition.attributes) : []),
     ...(definition.name === "core/tag-cloud" ? Object.keys(definition.attributes) : []),
     ...(["core/terms-query", "core/term-template", "core/term-name", "core/term-count", "core/term-description"].includes(definition.name) ? Object.keys(definition.attributes) : []),
-    ...(definition.name === "core/group" ? ["tagName", "position", "elements"] : []),
+    ...(definition.name === "core/group" ? ["tagName", "position", "elements", "ariaLabel"] : []),
     ...(definition.name === "core/gallery"
       ? [
           "linkTo",

@@ -360,7 +360,8 @@
                           "id": "8f9683c769aac8777031789aae37e154",
                           "type": "core/column",
                           "attrs": {
-                            "width": "25%"
+                            "width": "25%",
+                            "className": "is-tt5-inner-sidebar"
                           },
                           "children": [
                             {
@@ -516,6 +517,8 @@
                     },
                     "blockGap": "40",
                     "align": "full",
+                    "tagName": "nav",
+                    "ariaLabel": "Post navigation",
                     "layout": {
                       "type": "flex",
                       "flexWrap": "nowrap",
