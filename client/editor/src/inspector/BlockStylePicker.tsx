@@ -1,15 +1,19 @@
-import { __ } from "@netpress/editor-sdk";
+import { __, type BlockTree } from "@netpress/editor-sdk";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { Node } from "prosemirror-model";
 import { Popover } from "../app/components/Popover";
 import { useViewportMatch } from "../app/components/useViewportMatch";
 import { blockExample } from "../inserter/examples";
 import { localHtml, PreviewFrame } from "../inserter/PreviewFrame";
 import type { BlockDefinition } from "../schema/definitions";
-import type { Codec } from "../serialize/json";
+import { blockOf } from "../serialize/json";
+import type { EditorStore } from "../ui/store";
 
-export function GroupStylePicker({ definition, codec, value, disabled, onChange }: {
+export function BlockStylePicker({ definition, node, store, className, value, disabled, onChange }: {
   readonly definition: BlockDefinition;
-  readonly codec: Codec | undefined;
+  readonly node: Node;
+  readonly store: EditorStore | undefined;
+  readonly className: string | null;
   readonly value: string;
   readonly disabled: boolean;
   readonly onChange: (style: string) => void;
@@ -18,17 +22,33 @@ export function GroupStylePicker({ definition, codec, value, disabled, onChange 
   const desktop = useViewportMatch("(min-width: 782px)");
   const [hovered, setHovered] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [rendered, setRendered] = useState<{ tree: BlockTree; html: string } | null>(null);
+  const codec = store?.canvas.codec;
+  const service = store?.canvas.patterns;
   const clear = () => { setHovered(null); setPreview(null); };
   useEffect(() => {
     if (!desktop || disabled || hovered === null) return;
     const timer = window.setTimeout(() => setPreview(hovered), 250);
     return () => window.clearTimeout(timer);
   }, [desktop, disabled, hovered]);
-  const html = useMemo(() => {
-    if (!codec || preview === null || preview !== hovered || !desktop || disabled) return "";
-    const tree = blockExample(definition, { attributes: { style: preview || null } });
-    return tree ? localHtml(codec, tree) : "";
-  }, [codec, definition, desktop, disabled, hovered, preview]);
+  const tree = useMemo((): BlockTree | null => {
+    if (!codec || preview === null || preview !== hovered || !desktop || disabled) return null;
+    const attributes = { style: preview || null, className };
+    const example = blockExample(definition, { attributes });
+    if (example) return example;
+    const block = blockOf(codec, node);
+    return { v: 1, blocks: [{ ...block, attrs: { ...block.attrs, ...attributes } }] };
+  }, [className, codec, definition, desktop, disabled, hovered, node, preview]);
+  const local = useMemo(() => tree && codec ? localHtml(codec, tree) : "", [codec, tree]);
+  useEffect(() => {
+    if (!tree || definition.name !== "core/post-terms" || !service?.available) return;
+    let active = true;
+    void service.preview(tree).then(html => {
+      if (active && html.trim()) setRendered({ tree, html });
+    }, () => {});
+    return () => { active = false; };
+  }, [definition.name, service, tree]);
+  const html = rendered && rendered.tree === tree ? rendered.html : local;
   const styles = definition.styles ?? [];
   const hasDefault = styles.some(style => style.name === "default");
   const current = value || (hasDefault ? "default" : "");

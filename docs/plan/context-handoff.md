@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W71 基准 `14621b84`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5304。核读安装版样式注册、预览示例与回退、样式类替换、重置及窄屏条件。两站两宽盘点文章及原装页脚的 28 个区块状态。按 W71-A～C 合批为六种区块接入样式卡、重置与桌面预览，补英文 Checkmark。单栏预览当前内容，术语预览实际分类。原版和本站各四组保存重开与匿名读回，本站另验预览只读、历史、旧样式类和组卡回归。G 盘 `w71-freeze.json`、`w71-native-style-source.json`、`w71-style-discovery.json`、`w71-final-browser.json`，台账 `#theme-style-variation-families`。下一批继续核对 45／47 号台账中缺少配对验收的作者交互。
+
 - TT5-W70 基准 `9068a57c`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5303。核读真实 Group 布局变体、样式菜单、预览与主题区段样式。页脚和大标题页眉的两宽检查器按 W70-A～C 批量对齐变体位置、单选键盘、Styles 菜单、桌面示例和高级设置顺序。两宽验证样式重置历史、组内排序、旧默认类、保存重开与匿名页网格。G 盘 `w70-freeze.json`、`w70-wp-group-source.json`、`w70-style-preview-reference.json`、`w70-wp-native-save.json`、`w70-group-acceptance.json`，台账 `#group-inspector-variations`。
 
 - TT5-W69 基准 `3bfeab6c`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5302。核读已安装 `resolve_pattern_blocks`、`PatternsManageButton` 和七个主题部件引用。六个单根部件的真实区块附加样板标题、来源、分类和描述，Sidebar 保留三根。两宽独立入口和首页聚焦入口验证概览收折、选区、Enter 回画布、检查器和桌面面包屑。两宽测试页脚从列表和工具栏实测取消、拆分、撤销、重做、保存重开、匿名读回，拆分只清来源。原位内容树、导航排序和跨部件联合保存回归。G 盘 `w69-wp-all-parts.json`、`w69-wp-root.json`、`w69-wp-detach.json`、`w69-np-acceptance.json`、`w69-inline-regression.json`、`w69-linked-regression.json`，台账 `#template-part-pattern-roots`。保留原有工作区脏文件，下一批从 45/47 台账的未关闭交互与控件收口。

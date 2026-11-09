@@ -25,7 +25,7 @@ import { BorderPanel } from "./BorderPanel";
 import { DimensionsPanel } from "./spacing/DimensionsPanel";
 import { useGridContext } from "./spacing/grid-context";
 import { GroupLayoutVariations, LayoutPanel } from "./layout/LayoutPanel";
-import { GroupStylePicker } from "./GroupStylePicker";
+import { BlockStylePicker } from "./BlockStylePicker";
 import { DropdownMenu } from "../app/components/DropdownMenu";
 import type { EditorStore } from "../ui/store";
 import {
@@ -70,6 +70,10 @@ function text(node: Node, name: string): string {
   const value = node.attrs[name];
   return typeof value === "string" ? value : "";
 }
+
+const STYLE_CARD_BLOCKS = new Set([
+  "core/group", "core/columns", "core/column", "core/heading", "core/paragraph", "core/list", "core/post-terms",
+]);
 
 /** 折叠组（np-box--flat）。 */
 export function Box(props: {
@@ -220,31 +224,32 @@ export function SupportsPanels({
   const currentAlign =
     text(node, "align") || (definition.attributes.align?.default as string) || "none";
   const groupInspector = appearance && sidebar && !responsive && definition.name === "core/group";
-  const groupStyles = groupInspector && hasStyles;
-  const stylesLabel = groupStyles ? __("BlockStyles.Styles") : __("Announce.Style");
+  const styleCards = appearance && sidebar && hasStyles && STYLE_CARD_BLOCKS.has(definition.name);
+  const stylesLabel = styleCards ? __("BlockStyles.Styles") : __("Announce.Style");
   const dedicatedStyles =
     appearance &&
     sidebar &&
     hasStyles &&
-    (groupStyles || ["core/separator", "core/quote", "core/button"].includes(definition.name));
+    (styleCards || ["core/separator", "core/quote", "core/button"].includes(definition.name));
   const classNames = text(node, "className").split(/\s+/).filter(Boolean);
   const registered = definition.styles ?? [];
   const isStyleClass = (token: string) =>
-    (groupStyles && token === "is-style-default") || registered.some((style) => token === `is-style-${style.name}`);
+    (styleCards && token === "is-style-default") || registered.some((style) => token === `is-style-${style.name}`);
   const storedStyle = text(node, "style") || classNames.find(isStyleClass)?.slice(9) || "";
-  const selectedStyle = groupStyles && storedStyle === "default" ? "" : storedStyle;
+  const selectedStyle = styleCards && storedStyle === "default" ? "" : storedStyle;
+  const customClasses = classNames.filter(token => !isStyleClass(token)).join(" ") || null;
   const quote = definition.name === "core/quote";
   const managedStyle =
-    groupStyles || quote || definition.name === "core/button" || definition.name === "core/site-logo";
+    styleCards || quote || definition.name === "core/button" || definition.name === "core/site-logo";
   const variationBlocked =
-    (groupStyles && readOnly) || (managedStyle &&
+    (styleCards && readOnly) || (managedStyle &&
     (!!bindingsOf(node).style || (classNames.some(isStyleClass) && !!bindingsOf(node).className)));
   const canResetStyle = !variationBlocked && !!selectedStyle;
   const setRegisteredStyle = (style: string) => {
-    if (variationBlocked || (groupStyles && style === selectedStyle)) return;
+    if (variationBlocked || (styleCards && style === selectedStyle)) return;
     const patch: Record<string, unknown> = { style: style || null };
     if (classNames.some(isStyleClass))
-      patch.className = classNames.filter((name) => !isStyleClass(name)).join(" ") || null;
+      patch.className = customClasses;
     onChangeMany(patch, true);
   };
   return (
@@ -258,7 +263,7 @@ export function SupportsPanels({
             <h2>{stylesLabel}</h2>
             <DropdownMenu
               icon="more-vertical"
-              label={groupStyles ? __("BlockStyles.Options") : __("Separator.StyleOptions")}
+              label={styleCards ? __("BlockStyles.Options") : __("Separator.StyleOptions")}
               toggleProps={{ size: "small" }}
               groups={[
                 {
@@ -290,8 +295,8 @@ export function SupportsPanels({
               ]}
             />
           </div>
-          {groupStyles ? <GroupStylePicker
-            key={String(node.attrs.id)} definition={definition} codec={store?.canvas.codec}
+          {styleCards ? <BlockStylePicker
+            key={String(node.attrs.id)} definition={definition} node={node} store={store} className={customClasses}
             value={selectedStyle} onChange={setRegisteredStyle} disabled={variationBlocked}
           /> : <StylePicker
             definition={definition}
