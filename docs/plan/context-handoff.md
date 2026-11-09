@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W64 基准 `8d3fb371`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5296、修后 5297。核读已安装快捷键、概览和工具栏实现。普通页、索引和独立页脚的 390／1440px 六对会话验证 Shift+Alt+O、列表／大纲、区域轮换和遮挡。普通页另在三种工具栏模式核对 Alt+F10、方向键、Escape、标题转向插入器及输入后撤销。G 盘 `w64-freeze.json`、`w64-browser-verification.json`，台账 `#editor-overview-and-toolbar-shortcuts`。接续从真实父模板进入同路由内联部件，集中核对内部焦点、双层面板、编辑返回和保存范围，复用独立部件及 W61 的多实体结果。
+
 - TT5-W63 基准 `7e54b030`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5295、修后 5296。核读设置、概览、工具栏与过渡的已安装源码，合批修区块设置回画布、概览关闭回顶栏、覆盖层焦点和换宽行为。普通页、索引、独立页脚各 390／768／1440px 共九对会话，术语模板在 390px 不重选即可切网格，保存重开及匿名回读通过。G 盘 `w63-focus-wp-discovery.json`、`w63-focus-acceptance.json`、`w63-browser-verification.json`，台账 `#editor-panel-focus-and-viewport`。下一批 S-07 继续核文档概览已打开时的 Shift+Alt+O、关联区域焦点和窄屏其他入口，复用已有关闭按钮与 Escape 验收。
 
 - TT5-W62 基准 `21a44fdc`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5294、修后 5295。核读已安装版术语查询、模板和三个叶块的声明、编辑器与 PHP。合批补归档默认／自定义、术语列表／网格、默认样式控件、计数单选语义和双语空态。两站 1440／390 的普通页、分类和标签归档共 12 组保存、重开与匿名回读。G 盘 `w62-native-terms-source.json`、`w62-freeze.json`、`w62-browser-verification.json`，台账 `#terms-query-archive-and-grid`。390px 关闭设置后焦点落到页面主体，重选区块可恢复，接续把焦点交接与 E-039 余下同类窄屏条件按页面一起核对。

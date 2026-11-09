@@ -4,10 +4,10 @@
  * 收起过程中仍画收起前的那个面板。关闭插入器和文档概览时回各自的顶部触发按钮。
  */
 import { __ } from "@netpress/editor-sdk";
-import { useRef } from "preact/hooks";
+import { useCallback, useLayoutEffect, useRef } from "preact/hooks";
 import { usePresence } from "../components/presence";
 import { useApp } from "../services";
-import { useUi, type SecondaryPanel } from "../ui";
+import { LIST_VIEW_SHORTCUT_EVENT, useUi, type SecondaryPanel } from "../ui";
 import { InserterPanel } from "./InserterPanel";
 import { ListViewPanel } from "./ListViewPanel";
 import "./secondary.css";
@@ -20,9 +20,8 @@ export function SecondarySidebar({ covered = false }: { readonly covered?: boole
   const { mounted, isOpen } = usePresence(ui.secondary !== null, 250, root);
   const last = useRef<SecondaryPanel>(ui.secondary);
   if (ui.secondary !== null) last.current = ui.secondary;
-  if (!mounted) return null;
   const panel = ui.secondary ?? last.current;
-  const close = () => {
+  const close = useCallback(() => {
     app.ui.set({ secondary: null, insertAt: null });
     const selector = panel === "inserter" ? ".npe-header__inserter-toggle" : ".npe-header__overview-toggle";
     const header = root.current?.closest(".npe-app")?.querySelector(":scope > .npe-app__header");
@@ -33,7 +32,25 @@ export function SecondarySidebar({ covered = false }: { readonly covered?: boole
       if (toggle.ownerDocument.activeElement === toggle) return;
     }
     app.store.canvas.view.focus();
-  };
+  }, [app, panel]);
+  useLayoutEffect(() => {
+    if (ui.secondary !== "listView" || covered) return;
+    const focusOverview = () => {
+      const region = root.current;
+      if (!region || region.closest("[inert], [hidden]")) return;
+      if (region.contains(region.ownerDocument.activeElement)) {
+        close();
+        return;
+      }
+      const target = region.querySelector<HTMLElement>('.npe-lv__button[tabindex="0"]') ??
+        region.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      target?.focus({ preventScroll: true });
+    };
+    const { events } = app.store.canvas;
+    events.addEventListener(LIST_VIEW_SHORTCUT_EVENT, focusOverview);
+    return () => events.removeEventListener(LIST_VIEW_SHORTCUT_EVENT, focusOverview);
+  }, [app, close, covered, ui.secondary]);
+  if (!mounted) return null;
   return (
     <div
       ref={root}

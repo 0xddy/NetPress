@@ -212,3 +212,5 @@ export function useUi(store: UiStore): UiState {
 
 /** 跨弹出层与画布工具栏共享的按钮标签偏好。 */
 export const IconLabelsContext = createContext(false);
+
+export const LIST_VIEW_SHORTCUT_EVENT = "npe:list-view-shortcut";

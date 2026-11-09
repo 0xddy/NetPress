@@ -70,6 +70,7 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
   const previewWidth = ui.regionPreviewWidth;
   const deviceWidth = inlinePart ? undefined : devicePreviewWidth(ui.device, ui.viewportBreakpoints);
   const [typing, setTyping] = useState(false);
+  const [toolbarFocusFrom, setToolbarFocusFrom] = useState<HTMLElement | null>(null);
   const [sectionId, setSectionId] = useState<string | null>(null);
   const [linkRequested, setLinkRequested] = useState(false);
   const [creating, setCreating] = useState<{ readonly from: number; readonly to: number } | null>(
@@ -211,6 +212,25 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
         setLinkRequested(true);
     };
     const onKey = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === "F10") {
+        if (event.defaultPrevented || event.repeat || event.isComposing || view.composing ||
+          app.ui.get().distractionFree || !(target instanceof HTMLElement)) return;
+        if (titleHost.contains(target)) {
+          const trigger = body.closest(".npe-app")?.querySelector<HTMLElement>(
+            ":scope > .npe-app__header .npe-header__inserter-toggle",
+          );
+          if (trigger && !trigger.closest("[inert], [hidden]")) {
+            event.preventDefault();
+            trigger.focus({ preventScroll: true });
+          }
+        } else if (view.dom.contains(target) && blockSpan(view.state)) {
+          event.preventDefault();
+          setTyping(false);
+          setToolbarFocusFrom(target);
+        }
+        return;
+      }
       // 引文内嵌视图自行处理链接与选区，不能转交给正文的快捷键。
       if (event.target instanceof Element && event.target.closest('cite[contenteditable="true"],[data-richtext-editable]')) {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -259,7 +279,7 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
       body.removeEventListener("keydown", onKey);
       body.removeEventListener("click", previewButton);
     };
-  }, [body, view, store, inactive]);
+  }, [app, body, view, store, inactive, titleHost]);
 
   // 只对可操作的作者区块覆盖浏览器菜单；动态预览内部没有独立区块入口。
   useLayoutEffect(() => {
@@ -306,6 +326,8 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
       store={store}
       contextRequest={contextRequest}
       onContextClose={() => setContextRequest(null)}
+      focusFrom={toolbarFocusFrom}
+      onFocusHandled={() => setToolbarFocusFrom(null)}
       container={body}
       announce={announce}
       fixed={!ui.zoomedOut && !phone && ui.fixedToolbar}

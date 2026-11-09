@@ -10,6 +10,7 @@ import { isPublished, saveDraft, saveNavigationOverlay, switchEditorMode, update
 import { blockGlobals } from "./block-global";
 import { navigationOverlays } from "./navigation-overlays";
 import type { AppServices } from "./services";
+import { LIST_VIEW_SHORTCUT_EVENT } from "./ui";
 import { openWorkspaceReview, pendingWorkspaceChanges } from "../../../site-workspace";
 
 /** 外壳级快捷键（同 WP 的 core/editor、core/edit-post 注册的那些）。 */
@@ -161,8 +162,15 @@ export function useShortcuts(app: AppServices, active: boolean) {
         return;
       }
       if (!mod && event.shiftKey && event.altKey && event.code === "KeyO") {
+        const { view, events } = app.store.canvas;
+        const shell = view.dom.closest(".npe-app");
+        if (!element || !shell || (element.closest(".npe-app") !== shell && element !== shell.ownerDocument.body) ||
+          event.repeat || event.isComposing || view.composing || ui.mode !== "visual" || ui.distractionFree ||
+          ui.modal || ui.publishPanel || ui.lockBlockId || ui.renameBlockId || ui.visibilityBlockIds ||
+          element.closest('[role="dialog"], dialog[open], [inert], iframe')) return;
         event.preventDefault();
-        app.ui.toggleSecondary("listView");
+        if (ui.secondary === "listView") events.dispatchEvent(new Event(LIST_VIEW_SHORTCUT_EVENT));
+        else app.ui.toggleSecondary("listView");
         return;
       }
       if (!mod && event.shiftKey && event.altKey && event.code === "KeyH") {

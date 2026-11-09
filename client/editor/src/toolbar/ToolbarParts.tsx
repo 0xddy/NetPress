@@ -130,8 +130,8 @@ export function useToolbarRoving(root: { current: HTMLElement | null }) {
     const first = all[0];
     if (!first) return false;
     first.tabIndex = 0;
-    first.focus();
-    return true;
+    first.focus({ preventScroll: true });
+    return first.ownerDocument.activeElement === first;
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (

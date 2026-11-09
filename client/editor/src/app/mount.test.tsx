@@ -644,7 +644,13 @@ it("窄屏从概览选择区块并关闭设置后能继续编辑，概览收起�
   const overview = button(".npe-header__overview-toggle");
   const settings = button(".npe-header__sidebar-toggle");
   const closeSettings = () => button('.npe-app__sidebar button[aria-label="' + __("Sidebar.CloseSettings") + '"]');
-  await act(async () => overview.click());
+  const overviewKey = () => act(async () => {
+    host.ownerDocument.activeElement?.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "O", code: "KeyO", altKey: true, shiftKey: true, bubbles: true, cancelable: true,
+    }));
+  });
+  await act(async () => overview.focus());
+  await overviewKey();
   await act(async () => {
     const second = button('[data-block-id="b"] .npe-lv__button');
     second.focus();
@@ -655,6 +661,10 @@ it("窄屏从概览选择区块并关闭设置后能继续编辑，概览收起�
 
   await act(async () => settings.click());
   expect(host.querySelector(".npe-app__secondary")?.getAttribute("inert")).not.toBeNull();
+  await act(async () => closeSettings().focus());
+  await overviewKey();
+  expect(mounted.services.ui.get().secondary).toBe("listView");
+  expect(host.ownerDocument.activeElement).toBe(closeSettings());
   await act(async () => closeSettings().click());
   expect(host.querySelector(".npe-app__sidebar")).toBeNull();
   expect(host.ownerDocument.activeElement?.closest(".npe-list-view-panel")).not.toBeNull();
@@ -664,6 +674,13 @@ it("窄屏从概览选择区块并关闭设置后能继续编辑，概览收起�
       key: "Escape", bubbles: true, cancelable: true,
     }));
   });
+  expect(mounted.services.ui.get().secondary).toBeNull();
+  expect(host.ownerDocument.activeElement).toBe(overview);
+  await overviewKey();
+  await act(async () => overview.focus());
+  await overviewKey();
+  expect(host.ownerDocument.activeElement?.closest(".npe-list-view-panel")).not.toBeNull();
+  await overviewKey();
   expect(mounted.services.ui.get().secondary).toBeNull();
   expect(host.ownerDocument.activeElement).toBe(overview);
   await act(async () => settings.click());
@@ -759,6 +776,27 @@ it("正文与按钮输入按浮动、顶部和手机模式切换工具栏，导�
   expect(toolbar()).toBeNull();
   await move(31, 40);
   expect(toolbar()).not.toBeNull();
+  await type();
+  expect(toolbar()).toBeNull();
+  const caret = view.state.selection.toJSON();
+  const toolbarKey = () => act(async () => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "F10", altKey: true, bubbles: true, cancelable: true,
+    }));
+  });
+  await toolbarKey();
+  expect(toolbar()?.contains(document.activeElement)).toBe(true);
+  await act(async () => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Escape", bubbles: true, cancelable: true,
+    }));
+  });
+  expect(document.activeElement).toBe(view.dom);
+  expect(view.state.selection.toJSON()).toEqual(caret);
+  await focusTitle();
+  await toolbarKey();
+  expect(document.activeElement).toBe(host.querySelector(".npe-header__inserter-toggle"));
+  await act(async () => view.focus());
   // 普通点击后的光标导航也进入输入态；Escape 和 Tab 分别退出。
   for (const exit of ["Escape", "Tab"]) {
     await act(async () => view.dom.click());

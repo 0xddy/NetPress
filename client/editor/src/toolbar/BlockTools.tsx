@@ -16,7 +16,7 @@ import { closeHistory } from "prosemirror-history";
  * 键盘：Alt F10 把焦点放进工具栏，← → 在按钮之间走。
  */
 import type { ComponentChildren } from "preact";
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Command, EditorState } from "prosemirror-state";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import {
@@ -147,6 +147,9 @@ export interface BlockToolsProps {
   readonly fixed?: boolean | undefined;
   /** 手机工具栏停在顶栏下方，使用横排移动按钮。 */
   readonly mobile?: boolean | undefined;
+  /** Alt+F10 来自画布；工具栏挂载后接管焦点，并允许 Escape 返回。 */
+  readonly focusFrom?: HTMLElement | null | undefined;
+  readonly onFocusHandled?: (() => void) | undefined;
   readonly announce: (text: string) => void;
   /** 打开「创建样板」（工具栏会随焦点进出卸掉，对话框挂在外壳里）。 */
   readonly onCreatePattern?:
@@ -184,6 +187,7 @@ export function BlockTools(props: BlockToolsProps) {
   const anchorPos = range ? range.from : target?.pos;
   const [placement, setPlacement] = useState<Placement | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const roving = useToolbarRoving(root);
   const [requestedContext, setRequestedContext] = useState<BlockContextMenuRequest | null>(null);
   const contextRequest = props.contextRequest ?? requestedContext;
@@ -240,19 +244,25 @@ export function BlockTools(props: BlockToolsProps) {
   // 每次重画后让工具栏里有一个按钮能用 Tab 停进来
   useLayoutEffect(() => {
     roving.sync();
+    if (props.focusFrom && roving.focusFirst()) {
+      returnFocus.current = props.focusFrom;
+      props.onFocusHandled?.();
+    }
   });
 
-  // Alt F10：把焦点放进工具栏（同 WP 的「导航到最近的工具栏」）
-  useEffect(() => {
-    if (!container) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (!event.altKey || event.key !== "F10") return;
+  const onToolbarKey = (event: KeyboardEvent) => {
+    const source = returnFocus.current;
+    if (event.key === "Escape" && !event.defaultPrevented && source) {
+      returnFocus.current = null;
       event.preventDefault();
-      roving.focusFirst();
-    };
-    container.addEventListener("keydown", onKey);
-    return () => container.removeEventListener("keydown", onKey);
-  }, [container, roving]);
+      event.stopPropagation();
+      if (source.isConnected && source !== view.dom && !source.closest("[inert], [hidden]"))
+        source.focus({ preventScroll: true });
+      else view.focus();
+      return;
+    }
+    roving.onKeyDown(event);
+  };
 
   if (anchorPos === undefined || (!docked && !placement)) return null;
 
@@ -575,7 +585,7 @@ export function BlockTools(props: BlockToolsProps) {
         aria-orientation="horizontal"
         aria-label={label}
         ref={root}
-        onKeyDown={roving.onKeyDown}
+        onKeyDown={onToolbarKey}
       >
         <div class="npe-wbt__bar">
           {designCommand && designCommand(state, undefined, view) && <ToolbarGroup>
