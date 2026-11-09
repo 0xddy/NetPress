@@ -23044,6 +23044,10 @@ msgstr "Save my name, email, and website in this browser for the next time I com
 msgid "PostCommentsForm.ReplyTo"
 msgstr "Leave a Reply to {0}"
 
+#: src/NetPress.Theming/core/parts/comment-form-fields.liquid:4
+msgid "PostCommentsForm.Website"
+msgstr "Website"
+
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
 msgid "DiscussionSettingsPage.ShowCommentsCookiesOptIn"
 msgstr "Show comments cookies opt-in checkbox, allowing comment author cookies to be set"

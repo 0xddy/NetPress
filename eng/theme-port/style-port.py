@@ -536,7 +536,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.18",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.19",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -676,6 +676,10 @@ main:where(.np-twentytwentyfive>#main>.is-tt5-news-search-header+main:not([class
 :where(.np-twentytwentyfive.singular .np-post-comments-form) :where(.comment-form p,.comment-notes,.logged-in-as){margin-block:1em}
 :where(.np-twentytwentyfive.singular .np-post-comments-form) .comment-form-cookies-consent{align-items:stretch}
 :where(.np-twentytwentyfive.singular .np-post-comments-form) .comment-form-cookies-consent input[type=checkbox]{margin-block-start:.35em}
+.np-twentytwentyfive .np-post-comments-form .form-submit input[type=submit]{border:0;font-family:inherit;font-weight:inherit;line-height:1.4}
+/* 不叠列的音频样板在手机上仍留出整幅图和可见的播放器。 */
+:where(.np-twentytwentyfive .np-audio:not(.alignleft,.alignright,.aligncenter,.alignwide,.alignfull)){margin-inline:0}
+.np-twentytwentyfive .np-audio audio{min-width:0}
 /* 隐藏侧栏部件的直属块在原版独立模板部件中流式排列。 */
 :where(.np-twentytwentyfive.singular .is-tt5-inner-sidebar.is-layout-flow)>h2:first-child:where(:not([class*="has-margin-top-"])){margin-block-start:.83em}
 :where(.np-twentytwentyfive.singular .is-tt5-inner-sidebar.is-layout-flow)>h2:where(:not([class*="has-margin-bottom-"])){margin-block-end:.83em}

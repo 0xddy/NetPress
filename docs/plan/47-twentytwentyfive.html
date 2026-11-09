@@ -897,4 +897,15 @@
 <p>最终 30 对区域、正文及页脚外框误差均在 0.1px 内，159 对可匹配元素的几何误差在 1px 内。双站 16 组桌面子菜单检查覆盖鼠标悬停、键盘打开和 Escape 关闭。24 组覆盖层检查覆盖普通 0.1 秒及减少动效 0 秒、嵌套链接可见和关闭回焦。两站桌面在共享页眉插入段落、撤销及重做。两站 390px 编辑共享页脚。四个编辑场景均保存、重开并由实际访客页读回。</p>
 <p>版本 1.0.18。样板原有的订阅按钮为未配置状态，平台署名沿用本站移植约定。区域夹具、原版临时页面、模板及部件均回收。G 盘证据含 <code>w52-native-source.json</code>、<code>w52-freeze.json</code>、<code>w52-visitor-discovery.json</code>、<code>w52-visitor-acceptance.json</code>、<code>w52-comparison-acceptance.json</code> 和 <code>w52-author-acceptance.json</code>。逐项访客矩阵累计 59／70 个公开样板，剩余 11 个已从原版登记生成 <code>w53-source-intake.json</code>。</p>
 <p>Debug 和 Release 构建均零警告，全量测试各 784 项通过、64 项按条件跳过。格式检查退出 0，CLI 安装及宿主健康检查通过。</p>
+<h2 id="dynamic-post-and-page-stock-patterns">TT5-W53 文章格式、评论与动态模板样板</h2>
+<p>基准 <code>559baf5a</code>。从 Docker WordPress 7.1.3／二〇二五 1.5 读取 11 个剩余公开样板、格式绑定、评论、相邻文章和查询源码。两站准备相同标题、日期、特色图和评论树，在实际文章、页面和归档核对。原版右侧 404 由 WordPress 模板加载器针对夹具请求选用，保留真实 404 状态。其搜索通过安装站点处理。修前和最终各采集 66 个 Chrome 视图，覆盖 390、768 和 1440px。</p>
+<table><thead><tr><th>编号</th><th>原版行为与结果</th></tr></thead><tbody>
+<tr><td>W53-A</td><td>音频样板的 <code>src="#"</code> 保存为可替换的原生播放器，文章和列表归档均恢复该控件。两站桌面与手机通过块工具栏替换音频、保存、重开及访客播放。原版 390px 页面超出视口 80px，本站控件收进内容列并保留原版高度和纵向位置。</td></tr>
+<tr><td>W53-B</td><td>评论网址标签与提交按钮排版对齐。四条匹配评论验证三级嵌套、焦点进入回复框、取消回位、空评论状态。两端在两档视口实发回复并读回父子关系，原版用审核通过的回复读回。按一条顶层评论分页，两端桌面和手机均通过上一页与下一页往返，样板只有方向链接。</td></tr>
+<tr><td>文章与页面</td><td>格式绑定的 Audio、Link 和标准空值一致，示例链接可激活。更多文章按日期展示四篇，前后篇链接打开对应内页。摄影页与右侧页匹配特色图和正文，右侧 404 搜索得到相同文章。摄影与默认列表继承实际归档每页 10 篇，第二页 2 篇，特色图与标题链接、无结果文案和回翻入口一致。</td></tr>
+</tbody></table>
+<p>最终 33 对正文和样板外框误差最大 0.14px。600 对可匹配元素中，手机音频控件保留限宽差异，评论提交按钮宽度差最大 1.2px，其余元素误差在 1px 内。原版与本站模板、文章、媒体及评论夹具已回收。逐项访客矩阵累计 70／70 个公开样板。原版登记的 28 个模板专用样板及源码引用已输出到 G 盘 <code>w54-template-only-intake.json</code>，后续还要核对这些模板上下文与 WordPress.org 远程样板来源。</p>
+<p>版本 1.0.19。G 盘证据包括 <code>w53-native-source.json</code>、<code>w53-freeze.json</code>、<code>w53-visitor-discovery.json</code>、<code>w53-visitor-final.json</code>、<code>w53-comparison-final.json</code>、<code>w53-comment-pages-acceptance.json</code>、<code>w53-author-acceptance-1440.json</code>、<code>w53-author-final-390.json</code> 和 <code>w53-author-final-390-wp.json</code>。</p>
+<p>两端实际站点编辑器均打开摄影页和右侧页模板，确认标题、特色图和正文保留动态区块。两端在摄影页模板用插入器新增段落，保存、重开并由访客页读回。本站测试覆盖已按保存响应中的路径与版本清除。证据为 <code>w53-template-author.json</code>。</p>
+<p>Debug 和 Release 构建均零警告。两套全量各通过 782 项、64 项按条件跳过，翻译清单和单篇快照两项对照更新后均通过独立复跑。格式检查退出 0，CLI 安装及宿主健康检查通过。</p>
 </article></main></body></html>

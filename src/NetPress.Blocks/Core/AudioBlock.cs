@@ -25,7 +25,8 @@ public sealed class AudioBlock : BlockRenderer
                     source = item.Url;
             }
         }
-        if (!InlineImage.IsSafeSource(source))
+        // 二〇二五等原版样板用 # 保留待替换的播放器。
+        if (source != "#" && !InlineImage.IsSafeSource(source))
             return Html.Empty;
         var html = new StringBuilder("<figure").Append(context.Wrapper("np-audio wp-block-audio")).Append("><audio controls src=\"").Append(Html.Escape(source)).Append('"');
         if (block.GetBoolean("autoplay"))

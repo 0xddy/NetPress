@@ -142,8 +142,15 @@ public sealed class AudioPlaylistTests
         }
         await Check("空源与空列表不输出", async () =>
         {
-            foreach (var block in new[] { B("audio"), B("audio", new { src = "javascript:alert(1)" }), B("playlist"), B("playlist", children: [B("playlist-track", new { src = audio[0].Url })]), B("playlist-track", new { media = 0 }) })
+            foreach (var block in new[] { B("audio"), B("audio", new { src = "#section" }), B("audio", new { src = "javascript:alert(1)" }), B("playlist"), B("playlist", children: [B("playlist-track", new { src = audio[0].Url })]), B("playlist-track", new { media = 0 }) })
                 Assert.Equal("", (await renderer.RenderBlockAsync(block, cancellationToken: Ct)).Html.Value);
+        });
+        await Check("原版样板的待替换音频保留播放器", async () =>
+        {
+            using var document = Parse((await renderer.RenderBlockAsync(B("audio", new { src = "#" }), cancellationToken: Ct)).Html.Value);
+            var player = Assert.Single(document.QuerySelectorAll("figure.wp-block-audio > audio"));
+            Assert.Equal("#", player.GetAttribute("src"));
+            Assert.True(player.HasAttribute("controls"));
         });
         await Check("音频媒体fallback与保存地址优先", async () =>
         {

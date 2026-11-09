@@ -530,7 +530,6 @@ msgstr ""
 #: src/NetPress.Admin/Services/RoleListService.cs:164
 #: src/NetPress.Api/Endpoints/RoleEndpoints.cs:80
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:116
-#: src/NetPress.Theming/core/parts/comment-form-fields.liquid:4
 msgid "AccountPage.Site"
 msgstr ""
 
@@ -17903,6 +17902,10 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:1769
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1049
 msgid "PostCommentsForm.Title"
+msgstr ""
+
+#: src/NetPress.Theming/core/parts/comment-form-fields.liquid:4
+msgid "PostCommentsForm.Website"
 msgstr ""
 
 #: client/editor/src/schema/post-definitions.ts:20

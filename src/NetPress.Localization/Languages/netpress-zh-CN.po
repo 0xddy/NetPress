@@ -23044,6 +23044,10 @@ msgstr "在此浏览器中保存我的名字、邮箱和网站，以便下次评
 msgid "PostCommentsForm.ReplyTo"
 msgstr "发表回复给{0}"
 
+#: src/NetPress.Theming/core/parts/comment-form-fields.liquid:4
+msgid "PostCommentsForm.Website"
+msgstr "网站"
+
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor
 msgid "DiscussionSettingsPage.ShowCommentsCookiesOptIn"
 msgstr "显示评论者的 Cookies 选择框，允许设置评论者 Cookies。"
