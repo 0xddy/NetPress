@@ -1148,6 +1148,19 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     {
         provider ??= Uri.TryCreate(url, UriKind.Absolute, out var uri) ? ProviderOf(uri.Host) : null;
         var appearance = RootAuthoringTransfer.Import("core/embed", source, shell);
+        if (QuoteTransfer.Text(source, "providerNameSlug") is { } slug && QuoteTransfer.Text(appearance, "className") is { } classes)
+        {
+            // 提供者类由 WordPress 的保存结构生成，作者显式声明的同名类继续保留。
+            var generated = "is-provider-" + slug;
+            if (QuoteTransfer.Text(source, "className")?.Split(' ').Contains(generated, StringComparer.Ordinal) != true)
+            {
+                var custom = string.Join(' ', classes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(token => token != generated));
+                if (custom.Length == 0)
+                    appearance.Remove("className");
+                else
+                    appearance["className"] = custom;
+            }
+        }
         appearance["url"] = url;
         appearance["provider"] = provider;
         if (shell?.Children.FirstOrDefault(static child => child.LocalName == "figcaption")?.InnerHtml.Trim() is { } caption)

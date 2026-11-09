@@ -627,4 +627,14 @@
 <p>三组本站编辑角色均实测搜索占位文字、画布 Enter 留在编辑器、多行未知简码逐字保存重开。原版访客文本经过 <code>wptexturize</code>，简码参数显示弯引号，本站保留直引号原文。两端两宽搜索过渡实测为 0.3 秒，含 390px 减少动效设置，均无横向溢出。原版 HTML 预览沙箱含 <code>allow-presentation</code>，本站保持 <code>allow-scripts</code>。管理员预置样式与脚本在三个本站角色的隔离预览中执行，访问父文档被阻止。原版桌面从检查器进入弹窗，窄屏从键盘打开。</p>
 <p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w26-native-source.json</code>、<code>w26-native-windows.json</code>、<code>w26-native-html-modal.json</code>、<code>w26-freeze.json</code>、<code>w26-discovery-*.json</code> 和 <code>w26-acceptance.json</code>。原版临时内容与账号已删除，本站隔离内容已移入回收站，临时账号已删除。</p>
 <p>Release 构建零警告。Debug 779 项通过、64 项按条件跳过。Release 首轮 778 项通过、64 项按条件跳过。CLI 安装测试在 UTC 03:00 起的 10 分钟内额外发现垃圾回收任务，离开该窗口后同构建 CLI 模块 14 项均通过。编辑器 991 项、定向 ESLint、类型、格式、翻译索引校验、CLI 版本与隔离宿主健康检查通过。两座隔离宿主已关闭。</p>
+<h2 id="local-embed-authoring-and-wxr">TT5-W27 站内文章嵌入、图注与迁移</h2>
+<p>基准 <code>bc7df4d6</code>。原版为 Docker WordPress 7.1.3、Twenty Twenty-Five 1.5，本站修前 5212、修后 5213。核对已安装的嵌入区块定义、编辑与保存函数、oEmbed 代理授权、卡片模板和前台通信。复用原生 053 的桌面图注入口和本站 043 的修前证据，再实测当前投稿者、页面编辑者、匿名访客和 WXR。</p>
+<table><thead><tr><th>编号</th><th>修前差异</th><th>修后实测</th></tr></thead><tbody>
+<tr><td>W27-A／E-041 投稿者解析</td><td>原版允许有内容编辑能力的投稿者解析站内公开文章，本站因上传能力要求返回 403。</td><td>有内容编辑能力的调用方和既有上传调用方均可解析。本站桌面管理员、390px 投稿者和 390px 页面编辑者实际完成插入、图注加粗与撤销重做、换到站内页面、保存和重开。管理员还验证了无效 URL 返回 422 后换回有效链接。匿名与订阅者授权及原有提供者白名单由既有场景继续覆盖。</td></tr>
+<tr><td>W27-B／E-041 迁入嵌入目标</td><td>实际 WordPress WXR 中的公开目标与图注均能导入，但嵌入和对应图注链接仍指向原站，接收站访客看到链接回退。</td><td>新导入内容中，只回填文件可唯一对应且目标仍公开的同源链接。迁入两条内容，再导入跳过两条。390px 匿名页取得本站嵌入 iframe 和目标正文摘要，图注粗体及链接完整，第三方链接由回归场景验证。</td></tr>
+<tr><td>W27-C／E-041 原版校验</td><td>本站导出的 provider 属性缺对应保存类，真实 WordPress 编辑器将块判为无效。</td><td>公开导出仍以 URL 和作者图注作为可编辑正文。实际 WordPress 编辑器解析本站重新导出的 WXR 正文，<code>core/embed</code> 有效，地址、图注和来源属性可读。</td></tr>
+</tbody></table>
+<p>两端 1440px 与 390px 匿名页均可从嵌入卡片点击标题进入原文章，私密和草稿卡片返回 404，密码文章只显示受保护提示。本站和原版窄屏 iframe 均为 330px，无横向溢出。已确认桌面宽度 645px 对 500px、分享弹窗、摘要继续阅读和评论链接仍有差异，归访客卡片内页接续。远端提供者响应式开关仍需有效提供者实测。本轮反向使用原版编辑器解析导出正文。</p>
+<p>证据留在 G 盘 <code>artifacts/twentytwentyfive/wp-parity/</code>，包括 <code>w27-native-embed-source.json</code>、<code>w27-freeze.json</code>、<code>w27-embed-browser*.json</code>、<code>w27-embed-wxr-results*.json</code> 和 <code>w27-native-parse-export*.json</code>。</p>
+<p>Release 构建零警告。首轮 777 项通过、64 项按条件跳过。公开迁移场景发现生成的提供者类混入作者类，修复后迁移和预览相关 34 项及实际 WXR 往返复验通过。首轮 CLI 主题包失败，独立复验 CLI 模块 14 项通过。Debug 首轮 778 项通过、64 项按条件跳过，主题包暂存目录移动被 Windows 拒绝的一项在隔离临时目录复验通过，该类共 2 项。格式、翻译索引、CLI 版本与隔离宿主健康检查通过。原版夹具和临时账号已删除，本站隔离内容移入回收站，隔离宿主已关闭。</p>
 </article></main></body></html>

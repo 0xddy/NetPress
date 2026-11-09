@@ -8005,12 +8005,12 @@ msgid "Discussion.FirstPage"
 msgstr ""
 
 #: src/NetPress.Admin/Services/SiteOptionsService.cs:262
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:312
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:311
 msgid "Discussion.InvalidAvatarDefault"
 msgstr ""
 
 #: src/NetPress.Admin/Services/SiteOptionsService.cs:257
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:307
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:306
 msgid "Discussion.InvalidAvatarRating"
 msgstr ""
 
@@ -8447,7 +8447,7 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:205
 #: client/editor/src/canvas/views/embed.ts:395
 #: client/editor/src/canvas/views/embed.ts:412
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:607
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:618
 msgid "Embed.CannotEmbed"
 msgstr ""
 
@@ -20015,7 +20015,7 @@ msgstr ""
 #: src/NetPress.Api/Endpoints/RoleEndpoints.cs:217
 #: src/NetPress.Api/Endpoints/RoleEndpoints.cs:231
 #: src/NetPress.Api/Endpoints/RoleEndpoints.cs:244
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:151
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:150
 msgid "Role.RoleDoesNotExist"
 msgstr ""
 
@@ -21519,103 +21519,103 @@ msgstr ""
 msgid "Sidebar.ExpandMenu"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:567
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:566
 msgid "Site.ARegisteredBlockIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:287
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:286
 msgid "Site.AutoCloseDaysCannotBeNegative"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:297
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:296
 msgid "Site.CommentsPerPageMustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:220
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:219
 msgid "Site.FrontPageIdIsNotAPublishedPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:215
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:214
 msgid "Site.FrontPageIdIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:206
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:205
 msgid "Site.FrontPageMustBePostsOrPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:359
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:358
 msgid "Site.ImageDefaultAlignMustBeNoneLeftCenterOrRight"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:364
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:363
 msgid "Site.ImageDefaultLinkMustBeNoneFileOrCustom"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:369
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:368
 msgid "Site.ImageDefaultSizeIsASizeNameOrFull"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:302
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:301
 msgid "Site.MaxLinksCannotBeNegative"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:353
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:352
 msgid "Site.MustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:387
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:386
 msgid "Site.PolicyPageIdIsNotAPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:227
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:226
 msgid "Site.PostsPageIdIsNotAPublishedPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:238
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:237
 msgid "Site.PostsPerPageMustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:157
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:156
 msgid "Site.TheDateFormatIsWrong"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:145
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:144
 msgid "Site.TheEmailAddressIsInvalid"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:232
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:231
 msgid "Site.TheFrontPageAndThePostsPageCannotBeThe"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:620
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:631
 msgid "Site.TheSearchTermQIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:117
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:116
 msgid "Site.TheSiteAddressMustBeAnAbsoluteHttpSAddress"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:163
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:162
 msgid "Site.TheTimeFormatIsWrong"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:602
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:613
 msgid "Site.TheUrlIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:607
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:618
 msgid "Site.ThisAddressIsNotSupported"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:292
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:291
 msgid "Site.ThreadDepthMustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:123
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:122
 msgid "Site.TimeZoneDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:169
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:168
 msgid "Site.WeekStartsOnMustBe"
 msgstr ""
 

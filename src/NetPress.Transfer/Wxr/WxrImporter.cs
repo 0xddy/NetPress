@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Logging;
 using NetPress.Blocks;
 using NetPress.Comments;
@@ -11,6 +12,7 @@ using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Media;
+using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.Transfer.Html;
@@ -36,6 +38,7 @@ public sealed partial class WxrImporter : IWxrImporter
     private readonly IContentGroupCreator? _groups;
     private readonly IEditorNoteStore? _editorNotes;
     private readonly IBlockRegistry? _blockRegistry;
+    private readonly IPermalinkRouter? _router;
 
     /// <summary>创建导入器。</summary>
     /// <param name="contents">内容存储。</param>
@@ -52,7 +55,8 @@ public sealed partial class WxrImporter : IWxrImporter
     /// <param name="general">「常规」设置（新建用户的默认角色）。</param>
     /// <param name="editorNotes">编辑器批注；不经过普通评论导入。</param>
     /// <param name="blockRegistry">富文本定义，用于只改写真实内容属性里的批注标记。</param>
-    public WxrImporter(IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, ISiteInfo site, HtmlBlockConverter converter, IAttachmentFetcher fetcher, ILogger<WxrImporter> logger, ICommentStore? comments = null, IMediaLibrary? media = null, IGeneralSettings? general = null, IEditorNoteStore? editorNotes = null, IBlockRegistry? blockRegistry = null)
+    /// <param name="router">目标站固定链接，用于恢复一同导入的文章嵌入。</param>
+    public WxrImporter(IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, ISiteInfo site, HtmlBlockConverter converter, IAttachmentFetcher fetcher, ILogger<WxrImporter> logger, ICommentStore? comments = null, IMediaLibrary? media = null, IGeneralSettings? general = null, IEditorNoteStore? editorNotes = null, IBlockRegistry? blockRegistry = null, IPermalinkRouter? router = null)
     {
         ArgumentNullException.ThrowIfNull(contents);
         ArgumentNullException.ThrowIfNull(terms);
@@ -77,13 +81,14 @@ public sealed partial class WxrImporter : IWxrImporter
         _general = general;
         _editorNotes = editorNotes;
         _blockRegistry = blockRegistry;
+        _router = router;
     }
 
     /// <summary>使用支持真实主键预留的目标站存储导入互相依赖的新内容。</summary>
     public WxrImporter(IContentGroupCreator groups, IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types,
         ITaxonomyRegistry taxonomies, ISiteInfo site, HtmlBlockConverter converter, IAttachmentFetcher fetcher, ILogger<WxrImporter> logger,
-        ICommentStore? comments = null, IMediaLibrary? media = null, IGeneralSettings? general = null, IEditorNoteStore? editorNotes = null, IBlockRegistry? blockRegistry = null)
-        : this(contents, terms, users, types, taxonomies, site, converter, fetcher, logger, comments, media, general, editorNotes, blockRegistry)
+        ICommentStore? comments = null, IMediaLibrary? media = null, IGeneralSettings? general = null, IEditorNoteStore? editorNotes = null, IBlockRegistry? blockRegistry = null, IPermalinkRouter? router = null)
+        : this(contents, terms, users, types, taxonomies, site, converter, fetcher, logger, comments, media, general, editorNotes, blockRegistry, router)
     {
         _groups = groups;
     }
@@ -138,6 +143,7 @@ public sealed partial class WxrImporter : IWxrImporter
         await ImportContentsAsync(document, state, cancellationToken);
         await RestoreAttachmentDetailsAsync(state, cancellationToken);
         await BackfillAsync(document, state, cancellationToken);
+        await RestoreEmbedTargetsAsync(document, state, cancellationToken);
         await ImportCommentsAsync(document, state, cancellationToken);
 
         var report = new WxrImportReport
@@ -776,6 +782,8 @@ public sealed partial class WxrImporter : IWxrImporter
                 state.PendingNavigation.Add((created.Id, Origin));
             if (created.Body.Flatten().Any(static block => block.Type is "core/query" or "core/shortcode"))
                 state.PendingQueries.Add((created.Id, Origin));
+            if (EmbedBlocks(created.Body).Any())
+                state.EmbedHolders.Add(created);
             if (Item.Parent > 0)
                 state.PendingParents.Add((created.Id, Item.Parent));
         }
@@ -1426,6 +1434,89 @@ public sealed partial class WxrImporter : IWxrImporter
         }
     }
 
+    private static IEnumerable<Block> EmbedBlocks(BlockTree body) => body.Flatten().Where(static block =>
+        block.Type == "core/embed" && block.GetString("url") is { Length: > 0 } && block.Bindings?.ContainsKey("url") != true);
+
+    private async Task RestoreEmbedTargetsAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
+    {
+        if (_router is not { } router || state.EmbedHolders.Count == 0 ||
+            !Uri.TryCreate((document.Link ?? document.BaseSiteUrl)?.TrimEnd('/') + "/", UriKind.Absolute, out var source) ||
+            source.Scheme is not ("http" or "https"))
+        {
+            return;
+        }
+
+        var sources = document.Items.ToLookup(item => SourceUrl(item.Link), StringComparer.Ordinal);
+        var mapped = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var imported in state.EmbedHolders)
+        {
+            if (await _contents.GetAsync(imported.Id, cancellationToken) is not { } current)
+                continue;
+            var before = EmbedBlocks(imported.Body).ToArray();
+            var embeds = EmbedBlocks(current.Body).ToArray();
+            if (before.Length != embeds.Length || before.Zip(embeds).Any(pair =>
+                !JsonElement.DeepEquals(pair.First.Attrs!.Value, pair.Second.Attrs!.Value)))
+            {
+                continue;
+            }
+
+            var changed = false;
+            foreach (var block in embeds)
+            {
+                var oldUrl = block.GetString("url")!;
+                if (SourceUrl(oldUrl) is not { } key)
+                    continue;
+                if (!mapped.TryGetValue(key, out var destination))
+                    mapped[key] = destination = await DestinationAsync(sources[key].Take(2).ToArray());
+                if (destination is null || destination == oldUrl)
+                    continue;
+
+                var attrs = JsonNode.Parse(block.Attrs!.Value.GetRawText())!.AsObject();
+                attrs["url"] = destination;
+                attrs["provider"] = "wordpress";
+                if (block.GetString("caption") is { Length: > 0 } caption && caption.Contains("<a", StringComparison.OrdinalIgnoreCase))
+                {
+                    using var html = new HtmlParser().ParseDocument(caption);
+                    var links = html.QuerySelectorAll("a[href]").Where(link => SourceUrl(link.GetAttribute("href")) == key).ToArray();
+                    foreach (var link in links)
+                        link.SetAttribute("href", destination);
+                    if (links.Length > 0)
+                        attrs["caption"] = html.Body!.InnerHtml;
+                }
+                block.Attrs = JsonSerializer.SerializeToElement(attrs);
+                changed = true;
+            }
+
+            if (!changed)
+                continue;
+            try
+            {
+                var saved = await _contents.SaveAsync(current.ToDraft() with { AllowCustomCss = state.Options.AllowCustomCss }, cancellationToken);
+                if (saved.Vetoed)
+                    state.Problem($"「{current.Title}」嵌入链接回填失败：{string.Join("；", saved.Messages)}");
+            }
+            catch (ContentException ex)
+            {
+                state.Problem($"「{current.Title}」嵌入链接回填失败：{ex.Message}");
+            }
+        }
+
+        string? SourceUrl(string? value) => !string.IsNullOrWhiteSpace(value) && !value.Contains('\\', StringComparison.Ordinal) &&
+            Uri.TryCreate(source, value, out var uri) && uri.UserInfo.Length == 0 && source.IsBaseOf(uri) ? uri.AbsoluteUri : null;
+
+        async Task<string?> DestinationAsync(WxrItem[] candidates)
+        {
+            if (candidates is not [var item] || state.QueryContentId(item.Id, null) is not { } id)
+                return null;
+            var target = state.CreatedContentIds.Contains(id)
+                ? await _contents.GetAsync(id, cancellationToken)
+                : _contents is IContentImportLookup lookup && state.ImportKey(item) is { } key
+                    ? await lookup.FindImportedAsync(key, TypeFor(item.Type), null, null, cancellationToken)
+                    : null;
+            return target is { Status: ContentStatus.Published } && router.PermalinkFor(target) is { } path ? _site.Current.Absolute(path) : null;
+        }
+    }
+
     // ---------- 评论 ----------
 
     private async Task ImportCommentsAsync(WxrDocument document, ImportState state, CancellationToken cancellationToken)
@@ -1638,6 +1729,7 @@ public sealed partial class WxrImporter : IWxrImporter
         public Dictionary<(string Taxonomy, long SourceId), long> NavigationTerms { get; } = [];
         public List<(long ContentId, string Origin)> PendingNavigation { get; } = [];
         public List<(long ContentId, string Origin)> PendingQueries { get; } = [];
+        public List<Content> EmbedHolders { get; } = [];
 
         public Dictionary<long, long> ContentIds { get; } = [];
         private Dictionary<long, string> ContentTypes { get; } = [];

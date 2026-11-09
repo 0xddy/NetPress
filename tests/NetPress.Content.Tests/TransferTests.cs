@@ -1232,23 +1232,29 @@ public sealed class TransferTests
         }
     }
 
-    /// <summary>公开 WXR 仅保存嵌入地址和作者说明；长富文本图注、响应式开关与清洗一起往返。</summary>
+    /// <summary>公开 WXR 保留嵌入地址与长富文本图注，导入时回填随文件迁入的同源目标及其图注链接。</summary>
     private static async Task VerifyEmbedCaptionTransferAsync(IServiceProvider services, long authorId, long fallbackAuthorId)
     {
         var store = services.GetRequiredService<IContentStore>();
         var converter = new HtmlBlockConverter();
+        const string sourceSite = "https://embed-source.example";
+        const string sourceTarget = sourceSite + "/embed-caption-target";
+        const string targetSlug = "embed-caption-imported-target";
+        const string externalCaptionUrl = "https://example.org/details";
         var longText = string.Concat(Enumerable.Repeat("本站嵌入说明😀不应被截断。", 180));
-        var caption = "<strong>加粗</strong><em>斜体</em><a href=\"https://example.org/details\">说明链接</a>" + longText;
+        var captionText = "加粗斜体说明链接嵌入目标" + longText;
         var variants = new[]
         {
-            (Url: "http://localhost/embed-caption-target", Provider: "wordpress", Responsive: false),
+            (Url: sourceTarget, Provider: "wordpress", Responsive: false),
             (Url: "https://youtu.be/dQw4w9WgXcQ", Provider: "youtube", Responsive: true),
             (Url: "https://unknown.example/article?x=1&y=2", Provider: "unknown", Responsive: false),
         };
         var tree = converter.Convert(string.Concat(variants.Select(variant =>
             "<!-- wp:embed " + JsonSerializer.Serialize(new { url = variant.Url, providerNameSlug = variant.Provider, allowResponsive = variant.Responsive }) + " -->"
             + "<figure class=\"wp-block-embed\"><div class=\"wp-block-embed__wrapper\">" + WebUtility.HtmlEncode(variant.Url)
-            + "</div><figcaption class=\"wp-element-caption\">" + caption + "<script>importCaptionAttack()</script><img src=x onerror=\"captionAttack()\"></figcaption></figure><!-- /wp:embed -->")));
+            + "</div><figcaption class=\"wp-element-caption\"><strong>加粗</strong><em>斜体</em>"
+            + $"<a href=\"{externalCaptionUrl}\">说明链接</a><a href=\"{WebUtility.HtmlEncode(variant.Url)}\">嵌入目标</a>" + longText
+            + "<script>importCaptionAttack()</script><img src=x onerror=\"captionAttack()\"></figcaption></figure><!-- /wp:embed -->")));
         Assert.Equal(3, tree.Blocks.Count);
         var saved = await store.SaveAsync(new ContentDraft("post")
         {
@@ -1278,47 +1284,63 @@ public sealed class TransferTests
         {
             var captions = document.QuerySelectorAll("figure.wp-block-embed > figcaption");
             Assert.Equal(3, captions.Length);
-            Assert.All(captions, element => Assert.Equal("加粗斜体说明链接" + longText, element.TextContent));
+            Assert.All(captions, element => Assert.Equal(captionText, element.TextContent));
         }
         AssertCaptions(converter.Convert(markup));
         item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
         item.Element(wp + "post_id")!.Value = "9810091";
         item.Element(wp + "post_name")!.Value = "embed-caption-public-import";
+        item.SetElementValue("link", sourceSite + "/embed-caption-export");
+        var channel = item.Parent!;
+        channel.SetElementValue("link", sourceSite);
+        channel.SetElementValue(wp + "base_site_url", sourceSite);
+        channel.SetElementValue(wp + "base_blog_url", sourceSite);
+        channel.Add(new XElement("item", new XElement("title", "随文件迁入的嵌入目标"), new XElement("link", sourceTarget),
+            new XElement(wp + "post_id", 9810092), new XElement(wp + "post_type", "post"),
+            new XElement(wp + "post_name", targetSlug), new XElement(wp + "status", "publish")));
         // 外站 WXR 的 figcaption 不可信；走真正导入器的保存清洗，不能只验证转换器。
         item.Element(content + "encoded")!.Value = markup.Replace("</figcaption>", "<script>publicCaptionAttack()</script><a href=\"javascript:captionAttack()\" onclick=\"captionAttack()\"></a></figcaption>", StringComparison.Ordinal);
         using var input = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
         var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(input, new WxrImportOptions { FallbackAuthorId = fallbackAuthorId }, Ct);
-        Assert.Equal(1, report.Contents);
+        Assert.Equal(2, report.Contents);
         Assert.Empty(report.Problems);
+        var target = await store.FindAsync("post", targetSlug, Ct);
+        Assert.NotNull(target);
+        var targetPath = services.GetRequiredService<IPermalinkRouter>().PermalinkFor(target);
+        Assert.NotNull(targetPath);
+        var mappedTarget = services.GetRequiredService<ISiteInfo>().Current.Absolute(targetPath);
+        Assert.NotEqual(sourceTarget, mappedTarget);
         var imported = (await store.FindAsync("post", "embed-caption-public-import", Ct))!;
-        AssertCaptions(imported.Body);
+        AssertCaptions(imported.Body, mappedTarget);
         Assert.DoesNotContain("captionAttack", imported.Body.ToJson(), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("<iframe", imported.Body.ToJson(), StringComparison.Ordinal);
         using var secondOutput = new MemoryStream();
         await services.GetRequiredService<IWxrExporter>().ExportAsync(secondOutput, new WxrExportOptions { Content = "post" }, Ct);
         var secondDocument = XDocument.Parse(Encoding.UTF8.GetString(secondOutput.ToArray()));
         var secondMarkup = secondDocument.Descendants("item").Single(entry => entry.Element(wp + "post_name")?.Value == imported.Slug).Element(content + "encoded")!.Value;
-        AssertCaptions(converter.Convert(secondMarkup));
+        AssertCaptions(converter.Convert(secondMarkup), mappedTarget);
         Assert.DoesNotContain("<iframe", secondMarkup, StringComparison.Ordinal);
         Assert.Equal(original, (await store.GetAsync(owner.Id, Ct))!.Body.ToJson());
         var defaults = Assert.Single(converter.Convert("""<!-- wp:embed {"url":"https://youtu.be/dQw4w9WgXcQ"} --><figure class="wp-block-embed"><div class="wp-block-embed__wrapper">https://youtu.be/dQw4w9WgXcQ</div><figcaption>默认尺寸说明</figcaption></figure><!-- /wp:embed -->""").Blocks);
         Assert.True(defaults.GetBoolean("allowResponsive", fallback: true));
         Assert.Equal("默认尺寸说明", defaults.GetString("caption"));
 
-        void AssertCaptions(BlockTree actual)
+        void AssertCaptions(BlockTree actual, string? importedTargetUrl = null)
         {
             Assert.Equal(variants.Length, actual.Blocks.Count);
             for (var index = 0; index < variants.Length; index++)
             {
                 var block = actual.Blocks[index];
+                var url = variants[index].Url;
+                var expectedUrl = url == sourceTarget ? importedTargetUrl ?? url : url;
                 Assert.Equal("core/embed", block.Type);
-                Assert.Equal(variants[index].Url, block.GetString("url"));
+                Assert.Equal(expectedUrl, block.GetString("url"));
                 Assert.Equal(variants[index].Responsive, block.GetBoolean("allowResponsive", fallback: true));
                 using var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(block.GetString("caption")!);
-                Assert.Equal("加粗斜体说明链接" + longText, document.Body!.TextContent);
+                Assert.Equal(captionText, document.Body!.TextContent);
                 Assert.Equal("加粗", document.QuerySelector("strong")!.TextContent);
                 Assert.Equal("斜体", document.QuerySelector("em")!.TextContent);
-                Assert.Equal("https://example.org/details", document.QuerySelector("a")!.GetAttribute("href"));
+                Assert.Equal(new[] { externalCaptionUrl, expectedUrl }, document.QuerySelectorAll("a[href]").Select(link => link.GetAttribute("href")));
             }
         }
     }

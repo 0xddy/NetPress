@@ -136,6 +136,8 @@ internal static class RootAuthoringTransfer
                 attrs["providerNameSlug"] = provider;
             if (!block.GetBoolean("allowResponsive", fallback: true))
                 attrs["allowResponsive"] = false;
+            if (string.IsNullOrEmpty(block.GetString("url")))
+                return (attrs.ToJsonString(), "");
             // 公开嵌入仅保存可编辑地址；不把远端提供者的运行时 HTML 固化。
             content = "<div class=\"wp-block-embed__wrapper\">\n" + WebUtility.HtmlEncode(block.GetString("url")) + "\n</div>";
             if (!string.IsNullOrEmpty(caption))
@@ -148,6 +150,12 @@ internal static class RootAuthoringTransfer
         foreach (var attribute in original.Attributes)
             shell.SetAttribute(attribute.Name, attribute.Value);
         var classes = shell.ClassList.Where(static token => token != "wp-block-group").ToList();
+        if (block.Type == "core/embed" && QuoteTransfer.Text(attrs, "providerNameSlug") is { } providerSlug)
+        {
+            classes.Add("is-provider-" + providerSlug);
+            classes.Add("wp-block-embed-" + providerSlug);
+            classes = classes.Distinct(StringComparer.Ordinal).ToList();
+        }
         if (regularAlign is not null)
             classes.Add("align" + regularAlign);
         if (block.Type != "core/list-item")

@@ -73,8 +73,7 @@ public static class SiteEndpoints
         blocks.MapPost("/bindings", BindingsAsync).WithName("ListBlockBindingFields").WithSummary("当前区块可选的绑定数据源与字段（要登录，有内容上下文时要能编辑）");  // i18n: ignore
 
         api.MapPost("/embeds", ResolveEmbedAsync).WithTags("区块").WithName("ResolveEmbed")  // i18n: ignore
-            .WithSummary("把地址解析成嵌入：本站公开文章或白名单提供者，不认识的 422（要 media:upload）")  // i18n: ignore
-            .RequireCapability(Capabilities.MediaUpload);
+            .WithSummary("把地址解析成嵌入：本站公开文章或白名单提供者，不认识的 422（要内容编辑或上传能力）");  // i18n: ignore
 
         ContentEmbedEndpoints.Map(api);
 
@@ -594,9 +593,21 @@ public static class SiteEndpoints
     }
 
     /// <summary>把一个地址解析成嵌入：白名单之外的地址 422。结果由编辑器写进 <c>core/embed</c> 的属性，前台渲染时再按同样规则重新生成。</summary>
-    private static async Task<IResult> ResolveEmbedAsync(EmbedRequest body, IEmbedResolver resolver, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ResolveEmbedAsync(EmbedRequest body, HttpContext http, ICapabilityChecker checker, IContentTypeRegistry types,
+        IEmbedResolver resolver, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
+        var user = http.User;
+        if (user.Identity?.IsAuthenticated != true && !user.IsSystem())
+            return CapabilityEndpointExtensions.Unauthenticated();
+
+        var capabilities = await checker.CapabilitiesAsync(user, cancellationToken);
+        if (!capabilities.Contains(Capabilities.MediaUpload) && !types.All.Any(type => type.ShowInAdmin &&
+            capabilities.Contains(Capabilities.Content(type.EffectiveCapabilityType, Capabilities.Edit))))
+        {
+            return CapabilityEndpointExtensions.Forbidden([]);
+        }
+
         if (string.IsNullOrWhiteSpace(body.Url))
         {
             return Problems.BadRequest("Site.TheUrlIsRequired", ["url"]);

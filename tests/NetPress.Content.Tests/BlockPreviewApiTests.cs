@@ -232,7 +232,7 @@ public sealed class BlockPreviewApiTests
         Assert.Contains("<a href=\"/full\"><img src=\"/lake.png?x=1&amp;y=2\" alt=\"山湖\" style=\"filter:url(#", toned, StringComparison.Ordinal);
         Assert.Contains("</a><figcaption>示例说明</figcaption>", toned, StringComparison.Ordinal);
 
-        // —— 步骤：嵌入接口按白名单解析，要 media 上传能力 ——
+        // —— 步骤：嵌入接口按白名单解析，需要媒体上传或内容编辑能力 ——
         var youtube = new { url = "https://youtu.be/dQw4w9WgXcQ" };
 
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", youtube, cancellationToken: Ct)).StatusCode);
@@ -252,12 +252,12 @@ public sealed class BlockPreviewApiTests
         Assert.Contains("不支持这个地址", rejected.Body, StringComparison.Ordinal);
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", new { url = " " }, users.Author, cancellationToken: Ct)).StatusCode);
 
-        await VerifyLocalEmbedsAsync(site, users.Author, users.Subscriber);
+        await VerifyLocalEmbedsAsync(site, users.Author, users.Contributor, users.Subscriber);
     }
 
     /// <summary>同站串联本站嵌入、匿名卡片、密码与发布状态变更，以及嵌套父块缓存。</summary>
     private static async Task VerifyLocalEmbedsAsync(NetPress.Testing.TestSite site,
-        System.Security.Claims.ClaimsPrincipal author, System.Security.Claims.ClaimsPrincipal subscriber)
+        System.Security.Claims.ClaimsPrincipal author, System.Security.Claims.ClaimsPrincipal contributor, System.Security.Claims.ClaimsPrincipal subscriber)
     {
         await using var scope = site.CreateScope();
         var services = scope.ServiceProvider;
@@ -301,6 +301,9 @@ public sealed class BlockPreviewApiTests
         foreach (var invalid in new[] { "https://outside.example" + permalink, "http://user@localhost" + permalink, "http://localhost/api/v1/content/post", "http://localhost/other-base" + permalink })
             Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await Resolve(invalid)).StatusCode);
         Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", new { url = permalink }, subscriber, cancellationToken: Ct)).StatusCode);
+        var contributorEmbed = await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", new { url = permalink }, contributor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, contributorEmbed.StatusCode);
+        Assert.Equal("http://localhost" + permalink, ApiClient.Json(contributorEmbed).GetProperty("url").GetString());
 
         // 同一父树先后引用不同来源；客户端提交的 iframe 代码没有任何可信度。
         var renderer = services.GetRequiredService<IBlockRenderer>();
