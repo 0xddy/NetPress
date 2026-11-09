@@ -92,8 +92,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         {
             var blocks = source.Contains("<!-- wp:", StringComparison.Ordinal) ? ConvertGutenberg(source, options) : ConvertClassic(source, options);
             var tree = blocks.Count == 0 ? BlockTree.Empty : new BlockTree { Blocks = blocks };
-            if (options.MapMediaId is { } map)
-                RemapBackgroundImages(tree, map);
+            if (options.MapMediaId is not null || options.RewriteUrl is not null)
+                RemapBackgroundImages(tree, options.MapMediaId, options.RewriteUrl);
             return tree;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -102,27 +102,70 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         }
     }
 
-    /// <summary>背景沿用有效 URL，只映射核心区块的媒体标识；缺少目标时去掉原站 ID。</summary>
-    internal static void RemapBackgroundImages(BlockTree tree, Func<long, long?> map)
+    /// <summary>映射基础与设备背景的媒体标识，并为未经平面字段转换的设备背景改写有效 URL。</summary>
+    internal static void RemapBackgroundImages(BlockTree tree, Func<long, long?>? map, Func<string, string>? rewriteViewportUrl = null)
     {
         foreach (var block in tree.Flatten())
         {
             if (!block.Type.StartsWith("core/", StringComparison.Ordinal) || block.Attrs is not { ValueKind: JsonValueKind.Object } raw ||
-                !raw.TryGetProperty("backgroundImage", out var image) || image.ValueKind != JsonValueKind.Object ||
-                !image.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.Number || !id.TryGetInt64(out var source) || source <= 0)
+                !raw.TryGetProperty("backgroundImage", out _) && !raw.TryGetProperty("viewportStyles", out _))
             {
                 continue;
             }
+
+            var attrs = JsonNode.Parse(raw.GetRawText())!.AsObject();
+            var changed = Remap(attrs["backgroundImage"]);
+            if (attrs["viewportStyles"] is JsonObject styles)
+            {
+                foreach (var (name, value) in styles)
+                {
+                    if (value is not JsonObject style)
+                        continue;
+                    changed |= RemapViewport(style);
+                    if (name is "@mobile" or "@tablet")
+                    {
+                        foreach (var (state, nested) in style)
+                        {
+                            if (state is ":hover" or ":focus" or ":focus-visible" or ":active" && nested is JsonObject pseudo)
+                                changed |= RemapViewport(pseudo);
+                        }
+                    }
+                }
+            }
+            if (changed)
+                block.Attrs = JsonSerializer.SerializeToElement(attrs);
+        }
+
+        bool Remap(JsonNode? candidate)
+        {
+            if (map is null || candidate is not JsonObject image || image["id"] is not JsonValue id || !id.TryGetValue<long>(out var source) || source <= 0)
+                return false;
             var target = map(source);
             if (target == source)
-                continue;
-            var attrs = JsonNode.Parse(raw.GetRawText())!.AsObject();
-            var background = attrs["backgroundImage"]!.AsObject();
+                return false;
             if (target is > 0)
-                background["id"] = target.Value;
+                image["id"] = target.Value;
             else
-                background.Remove("id");
-            block.Attrs = JsonSerializer.SerializeToElement(attrs);
+                image.Remove("id");
+            return true;
+        }
+
+        bool RemapViewport(JsonObject style)
+        {
+            if ((style["background"] as JsonObject)?["backgroundImage"] is not JsonObject image)
+                return false;
+            var changed = Remap(image);
+            if (rewriteViewportUrl is not null && image["url"] is JsonValue source &&
+                source.TryGetValue<string>(out var url) && url is not null && InlineImage.IsSafeSource(url))
+            {
+                var rewritten = rewriteViewportUrl(url);
+                if (rewritten != url && InlineImage.IsSafeSource(rewritten))
+                {
+                    image["url"] = rewritten;
+                    changed = true;
+                }
+            }
+            return changed;
         }
     }
 

@@ -48,6 +48,7 @@ export function colorCounterpart(name: string): string | undefined {
 export function colorAttrs(
   definition: BlockDefinition,
   attrs: Readonly<Record<string, unknown>>,
+  inlinePresets = false,
 ): {
   readonly classes: readonly string[];
   readonly style: string | null;
@@ -72,6 +73,10 @@ export function colorAttrs(
       custom = attrs[customName];
     const separatorColor = definition.name === "core/separator" && property === "background-color";
     if (isColorSlug(preset)) {
+      if (inlinePresets) {
+        declarations.push(`${property}:var(--np-color-${preset})`);
+        if (separatorColor) declarations.push(`color:var(--np-color-${preset})`);
+      }
       classes.push(marker);
       if (
         property !== "background-color" ||
@@ -98,11 +103,17 @@ export function colorAttrs(
   add(definition.supports?.textColor, "textColor", "customTextColor", "has-text-color", "color");
   if (supported) {
     if (presetGradient || customGradient) {
-      if (presetGradient) classes.push(`has-${presetGradient}-gradient-background`);
+      if (presetGradient && inlinePresets && definition.name !== "core/separator")
+        declarations.push(`background-image:var(--wp--preset--gradient--${presetGradient})`);
+      else if (presetGradient) classes.push(`has-${presetGradient}-gradient-background`);
       else if (definition.name !== "core/separator")
         declarations.push(`background-image:${customGradient}`);
       if (!classes.includes("has-background")) classes.push("has-background");
     }
   }
+  // 设备或状态上的纯色需要覆盖基础层的渐变。
+  if (inlinePresets && !presetGradient && !customGradient &&
+      declarations.some((value) => value.startsWith("background-color:")))
+    declarations.push("background-image:none");
   return { classes, style: declarations.length ? declarations.join(";") : null };
 }

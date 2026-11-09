@@ -6,7 +6,7 @@ namespace NetPress.Blocks;
 /// <summary>主题预设与自定义纯色共用的包装属性；预设优先，自定义颜色支持透明度。</summary>
 internal static partial class BlockColors
 {
-    internal static string? Build(BlockDefinition definition, JsonElement attrs, List<string> classes)
+    internal static string? Build(BlockDefinition definition, JsonElement attrs, List<string> classes, bool inlinePresets = false)
     {
         var supports = definition.Supports;
         var separator = definition.Name == "core/separator" && supports.BackgroundColor;
@@ -18,12 +18,18 @@ internal static partial class BlockColors
         Add(supports.TextColor, "textColor", "customTextColor", "has-text-color", "color");
         if (presetGradient is not null || rawGradient is not null)
         {
-            if (presetGradient is not null)
+            if (presetGradient is not null && inlinePresets && !separator)
+                declarations.Add($"background-image:var(--wp--preset--gradient--{presetGradient})");
+            else if (presetGradient is not null)
                 classes.Add($"has-{presetGradient}-gradient-background");
             else if (!separator)
                 declarations.Add("background-image:" + rawGradient);
             if (!classes.Contains("has-background"))
                 classes.Add("has-background");
+        }
+        else if (inlinePresets && declarations.Any(static declaration => declaration.StartsWith("background-color:", StringComparison.Ordinal)))
+        {
+            declarations.Add("background-image:none");
         }
         return declarations.Count == 0 ? null : string.Join(';', declarations);
 
@@ -36,6 +42,12 @@ internal static partial class BlockColors
 
             if (Text(attrs, presetName) is { } preset && Slug().IsMatch(preset))
             {
+                if (inlinePresets)
+                {
+                    declarations.Add(property + ":var(--np-color-" + preset + ")");
+                    if (separator && property == "background-color")
+                        declarations.Add("color:var(--np-color-" + preset + ")");
+                }
                 classes.Add(marker);
                 if (property != "background-color" || rawGradient is null && !(separator && presetGradient is not null))
                 {

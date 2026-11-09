@@ -24,8 +24,10 @@ import { bindingControl } from "../../bindings/control";
 import { findById } from "../../serialize/ids";
 import { canLink, linkAt } from "../../canvas/marks";
 import { setVisibilityViewport } from "../../canvas/visibility";
+import { viewportBreakpointPixels } from "../../schema/viewport-css";
+import type { ViewportBreakpoints } from "../../schema/viewport-styles";
 import { useApp } from "../services";
-import { useUi } from "../ui";
+import { useUi, type DeviceType } from "../ui";
 import { CodeEditor } from "./CodeEditor";
 import { PostTitle } from "./PostTitle";
 import { MIN_REGION_WIDTH, RegionResizeHandle, useRegionWidthLimit } from "./RegionResizeHandle";
@@ -36,6 +38,17 @@ export interface CanvasProps {
   readonly canvasHost: HTMLElement;
   readonly inactive?: boolean;
   readonly inlinePart?: boolean;
+}
+
+function devicePreviewWidth(device: DeviceType, breakpoints: ViewportBreakpoints): number | undefined {
+  if (device === "desktop") return undefined;
+  const upper = breakpoints[device];
+  if (upper === undefined) return undefined;
+  const width = viewportBreakpointPixels(upper);
+  const lower = device === "tablet" && breakpoints.mobile !== undefined
+    ? viewportBreakpointPixels(breakpoints.mobile) : 0;
+  // 常规预览取上界减 1px。区间不足 1px 时使用包含在区间内的上界。
+  return width - 1 > lower ? width - 1 : width;
 }
 
 /** 画布区。 */
@@ -55,6 +68,7 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
   const frameId = useId();
   const widthLimit = useRegionWidthLimit(desktopRegion ? stage : null);
   const previewWidth = ui.regionPreviewWidth;
+  const deviceWidth = inlinePart ? undefined : devicePreviewWidth(ui.device, ui.viewportBreakpoints);
   const [typing, setTyping] = useState(false);
   const [sectionId, setSectionId] = useState<string | null>(null);
   const [linkRequested, setLinkRequested] = useState(false);
@@ -311,7 +325,10 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
     <div
       class={inlinePart ? "npe-inline-part-canvas" : `npe-app__canvas is-device-${ui.device}${ui.zoomedOut ? " is-zoomed-out" : ""}${regionStage ? " is-region-stage" : ""}`}
       ref={regionStage ? setStage : null}
-      style={desktopRegion && previewWidth !== null ? { "--npe-region-preview-width": `${previewWidth}px` } : undefined}
+      style={{
+        ...(deviceWidth !== undefined && { "--npe-device-preview-width": `${deviceWidth}px` }),
+        ...(desktopRegion && previewWidth !== null && { "--npe-region-preview-width": `${previewWidth}px` }),
+      }}
       role="region"
       aria-label={__("Canvas.EditorCanvas")}
     >

@@ -4,4 +4,7 @@ import type { DimensionsPanelProps } from "../spacing/types";
 export type LayoutPanelProps = Pick<
   DimensionsPanelProps,
   "definition" | "node" | "prefix" | "onChange" | "announce" | "disabled"
->;
+> & {
+  /** 设备编辑保留基础布局类型。 */
+  readonly responsive?: boolean | undefined;
+};

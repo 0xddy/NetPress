@@ -145,11 +145,12 @@ export class NavigationOverlays {
           this.notify();
         },
       });
-      const store = createStore(canvas, context, media);
+      const ui = createUiStore({ sidebarTab: "block", mode: "visual", zoomedOut: false, fixedToolbar: false });
+      const store = createStore(canvas, context, media, ui);
       store.setPalette(this.root.store.palette);
       const app: AppServices = {
         ...this.root, store, overlayRoot: this.root,
-        ui: createUiStore({ sidebarTab: "block", mode: "visual", zoomedOut: false, fixedToolbar: false }),
+        ui,
         data: { ...this.root.data, type: { name: part ? "template-part" : "navigation-overlay", label: __("Navigation.TemplatePart"), icon: "layout", supports: [] },
           ...(part && this.root.data.region && { region: { ...this.root.data.region, name: part.name, label: record.title, apiPath: part.apiPath } }),
           metaBoxes: null },

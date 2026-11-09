@@ -145,8 +145,11 @@ internal static partial class BlockLayout
     }
 
     internal static Style? Build(BlockDefinition definition, JsonElement attrs) =>
+        Build(definition, attrs, EffectiveLayout(definition, attrs));
+
+    internal static Style? Build(BlockDefinition definition, JsonElement attrs, JsonElement layout) =>
         Build(definition.Supports, attrs, definition.Name is "core/term-template" or "core/post-template" ? "1.25em" : null,
-            EffectiveLayout(definition, attrs));
+            layout);
 
     private static Style? Build(BlockSupports supports, JsonElement attrs, string? defaultGap, JsonElement layout)
     {

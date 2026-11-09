@@ -4,11 +4,14 @@
  */
 import type { EditorState, Transaction } from "prosemirror-state";
 import { useLayoutEffect, useState } from "preact/hooks";
+import type { UiStore } from "../app/ui";
 import type { Canvas } from "../canvas/create";
+import { setCanvasResponsivePalette } from "../canvas/layout";
 import type { MountContext } from "../context";
 import { setCanvasPalette } from "../canvas/views/image-duotone";
 import { setButtonWidths } from "../canvas/views/button";
 import { setShadowPalette } from "../schema/shadow";
+import { DEFAULT_VIEWPORT_BREAKPOINTS } from "../schema/viewport-styles";
 import { EMPTY_PALETTE, type ThemePalette } from "../inspector/controls/types";
 import { nullMediaService, type MediaService } from "../media/service";
 
@@ -36,6 +39,7 @@ export function createStore(
   canvas: Canvas,
   context: MountContext | null,
   media: MediaService = nullMediaService,
+  ui?: UiStore,
 ): EditorStore {
   const listeners = new Set<(transaction?: Transaction) => void>();
   let palette: ThemePalette = EMPTY_PALETTE;
@@ -50,6 +54,7 @@ export function createStore(
       return palette;
     },
     setPalette(next) {
+      if (canvas.view.isDestroyed) return;
       palette = next;
       canvas.view.dom.classList.toggle(
         "supports-sticky-position",
@@ -57,7 +62,14 @@ export function createStore(
       );
       setButtonWidths(canvas.view, next.buttonWidths);
       setShadowPalette(canvas.view.dom, next.shadows);
+      setCanvasResponsivePalette(canvas.view, next);
       setCanvasPalette(canvas.events, next);
+      if (ui) {
+        const current = ui.get().viewportBreakpoints;
+        const viewportBreakpoints = next.viewportBreakpoints ?? DEFAULT_VIEWPORT_BREAKPOINTS;
+        if (current.mobile !== viewportBreakpoints.mobile || current.tablet !== viewportBreakpoints.tablet)
+          ui.set({ viewportBreakpoints });
+      }
       for (const listener of listeners) listener();
     },
     subscribe(listener) {

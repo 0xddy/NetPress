@@ -202,7 +202,31 @@ public sealed class BlockThemingTests
               { "type": "core/paragraph", "attrs": { "text": "设备排版", "customFontSize": "20px", "viewportStyles": {
                 "@mobile": { "typography": { "fontSize": "34px" } },
                 "@tablet": { "typography": { "lineHeight": 1.8, "fontSize": "35px;display:none" } }
-              } } }
+              } } },
+              { "type": "core/group", "attrs": { "layout": { "type": "flex", "flexWrap": "nowrap" }, "viewportStyles": {
+                "@mobile": {
+                  "layout": { "orientation": "vertical", "justifyContent": "center" },
+                  "color": { "background": "var:preset|color|primary" },
+                  "background": { "backgroundImage": { "url": "/sample;wide.png" }, "backgroundPosition": "center center" },
+                  "elements": { "link": { "color": { "text": "#345678" } } },
+                  "spacing": { "padding": "var:preset|spacing|30", "blockGap": "10px" },
+                  "border": { "width": "3px", "radius": { "topLeft": "7px" } },
+                  "dimensions": { "minHeight": "180px" }
+                }
+              } }, "children": [
+                { "type": "core/paragraph", "attrs": { "text": "设备布局子项", "viewportStyles": {
+                  "@mobile": { "layout": { "selfStretch": "fill" }, ":hover": { "color": { "text": "#a1b2c3" } } }
+                } } }
+              ] },
+              { "type": "core/buttons", "children": [
+                { "type": "core/button", "attrs": { "text": "设备按钮", "url": "/target", "viewportStyles": {
+                  ":focus-visible": { "color": { "background": "#456789" } },
+                  "@mobile": {
+                    "dimensions": { "width": "var:preset|dimension|100" },
+                    ":hover": { "color": { "background": "#234567" } }
+                  }
+                } } }
+              ] }
             ] }
             """);
 
@@ -215,6 +239,24 @@ public sealed class BlockThemingTests
         Assert.Contains("line-height:1.8!important", single, StringComparison.Ordinal);
         Assert.Contains("style=\"font-size:20px\"", single, StringComparison.Ordinal);
         Assert.DoesNotContain("font-size:35px;display:none", single, StringComparison.Ordinal);
+        Assert.Contains("background-color:var(--np-color-primary)!important", single, StringComparison.Ordinal);
+        Assert.Contains("background-image:url(\"/sample\\3b wide.png\")!important", single, StringComparison.Ordinal);
+        Assert.Contains("background-position:center center!important", single, StringComparison.Ordinal);
+        Assert.Contains("color:#345678!important", single, StringComparison.Ordinal);
+        Assert.Contains("padding-left:var(--np-spacing-30)!important", single, StringComparison.Ordinal);
+        Assert.Contains("gap:10px!important", single, StringComparison.Ordinal);
+        Assert.Contains("border-style:solid!important", single, StringComparison.Ordinal);
+        Assert.Contains("border-width:3px!important", single, StringComparison.Ordinal);
+        Assert.Contains("border-top-left-radius:7px!important", single, StringComparison.Ordinal);
+        Assert.Contains("min-height:180px!important", single, StringComparison.Ordinal);
+        Assert.Contains("flex-direction:column!important", single, StringComparison.Ordinal);
+        Assert.Contains("align-items:center!important", single, StringComparison.Ordinal);
+        Assert.Contains("flex-grow:1!important", single, StringComparison.Ordinal);
+        Assert.Contains(".np-button-box:has(", single, StringComparison.Ordinal);
+        Assert.Contains("--np-button-width:100%!important", single, StringComparison.Ordinal);
+        Assert.Contains(":hover{background-color:#234567!important", single, StringComparison.Ordinal);
+        Assert.Contains(":focus-visible{background-color:#456789!important", single, StringComparison.Ordinal);
+        Assert.DoesNotContain("#a1b2c3", single, StringComparison.Ordinal);
 
         // 列表页模板只用标题与摘要：一块都不渲染（懒）
         var home = (await site.SendAsync("/", Ct)).Body;

@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using NetPress.Localization;
 using NetPress.Themes;
 using NetPress.Theming.Liquid;
@@ -11,8 +13,46 @@ namespace NetPress.Theming;
 /// 槽的值优先读 <c>value</c>（NetPress 的 theme.json 用它），也认 WordPress 风格的 <c>color</c> / <c>size</c> / <c>fontFamily</c>；
 /// <c>name</c> 没写就用 slug。slug 不合法（见 <see cref="TokenCss.IsSlug"/>）的槽跳过：class 名与令牌名都由它拼出来。
 /// </summary>
-public sealed class ThemePalette : IThemePalette
+public sealed partial class ThemePalette : IThemePalette
 {
+    private static readonly IReadOnlyDictionary<string, string> DefaultViewports =
+        new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["mobile"] = "480px", ["tablet"] = "782px" });
+
+    /// <inheritdoc />
+    public IReadOnlyDictionary<string, string> ViewportBreakpoints
+    {
+        get
+        {
+            var viewport = StyleMerge.Get(_runtime.Settings, "viewport");
+            var mobile = ReadBreakpoint(viewport, "mobile");
+            var tablet = ReadBreakpoint(viewport, "tablet");
+            if (mobile is null && tablet is null)
+                return DefaultViewports;
+
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (mobile is { } small)
+                result["mobile"] = small.Size;
+            if (tablet is { } medium && (mobile is null || mobile.Value.Pixels < medium.Pixels))
+                result["tablet"] = medium.Size;
+            return result;
+        }
+    }
+
+    private static (string Size, double Pixels)? ReadBreakpoint(JsonElement? viewport, string device)
+    {
+        if (StyleMerge.Get(viewport, device) is not { ValueKind: JsonValueKind.String } raw || raw.GetString()?.Trim() is not { } size)
+            return null;
+        var match = ViewportLength().Match(size);
+        if (!match.Success || !double.TryParse(match.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount) || !double.IsFinite(amount))
+            return null;
+        var pixels = match.Groups[2].Value == "px" ? amount : amount * 16;
+        return double.IsFinite(pixels) ? (size, pixels) : null;
+    }
+
+    [GeneratedRegex(@"\A([0-9]+|[0-9]*\.[0-9]+)(px|em|rem)\z")]
+    private static partial Regex ViewportLength();
+
     /// <inheritdoc />
     public bool SupportsStickyPosition => StyleMerge.Get(_runtime.Settings, "position.sticky")?.ValueKind == JsonValueKind.True;
 

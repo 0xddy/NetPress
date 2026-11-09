@@ -65,7 +65,7 @@ import { preformattedPlugin } from "./preformatted";
 import { readMorePlugin } from "./read-more";
 import { footnotesPlugin, syncFootnotes } from "./footnotes";
 import { visibilityPlugin } from "./visibility";
-import { layoutPlugin, syncGridLayout } from "./layout";
+import { layoutPlugin, setCanvasResponsivePalette, syncGridLayout } from "./layout";
 import { queryPreviewPlugin } from "./query";
 import { createQueryCompatibilityPlugin, queryCompatibilityKey } from "./query-navigation";
 import { filesPlugin } from "./files";
@@ -719,6 +719,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
         mirrorView.dom.classList.toggle("supports-sticky-position", palette.supportsStickyPosition === true);
         setButtonWidths(mirrorView, palette.buttonWidths);
         setShadowPalette(mirrorView.dom, palette.shadows);
+        setCanvasResponsivePalette(mirrorView, palette);
         setCanvasPalette(mirrorEvents, palette);
       };
       events.addEventListener(duotonePaletteChanged, refreshPalette);

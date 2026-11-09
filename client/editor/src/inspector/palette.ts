@@ -4,6 +4,7 @@
 import { EMPTY_PALETTE, type ThemePalette, type ThemePreset } from "./controls/types";
 import type { ThemeDuotonePreset } from "@netpress/editor-sdk";
 import { buttonWidthValue } from "../schema/layout";
+import { viewportBreakpointLength, viewportBreakpointPixels } from "../schema/viewport-css";
 
 interface PaletteResponse {
   readonly duotones?: ThemePalette["duotones"];
@@ -18,6 +19,7 @@ interface PaletteResponse {
   readonly spacing?: readonly ThemePreset[];
   readonly spacingUnits?: readonly string[];
   readonly buttonWidths?: readonly ThemePreset[];
+  readonly viewportBreakpoints?: unknown;
   readonly supportsStickyPosition?: boolean;
   readonly imageLightboxEnabled?: boolean;
   readonly canEditImageLightbox?: boolean;
@@ -38,6 +40,19 @@ function isDuotone(preset: ThemeDuotonePreset | null): preset is ThemeDuotonePre
   );
 }
 
+function viewportBreakpoints(value: unknown): ThemePalette["viewportBreakpoints"] {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const raw = value as Readonly<Record<string, unknown>>;
+  const mobile = viewportBreakpointLength(raw.mobile);
+  const tablet = viewportBreakpointLength(raw.tablet);
+  const tabletEnabled = tablet !== null &&
+    (mobile === null || viewportBreakpointPixels(mobile) < viewportBreakpointPixels(tablet));
+  return {
+    ...(mobile !== null && { mobile }),
+    ...(tabletEnabled && { tablet }),
+  };
+}
+
 /** 取主题预设。 */
 export async function loadPalette(
   apiBase: string,
@@ -50,6 +65,7 @@ export async function loadPalette(
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const body = (await response.json()) as PaletteResponse;
+    const breakpoints = viewportBreakpoints(body.viewportBreakpoints);
     return {
       colors: presets(body.colors),
       ...(Array.isArray(body.duotones) ? { duotones: body.duotones.filter(isDuotone) } : {}),
@@ -80,6 +96,7 @@ export async function loadPalette(
       fontSizes: presets(body.fontSizes),
       fontFamilies: presets(body.fontFamilies),
       spacing: presets(body.spacing),
+      ...(breakpoints !== undefined && { viewportBreakpoints: breakpoints }),
       ...(Array.isArray(body.spacingUnits)
         ? {
             spacingUnits: body.spacingUnits.filter(

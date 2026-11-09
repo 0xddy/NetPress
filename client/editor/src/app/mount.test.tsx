@@ -16,6 +16,7 @@ import { emptyPost } from "./post";
 import { blockGlobals, hasGlobalStyleChanges } from "./block-global";
 import { setElementTextColor, elementTextColor } from "../schema/elements";
 import { canvasPalette } from "../canvas/views/image-duotone";
+import { loadPalette } from "../inspector/palette";
 import type { EditorNote } from "./notes/service";
 
 const context: MountContext = {
@@ -2185,11 +2186,14 @@ it("查看菜单开启设备排版，平板与手机分别撤销和重置，保�
   fetcher.mockImplementation((url, init) => String(url).endsWith("/blocks/bindings")
     ? Promise.resolve(new Response('{"items":[]}', { headers: { "Content-Type": "application/json" } }))
     : fallbackFetch(url, init));
-  const choose = async (role: string, key: string) => {
-    act(() => host.querySelector<HTMLButtonElement>(".npe-preview-dropdown button")!.click());
-    const choice = [...document.querySelectorAll<HTMLButtonElement>(`[role="${role}"]`)].find(
+  const toggleMenu = () => act(() => host.querySelector<HTMLButtonElement>(".npe-preview-dropdown button")!.click());
+  const menuChoice = (role: string, key: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>(`[role="${role}"]`)].find(
       (item) => item.textContent?.includes(__(key)),
     );
+  const choose = async (role: string, key: string) => {
+    toggleMenu();
+    const choice = menuChoice(role, key);
     expect(choice).toBeDefined();
     await act(async () => {
       choice!.click();
@@ -2218,11 +2222,14 @@ it("查看菜单开启设备排版，平板与手机分别撤销和重置，保�
   });
   await choose("menuitemcheckbox", "PreviewDropdown.ResponsiveStyles");
   expect(app.ui.get()).toMatchObject({ responsiveStyles: true, sidebarOpen: true, sidebarTab: "block" });
+  const canvasWidth = () => host.querySelector<HTMLElement>(".npe-app__canvas")!.style.getPropertyValue("--npe-device-preview-width");
   await choose("menuitemradio", "PreviewDropdown.Mobile");
+  expect(canvasWidth()).toBe("479px");
   expect(fontSize()).toBeNull();
-  expect(host.querySelector('[id$="-textColor"]')).toBeNull();
+  expect(host.querySelector('[id$="-textColor"]')).not.toBeNull();
   await enterSize("34");
   await choose("menuitemradio", "PreviewDropdown.Tablet");
+  expect(canvasWidth()).toBe("781px");
   await enterSize("28");
   const mobile = { typography: { fontSize: "34px" } };
   const tablet = { typography: { fontSize: "28px" } };
@@ -2239,6 +2246,23 @@ it("查看菜单开启设备排版，平板与手机分别撤销和重置，保�
   expect(block().attrs).toMatchObject({ customFontSize: "22px", viewportStyles: { "@mobile": mobile } });
   await choose("menuitemradio", "PreviewDropdown.Desktop");
   expect(fontSize()?.value).toBe("22");
+
+  const setBreakpoints = async (viewportBreakpoints: object) => {
+    const palette = await loadPalette(context.apiBase, async () => Response.json({ viewportBreakpoints }));
+    act(() => app.store.setPalette(palette));
+  };
+  await setBreakpoints({ mobile: "30rem", tablet: "480.5px" });
+  await choose("menuitemradio", "PreviewDropdown.Tablet");
+  expect(canvasWidth()).toBe("480.5px");
+  act(() => app.ui.set({ regionPreviewWidth: 620 }));
+  await setBreakpoints({ mobile: "31rem", tablet: "calc(50em + 2px)" });
+  expect(app.ui.get()).toMatchObject({ device: "desktop", regionPreviewWidth: null });
+  expect(canvasWidth()).toBe("");
+  toggleMenu();
+  expect(menuChoice("menuitemradio", "PreviewDropdown.Tablet")).toBeUndefined();
+  expect(menuChoice("menuitemradio", "PreviewDropdown.Desktop")?.getAttribute("aria-checked")).toBe("true");
+  act(() => menuChoice("menuitemradio", "PreviewDropdown.Mobile")!.click());
+  expect(canvasWidth()).toBe("495px");
 });
 
 it("预览复用已自动保存的正文，保存失败保留改动并允许重试", async () => {

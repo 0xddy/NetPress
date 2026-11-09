@@ -4,6 +4,7 @@
  */
 import { createContext } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
+import { DEFAULT_VIEWPORT_BREAKPOINTS, type ViewportBreakpoints } from "../schema/viewport-styles";
 import type { TemplatePartPickerRequest } from "./template-part-actions";
 
 /** 左侧次栏。 */
@@ -59,6 +60,8 @@ export interface UiState extends EditorPreferences {
   /** 当前文档的区段缩小视图，不写入用户偏好。 */
   readonly zoomedOut: boolean;
   readonly device: DeviceType;
+  /** 当前主题启用的预览设备，随调色板更新。 */
+  readonly viewportBreakpoints: ViewportBreakpoints;
   /** 仅本次编辑会话按设备设置排版。 */
   readonly responsiveStyles: boolean;
   /** 区域桌面画布的自定义宽度，null 表示铺满可用宽度。 */
@@ -145,6 +148,7 @@ export function createUiStore(initial: Partial<UiState> = {}, preferenceScope?: 
     spotlight: prefs.spotlight ?? false,
     zoomedOut: false,
     device: "desktop",
+    viewportBreakpoints: DEFAULT_VIEWPORT_BREAKPOINTS,
     responsiveStyles: false,
     regionPreviewWidth: null,
     mode: "visual",
@@ -171,6 +175,10 @@ export function createUiStore(initial: Partial<UiState> = {}, preferenceScope?: 
     get: () => state,
     set(patch) {
       const next = { ...state, ...patch };
+      if (next.device !== "desktop" && next.viewportBreakpoints[next.device] === undefined) {
+        next.device = "desktop";
+        next.regionPreviewWidth = null;
+      }
       if ("insertAt" in patch && !("insertParentId" in patch)) next.insertParentId = null;
       const compact = compactViewport();
       // 手机设置栏会覆盖已打开的概览，关闭设置后恢复先前的次栏。

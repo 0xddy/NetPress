@@ -1108,6 +1108,18 @@ public sealed class TransferTests
                 return Task.CompletedTask;
             });
         }
+        await Check("设备背景映射", () =>
+        {
+            var converted = converter.Convert(
+                """<!-- wp:group {"style":{"@mobile":{"background":{"backgroundImage":{"id":15,"url":"/source.png"},"backgroundSize":"cover"},"future":{"keep":true}}}} --><div class="wp-block-group"><!-- wp:paragraph --><p>手机背景</p><!-- /wp:paragraph --></div><!-- /wp:group -->""",
+                new HtmlConvertOptions { MapMediaId = value => value == 15 ? 91 : null, RewriteUrl = value => value == "/source.png" ? "/target.png" : value });
+            var mobile = Assert.Single(converted.Blocks).Attrs!.Value.GetProperty("viewportStyles").GetProperty("@mobile");
+            var image = mobile.GetProperty("background").GetProperty("backgroundImage");
+            Assert.Equal(91, image.GetProperty("id").GetInt64());
+            Assert.Equal("/target.png", image.GetProperty("url").GetString());
+            Assert.True(mobile.GetProperty("future").GetProperty("keep").GetBoolean());
+            return Task.CompletedTask;
+        });
         Assert.Equal(original, (await store.GetAsync(saved.Content.Id, Ct))!.Body.ToJson());
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
 

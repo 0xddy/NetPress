@@ -20,7 +20,7 @@ import type { EditorStore } from "../../ui/store";
 import { fittedFontSize } from "../../canvas/fit-text";
 import { TextIndentControl } from "./TextIndentControl";
 import { BackgroundImageRow } from "../BackgroundImageRow";
-import { isViewportTypographyAttribute, viewportTypography, type StyleViewport } from "../../schema/viewport-styles";
+import { isViewportTypographyAttribute } from "../../schema/viewport-styles";
 
 interface TypographyPanelProps {
   readonly store?: EditorStore | undefined;
@@ -30,7 +30,9 @@ interface TypographyPanelProps {
   readonly prefix: string;
   readonly onChange: (patch: Readonly<Record<string, unknown>>, separateHistory?: boolean) => void;
   readonly announce: (text: string) => void;
-  readonly viewport?: StyleViewport | undefined;
+  /** 设备或伪状态控件接收已投影的节点。 */
+  readonly responsive?: boolean | undefined;
+  readonly readResponsiveAttrs?: ((attrs: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>) | undefined;
 }
 
 interface Choice {
@@ -434,7 +436,7 @@ const CASE_PATHS = {
 export function TypographyPanel(props: TypographyPanelProps) {
   return (
     <TypographySession
-      key={`${props.prefix}-${props.definition.name}-${props.node.attrs.id}-${props.viewport ?? "base"}`}
+      key={`${props.prefix}-${props.definition.name}-${props.node.attrs.id}`}
       {...props}
     />
   );
@@ -448,28 +450,30 @@ function TypographySession({
   prefix,
   onChange,
   announce,
-  viewport,
+  responsive,
+  readResponsiveAttrs,
 }: TypographyPanelProps) {
   const supports = definition.supports;
-  const hasTextColor = !viewport && supports?.textColor;
-  const hasBackgroundColor = !viewport && supports?.backgroundColor;
-  const hasGradient = !viewport && supportsGradient(definition);
+  const hasTextColor = supports?.textColor;
+  const hasBackgroundColor = supports?.backgroundColor;
+  const hasGradient = supportsGradient(definition);
   const hasImage =
-    !viewport && ["core/quote", "core/group", "core/post-content", "core/accordion"].includes(definition.name) && !!definition.attributes.backgroundImage && !!store;
-  const supported = typographyAttributes(definition).filter(name => !viewport || isViewportTypographyAttribute(name));
+    !!definition.attributes.backgroundImage && !!store &&
+    (responsive ? !!readResponsiveAttrs : ["core/quote", "core/group", "core/post-content", "core/accordion"].includes(definition.name));
+  const supported = typographyAttributes(definition).filter(name => !responsive || isViewportTypographyAttribute(name));
   const dropCap =
-    !viewport && definition.name === "core/paragraph" && definition.attributes.dropCap?.type === "boolean";
+    !responsive && definition.name === "core/paragraph" && definition.attributes.dropCap?.type === "boolean";
   const bindings = bindingsOf(node);
-  const attrs: Node["attrs"] = viewport ? viewportTypography(node.attrs, viewport) : node.attrs;
+  const attrs = node.attrs;
   const text = (name: string): string => attrs[name] ?? "";
-  const readOnly = store?.canvas.view.editable === false || (!!viewport && !!bindings.viewportStyles);
+  const readOnly = store?.canvas.view.editable === false || (!!responsive && !!bindings.viewportStyles);
   const bound = (names: readonly string[]) => readOnly || names.some((name) => !!bindings[name]);
   const [, setMeasurementTick] = useState(0);
   const warned = useRef(false);
   useLayoutEffect(() => store?.subscribe(() => setMeasurementTick((tick) => tick + 1)), [store]);
   const measuredSize = store ? fittedFontSize(store.state, String(node.attrs.id)) : null;
   const smallFit =
-    !viewport && node.attrs.fitText === true && measuredSize !== null && measuredSize > 0 && measuredSize < 12;
+    !responsive && node.attrs.fitText === true && measuredSize !== null && measuredSize > 0 && measuredSize < 12;
   useLayoutEffect(() => {
     if (!smallFit) warned.current = false;
     if (smallFit && !warned.current) {
@@ -543,7 +547,7 @@ function TypographySession({
         return !bindings[name] && !(counterpart && bindings[counterpart]);
       })
       .map((name) => [name, name === "dropCap" ? false : null]);
-    if (entries.length) onChange(Object.fromEntries(entries), !!viewport);
+    if (entries.length) onChange(Object.fromEntries(entries), !!responsive);
   };
   const fixed: MenuEntry[] = [];
   if (hasTextColor)
@@ -904,12 +908,12 @@ function TypographySession({
                   attrs={attrs}
                   palette={palette}
                   prefix={prefix}
-                  disabled={bound(["fontSize", "customFontSize"]) || (!!viewport && node.attrs.fitText === true)}
+                  disabled={bound(["fontSize", "customFontSize"]) || (!!responsive && node.attrs.fitText === true)}
                   onChange={(patch, separateHistory) => {
                     const changesSize = !!patch.fontSize || !!patch.customFontSize;
-                    if (!viewport && changesSize && supports?.fitText && bound(["fitText"])) return;
+                    if (!responsive && changesSize && supports?.fitText && bound(["fitText"])) return;
                     onChange(
-                      !viewport && changesSize && supports?.fitText ? { ...patch, fitText: null } : patch,
+                      !responsive && changesSize && supports?.fitText ? { ...patch, fitText: null } : patch,
                       separateHistory,
                     );
                   }}
@@ -1019,7 +1023,8 @@ function TypographySession({
             />
           </div>
           {hasImage && (
-            <BackgroundImageRow store={store!} node={node} prefix={prefix} onChange={onChange} />
+            <BackgroundImageRow store={store!} node={node} prefix={prefix} onChange={onChange}
+              readResponsiveAttrs={readResponsiveAttrs} disabled={readOnly} />
           )}
           {supports?.backgroundColor &&
             hintedVisible("background", "color", ["backgroundColor", "customBackgroundColor"]) && (

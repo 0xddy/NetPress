@@ -507,6 +507,7 @@ public static class SiteEndpoints
             Spacing = Presets(palette?.Spacing, translator),
             SpacingUnits = palette?.SpacingUnits,
             ButtonWidths = Presets(palette?.ButtonWidths ?? BlockButtonWidth.Defaults, translator),
+            ViewportBreakpoints = palette?.ViewportBreakpoints,
             SupportsStickyPosition = palette?.SupportsStickyPosition ?? false,
             ImageLightboxEnabled = palette?.ImageLightboxEnabled ?? false,
             CanEditImageLightbox = palette?.CanEditImageLightbox ?? true,

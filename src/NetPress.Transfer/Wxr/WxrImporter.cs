@@ -1040,7 +1040,7 @@ public sealed partial class WxrImporter : IWxrImporter
     /// <summary>NetPress 之间往返的区块树：图片 / 视频的 <c>media</c> 与图集的 <c>items</c> 里是原站的媒体 ID，换成本站的（换不出来的留着——附件没下载时就是原值）。</summary>
     private static void RemapMediaIds(BlockTree tree, ImportState state)
     {
-        HtmlBlockConverter.RemapBackgroundImages(tree, id => state.MediaIds.TryGetValue(id, out var mapped) ? mapped : null);
+        HtmlBlockConverter.RemapBackgroundImages(tree, id => state.MediaIds.TryGetValue(id, out var mapped) ? mapped : null, state.RewriteUrl);
         // 文件必须保留下载 URL，但未导入的原站媒体 ID 不能误指向本站同号附件。
         foreach (var file in tree.Flatten().Where(static block => block.Type == "core/file"))
         {

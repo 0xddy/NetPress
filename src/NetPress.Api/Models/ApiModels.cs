@@ -1408,6 +1408,10 @@ public sealed record ThemePresetResponse(string Slug, string Name, string Value)
 /// <summary>当前主题合并后的设计预设：编辑器的颜色、字号、间距控件按它出选项。</summary>
 public sealed class BlockPaletteResponse
 {
+    /// <summary>已启用设备的主题响应式样式上界。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, string>? ViewportBreakpoints { get; set; }
+
     /// <summary>主题允许的尺寸单位；未配置时省略，空数组保留显式设置。</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? SpacingUnits { get; set; }

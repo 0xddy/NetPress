@@ -11,6 +11,7 @@ export interface DimensionsPanelProps {
   readonly palette: ThemePalette;
   readonly prefix: string;
   readonly disabled?: boolean;
+  readonly responsive?: boolean | undefined;
   /** 仅实际直接父分组为网格时传入；最大跨度来自画布计算轨道。 */
   readonly flex?: { readonly vertical: boolean } | undefined;
   readonly grid?: { readonly columns?: number | undefined } | undefined;

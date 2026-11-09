@@ -79,6 +79,7 @@ export function SpacingRow({
   disabled,
   onChange,
   placeholder,
+  preferSlider = false,
 }: {
   readonly placeholder?: string;
   readonly side?: RowSide;
@@ -87,6 +88,7 @@ export function SpacingRow({
   readonly value: SpacingValue;
   readonly presets: readonly ThemePreset[];
   readonly disabled: boolean;
+  readonly preferSlider?: boolean | undefined;
   readonly onChange: (value: SpacingValue) => void;
 }) {
   const minimum = kind === "minHeight" || kind === "minWidth";
@@ -293,6 +295,7 @@ export function SpacingRow({
         </div>
       )}
       {!custom &&
+        !preferSlider &&
         kind !== "blockGap" &&
         kind !== "buttonGap" &&
         kind !== "buttonWidth" &&
@@ -407,8 +410,9 @@ function SpacingControl({
   node,
   palette,
   onChange,
+  responsive,
   disabled = false,
-}: Pick<DimensionsPanelProps, "node" | "palette" | "onChange"> & {
+}: Pick<DimensionsPanelProps, "node" | "palette" | "onChange" | "responsive"> & {
   readonly kind: SpacingKind;
   readonly sides: readonly SpacingSide[];
   readonly disabled?: boolean;
@@ -458,6 +462,7 @@ function SpacingControl({
               kind={kind}
               value={values[row.sides[0]!]}
               presets={palette.spacing}
+              preferSlider={responsive}
               disabled={rowDisabled}
               onChange={(value) => {
                 if (!rowDisabled) onChange(spacingPatch(kind, node.attrs, row.sides, value));
@@ -488,6 +493,7 @@ function DimensionsSession({
   onChange,
   announce,
   disabled = false,
+  responsive,
   grid,
   flex,
 }: DimensionsPanelProps) {
@@ -1029,6 +1035,7 @@ function DimensionsSession({
               palette={palette}
               onChange={onChange}
               disabled={disabled}
+              responsive={responsive}
             />
           ),
         )}

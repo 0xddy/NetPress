@@ -54,6 +54,7 @@ function accepts(pattern: RegExp, value: unknown): value is string {
 export function spacingAttrs(
   definition: BlockDefinition,
   attrs: Readonly<Record<string, unknown>>,
+  inlinePresets = false,
 ): { readonly classes: readonly string[]; readonly style: string | null } {
   const classes: string[] = [];
   const declarations: string[] = [];
@@ -70,8 +71,10 @@ export function spacingAttrs(
       const [name, customName] = spacingNames(kind, side);
       const preset = attrs[name],
         custom = attrs[customName];
-      if (accepts(SLUG, preset)) classes.push(`has-${kind}-${side}-${preset}`);
-      else if (accepts(kind === "padding" ? LENGTH : SIGNED_LENGTH, custom))
+      if (accepts(SLUG, preset)) {
+        classes.push(`has-${kind}-${side}-${preset}`);
+        if (inlinePresets) declarations.push(`${kind}-${side}:var(--np-spacing-${preset})`);
+      } else if (accepts(kind === "padding" ? LENGTH : SIGNED_LENGTH, custom))
         declarations.push(`${kind}-${side}:${custom}`);
     }
   }

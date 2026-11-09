@@ -29,6 +29,8 @@ const positions = ["left", "center", "right"] as const;
 export function LayoutPanel(props: LayoutPanelProps) {
   if (!props.definition.supports?.layout || ["core/details", "core/accordion-item", "core/accordion-panel", "core/tabs"].includes(props.definition.name)) return null;
   const layout = props.definition.name === "core/tab-list" ? { ...layoutRecord(props.node.attrs.layout), type: "flex" } : effectiveLayout(props.definition, props.node.attrs) ?? {};
+  // 普通流的设备间距由尺寸面板管理，内容宽度与对齐只作用于受限布局。
+  if (props.responsive && !["flex", "grid", "constrained"].includes(String(layout.type))) return null;
   // 子面板读取同一呈现值；替身节点不进入文档或历史，编辑时仍由原 onChange 提交补丁。
   const resolvedProps = (props.definition.name === "core/tab-list" || props.node.attrs.layout == null) && Object.keys(layout).length
     ? { ...props, node: props.node.type.create({ ...props.node.attrs, layout }, props.node.content, props.node.marks) }
@@ -36,7 +38,7 @@ export function LayoutPanel(props: LayoutPanelProps) {
   const disabled = props.disabled || layoutBindingBlocked("layout", bindingsOf(props.node));
   return (
     <>
-      {props.definition.name === "core/group" && (
+      {props.definition.name === "core/group" && !props.responsive && (
         <div class="npe-layout__variations" role="group" aria-label={__("GroupLayout.Transform")}>
           {groupChoices().map((item) => (
             <button
@@ -76,6 +78,7 @@ function LayoutSession({
   prefix,
   onChange,
   announce,
+  responsive,
 }: LayoutPanelProps) {
   const labels = {
     contentSize: __("LayoutPanel.ContentWidth"),
@@ -103,14 +106,14 @@ function LayoutSession({
   const toggle = (checked: boolean, separateHistory?: boolean) =>
     patch(
       {
-        type: checked ? "constrained" : "default",
+        ...(!responsive ? { type: checked ? "constrained" : "default" } : {}),
         contentSize: null,
         wideSize: null,
         ...(justification ? { justifyContent: null } : {}),
       },
       separateHistory,
     );
-  const changed = constrained || fields.some((field) => layout[field] != null);
+  const changed = (!responsive && constrained) || fields.some((field) => layout[field] != null);
   return (
     <section class="npe-layout" aria-labelledby={`${prefix}-layout-heading`}>
       <div class="npe-layout__heading">
@@ -124,7 +127,7 @@ function LayoutSession({
             {
               label: __("LayoutPanel.Layout"),
               items: [
-                {
+                ...(!responsive ? [{
                   id: "content",
                   label: __("LayoutPanel.UseContentWidth"),
                   ariaLabel: changed
@@ -135,7 +138,7 @@ function LayoutSession({
                   disabled: disabled || !changed,
                   closeOnSelect: false,
                   onSelect: () => toggle(false, true),
-                },
+                }] : []),
                 ...fields.map((field) => ({
                   id: field,
                   label: labels[field],
@@ -174,7 +177,7 @@ function LayoutSession({
           ]}
         />
       </div>
-      <ToggleControl
+      {!responsive && <ToggleControl
         label={__("LayoutPanel.InnerBlocksUseContentWidth")}
         checked={constrained}
         disabled={disabled}
@@ -184,7 +187,7 @@ function LayoutSession({
             ? __("LayoutPanel.NestedBlocksUseContentWidthWithOptionsForFullAnd")
             : __("LayoutPanel.NestedBlocksWillFillTheWidthOfThisContainer")
         }
-      />
+      />}
       {FIELDS.filter((field) => field !== "justifyContent" && visible(field)).map((field) => (
         <div key={field} class="npe-layout__field">
           <label for={`${prefix}-${field}`}>{labels[field]}</label>

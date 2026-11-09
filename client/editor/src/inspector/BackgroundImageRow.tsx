@@ -26,11 +26,15 @@ export function BackgroundImageRow({
   node,
   prefix,
   onChange,
+  readResponsiveAttrs,
+  disabled = false,
 }: {
   readonly store: EditorStore;
   readonly node: Node;
   readonly prefix: string;
   readonly onChange: (patch: Readonly<Record<string, unknown>>, separateHistory?: boolean) => void;
+  readonly readResponsiveAttrs?: ((attrs: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>) | undefined;
+  readonly disabled?: boolean | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -50,7 +54,7 @@ export function BackgroundImageRow({
   const raw = node.attrs.backgroundImage;
   const image = normalizeBackgroundImage(raw);
   const bindings = bindingsOf(node);
-  const bound = (names: readonly string[]) => names.some((name) => !!bindings[name]);
+  const bound = (names: readonly string[]) => disabled || names.some((name) => !!bindings[name]);
   const change = (patch: Readonly<Record<string, unknown>>) => {
     if (!bound(Object.keys(patch))) onChange(patch, true);
   };
@@ -61,7 +65,7 @@ export function BackgroundImageRow({
     anchor.current?.focus();
   };
   const loadImage = async (load: () => Promise<MediaInfo | undefined>, failure: string) => {
-    if (bindings.backgroundImage || working.current) return;
+    if (bound(["backgroundImage"]) || working.current) return;
     working.current = true;
     setPending(true);
     setError(null);
@@ -73,8 +77,10 @@ export function BackgroundImageRow({
         !selected ||
         !current ||
         current?.attrs.id !== node.attrs.id ||
-        current.attrs.backgroundImage !== raw ||
-        bindingsOf(current).backgroundImage
+        (readResponsiveAttrs ? readResponsiveAttrs(current.attrs).backgroundImage ?? null : current.attrs.backgroundImage) !== (raw ?? null) ||
+        bindingsOf(current).backgroundImage ||
+        (readResponsiveAttrs && bindingsOf(current).viewportStyles) ||
+        !store.canvas.view.editable
       )
         return;
       if (!selected.mimeType.startsWith("image/")) return;
@@ -150,7 +156,7 @@ export function BackgroundImageRow({
       class="np-sr"
       accept="image/*"
       aria-label={__("BackgroundImage.ChooseFile")}
-      disabled={!!bindings.backgroundImage || !store.media.canUpload || pending}
+      disabled={bound(["backgroundImage"]) || !store.media.canUpload || pending}
       onChange={(event) => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = "";
@@ -180,13 +186,13 @@ export function BackgroundImageRow({
               {
                 id: "library",
                 label: __("InserterLibrary.OpenMediaLibrary"),
-                disabled: !!bindings.backgroundImage || !store.media.canPick || pending,
+                disabled: bound(["backgroundImage"]) || !store.media.canPick || pending,
                 onSelect: pick,
               },
               {
                 id: "upload",
                 label: __("Gallery.Upload"),
-                disabled: !!bindings.backgroundImage || !store.media.canUpload || pending,
+                disabled: bound(["backgroundImage"]) || !store.media.canUpload || pending,
                 onSelect: () => fileInput.current?.click(),
               },
               ...(image
@@ -215,7 +221,7 @@ export function BackgroundImageRow({
           disabled={
             pending ||
             (!image &&
-              (!!bindings.backgroundImage || (!store.media.canPick && !store.media.canUpload)))
+              (bound(["backgroundImage"]) || (!store.media.canPick && !store.media.canUpload)))
           }
           aria-label={image ? __("BackgroundImage.Options") : __("BackgroundImage.Empty")}
           aria-expanded={image ? open : mediaMenu}

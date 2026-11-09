@@ -697,14 +697,14 @@ html:has(.npe-app) {
 }
 
 .is-device-tablet > .npe-app__frame {
-  width: 781px;
+  width: var(--npe-device-preview-width, 781px);
   max-width: 100%;
   border-radius: var(--npa-wp-r-md);
   box-shadow: var(--npa-wp-shadow-frame);
 }
 
 .is-device-mobile > .npe-app__frame {
-  width: 479px;
+  width: var(--npe-device-preview-width, 479px);
   max-width: 100%;
   border-radius: var(--npa-wp-r-md);
   box-shadow: var(--npa-wp-shadow-frame);
@@ -721,11 +721,11 @@ html:has(.npe-app) {
 }
 
 .is-region-stage.is-device-tablet {
-  --npe-region-preview-width: 781px;
+  --npe-region-preview-width: var(--npe-device-preview-width, 781px);
 }
 
 .is-region-stage.is-device-mobile {
-  --npe-region-preview-width: 479px;
+  --npe-region-preview-width: var(--npe-device-preview-width, 479px);
 }
 
 .is-region-stage > .npe-app__frame,

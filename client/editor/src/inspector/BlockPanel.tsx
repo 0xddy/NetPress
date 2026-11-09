@@ -29,7 +29,7 @@ import { ImageResolutionPanel } from "./ImageResolutionPanel";
  * 没选中给空态；多选给提示；未知区块（插件没启用）只说明不编辑。改属性走 setBlockAttr，不抢画布焦点。
  * `variant` 决定头部与空态的样子：`inspector` 是旧检查器那套类，`sidebar` 是照 WordPress 的区块卡。
  */
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
@@ -45,8 +45,7 @@ import { isPluginBlock } from "../inserter/catalog";
 import { activeBlockVariation, blockName } from "../canvas/names";
 import { blockVisibility, currentViewport, isBlockHidden } from "../canvas/visibility";
 import { UNKNOWN } from "../schema/schema";
-import { isViewportTypographyAttribute, writeViewportTypography, type StyleViewport } from "../schema/viewport-styles";
-import { bindingsOf } from "../bindings/service";
+import { writeViewportStyles, type BlockStyleState, type StyleViewport } from "../schema/viewport-styles";
 import { hasTransforms, typeMenuItems } from "../toolbar/typeMenu";
 import { Icon } from "../ui/icon";
 import { DropMenu } from "../ui/menu";
@@ -63,6 +62,7 @@ import { BindingsPanel } from "./bindings/BindingsPanel";
 import { VideoSettingsPanel } from "./VideoSettingsPanel";
 import { ListInspector } from "./ListInspector";
 import { ToggleControl } from "./controls";
+import { ToggleControl as SidebarToggle } from "../app/sidebar/controls/controls";
 import { CoverInspector } from "./CoverInspector";
 import { GallerySettingsPanel } from "./GallerySettingsPanel";
 import { PostDateSettingsPanel } from "./PostDateSettingsPanel";
@@ -83,7 +83,13 @@ import { PageListPanel } from "./PageListPanel";
 import { SiteLogoSettingsPanel } from "./SiteLogoSettingsPanel";
 import { NavigationOverlayClosePanel } from "./NavigationOverlayClosePanel";
 import { ImageMediaControl } from "./ImageBindingControls";
-import { TypographyPanel } from "./typography/TypographyPanel";
+import { Button } from "../app/components/Button";
+import {
+  ButtonStyleStateMenu,
+  clearResponsiveStyles,
+  responsiveStylePatch,
+  useButtonStylePreview,
+} from "./ResponsiveStylePanels";
 
 /** 头部与空态的样子。 */
 export type BlockPanelVariant = "inspector" | "sidebar";
@@ -132,21 +138,25 @@ function BlockCard(props: {
   readonly title: string;
   readonly name: string;
   readonly description?: string | null | undefined;
+  readonly actions?: ComponentChildren;
 }) {
+  const heading = (
+    <h2 class="npe-block-card__title">
+      <span class="npe-block-card__name">{props.name || props.title}</span>
+      {props.name && (
+        <span class="npe-block-card__badge">
+          <span class="npe-block-card__badge-text">{props.title}</span>
+        </span>
+      )}
+    </h2>
+  );
   return (
     <div class="npe-block-card">
       <span class="npe-block-card__icon" aria-hidden="true">
         <WpIcon name={props.icon} />
       </span>
       <div class="npe-block-card__content">
-        <h2 class="npe-block-card__title">
-          <span class="npe-block-card__name">{props.name || props.title}</span>
-          {props.name && (
-            <span class="npe-block-card__badge">
-              <span class="npe-block-card__badge-text">{props.title}</span>
-            </span>
-          )}
-        </h2>
+        {props.actions ? <div class="npe-block-card__title">{heading}{props.actions}</div> : heading}
         {props.description && <p class="npe-block-card__description">{props.description}</p>}
       </div>
     </div>
@@ -182,6 +192,11 @@ export function BlockPanel({
   footer,
 }: BlockPanelProps) {
   const [tabState, setTab] = useState<{ id: unknown; tab: InspectorTab } | null>(null);
+  const [buttonStyle, setButtonStyle] = useState<{
+    id: unknown;
+    state: BlockStyleState;
+    preview: boolean;
+  } | null>(null);
   const state = useEditorState(store);
   const { view, codec } = store.canvas;
   const target = blockTarget(state);
@@ -193,6 +208,18 @@ export function BlockPanel({
   useLayoutEffect(() => setTab(null), [selectedId, rssEditing]);
   const sidebar = variant === "sidebar";
   const range = blockRange(state);
+  const mode = target ? blockEditingMode(state, target.pos) : "disabled";
+  const sectionRoot = target ? editingSection(state, target.pos) : null;
+  const defaultEditing = mode === "default" && (!sectionRoot || editedSectionId(state) === sectionRoot.id);
+  const editableButton = !range && sidebar && defaultEditing && target &&
+    definition?.name === "core/button" && "viewportStyles" in target.node.attrs;
+  const selectedStyle = editableButton && buttonStyle?.id === selectedId ? buttonStyle : null;
+  const styleState = selectedStyle?.state ?? "";
+  const showStyleState = selectedStyle?.preview ?? false;
+  const activeScope = useRef({ id: selectedId, viewport: styleViewport, state: styleState });
+  activeScope.current = { id: selectedId, viewport: styleViewport, state: styleState };
+  useLayoutEffect(() => setButtonStyle(null), [selectedId, !!editableButton]);
+  useButtonStylePreview(view, selectedId, showStyleState ? styleState : "");
   if (range)
     return (
       <Empty
@@ -242,9 +269,6 @@ export function BlockPanel({
     );
   }
   if (!definition) return <Empty title={__("BlockPanel.NoBlockSelected")} variant={variant} />;
-  const mode = blockEditingMode(state, target.pos);
-  const sectionRoot = editingSection(state, target.pos);
-  const defaultEditing = mode === "default" && (!sectionRoot || editedSectionId(state) === sectionRoot.id);
   const imageSidebar = sidebar && definition.name === "core/image";
   const siteTitleSidebar =
     sidebar && region && defaultEditing && definition.name === "core/site-title";
@@ -313,40 +337,65 @@ export function BlockPanel({
       }
     }
   };
-  if (styleViewport) {
-    const setTypography = (patch: Readonly<Record<string, unknown>>, separateHistory = false) => {
+  const styleStateMenu = editableButton && (
+    <ButtonStyleStateMenu
+      key={String(selectedId)}
+      state={styleState}
+      onChange={(state) => setButtonStyle({ id: selectedId, state, preview: showStyleState })}
+    />
+  );
+  const responsive = !!styleViewport || !!styleState;
+  const responsivePanels = () => {
+    if (!defaultEditing || !("viewportStyles" in node.attrs)) return null;
+    const scope = { viewport: styleViewport ?? null, state: styleState };
+    const editStyles = (patch: Readonly<Record<string, unknown>> | null, separateHistory = false) => {
+      const active = activeScope.current;
+      if (view.isDestroyed || !view.editable || active.id !== selectedId ||
+        active.viewport !== styleViewport || active.state !== styleState || blockRange(view.state)) return;
       const current = blockTarget(view.state);
-      if (!current || current.node.attrs.id !== selectedId || !view.editable) return;
-      const bindings = bindingsOf(current.node);
-      const values = Object.fromEntries(Object.entries(patch).filter(([name, value]) =>
-        isViewportTypographyAttribute(name) && !bindings[name] &&
-        (!(name === "fontSize" || name === "customFontSize") ||
-          (!bindings.fontSize && !bindings.customFontSize && (!value || current.node.attrs.fitText !== true))),
-      ));
+      if (!current || current.node.attrs.id !== selectedId || current.node.type !== node.type ||
+        !("viewportStyles" in current.node.attrs) || blockEditingMode(view.state, current.pos) !== "default") return;
+      const section = editingSection(view.state, current.pos);
+      if (section && editedSectionId(view.state) !== section.id) return;
+      const values = patch
+        ? responsiveStylePatch(current.node, scope, patch)
+        : clearResponsiveStyles(current.node, definition, scope);
       if (Object.keys(values).length === 0) return;
-      const viewportStyles = writeViewportTypography(current.node.attrs, styleViewport, values);
+      const viewportStyles = writeViewportStyles(current.node.attrs, scope.viewport, values, scope.state);
       if (JSON.stringify(current.node.attrs.viewportStyles) !== JSON.stringify(viewportStyles))
         setAttrs({ viewportStyles }, separateHistory);
     };
     return (
       <>
-        <BlockCard icon={definition.icon} title={title} name={blockName(node)} description={description} />
-        <p class="np-help">{__("BlockPanel.ResponsiveTypographyOnly")}</p>
-        {defaultEditing && "viewportStyles" in node.attrs && (
-          <TypographyPanel
-            store={store}
-            definition={definition}
-            node={node}
-            palette={store.palette}
-            prefix={prefix}
-            announce={announce}
-            onChange={setTypography}
-            viewport={styleViewport}
-          />
+        {styleState && (
+          <SidebarToggle label={__("BlockPanel.ShowStyleStateOnCanvas")} checked={showStyleState}
+            onChange={(preview) => setButtonStyle({ id: selectedId, state: styleState, preview })} />
         )}
+        <SupportsPanels
+          key={`${prefix}-${styleViewport ?? "desktop"}-${styleState}`}
+          store={store}
+          sidebar
+          section="styles"
+          responsive={scope}
+          definition={definition}
+          node={node}
+          palette={store.palette}
+          prefix={prefix}
+          announce={announce}
+          onChange={(name, value) => editStyles({ [name]: value })}
+          onChangeMany={editStyles}
+        />
+        <Button
+          variant="secondary"
+          disabled={!view.editable || !Object.keys(clearResponsiveStyles(node, definition, scope)).length}
+          accessibleWhenDisabled
+          onClick={() => editStyles(null, true)}
+        >
+          {__("BlockPanel.ClearStyleOverrides")}
+        </Button>
       </>
     );
-  }
+  };
   const run = (
     command: Parameters<typeof typeMenuItems>[2] extends (c: infer C, ...r: never[]) => void
       ? C
@@ -358,7 +407,7 @@ export function BlockPanel({
     if (said) announce(said);
   };
   const can = (command: Parameters<typeof run>[0]) => command(view.state);
-  const menu = defaultEditing ? typeMenuItems(codec, target, run, can) : [];
+  const menu = defaultEditing && !responsive ? typeMenuItems(codec, target, run, can) : [];
   const dedicatedAttributes = [
     ...(!defaultEditing ? Object.keys(definition.attributes).filter(name => definition.attributes[name]?.role !== "content") : []),
     ...(["core/table", "core/columns", "core/column", "core/pattern-ref", "core/post-featured-image", "core/post-template", "core/html"].includes(definition.name) ? Object.keys(definition.attributes) : []),
@@ -511,13 +560,14 @@ export function BlockPanel({
 
   return (
     <div class="npe-insp__body">
-      {sidebar ? (
+      {sidebar || responsive ? (
         <>
           <BlockCard
             icon={termsVariation?.icon ?? definition.icon}
             title={title}
             name={blockName(node)}
             description={description}
+            actions={styleStateMenu}
           />
           {isBlockHidden(codec, node, currentViewport(state)) && (
             <span class="npe-block-visibility-info">
@@ -563,6 +613,7 @@ export function BlockPanel({
           )}
         </div>
       )}
+      {responsive ? responsivePanels() : <>
       {tabs && defaultEditing && (
         <div class="npe-cover-tabs" role="tablist" aria-label={__("Inspector.Sidebar")}>
           {tabs.map((name) => (
@@ -929,6 +980,7 @@ export function BlockPanel({
           )}
       </InspectorTabPanel>
       {!zoomGroup && footer?.(target)}
+      </>}
     </div>
   );
 }

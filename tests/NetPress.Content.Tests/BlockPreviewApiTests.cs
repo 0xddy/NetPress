@@ -150,6 +150,8 @@ public sealed class BlockPreviewApiTests
         Assert.False(palette.GetProperty("imageLightboxEnabled").GetBoolean());
         Assert.True(palette.GetProperty("canEditImageLightbox").GetBoolean());
         Assert.True(palette.GetProperty("supportsCustomDuotone").GetBoolean());
+        Assert.Equal("480px", palette.GetProperty("viewportBreakpoints").GetProperty("mobile").GetString());
+        Assert.Equal("782px", palette.GetProperty("viewportBreakpoints").GetProperty("tablet").GetString());
         Assert.Equal(JsonValueKind.Array, palette.GetProperty("duotones").ValueKind);
         foreach (var name in new[] { "colors", "fontSizes", "spacing", "gradients" })
         {
@@ -187,6 +189,7 @@ public sealed class BlockPreviewApiTests
                         settings = new
                         {
                             position = new { sticky = false },
+                            viewport = new { mobile = false, tablet = " 56.25rem " },
                             blocks = new Dictionary<string, object> { ["core/image"] = new { lightbox = new { enabled = true, allowEditing = false } } },
                             color = new
                             {
@@ -200,6 +203,9 @@ public sealed class BlockPreviewApiTests
             Assert.False(saved.Vetoed);
         }
         var changed = await ApiClient.GetAsync(site, "/api/v1/blocks/palette", users.Subscriber, ApiClient.Headers(("If-None-Match", etag)), Ct);
+        var viewports = ApiClient.Json(changed).GetProperty("viewportBreakpoints");
+        Assert.False(viewports.TryGetProperty("mobile", out _));
+        Assert.Equal("56.25rem", viewports.GetProperty("tablet").GetString());
         Assert.False(ApiClient.Json(changed).GetProperty("supportsStickyPosition").GetBoolean());
         Assert.True(ApiClient.Json(changed).GetProperty("imageLightboxEnabled").GetBoolean());
         Assert.False(ApiClient.Json(changed).GetProperty("canEditImageLightbox").GetBoolean());

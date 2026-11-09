@@ -21,6 +21,13 @@ public sealed record ThemeDuotonePreset(string Slug, string Name, string Shadow,
 /// </summary>
 public interface IThemePalette
 {
+    private static readonly IReadOnlyDictionary<string, string> DefaultViewportBreakpoints =
+        new Dictionary<string, string>(StringComparer.Ordinal) { ["mobile"] = "480px", ["tablet"] = "782px" }
+            .ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>主题的响应式样式上界。键为 mobile 和 tablet，省略的设备不可用。</summary>
+    IReadOnlyDictionary<string, string> ViewportBreakpoints => DefaultViewportBreakpoints;
+
     /// <summary>调色板。</summary>
     IReadOnlyList<ThemePreset> Colors { get; }
 

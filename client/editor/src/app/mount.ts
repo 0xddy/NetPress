@@ -166,7 +166,8 @@ export function startApp(
       }
     },
   });
-  store = createStore(canvas, context, media);
+  const ui = createUiStore({}, data.preferenceScope);
+  store = createStore(canvas, context, media, ui);
   const startAutosave = (id: number) => {
     autosave.current?.destroy();
     autosave.current = createAutosave({
@@ -280,7 +281,6 @@ export function startApp(
     }
     schedulePreview();
   });
-  const ui = createUiStore({}, data.preferenceScope);
   const services: AppServices = {
     siteIdentity,
     store,

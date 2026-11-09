@@ -4,7 +4,7 @@ import { setBlockAttrs, setBlockMarkup } from "../canvas/blocks";
 import { findById } from "../serialize/ids";
 import { closeHistory } from "prosemirror-history";
 import { SpacerSettings } from "./SpacerSettings";
-import { blockTarget } from "../canvas/blocks";
+import { blockTarget, definitionOf } from "../canvas/blocks";
 /**
  * supports 的控件（E5 的「样式」「颜色」「高级」三组，加「间距」）：样式变体、对齐、背景 / 文字色（取主题调色板）、
  * 内外边距（取主题间距预设）、锚点、自定义类。只画定义声明了的。
@@ -39,11 +39,16 @@ import { editableElementTargets } from "../schema/elements";
 import { ElementsPanel } from "./ElementsPanel";
 import { GroupPositionPanel } from "./GroupPositionPanel";
 import { PatternOverrideAuthoring, patternOverrideAuthoringMode } from "../patterns/PatternOverrideAuthoring";
+import { responsiveStyleNode, type ResponsiveStyleScope } from "./ResponsiveStylePanels";
+import { projectViewportStyles } from "../schema/viewport-styles";
+import { effectiveLayout } from "../schema/layout";
+import { layoutRecord } from "./layout/group-layout";
 
 export interface SupportsPanelsProps {
   readonly store?: EditorStore | undefined;
   readonly section?: "styles" | "advanced" | "zoom" | undefined;
   readonly sidebar?: boolean | undefined;
+  readonly responsive?: ResponsiveStyleScope | undefined;
   readonly definition: BlockDefinition;
   readonly node: Node;
   readonly palette: ThemePalette;
@@ -149,7 +154,7 @@ export function StylePicker(props: {
 export function SupportsPanels({
   store,
   definition,
-  node,
+  node: sourceNode,
   palette,
   prefix,
   onChange,
@@ -159,14 +164,22 @@ export function SupportsPanels({
   beforeAdvanced,
   advancedContent,
   section,
+  responsive,
 }: SupportsPanelsProps) {
-  const grid = useGridContext(store, node);
+  const grid = useGridContext(store, sourceNode, responsive?.viewport);
   const app = useContext(AppContext);
   const target = store && blockTarget(store.canvas.view.state);
-  const overrideMode = section !== "styles" && app && app.store === store && target?.node === node
+  const overrideMode = section !== "styles" && app && app.store === store && target?.node === sourceNode
     ? patternOverrideAuthoringMode(app, target, definition.name)
     : null;
-  const parentLayout = target?.node === node ? target.parent.attrs.layout : null;
+  const parent = target?.node === sourceNode ? target.parent : undefined;
+  const parentDefinition = parent && store && definitionOf(store.canvas.codec, parent.type);
+  const parentLayout = parent && parentDefinition && responsive?.viewport
+    ? { ...effectiveLayout(parentDefinition, parent.attrs), ...layoutRecord(projectViewportStyles(parent.attrs, responsive.viewport).layout) }
+    : parent?.attrs.layout;
+  const node = responsive ? responsiveStyleNode(sourceNode, definition, responsive) : sourceNode;
+  const readOnly = store?.canvas.view.editable === false || (!!responsive && !!bindingsOf(node).viewportStyles);
+  const dimensionsStore = responsive ? undefined : store;
   const flex =
     parentLayout?.type === "flex"
       ? { vertical: parentLayout.orientation === "vertical" }
@@ -175,15 +188,15 @@ export function SupportsPanels({
   const appearance = section !== "advanced" && !zoomGroup;
   const supports = definition.supports;
   const aligns = sidebar ? null : alignOptions(definition);
-  const hasStyles = (definition.styles?.length ?? 0) > 0;
+  const hasStyles = !responsive && (definition.styles?.length ?? 0) > 0;
   const hasColor = supports?.backgroundColor === true || supports?.textColor === true;
   const marginTop = supports?.margin?.includes("top") === true;
   const marginBottom = supports?.margin?.includes("bottom") === true;
   const hasSpacing =
     supports?.padding === true || SPACING_SIDES.some((side) => supports?.margin?.includes(side));
-  const featuredImage = definition.name === "core/post-featured-image" && !!store;
+  const featuredImage = definition.name === "core/post-featured-image" && !!dimensionsStore;
   const hasDimensions =
-    definition.name === "core/image" ||
+    (definition.name === "core/image" && !responsive) ||
     featuredImage ||
     supports?.aspectRatio === true ||
     supports?.minHeight === true ||
@@ -304,6 +317,10 @@ export function SupportsPanels({
           palette={palette}
           prefix={prefix}
           onChange={onChangeMany}
+          responsive={!!responsive}
+          readResponsiveAttrs={responsive
+            ? (attrs) => projectViewportStyles(attrs, responsive.viewport, responsive.state)
+            : undefined}
         />
       )}
       {appearance && hasColor && !sidebar && (
@@ -330,9 +347,10 @@ export function SupportsPanels({
           )}
         </Box>
       )}
-      {appearance && sidebar && supports?.layout && (
+      {appearance && sidebar && supports?.layout && !responsive?.state && (
         <LayoutPanel
-          disabled={store?.canvas.view.editable === false}
+          disabled={readOnly}
+          responsive={!!responsive}
           announce={announce}
           definition={definition}
           node={node}
@@ -359,17 +377,18 @@ export function SupportsPanels({
         (hasSpacing || hasDimensions || grid || flex) &&
         (sidebar || definition.name === "core/image" || featuredImage) && (
           <DimensionsPanel
-            store={store}
-            grid={grid}
-            flex={flex}
-            disabled={store ? !store.canvas.view.editable : false}
+            store={dimensionsStore}
+            responsive={!!responsive}
+            grid={responsive?.state ? undefined : grid}
+            flex={responsive?.state ? undefined : flex}
+            disabled={readOnly}
             announce={announce}
             definition={definition}
             node={node}
             palette={palette}
             prefix={prefix}
             onChange={(patch, separate) => {
-              if (definition.name !== "core/image" || !store) return onChangeMany(patch, separate);
+              if (definition.name !== "core/image" || !store || responsive) return onChangeMany(patch, separate);
               const { view } = store.canvas;
               if (view.isDestroyed || blockTarget(view.state)?.node.attrs.id !== node.attrs.id)
                 return;
@@ -444,12 +463,13 @@ export function SupportsPanels({
           node={node}
           palette={palette}
           prefix={prefix}
-          disabled={store ? !store.canvas.view.editable : false}
+          disabled={readOnly}
           onChange={onChangeMany}
         />
       )}
       {appearance &&
         sidebar &&
+        !responsive?.state &&
         editableElementTargets(definition).length > 0 && (
           <ElementsPanel
             store={store}

@@ -27,6 +27,94 @@ import {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
 
+it("真实检查器分别编辑与清除设备和交互状态，保留基础样式与布局", async () => {
+  const { ui, canvas, store } = setup({
+    v: 1,
+    blocks: [
+      {
+        id: "buttons",
+        type: "core/buttons",
+        children: [{
+          id: "responsive-button",
+          type: "core/button",
+          attrs: { text: "按钮", buttonWidth: "48px", backgroundColor: "surface" },
+        }],
+      },
+      {
+        id: "next",
+        type: "core/group",
+        attrs: { layout: { type: "flex", justifyContent: "right", flexWrap: "nowrap" } },
+        children: [{ id: "next-text", type: "core/paragraph", attrs: { text: "后续" } }],
+      },
+    ],
+  }, (c) => c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 1))),
+  nullMediaService, null, [...CORE_BLOCKS]);
+  const show = async (viewport?: "@mobile" | "@tablet") => {
+    render(<BlockPanel variant="sidebar" store={store} announce={() => {}} styleViewport={viewport} />, ui);
+    await flush();
+  };
+  const click = async (element: HTMLElement) => {
+    element.click();
+    await flush();
+  };
+  const stateToggle = () => ui.querySelector<HTMLButtonElement>(".npe-block-card .npe-c-dropdown button")!;
+  const stateItem = (label: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find(item => item.textContent === label)!;
+  const attrs = () => findById(canvas.view.state.doc, "responsive-button")!.node.attrs;
+  const width = () => ui.querySelector<HTMLInputElement>('.npe-button-width-control input[type="range"]')!;
+  const preview = () => canvas.view.dom.querySelector(".npe-button")?.getAttribute("data-npe-style-state");
+  const clear = () => [...ui.querySelectorAll("button")].find(item => item.textContent === __("BlockPanel.ClearStyleOverrides"))!;
+  const radio = (label: string) => ui.querySelector<HTMLButtonElement>(`[role="radio"][aria-label="${label}"]`)!;
+  try {
+    await show("@mobile");
+    expect(width().value).toBe("0");
+    width().dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+    await flush();
+    expect(attrs().viewportStyles).toEqual({ "@mobile": { dimensions: { width: "var:preset|dimension|100" } } });
+    expect(attrs().buttonWidth).toBe("48px");
+    await click(stateToggle());
+    await click(stateItem(__("Elements.Hover")));
+    expect(document.activeElement).toBe(stateToggle());
+    expect(width().value).toBe("0");
+    await click(ui.querySelector<HTMLInputElement>('input[role="switch"]')!);
+    expect(preview()).toBe("hover");
+    await flush();
+    await click(ui.querySelector<HTMLButtonElement>("#npe-responsive-button-backgroundColor")!);
+    await click(document.querySelector<HTMLButtonElement>('.npe-color-palette [role="option"][aria-label*="主色"]')!);
+    expect(attrs().viewportStyles["@mobile"][":hover"]).toEqual({ color: { background: "var:preset|color|primary" } });
+    expect(attrs().backgroundColor).toBe("surface");
+    expect(preview()).toBe("hover");
+    await show("@tablet");
+    expect(width().value).toBe("0");
+    expect(attrs().viewportStyles["@tablet"]).toBeUndefined();
+    await show("@mobile");
+    await click(clear());
+    expect(attrs().viewportStyles).toEqual({ "@mobile": { dimensions: { width: "var:preset|dimension|100" } } });
+    const next = findById(canvas.view.state.doc, "next")!;
+    canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, next.pos)));
+    await flush();
+    expect(preview()).toBeNull();
+    expect(ui.querySelector(".npe-layout__variations")).toBeNull();
+    await click(radio(__("GroupLayout.Vertical")));
+    await click(radio(__("LayoutPanel.JustifyItemsLeft")));
+    const groupAttrs = () => findById(canvas.view.state.doc, "next")!.node.attrs;
+    expect(groupAttrs().viewportStyles).toEqual({
+      "@mobile": { layout: { orientation: "vertical", justifyContent: null } },
+    });
+    expect(groupAttrs().layout).toEqual({ type: "flex", justifyContent: "right", flexWrap: "nowrap" });
+    await click(clear());
+    expect(groupAttrs().viewportStyles).toBeNull();
+    expect(radio(__("LayoutPanel.JustifyItemsRight")).getAttribute("aria-checked")).toBe("true");
+    canvas.view.dispatch(canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 1)));
+    await show();
+    expect(stateToggle().textContent).toBe(sprintf(__("BlockPanel.StyleState"), __("Common.Default")));
+    expect(ui.querySelector(".npe-styles")).not.toBeNull();
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
 /** 分组带上 supports 与样式变体（本地镜像没有，服务端定义有）。 */
 const definitions: BlockDefinition[] = CORE_BLOCKS.map((d) =>
   d.name === "core/group"

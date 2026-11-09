@@ -44,7 +44,7 @@ public sealed class ButtonBlock : BlockRenderer<ButtonAttrs>
         var width = context.Block.GetString("buttonWidth");
         var wrapper = context.WrapperAttributes;
         var hasScope = wrapper.Classes.Contains("np-block-button");
-        var boxed = hasScope || wrapper.Id is not null || width != "0" && BlockButtonWidth.IsValid(width);
+        var boxed = hasScope || wrapper.Id is not null || width != "0" && BlockButtonWidth.IsValid(width) || BlockViewportStyles.HasButtonWidth(context.Attrs);
         if (boxed)
         {
             html.Append(hasScope ? "<div class=\"np-button-box np-block-button-box\"" : "<div class=\"np-button-box\"");

@@ -3,6 +3,10 @@ import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/d
 import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
 import { isAnchor, isClassName, supportAttributes, wrapperAttrs } from "./supports";
+import { viewportStyleCss } from "./viewport-css";
+import { projectViewportStyles } from "./viewport-styles";
+import { createCanvas } from "../canvas/create";
+import { setCanvasResponsivePalette } from "../canvas/layout";
 import { normalizeBackgroundImage, backgroundSetting } from "./background";
 import { normalizeElements, scopedElements, elementTextColor, setElementColor } from "./elements";
 import {
@@ -213,6 +217,7 @@ describe("supports 的隐含属性", () => {
       "customBackgroundColor",
       "textColor",
       "customTextColor",
+      "viewportStyles",
       "padding",
       "paddingTop",
       "customPaddingTop",
@@ -308,6 +313,7 @@ describe("supports 的隐含属性", () => {
     expect(supportAttributes(withoutSupports)).not.toContain("minWidth");
     expect(supportAttributes({ ...group, supports: { minHeight: true, minWidth: false } })).toEqual(
       [
+        "viewportStyles",
         "minHeight",
         "className",
         "style",
@@ -387,5 +393,120 @@ describe("supports 的隐含属性", () => {
     expect(isAnchor("1intro")).toBe(false);
     expect(isClassName("a b-c _d")).toBe(true);
     expect(isClassName("9a")).toBe(false);
+  });
+});
+
+describe("画布设备样式", () => {
+  it("投影到真实容器及布局子项，只覆盖受影响的布局规则", () => {
+    const definition = (name: string) => CORE_BLOCKS.find((block) => block.name === name)!;
+    const attrs = {
+      layout: { type: "flex", orientation: "vertical", justifyContent: "stretch" },
+      blockGap: "40",
+      viewportStyles: {
+        "@mobile": {
+          layout: { orientation: null, justifyContent: "right" },
+          color: { background: "var:preset|color|base" },
+          spacing: { blockGap: null, padding: { left: "var:preset|spacing|30" } },
+          dimensions: { minHeight: "9rem" },
+          border: { width: "2px", radius: "1rem" },
+        },
+      },
+    };
+    const cover = definition("core/cover");
+    const rule = viewportStyleCss(cover, attrs)!;
+    expect(wrapperAttrs(cover, attrs).class).toContain(rule.className);
+    expect(rule.stylesheet).toContain(`.${rule.className}>.np-cover__inner{flex-direction:row!important`);
+    expect(rule.stylesheet).toContain("justify-content:flex-end!important");
+    expect(rule.stylesheet).not.toContain("display:flex");
+    expect(projectViewportStyles(attrs, "@mobile").paddingLeft).toBe("30");
+    const styled = viewportStyleCss(definition("core/group"), attrs)!.stylesheet;
+    expect(styled).toContain("background-color:var(--np-color-base)!important;background-image:none!important");
+    expect(styled).toContain("padding-left:var(--np-spacing-30)!important");
+    expect(styled).toContain("gap:var(--np-style-block-gap,.5em)!important");
+    expect(styled).toContain("min-height:9rem!important");
+    expect(styled).toContain("border-style:solid!important");
+    const child = definition("core/spacer");
+    expect(supportAttributes(child)).toContain("viewportStyles");
+    const item = viewportStyleCss(child, {
+      gridPosition: { columnStart: 2, rowStart: 2 },
+      gridSpan: { columnSpan: 2 },
+      flexItem: { selfStretch: "fixedNoShrink", flexSize: "7rem" },
+      viewportStyles: {
+        "@mobile": { layout: { columnStart: null, columnSpan: null, selfStretch: null } },
+      },
+    })!.stylesheet;
+    expect(item).toContain("flex-grow:0!important;flex-basis:auto!important;flex-shrink:1!important");
+    expect(item).toContain("grid-column:auto!important");
+    expect(item).not.toContain("grid-row");
+  });
+
+  it("同页画布分别更新断点和按钮盒宽，保留按钮状态与文档", () => {
+    const host = document.createElement("div");
+    const mirrorHost = document.createElement("div");
+    document.body.append(host, mirrorHost);
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: { v: 1, blocks: [{
+        id: "buttons", type: "core/buttons", attrs: {}, children: [{
+          id: "button", type: "core/button", attrs: {
+            text: "按钮",
+            tagName: "button",
+            viewportStyles: {
+              ":focus": { color: { text: "#abc" } },
+              "@mobile": { dimensions: { width: "25%" } },
+              "@tablet": { ":hover": { dimensions: { width: "var:preset|dimension|custom" } } },
+            },
+          },
+        }],
+      }] },
+    });
+    const mirror = canvas.createMirror(mirrorHost);
+    try {
+      const button = host.querySelector("button.npe-button")!;
+      const name = [...button.classList].find(isBlockCssScopeClass)!;
+      const previous = canvas.view.state;
+      const stylesheet = () => host.querySelector("style[data-np-layout]")!.textContent!;
+      expect(stylesheet()).toContain("@container npe-canvas-width (width <= 480px)");
+      setCanvasResponsivePalette(canvas.view, {
+        viewportBreakpoints: { tablet: "50em" },
+        buttonWidths: [{ slug: "custom", name: "自定义", value: "11rem" }],
+      });
+      expect(canvas.view.state).toBe(previous);
+      expect(button.classList.contains(name)).toBe(true);
+      expect(stylesheet()).toContain(`.${name}:is(:focus,[data-npe-style-state="focus"]){color:#abc!important}`);
+      expect(stylesheet()).toContain("@container npe-canvas-width (width <= 50rem)");
+      expect(stylesheet()).toContain(`.np-button-box:has(>.${name}:is(:hover,[data-npe-style-state="hover"])){--np-button-width:11rem!important`);
+      expect(stylesheet()).not.toContain("480px");
+      expect(mirrorHost.querySelector("style[data-np-layout]")!.textContent).toContain("480px");
+      expect(canvas.view.dom.dataset.npeResponsiveCss).not.toBe(mirror.view.dom.dataset.npeResponsiveCss);
+    } finally {
+      mirror.destroy();
+      canvas.destroy();
+      host.remove();
+      mirrorHost.remove();
+    }
+  });
+
+  it("图片路径保留合法分号，设备内的每个元素选择器仍限制在本画布", () => {
+    const definition = CORE_BLOCKS.find((block) => block.name === "core/group")!;
+    const rule = viewportStyleCss(definition, {
+      viewportStyles: {
+        "@mobile": {
+          background: { backgroundImage: { url: "/uploads/a;b.png" }, backgroundSize: "cover" },
+          elements: {
+            heading: { color: { gradient: "var:preset|gradient|sky" } },
+            link: { ":hover": { color: { text: "#abc" } } },
+            script: { color: { text: "#000" } },
+          },
+        },
+        "@tablet": { background: { backgroundImage: { url: "javascript:alert(1)" } } },
+      },
+    }, { scope: 3 })!;
+    const selector = `.npe-canvas [data-npe-responsive-css="3"] .${rule.className}`;
+    expect(rule.stylesheet).toContain('background-image:url("/uploads/a\\3b b.png")!important;background-size:cover!important');
+    expect(rule.stylesheet).toContain(`${selector} h1,${selector} h2`);
+    expect(rule.stylesheet).toContain("background-image:var(--wp--preset--gradient--sky)!important");
+    expect(rule.stylesheet).toContain("):hover{color:#abc!important}");
+    expect(rule.stylesheet).not.toMatch(/script|alert|782px/);
   });
 });

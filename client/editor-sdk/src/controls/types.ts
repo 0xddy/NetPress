@@ -36,6 +36,8 @@ export interface ThemePalette {
   /** 主题 settings.spacing.units；缺省与显式空数组保持区别。 */
   readonly spacingUnits?: readonly string[];
   readonly buttonWidths?: readonly ThemePreset[];
+  /** 主题的设备断点。对象缺省沿用默认值，对象内缺少设备表示禁用。 */
+  readonly viewportBreakpoints?: Readonly<Partial<Record<"mobile" | "tablet", string>>>;
   /** 主题 settings.position.sticky。 */
   readonly supportsStickyPosition?: boolean;
   readonly imageLightboxEnabled?: boolean;

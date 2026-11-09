@@ -155,6 +155,8 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
         private readonly IHooks? _hooks;
         private readonly IObjectCache? _cache;
         private readonly IBlockStyleRegistry? _styles;
+        private readonly IThemePalette? _palette;
+        private readonly string? _viewportCacheKey;
         private readonly IReadOnlyDictionary<string, string>? _scopeClasses;
         private readonly string? _scopeCacheKey;
         private readonly IBlockTemplateRenderer? _templates;
@@ -193,6 +195,9 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             _cache = owner._http?.HttpContext?.Features.Get<SiteInfo>() is null
                 ? _services.GetService<IObjectCache>() : null;
             _styles = _services.GetService<IBlockStyleRegistry>();
+            _palette = _services.GetService<IThemePalette>();
+            if (_cache is not null && _palette is not null)
+                _viewportCacheKey = JsonSerializer.Serialize(new { _palette.ViewportBreakpoints, Widths = _palette.ButtonWidths.Select(static preset => new { preset.Slug, preset.Value }) });
             _scopeClasses = _services.GetService<IBlockStyleScopes>()?.Classes;
             if (_scopeClasses is { Count: > 0 })
                 _scopeCacheKey = string.Join('|', _scopeClasses.OrderBy(static entry => entry.Key, StringComparer.Ordinal).Select(static entry => entry.Key + "=" + entry.Value));
@@ -333,7 +338,7 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             }
         }
 
-        private IEnumerable<string> BlockStyles(BlockDefinition definition, JsonElement attrs, IReadOnlyList<Block> children)
+        private static IEnumerable<string> BlockStyles(BlockDefinition definition, JsonElement attrs, IReadOnlyList<Block> children)
         {
             if (BlockLayout.Build(definition, attrs) is { } layout)
             {
@@ -355,8 +360,6 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             {
                 yield return scoped.Stylesheet;
             }
-            if (BlockViewportStyles.Build(definition.Supports, attrs, Options.Preview) is { } viewport)
-                yield return viewport.Css;
         }
 
         private void RegisterStyles(IEnumerable<string> styles, HashSet<string>? parentStyles)
@@ -416,6 +419,9 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
         private async ValueTask<CachedBlock> RenderCoreAsync(BlockDefinition definition, Block ready, IReadOnlyDictionary<string, object?> childContext)
         {
             var styles = new HashSet<string>(BlockStyles(definition, ready.Attrs ?? default, ready.Children), StringComparer.Ordinal);
+            var viewport = BlockViewportStyles.Build(definition, ready.Attrs ?? default, _palette, Options.Preview);
+            if (viewport is { } viewportStyle)
+                styles.Add(viewportStyle.Css);
             // 自己渲染子区块的（查询循环）：先不渲染，给渲染器一个可以换上下文、渲染多次的入口
             var children = definition.RendersChildren ? [] : new Html[ready.Children.Count];
             for (var i = 0; i < children.Length; i++)
@@ -424,10 +430,10 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             }
 
             var stickyPosition = definition.Name == "core/group" &&
-                _services.GetService<NetPress.Themes.IThemePalette>()?.SupportsStickyPosition == true;
+                _palette?.SupportsStickyPosition == true;
             var wrapper = BlockWrapper.Build(definition, ready.Attrs ?? default, _styles, stickyPosition);
-            if (BlockViewportStyles.Build(definition.Supports, ready.Attrs ?? default) is { } viewport)
-                wrapper = wrapper with { Classes = [viewport.ClassName, .. wrapper.Classes] };
+            if (viewport is { } viewportClass)
+                wrapper = wrapper with { Classes = [viewportClass.ClassName, .. wrapper.Classes] };
             if (_scopeClasses?.TryGetValue(definition.Name, out var scopeClass) == true && !wrapper.Classes.Contains(scopeClass, StringComparer.Ordinal))
                 wrapper = wrapper with { Classes = [scopeClass, .. wrapper.Classes] };
             var context = new BlockRenderContext(ready, definition, children, childContext, _services, _cancellationToken, wrapper, Options)
@@ -687,6 +693,8 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             // 父块缓存也可能含有文本子块；只有选择器集合变化才需重新渲染 HTML。
             if (_scopeCacheKey is not null)
                 material.Append("|scopes=").Append(_scopeCacheKey);
+            if (_viewportCacheKey is not null)
+                material.Append("|viewport=").Append(_viewportCacheKey);
             material.Append("|visibility=").Append(ready.Visibility?.GetRawText() ?? "unset");
             material.Append("|name=").Append(ready.Name?.Length ?? -1).Append(':').Append(ready.Name);
             if (context.GetValueOrDefault(PatternRefBlock.OverridesKey) is JsonElement { ValueKind: JsonValueKind.Object } overrides)

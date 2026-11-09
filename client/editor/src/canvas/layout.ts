@@ -1,11 +1,12 @@
 import { Plugin, type EditorState, type Transaction } from "prosemirror-state";
 import type { Node } from "prosemirror-model";
+import type { EditorView } from "prosemirror-view";
 import { isHistoryTransaction } from "prosemirror-history";
 import { blockTarget, definitionOf } from "./blocks";
 import { effectiveLayout, gridItemCss, layoutStyle, readGridSpan } from "../schema/layout";
 import { scopedBlockCss } from "../schema/block-css";
 import { scopedElements } from "../schema/elements";
-import { viewportTypographyCss } from "../schema/viewport-styles";
+import { viewportStyleCss, type ViewportCssSettings } from "../schema/viewport-css";
 import type { Codec } from "../serialize/json";
 
 const MAX_TRACK = 2147483647;
@@ -208,6 +209,30 @@ export function syncGridLayout(
   return tr;
 }
 
+type ResponsivePalette = Omit<ViewportCssSettings, "scope">;
+const responsivePalettes = new WeakMap<EditorView, ResponsivePalette>();
+const refreshResponsiveCss = new WeakMap<EditorView, () => void>();
+let nextResponsiveScope = 0;
+
+/** 更换画布断点和按钮尺寸预设不产生文档交易，也不占用撤销记录。 */
+export function setCanvasResponsivePalette(view: EditorView, { viewportBreakpoints, buttonWidths }: ResponsivePalette): void {
+  const previous = responsivePalettes.get(view);
+  const previousBreakpoints = previous?.viewportBreakpoints;
+  const previousWidths = previous?.buttonWidths;
+  if ((previousBreakpoints === viewportBreakpoints ||
+        (previousBreakpoints && viewportBreakpoints && previousBreakpoints.mobile === viewportBreakpoints.mobile &&
+         previousBreakpoints.tablet === viewportBreakpoints.tablet)) &&
+      (previousWidths === buttonWidths ||
+        (previousWidths && buttonWidths && previousWidths.length === buttonWidths.length &&
+         previousWidths.every((preset, i) => preset.slug === buttonWidths[i]?.slug && preset.value === buttonWidths[i]?.value))))
+    return;
+  responsivePalettes.set(view, {
+    ...(viewportBreakpoints !== undefined && { viewportBreakpoints }),
+    ...(buttonWidths !== undefined && { buttonWidths }),
+  });
+  refreshResponsiveCss.get(view)?.();
+}
+
 /** 原生画布中的布局 CSS 独立于正文，随文档更新并在画布卸载时移除。 */
 export function layoutPlugin(codec: Codec): Plugin {
   let editable = () => true;
@@ -230,15 +255,18 @@ export function layoutPlugin(codec: Codec): Plugin {
         view.dom.ownerDocument.querySelector<HTMLElement>("script[nonce], style[nonce]")?.nonce ??
         "";
       view.dom.parentElement!.append(style);
+      const scope = ++nextResponsiveScope;
+      view.dom.dataset.npeResponsiveCss = String(scope);
       let scopedCache = new Map<string, ReturnType<typeof scopedBlockCss>>();
       let elementsCache = new Map<string, ReturnType<typeof scopedElements>>();
       const update = () => {
+        const settings = { ...responsivePalettes.get(view), scope };
         const rules = new Set<string>();
         const nextCache = new Map<string, ReturnType<typeof scopedBlockCss>>();
         const nextElements = new Map<string, ReturnType<typeof scopedElements>>();
         view.state.doc.descendants((node) => {
           const definition = definitionOf(codec, node.type);
-          const viewport = definition && viewportTypographyCss(definition, node.attrs);
+          const viewport = definition && viewportStyleCss(definition, node.attrs, settings);
           if (viewport) rules.add(viewport.stylesheet);
           const layout = definition && layoutStyle(definition, node.attrs);
           if (layout) rules.add(`.npe-canvas ${layout.css}`);
@@ -277,6 +305,11 @@ export function layoutPlugin(codec: Codec): Plugin {
         const stylesheet = [...rules].join("\n");
         if (style.textContent !== stylesheet) style.textContent = stylesheet;
       };
+      const refresh = () => {
+        update();
+        view.dom.dispatchEvent(new Event("npe:layout"));
+      };
+      refreshResponsiveCss.set(view, refresh);
       update();
       return {
         update(next, previous) {
@@ -285,6 +318,10 @@ export function layoutPlugin(codec: Codec): Plugin {
           next.dom.dispatchEvent(new Event("npe:layout"));
         },
         destroy() {
+          if (refreshResponsiveCss.get(view) === refresh) {
+            refreshResponsiveCss.delete(view);
+            delete view.dom.dataset.npeResponsiveCss;
+          }
           scopedCache.clear();
           elementsCache.clear();
           style.remove();

@@ -9,10 +9,11 @@ internal static class ViewportStyleTransfer
 {
     private const string Attribute = "viewportStyles";
     private static readonly string[] States = ["@mobile", "@tablet"];
+    private static readonly string[] ButtonStates = [":hover", ":focus", ":focus-visible", ":active"];
 
     internal static void Import(Block block, JsonObject? attributes)
     {
-        if (attributes?["style"] is not JsonObject style || Read(style) is not { } viewport)
+        if (attributes?["style"] is not JsonObject style || Read(style, block.Type) is not { } viewport)
             return;
         var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } value ? JsonNode.Parse(value.GetRawText())!.AsObject() : new JsonObject();
         attrs[Attribute] = viewport;
@@ -22,7 +23,7 @@ internal static class ViewportStyleTransfer
     internal static string? Export(Block block, string? attributes)
     {
         if (block.Attrs is not { ValueKind: JsonValueKind.Object } attrs || !attrs.TryGetProperty(Attribute, out var raw) ||
-            raw.ValueKind != JsonValueKind.Object || Read(JsonNode.Parse(raw.GetRawText())!.AsObject()) is not { } viewport)
+            raw.ValueKind != JsonValueKind.Object || Read(JsonNode.Parse(raw.GetRawText())!.AsObject(), block.Type) is not { } viewport)
         {
             return attributes;
         }
@@ -37,10 +38,10 @@ internal static class ViewportStyleTransfer
         return result.ToJsonString();
     }
 
-    private static JsonObject? Read(JsonObject source)
+    private static JsonObject? Read(JsonObject source, string blockType)
     {
         var result = new JsonObject();
-        foreach (var key in States)
+        foreach (var key in blockType == "core/button" ? States.Concat(ButtonStates) : States)
         {
             if (source[key] is JsonObject { Count: > 0 } value)
                 result[key] = value.DeepClone();

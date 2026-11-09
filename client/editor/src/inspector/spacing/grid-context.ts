@@ -2,13 +2,17 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
 import { blockTarget, definitionOf } from "../../canvas/blocks";
 import type { EditorStore } from "../../ui/store";
+import { projectViewportStyles, type StyleViewport } from "../../schema/viewport-styles";
+import { layoutRecord } from "../layout/group-layout";
 
 /** 跨度作用于直接父网格；计算轨道随画布宽度变化，不改写保存的跨度。 */
-export function useGridContext(store: EditorStore | undefined, node: Node) {
+export function useGridContext(store: EditorStore | undefined, node: Node, viewport?: StyleViewport | null) {
   const state = store?.canvas.view.state;
   const target = state && blockTarget(state);
   const parent = target?.node === node ? target.parent : undefined;
-  const layout = parent?.attrs.layout;
+  const layout = parent && viewport
+    ? { ...layoutRecord(parent.attrs.layout), ...layoutRecord(projectViewportStyles(parent.attrs, viewport).layout) }
+    : parent?.attrs.layout;
   const grid = !!(
     parent &&
     store &&

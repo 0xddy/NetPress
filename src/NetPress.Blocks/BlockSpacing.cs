@@ -8,7 +8,7 @@ internal static partial class BlockSpacing
 {
     private static readonly string[] Sides = ["top", "bottom", "left", "right"];
 
-    internal static string? Build(BlockSupports supports, JsonElement attrs, List<string> classes)
+    internal static string? Build(BlockSupports supports, JsonElement attrs, List<string> classes, bool inlinePresets = false)
     {
         var declarations = new List<string>();
         if (supports.Padding && Text(attrs, "padding") is { } padding && Slug().IsMatch(padding))
@@ -41,6 +41,8 @@ internal static partial class BlockSpacing
             if (Text(attrs, name) is { } preset && Slug().IsMatch(preset))
             {
                 classes.Add($"has-{kind}-{side}-{preset}");
+                if (inlinePresets)
+                    declarations.Add($"{kind}-{side}:var(--np-spacing-{preset})");
             }
             else if (Text(attrs, customName) is { } custom && accepts(custom))
             {

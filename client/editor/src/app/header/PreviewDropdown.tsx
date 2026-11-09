@@ -73,6 +73,7 @@ export function PreviewDropdown() {
     );
   }
   const current = DEVICES.find((d) => d.id === ui.device) ?? DEVICES[0]!;
+  const devices = DEVICES.filter(({ id }) => id === "desktop" || ui.viewportBreakpoints[id] !== undefined);
   const view = app.store.canvas.view;
   return (
     <DropdownMenu
@@ -82,7 +83,7 @@ export function PreviewDropdown() {
       toggleProps={{ class: ui.device !== "desktop" ? "is-responsive-editing" : undefined }}
       groups={() => [
         {
-          items: DEVICES.map((device) => ({
+          items: devices.map((device) => ({
             id: device.id,
             label: device.label,
             info: device.info,
