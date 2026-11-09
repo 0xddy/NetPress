@@ -18,7 +18,7 @@ internal sealed class EmbedAssets(IServiceProvider services)
     {
         if (services.GetService<IAssetQueue>() is not { } queue || Interlocked.Exchange(ref _enqueued, 1) != 0)
             return;
-        queue.AddInlineStyle(".np-embed--wordpress iframe{max-width:100%;width:100%;aspect-ratio:auto;border:0}.np-embed figcaption{margin-top:.5em}");
+        queue.AddInlineStyle(".np-embed--wordpress iframe{max-width:100%;aspect-ratio:auto;border:0}.np-embed figcaption{margin-top:.5em}");
         queue.AddInlineScript(Script.Value);
     }
 }

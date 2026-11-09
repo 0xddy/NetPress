@@ -66,7 +66,7 @@ internal sealed class LocalEmbedResolver(EmbedResolver external, IServiceProvide
         var canonical = outputBase + permalink;
         var secret = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
         var src = outputBase + "/api/v1/embeds/" + content.Id.ToString(CultureInfo.InvariantCulture) + "#?secret=" + secret;
-        var html = new Html($"<iframe class=\"wp-embedded-content\" data-secret=\"{secret}\" src=\"{Html.Escape(src)}\" width=\"600\" height=\"338\" title=\"{Html.Escape(content.Title)}\" sandbox=\"allow-scripts\" loading=\"lazy\" referrerpolicy=\"no-referrer\" frameborder=\"0\"></iframe>");
+        var html = new Html($"<iframe class=\"wp-embedded-content\" data-secret=\"{secret}\" src=\"{Html.Escape(src)}\" width=\"500\" height=\"282\" title=\"{Html.Escape(content.Title)}\" sandbox=\"allow-scripts\" loading=\"lazy\" referrerpolicy=\"no-referrer\" frameborder=\"0\"></iframe>");
         return new EmbedResult("wordpress", html, content.Title, canonical);
     }
 }

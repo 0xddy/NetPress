@@ -1,4 +1,4 @@
-// 与原生嵌入协议一致，只有对应 iframe 可以调整自身高度或请求同源导航。
+// 站内和分享片段共用父页协议，只有对应 iframe 可以调整自身高度或请求同源导航。
 (() => {
   const key = Symbol.for("netpress.content-embed");
   if (window[key]) return;

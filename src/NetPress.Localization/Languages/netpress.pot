@@ -5544,7 +5544,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/NetPress.Admin/Services/ContentDates.cs:51
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:729
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:740
 msgid "ContentDates.Week"
 msgid_plural "ContentDates.Week"
 msgstr[0] ""
@@ -5890,6 +5890,38 @@ msgstr ""
 msgid "ContentEdit.YouDoNotHavePermissionToPublishSoYouCan"
 msgstr ""
 
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:183
+msgid "ContentEmbed.CloseSharing"
+msgstr ""
+
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:64
+msgid "ContentEmbed.ContinueReading"
+msgstr ""
+
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:180
+msgid "ContentEmbed.CopyHtml"
+msgstr ""
+
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:176
+msgid "ContentEmbed.CopyUrl"
+msgstr ""
+
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:172
+msgid "ContentEmbed.HtmlTab"
+msgstr ""
+
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:171
+msgid "ContentEmbed.LinkTab"
+msgstr ""
+
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:96
+msgid "ContentEmbed.Share"
+msgstr ""
+
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:168
+msgid "ContentEmbed.SharingOptions"
+msgstr ""
+
 #: src/NetPress.Admin/Endpoints/ContentInlineEndpoints.cs:71
 msgid "ContentInline.ChangedThisItemAfterYouOpenedTheListRefreshAnd"
 msgstr ""
@@ -6038,7 +6070,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:99
 #: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:143
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:739
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:750
 msgid "ContentRevisions.Ago"
 msgstr ""
 
@@ -7156,7 +7188,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:555
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:379
 #: src/NetPress.Admin/Services/ContentDates.cs:52
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:730
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:741
 msgid "Datepicker.Month"
 msgid_plural "Datepicker.Month"
 msgstr[0] ""
@@ -11924,8 +11956,8 @@ msgstr ""
 #: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs:52
 #: src/NetPress.Blocks/Core/LatestPostsBlock.cs:123
 #: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs:21
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:411
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:425
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:418
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:435
 #: src/NetPress.Blocks/Core/RssBlock.cs:83
 msgid "LatestPosts.WordCountType"
 msgstr ""
@@ -17651,6 +17683,7 @@ msgstr ""
 msgid "PostAuthorName.UnsupportedType"
 msgstr ""
 
+#: src/NetPress.Api/Endpoints/ContentEmbedEndpoints.cs:152
 #: src/NetPress.Blocks/Core/PostCommentsBlocks.cs:50
 msgid "PostComments.Comments"
 msgid_plural "PostComments.Comments"
@@ -17822,11 +17855,11 @@ msgstr ""
 msgid "PostDateSettings.FormatHelp"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:739
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:750
 msgid "PostDateSettings.FromNow"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:735
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:746
 msgid "PostDateSettings.Minutes"
 msgid_plural "PostDateSettings.Minutes"
 msgstr[0] ""
@@ -18317,11 +18350,11 @@ msgid_plural "PostTimeToRead.Words"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:614
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:625
 msgid "PostTitle.Private"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:612
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:623
 msgid "PostTitle.Protected"
 msgstr ""
 
@@ -18963,7 +18996,7 @@ msgid "Query.InheritedDescription"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:50
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:769
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:780
 msgid "QueryBlocks.ThereIsNoExcerptBecauseThisIsAProtectedPost"
 msgstr ""
 
@@ -25753,7 +25786,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:274
 #: src/NetPress.Admin/Services/ContentDates.cs:50
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:728
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:739
 msgid "Time.DayCount"
 msgid_plural "Time.DayCount"
 msgstr[0] ""
@@ -25762,7 +25795,7 @@ msgstr[1] ""
 #: client/editor/src/app/sidebar/post/format.ts:271
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:506
 #: src/NetPress.Admin/Services/ContentDates.cs:49
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:727
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:738
 msgid "Time.HourCount"
 msgid_plural "Time.HourCount"
 msgstr[0] ""
@@ -25805,7 +25838,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/format.ts:283
 #: client/npui/src/behaviors/datepicker.ts:496
 #: src/NetPress.Admin/Services/ContentDates.cs:53
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:731
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:742
 msgid "Time.YearCount"
 msgid_plural "Time.YearCount"
 msgstr[0] ""

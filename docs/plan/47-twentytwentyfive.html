@@ -637,4 +637,14 @@
 <p>两端 1440px 与 390px 匿名页均可从嵌入卡片点击标题进入原文章，私密和草稿卡片返回 404，密码文章只显示受保护提示。本站和原版窄屏 iframe 均为 330px，无横向溢出。已确认桌面宽度 645px 对 500px、分享弹窗、摘要继续阅读和评论链接仍有差异，归访客卡片内页接续。远端提供者响应式开关仍需有效提供者实测。本轮反向使用原版编辑器解析导出正文。</p>
 <p>证据留在 G 盘 <code>artifacts/twentytwentyfive/wp-parity/</code>，包括 <code>w27-native-embed-source.json</code>、<code>w27-freeze.json</code>、<code>w27-embed-browser*.json</code>、<code>w27-embed-wxr-results*.json</code> 和 <code>w27-native-parse-export*.json</code>。</p>
 <p>Release 构建零警告。首轮 777 项通过、64 项按条件跳过。公开迁移场景发现生成的提供者类混入作者类，修复后迁移和预览相关 34 项及实际 WXR 往返复验通过。首轮 CLI 主题包失败，独立复验 CLI 模块 14 项通过。Debug 首轮 778 项通过、64 项按条件跳过，主题包暂存目录移动被 Windows 拒绝的一项在隔离临时目录复验通过，该类共 2 项。格式、翻译索引、CLI 版本与隔离宿主健康检查通过。原版夹具和临时账号已删除，本站隔离内容移入回收站，隔离宿主已关闭。</p>
+<h2 id="visitor-embed-card-and-sharing">TT5-W28 访客嵌入卡片与分享</h2>
+<p>基准 <code>77e200d1</code>。原版为 Docker WordPress 7.1.3、Twenty Twenty-Five 1.5，本站修前 5214、修后 5215。核对原版 <code>embed.php</code>、主题兼容模板、外页与卡片通信、分享脚本及卡片样式。两端用独立公开文章、评论、宽图和方图夹具，验证 1440px 普通动效、390px 减少动效和异来源 HTML。</p>
+<table><thead><tr><th>编号</th><th>修前差异</th><th>修后实测</th></tr></thead><tbody>
+<tr><td>W28-A／E-041 卡片布局</td><td>原版桌面 500px，本站被主题通用 iframe 规则拉到 645px。原版宽图在标题上方，方图在摘要旁，本站两类都在上方。</td><td>同一嵌入分别为 500px 与 330px。两种特色图均实际加载并置于对应位置。本站长摘要卡片高 499px／507px，原版为 503px／511px，两宽均无横向溢出。</td></tr>
+<tr><td>W28-B／E-041 摘要与评论</td><td>本站卡片缺少继续阅读及评论入口。原版截短的自动摘要显示继续阅读，开放评论或已有评论时显示已审核数量。</td><td>继续阅读实际进入文章。短摘要、手写摘要和密码提示不附继续阅读。审核通过一条及待审一条显示 1，关闭评论但已有一条仍显示 1。开放无评论进入 <code>#respond</code>，已有评论进入 <code>#comments</code>，两个锚点均存在。关闭且无评论时隐藏。</td></tr>
+<tr><td>W28-C／E-041 分享弹窗</td><td>原版提供网址和 HTML 两面板，本站缺入口。</td><td>两宽实际验证 Enter 开启、方向键及鼠标切换、Tab 与 Shift+Tab 循环、Escape 与关闭按钮回焦、全选及复制两种值。直接打开卡片页也能分享。桌面观测到 0.25 秒过渡，减少动效下为 0 秒。复制的 HTML 在独立来源实际加载、调整高度并点击标题返回文章。</td></tr>
+</tbody></table>
+<p>本站保留密码内容的隔离规则，密码卡片仅显示受保护提示并隐藏特色图及评论。原版在受保护卡片仍显示已设特色图。HTML 保持标称 600px 宽，实际独立 340px 容器按可用宽度收缩，原版分享片段在同一容器仍为 600px。站内和分享片段共用来源窗口与密钥校验，导航限制在卡片所属来源。</p>
+<p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>。参考 <code>w28-native-card-source.json</code>、<code>w28-freeze.json</code>、修前 <code>w28-card-browser.json</code>、覆盖规则 <code>w28-card-browser-width-probe.json</code>、修后 <code>w28-card-browser-verified.json</code> 及两端卡片截图。远端提供者的响应式条件仍由单独的有效来源验证。</p>
+<p>Release 构建零警告。Debug 779 项通过、64 项按条件跳过。Release 首轮 778 项通过、64 项按条件跳过，共享主题包替换场景首轮失败，隔离临时目录复验该类 5 项通过。编辑器嵌入 17 项、脚本语法、格式、双语资源编译、CLI 和隔离宿主健康检查通过。原版夹具已删除，本站隔离内容移入回收站，评论和测试媒体已清理，隔离宿主已关闭。</p>
 </article></main></body></html>

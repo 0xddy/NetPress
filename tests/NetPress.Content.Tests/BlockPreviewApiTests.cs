@@ -287,7 +287,10 @@ public sealed class BlockPreviewApiTests
         var embed = ApiClient.Json(local);
         Assert.Equal("wordpress", embed.GetProperty("provider").GetString());
         Assert.Equal("http://localhost" + permalink, embed.GetProperty("url").GetString());
-        var iframe = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(embed.GetProperty("html").GetString()!).QuerySelector("iframe")!;
+        var parser = new AngleSharp.Html.Parser.HtmlParser();
+        using var resolvedDocument = parser.ParseDocument(embed.GetProperty("html").GetString()!);
+        var iframe = resolvedDocument.QuerySelector("iframe")!;
+        Assert.Equal("500", iframe.GetAttribute("width"));
         Assert.Equal("allow-scripts", iframe.GetAttribute("sandbox"));
         Assert.StartsWith("http://localhost" + cardPath + "#?secret=", iframe.GetAttribute("src"), StringComparison.Ordinal);
         Assert.False(string.IsNullOrWhiteSpace(iframe.GetAttribute("data-secret")));
@@ -297,6 +300,28 @@ public sealed class BlockPreviewApiTests
         Assert.Contains("公开的卡片摘要", publicCard.Body, StringComparison.Ordinal);
         Assert.Contains("wp-embed-featured-image", publicCard.Body, StringComparison.Ordinal);
         Assert.Contains("no-referrer", publicCard.Headers["Referrer-Policy"].ToString(), StringComparison.Ordinal);
+        using var cardDocument = parser.ParseDocument(publicCard.Body);
+        Assert.Null(cardDocument.QuerySelector(".wp-embed-excerpt a"));
+        var nonce = cardDocument.QuerySelector("script")!.GetAttribute("nonce");
+        Assert.NotEmpty(nonce!);
+        Assert.Equal(nonce, cardDocument.QuerySelector("style")!.GetAttribute("nonce"));
+        var csp = publicCard.Headers["Content-Security-Policy"].ToString().Split(';', StringSplitOptions.TrimEntries);
+        Assert.Contains($"script-src 'nonce-{nonce}'", csp);
+        Assert.Contains($"style-src 'nonce-{nonce}'", csp);
+        Assert.Contains("sandbox allow-scripts", csp);
+
+        // 分享框提供可复制的地址和文本，分享 iframe 不在卡片中执行。
+        var shareLink = cardDocument.QuerySelector("#embed-link input[readonly]")!;
+        Assert.Equal("http://localhost" + permalink, shareLink.GetAttribute("value"));
+        var shareHtml = cardDocument.QuerySelector("#embed-html textarea[readonly]")!;
+        Assert.DoesNotContain("<iframe", publicCard.Body, StringComparison.OrdinalIgnoreCase);
+        using var shareDocument = parser.ParseDocument(shareHtml.TextContent);
+        var shareFrame = Assert.Single(shareDocument.QuerySelectorAll("iframe"));
+        Assert.Equal("600", shareFrame.GetAttribute("width"));
+        Assert.Equal("allow-scripts", shareFrame.GetAttribute("sandbox"));
+        var shareSecret = shareFrame.GetAttribute("data-secret");
+        Assert.False(string.IsNullOrWhiteSpace(shareSecret));
+        Assert.Equal("http://localhost" + cardPath + "#?secret=" + shareSecret, shareFrame.GetAttribute("src"));
 
         foreach (var invalid in new[] { "https://outside.example" + permalink, "http://user@localhost" + permalink, "http://localhost/api/v1/content/post", "http://localhost/other-base" + permalink })
             Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await Resolve(invalid)).StatusCode);
@@ -335,10 +360,13 @@ public sealed class BlockPreviewApiTests
             Assert.Equal(StatusCodes.Status200OK, protectedCard.StatusCode);
             Assert.Equal("no-store", protectedCard.Headers.CacheControl.ToString());
             Assert.Contains("无法提供摘要。这是一篇受保护的文章。", protectedCard.Body, StringComparison.Ordinal);
-            Assert.Contains("保护", new AngleSharp.Html.Parser.HtmlParser().ParseDocument(protectedCard.Body).QuerySelector(".wp-embed-heading")!.TextContent, StringComparison.Ordinal);
+            using var protectedDocument = parser.ParseDocument(protectedCard.Body);
+            Assert.Contains("保护", protectedDocument.QuerySelector(".wp-embed-heading")!.TextContent, StringComparison.Ordinal);
             Assert.DoesNotContain("密码正文秘密", protectedCard.Body, StringComparison.Ordinal);
             Assert.DoesNotContain("密码自定义摘要秘密", protectedCard.Body, StringComparison.Ordinal);
-            Assert.Null(new AngleSharp.Html.Parser.HtmlParser().ParseDocument(protectedCard.Body).QuerySelector(".wp-embed-featured-image, img"));
+            Assert.DoesNotContain("embed-secret", protectedCard.Body, StringComparison.Ordinal);
+            Assert.Null(protectedDocument.QuerySelector(".wp-embed-excerpt a"));
+            Assert.Null(protectedDocument.QuerySelector(".wp-embed-featured-image, img"));
             Assert.DoesNotContain(media.Url, protectedCard.Body, StringComparison.Ordinal);
         }
         foreach (var status in new[] { ContentStatus.Private, ContentStatus.Draft, ContentStatus.Trashed, ContentStatus.Published })

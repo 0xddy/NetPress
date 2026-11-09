@@ -388,6 +388,8 @@ public sealed record PostExcerptAttrs(int? Length, string? MoreText)
     public int? ExcerptLength { get; set; }
     /// <summary>更多链接独占段落，缺省为是。</summary>
     public bool? ShowMoreOnNewLine { get; set; }
+    /// <summary>嵌入卡片只为实际截短的自动摘要显示更多链接。</summary>
+    public bool MoreOnlyWhenTruncated { get; set; }
 }
 
 /// <summary>文章摘要（<c>core/post-excerpt</c>）：写了摘要用摘要，没写从正文截；受密码保护的不给。</summary>
@@ -404,17 +406,25 @@ public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
 
         var translator = PostData.Translator(context.Services);
         var native = context.TypedAttrs?.ExcerptLength is not null;
+        var onlyWhenTruncated = context.TypedAttrs?.MoreOnlyWhenTruncated == true;
+        var automatic = !content.IsProtected && string.IsNullOrWhiteSpace(content.Excerpt);
+        var truncated = false;
         var text = PostData.Excerpt(content, native ? int.MaxValue / 4 : Math.Clamp(context.TypedAttrs?.Length ?? PostData.DefaultExcerptLength, 1, 1000), translator);
         if (native)
         {
             using var document = new HtmlParser().ParseDocument(text);
-            text = NativeExcerpt(document.Body?.TextContent ?? "", Math.Clamp(context.TypedAttrs!.ExcerptLength!.Value, 0, 100), translator["LatestPosts.WordCountType"].Value);
+            text = document.Body?.TextContent ?? "";
+            if (!onlyWhenTruncated || automatic)
+                (text, truncated) = NativeExcerpt(text, Math.Clamp(context.TypedAttrs!.ExcerptLength!.Value, 0, 100), translator["LatestPosts.WordCountType"].Value);
         }
         if (!native && text.Length == 0)
             return Html.Empty;
         var more = "";
-        if (context.TypedAttrs?.MoreText is { Length: > 0 } label && label != "0" && PostData.Permalink(context, content) is { } url)
+        if ((!onlyWhenTruncated || automatic && truncated) && context.TypedAttrs?.MoreText is { Length: > 0 } label &&
+            label != "0" && PostData.Permalink(context, content) is { } url)
         {
+            if (onlyWhenTruncated)
+                url = context.Services.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>()?.HttpContext?.Request.PathBase.Value + url;
             var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
             more = "<a class=\"np-post-excerpt__more-link\" href=\"" + Html.Escape(url) + "\">" + QuoteBlock.SanitizeCitation(label, sanitizer) + "</a>";
         }
@@ -422,7 +432,7 @@ public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
         if (context.Options.Preview)
         {
             using var sourceDocument = new HtmlParser().ParseDocument(PostData.Excerpt(content, int.MaxValue / 4, translator));
-            var sourceText = NativeExcerpt(sourceDocument.Body?.TextContent ?? "", 101, translator["LatestPosts.WordCountType"].Value);
+            var (sourceText, _) = NativeExcerpt(sourceDocument.Body?.TextContent ?? "", 101, translator["LatestPosts.WordCountType"].Value);
             sourceAttribute = " data-np-excerpt-source=\"" + Html.Escape(sourceText) + "\"";
         }
         var classes = "np-post-excerpt" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
@@ -434,16 +444,17 @@ public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
         return new Html(html.Append("</p></div>\n").ToString());
     }
 
-    private static string NativeExcerpt(string text, int length, string countType)
+    private static (string Text, bool Truncated) NativeExcerpt(string text, int length, string countType)
     {
         text = System.Text.RegularExpressions.Regex.Replace(text, "[\\n\\r\\t ]+", " ", RegexOptions.CultureInvariant).Trim(' ');
         if (countType.StartsWith("characters", StringComparison.Ordinal))
         {
             var characters = text.EnumerateRunes().Take(length + 1).ToArray();
-            return string.Concat(characters.Take(length).Select(static character => character.ToString())) + (characters.Length > length ? "…" : "");
+            var truncated = characters.Length > length;
+            return (string.Concat(characters.Take(length).Select(static character => character.ToString())) + (truncated ? "…" : ""), truncated);
         }
         var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return string.Join(' ', words.Take(length)) + (words.Length > length ? "…" : "");
+        return (string.Join(' ', words.Take(length)) + (words.Length > length ? "…" : ""), words.Length > length);
     }
 }
 

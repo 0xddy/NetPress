@@ -27902,3 +27902,27 @@ msgstr "Enter"
 
 msgid "PostPassword.Invalid"
 msgstr "Invalid password."
+
+msgid "ContentEmbed.ContinueReading"
+msgstr "Continue reading"
+
+msgid "ContentEmbed.Share"
+msgstr "Open sharing dialog"
+
+msgid "ContentEmbed.SharingOptions"
+msgstr "Sharing options"
+
+msgid "ContentEmbed.LinkTab"
+msgstr "NetPress Embed"
+
+msgid "ContentEmbed.HtmlTab"
+msgstr "HTML Embed"
+
+msgid "ContentEmbed.CopyUrl"
+msgstr "Copy and paste this URL into your NetPress site to embed."
+
+msgid "ContentEmbed.CopyHtml"
+msgstr "Copy and paste this code into your site to embed."
+
+msgid "ContentEmbed.CloseSharing"
+msgstr "Close sharing dialog"

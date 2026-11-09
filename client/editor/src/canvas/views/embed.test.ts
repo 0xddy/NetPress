@@ -502,7 +502,7 @@ async function ownEmbedProtocol(): Promise<void> {
   const runtime = new EventTarget();
   const page = Object.assign(new EventTarget(), { readyState: "complete", querySelectorAll: () => host.querySelectorAll("iframe"), activeElement: null });
   const location = { href: "https://example.test/", assign: vi.fn() };
-  const source = readFileSync("../../src/NetPress.Blocks/Core/embed.js", "utf8");
+  const source = readFileSync("../shared/content-embed.js", "utf8");
   const sandbox = { window: runtime, document: page, location, URL };
   runInNewContext(source, sandbox);
   expect(post).toHaveBeenCalledWith({ message: "ready", secret: "visitor1" }, "*");

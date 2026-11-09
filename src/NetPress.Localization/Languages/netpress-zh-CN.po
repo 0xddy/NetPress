@@ -27902,3 +27902,27 @@ msgstr "进入"
 
 msgid "PostPassword.Invalid"
 msgstr "密码无效。"
+
+msgid "ContentEmbed.ContinueReading"
+msgstr "继续阅读"
+
+msgid "ContentEmbed.Share"
+msgstr "打开分享对话框"
+
+msgid "ContentEmbed.SharingOptions"
+msgstr "分享选项"
+
+msgid "ContentEmbed.LinkTab"
+msgstr "NetPress 嵌入"
+
+msgid "ContentEmbed.HtmlTab"
+msgstr "HTML 嵌入"
+
+msgid "ContentEmbed.CopyUrl"
+msgstr "将此网址复制并粘贴到您的 NetPress 站点进行嵌入。"
+
+msgid "ContentEmbed.CopyHtml"
+msgstr "将此代码复制并粘贴到您的站点进行嵌入。"
+
+msgid "ContentEmbed.CloseSharing"
+msgstr "关闭分享对话框"

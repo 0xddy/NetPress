@@ -8,6 +8,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../../client/shared/content-embed.js" LogicalName="NetPress.Api.ContentEmbedHost.js" />
+    <EmbeddedResource Include="Endpoints/content-embed-card.js" LogicalName="NetPress.Api.ContentEmbedCard.js" />
+    <EmbeddedResource Include="Endpoints/content-embed-card.css" LogicalName="NetPress.Api.ContentEmbedCard.css" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />

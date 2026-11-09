@@ -11,7 +11,7 @@
     <EmbeddedResource Include="Core/image-lightbox.js" LogicalName="NetPress.Blocks.ImageLightbox.js" />
     <EmbeddedResource Include="Core/navigation.js" LogicalName="NetPress.Blocks.Navigation.js" />
     <EmbeddedResource Include="Core/query-navigation.js" LogicalName="NetPress.Blocks.QueryNavigation.js" />
-    <EmbeddedResource Include="Core/embed.js" LogicalName="NetPress.Blocks.Embed.js" />
+    <EmbeddedResource Include="../../client/shared/content-embed.js" LogicalName="NetPress.Blocks.Embed.js" />
     <EmbeddedResource Include="Core/finite.js" LogicalName="NetPress.Blocks.Finite.js" />
     <EmbeddedResource Include="Core/finite.css" LogicalName="NetPress.Blocks.Finite.css" />
     <EmbeddedResource Include="Core/file.js" LogicalName="NetPress.Blocks.File.js" />

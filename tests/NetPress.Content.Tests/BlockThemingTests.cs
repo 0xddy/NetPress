@@ -319,7 +319,8 @@ public sealed class BlockThemingTests
         Assert.Contains(".np-button:where(.is-style-outline){", css, StringComparison.Ordinal);
         Assert.Contains(".np-table{width:100%;border-collapse:collapse}", css, StringComparison.Ordinal);
         Assert.Contains(".np-table th,.np-table td{padding:", css, StringComparison.Ordinal);
-        Assert.Contains(".np-embed iframe{display:block;width:100%;aspect-ratio:16/9", css, StringComparison.Ordinal);
+        Assert.Contains(".np-embed iframe{display:block;aspect-ratio:16/9", css, StringComparison.Ordinal);
+        Assert.Contains(".np-embed:not(.np-embed--wordpress) iframe{width:100%}", css, StringComparison.Ordinal);
         Assert.Contains(".np-video video{display:block", css, StringComparison.Ordinal);
         Assert.Contains(".np-image img{display:block;max-width:100%", css, StringComparison.Ordinal);
 
