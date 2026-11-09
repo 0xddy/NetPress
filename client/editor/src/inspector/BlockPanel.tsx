@@ -1,4 +1,4 @@
-import { blockEditingMode, editedSectionId, editingSection } from "../canvas/editing-mode";
+import { blockEditingMode, editedSectionId, editingSection, enterDesignEditing, exitDesignEditing, sectionMetadata } from "../canvas/editing-mode";
 import { FileSettingsPanel } from "./FileSettingsPanel";
 import { EmbedSettingsPanel } from "./EmbedSettingsPanel";
 import { FiniteDetailsName, FiniteSettingsPanel } from "./FiniteSettingsPanel";
@@ -39,6 +39,7 @@ import {
   blockRange,
   blockTarget,
   definitionOf,
+  selectBlockAt,
   setBlockAttrs,
   type BlockTarget,
 } from "../canvas/blocks";
@@ -46,6 +47,7 @@ import { isPluginBlock } from "../inserter/catalog";
 import { activeBlockVariation, blockName } from "../canvas/names";
 import { blockVisibility, currentViewport, isBlockHidden } from "../canvas/visibility";
 import { UNKNOWN } from "../schema/schema";
+import { effectiveLayout } from "../schema/layout";
 import { writeViewportStyles, type BlockStyleState, type StyleViewport } from "../schema/viewport-styles";
 import { hasTransforms, typeMenuItems } from "../toolbar/typeMenu";
 import { Icon } from "../ui/icon";
@@ -179,7 +181,7 @@ type InspectorTab = "content" | "list" | "settings" | "styles";
 const IMAGE_TABS: readonly InspectorTab[] = ["content", "settings", "styles"];
 const SETTINGS_TABS: readonly InspectorTab[] = ["settings", "styles"];
 const ACCORDION_TABS: readonly InspectorTab[] = ["list", ...SETTINGS_TABS];
-const DATA_SETTINGS_STYLES = new Set(["core/comments", "core/latest-comments", "core/terms-query", "core/term-name", "core/tag-cloud", "core/embed"]);
+const DATA_SETTINGS_STYLES = new Set(["core/comments", "core/latest-comments", "core/terms-query", "core/term-name", "core/tag-cloud", "core/embed", "core/post-title", "core/post-date"]);
 
 /** 区块标签。 */
 export function BlockPanel({
@@ -308,6 +310,76 @@ export function BlockPanel({
   const tabsPrefix = `${prefix}-${definition.name.slice(5)}`;
   const plugins = store.canvas.plugins;
   const module = useModule(store, definition);
+  const patternName = sectionRoot && sectionMetadata(sectionRoot.node).patternName;
+  const sectionType = sectionRoot && definitionOf(codec, sectionRoot.node.type)?.name;
+  const patternSection = sidebar && typeof patternName === "string" && patternName &&
+    sectionType !== "core/pattern-ref" && sectionType !== "core/template-part" ? sectionRoot : null;
+  const editingPattern = patternSection !== null && editedSectionId(state) === patternSection.id;
+  if (patternSection && !editingPattern) {
+    const rootDefinition = definitionOf(codec, patternSection.node.type);
+    const name = blockName(patternSection.node) || rootDefinition?.title || title;
+    const content: { id: string; pos: number; label: string; icon: string }[] = [];
+    patternSection.node.descendants((child, offset) => {
+      const pos = patternSection.pos + offset + 1;
+      if (blockEditingMode(state, pos) !== "contentOnly") return;
+      const childDefinition = definitionOf(codec, child.type);
+      if (!childDefinition) return;
+      let label = childDefinition.title;
+      if (childDefinition.name === "core/post-featured-image") label = __("PostSummary.FeaturedImage");
+      if (childDefinition.name === "core/post-date") {
+        label = postDateVariation(child) === "modified"
+          ? __("PostDateSettings.ModifiedDate")
+          : __("PostDateSettings.PostDate");
+      }
+      content.push({
+        id: String(child.attrs.id),
+        pos,
+        label: blockName(child) || label,
+        icon: childDefinition.icon,
+      });
+    });
+    const enter = enterDesignEditing(patternSection.id);
+    return (
+      <div class="npe-insp__body">
+        <BlockCard
+          icon={rootDefinition?.icon ?? definition.icon}
+          title={__("BlockEditorPage.Pattern")}
+          name={name}
+          description={__("DesignSection.PatternDescription")}
+          actions={
+            <Button
+              size="compact"
+              variant="secondary"
+              disabled={!enter(state, undefined, view)}
+              onClick={() => {
+                if (enter(view.state, view.dispatch, view))
+                  selectBlockAt(patternSection.pos)(view.state, view.dispatch, view);
+              }}
+            >
+              {__("DesignSection.EditPattern")}
+            </Button>
+          }
+        />
+        {content.length > 0 && (
+          <Box title={__("CommandPalette.Content")} sidebar>
+            {content.map((item) => (
+              <Button
+                key={item.id}
+                class="npe-pattern-content-item"
+                size="compact"
+                variant="tertiary"
+                icon={item.icon}
+                pressed={selectedId === item.id}
+                onClick={() => selectBlockAt(item.pos)(view.state, view.dispatch, view)}
+              >
+                {item.label}
+              </Button>
+            ))}
+          </Box>
+        )}
+      </div>
+    );
+  }
   if (mode === "disabled") return <BlockCard icon={termsVariation?.icon ?? definition.icon} title={title} name={blockName(node)} description={description} />;
   // 原生 InspectorControls 的内容模式只接 content/list 两组；各设置面板属于默认组。
   const contentInspector = definition.name === "core/image" || NAVIGATION_BLOCKS.includes(definition.name);
@@ -569,7 +641,11 @@ export function BlockPanel({
             title={title}
             name={blockName(node)}
             description={description}
-            actions={styleStateMenu}
+            actions={editingPattern && patternSection.node === node ? (
+              <Button size="compact" variant="secondary" onClick={() => exitDesignEditing(view.state, view.dispatch, view)}>
+                {__("DesignSection.ExitPattern")}
+              </Button>
+            ) : styleStateMenu}
           />
           {isBlockHidden(codec, node, currentViewport(state)) && (
             <span class="npe-block-visibility-info">
@@ -712,7 +788,7 @@ export function BlockPanel({
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />}
           />
         )}
-        {dateVariation && autoInspector && (
+        {dateVariation && dataSection !== "styles" && autoInspector && (
           <PostDateSettingsPanel
             key={prefix}
             store={store}
@@ -787,7 +863,7 @@ export function BlockPanel({
           <LoginOutPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} sidebar={sidebar} announce={announce}
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
-        {POST_LEAVES.includes(definition.name) && autoInspector && <PostLeafSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
+        {POST_LEAVES.includes(definition.name) && dataSection !== "styles" && autoInspector && <PostLeafSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/post-featured-image" && autoInspector && <PostFeaturedImagePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/post-template" && autoInspector && <PostTemplatePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {FINITE_NAMES.includes(definition.name) && autoInspector && ((!accordionSidebar && !detailsSidebar) || tab === "settings") && <FiniteSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
@@ -966,7 +1042,8 @@ export function BlockPanel({
                       : "advanced"
                     : undefined
               }
-              definition={definition.name === "core/navigation" || definition.name === "core/post-template"
+              definition={definition.name === "core/navigation" ||
+                definition.name === "core/post-template" && effectiveLayout(definition, node.attrs)?.type === "grid"
                 ? { ...definition, supports: { ...definition.supports, layout: false } } : definition}
               node={node}
               palette={store.palette}

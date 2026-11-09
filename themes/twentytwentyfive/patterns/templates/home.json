@@ -25,7 +25,13 @@
         {
           "id": "6a39292b641e2f4788c2d004de4c39d5",
           "type": "core/query",
+          "name": "List of posts, 1 column",
           "attrs": {
+            "metadata": {
+              "patternName": "twentytwentyfive/template-query-loop",
+              "description": "A list of posts, 1 column, with featured image and post date.",
+              "categories": ["query"]
+            },
             "align": "full",
             "layout": {
               "type": "default"

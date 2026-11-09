@@ -1,12 +1,15 @@
 /** 分页与页码复用侧栏控件，设置与样式分开显示。 */
-import { __ } from "@netpress/editor-sdk";
+import { __, sprintf } from "@netpress/editor-sdk";
 import { useState } from "preact/hooks";
 import { Button } from "../../app/components/Button";
 import { TabPanel } from "../../app/components/Tabs";
 import { CheckboxControl, RadioControl } from "../../app/sidebar/controls/controls";
+import { bindingsOf } from "../../bindings/service";
 import { SupportsPanels } from "../supports";
 import { QuerySection, type QueryPanelProps } from "./QueryPanel";
 import "./query.css";
+
+const defaults = { paginationArrow: "none", showLabel: true, midSize: 2 };
 
 export function QueryPaginationPanel({
   store,
@@ -17,12 +20,38 @@ export function QueryPaginationPanel({
   announce,
 }: QueryPanelProps) {
   const [tab, setTab] = useState("settings");
-  const midSize = Number(node.attrs.midSize ?? 2);
-  const arrow = String(node.attrs.paginationArrow ?? "none");
+  const midSize = Number(node.attrs.midSize ?? defaults.midSize);
+  const arrow = String(node.attrs.paginationArrow ?? defaults.paginationArrow);
+  const showLabel = node.attrs.showLabel !== false;
   const pagination = definition.name === "core/query-pagination";
+  const fields: { name: keyof typeof defaults; label: string; modified: boolean }[] = pagination
+    ? [
+        {
+          name: "paginationArrow",
+          label: __("QueryPaginationPanel.PaginationArrow"),
+          modified: arrow !== defaults.paginationArrow,
+        },
+        {
+          name: "showLabel",
+          label: __("SocialLinks.ShowText"),
+          modified: showLabel !== defaults.showLabel,
+        },
+      ]
+    : [
+        {
+          name: "midSize",
+          label: __("QueryPaginationPanel.NumberOfLinks"),
+          modified: midSize !== defaults.midSize,
+        },
+      ];
+  const bindings = bindingsOf(node);
+  const editable = store.canvas.view.editable;
+  const canReset = ({ name, modified }: (typeof fields)[number]) =>
+    editable && modified && !bindings[name];
+  const resettable = fields.filter(canReset);
   const tabs = [
     { id: "settings", label: __("CommandPalette.Settings"), icon: "cog" },
-    { id: "styles", label: __("Announce.Style"), icon: "styles" },
+    { id: "styles", label: __("Cover.Styles"), icon: "styles" },
   ];
   const tabPrefix = `${prefix}-pagination`;
   return (
@@ -69,15 +98,33 @@ export function QueryPaginationPanel({
               title={__("CommandPalette.Settings")}
               menu={[
                 {
+                  items: fields
+                    .filter(
+                      ({ name }) => name !== "showLabel" || arrow !== defaults.paginationArrow,
+                    )
+                    .map((field) => ({
+                      id: field.name,
+                      label: field.label,
+                      ariaLabel: field.modified
+                        ? sprintf(__("DimensionsPanel.Reset"), field.label)
+                        : undefined,
+                      checked: field.modified ? undefined : true,
+                      shortcut: field.modified ? __("Common.Reset") : undefined,
+                      disabled: !canReset(field),
+                      accessibleWhenDisabled: true,
+                      onSelect: () => onChange({ [field.name]: defaults[field.name] }),
+                    })),
+                },
+                {
                   items: [
                     {
                       id: "reset",
                       label: __("BindingsPanel.ResetAll"),
+                      disabled: resettable.length === 0,
+                      accessibleWhenDisabled: true,
                       onSelect: () =>
                         onChange(
-                          pagination
-                            ? { paginationArrow: "none", showLabel: true }
-                            : { midSize: 2 },
+                          Object.fromEntries(resettable.map(({ name }) => [name, defaults[name]])),
                         ),
                     },
                   ],
@@ -107,10 +154,10 @@ export function QueryPaginationPanel({
                       {__("QueryPaginationPanel.ADecorativeArrowAppendedToTheNextAndPreviousPage")}
                     </p>
                   </div>
-                  {arrow !== "none" && (
+                  {arrow !== defaults.paginationArrow && (
                     <CheckboxControl
                       label={__("QueryPaginationPanel.ShowLabelText")}
-                      checked={node.attrs.showLabel !== false}
+                      checked={showLabel}
                       help={__("QueryPaginationPanel.MakeTheLabelTextVisibleEGNextPage")}
                       onChange={(value) => onChange({ showLabel: value })}
                     />
@@ -162,10 +209,8 @@ export function QueryPaginationPanel({
             store={store}
             announce={announce}
             sidebar
-            definition={{
-              ...definition,
-              supports: { ...definition.supports, anchor: false, className: false },
-            }}
+            section="styles"
+            definition={definition}
             node={node}
             palette={store.palette}
             prefix={prefix}

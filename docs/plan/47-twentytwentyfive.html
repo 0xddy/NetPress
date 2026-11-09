@@ -742,4 +742,15 @@
 <p>四组浏览器记录各 66 项断言，覆盖真实拖动和触屏、键盘、19px 自定义间距、隐藏列表项样式、重置、保存重开及匿名页。14 项成对比较的预设及计算样式一致，两种宽度均无横向溢出。公开 WXR 的预设、自定义及无效渐变三组由实际 WordPress 编辑器解析，共 8 项断言。主题默认不提供渐变预设列表，作者界面按当前主题实测自定义渐变，预设经迁移单独核对。</p>
 <p>Release 构建零警告，编辑器全量 996 项通过，键盘焦点调整后复验 6 项通过。Debug 与 Release 全量各通过 779 项、按条件跳过 64 项，更新 Cover 默认项断言后两种配置的失败场景均复验通过。真实宿主间距和检查器 E2E 共 2 项通过，CLI 与宿主冒烟通过。格式工具加载工作区时报告警告。</p>
 <p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w37-native-source.json</code>、<code>w37-freeze.json</code>、<code>w37-browser-native-final.json</code>、<code>w37-browser-verified.json</code>、<code>w37-native-wxr.json</code> 和 <code>w37-final-verification.json</code>。原版临时内容、用户或会话已回收。下一批继续核对 E-039 的查询循环、文章相关块与模板编辑器侧栏条件，优先复用已验证的共享操作。</p>
+<h2 id="template-query-pattern-and-pagination">TT5-W38 默认首页与归档的查询样板和分页</h2>
+<p>冻结范围是已安装的 WordPress 7.1.3 与二〇二五 1.5 的默认首页、归档，在 1440px 和 390px 各核一次。先比对原版 <code>templates/home.html</code>、<code>templates/archive.html</code>、<code>patterns/template-query-loop.php</code>、块注册及编辑和渲染源码，再逐块点开两端侧栏和选项菜单。本站基准 <code>9180b4e4</code>，修前用隔离宿主 5234，修后用 5235，均选择默认列表布局。</p>
+<table><thead><tr><th>范围</th><th>对照发现</th><th>批量修复</th></tr></thead><tbody>
+<tr><td>W38-A／E-039 样板入口</td><td>原版把单根样板的名称和来源并入查询块。默认可以直接选内容，也可暂时进入设计。本站打开的却是普通查询块，动态叶块无法按内容角色显示。</td><td>首页、归档、索引默认副本及共享查询样板保留元数据。版本化整页模板可直接选特色图片、标题、日期和段落。进入或退出设计不写模板，模板部件和同步样板仍走各自的编辑入口。</td></tr>
+<tr><td>W38-B／E-039 查询与文章</td><td>原版模板的查询类型重置回继承。文章模板列表布局可切换内容宽度，标题和日期的设置与样式分开。</td><td>按整页模板上下文重置查询类型，恢复文章模板布局控件。标题和日期显示默认链接色、内外边距；标题链接可独立重置。</td></tr>
+<tr><td>W38-C／E-039 分页与无结果</td><td>原版用查询祖先约束分页、无结果和文章模板。本站误用直接父级约束，导致默认模板群组里的分页点选可见但不能写入。</td><td>两套区块定义允许查询内群组并维持查询范围。分页箭头、文字和页码支持独立重置。分页及无结果显示链接色，设置、样式与分页子块的控件分组按原版区分。</td></tr>
+</tbody></table>
+<p>两端共 8 组 Chromium 场景、240 项断言通过。本站四组均核实选取样板内容、退出设计、存储前未创建覆盖、保存审核、版本化写入、重开进入内容模式，以及匿名首页和分类归档反映标题链接修改。两种模板的测试覆盖已还原，原版只做临时编辑，未保存。另用真实嵌套结构验证分页及无结果属性可写，离开查询范围仍不能插入这组块。</p>
+<p>Release 与 Debug 构建均零警告，编辑器全量 996 项、类型检查与 Stylelint 通过。Debug 全量 780 项通过、64 项按条件跳过。Release 全量 779 项通过、64 项跳过、1 项生成参考需要同步；重新生成后 Release 的 3 项参考及翻译检查通过。CLI、宿主和格式校验通过，格式工具报告工作区加载警告。</p>
+<p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w38-native-source.json</code>、<code>w38-freeze.json</code>、<code>w38-browser-reopened.json</code> 与 <code>w38-final-verification.json</code>。</p>
+<p>本批没有覆盖其他博客布局和默认模板中缺席的文章摘要，也未复测索引副本的浏览器入口。E-039 剩余的条件、逐值组合和拖放继续按模板整页核对。</p>
 </article></main></body></html>

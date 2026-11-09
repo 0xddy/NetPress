@@ -182,8 +182,10 @@ export function SupportsPanels({
   const node = responsive ? responsiveStyleNode(sourceNode, definition, responsive) : sourceNode;
   const readOnly = store?.canvas.view.editable === false || (!!responsive && !!bindingsOf(node).viewportStyles);
   const dimensionsStore = responsive ? undefined : store;
+  const paginationLeaf = ["core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next"]
+    .includes(definition.name);
   const flex =
-    parentLayout?.type === "flex"
+    parentLayout?.type === "flex" && (!paginationLeaf || responsive || sourceNode.attrs.flexItem)
       ? { vertical: parentLayout.orientation === "vertical" }
       : undefined;
   const zoomGroup = section === "zoom" && sidebar && definition.name === "core/group";

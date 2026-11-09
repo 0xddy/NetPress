@@ -500,8 +500,12 @@ function designEditingScenario(): void {
   expect(single.getTree().blocks[0]!.type).toBe("core/heading");
   expect(editedSectionId(single.view.state)).toBeNull();
 
-  // 样板元数据只在非隔离编辑器形成隐式区段；未注册的模板部件保留未知块数据。
-  const pattern: Block = { id: "pattern", type: "core/group", attrs: { metadata: { patternName: "site/banner" } }, children: [paragraph("pattern-text", "样板正文")] };
+  // 隔离编辑器默认不打开内嵌样板；版本化模板会明确启用。
+  const pattern: Block = { id: "pattern", type: "core/group", attrs: { metadata: { patternName: "site/banner" } }, children: [
+    { id: "pattern-title", type: "core/post-title" },
+    { id: "pattern-locked-date", type: "core/post-date", attrs: { lock: { editing: true } } },
+    paragraph("pattern-text", "样板正文"),
+  ] };
   const normal = canvasOf([pattern, { id: "part", type: "core/template-part", attrs: { slug: "header" } }]);
   expect(blockEditingMode(normal.view.state, position(normal, "pattern-text"))).toBe("contentOnly");
   expect(normal.getTree().blocks[1]).toEqual({ id: "part", type: "core/template-part", attrs: { slug: "header" } });
@@ -515,4 +519,16 @@ function designEditingScenario(): void {
   expect(run(isolated, enterDesignEditing("pattern"))).toBe(false);
   expect(blockEditingMode(isolated.view.state, position(isolated, "content"))).toBe("contentOnly");
   expect(run(isolated, enterDesignEditing("section"))).toBe(true);
+
+  const template = canvasOf([pattern, section], { isIsolatedEditor: true, inlinePatternSections: true });
+  expect(blockEditingMode(template.view.state, position(template, "pattern-text"))).toBe("contentOnly");
+  expect(blockEditingMode(template.view.state, position(template, "pattern-title"))).toBe("contentOnly");
+  expect(editingSection(template.view.state, position(template, "pattern-title"))?.id).toBe("pattern");
+  expect(blockEditingMode(template.view.state, position(template, "pattern-locked-date"))).toBe("disabled");
+  expect(run(template, enterDesignEditing("pattern"))).toBe(true);
+  expect(blockEditingMode(template.view.state, position(template, "pattern-text"))).toBe("default");
+  expect(blockEditingMode(template.view.state, position(template, "pattern-title"))).toBe("default");
+  expect(blockEditingMode(template.view.state, position(template, "pattern-locked-date"))).toBe("disabled");
+  expect(run(template, exitDesignEditing)).toBe(true);
+  expect(template.getTree().blocks[0]).toEqual(pattern);
 }

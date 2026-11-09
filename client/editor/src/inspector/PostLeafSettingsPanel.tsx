@@ -49,13 +49,21 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
     : { showAvatar: true, avatarSize: 48, showBio: false, isLink: false, linkTarget: "_self" };
   const labels: Record<string, string> = { excerptLength: __("PostLeafSettings.MaxWords"), showMoreOnNewLine: __("PostLeafSettings.NewLine"),
     showAvatar: __("PostLeafSettings.ShowAvatar"), avatarSize: __("Avatar.Size"), showBio: __("PostLeafSettings.ShowBio"),
-    isLink: title ? __("PostLeafSettings.LinkTitle") : __("PostLeafSettings.LinkAuthor"), linkTarget: __("ImageLink.OpenInNewWindow"), rel: __("PostLeafSettings.Rel") };
+    isLink: title ? __("PostLeafSettings.LinkTitle") : __("PostLeafSettings.LinkAuthor"),
+    linkTarget: title ? __("WpLinkPopover.OpenInNewTab") : __("ImageLink.OpenInNewWindow"), rel: __("PostLeafSettings.Rel") };
   const keys = Object.keys(defaults).filter(key => (key !== "linkTarget" && key !== "rel" || node.attrs.isLink)
     && (key !== "avatarSize" || node.attrs.showAvatar));
+  const modified = (key: string) => (node.attrs[key] ?? defaults[key]) !== defaults[key];
   return <QuerySection title={__("Cover.Settings")} menu={[
-    { items: keys.map(key => ({ id: key, label: labels[key]!, checked: shown(key), disabled: !can(key),
-      onSelect: () => { if (shown(key)) change({ [key]: defaults[key] }); setHidden(shown(key) ? [...hidden, key] : hidden.filter(item => item !== key)); } })) },
-    { items: [{ id: "reset-all", label: __("GallerySettings.ResetAll"), disabled: !Object.keys(defaults).every(can),
+    { items: keys.map(key => title ? {
+      id: key, label: labels[key]!, checked: modified(key) ? undefined : true,
+      disabled: !can(key) || !modified(key), accessibleWhenDisabled: true,
+      ariaLabel: modified(key) ? sprintf(__("DimensionsPanel.Reset"), labels[key]!) : undefined,
+      onSelect: () => change({ [key]: defaults[key] }),
+    } : { id: key, label: labels[key]!, checked: shown(key), disabled: !can(key),
+      onSelect: () => { if (shown(key)) change({ [key]: defaults[key] }); setHidden(shown(key) ? [...hidden, key] : hidden.filter(item => item !== key)); } }) },
+    { items: [{ id: "reset-all", label: __("GallerySettings.ResetAll"), disabled: !Object.keys(defaults).every(can) ||
+        (title && !Object.keys(defaults).some(modified)),
       onSelect: () => { change(defaults); setHidden([]); } }] },
   ]}>
     {excerpt ? <>
@@ -85,7 +93,7 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
       </>}
       {toggle("isLink", title ? __("PostLeafSettings.LinkTitle") : __("PostLeafSettings.LinkAuthor"))}
       {node.attrs.isLink && <>
-        {shown("linkTarget") && <ToggleControl id={`${prefix}-linkTarget`} label={__("ImageLink.OpenInNewWindow")} value={node.attrs.linkTarget === "_blank"}
+        {shown("linkTarget") && <ToggleControl id={`${prefix}-linkTarget`} label={labels.linkTarget!} value={node.attrs.linkTarget === "_blank"}
           disabled={!can("linkTarget")} onChange={value => change({ linkTarget: value ? "_blank" : "_self" })} />}
         {title && shown("rel") && <TextControl id={`${prefix}-rel`} label={__("PostLeafSettings.Rel")} value={node.attrs.rel ?? ""}
           disabled={!can("rel")} onChange={value => change({ rel: value })} />}

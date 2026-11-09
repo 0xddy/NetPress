@@ -2045,6 +2045,10 @@ msgctxt "内容单项"
 msgid "BlockEditorPage.Page"
 msgstr "Page"
 
+#: client/editor/src/inspector/BlockPanel.tsx:337
+msgid "BlockEditorPage.Pattern"
+msgstr "Pattern"
+
 #. 样板
 #: src/NetPress.Admin/Services/BlockEditorPage.cs:150
 msgctxt "内容单项"
@@ -14094,6 +14098,7 @@ msgstr "Custom"
 msgid "PostDateSettings.CustomFormat"
 msgstr "Custom format"
 
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:165
 msgid "PostDateSettings.DefaultFormat"
 msgstr "Default format"
 
@@ -14117,6 +14122,8 @@ msgstr "Modified Date"
 msgid "PostDateSettings.ModifiedDateDescription"
 msgstr "Displays the last updated date of a post."
 
+#: client/editor/src/inspector/BlockPanel.tsx:300
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:139
 msgid "PostDateSettings.PostDate"
 msgstr "Post Date"
 
@@ -14641,6 +14648,11 @@ msgstr "A decorative arrow appended to the next and previous page links."
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:305
 msgid "QueryPaginationPanel.Arrow"
 msgstr "Arrow"
+
+#. 分页箭头
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:31
+msgid "QueryPaginationPanel.PaginationArrow"
+msgstr "Pagination arrow"
 
 #. > 形箭头
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:96
@@ -26373,6 +26385,11 @@ msgstr "Exit pattern"
 #: client/editor/src/toolbar/BlockTools.tsx
 msgid "DesignSection.ExitPatternInCanvas"
 msgstr "Exit pattern editing when the canvas is focused"
+
+#. 这是一个区块样板。
+#: client/editor/src/inspector/BlockPanel.tsx:339
+msgid "DesignSection.PatternDescription"
+msgstr "A block pattern."
 
 #: client/editor/src/app/notes/Notes.tsx
 msgid "Notes.ShowMore"

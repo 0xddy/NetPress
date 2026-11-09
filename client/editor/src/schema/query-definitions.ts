@@ -45,7 +45,7 @@ export const QUERY_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
   {
     name: "core/query-pagination", get title() { return __("Querypagination.Pagination"); },
     get description() { return __("CoreBlocks.DisplaysAPaginatedNavigationToNextPreviousSetOfPosts"); },
-    category: "theme", icon: "query-pagination", parent: ["core/query"], usesContext: queryContext, render: "renderer",
+    category: "theme", icon: "query-pagination", ancestor: ["core/query"], usesContext: queryContext, render: "renderer",
     content: { kind: "blocks", allowed: ["core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next"] },
     attributes: {
       paginationArrow: text(() => __("QueryPaginationPanel.Arrow"), { type: "enum", values: ["none", "arrow", "chevron"], default: "none" }),
@@ -77,13 +77,13 @@ export const QUERY_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
   {
     name: "core/query-no-results", get title() { return __("CoreBlocks.NoResults"); },
     get description() { return __("CoreBlocks.ContainsTheBlockElementsUsedToRenderContentWhenNo"); },
-    category: "theme", icon: "loop", parent: ["core/query"], usesContext: queryContext, render: "renderer",
+    category: "theme", icon: "loop", ancestor: ["core/query"], usesContext: queryContext, render: "renderer",
     content: { kind: "blocks" }, attributes: { customCss: css },
   },
   {
     name: "core/post-template", get title() { return __("CoreBlocks.PostTemplate"); },
     get description() { return __("CoreBlocks.ContainsTheBlockElementsUsedToRenderAPostLike"); },
-    category: "theme", icon: "posts", parent: ["core/query"], usesContext: queryContext,
+    category: "theme", icon: "posts", ancestor: ["core/query"], usesContext: queryContext,
     providesContext: ["contentId", "contentType", "contentRef"], render: "renderer",
     content: { kind: "blocks" }, attributes: { customCss: css, layout: { type: "object" }, align: { type: "enum", values: ["none", "wide", "full"], default: "none" } },
     supports: { layout: true, align: ["wide", "full"] },

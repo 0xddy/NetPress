@@ -2045,6 +2045,10 @@ msgctxt "内容单项"
 msgid "BlockEditorPage.Page"
 msgstr "页面"
 
+#: client/editor/src/inspector/BlockPanel.tsx:337
+msgid "BlockEditorPage.Pattern"
+msgstr "样板"
+
 #. 样板
 #: src/NetPress.Admin/Services/BlockEditorPage.cs:150
 msgctxt "内容单项"
@@ -14094,6 +14098,7 @@ msgstr "自定义"
 msgid "PostDateSettings.CustomFormat"
 msgstr "自定义格式"
 
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:165
 msgid "PostDateSettings.DefaultFormat"
 msgstr "默认格式"
 
@@ -14117,6 +14122,8 @@ msgstr "修改日期"
 msgid "PostDateSettings.ModifiedDateDescription"
 msgstr "显示文章的上次更新日期。"
 
+#: client/editor/src/inspector/BlockPanel.tsx:300
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:139
 msgid "PostDateSettings.PostDate"
 msgstr "文章日期"
 
@@ -14641,6 +14648,11 @@ msgstr "附加到下一页和上一页链接的装饰箭头。"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:305
 msgid "QueryPaginationPanel.Arrow"
 msgstr "箭"
+
+#. 分页箭头
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:31
+msgid "QueryPaginationPanel.PaginationArrow"
+msgstr "分页箭头"
 
 #. > 形箭头
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:96
@@ -26373,6 +26385,11 @@ msgstr "退出样板"
 #: client/editor/src/toolbar/BlockTools.tsx
 msgid "DesignSection.ExitPatternInCanvas"
 msgstr "画布聚焦时退出样板编辑"
+
+#. 这是一个区块样板。
+#: client/editor/src/inspector/BlockPanel.tsx:339
+msgid "DesignSection.PatternDescription"
+msgstr "这是一个区块样板。"
 
 #: client/editor/src/app/notes/Notes.tsx
 msgid "Notes.ShowMore"

@@ -1,79 +1,14 @@
+import { __, sprintf } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { NodeSelection } from "prosemirror-state";
 import { redo, undo } from "prosemirror-history";
 import { expect, it } from "vitest";
+import { canInsertAt, setBlockAttrs } from "../../canvas/blocks";
 import { createCanvas } from "../../canvas/create";
-import { CORE_BLOCKS, type BlockDefinition } from "../../schema/definitions";
+import { CORE_BLOCKS } from "../../schema/definitions";
 import { createStore } from "../../ui/store";
 import { BlockPanel } from "../BlockPanel";
-
-const definitions: BlockDefinition[] = [
-  ...CORE_BLOCKS,
-  {
-    name: "core/query",
-    title: "循环查询",
-    category: "theme",
-    icon: "loop",
-    attributes: {},
-    content: { kind: "blocks" },
-  },
-  {
-    name: "core/query-pagination",
-    title: "分页",
-    category: "theme",
-    icon: "more",
-    description: "如果适用，显示下一组 / 上一组文章的分页导航。",
-    attributes: {
-      paginationArrow: { type: "enum", values: ["none", "arrow", "chevron"], default: "none" },
-      showLabel: { type: "boolean", default: true },
-    },
-    content: {
-      kind: "blocks",
-      allowed: [
-        "core/query-pagination-previous",
-        "core/query-pagination-numbers",
-        "core/query-pagination-next",
-      ],
-    },
-    parent: ["core/query"],
-    supports: { textColor: true, backgroundColor: true, anchor: true },
-  },
-  ...["previous", "next"].map((kind): BlockDefinition => ({
-    name: `core/query-pagination-${kind}`,
-    title: kind === "previous" ? "上一页" : "下一页",
-    category: "theme",
-    icon: "arrow-right",
-    attributes: {
-      label: { type: "richtext", title: kind === "previous" ? "上一页链接" : "下一页链接" },
-    },
-    content: { kind: "inline", attribute: "label" },
-    parent: ["core/query-pagination"],
-    supports: { textColor: true, backgroundColor: true },
-  })),
-  {
-    name: "core/query-pagination-numbers",
-    title: "页码",
-    description: "显示分页的页码列表",
-    category: "theme",
-    icon: "more",
-    attributes: { midSize: { type: "integer", min: 0, max: 5, default: 2 } },
-    content: { kind: "none" },
-    parent: ["core/query-pagination"],
-    supports: { textColor: true, backgroundColor: true },
-  },
-  {
-    name: "core/query-no-results",
-    title: "无结果",
-    category: "theme",
-    icon: "search",
-    description: "包含在没有找到查询结果的时候用于渲染内容的区块元素。",
-    attributes: {},
-    content: { kind: "blocks" },
-    parent: ["core/query"],
-    supports: { textColor: true, backgroundColor: true, anchor: true },
-  },
-];
 
 function field(root: HTMLElement, label: string): HTMLInputElement {
   const element = [...root.querySelectorAll<HTMLLabelElement>("label")].find(
@@ -88,7 +23,7 @@ it("从分页侧栏切换箭头和标签、独立撤销并编辑页码，样式�
   const ui = document.createElement("div");
   document.body.append(host, ui);
   const canvas = createCanvas(host, {
-    definitions,
+    definitions: CORE_BLOCKS,
     tree: {
       v: 1,
       blocks: [
@@ -97,25 +32,32 @@ it("从分页侧栏切换箭头和标签、独立撤销并编辑页码，样式�
           type: "core/query",
           children: [
             {
-              id: "paginate",
-              type: "core/query-pagination",
+              id: "loopgroup",
+              type: "core/group",
               children: [
-                { id: "previous", type: "core/query-pagination-previous" },
-                { id: "numbers1", type: "core/query-pagination-numbers" },
                 {
-                  id: "nextpage",
-                  type: "core/query-pagination-next",
-                  attrs: { label: "<em>继续阅读</em>" },
+                  id: "paginate",
+                  type: "core/query-pagination",
+                  children: [
+                    { id: "previous", type: "core/query-pagination-previous" },
+                    { id: "numbers1", type: "core/query-pagination-numbers" },
+                    {
+                      id: "nextpage",
+                      type: "core/query-pagination-next",
+                      attrs: { label: "<em>继续阅读</em>" },
+                    },
+                  ],
+                },
+                {
+                  id: "noresult",
+                  type: "core/query-no-results",
+                  children: [{ id: "emptypar", type: "core/paragraph" }],
                 },
               ],
             },
-            {
-              id: "noresult",
-              type: "core/query-no-results",
-              children: [{ id: "emptypar", type: "core/paragraph" }],
-            },
           ],
         },
+        { id: "outside", type: "core/group", children: [] },
       ],
     },
   });
@@ -143,15 +85,24 @@ it("从分页侧栏切换箭头和标签、独立撤销并编辑页码，样式�
     [...ui.querySelectorAll<HTMLElement>('[role="tab"]')].find(
       (element) => element.getAttribute("aria-label") === label,
     )!;
-  const reset = () => {
-    click(ui.querySelector<HTMLElement>('[aria-label="设置 选项"]')!);
-    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-      (element) => element.textContent === "重置全部",
-    )!;
-    click(item);
+  const settingsOptions = () => ui.querySelector<HTMLElement>('[aria-label="设置 选项"]')!;
+  const menuItem = (label: string) =>
+    [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitem"], [role="menuitemcheckbox"]',
+      ),
+    ].find((element) => (element.getAttribute("aria-label") ?? element.textContent) === label);
+  const reset = (label = "重置全部") => {
+    click(settingsOptions());
+    click(menuItem(label)!);
   };
   const attrs = (id: string) => view.state.doc.nodeAt(pos(id))!.attrs;
   try {
+    for (const name of ["core_query_pagination", "core_query_no_results", "core_post_template"]) {
+      const type = view.state.schema.nodes[name]!;
+      expect(canInsertAt(view.state, pos("loopgroup") + 1, type)).toBe(true);
+      expect(canInsertAt(view.state, pos("outside") + 1, type)).toBe(false);
+    }
     select("paginate");
     act(() => render(<BlockPanel store={store} variant="sidebar" announce={() => {}} />, ui));
     for (const label of ["设置", "样式"]) {
@@ -171,9 +122,37 @@ it("从分页侧栏切换箭头和标签、独立撤销并编辑页码，样式�
     expect(field(ui, "无").checked).toBe(true);
     expect(ui.querySelector('input[type="checkbox"]')).toBeNull();
     expect(ui.textContent).toContain("附加到下一页和上一页链接的装饰箭头。");
+    click(settingsOptions());
+    const paginationArrowLabel = __("QueryPaginationPanel.PaginationArrow");
+    const defaultArrow = menuItem(paginationArrowLabel)!;
+    expect(defaultArrow.getAttribute("aria-disabled")).toBe("true");
+    expect(defaultArrow.getAttribute("aria-checked")).toBe("true");
+    expect(defaultArrow.disabled).toBe(false);
+    expect(menuItem("显示文字")).toBeUndefined();
+    const defaultResetAll = menuItem("重置全部")!;
+    expect(defaultResetAll.getAttribute("aria-disabled")).toBe("true");
+    click(defaultArrow);
+    click(defaultResetAll);
+    expect(settingsOptions().getAttribute("aria-expanded")).toBe("true");
+    expect(undo(view.state)).toBe(false);
+    click(settingsOptions());
     click(field(ui, "箭"));
     expect(field(ui, "显示标签文本").checked).toBe(true);
+    click(settingsOptions());
+    expect(menuItem("显示文字")!.getAttribute("aria-disabled")).toBe("true");
+    click(settingsOptions());
     click(field(ui, "显示标签文本"));
+    reset("重置 显示文字");
+    expect(attrs("paginate")).toMatchObject({ paginationArrow: "arrow", showLabel: true });
+    act(() => {
+      undo(view.state, view.dispatch);
+    });
+    reset(sprintf(__("DimensionsPanel.Reset"), paginationArrowLabel));
+    expect(attrs("paginate")).toMatchObject({ paginationArrow: "none", showLabel: false });
+    expect(ui.querySelector('input[type="checkbox"]')).toBeNull();
+    act(() => {
+      undo(view.state, view.dispatch);
+    });
     reset();
     expect(attrs("paginate")).toMatchObject({ paginationArrow: "none", showLabel: true });
     act(() => {
@@ -236,6 +215,10 @@ it("从分页侧栏切换箭头和标签、独立撤销并编辑页码，样式�
     expect(slider.parentElement!.classList.contains("npe-sb-field")).toBe(true);
     expect(slider.type).toBe("range");
     expect([slider.min, slider.max, slider.step, slider.value]).toEqual(["0", "5", "1", "2"]);
+    click(settingsOptions());
+    expect(menuItem("链接数")!.getAttribute("aria-disabled")).toBe("true");
+    expect(menuItem("重置全部")!.getAttribute("aria-disabled")).toBe("true");
+    click(settingsOptions());
     const help = document.getElementById(slider.getAttribute("aria-describedby")!)!;
     expect(help.textContent).toBe(
       "指定当前页码之前和之后可以显示的链接数。指向第一页、当前页和最后一页的链接始终可见。",
@@ -258,7 +241,7 @@ it("从分页侧栏切换箭头和标签、独立撤销并编辑页码，样式�
       redo(view.state, view.dispatch);
     });
     expect(slider.value).toBe("5");
-    reset();
+    reset("重置 链接数");
     expect(slider.value).toBe("2");
     expect(host.querySelector('[aria-current="page"]')!.textContent).toBe("3");
     act(() => {
@@ -274,12 +257,16 @@ it("从分页侧栏切换箭头和标签、独立撤销并编辑页码，样式�
       expect(ui.querySelector('[role="tablist"]')).toBeNull();
       expect(ui.querySelector('input[type="range"]')).toBeNull();
       expect(ui.querySelector("textarea")).toBeNull();
-      expect(ui.textContent).toContain("颜色");
+      expect(ui.textContent).toContain(id === "noresult" ? "链接" : "颜色");
       expect(ui.textContent).toContain("高级");
     }
     expect(ui.textContent).toContain("包含在没有找到查询结果的时候用于渲染内容的区块元素。");
+    act(() => {
+      expect(setBlockAttrs({ anchor: "no-posts" })(view.state, view.dispatch, view)).toBe(true);
+    });
+    expect(attrs("noresult").anchor).toBe("no-posts");
     const saved = canvas.getTree();
-    expect(saved.blocks[0]!.children![0]!.children![2]!.attrs!.label).toBe("<em>继续阅读</em>");
+    expect(saved.blocks[0]!.children![0]!.children![0]!.children![2]!.attrs!.label).toBe("<em>继续阅读</em>");
     canvas.setTree(saved);
     expect(canvas.getTree()).toEqual(saved);
   } finally {

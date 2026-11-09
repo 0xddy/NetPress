@@ -804,7 +804,7 @@ async function postContentScenario() {
   expect(registeredNames).toEqual(expect.arrayContaining([
     "core/post-content", "core/post-terms", "core/query", "core/post-template",
   ]));
-  expect(CORE_BLOCKS.find(item => item.name === "core/post-template")!.parent).toContain("core/query");
+  expect(CORE_BLOCKS.find(item => item.name === "core/post-template")!.ancestor).toContain("core/query");
   expect(definition.content.kind).toBe("none");
   expect(definition.attributes).not.toHaveProperty("textAlign");
   expect(definition.attributes).not.toHaveProperty("linkTarget");

@@ -403,6 +403,9 @@
     "layout": true,
     "borderControls": [],
     "defaultControls": {
+      "elements": [
+        "link"
+      ],
       "typography": [
         "fontSize"
       ],
@@ -446,6 +449,9 @@
     "layout": false,
     "borderControls": [],
     "defaultControls": {
+      "elements": [
+        "link"
+      ],
       "typography": [
         "fontSize"
       ],
@@ -550,6 +556,13 @@
       "radius"
     ],
     "defaultControls": {
+      "elements": [
+        "link"
+      ],
+      "spacing": [
+        "padding",
+        "margin"
+      ],
       "typography": [
         "fontSize"
       ],
@@ -598,6 +611,13 @@
       "radius"
     ],
     "defaultControls": {
+      "elements": [
+        "link"
+      ],
+      "spacing": [
+        "padding",
+        "margin"
+      ],
       "border": [
         "radius",
         "color",

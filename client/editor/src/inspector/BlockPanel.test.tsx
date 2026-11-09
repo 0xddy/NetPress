@@ -406,7 +406,7 @@ it("动态标题、相邻文章与登录区块只在样式页提供一套排版�
         await click(button("Elements.Options"));
         expect(menu().map(menuName)).toEqual([__("Elements.Link"), __("BindingsPanel.ResetAll")]);
         expect(menu()[0]!.getAttribute("aria-checked")).toBe("true");
-        expect(menu()[0]!.disabled).toBe(true);
+        expect(menu()[0]!.getAttribute("aria-disabled")).toBe("true");
         expect(reset().disabled).toBe(true);
         await click(button("Elements.Options"));
         await click(link());

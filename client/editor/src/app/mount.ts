@@ -139,6 +139,7 @@ export function startApp(
   const discussionChanges = new EventTarget();
   const canvas = createCanvas(canvasHost, {
     isIsolatedEditor: !!data.region,
+    inlinePatternSections: data.region?.versioned && !data.region.partHistory ? true : undefined,
     regionNavigation: !!data.region || (!navigationDocument && data.type.name !== "navigation-overlay"),
     postText,
     ...(navigationDocument ? { topLevelBlocks: NAVIGATION_ROOT_BLOCKS } : {}),

@@ -1,9 +1,10 @@
 /** 循环查询的 WordPress 设置侧栏，所有编辑只回传扁平属性补丁。 */
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
 import { __, sprintf } from "@netpress/editor-sdk";
 import { Button } from "../../app/components/Button";
+import { AppContext } from "../../app/services";
 import { DropdownMenu, type MenuGroup } from "../../app/components/DropdownMenu";
 import { PanelBody } from "../../app/components/PanelBody";
 import { TabPanel } from "../../app/components/Tabs";
@@ -184,6 +185,9 @@ export function QueryPanel({
 
   const text = (name: string, fallback = "") => String(node.attrs[name] ?? fallback);
   const inherit = node.attrs.inherit === true;
+  const region = useContext(AppContext)?.data.region;
+  const defaultInherit = region?.versioned && !region.partHistory || definition.attributes.inherit?.default === true;
+  const inheritChanged = inherit !== defaultInherit;
   const postType = text("postType", "post");
   const orderBy = text("orderBy", "date");
   const order = text("order", "desc");
@@ -385,7 +389,7 @@ export function QueryPanel({
   ];
   const tabs = [
     { id: "settings", label: __("CommandPalette.Settings"), icon: "cog" },
-    { id: "styles", label: __("Announce.Style"), icon: "styles" },
+    { id: "styles", label: __("Cover.Styles"), icon: "styles" },
   ];
   const tabPrefix = `${prefix}-query`;
   const tag = text("tagName", "div");
@@ -438,11 +442,26 @@ export function QueryPanel({
                 {
                   items: [
                     {
+                      id: "query-type",
+                      label: __("QueryPanel.QueryType"),
+                      checked: inheritChanged ? undefined : true,
+                      ariaLabel: inheritChanged
+                        ? sprintf(__("DimensionsPanel.Reset"), __("QueryPanel.QueryType"))
+                        : undefined,
+                      disabled: !store.canvas.view.editable || !!bindingsOf(node).inherit || !inheritChanged,
+                      accessibleWhenDisabled: true,
+                      onSelect: () => onChange({ inherit: defaultInherit }),
+                    },
+                  ],
+                },
+                {
+                  items: [
+                    {
                       id: "reset",
                       label: __("BindingsPanel.ResetAll"),
                       onSelect: () =>
                         onChange({
-                          inherit: definition.attributes.inherit?.default === true,
+                          inherit: defaultInherit,
                           postType: definition.attributes.postType?.default ?? "post",
                           orderBy: definition.attributes.orderBy?.default ?? "date",
                           order: definition.attributes.order?.default ?? "desc",

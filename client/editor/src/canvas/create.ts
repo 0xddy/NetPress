@@ -114,6 +114,7 @@ import { setShadowPalette } from "../schema/shadow";
 export interface CanvasOptions {
   /** 独立实体编辑器不把普通样板标记隐式当作内容区段；显式模板锁仍生效。 */
   readonly isIsolatedEditor?: boolean;
+  readonly inlinePatternSections?: boolean | undefined;
   /** 区域画布按自身的预览宽度展示导航折叠。 */
   readonly regionNavigation?: boolean | undefined;
   readonly postText?: PostTextEditor | undefined;
@@ -543,7 +544,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   let activeView: EditorView | undefined;
   const plugins = () => [
     nativeSelectionPlugin(),
-    editingModePlugin(options.isIsolatedEditor, options.patternInstance?.fields),
+    editingModePlugin(options.isIsolatedEditor, options.patternInstance?.fields, options.inlinePatternSections),
     ...(options.patternInstance ? [new Plugin({
       filterTransaction: (transaction, state) => !transaction.docChanged ||
         options.patternInstance!.accepts(docToTree(codec, state.doc), docToTree(codec, transaction.doc)),

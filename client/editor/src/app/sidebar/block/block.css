@@ -66,6 +66,11 @@
   line-height: 20px;
 }
 
+.npe-pattern-content-item {
+  justify-content: flex-start;
+  width: 100%;
+}
+
 .npe-block-empty {
   padding: 32px 16px;
   color: var(--npa-wp-text-muted);

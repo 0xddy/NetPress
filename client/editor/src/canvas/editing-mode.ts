@@ -9,36 +9,39 @@ import "./editing-mode.css";
 export type EditingContext = Node | { readonly doc: Node };
 export type BlockEditingMode = "default" | "contentOnly" | "disabled";
 export interface EditingSection { readonly id: string; readonly node: Node; readonly pos: number }
-interface ModeState { readonly sectionId: string | null; readonly isolated: boolean; readonly hasSections: boolean; readonly patternFields?: ReadonlySet<string> | undefined }
+interface ModeState { readonly sectionId: string | null; readonly isolated: boolean; readonly inlinePatterns: boolean; readonly hasSections: boolean; readonly patternFields?: ReadonlySet<string> | undefined }
 export const editingModeKey = new PluginKey<ModeState>("npe.editing-mode");
 /** 批注面板已获整篇编辑权限；解决/删除只清注解，可更新当前设计范围外的同篇标记。 */
 export const NOTE_MARKERS_META = "npe.note-markers";
 export function editingDocument(context: EditingContext): Node { return "doc" in context ? context.doc : context; }
 function localState(context: EditingContext): ModeState | undefined { return context instanceof EditorState ? editingModeKey.getState(context) : undefined; }
 export function editedSectionId(context: EditingContext): string | null { return localState(context)?.sectionId ?? null; }
-function metadata(node: Node): Record<string, unknown> {
+export function sectionMetadata(node: Node): Record<string, unknown> {
   const value: unknown = node.attrs.metadata ?? node.attrs[EXTRA_ATTRS]?.metadata;
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
-function candidate(node: Node, isolated: boolean): boolean {
-  return node.attrs.templateLock === "contentOnly" || !isolated && (node.type.name === nodeName("core/template-part") ||
-    typeof metadata(node).patternName === "string" && !!metadata(node).patternName);
+function candidate(node: Node, isolated: boolean, inlinePatterns = !isolated): boolean {
+  const patternName = sectionMetadata(node).patternName;
+  return node.attrs.templateLock === "contentOnly" ||
+    !isolated && node.type.name === nodeName("core/template-part") ||
+    inlinePatterns && typeof patternName === "string" && !!patternName;
 }
 export function templateEditingLock(context: EditingContext, node: Node): boolean {
   const active = editedSectionId(context);
   return node.attrs.templateLock === "contentOnly" && (!active || node.attrs.id !== active);
 }
-function chain(context: EditingContext, pos: number, exact = false): EditingSection[] {
+function chain(context: EditingContext, pos: number): EditingSection[] {
   const doc = editingDocument(context);
   if (pos < 0 || pos >= doc.content.size) return [];
-  const resolved = doc.resolve(exact ? pos : pos + 1);
+  // 位置在块之前；向内加一会跳过不含子节点的动态块。
+  const resolved = doc.resolve(pos);
   const entries: EditingSection[] = [];
   for (let depth = 1; depth <= resolved.depth; depth++) {
     const node = resolved.node(depth);
     if (node.type.spec.npeBlock || typeof node.attrs.id === "string" && !!node.attrs.id)
       entries.push({ node, pos: resolved.before(depth), id: String(node.attrs.id ?? "") });
   }
-  const target = exact ? resolved.nodeAfter : null;
+  const target = resolved.nodeAfter;
   if (target && (target.type.spec.npeBlock || typeof target.attrs.id === "string" && !!target.attrs.id))
     entries.push({ node: target, pos, id: String(target.attrs.id ?? "") });
   return entries;
@@ -46,13 +49,13 @@ function chain(context: EditingContext, pos: number, exact = false): EditingSect
 /** 引用内的日期和链接工具只改当前实例的块属性。 */
 export function isPatternInstance(state: EditorState): boolean { return !!localState(state)?.patternFields; }
 export function editingSection(context: EditingContext, pos: number): EditingSection | null {
-  const isolated = localState(context)?.isolated ?? false;
-  return chain(context, pos).find(entry => candidate(entry.node, isolated)) ?? null;
+  const mode = localState(context);
+  return chain(context, pos).find(entry => candidate(entry.node, mode?.isolated ?? false, mode?.inlinePatterns)) ?? null;
 }
 /** false 模板锁不能解除祖先的内容编辑范围；显式编辑锁仍在设计编辑中生效。 */
 export function blockEditingMode(context: EditingContext, pos: number): BlockEditingMode {
   const patternFields = localState(context)?.patternFields;
-  const entries = chain(context, pos, !!patternFields);
+  const entries = chain(context, pos);
   if (!entries.length) return editedSectionId(context) ? "disabled" : "default";
   if (entries.some(entry => entry.node.attrs.lock?.editing === true)) return "disabled";
   if (patternFields) {
@@ -65,8 +68,8 @@ export function blockEditingMode(context: EditingContext, pos: number): BlockEdi
   }
   const active = editedSectionId(context);
   if (active) return entries.some(entry => entry.id === active) ? "default" : "disabled";
-  const isolated = localState(context)?.isolated ?? false;
-  const section = entries.findIndex(entry => candidate(entry.node, isolated));
+  const mode = localState(context);
+  const section = entries.findIndex(entry => candidate(entry.node, mode?.isolated ?? false, mode?.inlinePatterns));
   if (section < 0 || section === entries.length - 1) return "default";
   return entries[entries.length - 1]!.node.type.spec.contentRole === true ? "contentOnly" : "disabled";
 }
@@ -100,17 +103,17 @@ export const exitDesignEditing: Command = (state, dispatch) => {
   dispatch?.(state.tr.setMeta(editingModeKey, { sectionId: null }).setMeta("addToHistory", false));
   return true;
 };
-function includesSections(doc: Node, isolated: boolean): boolean {
+function includesSections(doc: Node, isolated: boolean, inlinePatterns: boolean): boolean {
   let found = false;
-  doc.descendants(node => { found ||= candidate(node, isolated) || node.attrs.lock?.editing === true; return !found; });
+  doc.descendants(node => { found ||= candidate(node, isolated, inlinePatterns) || node.attrs.lock?.editing === true; return !found; });
   return found;
 }
 /** 模式只限制作者操作；内容角色是原生块级角色，不凭属性类型发明强写入白名单。 */
-export function editingModePlugin(isolated = false, patternFields?: ReadonlySet<string>): Plugin {
+export function editingModePlugin(isolated = false, patternFields?: ReadonlySet<string>, inlinePatterns = !isolated): Plugin {
   return new Plugin<ModeState>({
     key: editingModeKey,
     state: {
-      init: (_, state) => ({ sectionId: null, isolated, patternFields, hasSections: !!patternFields || includesSections(state.doc, isolated) }),
+      init: (_, state) => ({ sectionId: null, isolated, inlinePatterns, patternFields, hasSections: !!patternFields || includesSections(state.doc, isolated, inlinePatterns) }),
       apply(tr, previous, oldState) {
         const request = tr.getMeta(editingModeKey) as { sectionId: string | null } | undefined;
         let sectionId = request ? request.sectionId : previous.sectionId;
@@ -119,7 +122,7 @@ export function editingModePlugin(isolated = false, patternFields?: ReadonlySet<
           const before = byId(oldState.doc, sectionId);
           if (!after || before && before.node.type !== after.node.type) sectionId = null;
         }
-        return { ...previous, sectionId, hasSections: !!patternFields || (tr.docChanged ? includesSections(tr.doc, isolated) : previous.hasSections) };
+        return { ...previous, sectionId, hasSections: !!patternFields || (tr.docChanged ? includesSections(tr.doc, isolated, inlinePatterns) : previous.hasSections) };
       },
     },
     props: {
