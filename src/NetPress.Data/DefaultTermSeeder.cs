@@ -1,18 +1,21 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using NetPress.Contents.Taxonomies;
 
-namespace NetPress.Contents.Taxonomies;
+namespace NetPress.Data;
 
 /// <summary>
-/// Shell 启动时确认每个声明了默认术语的分类法都有那一条（同 WordPress 装好就有「未分类」）：新站点装好后第一次启动时建，
-/// 这个版本之前的站点升级后第一次启动时补，已经有了什么都不做。站点还没装（表不在）时跳过，等装好后的那次启动。
-/// 平时用到默认术语的地方（保存内容、删术语、术语页）也会按需补，这里只是让它尽早出现。
+/// 站点设置落库后初始化默认术语。已安装的站点启动时也检查一遍，以补齐升级或新启用分类法缺少的术语。
 /// </summary>
-internal sealed class DefaultTermSeeder(ITaxonomyRegistry taxonomies, IServiceScopeFactory scopes, ILogger<DefaultTermSeeder> logger) : IHostedService
+internal sealed partial class DefaultTermSeeder(
+    IServiceScopeFactory scopes, ILogger<DefaultTermSeeder> logger, ITaxonomyRegistry? taxonomies = null) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        if (taxonomies is null)
+            return;
+
         foreach (var taxonomy in taxonomies.All)
         {
             if (taxonomy.DefaultTerm is null)
@@ -27,10 +30,13 @@ internal sealed class DefaultTermSeeder(ITaxonomyRegistry taxonomies, IServiceSc
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                ContentLog.DefaultTermUnavailable(logger, taxonomy.Name, ex);
+                DefaultTermUnavailable(logger, taxonomy.Name, ex);
             }
         }
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    [LoggerMessage(EventId = 323, Level = LogLevel.Debug, Message = "没能确认分类法 {Taxonomy} 的默认术语")]
+    private static partial void DefaultTermUnavailable(ILogger logger, string taxonomy, Exception exception);
 }

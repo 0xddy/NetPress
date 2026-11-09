@@ -516,6 +516,8 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
             return Stop(steps, Failed("settings", "写设置", ex, step), started);
         }
 
+        await shell.ServiceProvider.GetRequiredService<DefaultTermSeeder>().StartAsync(cancellationToken);
+
         return new SiteInstallResult
         {
             Outcome = SiteInstallOutcome.Installed,

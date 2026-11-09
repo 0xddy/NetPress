@@ -484,7 +484,7 @@ public sealed record PostFeaturedImageAttrs(string? Size, bool? IsLink)
 /// <summary>显示当前内容的特色图；样板可指定使用正文首图回退。</summary>
 public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttrs>
 {
-    private sealed record ImageSource(string Url, string Alt, int? Width, int? Height);
+    private sealed record ImageSource(string Url, string Alt, int? Width, int? Height, string? SrcSet = null);
 
     /// <inheritdoc />
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostFeaturedImageAttrs> context)
@@ -538,6 +538,12 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
             image.Append(" height=\"").Append(height.ToString(CultureInfo.InvariantCulture)).Append('"');
         }
 
+        if (source.SrcSet is { } srcSet && source.Width is > 0 and var sourceWidth)
+        {
+            image.Append(" srcset=\"").Append(Html.Escape(srcSet)).Append('"')
+                .Append(CultureInfo.InvariantCulture, $" sizes=\"auto, (max-width: {sourceWidth}px) 100vw, {sourceWidth}px\"");
+        }
+
         image.Append(" loading=\"lazy\" decoding=\"async\">");
         var opacity = Math.Clamp(context.TypedAttrs?.DimRatio ?? 0, 0, 100);
         if (opacity > 0)
@@ -580,8 +586,47 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
             return null;
         }
         var variant = size != "full" && item.Variants.TryGetValue(size, out var found) ? found : null;
-        return new ImageSource(variant is null ? item.Url : library.UrlFor(item, size), item.Alt ?? "",
-            variant?.Width ?? item.Width, variant?.Height ?? item.Height);
+        var url = variant is null ? item.Url : library.UrlFor(item, size);
+        var width = variant?.Width ?? item.Width;
+        var height = variant?.Height ?? item.Height;
+        var sizes = context.Services.GetService<IImageSizeRegistry>();
+        var srcSet = item.IsImage && width is > 0 and var w && height is > 0 and var h
+            ? ResponsiveSources(library, sizes, item, variant is null ? null : size, url, w, h)
+            : null;
+        return new ImageSource(url, item.Alt ?? "", width, height, srcSet);
+    }
+
+    private static string? ResponsiveSources(IMediaLibrary library, IImageSizeRegistry? sizes, MediaItem item,
+        string? selectedSize, string url, int width, int height)
+    {
+        if (!IsCandidate(url))
+            return null;
+
+        var candidates = new SortedDictionary<int, string> { [width] = url };
+        // 单独编辑过的缩略图或裁切尺寸使用自己的内容，其余档只选等比缩放的小图。
+        // 原图格式可能含动画时保留原件，现有派生文件只存一帧。
+        if (selectedSize is null ? item.MimeType == "image/jpeg" : selectedSize != ImageSizes.Thumbnail && sizes?.Find(selectedSize)?.Crop != true)
+        {
+            foreach (var (name, variant) in item.Variants)
+            {
+                if (name == ImageSizes.Thumbnail || sizes?.Find(name)?.Crop == true ||
+                    variant.Width <= 0 || variant.Width >= width || variant.Height <= 0 ||
+                    Math.Abs((double)variant.Width * height / width - variant.Height) > 1)
+                {
+                    continue;
+                }
+
+                var candidate = library.UrlFor(item, name);
+                if (IsCandidate(candidate))
+                    candidates.TryAdd(variant.Width, candidate);
+            }
+        }
+
+        // 只有源图时也声明其尺寸，让纵向布局能在图片下载前用 auto 计算高度。
+        return string.Join(", ", candidates.Select(pair => string.Create(CultureInfo.InvariantCulture, $"{pair.Value} {pair.Key}w")));
+
+        static bool IsCandidate(string value) =>
+            InlineImage.IsSafeSource(value) && !value.Contains(',', StringComparison.Ordinal) && !value.Any(char.IsWhiteSpace);
     }
 
     private static async ValueTask<bool> CanReadBodyAsync(BlockRenderContext context, Content content)
@@ -621,7 +666,8 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
                         block.GetBoolean("isDecorative") ? "" : block.GetString("alt") ?? fromMedia?.Alt ?? "";
                     return new ImageSource(url, alt,
                         ImageDimensions.Pixels(Attribute(block, "width")) ?? fromMedia?.Width,
-                        ImageDimensions.Pixels(Attribute(block, "height")) ?? fromMedia?.Height);
+                        ImageDimensions.Pixels(Attribute(block, "height")) ?? fromMedia?.Height,
+                        fromMedia?.Url == url ? fromMedia.SrcSet : null);
                 }
             }
 

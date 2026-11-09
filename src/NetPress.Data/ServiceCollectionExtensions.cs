@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using NetPress.Data.Documents;
 using NetPress.Data.Plugins;
 using NetPress.Data.Shells;
@@ -57,6 +58,8 @@ public static class ServiceCollectionExtensions
             if (provider is IContentIdReservation contentIds)
                 shell.AddSingleton(contentIds);
             shell.AddSingleton<SiteSnapshotProvider>();
+            shell.AddSingleton<DefaultTermSeeder>();
+            shell.AddSingleton<IHostedService>(static sp => sp.GetRequiredService<DefaultTermSeeder>());
             shell.AddSingleton<PermalinkSettingsProvider>();
             shell.AddSingleton(new DatabaseTarget(provider.Name, connectionString));
             shell.AddScoped<SiteInstaller>();

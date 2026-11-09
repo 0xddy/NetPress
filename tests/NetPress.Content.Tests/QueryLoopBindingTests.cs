@@ -102,7 +102,10 @@ public sealed class QueryLoopBindingTests
         Assert.Equal(3, covers.Length);
         Assert.All(covers, static item => Assert.Equal("特色封面正文", item.QuerySelector(".np-cover__inner p")!.TextContent));
         var coverImage = Assert.Single(homeDocument.QuerySelectorAll(".np-cover > img.np-cover__media"));
-        Assert.Equal(homeDocument.QuerySelector(".np-post-featured-image img")!.GetAttribute("src"), coverImage.GetAttribute("src"));
+        var featuredImage = homeDocument.QuerySelector(".np-post-featured-image img")!;
+        Assert.Equal(featuredImage.GetAttribute("src"), coverImage.GetAttribute("src"));
+        Assert.Equal(featuredImage.GetAttribute("src") + " 1w", featuredImage.GetAttribute("srcset"));
+        Assert.Equal("auto, (max-width: 1px) 100vw, 1px", featuredImage.GetAttribute("sizes"));
         Assert.Equal("封面图", coverImage.GetAttribute("alt"));
         Assert.Null(homeDocument.QuerySelector(".np-cover video"));
         Assert.DoesNotContain("/stale-background.mp4", home, StringComparison.Ordinal);

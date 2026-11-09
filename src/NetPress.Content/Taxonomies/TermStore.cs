@@ -23,7 +23,6 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
     public const string DefaultTermsKey = "netpress.default-terms";
 
     private const string FallbackSlug = "term";
-    private const string DefaultLocale = "zh-CN";
 
     private readonly NetPressDbContext _db;
     private readonly ITaxonomyRegistry _taxonomies;
@@ -495,7 +494,12 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
         var row = await _db.Terms.AsNoTracking().SingleOrDefaultAsync(t => t.Taxonomy == taxonomy && t.Slug == declared.Slug, cancellationToken);
         if (row is null)
         {
-            var name = declared.NameFor(await SiteLocaleAsync(cancellationToken));
+            // 安装时 Shell 可能已经可用，站点行里的语言仍未写入。
+            var locale = await _db.Sites.AsNoTracking().OrderBy(static s => s.Id).Select(static s => s.Locale).FirstOrDefaultAsync(cancellationToken);
+            if (locale is null)
+                return null;
+
+            var name = declared.NameFor(locale);
             try
             {
                 var created = await SaveAsync(new TermDraft(taxonomy) { Name = name, Slug = declared.Slug }, cancellationToken);
@@ -645,9 +649,6 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
         var count = await _db.ContentTerms.AsNoTracking().CountAsync(l => l.TermId == termId && _db.Contents.Any(c => c.Id == l.ContentId && c.Status == published), cancellationToken);
         await _db.Terms.Where(t => t.Id == termId && t.Count != count).ExecuteUpdateAsync(s => s.SetProperty(static t => t.Count, count), cancellationToken);
     }
-
-    private async Task<string> SiteLocaleAsync(CancellationToken cancellationToken) =>
-        await _db.Sites.AsNoTracking().OrderBy(static s => s.Id).Select(static s => s.Locale).FirstOrDefaultAsync(cancellationToken) ?? DefaultLocale;
 
     /// <summary>术语变动：解析缓存与按它过滤的查询失效；新建、改 slug、换父级或删除会改变别的术语解析到的集合，连内容查询一起失效。</summary>
     private void Invalidate(long termId, bool membershipChanged)

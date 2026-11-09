@@ -374,6 +374,7 @@ public static class BlockBaseCss
         .np-query-pagination .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
         .np-post-featured-image{margin:0 0 .75em}
         .np-post-featured-image img{display:block;max-width:100%;height:auto}
+        :where(.np-post-featured-image) img[sizes^="auto,"]{contain-intrinsic-size:3000px 1500px}
         .np-post-date{font-size:.875em;opacity:.8}
         .np-post-title{word-break:break-word;box-sizing:border-box}
         .np-post-title :where(a){display:inline-block;font-family:inherit;font-size:inherit;font-style:inherit;font-weight:inherit;letter-spacing:inherit;line-height:inherit;text-decoration:inherit}
