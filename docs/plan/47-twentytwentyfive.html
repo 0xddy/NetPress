@@ -908,4 +908,14 @@
 <p>版本 1.0.19。G 盘证据包括 <code>w53-native-source.json</code>、<code>w53-freeze.json</code>、<code>w53-visitor-discovery.json</code>、<code>w53-visitor-final.json</code>、<code>w53-comparison-final.json</code>、<code>w53-comment-pages-acceptance.json</code>、<code>w53-author-acceptance-1440.json</code>、<code>w53-author-final-390.json</code> 和 <code>w53-author-final-390-wp.json</code>。</p>
 <p>两端实际站点编辑器均打开摄影页和右侧页模板，确认标题、特色图和正文保留动态区块。两端在摄影页模板用插入器新增段落，保存、重开并由访客页读回。本站测试覆盖已按保存响应中的路径与版本清除。证据为 <code>w53-template-author.json</code>。</p>
 <p>Debug 和 Release 构建均零警告。两套全量各通过 782 项、64 项按条件跳过，翻译清单和单篇快照两项对照更新后均通过独立复跑。格式检查退出 0，CLI 安装及宿主健康检查通过。</p>
+<h2 id="template-only-stock-patterns">TT5-W54 模板专用样板与模板画布</h2>
+<p>基准 <code>0c22ffbe</code>。从 Docker WordPress 7.1.3／二〇二五 1.5 的实际文件和登记递归追踪 28 个模板专用样板。20 个整页设计覆盖六种首页、四种归档、四种搜索、六种文章，八个共享样板由这些设计和默认模板引用。原版由自身模板加载器为指定请求选择样板，本站使用实际主题布局。两端匹配文章、日期、分类、特色图、正文图、评论和导航数据。</p>
+<table><thead><tr><th>编号</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W54-A</td><td>默认 404 主地标恢复视口全宽，模板已声明的内边距只应用一次，页脚保留全局块间距。三档的插图、搜索框、主地标和页脚重新对齐，两端实际返回 404 并可通过搜索打开对应结果。</td></tr>
+<tr><td>W54-B</td><td>首页、归档和搜索查询中的正文图片恢复原版块间距，消除桌面图片上移 19.2px、后续列表项上移 11.38–14.17px。规则保留作者设置的上下边距并继续应用在单篇正文中。</td></tr>
+</tbody></table>
+<p>最终采集 150 个访客视图，含 25 个入口的 390、768、1440px。75 对中，新闻首页以外的 72 对主地标、页眉及页脚差异均在 0.15px 内，配对叶元素在 1px 内。全部查询顺序、特色图归属和链接的可访问名称一致。28 项导航覆盖层核对普通 100ms、减少动效 0ms 和关闭回焦。56 项图片查看器核对普通 400ms 和减少动效；本站关闭后回焦，原版部分减少动效场景通过关闭控件退出。60 项分页与返回、68 项进入文章、20 项搜索空态均验证。默认搜索的空结果保留原版的后续推荐查询。</p>
+<p>新闻首页在 14 篇文章时，两端第二页均显示第 14 篇，主地标差在 0.85px 内。原版共享分页参数会移动其他独立查询，并在偏移量耗尽时仍提供空页。本站只翻目标查询并只显示有结果的页码。12 篇文章时，这个差异对应原版额外的 23.4–26px 分页行。已按原版源代码和两种数据量记录差异。</p>
+<p>40 个真实模板画布验证原版与本站各 20 种设计。两端在纯文本搜索模板的列表视图将搜索块拖到标题前，完成撤销、重做、保存、重开和访客回读。夹具及本站覆盖已回收。版本 1.0.20，Debug 和 Release 构建均零警告。Debug 全量 784 项通过，Release 全量 783 项通过，主题安装用例独立复跑通过。两套均按条件跳过 64 项。格式检查退出 0，CLI 安装与宿主健康检查通过。</p>
+<p>证据在 G 盘，包括 <code>w54-native-source.json</code>、<code>w54-freeze.json</code>、<code>w54-visitor-acceptance.json</code>、<code>w54-comparison-acceptance.json</code>、<code>w54-visitor-acceptance-news.json</code>、<code>w54-visitor-lightbox-recheck.json</code> 和 <code>w54-author-acceptance.json</code>。本地主题登记的 98 个样板均已核对访客页面。下一批继续核对站点编辑器整页设计选择和 WordPress.org 远程样板，原版入口及筛选源码见 <code>w55-native-template-design-source.json</code>。</p>
 </article></main></body></html>

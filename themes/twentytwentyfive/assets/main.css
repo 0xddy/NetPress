@@ -148,9 +148,11 @@ main:where(.np-twentytwentyfive>#main>.is-tt5-news-search-header+main:not([class
 :where(.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:has(>.np-query))+footer:where(:not([class*="has-margin-top-"])),
 :where(.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.is-tt5-news-layout)~footer:where(:not([class*="has-margin-top-"])),
 :where(.np-twentytwentyfive:is(.home,.archive,.search,.error404)>#main>.is-tt5-vertical-layout)+footer:where(:not([class*="has-margin-top-"])),
+:where(.np-twentytwentyfive.error404>#main:has(>main.np-group))+footer:where(.site-footer:not([class*="has-margin-top-"])),
 :where(.np-twentytwentyfive:is(.home,.archive,.search)>#main:has(>main.np-group.is-layout-constrained>.np-query))+footer:where(.site-footer:not([class*="has-margin-top-"])){margin-block-start:var(--np-style-block-gap,1.2rem)}
 /* 单篇的主地标铺满视口，约束组在内部承接全局留白。 */
-:where(.np-twentytwentyfive.singular>#main)>main.np-group:where(:not(.alignfull,.alignleft,.alignright)){
+:where(.np-twentytwentyfive.singular>#main)>main.np-group:where(:not(.alignfull,.alignleft,.alignright)),
+:where(.np-twentytwentyfive.error404>#main)>main.np-group:where(:not(.alignfull,.alignwide,.alignleft,.alignright,.aligncenter)){
   width:calc(100% + var(--np-spacing-50) * 2);
   max-width:none;
   margin-inline:calc(var(--np-spacing-50) * -1);
@@ -172,9 +174,9 @@ main:where(.np-twentytwentyfive>#main>.is-tt5-news-search-header+main:not([class
 :where(.np-twentytwentyfive.singular>#main>header:has(.is-tt5-large-site-title))+main:where(:not([class*="has-margin-top-"])),
 :where(.np-twentytwentyfive.singular>#main>:is(main,.is-tt5-vertical-layout))+footer:where(:not([class*="has-margin-top-"])),
 :where(.np-twentytwentyfive.singular>#main:has(>main.np-group))+footer.site-footer:where(:not([class*="has-margin-top-"])){margin-block-start:var(--np-style-block-gap,1.2rem)}
-/* 图像和特色图按所在流式或约束布局计算块间距。 */
-:where(.np-twentytwentyfive.singular main :is(.is-layout-flow,.is-layout-constrained),.np-twentytwentyfive.singular main:is(.is-layout-flow,.is-layout-constrained))>figure:is(.np-image,.np-post-featured-image):where(:not(:first-child,[class*="has-margin-top-"])){margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem))}
-:where(.np-twentytwentyfive.singular main :is(.is-layout-flow,.is-layout-constrained),.np-twentytwentyfive.singular main:is(.is-layout-flow,.is-layout-constrained))>figure:is(.np-image,.np-post-featured-image):where(:not([class*="has-margin-bottom-"])){margin-block-end:0}
+/* 单篇与查询中的文章正文图像遵循原版流式间距。 */
+:where(.np-twentytwentyfive.singular main :is(.is-layout-flow,.is-layout-constrained),.np-twentytwentyfive.singular main:is(.is-layout-flow,.is-layout-constrained),.np-twentytwentyfive main .np-query .np-post-content:is(.is-layout-flow,.is-layout-constrained))>figure:is(.np-image,.np-post-featured-image):where(:not(:first-child,[class*="has-margin-top-"])){margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem))}
+:where(.np-twentytwentyfive.singular main :is(.is-layout-flow,.is-layout-constrained),.np-twentytwentyfive.singular main:is(.is-layout-flow,.is-layout-constrained),.np-twentytwentyfive main .np-query .np-post-content:is(.is-layout-flow,.is-layout-constrained))>figure:is(.np-image,.np-post-featured-image):where(:not([class*="has-margin-bottom-"])){margin-block-end:0}
 /* 评论区沿用原版标题、字段和记住访客选项的自然间距。 */
 :where(.np-twentytwentyfive.singular .np-block-comments)>h2{margin-block:.83em}
 :where(.np-twentytwentyfive.singular .np-block-comments)>h3{margin-block:1em}
