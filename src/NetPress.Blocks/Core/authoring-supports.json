@@ -865,6 +865,13 @@
     "elementColors": [
       "link"
     ],
+    "writingMode": true,
+    "defaultControls": {
+      "color": [],
+      "elements": [
+        "link"
+      ]
+    },
     "interactivity": {
       "clientNavigation": true
     },

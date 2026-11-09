@@ -111,6 +111,7 @@
 <p><strong>先发现并记录完整模块，再集中修复，最后统一验收。</strong>44种原有核心块、42个原生候选和7个交叉范围的冻结结论可复用，12份冻结证据索引文件存在且SHA256全部相符。以下记录保留发现收口时的实现数量、差异和待办；当前状态以上方统一验收记录和批次表为准，原始发现描述保留供追溯。</p>
 <p>覆盖清单包括外壳、全部区块、工具栏、侧栏、内部子按钮、弹窗、条件权限、嵌套与共享实体，以及撤销、保存重开、访客与窄屏差异。每行给出已检查结论、证据复用、明确缺口、待核实或外部条件；可检查的待核实项先集中补证，不能悄悄挪到修复后。本站缺入口而无法执行的内部流程关联已有功能缺口，另列最终验收前置。</p>
 <table><thead><tr><th>范围</th><th>当前事实与边界</th><th>接续处理</th></tr></thead><tbody>
+<tr><td>E-037／E-039 共享排版与颜色 W33</td><td>两端段落四项可选排版经过设置、保存重开和重置。本站实际登记覆盖原冻结 30 块的 219 项。已对齐相邻文章链接的颜色分组、方向和菜单顺序，段落、预格式和诗歌的行内代码画布样式已补齐。</td><td>相邻文章链接侧栏变体与其他区块逐值、条件组合继续核对。<a href="47-twentytwentyfive.html#shared-typography-canvas-and-navigation-color">TT5-W33</a></td></tr>
 <tr><td>E-020 密码保护访客页 W32</td><td>原版表单、登录提交和 REST 权限源码已与两端访客请求核对。当前两端均拦截空值，错值提示与键盘解锁通过。本站补齐错误状态类、解锁页面和 REST 的缓存隔离，以及显式错密的 403 响应。</td><td>见 47 号台账 <a href="47-twentytwentyfive.html#visitor-password-form-and-cache">TT5-W32</a>。</td></tr>
 <tr><td>E-027／E-038 插件故障与同步样板 W31</td><td>原版局部警告、对象权限和原件动作的源码与两端浏览器对照。本站修复故障警告的选择，以及原件保存后打开编辑页的引用与权限刷新。投稿者原件写入返回 403，文章内分离保留既有权限。</td><td>见 47 号台账 <a href="47-twentytwentyfive.html#plugin-recovery-and-synced-original-permissions">TT5-W31</a>。</td></tr>
 <tr><td>E-024／E-045 预格式、诗歌与代码 W30</td><td>真实原版源码及 WXR 对照确认已保留预格式、诗歌的独立类型、首行、缩进与格式。两端作者操作验证后，合批处理代码换行退出、同类合并、纯文本粘贴、窄屏样式以及字面简码与 URL 的公开往返。</td><td>见 47 号台账 <a href="47-twentytwentyfive.html#whitespace-block-editing-and-roundtrip">TT5-W30</a>。范围为三个保留空白的编辑器块与相应访客内容。</td></tr>
@@ -365,12 +366,14 @@
 <p><strong>已确认高级作者设置缺口／P2。</strong>原生051合法查询/文章模板及分页子块的高级面板真实显示“重新加载全页”，enabled且checked；源码<code>EnhancedPaginationControl</code>写入enhancedPagination反值，存在不兼容子块时禁用。本站query登记和QueryPanel未提供对应设置。当前常规前后翻页已存在且有访客证据，不称分页全部缺失。</p>
 <p>原生只读库存严格保持整份存储/树/序列化不变，见同索引nativeInventory。修复须同时提供有实际局部导航支撑的选项与兼容条件，统一验收URL/历史前后退、焦点/滚动、空/末页和多查询隔离及回退，不添加无功能开关。</p>
 <h2 id="typography-extra-controls-gap">额外排版可选控件（E-037）</h2>
+<p><strong>TT5-W33 已实测段落四项。</strong>1440px 文章与 390px 页面均能设置缩进、分栏、方向和适应文本，保存重开后可重置。适应文本通过撤销重做、字号互斥和两宽访客验收。日期、分栏容器和表格保留各自声明范围。<a href="47-twentytwentyfive.html#shared-typography-canvas-and-navigation-color">原版源码与验收记录</a></p>
 <p><strong>已确认当前段落主题下四项可选控件缺口／P2。</strong>原生051真实排版选项菜单有可启用的“显示 行缩进”“显示 栏目”“显示 方向”“显示 适应文本”，源标签为Line indent、Columns、Orientation、Fit text。当前主题条件和注册supports均留证；本站<code>BlockSupports</code>及TypographyPanel没有对应支持/设置。段落文本流分栏不等于columns布局块，writingMode不等于行内语言ltr/rtl，Fit text也不能以手工改字号替代。</p>
 <p>证据同原生库存索引。只确认此段落的实际可用项，不将post-date菜单没有这些项当缺陷，也不推断所有块都应显示。修复按声明及主题条件补作者控件、数据/清洗与实际作者/访客样式；统一验收自定义值/重置、历史、响应式Fit text、保存重开和支持范围，已有字体/行高等代表流程不重跑。</p>
 <h2 id="pattern-edit-permission-entry-gap">无原样板编辑权限仍显示编辑入口（E-038）</h2>
 <p><strong>已确认作者入口权限反馈差异／P2，非越权写入。</strong>独立投稿者编辑自己的引用草稿，原样板属于管理员。NP040仍显示一个可用“编辑原样板”链接，实际打开返回403且无可编辑正文；原生052不显示编辑入口且context=edit读取403。原生wp_block REST不暴露作者，已在本次私有数据库清理前只读核post_author=管理员；不是靠缺失字段推断归属。两实体/版本与修订均保持，未向原样板写入；本站读取已发布样板GET200属正常读取，不据此报告权限泄露。</p>
 <p><code>pattern-propagation-permission-evidence-review-040-052.json</code>保留实际角色、入口、HTTP/页面及数据库归属证据；原生canUser即时值尚未解析为false，不把该空值当独立拒绝证明。修复应按具体样板的实际编辑能力控制入口，保留正常引用预览、文章编辑和分离权限，统一验收可编辑/不可编辑、拥有者/其他作者、加载失败/权限变化及受控新窗口，不仅按角色名称硬编码。</p>
 <h2 id="shared-author-supports-gap">共享样式能力未在对应核心区块声明（E-039）</h2>
+<p><strong>TT5-W33 核对当前运行时和代表入口。</strong>30 块原冻结的 219 项逐条核对无缺。实测相邻文章链接、日期、分栏容器、表格及三种行内代码画布。相邻链接的文字色、背景色、元素链接色、方向和独立重置已补齐。其他区块的逐值及组合条件按现有证据继续核销。<a href="47-twentytwentyfive.html#shared-typography-canvas-and-navigation-color">实测范围</a></p>
 <p><strong>已确认作者能力声明与代表性可见入口差异／P2。</strong>逐行核对44种区块后，30种有共享能力声明缺口，逐项清单见<code>native-author-semantic-review-003.json</code>及<code>shared-author-supports-evidence-review-039-v2.json</code>。包括Cover/Buttons/Columns/Column/Table及查询文章块的部分字号、字体、行高等排版；Gallery/Video/Embed等的部分内外边距；部分容器与图片的边框、渐变、阴影、元素链接色及宽幅/布局入口。不是30种区块不能渲染任何样式，也不把现有文本色面板当作完整字号支持。</p>
 <p>依据为当前本站<code>registered-blocks.json</code>的逐块属性/supports、<code>schema/load.ts</code>直接采用服务端登记、TypographyPanel/BorderPanel/ElementsPanel/DimensionsPanel的声明守卫，以及原生003/004同主题16份实际面板库存：如Cover/Table/Columns/Buttons的“显示 字体/行高”、Gallery/Video的“显示 内边距/外边距”、容器的边框/阴影。支持原生字段与本站字段不能机械逐键比较：按钮width→buttonWidth、blockGap→buttonGap，段落/标题/代码宽幅→blockWidth已排除；E-017按钮阴影、E-025文章模板布局等既有问题只关联，不重复登记。列表项渐变、元素色等其余范围为源码确认，尚未逐值点击所有主题组合；统一修复后核每块实际入口/默认与重置、继承与局部覆盖、撤销、存储/重开/访客及旧内容。</p>
 <details><summary>30种区块的具体声明缺口（作者入口；非全部渲染能力）</summary><table><thead><tr><th>区块</th><th>缺口范围；主题可用条件及具体默认值统一验收</th></tr></thead><tbody>

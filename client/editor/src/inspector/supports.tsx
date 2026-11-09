@@ -474,6 +474,7 @@ export function SupportsPanels({
           <ElementsPanel
             store={store}
             targets={editableElementTargets(definition)}
+            defaultControls={supports?.defaultControls?.elements}
             disabled={store ? !store.canvas.view.editable : false}
             key={String(node.attrs.id)}
             node={node}

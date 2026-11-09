@@ -110,10 +110,12 @@ export function ElementsPanel({
   onChange,
   announce,
   targets = defaultTargets,
+  defaultControls,
   textOnly = false,
   disabled = false,
 }: {
   readonly targets?: readonly ElementTarget[] | undefined;
+  readonly defaultControls?: readonly string[] | undefined;
   readonly textOnly?: boolean | undefined;
   readonly disabled?: boolean | undefined;
   readonly store?: EditorStore | undefined;
@@ -151,7 +153,8 @@ export function ElementsPanel({
           ? __("Elements.Button")
           : target.toUpperCase();
   const configured = (target: ElementTarget) => !!elements?.[target];
-  const visible = (target: ElementTarget) => visibility[target] ?? configured(target);
+  const fixed = (target: ElementTarget) => defaultControls?.includes(target) ?? false;
+  const visible = (target: ElementTarget) => fixed(target) || (visibility[target] ?? configured(target));
   const reset = (target: ElementTarget) => {
     if (!bound && targets.includes(target))
       onChange({ elements: resetElement(node.attrs.elements, target) }, true);
@@ -228,14 +231,14 @@ export function ElementsPanel({
                 id: target,
                 label: title(target),
                 checked: visible(target),
-                disabled: bound,
+                disabled: bound || fixed(target),
                 closeOnSelect: false,
-                ariaLabel: sprintf(
+                ariaLabel: fixed(target) ? undefined : sprintf(
                   visible(target) ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"),
                   title(target),
                 ),
                 onSelect: () => {
-                  if (bound || !targets.includes(target)) return;
+                  if (bound || fixed(target) || !targets.includes(target)) return;
                   const show = !visible(target);
                   setVisibility((current) => ({ ...current, [target]: show }));
                   if (!show) {

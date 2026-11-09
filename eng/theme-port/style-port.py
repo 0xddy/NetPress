@@ -660,7 +660,11 @@ def main():
         "body{--npe-region-root-inset:clamp(30px,5cqw,50px);--npe-root-padding:var(--npe-region-root-inset);"
         "--npa-wp-canvas-title-size:var(--np-font-size-xx-large,48px)}\n"
     )
-    write(output / "assets/editor.css", "/* EditorStylesPipeline scopes every rule to .npe-canvas. */\n" + shared + editor_upstream + editor_tokens + SEARCH_CSS)
+    inline_code = (
+        ".npe-doc code:where(:not(.np-block-code code))"
+        "{margin:0;padding:0;background:none;font-family:monospace;font-size:inherit}\n"
+    )
+    write(output / "assets/editor.css", "/* EditorStylesPipeline scopes every rule to .npe-canvas. */\n" + shared + editor_upstream + editor_tokens + inline_code + SEARCH_CSS)
     print("Converted 32 sources: 23 selectable variations, 5 section styles, 4 block styles.")
     print(f"Embedded {fonts.count('@font-face')} unique font faces; every source font path exists.")
 

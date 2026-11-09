@@ -226,6 +226,87 @@ it("动态标题、相邻文章与登录区块只在样式页提供一套排版�
       view.dispatch(view.state.tr.setNodeAttribute(target().pos, BINDINGS_ATTR, { fontSize: { source: "test" } }));
       await flush();
       expect(size().disabled).toBe(true);
+      if (name === "core/post-navigation-link") {
+        const click = async (button: HTMLButtonElement) => {
+          button.click();
+          await flush();
+        };
+        const button = (key: string) => ui.querySelector<HTMLButtonElement>(`button[aria-label="${__(key)}"]`)!;
+        const menu = () => [...document.querySelectorAll<HTMLButtonElement>('.npe-c-menu button[role^="menuitem"]')];
+        const menuName = (item: HTMLButtonElement) => item.getAttribute("aria-label") ?? item.textContent;
+        const show = (label: string) => sprintf(__("BindingsPanel.Show"), label);
+        const item = (label: string) => menu().find((entry) => menuName(entry) === label)!;
+        const color = __("ColorRow.Color");
+        const reset = () => item(__("BindingsPanel.ResetAll"));
+        const textColor = () => ui.querySelector<HTMLButtonElement>(`#npe-${id}-textColor`)!;
+        const backgroundColor = () => ui.querySelector<HTMLButtonElement>(`#npe-${id}-backgroundColor`)!;
+        const link = () => ui.querySelector<HTMLButtonElement>(".npe-elements__button")!;
+        const emptyBackground = () => ui.querySelector(".npe-typography__empty");
+        expect(textColor()).toBeNull();
+        expect(backgroundColor()).toBeNull();
+        expect(emptyBackground()?.textContent).toBe(__("QueryPanel.AllOptionsAreCurrentlyHidden"));
+        expect(link().textContent).toBe(__("Elements.Link"));
+        expect(link().disabled).toBe(false);
+        await click(button("TypographyPanel.TypographyOptions"));
+        expect(menu().map(menuName)).toEqual([
+          __("DimensionsPanel.Size"),
+          show(color),
+          ...["Font", "Appearance", "LineHeight", "LetterSpacing", "Decoration", "Orientation", "LetterCase"]
+            .map((key) => show(__(`TypographyPanel.${key}`))),
+          __("BindingsPanel.ResetAll"),
+        ]);
+        expect(menu()[0]!.getAttribute("aria-checked")).toBe("true");
+        expect(menu()[0]!.disabled).toBe(true);
+        expect(reset().disabled).toBe(true);
+        await click(item(show(color)));
+        expect(item(sprintf(__("BindingsPanel.HideAndReset"), color)).getAttribute("aria-checked")).toBe("true");
+        await click(item(show(__("TypographyPanel.Orientation"))));
+        await click(button("TypographyPanel.TypographyOptions"));
+        await click(button("TypographyPanel.Vertical"));
+        expect(target().node.attrs.writingMode).toBe("vertical-rl");
+        expect(textColor()).not.toBeNull();
+
+        await click(button("TypographyPanel.BackgroundOptions"));
+        expect(menu().map(menuName)).toEqual([show(color), __("BindingsPanel.ResetAll")]);
+        expect(reset().disabled).toBe(true);
+        await click(item(show(color)));
+        expect(reset().disabled).toBe(false);
+        expect(backgroundColor()).not.toBeNull();
+        await click(button("TypographyPanel.BackgroundOptions"));
+        await click(button("Elements.Options"));
+        expect(menu().map(menuName)).toEqual([__("Elements.Link"), __("BindingsPanel.ResetAll")]);
+        expect(menu()[0]!.getAttribute("aria-checked")).toBe("true");
+        expect(menu()[0]!.disabled).toBe(true);
+        expect(reset().disabled).toBe(true);
+        await click(button("Elements.Options"));
+        await click(link());
+        await click(document.querySelector<HTMLButtonElement>(".npe-elements__popover .npe-color-palette__option")!);
+        const elements = { link: { color: { text: "var:preset|color|primary" } } };
+        expect(target().node.attrs.elements).toEqual(elements);
+        await click(link());
+        view.dispatch(view.state.tr.setNodeMarkup(target().pos, undefined, {
+          ...target().node.attrs, textColor: "primary", backgroundColor: "surface",
+        }));
+        await flush();
+
+        await click(button("TypographyPanel.TypographyOptions"));
+        await click(reset());
+        expect(target().node.attrs).toMatchObject({
+          fontSize: "medium", textColor: null, writingMode: null, backgroundColor: "surface", elements,
+          [BINDINGS_ATTR]: { fontSize: { source: "test" } },
+        });
+        expect(textColor()).toBeNull();
+        expect(backgroundColor()).not.toBeNull();
+        await click(button("TypographyPanel.BackgroundOptions"));
+        await click(reset());
+        expect(target().node.attrs).toMatchObject({ fontSize: "medium", backgroundColor: null, elements });
+        expect(backgroundColor()).toBeNull();
+        expect(emptyBackground()).not.toBeNull();
+        await click(button("Elements.Options"));
+        await click(reset());
+        expect(target().node.attrs.elements).toBeNull();
+        expect(link().disabled).toBe(false);
+      }
       expect(ui.querySelector(".npe-bindings")).toBeNull();
       await openTab("settings");
       expect(ui.querySelectorAll(".npe-bindings")).toHaveLength(1);

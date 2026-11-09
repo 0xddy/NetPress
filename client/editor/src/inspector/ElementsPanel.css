@@ -1,4 +1,5 @@
-.npe-elements__empty {
+.npe-elements__empty,
+.npe-typography__empty {
   color: var(--npa-wp-text-muted);
 }
 .npe-elements__row {
