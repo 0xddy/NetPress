@@ -141,7 +141,9 @@ export class PostTemplateView implements NodeView {
     const items = queryContextItems(this.html, query);
     const selected = Math.min(query.index, Math.max(0, items.length - 1));
     this.notice.hidden = items.length !== 0;
-    this.notice.textContent = items.length === 0 ? __("CommandPalette.NoResultsFound") : "";
+    this.notice.textContent = items.length === 0
+      ? this.templateName === "core/term-template" ? __("TermsQuery.NoTerms") : __("CommandPalette.NoResultsFound")
+      : "";
     this.contentDOM.hidden = items.length === 0;
     // 保留 ProseMirror 正在管理的 DOM，只替换不可编辑的文章预览。
     for (const item of Array.from(this.list.children)) {

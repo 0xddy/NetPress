@@ -16,6 +16,7 @@ import { findById } from "../serialize/ids";
 import { useTermsList } from "../terms-list";
 import type { EditorStore } from "../ui/store";
 import { DropdownMenu } from "../app/components/DropdownMenu";
+import { ToggleGroupControl } from "../app/sidebar/controls/controls";
 import { RangeNumberControl, SelectControl, ToggleControl } from "./controls";
 import { QueryTermPicker } from "./query/QueryTermPicker";
 import { Box, SupportsPanels } from "./supports";
@@ -75,6 +76,9 @@ export function TermsQueryPanel({
     change({ termQuery: { ...query, ...patch } });
   const disabled = !can({ termQuery: query });
   const included = query.include.length > 0;
+  const template = store.canvas.plugins?.preview.getContext?.()?.templateSlug ?? "";
+  const showInherit = ["taxonomy", "category", "tag", "archive"].includes(template) ||
+    ["taxonomy-", "category-", "tag-"].some(prefix => template.startsWith(prefix));
   const orderOptions = [
     { value: "name/asc", label: __("TermsQuery.NameAscending") },
     { value: "name/desc", label: __("TermsQuery.NameDescending") },
@@ -84,9 +88,31 @@ export function TermsQueryPanel({
   const items: { label: string; reset: Partial<TermQuerySettings>; content: ComponentChildren }[] =
     definition.name === "core/terms-query"
       ? [
+          ...(showInherit ? [{
+            label: __("QueryPanel.QueryType"),
+            reset: { inherit: false },
+            content: (
+              <fieldset disabled={disabled} class="npe-terms-query-fields">
+                <ToggleGroupControl
+                  label={__("QueryPanel.QueryType")}
+                  hideLabel={false}
+                  isBlock
+                  value={query.inherit ? "default" : "custom"}
+                  options={[
+                    { value: "default", label: __("Common.Default") },
+                    { value: "custom", label: __("ColorRow.Custom") },
+                  ]}
+                  onChange={(value) => setQuery({ inherit: value === "default" })}
+                />
+                <p class="npe-sb-help">
+                  {query.inherit ? __("TermsQuery.InheritedDescription") : __("TermsQuery.CustomDescription")}
+                </p>
+              </fieldset>
+            ),
+          }] : []),
           {
             label: __("TermsQuery.Taxonomy"),
-            reset: { taxonomy: "category", include: [] },
+            reset: { taxonomy: "category" },
             content: (
               <SelectControl
                 id={`${prefix}-taxonomy`}
@@ -201,9 +227,9 @@ export function TermsQueryPanel({
           },
         ]
       : [];
-  // 导入的继承查询仍遵循原生隐藏规则；宿主没有归档上下文时不新增无效入口。
+  // 继承时保留自定义分类和选择，只隐藏两项控件。
   const visibleItems = query.inherit
-    ? items.filter((item) => !("taxonomy" in item.reset) && !("include" in item.reset))
+    ? items.filter((item) => !("taxonomy" in item.reset || "include" in item.reset))
     : items;
   const same = (patch: Partial<TermQuerySettings>) =>
     Object.entries(patch).every(

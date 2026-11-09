@@ -987,4 +987,13 @@
 <p>WordPress 回退夹具仅在单请求过滤优先候选，由原版 PHP 模板加载器生成访客页面，再交给 Chromium。NetPress 使用仅匹配夹具搜索词和分类的隔离插件，从正常匿名 HTTP 入口核对。原版系统模板指纹、本站模板版本和夹具均已复原。实验模板复制与激活入口在当前原版配置关闭。</p>
 <p>G 盘证据为 <code>w61-native-index-source.json</code>、<code>w61-native-save-source.json</code>、<code>w61-freeze.json</code>、<code>w61-index-acceptance.json</code>、<code>w61-buttons-acceptance.json</code>、<code>w61-parts-acceptance.json</code>、<code>w61-parts-cleanup.json</code> 与 <code>w61-browser-verification.json</code>。</p>
 <p>Debug 与 Release 最终构建零警告，两配置全量各 785 项通过、64 项按条件跳过。编辑器 1003 项通过，类型、格式、正式资产、CLI 和宿主健康检查通过。</p>
+<h2 id="terms-query-archive-and-grid">TT5-W62 术语查询归档与模板布局</h2>
+<p>基准 <code>21a44fdc</code>。核读 Docker WordPress 7.1.3／二〇二五 1.5 安装版的术语查询、术语模板、名称、计数和描述的区块声明、编辑器及 PHP。原版 8096 经 18097，本站修前 5294、修后 5295。两站使用相同的父、子、孙分类和空项，先核普通页面、指定分类归档和指定标签归档，再合批修复。</p>
+<table><thead><tr><th>核对范围</th><th>修复与实测</th></tr></thead><tbody>
+<tr><td>归档查询条件 · E-045</td><td>归档模板的术语查询提供默认／自定义切换。继承时隐藏分类法和指定项，往返后保留自定义值。单独重置分类法时保留指定项，主动改分类法时清空指定项。普通页面保持自定义设置。画布继续用已配置的分类法示例，匿名归档使用实际请求的分类法和术语。分类归档保存嵌套选项后新增孙级，标签归档保留平面结果。</td></tr>
+<tr><td>模板及子块 · E-045／E-039</td><td>区块工具栏可切换列表与网格，计数括号选项使用单选菜单语义。术语模板默认显示区块间距，名称、计数和描述各按声明开放链接颜色、内外边距或边框选项。空术语查询使用独立的中英文文案。两站普通页通过键盘选择示例、切换网格、改为二级标题、关闭名称链接及使用方括号计数，保存后匿名页面读回布局、标题、计数和描述。</td></tr>
+<tr><td>390px 关闭设置面板 · E-039 继续核对</td><td>本站面板关闭后仍保留术语模板选区，焦点落到页面主体，区块工具栏随焦点收起。实测通过列表视图再次选中同一区块，画布和工具栏恢复，随后以键盘切换网格。面板关闭后的焦点交接登记为共享控件差异。</td></tr>
+</tbody></table>
+<p>两站 1440px 与 390px 共 12 组实际保存、重开和匿名回读，受控夹具已回收。G 盘 <code>w62-native-terms-source.json</code>、<code>w62-freeze.json</code>、<code>w62-browser-verification.json</code> 与 <code>w62-runtime-catalog.json</code> 保存源码、修前发现、逐组验收与运行词表。</p>
+<p>Debug 与 Release 构建零警告。Debug 全量 785 项通过，Release 全量 784 项通过，Windows 主题安装用例首次遇到文件访问拒绝，独立复跑通过。两个配置各 64 项按条件跳过，词表更新后翻译用例各两项通过。最终编辑器全量 1003 项通过，类型、格式及生产资产检查通过。</p>
 </article></main></body></html>

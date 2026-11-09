@@ -3401,7 +3401,7 @@ msgstr ""
 msgid "Classic.TagRemoved"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:147
+#: client/editor/src/toolbar/segments.tsx:148
 msgid "ClassicBlock.Convert"
 msgstr ""
 
@@ -3567,6 +3567,7 @@ msgstr ""
 msgid "ColorRow.ColorCode"
 msgstr ""
 
+#: client/editor/src/inspector/TermsQueryPanel.tsx:103
 #: client/editor/src/inspector/colors/ColorRow.tsx:50
 #: client/editor/src/inspector/query/QueryPanel.tsx:492
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:119
@@ -3626,7 +3627,7 @@ msgstr ""
 msgid "Colorcontrol.TextColor"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:539
+#: client/editor/src/toolbar/segments.tsx:540
 msgid "Columns.ColumnCount"
 msgstr ""
 
@@ -3775,7 +3776,7 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:199
 #: client/editor/src/canvas/views/QueryStarter.tsx:215
 #: client/editor/src/canvas/views/comment-template.ts:147
-#: client/editor/src/canvas/views/query.ts:144
+#: client/editor/src/canvas/views/query.ts:145
 #: client/editor/src/inserter/InserterLibrary.tsx:445
 #: client/editor/src/inserter/OpenversePanel.tsx:172
 #: client/npui/src/behaviors/menus.ts:916
@@ -3842,7 +3843,7 @@ msgstr ""
 #: client/editor/src/classic/commands.ts:19
 #: client/editor/src/classic/tools-dialog.ts:396
 #: client/editor/src/schema/definitions.ts:283
-#: client/editor/src/toolbar/segments.tsx:248
+#: client/editor/src/toolbar/segments.tsx:249
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:182
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:108
 msgid "Commands.Paragraph"
@@ -4680,7 +4681,7 @@ msgstr ""
 #: client/editor/src/app/header/Header.tsx:100
 #: client/editor/src/canvas/views/gallery.ts:276
 #: client/editor/src/patterns/CreatePatternDialog.tsx:294
-#: client/editor/src/toolbar/segments.tsx:359
+#: client/editor/src/toolbar/segments.tsx:360
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:671
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:249
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:872
@@ -4896,6 +4897,7 @@ msgstr ""
 #: client/editor/src/inspector/NavigationOverlayControl.tsx:77
 #: client/editor/src/inspector/ResponsiveStylePanels.tsx:100
 #: client/editor/src/inspector/SocialLinksPanel.tsx:124
+#: client/editor/src/inspector/TermsQueryPanel.tsx:102
 #: client/editor/src/inspector/query/QueryPanel.tsx:491
 #: client/editor/src/inspector/supports.tsx:131
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:90
@@ -5017,7 +5019,7 @@ msgstr ""
 #: client/editor/src/toolbar/ImageLinkControl.tsx:341
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:271
 #: client/editor/src/toolbar/WpLinkPopover.tsx:381
-#: client/editor/src/toolbar/segments.tsx:152
+#: client/editor/src/toolbar/segments.tsx:153
 #: client/npui/src/behaviors/media-library.ts:1251
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:124
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:167
@@ -5099,7 +5101,7 @@ msgstr ""
 #: client/editor/src/toolbar/LanguagePopover.tsx:57
 #: client/editor/src/toolbar/LanguagePopover.tsx:76
 #: client/editor/src/toolbar/format-options.ts:13
-#: client/editor/src/toolbar/segments.tsx:859
+#: client/editor/src/toolbar/segments.tsx:860
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:555
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:119
 #: src/NetPress.Admin/Services/AuditListService.cs:363
@@ -5126,9 +5128,9 @@ msgstr ""
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:126
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:239
 #: client/editor/src/toolbar/WpLinkPopover.tsx:184
-#: client/editor/src/toolbar/segments.tsx:607
-#: client/editor/src/toolbar/segments.tsx:627
-#: client/editor/src/toolbar/segments.tsx:679
+#: client/editor/src/toolbar/segments.tsx:608
+#: client/editor/src/toolbar/segments.tsx:628
+#: client/editor/src/toolbar/segments.tsx:680
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:162
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:176
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:271
@@ -5237,7 +5239,7 @@ msgstr ""
 #: client/editor/src/inspector/SocialLinksPanel.tsx:97
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:112
 #: client/editor/src/toolbar/FileControls.tsx:31
-#: client/editor/src/toolbar/segments.tsx:834
+#: client/editor/src/toolbar/segments.tsx:835
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:11
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:85
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:165
@@ -5344,7 +5346,7 @@ msgid "Common.StartWithTheBasicBuildingBlockOfAllNarrative"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1299
-#: client/editor/src/toolbar/segments.tsx:519
+#: client/editor/src/toolbar/segments.tsx:520
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:121
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:534
 msgid "Common.Table"
@@ -6412,7 +6414,7 @@ msgstr ""
 msgid "Cover.AddMedia"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:306
+#: client/editor/src/toolbar/segments.tsx:307
 msgid "Cover.AddText"
 msgstr ""
 
@@ -8522,7 +8524,7 @@ msgstr ""
 msgid "Embed.CaptionText"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:393
+#: client/editor/src/toolbar/segments.tsx:394
 msgid "Embed.ChangeURL"
 msgstr ""
 
@@ -12403,7 +12405,7 @@ msgstr ""
 #: client/editor/src/classic/main.ts:329
 #: client/editor/src/toolbar/ImageLinkControl.tsx:350
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:283
-#: client/editor/src/toolbar/segments.tsx:672
+#: client/editor/src/toolbar/segments.tsx:673
 msgid "Linktoolbar.RemoveLink"
 msgstr ""
 
@@ -12433,7 +12435,7 @@ msgstr ""
 msgid "ListInspector.LowerRoman"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:582
+#: client/editor/src/toolbar/segments.tsx:583
 msgid "ListInspector.Outdent"
 msgstr ""
 
@@ -14727,12 +14729,12 @@ msgstr ""
 #: client/editor/src/app/NavigationWorkspacePanel.tsx:112
 #: client/editor/src/canvas/views/navigation-menu.ts:114
 #: client/editor/src/list-view/ListView.tsx:368
-#: client/editor/src/toolbar/segments.tsx:652
+#: client/editor/src/toolbar/segments.tsx:653
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:37
 msgid "Navigation.AddLink"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:645
+#: client/editor/src/toolbar/segments.tsx:646
 msgid "Navigation.AddSubmenu"
 msgstr ""
 
@@ -14770,7 +14772,7 @@ msgstr ""
 msgid "Navigation.ConfirmDelete"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:636
+#: client/editor/src/toolbar/segments.tsx:637
 msgid "Navigation.ConvertToLink"
 msgstr ""
 
@@ -19341,6 +19343,8 @@ msgstr ""
 msgid "QueryPanel.PostType"
 msgstr ""
 
+#: client/editor/src/inspector/TermsQueryPanel.tsx:92
+#: client/editor/src/inspector/TermsQueryPanel.tsx:97
 #: client/editor/src/inspector/query/QueryPanel.tsx:197
 #: client/editor/src/inspector/query/QueryPanel.tsx:486
 msgid "QueryPanel.QueryType"
@@ -19813,7 +19817,7 @@ msgstr ""
 msgid "Quicktags.InsertedText"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:220
+#: client/editor/src/toolbar/segments.tsx:221
 msgid "Quote.AddCitation"
 msgstr ""
 
@@ -19827,7 +19831,7 @@ msgstr ""
 msgid "Quote.Plain"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:219
+#: client/editor/src/toolbar/segments.tsx:220
 msgid "Quote.RemoveCitation"
 msgstr ""
 
@@ -21015,21 +21019,21 @@ msgstr ""
 msgid "SecondarySidebar.BlockLibrary"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:687
-#: client/editor/src/toolbar/segments.tsx:815
+#: client/editor/src/toolbar/segments.tsx:688
+#: client/editor/src/toolbar/segments.tsx:816
 msgid "Segments.AddAButton"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:344
+#: client/editor/src/toolbar/segments.tsx:345
 msgid "Segments.AddedImages"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:689
-#: client/editor/src/toolbar/segments.tsx:816
+#: client/editor/src/toolbar/segments.tsx:690
+#: client/editor/src/toolbar/segments.tsx:817
 msgid "Segments.ButtonAdded"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:790
+#: client/editor/src/toolbar/segments.tsx:791
 msgid "Segments.ButtonLink"
 msgstr ""
 
@@ -21038,16 +21042,16 @@ msgstr ""
 msgid "Segments.ChangedTo"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:464
-#: client/editor/src/toolbar/segments.tsx:470
+#: client/editor/src/toolbar/segments.tsx:465
+#: client/editor/src/toolbar/segments.tsx:471
 msgid "Segments.ColumnAdded"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:476
+#: client/editor/src/toolbar/segments.tsx:477
 msgid "Segments.ColumnDeleted"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:567
+#: client/editor/src/toolbar/segments.tsx:568
 msgid "Segments.ConvertedToAnUnorderedList"
 msgstr ""
 
@@ -21063,16 +21067,16 @@ msgstr ""
 msgid "Segments.CouldNotRetrieveTheOriginalPattern"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:474
+#: client/editor/src/toolbar/segments.tsx:475
 msgid "Segments.DeleteColumn"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:452
+#: client/editor/src/toolbar/segments.tsx:453
 msgid "Segments.DeleteRow"
 msgstr ""
 
 #: client/editor/src/inspector/PatternRefPanel.tsx:42
-#: client/editor/src/toolbar/segments.tsx:836
+#: client/editor/src/toolbar/segments.tsx:837
 msgid "Segments.Detach"
 msgstr ""
 
@@ -21081,16 +21085,16 @@ msgid "Segments.DetachedFromSyncAndReplacedWithBlocks"
 msgstr ""
 
 #: client/editor/src/inspector/PatternRefPanel.tsx:41
-#: client/editor/src/toolbar/segments.tsx:833
+#: client/editor/src/toolbar/segments.tsx:834
 msgid "Segments.EditOriginalPattern"
 msgstr ""
 
 #: client/editor/src/inspector/TableSettingsPanel.tsx:51
-#: client/editor/src/toolbar/segments.tsx:426
+#: client/editor/src/toolbar/segments.tsx:427
 msgid "Segments.HeaderRow"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:431
+#: client/editor/src/toolbar/segments.tsx:432
 msgid "Segments.HeaderRowRemoved"
 msgstr ""
 
@@ -21099,74 +21103,74 @@ msgstr ""
 msgid "Segments.ImageLink"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:589
+#: client/editor/src/toolbar/segments.tsx:590
 msgid "Segments.Indent"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:585
+#: client/editor/src/toolbar/segments.tsx:586
 msgid "Segments.IndentDecreased"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:592
+#: client/editor/src/toolbar/segments.tsx:593
 msgid "Segments.Indented"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:468
+#: client/editor/src/toolbar/segments.tsx:469
 msgid "Segments.InsertColumnAfter"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:462
+#: client/editor/src/toolbar/segments.tsx:463
 msgid "Segments.InsertColumnBefore"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:440
+#: client/editor/src/toolbar/segments.tsx:441
 msgid "Segments.InsertRowBefore"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:446
+#: client/editor/src/toolbar/segments.tsx:447
 msgid "Segments.InsertRowBelow"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:856
-#: client/editor/src/toolbar/segments.tsx:864
+#: client/editor/src/toolbar/segments.tsx:857
+#: client/editor/src/toolbar/segments.tsx:865
 msgid "Segments.Language"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:856
+#: client/editor/src/toolbar/segments.tsx:857
 msgid "Segments.LanguageCleared"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:537
-#: client/editor/src/toolbar/segments.tsx:544
+#: client/editor/src/toolbar/segments.tsx:538
+#: client/editor/src/toolbar/segments.tsx:545
 msgid "Segments.Layout"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:679
+#: client/editor/src/toolbar/segments.tsx:680
 msgid "Segments.LinkSet"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:571
+#: client/editor/src/toolbar/segments.tsx:572
 msgid "Segments.OrderedList"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:442
-#: client/editor/src/toolbar/segments.tsx:448
+#: client/editor/src/toolbar/segments.tsx:443
+#: client/editor/src/toolbar/segments.tsx:449
 msgid "Segments.RowAdded"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:454
+#: client/editor/src/toolbar/segments.tsx:455
 msgid "Segments.RowDeleted"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:431
+#: client/editor/src/toolbar/segments.tsx:432
 msgid "Segments.SetAsHeaderRow"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:575
+#: client/editor/src/toolbar/segments.tsx:576
 msgid "Segments.TransformedToAnOrderedList"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:563
+#: client/editor/src/toolbar/segments.tsx:564
 msgid "Segments.UnorderedList"
 msgstr ""
 
@@ -22463,7 +22467,7 @@ msgid "SiteIdentity.AffectsSite"
 msgstr ""
 
 #: client/editor/src/toolbar/FiniteControls.tsx:17
-#: client/editor/src/toolbar/segments.tsx:244
+#: client/editor/src/toolbar/segments.tsx:245
 msgid "SiteIdentity.ChangeLevel"
 msgstr ""
 
@@ -23259,29 +23263,29 @@ msgstr ""
 msgid "Supports.Spacing"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:418
+#: client/editor/src/toolbar/segments.tsx:419
 msgid "Table.AlignColumnCenter"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:417
+#: client/editor/src/toolbar/segments.tsx:418
 msgid "Table.AlignColumnLeft"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:419
+#: client/editor/src/toolbar/segments.tsx:420
 msgid "Table.AlignColumnRight"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:501
+#: client/editor/src/toolbar/segments.tsx:502
 msgid "Table.ChangeColumnAlignment"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:348
-#: client/editor/src/toolbar/segments.tsx:351
-#: client/editor/src/toolbar/segments.tsx:366
+#: client/editor/src/toolbar/segments.tsx:349
+#: client/editor/src/toolbar/segments.tsx:352
+#: client/editor/src/toolbar/segments.tsx:367
 msgid "Table.ColumnCount"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:365
+#: client/editor/src/toolbar/segments.tsx:366
 msgid "Table.ColumnsAnnouncement"
 msgstr ""
 
@@ -23293,11 +23297,11 @@ msgstr ""
 msgid "Table.FooterSection"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:484
+#: client/editor/src/toolbar/segments.tsx:485
 msgid "Table.MergeCells"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:490
+#: client/editor/src/toolbar/segments.tsx:491
 msgid "Table.SplitCell"
 msgstr ""
 
@@ -24063,7 +24067,7 @@ msgstr ""
 msgid "TermsList.TopLevel"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:194
+#: client/editor/src/inspector/TermsQueryPanel.tsx:220
 msgid "TermsQuery.AllTermsHelp"
 msgstr ""
 
@@ -24084,16 +24088,20 @@ msgstr ""
 msgid "TermsQuery.Count"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:82
+#: client/editor/src/inspector/TermsQueryPanel.tsx:86
 msgid "TermsQuery.CountAscending"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:81
+#: client/editor/src/inspector/TermsQueryPanel.tsx:85
 msgid "TermsQuery.CountDescending"
 msgstr ""
 
 #: client/editor/src/toolbar/TermTools.tsx:34
 msgid "TermsQuery.CurlyBrackets"
+msgstr ""
+
+#: client/editor/src/inspector/TermsQueryPanel.tsx:108
+msgid "TermsQuery.CustomDescription"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1923
@@ -24110,21 +24118,25 @@ msgstr ""
 msgid "TermsQuery.DisplayNames"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:332
+#: client/editor/src/inspector/TermsQueryPanel.tsx:358
 msgid "TermsQuery.HTMLElement"
+msgstr ""
+
+#: client/editor/src/inspector/TermsQueryPanel.tsx:108
+msgid "TermsQuery.InheritedDescription"
 msgstr ""
 
 #: client/editor/src/toolbar/TermTools.tsx:42
 msgid "TermsQuery.Level"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:273
-#: client/editor/src/inspector/TermsQueryPanel.tsx:287
+#: client/editor/src/inspector/TermsQueryPanel.tsx:299
+#: client/editor/src/inspector/TermsQueryPanel.tsx:313
 msgid "TermsQuery.LinkName"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:184
-#: client/editor/src/inspector/TermsQueryPanel.tsx:189
+#: client/editor/src/inspector/TermsQueryPanel.tsx:210
+#: client/editor/src/inspector/TermsQueryPanel.tsx:215
 msgid "TermsQuery.MaxTerms"
 msgstr ""
 
@@ -24133,11 +24145,11 @@ msgstr ""
 msgid "TermsQuery.Name"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:79
+#: client/editor/src/inspector/TermsQueryPanel.tsx:83
 msgid "TermsQuery.NameAscending"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:80
+#: client/editor/src/inspector/TermsQueryPanel.tsx:84
 msgid "TermsQuery.NameDescending"
 msgstr ""
 
@@ -24154,22 +24166,26 @@ msgstr ""
 msgid "TermsQuery.NoBrackets"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:221
-#: client/editor/src/inspector/TermsQueryPanel.tsx:281
+#: client/editor/src/canvas/views/query.ts:145
+msgid "TermsQuery.NoTerms"
+msgstr ""
+
+#: client/editor/src/inspector/TermsQueryPanel.tsx:247
+#: client/editor/src/inspector/TermsQueryPanel.tsx:307
 msgid "TermsQuery.Options"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:116
-#: client/editor/src/inspector/TermsQueryPanel.tsx:121
+#: client/editor/src/inspector/TermsQueryPanel.tsx:142
+#: client/editor/src/inspector/TermsQueryPanel.tsx:147
 msgid "TermsQuery.OrderBy"
 msgstr ""
 
-#: client/editor/src/toolbar/TermTools.tsx:62
+#: client/editor/src/toolbar/TermTools.tsx:63
 msgid "TermsQuery.Paragraph"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:246
-#: client/editor/src/inspector/TermsQueryPanel.tsx:301
+#: client/editor/src/inspector/TermsQueryPanel.tsx:272
+#: client/editor/src/inspector/TermsQueryPanel.tsx:327
 msgid "TermsQuery.ResetAll"
 msgstr ""
 
@@ -24177,32 +24193,32 @@ msgstr ""
 msgid "TermsQuery.RoundBrackets"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:176
+#: client/editor/src/inspector/TermsQueryPanel.tsx:202
 msgid "TermsQuery.SelectedOnlyHelp"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:137
-#: client/editor/src/inspector/TermsQueryPanel.tsx:145
+#: client/editor/src/inspector/TermsQueryPanel.tsx:163
+#: client/editor/src/inspector/TermsQueryPanel.tsx:171
 msgid "TermsQuery.SelectedTerms"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:126
+#: client/editor/src/inspector/TermsQueryPanel.tsx:152
 msgid "TermsQuery.SelectionOrderHelp"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:216
-#: client/editor/src/inspector/TermsQueryPanel.tsx:218
-#: client/editor/src/inspector/TermsQueryPanel.tsx:269
+#: client/editor/src/inspector/TermsQueryPanel.tsx:242
+#: client/editor/src/inspector/TermsQueryPanel.tsx:244
+#: client/editor/src/inspector/TermsQueryPanel.tsx:295
 msgid "TermsQuery.Settings"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:153
-#: client/editor/src/inspector/TermsQueryPanel.tsx:158
+#: client/editor/src/inspector/TermsQueryPanel.tsx:179
+#: client/editor/src/inspector/TermsQueryPanel.tsx:184
 msgid "TermsQuery.ShowEmpty"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:168
-#: client/editor/src/inspector/TermsQueryPanel.tsx:173
+#: client/editor/src/inspector/TermsQueryPanel.tsx:194
+#: client/editor/src/inspector/TermsQueryPanel.tsx:199
 msgid "TermsQuery.ShowNested"
 msgstr ""
 
@@ -24210,8 +24226,8 @@ msgstr ""
 msgid "TermsQuery.SquareBrackets"
 msgstr ""
 
-#: client/editor/src/inspector/TermsQueryPanel.tsx:88
-#: client/editor/src/inspector/TermsQueryPanel.tsx:93
+#: client/editor/src/inspector/TermsQueryPanel.tsx:114
+#: client/editor/src/inspector/TermsQueryPanel.tsx:119
 msgid "TermsQuery.Taxonomy"
 msgstr ""
 

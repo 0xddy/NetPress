@@ -376,6 +376,7 @@
 <p><strong>已确认作者入口权限反馈差异／P2，非越权写入。</strong>独立投稿者编辑自己的引用草稿，原样板属于管理员。NP040仍显示一个可用“编辑原样板”链接，实际打开返回403且无可编辑正文；原生052不显示编辑入口且context=edit读取403。原生wp_block REST不暴露作者，已在本次私有数据库清理前只读核post_author=管理员；不是靠缺失字段推断归属。两实体/版本与修订均保持，未向原样板写入；本站读取已发布样板GET200属正常读取，不据此报告权限泄露。</p>
 <p><code>pattern-propagation-permission-evidence-review-040-052.json</code>保留实际角色、入口、HTTP/页面及数据库归属证据；原生canUser即时值尚未解析为false，不把该空值当独立拒绝证明。修复应按具体样板的实际编辑能力控制入口，保留正常引用预览、文章编辑和分离权限，统一验收可编辑/不可编辑、拥有者/其他作者、加载失败/权限变化及受控新窗口，不仅按角色名称硬编码。</p>
 <h2 id="shared-author-supports-gap">共享样式能力未在对应核心区块声明（E-039）</h2>
+<p><strong>TT5-W62 核对术语模板和归档查询。</strong>已安装版源码及两站真实编辑器核对术语模板的列表／网格、间距、叶块样式控件和计数括号。普通页面、分类归档与标签归档在两宽共 12 组保存重开和访客回读通过。390px 关闭设置面板后选区仍在，本站需经列表视图重新聚焦后才显示工具栏，焦点交接继续核对。<a href="47-twentytwentyfive.html#terms-query-archive-and-grid">实测范围</a></p>
 <p><strong>TT5-W61 补验索引保存和访客回退。</strong>以安装版编辑器、REST 和模板加载器为准，两站两宽核对真实保存、重开、匿名搜索与分类回退、分页和覆盖复原。只改当前模板或独立部件时直接保存，多实体仍按项复核。<a href="47-twentytwentyfive.html#index-fallback-and-direct-template-save">实测范围</a></p>
 <p><strong>TT5-W44 核对新闻与纵向样板编辑。</strong>安装版源码及两站真实画布核对了独立查询、命名查询样板内容与设计模式。四种首页在两端均可桌面拖放与用手机移动控件重排。本站 16 组保存、重开和访客验收通过，含两组跨父块桌面拖放的位置核对及新闻网格的列数变化。<a href="47-twentytwentyfive.html#matched-news-and-vertical-lists">实测范围</a></p>
 <p><strong>TT5-W45 复验特色图加载修复后的新闻画布。</strong>两站普通新闻首页通过桌面拖放和手机移动。本站两组模板保存和重开均保留目标父组与同组顺序，访客可读保存结果，临时覆盖已还原。<a href="47-twentytwentyfive.html#featured-image-loading-and-default-category">实测范围</a></p>

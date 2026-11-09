@@ -22690,7 +22690,19 @@ msgstr "Max terms"
 
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.AllTermsHelp"
-msgstr "Set to 0 to show all terms."
+msgstr "Limit the number of terms you want to show. To show all terms, use 0 (zero)."
+
+#: client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.InheritedDescription"
+msgstr "Display terms based on the current taxonomy archive. For hierarchical taxonomies, shows children of the current term. For non-hierarchical taxonomies, shows all terms."
+
+#: client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.CustomDescription"
+msgstr "Display terms based on specific criteria."
+
+#: client/editor/src/canvas/views/query.ts
+msgid "TermsQuery.NoTerms"
+msgstr "No terms found."
 
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.NameAscending"
@@ -22726,11 +22738,11 @@ msgstr "HTML element"
 
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.Brackets"
-msgstr "Brackets"
+msgstr "Change bracket type"
 
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.Level"
-msgstr "Heading level"
+msgstr "Change level"
 
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.Paragraph"

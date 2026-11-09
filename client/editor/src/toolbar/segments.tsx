@@ -128,6 +128,7 @@ export function BlockSegment(props: SegmentProps) {
     case "core/html":
       return <HtmlControls store={props.store} node={props.target.node} definition={props.definition} announce={props.announce} />;
     case "core/post-template":
+    case "core/term-template":
       return <PostTemplateControls store={props.store} node={props.target.node} definition={props.definition} announce={props.announce} />;
     case "core/site-logo":
       return <SiteLogoSegment {...props} />;

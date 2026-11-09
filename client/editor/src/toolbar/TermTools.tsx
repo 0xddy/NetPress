@@ -54,6 +54,7 @@ export function TermTools({ store, node }: { readonly store: EditorStore; readon
             ? brackets.map(([value, label, title]) => ({
                 id: value,
                 label: `${label} ${title()}`,
+                radio: true,
                 checked: node.attrs.bracketType === value,
                 onSelect: () => change(value),
               }))

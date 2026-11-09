@@ -22690,7 +22690,19 @@ msgstr "最多分类项"
 
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.AllTermsHelp"
-msgstr "设置为0以显示所有分类项。"
+msgstr "限制要显示的分类项数量。输入 0 可显示所有分类项。"
+
+#: client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.InheritedDescription"
+msgstr "根据当前分类法归档显示分类项。分层分类法显示当前分类项的子项，非分层分类法显示所有分类项。"
+
+#: client/editor/src/inspector/TermsQueryPanel.tsx
+msgid "TermsQuery.CustomDescription"
+msgstr "根据指定条件显示分类项。"
+
+#: client/editor/src/canvas/views/query.ts
+msgid "TermsQuery.NoTerms"
+msgstr "未找到分类项。"
 
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.NameAscending"
@@ -22726,11 +22738,11 @@ msgstr "HTML元素"
 
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.Brackets"
-msgstr "括号"
+msgstr "更改括号类型"
 
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.Level"
-msgstr "标题级别"
+msgstr "更改级别"
 
 #: src/NetPress.Blocks/Core/TermsQueryBlocks.cs client/editor/src/inspector/TermsQueryPanel.tsx
 msgid "TermsQuery.Paragraph"

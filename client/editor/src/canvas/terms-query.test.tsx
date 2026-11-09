@@ -41,6 +41,7 @@ it("术语查询整场景：起始模板、原生设置、结果选择、只读�
     }),
   );
   let empty = false;
+  let templateSlug = "";
   const preview = vi.fn(async (block: Block) => {
     const leaf = block.children?.[0]?.children?.[0];
     const content = (index: number) => {
@@ -77,7 +78,7 @@ it("术语查询整场景：起始模板、原生设置、结果选择、只读�
       ],
     },
     plugins: {
-      preview: { render: preview },
+      preview: { render: preview, getContext: () => ({ contentId: 1, contentType: "post", templateSlug }) },
       modules: createModuleRegistry(),
       host: { ...context, contentId: 1, contentType: "post" },
     },
@@ -152,7 +153,7 @@ it("术语查询整场景：起始模板、原生设置、结果选择、只读�
   async function settingsAndReset() {
     select();
     await flush();
-    expect(sidebar.querySelector('[id$="-inherit"]')).toBeNull();
+    expect(sidebar.querySelector('[role="radiogroup"] [data-value="default"]')).toBeNull();
     const advanced = [...sidebar.querySelectorAll("summary")].find((item) => item.textContent?.trim() === __("QueryPanel.Advanced"));
     expect(advanced).toBeDefined();
     act(() => advanced!.click());
@@ -216,6 +217,16 @@ it("术语查询整场景：起始模板、原生设置、结果选择、只读�
     await change("taxonomy", "tag");
     expect(query().include).toEqual([]);
     expect(input("nested")).toBeNull();
+    act(() => {
+      view.dispatch(view.state.tr.setNodeAttribute(found().pos, "termQuery", { ...query(), include: [9] }));
+    });
+    await flush();
+    await press(sidebar, __("TermsQuery.Options"));
+    await press(document.body, __("TermsQuery.Taxonomy"));
+    expect(query()).toMatchObject({ taxonomy: "category", include: [9] });
+    act(() => { undo(view.state, view.dispatch); });
+    await flush();
+    expect(query()).toMatchObject({ taxonomy: "tag", include: [9] });
     await press(sidebar, __("TermsQuery.Options"));
     await press(document.body, __("TermsQuery.ResetAll"));
     expect(query()).toMatchObject({ ...DEFAULT_TERM_QUERY, extension: "keep" });
@@ -244,8 +255,30 @@ it("术语查询整场景：起始模板、原生设置、结果选择、只读�
     await press(document.body, __("TermsQuery.ResetAll"));
     expect(query().inherit).toBe(false);
     await flush(true);
+
+    templateSlug = "taxonomy-category-alpha";
+    select();
+    await flush();
+    const custom = query();
+    await press(sidebar, __("Common.Default"));
+    expect(query()).toEqual({ ...custom, inherit: true });
+    expect(input("taxonomy")).toBeNull();
+    expect(input("include")).toBeNull();
+    await press(sidebar, __("ColorRow.Custom"));
+    expect(query()).toEqual(custom);
+    expect(input("taxonomy")).not.toBeNull();
+    expect(input("include")).not.toBeNull();
+    templateSlug = "";
   }
   async function dynamicLeavesAndSelection() {
+    const templateId = String(found().node.firstChild!.attrs.id);
+    select(templateId);
+    await flush();
+    await press(toolbar, __("PostTemplate.GridView"));
+    expect(found(templateId).node.attrs.layout).toMatchObject({ type: "grid", columnCount: 3 });
+    await press(toolbar, __("PostTemplate.ListView"));
+    expect(found(templateId).node.attrs.layout).toMatchObject({ type: "default" });
+    await flush(true);
     const snapshot = canvas.getTree();
     const other = root().querySelector<HTMLElement>(".npe-query-template__preview")!;
     expect(other.textContent).toBe("真实分类1");
@@ -262,6 +295,7 @@ it("术语查询整场景：起始模板、原生设置、结果选择、只读�
     select(String(count.attrs.id));
     await flush();
     await press(toolbar, __("TermsQuery.Brackets"));
+    expect(document.body.querySelectorAll('[role="menuitemradio"]')).toHaveLength(5);
     await press(document.body, `[#] ${__("TermsQuery.SquareBrackets")}`);
     expect(found(String(count.attrs.id)).node.attrs.bracketType).toBe("square");
     select(String(name.attrs.id));
@@ -299,6 +333,7 @@ it("术语查询整场景：起始模板、原生设置、结果选择、只读�
     await change("max", "1");
     await flush(true);
     expect(root().querySelector(".npe-query-template__active")?.hasAttribute("hidden")).toBe(true);
+    expect(root().querySelector(".npe-query-template__notice")?.textContent).toBe(__("TermsQuery.NoTerms"));
     expect(root().querySelector(".npe-term-leaf")?.textContent).not.toContain(
       __("TermsQuery.NamePlaceholder"),
     );

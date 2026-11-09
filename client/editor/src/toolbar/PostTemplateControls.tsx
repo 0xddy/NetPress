@@ -1,4 +1,4 @@
-/** 文章模板的列表与网格使用同一份原生 layout 属性。 */
+/** 查询模板的列表与网格使用同一份原生 layout 属性。 */
 import { __ } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";

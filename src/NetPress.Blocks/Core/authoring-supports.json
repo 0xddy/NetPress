@@ -834,6 +834,9 @@
     "elementColors": [
       "link"
     ],
+    "defaultControls": {
+      "spacing": ["blockGap"]
+    },
     "interactivity": {
       "clientNavigation": true
     },
@@ -843,6 +846,11 @@
     "elementColors": [
       "link"
     ],
+    "defaultControls": {
+      "elements": ["link"],
+      "spacing": ["padding"],
+      "border": ["color", "width", "style"]
+    },
     "interactivity": {
       "clientNavigation": true
     },
@@ -852,6 +860,10 @@
     "elementColors": [
       "link"
     ],
+    "defaultControls": {
+      "spacing": ["padding", "margin"],
+      "border": ["color", "width", "style", "radius"]
+    },
     "interactivity": {
       "clientNavigation": true
     },
@@ -2382,6 +2394,10 @@
     "contentRole": false
   },
   "core/term-count": {
+    "defaultControls": {
+      "spacing": ["padding"],
+      "border": ["color", "width", "style"]
+    },
     "interactivity": {
       "clientNavigation": true
     },

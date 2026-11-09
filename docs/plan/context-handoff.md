@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W62 基准 `21a44fdc`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5294、修后 5295。核读已安装版术语查询、模板和三个叶块的声明、编辑器与 PHP。合批补归档默认／自定义、术语列表／网格、默认样式控件、计数单选语义和双语空态。两站 1440／390 的普通页、分类和标签归档共 12 组保存、重开与匿名回读。G 盘 `w62-native-terms-source.json`、`w62-freeze.json`、`w62-browser-verification.json`，台账 `#terms-query-archive-and-grid`。390px 关闭设置后焦点落到页面主体，重选区块可恢复，接续把焦点交接与 E-039 余下同类窄屏条件按页面一起核对。
+
 - TT5-W61 基准 `d582b9f5`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5293、修后 5294。对照原版加载器、REST、编辑器和键盘源码，核索引真实保存、重开、匿名回退、分页、无结果及恢复。单改模板或独立部件时顶栏和 Ctrl+S 直接保存，多实体继续按项复核。两宽四组索引、四组部件实际写入重开，四组混合草稿确认前零写入。G 盘 `w61-index-acceptance.json`、`w61-buttons-acceptance.json`、`w61-parts-acceptance.json` 与 `w61-parts-cleanup.json`，台账 `#index-fallback-and-direct-template-save`。系统索引与默认关闭的实验复制保持区分。接续 E-039 对照 45 号台账的剩余逐值条件，优先复用关联数据及已验共享控件，成组核定相同页面的未覆盖值。
 
 - TT5-W60 基准 `4ff9d41c`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5291、修后 5292。核读原版查询标题编辑器、PHP、元数据和索引目录源码，合批对齐特定归档画布、空循环文章类型标签和设置文字。两站 1440/390 验证归档、搜索、文章类型三种标题，四组保存重开及访客读回。索引两宽 74 项，默认进入系统索引，实验复制开关关闭。G 盘 `w60-query-final.json`、`w60-templates-final.json`、`w60-index-acceptance.json`，台账 `#query-title-context-and-index`。继续核索引保存与访客回退，区分系统兜底模板与实验复制实体，再对照 E-039 尚未核销的逐值条件。另将 8 个旧测试文件迁往 G 盘，清单 `c-temp-recovery-w60/move-report.json`。
