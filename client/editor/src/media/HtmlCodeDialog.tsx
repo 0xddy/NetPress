@@ -37,7 +37,6 @@ export function HtmlCodeDialog({
       onClose={onClose}
       showHeader={false}
       size={full ? "fill" : "large"}
-      dismissOnEscape={false}
       dismissOnBackdrop={false}
       initialFocus="textarea"
       class="npe-html-dialog"

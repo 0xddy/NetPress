@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W26 已合批修复搜索失焦复位和自定义 HTML 弹窗 Escape 丢弃草稿与回焦，基准 `30610e70`，原版 Docker 8096 经 18097，本站修前 5210、修后 5211。核对已安装三块定义、编辑器、搜索交互脚本和 PHP、简码渲染、主题搜索模板及本站实现。本站 1440px 管理员、390px 投稿者和页面编辑者完成三块编辑与实际保存重开，两宽匿名提交搜索并命中文章。预览沙箱、原样简码及角色授权边界见 47 号台账 `#search-shortcode-and-html-interactions`。G 盘证据 `w26-native-source.json`、`w26-native-windows.json`、`w26-native-html-modal.json`、`w26-freeze.json`、`w26-discovery-*.json`、`w26-acceptance.json`。接续核销 45 号台账 E-041 `#embed-caption-own-preview-gap` 的同站内容嵌入与说明，先将原生 053 和本站 043 的修前证据关联当前 `LocalEmbedResolver`、画布图注和 WXR 路径，再冻结访问权限、来源切换、错误恢复、窄屏及迁移往返的待补范围。
+
 - TT5-W25 已对齐访客标签方向键只移焦、确认才激活，以及编辑器保留最后一个标签。原版 Docker 8096 经 18097，本站修前 5208、修后 5209，源码覆盖九块、原版编辑器与两份访客脚本。两端 390px 投稿及页面编辑验证成对移位和保存重开。本站 1440px 作者在列表视图鼠标拖动手风琴条目，标签末项删除禁用并重开；原版当轮桌面工具栏采集只作部分证据。访客两端 1440px／390px 同名详情、自动关闭、按键、减少动效和溢出有实测。本站重排保留默认标签身份，原版保留数字索引。证据 `w25-native-finite-source.json`、`w25-freeze.json`、`w25-finite-discovery-{wp,np}-{guest,reorder}.json`、`w25-finite-acceptance.json` 与 `w25-finite-acceptance-desktop.json`，台账 `#finite-container-keyboard-and-order`。接续从原生搜索、简码与 HTML 的既有交互证据核销，按 45 号台账集中补角色、窄屏和真实保存链。
 
 - TT5-W24 已补音频附件详情的特色图设置、更换及移除。原版 8096 经 18097，本站修前 5205、修后 5207、隔离接收方 5206。核对实际经典附件页、编辑与上传源码、原生 WXR 导出，本站 1440px 取消/回焦及替换、390px 移除/回焦、资料保存重开通过。原版音频优先导入 3 个、重导跳过 3 个，本站图片优先导入 5 个、重导跳过 5 个，手改艺术家专辑、自选封面映射及本站明确移除均保留。390px 匿名页用迁入附件和封面播放，音频字节哈希与原件相同。证据 `w24-native-audio-source.json`、`w24-authoring-discovery-wp-selected.json`、`w24-authoring-discovery-wp-remove.json`、`w24-artwork-acceptance.json`，台账 `#audio-attachment-artwork-transfer`。原版未安装导入插件，接收方是本站。下一批回到 E-005／E-019 的详情、手风琴、标签页专用交互，先核销既有 B3 实现及台账浏览器证据，再按组补原生源码、低权和窄屏保存链。

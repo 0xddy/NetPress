@@ -4743,7 +4743,7 @@ msgstr ""
 #: client/editor/src/inserter/OpenversePanel.tsx:239
 #: client/editor/src/inspector/AllowedBlocksDialog.tsx:202
 #: client/editor/src/inspector/PageListPanel.tsx:103
-#: client/editor/src/media/HtmlCodeDialog.tsx:110
+#: client/editor/src/media/HtmlCodeDialog.tsx:109
 #: client/editor/src/patterns/CreatePatternDialog.tsx:286
 #: client/editor/src/patterns/DetachPatternDialog.tsx:77
 #: client/editor/src/patterns/PatternOverrideAuthoring.tsx:133
@@ -10005,20 +10005,20 @@ msgid "HomeLink.Title"
 msgstr ""
 
 #: client/editor/src/canvas/views/html-block.tsx:72
-#: client/editor/src/media/HtmlCodeDialog.tsx:108
+#: client/editor/src/media/HtmlCodeDialog.tsx:107
 msgid "Html.ContentChanged"
 msgstr ""
 
-#: client/editor/src/canvas/views/html-block.tsx:108
+#: client/editor/src/canvas/views/html-block.tsx:111
 #: client/editor/src/inspector/HtmlSettingsPanel.tsx:14
-#: client/editor/src/toolbar/HtmlControls.tsx:49
-#: client/editor/src/toolbar/HtmlControls.tsx:53
+#: client/editor/src/toolbar/HtmlControls.tsx:50
+#: client/editor/src/toolbar/HtmlControls.tsx:54
 msgid "Html.EditCode"
 msgstr ""
 
-#: client/editor/src/canvas/views/html-block.tsx:108
+#: client/editor/src/canvas/views/html-block.tsx:111
 #: client/editor/src/media/HtmlCodeDialog.tsx:36
-#: client/editor/src/media/HtmlCodeDialog.tsx:46
+#: client/editor/src/media/HtmlCodeDialog.tsx:45
 msgid "Html.Editor"
 msgstr ""
 
@@ -10027,11 +10027,11 @@ msgid "Html.Instructions"
 msgstr ""
 
 #: client/editor/src/canvas/views/html-block.tsx:96
-#: client/editor/src/media/HtmlCodeDialog.tsx:104
+#: client/editor/src/media/HtmlCodeDialog.tsx:103
 msgid "Html.Preview"
 msgstr ""
 
-#: client/editor/src/media/HtmlCodeDialog.tsx:85
+#: client/editor/src/media/HtmlCodeDialog.tsx:84
 msgid "Html.RestrictedContent"
 msgstr ""
 
@@ -10039,11 +10039,11 @@ msgstr ""
 msgid "Html.Title"
 msgstr ""
 
-#: client/editor/src/media/HtmlCodeDialog.tsx:78
+#: client/editor/src/media/HtmlCodeDialog.tsx:77
 msgid "Html.ToggleFullscreen"
 msgstr ""
 
-#: client/editor/src/media/HtmlCodeDialog.tsx:119
+#: client/editor/src/media/HtmlCodeDialog.tsx:118
 msgid "Html.Update"
 msgstr ""
 

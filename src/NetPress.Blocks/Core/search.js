@@ -7,6 +7,7 @@
     const input = root.querySelector(".wp-block-search__input");
     const button = root.querySelector(".wp-block-search__button");
     if (!input || !button) return;
+    if (!open && !root.classList.contains("wp-block-search__searchfield-hidden")) input.value = input.defaultValue;
     root.classList.toggle("wp-block-search__searchfield-hidden", !open);
     input.setAttribute("aria-hidden", String(!open));
     input.tabIndex = open ? 0 : -1;

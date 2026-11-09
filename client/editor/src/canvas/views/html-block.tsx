@@ -32,7 +32,7 @@ export function htmlView(context: ViewContext): NodeViewConstructor {
       editing = false;
       render(null, modalHost);
       modalHost.remove();
-      if (!destroyed && !view.isDestroyed) view.focus();
+      if (!destroyed && !view.isDestroyed && document.activeElement === document.body) view.focus();
     };
     const open = () => {
       if (editing || view.isDestroyed || !allowed()) return;
@@ -103,7 +103,10 @@ export function htmlView(context: ViewContext): NodeViewConstructor {
           <Button
             variant={html.trim() ? "secondary" : "primary"}
             disabled={!allowed()}
-            onClick={open}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              open();
+            }}
           >
             {html.trim() ? __("Html.EditCode") : __("Html.Editor")}
           </Button>

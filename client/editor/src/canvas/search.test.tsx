@@ -144,10 +144,10 @@ it("搜索整场景：字段编辑、布局、宽度、取消撤销与未知属�
   }
 });
 
-it("访客搜索脚本：同页表单独立展开、提交、焦点退出与 Escape 收拢", () => {
+it("访客搜索脚本：同页表单独立展开、提交与收拢后恢复初始值", () => {
   const mount = document.body.appendChild(document.createElement("div"));
-  const shell = (tag: "form" | "search", id: string) => `<${tag} data-np-expandable-search class="np-block-search wp-block-search__searchfield-hidden" data-np-search-expand="展开搜索框" data-np-search-submit="提交搜索">${tag === "search" ? "<form>" : ""}<div><input id="${id}" class="wp-block-search__input" required aria-hidden="true" tabindex="-1"><button type="button" class="wp-block-search__button" aria-expanded="false" aria-controls="${id}">搜索</button></div>${tag === "search" ? "</form>" : ""}</${tag}>`;
-  mount.innerHTML = shell("form", "visitor-search-one") + shell("search", "visitor-search-two") + '<button id="outside-search">外部</button>';
+  const shell = (tag: "form" | "search", id: string, value: string) => `<${tag} data-np-expandable-search class="np-block-search wp-block-search__searchfield-hidden" data-np-search-expand="展开搜索框" data-np-search-submit="提交搜索">${tag === "search" ? "<form>" : ""}<div><input id="${id}" class="wp-block-search__input" type="search" name="q" value="${value}" required aria-hidden="true" tabindex="-1"><input type="hidden" name="post_type" value="page"><button type="button" class="wp-block-search__button" aria-expanded="false" aria-controls="${id}">搜索</button></div>${tag === "search" ? "</form>" : ""}</${tag}>`;
+  mount.innerHTML = shell("form", "visitor-search-one", "") + shell("search", "visitor-search-two", "server query") + '<button id="outside-search">外部</button>';
   const add = vi.spyOn(document, "addEventListener");
   const source = readFileSync(resolve(process.cwd(), "../../src/NetPress.Blocks/Core/search.js"), "utf8");
   const execute = () => runInNewContext(source, { document, Element });
@@ -159,7 +159,8 @@ it("访客搜索脚本：同页表单独立展开、提交、焦点退出与 Esc
     const roots = Array.from(mount.querySelectorAll<HTMLElement>("[data-np-expandable-search]"));
     let submissions = 0;
     mount.addEventListener("submit", event => { event.preventDefault(); submissions++; });
-    const input = (index: number) => roots[index]!.querySelector<HTMLInputElement>("input")!;
+    const input = (index: number) => roots[index]!.querySelector<HTMLInputElement>(".wp-block-search__input")!;
+    const hidden = (index: number) => roots[index]!.querySelector<HTMLInputElement>('input[name="post_type"]')!;
     const button = (index: number) => roots[index]!.querySelector<HTMLButtonElement>("button")!;
     const click = (index: number) => { const event = new MouseEvent("click", { bubbles: true, cancelable: true }); button(index).dispatchEvent(event); return event; };
     expect(click(0).defaultPrevented).toBe(true);
@@ -174,21 +175,29 @@ it("访客搜索脚本：同页表单独立展开、提交、焦点退出与 Esc
     input(0).value = "keyword";
     expect(click(0).defaultPrevented).toBe(false);
     expect(submissions).toBe(1);
+    input(1).value = "other draft";
     input(0).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(button(0).getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(button(0));
     expect(button(0).getAttribute("aria-controls")).toBe(input(0).id);
-    expect(input(0).value).toBe("keyword");
+    expect(input(0).value).toBe("");
+    expect(input(1).value).toBe("other draft");
     expect(click(1).defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(input(1));
     expect(button(1).getAttribute("aria-label")).toBe("提交搜索");
     button(1).focus();
     expect(button(1).getAttribute("aria-expanded")).toBe("true");
+    expect(input(1).value).toBe("other draft");
     mount.querySelector<HTMLButtonElement>("#outside-search")!.focus();
     expect(button(1).type).toBe("button");
     expect(button(1).getAttribute("aria-label")).toBe("展开搜索框");
     expect(input(1).tabIndex).toBe(-1);
     expect(roots[1]!.classList.contains("wp-block-search__searchfield-hidden")).toBe(true);
+    expect(hidden(0).value).toBe("page");
+    expect(hidden(1).value).toBe("page");
+    expect(input(1).value).toBe("server query");
+    expect(click(1).defaultPrevented).toBe(true);
+    expect(input(1).value).toBe("server query");
   } finally {
     for (const [type, listener, options] of add.mock.calls) document.removeEventListener(type, listener, options);
     add.mockRestore();

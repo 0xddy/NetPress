@@ -9,7 +9,7 @@ export function HtmlSettingsPanel(props: HtmlControlsProps) {
       <Button
         variant="secondary"
         disabled={htmlControlDisabled(props)}
-        onClick={() => openHtmlCode(props)}
+        onClick={(event) => openHtmlCode(props, event.currentTarget)}
       >
         {__("Html.EditCode")}
       </Button>

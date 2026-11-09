@@ -224,7 +224,8 @@ it("经典草稿取消、原样保存和并发变更不覆盖画布；保存一�
   );
   await vi.waitFor(() => expect(iframe.height).toBe("220"));
   expect(document.querySelector(".npe-html script, .npe-html p[data-keep]")).toBeNull();
-  openHtml();
+  const htmlTrigger = document.querySelector<HTMLButtonElement>(".npe-html button")!;
+  htmlTrigger.click();
   expect(document.querySelectorAll('[role="tab"]')).toHaveLength(3);
   document.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="false"]')!.click();
   await vi.waitFor(() =>
@@ -237,9 +238,13 @@ it("经典草稿取消、原样保存和并发变更不覆盖画布；保存一�
   document
     .querySelector(".npe-c-modal")!
     .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   expect(document.querySelector('[role="dialog"]')).not.toBeNull();
-  click("Common.Cancel");
+  const cssArea = document.querySelector<HTMLTextAreaElement>('.npe-html-dialog textarea[aria-label="CSS"]')!;
+  cssArea.value = "p { color: blue; }";
+  cssArea.dispatchEvent(new Event("input", { bubbles: true }));
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+  expect(document.activeElement).toBe(htmlTrigger);
   expect(view!.state.doc.firstChild).toBe(htmlNode);
   openHtml();
   const htmlArea = document.querySelector<HTMLTextAreaElement>(

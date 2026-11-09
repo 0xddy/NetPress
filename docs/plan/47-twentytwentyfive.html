@@ -618,4 +618,13 @@
 <p>两端 390px 投稿者与页面编辑者的实际移位按相同顺序移动标签、正文和手风琴内容，保存返回 200。本站桌面通过列表视图实际拖动手风琴条目至末尾，重开后标题和正文仍成对。原版保持默认项的数字索引，本站重排时保留作者原先指定的默认标签，并在移除后采用有效索引。访客两端的同名详情和手风琴自动关闭均通过。桌面手风琴切换观测到 2 项动画，390px 减少动效下为 0，页面无横向溢出。</p>
 <p>证据在 G 盘 <code>artifacts/twentytwentyfive/wp-parity/</code>，包括 <code>w25-native-finite-source.json</code>、<code>w25-freeze.json</code>、两端 <code>w25-finite-discovery-*-guest.json</code> 与 <code>*-reorder.json</code>、修后 <code>w25-finite-acceptance.json</code> 及 <code>w25-finite-acceptance-desktop.json</code>。原版当轮桌面工具栏采集未取得移动按钮，使用原版源码和窄屏实际操作作为本轮重排参照。本站桌面首轮拖动坐标落到组外，改用源行隐藏后的目标坐标并从列表选中标签栏，重跑该桌面组合通过。</p>
 <p>Release 构建零警告，Debug 与 Release 各 779 项通过、64 项按条件跳过。编辑器 991 项、定向 ESLint、类型、格式、CLI 与宿主健康检查通过。临时账号和原版夹具已删除，本站隔离夹具已移入回收站，隔离宿主已关闭。</p>
+<h2 id="search-shortcode-and-html-interactions">TT5-W26 搜索、简码与自定义 HTML</h2>
+<p>基准 <code>30610e70</code>。Docker WordPress 7.1.3、Twenty Twenty-Five 1.5，本站修前 5210、修后 5211。核对安装版三块 <code>block.json</code>、<code>block-library.js</code>、搜索的交互脚本与 PHP 渲染、简码渲染以及主题搜索模板。对照本站专用画布、代码弹窗、访客搜索和 HTML 能力声明。复用已有搜索设置和简码转换证据，本批聚焦失焦、键盘退出、权限隔离、真实保存与访客提交。</p>
+<table><thead><tr><th>编号</th><th>修前差异</th><th>修后实测</th></tr></thead><tbody>
+<tr><td>W26-A／E-005 仅按钮搜索</td><td>输入后把焦点移到外部，原版收起并恢复页面提供的初始值，本站收起时保留未提交的文字。</td><td>1440px 与 390px 匿名访客均完成键盘展开并进入输入框、Escape 收起并回到按钮、失焦后重开、空提交被拦截、实际查询返回 200 并命中目标文章。回归场景覆盖已有查询值和相邻搜索表单。</td></tr>
+<tr><td>W26-B／E-013 HTML 代码弹窗</td><td>原版 1440px 管理员与 390px 投稿者按 Escape 均能退出、丢弃草稿并回焦。本站弹窗此前禁用了 Escape。</td><td>本站 1440px 管理员、390px 投稿者和 390px 页面编辑者均用实际画布按钮打开弹窗，按 Escape 或取消后回焦，重新打开仍是原代码。更新后保存重开，管理员三段代码保留，两个受限角色仅保存 HTML。桌面管理员完成全屏切换往返。</td></tr>
+</tbody></table>
+<p>三组本站编辑角色均实测搜索占位文字、画布 Enter 留在编辑器、多行未知简码逐字保存重开。原版访客文本经过 <code>wptexturize</code>，简码参数显示弯引号，本站保留直引号原文。两端两宽搜索过渡实测为 0.3 秒，含 390px 减少动效设置，均无横向溢出。原版 HTML 预览沙箱含 <code>allow-presentation</code>，本站保持 <code>allow-scripts</code>。管理员预置样式与脚本在三个本站角色的隔离预览中执行，访问父文档被阻止。原版桌面从检查器进入弹窗，窄屏从键盘打开。</p>
+<p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w26-native-source.json</code>、<code>w26-native-windows.json</code>、<code>w26-native-html-modal.json</code>、<code>w26-freeze.json</code>、<code>w26-discovery-*.json</code> 和 <code>w26-acceptance.json</code>。原版临时内容与账号已删除，本站隔离内容已移入回收站，临时账号已删除。</p>
+<p>Release 构建零警告。Debug 779 项通过、64 项按条件跳过。Release 首轮 778 项通过、64 项按条件跳过。CLI 安装测试在 UTC 03:00 起的 10 分钟内额外发现垃圾回收任务，离开该窗口后同构建 CLI 模块 14 项均通过。编辑器 991 项、定向 ESLint、类型、格式、翻译索引校验、CLI 版本与隔离宿主健康检查通过。两座隔离宿主已关闭。</p>
 </article></main></body></html>
