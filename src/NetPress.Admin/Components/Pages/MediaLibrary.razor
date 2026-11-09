@@ -413,6 +413,7 @@
   var prev = index > 0 ? _model.Rows[index - 1].OpenUrl : null;
   var next = index >= 0 && index < _model.Rows.Count - 1 ? _model.Rows[index + 1].OpenUrl : null;
   var image = item.MimeType.StartsWith("image/", StringComparison.Ordinal);
+  var audio = item.MimeType.StartsWith("audio/", StringComparison.Ordinal);
   @* 两个写操作各一张隐藏表单，控件用 form 属性挂上来（窗口里左右两栏各有控件，没法套一张表单）；
      外面包一层 [data-np-media-detail]：脚本就地开窗口时从这一页的地址取回这一块整个换上 *@
   <div class="pg-media__detail" data-np-media-detail>
@@ -450,7 +451,7 @@
           {
             <img class="pg-media__preview" src="@preview" alt="@(item.Alt.Length > 0 ? item.Alt : item.Title)" />
           }
-          else if (item.MimeType.StartsWith("audio/", StringComparison.Ordinal))
+          else if (audio)
           {
             <div class="wp-media-wrapper wp-audio pg-media__player">
               <audio controls class="wp-audio-shortcode" preload="none" data-np-media-player aria-label="@item.Title">
@@ -563,7 +564,7 @@
                 <label class="pg-media__name" for="np-media-title">@T["Decorations.Title"].Value</label>
                 <input class="np-input" id="np-media-title" name="title" value="@item.Title" required form="np-media-update" data-np-media-field="title" />
               </div>
-              @if (item.MimeType.StartsWith("audio/", StringComparison.Ordinal))
+              @if (audio)
               {
                 <div class="pg-media__setting">
                   <label class="pg-media__name" for="np-media-artist">@T["Media.Artist"].Value</label>
@@ -572,6 +573,20 @@
                 <div class="pg-media__setting">
                   <label class="pg-media__name" for="np-media-album">@T["Media.Album"].Value</label>
                   <input class="np-input" id="np-media-album" name="album" value="@item.Album" form="np-media-update" data-np-media-field="album" />
+                </div>
+                var artwork = item.Artwork;
+                var editArtwork = T["ContentEdit.EditOrUpdateTheFeaturedImage"].Value;
+                <div class="pg-media__setting" role="group" aria-labelledby="np-media-artwork-label" data-np-media-artwork>
+                  <span class="pg-media__name" id="np-media-artwork-label">@T["PostSummary.FeaturedImage"].Value</span>
+                  <div class="pg-media__artwork">
+                    <button type="button" class="np-btn np-btn--link np-btn--xs" data-np-media-artwork-pick data-np-media-artwork-edit="@editArtwork"
+                            aria-haspopup="dialog" aria-label="@(artwork is null ? null : editArtwork)">
+                      <span data-np-media-artwork-empty hidden="@(artwork is not null)">@T["Content.SetFeaturedImage"].Value</span>
+                      <img class="pg-media__artwork-preview" src="@artwork?.Url" alt="@(artwork?.Alt ?? "")" hidden="@(artwork is null)" data-np-media-artwork-preview />
+                    </button>
+                    <span data-np-media-artwork-hint hidden="@(artwork is null)">@T["ContentEdit.ClickTheImageToEditOrUpdate"].Value</span>
+                    <button type="button" class="np-btn np-btn--link np-btn--xs" data-np-media-artwork-remove hidden="@(artwork is null)">@T["ContentEdit.RemoveFeaturedImage"].Value</button>
+                  </div>
                 </div>
               }
               <div class="pg-media__setting">

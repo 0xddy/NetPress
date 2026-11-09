@@ -340,6 +340,13 @@ public sealed class MediaUpdateRequest
     public long? AttachedTo { get; set; }
 }
 
+/// <summary>音频附件的封面选择。</summary>
+public sealed class MediaArtworkRequest
+{
+    /// <summary>站内图片附件 ID；<see langword="null"/> 移除封面。</summary>
+    public required long? MediaId { get; set; }
+}
+
 /// <summary>媒体库里有上传记录的一个月（站点时区）。</summary>
 public sealed record MediaMonthResponse(int Year, int Month, int Count);
 
@@ -2375,6 +2382,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(PageResponse<MediaResponse>))]
 [JsonSerializable(typeof(MediaUpdateRequest))]
 [JsonSerializable(typeof(MediaDescriptionRequest))]
+[JsonSerializable(typeof(MediaArtworkRequest))]
 [JsonSerializable(typeof(MediaMonthResponse[]))]
 [JsonSerializable(typeof(MediaEditRequest))]
 [JsonSerializable(typeof(MediaImageCopyRequest))]

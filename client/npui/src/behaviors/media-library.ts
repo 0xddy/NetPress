@@ -4,7 +4,8 @@
 //   取下一页接在后面（7.1 缺省的无限滚动，离底不到 1/3 屏时工具条上转圈）；方向键在格子间移焦点；搜索结果念给读屏。
 // - 点缩略图就地开「附件详情」：从 ?media={id} 那一页取回 [data-np-media-detail] 换上，地址 pushState；上一个 / 下一个按网格里的顺序
 //   （到头就灰掉），Alt + ← / → 也行（7.1：要按 Alt，免得和读屏冲突），切换后念「正在查看媒体项目：…」；Esc、关闭、点遮罩关掉，
-//   地址 replaceState 回去，焦点回到那一格；Tab 关在窗口里。字段改了就 PATCH（转圈，「已保存。」2 秒）；标题改了网格里那一格跟着变；
+//   地址 replaceState 回去，焦点回到那一格；Tab 关在窗口里。字段改了就存（转圈，「已保存。」2 秒）；标题改了网格里那一格跟着变；
+//   音频的特色图片用媒体选择器设置、更换或移除，与其他字段按顺序保存；
 //   「永久删除」确认后 DELETE，窗口关掉、格子去掉、焦点到前一格（没有就后一格）。
 // - 「批量选择」就地切换：别的筛选藏起来，出现「永久删除」（选了才可点），按钮字变「取消」，点格子是选中 / 取消，Shift 选一段，Esc 退出；
 //   删除确认后逐个 DELETE、格子去掉、退出批量选择；滚过筛选条时它吸顶。
@@ -30,6 +31,7 @@ import {
   isImage,
   message,
   neighbor,
+  pickMedia,
   placeholder,
   queueMetadataWrite,
   saveState,
@@ -683,6 +685,19 @@ function closeDetail(): void {
   back?.focus();
 }
 
+function showMetadataStatus(modal: HTMLElement, state: Parameters<typeof saveState>[2]): void {
+  const status = modal.querySelector<HTMLElement>("[data-np-media-status]");
+  const saving = status?.querySelector<HTMLElement>(".np-spinner");
+  const saved = status?.querySelector<HTMLElement>(".pg-media__saved");
+  window.clearTimeout(savedTimer);
+  if (!saving || !saved) return;
+
+  saveState(saving, saved, state);
+  if (state === "complete") {
+    savedTimer = window.setTimeout(() => saveState(saving, saved, "ready"), SAVED_MS);
+  }
+}
+
 /** 字段改了就存（Attachment.updateSetting / save）。 */
 async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<void> {
   const modal = field.closest<HTMLElement>("[data-np-media-modal]");
@@ -705,13 +720,7 @@ async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<
   const current = () =>
     modal.isConnected && currentId() === id && fieldVersions.get(field) === request;
   field.dataset["npSaved"] = value;
-  const status = modal.querySelector<HTMLElement>("[data-np-media-status]");
-  const saving = status?.querySelector<HTMLElement>(".np-spinner") ?? null;
-  const saved = status?.querySelector<HTMLElement>(".pg-media__saved") ?? null;
-  window.clearTimeout(savedTimer);
-  if (saving !== null && saved !== null) {
-    saveState(saving, saved, "waiting");
-  }
+  showMetadataStatus(modal, "waiting");
 
   try {
     const written = await queueMetadataWrite(
@@ -733,19 +742,14 @@ async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<
     if (!current()) return;
     // 没存上：下次改了照样存
     field.dataset["npSaved"] = before;
-    if (saving !== null && saved !== null) {
-      saveState(saving, saved, "error");
-    }
+    if (request === metadataRequest) showMetadataStatus(modal, "error");
 
     toast({ tone: "error", text: message(error) });
     return;
   }
 
   if (!current()) return;
-  if (saving !== null && saved !== null) {
-    saveState(saving, saved, "complete");
-    savedTimer = window.setTimeout(() => saveState(saving, saved, "ready"), SAVED_MS);
-  }
+  if (request === metadataRequest) showMetadataStatus(modal, "complete");
 
   // 标题改了，网格里那一格的名字条与读屏名跟着变（_syncTitle）
   if (name === "title") {
@@ -759,6 +763,78 @@ async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<
       }
     }
   }
+}
+
+/** 只在选图确认或移除时保存；异步完成后只更新原来的详情窗口。 */
+async function updateArtwork(modal: HTMLElement, action: HTMLElement): Promise<void> {
+  const panel = action.closest("[data-np-media-artwork]");
+  const pick = panel?.querySelector<HTMLButtonElement>("[data-np-media-artwork-pick]");
+  const remove = panel?.querySelector<HTMLButtonElement>("[data-np-media-artwork-remove]");
+  const preview = panel?.querySelector<HTMLImageElement>("[data-np-media-artwork-preview]");
+  const empty = panel?.querySelector<HTMLElement>("[data-np-media-artwork-empty]");
+  const hint = panel?.querySelector<HTMLElement>("[data-np-media-artwork-hint]");
+  const id = modal.dataset["npMediaId"];
+  if (!pick || !remove || !preview || !empty || !hint || id === undefined) return;
+  if (action.getAttribute("aria-disabled") === "true") return;
+
+  action.focus();
+  const current = () => modal.isConnected && currentId() === id;
+  const image =
+    action === remove
+      ? null
+      : (
+          await pickMedia({
+            mime: "image/",
+            multiple: false,
+            title: __("PostSummary.FeaturedImage"),
+            button: __("Content.SetFeaturedImage"),
+          })
+        )?.[0];
+  if (image === undefined || !current()) return;
+
+  pick.setAttribute("aria-disabled", "true");
+  remove.setAttribute("aria-disabled", "true");
+  const request = ++metadataRequest;
+  showMetadataStatus(modal, "waiting");
+  let returnFocus = false;
+  try {
+    const written = await queueMetadataWrite(id, current, async () => {
+      await apiJson<unknown>(`/api/v1/media/${id}/artwork`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mediaId: image?.id ?? null }),
+      });
+    });
+    if (!current()) return;
+    if (!written) {
+      if (request === metadataRequest) showMetadataStatus(modal, "ready");
+      return;
+    }
+
+    returnFocus = image === null && document.activeElement === remove;
+    if (image === null) {
+      preview.removeAttribute("src");
+      preview.alt = "";
+      pick.removeAttribute("aria-label");
+    } else {
+      preview.src = image.url;
+      preview.alt = image.alt;
+      pick.setAttribute("aria-label", pick.dataset["npMediaArtworkEdit"] ?? "");
+    }
+    preview.hidden = image === null;
+    empty.hidden = image !== null;
+    hint.hidden = image === null;
+    remove.hidden = image === null;
+    if (request === metadataRequest) showMetadataStatus(modal, "complete");
+  } catch (error) {
+    if (!current()) return;
+    if (request === metadataRequest) showMetadataStatus(modal, "error");
+    toast({ tone: "error", text: message(error) });
+  } finally {
+    pick.removeAttribute("aria-disabled");
+    remove.removeAttribute("aria-disabled");
+  }
+  if (returnFocus) pick.focus();
 }
 
 /** DELETE 一项；成功给 true。 */
@@ -1306,6 +1382,16 @@ function onClick(event: MouseEvent): void {
     if (closestFrom(target, "[data-np-media-close], .pg-media__backdrop") !== null && plain) {
       event.preventDefault();
       closeDetail();
+      return;
+    }
+
+    const artwork = closestFrom(
+      target,
+      "[data-np-media-artwork-pick], [data-np-media-artwork-remove]",
+    );
+    if (artwork !== null) {
+      event.preventDefault();
+      void updateArtwork(modal, artwork);
       return;
     }
 

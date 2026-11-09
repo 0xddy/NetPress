@@ -137,6 +137,9 @@ html.np-modal-open { overflow: hidden; }
 .pg-media__setting .pg-media__alt { height: 50px; }
 .pg-media__setting:has(.pg-media__alt) { margin-bottom: 5px; }
 .pg-media__setting input[readonly] { background: var(--npa-surface-muted); }
+.pg-media__artwork { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 8px; }
+.pg-media__artwork .np-btn { max-width: 100%; white-space: normal; text-align: start; }
+.pg-media__artwork-preview { display: block; max-width: 100%; max-height: 120px; object-fit: contain; }
 .pg-media__desc, .pg-media__copy { margin: 0 0 10px 35%; font-size: var(--npa-fs-sm); }
 .pg-media__copy { display: flex; flex-wrap: wrap; gap: 8px; }
 .pg-media__actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }

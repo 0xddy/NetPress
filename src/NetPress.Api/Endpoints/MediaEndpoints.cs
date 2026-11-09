@@ -29,6 +29,7 @@ public static class MediaEndpoints
         group.MapGet("/{id:long}/usages", UsagesAsync).WithName("ListMediaUsages").WithSummary("列出当前用户可编辑的媒体引用：按内容 ID 升序，after 游标、limit（默认 20）");  // i18n: ignore
         group.MapPost("/", UploadAsync).WithName("UploadMedia").WithSummary("上传（multipart/form-data：file、title、alt、caption、description、attachedTo）").RequireCapability(Capabilities.MediaUpload).DisableAntiforgery();  // i18n: ignore
         group.MapPut("/{id:long}/description", UpdateDescriptionAsync).WithName("UpdateMediaDescription");
+        group.MapPut("/{id:long}/artwork", UpdateArtworkAsync).WithName("UpdateMediaArtwork");
         group.MapPatch("/{id:long}", UpdateAsync).WithName("UpdateMedia").WithSummary("改标题 / 替代文本 / 说明 / 上传至（attachedTo，0 解开）");  // i18n: ignore
         group.MapPost("/{id:long}/edit", EditAsync).WithName("EditMediaImage").WithSummary("编辑图片：operations（每步 crop / rotate / flip / scale 之一）与 target（all / thumbnail / allButThumbnail）；原件另存，可还原");  // i18n: ignore
         group.MapPost("/{id:long}/edit-copy", CreateEditedCopyAsync).WithName("CreateEditedMediaCopy").WithSummary("将编辑结果保存为新附件").RequireCapability(Capabilities.MediaUpload);  // i18n: ignore
@@ -196,6 +197,39 @@ public static class MediaEndpoints
         }
 
         var saved = await contents.SaveAsync(draft, cancellationToken);
+        return saved.Vetoed ? Problems.Rejected(saved.Messages) : Results.NoContent();
+    }
+
+    private static async Task<IResult> UpdateArtworkAsync(HttpContext http, long id, MediaArtworkRequest body, IMediaLibrary media, IContentStore contents, IContentAuthorizer authorizer, CancellationToken cancellationToken)
+    {
+        var current = await contents.GetAsync(id, cancellationToken);
+        if (current is null || current.Type != MediaContentType.Name)
+        {
+            return Problems.NotFound("Media.MediaDoesNotExist", id);
+        }
+
+        if (await AuthorizeContentAsync(http, ContentOperation.Edit, current, authorizer, cancellationToken) is { } denied)
+        {
+            return denied;
+        }
+
+        if (Etags.PreconditionFails(http, current.Version))
+        {
+            return Problems.PreconditionFailed();
+        }
+
+        if (await media.GetAsync(id, cancellationToken) is not { } audio || !audio.MimeType.StartsWith("audio/", StringComparison.Ordinal) ||
+            body.MediaId is { } coverId && await media.GetAsync(coverId, cancellationToken) is not { IsImage: true })
+        {
+            return Problems.Rejected("Mediapicker.FileTypeNotAllowed");
+        }
+
+        if (current.FeaturedMediaId == body.MediaId)
+        {
+            return Results.NoContent();
+        }
+
+        var saved = await contents.SaveAsync(current.ToDraft() with { FeaturedMediaId = body.MediaId }, cancellationToken);
         return saved.Vetoed ? Problems.Rejected(saved.Messages) : Results.NoContent();
     }
 
