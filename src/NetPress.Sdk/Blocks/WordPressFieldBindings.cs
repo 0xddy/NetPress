@@ -7,6 +7,7 @@ namespace NetPress.Blocks;
 internal static class WordPressFieldBindings
 {
     private const string NativeSource = "core/post-meta";
+    private const string FormatSource = "twentytwentyfive/format";
     private const string Opaque = "wpBindingDeclarations";
 
     private static readonly (string Type, string Native, string Local)[] Slots =
@@ -85,6 +86,12 @@ internal static class WordPressFieldBindings
 
     private static BlockBinding? Parse(string type, JsonNode? value)
     {
+        if (type == "core/paragraph" && value is JsonObject { Count: 1 } format && format["source"] is JsonValue formatSource
+            && formatSource.TryGetValue<string>(out var formatId) && formatId == FormatSource)
+        {
+            return new BlockBinding { Source = BlockBindingSources.Content, Args = ToElement(new JsonObject { ["key"] = "format" }) };
+        }
+
         if (value is not JsonObject { Count: 2 } declaration || declaration["source"] is not JsonValue source ||
             !source.TryGetValue<string>(out var id) || declaration["args"] is not JsonObject args)
         {
@@ -126,6 +133,8 @@ internal static class WordPressFieldBindings
                     declaration = new JsonObject { ["source"] = NativeSource, ["args"] = JsonNode.Parse(args.GetRawText()) };
                 else if (type == "core/post-date" && binding.Source == BlockBindingSources.Content && binding.Arg("key") is "date" or "modified")
                     declaration = new JsonObject { ["source"] = "core/post-data", ["args"] = new JsonObject { ["field"] = binding.Arg("key") } };
+                else if (type == "core/paragraph" && binding.Source == BlockBindingSources.Content && binding.Arg("key") == "format")
+                    declaration = new JsonObject { ["source"] = FormatSource };
                 else if (binding.Source == PatternOverrides.Source && PatternOverrides.Slots.Contains((type, native, local)))
                     declaration = new JsonObject { ["source"] = PatternOverrides.Source };
                 else

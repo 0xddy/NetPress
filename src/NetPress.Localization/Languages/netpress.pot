@@ -529,7 +529,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:122
 #: src/NetPress.Admin/Services/RoleListService.cs:164
 #: src/NetPress.Api/Endpoints/RoleEndpoints.cs:80
-#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:115
+#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:116
 #: src/NetPress.Theming/core/parts/comment-form-fields.liquid:4
 msgid "AccountPage.Site"
 msgstr ""
@@ -2158,16 +2158,20 @@ msgstr ""
 msgid "BindingsPanel.SourceNotRegistered"
 msgstr ""
 
-#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:163
+#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:164
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:729
 msgid "BlockBindingRegistry.ModifiedDate"
 msgstr ""
 
-#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:114
+#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:115
 msgid "BlockBindingRegistry.PostData"
 msgstr ""
 
-#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:113
+#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:168
+msgid "BlockBindingRegistry.PostFormatName"
+msgstr ""
+
+#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:114
 msgid "BlockBindingRegistry.PostMeta"
 msgstr ""
 
@@ -3333,7 +3337,7 @@ msgstr ""
 msgid "Classic.ExitFullscreen"
 msgstr ""
 
-#: src/NetPress.Admin/Services/WritingSettingsService.cs:73
+#: src/NetPress.Sdk/Content/PostFormats.cs:31
 msgid "Classic.FormatGallery"
 msgstr ""
 
@@ -5125,8 +5129,8 @@ msgstr ""
 #: client/editor/src/toolbar/segments.tsx:607
 #: client/editor/src/toolbar/segments.tsx:627
 #: client/editor/src/toolbar/segments.tsx:679
-#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:161
-#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:172
+#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:162
+#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:176
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:271
 msgid "Common.Link"
 msgstr ""
@@ -7095,7 +7099,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:794
 #: src/NetPress.Admin/Services/ContentListService.cs:793
 #: src/NetPress.Admin/Services/MediaListService.cs:304
-#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:162
+#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:163
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:723
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:725
 msgid "DateTimePicker.Date"
@@ -7298,8 +7302,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:33
 #: src/NetPress.Admin/Services/AuditListService.cs:357
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:183
-#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:159
-#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:170
+#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:160
+#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:174
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:119
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:707
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1201
@@ -18011,17 +18015,17 @@ msgid "PostFeaturedImage.MakeImageALink"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:452
-#: src/NetPress.Admin/Services/WritingSettingsService.cs:70
+#: src/NetPress.Sdk/Content/PostFormats.cs:28
 msgid "PostFormat.Aside"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:458
-#: src/NetPress.Admin/Services/WritingSettingsService.cs:71
+#: src/NetPress.Sdk/Content/PostFormats.cs:29
 msgid "PostFormat.Audio"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:455
-#: src/NetPress.Admin/Services/WritingSettingsService.cs:72
+#: src/NetPress.Sdk/Content/PostFormats.cs:30
 msgid "PostFormat.Chat"
 msgstr ""
 
@@ -18030,32 +18034,32 @@ msgid "PostFormat.Gallery"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:450
-#: src/NetPress.Admin/Services/WritingSettingsService.cs:74
+#: src/NetPress.Sdk/Content/PostFormats.cs:32
 msgid "PostFormat.Image"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:457
-#: src/NetPress.Admin/Services/WritingSettingsService.cs:75
+#: src/NetPress.Sdk/Content/PostFormats.cs:33
 msgid "PostFormat.Link"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:451
-#: src/NetPress.Admin/Services/WritingSettingsService.cs:76
+#: src/NetPress.Sdk/Content/PostFormats.cs:34
 msgid "PostFormat.Quote"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:453
-#: src/NetPress.Admin/Services/WritingSettingsService.cs:79
+#: src/NetPress.Sdk/Content/PostFormats.cs:37
 msgid "PostFormat.Standard"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:454
-#: src/NetPress.Admin/Services/WritingSettingsService.cs:77
+#: src/NetPress.Sdk/Content/PostFormats.cs:35
 msgid "PostFormat.Status"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:456
-#: src/NetPress.Admin/Services/WritingSettingsService.cs:78
+#: src/NetPress.Sdk/Content/PostFormats.cs:36
 msgid "PostFormat.Video"
 msgstr ""
 
@@ -18300,7 +18304,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:829
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:84
 #: src/NetPress.Admin/Services/AuditListService.cs:359
-#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:160
+#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:161
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:745
 msgid "PostSummary.Excerpt"
 msgstr ""
@@ -19006,7 +19010,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/MenuEditorService.cs:696
 #: src/NetPress.Admin/Services/MenuEditorService.cs:787
 #: src/NetPress.Admin/Services/SiteOptionsService.cs:483
-#: src/NetPress.Blocks/Patterns/BlockPatternCatalog.cs:92
+#: src/NetPress.Blocks/Patterns/BlockPatternCatalog.cs:99
 msgid "PublishPanel.NoTitle"
 msgstr ""
 
@@ -21317,7 +21321,7 @@ msgstr ""
 msgid "SeparatorGlobal.SaveFailed"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:313
+#: client/editor/src/patterns/service.ts:317
 msgid "Service.CouldNotCreateThePatternTheServerDidNotReturn"
 msgstr ""
 
@@ -21327,21 +21331,21 @@ msgstr ""
 msgid "Service.CouldNotResolveThisURL"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:192
+#: client/editor/src/patterns/service.ts:196
 #: client/npui/src/api.ts:55
 #: client/npui/src/behaviors/media-picker.ts:2001
 msgid "Service.NetworkUnavailablePleaseTryAgainLater"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:107
+#: client/editor/src/patterns/service.ts:109
 msgid "Service.PatternsCannotBeCreatedHere"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:106
+#: client/editor/src/patterns/service.ts:108
 msgid "Service.PatternsCannotBeLoadedHere"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:105
+#: client/editor/src/patterns/service.ts:107
 msgid "Service.PreviewIsNotAvailableHere"
 msgstr ""
 
@@ -21528,7 +21532,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:113
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:34
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:48
-#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:171
+#: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:175
 msgid "SetupPage.Tagline"
 msgstr ""
 

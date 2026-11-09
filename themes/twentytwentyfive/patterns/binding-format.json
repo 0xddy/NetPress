@@ -6,26 +6,29 @@
       "type": "core/paragraph",
       "attrs": {
         "text": "",
-        "fontSize": "small",
-        "wpBindingDeclarations": {
-          "content": {
-            "source": "twentytwentyfive/format"
+        "fontSize": "small"
+      },
+      "children": [],
+      "bindings": {
+        "text": {
+          "source": "core/content",
+          "args": {
+            "key": "format"
           }
         }
-      },
-      "children": []
+      }
     }
   ],
   "slug": "twentytwentyfive/binding-format",
   "title": "Post format name",
   "description": "Prints the name of the post format with the help of the Block Bindings API.",
   "categories": [
-    "posts"
+    "twentytwentyfive_post-format"
   ],
   "keywords": [],
   "contentTypes": [],
   "blockTypes": [],
-  "inserter": false,
+  "inserter": true,
   "upstream": {
     "file": "patterns/binding-format.php",
     "categories": [

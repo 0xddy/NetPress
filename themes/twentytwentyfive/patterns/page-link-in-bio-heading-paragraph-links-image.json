@@ -140,8 +140,9 @@
   "title": "Link in bio heading, paragraph, links and full-height image",
   "description": "A link in bio landing page with a heading, paragraph, links and a full height image.",
   "categories": [
-    "featured",
-    "banner"
+    "twentytwentyfive_page",
+    "banner",
+    "featured"
   ],
   "keywords": [
     "starter"
@@ -150,6 +151,7 @@
   "blockTypes": [
     "core/post-content"
   ],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/page-link-in-bio-heading-paragraph-links-image.php",

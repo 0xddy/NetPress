@@ -199,6 +199,7 @@
   "keywords": [],
   "contentTypes": [],
   "blockTypes": [],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/grid-with-categories.php",

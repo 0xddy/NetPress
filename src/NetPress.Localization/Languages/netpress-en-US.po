@@ -2031,6 +2031,9 @@ msgstr "Source not registered"
 msgid "BlockBindingRegistry.ModifiedDate"
 msgstr "Modified date"
 
+msgid "BlockBindingRegistry.PostFormatName"
+msgstr "Post format name"
+
 #. 文章数据
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:114
 msgid "BlockBindingRegistry.PostData"

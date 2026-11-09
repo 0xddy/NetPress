@@ -101,7 +101,7 @@
   "title": "Audio format",
   "description": "An audio post format with an image, title, audio player, and description.",
   "categories": [
-    "posts"
+    "twentytwentyfive_post-format"
   ],
   "keywords": [],
   "contentTypes": [],

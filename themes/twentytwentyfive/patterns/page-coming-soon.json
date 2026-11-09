@@ -113,6 +113,7 @@
   "title": "Coming soon",
   "description": "A full-width cover banner that can be applied to a page or it can work as a single landing page.",
   "categories": [
+    "twentytwentyfive_page",
     "featured"
   ],
   "keywords": [
@@ -120,11 +121,12 @@
   ],
   "contentTypes": [
     "page",
-    "wp_template"
+    "template"
   ],
   "blockTypes": [
     "core/post-content"
   ],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/page-coming-soon.php",

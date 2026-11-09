@@ -814,6 +814,7 @@
   "keywords": [],
   "contentTypes": [],
   "blockTypes": [],
+  "viewportWidth": 1400,
   "inserter": false,
   "upstream": {
     "file": "patterns/template-single-photo-blog.php",

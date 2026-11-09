@@ -135,7 +135,7 @@
   "title": "More posts",
   "description": "Displays a list of posts with title and date.",
   "categories": [
-    "posts"
+    "query"
   ],
   "keywords": [],
   "contentTypes": [],

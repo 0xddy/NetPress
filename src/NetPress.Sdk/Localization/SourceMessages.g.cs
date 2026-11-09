@@ -437,6 +437,7 @@ internal static class SourceMessages
         ["BindingsPanel.SourceNotRegistered"] = ["\u6765\u6E90\u672A\u6CE8\u518C"],
         ["BlockBindingRegistry.ModifiedDate"] = ["\u4FEE\u6539\u65E5\u671F"],
         ["BlockBindingRegistry.PostData"] = ["\u6587\u7AE0\u6570\u636E"],
+        ["BlockBindingRegistry.PostFormatName"] = ["\u6587\u7AE0\u5F62\u5F0F\u540D\u79F0"],
         ["BlockBindingRegistry.PostMeta"] = ["\u6587\u7AE0\u5143\u6570\u636E"],
         ["BlockEditorPage.Pattern"] = ["\u6837\u677F"],
         ["BlockFormats.DecorativeImage"] = ["\u82E5\u4EC5\u4F5C\u88C5\u9970\uFF0C\u8BF7\u7559\u7A7A\u3002"],

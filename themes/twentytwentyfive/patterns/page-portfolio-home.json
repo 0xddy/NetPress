@@ -1026,7 +1026,7 @@
   "title": "Portfolio homepage",
   "description": "A portfolio homepage pattern.",
   "categories": [
-    "featured",
+    "twentytwentyfive_page",
     "posts"
   ],
   "keywords": [
@@ -1034,11 +1034,12 @@
   ],
   "contentTypes": [
     "page",
-    "wp_template"
+    "template"
   ],
   "blockTypes": [
     "core/post-content"
   ],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/page-portfolio-home.php",

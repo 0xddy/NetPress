@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Localization;
+
 namespace NetPress.Contents;
 
 /// <summary>WordPress 文章形式。标准形式没有术语，其余形式由固定的术语别名表示。</summary>
@@ -16,4 +18,22 @@ public static class PostFormats
     public static string FromSlug(string? slug) =>
         slug is not null && slug.StartsWith("post-format-", StringComparison.Ordinal) && All.Contains(slug["post-format-".Length..], StringComparer.Ordinal)
             ? slug["post-format-".Length..] : Standard;
+
+    /// <summary>按当前请求语言显示文章形式的名称。</summary>
+    /// <param name="format">文章形式。</param>
+    /// <param name="translator">核心资源翻译器。</param>
+    /// <returns>形式名称。</returns>
+    public static string Label(string format, IStringLocalizer translator) => format switch
+    {
+        "aside" => translator["PostFormat.Aside"].Value,
+        "audio" => translator["PostFormat.Audio"].Value,
+        "chat" => translator["PostFormat.Chat"].Value,
+        "gallery" => translator["Classic.FormatGallery"].Value,
+        "image" => translator["PostFormat.Image"].Value,
+        "link" => translator["PostFormat.Link"].Value,
+        "quote" => translator["PostFormat.Quote"].Value,
+        "status" => translator["PostFormat.Status"].Value,
+        "video" => translator["PostFormat.Video"].Value,
+        _ => translator["PostFormat.Standard"].Value,
+    };
 }

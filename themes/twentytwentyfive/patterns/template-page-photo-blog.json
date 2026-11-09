@@ -391,6 +391,7 @@
   "keywords": [],
   "contentTypes": [],
   "blockTypes": [],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/template-page-photo-blog.php",

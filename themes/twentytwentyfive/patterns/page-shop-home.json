@@ -464,18 +464,19 @@
   "title": "Shop homepage",
   "description": "A shop homepage pattern.",
   "categories": [
-    "featured"
+    "twentytwentyfive_page"
   ],
   "keywords": [
     "starter"
   ],
   "contentTypes": [
     "page",
-    "wp_template"
+    "template"
   ],
   "blockTypes": [
     "core/post-content"
   ],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/page-shop-home.php",

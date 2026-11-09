@@ -9,4 +9,17 @@ internal sealed class ThemePatternSource(ThemeRuntime runtime) : IBlockPatternSo
 {
     /// <inheritdoc />
     public ValueTask<IReadOnlyList<BlockPattern>> GetPatternsAsync(CancellationToken cancellationToken = default) => ValueTask.FromResult(runtime.InserterPatterns());
+
+    /// <inheritdoc />
+    public ValueTask<IReadOnlyList<BlockPatternCategory>> GetCategoriesAsync(CancellationToken cancellationToken = default)
+    {
+        var categories = runtime.Chain
+            .Where(static theme => theme.Manifest.PatternCategories is not null)
+            .SelectMany(static theme => theme.Manifest.PatternCategories!)
+            .Where(static category => !string.IsNullOrWhiteSpace(category.Key) && !string.IsNullOrWhiteSpace(category.Value))
+            .DistinctBy(static category => category.Key, StringComparer.Ordinal)
+            .Select(category => new BlockPatternCategory(category.Key, runtime.Translate(category.Value)))
+            .ToArray();
+        return ValueTask.FromResult<IReadOnlyList<BlockPatternCategory>>(categories);
+    }
 }

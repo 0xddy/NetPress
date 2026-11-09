@@ -54,7 +54,7 @@
   "title": "Link format",
   "description": "A link post format with a description and an emphasized link for key content.",
   "categories": [
-    "posts"
+    "twentytwentyfive_post-format"
   ],
   "keywords": [],
   "contentTypes": [],

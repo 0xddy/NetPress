@@ -95,6 +95,7 @@
   "blockTypes": [
     "core/template-part/vertical-header"
   ],
+  "viewportWidth": 300,
   "inserter": true,
   "upstream": {
     "file": "patterns/vertical-header.php",

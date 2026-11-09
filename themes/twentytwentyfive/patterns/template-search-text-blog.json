@@ -572,6 +572,7 @@
   "keywords": [],
   "contentTypes": [],
   "blockTypes": [],
+  "viewportWidth": 1400,
   "inserter": false,
   "upstream": {
     "file": "patterns/template-search-text-blog.php",

@@ -43,6 +43,9 @@ public sealed record BlockPattern
     /// <summary>适配的区块或模板区域，例如 core/template-part/navigation-overlay。</summary>
     public IReadOnlyList<string> BlockTypes { get; init; } = [];
 
+    /// <summary>缩略预览的排版宽度（CSS 像素）；为空时使用编辑器默认值。</summary>
+    public int? ViewportWidth { get; init; }
+
     /// <summary>是否出现在插入器里；<see langword="false"/> 的只给模板用（<c>{% blocks 'pattern:名字' %}</c>）。</summary>
     public bool Inserter { get; init; } = true;
 
@@ -63,7 +66,7 @@ public sealed record BlockPattern
 }
 
 /// <summary>样板分类。相当于 WordPress 的 <c>register_block_pattern_category</c>。</summary>
-/// <param name="Name">分类名：小写字母开头，只含小写字母、数字、连字符。</param>
+/// <param name="Name">分类名。插件注册使用小写字母、数字、连字符，主题可保留上游分类标识。</param>
 /// <param name="Label">显示名。</param>
 /// <param name="Description">说明。</param>
 public sealed record BlockPatternCategory(string Name, string Label, string? Description = null)
@@ -118,6 +121,12 @@ public interface IBlockPatternSource
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>样板。</returns>
     ValueTask<IReadOnlyList<BlockPattern>> GetPatternsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>这个来源声明的分类。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>分类。</returns>
+    ValueTask<IReadOnlyList<BlockPatternCategory>> GetCategoriesAsync(CancellationToken cancellationToken = default)
+        => ValueTask.FromResult<IReadOnlyList<BlockPatternCategory>>([]);
 }
 
 /// <summary>运行期的样板汇总（请求作用域）：注册表 + 各个 <see cref="IBlockPatternSource"/>（主题）+ 已发布的用户样板。编辑器的插入器与 REST 读它。</summary>
@@ -171,7 +180,7 @@ public static class PatternContent
 
 /// <summary>
 /// 样板文件（插件与主题的 <c>patterns/*.json</c>）：一棵区块树（<c>v</c>、<c>blocks</c>）加几个可选的元数据键——
-/// <c>title</c>、<c>description</c>、<c>categories</c>、<c>keywords</c>、<c>contentTypes</c>、<c>inserter</c>。
+/// <c>title</c>、<c>description</c>、<c>categories</c>、<c>keywords</c>、<c>contentTypes</c>、<c>blockTypes</c>、<c>viewportWidth</c>、<c>inserter</c>。
 /// 有 <c>title</c> 的进插入器；没有的只给模板用（<c>{% blocks 'pattern:名字' %}</c>）。
 /// </summary>
 public static class BlockPatternFiles
@@ -205,6 +214,7 @@ public static class BlockPatternFiles
             Keywords = Strings(root, "keywords"),
             BlockTypes = Strings(root, "blockTypes"),
             ContentTypes = Strings(root, "contentTypes"),
+            ViewportWidth = root.TryGetProperty("viewportWidth", out var width) && width.ValueKind == JsonValueKind.Number && width.TryGetInt32(out var pixels) && pixels > 0 ? pixels : null,
             Inserter = !root.TryGetProperty("inserter", out var inserter) || inserter.ValueKind != JsonValueKind.False,
             Content = tree,
             Source = source,

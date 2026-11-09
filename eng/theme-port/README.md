@@ -74,13 +74,13 @@ Python 对未知设计属性、未核对的区块、未处理的样式字段、�
 
 | 项目 | 当前处理与限制 |
 | --- | --- |
-| `binding-format` | 文件和 `twentytwentyfive/format` 惰性声明保留；没有可执行绑定源，不输出形式名，`inserter=false` 隐藏空白入口。报告单列 1 项绑定产品差异。 |
+| `binding-format` | 使用当前文章的形式名称，标准形式为空。导出 WordPress 区块时还原 `twentytwentyfive/format` 声明。 |
 | 图案/模板部件 | 引用递归展开为原生区块副本；不提供 WordPress 共享整站编辑实体。8 个模板正文最外层 header/footer 移交 Liquid 区域。 |
-| `group` 导航语义 | `post-navigation` 及其引用副本的 `tagName=nav`、`ariaLabel=Post navigation` 不在当前原生投影范围；保留报告，未伪造语义支持。 |
+| `group` 导航语义 | `post-navigation` 及其引用副本保留 `tagName=nav` 和可访问名称 `Post navigation`。 |
 | `quote` 折叠 | `testimonials-2-col` 的两个单段落引语转为 `quote.text`，正文仍在；16 个源节点变为 14 个结果节点，两个段落的 `lineHeight=1.1` 未保留。 |
 | 空视频 | `grid-videos` 的 6 个空 `figure` 补为无源原生视频，仍是待上传占位；连同引用副本共 12 个视频区块，没有捏造视频素材。 |
 | 已知文字样式 | 7 处 `clamp(1rem, 380px, 24vw)` 字号与 7 处链接颜色经 `customCss` 适配；原生字号控件仍不支持 clamp。适配按源层级路径匹配最终节点，记录区块 ID、原路径和 CSS。 |
-| 分类、文案与品牌 | 专用分类映射到现有分类，原分类保留在 `upstream`；正文和图案标题保留英文 msgid。运行时页脚品牌链接改为 NetPress，原作者与资源授权保留在 `UPSTREAM.txt`。 |
+| 分类、文案与品牌 | 保留原版样板分类和预览排版宽度，`wp_template` 适配为本站的 `template`。正文和图案标题保留英文 msgid。运行时页脚品牌链接改为 NetPress，原作者与资源授权保留在 `UPSTREAM.txt`。 |
 
 本轮转换输出 2,876 个原生区块，`core/html=0`、`core/freeform=0`。113 个区块树和临时转换报告已连续重生成并核对 SHA-256 一致。Release 构建零警告，定点格式检查通过；这些是工具校验，不替代站点渲染、交互和资源请求验收。
 
@@ -135,7 +135,7 @@ for item in sorted(manifest["files"], key=lambda item: item["path"]):
         outputs, method = ["assets/screenshot.png"], "copied-byte-for-byte"
     elif source == "functions.php":
         outputs, method = ["theme.json", "assets/main.css", "assets/editor.css", "patterns/binding-format.json"], "registration-adapted-no-php"
-        entry["note"] = "不执行 PHP；九种文章形式、对勾列表样式与样板分类由原生清单/CSS登记，格式绑定未实现并隐藏入口。"
+        entry["note"] = "九种文章形式、对勾列表样式与样板分类由原生清单及 CSS 登记。格式绑定使用当前文章，导出时恢复原版声明。"
     elif source in ("contributing.txt", "package.json", "package-lock.json"):
         outputs, method = [], "upstream-development-only"
         entry["note"] = "上游贡献或构建输入，不属于本站运行时；来源及哈希保留于清单。"

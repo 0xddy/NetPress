@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
+using NetPress.Contents.Taxonomies;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
 using NetPress.Sites;
@@ -149,12 +150,12 @@ internal sealed class BlockBindingRegistryContributor : IShellRegistryContributo
 
     private static async ValueTask<IReadOnlyList<BlockBindingField>> ContentFieldsAsync(BlockBindingFieldsContext input)
     {
-        if (await PostData.CurrentAsync(input.Context, input.Services, input.CancellationToken).ConfigureAwait(false) is null)
+        if (await PostData.CurrentAsync(input.Context, input.Services, input.CancellationToken).ConfigureAwait(false) is not { } content)
         {
             return [];
         }
 
-        return
+        List<BlockBindingField> fields =
         [
             await FieldOptionAsync(input, BlockBindingSources.Content, "title", I18n.Mark("Decorations.Title"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
             await FieldOptionAsync(input, BlockBindingSources.Content, "excerpt", I18n.Mark("PostSummary.Excerpt"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
@@ -163,6 +164,9 @@ internal sealed class BlockBindingRegistryContributor : IShellRegistryContributo
             await FieldOptionAsync(input, BlockBindingSources.Content, "modified", I18n.Mark("BlockBindingRegistry.ModifiedDate"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
             await FieldOptionAsync(input, BlockBindingSources.Content, "id", "ID", BlockAttributeType.Text, ContentAsync).ConfigureAwait(false),
         ];
+        if (content.Type == "post")
+            fields.Add(await FieldOptionAsync(input, BlockBindingSources.Content, "format", I18n.Mark("BlockBindingRegistry.PostFormatName"), BlockAttributeType.Text, ContentAsync).ConfigureAwait(false));
+        return fields;
     }
 
     private static async ValueTask<IReadOnlyList<BlockBindingField>> SiteFieldsAsync(BlockBindingFieldsContext input) =>
@@ -218,9 +222,23 @@ internal sealed class BlockBindingRegistryContributor : IShellRegistryContributo
             "url" => PostData.Permalink(binding.Services, content) is { } url ? BlockBindingValue.Text(url) : null,
             "date" => BlockBindingValue.Text(await PostData.FormatDateAsync(binding.Services, content.PublishedAt ?? content.CreatedAt, binding.Arg("format"), binding.CancellationToken).ConfigureAwait(false)),
             "modified" => BlockBindingValue.Text(await PostData.FormatDateAsync(binding.Services, content.UpdatedAt, binding.Arg("format"), binding.CancellationToken).ConfigureAwait(false)),
+            "format" => await PostFormatAsync(binding, content).ConfigureAwait(false),
             "id" => new BlockBindingValue(JsonSerializer.SerializeToElement(content.Id.ToString(CultureInfo.InvariantCulture), BlockTreeJsonContext.Default.String)),
             _ => null,
         };
+    }
+
+    private static async ValueTask<BlockBindingValue?> PostFormatAsync(BlockBindingContext binding, Content content)
+    {
+        if (content.Type != "post" || !content.Terms.TryGetValue(PostFormats.Taxonomy, out var ids) || ids.Count == 0
+            || binding.Services.GetService<ITermStore>() is not { } terms
+            || await terms.GetAsync(ids[0], binding.CancellationToken).ConfigureAwait(false) is not { Taxonomy: PostFormats.Taxonomy } term)
+        {
+            return null;
+        }
+
+        var format = PostFormats.FromSlug(term.Slug);
+        return format == PostFormats.Standard ? null : BlockBindingValue.Text(PostFormats.Label(format, PostData.Translator(binding.Services)));
     }
 
     /// <summary>站点信息（<c>args.key</c>：<c>title</c>、<c>tagline</c>、<c>url</c>）。</summary>

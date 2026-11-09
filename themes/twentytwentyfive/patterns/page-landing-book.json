@@ -1038,6 +1038,7 @@
   "title": "Landing page for book",
   "description": "A landing page for the book with a hero section, pre-order links, locations, FAQs and newsletter signup.",
   "categories": [
+    "twentytwentyfive_page",
     "featured"
   ],
   "keywords": [
@@ -1045,11 +1046,12 @@
   ],
   "contentTypes": [
     "page",
-    "wp_template"
+    "template"
   ],
   "blockTypes": [
     "core/post-content"
   ],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/page-landing-book.php",

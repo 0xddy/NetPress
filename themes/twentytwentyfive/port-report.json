@@ -83,7 +83,7 @@
     "core/comments-pagination-previous": 8,
     "core/comments-title": 8,
     "core/cover": 25,
-    "core/group": 719,
+    "core/group": 725,
     "core/heading": 177,
     "core/image": 77,
     "core/list": 5,
@@ -122,25 +122,18 @@
   },
   "htmlBlocks": 0,
   "freeformBlocks": 0,
-  "productDifferences": [
-    {
-      "id": "binding-format-inert",
-      "pattern": "twentytwentyfive/binding-format",
-      "inserter": false,
-      "reason": "没有 twentytwentyfive/format 可执行绑定源；保留资源和惰性声明，隐藏空白插入入口。"
-    }
-  ],
+  "productDifferences": [],
   "notes": [
     "静态翻译函数保留上游英文 msgid；未连接 WordPress 翻译目录，也未声称已中文本地化。",
     "图案和模板部件引用递归展开为独立可编辑副本，不提供 WordPress 共享整站编辑实体。",
     "templates 正文最外层 header/footer 部件交给 Liquid 区域；图案内的部件仍完整展开。",
-    "binding-format 的 twentytwentyfive/format 声明仅惰性保留，不执行且不显示文章形式名称。",
+    "binding-format 使用当前文章的形式，导回 WordPress 时还原 twentytwentyfive/format 声明。",
     "已知 clamp 字号及局部链接颜色由 customCss 适配；100px 站点标题由主题类提供原版流体字号。",
     "运行时页脚的 WordPress 产品链接和名称改为 NetPress；原作者和来源署名保留在主题 UPSTREAM.txt。",
     "grid-videos 的六个空 figure 视频占位补成无源原生 video，保持可编辑的待上传状态。",
     "稳定主题资源路由以输出 assets 目录为根；上游 assets/images 对应 /current/images，不重复保留 assets 路径段。",
     "attributeProjection 列出未在候选别名位置找到等值输出的原属性；含受限属性与规范化，不能把每项都解释为视觉丢失。",
-    "WordPress 专用样板分类映射到现有分类；原分类和模板类型保留在 upstream 元数据。"
+    "保留 WordPress 样板分类与预览排版宽度，wp_template 内容类型映射为 template。"
   ],
   "files": [
     {
@@ -2572,28 +2565,7 @@
       "inputBlocks": 4,
       "outputBlocks": 4,
       "references": [],
-      "attributeProjection": [
-        {
-          "type": "core/group",
-          "offset": 296,
-          "kind": "attribute-not-matched",
-          "path": "ariaLabel",
-          "source": "Post navigation",
-          "candidatePaths": [
-            "ariaLabel"
-          ]
-        },
-        {
-          "type": "core/group",
-          "offset": 296,
-          "kind": "attribute-not-matched",
-          "path": "tagName",
-          "source": "nav",
-          "candidatePaths": [
-            "tagName"
-          ]
-        }
-      ],
+      "attributeProjection": [],
       "customCssAdaptations": [],
       "bindingFormatInert": false
     },
@@ -2854,7 +2826,7 @@
       "source": "patterns/template-404-vertical-header-blog",
       "output": "patterns/template-404-vertical-header-blog.json",
       "inputBlocks": 45,
-      "outputBlocks": 45,
+      "outputBlocks": 46,
       "references": [
         {
           "from": "patterns/template-404-vertical-header-blog",
@@ -3090,7 +3062,7 @@
       "source": "patterns/template-archive-vertical-header-blog",
       "output": "patterns/template-archive-vertical-header-blog.json",
       "inputBlocks": 57,
-      "outputBlocks": 57,
+      "outputBlocks": 58,
       "references": [
         {
           "from": "patterns/template-archive-vertical-header-blog",
@@ -3442,7 +3414,7 @@
       "source": "patterns/template-home-vertical-header-blog",
       "output": "patterns/template-home-vertical-header-blog.json",
       "inputBlocks": 56,
-      "outputBlocks": 56,
+      "outputBlocks": 57,
       "references": [
         {
           "from": "patterns/template-home-vertical-header-blog",
@@ -3577,7 +3549,7 @@
       "source": "patterns/template-page-vertical-header-blog",
       "output": "patterns/template-page-vertical-header-blog.json",
       "inputBlocks": 54,
-      "outputBlocks": 54,
+      "outputBlocks": 55,
       "references": [
         {
           "from": "patterns/template-page-vertical-header-blog",
@@ -3926,7 +3898,7 @@
       "source": "patterns/template-search-vertical-header-blog",
       "output": "patterns/template-search-vertical-header-blog.json",
       "inputBlocks": 57,
-      "outputBlocks": 57,
+      "outputBlocks": 58,
       "references": [
         {
           "from": "patterns/template-search-vertical-header-blog",
@@ -4042,26 +4014,6 @@
             "border.left",
             "borderLeft"
           ]
-        },
-        {
-          "type": "core/group",
-          "offset": 4691,
-          "kind": "attribute-not-matched",
-          "path": "ariaLabel",
-          "source": "Post navigation",
-          "candidatePaths": [
-            "ariaLabel"
-          ]
-        },
-        {
-          "type": "core/group",
-          "offset": 4691,
-          "kind": "attribute-not-matched",
-          "path": "tagName",
-          "source": "nav",
-          "candidatePaths": [
-            "tagName"
-          ]
         }
       ],
       "customCssAdaptations": [
@@ -4160,26 +4112,6 @@
           "source": "Add text or blocks that will display when a query returns no results.",
           "candidatePaths": [
             "placeholder"
-          ]
-        },
-        {
-          "type": "core/group",
-          "offset": 7151,
-          "kind": "attribute-not-matched",
-          "path": "ariaLabel",
-          "source": "Post navigation",
-          "candidatePaths": [
-            "ariaLabel"
-          ]
-        },
-        {
-          "type": "core/group",
-          "offset": 7151,
-          "kind": "attribute-not-matched",
-          "path": "tagName",
-          "source": "nav",
-          "candidatePaths": [
-            "tagName"
           ]
         },
         {
@@ -4288,26 +4220,6 @@
           "type": "core/group",
           "offset": 3803,
           "kind": "attribute-not-matched",
-          "path": "ariaLabel",
-          "source": "Post navigation",
-          "candidatePaths": [
-            "ariaLabel"
-          ]
-        },
-        {
-          "type": "core/group",
-          "offset": 3803,
-          "kind": "attribute-not-matched",
-          "path": "tagName",
-          "source": "nav",
-          "candidatePaths": [
-            "tagName"
-          ]
-        },
-        {
-          "type": "core/group",
-          "offset": 3803,
-          "kind": "attribute-not-matched",
           "path": "style.border.right",
           "source": {},
           "candidatePaths": [
@@ -4386,26 +4298,6 @@
           "candidatePaths": [
             "term"
           ]
-        },
-        {
-          "type": "core/group",
-          "offset": 4482,
-          "kind": "attribute-not-matched",
-          "path": "ariaLabel",
-          "source": "Post navigation",
-          "candidatePaths": [
-            "ariaLabel"
-          ]
-        },
-        {
-          "type": "core/group",
-          "offset": 4482,
-          "kind": "attribute-not-matched",
-          "path": "tagName",
-          "source": "nav",
-          "candidatePaths": [
-            "tagName"
-          ]
         }
       ],
       "customCssAdaptations": [],
@@ -4468,26 +4360,6 @@
           "type": "core/group",
           "offset": 2758,
           "kind": "attribute-not-matched",
-          "path": "ariaLabel",
-          "source": "Post navigation",
-          "candidatePaths": [
-            "ariaLabel"
-          ]
-        },
-        {
-          "type": "core/group",
-          "offset": 2758,
-          "kind": "attribute-not-matched",
-          "path": "tagName",
-          "source": "nav",
-          "candidatePaths": [
-            "tagName"
-          ]
-        },
-        {
-          "type": "core/group",
-          "offset": 2758,
-          "kind": "attribute-not-matched",
           "path": "style.border.right",
           "source": [],
           "candidatePaths": [
@@ -4528,7 +4400,7 @@
       "source": "patterns/template-single-vertical-header-blog",
       "output": "patterns/template-single-vertical-header-blog.json",
       "inputBlocks": 85,
-      "outputBlocks": 85,
+      "outputBlocks": 86,
       "references": [
         {
           "from": "patterns/template-single-vertical-header-blog",
@@ -4617,26 +4489,6 @@
           "source": "Add text or blocks that will display when a query returns no results.",
           "candidatePaths": [
             "placeholder"
-          ]
-        },
-        {
-          "type": "core/group",
-          "offset": 7120,
-          "kind": "attribute-not-matched",
-          "path": "ariaLabel",
-          "source": "Post navigation",
-          "candidatePaths": [
-            "ariaLabel"
-          ]
-        },
-        {
-          "type": "core/group",
-          "offset": 7120,
-          "kind": "attribute-not-matched",
-          "path": "tagName",
-          "source": "nav",
-          "candidatePaths": [
-            "tagName"
           ]
         }
       ],
@@ -5323,26 +5175,6 @@
           "source": "is-style-post-terms-1",
           "candidatePaths": [
             "className"
-          ]
-        },
-        {
-          "type": "core/group",
-          "offset": 1958,
-          "kind": "attribute-not-matched",
-          "path": "ariaLabel",
-          "source": "Post navigation",
-          "candidatePaths": [
-            "ariaLabel"
-          ]
-        },
-        {
-          "type": "core/group",
-          "offset": 1958,
-          "kind": "attribute-not-matched",
-          "path": "tagName",
-          "source": "nav",
-          "candidatePaths": [
-            "tagName"
           ]
         },
         {
@@ -6230,7 +6062,7 @@
       "source": "functions.php",
       "sourceSha256": "51681ddc22490e05066da69a44e74bd8ee78249f6322d8c6efcd777d19641f84",
       "sourceBytes": 4119,
-      "note": "不执行 PHP；九种文章形式、对勾列表样式与样板分类由原生清单/CSS登记，格式绑定未实现并隐藏入口。",
+      "note": "九种文章形式、对勾列表样式与样板分类由原生清单及 CSS 登记。格式绑定使用当前文章，导出时恢复原版声明。",
       "outputs": [
         "theme.json",
         "assets/main.css",

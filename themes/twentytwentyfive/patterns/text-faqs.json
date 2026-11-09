@@ -251,10 +251,13 @@
   "keywords": [
     "faq",
     "about",
-    "frequently asked questions"
+    "frequently",
+    "asked",
+    "questions"
   ],
   "contentTypes": [],
   "blockTypes": [],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/text-faqs.php",

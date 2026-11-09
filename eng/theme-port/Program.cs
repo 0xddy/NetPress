@@ -65,24 +65,18 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
             ["outputBlockTypes"] = Counts(_outputTypes),
             ["htmlBlocks"] = _outputTypes.GetValueOrDefault("core/html"),
             ["freeformBlocks"] = _outputTypes.GetValueOrDefault("core/freeform"),
-            ["productDifferences"] = new JsonArray(new JsonObject
-            {
-                ["id"] = "binding-format-inert",
-                ["pattern"] = "twentytwentyfive/binding-format",
-                ["inserter"] = false,
-                ["reason"] = "没有 twentytwentyfive/format 可执行绑定源；保留资源和惰性声明，隐藏空白插入入口。",
-            }),
+            ["productDifferences"] = new JsonArray(),
             ["notes"] = Strings([
                 "静态翻译函数保留上游英文 msgid；未连接 WordPress 翻译目录，也未声称已中文本地化。",
                 "图案和模板部件引用递归展开为独立可编辑副本，不提供 WordPress 共享整站编辑实体。",
                 "templates 正文最外层 header/footer 部件交给 Liquid 区域；图案内的部件仍完整展开。",
-                "binding-format 的 twentytwentyfive/format 声明仅惰性保留，不执行且不显示文章形式名称。",
+                "binding-format 使用当前文章的形式，导回 WordPress 时还原 twentytwentyfive/format 声明。",
                 "已知 clamp 字号及局部链接颜色由 customCss 适配；100px 站点标题由主题类提供原版流体字号。",
                 "运行时页脚的 WordPress 产品链接和名称改为 NetPress；原作者和来源署名保留在主题 UPSTREAM.txt。",
                 "grid-videos 的六个空 figure 视频占位补成无源原生 video，保持可编辑的待上传状态。",
                 "稳定主题资源路由以输出 assets 目录为根；上游 assets/images 对应 /current/images，不重复保留 assets 路径段。",
                 "attributeProjection 列出未在候选别名位置找到等值输出的原属性；含受限属性与规范化，不能把每项都解释为视觉丢失。",
-                "WordPress 专用样板分类映射到现有分类；原分类和模板类型保留在 upstream 元数据。"
+                "保留 WordPress 样板分类与预览排版宽度，wp_template 内容类型映射为 template。"
             ]),
             ["files"] = _files,
         };
@@ -180,12 +174,16 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         json["title"] = source.Headers.GetValueOrDefault("Title") ?? source.Name;
         if (source.Headers.GetValueOrDefault("Description") is { } description)
             json["description"] = description;
-        json["categories"] = Strings(categories.Select(MapCategory).Distinct(StringComparer.Ordinal));
-        json["keywords"] = Strings(Split(source.Headers.GetValueOrDefault("Keywords")));
-        json["contentTypes"] = Strings(Split(source.Headers.GetValueOrDefault("Post Types")));
+        json["categories"] = Strings(categories);
+        json["keywords"] = Strings(source.Headers.GetValueOrDefault("Keywords")?.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? []);
+        json["contentTypes"] = Strings(Split(source.Headers.GetValueOrDefault("Post Types")).Select(static type => type == "wp_template" ? "template" : type));
         json["blockTypes"] = Strings(Split(source.Headers.GetValueOrDefault("Block Types")));
+        if (source.Headers.GetValueOrDefault("Viewport width") is { } viewportWidth)
+        {
+            json["viewportWidth"] = int.Parse(viewportWidth, CultureInfo.InvariantCulture);
+        }
         var sourceInserter = source.Directory == "patterns" && source.Headers.GetValueOrDefault("Inserter") is not ("no" or "false");
-        json["inserter"] = sourceInserter && relative != "binding-format";
+        json["inserter"] = sourceInserter;
         json["upstream"] = new JsonObject
         {
             ["file"] = source.Key + (source.Directory == "patterns" ? ".php" : ".html"),
@@ -735,17 +733,6 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         }
         throw new InvalidDataException("输出目录必须位于 NetPress 仓库内。");
     }
-
-    private static string MapCategory(string category) => category switch
-    {
-        "query" or "twentytwentyfive_post-format" => "posts",
-        "twentytwentyfive_page" => "featured",
-        "media" => "gallery",
-        "services" => "call-to-action",
-        "testimonials" => "about",
-        "featured" or "text" or "banner" or "call-to-action" or "columns" or "gallery" or "header" or "footer" or "about" or "contact" or "posts" or "navigation" => category,
-        _ => throw new InvalidDataException($"未登记的样板分类：{category}"),
-    };
 
     private static string[] Split(string? text) => text?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
     private static JsonArray Strings(IEnumerable<string> values) => new(values.Select(static value => (JsonNode?)JsonValue.Create(value)).ToArray());

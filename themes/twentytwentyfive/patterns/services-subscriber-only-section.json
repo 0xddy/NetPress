@@ -180,7 +180,8 @@
   "title": "Services, subscriber only section",
   "description": "A subscriber-only section highlighting exclusive services and offerings.",
   "categories": [
-    "call-to-action"
+    "call-to-action",
+    "services"
   ],
   "keywords": [],
   "contentTypes": [],

@@ -658,6 +658,7 @@
   "keywords": [],
   "contentTypes": [],
   "blockTypes": [],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/template-page-vertical-header-blog.php",

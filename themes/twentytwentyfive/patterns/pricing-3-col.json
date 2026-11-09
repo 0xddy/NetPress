@@ -459,7 +459,8 @@
   "description": "A three-column boxed pricing table designed to showcase services, descriptions, and pricing options.",
   "categories": [
     "call-to-action",
-    "banner"
+    "banner",
+    "services"
   ],
   "keywords": [],
   "contentTypes": [],

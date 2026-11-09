@@ -301,6 +301,7 @@
   "keywords": [],
   "contentTypes": [],
   "blockTypes": [],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/pricing-2-col.php",

@@ -1477,6 +1477,9 @@ public sealed class PatternResponse
     /// <summary>样板适配的区块或模板区域。</summary>
     public IReadOnlyList<string> BlockTypes { get; set; } = [];
 
+    /// <summary>缩略预览的排版宽度（CSS 像素）；为空时使用编辑器默认值。</summary>
+    public int? ViewportWidth { get; set; }
+
     /// <summary>名字：<c>命名空间/名字</c>；用户样板是 <c>user/{id}</c>。</summary>
     public string Name { get; set; } = "";
 

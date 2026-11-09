@@ -165,13 +165,14 @@
   "title": "Photo blog posts",
   "description": "A list of posts, 3 columns, with only featured images.",
   "categories": [
-    "posts"
+    "query"
   ],
   "keywords": [],
   "contentTypes": [],
   "blockTypes": [
     "core/query"
   ],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/template-query-loop-photo-blog.php",

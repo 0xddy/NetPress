@@ -150,7 +150,7 @@
   "title": "Link in bio with tight margins",
   "description": "A full-width, full-height link in bio section with an image, a paragraph and social links.",
   "categories": [
-    "featured",
+    "twentytwentyfive_page",
     "banner"
   ],
   "keywords": [
@@ -158,11 +158,12 @@
   ],
   "contentTypes": [
     "page",
-    "wp_template"
+    "template"
   ],
   "blockTypes": [
     "core/post-content"
   ],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/page-link-in-bio-with-tight-margins.php",

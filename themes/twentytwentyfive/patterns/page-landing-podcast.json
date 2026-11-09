@@ -586,6 +586,7 @@
   "title": "Landing page for podcast",
   "description": "A landing page for the podcast with a hero section, description, logos, grid with videos and newsletter signup.",
   "categories": [
+    "twentytwentyfive_page",
     "featured"
   ],
   "keywords": [
@@ -593,11 +594,12 @@
   ],
   "contentTypes": [
     "page",
-    "wp_template"
+    "template"
   ],
   "blockTypes": [
     "core/post-content"
   ],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/page-landing-podcast.php",

@@ -42,11 +42,18 @@ internal sealed class BlockPatternCatalog(IBlockPatternRegistry registry, IEnume
     /// <inheritdoc />
     public async ValueTask<IReadOnlyList<BlockPatternCategory>> CategoriesAsync(CancellationToken cancellationToken = default)
     {
-        var result = registry.Categories.Select(category =>
+        var result = new List<BlockPatternCategory>();
+        foreach (var source in sources)
+        {
+            result.AddRange(await source.GetCategoriesAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        result.AddRange(registry.Categories.Select(category =>
         {
             var localizer = (factory ?? I18n.SourceFactory).Create(category.PluginId, string.Empty);
             return category with { Label = localizer[category.Label].Value, Description = category.Description is { } description ? localizer[description].Value : null };
-        }).ToList();
+        }));
+        result = result.DistinctBy(static category => category.Name, StringComparer.Ordinal).ToList();
         if (terms is null || types.Find(PatternContent.Type) is null)
         {
             return result;

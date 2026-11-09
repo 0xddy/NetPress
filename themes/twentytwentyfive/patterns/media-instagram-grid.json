@@ -176,12 +176,14 @@
   "title": "Instagram grid",
   "description": "A grid section with photos and a link to an Instagram profile.",
   "categories": [
+    "media",
     "gallery",
     "featured"
   ],
   "keywords": [],
   "contentTypes": [],
   "blockTypes": [],
+  "viewportWidth": 1440,
   "inserter": true,
   "upstream": {
     "file": "patterns/media-instagram-grid.php",

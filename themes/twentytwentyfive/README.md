@@ -58,7 +58,7 @@ dotnet run --project src/NetPress.Cli -- theme variation use --theme twentytwent
 
 需要隔离演示数据时，在仓库根目录运行 `eng/theme-port/demo.ps1 -DataDirectory <尚不存在的目录> -AdminPassword <演示管理员密码>`，再将宿主的 `DataDirectory` 指向该目录；默认地址为 `http://127.0.0.1:5097`，管理员为 `demo`。脚本创建三篇中文文章、特色图片、关于页面与图案展示页，不修改已有站点。
 
-`binding-format` 依赖原版 PHP 注册的格式绑定数据源，本移植保留其文件和 `upstream` 溯源信息，但将其从插入器隐藏；不把空绑定当成可用功能。其他原本隐藏的图案也保留各自的插入器设置。
+`binding-format` 通过当前文章的形式绑定显示名称，标准形式为空。导出 WordPress 区块时恢复原版绑定声明。样板沿用原版分类、预览排版宽度和插入器可见性。
 
 ## 文件、素材与子主题
 

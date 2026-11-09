@@ -2031,6 +2031,9 @@ msgstr "来源未注册"
 msgid "BlockBindingRegistry.ModifiedDate"
 msgstr "修改日期"
 
+msgid "BlockBindingRegistry.PostFormatName"
+msgstr "文章形式名称"
+
 #. 文章数据
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:114
 msgid "BlockBindingRegistry.PostData"

@@ -614,6 +614,7 @@
   "title": "Landing page for event",
   "description": "A landing page for the event with a hero section, description, FAQs and call to action.",
   "categories": [
+    "twentytwentyfive_page",
     "featured"
   ],
   "keywords": [
@@ -621,11 +622,12 @@
   ],
   "contentTypes": [
     "page",
-    "wp_template"
+    "template"
   ],
   "blockTypes": [
     "core/post-content"
   ],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/page-landing-event.php",

@@ -642,6 +642,7 @@
   "keywords": [],
   "contentTypes": [],
   "blockTypes": [],
+  "viewportWidth": 1400,
   "inserter": false,
   "upstream": {
     "file": "patterns/template-home-vertical-header-blog.php",

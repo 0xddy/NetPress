@@ -62,6 +62,7 @@
   "supports": [ "featured-image", "custom-logo", "dark-mode" ],
   "menus":   { "primary": "主导航", "footer": "页脚链接" },
   "regions": { "sidebar": "侧栏", "footer-widgets": "页脚区块" },
+  "patternCategories": { "acme-campaigns": "活动样板" },
   "imageSizes": { "card": { "width": 640, "height": 360, "crop": true } },
   "templates": {
     "custom": [ { "name": "full-width", "title": "通栏", "for": [ "page", "event" ] } ]
@@ -99,6 +100,7 @@
 <ul>
   <li><strong>settings</strong> 定义可用的令牌（调色板、字体、字号、间距、布局宽度），也决定编辑器里给用户哪些选项。</li>
   <li><strong>styles</strong> 是默认样式，按全局、元素、区块三级，值可以直接引用令牌名。</li>
+  <li><strong>patternCategories</strong> 把样板分类标识映射到可翻译的显示名。子主题优先，同一分类用于后台目录和编辑器插入器。</li>
   <li><strong>options</strong>：主题自己的选项，后台自动生成表单，按主题 ID 存储；模板里通过 <code>theme.options.showAuthorBox</code> 读取。类型与设置页是同一套（见 <a href="19-admin-api.html">19</a>）：<code>boolean</code>、<code>text</code>、<code>number</code>、<code>select</code>、<code>color</code>、<code>media</code>、<code>menu</code>、<code>content</code>、<code>html</code>、<code>list</code>（可重复的一组子选项，如广告位列表）；<code>group</code> 把选项分到标签页。大主题上百个选项也只是声明，不写后台代码。</li>
   <li><strong>templates.custom</strong>：内容可选的自定义模板（同 WordPress 的页面模板）。每项 <code>name</code>（也是文件名 <code>templates/{name}.liquid</code> 与内容上存的值，只含小写字母、数字、连字符、下划线）、<code>title</code>（后台下拉里的显示名，缺省用名字）、<code>for</code>（适用的内容类型，空表示所有公开类型）。子主题同名的遮住父主题的；声明了但文件不在（含用户覆盖层）的不算。SDK 的 <code>IContentTemplates.ForTypeAsync(type)</code> 给某个类型的清单（按显示名排序），后台编辑页、快速编辑、批量编辑的「模板」下拉从它取，一个都没有就不出这一项；保存时不在清单里的名字拒收（「无效的页面模板。」），内容原来的值例外。选了的模板在模板层级里排第一（见下）。当前默认主题 Twenty Twenty-Five 提供给页面的 <code>page-no-title</code>「无标题页面」。（2026-10-26 实现）</li>
   <li><strong>requires.plugins</strong> / <strong>recommends.plugins</strong>：主题依赖或推荐的插件。启用主题时一并安装并启用 <code>requires</code> 里的插件（装不上就不能启用主题），<code>recommends</code> 只提示。主题与插件可以打成一个套件分发，见 <a href="15-plugins.html">15</a>。</li>

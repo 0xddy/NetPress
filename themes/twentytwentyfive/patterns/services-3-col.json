@@ -157,7 +157,8 @@
   "description": "Three columns with images and text to showcase services.",
   "categories": [
     "call-to-action",
-    "banner"
+    "banner",
+    "services"
   ],
   "keywords": [],
   "contentTypes": [],

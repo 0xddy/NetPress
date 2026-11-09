@@ -25,6 +25,8 @@ export interface PatternInfo {
   readonly keywords: readonly string[];
   /** 注册样板适配的区块或模板区域；旧版宿主可能省略。 */
   readonly blockTypes?: readonly string[];
+  /** 缩略预览的排版宽度（CSS 像素）；旧版宿主可能省略。 */
+  readonly viewportWidth?: number | undefined;
   readonly source: PatternSource;
   /** 同步样板（只有用户样板可能是）：插进来的是一个 core/pattern-ref，不是区块副本。 */
   readonly synced: boolean;
@@ -137,6 +139,8 @@ export function readList(body: unknown): PatternList {
       categories: strings(item.categories),
       keywords: strings(item.keywords),
       blockTypes: strings(item.blockTypes),
+      viewportWidth: typeof item.viewportWidth === "number" && Number.isInteger(item.viewportWidth) && item.viewportWidth > 0
+        ? item.viewportWidth : undefined,
       source,
       canEdit: source === "user" && id !== null && item.canEdit === true,
       synced: item.synced === true && source === "user" && id !== null,

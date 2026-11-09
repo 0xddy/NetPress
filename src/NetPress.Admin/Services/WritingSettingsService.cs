@@ -65,17 +65,5 @@ public sealed class WritingSettingsService(IThemeCatalog themes, AdminContext ad
     }
 
     /// <summary>文章形式名称；静态键供翻译提取。</summary>
-    public string Label(string format) => format switch
-    {
-        "aside" => translator["PostFormat.Aside"].Value,
-        "audio" => translator["PostFormat.Audio"].Value,
-        "chat" => translator["PostFormat.Chat"].Value,
-        "gallery" => translator["Classic.FormatGallery"].Value,
-        "image" => translator["PostFormat.Image"].Value,
-        "link" => translator["PostFormat.Link"].Value,
-        "quote" => translator["PostFormat.Quote"].Value,
-        "status" => translator["PostFormat.Status"].Value,
-        "video" => translator["PostFormat.Video"].Value,
-        _ => translator["PostFormat.Standard"].Value,
-    };
+    public string Label(string format) => PostFormats.Label(format, translator);
 }

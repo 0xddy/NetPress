@@ -274,7 +274,7 @@ export function PatternItem({
       >
         <span class="npe-ins-pattern__preview">
           {rendered ? (
-            <PreviewFrame html={html} viewport={PATTERN_VIEWPORT} width={width} />
+            <PreviewFrame html={html} viewport={pattern.viewportWidth ?? PATTERN_VIEWPORT} width={width} />
           ) : (
             <span class="npe-ins-pattern__outline" aria-hidden="true">
               {fallback}

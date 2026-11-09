@@ -332,6 +332,7 @@
   ],
   "contentTypes": [],
   "blockTypes": [],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/contact-info-locations.php",

@@ -87,6 +87,7 @@ public static class PatternEndpoints
                 Categories = p.Categories,
                 Keywords = p.Source == BlockPatternSource.User ? p.Keywords : [.. p.Keywords.Select(keyword => ApiText.Translate(factory.Create(p.Owner, string.Empty), keyword))],
                 BlockTypes = p.BlockTypes,
+                ViewportWidth = p.ViewportWidth,
                 Source = p.Source switch
                 {
                     BlockPatternSource.Theme => "theme",

@@ -2771,6 +2771,12 @@ NetPress.Contents.Taxonomies.TaxonomyDefinition.ShowInAdmin.get -> bool
 NetPress.Contents.Taxonomies.TaxonomyDefinition.ShowInAdmin.init -> void
 NetPress.Themes.ThemeManifest.PostFormats.get -> System.Collections.Generic.IReadOnlyList<string!>?
 NetPress.Themes.ThemeManifest.PostFormats.set -> void
+NetPress.Themes.ThemeManifest.PatternCategories.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+NetPress.Themes.ThemeManifest.PatternCategories.set -> void
+NetPress.Blocks.BlockPattern.ViewportWidth.get -> int?
+NetPress.Blocks.BlockPattern.ViewportWidth.init -> void
+NetPress.Blocks.IBlockPatternSource.GetCategoriesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPatternCategory!>!>
+static NetPress.Contents.PostFormats.Label(string! format, Microsoft.Extensions.Localization.IStringLocalizer! translator) -> string!
 NetPress.Contents.ContentDraft.Format.get -> string?
 NetPress.Contents.ContentDraft.Format.init -> void
 NetPress.Settings.ISettingBatch

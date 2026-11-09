@@ -153,8 +153,9 @@
   "title": "Link in bio with profile, links and wide margins",
   "description": "A link in bio landing page with social links, a profile photo and a brief description.",
   "categories": [
-    "featured",
-    "banner"
+    "twentytwentyfive_page",
+    "banner",
+    "featured"
   ],
   "keywords": [
     "starter"
@@ -163,6 +164,7 @@
   "blockTypes": [
     "core/post-content"
   ],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/page-link-in-bio-wide-margins.php",

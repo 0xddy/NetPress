@@ -148,8 +148,9 @@
   "title": "CV/bio",
   "description": "A pattern for a CV/Bio landing page.",
   "categories": [
-    "featured",
-    "about"
+    "twentytwentyfive_page",
+    "about",
+    "featured"
   ],
   "keywords": [
     "starter"
@@ -158,6 +159,7 @@
   "blockTypes": [
     "core/post-content"
   ],
+  "viewportWidth": 1400,
   "inserter": true,
   "upstream": {
     "file": "patterns/page-cv-bio.php",

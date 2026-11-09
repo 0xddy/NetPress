@@ -2,7 +2,7 @@
   "$schema": "https://netpress.dev/schemas/theme.v1.json",
   "id": "twentytwentyfive",
   "name": "Twenty Twenty-Five for NetPress",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "author": "WordPress contributors / NetPress",
   "authorUri": "https://wordpress.org/",
   "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
@@ -45,6 +45,26 @@
     "footer-columns": "parts/footer-columns",
     "footer-newsletter": "parts/footer-newsletter",
     "sidebar": "parts/sidebar"
+  },
+  "patternCategories": {
+    "banner": "Banners",
+    "columns": "Columns",
+    "text": "Text",
+    "query": "Posts",
+    "featured": "Featured",
+    "call-to-action": "Call to action",
+    "testimonials": "Testimonials",
+    "services": "Services",
+    "contact": "Contact",
+    "about": "About",
+    "gallery": "Gallery",
+    "media": "Media",
+    "posts": "Posts",
+    "footer": "Footers",
+    "header": "Headers",
+    "navigation": "Navigation",
+    "twentytwentyfive_page": "Pages",
+    "twentytwentyfive_post-format": "Post formats"
   },
   "templates": {
     "custom": [

@@ -65,6 +65,9 @@ public sealed record ThemeManifest
     /// <summary>区域的缺省内容：区域名 → 主题样板名（<c>patterns/</c> 下的）；区域还没在后台存过内容时前台与编辑器用它（同 WordPress 主题的 <c>parts/*.html</c>）。</summary>
     public IReadOnlyDictionary<string, string> RegionDefaults { get; set; } = ReadOnlyDictionary<string, string>.Empty;
 
+    /// <summary>样板分类：分类标识 → 可翻译的显示名。</summary>
+    public IReadOnlyDictionary<string, string>? PatternCategories { get; set; }
+
     /// <summary>模板声明：<c>custom</c> 是内容可选的自定义模板（16「theme.json」；同 WordPress 的页面模板）。</summary>
     public ThemeTemplates Templates { get; set; } = new();
 
