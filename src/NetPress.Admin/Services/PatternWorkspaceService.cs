@@ -16,7 +16,11 @@ internal sealed class PatternWorkspaceService(
     IWordPressBlockReader? reader = null,
     IWordPressBlockWriter? writer = null)
 {
-    public static string PreviewUrl(string name) => Endpoints.PatternWorkspaceEndpoints.PreviewPath + QueryString.Create("name", name);
+    public static string PreviewUrl(string name, bool thumbnail = false)
+    {
+        var query = QueryString.Create("name", name);
+        return Endpoints.PatternWorkspaceEndpoints.PreviewPath + (thumbnail ? query.Add("thumbnail", "true") : query);
+    }
 
     public IReadOnlyList<string> BrowseCapabilities() => [Capabilities.SiteThemes, .. ManageCapabilities()];
 

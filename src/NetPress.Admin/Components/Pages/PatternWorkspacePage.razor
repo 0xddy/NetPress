@@ -3,9 +3,12 @@
 @page "/admin/site-editor/patterns"
 @inherits AdminPage
 @using System.Globalization
+@using System.Text
+@using System.Text.RegularExpressions
 @using NetPress.Admin.Endpoints
 @using NetPress.Blocks
 @using NetPress.Contents.Taxonomies
+@using NetPress.Kernel.Shells
 @using Microsoft.AspNetCore.WebUtilities
 @inject PatternWorkspaceService Workspace
 @inject IContentAuthorizer ContentAuthorizer
@@ -59,7 +62,7 @@
   }
   else
   {
-    <NpPageHeader Title="@DirectoryTitle" Description="@(_parts ? PartDescription(_category) : null)">
+    <NpPageHeader Title="@DirectoryTitle" Description="@DirectoryDescription">
       <Actions>
         @if (InSiteEditor)
         {
@@ -186,16 +189,20 @@
             <li class="pg-pattern-workspace__card">
               @if (_showPreview)
               {
-              <div class="pg-pattern-workspace__thumbnail" aria-hidden="true" inert>
-                <iframe title="@pattern.Title" src="@PatternWorkspaceService.PreviewUrl(pattern.Name)" loading="lazy"
+              <div class="pg-pattern-workspace__thumbnail" aria-hidden="true" inert data-pattern-thumbnail="@(InSiteEditor ? "" : null)">
+                <iframe title="@pattern.Title" src="@PatternWorkspaceService.PreviewUrl(pattern.Name, thumbnail: InSiteEditor)" loading="lazy"
+                        data-pattern-viewport="@(InSiteEditor ? pattern.ViewportWidth ?? 1200 : null)"
                         sandbox="allow-same-origin" tabindex="-1" data-np-pattern-frame></iframe>
               </div>
               }
               <div class="pg-pattern-workspace__label">
                 <h2>@PatternLink(pattern)</h2>
                 <div class="pg-pattern-workspace__badges">
-                  <span>@SourceLabel(pattern.Source)</span>
-                  @if (pattern.Synced)
+                  @if (!InSiteEditor)
+                  {
+                    <span>@SourceLabel(pattern.Source)</span>
+                  }
+                  @if (InSiteEditor || pattern.Synced)
                   {
                     <span>@SyncLabel(pattern)</span>
                   }
@@ -326,16 +333,19 @@
     private int _pages;
     private int _total;
     private int _patternTotal;
+    private int _myPatternTotal;
     private int _pageSize;
     private bool _parts;
     private bool _showPreview;
-    private bool _descending;
+    private string _direction = "";
     private string _view = "grid";
     private string _density = "comfortable";
     private bool _loaded;
     private bool _canCreate;
     private bool _canManage;
     private bool _canManageParts;
+    private const string MyPatterns = "my-patterns";
+    private const string Uncategorized = "uncategorized";
 
     /// <summary>样板名；有值时打开详情。</summary>
     [SupplyParameterFromQuery(Name = "name")]
@@ -379,7 +389,11 @@
     private string PagePath => InSiteEditor ? AdminPaths.SiteEditorPatterns : AdminPaths.PatternWorkspace;
     private bool MobileNavigation => InSiteEditor && Kind is null && _selected is null && !HasFilters;
     private string DirectoryTitle => !InSiteEditor ? Title : _parts ? PartLabel(_category) :
+        _category == MyPatterns ? T["PatternsPanel.MyPatterns"].Value :
         _categories.FirstOrDefault(category => category.Name == _category)?.Label ?? T["PatternWorkspace.AllPatterns"].Value;
+    private string? DirectoryDescription => _parts ? PartDescription(_category) : InSiteEditor && _category.Length == 0
+        ? T[I18n.Mark("PatternWorkspace.AllPatternsDescription")].Value
+        : InSiteEditor ? _categories.FirstOrDefault(category => category.Name == _category)?.Description : null;
     private string ActionUrl => PatternWorkspaceEndpoints.ActionPath + FilterQuery(_page).Add(InSiteEditor ? QueryString.Create("workspace", "site-editor") : QueryString.Empty);
 
     private bool CanImport => _canCreate && Workspace.Reader is not null;
@@ -396,16 +410,14 @@
 
         var ct = HttpContext?.RequestAborted ?? CancellationToken.None;
         var entries = await Workspace.ListAsync(ct);
-        var categories = await Workspace.CategoriesAsync(ct);
-        var knownCategories = categories.Select(category => category.Name).ToHashSet(StringComparer.Ordinal);
-        _categories = [.. categories, .. entries.SelectMany(pattern => pattern.Categories)
-            .Where(knownCategories.Add).Select(name => new BlockPatternCategory(name, name))];
         _query = Search?.Trim() ?? "";
         _category = Category?.Trim() ?? "";
         _parts = InSiteEditor && Kind == "parts";
+        if (InSiteEditor && !_parts && _category == "query")
+            _category = "posts";
         _view = InSiteEditor && View == "table" ? "table" : "grid";
         _density = InSiteEditor && Density is "compact" or "balanced" ? Density : "comfortable";
-        _descending = InSiteEditor && Direction == "desc";
+        _direction = InSiteEditor && Direction is "asc" or "desc" ? Direction : "";
         _showPreview = !InSiteEditor || Preview != "hide";
         _pageSize = InSiteEditor && int.TryParse(Size, NumberStyles.None, CultureInfo.InvariantCulture, out var size) && size is 10 or 20 or 50 or 100 ? size : DefaultPageSize;
         _source = Source is "theme" or "user" || !_parts && Source == "plugin" ? Source : "all";
@@ -415,14 +427,21 @@
         _canManage = _selected is null && Workspace.ManageCapabilities() is { Count: > 0 } manageCapabilities &&
             await Admin.HasAnyAsync(manageCapabilities, ct);
 
-        _patternTotal = entries.Count;
-        _categoryCounts = entries.SelectMany(pattern => pattern.Categories.Distinct(StringComparer.Ordinal))
+        var catalog = InSiteEditor ? entries.Where(static pattern => !IsCoreFallback(pattern)).ToArray() : entries;
+        var categories = (await Workspace.CategoriesAsync(ct)).ToList();
+        if (InSiteEditor && !categories.Exists(static category => category.Name == Uncategorized))
+            categories.Add(new BlockPatternCategory(Uncategorized, T[I18n.Mark("PatternWorkspace.Uncategorized")].Value));
+        var knownCategories = categories.Select(static category => category.Name).ToHashSet(StringComparer.Ordinal);
+        _categories = [.. categories, .. catalog.SelectMany(PatternCategories).Where(knownCategories.Add)
+            .Select(static name => new BlockPatternCategory(name, name))];
+        _patternTotal = catalog.Count;
+        _myPatternTotal = catalog.Count(static pattern => pattern.Source == BlockPatternSource.User);
+        _categoryCounts = catalog.SelectMany(pattern => PatternCategories(pattern).Distinct(StringComparer.Ordinal))
             .GroupBy(static name => name, StringComparer.Ordinal).ToDictionary(static group => group.Key, static group => group.Count(), StringComparer.Ordinal);
         _canManageParts = InSiteEditor && Admin.Descriptor.Theme is not null;
         _partCatalog = InSiteEditor && Admin.Descriptor.Theme is { } theme ? await Parts.ListAsync(theme, ct) : [];
-        var matches = HasFilters ? entries.Where(Matches).ToArray() : entries;
-        if (InSiteEditor)
-            matches = [.. Order(matches, static pattern => pattern.Title)];
+        var matches = InSiteEditor ? SitePatterns(_source == "plugin" ? entries : catalog) :
+            HasFilters ? entries.Where(MatchesStandalone).ToArray() : entries;
         var parts = _parts ? Order(_partCatalog.Where(MatchesPart), static part => part.Title).ToArray() : [];
         _total = _parts ? parts.Length : matches.Count;
         _pages = Math.Max(1, (_total + _pageSize - 1) / _pageSize);
@@ -466,15 +485,61 @@
         _loaded = true;
     }
 
-    private bool Matches(BlockPattern pattern) =>
+    private static bool IsCoreFallback(BlockPattern pattern) =>
+        pattern.Source == BlockPatternSource.Plugin && pattern.Owner == RegistrySet.CorePluginId;
+
+    private IEnumerable<string> PatternCategories(BlockPattern pattern)
+    {
+        if (!InSiteEditor)
+            return pattern.Categories;
+        return pattern.Categories.Count == 0 ? [Uncategorized] :
+            pattern.Categories.Select(static category => category == "query" ? "posts" : category);
+    }
+
+    private bool MatchesFilters(BlockPattern pattern) =>
         (_source == "all" || _source == SourceValue(pattern.Source)) &&
         (_sync == "all" || (_sync == "synced") == pattern.Synced) &&
-        (_category.Length == 0 || pattern.Categories.Contains(_category, StringComparer.Ordinal)) &&
+        (_category.Length == 0 || (InSiteEditor && _category == MyPatterns
+            ? pattern.Source == BlockPatternSource.User : PatternCategories(pattern).Contains(_category, StringComparer.Ordinal)));
+
+    private bool MatchesStandalone(BlockPattern pattern) => MatchesFilters(pattern) &&
         (_query.Length == 0 ||
          pattern.Name.Contains(_query, StringComparison.OrdinalIgnoreCase) ||
          pattern.Title.Contains(_query, StringComparison.CurrentCultureIgnoreCase) ||
          pattern.Description?.Contains(_query, StringComparison.CurrentCultureIgnoreCase) == true ||
          pattern.Keywords.Any(keyword => keyword.Contains(_query, StringComparison.CurrentCultureIgnoreCase)));
+
+    private IReadOnlyList<BlockPattern> SitePatterns(IReadOnlyList<BlockPattern> entries)
+    {
+        var filtered = entries.Where(MatchesFilters)
+            .OrderBy(static pattern => pattern.Source == BlockPatternSource.Theme ? 0 : 1)
+            // 原版按文件名登记。扩展名让 footer-columns 排在 footer 前。
+            .ThenBy(static pattern => pattern.Source == BlockPatternSource.Theme ? (pattern.CatalogOrderKey ?? pattern.Name) + ".json" : "", StringComparer.Ordinal);
+        var query = NormalizeSearch(_query);
+        var words = Regex.Matches(query, @"[\p{L}\p{N}]+").Select(static match => match.Value).ToArray();
+        IEnumerable<BlockPattern> matches = filtered;
+        if (words.Length > 0)
+        {
+            matches = filtered.Select(pattern => (Pattern: pattern, Rank: SearchRank(pattern, query, words)))
+                .Where(static entry => entry.Rank > 0).OrderByDescending(static entry => entry.Rank).Select(static entry => entry.Pattern);
+        }
+        return [.. (_direction.Length == 0 ? matches : Order(matches, static pattern => pattern.Title))];
+    }
+
+    private static string NormalizeSearch(string value) =>
+        string.Concat(value.Normalize(NormalizationForm.FormD).Where(static ch => CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark))
+            .ToLowerInvariant();
+
+    private static int SearchRank(BlockPattern pattern, string query, IReadOnlyList<string> words)
+    {
+        var title = NormalizeSearch(pattern.Title);
+        if (title == query)
+            return 3;
+        if (title.StartsWith(query, StringComparison.Ordinal))
+            return 2;
+        var text = NormalizeSearch(string.Join(' ', new[] { pattern.Name, pattern.Title, pattern.Description }.Concat(pattern.Keywords)));
+        return words.All(word => text.Contains(word, StringComparison.Ordinal)) ? 1 : 0;
+    }
 
     private string PageUrl(int page) => WorkspaceUrl(page);
 
@@ -522,7 +587,7 @@
             {
                 if ((view ?? _view) != "grid") query = query.Add("view", view ?? _view);
                 if (_density != "comfortable") query = query.Add("density", _density);
-                if (_descending) query = query.Add("dir", "desc");
+                if (_direction.Length > 0) query = query.Add("dir", _direction);
                 if (_pageSize != DefaultPageSize) query = query.Add("size", _pageSize.ToString(CultureInfo.InvariantCulture));
                 if (!_showPreview) query = query.Add("preview", "hide");
             }
@@ -530,7 +595,7 @@
         return query;
     }
 
-    private IEnumerable<TItem> Order<TItem>(IEnumerable<TItem> items, Func<TItem, string> title) => _descending
+    private IEnumerable<TItem> Order<TItem>(IEnumerable<TItem> items, Func<TItem, string> title) => _direction == "desc"
         ? items.OrderByDescending(title, StringComparer.CurrentCultureIgnoreCase) : items.OrderBy(title, StringComparer.CurrentCultureIgnoreCase);
 
     private bool MatchesPart(SiteTemplatePart part) =>
@@ -558,8 +623,21 @@
         _ => null,
     };
 
-    private string CategoryUrl(bool parts, string category = "") => PagePath + QueryString.Create("kind", parts ? "parts" : "patterns")
-        .Add(category.Length == 0 ? QueryString.Empty : QueryString.Create("category", category));
+    private string CategoryUrl(bool parts, string category = "")
+    {
+        var query = QueryString.Create("kind", parts ? "parts" : "patterns");
+        if (category.Length > 0)
+            query = query.Add("category", category);
+        if (parts == _parts)
+        {
+            foreach (var (key, value) in QueryHelpers.ParseQuery(FilterQuery(1).Value))
+            {
+                if (key is not ("kind" or "category" or "q"))
+                    query = query.Add(key, value.ToString());
+            }
+        }
+        return PagePath + query;
+    }
 
     private string EditUrl(long id)
     {
@@ -594,7 +672,11 @@
         }
       }
       @CategoryLink(false, "", T["PatternWorkspace.AllPatterns"].Value, _patternTotal)
-      @foreach (var category in _categories.Where(category => _categoryCounts.ContainsKey(category.Name)).OrderBy(category => category.Label, StringComparer.CurrentCultureIgnoreCase))
+      @if (_myPatternTotal > 0)
+      {
+        @CategoryLink(false, MyPatterns, T["PatternsPanel.MyPatterns"].Value, _myPatternTotal)
+      }
+      @foreach (var category in _categories.Where(category => category.Name != MyPatterns && _categoryCounts.ContainsKey(category.Name)).OrderBy(category => category.Label, StringComparer.CurrentCultureIgnoreCase))
       {
         @CategoryLink(false, category.Name, category.Label, _categoryCounts[category.Name])
       }
@@ -617,12 +699,12 @@
     private string SearchLabel => T[_parts ? I18n.Mark("PatternWorkspace.SearchParts") : "PatternWorkspace.Search"].Value;
 
     private RenderFragment DirectoryControls() => @<div class="pg-pattern-workspace__toolbar" data-pattern-toolbar>
-      <form method="get" action="@PagePath" role="search">
-        @InputsExcept("q")
+      <form id="np-pattern-search-form" method="get" action="@PagePath" role="search">
+        @InputsExcept("q", "sync", "source", "dir", "density", "size", _view == "grid" ? "preview" : "")
         <label class="np-sr" for="np-pattern-search">@SearchLabel</label>
         <input class="np-input" id="np-pattern-search" type="search" name="q" value="@_query" placeholder="@SearchLabel"
                data-np-live-search data-np-live-min="0"
-               data-np-live-target=".pg-pattern-workspace__results|#np-pattern-filter-query|#np-pattern-options-query|[data-np-pattern-action=import]|[data-pattern-part-action=create]"
+               data-np-live-target=".pg-pattern-workspace__results|[data-pattern-navigation]|[data-pattern-layout-options]|[data-pattern-reset-view]|[data-np-pattern-action=import]|[data-pattern-part-action=create]"
                data-np-live-found="@T[_parts ? I18n.Mark("PatternWorkspace.PartsFoundD") : "PatternWorkspace.FoundD"].Value"
                data-np-live-none="@T[_parts ? I18n.Mark("PatternWorkspace.NoMatchingParts") : "PatternWorkspace.NoMatches"].Value" />
         <button class="np-sr" type="submit">@T["Common.Search"].Value</button>
@@ -630,18 +712,16 @@
       <div class="pg-site-editor__options" data-pattern-controls>
         <details data-site-menu>
           <summary>@T["SiteEditor.AddFilter"].Value</summary>
-          <form method="get" action="@PagePath" class="pg-site-editor__menu">
-            @InputsExcept("q", "sync", "source")
-            <input type="hidden" id="np-pattern-filter-query" name="q" value="@_query" />
+          <div class="pg-site-editor__menu">
             @if (!_parts)
             {
-              <label>@T["PostsPlugin.SyncStatus"].Value<select class="np-select" name="sync">
+              <label>@T["PostsPlugin.SyncStatus"].Value<select class="np-select" name="sync" form="np-pattern-search-form" data-pattern-live-option>
                 <option value="all">@T["PatternsPanel.All"].Value</option>
                 <option value="synced" selected="@(_sync == "synced")">@T["PatternsPanel.Synced"].Value</option>
                 <option value="unsynced" selected="@(_sync == "unsynced")">@T["PatternsPanel.NotSynced"].Value</option>
               </select></label>
             }
-            <label>@T["PatternsPanel.Source"].Value<select class="np-select" name="source">
+            <label>@T["PatternsPanel.Source"].Value<select class="np-select" name="source" form="np-pattern-search-form" data-pattern-live-option>
               <option value="all">@T["PluginInstall.AllSources"].Value</option>
               <option value="theme" selected="@(_source == "theme")">@SourceLabel(BlockPatternSource.Theme)</option>
               @if (!_parts)
@@ -650,12 +730,12 @@
               }
               <option value="user" selected="@(_source == "user")">@SourceLabel(BlockPatternSource.User)</option>
             </select></label>
-            <button class="np-btn" type="submit">@T["Linktoolbar.Apply"].Value</button>
-          </form>
+            <noscript><button class="np-btn" type="submit" form="np-pattern-search-form">@T["Linktoolbar.Apply"].Value</button></noscript>
+          </div>
         </details>
         <details data-site-menu>
           <summary>@T["LayoutPanel.Layout"].Value</summary>
-          <div class="pg-site-editor__menu" role="menu" aria-label="@T["LayoutPanel.Layout"].Value">
+          <div class="pg-site-editor__menu" role="menu" aria-label="@T["LayoutPanel.Layout"].Value" data-pattern-layout-options>
             @foreach (var (value, key) in Layouts)
             {
               <a href="@WorkspaceUrl(1, view: value)" role="menuitemradio" aria-checked="@(_view == value ? "true" : "false")">@T[key].Value</a>
@@ -664,20 +744,21 @@
         </details>
         <details data-site-menu>
           <summary>@T["SiteEditor.ViewOptions"].Value</summary>
-          <form method="get" action="@PagePath" class="pg-site-editor__menu">
-            @InputsExcept("q", "dir", "density", "size", _view == "grid" ? "preview" : "")
-            <input type="hidden" id="np-pattern-options-query" name="q" value="@_query" />
-            <label>@T["Rows.Order"].Value<select class="np-select" name="dir">
-              <option value="asc">@T["Playlist.Ascending"].Value</option>
-              <option value="desc" selected="@_descending">@T["Playlist.Descending"].Value</option>
-            </select></label>
-            <label>@T["SiteEditor.Density"].Value<select class="np-select" name="density">
+          <div class="pg-site-editor__menu">
+            <fieldset class="pg-pattern-workspace__sort">
+              <legend>@T["Rows.Order"].Value</legend>
+              <label><input type="radio" name="dir" value="asc" form="np-pattern-search-form" data-pattern-live-option
+                            checked="@(_direction == "asc")" />@T["SiteEditor.SortAscending"].Value</label>
+              <label><input type="radio" name="dir" value="desc" form="np-pattern-search-form" data-pattern-live-option
+                            checked="@(_direction == "desc")" />@T["SiteEditor.SortDescending"].Value</label>
+            </fieldset>
+            <label>@T["SiteEditor.Density"].Value<select class="np-select" name="density" form="np-pattern-search-form" data-pattern-live-option>
               @foreach (var (value, key) in Densities)
               {
                 <option value="@value" selected="@(_density == value)">@T[key].Value</option>
               }
             </select></label>
-            <label>@T["SiteEditor.ItemsPerPage"].Value<select class="np-select" name="size">
+            <label>@T["SiteEditor.ItemsPerPage"].Value<select class="np-select" name="size" form="np-pattern-search-form" data-pattern-live-option>
               @foreach (var size in new[] { 10, 20, 50, 100 })
               {
                 <option value="@size" selected="@(_pageSize == size)">@size</option>
@@ -685,16 +766,14 @@
             </select></label>
             @if (_view == "grid")
             {
-              <label>@T["ContentEdit.Preview"].Value<select class="np-select" name="preview">
-                <option value="show" selected="@_showPreview">@T["PatternWorkspace.ShowPreview"].Value</option>
-                <option value="hide" selected="@(!_showPreview)">@T["PatternWorkspace.HidePreview"].Value</option>
-              </select></label>
+              <label><input type="checkbox" name="preview" value="hide" form="np-pattern-search-form" data-pattern-live-option
+                            checked="@(!_showPreview)" />@T["PatternWorkspace.HidePreview"].Value</label>
             }
             <div class="pg-site-editor__menu-footer">
-              <a href="@WorkspaceUrl(1, resetView: true)">@T["SiteEditor.ResetView"].Value</a>
-              <button class="np-btn" type="submit">@T["Linktoolbar.Apply"].Value</button>
+              <a href="@WorkspaceUrl(1, resetView: true)" data-pattern-reset-view>@T["SiteEditor.ResetView"].Value</a>
+              <noscript><button class="np-btn" type="submit" form="np-pattern-search-form">@T["Linktoolbar.Apply"].Value</button></noscript>
             </div>
-          </form>
+          </div>
         </details>
       </div>
     </div>;

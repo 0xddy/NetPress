@@ -178,6 +178,10 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         json["keywords"] = Strings(source.Headers.GetValueOrDefault("Keywords")?.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? []);
         json["contentTypes"] = Strings(Split(source.Headers.GetValueOrDefault("Post Types")).Select(static type => type == "wp_template" ? "template" : type));
         json["blockTypes"] = Strings(Split(source.Headers.GetValueOrDefault("Block Types")));
+        if (source.Directory == "patterns" && source.Name != relative)
+        {
+            json["catalogOrderKey"] = "twentytwentyfive/" + source.Name;
+        }
         if (source.Headers.GetValueOrDefault("Viewport width") is { } viewportWidth)
         {
             json["viewportWidth"] = int.Parse(viewportWidth, CultureInfo.InvariantCulture);

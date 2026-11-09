@@ -46,6 +46,9 @@ public sealed record BlockPattern
     /// <summary>缩略预览的排版宽度（CSS 像素）；为空时使用编辑器默认值。</summary>
     public int? ViewportWidth { get; init; }
 
+    /// <summary>目录默认排序使用的原始相对路径；为空时使用样板名。</summary>
+    public string? CatalogOrderKey { get; init; }
+
     /// <summary>是否出现在插入器里；<see langword="false"/> 的只给模板用（<c>{% blocks 'pattern:名字' %}</c>）。</summary>
     public bool Inserter { get; init; } = true;
 
@@ -180,7 +183,7 @@ public static class PatternContent
 
 /// <summary>
 /// 样板文件（插件与主题的 <c>patterns/*.json</c>）：一棵区块树（<c>v</c>、<c>blocks</c>）加几个可选的元数据键——
-/// <c>title</c>、<c>description</c>、<c>categories</c>、<c>keywords</c>、<c>contentTypes</c>、<c>blockTypes</c>、<c>viewportWidth</c>、<c>inserter</c>。
+/// <c>title</c>、<c>description</c>、<c>categories</c>、<c>keywords</c>、<c>contentTypes</c>、<c>blockTypes</c>、<c>viewportWidth</c>、<c>catalogOrderKey</c>、<c>inserter</c>。
 /// 有 <c>title</c> 的进插入器；没有的只给模板用（<c>{% blocks 'pattern:名字' %}</c>）。
 /// </summary>
 public static class BlockPatternFiles
@@ -215,6 +218,7 @@ public static class BlockPatternFiles
             BlockTypes = Strings(root, "blockTypes"),
             ContentTypes = Strings(root, "contentTypes"),
             ViewportWidth = root.TryGetProperty("viewportWidth", out var width) && width.ValueKind == JsonValueKind.Number && width.TryGetInt32(out var pixels) && pixels > 0 ? pixels : null,
+            CatalogOrderKey = root.TryGetProperty("catalogOrderKey", out var orderKey) && orderKey.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(orderKey.GetString()) ? orderKey.GetString() : null,
             Inserter = !root.TryGetProperty("inserter", out var inserter) || inserter.ValueKind != JsonValueKind.False,
             Content = tree,
             Source = source,

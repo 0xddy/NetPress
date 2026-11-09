@@ -47,9 +47,10 @@ internal static partial class PatternWorkspaceEndpoints
         var styles = string.Join('\n', result.Styles).Replace("</style", "<\\/style", StringComparison.OrdinalIgnoreCase);
         var lang = WebUtility.HtmlEncode(CultureInfo.CurrentUICulture.Name);
         var styleUrl = WebUtility.HtmlEncode(AdminImportMap.CanvasStyle);
+        var frameCss = http.Request.Query["thumbnail"] == "true" ? "html{overflow:hidden}" : "";
         var document = $$"""
             <!doctype html><html lang="{{lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <link rel="stylesheet" href="{{styleUrl}}"><style>body{margin:0}{{styles}}</style></head>
+            <style>@import url("{{styleUrl}}") layer(np-pattern-theme);body{margin:0}{{frameCss}}{{styles}}</style></head>
             <body class="npe-canvas"><main data-np-pattern-preview inert>{{result.Html.Value}}</main></body></html>
             """;
         return Results.Content(document, "text/html; charset=utf-8");

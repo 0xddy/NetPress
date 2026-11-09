@@ -27692,6 +27692,12 @@ msgstr "Manage what patterns are available when editing the site."
 msgid "PatternWorkspace.AllPatterns"
 msgstr "All patterns"
 
+msgid "PatternWorkspace.AllPatternsDescription"
+msgstr "A list of all patterns from all sources."
+
+msgid "PatternWorkspace.Uncategorized"
+msgstr "Uncategorized"
+
 #. @source: All template parts
 msgid "PatternWorkspace.AllParts"
 msgstr "All template parts"
@@ -27727,10 +27733,6 @@ msgstr "General"
 #. @source: Balanced
 msgid "PatternWorkspace.Balanced"
 msgstr "Balanced"
-
-#. @source: Show preview
-msgid "PatternWorkspace.ShowPreview"
-msgstr "Show preview"
 
 #. @source: Hide preview
 msgid "PatternWorkspace.HidePreview"

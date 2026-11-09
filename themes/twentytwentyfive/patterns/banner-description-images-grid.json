@@ -116,6 +116,7 @@
   "keywords": [],
   "contentTypes": [],
   "blockTypes": [],
+  "catalogOrderKey": "twentytwentyfive/banner-with-description-and-images-grid",
   "inserter": true,
   "upstream": {
     "file": "patterns/banner-with-description-and-images-grid.php",

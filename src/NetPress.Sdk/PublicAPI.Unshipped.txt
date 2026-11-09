@@ -2775,6 +2775,8 @@ NetPress.Themes.ThemeManifest.PatternCategories.get -> System.Collections.Generi
 NetPress.Themes.ThemeManifest.PatternCategories.set -> void
 NetPress.Blocks.BlockPattern.ViewportWidth.get -> int?
 NetPress.Blocks.BlockPattern.ViewportWidth.init -> void
+NetPress.Blocks.BlockPattern.CatalogOrderKey.get -> string?
+NetPress.Blocks.BlockPattern.CatalogOrderKey.init -> void
 NetPress.Blocks.IBlockPatternSource.GetCategoriesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPatternCategory!>!>
 static NetPress.Contents.PostFormats.Label(string! format, Microsoft.Extensions.Localization.IStringLocalizer! translator) -> string!
 NetPress.Contents.ContentDraft.Format.get -> string?

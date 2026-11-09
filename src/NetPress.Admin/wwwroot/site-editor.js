@@ -27,10 +27,52 @@ function handleMenuKey(event, menu) {
   items[next].focus();
 }
 
+function mountPatternThumbnails(root, signal) {
+  const workspace = root.querySelector('[data-np-pattern-workspace]');
+  if (!workspace || !window.ResizeObserver) return;
+  const observed = new Set();
+  const resize = new ResizeObserver(entries => {
+    for (const { target, contentRect } of entries) {
+      const frame = target.querySelector('iframe[data-pattern-viewport]');
+      if (!frame || !contentRect.width) continue;
+      const viewport = Number(frame.dataset.patternViewport);
+      frame.style.width = `${viewport}px`;
+      frame.style.height = `${viewport}px`;
+      frame.style.transform = `scale(${contentRect.width / viewport})`;
+    }
+  });
+  function observeThumbnails() {
+    const thumbnails = new Set(workspace.querySelectorAll('[data-pattern-thumbnail]'));
+    for (const previous of observed) {
+      if (!thumbnails.has(previous)) {
+        resize.unobserve(previous);
+        observed.delete(previous);
+      }
+    }
+    for (const thumbnail of thumbnails) {
+      if (!observed.has(thumbnail)) {
+        resize.observe(thumbnail);
+        observed.add(thumbnail);
+      }
+    }
+  }
+  const changed = new MutationObserver(observeThumbnails);
+  changed.observe(workspace, { childList: true, subtree: true });
+  observeThumbnails();
+  signal.addEventListener('abort', () => {
+    changed.disconnect();
+    resize.disconnect();
+  }, { once: true });
+}
+
 export default function mount(root) {
   const controller = new AbortController();
   const { signal } = controller;
   if (root.matches('[data-site-directory]')) {
+    mountPatternThumbnails(root, signal);
+    root.addEventListener('change', event => {
+      if (event.target.matches('[data-pattern-live-option]')) event.target.form?.requestSubmit();
+    }, { signal });
     const operation = root.querySelector('dialog[data-site-pattern-op]');
     if (operation) {
       operation.close();

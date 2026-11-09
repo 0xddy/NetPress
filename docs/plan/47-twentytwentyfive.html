@@ -847,4 +847,14 @@
 </tbody></table>
 <p>以 70 个可插入样板逐一发布配对的独立页面。两站 140 个匿名请求均返回 200 并读到夹具标记，本站 70 个目录预览及保存后的区块结构检查全部通过。桌面两站实测插入文章形式样板、撤销、重做，本站还验证保存、重开及访客输出。390px 两站触摸插入图书落地页并保存重开，访客可访问，编辑器无横向溢出。本站目录实按评价分类并核对五个分类计数。本站导出的样板在原版 WordPress 实际解析和渲染，引语形式显示 <code>Quote</code>，标准形式为空。发布夹具已回收。</p>
 <p>Debug 和 Release 构建均零警告，全量各 782 项通过、64 项按条件跳过。编辑器 998 项通过，类型、ESLint、资产构建、CLI 安装和宿主健康检查通过。格式检查退出 0，加载工作区时报告警告。G 盘证据含 <code>w47-inventory.json</code>、<code>w47-freeze.json</code>、<code>w47-runtime.json</code>、<code>w47-author-netpress.json</code>、<code>w47-native-format-insertion.json</code> 和 <code>w47-binding-roundtrip.json</code>。目录全局排序、原版分类页面交互、逐样板视觉和操作仍需按入口复核。WordPress.org 远程样板和 28 个模板专用样板另行核对。</p>
+<h2 id="pattern-directory-order-search-and-previews">TT5-W48 样板目录顺序、分类、即时设置与缩略图</h2>
+<p>基准 <code>022db66a</code>。对照 Docker WordPress 7.1.3、二〇二五 1.5 和本站 5259／5260。核读安装版 <code>edit-site.js</code> 的样板筛选、分类计数、搜索排序和视图状态，以及 <code>block-editor.js</code> 的缩略图缩放。复用 W47 的 98 项注册及 70 项匿名页面证据。修前核对桌面与窄屏目录和分类，冻结条目见 <code>w48-freeze.json</code>。</p>
+<table><thead><tr><th>编号</th><th>发现与修复</th></tr></thead><tbody>
+<tr><td>W48-A</td><td>恢复按源文件登记顺序浏览，支持显式标题升降序。独立设计目录和来源筛选可继续访问本站 7 个内置备用样板。原版 70 个主题样板的四页顺序与本站逐条相同。</td></tr>
+<tr><td>W48-B</td><td>目录将查询相关样板归到「文章」，保留旧分类链接，增加「未分类」和有内容时的「我的样板」。两站的评价、服务、媒体、页面、文章形式、文章和未分类七组结果均一致。</td></tr>
+<tr><td>W48-C</td><td>搜索按标题精确匹配、标题开头及多词匹配排序。六组原版搜索结果逐项复现，<code>link bio</code> 返回三个样板。同步状态、来源、顺序、密度、页长及预览显隐即时生效。实测菜单焦点、Escape 归位、分类切换保留视图、重开和重置。</td></tr>
+<tr><td>W48-D</td><td>站点目录的卡片按原版正方形裁切，70 个 iframe 使用声明宽度或默认 1200px，等比例缩到卡片。1440px 首排四张均为 251px 方形。预览里的区块局部样式覆盖默认主题规则，封面实测 1200px 内框、288px 标题及图片解码。目录详情打开和返回通过。</td></tr>
+</tbody></table>
+<p>两端 390px 触摸进入媒体分类，页面无横向溢出并采集减少动效状态。本站两个卡片标题与排版宽度核对通过。原版手机卡片标题未稳定出现，保留截图及分类结果，逐卡视觉比对继续开放。本站两个同步状态夹具已回收。版本为 1.0.14。</p>
+<p>Debug 和 Release 全量各 782 项通过、64 项按条件跳过。目录预览最终调整后两种构建均零警告，各重跑 5 项样板工作区测试通过。CLI 安装和宿主健康检查通过，格式检查退出 0，加载工作区时有警告。G 盘证据为 <code>w48-catalog-source.json</code>、<code>w48-acceptance-final.json</code>、<code>w48-acceptance-mobile-final.json</code>、<code>w48-preview-detail.json</code> 与 <code>w48-stock-checklist.json</code>。后续按区块族推进逐样板页面和块操作，结合清单核对 28 个模板专用项及 WordPress.org 远程来源。</p>
 </article></main></body></html>
