@@ -26,7 +26,55 @@ const FIELDS = ["contentSize", "wideSize", "justifyContent"] as const;
 type Field = (typeof FIELDS)[number];
 const positions = ["left", "center", "right"] as const;
 
-export function LayoutPanel(props: LayoutPanelProps) {
+export function GroupLayoutVariations({
+  definition,
+  node,
+  disabled,
+  onChange,
+}: Pick<LayoutPanelProps, "definition" | "node" | "disabled" | "onChange">) {
+  const layout = effectiveLayout(definition, node.attrs);
+  const selected = groupMode(layout);
+  const locked = disabled || layoutBindingBlocked("layout", bindingsOf(node));
+  const choices = groupChoices();
+  const select = (value: typeof selected) => {
+    if (!locked && value !== selected) onChange({ layout: groupLayout(layout, value) }, true);
+  };
+  return (
+    <div
+      class="npe-layout__variations"
+      role="radiogroup"
+      aria-label={__("GroupLayout.TransformVariation")}
+      onKeyDown={(event) => {
+        if (locked) return;
+        const { key, currentTarget } = event;
+        const buttons = [...currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+        const current = buttons.findIndex(button => button === event.target);
+        if (current < 0) return;
+        const rtl = getComputedStyle(currentTarget).direction === "rtl";
+        const step = key === "ArrowRight" ? (rtl ? -1 : 1) : key === "ArrowLeft" ? (rtl ? 1 : -1)
+          : key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0;
+        const next = key === "Home" ? 0 : key === "End" ? buttons.length - 1
+          : step ? (current + step + buttons.length) % buttons.length : -1;
+        if (next < 0) return;
+        event.preventDefault();
+        buttons[next]?.focus();
+        const item = choices[next];
+        if (item) select(item.value);
+      }}
+    >
+      {choices.map(item => (
+        <button type="button" key={item.value} role="radio"
+          aria-label={selected === item.value ? item.label : sprintf(__("GroupLayout.TransformOption"), item.label)}
+          aria-checked={selected === item.value} tabIndex={selected === item.value ? 0 : -1}
+          disabled={locked} onClick={() => select(item.value)}>
+          <WpIcon name={item.icon} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function LayoutPanel(props: LayoutPanelProps & { readonly showVariations?: boolean }) {
   if (!props.definition.supports?.layout || ["core/details", "core/accordion-item", "core/accordion-panel", "core/tabs"].includes(props.definition.name)) return null;
   const layout = props.definition.name === "core/tab-list" ? { ...layoutRecord(props.node.attrs.layout), type: "flex" } : effectiveLayout(props.definition, props.node.attrs) ?? {};
   // 普通流的设备间距由尺寸面板管理，内容宽度与对齐只作用于受限布局。
@@ -35,28 +83,10 @@ export function LayoutPanel(props: LayoutPanelProps) {
   const resolvedProps = (props.definition.name === "core/tab-list" || props.node.attrs.layout == null) && Object.keys(layout).length
     ? { ...props, node: props.node.type.create({ ...props.node.attrs, layout }, props.node.content, props.node.marks) }
     : props;
-  const disabled = props.disabled || layoutBindingBlocked("layout", bindingsOf(props.node));
   return (
     <>
-      {props.definition.name === "core/group" && !props.responsive && (
-        <div class="npe-layout__variations" role="group" aria-label={__("GroupLayout.Transform")}>
-          {groupChoices().map((item) => (
-            <button
-              type="button"
-              key={item.value}
-              aria-label={item.label}
-              aria-pressed={groupMode(layout) === item.value}
-              disabled={disabled}
-              onClick={() => {
-                if (!disabled && groupMode(layout) !== item.value)
-                  props.onChange({ layout: groupLayout(layout, item.value) }, true);
-              }}
-            >
-              <WpIcon name={item.icon} />
-            </button>
-          ))}
-        </div>
-      )}
+      {props.showVariations !== false && props.definition.name === "core/group" && !props.responsive &&
+        <GroupLayoutVariations {...resolvedProps} />}
       {layout.type === "grid" ? (
         <GridLayoutPanel key={`${props.prefix}-${props.node.attrs.id}-grid`} {...resolvedProps} />
       ) : layout.type === "flex" ? (

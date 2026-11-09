@@ -15,14 +15,15 @@ export function groupMode(raw: unknown): GroupLayout {
 }
 export function groupChoices(context?: "multiSelection") {
   return [
-    { value: "group" as const, label: __("GroupLayout.Group"), icon: "group" },
+    { value: "group" as const, label: __("GroupLayout.Group"), icon: "group", description: __("Common.GatherBlocksInALayoutContainer") },
     {
       value: "row" as const,
       label: context === "multiSelection" ? __("GroupLayout.WrapAsRow") : __("GroupLayout.Row"),
       icon: "row",
+      description: __("GroupLayout.RowDescription"),
     },
-    { value: "stack" as const, label: __("GroupLayout.Stack"), icon: "stack" },
-    { value: "grid" as const, label: __("GroupLayout.Grid"), icon: "grid" },
+    { value: "stack" as const, label: __("GroupLayout.Stack"), icon: "stack", description: __("GroupLayout.StackDescription") },
+    { value: "grid" as const, label: __("GroupLayout.Grid"), icon: "grid", description: __("GroupLayout.GridDescription") },
   ];
 }
 export function directionLayout(raw: unknown, vertical: boolean) {

@@ -1059,5 +1059,14 @@
 <tr><td>拆分与存储</td><td>概览行菜单和区块工具栏共用拆分确认，管理样板链接通往实际目录。拆分只清除 <code>patternName</code>。用独立测试页脚实测取消、拆分、撤销、重做、保存、重开及匿名页读回。名称、布局、描述、分类和块 ID 均保留。父模板的仅内容概览、链接排序、拖放和联合保存回归通过。</td></tr>
 </tbody></table>
 <p>源码证据 <code>w69-wp-theme-source.json</code>、<code>w69-wp-all-parts.json</code>，两站浏览器证据 <code>w69-wp-root.json</code>、<code>w69-wp-detach.json</code>、<code>w69-np-acceptance.json</code>、<code>w69-inline-regression.json</code> 和 <code>w69-linked-regression.json</code> 均在 G 盘。编辑器全量 1007 项通过，最后的焦点调整定向回归 106 项通过，类型检查、构建、格式、CLI 和宿主健康检查通过。Debug 和 Release 分别首轮通过 785 项、跳过 64 项，各有一项主题安装用例失败，分别单独复跑通过。此批验收范围为模板部件。</p>
-<p>后续核对组检查器。390px 的原版页脚截图显示布局变体在样式区上方，本站放在背景设置后，样式卡文案也不同。对应截图为 <code>w69-wp-footer-390.png</code> 和 <code>w69-np-footer-390.png</code>。把该页检查器的控件顺序、拖放与动效集中记录后再统一修复。</p>
+<p>390px 页脚的组检查器差异在 <a href="#group-inspector-variations">W70</a> 集中处理。</p>
+<h2 id="group-inspector-variations">TT5-W70 组检查器的布局与样式</h2>
+<p>基准 <code>9068a57c</code>。核读 Docker WordPress 7.1.3 的 <code>BlockVariationTransforms</code>、<code>BlockStyles</code>、<code>PreviewBlockPopover</code> 及二〇二五 1.5 的五个区段样式 JSON。实测页脚和大标题页眉在 1440px 与 390px 的检查器，盘点布局、样式、排版、背景、尺寸、边框、元素、定位及高级设置，记录分区和减少动效状态。</p>
+<table><thead><tr><th>差异</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W70-A 布局变体</td><td>把变体移到区块卡片下。四个按钮组成单选组，仅选中项进入 Tab 顺序，方向键切换并保留焦点。卡片跟随 Row、Stack 或 Grid 显示名称与说明。复用原有布局事务，保留兼容的布局属性、扩展字段与子块 ID。</td></tr>
+<tr><td>W70-B 样式卡片</td><td>对齐 Styles 菜单、英文 Style 1–5、当前项提示和重置。桌面悬停或键盘聚焦约 250ms 后，用同一主题样式渲染独立示例。窄屏无预览，仍可点击选择。原版将重置写为 <code>is-style-default</code>，本站保存缺省样式，并能从旧正文的同名类切换到其他样式，同时保留自定义类。</td></tr>
+<tr><td>W70-C 高级设置</td><td>组的锚点、附加 CSS 类和 HTML 元素顺序与原版一致。高级设置默认折叠，Enter、空格均可操作。本站沿用已支持的 <code>nav</code> 语义标签。</td></tr>
+</tbody></table>
+<p>原版两宽实测重置及网格与样式保存重开。本站两宽实测变体切换、样式预览条件、重置撤销重做、组内鼠标拖放或键盘排序、保存重开及匿名页的网格和样式。最后的截图复验在 390px 页脚确认首个布局按钮与第二张样式卡的边界坐标和原版一致。截图及证据在 G 盘，见 <code>w70-freeze.json</code>、<code>w70-wp-group-source.json</code>、<code>w70-style-preview-reference.json</code>、<code>w70-wp-native-save.json</code>、<code>w70-group-acceptance.json</code> 和 <code>w70-group-visual-verified.json</code>。</p>
+<p>编辑器全量 1007 项通过，收尾定向回归 89 项通过。类型、CSS 检查、资源构建、格式、CLI 和宿主健康检查通过。Debug 与 Release 构建零警告，两配置首轮各通过 785 项并跳过 64 项。Debug 的 Windows 插件安装目录锁和 Release 的词条清单同步检查分别单独复跑通过。</p>
 </article></main></body></html>

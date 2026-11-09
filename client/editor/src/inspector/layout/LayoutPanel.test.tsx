@@ -6,6 +6,8 @@ import { CORE_BLOCKS } from "../../schema/definitions";
 import { BINDINGS_ATTR, buildSchema, nodeName } from "../../schema/schema";
 import { LayoutPanel } from "./LayoutPanel";
 
+const transformTo = (label: string) => sprintf(__("GroupLayout.TransformOption"), label);
+
 it("组布局在同一场景中显隐、切换、六单位编辑与独立重置，保留未知字段并保护绑定", async () => {
   const host = document.createElement("div");
   document.body.append(host);
@@ -197,7 +199,14 @@ it("行布局可选项先显示再编辑，换向保留可用对齐并重置不�
     expect(change.mock.lastCall![1]).toBe(true);
     expect(host.querySelector('[role="switch"]')).toBeNull();
     await click("布局 选项");
-    await click(__("GroupLayout.Stack"));
+    const row = button(__("GroupLayout.Row"));
+    expect(row.getAttribute("aria-checked")).toBe("true");
+    expect(button(transformTo(__("GroupLayout.Stack"))).tabIndex).toBe(-1);
+    await act(() => {
+      row.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    });
+    await show();
+    expect(document.activeElement).toBe(button(__("GroupLayout.Stack")));
     expect(layout()).toMatchObject({ type: "flex", orientation: "vertical", extension: "keep" });
     attrs = { ...attrs, [BINDINGS_ATTR]: { layout: { source: "test" } } };
     change.mockClear();
@@ -209,7 +218,7 @@ it("行布局可选项先显示再编辑，换向保留可用对齐并重置不�
         ),
       ].every((item) => item.disabled),
     ).toBe(true);
-    await click(__("GroupLayout.Row"));
+    await click(transformTo(__("GroupLayout.Row")));
     expect(change).not.toHaveBeenCalled();
     activeDefinition = CORE_BLOCKS.find(item => item.name === "core/buttons")!;
     attrs = { id: "buttons", layout: null };
@@ -390,9 +399,9 @@ it("网格父布局同步自动列宽和旧手动列行，重置及转换回退�
     await click("布局 选项");
     attrs = { ...attrs, layout: manual };
     await show();
-    await click(__("GroupLayout.Row"));
+    await click(transformTo(__("GroupLayout.Row")));
     expect(layout()).toEqual({ type: "flex", flexWrap: "nowrap", extension: "keep" });
-    await click(__("GroupLayout.Grid"));
+    await click(transformTo(__("GroupLayout.Grid")));
     expect(layout()).toEqual({ type: "grid", extension: "keep" });
     attrs = { ...attrs, layout: manual };
     attrs = { ...attrs, [BINDINGS_ATTR]: { layout: { source: "test" } } };
@@ -403,7 +412,7 @@ it("网格父布局同步自动列宽和旧手动列行，重置及转换回退�
         (item) => item.disabled,
       ),
     ).toBe(true);
-    await click(__("GroupLayout.Row"));
+    await click(transformTo(__("GroupLayout.Row")));
     expect(change).not.toHaveBeenCalled();
   } finally {
     await act(() => render(null, host));

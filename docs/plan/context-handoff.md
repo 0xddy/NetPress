@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W70 基准 `9068a57c`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5303。核读真实 Group 布局变体、样式菜单、预览与主题区段样式。页脚和大标题页眉的两宽检查器按 W70-A～C 批量对齐变体位置、单选键盘、Styles 菜单、桌面示例和高级设置顺序。两宽验证样式重置历史、组内排序、旧默认类、保存重开与匿名页网格。G 盘 `w70-freeze.json`、`w70-wp-group-source.json`、`w70-style-preview-reference.json`、`w70-wp-native-save.json`、`w70-group-acceptance.json`，台账 `#group-inspector-variations`。
+
 - TT5-W69 基准 `3bfeab6c`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5302。核读已安装 `resolve_pattern_blocks`、`PatternsManageButton` 和七个主题部件引用。六个单根部件的真实区块附加样板标题、来源、分类和描述，Sidebar 保留三根。两宽独立入口和首页聚焦入口验证概览收折、选区、Enter 回画布、检查器和桌面面包屑。两宽测试页脚从列表和工具栏实测取消、拆分、撤销、重做、保存重开、匿名读回，拆分只清来源。原位内容树、导航排序和跨部件联合保存回归。G 盘 `w69-wp-all-parts.json`、`w69-wp-root.json`、`w69-wp-detach.json`、`w69-np-acceptance.json`、`w69-inline-regression.json`、`w69-linked-regression.json`，台账 `#template-part-pattern-roots`。保留原有工作区脏文件，下一批从 45/47 台账的未关闭交互与控件收口。
 
 - TT5-W68 基准 `a07befb0`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5301。核读受控部件内容角色、概览过滤、面包屑与移动和插入权限。首页、普通页面、404 的页眉和页脚在 1440／390px 对齐可见内容层级与读屏计数。两宽验证页脚导航键盘排序和撤销、页眉及页脚聚焦时的结构入口、返回原位、嵌套段落保存重开与匿名读回。模式保留在会话，序列化未新增模板锁。W67 跨部件拖放与冲突回归通过。原版聚焦树保留部件名称根行，本站从布局组开始。G 盘证据 `w68-freeze.json`、`w68-acceptance.json`、`w68-nested-save-5301.json`、`w68-linked-regression.json`，台账 `#template-part-content-only`。

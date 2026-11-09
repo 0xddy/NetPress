@@ -21989,17 +21989,37 @@ msgstr "<a>链接关系</a>属性定义了链接资源与当前文档之间的�
 msgid "ImageLink.LinkClass"
 msgstr "链接 CSS 类"
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.Row"
 msgstr "行"
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.Stack"
 msgstr "堆叠"
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.Grid"
 msgstr "网格"
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.Group"
 msgstr "群组"
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx
+msgid "GroupLayout.TransformVariation"
+msgstr "转换布局变体"
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx
+msgid "GroupLayout.TransformOption"
+msgstr "转换为{0}"
+
+#: client/editor/src/inspector/supports.tsx
+msgid "BlockStyles.Styles"
+msgstr "样式"
+
+#: client/editor/src/inspector/supports.tsx
+msgid "BlockStyles.Options"
+msgstr "样式选项"
 
 msgid "GroupLayout.Transform"
 msgstr "转换为"
@@ -22088,12 +22108,15 @@ msgstr "行跨度"
 msgid "GroupLayout.WrapAsRow"
 msgstr "行列"
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.RowDescription"
 msgstr "水平排列区块。"
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.StackDescription"
 msgstr "垂直排列区块。"
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.GridDescription"
 msgstr "在网格中排列区块。"
 

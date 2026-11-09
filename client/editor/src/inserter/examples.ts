@@ -70,8 +70,26 @@ const EXAMPLES: Readonly<Record<string, () => Block>> = {
   "core/group": () => ({
     id: id(),
     type: "core/group",
+    attrs: {
+      layout: { type: "constrained", justifyContent: "center" },
+      customPaddingTop: "4em",
+      customPaddingBottom: "4em",
+      customPaddingLeft: "3em",
+      customPaddingRight: "3em",
+    },
     children: [
-      paragraph(__("Examples.AGroupBringsSeveralBlocksTogetherWithSharedBackgroundSpacing")),
+      { id: id(), type: "core/heading", attrs: { text: __("Examples.SectionHeading"), level: 2, align: "center" } },
+      {
+        id: id(),
+        type: "core/paragraph",
+        attrs: { text: __("Examples.AGroupBringsSeveralBlocksTogetherWithSharedBackgroundSpacing"), align: "center" },
+      },
+      {
+        id: id(),
+        type: "core/buttons",
+        attrs: { layout: { type: "flex", justifyContent: "center" } },
+        children: [{ id: id(), type: "core/button", attrs: { text: __("Examples.TakeAction") } }],
+      },
     ],
   }),
 };

@@ -59,6 +59,7 @@ import { ModuleSlot } from "../plugins/ModuleSlot";
 import { attributeSaid } from "./announce";
 import { AttributeControls, editableAttributes } from "./attributes";
 import { Box, SupportsPanels } from "./supports";
+import { groupChoices, groupMode } from "./layout/group-layout";
 import { QueryPanel } from "./query/QueryPanel";
 import { QueryPaginationPanel } from "./query/QueryPaginationPanel";
 import { BindingsPanel } from "./bindings/BindingsPanel";
@@ -293,18 +294,21 @@ export function BlockPanel({
   const zoomGroup = sidebar && section === "zoom" && definition.name === "core/group";
   const dateVariation = definition.name === "core/post-date" ? postDateVariation(node) : null;
   const termsVariation = activeBlockVariation(definition, node);
+  const layoutMode = definition.name === "core/group" ? groupMode(effectiveLayout(definition, node.attrs)) : null;
+  const layoutVariation = layoutMode && layoutMode !== "group" ? groupChoices().find(item => item.value === layoutMode) : undefined;
+  const icon = layoutVariation?.icon ?? termsVariation?.icon ?? definition.icon;
   const title =
     dateVariation === "modified"
       ? __("PostDateSettings.ModifiedDate")
       : dateVariation === "date"
         ? __("PostDateSettings.PostDate")
-        : termsVariation?.title ?? definition.title;
+        : layoutVariation?.label ?? termsVariation?.title ?? definition.title;
   const description =
     dateVariation === "modified"
       ? __("PostDateSettings.ModifiedDateDescription")
       : dateVariation === "date"
         ? __("PostDateSettings.PostDateDescription")
-        : termsVariation?.description ?? definition.description;
+        : layoutVariation?.description ?? termsVariation?.description ?? definition.description;
 
   const prefix = `npe-${String(node.attrs.id ?? target.pos)}`;
   const tabsPrefix = `${prefix}-${definition.name.slice(5)}`;
@@ -380,7 +384,7 @@ export function BlockPanel({
       </div>
     );
   }
-  if (mode === "disabled") return <BlockCard icon={termsVariation?.icon ?? definition.icon} title={title} name={blockName(node)} description={description} />;
+  if (mode === "disabled") return <BlockCard icon={icon} title={title} name={blockName(node)} description={description} />;
   // 原生 InspectorControls 的内容模式只接 content/list 两组；各设置面板属于默认组。
   const contentInspector = definition.name === "core/image" || NAVIGATION_BLOCKS.includes(definition.name);
   const autoInspector = module?.autoInspector !== false && (defaultEditing || contentInspector);
@@ -637,7 +641,7 @@ export function BlockPanel({
       {sidebar || responsive ? (
         <>
           <BlockCard
-            icon={termsVariation?.icon ?? definition.icon}
+            icon={icon}
             title={title}
             name={blockName(node)}
             description={description}

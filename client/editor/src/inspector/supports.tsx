@@ -24,7 +24,8 @@ import { TypographyPanel } from "./typography/TypographyPanel";
 import { BorderPanel } from "./BorderPanel";
 import { DimensionsPanel } from "./spacing/DimensionsPanel";
 import { useGridContext } from "./spacing/grid-context";
-import { LayoutPanel } from "./layout/LayoutPanel";
+import { GroupLayoutVariations, LayoutPanel } from "./layout/LayoutPanel";
+import { GroupStylePicker } from "./GroupStylePicker";
 import { DropdownMenu } from "../app/components/DropdownMenu";
 import type { EditorStore } from "../ui/store";
 import {
@@ -213,26 +214,34 @@ export function SupportsPanels({
     supports?.anchor === true ||
     supportsClassName(definition) ||
     (["core/group", "core/post-content"].includes(definition.name) && !!definition.attributes.tagName?.values?.length);
+  const semanticTagControl = ["core/group", "core/post-content"].includes(definition.name) && (
+    <GroupHTMLElementControl store={store} definition={definition} node={node} prefix={prefix} onChange={onChange} />
+  );
   const currentAlign =
     text(node, "align") || (definition.attributes.align?.default as string) || "none";
+  const groupInspector = appearance && sidebar && !responsive && definition.name === "core/group";
+  const groupStyles = groupInspector && hasStyles;
+  const stylesLabel = groupStyles ? __("BlockStyles.Styles") : __("Announce.Style");
   const dedicatedStyles =
     appearance &&
     sidebar &&
     hasStyles &&
-    ["core/separator", "core/quote", "core/button"].includes(definition.name);
+    (groupStyles || ["core/separator", "core/quote", "core/button"].includes(definition.name));
   const classNames = text(node, "className").split(/\s+/).filter(Boolean);
   const registered = definition.styles ?? [];
   const isStyleClass = (token: string) =>
-    registered.some((style) => token === `is-style-${style.name}`);
-  const selectedStyle = text(node, "style") || classNames.find(isStyleClass)?.slice(9) || "";
+    (groupStyles && token === "is-style-default") || registered.some((style) => token === `is-style-${style.name}`);
+  const storedStyle = text(node, "style") || classNames.find(isStyleClass)?.slice(9) || "";
+  const selectedStyle = groupStyles && storedStyle === "default" ? "" : storedStyle;
   const quote = definition.name === "core/quote";
   const managedStyle =
-    quote || definition.name === "core/button" || definition.name === "core/site-logo";
+    groupStyles || quote || definition.name === "core/button" || definition.name === "core/site-logo";
   const variationBlocked =
-    managedStyle &&
-    (!!bindingsOf(node).style || (classNames.some(isStyleClass) && !!bindingsOf(node).className));
+    (groupStyles && readOnly) || (managedStyle &&
+    (!!bindingsOf(node).style || (classNames.some(isStyleClass) && !!bindingsOf(node).className)));
+  const canResetStyle = !variationBlocked && !!selectedStyle;
   const setRegisteredStyle = (style: string) => {
-    if (variationBlocked) return;
+    if (variationBlocked || (groupStyles && style === selectedStyle)) return;
     const patch: Record<string, unknown> = { style: style || null };
     if (classNames.some(isStyleClass))
       patch.className = classNames.filter((name) => !isStyleClass(name)).join(" ") || null;
@@ -240,23 +249,26 @@ export function SupportsPanels({
   };
   return (
     <>
+      {groupInspector && supports?.layout && (
+        <GroupLayoutVariations disabled={readOnly} definition={definition} node={node} onChange={onChangeMany} />
+      )}
       {dedicatedStyles && (
-        <section class="npe-typography" aria-label={__("Announce.Style")}>
+        <section class="npe-typography" aria-label={stylesLabel}>
           <div class="npe-typography__heading">
-            <h2>{__("Announce.Style")}</h2>
+            <h2>{stylesLabel}</h2>
             <DropdownMenu
               icon="more-vertical"
-              label={__("Separator.StyleOptions")}
+              label={groupStyles ? __("BlockStyles.Options") : __("Separator.StyleOptions")}
               toggleProps={{ size: "small" }}
               groups={[
                 {
-                  label: __("Announce.Style"),
+                  label: stylesLabel,
                   items: [
                     {
                       id: "variation",
                       label: __("Separator.Variation"),
                       checked: selectedStyle ? undefined : true,
-                      disabled: variationBlocked || !selectedStyle,
+                      disabled: !canResetStyle,
                       ariaLabel: selectedStyle
                         ? sprintf(__("DimensionsPanel.Reset"), __("Separator.Variation"))
                         : __("Separator.Variation"),
@@ -270,7 +282,7 @@ export function SupportsPanels({
                     {
                       id: "reset",
                       label: __("BindingsPanel.ResetAll"),
-                      disabled: variationBlocked || !selectedStyle,
+                      disabled: !canResetStyle,
                       onSelect: () => setRegisteredStyle(""),
                     },
                   ],
@@ -278,13 +290,16 @@ export function SupportsPanels({
               ]}
             />
           </div>
-          <StylePicker
+          {groupStyles ? <GroupStylePicker
+            key={String(node.attrs.id)} definition={definition} codec={store?.canvas.codec}
+            value={selectedStyle} onChange={setRegisteredStyle} disabled={variationBlocked}
+          /> : <StylePicker
             definition={definition}
             value={selectedStyle}
             prefix={prefix}
             onChange={setRegisteredStyle}
             disabled={variationBlocked}
-          />
+          />}
         </section>
       )}
       {(appearance || zoomGroup) && !dedicatedStyles && (hasStyles || aligns) && (
@@ -356,6 +371,7 @@ export function SupportsPanels({
         <LayoutPanel
           disabled={readOnly}
           responsive={!!responsive}
+          showVariations={!groupInspector}
           announce={announce}
           definition={definition}
           node={node}
@@ -563,15 +579,7 @@ export function SupportsPanels({
               onChange={(value) => onChange("tagName", value)}
             />
           )}
-          {["core/group", "core/post-content"].includes(definition.name) && (
-            <GroupHTMLElementControl
-              store={store}
-              definition={definition}
-              node={node}
-              prefix={prefix}
-              onChange={onChange}
-            />
-          )}
+          {definition.name === "core/post-content" && semanticTagControl}
           {supports?.anchor && (
             <TextControl
               id={`${prefix}-anchor`}
@@ -593,6 +601,7 @@ export function SupportsPanels({
               onChange={(value) => onChange("className", value || null)}
             />
           )}
+          {definition.name === "core/group" && semanticTagControl}
           {hasBlockCss && (
             <AdditionalBlockCss store={store} node={node} prefix={prefix} onChange={onChange} />
           )}

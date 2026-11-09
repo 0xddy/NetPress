@@ -4403,7 +4403,7 @@ msgstr "Embed inserted"
 #: client/editor/src/schema/definitions.ts:699
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:220
 msgid "Common.GatherBlocksInALayoutContainer"
-msgstr "Gather blocks in a container."
+msgstr "Gather blocks in a layout container."
 
 #. 给引文提供视觉强调。「在引用其他人时我们也加强了自己的论述。」——胡里奥·科塔萨尔
 #: client/editor/src/schema/definitions.ts:290
@@ -21989,17 +21989,37 @@ msgstr "The <a>Link Relation</a> attribute defines the relationship between a li
 msgid "ImageLink.LinkClass"
 msgstr "Link CSS class"
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.Row"
 msgstr "Row"
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.Stack"
 msgstr "Stack"
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.Grid"
 msgstr "Grid"
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.Group"
 msgstr "Group"
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx
+msgid "GroupLayout.TransformVariation"
+msgstr "Transform to variation"
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx
+msgid "GroupLayout.TransformOption"
+msgstr "Transform to {0}"
+
+#: client/editor/src/inspector/supports.tsx
+msgid "BlockStyles.Styles"
+msgstr "Styles"
+
+#: client/editor/src/inspector/supports.tsx
+msgid "BlockStyles.Options"
+msgstr "Styles options"
 
 msgid "GroupLayout.Transform"
 msgstr "Transform to"
@@ -22088,12 +22108,15 @@ msgstr "Row span"
 msgid "GroupLayout.WrapAsRow"
 msgstr "Row"
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.RowDescription"
 msgstr "Arrange blocks horizontally."
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.StackDescription"
 msgstr "Arrange blocks vertically."
 
+#: client/editor/src/inspector/layout/group-layout.ts
 msgid "GroupLayout.GridDescription"
 msgstr "Arrange blocks in a grid."
 

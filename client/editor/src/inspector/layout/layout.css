@@ -115,22 +115,21 @@
 /* 群组变体与 flex 两组轴控件。 */
 .npe-layout__variations {
   display: flex;
-  gap: var(--npa-wp-spacing-control-gap);
-  padding: var(--npa-wp-spacing-panel-padding);
+  padding: 1px calc(var(--npa-wp-spacing-panel-padding) + 1px) calc(var(--npa-wp-spacing-panel-padding) + 1px);
 }
 .npe-layout__variations button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border: 1px solid transparent;
   border-radius: var(--npa-wp-r-xs);
   background: transparent;
   color: var(--npa-wp-text);
   cursor: pointer;
 }
-.npe-layout__variations button[aria-pressed="true"] {
+.npe-layout__variations button[aria-checked="true"] {
   border-color: var(--npa-wp-text);
 }
 .npe-layout__variations button:focus-visible {

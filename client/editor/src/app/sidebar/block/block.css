@@ -310,6 +310,34 @@
   font-weight: 600;
 }
 
+.npe-block-tab .npe-style-choices .npe-style {
+  background: transparent;
+  border: 1px solid transparent;
+  transition: border-color 100ms, background-color 100ms, color 100ms;
+}
+
+.npe-block-tab .npe-style-choices .npe-style.is-current {
+  background: var(--npa-wp-pressed-bg);
+}
+
+.npe-block-tab .npe-style-choices .npe-style:not(.is-current):hover:not(:disabled) {
+  border-color: var(--npa-wp-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npe-block-tab .npe-style-choices .npe-style {
+    transition: none;
+  }
+}
+
+.npe-style-preview {
+  pointer-events: none;
+}
+
+.npe-style-preview .npe-c-popover__content {
+  padding: 0;
+}
+
 /* 颜色圆点 */
 .npe-block-tab .npe-sw__dot {
   box-shadow: var(--npa-wp-sb-ring-swatch);
