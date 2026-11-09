@@ -158,7 +158,7 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         {
             Increment(_inputTypes, block.Type);
             var matched = MatchBlock(tree.Blocks, block.Indices);
-            Adapt(block, matched, expanded, adaptations);
+            Adapt(block, matched, expanded, relative, adaptations);
             Audit(block, expanded, differences, matched, adaptations);
         }
         AdaptTemplateLayout(relative, tree.Blocks, templateRoots, templatePartAreas);
@@ -308,8 +308,19 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
     }
 
     /// <summary>补齐官方 1.5 中已核实的表现，区块仍使用原生编辑能力。</summary>
-    private static void Adapt(SourceBlock source, Block? target, string markup, JsonArray adaptations)
+    private static void Adapt(SourceBlock source, Block? target, string markup, string relative, JsonArray adaptations)
     {
+        if (relative == "footer-social" && source.Type == "core/group"
+            && At(source.Attributes, "style.spacing.blockGap")?.ToString() == "var:preset|spacing|10")
+        {
+            // 上游样式没有声明间距 10，弹性容器在原版计算为零间距。
+            AdaptPresentation(source, target, adaptations, "style.spacing.blockGap", "var:preset|spacing|10", attrs =>
+            {
+                attrs.Remove("blockGap");
+                attrs["customBlockGap"] = "0";
+            });
+            return;
+        }
         var font = At(source.Attributes, "style.typography.fontSize")?.ToString();
         if (source.Type == "core/site-title" && font == "100px")
         {

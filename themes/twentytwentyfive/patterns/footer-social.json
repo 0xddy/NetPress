@@ -18,12 +18,12 @@
           "id": "27acf9527f4d792e36026a2bacaf4518",
           "type": "core/group",
           "attrs": {
-            "blockGap": "10",
             "layout": {
               "type": "flex",
               "orientation": "vertical",
               "justifyContent": "stretch"
-            }
+            },
+            "customBlockGap": "0"
           },
           "children": [
             {

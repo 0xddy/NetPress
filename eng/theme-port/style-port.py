@@ -514,7 +514,7 @@ ul.is-style-checkmark-list li{padding-inline-start:1ch}
 :where(.np-post-terms.is-style-post-terms-1)>a{display:inline-block}
 .skip-link:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip-link:focus{position:fixed;inset-block-start:1rem;inset-inline-start:1rem;z-index:100000;padding:.75rem 1rem;background:var(--np-color-base);color:var(--np-color-contrast)}
-.np-navigation__list.is-vertical>.np-navigation-item>.np-navigation-item__content{display:block}
+.np-navigation__list>.np-navigation-item>.np-navigation-item__content{display:block}
 /* 桌面独立子菜单箭头按原版图标宽度占位。 */
 @media(min-width:600px){
   .np-navigation>.np-navigation__list .np-navigation__toggle:not([hidden],[data-trigger="click"],[data-indicator="none"],.np-navigation__dialog *){min-width:.6em;min-height:.6em}
@@ -536,7 +536,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.17",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.18",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -600,6 +600,13 @@ body{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}
   margin-inline:calc(var(--np-spacing-50) * -1);
   padding-inline:var(--np-spacing-50);
 }
+/* 共享区域内的全宽块跨出地标留白，同时在块内保留原有内容宽度。 */
+.np-twentytwentyfive>:is(.site-header,.site-footer)>.np-region>.np-group.alignfull{
+  width:calc(100% + var(--np-spacing-50) * 2);
+  max-width:none;
+  margin-inline:calc(var(--np-spacing-50) * -1);
+}
+.np-twentytwentyfive>:is(.site-header,.site-footer)>.np-region>.np-group.alignfull:where(:not(.np-has-inline-padding)){padding-inline:var(--np-spacing-50)}
 /* 列表页的页眉内组和主容器承接全局留白。 */
 .np-twentytwentyfive:is(.home,.archive,.search)>#main>header.np-group.alignfull.is-layout-flow:not(.is-tt5-news-search-header)>.np-group.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
 .np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding):has(>.np-query),

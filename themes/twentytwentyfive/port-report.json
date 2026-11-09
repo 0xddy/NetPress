@@ -885,7 +885,16 @@
           ]
         }
       ],
-      "customCssAdaptations": [],
+      "customCssAdaptations": [
+        {
+          "type": "core/group",
+          "offset": 354,
+          "blockId": "27acf9527f4d792e36026a2bacaf4518",
+          "sourcePath": "style.spacing.blockGap",
+          "sourceValue": "var:preset|spacing|10",
+          "nativeControlExtended": false
+        }
+      ],
       "bindingFormatInert": false
     },
     {
