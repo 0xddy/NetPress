@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Xml;
 using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Logging;
@@ -37,6 +38,7 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
     private readonly ILogger<WxrExporter> _logger;
     private readonly IRichTextSanitizer? _richText;
     private readonly IEditorNoteStore? _editorNotes;
+    private readonly IBlockRegistry? _registry;
 
     /// <summary>创建导出器。</summary>
     /// <param name="contents">内容存储。</param>
@@ -53,7 +55,8 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
     /// <param name="media">媒体库；没有媒体子系统时附件只有内容行。</param>
     /// <param name="richText">现有富文本清洗器；独立调用未提供时脚注按字面编码。</param>
     /// <param name="editorNotes">私有编辑批注；与普通评论分开读取，导出仍用原生 note 类型。</param>
-    public WxrExporter(IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, IBlockRenderer blocks, IPermalinkRouter router, ISiteInfo site, TimeProvider time, ILogger<WxrExporter> logger, ICommentStore? comments = null, IMediaLibrary? media = null, IRichTextSanitizer? richText = null, IEditorNoteStore? editorNotes = null)
+    /// <param name="registry">区块注册表，用于区分仍可用的插件块和需要保留原生分隔符的未知块。</param>
+    public WxrExporter(IContentStore contents, ITermStore terms, IUserDirectory users, IContentTypeRegistry types, ITaxonomyRegistry taxonomies, IBlockRenderer blocks, IPermalinkRouter router, ISiteInfo site, TimeProvider time, ILogger<WxrExporter> logger, ICommentStore? comments = null, IMediaLibrary? media = null, IRichTextSanitizer? richText = null, IEditorNoteStore? editorNotes = null, IBlockRegistry? registry = null)
     {
         ArgumentNullException.ThrowIfNull(contents);
         ArgumentNullException.ThrowIfNull(terms);
@@ -79,6 +82,7 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
         _media = media;
         _richText = richText;
         _editorNotes = editorNotes;
+        _registry = registry;
     }
 
     /// <inheritdoc />
@@ -545,6 +549,23 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
         var html = new StringBuilder();
         foreach (var block in body.Blocks)
         {
+            if (WordPressFallback.IsPluginType(block.Type) && _registry?.Find(block.Type) is null)
+            {
+                var children = new string[block.Children.Count];
+                for (var i = 0; i < children.Length; i++)
+                    children[i] = await RenderAsync(new BlockTree { Blocks = [block.Children[i]] }, cancellationToken, audioMedia: audioMedia, queryIds: queryIds);
+                var fallback = WordPressFallback.Compose(WordPressFallback.Parts(block), children, _richText);
+                var attrs = block.Attrs is { ValueKind: JsonValueKind.Object } source ? JsonNode.Parse(source.GetRawText())?.AsObject() : null;
+                attrs?.Remove(WordPressFallback.Attribute);
+                html.Append("<!-- wp:").Append(block.Type);
+                if (SavedAttributes(block, attrs is { Count: > 0 } ? attrs.ToJsonString() : null) is { Length: > 0 } savedAttributes)
+                    html.Append(' ').Append(savedAttributes.Replace("--", "\\u002d\\u002d", StringComparison.Ordinal));
+                if (string.IsNullOrWhiteSpace(fallback))
+                    html.Append(" /-->\n\n");
+                else
+                    html.Append(" -->\n").Append(fallback).Append("\n<!-- /wp:").Append(block.Type).Append(" -->\n\n");
+                continue;
+            }
             if (block.Type == "core/shortcode")
             {
                 html.Append("<!-- wp:shortcode");

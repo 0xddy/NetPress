@@ -4497,7 +4497,7 @@ msgstr ""
 msgid "CommentsBlock.HeadingDescription"
 msgstr ""
 
-#: client/editor/src/canvas/views/index.ts:140
+#: client/editor/src/canvas/views/index.ts:142
 #: src/NetPress.Blocks/Core/CommentPartBlock.cs:157
 msgid "CommentsBlock.NewerComments"
 msgstr ""
@@ -4512,7 +4512,7 @@ msgstr ""
 msgid "CommentsBlock.Numbers"
 msgstr ""
 
-#: client/editor/src/canvas/views/index.ts:140
+#: client/editor/src/canvas/views/index.ts:142
 #: src/NetPress.Blocks/Core/CommentPartBlock.cs:157
 msgid "CommentsBlock.OlderComments"
 msgstr ""
@@ -6606,18 +6606,18 @@ msgstr ""
 msgid "Cover.VideoURLPlaceholder"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:324
+#: client/editor/src/canvas/create.ts:325
 msgid "Create.BlockDeleted"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:249
+#: client/editor/src/canvas/create.ts:250
 #: client/editor/src/inspector/BlockPanel.tsx:226
 #: client/editor/src/toolbar/BlockToolbar.tsx:200
 #: client/editor/src/toolbar/BlockTools.tsx:551
 msgid "Create.BlocksSelected"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:614
+#: client/editor/src/canvas/create.ts:616
 #: client/editor/src/classic/main.ts:239
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:552
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:380
@@ -6625,24 +6625,24 @@ msgstr ""
 msgid "Create.Content"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:238
+#: client/editor/src/canvas/create.ts:239
 #: client/editor/src/list-view/ListView.tsx:498
 #: client/editor/src/list-view/ListView.tsx:626
 msgid "Create.Dropped"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:321
+#: client/editor/src/canvas/create.ts:322
 #: client/editor/src/toolbar/BlockTools.tsx:387
 msgid "Create.Duplicated"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:238
+#: client/editor/src/canvas/create.ts:239
 #: client/editor/src/canvas/toolbar-drop.ts:142
 msgid "Create.Moved"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:318
-#: client/editor/src/canvas/create.ts:320
+#: client/editor/src/canvas/create.ts:319
+#: client/editor/src/canvas/create.ts:321
 #: client/editor/src/list-view/ListView.tsx:481
 #: client/editor/src/list-view/ListView.tsx:490
 #: client/editor/src/list-view/ListView.tsx:734
@@ -6652,8 +6652,8 @@ msgstr ""
 msgid "Create.MovedDown"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:317
-#: client/editor/src/canvas/create.ts:319
+#: client/editor/src/canvas/create.ts:318
+#: client/editor/src/canvas/create.ts:320
 #: client/editor/src/list-view/ListView.tsx:481
 #: client/editor/src/list-view/ListView.tsx:490
 #: client/editor/src/list-view/ListView.tsx:728
@@ -6663,8 +6663,8 @@ msgstr ""
 msgid "Create.MovedUp"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:322
 #: client/editor/src/canvas/create.ts:323
+#: client/editor/src/canvas/create.ts:324
 #: client/editor/src/list-view/ListView.tsx:369
 msgid "Create.ParagraphInserted"
 msgstr ""
@@ -8479,7 +8479,7 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:205
 #: client/editor/src/canvas/views/embed.ts:395
 #: client/editor/src/canvas/views/embed.ts:412
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:618
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:621
 msgid "Embed.CannotEmbed"
 msgstr ""
 
@@ -9984,8 +9984,8 @@ msgid "Header.Redo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:129
-#: client/editor/src/canvas/create.ts:273
 #: client/editor/src/canvas/create.ts:274
+#: client/editor/src/canvas/create.ts:275
 #: client/editor/src/ui/Bar.tsx:69
 msgid "Header.Redone"
 msgstr ""
@@ -10005,7 +10005,7 @@ msgid "Header.Undo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:118
-#: client/editor/src/canvas/create.ts:272
+#: client/editor/src/canvas/create.ts:273
 #: client/editor/src/ui/Bar.tsx:58
 msgid "Header.Undone"
 msgstr ""
@@ -14978,7 +14978,7 @@ msgstr ""
 #: client/editor/src/app/mount.ts:391
 #: client/editor/src/app/navigation-overlays.ts:154
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:218
-#: client/editor/src/canvas/views/index.ts:238
+#: client/editor/src/canvas/views/index.ts:240
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:136
 #: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:79
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:564
@@ -17659,7 +17659,7 @@ msgstr ""
 msgid "PostAuthorBiography.Description"
 msgstr ""
 
-#: client/editor/src/canvas/views/index.ts:177
+#: client/editor/src/canvas/views/index.ts:179
 msgid "PostAuthorBiography.Placeholder"
 msgstr ""
 
@@ -18621,11 +18621,11 @@ msgstr ""
 msgid "Preformatted.Title"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:294
+#: client/editor-sdk/src/preview.tsx:295
 msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:231
+#: client/editor-sdk/src/preview.tsx:232
 #: client/editor/src/canvas/views/bindings.ts:550
 #: client/editor/src/canvas/views/comment-template.ts:121
 #: client/editor/src/canvas/views/navigation-menu.ts:307
@@ -18635,16 +18635,16 @@ msgstr ""
 msgid "Preview.PreviewFailed"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:152
+#: client/editor-sdk/src/preview.tsx:153
 msgid "Preview.PreviewFailedHTTP"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:286
+#: client/editor-sdk/src/preview.tsx:287
 #: client/editor/src/canvas/views/breadcrumbs.tsx:22
 msgid "Preview.RenderingPreview"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:278
+#: client/editor-sdk/src/preview.tsx:279
 #: client/editor/src/canvas/views/bindings.ts:551
 #: client/editor/src/canvas/views/categories.ts:181
 #: client/editor/src/canvas/views/comment-template.ts:122
@@ -18665,7 +18665,7 @@ msgstr ""
 msgid "Preview.Retry"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:264
+#: client/editor-sdk/src/preview.tsx:265
 msgid "Preview.ThisBlock"
 msgstr ""
 
@@ -19077,7 +19077,7 @@ msgstr ""
 msgid "QueryPanel.Categories"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:632
+#: client/editor/src/canvas/create.ts:634
 #: client/editor/src/inspector/query/QueryPanel.tsx:658
 msgid "QueryPanel.ClientNavigationUnsupported"
 msgstr ""
@@ -19829,7 +19829,7 @@ msgstr ""
 msgid "RegionsPage.CustomizedBlocks"
 msgstr ""
 
-#: client/editor/src/canvas/views/index.ts:239
+#: client/editor/src/canvas/views/index.ts:241
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:115
 msgid "RegionsPage.Empty"
 msgstr ""
@@ -21552,7 +21552,7 @@ msgstr ""
 msgid "Sidebar.ExpandMenu"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:566
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:569
 msgid "Site.ARegisteredBlockIsRequired"
 msgstr ""
 
@@ -21620,7 +21620,7 @@ msgstr ""
 msgid "Site.TheFrontPageAndThePostsPageCannotBeThe"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:631
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:634
 msgid "Site.TheSearchTermQIsRequired"
 msgstr ""
 
@@ -21632,11 +21632,11 @@ msgstr ""
 msgid "Site.TheTimeFormatIsWrong"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:613
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:616
 msgid "Site.TheUrlIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:618
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:621
 msgid "Site.ThisAddressIsNotSupported"
 msgstr ""
 
@@ -26121,6 +26121,14 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:123
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:169
 msgid "UnitInput.SelectUnit"
+msgstr ""
+
+#: client/editor/src/canvas/views/unknown-block.tsx:91
+msgid "UnknownBlock.KeepAsHTML"
+msgstr ""
+
+#: client/editor/src/canvas/views/unknown-block.tsx:126
+msgid "UnknownBlock.Unavailable"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:267

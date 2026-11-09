@@ -35,10 +35,11 @@ import { TagCloudView } from "./tag-cloud";
  */
 import { PATTERN_REF } from "../../patterns/service";
 import type { BlockDefinition } from "../../schema/definitions";
-import { nodeName } from "../../schema/schema";
+import { nodeName, UNKNOWN } from "../../schema/schema";
 import type { Codec } from "../../serialize/json";
 import { classicView } from "./classic-block";
 import { htmlView } from "./html-block";
+import { unknownView } from "./unknown-block";
 import { CoverView } from "./cover";
 import { MediaTextView } from "./media-text";
 import { ContentBoundaryView } from "./content-boundary";
@@ -78,6 +79,7 @@ export function createNodeViews(
   definitions: readonly BlockDefinition[] = [],
 ): NodeViewMap {
   const views: NodeViewMap = {
+    [UNKNOWN]: unknownView(context),
     [nodeName("core/shortcode")]: shortcodeView,
     [nodeName("core/math")]: (node, view, getPos) => new MathView(node, view, getPos, definitions.find(item => item.name === "core/math")!, context),
     [nodeName("core/button")]: (node, view) => new ButtonView(node, view),

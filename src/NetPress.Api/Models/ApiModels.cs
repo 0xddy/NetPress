@@ -1286,6 +1286,9 @@ public sealed class BlockRenderRequest
     /// <summary>只渲染一个区块（编辑器里单块预览）；给了它就不看树。</summary>
     public Block? Block { get; set; }
 
+    /// <summary>给画布降级预览返回清洗后的单块 HTML，并省略动态样式。</summary>
+    public bool SafeHtml { get; set; }
+
     /// <summary>渲染上下文：这块所在的内容。</summary>
     public BlockRenderContextRequest? Context { get; set; }
 }

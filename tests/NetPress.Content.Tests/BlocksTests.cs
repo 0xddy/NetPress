@@ -723,6 +723,35 @@ public sealed class BlockDispatcherTests
         Assert.Equal(savedUnknown, unknown.ToJson());
         Assert.Equal(savedUnknown, BlockTree.Parse(savedUnknown).ToJson());
 
+        // 只清洗外壳，已知子块仍正常渲染（包括标题锚点）。注释吞掉第二个插槽时，两个子块仍按原序输出一次。
+        var withShell = BlockTree.Parse("""
+            { "v": 1, "blocks": [
+              { "type": "acme/card", "attrs": {
+                "html": "<b>原始属性正文</b>",
+                "_netpressWpMarkup": [
+                  "<div class=\"wp-card\" onclick=\"shellAttack()\"><p>外壳前</p><script>shellAttack()</script>",
+                  "<p onmouseover=\"middleAttack()\">外壳中</p>",
+                  "<p>外壳后</p></div>"
+                ]
+              }, "children": [
+                { "type": "core/heading", "attrs": { "text": "子标题", "anchor": "known-heading" } },
+                { "type": "core/paragraph", "attrs": { "text": "子正文" } }
+              ] },
+              { "type": "acme/broken-card", "attrs": { "_netpressWpMarkup": ["<div>退化外壳", "<!--", "--></div>"] }, "children": [
+                { "type": "core/paragraph", "attrs": { "text": "退化子一" } },
+                { "type": "core/paragraph", "attrs": { "text": "退化子二" } }
+              ] }
+            ] }
+            """);
+        var savedWithShell = withShell.ToJson();
+        const string composed = "<div class=\"wp-card\"><p>外壳前</p><h2 id=\"known-heading\">子标题</h2>\n"
+            + "<p>外壳中</p><p>子正文</p>\n<p>外壳后</p></div>"
+            + "<div>退化外壳</div><p>退化子一</p>\n<p>退化子二</p>\n";
+        Assert.Equal(composed, renderer.Render(withShell).Value);
+        Assert.Equal(composed, (await renderer.RenderAsync(withShell, cancellationToken: TestContext.Current.CancellationToken)).Value);
+        Assert.Equal(savedWithShell, withShell.ToJson());
+        Assert.Equal(savedWithShell, BlockTree.Parse(savedWithShell).ToJson());
+
         // 同一渲染器在定义恢复后重新按正常定义分发，降级结果不能遮住恢复后的父块。
         var recoveringRegistry = new BlockRegistry();
         CoreBlocks.Register(recoveringRegistry);

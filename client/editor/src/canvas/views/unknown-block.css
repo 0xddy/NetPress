@@ -1,0 +1,24 @@
+.npe-unknown__warning {
+  display: grid;
+  justify-items: start;
+  gap: var(--npa-sp-2);
+  padding: var(--npa-sp-4);
+  border: 1px solid var(--npa-border-strong);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface);
+  color: var(--npa-text);
+  font-family: var(--npa-font);
+  font-size: var(--npa-fs-md);
+  line-height: var(--npa-lh-md);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.npe-unknown__preview:not(:empty) {
+  padding-block-start: var(--npa-sp-2);
+  overflow-wrap: anywhere;
+}
+
+.npe-unknown__preview [inert] {
+  pointer-events: none;
+}

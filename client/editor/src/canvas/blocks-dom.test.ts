@@ -3,7 +3,11 @@
  * 改了 toDOM 要同步前台 / 主题样式再更新快照（`npx vitest run -u`）。
  */
 import { DOMSerializer } from "prosemirror-model";
-import { describe, expect, it } from "vitest";
+import { type Block, type PreviewResult } from "@netpress/editor-sdk";
+import { act } from "preact/test-utils";
+import { NodeSelection } from "prosemirror-state";
+import { describe, expect, it, vi } from "vitest";
+import { createModuleRegistry } from "../plugins/modules";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, treeToDoc } from "../serialize/json";
@@ -15,6 +19,86 @@ import { FieldEdit, isFieldEditOnly } from "../bindings/field-edits";
 const schema = buildSchema(CORE_BLOCKS);
 const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
 const serializer = DOMSerializer.fromSchema(schema);
+
+it("未知块只读预览、重试、原地转换及撤销保留同一块的原始数据", async () => {
+  const mount = document.body.appendChild(document.createElement("div"));
+  const original: Block = {
+    id: "unknown",
+    type: "sample/missing",
+    name: "保留名称",
+    visibility: { viewport: { mobile: false } },
+    attrs: { _netpressWpMarkup: ["<section>", "</section>"] },
+    children: [{ id: "child", type: "core/paragraph", attrs: { text: "已保存的子内容" } }],
+  };
+  const result: PreviewResult = { html: '<p><a href="/post">清洗后的内容</a></p>', cacheTags: [] };
+  const preview = vi.fn<(block: Block) => Promise<PreviewResult>>()
+    .mockResolvedValueOnce(result).mockRejectedValueOnce(new Error("预览失败")).mockResolvedValue(result);
+  const listeners = new Set<() => void>();
+  const changes = vi.fn();
+  const allowedBlocks = [original.type, "core/html"];
+  const canvas = createCanvas(mount, {
+    definitions: CORE_BLOCKS,
+    onChange: changes,
+    tree: { v: 1, blocks: [{ id: "parent", type: "core/quote", attrs: { allowedBlocks },
+      children: [original, { id: "empty", type: original.type }] }] },
+    plugins: {
+      preview: { render: preview, subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); } },
+      modules: createModuleRegistry(),
+      host: { apiBase: "/api", csrf: { header: "X", token: "t" }, locale: "zh-CN",
+        user: { id: 1, name: "编辑", capabilities: [] }, contentId: 1, contentType: "post" },
+    },
+  });
+  const { view } = canvas;
+  const unknown = () => mount.querySelector<HTMLElement>('.npe-unknown[data-block-id="unknown"]');
+  const keep = () => unknown()?.querySelector<HTMLButtonElement>(".npe-unknown__keep");
+  const patchParent = (key: string, value: unknown) =>
+    view.dispatch(view.state.tr.setNodeAttribute(0, key, value).setMeta("addToHistory", false));
+  try {
+    await vi.waitFor(() => expect(unknown()?.querySelector("[inert] a")?.textContent).toBe("清洗后的内容"));
+    expect(unknown()?.querySelector(".npe-unknown__warning")?.textContent).toContain(original.type);
+    expect(preview).toHaveBeenCalledExactlyOnceWith(original, expect.any(AbortSignal), true);
+    expect(mount.querySelector('[data-block-id="empty"] button')).toBeNull();
+    expect(changes).not.toHaveBeenCalled();
+    const staleButton = keep()!;
+    view.setProps({ editable: () => false });
+    expect(keep()).toBeNull();
+    staleButton.click();
+    view.setProps({ editable: () => true });
+    expect(keep()).toBe(staleButton);
+    patchParent("templateLock", "insert");
+    expect(keep()).toBeNull();
+    patchParent("templateLock", false);
+    patchParent("allowedBlocks", [original.type]);
+    expect(keep()).toBeNull();
+    patchParent("allowedBlocks", allowedBlocks);
+    expect(keep()).toBe(staleButton);
+    expect(preview).toHaveBeenCalledTimes(1);
+
+    changes.mockClear();
+    const saved = canvas.getTree();
+    for (const listener of listeners) listener();
+    expect(keep()).toBeNull();
+    staleButton.click();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 340)));
+    const retry = unknown()?.querySelector<HTMLButtonElement>(".npe-preview--error button");
+    expect(retry).toBeTruthy();
+    expect(keep()).toBeNull();
+    await act(() => retry!.click());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 340)));
+    expect(preview).toHaveBeenCalledTimes(3);
+    expect(changes).not.toHaveBeenCalled();
+    keep()!.click();
+    expect(changes).toHaveBeenCalledTimes(1);
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(view.hasFocus()).toBe(true);
+    expect(canvas.getTree().blocks[0]!.children![0]).toEqual({
+      id: original.id, type: "core/html", name: original.name, visibility: original.visibility, attrs: { html: result.html },
+    });
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(canvas.getTree()).toEqual(saved);
+  } finally { canvas.destroy(); mount.remove(); }
+  expect(listeners.size).toBe(0);
+});
 
 it("站点文案共享、文字撤销、中文合成及只读都不把文案写入原子区块", async () => {
   const listeners = new Set<() => void>();

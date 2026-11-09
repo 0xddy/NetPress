@@ -2766,6 +2766,8 @@ export const sourceMessages: Record<string, string> = {
   "TypographyPanel.UseSizePreset": "\u4F7F\u7528\u9884\u8BBE\u5C3A\u5BF8",
   "TypographyPanel.Vertical": "\u5782\u76F4",
   "UnitInput.SelectUnit": "\u9009\u62E9\u5355\u4F4D",
+  "UnknownBlock.KeepAsHTML": "\u4FDD\u7559\u4E3A HTML",
+  "UnknownBlock.Unavailable": "\u60A8\u7684\u7AD9\u70B9\u6682\u4E0D\u652F\u6301\u201C{0}\u201D\u533A\u5757\u3002",
   "Video.DropVideo": "\u62D6\u653E\u89C6\u9891\u3001\u4E0A\u4F20\u6216\u4ECE\u5A92\u4F53\u5E93\u4E2D\u9009\u62E9\u3002",
   "Video.InsertURL": "\u4ECE URL \u63D2\u5165",
   "Video.PasteURL": "\u7C98\u8D34\u6216\u952E\u5165 URL",

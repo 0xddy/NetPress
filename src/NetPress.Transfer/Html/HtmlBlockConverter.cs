@@ -180,7 +180,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
         public int Start { get; } = start;
 
-        public StringBuilder Inner { get; } = new();
+        public List<StringBuilder> Parts { get; } = [new()];
+        public string Inner => string.Concat(Parts.Select(static part => part.ToString()));
 
         public List<Block> Children { get; } = [];
 
@@ -256,7 +257,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     {
         if (stack.Count > 0)
         {
-            stack.Peek().Inner.Append(text);
+            stack.Peek().Parts[^1].Append(text);
         }
         else if (!string.IsNullOrWhiteSpace(text))
         {
@@ -283,11 +284,13 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             // 图片无图注转换为封面时，WordPress 仍保存一个空段落作为盖字编辑入口。
             if (parent.Name == "core/cover" && frame.Name == "core/paragraph" && blocks.Count == 0)
             {
-                blocks.Add(Make("core/paragraph", TextBlockTransfer.Import(frame.Attributes, Body(frame.Inner.ToString()).QuerySelector("p"), "", heading: false)));
+                blocks.Add(Make("core/paragraph", TextBlockTransfer.Import(frame.Attributes, Body(frame.Inner).QuerySelector("p"), "", heading: false)));
                 GridSpanTransfer.Import(blocks[0], frame.Attributes);
                 ViewportStyleTransfer.Import(blocks[0], frame.Attributes);
             }
             parent.Children.AddRange(blocks);
+            foreach (var _ in blocks)
+                parent.Parts.Add(new StringBuilder());
             parent.ChildFrames.Add(frame);
         }
         else
@@ -300,13 +303,19 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     private List<Block> MapFrame(Frame frame, string outer, HtmlConvertOptions options)
     {
         var attrs = frame.Attributes;
+        if (WordPressFallback.IsPluginType(frame.Name))
+        {
+            var saved = attrs?.DeepClone().AsObject() ?? new JsonObject();
+            saved[WordPressFallback.Attribute] = new JsonArray(frame.Parts.Select(static part => JsonValue.Create(part.ToString())).ToArray());
+            return [Make(frame.Name, saved, frame.Children)];
+        }
         if (CommentsBlockTransfer.Matches(frame.Name))
             return [Make(frame.Name == "core/post-comments" ? "core/comments" : frame.Name, CommentsBlockTransfer.Import(frame.Name, attrs), frame.Children)];
         if (SocialLinksTransfer.Matches(frame.Name))
             return [Make(frame.Name, SocialLinksTransfer.Import(attrs), frame.Children)];
         if (AudioPlaylistTransfer.Matches(frame.Name))
-            return [Make(frame.Name, AudioPlaylistTransfer.Import(frame.Name, attrs, Body(frame.Inner.ToString()), options), frame.Children)];
-        var inner = frame.Inner.ToString();
+            return [Make(frame.Name, AudioPlaylistTransfer.Import(frame.Name, attrs, Body(frame.Inner), options), frame.Children)];
+        var inner = frame.Inner;
         var body = Body(inner);
         if (FiniteTransfer.Matches(frame.Name))
             return [FiniteTransfer.ImportBlock(frame.Name, attrs, body.FirstElementChild, options, frame.Children)];

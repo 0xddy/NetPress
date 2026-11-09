@@ -253,7 +253,7 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             // 1. 未知父块不丢弃可识别的子内容；钩子仍可替换或清空默认降级结果。
             if (_owner._registry.Find(block.Type) is not { } definition)
             {
-                var fallback = await RenderChildrenAsync(block.Children, context, null, parentStyles ?? Styles, randomOrder: false).ConfigureAwait(false);
+                var fallback = await RenderUnknownAsync(block, context, parentStyles ?? Styles).ConfigureAwait(false);
                 return _hooks is null ? fallback : _hooks.Apply(BlockHooks.Unknown, fallback, new BlockUnknownArgs(block, Options));
             }
 
@@ -498,6 +498,18 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             var html = new Html(rendered.Value + projection.Suffix);
             return hookAnchor == BlockHookAnchors.PostContent
                 ? await ProcessShortcodesAsync(html, merged, mark: true).ConfigureAwait(false) : html;
+        }
+
+        /// <summary>清洗保存的外壳，再把已知子块渲染到对应位置。</summary>
+        private async ValueTask<Html> RenderUnknownAsync(Block block, IReadOnlyDictionary<string, object?> context, HashSet<string> styles)
+        {
+            if (WordPressFallback.Parts(block) is not { } parts)
+                return await RenderChildrenAsync(block.Children, context, null, styles, randomOrder: false).ConfigureAwait(false);
+
+            var children = new string[block.Children.Count];
+            for (var i = 0; i < children.Length; i++)
+                children[i] = (await RenderAsync(block.Children[i], context, i, styles).ConfigureAwait(false)).Value;
+            return new Html(WordPressFallback.Compose(parts, children, _richText ?? new RichTextSanitizer()));
         }
 
         /// <summary>按需渲染子区块（<see cref="BlockDefinition.RendersChildren"/>）：在上下文之上另加 <paramref name="extra"/>。</summary>

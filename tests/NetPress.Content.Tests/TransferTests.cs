@@ -3664,7 +3664,12 @@ public sealed class TransferTests
             var blocks = await contents.FindAsync("post", "block-post", Ct);
             Assert.NotNull(blocks);
             Assert.Equal(editorId, blocks.AuthorId);
-            Assert.Equal(["core/heading", "core/paragraph", "core/list", "core/list-item", "core/list-item", "core/image", "core/html", PatternContent.RefBlock], blocks.Body.Flatten().Select(static b => b.Type));
+            Assert.Equal(["core/heading", "core/paragraph", "core/list", "core/list-item", "core/list-item", "core/image", "acme/callout", "core/paragraph", "core/paragraph", PatternContent.RefBlock], blocks.Body.Flatten().Select(static b => b.Type));
+            var callout = Assert.Single(blocks.Body.Blocks, static block => block.Type == "acme/callout");
+            Assert.Equal("warning", callout.GetString("tone"));
+            Assert.Equal(["第一条", "第二条"], callout.Children.Select(static child => child.GetString("text")));
+            Assert.Equal(["<div class=\"acme-callout\" onclick=\"bad()\"><strong>小心</strong>", "<em>补充</em>", "<span>结束</span></div>"],
+                callout.Attrs!.Value.GetProperty("_netpressWpMarkup").EnumerateArray().Select(static part => part.GetString()!.Trim()));
 
             // wp_block → 样板（文件里排在文章后面，也先导进来）：wp:block 的 ref 换成本站样板的 ID，wp_pattern_sync_status 与样板分类跟着走
             var card = await contents.FindAsync(PatternContent.Type, "contact-card", Ct);
@@ -3690,7 +3695,23 @@ public sealed class TransferTests
             var comment = Assert.Single((await scope.ServiceProvider.GetRequiredService<ICommentStore>().QueryAsync(new CommentQuery { ContentId = classic.Id }, Ct)).Items);
             Assert.Equal(("老读者", CommentStatus.Approved, new DateTimeOffset(2024, 1, 16, 1, 0, 0, TimeSpan.Zero)), (comment.AuthorName, comment.Status, comment.CreatedAt));
 
-            await VerifyPostFormatsWxrAsync(scope.ServiceProvider, [blocks.Id, classic.Id]);
+            using var buffer = new MemoryStream();
+            await scope.ServiceProvider.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+            var document = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+            XNamespace wp = "http://wordpress.org/export/1.2/";
+            var item = Assert.Single(document.Descendants("item"), item => item.Element(wp + "post_name")?.Value == "block-post");
+            var html = item.Element(contentNamespace + "encoded")!.Value;
+            Assert.Contains("<!-- wp:acme/callout {\"tone\":\"warning\"} -->", html, StringComparison.Ordinal);
+            Assert.Contains("<!-- /wp:acme/callout -->", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("_netpressWpMarkup", html, StringComparison.Ordinal);
+            using var parsed = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+            var shell = Assert.Single(parsed.QuerySelectorAll("div.acme-callout"));
+            Assert.Null(shell.GetAttribute("onclick"));
+            Assert.Equal(["小心", "第一条", "补充", "第二条", "结束"], shell.Children.Select(static child => child.TextContent));
+            var publicCallout = Assert.Single(new HtmlBlockConverter().Convert(html).Blocks, static block => block.Type == "acme/callout");
+            Assert.Equal([("core/paragraph", "第一条"), ("core/paragraph", "第二条")], publicCallout.Children.Select(static child => (child.Type, child.GetString("text"))));
+
+            await VerifyPostFormatsWxrAsync(scope.ServiceProvider, [blocks.Id, classic.Id], document);
         }
 
         // 原生 WordPress 的形式术语贯通 Aurora 单篇、归档卡片和分页；标准文章与页面不混入引语归档。
@@ -3737,7 +3758,7 @@ public sealed class TransferTests
     }
 
     /// <summary>在同一导入站点验证 WordPress 形式声明、重复项去重与再次导入的幂等性。</summary>
-    private static async Task VerifyPostFormatsWxrAsync(IServiceProvider services, IReadOnlyList<long> postIds)
+    private static async Task VerifyPostFormatsWxrAsync(IServiceProvider services, IReadOnlyList<long> postIds, XDocument document)
     {
         var terms = services.GetRequiredService<ITermStore>();
         var quote = await terms.FindAsync(PostFormats.Taxonomy, "post-format-quote", Ct);
@@ -3745,10 +3766,7 @@ public sealed class TransferTests
         foreach (var id in postIds)
             Assert.Equal(quote.Id, Assert.Single((await terms.ForContentAsync(id, Ct))[PostFormats.Taxonomy]).Id);
 
-        using var buffer = new MemoryStream();
-        await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
         XNamespace wp = "http://wordpress.org/export/1.2/";
-        var document = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
         var declaration = Assert.Single(document.Descendants(wp + "term"), term => term.Element(wp + "term_taxonomy")?.Value == "post_format");
         Assert.Equal("post-format-quote", declaration.Element(wp + "term_slug")!.Value);
         foreach (var slug in new[] { "block-post", "classic-post" })
@@ -5302,7 +5320,7 @@ public sealed class TransferTests
     [InlineData("https://www.youtube.com/watch?v=abc", "core/embed")]
     [InlineData("<pre><code class=\"language-csharp\">\n  &lt;tag&gt; &amp;amp;\n\n</code></pre><blockquote><p>话</p><cite>人</cite></blockquote>", "core/code,core/quote", "\n  <tag> &amp;\n\n")]
     [InlineData("<!-- wp:code --><pre><code class=\"language-csharp\">\n  &lt;tag&gt; &amp;amp;\n\n</code></pre><!-- /wp:code -->", "core/code", "\n  <tag> &amp;\n\n")]
-    [InlineData("<!-- wp:acme/thing {\"a\":1} --><div>x</div><!-- /wp:acme/thing --><!-- wp:separator /-->", "core/html,core/separator")]
+    [InlineData("<!-- wp:acme/thing {\"a\":1} --><div>x</div><!-- /wp:acme/thing --><!-- wp:separator /-->", "acme/thing,core/separator")]
     [InlineData("<!-- wp:quote --><blockquote class=\"wp-block-quote\"><!-- wp:paragraph --><p>甲</p><!-- /wp:paragraph --><!-- wp:paragraph --><p>乙</p><!-- /wp:paragraph --><cite>人</cite></blockquote><!-- /wp:quote -->", "core/quote,core/paragraph")]
     [InlineData("<!-- wp:columns --><div class=\"wp-block-columns\"><!-- wp:column --><div class=\"wp-block-column\"><!-- wp:paragraph --><p>栏</p><!-- /wp:paragraph --></div><!-- /wp:column --></div><!-- /wp:columns -->", "core/columns,core/column,core/paragraph")]
     public void 经典HTML与注释块转成区块树(string html, string expected, string? expectedCode = null)
@@ -5696,7 +5714,7 @@ public sealed class TransferTests
         Assert.Equal("120px", imported.Blocks[11].GetString("minHeight"));
         Assert.False(first.Attrs!.Value.TryGetProperty("allowedBlocks", out _));
         Assert.Empty(imported.Blocks[12].Attrs!.Value.GetProperty("allowedBlocks").EnumerateArray());
-        Assert.Equal("core/heading,core/code,core/list,core/html", string.Join(',', imported.Blocks[12].Children.Select(static child => child.Type)));
+        Assert.Equal("core/heading,core/code,core/list,vendor/widget", string.Join(',', imported.Blocks[12].Children.Select(static child => child.Type)));
         Assert.Equal("  <x> &amp; ", imported.Blocks[12].Children[1].GetString("text"));
         Assert.Equal("已有孙级项目", imported.Blocks[12].Children[2].Children[0].Children[0].Children[0].GetString("text"));
         Assert.Equal(new[] { "core/paragraph", "vendor/unknown-block" }, imported.Blocks[13].Attrs!.Value.GetProperty("allowedBlocks").EnumerateArray().Select(static name => name.GetString()));
@@ -5851,6 +5869,13 @@ public sealed class TransferTests
                     attrs["citationFormat"] = "html";
                 }
                 var actualAttrs = right[index].Attrs is { } restoredAttrs ? JsonNode.Parse(restoredAttrs.GetRawText())!.AsObject() : new JsonObject();
+                if (left[index].Type == "vendor/widget")
+                {
+                    var part = Assert.Single(Assert.IsType<JsonArray>(actualAttrs["_netpressWpMarkup"]));
+                    Assert.Equal("<div class=\"vendor-widget\"><strong>未知插件可见内容</strong></div>", part!.GetValue<string>().Trim());
+                    attrs.Remove("_netpressWpMarkup");
+                    actualAttrs.Remove("_netpressWpMarkup");
+                }
                 Assert.True(JsonNode.DeepEquals(attrs, actualAttrs), $"引用子块 {index}：期望 {attrs}；实际 {actualAttrs}");
             }
         }
@@ -6663,7 +6688,11 @@ public sealed class TransferTests
         <!-- /wp:image -->
 
         <!-- wp:acme/callout {"tone":"warning"} -->
-        <div class="acme-callout">小心</div>
+        <div class="acme-callout" onclick="bad()"><strong>小心</strong>
+        <!-- wp:paragraph --><p>第一条</p><!-- /wp:paragraph -->
+        <em>补充</em>
+        <!-- wp:paragraph --><p>第二条</p><!-- /wp:paragraph -->
+        <span>结束</span></div>
         <!-- /wp:acme/callout -->
 
         <!-- wp:block {"ref":30} /-->]]></content:encoded>

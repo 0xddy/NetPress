@@ -27926,3 +27926,9 @@ msgstr "Copy and paste this code into your site to embed."
 
 msgid "ContentEmbed.CloseSharing"
 msgstr "Close sharing dialog"
+
+msgid "UnknownBlock.Unavailable"
+msgstr "Your site does not include support for the ‘{0}’ block."
+
+msgid "UnknownBlock.KeepAsHTML"
+msgstr "Keep as HTML"

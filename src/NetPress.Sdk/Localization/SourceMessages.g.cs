@@ -5325,6 +5325,8 @@ internal static class SourceMessages
         ["UiBoard.NPUIGuidelines"] = ["NP/UI \u89C4\u8303"],
         ["UiBoard.SpecificationIndex"] = ["\u89C4\u8303\u76EE\u5F55"],
         ["UnitInput.SelectUnit"] = ["\u9009\u62E9\u5355\u4F4D"],
+        ["UnknownBlock.KeepAsHTML"] = ["\u4FDD\u7559\u4E3A HTML"],
+        ["UnknownBlock.Unavailable"] = ["\u60A8\u7684\u7AD9\u70B9\u6682\u4E0D\u652F\u6301\u201C{0}\u201D\u533A\u5757\u3002"],
         ["User.ARequestAuthenticatedWithAPersonalAccessTokenCannotCreate"] = ["\u7528\u4E2A\u4EBA\u8BBF\u95EE\u4EE4\u724C\u767B\u5F55\u7684\u8BF7\u6C42\u4E0D\u80FD\u518D\u521B\u5EFA\u4EE4\u724C"],
         ["User.AUsernameAndPasswordAreRequired"] = ["\u8981\u7ED9\u767B\u5F55\u540D\u4E0E\u5BC6\u7801"],
         ["User.LoginFailed"] = ["\u767B\u5F55\u5931\u8D25"],

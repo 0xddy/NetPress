@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W29 已合批核销 E-023 未知块迁移、画布和插件恢复。基准 `26bbf9ac`，原版 Docker 8096 经 18097，本站修前 5216、修后 5217。核对实际原版缺失组件、解析与 WXR 导出以及本站迁移、渲染、预览、画布。原生 WXR 实际导入、重导、390px 匿名页和公开导出再由原版解析通过。本站 1440px 管理员、390px 投稿者和迁入文章作者完成邻接编辑、保存重开、转换、撤销重做和再次保存重开。迁入首存正常补发块 ID，其余原数据完整，转换沿用该 ID。实际活动插件停用、恢复、模块改标题保存也通过。证据 `w29-native-source.json`、`w29-freeze.json`、`w29-unknown-browser-verified.json`、`w29-final-verification-verified.json`、`w29-native-parse-verified.json`、`w29-plugin-restore.json`，台账 `#unknown-block-fallback-and-recovery`。接续优先核销 E-024 `#native-pre-verse-import-loss`，复用 NP031 和 WordPress 实际证据，查验当前预格式、诗歌与代码的源码和 WXR 往返。已有实现先实测核销，差异集中入账。E-041 远端提供者响应式条件仍待有效来源实测。
+
 - TT5-W28 已合批对齐 E-041 访客嵌入卡片。基准 `77e200d1`，原版 Docker 8096 经 18097，本站修前 5214、修后 5215。原版已安装模板、卡片样式和脚本与两端 1440px／390px 实测。本站 500px／330px、两类特色图、继续阅读、评论 `#comments` 与 `#respond`、分享键盘和两种实际复制、直接访问、异来源片段 340px 收缩与点击回站均通过。继续隐藏密码文章的特色图及评论，减少动效停用弹窗过渡。证据 `w28-native-card-source.json`、`w28-card-browser.json`、`w28-card-browser-width-probe.json`、`w28-card-browser-verified.json`，台账 `#visitor-embed-card-and-sharing`。接续核销 E-023 `#unknown-child-fallback-gap`，用原生 039 和本站 NP030 已有邻接编辑证据关联现有未知父块子内容与迁移实现，补低权、窄屏、保存重开与实际访客的缺项。E-041 远端提供者响应式仍待有效来源实测。
 
 - TT5-W27 合批修复 E-041 的投稿者解析、已迁入目标的嵌入及对应图注链接、公开导出的原版块校验。基准 `bc7df4d6`，原版 Docker 8096 经 18097，本站修前 5212、修后 5213。原版安装源码和当前两端实际证据齐全，本站三角色完成图注加粗、撤销重做、换源和保存重开，两宽匿名标题导航通过。实际原生 WXR 导入两条、重导跳过两条，窄屏匿名卡片加载目标摘要，本站导出交给真实原版编辑器解析通过。证据 `w27-native-embed-source.json`、`w27-freeze.json`、`w27-embed-browser*-guest.json`、`w27-embed-browser-acceptance.json`、`w27-embed-wxr-results*.json`、`w27-native-parse-export*.json`，台账 `#local-embed-authoring-and-wxr`。接续 E-041 访客卡片内页，复用两端访客记录中的标题导航、330px 与密码隔离证据，以及已从 Docker 提取的 `w28-native-card-source.json`。补齐宽度、阅读与评论入口、分享弹窗、复制与键盘，集中冻结后统一修复验收。远端提供者响应式仍按其网络条件留证。

@@ -527,7 +527,8 @@ public static class SiteEndpoints
     /// 服务端预览（要登录）：给 <c>block</c> 就只渲染那一个区块并回它的缓存标签，否则渲染整棵树（<c>tree</c>，旧名字 <c>body</c>）。
     /// 两条路都按调用者的 <c>html:unfiltered</c> 能力先清洗，再以预览方式渲染（不走区块缓存、不排队资源）。
     /// </summary>
-    private static async Task<IResult> RenderAsync(HttpContext http, BlockRenderRequest body, IBlockRenderer renderer, IBlockSanitizer sanitizer, ICapabilityChecker checker, CancellationToken cancellationToken)
+    private static async Task<IResult> RenderAsync(HttpContext http, BlockRenderRequest body, IBlockRenderer renderer, IBlockSanitizer sanitizer,
+        IRichTextSanitizer richText, ICapabilityChecker checker, CancellationToken cancellationToken)
     {
         if (!RequestIdentity.IsAuthenticated(http.User))
         {
@@ -546,7 +547,9 @@ public static class SiteEndpoints
         {
             var sanitized = sanitizer.Sanitize(new BlockTree { Blocks = [block] }, clean);
             var single = await renderer.RenderBlockAsync(sanitized.Blocks.Count > 0 ? sanitized.Blocks[0] : block, options, cancellationToken);
-            return Results.Ok(new BlockRenderResponse(single.Html.ToString(), single.CacheTags) { Styles = single.Styles, BindingValues = single.BindingValues });
+            // 未知块的只读结果在短代码等投影完成后也要保持惰性。
+            var html = body.SafeHtml ? richText.SanitizeBlock(single.Html.Value) : single.Html.Value;
+            return Results.Ok(new BlockRenderResponse(html, single.CacheTags) { Styles = body.SafeHtml ? [] : single.Styles, BindingValues = single.BindingValues });
         }
 
         var tree = sanitizer.Sanitize(body.Tree ?? body.Body ?? BlockTree.Empty, clean);

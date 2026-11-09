@@ -34,7 +34,7 @@ export function PreviewStyles({ styles }: { readonly styles?: readonly string[] 
 
 /** 预览客户端：编辑器挂载时按宿主上下文建一个，节点视图与编辑模块共用。 */
 export interface PreviewClient {
-  render(block: Block, signal?: AbortSignal): Promise<PreviewResult>;
+  render(block: Block, signal?: AbortSignal, safeHtml?: boolean): Promise<PreviewResult>;
   /** 外壳更新文章草稿后，清除旧预览并通知正在显示的区块。 */
   setContext?(context: PreviewContext): void;
   getContext?(): PreviewContext;
@@ -127,8 +127,8 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    render(block, signal) {
-      const key = previewKey(block);
+    render(block, signal, safeHtml) {
+      const key = (safeHtml ? "safe:" : "") + previewKey(block);
       const cached = cache.get(key);
       if (cached) return Promise.resolve(cached);
       const requestedContext = contextKey;
@@ -144,6 +144,7 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
           },
           body: JSON.stringify({
             block,
+            safeHtml,
             context: { contentId: context.contentId, contentType: context.contentType, templateSlug: context.templateSlug, draft: context.draft },
           }),
           ...(signal ? { signal } : {}),

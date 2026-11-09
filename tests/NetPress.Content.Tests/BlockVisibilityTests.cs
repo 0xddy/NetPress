@@ -161,6 +161,10 @@ public sealed class BlockVisibilityTests
         var unknown = clean.Blocks[5];
         Assert.Equal("", (await renderer.RenderBlockAsync(unknown, cancellationToken: Ct)).Html.Value);
         Assert.Equal("<aside>未知类型原路径</aside>", (await renderer.RenderBlockAsync(unknown, new BlockRenderOptions { Preview = true }, Ct)).Html.Value);
+        var unknownPreview = await RequestAsync(site, "POST", "/api/v1/blocks/render", users.Admin, new { block = unknown });
+        Assert.Equal("<aside>未知类型原路径</aside>", unknownPreview.GetProperty("html").GetString());
+        var safePreview = await RequestAsync(site, "POST", "/api/v1/blocks/render", users.Admin, new { block = unknown, safeHtml = true });
+        Assert.Equal("未知类型原路径", safePreview.GetProperty("html").GetString());
 
         // 迁移和钩子插子块都复制父区块；缓存按完整 visibility 区分且不修改原树。
         var versioned = new Block

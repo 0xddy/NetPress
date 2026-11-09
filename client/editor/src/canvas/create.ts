@@ -89,6 +89,7 @@ import {
 import { tableKeymap } from "./table";
 import { insertedBlockFocusPlugin } from "./inserted-block-focus";
 import { createNodeViews, type PluginSupport } from "./views";
+import { unknownBlockActionsPlugin } from "./views/unknown-block";
 import { navigationMenus, isNavigationMenuOnly } from "../navigation-menus";
 import {
   BEFORE_BODY_HISTORY,
@@ -576,6 +577,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     idsPlugin(),
     blockLocksPlugin(),
     allowedBlocksPlugin(),
+    unknownBlockActionsPlugin(),
     bindingsPlugin(codec),
     imageCaptionPlugin(),
     decorationsPlugin(),
