@@ -5595,6 +5595,22 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public void 引用导入保留首段排版与出处换行()
+    {
+        var imported = new HtmlBlockConverter().Convert("""
+            <!-- wp:quote --><blockquote class="wp-block-quote">
+            <!-- wp:paragraph {"style":{"typography":{"lineHeight":"1.1"}}} --><p style="line-height:1.1">客户评价</p><!-- /wp:paragraph -->
+            <cite>作者 <br /><sub>城市</sub></cite></blockquote><!-- /wp:quote -->
+            """);
+        var quote = Assert.Single(imported.Blocks);
+        Assert.Equal("", quote.GetString("text"));
+        var lead = Assert.Single(quote.Children);
+        Assert.Equal("core/paragraph", lead.Type);
+        Assert.Equal("1.1", lead.GetString("lineHeight"));
+        Assert.Equal("作者 <br><sub>城市</sub>", quote.GetString("citation"));
+    }
+
+    [Fact]
     public async Task 引用经WXR保留嵌套子块顺序与字面出处()
     {
         var converter = new HtmlBlockConverter();

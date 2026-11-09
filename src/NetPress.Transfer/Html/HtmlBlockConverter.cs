@@ -1017,13 +1017,21 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         var citation = cite?.TextContent ?? QuoteTransfer.Text(attrs, "citation");
         cite?.Remove();
         var children = (framedChildren ?? Convert(clone.InnerHtml, options).Blocks).ToList();
-        var text = children.FirstOrDefault()?.Type == "core/paragraph" ? children[0].GetString("text") ?? "" :
-            QuoteTransfer.Text(attrs, "text") ?? "";
-        if (children.FirstOrDefault()?.Type == "core/paragraph")
-            children.RemoveAt(0);
+        var text = QuoteTransfer.Text(attrs, "text") ?? "";
+        if (children.FirstOrDefault() is { Type: "core/paragraph", Attrs: { ValueKind: JsonValueKind.Object } paragraph } lead)
+        {
+            // 仅折叠纯正文段落。带排版或绑定的首段保留为可编辑的子区块。
+            text = "";
+            if (lead.Name is null && lead.Visibility is null && lead.Bindings is null && lead.IgnoredHookedBlocks is null &&
+                paragraph.EnumerateObject().All(static property => property.NameEquals("text")))
+            {
+                text = lead.GetString("text") ?? "";
+                children.RemoveAt(0);
+            }
+        }
         var result = QuoteTransfer.Import(attrs, quote, options.RewriteUrl);
         result["text"] = text;
-        var formattedCitation = cite?.LocalName == "cite" ? ProjectInline(cite, options) : null;
+        var formattedCitation = cite?.LocalName == "cite" ? ProjectInline(cite, options, preserveBreakElements: true) : null;
         if (!string.IsNullOrWhiteSpace(citation) || formattedCitation is not null && cite?.QuerySelector("img,math") is not null)
         {
             if (cite is not null)
@@ -1296,7 +1304,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     }
 
     /// <summary>按编辑器已建模的标记复用安全投影；任何无法表达的节点使整个格式降级为字面文本。</summary>
-    private static string? ProjectInline(IElement source, HtmlConvertOptions options)
+    private static string? ProjectInline(IElement source, HtmlConvertOptions options, bool preserveBreakElements = false)
     {
         var formatted = new StringBuilder();
         return Append(source, formatted) ? formatted.ToString() : null;
@@ -1312,7 +1320,10 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 }
                 if (node is IElement { LocalName: "br" })
                 {
-                    html.Append('\n');
+                    if (preserveBreakElements)
+                        html.Append("<br>");
+                    else
+                        html.Append('\n');
                     continue;
                 }
                 if (node is IElement { LocalName: "img" } image)

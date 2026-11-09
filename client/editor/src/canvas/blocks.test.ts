@@ -703,7 +703,7 @@ describe("区块 HTML 编辑", () => {
             type: "core/quote",
             attrs: {
               text: "正文",
-              citation: ' <bdo lang="fr" dir="rtl"><b><kbd>新</kbd></b></bdo> ',
+              citation: ' <bdo lang="fr" dir="rtl"><b><kbd>新</kbd></b></bdo> <br><sub>城市</sub>',
               citationFormat: "html",
             },
           },
@@ -715,8 +715,9 @@ describe("区块 HTML 编辑", () => {
         "strong",
         "kbd",
       ]);
-      const importedCitation = ' <bdo lang="fr" dir="rtl"><b><kbd>新</kbd></b></bdo> ';
+      const importedCitation = ' <bdo lang="fr" dir="rtl"><b><kbd>新</kbd></b></bdo> <br><sub>城市</sub>';
       expect(citationNode().attrs.citation).toBe(importedCitation);
+      expect(cite().querySelector("br + sub")?.textContent).toBe("城市");
       expect(detail!.view.state.doc.child(1).marks[0]!.attrs).toEqual({ lang: "fr", dir: "rtl" });
       // 引文粘贴也经同一白名单与schema，空语言和默认方向保留，尖括号仍为字面。
       const citationEditor = detail!.view;

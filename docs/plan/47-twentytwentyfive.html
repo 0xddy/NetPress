@@ -869,4 +869,12 @@
 <p>最终 72 对正文高度中 67 对误差在 1px 内。144 个视图均可访问，图片解码和字体检测通过，无横向溢出。两站的活动与链接简介样板在桌面和中间视口均实测社交图标悬停缩放，过渡为 0.1 秒，390px 减少动效状态为 0 秒。双站各 24 个发布夹具均回收。正文几何按各自根节点计算，隔离站的默认页头菜单项目与原版夹具不同。</p>
 <p>本站五个代表样板完成插入、保存、重开和访客检查，其中三个桌面样板验证撤销及重做，两个窄屏样板验证触摸插入。两站均验证搜索组的列表视图拖放、保存后顺序和访客提交，原版拖放用预置官方区块的夹具。原版另已验证搜索样板插入和历史，以及 Coming soon 的窄屏插入与保存。其他三个原版样板未从选择器稳定返回，保留验证缺口。</p>
 <p>版本 1.0.15。Debug 和 Release 全量各 783 项通过、64 项按条件跳过，编辑器 999 项通过。两种最终构建均零警告，CLI 安装、宿主健康检查和格式检查通过。G 盘证据含 <code>w49-native-source.json</code>、<code>w49-pages-discovery.json</code>、<code>w49-pages-final.json</code>、<code>w49-comparison-final.json</code>、<code>w49-author-netpress-editor.json</code>、<code>w49-author-native-editor-short.json</code>、<code>w49-author-drag.json</code> 和 <code>w49-author-native-drag.json</code>。商业首页叠放图片和评价区仍有差距，作品集查询需准备相同文章数据再对比。其他区块族、28 个模板专用项与远程来源仍待核对。</p>
+<h2 id="business-testimonials-and-matched-portfolio">TT5-W50 商业首页、评价与匹配数据的作品集</h2>
+<p>基准 <code>39baf478</code>。核读 Docker WordPress 7.1.3／二〇二五 1.5 已登记的样板、列与图像样式、引用内容，以及查询、文章模板和特色图的运行源码。商业首页、作品集、叠放图片、三组评价、两组定价、三组服务与叠放书封共 12 个样板，在两站分别以 390、768、1440px 发布访问。修前与最终各采集 72 个 Chrome 视图。冻结记录为 <code>w50-freeze.json</code>。</p>
+<table><thead><tr><th>编号</th><th>源码对应与验收</th></tr></thead><tbody>
+<tr><td>W50-A</td><td>叠放图继承原版作者声明的 202px 宽度，带横向内边距的指定宽度列按原版计算，窄屏仍叠列。390px 叠放图从本站 150px 恢复为 202px，1440px 首图宽差从 24.7px 降到 0.1px 内。</td></tr>
+<tr><td>W50-B</td><td>引文出处保留原版 <code>br</code> 与下标，带排版的首段保持为可编辑段落并保留 1.1 行高。桌面和 390px 的两站画布实测换行、保存、重开与匿名读取，桌面两站均验证撤销和重做。</td></tr>
+<tr><td>作品集</td><td>两站使用同标题、日期、图片和分类的 11 篇夹具，保留一个无特色图的文章。六组结果按源码的偏移 0、1、2、5、6、7 取 1、1、3、1、1、3 篇，三宽的文章顺序、标题及图像归属一致。两站桌面点击特色图、390px 触摸标题均到对应内页并可返回。桌面编辑器把第二组偏移从 1 改为 30，保存重开后仅该组显示无结果。</td></tr>
+</tbody></table>
+<p>版本 1.0.16。最终 36 对正文高度差均在 0.1px 内，72 个视图无横向溢出。商业首页 390px 的高度差从 93.3px 收敛到 0.1px 内，六评价样板从 117.6px 收敛到 0.1px 内。两站的发布页面、文章、图片及本站导航夹具均已回收。Debug 和 Release 构建零警告，最终全量各 784 项通过、64 项按条件跳过，编辑器 999 项通过，格式检查退出 0，CLI 安装及健康检查通过。证据留在 G 盘，包括 <code>w50-reference.json</code>、<code>w50-visitor-discovery.json</code>、<code>w50-visitor-acceptance.json</code>、<code>w50-author-acceptance.json</code> 和 <code>w50-query-author.json</code>。</p>
 </article></main></body></html>

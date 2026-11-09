@@ -260,7 +260,6 @@ function quoteCitationDOM(node: Node): HTMLElement | null {
   if (
     (node.attrs.citationFormat === "html" || node.type.name === nodeName("core/pullquote")) &&
     paragraph &&
-    (!template.content.querySelector("br") || node.type.name === nodeName("core/pullquote")) &&
     Array.from(template.content.childNodes).every(supportedInline)
   ) {
     const content = PmDOMParser.fromSchema(node.type.schema).parse(template.content, {

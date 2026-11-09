@@ -90,7 +90,7 @@
     "core/list-item": 25,
     "core/navigation": 79,
     "core/navigation-link": 191,
-    "core/paragraph": 293,
+    "core/paragraph": 295,
     "core/post-author-name": 9,
     "core/post-comments-form": 8,
     "core/post-content": 16,
@@ -4624,7 +4624,7 @@
       "source": "patterns/testimonials-2-col",
       "output": "patterns/testimonials-2-col.json",
       "inputBlocks": 16,
-      "outputBlocks": 14,
+      "outputBlocks": 16,
       "references": [],
       "attributeProjection": [
         {
@@ -4658,30 +4658,6 @@
           ]
         },
         {
-          "type": "core/paragraph",
-          "offset": 1651,
-          "kind": "source-block-not-in-final-tree",
-          "sourceAttributes": {
-            "style": {
-              "typography": {
-                "lineHeight": "1.1"
-              }
-            }
-          },
-          "reason": "源子块被转换器合入父块或改变结构；源属性未保证保留，不能按独立转换成功认定无损。"
-        },
-        {
-          "type": "core/paragraph",
-          "offset": 1651,
-          "kind": "attribute-not-matched",
-          "path": "style.typography.lineHeight",
-          "source": "1.1",
-          "candidatePaths": [
-            "style.typography.lineHeight",
-            "lineHeight"
-          ]
-        },
-        {
           "type": "core/image",
           "offset": 2352,
           "kind": "attribute-not-matched",
@@ -4709,30 +4685,6 @@
           "source": "is-style-plain",
           "candidatePaths": [
             "className"
-          ]
-        },
-        {
-          "type": "core/paragraph",
-          "offset": 3152,
-          "kind": "source-block-not-in-final-tree",
-          "sourceAttributes": {
-            "style": {
-              "typography": {
-                "lineHeight": "1.1"
-              }
-            }
-          },
-          "reason": "源子块被转换器合入父块或改变结构；源属性未保证保留，不能按独立转换成功认定无损。"
-        },
-        {
-          "type": "core/paragraph",
-          "offset": 3152,
-          "kind": "attribute-not-matched",
-          "path": "style.typography.lineHeight",
-          "source": "1.1",
-          "candidatePaths": [
-            "style.typography.lineHeight",
-            "lineHeight"
           ]
         }
       ],

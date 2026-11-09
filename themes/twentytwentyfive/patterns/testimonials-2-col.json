@@ -95,11 +95,21 @@
                             "fontStyle": "normal",
                             "fontWeight": "400",
                             "blockGap": "40",
-                            "text": "“Superb product and customer service!”",
-                            "citation": "Jo Mulligan \n<sub>Atlanta, GA</sub>",
+                            "text": "",
+                            "citation": "Jo Mulligan <br><sub>Atlanta, GA</sub>",
                             "citationFormat": "html"
                           },
-                          "children": []
+                          "children": [
+                            {
+                              "id": "039c644cf280bc88388c47f95bf08ca8",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "“Superb product and customer service!”",
+                                "lineHeight": "1.1"
+                              },
+                              "children": []
+                            }
+                          ]
                         }
                       ]
                     }
@@ -170,11 +180,21 @@
                             "fontStyle": "normal",
                             "fontWeight": "400",
                             "blockGap": "40",
-                            "text": "“Amazing quality and care. I love all your products.”",
-                            "citation": "Otto Reid \n<sub>Springfield, IL</sub>",
+                            "text": "",
+                            "citation": "Otto Reid <br><sub>Springfield, IL</sub>",
                             "citationFormat": "html"
                           },
-                          "children": []
+                          "children": [
+                            {
+                              "id": "6935c366c60d9e840947d7340b9a7a6b",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "“Amazing quality and care. I love all your products.”",
+                                "lineHeight": "1.1"
+                              },
+                              "children": []
+                            }
+                          ]
                         }
                       ]
                     }

@@ -429,7 +429,7 @@
                         "fontWeight": "400",
                         "blockGap": "50",
                         "text": "",
-                        "citation": "Jo Mulligan \n<sub>Atlanta, GA</sub>",
+                        "citation": "Jo Mulligan <br><sub>Atlanta, GA</sub>",
                         "citationFormat": "html"
                       },
                       "children": [

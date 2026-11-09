@@ -5537,7 +5537,7 @@ msgid "ContentBoundary.Pages"
 msgstr ""
 
 #: client/editor/src/canvas/views/content-boundary.ts:37
-#: client/editor/src/schema/schema.ts:402
+#: client/editor/src/schema/schema.ts:401
 #: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs:64
 #: src/NetPress.Blocks/Core/LatestPostsBlock.cs:137
 #: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs:99
@@ -8545,7 +8545,7 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:639
 #: client/editor/src/inserter/catalog.ts:78
 #: client/editor/src/schema/definitions.ts:994
-#: client/editor/src/schema/schema.ts:541
+#: client/editor/src/schema/schema.ts:540
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:293
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:405
 msgid "Embed.Embed"
@@ -18721,7 +18721,7 @@ msgstr ""
 msgid "Preformatted.Description"
 msgstr ""
 
-#: client/editor/src/schema/schema.ts:408
+#: client/editor/src/schema/schema.ts:407
 msgid "Preformatted.Placeholder"
 msgstr ""
 
@@ -18735,15 +18735,15 @@ msgstr ""
 msgid "Preformatted.PoetryDescription"
 msgstr ""
 
-#: client/editor/src/schema/schema.ts:408
+#: client/editor/src/schema/schema.ts:407
 msgid "Preformatted.PoetryPlaceholder"
 msgstr ""
 
-#: client/editor/src/schema/schema.ts:407
+#: client/editor/src/schema/schema.ts:406
 msgid "Preformatted.PoetryText"
 msgstr ""
 
-#: client/editor/src/schema/schema.ts:407
+#: client/editor/src/schema/schema.ts:406
 msgid "Preformatted.Text"
 msgstr ""
 
@@ -19814,7 +19814,7 @@ msgid "ReadMore.Description"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1450
-#: client/editor/src/schema/schema.ts:402
+#: client/editor/src/schema/schema.ts:401
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:761
 msgid "ReadMore.LinkText"
 msgstr ""
