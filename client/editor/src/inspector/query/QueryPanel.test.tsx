@@ -210,6 +210,10 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
     edit(sticky, value);
     expect(attrs().sticky).toBe(value);
   }
+  edit(sticky, "ignore");
+  click(byLabel(ui, "设置 选项"));
+  click(byLabel(document.body, "重置 置顶文章"));
+  expect(attrs()).toMatchObject({ inherit: false, postType: "book", orderBy: "title", order: "desc", sticky: "" });
   expect(ui.textContent).toContain("置顶文章始终优先显示，无论其发布日期如何。");
 
   const perPage = ui.querySelector<HTMLInputElement>("#npe-query-perPage")!;

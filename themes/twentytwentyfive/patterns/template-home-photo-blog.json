@@ -126,7 +126,15 @@
         {
           "id": "d6074f2f519258240d8f831c3061004a",
           "type": "core/query",
+          "name": "Photo blog posts",
           "attrs": {
+            "metadata": {
+              "patternName": "twentytwentyfive/template-query-loop-photo-blog",
+              "description": "A list of posts, 3 columns, with only featured images.",
+              "categories": [
+                "query"
+              ]
+            },
             "align": "wide",
             "layout": {
               "type": "default"

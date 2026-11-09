@@ -11,7 +11,7 @@ import type { BlockDefinition } from "../schema/definitions";
 import { findById } from "../serialize/ids";
 import type { EditorStore } from "../ui/store";
 import { ImageDuotoneControl } from "../toolbar/ImageDuotoneControl";
-import { NumberControl, SelectControl, TextControl, ToggleControl } from "./controls";
+import { RangeNumberControl, SelectControl, TextControl, ToggleControl } from "./controls";
 import { QuerySection } from "./query/QueryPanel";
 
 export const POST_LEAVES = ["core/post-title", "core/post-excerpt", "core/post-author", "core/post-author-name"];
@@ -26,8 +26,11 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
   readonly store: EditorStore; readonly node: Node; readonly definition: BlockDefinition;
   readonly prefix: string; readonly announce: (text: string) => void;
 }) {
+  const title = definition.name === "core/post-title";
+  const author = definition.name === "core/post-author";
+  const excerpt = definition.name === "core/post-excerpt";
   const [hidden, setHidden] = useState<readonly string[]>([]);
-  const shown = (key: string) => !hidden.includes(key);
+  const shown = (key: string) => excerpt || !hidden.includes(key);
   const view = store.canvas.view;
   const can = (key: string) => !view.isDestroyed && view.editable
     && findById(view.state.doc, String(node.attrs.id))?.node === node
@@ -39,11 +42,8 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
   };
   const toggle = (key: string, label: string, fallback = false) => shown(key) && <ToggleControl id={`${prefix}-${key}`} label={label}
     value={node.attrs[key] ?? fallback} disabled={!can(key)} onChange={value => change({ [key]: value })} />;
-  const title = definition.name === "core/post-title";
-  const author = definition.name === "core/post-author";
-  const excerpt = definition.name === "core/post-excerpt";
   const target = blockTarget(view.state);
-  const defaults: Record<string, unknown> = excerpt ? { excerptLength: 55, showMoreOnNewLine: true }
+  const defaults: Record<string, unknown> = excerpt ? { showMoreOnNewLine: true, excerptLength: 55 }
     : title ? { isLink: false, linkTarget: "_self", rel: "" }
     : !author ? { isLink: false, linkTarget: "_self" }
     : { showAvatar: true, avatarSize: 48, showBio: false, isLink: false, linkTarget: "_self" };
@@ -54,29 +54,27 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
   const keys = Object.keys(defaults).filter(key => (key !== "linkTarget" && key !== "rel" || node.attrs.isLink)
     && (key !== "avatarSize" || node.attrs.showAvatar));
   const modified = (key: string) => (node.attrs[key] ?? defaults[key]) !== defaults[key];
+  // 摘要只重置可写的修改项，保留尚未切换到字数规则的旧摘要。
+  const resetExcerpt = excerpt ? Object.fromEntries(keys.filter(key => modified(key) && can(key)).map(key => [key, defaults[key]])) : {};
   return <QuerySection title={__("Cover.Settings")} menu={[
-    { items: keys.map(key => title ? {
+    { label: excerpt ? __("Cover.Settings") : undefined, items: keys.map(key => title || excerpt ? {
       id: key, label: labels[key]!, checked: modified(key) ? undefined : true,
       disabled: !can(key) || !modified(key), accessibleWhenDisabled: true,
       ariaLabel: modified(key) ? sprintf(__("DimensionsPanel.Reset"), labels[key]!) : undefined,
       onSelect: () => change({ [key]: defaults[key] }),
     } : { id: key, label: labels[key]!, checked: shown(key), disabled: !can(key),
       onSelect: () => { if (shown(key)) change({ [key]: defaults[key] }); setHidden(shown(key) ? [...hidden, key] : hidden.filter(item => item !== key)); } }) },
-    { items: [{ id: "reset-all", label: __("GallerySettings.ResetAll"), disabled: !Object.keys(defaults).every(can) ||
-        (title && !Object.keys(defaults).some(modified)),
-      onSelect: () => { change(defaults); setHidden([]); } }] },
+    { items: [{ id: "reset-all", label: __("GallerySettings.ResetAll"),
+      disabled: excerpt ? Object.keys(resetExcerpt).length === 0 : !Object.keys(defaults).every(can) ||
+        (title && !Object.keys(defaults).some(modified)), accessibleWhenDisabled: excerpt,
+      onSelect: () => { if (excerpt) change(resetExcerpt); else { change(defaults); setHidden([]); } } }] },
   ]}>
     {excerpt ? <>
-      {node.attrs.excerptLength === null && <p class="npe-sb-help">{sprintf(__("PostLeafSettings.LegacyExcerpt"), node.attrs.length)}</p>}
-      {shown("excerptLength") && <>
-      <label for={`${prefix}-excerptLength-range`}>{__("PostLeafSettings.MaxWords")}</label>
-      <input id={`${prefix}-excerptLength-range`} type="range" min="10" max="100" step="1" value={node.attrs.excerptLength ?? 55}
-        disabled={!can("excerptLength")} onInput={event => change({ excerptLength: Number(event.currentTarget.value) })} />
-      <NumberControl id={`${prefix}-excerptLength`} label={__("PostLeafSettings.MaxWords")}
-        value={node.attrs.excerptLength ?? 55} min={10} max={100} step={1} disabled={!can("excerptLength")}
-        onChange={value => change({ excerptLength: Math.min(100, Math.max(10, Number(value) || 10)) })} />
-      </>}
       {toggle("showMoreOnNewLine", __("PostLeafSettings.NewLine"), true)}
+      {node.attrs.excerptLength === null && <p class="npe-sb-help">{sprintf(__("PostLeafSettings.LegacyExcerpt"), node.attrs.length)}</p>}
+      <RangeNumberControl id={`${prefix}-excerptLength`} label={__("PostLeafSettings.MaxWords")}
+        value={node.attrs.excerptLength ?? 55} min={10} max={100} disabled={!can("excerptLength")}
+        onChange={value => change({ excerptLength: Math.min(100, Math.max(10, Number(value) || 10)) })} />
     </> : <>
       {author && <>
         <Button variant="secondary" disabled={!view.editable || view.isDestroyed || !recreatePostAuthor(store.canvas.codec)(view.state, undefined, view)}

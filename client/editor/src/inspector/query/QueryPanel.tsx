@@ -187,12 +187,30 @@ export function QueryPanel({
   const inherit = node.attrs.inherit === true;
   const region = useContext(AppContext)?.data.region;
   const defaultInherit = region?.versioned && !region.partHistory || definition.attributes.inherit?.default === true;
-  const inheritChanged = inherit !== defaultInherit;
   const postType = text("postType", "post");
   const orderBy = text("orderBy", "date");
   const order = text("order", "desc");
   const sort = `${orderBy}/${order}`;
   const sticky = text("sticky");
+  const settingBindings = bindingsOf(node);
+  const settingsFields = [
+    { id: "query-type", label: __("QueryPanel.QueryType"), defaults: { inherit: defaultInherit } },
+    ...(!inherit ? [
+      { id: "post-type", label: __("QueryPanel.PostType"), defaults: { postType: definition.attributes.postType?.default ?? "post" } },
+      { id: "order-by", label: __("QueryPanel.OrderBy"), defaults: {
+        orderBy: definition.attributes.orderBy?.default ?? "date", order: definition.attributes.order?.default ?? "desc",
+      } },
+      { id: "sticky", label: __("QueryPanel.StickyPosts"), defaults: { sticky: definition.attributes.sticky?.default ?? "" } },
+    ] : []),
+  ].map((field) => {
+    const attributes = Object.entries(field.defaults);
+    const modified = attributes.some(([key, value]) => node.attrs[key] !== value);
+    const writable = store.canvas.view.editable && attributes.every(([key]) => !settingBindings[key]);
+    return { ...field, modified, writable };
+  });
+  const resetSettings = Object.fromEntries(settingsFields
+    .filter((field) => field.modified && field.writable)
+    .flatMap((field) => Object.entries(field.defaults)));
   const perPage = Number(node.attrs.perPage ?? 10);
   const offset = Number(node.attrs.offset ?? 0);
   const pages = Number(node.attrs.pages ?? 0);
@@ -440,33 +458,24 @@ export function QueryPanel({
               title={__("CommandPalette.Settings")}
               menu={[
                 {
-                  items: [
-                    {
-                      id: "query-type",
-                      label: __("QueryPanel.QueryType"),
-                      checked: inheritChanged ? undefined : true,
-                      ariaLabel: inheritChanged
-                        ? sprintf(__("DimensionsPanel.Reset"), __("QueryPanel.QueryType"))
-                        : undefined,
-                      disabled: !store.canvas.view.editable || !!bindingsOf(node).inherit || !inheritChanged,
-                      accessibleWhenDisabled: true,
-                      onSelect: () => onChange({ inherit: defaultInherit }),
-                    },
-                  ],
+                  items: settingsFields.map((field) => ({
+                    id: field.id,
+                    label: field.label,
+                    checked: field.modified ? undefined : true,
+                    ariaLabel: field.modified ? sprintf(__("DimensionsPanel.Reset"), field.label) : undefined,
+                    disabled: !field.writable || !field.modified,
+                    accessibleWhenDisabled: true,
+                    onSelect: () => onChange(field.defaults),
+                  })),
                 },
                 {
                   items: [
                     {
                       id: "reset",
                       label: __("BindingsPanel.ResetAll"),
-                      onSelect: () =>
-                        onChange({
-                          inherit: defaultInherit,
-                          postType: definition.attributes.postType?.default ?? "post",
-                          orderBy: definition.attributes.orderBy?.default ?? "date",
-                          order: definition.attributes.order?.default ?? "desc",
-                          sticky: definition.attributes.sticky?.default ?? "",
-                        }),
+                      disabled: Object.keys(resetSettings).length === 0,
+                      accessibleWhenDisabled: true,
+                      onSelect: () => onChange(resetSettings),
                     },
                   ],
                 },

@@ -1928,7 +1928,7 @@ msgstr ""
 
 #: client/editor/src/inspector/AvatarPanel.tsx:45
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:51
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:88
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:86
 msgid "Avatar.Size"
 msgstr ""
 
@@ -2100,8 +2100,8 @@ msgstr ""
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:123
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:146
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:347
-#: client/editor/src/inspector/query/QueryPanel.tsx:304
-#: client/editor/src/inspector/query/QueryPanel.tsx:361
+#: client/editor/src/inspector/query/QueryPanel.tsx:322
+#: client/editor/src/inspector/query/QueryPanel.tsx:379
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:641
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:536
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:868
@@ -2128,9 +2128,9 @@ msgstr ""
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:166
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:368
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:122
-#: client/editor/src/inspector/query/QueryPanel.tsx:323
-#: client/editor/src/inspector/query/QueryPanel.tsx:376
-#: client/editor/src/inspector/query/QueryPanel.tsx:461
+#: client/editor/src/inspector/query/QueryPanel.tsx:341
+#: client/editor/src/inspector/query/QueryPanel.tsx:394
+#: client/editor/src/inspector/query/QueryPanel.tsx:475
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:664
 #: client/editor/src/inspector/supports.tsx:272
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:558
@@ -2144,8 +2144,8 @@ msgstr ""
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:123
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:146
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:347
-#: client/editor/src/inspector/query/QueryPanel.tsx:305
-#: client/editor/src/inspector/query/QueryPanel.tsx:362
+#: client/editor/src/inspector/query/QueryPanel.tsx:323
+#: client/editor/src/inspector/query/QueryPanel.tsx:380
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:641
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:536
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:868
@@ -3561,7 +3561,7 @@ msgid "ColorRow.ColorCode"
 msgstr ""
 
 #: client/editor/src/inspector/colors/ColorRow.tsx:50
-#: client/editor/src/inspector/query/QueryPanel.tsx:483
+#: client/editor/src/inspector/query/QueryPanel.tsx:492
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:119
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:300
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:34
@@ -3794,8 +3794,8 @@ msgstr ""
 #: client/editor/src/inspector/CommentsPanel.tsx:270
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:53
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:98
-#: client/editor/src/inspector/query/QueryPanel.tsx:391
-#: client/editor/src/inspector/query/QueryPanel.tsx:440
+#: client/editor/src/inspector/query/QueryPanel.tsx:409
+#: client/editor/src/inspector/query/QueryPanel.tsx:458
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:341
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:23
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:314
@@ -4888,7 +4888,7 @@ msgstr ""
 #: client/editor/src/inspector/NavigationOverlayControl.tsx:77
 #: client/editor/src/inspector/ResponsiveStylePanels.tsx:100
 #: client/editor/src/inspector/SocialLinksPanel.tsx:124
-#: client/editor/src/inspector/query/QueryPanel.tsx:482
+#: client/editor/src/inspector/query/QueryPanel.tsx:491
 #: client/editor/src/inspector/supports.tsx:131
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:90
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:352
@@ -6549,7 +6549,8 @@ msgstr ""
 #: client/editor/src/inspector/PlaylistPanel.tsx:118
 #: client/editor/src/inspector/PlaylistPanel.tsx:127
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:19
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:57
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:59
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:60
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:107
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:119
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:121
@@ -6573,7 +6574,7 @@ msgstr ""
 #: client/editor/src/inspector/ReadMorePanel.tsx:62
 #: client/editor/src/inspector/SocialLinksPanel.tsx:78
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:54
-#: client/editor/src/inspector/query/QueryPanel.tsx:392
+#: client/editor/src/inspector/query/QueryPanel.tsx:410
 msgid "Cover.Styles"
 msgstr ""
 
@@ -7920,10 +7921,10 @@ msgstr ""
 #: client/editor/src/inspector/CoverInspector.tsx:363
 #: client/editor/src/inspector/CoverInspector.tsx:369
 #: client/editor/src/inspector/ElementsPanel.tsx:243
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:61
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:63
 #: client/editor/src/inspector/SpacerSettings.tsx:31
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:109
-#: client/editor/src/inspector/query/QueryPanel.tsx:449
+#: client/editor/src/inspector/query/QueryPanel.tsx:465
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:638
 #: client/editor/src/inspector/supports.tsx:261
 msgid "DimensionsPanel.Reset"
@@ -8830,7 +8831,7 @@ msgstr ""
 msgid "FileBlock.Description"
 msgstr ""
 
-#: client/editor/src/canvas/blocks.ts:1005
+#: client/editor/src/canvas/blocks.ts:1006
 #: client/editor/src/canvas/files.ts:207
 msgid "FileBlock.Download"
 msgstr ""
@@ -9685,7 +9686,7 @@ msgstr ""
 #: client/editor/src/inspector/NavigationQueryTitlePanel.tsx:93
 #: client/editor/src/inspector/PageListPanel.tsx:189
 #: client/editor/src/inspector/PlaylistPanel.tsx:146
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:65
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:67
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:147
 #: client/editor/src/inspector/RssPanel.tsx:71
 #: client/editor/src/inspector/SearchPanel.tsx:61
@@ -12262,7 +12263,7 @@ msgstr ""
 
 #: client/editor/src/classic/link-options.ts:155
 #: client/editor/src/classic/link-toolbar.ts:203
-#: client/editor/src/inspector/query/QueryPanel.tsx:222
+#: client/editor/src/inspector/query/QueryPanel.tsx:240
 #: client/editor/src/toolbar/PostLinkAutocomplete.tsx:149
 #: client/editor/src/toolbar/WpLinkPopover.tsx:24
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:64
@@ -12275,7 +12276,7 @@ msgstr ""
 
 #: client/editor/src/classic/link-options.ts:153
 #: client/editor/src/classic/link-toolbar.ts:201
-#: client/editor/src/inspector/query/QueryPanel.tsx:221
+#: client/editor/src/inspector/query/QueryPanel.tsx:239
 #: client/editor/src/toolbar/PostLinkAutocomplete.tsx:149
 #: client/editor/src/toolbar/WpLinkPopover.tsx:21
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:56
@@ -18044,7 +18045,7 @@ msgstr ""
 msgid "PostLeafSettings.Byline"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:70
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:74
 msgid "PostLeafSettings.LegacyExcerpt"
 msgstr ""
 
@@ -18053,17 +18054,16 @@ msgid "PostLeafSettings.Level"
 msgstr ""
 
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:52
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:94
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:92
 msgid "PostLeafSettings.LinkAuthor"
 msgstr ""
 
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:52
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:94
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:92
 msgid "PostLeafSettings.LinkTitle"
 msgstr ""
 
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:50
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:72
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:75
 msgid "PostLeafSettings.MaxWords"
 msgstr ""
@@ -18073,7 +18073,7 @@ msgid "PostLeafSettings.MoreText"
 msgstr ""
 
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:50
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:79
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:73
 msgid "PostLeafSettings.NewLine"
 msgstr ""
 
@@ -18091,23 +18091,23 @@ msgstr ""
 msgid "PostLeafSettings.Paragraph"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:86
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:84
 msgid "PostLeafSettings.Recreate"
 msgstr ""
 
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:25
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:53
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:98
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:96
 msgid "PostLeafSettings.Rel"
 msgstr ""
 
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:51
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:87
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:85
 msgid "PostLeafSettings.ShowAvatar"
 msgstr ""
 
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:51
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:92
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:90
 msgid "PostLeafSettings.ShowBio"
 msgstr ""
 
@@ -19080,15 +19080,15 @@ msgstr ""
 msgid "Punctuation.Semicolon"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:488
+#: client/editor/src/inspector/query/QueryPanel.tsx:497
 msgid "Query.CustomDescription"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:614
+#: client/editor/src/inspector/query/QueryPanel.tsx:623
 msgid "Query.ExcludedFilter"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:488
+#: client/editor/src/inspector/query/QueryPanel.tsx:497
 msgid "Query.InheritedDescription"
 msgstr ""
 
@@ -19150,16 +19150,16 @@ msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:216
 #: client/editor/src/inspector/LatestPostsPanel.tsx:267
-#: client/editor/src/inspector/query/QueryPanel.tsx:238
+#: client/editor/src/inspector/query/QueryPanel.tsx:256
 msgid "QueryPanel.AZ"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:700
+#: client/editor/src/inspector/query/QueryPanel.tsx:709
 #: client/editor/src/inspector/supports.tsx:590
 msgid "QueryPanel.AdditionalCSSClassEs"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:668
+#: client/editor/src/inspector/query/QueryPanel.tsx:677
 #: client/editor/src/inspector/supports.tsx:552
 #: client/editor/src/toolbar/WpLinkPopover.tsx:302
 msgid "QueryPanel.Advanced"
@@ -19168,86 +19168,86 @@ msgstr ""
 #: client/editor/src/inspector/BorderPanel.tsx:375
 #: client/editor/src/inspector/ElementsPanel.tsx:288
 #: client/editor/src/inspector/bindings/BindingsPanel.tsx:408
-#: client/editor/src/inspector/query/QueryPanel.tsx:546
-#: client/editor/src/inspector/query/QueryPanel.tsx:587
+#: client/editor/src/inspector/query/QueryPanel.tsx:555
+#: client/editor/src/inspector/query/QueryPanel.tsx:596
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:693
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:1002
 msgid "QueryPanel.AllOptionsAreCurrentlyHidden"
 msgstr ""
 
 #: client/editor/src/inspector/LatestPostsPanel.tsx:496
-#: client/editor/src/inspector/query/QueryPanel.tsx:595
+#: client/editor/src/inspector/query/QueryPanel.tsx:604
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:75
 msgid "QueryPanel.Categories"
 msgstr ""
 
 #: client/editor/src/canvas/create.ts:635
-#: client/editor/src/inspector/query/QueryPanel.tsx:677
+#: client/editor/src/inspector/query/QueryPanel.tsx:686
 msgid "QueryPanel.ClientNavigationUnsupported"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:508
+#: client/editor/src/inspector/query/QueryPanel.tsx:517
 msgid "QueryPanel.CouldNotLoadPostTypes"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:249
-#: client/editor/src/inspector/query/QueryPanel.tsx:271
+#: client/editor/src/inspector/query/QueryPanel.tsx:267
+#: client/editor/src/inspector/query/QueryPanel.tsx:289
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:52
 msgid "QueryPanel.Exclude"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:658
+#: client/editor/src/inspector/query/QueryPanel.tsx:667
 msgid "QueryPanel.ExcludeCurrent"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:660
+#: client/editor/src/inspector/query/QueryPanel.tsx:669
 msgid "QueryPanel.ExcludeTheCurrentFromTheQuery"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:299
-#: client/editor/src/inspector/query/QueryPanel.tsx:581
+#: client/editor/src/inspector/query/QueryPanel.tsx:317
+#: client/editor/src/inspector/query/QueryPanel.tsx:590
 msgid "QueryPanel.Filters"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:691
+#: client/editor/src/inspector/query/QueryPanel.tsx:700
 #: client/editor/src/inspector/supports.tsx:578
 msgid "QueryPanel.HTMLAnchor"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:115
-#: client/editor/src/inspector/query/QueryPanel.tsx:684
+#: client/editor/src/inspector/query/QueryPanel.tsx:693
 msgid "QueryPanel.HTMLElement"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:248
+#: client/editor/src/inspector/query/QueryPanel.tsx:266
 msgid "QueryPanel.Ignore"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:247
+#: client/editor/src/inspector/query/QueryPanel.tsx:265
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:51
 msgid "QueryPanel.Include"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:342
-#: client/editor/src/inspector/query/QueryPanel.tsx:552
+#: client/editor/src/inspector/query/QueryPanel.tsx:360
+#: client/editor/src/inspector/query/QueryPanel.tsx:561
 msgid "QueryPanel.ItemsPerPage"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:268
-#: client/editor/src/inspector/query/QueryPanel.tsx:651
+#: client/editor/src/inspector/query/QueryPanel.tsx:286
+#: client/editor/src/inspector/query/QueryPanel.tsx:660
 msgid "QueryPanel.Keyword"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:575
+#: client/editor/src/inspector/query/QueryPanel.tsx:584
 msgid "QueryPanel.LimitTheNumberOfPagesToShowEvenIfThe"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:509
+#: client/editor/src/inspector/query/QueryPanel.tsx:518
 msgid "QueryPanel.LoadingPostTypes"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:344
-#: client/editor/src/inspector/query/QueryPanel.tsx:572
+#: client/editor/src/inspector/query/QueryPanel.tsx:362
+#: client/editor/src/inspector/query/QueryPanel.tsx:581
 #: client/editor/src/schema/query-definitions.ts:24
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:586
 msgid "QueryPanel.MaxPagesToShow"
@@ -19255,12 +19255,12 @@ msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:216
 #: client/editor/src/inspector/LatestPostsPanel.tsx:265
-#: client/editor/src/inspector/query/QueryPanel.tsx:236
+#: client/editor/src/inspector/query/QueryPanel.tsx:254
 msgid "QueryPanel.NewestToOldest"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:343
-#: client/editor/src/inspector/query/QueryPanel.tsx:563
+#: client/editor/src/inspector/query/QueryPanel.tsx:361
+#: client/editor/src/inspector/query/QueryPanel.tsx:572
 #: client/editor/src/schema/query-definitions.ts:23
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:585
 msgid "QueryPanel.Offset"
@@ -19268,11 +19268,11 @@ msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:216
 #: client/editor/src/inspector/LatestPostsPanel.tsx:266
-#: client/editor/src/inspector/query/QueryPanel.tsx:237
+#: client/editor/src/inspector/query/QueryPanel.tsx:255
 msgid "QueryPanel.OldestToNewest"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:250
+#: client/editor/src/inspector/query/QueryPanel.tsx:268
 msgid "QueryPanel.Only"
 msgstr ""
 
@@ -19291,46 +19291,47 @@ msgid "QueryPanel.Order"
 msgstr ""
 
 #: client/editor/src/inspector/LatestPostsPanel.tsx:476
+#: client/editor/src/inspector/query/QueryPanel.tsx:200
 msgid "QueryPanel.OrderBy"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:495
+#: client/editor/src/inspector/query/QueryPanel.tsx:199
+#: client/editor/src/inspector/query/QueryPanel.tsx:504
 msgid "QueryPanel.PostType"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:446
-#: client/editor/src/inspector/query/QueryPanel.tsx:449
-#: client/editor/src/inspector/query/QueryPanel.tsx:477
+#: client/editor/src/inspector/query/QueryPanel.tsx:197
+#: client/editor/src/inspector/query/QueryPanel.tsx:486
 msgid "QueryPanel.QueryType"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:674
+#: client/editor/src/inspector/query/QueryPanel.tsx:683
 msgid "QueryPanel.ReloadFullPage"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:677
+#: client/editor/src/inspector/query/QueryPanel.tsx:686
 msgid "QueryPanel.ReloadFullPageHelp"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:244
+#: client/editor/src/inspector/query/QueryPanel.tsx:262
 msgid "QueryPanel.SavedOrder"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:253
+#: client/editor/src/inspector/query/QueryPanel.tsx:271
 msgid "QueryPanel.SavedValue"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:503
+#: client/editor/src/inspector/query/QueryPanel.tsx:512
 msgid "QueryPanel.SelectTheTypeOfContentToDisplayPostsPagesOr"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:702
+#: client/editor/src/inspector/query/QueryPanel.tsx:711
 #: client/editor/src/inspector/supports.tsx:591
 msgid "QueryPanel.SeparateMultipleClassesWithSpaces"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:355
-#: client/editor/src/inspector/query/QueryPanel.tsx:540
+#: client/editor/src/inspector/query/QueryPanel.tsx:373
+#: client/editor/src/inspector/query/QueryPanel.tsx:549
 #: client/editor/src/list-view/ListView.tsx:809
 #: client/editor/src/toolbar/BlockTools.tsx:462
 #: client/npui/src/behaviors/password-field.ts:294
@@ -19341,15 +19342,16 @@ msgstr ""
 msgid "QueryPanel.Show"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:524
+#: client/editor/src/inspector/query/QueryPanel.tsx:203
+#: client/editor/src/inspector/query/QueryPanel.tsx:533
 msgid "QueryPanel.StickyPosts"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:529
+#: client/editor/src/inspector/query/QueryPanel.tsx:538
 msgid "QueryPanel.StickyPostsAlwaysAppearFirstRegardlessOfTheirPublishDate"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:597
+#: client/editor/src/inspector/query/QueryPanel.tsx:606
 #: client/editor/src/schema/definitions.ts:1376
 #: client/editor/src/schema/query-definitions.ts:41
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:81
@@ -19360,7 +19362,7 @@ msgstr ""
 msgid "QueryPanel.Tag"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:259
+#: client/editor/src/inspector/query/QueryPanel.tsx:277
 #: client/editor/src/schema/query-definitions.ts:27
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:221
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:231
@@ -19371,7 +19373,7 @@ msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:216
 #: client/editor/src/inspector/LatestPostsPanel.tsx:268
-#: client/editor/src/inspector/query/QueryPanel.tsx:239
+#: client/editor/src/inspector/query/QueryPanel.tsx:257
 msgid "QueryPanel.ZA"
 msgstr ""
 
@@ -19409,7 +19411,7 @@ msgid "QueryStarter.Patterns"
 msgstr ""
 
 #: client/editor/src/canvas/views/QueryStarter.tsx:84
-#: client/editor/src/inspector/query/QueryPanel.tsx:404
+#: client/editor/src/inspector/query/QueryPanel.tsx:422
 #: client/editor/src/schema/query-definitions.ts:16
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:580
 msgid "QueryStarter.QueryLoop"
@@ -20389,8 +20391,8 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:368
 #: client/editor/src/app/sidebar/post/rows.tsx:372
 #: client/editor/src/inspector/LatestPostsPanel.tsx:520
-#: client/editor/src/inspector/query/QueryPanel.tsx:267
-#: client/editor/src/inspector/query/QueryPanel.tsx:640
+#: client/editor/src/inspector/query/QueryPanel.tsx:285
+#: client/editor/src/inspector/query/QueryPanel.tsx:649
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:556
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:64
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:239
@@ -20511,7 +20513,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:543
 #: client/editor/src/app/sidebar/post/rows.tsx:545
 #: client/editor/src/app/sidebar/post/rows.tsx:550
-#: client/editor/src/inspector/query/QueryPanel.tsx:514
+#: client/editor/src/inspector/query/QueryPanel.tsx:523
 #: client/editor/src/schema/query-definitions.ts:34
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:559
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:711

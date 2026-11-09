@@ -104,7 +104,7 @@ export function insertFromSlash(
   const slash = slashKey.getState(view.state);
   if (!slash?.active) return false;
   const tr = view.state.tr.delete(slash.from, slash.to);
-  if (!insertBlockIn(tr, options.codec, item.definition, undefined, item.variation?.attributes))
+  if (!insertBlockIn(tr, view.state, options.codec, item.definition, undefined, item.variation?.attributes))
     return false;
   view.dispatch(tr);
   options.onInsert?.(item.key);

@@ -4,7 +4,11 @@
     {
       "id": "ea71bac30b08e3acce8e7968c4f7129e",
       "type": "core/query",
+      "name": "News blog query loop",
       "attrs": {
+        "metadata": {
+          "patternName": "twentytwentyfive/template-query-loop-news-blog"
+        },
         "postType": "post",
         "perPage": 10,
         "offset": 0,

@@ -4,7 +4,15 @@
     {
       "id": "8593d9c0e35e0a922f48805003bf55f1",
       "type": "core/query",
+      "name": "Photo blog posts",
       "attrs": {
+        "metadata": {
+          "patternName": "twentytwentyfive/template-query-loop-photo-blog",
+          "description": "A list of posts, 3 columns, with only featured images.",
+          "categories": [
+            "query"
+          ]
+        },
         "align": "wide",
         "layout": {
           "type": "default"

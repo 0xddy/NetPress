@@ -4,7 +4,11 @@
     {
       "id": "4122a91602ae76fca2526dc43bce1a59",
       "type": "core/query",
+      "name": "Text blog query loop",
       "attrs": {
+        "metadata": {
+          "patternName": "twentytwentyfive/template-query-loop-text-blog"
+        },
         "align": "wide",
         "layout": {
           "type": "default"

@@ -25277,7 +25277,7 @@ msgstr "This excerpt currently uses a limit of %s characters. Changing the limit
 
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx
 msgid "PostLeafSettings.NewLine"
-msgstr "Show link on a new line"
+msgstr "Show link on new line"
 
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx
 msgid "PostLeafSettings.ShowAvatar"

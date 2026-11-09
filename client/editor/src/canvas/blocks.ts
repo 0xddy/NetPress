@@ -14,6 +14,7 @@ import { closeHistory } from "prosemirror-history";
 import {
   AllSelection,
   type Command,
+  type EditorState,
   NodeSelection,
   Selection,
   TextSelection,
@@ -1089,7 +1090,7 @@ export interface InsertionPoint {
  * 插入点：给了 `at` 就是那个位置（区块之间的「+」）；否则是当前区块后面，
  * 当前区块是空段落时替换它（斜杠菜单与插入器都是这个行为）。
  */
-export function insertionPoint(state: DocState, at?: number): InsertionPoint {
+export function insertionPoint(state: DocState, at?: number, editing: EditingContext = state): InsertionPoint {
   let target = at === undefined ? blockTarget(state) : null;
   const $cursor = state.selection.$from;
   // 旧 attrs.text 的专用首段在工具栏归父引用，插入时仍使用它真实的局部槽位。
@@ -1114,7 +1115,7 @@ export function insertionPoint(state: DocState, at?: number): InsertionPoint {
     from = to = at;
   } else if (!target) {
     from = to = state.doc.content.size;
-  } else if (isEmptyParagraph(target.node) && canRemoveBlock(state, target.pos)) {
+  } else if (isEmptyParagraph(target.node) && canRemoveBlock(editing, target.pos)) {
     from = target.pos;
     to = target.end;
   } else {
@@ -1127,7 +1128,7 @@ export function insertionPoint(state: DocState, at?: number): InsertionPoint {
     to,
     parent: $from.parent,
     index: $from.index(),
-    allowed: canInsertChildren(state, $from.depth > 0 ? $from.before() : null),
+    allowed: canInsertChildren(editing, $from.depth > 0 ? $from.before() : null),
   };
 }
 
@@ -1198,6 +1199,7 @@ export function insertGlobalBlockWith(
 /** 在事务上插入新区块（见 insertionPoint）；`attrs` 是变体的预设属性。返回 false 表示那里放不下。 */
 export function insertBlockIn(
   tr: Transaction,
+  editingState: EditorState,
   codec: Codec,
   definition: BlockDefinition,
   at?: number,
@@ -1205,7 +1207,8 @@ export function insertBlockIn(
 ): boolean {
   const node = createBlockNode(codec, definition, attrs, true);
   if (!node) return false;
-  const point = insertionPoint(tr, at);
+  // 位置按事务新文档计算，设计范围沿用事务开始时的编辑状态。
+  const point = insertionPoint(tr, at, { doc: tr.doc, editingState });
   if (!canInsert(point, node.type)) return false;
   tr.replaceWith(point.from, point.to, node);
   if (definition.name === "core/group" && attrs?.layout == null)
@@ -1229,7 +1232,7 @@ export function insertBlockWith(
 ): Command {
   return (state, dispatch) => {
     const tr = state.tr;
-    if (!insertBlockIn(tr, codec, definition, at, attrs)) return false;
+    if (!insertBlockIn(tr, state, codec, definition, at, attrs)) return false;
     dispatch?.(tr);
     return true;
   };

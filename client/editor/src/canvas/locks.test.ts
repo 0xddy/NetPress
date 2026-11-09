@@ -352,6 +352,8 @@ function designEditingScenario(): void {
   expect(finiteBlocked(canvas.view.state, position(canvas, "container"), true)).toBe(true);
   expect(canInsertChildren(canvas.view.state, position(canvas, "container"))).toBe(false);
   select(canvas, "nested-content");
+  const readMore = canvas.codec.definitions.get("core/read-more")!;
+  expect(run(canvas, insertBlock(canvas.codec, readMore))).toBe(false);
   expect(run(canvas, duplicateBlocks)).toBe(false);
   expect(run(canvas, transformBlock(canvas.codec, "core/heading"))).toBe(false);
 
@@ -446,6 +448,11 @@ function designEditingScenario(): void {
   }
   expect(canMoveBlock(canvas.view.state, position(canvas, "leaf-all"))).toBe(false);
   expect(canMoveBlock(canvas.view.state, position(canvas, "leaf-insert"))).toBe(true);
+  select(canvas, "outside");
+  expect(run(canvas, insertBlock(canvas.codec, readMore))).toBe(false);
+  select(canvas, "nested-content");
+  expect(run(canvas, insertBlock(canvas.codec, readMore))).toBe(true);
+  expect(canvas.view.state.doc.nodeAt(position(canvas, "container"))!.lastChild?.type.name).toBe(nodeName("core/read-more"));
   select(canvas, "content");
   expect(run(canvas, insertParagraph("after"))).toBe(true);
   const inserted = canvas.getTree().blocks[1]!.children![1]!;

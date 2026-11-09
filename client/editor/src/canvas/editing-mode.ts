@@ -6,7 +6,7 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 import { EXTRA_ATTRS, nodeName } from "../schema/schema";
 import "./editing-mode.css";
 
-export type EditingContext = Node | { readonly doc: Node };
+export type EditingContext = Node | { readonly doc: Node; readonly editingState?: EditorState };
 export type BlockEditingMode = "default" | "contentOnly" | "disabled";
 export interface EditingSection { readonly id: string; readonly node: Node; readonly pos: number }
 interface ModeState { readonly sectionId: string | null; readonly isolated: boolean; readonly inlinePatterns: boolean; readonly hasSections: boolean; readonly patternFields?: ReadonlySet<string> | undefined }
@@ -14,7 +14,10 @@ export const editingModeKey = new PluginKey<ModeState>("npe.editing-mode");
 /** 批注面板已获整篇编辑权限；解决/删除只清注解，可更新当前设计范围外的同篇标记。 */
 export const NOTE_MARKERS_META = "npe.note-markers";
 export function editingDocument(context: EditingContext): Node { return "doc" in context ? context.doc : context; }
-function localState(context: EditingContext): ModeState | undefined { return context instanceof EditorState ? editingModeKey.getState(context) : undefined; }
+function localState(context: EditingContext): ModeState | undefined {
+  const state = context instanceof EditorState ? context : "doc" in context ? context.editingState : undefined;
+  return state ? editingModeKey.getState(state) : undefined;
+}
 export function editedSectionId(context: EditingContext): string | null { return localState(context)?.sectionId ?? null; }
 export function sectionMetadata(node: Node): Record<string, unknown> {
   const value: unknown = node.attrs.metadata ?? node.attrs[EXTRA_ATTRS]?.metadata;

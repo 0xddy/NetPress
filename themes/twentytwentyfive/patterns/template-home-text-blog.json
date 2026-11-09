@@ -109,7 +109,11 @@
         {
           "id": "dd27439faf72bd554be6a9d7ede79710",
           "type": "core/query",
+          "name": "Text blog query loop",
           "attrs": {
+            "metadata": {
+              "patternName": "twentytwentyfive/template-query-loop-text-blog"
+            },
             "align": "wide",
             "layout": {
               "type": "default"
