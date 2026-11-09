@@ -550,6 +550,7 @@ public sealed class BlockPipelineTests
 
         await Check("默认七标签及查询正文身份冷热一致", async () =>
         {
+            const string literalGallery = "[gallery]";
             var store = services.GetRequiredService<IContentStore>();
             var library = services.GetRequiredService<IMediaLibrary>();
             var posts = new List<Content>();
@@ -584,7 +585,15 @@ public sealed class BlockPipelineTests
                     var item = (await library.UploadAsync(new MediaUpload { FileName = "shortcode-" + index + "-" + name, Content = stream, AttachedTo = owner.Id, Title = "轨道 </script>" + index, ExtractEmbeddedArtwork = false }, Ct)).Item!;
                     attachments.Add(item);
                 }
-                var body = new BlockTree { Blocks = [new Block { Type = "core/group", Children = [Shortcode("[gallery]\n[audio]\n[playlist]\n[np_scope] [np_emit] [[np_scope]]")] }] };
+                var code = new Block
+                {
+                    Type = "core/code",
+                    Attrs = JsonSerializer.SerializeToElement(new { text = literalGallery, formattedText = "<strong>" + literalGallery + "</strong>" }),
+                };
+                var body = new BlockTree
+                {
+                    Blocks = [new Block { Type = "core/group", Children = [Shortcode("[gallery]\n[audio]\n[playlist]\n[np_scope] [np_emit] [[np_scope]]"), code] }],
+                };
                 posts.Add((await store.SaveAsync(owner.ToDraft() with { Body = body }, Ct)).Content!);
             }
             // 图片字幕、视频和安全嵌入也须实际产生非空服务端结果。
@@ -613,6 +622,7 @@ public sealed class BlockPipelineTests
                     var group = marker.Closest(".np-group")!;
                     var owned = attachments.Where(item => item.AttachedTo == post.Id).ToArray();
                     Assert.Equal(owned.Single(item => item.IsImage).Url, group.QuerySelector("img")!.GetAttribute("src"));
+                    Assert.Equal(literalGallery, Assert.Single(group.QuerySelectorAll("pre.np-block-code > code > strong")).TextContent);
                     Assert.Contains(group.QuerySelector(".wp-audio-shortcode")!.GetAttribute("src"), owned.Where(item => !item.IsImage).Select(item => item.Url));
                     var playlist = group.QuerySelector(".wp-playlist")!;
                     Assert.Single(playlist.QuerySelectorAll("audio"));
@@ -635,6 +645,8 @@ public sealed class BlockPipelineTests
             Assert.Equal(200, page.StatusCode);
             Assert.Contains("MediaElementPlayer", page.Body, StringComparison.Ordinal);
             Assert.Contains("data-np-legacy-media", page.Body, StringComparison.Ordinal);
+            using var visitor = Parse(page.Body);
+            Assert.Equal(literalGallery, Assert.Single(visitor.QuerySelectorAll("pre.np-block-code > code > strong")).TextContent);
         });
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }

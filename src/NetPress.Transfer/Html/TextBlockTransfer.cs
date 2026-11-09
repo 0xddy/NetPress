@@ -729,8 +729,10 @@ internal static partial class TextBlockTransfer
         else if (code)
         {
             var language = Text(normalized, "language");
+            // WordPress 的代码保存格式保护字面简码及单独成行的 URL。
+            var content = (renderedCode ?? WebUtility.HtmlEncode(block.GetString("text") ?? "")).Replace("[", "&#91;", StringComparison.Ordinal);
             html += "><code" + (language is null ? "" : " class=\"language-" + WebUtility.HtmlEncode(language) + "\"") + ">" +
-                (renderedCode ?? WebUtility.HtmlEncode(block.GetString("text") ?? "")) + "</code></pre>";
+                IsolatedCodeUrl().Replace(content, "$1&#47;&#47;$2") + "</code></pre>";
         }
         else
         {
@@ -874,6 +876,9 @@ internal static partial class TextBlockTransfer
         ("textIndent", "text-indent", TextIndent()),
         ("writingMode", "writing-mode", WritingMode()),
     ];
+
+    [GeneratedRegex(@"^([^\S\r\n]*https?:)//([^\s<""]+[^\S\r\n]*)(?=\r?$)", RegexOptions.Multiline | RegexOptions.CultureInvariant, 250)]
+    private static partial Regex IsolatedCodeUrl();
 
     [GeneratedRegex(@"\A[A-Za-z_][A-Za-z0-9_-]*\z")]
     private static partial Regex ClassToken();

@@ -657,4 +657,15 @@
 <p>本站 1440px 管理员、390px 投稿者及 390px 迁入文章作者实际编辑邻接段落并保存重开，再按 Enter 转换、撤销、重做并再次保存重开，两次写入均返回 200。迁入文章首存补发块 ID，复核确认仅新增该 ID，原属性与子树完整，转换后仍使用同一 ID。空块无转换按钮。清洗限定为画布显式请求，常规渲染钩子的回归场景通过。</p>
 <p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，包括 <code>w29-native-source.json</code>、<code>w29-freeze.json</code>、<code>w29-unknown-browser*.json</code>、<code>w29-final-verification-verified.json</code>、<code>w29-native-parse*.json</code> 和 <code>w29-plugin-restore.json</code>。原版临时夹具已删除，本站临时账号已删除、文章已移入回收站，隔离宿主已关闭。</p>
 <p>Release 构建零警告。Debug 全量首轮 778 项通过，Release 全量首轮 777 项通过，各按条件跳过 64 项。两配置的翻译提取场景在更新源行号后各复验 2 项通过，Release 受影响的区块、可见性、迁移 31 项通过。编辑器全量 992 项，最后一次画布与预览接线复验 38 项，定向 ESLint、样式、类型、CLI 和隔离宿主健康检查通过。格式校验退出 0，加载工作区时报告警告。</p>
+<h2 id="whitespace-block-editing-and-roundtrip">TT5-W30 预格式、诗歌与代码</h2>
+<p>基准 <code>7c6c6230</code>。原版 Docker WordPress 7.1.3、Twenty Twenty-Five 1.5，本站修前 5218、修后 5219。核对安装版三块的 <code>block.json</code>、作者编辑与转换、合并、保存和 CSS，再对照本站迁移、画布与访客渲染。复用原先四条真实导入场景，补采两宽的按键、格式、保存和公开 WXR 往返，再冻结三项差异。</p>
+<table><thead><tr><th>编号</th><th>修前实测</th><th>批量处理</th></tr></thead><tbody>
+<tr><td>W30-A／E-045 同类块作者操作</td><td>两端预格式与诗歌均可加粗、插入换行、第三次 Enter 退出并撤销。代码在本站按 Shift+Enter 直接退出，三次 Enter 仍留在块内，合并少双换行，粘贴保留 CRLF。</td><td>代码块复用同一套换行、退出、合并、纯文本粘贴、绑定和锁定处理。已有代码格式、区块标识和撤销语义沿用画布模型。</td></tr>
+<tr><td>W30-B／E-045 代码窄屏换行</td><td>两端代码外壳宽 330px。原版内层代码按空格和长词换行，本站修前内容滚动宽度为 376px 与 462px。本站画布还有行内代码的灰底和内边距。</td><td>主题编辑器和访客样式采用原版的内层代码换行、块显示与书写方向，并清除内层灰底、边距。390px 访客外壳与滚动宽度均为 330px，画布代码内层实测透明且宽 270px，与原版相同。生成器和发布资产同步。</td></tr>
+<tr><td>W30-C／E-024 代码字面值往返</td><td>真实 WXR 已可保留独立类型、首行、Tab、空白、强调、内联代码、诗歌链接和居中样式。代码内的图库简码也在存储和公开导出中，但实际本站访客和回迁原版访客都会执行并丢掉示例。</td><td>本站代码输出保护字面方括号，公开 WXR 采用原版的方括号与独立 URL 编码。真实简码块仍按原有流程执行。</td></tr>
+</tbody></table>
+<p>原版和本站 390px 投稿者均从实际区块工具栏将预格式转换为代码，撤销、重做与保存重开返回 200。两端真实编辑器验证 Shift+Enter、纯文本粘贴和同类合并。粘贴用浏览器剪贴板事件同时提供纯文本和富文本表示，比较实际编辑器处理结果。WordPress 回迁访客验证把公开 WXR 提取出的正文放进原版临时文章，原版编辑器也直接解析该正文。</p>
+<p>本站 1440px 管理员、390px 投稿者与 390px 迁入文章作者在三块上各自完成逐次换行、退出与撤销、行内加粗和保存重开。390px 投稿者另实测 Shift+Enter、粘贴、合并、转换与保存。真实 WXR 导入一条、重导跳过一条，公开导出和作者改动后的再导出都通过原版解析。两端访客和回迁后的原版访客显示完全相同的代码正文，含字面简码、独立 URL、首行缩进与空白。</p>
+<p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w30-native-source.json</code>、<code>w30-freeze.json</code>、<code>w30-text-browser*-baseline.json</code>、<code>w30-text-browser-native-transform.json</code>、<code>w30-text-browser-acceptance.json</code>、<code>w30-text-browser-presentation-final.json</code> 和两端截图。原版临时夹具已删除，本站临时账号已删除、文章已移入回收站，隔离宿主已关闭。</p>
+<p>Release 构建零警告。Debug 779 项通过、64 项按条件跳过。Release 首轮 777 项通过、64 项按条件跳过，两条主题安装用例遇到 Windows 暂存目录访问拒绝，隔离目录定向复验该类 5 项通过。编辑器 992 项、定向 ESLint、类型检查、主题生成器与发布 CSS 一致性、CLI 及宿主健康检查通过。格式校验退出 0，加载工作区时报告警告。截图中的预格式行内代码仍带本站通用灰底，归入 E-037／E-039 的共享富文本样式核对。</p>
 </article></main></body></html>

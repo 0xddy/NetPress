@@ -17,7 +17,7 @@ import { BlockTools } from "../toolbar/BlockTools";
 import { createStore } from "../ui/store";
 import { createCanvas } from "./create";
 
-it("预格式与诗歌真实画布：空白富文本、键位粘贴、合并保护、原生转换和唯一正文往返", async () => {
+it("预格式、诗歌与代码真实画布：保留空白、行内格式、合并历史和转换", async () => {
   const mount = document.body.appendChild(document.createElement("div"));
   const ui = document.body.appendChild(document.createElement("div"));
   const sidebar = document.body.appendChild(document.createElement("div"));
@@ -416,10 +416,52 @@ it("预格式与诗歌真实画布：空白富文本、键位粘贴、合并保�
       "core/paragraph",
       "core/paragraph",
     ]);
-    await load([{ id: "a", type: "core/code", attrs: { text: "源码\n\n" } }]);
+    await load([
+      { id: "a", type: "core/code", attrs: { text: "源码", formattedText: "<strong>源码</strong>" } },
+      { id: "b", type: "core/code", attrs: { text: "邻块", formattedText: "<em>邻块</em>" } },
+    ]);
+    patch(BINDINGS_ATTR, { text: { source: "test", args: {} } });
+    caret(0, "b");
+    const boundCode = canvas.getTree();
+    key("Backspace");
+    expect(canvas.getTree()).toEqual(boundCode);
+    patch(BINDINGS_ATTR, null);
+    const codePair = canvas.getTree();
+    key("Backspace");
+    const mergedCode = canvas.getTree();
+    expect(mergedCode.blocks).toHaveLength(1);
+    expect(mergedCode.blocks[0]).toMatchObject({
+      id: "a",
+      type: "core/code",
+      attrs: { text: "源码\n\n邻块", formattedText: "<strong>源码</strong>\n\n<em>邻块</em>" },
+    });
+    undo(view.state, view.dispatch);
+    expect(canvas.getTree()).toEqual(codePair);
+
+    caret();
+    key("Enter", { shiftKey: true });
+    expect(found().node.textContent).toBe("源码\n");
+    expect(canvas.getTree().blocks).toHaveLength(2);
     key("Enter");
-    expect(found().node.textContent).toBe("源码\n\n\n");
-    expect(canvas.getTree().blocks).toHaveLength(1);
+    const codeBeforeExit = canvas.getTree();
+    expect(found().node.textContent).toBe("源码\n\n");
+    key("Enter");
+    expect(found().node.textContent).toBe("源码");
+    expect(canvas.getTree().blocks.map((block) => block.type)).toEqual([
+      "core/code",
+      "core/paragraph",
+      "core/code",
+    ]);
+    expect(view.state.selection.$from.parent.type.name).toBe("core_paragraph");
+    undo(view.state, view.dispatch);
+    expect(canvas.getTree()).toEqual(codeBeforeExit);
+
+    caret();
+    paste("\t<新>\r\n尾");
+    const editedCode = canvas.getTree();
+    expect(editedCode.blocks[0]!.attrs!.text).toBe("源码\n\n\t<新>\n尾");
+    expect(editedCode.blocks[0]!.attrs!.formattedText).toContain("<strong>源码");
+    expect(docToTree(canvas.codec, treeToDoc(canvas.codec, editedCode))).toEqual(editedCode);
   } finally {
     render(null, ui);
     render(null, sidebar);

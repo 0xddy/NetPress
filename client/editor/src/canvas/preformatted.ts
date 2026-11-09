@@ -1,4 +1,4 @@
-/** 预格式与诗歌保留字面空白，正文仍由普通富文本行内模型承载。 */
+/** 预格式、诗歌和代码共享保留字面空白的编辑操作。 */
 import { closeHistory } from "prosemirror-history";
 import { Fragment, type Node } from "prosemirror-model";
 import { NodeSelection, Plugin, TextSelection } from "prosemirror-state";
@@ -10,7 +10,7 @@ import { canInsertAt, definitionOf } from "./blocks";
 import { canRemoveBlock } from "./locks";
 import "./preformatted.css";
 
-const types = new Set([nodeName("core/preformatted"), nodeName("core/verse")]);
+const types = new Set([nodeName("core/preformatted"), nodeName("core/verse"), nodeName("core/code")]);
 
 /** 只接管同一编辑正文内的选区，不跨区块猜测合并语义。 */
 function active(view: EditorView): Node | null {

@@ -62,7 +62,7 @@ body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var
 .np-block-pullquote{margin-inline:0;text-align:center}
 .np-block-pullquote blockquote{margin-inline:0}
 .np-block-quote cite,.np-block-pullquote cite{display:block}
-.np-block-code code{font:inherit}
+.np-block-code>code{display:block;margin:0;padding:0;background:none;font:inherit;overflow-wrap:break-word;white-space:break-spaces;direction:ltr;text-align:initial}
 ul.is-style-checkmark-list{list-style-type:"✓"}
 ul.is-style-checkmark-list li{padding-inline-start:1ch}
 :where(.np-post-terms.is-style-post-terms-1)>a{display:inline-block}

@@ -262,7 +262,9 @@ public sealed class CodeBlock : BlockRenderer<CodeAttrs>
         var formatted = context.Block.GetString("formattedText") is { Length: > 0 } rich
             ? CodeInlineHtml.Normalize(text, rich, context.Services.GetService(typeof(IRichTextSanitizer)) as IRichTextSanitizer ?? new RichTextSanitizer())
             : null;
-        return ValueTask.FromResult(new Html($"<pre{context.Wrapper()}><code{classAttr}>{formatted ?? Html.Escape(text)}</code></pre>\n"));
+        // 文档末尾会执行简码，代码中的方括号仍须按字面显示。
+        var content = (formatted ?? Html.Escape(text)).Replace("[", "&#91;", StringComparison.Ordinal);
+        return ValueTask.FromResult(new Html($"<pre{context.Wrapper()}><code{classAttr}>{content}</code></pre>\n"));
     }
 }
 

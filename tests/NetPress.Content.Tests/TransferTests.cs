@@ -5884,12 +5884,17 @@ public sealed class TransferTests
     [Fact]
     public async Task 代码经WXR保留WordPress外壳样式与字面正文()
     {
+        const string literalLines = "\n\t[gallery]\n  https://example.test/code\n  URL https://example.test/inline";
+        const string encodedLines = "\n\t&#91;gallery]\n  https:&#47;&#47;example.test/code\n  URL https://example.test/inline";
         var converter = new HtmlBlockConverter();
         var imported = converter.Convert("""
             <!-- wp:code {"style":{"css":"opacity:.7;","typography":{"fontSize":"21px","lineHeight":"1.6"},"spacing":{"margin":{"top":"12px"}},"border":{"width":"2px","style":"dashed"}},"anchor":"code-anchor"} -->
             <pre id="code-anchor" class="wp-block-code has-custom-css" style="border-style:dashed;border-width:2px;margin-top:12px;font-size:21px;line-height:1.6"><code>  &lt;tag>
 
-             &amp;	文字</code></pre>
+             &amp;	文字
+            &#9;&#91;gallery]
+              https:&#47;&#47;example.test/code
+              URL https://example.test/inline</code></pre>
             <!-- /wp:code -->
             <pre class="np-block-code legacy alignwide has-ocean-gradient-background has-background has-body-font-family has-large-font-size has-accent-1-border-color has-border-color" id="classic-code" style="border-width:1px;border-top-left-radius:3px;padding-right:5px;margin-bottom:-2px;margin-left:8px;font-weight:700"><code class="language-csharp">
               &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp;amp;
@@ -5907,7 +5912,10 @@ public sealed class TransferTests
             <!-- wp:code {"style":{"css":"opacity:.7;","typography":{"fontSize":"21px","lineHeight":"1.6"},"spacing":{"margin":{"top":"12px"}},"border":{"width":"2px","style":"dashed"}},"anchor":"formatted-code"} -->
             <pre id="formatted-code" class="wp-block-code has-custom-css"><code><strong>  &lt;t</strong>ag>
 
-             &amp;	文字</code></pre>
+             &amp;	文字
+            &#9;&#91;gallery]
+              https:&#47;&#47;example.test/code
+              URL https://example.test/inline</code></pre>
             <!-- /wp:code -->
             <pre class="wp-block-code alignwide" style="padding-left:3px;border-width:1px"><code class="language-c#"> <b>粗</b><i>斜</i><u>下划线</u><del>删除</del><sub>下标</sub><sup>上标</sup><mark>标记</mark><code>行内</code><bdo lang="fr" dir="rtl" onmouseover="evil()"><kbd>entrée</kbd></bdo><a href="https://legacy.example/path?a=1&amp;b=2" title="引号 &quot;">链接</a> &amp;amp;	结尾
             </code></pre>
@@ -5923,7 +5931,8 @@ public sealed class TransferTests
             <!-- wp:verse --><pre class="wp-block-verse">无格式<br>换行</pre><!-- /wp:verse -->
             """, new HtmlConvertOptions { RewriteUrl = url => url.Replace("https://legacy.example/", "https://new.example/", StringComparison.Ordinal) });
         Assert.Equal(22, imported.Blocks.Count);
-        Assert.Equal("  <tag>\n\n &\t文字", imported.Blocks[0].GetString("text"));
+        Assert.Equal("  <tag>\n\n &\t文字" + literalLines, imported.Blocks[0].GetString("text"));
+        Assert.Null(imported.Blocks[0].GetString("formattedText"));
         Assert.Equal("opacity:.7;", imported.Blocks[0].GetString("customCss"));
         Assert.Equal("21px", imported.Blocks[0].GetString("customFontSize"));
         Assert.Equal("12px", imported.Blocks[0].GetString("customMarginTop"));
@@ -5945,7 +5954,7 @@ public sealed class TransferTests
         Assert.Equal("c#", imported.Blocks[8].GetString("language"));
         Assert.Equal("vb.net", imported.Blocks[9].GetString("language"));
         Assert.Equal(imported.Blocks[0].GetString("text"), imported.Blocks[10].GetString("text"));
-        Assert.Equal("<strong>  &lt;t</strong>ag&gt;\n\n &amp;\t文字", imported.Blocks[10].GetString("formattedText"));
+        Assert.Equal("<strong>  &lt;t</strong>ag&gt;\n\n &amp;\t文字" + literalLines, imported.Blocks[10].GetString("formattedText"));
         Assert.Contains("<strong>粗</strong><em>斜</em><u>下划线</u><s>删除</s><sub>下标</sub><sup>上标</sup><mark>标记</mark><code>行内</code>", imported.Blocks[11].GetString("formattedText")!, StringComparison.Ordinal);
         Assert.Contains("""<bdo lang="fr" dir="rtl"><kbd>entrée</kbd></bdo>""", System.Net.WebUtility.HtmlDecode(imported.Blocks[11].GetString("formattedText"))!, StringComparison.Ordinal);
         Assert.Contains("href=\"https://new.example/path?a=1&amp;b=2\"", imported.Blocks[11].GetString("formattedText")!, StringComparison.Ordinal);
@@ -5976,7 +5985,7 @@ public sealed class TransferTests
         XNamespace contentNamespace = "http://purl.org/rss/1.0/modules/content/";
         XNamespace wpNamespace = "http://wordpress.org/export/1.2/";
         var html = item.Element(contentNamespace + "encoded")!.Value;
-        Assert.Contains("<pre id=\"code-anchor\" class=\"wp-block-code has-custom-css\" style=\"border-style:dashed;border-width:2px;margin-top:12px;font-size:21px;line-height:1.6\"><code>  &lt;tag&gt;\n\n &amp;\t文字</code></pre>", html, StringComparison.Ordinal);
+        Assert.Contains("<pre id=\"code-anchor\" class=\"wp-block-code has-custom-css\" style=\"border-style:dashed;border-width:2px;margin-top:12px;font-size:21px;line-height:1.6\"><code>  &lt;tag&gt;\n\n &amp;\t文字" + encodedLines + "</code></pre>", html, StringComparison.Ordinal);
         Assert.Contains("<code class=\"language-csharp\">\n  &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp;amp;\n\n</code>", html, StringComparison.Ordinal);
         Assert.Contains("<pre class=\"wp-block-code\"><code></code></pre>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("np-block", html, StringComparison.Ordinal);
@@ -5984,7 +5993,7 @@ public sealed class TransferTests
         Assert.DoesNotContain("onclick", html, StringComparison.Ordinal);
         Assert.DoesNotContain("margin-left", html, StringComparison.Ordinal);
         Assert.DoesNotContain("has-text-align", html, StringComparison.Ordinal);
-        Assert.Contains("<pre id=\"formatted-code\" class=\"wp-block-code has-custom-css\" style=\"border-style:dashed;border-width:2px;margin-top:12px;font-size:21px;line-height:1.6\"><code><strong>  &lt;t</strong>ag&gt;\n\n &amp;\t文字</code></pre>", html, StringComparison.Ordinal);
+        Assert.Contains("<pre id=\"formatted-code\" class=\"wp-block-code has-custom-css\" style=\"border-style:dashed;border-width:2px;margin-top:12px;font-size:21px;line-height:1.6\"><code><strong>  &lt;t</strong>ag&gt;\n\n &amp;\t文字" + encodedLines + "</code></pre>", html, StringComparison.Ordinal);
         Assert.Contains("<code class=\"language-c#\"> <strong>粗</strong><em>斜</em>", html, StringComparison.Ordinal);
         Assert.Contains("<code>脚本alert(1)</code>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<script", html, StringComparison.Ordinal);
@@ -5996,7 +6005,9 @@ public sealed class TransferTests
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(imported.Blocks[index].Attrs!.Value.GetRawText()), JsonNode.Parse(again.Blocks[index].Attrs!.Value.GetRawText())), $"代码区块 {index}");
 
         // 移除本站元数据，验证真实 WXR 导入及自定义 CSS 的授权边界。
-        item.Elements(wpNamespace + "postmeta").Where(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks").Remove();
+        var privateBody = item.Elements(wpNamespace + "postmeta").Single(meta => meta.Element(wpNamespace + "meta_key")?.Value == "_netpress_blocks");
+        Assert.Equal(saved.Content!.Body.ToJson(), privateBody.Element(wpNamespace + "meta_value")!.Value);
+        privateBody.Remove();
         foreach (var allowCss in new[] { true, false })
         {
             var slug = allowCss ? "code-with-css" : "code-without-css";
