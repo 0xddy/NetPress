@@ -586,6 +586,7 @@ function TypographySession({
     backgroundItems.push(hintedItem("gradient", __("GradientRow.Gradient"), "color", gradients));
   const showBackgroundColor = hasBackgroundColor && hintedVisible("background", "color", backgroundColors);
   const showGradient = hasGradient && hintedVisible("gradient", "color", gradients);
+  const backgroundEmpty = !hasImage && !showBackgroundColor && !showGradient;
 
   // 主题契约没有字体字面集合，按 WP 系统字体分支提供完整外观表。
   const weights = [
@@ -969,8 +970,12 @@ function TypographySession({
             <h2 id={`${prefix}-background-heading`}>{__("Supports.Background")}</h2>
             <DropdownMenu
               key={readOnly ? "disabled" : "editable"}
-              toggleProps={{ size: "small", disabled: readOnly }}
-              icon="more-vertical"
+              toggleProps={{
+                size: "small",
+                disabled: readOnly,
+                "aria-describedby": backgroundEmpty ? `${prefix}-background-empty` : undefined,
+              }}
+              icon={backgroundEmpty ? "plus" : "more-vertical"}
               label={__("TypographyPanel.BackgroundOptions")}
               groups={[
                 {
@@ -992,8 +997,10 @@ function TypographySession({
             <BackgroundImageRow store={store!} node={node} prefix={prefix} onChange={onChange}
               readResponsiveAttrs={readResponsiveAttrs} disabled={readOnly} />
           )}
-          {!hasImage && !showBackgroundColor && !showGradient && (
-            <div class="npe-typography__empty">{__("QueryPanel.AllOptionsAreCurrentlyHidden")}</div>
+          {backgroundEmpty && (
+            <span id={`${prefix}-background-empty`} class="npe-typography__empty npe-sb-visually-hidden">
+              {__("QueryPanel.AllOptionsAreCurrentlyHidden")}
+            </span>
           )}
           {showBackgroundColor && (
             <ColorRow

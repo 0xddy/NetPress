@@ -1984,6 +1984,8 @@ export const sourceMessages: Record<string, string> = {
   "PostNavigation.ShowTitleHelp": "\u5982\u679C\u60A8\u5DF2\u8F93\u5165\u81EA\u5B9A\u4E49\u6807\u7B7E\uFF0C\u8BE5\u6807\u7B7E\u5C06\u88AB\u6DFB\u52A0\u5728\u6807\u9898\u4E4B\u524D\u3002",
   "PostNavigation.Taxonomy": "\u5206\u7C7B\u6CD5",
   "PostNavigation.Title": "\u6587\u7AE0\u5BFC\u822A\u94FE\u63A5",
+  "PostNavigation.TransformTo": "\u5207\u6362\u5230{0}",
+  "PostNavigation.TransformToVariation": "\u5207\u6362\u533A\u5757\u53D8\u4F53",
   "PostNavigation.Unfiltered": "\u672A\u7B5B\u9009",
   "PostSummary.Actions": "\u64CD\u4F5C",
   "PostSummary.AddExcerpt": "\u6DFB\u52A0\u6458\u8981\u2026",

@@ -664,7 +664,21 @@ def main():
         ".npe-doc code:where(:not(.np-block-code code))"
         "{margin:0;padding:0;background:none;font-family:monospace;font-size:inherit}\n"
     )
-    write(output / "assets/editor.css", "/* EditorStylesPipeline scopes every rule to .npe-canvas. */\n" + shared + editor_upstream + editor_tokens + inline_code + SEARCH_CSS)
+    table_canvas = """/* 内容表格继承块的排版，画布首尾行对应访客表格分组。 */
+.npe-doc .np-block-table>.npe-table{font-size:inherit;line-height:inherit;box-shadow:none}
+.npe-doc .np-block-table>.npe-table:not(.has-text-color){color:inherit}
+.npe-doc .np-block-table>.npe-table:not(.has-background){background:transparent}
+.npe-doc .np-block-table>.npe-table:not([style*="border"]){border:0}
+.npe-doc .np-block-table>.npe-table td{background:transparent;vertical-align:middle}
+.npe-doc .np-block-table>.npe-table td:not(:where(.has-text-align-left,.has-text-align-center,.has-text-align-right)){text-align:start}
+.npe-doc .np-block-table>.npe-table[data-header] tr:first-child{border-bottom:3px solid}
+.npe-doc .np-block-table>.npe-table[data-header] tr:first-child>td{background:transparent;font-weight:bold}
+.npe-doc .np-block-table>.npe-table[data-header] tr:first-child>td:not(:where(.has-text-align-left,.has-text-align-center,.has-text-align-right)){text-align:center}
+.npe-doc .np-block-table.is-style-stripes>.npe-table[data-header] tbody>tr:nth-child(odd){background-color:transparent}
+.npe-doc .np-block-table.is-style-stripes>.npe-table[data-header] tbody>tr:nth-child(even):not(.npe-table__footer){background-color:#f0f0f0}
+.npe-doc .np-block-table>figcaption{color:inherit;opacity:1}
+"""
+    write(output / "assets/editor.css", "/* EditorStylesPipeline scopes every rule to .npe-canvas. */\n" + shared + editor_upstream + editor_tokens + inline_code + table_canvas + SEARCH_CSS)
     print("Converted 32 sources: 23 selectable variations, 5 section styles, 4 block styles.")
     print(f"Embedded {fonts.count('@font-face')} unique font faces; every source font path exists.")
 

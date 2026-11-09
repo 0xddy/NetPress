@@ -1,5 +1,5 @@
 /** 相邻文章与查询标题使用原生设置面板；动态标题内容始终只读。 */
-import { __, WpIcon } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
@@ -53,6 +53,13 @@ export function NavigationQueryTitlePanel({ store, node, definition, prefix, sid
     setBlockAttrs(patch)(view.state, tr => view.dispatch(closeHistory(tr)));
     view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
   };
+  const variations = sidebar && navigation ? ["previous", "next"].flatMap(type => {
+    const variation = definition.variations?.find(item => item.attributes.type === type);
+    if (!variation) return [];
+    const title = variation.title;
+    return [{ value: type, icon: variation.icon ?? type,
+      label: node.attrs.type === type ? title : sprintf(__("PostNavigation.TransformTo"), title) }];
+  }) : [];
   const queryKey = node.attrs.type === "search" ? "showSearchTerm" : "showPrefix";
   const labels: Record<string, string> = {
     showTitle: __("PostNavigation.ShowTitle"), linkLabel: __("PostNavigation.LinkLabel"), arrow: __("PostNavigation.Arrow"),
@@ -65,6 +72,10 @@ export function NavigationQueryTitlePanel({ store, node, definition, prefix, sid
   const taxonomies = types.find(type => type.name === contentType)?.taxonomies.filter(taxonomy => taxonomy.isPublic) ?? [];
   const supported = navigation || ["archive", "search", "post-type"].includes(String(node.attrs.type));
   return <>
+    {variations.length === 2 && <fieldset disabled={!can(["type"])} class="npe-navigation-variations">
+      <ToggleGroupControl label={__("PostNavigation.TransformToVariation")} value={String(node.attrs.type)}
+        options={variations} onChange={type => change({ type })} />
+    </fieldset>}
     <div class="npe-navigation-query-tabs" role="tablist" aria-label={definition.title}>
       {["settings", "styles"].map(value => <button type="button" key={value} role="tab" id={`${prefix}-tab-${value}`}
         aria-selected={tab === value} aria-controls={`${prefix}-${value}`} tabIndex={tab === value ? 0 : -1}

@@ -193,12 +193,14 @@ const THREE: BlockTree = {
 
 it("动态标题、相邻文章与登录区块只在样式页提供一套排版，并在设置页保留绑定", async () => {
   const names = ["core/query-title", "core/post-navigation-link", "core/loginout"];
+  const navigation = { type: "previous", label: "相邻文章", showTitle: true, linkLabel: true, arrow: "chevron", taxonomy: "category" };
   const { canvas, store, ui } = setup({
     v: 1,
     blocks: names.map((type) => ({
       id: type.slice(5),
       type,
       ...(type === "core/query-title" ? { attrs: { type: "archive" } } : {}),
+      ...(type === "core/post-navigation-link" ? { attrs: navigation } : {}),
     })),
   });
   const { view } = canvas;
@@ -208,6 +210,8 @@ it("动态标题、相邻文章与登录区块只在样式页提供一套排版�
     ui.querySelector<HTMLButtonElement>(`.npe-navigation-query-tabs [id$="-tab-${tab}"]`)!.click();
     await flush();
   };
+  const variationRadio = (type: "previous" | "next") =>
+    ui.querySelector<HTMLButtonElement>(`.npe-navigation-variations [role="radio"][data-value="${type}"]`)!;
   try {
     for (const name of names) {
       const id = name.slice(5);
@@ -216,6 +220,40 @@ it("动态标题、相邻文章与登录区块只在样式页提供一套排版�
       view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, target().pos)));
       await flush();
       expect(ui.querySelector(".npe-typography-panels")).toBeNull();
+      const navigationBlock = name === "core/post-navigation-link";
+      if (navigationBlock) {
+        const previous = variationRadio("previous");
+        const next = variationRadio("next");
+        const group = previous.closest('[role="radiogroup"]')!;
+        const label = document.getElementById(group.getAttribute("aria-labelledby")!);
+        expect(label?.textContent).toBe(__("PostNavigation.TransformToVariation"));
+        expect([...group.querySelectorAll('[role="radio"]')]).toEqual([previous, next]);
+        expect(previous.getAttribute("aria-label")).toBe(__("PostNavigation.PreviousPost"));
+        expect(next.getAttribute("aria-label")).toBe(sprintf(__("PostNavigation.TransformTo"), __("PostNavigation.NextPost")));
+        expect(previous.getAttribute("aria-checked")).toBe("true");
+        expect(next.getAttribute("aria-checked")).toBe("false");
+        const attrs = target().node.attrs;
+        const history = undoDepth(view.state);
+        previous.focus();
+        previous.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+        await flush();
+        expect(document.activeElement).toBe(next);
+        expect(next.getAttribute("aria-checked")).toBe("true");
+        expect(next.getAttribute("aria-label")).toBe(__("PostNavigation.NextPost"));
+        expect(previous.getAttribute("aria-label")).toBe(sprintf(__("PostNavigation.TransformTo"), __("PostNavigation.PreviousPost")));
+        expect(target().node.attrs).toEqual({ ...attrs, type: "next" });
+        expect(undoDepth(view.state)).toBe(history + 1);
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        await flush();
+        expect(target().node.attrs).toEqual(attrs);
+        expect(previous.getAttribute("aria-checked")).toBe("true");
+        expect(redo(view.state, view.dispatch)).toBe(true);
+        await flush();
+        expect(target().node.attrs).toEqual({ ...attrs, type: "next" });
+        expect(next.getAttribute("aria-checked")).toBe("true");
+      } else {
+        expect(ui.querySelector(".npe-navigation-variations")).toBeNull();
+      }
       await openTab("styles");
       expect(ui.querySelectorAll(".npe-typography-panels")).toHaveLength(1);
       expect(ui.querySelectorAll(`#npe-${id}-fontSize`)).toHaveLength(1);
@@ -226,7 +264,7 @@ it("动态标题、相邻文章与登录区块只在样式页提供一套排版�
       view.dispatch(view.state.tr.setNodeAttribute(target().pos, BINDINGS_ATTR, { fontSize: { source: "test" } }));
       await flush();
       expect(size().disabled).toBe(true);
-      if (name === "core/post-navigation-link") {
+      if (navigationBlock) {
         const click = async (button: HTMLButtonElement) => {
           button.click();
           await flush();
@@ -242,6 +280,7 @@ it("动态标题、相邻文章与登录区块只在样式页提供一套排版�
         const backgroundColor = () => ui.querySelector<HTMLButtonElement>(`#npe-${id}-backgroundColor`)!;
         const link = () => ui.querySelector<HTMLButtonElement>(".npe-elements__button")!;
         const emptyBackground = () => ui.querySelector(".npe-typography__empty");
+        expect(variationRadio("next").getAttribute("aria-checked")).toBe("true");
         expect(textColor()).toBeNull();
         expect(backgroundColor()).toBeNull();
         expect(emptyBackground()?.textContent).toBe(__("QueryPanel.AllOptionsAreCurrentlyHidden"));
@@ -311,11 +350,25 @@ it("动态标题、相邻文章与登录区块只在样式页提供一套排版�
       await openTab("settings");
       expect(ui.querySelectorAll(".npe-bindings")).toHaveLength(1);
       expect(ui.querySelector(".npe-typography-panels")).toBeNull();
+      if (navigationBlock) {
+        variationRadio("previous").click();
+        await flush();
+        expect(target().node.attrs).toMatchObject(navigation);
+        view.dispatch(view.state.tr.setNodeAttribute(target().pos, BINDINGS_ATTR, { type: { source: "test" } }));
+        await flush();
+        expect(variationRadio("next").matches(":disabled")).toBe(true);
+        variationRadio("next").click();
+        expect(target().node.attrs.type).toBe("previous");
+      }
       view.dispatch(view.state.tr.setNodeAttribute(target().pos, BINDINGS_ATTR, null));
       view.setProps({ editable: () => false });
       store.notify();
       await openTab("styles");
       expect(size().disabled).toBe(true);
+      if (navigationBlock) {
+        expect(variationRadio("previous").matches(":disabled")).toBe(true);
+        expect(variationRadio("next").matches(":disabled")).toBe(true);
+      }
       view.setProps({ editable: () => true });
     }
   } finally {

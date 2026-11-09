@@ -155,6 +155,7 @@ export function ElementsPanel({
   const configured = (target: ElementTarget) => !!elements?.[target];
   const fixed = (target: ElementTarget) => defaultControls?.includes(target) ?? false;
   const visible = (target: ElementTarget) => fixed(target) || (visibility[target] ?? configured(target));
+  const empty = targets.length > 0 && !targets.some(visible);
   const reset = (target: ElementTarget) => {
     if (!bound && targets.includes(target))
       onChange({ elements: resetElement(node.attrs.elements, target) }, true);
@@ -221,9 +222,13 @@ export function ElementsPanel({
         <h2 id={`${prefix}-elements-heading`}>{__("Elements.Title")}</h2>
         <DropdownMenu
           key={`${bound}-${targets.join(",")}`}
-          icon="more-vertical"
+          icon={empty ? "plus" : "more-vertical"}
           label={__("Elements.Options")}
-          toggleProps={{ size: "small", disabled: bound }}
+          toggleProps={{
+            size: "small",
+            disabled: bound,
+            "aria-describedby": empty ? `${prefix}-elements-empty` : undefined,
+          }}
           groups={[
             {
               label: __("Elements.Title"),
@@ -270,8 +275,10 @@ export function ElementsPanel({
           ]}
         />
       </div>
-      {!targets.some(visible) && (
-        <div class="npe-elements__empty">{__("QueryPanel.AllOptionsAreCurrentlyHidden")}</div>
+      {empty && (
+        <span id={`${prefix}-elements-empty`} class="npe-elements__empty npe-sb-visually-hidden">
+          {__("QueryPanel.AllOptionsAreCurrentlyHidden")}
+        </span>
       )}
       {targets.filter(visible).map((target) => (
         <div class="npe-elements__row" key={target}>

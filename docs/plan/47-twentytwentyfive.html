@@ -699,4 +699,14 @@
 <p>四组证据共通过 364 项断言。本站两宽均保存竖排相邻链接，显式选择 Link 的 Accent 3 后，重置排版仍显示该链接色。原版在设置文字色时可以额外写入继承的链接色，本站以继承体现文字色，作者可独立指定 Link。原版桌面附加颜色场景的重开有采集超时，基础保存重置和附加颜色保存、访客读回分别留证。原版窄屏与本站两宽已有显式 Link 的完整往返。</p>
 <p>正式编辑器资产、类型、定向 ESLint、Stylelint、翻译清单、CLI 和宿主冒烟通过。Release 构建零警告，全量 779 项通过、64 项按条件跳过。Debug 首轮 777 项通过、64 项按条件跳过，两项主题包用例失败，定向复验两类共 5 项通过。编辑器首轮 990 项通过，两项失败，定向复验两个文件共 13 项通过。格式校验退出 0，加载工作区时报告警告。</p>
 <p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w33-native-source.json</code>、<code>w33-freeze.json</code>、<code>w33-inventory-frozen.json</code>、<code>w33-inventory-acceptance.json</code>、<code>w33-final-verification.json</code> 和各操作明细。原版临时内容和账号已清理，两座隔离宿主及数据目录已回收。原版侧栏的相邻链接变体按钮、全折叠面板的加号呈现以及表格画布字级仍待按等价夹具核对。</p>
+<h2 id="adjacent-variation-compact-table-canvas">TT5-W34 相邻文章变体、折叠选项与表格画布</h2>
+<p>基准 <code>e83e3d7a</code>。Docker 实际原版 WordPress 7.1.3 和 Twenty Twenty-Five 1.5，本站修前 5226、修后 5227。先核对安装版 <code>block-editor.js</code> 的变体选择、<code>components.js</code> 的选项触发器与键盘焦点、<code>post-navigation-link.php</code> 的相邻项渲染，以及表格编辑样式、访客样式与主题的表注设置。两端使用同样的定宽、自适应及条纹夹具冻结差异，集中修改后以 1440px 文章和 390px 页面验收。</p>
+<table><thead><tr><th>编号</th><th>修前实测</th><th>批量处理</th></tr></thead><tbody>
+<tr><td>W34-A／E-039 相邻文章链接</td><td>原版在侧栏可切换前篇和后篇。本站已有工具栏入口，窄屏侧栏缺同一操作。</td><td>在页签上方接入双选项，复用现有变体属性与撤销边界。保留标签和其他设置，绑定及只读状态沿用原有可写条件。两宽保存重开与访客目标切换，桌面单次撤销及重做通过。</td></tr>
+<tr><td>W34-B／E-039 折叠选项</td><td>原版在选项全折叠时显示加号和读屏说明。本站的背景与元素显示更多按钮，边框加号缺说明，尺寸已一致。</td><td>对齐背景、元素及边框。显示任一选项后改用更多图标，按 Escape 返回触发器，收起全部选项后恢复加号和说明。</td></tr>
+<tr><td>W34-C／E-012 表格</td><td>本站后台表格样式将画布单元格固定为 13px，并影响行色及对齐。原版条纹从正文首行起算，表注 14px，访客表尾分隔线 3px。</td><td>编辑主题恢复块级字号、表头和正文条纹，保留作者设置的字号、文字色、背景色与单元格对齐。访客表尾补齐分隔线，并让主题表注预设覆盖通用后备值。两端默认字号在文章和页面分别为 21.2928px 和 18.2744px。</td></tr>
+</tbody></table>
+<p>488 项断言覆盖四组浏览器记录，包括实际键盘操作、保存、定宽切换、访客链接及前台表格语义。本站两组完成实际重开。原版桌面在最终采集的重开步骤超时，该步骤引用同安装版与同宽度的前一轮成功记录。两端保存时均可省略默认的后篇属性，按各自块定义和实际重开、访客结果校验。</p>
+<p>Release 构建零警告。Debug 和 Release 各 779 项通过、64 项按条件跳过，编辑器 158 个文件共 992 项通过。正式资产、类型、定向 ESLint、Stylelint、翻译清单、CLI 与宿主冒烟通过。格式校验退出 0，加载工作区时报告警告。两座隔离宿主已关闭，五组 WordPress 临时夹具确认已回收。本站测试内容已移入隔离数据库的回收站，G 盘隔离目录仍在。</p>
+<p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w34-native-source.json</code>、<code>w34-native-contract.json</code>、<code>w34-freeze.json</code>、<code>w34-comparison-reference.json</code>、<code>w34-comparison-acceptance.json</code> 与 <code>w34-final-verification.json</code>。E-039 的其余逐值和组合、E-041 的有效远端提供者继续保留核对。</p>
 </article></main></body></html>

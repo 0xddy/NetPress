@@ -22971,6 +22971,14 @@ msgstr "下一篇文章"
 msgid "PostNavigation.PreviousPost"
 msgstr "上一篇文章"
 
+#: client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.TransformToVariation"
+msgstr "切换区块变体"
+
+#: client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.TransformTo"
+msgstr "切换到{0}"
+
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
 msgid "PostNavigation.NextDescription"
 msgstr "显示当前文章的下一篇文章链接。"

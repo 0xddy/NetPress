@@ -22971,6 +22971,14 @@ msgstr "Next Post"
 msgid "PostNavigation.PreviousPost"
 msgstr "Previous Post"
 
+#: client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.TransformToVariation"
+msgstr "Transform to variation"
+
+#: client/editor/src/inspector/NavigationQueryTitlePanel.tsx
+msgid "PostNavigation.TransformTo"
+msgstr "Transform to {0}"
+
 #: src/NetPress.Blocks/Core/CoreBlocks.cs client/editor/src/schema/definitions.ts
 msgid "PostNavigation.NextDescription"
 msgstr "Displays the next post link that follows the current post."

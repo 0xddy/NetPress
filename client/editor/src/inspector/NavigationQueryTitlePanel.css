@@ -2,3 +2,8 @@
 .npe-navigation-query-tabs button { flex: 1; height: 48px; background: transparent; border: 0; border-bottom: 2px solid transparent; cursor: pointer; }
 .npe-navigation-query-tabs button[aria-selected="true"] { border-bottom-color: var(--npa-wp-text); }
 .npe-navigation-arrow { margin: 0; padding: 0; border: 0; min-width: 0; }
+.npe-navigation-variations { margin: 0; padding: 0 16px 16px; border: 0; min-width: 0; }
+.npe-navigation-variations .npe-sb-toggle-group { gap: 4px; padding: 0; background: transparent; }
+.npe-navigation-variations .npe-sb-toggle-group__option { width: 40px; padding: 0; }
+.npe-navigation-variations:disabled .npe-sb-toggle-group { opacity: 0.5; }
+.npe-navigation-variations .npe-sb-toggle-group__option:disabled { cursor: default; }

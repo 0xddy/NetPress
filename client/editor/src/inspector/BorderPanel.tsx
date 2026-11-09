@@ -234,6 +234,7 @@ export function BorderPanel({
   const visible = (id: string) =>
     defaultVisible(id) ||
     (visibility[id] ?? (id === "border" ? EDGES.some((name) => !!attrs[name]) : !!attrs[id]));
+  const empty = !controls.some(visible);
   const blocked = (name: string) =>
     disabled || (name === "shadow" ? !!bindings.shadow : borderBindingBlocked(name, bindings));
   const reset = (fields: readonly string[]) => {
@@ -317,8 +318,12 @@ export function BorderPanel({
         <h2 id={`${prefix}-border-heading`}>{title}</h2>
         <DropdownMenu
           key={disabled ? "disabled" : "editable"}
-          toggleProps={{ size: "small", disabled }}
-          icon={!controls.some(visible) ? "plus" : "more-vertical"}
+          toggleProps={{
+            size: "small",
+            disabled,
+            "aria-describedby": empty ? `${prefix}-border-empty` : undefined,
+          }}
+          icon={empty ? "plus" : "more-vertical"}
           label={sprintf(__("QueryPanel.Options"), title)}
           groups={[
             {
@@ -372,6 +377,11 @@ export function BorderPanel({
           ]}
         />
       </div>
+      {empty && (
+        <span id={`${prefix}-border-empty`} class="npe-sb-visually-hidden">
+          {__("QueryPanel.AllOptionsAreCurrentlyHidden")}
+        </span>
+      )}
       {controls.includes("border") && visible("border") && (
         <div class={`npe-border__edges ${separate ? "is-separated" : "is-unified"}`}>
           <div class="npe-border__label">
