@@ -3099,6 +3099,7 @@ internal static class SourceMessages
         ["Passwordfield.Weak"] = ["\u5F31"],
         ["Pattern.DetachConfirm"] = ["\u62C6\u5206"],
         ["Pattern.DetachHelp"] = ["\u62C6\u5206\u540E\uFF0C\u8FD9\u4E9B\u533A\u5757\u5C06\u4E0D\u518D\u4E0E\u539F\u59CB\u533A\u5757\u6837\u677F\u540C\u6B65\u3002"],
+        ["Pattern.DetachResolvedHelp"] = ["\u8FD9\u4E9B\u533A\u5757\u5C06\u4E0E\u539F\u6837\u677F\u89E3\u9664\u5173\u8054\uFF0C\u53EF\u4EE5\u5B8C\u6574\u7F16\u8F91\u3002"],
         ["Pattern.DetachTitle"] = ["\u62C6\u5206\u533A\u5757\u6837\u677F\uFF1F"],
         ["Pattern.SyncedPattern"] = ["\u540C\u6B65\u6837\u677F #{0}"],
         ["Pattern.ThisPatternIsEmpty"] = ["\u8FD9\u4E2A\u6837\u677F\u662F\u7A7A\u7684\u3002"],

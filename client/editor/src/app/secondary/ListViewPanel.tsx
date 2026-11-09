@@ -16,6 +16,7 @@ import { TabPanel, Tabs } from "../components/Tabs";
 import { useViewportMatch } from "../components/useViewportMatch";
 import { useApp } from "../services";
 import { useNavigationOverlays } from "../navigation-overlays";
+import type { EditorStore } from "../../ui/store";
 
 /** 文档概览面板。 */
 export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
@@ -32,6 +33,13 @@ export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
   const view = root.canvas.view;
   const pos = reference && view.dom.contains(reference) ? view.posAtDOM(reference, 0) : null;
   const node = pos === null ? null : view.state.doc.nodeAt(pos);
+  const focusCanvas = (store: EditorStore) => {
+    const editor = overlays.active?.store === store ? overlays.active.app : overlays.root;
+    if (compact) editor.ui.set({ secondary: null, insertAt: null });
+    requestAnimationFrame(() => {
+      if (!store.canvas.view.isDestroyed) store.canvas.view.focus();
+    });
+  };
   const documents: ListDocuments | undefined = region?.versioned && region.parts?.length &&
     (app.store === root || (reference && overlays.active?.store === app.store)) ? {
       root,
@@ -51,13 +59,7 @@ export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
         return !!current?.node && current.node.attrs.slug === row.node.attrs.slug &&
           overlays.selectListDocument(current.pos, row.node.attrs.slug);
       },
-      focusCanvas: (store) => {
-        const editor = overlays.active?.store === store ? overlays.active.app : overlays.root;
-        if (compact) editor.ui.set({ secondary: null, insertAt: null });
-        requestAnimationFrame(() => {
-          if (!store.canvas.view.isDestroyed) store.canvas.view.focus();
-        });
-      },
+      focusCanvas,
       transfer: (name, reference, source, doc, drop) => overlays.transferPart(name, reference, source, doc, drop),
     } : undefined;
   const [tab, setTab] = useState("list");
@@ -79,6 +81,8 @@ export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
           <ListView
             store={app.store}
             documents={documents}
+            partEditor={!documents && (app.data.region?.partHistory === true || app.data.type?.name === "template-part")}
+            onFocusCanvas={focusCanvas}
             announce={app.announce}
             onCreatePattern={setCreating}
             onLockBlock={(lockBlockId) => app.ui.set({ lockBlockId })}

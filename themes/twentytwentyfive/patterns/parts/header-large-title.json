@@ -3,6 +3,7 @@
   "blocks": [
     {
       "id": "c640a6aba54dc65bcac444bbdda5a647",
+      "name": "Header with large title",
       "type": "core/group",
       "attrs": {
         "customPaddingTop": "0",
@@ -13,6 +14,13 @@
         },
         "layout": {
           "type": "constrained"
+        },
+        "metadata": {
+          "patternName": "twentytwentyfive/header-large-title",
+          "description": "Site header with large site title and right-aligned navigation.",
+          "categories": [
+            "header"
+          ]
         }
       },
       "children": [

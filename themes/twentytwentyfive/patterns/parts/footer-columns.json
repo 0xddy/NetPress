@@ -3,12 +3,20 @@
   "blocks": [
     {
       "id": "50ead7730647c32a27c3b19676daa3b5",
+      "name": "Footer with columns",
       "type": "core/group",
       "attrs": {
         "paddingTop": "50",
         "paddingBottom": "50",
         "layout": {
           "type": "constrained"
+        },
+        "metadata": {
+          "patternName": "twentytwentyfive/footer-columns",
+          "description": "Footer columns with title, tagline and links.",
+          "categories": [
+            "footer"
+          ]
         }
       },
       "children": [

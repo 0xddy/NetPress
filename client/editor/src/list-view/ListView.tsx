@@ -30,6 +30,7 @@ import { htmlDraft } from "../canvas/inline-html";
 import { editableHtmlTag } from "../canvas/block-html";
 import { AppContext } from "../app/services";
 import { templatePartReplaceOption } from "../app/template-part-actions";
+import { useResolvedPatternActions } from "../patterns/ResolvedPatternActions";
 import type { StyleTarget } from "../canvas/styles";
 import { pasteStyles, styleMenu } from "../toolbar/styles";
 import { canChangeVisibility, currentViewport, isBlockHidden } from "../canvas/visibility";
@@ -83,6 +84,10 @@ export interface ListViewProps {
   readonly rootId?: string;
   /** Esc 与行菜单之外的关闭（次栏的 × 自己管）。 */
   readonly onClose?: (() => void) | undefined;
+  /** 把选区交还给画布；窄屏概览会先解除遮挡。 */
+  readonly onFocusCanvas?: ((store: EditorStore) => void) | undefined;
+  /** 独立部件打开时先展示收起的树，等待作者实际选中区块。 */
+  readonly partEditor?: boolean;
   /** 说一句给读屏软件（选中、移动、删除之后）。 */
   readonly announce?: ((text: string) => void) | undefined;
   /** 创建样板的范围交给外壳，对话框独立于列表选区。 */
@@ -111,6 +116,7 @@ function dragGhost(): HTMLImageElement {
 export function ListView(props: ListViewProps) {
   const { store, documents } = props;
   const app = useContext(AppContext);
+  const resolvedPattern = useResolvedPatternActions(store, app?.data?.urls?.patterns);
   const notifyStyle = (text: string) => {
     app?.notices.notify(text);
     props.announce?.(text);
@@ -181,7 +187,7 @@ export function ListView(props: ListViewProps) {
   };
   const cursorEntry = entries[cursor];
   const cursorLocal = cursorEntry && isActive(cursorEntry) ? cursorEntry.local : -1;
-  const selection = selectedRows(rows, state, props.rootId);
+  const selection = props.partEditor && store.hasInitialSelection ? null : selectedRows(rows, state, props.rootId);
 
   // 折叠其它分支时保留首个目标的完整祖先链，选区不写回画布。
   const collapseOthers = (fromCanvas = false): boolean => {
@@ -469,6 +475,7 @@ export function ListView(props: ListViewProps) {
     if (pos === undefined || !selectBlockAt(pos)(owner.state, owner.dispatch)) return false;
     if (focusCanvas) {
       if (documents) documents.focusCanvas(entry.store);
+      else if (props.onFocusCanvas) props.onFocusCanvas(entry.store);
       else owner.focus();
     }
     return true;
@@ -944,6 +951,7 @@ export function ListView(props: ListViewProps) {
             : []),
         ],
       },
+      { items: (selection?.rows.length ?? 0) <= 1 ? resolvedPattern.items(row.node, row.pos) : [] },
       ...(canRemoveBlock(state, row.pos)
         ? [
             {
@@ -1284,6 +1292,7 @@ export function ListView(props: ListViewProps) {
       {pageEdit && (
         <PageListConvertModal store={store} node={pageEdit.node} onClose={closePageEdit} />
       )}
+      {resolvedPattern.dialog}
       {rows.length === 0 && <p class="npe-lv__empty">{__("ListView.NoBlocksYet")}</p>}
     </div>
   );

@@ -3,6 +3,7 @@
   "blocks": [
     {
       "id": "280a984160f039113815a676d6686646",
+      "name": "Vertical site header",
       "type": "core/group",
       "attrs": {
         "paddingTop": "40",
@@ -11,6 +12,13 @@
         "position": "sticky",
         "layout": {
           "type": "default"
+        },
+        "metadata": {
+          "patternName": "twentytwentyfive/vertical-header",
+          "description": "Vertical site header with site title and navigation.",
+          "categories": [
+            "header"
+          ]
         }
       },
       "children": [

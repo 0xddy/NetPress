@@ -99,7 +99,10 @@
         }
         var back = creating || siteEditor ? directory : pathQuery.Add(directory);
         if (siteEditor)
+        {
             data["siteEditor"] = true;
+            data["urls"]!["patterns"] = AdminPaths.SiteEditorPatterns + "?kind=patterns";
+        }
         data["urls"]!["list"] = backToDesign ? AdminPaths.SiteEditor : route + back;
         data["urls"]!["new"] = route;
         data["urls"]!["edit"] = route + "/edit" + pathQuery.Add(backToDesign ? QueryString.Create("from", "design") : directory);

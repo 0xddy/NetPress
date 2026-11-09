@@ -3,6 +3,7 @@
   "blocks": [
     {
       "id": "b90b7b6d7759db782478e282a77a46bf",
+      "name": "Footer with newsletter signup",
       "type": "core/group",
       "attrs": {
         "style": "section-3",
@@ -12,6 +13,13 @@
         "layout": {
           "type": "constrained",
           "justifyContent": "center"
+        },
+        "metadata": {
+          "patternName": "twentytwentyfive/footer-newsletter",
+          "description": "Footer with large site title and newsletter signup.",
+          "categories": [
+            "footer"
+          ]
         }
       },
       "children": [

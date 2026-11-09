@@ -25506,6 +25506,10 @@ msgstr "These blocks will no longer be synced with the original pattern."
 msgid "Pattern.DetachConfirm"
 msgstr "Detach"
 
+#: client/editor/src/patterns/ResolvedPatternActions.tsx
+msgid "Pattern.DetachResolvedHelp"
+msgstr "Blocks will no longer be associated with this pattern and will be fully editable."
+
 #: client/editor/src/patterns/PatternOverrideAuthoring.tsx
 msgid "PatternOverrides.Label"
 msgstr "Overrides"

@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W69 基准 `3bfeab6c`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5302。核读已安装 `resolve_pattern_blocks`、`PatternsManageButton` 和七个主题部件引用。六个单根部件的真实区块附加样板标题、来源、分类和描述，Sidebar 保留三根。两宽独立入口和首页聚焦入口验证概览收折、选区、Enter 回画布、检查器和桌面面包屑。两宽测试页脚从列表和工具栏实测取消、拆分、撤销、重做、保存重开、匿名读回，拆分只清来源。原位内容树、导航排序和跨部件联合保存回归。G 盘 `w69-wp-all-parts.json`、`w69-wp-root.json`、`w69-wp-detach.json`、`w69-np-acceptance.json`、`w69-inline-regression.json`、`w69-linked-regression.json`，台账 `#template-part-pattern-roots`。保留原有工作区脏文件，下一批从 45/47 台账的未关闭交互与控件收口。
+
 - TT5-W68 基准 `a07befb0`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5301。核读受控部件内容角色、概览过滤、面包屑与移动和插入权限。首页、普通页面、404 的页眉和页脚在 1440／390px 对齐可见内容层级与读屏计数。两宽验证页脚导航键盘排序和撤销、页眉及页脚聚焦时的结构入口、返回原位、嵌套段落保存重开与匿名读回。模式保留在会话，序列化未新增模板锁。W67 跨部件拖放与冲突回归通过。原版聚焦树保留部件名称根行，本站从布局组开始。G 盘证据 `w68-freeze.json`、`w68-acceptance.json`、`w68-nested-save-5301.json`、`w68-linked-regression.json`，台账 `#template-part-content-only`。
 
 - TT5-W67 基准 `5f79c9d7`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5300。核读实际拖放、受控块与实体历史。原版撤销分两次，单选部件保存会产生匿名重复。本站父模板拖入部件后保留区块 ID，双文档历史同时撤销和重做，复核联动选择，事务校验版本后联合落盘。1440px 页脚联合保存、撤销和重做分别再保存、重开与访客唯一读回。390px 页眉模拟源冲突返回 409，存储未变且草稿保留。G 盘证据 `w67-freeze.json`、`w67-wp-discovery.json`、`w67-netpress-acceptance.json`、`w67-netpress-extended.json`，台账 `#template-part-linked-move`。接续核读仅内容编辑的容器层级、可见性和权限，按原装页眉、页脚及聚焦编辑成组处理。

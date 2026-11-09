@@ -3,11 +3,19 @@
   "blocks": [
     {
       "id": "b431a739d1dd5c59bd36aeae388f302c",
+      "name": "Header",
       "type": "core/group",
       "attrs": {
         "align": "full",
         "layout": {
           "type": "default"
+        },
+        "metadata": {
+          "patternName": "twentytwentyfive/header",
+          "description": "Site header with site title and navigation.",
+          "categories": [
+            "header"
+          ]
         }
       },
       "children": [

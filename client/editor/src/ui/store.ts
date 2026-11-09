@@ -24,6 +24,8 @@ export interface EditorStore {
   readonly media: MediaService;
   /** 当前文档状态。 */
   readonly state: EditorState;
+  /** 画布仍只有 ProseMirror 建立时的占位选区。 */
+  readonly hasInitialSelection: boolean;
   /** 当前主题的预设（异步取回，取回前是空的）。 */
   readonly palette: ThemePalette;
   /** 换一份预设并通知。 */
@@ -43,12 +45,16 @@ export function createStore(
 ): EditorStore {
   const listeners = new Set<(transaction?: Transaction) => void>();
   let palette: ThemePalette = EMPTY_PALETTE;
+  let hasInitialSelection = true;
   return {
     canvas,
     context,
     media,
     get state() {
       return canvas.view.state;
+    },
+    get hasInitialSelection() {
+      return hasInitialSelection;
     },
     get palette() {
       return palette;
@@ -77,6 +83,7 @@ export function createStore(
       return () => listeners.delete(listener);
     },
     notify(transaction) {
+      if (transaction?.selectionSet) hasInitialSelection = false;
       for (const listener of listeners) listener(transaction);
     },
   };

@@ -163,6 +163,7 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         }
         AdaptTemplateLayout(relative, tree.Blocks, templateRoots, templatePartAreas);
         AdaptQueryPatternIdentity(relative, tree);
+        PreservePartPattern(source, tree);
         foreach (var block in tree.Flatten())
         {
             Increment(_outputTypes, block.Type);
@@ -212,6 +213,32 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
             ["customCssAdaptations"] = adaptations,
             ["bindingFormatInert"] = expanded.Contains("twentytwentyfive/format", StringComparison.Ordinal),
         });
+    }
+
+    // WordPress 的 resolve_pattern_blocks 只给单根展开结果附加样板信息。
+    private void PreservePartPattern(SourceFile source, BlockTree tree)
+    {
+        if (source.Directory != "parts" || tree.Blocks.Count != 1 ||
+            ParseBlocks(source.Markup) is not [{ Type: "core/pattern" } reference] ||
+            reference.Attributes["slug"]?.GetValue<string>() is not { } slug)
+        {
+            return;
+        }
+
+        var pattern = _sources[_patternKeys[slug]];
+        var block = tree.Blocks[0];
+        var attrs = block.Attrs is { } raw ? JsonNode.Parse(raw.GetRawText())!.AsObject() : new JsonObject();
+        var metadata = attrs["metadata"] as JsonObject ?? new JsonObject();
+        metadata["patternName"] = slug;
+        if (pattern.Headers.GetValueOrDefault("Title") is { Length: > 0 } title)
+            block.Name = title;
+        if (pattern.Headers.GetValueOrDefault("Description") is { Length: > 0 } description)
+            metadata["description"] = description;
+        if (Split(pattern.Headers.GetValueOrDefault("Categories")) is { Length: > 0 } categories)
+            metadata["categories"] = Strings(categories);
+        if (attrs["metadata"] is not JsonObject)
+            attrs["metadata"] = metadata;
+        block.Attrs = JsonSerializer.SerializeToElement(attrs);
     }
 
     private string Expand(SourceFile source, HashSet<string> stack, JsonArray references, bool stripRegions = false)

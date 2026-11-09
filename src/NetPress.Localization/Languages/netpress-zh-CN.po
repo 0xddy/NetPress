@@ -25506,6 +25506,10 @@ msgstr "拆分后，这些区块将不再与原始区块样板同步。"
 msgid "Pattern.DetachConfirm"
 msgstr "拆分"
 
+#: client/editor/src/patterns/ResolvedPatternActions.tsx
+msgid "Pattern.DetachResolvedHelp"
+msgstr "这些区块将与原样板解除关联，可以完整编辑。"
+
 #: client/editor/src/patterns/PatternOverrideAuthoring.tsx
 msgid "PatternOverrides.Label"
 msgstr "覆盖"

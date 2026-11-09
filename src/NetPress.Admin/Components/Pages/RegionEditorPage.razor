@@ -76,6 +76,7 @@
         {
             data["siteEditor"] = true;
             data["urls"]!["list"] = AdminPaths.PatternWorkspaceReturn(Back) ?? AdminPaths.SiteEditorPatterns + "?kind=parts";
+            data["urls"]!["patterns"] = AdminPaths.SiteEditorPatterns + "?kind=patterns";
             data["type"]!["label"] = T["Navigation.TemplatePart"].Value;
             data["region"]!["label"] = _title;
             data["region"]!["apiPath"] = NetPress.Admin.Endpoints.TemplateWorkbenchEndpoints.PartPath(model.Region);

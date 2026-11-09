@@ -46,6 +46,7 @@ import { currentViewport, isBlockHidden, visibilityTargets } from "../canvas/vis
 import { styleTargets } from "../canvas/styles";
 import { AppContext } from "../app/services";
 import { templatePartReplaceOption } from "../app/template-part-actions";
+import { useResolvedPatternActions } from "../patterns/ResolvedPatternActions";
 import { styleMenu } from "./styles";
 import { isBlockMoving, moveBlocksAnimated } from "../canvas/move";
 import { BLOCK_CONTEXT_MENU_EVENT, canvasPreferences, type BlockContextMenuRequest } from "../canvas/preferences";
@@ -174,6 +175,7 @@ export function BlockTools(props: BlockToolsProps) {
   const { store, container, announce, fixed = false, mobile = false } = props;
   const docked = fixed || mobile;
   const app = useContext(AppContext);
+  const resolvedPattern = useResolvedPatternActions(store, app?.data?.urls?.patterns);
   const notifyStyle = (text: string) => {
     app?.notices.notify(text);
     announce(text);
@@ -484,6 +486,7 @@ export function BlockTools(props: BlockToolsProps) {
           : []),
       ],
     },
+    { items: target ? resolvedPattern.items(target.node, target.pos) : [] },
     {
       items: removable
         ? [
@@ -758,6 +761,7 @@ export function BlockTools(props: BlockToolsProps) {
           </>}
         </div>
       </div>
+      {resolvedPattern.dialog}
     </div>
   );
 }
