@@ -97,9 +97,7 @@
                     "src": "/_themes/twentytwentyfive/current/images/location.webp",
                     "alt": "The business location",
                     "className": "wp-block-image size-large",
-                    "linkDestination": "none",
-                    "aspectRatio": "1",
-                    "scale": "cover"
+                    "linkDestination": "none"
                   },
                   "children": []
                 }

@@ -514,6 +514,7 @@ ul.is-style-checkmark-list li{padding-inline-start:1ch}
 :where(.np-post-terms.is-style-post-terms-1)>a{display:inline-block}
 .skip-link:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip-link:focus{position:fixed;inset-block-start:1rem;inset-inline-start:1rem;z-index:100000;padding:.75rem 1rem;background:var(--np-color-base);color:var(--np-color-contrast)}
+.np-navigation__list.is-vertical>.np-navigation-item>.np-navigation-item__content{display:block}
 /* 桌面独立子菜单箭头按原版图标宽度占位。 */
 @media(min-width:600px){
   .np-navigation>.np-navigation__list .np-navigation__toggle:not([hidden],[data-trigger="click"],[data-indicator="none"],.np-navigation__dialog *){min-width:.6em;min-height:.6em}
@@ -535,7 +536,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.16",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.17",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],

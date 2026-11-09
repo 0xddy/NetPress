@@ -877,4 +877,14 @@
 <tr><td>作品集</td><td>两站使用同标题、日期、图片和分类的 11 篇夹具，保留一个无特色图的文章。六组结果按源码的偏移 0、1、2、5、6、7 取 1、1、3、1、1、3 篇，三宽的文章顺序、标题及图像归属一致。两站桌面点击特色图、390px 触摸标题均到对应内页并可返回。桌面编辑器把第二组偏移从 1 改为 30，保存重开后仅该组显示无结果。</td></tr>
 </tbody></table>
 <p>版本 1.0.16。最终 36 对正文高度差均在 0.1px 内，72 个视图无横向溢出。商业首页 390px 的高度差从 93.3px 收敛到 0.1px 内，六评价样板从 117.6px 收敛到 0.1px 内。两站的发布页面、文章、图片及本站导航夹具均已回收。Debug 和 Release 构建零警告，最终全量各 784 项通过、64 项按条件跳过，编辑器 999 项通过，格式检查退出 0，CLI 安装及健康检查通过。证据留在 G 盘，包括 <code>w50-reference.json</code>、<code>w50-visitor-discovery.json</code>、<code>w50-visitor-acceptance.json</code>、<code>w50-author-acceptance.json</code> 和 <code>w50-query-author.json</code>。</p>
+<h2 id="contact-events-media-and-static-faq-patterns">TT5-W51 联系、活动、媒体与常见问题</h2>
+<p>基准 <code>e0381a94</code>。从 Docker WordPress 7.1.3／二〇二五 1.5 的登记和源码核对 15 个联系、活动、媒体、封面、标志及问答样板。两站在 390、768、1440px 发布访问，修前及最终各采集 90 个 Chrome 访客视图。问题按 <code>w51-freeze.json</code> 集中冻结。</p>
+<table><thead><tr><th>编号</th><th>原版行为与结果</th></tr></thead><tbody>
+<tr><td>W51-A</td><td>地点图的源注释声明方形裁切，实际保存的图片没有裁切样式。安装版访客和真实块编辑器都按 688×649 原图比例显示。移植只修该样板的默认值，三档正文高度差从 18.72／39／36.56px 收敛到 0.1px 内。</td></tr>
+<tr><td>W51-B</td><td>竖排链接按原版采用整行行高作为链接盒，消除四个链接在 1440px 上的 1.19px 差异。两站三个视口逐项验证 X、Instagram、Facebook 和 TikTok 的 Tab 顺序。</td></tr>
+<tr><td>W51-C</td><td>样板原版空 <code>figure</code> 加入视频后默认关闭播放控件，导入的空框沿用此默认值。两站 1440px 和 390px 均验证保存重开、访客播放、块设置开启控件及再次读回，其余五格保留。</td></tr>
+</tbody></table>
+<p>最终 45 对正文高度差均在 0.1px 内，396 对可匹配元素的坐标及尺寸均在 1px 内。两站社交图标实测 0.1 秒悬停缩放及减少动效下 0 秒，活动 RSVP 的原版占位链接用 Enter 激活后留在当前页面。官方问答为静态分栏。本站两宽视频使用文件上传，原版两宽使用 URL 插入，原版文件选择流程待复验。本站桌面地点图切换方形及原图比例分别保存重开，访客读取一致。</p>
+<p>版本 1.0.17。发布及编辑夹具已回收。G 盘证据含 <code>w51-native-media.json</code>、<code>w51-visitor-discovery.json</code>、<code>w51-visitor-final.json</code>、<code>w51-deltas-final.json</code>、<code>w51-author-location-control.json</code>、<code>w51-author-controls-final.json</code> 和 <code>w51-author-np-controls.json</code>。下一批按原版真实区域和模板依赖核对 10 个页眉与页脚样板，源清单为 <code>w52-region-intake.json</code>。</p>
+<p>Debug 和 Release 构建零警告，Release 全量 784 项通过。Debug 全量 783 项通过，主题安装用例因 Windows 暂存目录锁定失败，独立复跑通过。两套全量均按条件跳过 64 项。格式检查退出 0，CLI 安装与宿主健康检查通过。</p>
 </article></main></body></html>

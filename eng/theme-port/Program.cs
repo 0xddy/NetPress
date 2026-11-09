@@ -319,8 +319,25 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         if (source.Type == "core/video" && markup.AsSpan(source.Start, source.Length)
             .Contains("<figure class=\"wp-block-video\"><video controls></video></figure>", StringComparison.Ordinal))
         {
-            AdaptPresentation(source, target, adaptations, "emptyFigure", true,
-                attrs => attrs["keepEmptyFrame"] = true);
+            AdaptPresentation(source, target, adaptations, "emptyFigure", true, attrs =>
+            {
+                attrs["keepEmptyFrame"] = true;
+                // 原版从 video 元素读取 controls。空 figure 插入媒体后仍保持关闭。
+                attrs["controls"] = false;
+            });
+            return;
+        }
+        if (source.Type == "core/image" && target?.GetString("src") == ResourceRoot + "/images/location.webp"
+            && At(source.Attributes, "aspectRatio")?.ToString() == "1" && At(source.Attributes, "scale")?.ToString() == "cover")
+        {
+            // 这个样板的保存标记没有输出裁切。原版区块编辑器按 img 样式读取比例和填充。
+            var saved = markup.AsSpan(source.Start, source.Length);
+            if (!saved.Contains("aspect-ratio:", StringComparison.OrdinalIgnoreCase)
+                && !saved.Contains("object-fit:", StringComparison.OrdinalIgnoreCase))
+            {
+                AdaptPresentation(source, target, adaptations, "aspectRatio", "1", attrs => attrs.Remove("aspectRatio"));
+                AdaptPresentation(source, target, adaptations, "scale", "cover", attrs => attrs.Remove("scale"));
+            }
             return;
         }
         if (source.Type == "core/heading")

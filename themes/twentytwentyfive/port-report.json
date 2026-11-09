@@ -544,7 +544,24 @@
           ]
         }
       ],
-      "customCssAdaptations": [],
+      "customCssAdaptations": [
+        {
+          "type": "core/image",
+          "offset": 1672,
+          "blockId": "024cb58a95d822e1116824d606a833d0",
+          "sourcePath": "aspectRatio",
+          "sourceValue": "1",
+          "nativeControlExtended": false
+        },
+        {
+          "type": "core/image",
+          "offset": 1672,
+          "blockId": "024cb58a95d822e1116824d606a833d0",
+          "sourcePath": "scale",
+          "sourceValue": "cover",
+          "nativeControlExtended": false
+        }
+      ],
       "bindingFormatInert": false
     },
     {
