@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using NetPress.Themes;
 
 namespace NetPress.Blocks;
 
@@ -20,7 +21,7 @@ public static partial class BlockWrapper
     public static BlockWrapperAttributes Build(BlockDefinition definition, JsonElement attrs, IBlockStyleRegistry? styles)
         => Build(definition, attrs, styles, stickyPosition: false);
 
-    internal static BlockWrapperAttributes Build(BlockDefinition definition, JsonElement attrs, IBlockStyleRegistry? styles, bool stickyPosition)
+    internal static BlockWrapperAttributes Build(BlockDefinition definition, JsonElement attrs, IBlockStyleRegistry? styles, bool stickyPosition, IThemePalette? palette = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         var supports = definition.Supports;
@@ -75,7 +76,7 @@ public static partial class BlockWrapper
         }
 
         var id = supports.Anchor && Text(attrs, "anchor") is { } anchor && Anchor().IsMatch(anchor) ? anchor : null;
-        var inlineStyle = BlockTypography.Build(supports, attrs);
+        var inlineStyle = BlockTypography.Build(supports, attrs, palette);
         if (!ImageEffects.TargetsImage(definition.Name) && supports.Shadow && BlockShadow.Css(Text(attrs, "shadow")) is { } shadow)
             inlineStyle = inlineStyle is null ? "box-shadow:" + shadow : inlineStyle + ";box-shadow:" + shadow;
         if (BlockLayout.FlexItemCss(attrs) is { } flex)

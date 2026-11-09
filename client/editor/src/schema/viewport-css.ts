@@ -20,7 +20,8 @@ import {
 } from "./layout";
 import { shadowCss } from "./shadow";
 import { SPACING_SIDES, spacingAttrs, spacingNames } from "./spacing";
-import { typographyStyle } from "./typography";
+import { fluidFontSize, typographyStyle, type FluidTypography } from "./typography";
+import { canvasViewportCss } from "./canvas-css";
 import {
   BUTTON_STYLE_STATES,
   DEFAULT_VIEWPORT_BREAKPOINTS,
@@ -47,6 +48,7 @@ interface ViewportRules {
   readonly groups: readonly RuleGroup[];
 }
 export interface ViewportCssSettings {
+  readonly fluidTypography?: FluidTypography;
   readonly viewportBreakpoints?: ViewportBreakpoints;
   readonly buttonWidths?: readonly ThemePreset[];
   /** 同页的多个画布各用自己的主题配置。 */
@@ -307,7 +309,12 @@ export function viewportStyleCss(definition: BlockDefinition, attrs: Attrs, sett
       const value = rule.buttonWidth === undefined
         ? rule.css : buttonWidthStyle(rule.buttonWidth, settings.buttonWidths, true);
       if (!value) return "";
-      const important = value.split(";").map((entry) => `${entry}!important`).join(";");
+      const important = canvasViewportCss(value).split(";").map((entry) => {
+        const fluid = settings.fluidTypography;
+        return fluid && entry.startsWith("font-size:")
+          ? `font-size:${canvasViewportCss(fluidFontSize(entry.slice(10), fluid))}!important`
+          : `${entry}!important`;
+      }).join(";");
       const selector = rule.scopedElements
         ? rule.selector.replaceAll(root, `${prefix}.${className}`)
         : prefix + rule.selector.replaceAll(root, `.${className}`);

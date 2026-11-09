@@ -1,5 +1,7 @@
 /** 与服务端 BlockTypography 对齐的排版属性和 CSS 值。 */
 import type { BlockDefinition } from "./definitions";
+import type { ThemePalette } from "@netpress/editor-sdk";
+import { canvasViewportCss } from "./canvas-css";
 
 export const TYPOGRAPHY_ATTRIBUTES = [
   "fontSize",
@@ -22,6 +24,30 @@ const LENGTH = /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh))$/;
 const NUMBER = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
 const WEIGHT = /^(?:normal|bold|[1-9]\d{0,2}|1000)$/;
 const SPACING = /^(?:normal|0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))$/;
+const FLUID_LENGTH = /^(\d+(?:\.\d+)?|\.\d+)(px|em|rem)$/;
+
+export type FluidTypography = NonNullable<ThemePalette["fluidTypography"]>;
+
+/** 与主题服务的 WordPress 流体字号算法一致，正文里的作者值照常保存。 */
+export function fluidFontSize(size: string, range: FluidTypography): string {
+  const metric = FLUID_LENGTH.exec(size);
+  if (!metric || metric[0] !== size) return size;
+  const preferred = Number(metric[1]);
+  const unit = metric[2]!;
+  const scale = unit === "px" ? 1 : 16;
+  const pixels = preferred * scale;
+  if (!Number.isFinite(pixels) || preferred > 100000 || pixels <= range.minFontSize) return size;
+  const round = (value: number) => Number(value.toFixed(3));
+  const low = Math.max(range.minFontSize / scale, round(preferred * Math.min(0.75, Math.max(0.25, 1 - 0.075 * Math.log2(pixels)))));
+  const lowPixels = low * scale;
+  const slope = round(100 * (pixels - lowPixels) / (range.maxViewport - range.minViewport));
+  return `clamp(${round(low)}${unit}, ${round(lowPixels / 16)}rem + ((1vw - ${round(range.minViewport / (100 * scale))}${unit}) * ${slope}), ${preferred}${unit})`;
+}
+
+export function canvasFontSizeProperty(size: unknown): string | null {
+  return typeof size === "string" && FLUID_LENGTH.exec(size)?.[0] === size
+    ? `--npe-font-size-${size.replaceAll(".", "_")}` : null;
+}
 
 export function typographyAttributes(definition: BlockDefinition): string[] {
   return TYPOGRAPHY_ATTRIBUTES.filter(
@@ -32,6 +58,7 @@ export function typographyAttributes(definition: BlockDefinition): string[] {
 export function typographyStyle(
   definition: BlockDefinition,
   attrs: Readonly<Record<string, unknown>>,
+  resolveSize: (size: string) => string = (size) => size,
 ): string | null {
   const supports = definition.supports;
   const declarations: string[] = [];
@@ -40,7 +67,7 @@ export function typographyStyle(
   if (supports?.fontSize && !(supports.fitText && attrs.fitText === true)) {
     const custom = text("customFontSize"),
       preset = text("fontSize");
-    if (accepts(LENGTH, custom)) declarations.push(`font-size:${custom}`);
+    if (accepts(LENGTH, custom)) declarations.push(`font-size:${resolveSize(custom)}`);
     else if (accepts(SLUG, preset)) declarations.push(`font-size:var(--np-font-size-${preset})`);
   }
   const family = text("fontFamily");
@@ -86,4 +113,11 @@ export function typographyStyle(
   )
     declarations.push(`column-count:${Number(columns)}`);
   return declarations.length ? declarations.join(";") : null;
+}
+
+export function canvasTypographyStyle(definition: BlockDefinition, attrs: Readonly<Record<string, unknown>>): string | null {
+  return typographyStyle(definition, attrs, (size) => {
+    const property = canvasFontSizeProperty(size);
+    return property ? `var(${property},${size})` : canvasViewportCss(size);
+  });
 }

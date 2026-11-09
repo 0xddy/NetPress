@@ -5,8 +5,11 @@
  */
 import { DOMSerializer } from "prosemirror-model";
 import type { BlockTree } from "@netpress/editor-sdk";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { treeToDoc, type Codec } from "../serialize/json";
+import { canvasViewportCss } from "../schema/canvas-css";
+
+const MAX_PREVIEW_HEIGHT = 2000;
 
 export interface PreviewFrameProps {
   /** 要显示的 HTML（服务端渲染的，或 localHtml 本地序列化的）。 */
@@ -34,6 +37,16 @@ export function PreviewFrame({
   const box = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const previewHtml = useMemo(() => {
+    if (!/v[wh]/i.test(html)) return html;
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    for (const style of template.content.querySelectorAll("style"))
+      style.textContent = canvasViewportCss(style.textContent ?? "", true);
+    for (const element of template.content.querySelectorAll("[style]"))
+      element.setAttribute("style", canvasViewportCss(element.getAttribute("style")!, true));
+    return template.innerHTML;
+  }, [html]);
 
   useLayoutEffect(() => {
     const outer = box.current;
@@ -53,10 +66,11 @@ export function PreviewFrame({
     observer.observe(content);
     observer.observe(outer);
     return () => observer.disconnect();
-  }, [html, width]);
+  }, [previewHtml, width, viewport]);
 
   const scale = (size?.width ?? width) / viewport;
-  const height = Math.max(minHeight, (size?.height ?? 0) * scale);
+  const height = Math.max(minHeight, Math.min(size?.height ?? 0, MAX_PREVIEW_HEIGHT) * scale);
+  const viewportHeight = Math.max(minHeight / scale, Math.min(size?.height ?? 150, MAX_PREVIEW_HEIGHT));
   return (
     <div
       ref={box}
@@ -72,12 +86,13 @@ export function PreviewFrame({
           width: `${viewport}px`,
           container: "npe-canvas-width / inline-size",
           "--npe-preview-viewport-unit": `${viewport / 100}px`,
+          "--npe-preview-viewport-height-unit": `${viewportHeight / 100}px`,
           minHeight: minHeight > 0 ? `${minHeight / scale}px` : undefined,
           padding: padding > 0 ? `${padding}px` : undefined,
           transform: `scale(${scale})`,
         }}
         // 服务端清洗并渲染过的 HTML，或本地序列化的文档
-        dangerouslySetInnerHTML={{ __html: html }}
+        dangerouslySetInnerHTML={{ __html: previewHtml }}
       />
     </div>
   );

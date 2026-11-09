@@ -431,7 +431,7 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
 
             var stickyPosition = definition.Name == "core/group" &&
                 _palette?.SupportsStickyPosition == true;
-            var wrapper = BlockWrapper.Build(definition, ready.Attrs ?? default, _styles, stickyPosition);
+            var wrapper = BlockWrapper.Build(definition, ready.Attrs ?? default, _styles, stickyPosition, _palette);
             if (viewport is { } viewportClass)
                 wrapper = wrapper with { Classes = [viewportClass.ClassName, .. wrapper.Classes] };
             if (_scopeClasses?.TryGetValue(definition.Name, out var scopeClass) == true && !wrapper.Classes.Contains(scopeClass, StringComparer.Ordinal))

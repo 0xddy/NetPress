@@ -239,7 +239,7 @@ it("评论叶子整场景：原生入口、只读初态、共用样式、原子�
     ).toBe("center");
     expect(
       root(countId).querySelector<HTMLElement>(".wp-block-post-comments-count")?.style.fontSize,
-    ).toBe("23px");
+    ).toBe("var(--npe-font-size-23px,23px)");
     hold = false;
     pending.forEach((item) =>
       item.resolve(result(markup(item.block.type, `runtime${item.block.id}`))),

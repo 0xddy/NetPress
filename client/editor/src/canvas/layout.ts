@@ -8,6 +8,8 @@ import { scopedBlockCss } from "../schema/block-css";
 import { scopedElements } from "../schema/elements";
 import { viewportStyleCss, type ViewportCssSettings } from "../schema/viewport-css";
 import type { Codec } from "../serialize/json";
+import { canvasFontSizeProperty, fluidFontSize } from "../schema/typography";
+import { canvasViewportCss } from "../schema/canvas-css";
 
 const MAX_TRACK = 2147483647;
 const record = (value: unknown): Record<string, unknown> =>
@@ -215,11 +217,15 @@ const refreshResponsiveCss = new WeakMap<EditorView, () => void>();
 let nextResponsiveScope = 0;
 
 /** 更换画布断点和按钮尺寸预设不产生文档交易，也不占用撤销记录。 */
-export function setCanvasResponsivePalette(view: EditorView, { viewportBreakpoints, buttonWidths }: ResponsivePalette): void {
+export function setCanvasResponsivePalette(view: EditorView, { viewportBreakpoints, buttonWidths, fluidTypography }: ResponsivePalette): void {
   const previous = responsivePalettes.get(view);
   const previousBreakpoints = previous?.viewportBreakpoints;
   const previousWidths = previous?.buttonWidths;
-  if ((previousBreakpoints === viewportBreakpoints ||
+  const previousFluid = previous?.fluidTypography;
+  if ((previousFluid === fluidTypography || previousFluid && fluidTypography &&
+       previousFluid.minViewport === fluidTypography.minViewport && previousFluid.maxViewport === fluidTypography.maxViewport &&
+       previousFluid.minFontSize === fluidTypography.minFontSize) &&
+      (previousBreakpoints === viewportBreakpoints ||
         (previousBreakpoints && viewportBreakpoints && previousBreakpoints.mobile === viewportBreakpoints.mobile &&
          previousBreakpoints.tablet === viewportBreakpoints.tablet)) &&
       (previousWidths === buttonWidths ||
@@ -229,6 +235,7 @@ export function setCanvasResponsivePalette(view: EditorView, { viewportBreakpoin
   responsivePalettes.set(view, {
     ...(viewportBreakpoints !== undefined && { viewportBreakpoints }),
     ...(buttonWidths !== undefined && { buttonWidths }),
+    ...(fluidTypography !== undefined && { fluidTypography }),
   });
   refreshResponsiveCss.get(view)?.();
 }
@@ -262,10 +269,17 @@ export function layoutPlugin(codec: Codec): Plugin {
       const update = () => {
         const settings = { ...responsivePalettes.get(view), scope };
         const rules = new Set<string>();
+        const fontSizes = new Map<string, string>();
         const nextCache = new Map<string, ReturnType<typeof scopedBlockCss>>();
         const nextElements = new Map<string, ReturnType<typeof scopedElements>>();
         view.state.doc.descendants((node) => {
           const definition = definitionOf(codec, node.type);
+          const size: unknown = node.attrs.customFontSize;
+          if (settings.fluidTypography && definition?.supports?.fontSize && typeof size === "string") {
+            const property = canvasFontSizeProperty(size);
+            if (property && !fontSizes.has(property))
+              fontSizes.set(property, canvasViewportCss(fluidFontSize(size, settings.fluidTypography)));
+          }
           const viewport = definition && viewportStyleCss(definition, node.attrs, settings);
           if (viewport) rules.add(viewport.stylesheet);
           const layout = definition && layoutStyle(definition, node.attrs);
@@ -302,6 +316,7 @@ export function layoutPlugin(codec: Codec): Plugin {
         });
         scopedCache = nextCache;
         elementsCache = nextElements;
+        if (fontSizes.size) rules.add(`[data-npe-responsive-css="${scope}"]{${[...fontSizes].map(([property, value]) => `${property}:${value}`).join(";")}}`);
         const stylesheet = [...rules].join("\n");
         if (style.textContent !== stylesheet) style.textContent = stylesheet;
       };

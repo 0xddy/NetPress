@@ -20,6 +20,7 @@ interface PaletteResponse {
   readonly spacingUnits?: readonly string[];
   readonly buttonWidths?: readonly ThemePreset[];
   readonly viewportBreakpoints?: unknown;
+  readonly fluidTypography?: ThemePalette["fluidTypography"] | null;
   readonly supportsStickyPosition?: boolean;
   readonly imageLightboxEnabled?: boolean;
   readonly canEditImageLightbox?: boolean;
@@ -66,6 +67,7 @@ export async function loadPalette(
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const body = (await response.json()) as PaletteResponse;
     const breakpoints = viewportBreakpoints(body.viewportBreakpoints);
+    const fluid = body.fluidTypography;
     return {
       colors: presets(body.colors),
       ...(Array.isArray(body.duotones) ? { duotones: body.duotones.filter(isDuotone) } : {}),
@@ -94,6 +96,9 @@ export async function loadPalette(
       ...(body.gradients ? { gradients: presets(body.gradients) } : {}),
       ...(body.shadows ? { shadows: presets(body.shadows) } : {}),
       fontSizes: presets(body.fontSizes),
+      ...(fluid && Number.isFinite(fluid.minViewport) && fluid.minViewport > 0 &&
+        Number.isFinite(fluid.maxViewport) && fluid.maxViewport > fluid.minViewport &&
+        Number.isFinite(fluid.minFontSize) && fluid.minFontSize > 0 ? { fluidTypography: fluid } : {}),
       fontFamilies: presets(body.fontFamilies),
       spacing: presets(body.spacing),
       ...(breakpoints !== undefined && { viewportBreakpoints: breakpoints }),

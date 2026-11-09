@@ -1,19 +1,20 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using NetPress.Themes;
 
 namespace NetPress.Blocks;
 
 /// <summary>区块排版的样式值；只输出声明的能力和支持的 CSS 值。</summary>
 internal static partial class BlockTypography
 {
-    internal static string? Build(BlockSupports supports, JsonElement attrs)
+    internal static string? Build(BlockSupports supports, JsonElement attrs, IThemePalette? palette = null)
     {
         var declarations = new List<string>();
         if (supports.FontSize && !Fits(supports, attrs))
         {
             if (Text(attrs, "customFontSize") is { } size && Length().IsMatch(size))
             {
-                declarations.Add("font-size:" + size);
+                declarations.Add("font-size:" + (palette?.ResolveCustomFontSize(size) ?? size));
             }
             else if (Text(attrs, "fontSize") is { } preset && Slug().IsMatch(preset))
             {

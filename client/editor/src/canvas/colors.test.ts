@@ -77,7 +77,7 @@ it("子按钮的外观落在自身，WP源码分配外层类和内层样式，�
   expect(box().style.getPropertyValue("--np-button-vertical")).toBe("40%");
   expect(node().attrs.buttonWidth).toBe("var:preset|dimension|25");
   expect(dom.style.color).toBe("rgb(18, 52, 86)");
-  expect(dom.style.fontSize).toBe("21px");
+  expect(dom.style.fontSize).toBe("var(--npe-font-size-21px,21px)");
   expect(dom.style.paddingLeft).toBe("20px");
   expect(dom.style.borderWidth).toBe("2px");
   expect(dom.style.borderRadius).toBe("7px");
@@ -325,7 +325,7 @@ it("代码呈现排版背景边框和语言，样式粘贴过滤全宽与横向�
   expect(pre.classList.contains("np-block-code")).toBe(true);
   expect(pre.dataset.language).toBe("html");
   expect(pre.id).toBe("code-anchor");
-  expect(pre.style.fontSize).toBe("21px");
+  expect(pre.style.fontSize).toBe("var(--npe-font-size-21px,21px)");
   expect(pre.style.lineHeight).toBe("1.6");
   expect(pre.style.marginTop).toBe("12px");
   expect(pre.style.marginLeft).toBe("");

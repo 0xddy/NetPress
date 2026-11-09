@@ -1257,6 +1257,16 @@ NetPress.Blocks.IEmbedResolver.ResolveAsync(string! url, System.Threading.Cancel
 NetPress.Themes.IThemePalette
 NetPress.Themes.IThemePalette.Colors.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
 NetPress.Themes.IThemePalette.FontSizes.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.IThemePalette.FluidTypography.get -> NetPress.Themes.ThemeFluidTypography?
+NetPress.Themes.IThemePalette.ResolveCustomFontSize(string! size) -> string!
+NetPress.Themes.ThemeFluidTypography
+NetPress.Themes.ThemeFluidTypography.ThemeFluidTypography() -> void
+NetPress.Themes.ThemeFluidTypography.MinViewport.get -> double
+NetPress.Themes.ThemeFluidTypography.MinViewport.set -> void
+NetPress.Themes.ThemeFluidTypography.MaxViewport.get -> double
+NetPress.Themes.ThemeFluidTypography.MaxViewport.set -> void
+NetPress.Themes.ThemeFluidTypography.MinFontSize.get -> double
+NetPress.Themes.ThemeFluidTypography.MinFontSize.set -> void
 NetPress.Themes.IThemePalette.Spacing.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
 NetPress.Themes.ThemePreset
 NetPress.Themes.ThemePreset.<Clone>$() -> NetPress.Themes.ThemePreset!

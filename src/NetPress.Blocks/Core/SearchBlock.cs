@@ -4,6 +4,7 @@ using System.Text.Json;
 using AngleSharp.Html.Parser;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Routing;
+using NetPress.Themes;
 
 namespace NetPress.Blocks;
 
@@ -25,7 +26,7 @@ public sealed class SearchBlock : BlockRenderer
         var expandable = position == "button-only";
         var icon = block.GetBoolean("buttonUseIcon");
         var showLabel = block.GetBoolean("showLabel", true) && label is not "" and not "0";
-        var typography = BlockTypography.Build(context.Definition.Supports, context.Attrs);
+        var typography = BlockTypography.Build(context.Definition.Supports, context.Attrs, context.Services.GetService<IThemePalette>());
         var colors = new List<string>();
         var colorStyle = BlockColors.Build(context.Definition, context.Attrs, colors);
         var border = BlockBorder.Declarations(context.Attrs);

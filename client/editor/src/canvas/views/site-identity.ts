@@ -7,7 +7,7 @@ import { closeHistory, redo, undo } from "prosemirror-history";
 import { FieldEdit } from "../../bindings/field-edits";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
-import { typographyStyle } from "../../schema/typography";
+import { canvasTypographyStyle } from "../../schema/typography";
 import type { ViewContext } from "./types";
 import "./site-identity.css";
 
@@ -154,7 +154,7 @@ export class SiteIdentityView implements NodeView {
     this.heading.className = this.field === "name" ? "np-site-title" : "np-site-tagline";
     this.heading.style.cssText = "";
     // 作者值只在外壳计算一次；内层标题覆盖浏览器默认字号/字重时继承结果，避免 em 二次缩放。
-    for (const declaration of (typographyStyle(this.definition, this.node.attrs) ?? "").split(";")) {
+    for (const declaration of (canvasTypographyStyle(this.definition, this.node.attrs) ?? "").split(";")) {
       const property = declaration.split(":", 1)[0];
       if (property) this.heading.style.setProperty(property, "inherit");
     }

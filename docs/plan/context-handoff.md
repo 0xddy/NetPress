@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W57 基准 `ae862439`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5277、修后 5279。核读原版 PHP 流体字号、`ScaledBlockPreview` 的固定宽／自动测高及样板间距。访客、画布与缩略图按各自有效视口计算作者字号，保存与导出保留原始输入。两站三档宽度验证五种字号，本站真实检查器改 160px 为 148px 后立即重绘、保存重开及手机访客读回。链接主页、促销横幅、渐变封面、图文样板共 12 对预览宽高一致。Debug 783 项加两项复跑、Release 784 项加一项复跑，编辑器 1001 项加一项复跑均通过。G 盘 `w57-native-preview-source.json`、`w57-editor-previews-verified.json` 和 `w57-author-actions.json`，台账 `#directory-preview-fluid-typography`。下一批复用 W56 的 52 项源数据，对剩余 48 张英文卡片集中测量，按源块和预览上下文冻结差异后合批验收。
+
 - TT5-W56 基准 `8fbb3588`，Docker WordPress 7.1.3／二〇二五 1.5，隔离本站 5276／5277／5278。1.0.21 接通目录核心与精选来源，本地优先、语言独立、同名去重和失败隔离。英文 52 项元数据／区块树／渲染通过，中文 56 项同序。真实桌面点选拖入、手机键盘、撤销重做、保存重开和访客通过。站点管理目录及整页／页眉／页脚设计列表隔离通过。Release 785 项通过，Debug 784 项及 Windows 安装文件锁用例独立复跑通过，各 64 项按条件跳过。编辑器 1001 项，末次缩略图改动受影响的 24 项通过。G 盘 `w56-editor-previews.json` 和 `w56-fluid-native.json` 留有 W56-D 未闭项。远程卡片已移除输入留白，同为 800px 样板宽时原版 160px 作者字号缩放至约 113.5px，本站仍固定 160px，且缩略图纵向尺寸随宿主视口变化。接续从 `FluidFontSizes.cs`、`BlockTypography.cs`、`schema/typography.ts` 与原版流体计算入手，集中核对作者字号、预览视口单位与剩余间距。台账 `#wordpress-directory-patterns`。
 
 - TT5-W55 基准 `772a9293`，Docker WordPress 7.1.3／二〇二五 1.5 和隔离本站 5273／5275。按已安装源码接入整页设计：现有模板精确匹配，新建模板按别名前缀，普通插入器隔离。七类 28 个设计位置逐项替换撤销，每类重做，搜索、404、新首页保存重开及 390px 访客读回。新首页 7 项与原版同序，手机核验键盘、取消及减少动效。台账 `#site-editor-template-designs`，G 盘 `w55-np-design-ui.json` 无错误。W55-C 仍开，远程响应经原版控制器去重为核心 43 项与精选 9 项。后续从 `w55-native-editor-source.json`、`w55-native-bridged.json`、`w55-wporg-core.json` 和 `w55-wporg-featured.json` 核对目录加载、预览与插入。Docker 外部请求超时，宿主取得官方数据后在请求内重放，无须更换原版主题。

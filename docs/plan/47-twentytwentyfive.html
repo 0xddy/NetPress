@@ -936,4 +936,13 @@
 <tr><td>W56-D</td><td>部分通过。远程缩略图去除编辑画布留白，四个样板的 390px、1440px 两端实拍记录在 G 盘。同为 800px 样板排版宽，原版促销横幅 160px 作者字号计算为约 113.5px，本站仍按固定值显示。继续对齐流体字号、预览内视口单位及残余垂直间距。</td></tr>
 </tbody></table>
 <p>1.0.21。Release 零警告、785 项通过和 64 项按条件跳过。Debug 全量 784 项通过，主题安装用例因 Windows 临时文件锁失败后独立复跑通过。编辑器 1001 项通过，最后的缩略图改动复跑受影响的 24 项。类型、变更样式检查、格式、CLI 安装和宿主健康检查通过。G 盘证据见 <code>w56-native-ui.json</code>、<code>w56-native-extra.json</code>、<code>w56-np-directory-final-audit.json</code>、<code>w56-np-zh-audit.json</code>、<code>w56-browser-actions.json</code>、<code>w56-editor-previews.json</code> 和 <code>w56-fluid-native.json</code>。</p>
+<h2 id="directory-preview-fluid-typography">TT5-W57 作者字号与样板缩略图</h2>
+<p>基准 <code>ae862439</code>。核读 Docker WordPress 7.1.3／二〇二五 1.5 的主题流体字号设置、PHP 渲染计算、编辑器 <code>ScaledBlockPreview</code> 以及样板的块与主题间距。官方目录响应沿用 W56 通过已安装 WordPress REST 控制器重放的 52 项。把字号、预览视口和间距作为同一批冻结，记录见 <code>w57-freeze.json</code>。</p>
+<table><thead><tr><th>编号</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W57-A</td><td>主题排版设置控制作者字号的流体计算，保存与导出保留原始输入。两站访客和实际编辑画布在三档宽度对齐 160px、148px、2rem、14px、20vw。本站从检查器把 160px 改为 148px，画布立即更新，保存重开及手机访客读回通过。</td></tr>
+<tr><td>W57-B</td><td>样板预览按原版固定排版宽度换算 <code>vw</code>，并按自动测高且上限 2000px 的预览视口换算 <code>vh</code>。渐变封面与促销横幅在三个宿主宽度下分别保持 552px 与 404px 的排版高度。</td></tr>
+<tr><td>W57-C</td><td>预览恢复空站点副标题和空段落行盒、列组间距及列内图片的默认外边距。链接主页与图文样板在三个宿主宽度下分别保持 833px 与 571px 的排版高度。</td></tr>
+</tbody></table>
+<p>390、768、1440px 共 12 对缩略图排版宽度与高度一致，四个样板各有实拍。促销横幅在 800px 排版宽度下的 160px 作者字号按原版缩放。其余 48 个英文样板已有 W56 渲染结果，逐张几何对照待补。G 盘证据包括 <code>w57-native-preview-source.json</code>、<code>w56-fluid-native.json</code>、<code>w57-editor-previews-baseline.json</code>、<code>w57-editor-previews-verified.json</code> 和 <code>w57-author-actions.json</code>。</p>
+<p>Release 构建零警告，格式、类型检查、正式资产、CLI 安装及宿主健康检查通过。Debug 全量 783 项、Release 全量 784 项通过，各 64 项按条件跳过；插件包和主题安装的三次失败均独立复跑通过。编辑器全量 1001 项通过，文章术语场景在并发时未及时提交输入法测试值，独立复跑通过。八个受影响文件的 36 项定向测试通过。</p>
 </article></main></body></html>

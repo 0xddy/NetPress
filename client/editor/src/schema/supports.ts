@@ -21,7 +21,7 @@ import {
   layoutStyle,
   readGridSpan,
 } from "./layout";
-import { typographyAttributes, typographyStyle } from "./typography";
+import { typographyAttributes, canvasTypographyStyle } from "./typography";
 import { viewportStyleClass } from "./viewport-css";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -148,7 +148,7 @@ export function wrapperAttrs(
     id,
     style:
       [
-        typographyStyle(definition, attrs),
+        canvasTypographyStyle(definition, attrs),
         !imageTarget && supports?.shadow && shadowCss(attrs.shadow)
           ? `box-shadow:${shadowCss(attrs.shadow)}`
           : null,

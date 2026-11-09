@@ -16,9 +16,9 @@ public sealed class SiteIdentityBlock : BlockRenderer
         var block = context.Block;
         var title = block.Type == "core/site-title";
         var value = title ? site.Name : site.Description;
-        if (string.IsNullOrWhiteSpace(value))
+        if (string.IsNullOrWhiteSpace(value) && (title || !context.Options.Preview))
             return ValueTask.FromResult(Html.Empty);
-        var text = Html.Escape(value);
+        var text = Html.Escape(value ?? "");
         if (title && block.GetBoolean("isLink", fallback: true))
         {
             var target = block.GetString("linkTarget");

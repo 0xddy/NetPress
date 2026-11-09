@@ -287,7 +287,7 @@ it("评论表单整场景：原生只读示意、讨论历史、共用样式与�
       customFontSize: "23px",
       elements: { heading: { color: { text: "#123456" } }, link: { color: { text: "#abcdef" } } },
     });
-    expect(root(id).style.fontSize).toBe("23px");
+    expect(root(id).style.fontSize).toBe("var(--npe-font-size-23px,23px)");
     const headingButton = [
       ...sidebar.querySelectorAll<HTMLButtonElement>(".npe-elements__button"),
     ].find((el) => el.textContent === __("Elements.Heading"));

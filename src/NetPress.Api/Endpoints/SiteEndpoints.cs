@@ -496,6 +496,7 @@ public static class SiteEndpoints
         {
             Colors = Presets(palette?.Colors, translator),
             FontSizes = Presets(palette?.FontSizes, translator),
+            FluidTypography = palette?.FluidTypography,
             FontFamilies = Presets(palette?.FontFamilies, translator),
             Gradients = Presets(palette?.Gradients, translator),
             Shadows = Presets(palette?.Shadows, translator),

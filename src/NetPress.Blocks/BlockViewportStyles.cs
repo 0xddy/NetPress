@@ -140,7 +140,7 @@ internal static partial class BlockViewportStyles
         var projected = Project(state);
         var attrs = JsonSerializer.SerializeToElement(projected, BlockRenderer.JsonOptions);
         var declarations = new List<string>();
-        Add(BlockTypography.Build(supports, attrs));
+        Add(BlockTypography.Build(supports, attrs, palette));
         Add(BlockColors.Build(definition, attrs, [], inlinePresets: true));
         var spacingClasses = new List<string>();
         Add(BlockSpacing.Build(supports, attrs, spacingClasses, inlinePresets: true));

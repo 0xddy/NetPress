@@ -8308,35 +8308,35 @@ msgstr ""
 msgid "DocumentPanel.Words"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:175
+#: src/NetPress.Theming/ThemePalette.cs:181
 msgid "Duotone.BlueOrange"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:171
+#: src/NetPress.Theming/ThemePalette.cs:177
 msgid "Duotone.BlueRed"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:168
+#: src/NetPress.Theming/ThemePalette.cs:174
 msgid "Duotone.DarkGrayscale"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:169
+#: src/NetPress.Theming/ThemePalette.cs:175
 msgid "Duotone.Grayscale"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:173
+#: src/NetPress.Theming/ThemePalette.cs:179
 msgid "Duotone.MagentaYellow"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:172
+#: src/NetPress.Theming/ThemePalette.cs:178
 msgid "Duotone.Midnight"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:174
+#: src/NetPress.Theming/ThemePalette.cs:180
 msgid "Duotone.PurpleGreen"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:170
+#: src/NetPress.Theming/ThemePalette.cs:176
 msgid "Duotone.PurpleYellow"
 msgstr ""
 
@@ -8514,7 +8514,7 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:248
 #: client/editor/src/canvas/views/embed.ts:445
 #: client/editor/src/canvas/views/embed.ts:484
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:621
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:622
 msgid "Embed.CannotEmbed"
 msgstr ""
 
@@ -9738,54 +9738,54 @@ msgstr ""
 msgid "GapInserter.AddABlockBetweenBlocks"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:146
+#: src/NetPress.Theming/ThemePalette.cs:152
 msgid "GradientPreset.BlushBordeaux"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:107
-#: src/NetPress.Theming/ThemePalette.cs:145
+#: src/NetPress.Theming/ThemePalette.cs:151
 msgid "GradientPreset.BlushLightPurple"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:144
+#: src/NetPress.Theming/ThemePalette.cs:150
 msgid "GradientPreset.CoolToWarmSpectrum"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:149
+#: src/NetPress.Theming/ThemePalette.cs:155
 msgid "GradientPreset.ElectricGrass"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:140
+#: src/NetPress.Theming/ThemePalette.cs:146
 msgid "GradientPreset.LightGreenCyanToVividGreenCyan"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:109
-#: src/NetPress.Theming/ThemePalette.cs:147
+#: src/NetPress.Theming/ThemePalette.cs:153
 msgid "GradientPreset.LuminousDusk"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:141
+#: src/NetPress.Theming/ThemePalette.cs:147
 msgid "GradientPreset.LuminousVividAmberToLuminousVividOrange"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:142
+#: src/NetPress.Theming/ThemePalette.cs:148
 msgid "GradientPreset.LuminousVividOrangeToVividRed"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:150
+#: src/NetPress.Theming/ThemePalette.cs:156
 msgid "GradientPreset.Midnight"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:108
-#: src/NetPress.Theming/ThemePalette.cs:148
+#: src/NetPress.Theming/ThemePalette.cs:154
 msgid "GradientPreset.PaleOcean"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:143
+#: src/NetPress.Theming/ThemePalette.cs:149
 msgid "GradientPreset.VeryLightGrayToCyanBluishGray"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:139
+#: src/NetPress.Theming/ThemePalette.cs:145
 msgid "GradientPreset.VividCyanBlueToVividPurple"
 msgstr ""
 
@@ -20919,8 +20919,8 @@ msgstr ""
 msgid "SearchBlock.Description"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/SearchBlock.cs:67
-#: src/NetPress.Blocks/Core/SearchBlock.cs:106
+#: src/NetPress.Blocks/Core/SearchBlock.cs:68
+#: src/NetPress.Blocks/Core/SearchBlock.cs:107
 msgid "SearchBlock.Expand"
 msgstr ""
 
@@ -20959,7 +20959,7 @@ msgstr ""
 msgid "SearchBlock.ShowLabel"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/SearchBlock.cs:68
+#: src/NetPress.Blocks/Core/SearchBlock.cs:69
 msgid "SearchBlock.Submit"
 msgstr ""
 
@@ -20971,7 +20971,7 @@ msgstr ""
 #: client/editor/src/canvas/views/search.ts:146
 #: client/editor/src/schema/definitions.ts:1778
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1112
-#: src/NetPress.Blocks/Core/SearchBlock.cs:19
+#: src/NetPress.Blocks/Core/SearchBlock.cs:20
 msgid "SearchBlock.Title"
 msgstr ""
 
@@ -21702,7 +21702,7 @@ msgstr ""
 msgid "Sidebar.ExpandMenu"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:569
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:570
 msgid "Site.ARegisteredBlockIsRequired"
 msgstr ""
 
@@ -21770,7 +21770,7 @@ msgstr ""
 msgid "Site.TheFrontPageAndThePostsPageCannotBeThe"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:640
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:641
 msgid "Site.TheSearchTermQIsRequired"
 msgstr ""
 
@@ -21782,11 +21782,11 @@ msgstr ""
 msgid "Site.TheTimeFormatIsWrong"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:616
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:617
 msgid "Site.TheUrlIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:621
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:622
 msgid "Site.ThisAddressIsNotSupported"
 msgstr ""
 

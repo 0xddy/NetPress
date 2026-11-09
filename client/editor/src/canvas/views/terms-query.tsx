@@ -16,7 +16,7 @@ import { Button } from "../../app/components/Button";
 import type { BlockDefinition } from "../../schema/definitions";
 import { nodeName } from "../../schema/schema";
 import { wrapperAttrs } from "../../schema/supports";
-import { typographyStyle } from "../../schema/typography";
+import { canvasTypographyStyle } from "../../schema/typography";
 import { blockOf, treeToDoc, type Codec } from "../../serialize/json";
 import { findById } from "../../serialize/ids";
 import { canChangeBlocks, canInsertChildren } from "../locks";
@@ -252,7 +252,7 @@ export class TermLeafView implements NodeView {
           ? Math.max(0, Math.min(6, this.node.attrs.level))
           : 0;
       const text = document.createElement(level ? `h${level}` : "p");
-      text.style.cssText = typographyStyle(this.definition, this.node.attrs) ?? "";
+      text.style.cssText = canvasTypographyStyle(this.definition, this.node.attrs) ?? "";
       if (!count) text.style.textAlign = this.node.attrs.textAlign ?? "";
       const brackets: Record<string, readonly [string, string]> = {
         round: ["(", ")"],

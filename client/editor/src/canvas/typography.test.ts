@@ -21,6 +21,25 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+it("主题流体字号在画布应用而不会写进正文或撤销历史", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    tree: { v: 1, blocks: [{ id: "fluid", type: "core/paragraph", attrs: { text: "Fluid", customFontSize: "160px" } }] },
+  });
+  const store = createStore(canvas, null);
+  const stored = canvas.getTree();
+  const empty = { colors: [], fontSizes: [], spacing: [] };
+  store.setPalette({ ...empty, fluidTypography: { minViewport: 320, maxViewport: 1340, minFontSize: 14 } });
+  expect(host.querySelector("style[data-np-layout]")?.textContent)
+    .toContain("--npe-font-size-160px:clamp(72.137px, 4.509rem + ((var(--npe-preview-viewport-unit,1vw) - 3.2px) * 8.614), 160px)");
+  expect(canvas.getTree()).toEqual(stored);
+  expect(undoDepth(canvas.view.state)).toBe(0);
+  store.setPalette(empty);
+  expect(host.querySelector("style[data-np-layout]")?.textContent).not.toContain("--npe-font-size-160px:");
+});
+
 it("主题排版在真实画布中修改、撤销、跨类型复制与重开，保留正文、绑定和未知数据", async () => {
   const theme = {
     colors: [{ slug: "ink", name: "墨色", value: "#222222" }],
@@ -203,7 +222,7 @@ it("主题排版在真实画布中修改、撤销、跨类型复制与重开，�
     dropCap: true,
   };
   const customCss = {
-    "font-size": "22px",
+    "font-size": "var(--npe-font-size-22px,22px)",
     "font-family": "var(--np-font-family-editorial)",
     "font-weight": "700",
     "font-style": "italic",

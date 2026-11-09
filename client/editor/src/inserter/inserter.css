@@ -942,6 +942,22 @@
   padding: 0;
 }
 
+.is-directory-preview .npe-ins-frame__content :where(.np-columns) {
+  margin-block-end: 1.75em;
+}
+
+.is-directory-preview .npe-ins-frame__content .np-column > figure.np-image:where(:not([class*="has-margin-bottom-"])) {
+  margin-block-end: 0;
+}
+
+.is-directory-preview .npe-ins-frame__content > p {
+  margin-block: 1em;
+}
+
+.is-directory-preview .npe-ins-frame__content :where(p:empty) {
+  min-block-size: 1lh;
+}
+
 /* —— 画布里的插入线（block-list__insertion-point-indicator） —— */
 .npe-ins-indicator {
   position: absolute;

@@ -5,7 +5,7 @@ import { NodeSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
-import { typographyStyle } from "../../schema/typography";
+import { canvasTypographyStyle } from "../../schema/typography";
 import { blockOf, type Codec } from "../../serialize/json";
 import { safeAddress } from "../figure-html";
 import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
@@ -102,7 +102,7 @@ export class PostContentView implements NodeView {
     this.dom.className = `npe-post-content np-post-content entry-content ${attrs.class ?? ""}`;
     this.dom.classList.toggle("ProseMirror-selectednode", selected);
     this.dom.id = attrs.id ?? "";
-    this.dom.style.cssText = `${attrs.style ?? ""};${typographyStyle(this.definition, this.node.attrs) ?? ""}`;
+    this.dom.style.cssText = `${attrs.style ?? ""};${canvasTypographyStyle(this.definition, this.node.attrs) ?? ""}`;
     const query = queryContext(this.view.state, this.getPos());
     const client = this.context.plugins?.preview;
     const ctx = client?.getContext?.() ?? this.context.plugins?.host;

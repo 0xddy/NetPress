@@ -57,6 +57,12 @@ public sealed partial class ThemePalette : IThemePalette
     public bool SupportsStickyPosition => StyleMerge.Get(_runtime.Settings, "position.sticky")?.ValueKind == JsonValueKind.True;
 
     /// <inheritdoc />
+    public ThemeFluidTypography? FluidTypography => FluidFontSizes.AuthorRange(_runtime.Settings);
+
+    /// <inheritdoc />
+    public string ResolveCustomFontSize(string size) => FluidFontSizes.AuthorValue(size, FluidTypography);
+
+    /// <inheritdoc />
     public bool ImageLightboxEnabled => ImageLightboxSetting("enabled") == JsonValueKind.True;
 
     /// <inheritdoc />

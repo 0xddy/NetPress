@@ -1418,6 +1418,10 @@ public sealed record ThemePresetResponse(string Slug, string Name, string Value)
 /// <summary>当前主题合并后的设计预设：编辑器的颜色、字号、间距控件按它出选项。</summary>
 public sealed class BlockPaletteResponse
 {
+    /// <summary>作者字号的主题流体范围；空表示固定字号。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NetPress.Themes.ThemeFluidTypography? FluidTypography { get; set; }
+
     /// <summary>已启用设备的主题响应式样式上界。</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyDictionary<string, string>? ViewportBreakpoints { get; set; }

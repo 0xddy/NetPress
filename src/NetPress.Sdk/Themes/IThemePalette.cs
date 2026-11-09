@@ -15,6 +15,19 @@ public sealed record ThemePreset(string Slug, string Name, string Value);
 /// <param name="Highlight">高亮颜色。</param>
 public sealed record ThemeDuotonePreset(string Slug, string Name, string Shadow, string Highlight);
 
+/// <summary>作者字号的流体缩放范围，按 CSS 像素描述。</summary>
+public sealed class ThemeFluidTypography
+{
+    /// <summary>最窄视口。</summary>
+    public double MinViewport { get; set; }
+
+    /// <summary>最宽视口。</summary>
+    public double MaxViewport { get; set; }
+
+    /// <summary>参与流体计算的字号下限。</summary>
+    public double MinFontSize { get; set; }
+}
+
 /// <summary>
 /// 当前主题合并后（核心默认 → 父 → 子 → 变体 → 用户）的设计预设：编辑器的颜色、字号、间距控件按它出选项，
 /// 区块的 supports 包装输出 <c>has-{slug}-color</c> 这类 class，主题样式表给这些 class 定义样式。
@@ -48,6 +61,14 @@ public interface IThemePalette
 
     /// <summary>字号。</summary>
     IReadOnlyList<ThemePreset> FontSizes { get; }
+
+    /// <summary>当前主题启用的作者流体字号范围；缺省保留固定字号。</summary>
+    ThemeFluidTypography? FluidTypography => null;
+
+    /// <summary>把作者字号解析为渲染用的 CSS 值。</summary>
+    /// <param name="size">经区块验证的字号。</param>
+    /// <returns>可输出的字号声明值。</returns>
+    string ResolveCustomFontSize(string size) => size;
 
     /// <summary>字体；未实现此预设的主题服务返回空列表。</summary>
     IReadOnlyList<ThemePreset> FontFamilies => [];

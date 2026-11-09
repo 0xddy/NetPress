@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using NetPress.Themes;
 
 namespace NetPress.Theming.Liquid;
 
@@ -18,11 +19,7 @@ internal static class FluidFontSizes
 
         var effective = JsonObject.Create(root)!;
         var presets = effective["typography"]!["fontSizes"]!.AsArray();
-        var fluid = StyleMerge.Get(root, "typography.fluid");
-        var minViewport = Pixels(Text(StyleMerge.Get(fluid, "minViewportWidth"))) ?? 320;
-        var maxViewport = Pixels(Text(StyleMerge.Get(fluid, "maxViewportWidth"))) ??
-            Pixels(Text(StyleMerge.Get(root, "layout.wideSize"))) ?? 1600;
-        var minimum = Pixels(Text(StyleMerge.Get(fluid, "minFontSize"))) ?? 14;
+        var range = ReadRange(root);
         foreach (var preset in presets.OfType<JsonObject>())
         {
             if (preset["npDesignSize"] is not JsonValue marker || !marker.TryGetValue<bool>(out var managed) || !managed ||
@@ -30,13 +27,45 @@ internal static class FluidFontSizes
             {
                 continue;
             }
-            preset["value"] = CssValue(preset["fluid"], size, unit, minViewport, maxViewport, minimum);
+            preset["value"] = CssValue(preset["fluid"], size, unit, range);
         }
         return JsonSerializer.SerializeToElement(effective, JsonNodeContext.Default.JsonObject);
     }
 
-    private static string CssValue(JsonNode? fluid, double preferred, string unit, double minViewport, double maxViewport, double minimum)
+    internal static ThemeFluidTypography? AuthorRange(JsonElement? settings)
     {
+        var fluid = StyleMerge.Get(settings, "typography.fluid");
+        if (fluid?.ValueKind != JsonValueKind.True &&
+            (fluid is not { ValueKind: JsonValueKind.Object } value || !value.EnumerateObject().Any()))
+        {
+            return null;
+        }
+        var range = ReadRange(settings);
+        return range.MaxViewport > range.MinViewport ? range : null;
+    }
+
+    internal static string AuthorValue(string raw, ThemeFluidTypography? range)
+        => range is not null && TryMetric(raw, out var size, out var unit) &&
+            unit is "px" or "em" or "rem" && size * (unit == "px" ? 1 : 16) > range.MinFontSize
+            ? CssValue(JsonValue.Create(true), size, unit, range) : raw;
+
+    private static ThemeFluidTypography ReadRange(JsonElement? settings)
+    {
+        var fluid = StyleMerge.Get(settings, "typography.fluid");
+        return new()
+        {
+            MinViewport = Pixels(Text(StyleMerge.Get(fluid, "minViewportWidth"))) ?? 320,
+            MaxViewport = Pixels(Text(StyleMerge.Get(fluid, "maxViewportWidth"))) ??
+                Pixels(Text(StyleMerge.Get(settings, "layout.wideSize"))) ?? 1600,
+            MinFontSize = Pixels(Text(StyleMerge.Get(fluid, "minFontSize"))) ?? 14,
+        };
+    }
+
+    private static string CssValue(JsonNode? fluid, double preferred, string unit, ThemeFluidTypography range)
+    {
+        var minViewport = range.MinViewport;
+        var maxViewport = range.MaxViewport;
+        var minimum = range.MinFontSize;
         var value = preferred.ToString("0.####", CultureInfo.InvariantCulture) + unit;
         if (unit is "vw" or "vh" || maxViewport <= minViewport)
             return value;

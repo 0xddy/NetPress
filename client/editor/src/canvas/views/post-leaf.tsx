@@ -8,7 +8,7 @@ import type { PostTextField } from "../../post-text";
 import { nodeName } from "../../schema/schema";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
-import { typographyStyle } from "../../schema/typography";
+import { canvasTypographyStyle } from "../../schema/typography";
 import { serializeInline } from "../../serialize/inline";
 import { blockOf, type Codec } from "../../serialize/json";
 import { insertParagraph } from "../blocks";
@@ -169,7 +169,7 @@ export class PostLeafView implements NodeView {
     this.dom.className = `npe-post-leaf np-${this.definition.name.slice(5)} ${attrs.class ?? ""}`;
     this.dom.classList.toggle("ProseMirror-selectednode", selected);
     this.dom.id = attrs.id ?? "";
-    this.dom.style.cssText = `${attrs.style ?? ""};${typographyStyle(this.definition, this.node.attrs) ?? ""}`;
+    this.dom.style.cssText = `${attrs.style ?? ""};${canvasTypographyStyle(this.definition, this.node.attrs) ?? ""}`;
     this.dom.style.textAlign = this.node.attrs.textAlign ?? "";
     this.editor?.update(this.node);
     this.paintPrefix();

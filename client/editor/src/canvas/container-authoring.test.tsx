@@ -748,7 +748,7 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
           );
           await change(sidebar.querySelector<HTMLInputElement>("#container-fontSize")!, "2");
           expect(attrs().customFontSize).toBe("2em");
-          expect(root().style.fontSize).toBe("2em");
+          expect(root().style.fontSize).toBe("var(--npe-font-size-2em,2em)");
         }
       }
       // 作者值留在当前根；嵌套列表、按钮、媒体和动态标题不重复写样式。
@@ -761,7 +761,7 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
           child.style.lineHeight,
         );
         expect(child.style.borderWidth, `${id}/${child.localName}`).toBe("");
-        expect(child.style.fontSize, `${id}/${child.localName}`).not.toBe("2em");
+        expect(child.style.fontSize, `${id}/${child.localName}`).not.toBe("var(--npe-font-size-2em,2em)");
         expect(child.id).not.toBe(`anchor-${id}`);
       }
       if (id === "item") {
@@ -783,8 +783,8 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
         }
         for (const property of ["color", "background-color", "border-color", "border-width", "border-style"])
           expect.soft(root().querySelector<HTMLElement>("figcaption")!.style.getPropertyValue(property), `table/caption/${property}`).toBe("");
-        expect.soft(root().style.fontSize).toBe("2em");
-        expect.soft(root().querySelectorAll('[style*="font-size: 2em"]')).toHaveLength(0);
+        expect.soft(root().style.fontSize).toBe("var(--npe-font-size-2em,2em)");
+        expect.soft(root().querySelectorAll('[style*="--npe-font-size-2em"]')).toHaveLength(0);
         expect.soft(appearance().style.marginTop).toBe("");
         expect.soft(appearance().style.paddingTop).toBe("");
         expect.soft(appearance().id).toBe("");
@@ -902,11 +902,11 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
       if (!["video", "embed", "gallery"].includes(id)) {
         const appearance = () => id === "table" ? root().querySelector<HTMLElement>("table")! : root();
         expect(root().style.fontSize).toBe(
-          ["title", "tagline", "table"].includes(id) ? "2em" : "var(--np-font-size-large)",
+          ["title", "tagline", "table"].includes(id) ? "var(--npe-font-size-2em,2em)" : "var(--np-font-size-large)",
         );
         if (id === "table") {
           expect.soft(appearance().style.fontSize).toBe("");
-          expect.soft(root().querySelectorAll('[style*="font-size: 2em"]')).toHaveLength(0);
+          expect.soft(root().querySelectorAll('[style*="--npe-font-size-2em"]')).toHaveLength(0);
         }
         expect(appearance().style.borderWidth).toBe("3px");
         expect(appearance().style.borderStyle).toBe("dashed");

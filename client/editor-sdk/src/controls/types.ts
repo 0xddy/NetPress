@@ -22,6 +22,11 @@ export interface ThemeDuotonePreset {
 
 /** 当前主题的预设。 */
 export interface ThemePalette {
+  readonly fluidTypography?: {
+    readonly minViewport: number;
+    readonly maxViewport: number;
+    readonly minFontSize: number;
+  };
   readonly duotones?: readonly ThemeDuotonePreset[];
   /** 以区块名或区块名/变体为键；null 显式关闭双色。 */
   readonly blockDuotones?: Readonly<Record<string, ThemeDuotonePreset | null>>;
