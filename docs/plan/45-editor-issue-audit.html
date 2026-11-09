@@ -376,7 +376,7 @@
 <p><strong>已确认作者入口权限反馈差异／P2，非越权写入。</strong>独立投稿者编辑自己的引用草稿，原样板属于管理员。NP040仍显示一个可用“编辑原样板”链接，实际打开返回403且无可编辑正文；原生052不显示编辑入口且context=edit读取403。原生wp_block REST不暴露作者，已在本次私有数据库清理前只读核post_author=管理员；不是靠缺失字段推断归属。两实体/版本与修订均保持，未向原样板写入；本站读取已发布样板GET200属正常读取，不据此报告权限泄露。</p>
 <p><code>pattern-propagation-permission-evidence-review-040-052.json</code>保留实际角色、入口、HTTP/页面及数据库归属证据；原生canUser即时值尚未解析为false，不把该空值当独立拒绝证明。修复应按具体样板的实际编辑能力控制入口，保留正常引用预览、文章编辑和分离权限，统一验收可编辑/不可编辑、拥有者/其他作者、加载失败/权限变化及受控新窗口，不仅按角色名称硬编码。</p>
 <h2 id="shared-author-supports-gap">共享样式能力未在对应核心区块声明（E-039）</h2>
-<p><strong>TT5-W62 核对术语模板和归档查询。</strong>已安装版源码及两站真实编辑器核对术语模板的列表／网格、间距、叶块样式控件和计数括号。普通页面、分类归档与标签归档在两宽共 12 组保存重开和访客回读通过。390px 关闭设置面板后选区仍在，本站需经列表视图重新聚焦后才显示工具栏，焦点交接继续核对。<a href="47-twentytwentyfive.html#terms-query-archive-and-grid">实测范围</a></p>
+<p><strong>TT5-W62 核对术语模板和归档查询。</strong>已安装版源码及两站真实编辑器核对术语模板的列表／网格、间距、叶块样式控件和计数括号。普通页面、分类归档与标签归档在两宽共 12 组保存重开和访客回读通过。390px 关闭设置后工具栏的焦点交接在 W63 修复。<a href="47-twentytwentyfive.html#terms-query-archive-and-grid">术语查询实测</a> · <a href="47-twentytwentyfive.html#editor-panel-focus-and-viewport">焦点复验</a></p>
 <p><strong>TT5-W61 补验索引保存和访客回退。</strong>以安装版编辑器、REST 和模板加载器为准，两站两宽核对真实保存、重开、匿名搜索与分类回退、分页和覆盖复原。只改当前模板或独立部件时直接保存，多实体仍按项复核。<a href="47-twentytwentyfive.html#index-fallback-and-direct-template-save">实测范围</a></p>
 <p><strong>TT5-W44 核对新闻与纵向样板编辑。</strong>安装版源码及两站真实画布核对了独立查询、命名查询样板内容与设计模式。四种首页在两端均可桌面拖放与用手机移动控件重排。本站 16 组保存、重开和访客验收通过，含两组跨父块桌面拖放的位置核对及新闻网格的列数变化。<a href="47-twentytwentyfive.html#matched-news-and-vertical-lists">实测范围</a></p>
 <p><strong>TT5-W45 复验特色图加载修复后的新闻画布。</strong>两站普通新闻首页通过桌面拖放和手机移动。本站两组模板保存和重开均保留目标父组与同组顺序，访客可读保存结果，临时覆盖已还原。<a href="47-twentytwentyfive.html#featured-image-loading-and-default-category">实测范围</a></p>
@@ -569,6 +569,7 @@
 <tr><td>S-07</td><td>桌面／窄屏／触屏模拟、焦点返回、Escape／Tab、读屏名称、滚动及遮挡、空白文档</td><td>既有390×844触屏模拟记录按extension-scope034保留。NP039/040与原生051三个代表入口×两视口共12case已采，真实Tab/ShiftTab/逐次Escape、frame焦点/选区、角色名称与几何命中采样、文档/存储保持均留证；链接范围回焦两站成立，折叠链接及插入器Escape差异E-034/E-035。不是全体控件读屏验收；NP044/WP054桌面及390px全新空正文，真实占位点击→一次中文marker输入→保存/GET/reload均成；一次insertText不代表中文IME组合输入，真机/软键盘仍外部条件。详shell-first-input-conflict-evidence-review-044-054.json。</td></tr>
 </table></div>
 <h2 id="evidence">已核定可复用的近期证据</h2>
+<p><strong>TT5-W63 补验 S-07 面板与工具栏焦点。</strong>两站普通页、索引模板和独立页脚部件按三宽核对选区、关闭按钮、Escape、面板覆盖和换宽。本站关闭区块设置即可从画布继续编辑，窄屏术语模板已实际切换网格、保存重开并由匿名页面读回。文档概览全局快捷键和其他区域切换仍单列。<a href="47-twentytwentyfive.html#editor-panel-focus-and-viewport">源码与验收范围</a></p>
 <p>NP031／原生040结束，28／134状态、零作者页错误、43／35冻结文件稳定；041/043仅补scale/wide真实条件及定位残项，现23个代表动作已逐个有结论：本站6实际成立、16专用入口缺口（E-025/E-026/E-007），1原生无作者UI；原生22实际操作/历史成立、1无作者UI。不是全编辑器验收。四份WXR导入证据齐全E-024，不重导；有效插件三面错误反馈差异E-027与保存证据单独索引。</p>
 <p>NP030／原生039一轮合并排期、文章子块、未知兼容和插件失败，58／63状态、零作者页错误、41／33冻结文件稳定，浏览器/自有宿主及私有tmpfs容器网络清理完成。排期与兼容各自完整摘要complete，具体范围见runtime-compatibility-evidence-review-030-039.json，不重跑已成4条兼容链。三类文章控件只部分成立：两站作者前缀/链接开启、原生特色图尺寸/链接开启有实际证据；其余祖先折叠、NP尺寸radio与UI前置合并历史被采集设施中断。三条旧link-off undo均恢复本动作fullInitial而非prepared状态，离线归coalesced prep，不判产品undo问题；下一轮每原子动作独立初始草稿，只补未成。</p>
 <p>导航19个代表动作现已全有结论：原生036–038合计19项实际修改/撤销/重做/撤销成立；本站028/029合计12项文字/URL/新窗口/REL/描述/结构及历史成立，父覆盖禁用/总是两项一次undo失败归E-021，父布局/子菜单展开箭头及空子菜单转换五项专用控件缺口归E-022。NP028／原生038为77／18状态，NP029仅两新窗口开关补采12状态，零作者页错误、33／26／33冻结文件未变，资源清理完整。索引navigation-global-evidence-review-028-029-038.json明确19项范围，不扩大为全部手机/权限组合，也不再重跑这些代表动作。</p>

@@ -450,6 +450,7 @@ html:has(.npe-app) {
 
   .npe-app__sidebar {
     z-index: calc(var(--npa-wp-z-sidebar) + 1);
+    transition: none;
   }
 
   .npe-app__body:has(> .npe-app__sidebar) > .npe-app__secondary,

@@ -130,10 +130,13 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
       }
       // 工具栏自己开的菜单与浮层画在外壳最外层的 .npe-app__popovers 里：焦点进去了也还算在画布上
       const inPopover = focused.closest(".npe-app__popovers") !== null;
-      setActive(
+      const panelToggle = focused.closest(".npe-header__overview-toggle, .npe-header__sidebar-toggle") !== null &&
+        focused.closest(".npe-app") === body.closest(".npe-app");
+      setActive((wasActive) =>
         body.contains(focused) ||
           inPopover ||
-          focused.closest(".npe-block-tab, .npe-lv, .npe-phone-tools, #npe-toolbar-dock") !== null,
+          focused.closest(".npe-block-tab, .npe-lv, .npe-list-view-panel, .npe-phone-tools, #npe-toolbar-dock") !== null ||
+          (panelToggle && wasActive),
       );
     };
     // 浏览器在拖动把手上按下鼠标时会先 blur 画布，再 focus 按钮；等焦点转移完成再决定是否卸载工具栏。

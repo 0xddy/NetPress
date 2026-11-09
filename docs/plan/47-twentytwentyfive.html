@@ -996,4 +996,13 @@
 </tbody></table>
 <p>两站 1440px 与 390px 共 12 组实际保存、重开和匿名回读，受控夹具已回收。G 盘 <code>w62-native-terms-source.json</code>、<code>w62-freeze.json</code>、<code>w62-browser-verification.json</code> 与 <code>w62-runtime-catalog.json</code> 保存源码、修前发现、逐组验收与运行词表。</p>
 <p>Debug 与 Release 构建零警告。Debug 全量 785 项通过，Release 全量 784 项通过，Windows 主题安装用例首次遇到文件访问拒绝，独立复跑通过。两个配置各 64 项按条件跳过，词表更新后翻译用例各两项通过。最终编辑器全量 1003 项通过，类型、格式及生产资产检查通过。</p>
+<h2 id="editor-panel-focus-and-viewport">TT5-W63 编辑器面板焦点与视口切换</h2>
+<p>基准 <code>7e54b030</code>。核读 Docker WordPress 7.1.3／二〇二五 1.5 安装版编辑器的设置栏、列表视图、工具栏快捷键和侧栏样式。原版 8096 经 18097，本站修前 5295、修后 5296。普通页、索引模板和独立页脚部件在 390、768、1440px 做同组真实操作，再批量修复共享外壳。</p>
+<table><thead><tr><th>核对范围</th><th>修复与实测</th></tr></thead><tbody>
+<tr><td>区块选择与设置关闭</td><td>从文档概览选择区块时，设置栏随选区切到区块页签。原版在关闭设置后保留区块工具栏，本站将区块设置的关闭焦点直接交回画布，选区保持原位。九组本站页面均可立即用 Alt+F10 进入工具栏。两面板叠放时，关闭设置会把焦点交回露出的概览。</td></tr>
+<tr><td>列表视图与覆盖层</td><td>概览关闭按钮和 Escape 均把焦点送回当前编辑器的顶栏入口，选中的区块及工具栏保留。两站窄屏打开两个面板时，命中测试确认设置栏位于概览或插入器上方。本站被覆盖和退出中的面板不进入键盘导航。</td></tr>
+<tr><td>换宽与动效</td><td>390、768px 设置栏立即开合，1440px 普通动效保留 0.3 秒宽度过渡。两站由桌面缩至 390px 均关闭设置栏。恢复桌面时普通页恢复此前打开的设置，模板和独立部件保持关闭。</td></tr>
+</tbody></table>
+<p>九对浏览器会话的区块树保持一致，临时普通页已回收。本站另在 390px 的术语查询页面关闭设置后直接用键盘切换网格，完成保存、重开及匿名读回。G 盘证据为 <code>w63-focus-wp-discovery.json</code>、<code>w63-focus-np-discovery.json</code>、<code>w63-focus-wp-resize.json</code>、<code>w63-focus-acceptance.json</code>、<code>w63-browser-verification.json</code> 和 <code>w62-terms-w63-resume.json</code>。文档概览已经打开时从面板外按全局快捷键，以及关联区域切换，留在 S-07 后续键盘矩阵。</p>
+<p>Debug 与 Release 隔离构建零警告。Debug 全量 785 项通过。Release 全量 783 项通过，原文索引更新后的提取校验和内核插件熔断回滚用例分别复跑通过。两配置各 64 项按条件跳过。编辑器 1004 项通过，类型、样式、格式、生产资产、CLI 安装及宿主健康检查通过。</p>
 </article></main></body></html>

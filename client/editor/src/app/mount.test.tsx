@@ -619,6 +619,69 @@ function viewport(initialWidth: number) {
   };
 }
 
+it("窄屏从概览选择区块并关闭设置后能继续编辑，概览收起时焦点回到入口", async () => {
+  act(() => mounted.destroy());
+  const resize = viewport(390);
+  const fetchDefault = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    String(url).endsWith("/blocks/bindings")
+      ? Response.json({ items: [] })
+      : fetchDefault(url, init),
+  );
+  await act(async () => {
+    mounted = startApp(host, context, data, CORE_BLOCKS, {
+      ...emptyPost("posts"),
+      id: 7,
+      body: { v: 1, blocks: [
+        { id: "a", type: "core/paragraph", attrs: { text: "第一段" } },
+        { id: "b", type: "core/paragraph", attrs: { text: "第二段" } },
+      ] },
+    });
+  });
+  const { view } = mounted.services.store.canvas;
+  const document = view.state.doc;
+  const button = (selector: string) => host.querySelector<HTMLButtonElement>(selector)!;
+  const overview = button(".npe-header__overview-toggle");
+  const settings = button(".npe-header__sidebar-toggle");
+  const closeSettings = () => button('.npe-app__sidebar button[aria-label="' + __("Sidebar.CloseSettings") + '"]');
+  await act(async () => overview.click());
+  await act(async () => {
+    const second = button('[data-block-id="b"] .npe-lv__button');
+    second.focus();
+    second.click();
+  });
+  expect(mounted.services.ui.get().sidebarTab).toBe("block");
+  const selection = view.state.selection.toJSON();
+
+  await act(async () => settings.click());
+  expect(host.querySelector(".npe-app__secondary")?.getAttribute("inert")).not.toBeNull();
+  await act(async () => closeSettings().click());
+  expect(host.querySelector(".npe-app__sidebar")).toBeNull();
+  expect(host.ownerDocument.activeElement?.closest(".npe-list-view-panel")).not.toBeNull();
+
+  await act(async () => {
+    host.ownerDocument.activeElement?.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Escape", bubbles: true, cancelable: true,
+    }));
+  });
+  expect(mounted.services.ui.get().secondary).toBeNull();
+  expect(host.ownerDocument.activeElement).toBe(overview);
+  await act(async () => settings.click());
+  await act(async () => closeSettings().click());
+  expect(host.ownerDocument.activeElement).toBe(view.dom);
+  expect(host.querySelector(".npe-phone-tools .npe-wbt")).not.toBeNull();
+  await act(async () => resize(1440));
+  await act(async () => settings.click());
+  expect(mounted.services.ui.get().sidebarOpen).toBe(true);
+  await act(async () => resize(390));
+  expect(mounted.services.ui.get().sidebarOpen).toBe(false);
+  await act(async () => resize(1440));
+  expect(mounted.services.ui.get().sidebarOpen).toBe(true);
+  expect(view.state.doc).toBe(document);
+  expect(view.state.selection.toJSON()).toEqual(selection);
+  expect(mounted.services.post.isDirty()).toBe(false);
+});
+
 it("正文与按钮输入按浮动、顶部和手机模式切换工具栏，导航、选区与标题焦点同步", async ({
   onTestFinished,
 }) => {

@@ -3175,7 +3175,7 @@ msgstr ""
 msgid "Canvas.DragToResize"
 msgstr ""
 
-#: client/editor/src/app/canvas/Canvas.tsx:333
+#: client/editor/src/app/canvas/Canvas.tsx:336
 msgid "Canvas.EditorCanvas"
 msgstr ""
 
@@ -3798,7 +3798,7 @@ msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:81
 #: client/editor/src/app/header/Header.tsx:234
-#: client/editor/src/app/sidebar/Sidebar.tsx:63
+#: client/editor/src/app/sidebar/Sidebar.tsx:110
 #: client/editor/src/inspector/CommentsPanel.tsx:268
 #: client/editor/src/inspector/CommentsPanel.tsx:270
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:53
@@ -10061,7 +10061,7 @@ msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:135
 #: client/editor/src/app/secondary/ListViewPanel.tsx:31
-#: client/editor/src/app/secondary/SecondarySidebar.tsx:46
+#: client/editor/src/app/secondary/SecondarySidebar.tsx:44
 msgid "Header.DocumentOverview"
 msgstr ""
 
@@ -21015,7 +21015,7 @@ msgstr ""
 msgid "SearchControl.ResetSearch"
 msgstr ""
 
-#: client/editor/src/app/secondary/SecondarySidebar.tsx:46
+#: client/editor/src/app/secondary/SecondarySidebar.tsx:44
 msgid "SecondarySidebar.BlockLibrary"
 msgstr ""
 
@@ -21707,16 +21707,16 @@ msgstr ""
 msgid "Shortcode.Title"
 msgstr ""
 
-#: client/editor/src/app/sidebar/Sidebar.tsx:46
+#: client/editor/src/app/sidebar/Sidebar.tsx:93
 msgctxt "单个区块"
 msgid "Sidebar.Block"
 msgstr ""
 
-#: client/editor/src/app/sidebar/Sidebar.tsx:69
+#: client/editor/src/app/sidebar/Sidebar.tsx:116
 msgid "Sidebar.CloseSettings"
 msgstr ""
 
-#: client/editor/src/app/sidebar/Sidebar.tsx:54
+#: client/editor/src/app/sidebar/Sidebar.tsx:101
 msgid "Sidebar.EditorSettings"
 msgstr ""
 

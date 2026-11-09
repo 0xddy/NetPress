@@ -21,7 +21,7 @@ export function usePresence(
   const [retained, setRetained] = useState(open);
   useLayoutEffect(() => {
     if (open === retained) return;
-    if (prefersReducedMotion()) {
+    if (duration === 0 || prefersReducedMotion()) {
       setRetained(open);
       return;
     }
@@ -34,5 +34,7 @@ export function usePresence(
     const timer = window.setTimeout(() => setRetained(false), duration);
     return () => window.clearTimeout(timer);
   }, [open, retained, duration, element]);
-  return { mounted: open || retained, isOpen: open && retained };
+  return duration === 0
+    ? { mounted: open, isOpen: open }
+    : { mounted: open || retained, isOpen: open && retained };
 }

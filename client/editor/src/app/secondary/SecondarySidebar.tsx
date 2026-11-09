@@ -1,7 +1,7 @@
 /**
  * 左侧次栏（照 WordPress 的 interface-interface-skeleton__secondary-sidebar）：区块插入器或文档概览（列表视图 / 大纲），
  * 二选一。开合时外层宽度 0 ↔ 350、里层从 -100% 滑到 0（.25s cubic-bezier(.6,0,.4,1)）；收起过渡完才卸载，
- * 收起过程中仍画收起前的那个面板。Esc 关闭插入器后回顶部触发按钮，文档概览回画布。
+ * 收起过程中仍画收起前的那个面板。关闭插入器和文档概览时回各自的顶部触发按钮。
  */
 import { __ } from "@netpress/editor-sdk";
 import { useRef } from "preact/hooks";
@@ -24,22 +24,20 @@ export function SecondarySidebar({ covered = false }: { readonly covered?: boole
   const panel = ui.secondary ?? last.current;
   const close = () => {
     app.ui.set({ secondary: null, insertAt: null });
-    if (panel === "inserter") {
-      const ownerDocument = root.current?.ownerDocument;
-      const toggle = ownerDocument?.querySelector<HTMLButtonElement>(
-        ".npe-header__inserter-toggle",
-      );
-      if (toggle && !toggle.disabled && !toggle.closest("[inert], [hidden]")) {
-        toggle.focus({ preventScroll: true });
-        if (ownerDocument?.activeElement === toggle) return;
-      }
+    const selector = panel === "inserter" ? ".npe-header__inserter-toggle" : ".npe-header__overview-toggle";
+    const header = root.current?.closest(".npe-app")?.querySelector(":scope > .npe-app__header");
+    const toggle = header?.querySelector<HTMLButtonElement>(selector) ??
+      header?.querySelector<HTMLButtonElement>(".npe-more-menu > button");
+    if (toggle && !toggle.disabled && !toggle.closest("[inert], [hidden]")) {
+      toggle.focus({ preventScroll: true });
+      if (toggle.ownerDocument.activeElement === toggle) return;
     }
     app.store.canvas.view.focus();
   };
   return (
     <div
       ref={root}
-      inert={covered}
+      inert={covered || ui.secondary === null}
       class={`npe-app__secondary${isOpen ? " is-open" : ""}`}
       role="region"
       aria-label={
