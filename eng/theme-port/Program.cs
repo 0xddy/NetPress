@@ -361,6 +361,20 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
     private static void AdaptTemplateLayout(string relative, IReadOnlyList<Block> blocks,
         IReadOnlyList<SourceBlock> templateRoots, IReadOnlyDictionary<string, string> templatePartAreas)
     {
+        if (relative is "template-home-news-blog" or "template-home-posts-grid-news-blog"
+            or "template-home-with-sidebar-news-blog" or "template-archive-news-blog" or "template-search-news-blog")
+        {
+            if (blocks.FirstOrDefault(static block => block.Type == "core/group" && block.GetString("tagName") == "main")
+                is not { Attrs: { } mainRaw } main)
+            {
+                throw new InvalidDataException($"不能匹配新闻列表主容器：{relative}。");
+            }
+
+            var attrs = JsonNode.Parse(mainRaw.GetRawText())!.AsObject();
+            AppendClass(attrs, "is-tt5-news-layout");
+            main.Attrs = JsonSerializer.SerializeToElement(attrs);
+        }
+
         if (templateRoots is [.., var last] && IsTemplatePartArea(last, "footer", templatePartAreas))
         {
             if (blocks is not [.., { Type: "core/group", Attrs: { } footerRaw } footer])

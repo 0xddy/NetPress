@@ -84,7 +84,8 @@
         "tagName": "main",
         "layout": {
           "type": "constrained"
-        }
+        },
+        "className": "is-tt5-news-layout"
       },
       "children": [
         {
