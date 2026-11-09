@@ -29,8 +29,9 @@ export function SiteChangesPanel() {
   const siteFields = identity?.pending ?? [];
   const [excludedFields, setExcludedFields] = useState<readonly IdentityField[]>([]);
   const selectedFields = siteFields.filter((key) => !excludedFields.includes(key));
-  const postDirty = root.post.isDirty();
-  const templates = overlays.pending;
+  const linked = overlays.linkedParts;
+  const postDirty = root.post.isDirty() || linked.size > 0;
+  const templates = overlays.pending.filter(session => !linked.has(session));
   const [excludedTemplates, setExcludedTemplates] = useState<ReadonlySet<string>>(new Set());
   const [stylesSelected, setStylesSelected] = useState(true);
   const [postSelected, setPostSelected] = useState(true);
@@ -65,7 +66,9 @@ export function SiteChangesPanel() {
         if (!excludedTemplates.has(`${template.record.theme}//${template.record.slug}`)) await overlays.save(template);
       }
       if (selectedDiscussions.length) await related?.save(selectedDiscussions);
-      if (postSelected && root.post.isDirty()) {
+      if (postSelected && linked.size) {
+        await overlays.saveLinkedParts();
+      } else if (postSelected && root.post.isDirty()) {
         const ok = await (isPublished(root.post.get().record.status) ? update(root) : saveDraft(root));
         if (!ok) {
           setError(__("Actions.SavingFailed"));
@@ -202,6 +205,7 @@ export function SiteChangesPanel() {
               <p>{__("SiteChanges.ModifiedContent")}</p>
               <strong>{root.post.current().title.trim() || __("PublishPanel.NoTitle")}</strong>
               <p>{root.data.type.label}</p>
+              {linked.size > 0 && <p>{__("TemplateWorkbench.LinkedMove")} {[...linked].map(session => session.record.title).join(" / ")}</p>}
             </div>
           </section>
         )}

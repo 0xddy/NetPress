@@ -27226,6 +27226,12 @@ msgstr "默认内容"
 msgid "TemplateWorkbench.FrontPage"
 msgstr "首页"
 
+msgid "TemplateWorkbench.LinkedHistoryBlocked"
+msgstr "请先撤销或重做另一处模板中的较新更改。"
+
+msgid "TemplateWorkbench.LinkedMove"
+msgstr "区块移动会与所涉及的模板部件一起保存。"
+
 #: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:62
 msgid "TemplateWorkbench.OpenCanvas"
 msgstr "打开区块编辑器"

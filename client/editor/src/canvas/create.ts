@@ -20,6 +20,7 @@ import {
 import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
 import { closeHistory, history, redo, undo } from "prosemirror-history";
+import { dispatchLinkedHistory } from "./linked-history";
 import { type InputRule, inputRules } from "prosemirror-inputrules";
 import { keydownHandler, keymap } from "prosemirror-keymap";
 import type { Schema } from "prosemirror-model";
@@ -264,7 +265,7 @@ function buildKeymap(schema: Schema, announce: (text: string) => void, codec: Co
     (command: Command, text: () => string): Command =>
     (state, dispatch, view) => {
       if (!command(state, dispatch, view)) return false;
-      if (dispatch) announce(text());
+      if (dispatch && (!view || view.state !== state)) announce(text());
       return true;
     };
   const bindings: Record<
@@ -617,6 +618,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       "aria-label": __("Create.Content"),
     },
     dispatchTransaction(transaction) {
+      if (dispatchLinkedHistory(view, transaction)) return;
       const previous = view.state;
       const fields: Transaction | undefined = transaction.getMeta(BEFORE_BODY_HISTORY);
       if (fields && (!isFieldEditOnly(fields) || !previous.doc.eq(fields.before))) return;

@@ -9,7 +9,7 @@ import { NodeSelection, type Command, type EditorState, type Transaction } from 
 import { SiblingSelection } from "../canvas/block-selection";
 import { blockEditingMode } from "../canvas/editing-mode";
 import { finiteBlocked, finiteStructure } from "../canvas/finite";
-import { closeHistory } from "prosemirror-history";
+import { closeHistory, redo, undo } from "prosemirror-history";
 import { sprintf, __, WpIcon } from "@netpress/editor-sdk";
 import {
   blockSpan,
@@ -65,7 +65,7 @@ import type { Node as PmNode } from "prosemirror-model";
 import { usePageList, convertPageList } from "../page-list";
 import { PageListConvertModal } from "../inspector/PageListPanel";
 import { ancestorKeys, buildTree, SCOPED_LIST_ROOTS, selectedRows, type TreeRow } from "./tree";
-import { listEntries, type ListDocuments, type ListEntry } from "./documents";
+import { listEntries, partDropTarget, type ListDocuments, type ListEntry, type PartDrop } from "./documents";
 import "./list-view.css";
 
 /** 超过这么多行就只渲染看得见的（上下各多画 OVERSCAN 行）。 */
@@ -139,6 +139,7 @@ export function ListView(props: ListViewProps) {
   const source = drag?.store === store && drag.doc === state.doc && drag.instance === instance ? drag.source : null;
   const dragTimer = useRef<number | undefined>(undefined);
   const [drop, setDrop] = useState<DropTarget | null>(null);
+  const [partDrop, setPartDrop] = useState<PartDrop | null>(null);
   const [chip, setChip] = useState<{ readonly x: number; readonly y: number } | null>(null);
 
   const hasPageList = useMemo(() => {
@@ -610,6 +611,18 @@ export function ListView(props: ListViewProps) {
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.isComposing) return;
+    if (documents && (event.ctrlKey || event.metaKey) && !event.altKey &&
+        (event.code === "KeyZ" || event.code === "KeyY" && !event.shiftKey) &&
+        event.target instanceof Element && event.target.matches(".npe-lv__button")) {
+      const forward = event.shiftKey || event.code === "KeyY";
+      const before = view.state;
+      if ((forward ? redo : undo)(before, view.dispatch)) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (view.state !== before) props.announce?.(forward ? __("Header.Redone") : __("Header.Undone"));
+      }
+      return;
+    }
     const focused = documents && event.target instanceof Element
       ? event.target.closest<HTMLElement>(".npe-lv__leaf[data-row]") : null;
     const index = focused ? Number(focused.dataset.row) : cursor;
@@ -968,6 +981,7 @@ export function ListView(props: ListViewProps) {
     const doc = view.state.doc;
     dragTimer.current = window.setTimeout(() => setDrag({ source: picked, doc, store, instance }), 0);
     setDrop(null);
+    setPartDrop(null);
     event.dataTransfer?.setData("text/plain", rows[index]?.label ?? "");
     event.dataTransfer?.setDragImage(dragGhost(), 0, 0);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
@@ -977,6 +991,7 @@ export function ListView(props: ListViewProps) {
     window.clearTimeout(dragTimer.current);
     setDrag(null);
     setDrop(null);
+    setPartDrop(null);
     setChip(null);
   };
 
@@ -990,16 +1005,17 @@ export function ListView(props: ListViewProps) {
       (entry.reference && draggedReferences.has(entry.reference.key)) ? [index] : [])),
   };
   const depthOffset = instance === null ? 0 : (entries.find(isActive)?.reference?.depth ?? -1) + 1;
-  const visualDrop = drop && {
+  const visualDrop = partDrop?.visual ?? (drop && {
     ...drop,
     gapBefore: toVisual(drop.gapBefore) >= 0 ? toVisual(drop.gapBefore) :
       instance === null ? entries.length : toVisual(rows.length - 1) + 1,
     nestIn: toVisual(drop.nestIn),
     depth: drop.depth + depthOffset,
-  };
+  });
   const onDragOver = (event: DragEvent): void => {
     if (event.target instanceof Element && event.target.closest("[data-page-id]")) {
       setDrop(null);
+      setPartDrop(null);
       return;
     }
     if (!source || !visualSource) return;
@@ -1015,6 +1031,17 @@ export function ListView(props: ListViewProps) {
       const gap = visualDrop ? gapSlot(visualSource, visualDrop) : -1;
       if (slot === gap) return;
       const target = entries.filter((_, index) => !visualSource.rows.has(index))[gap >= 0 && slot > gap ? slot - 1 : slot];
+      const point = { y: y - slot * ROW_HEIGHT, x: event.clientX - box.left };
+      const nestsPart = target?.name && point.y >= ROW_HEIGHT / 2 &&
+        (target.row.expanded || point.x > (target.row.depth + 2) * INDENT);
+      if (target && instance === null && (target.reference || nestsPart)) {
+        const cross = partDropTarget(documents, entries, target, source, point);
+        setPartDrop(cross);
+        setDrop(null);
+        if (!cross && event.dataTransfer) event.dataTransfer.dropEffect = "none";
+        return;
+      }
+      setPartDrop(null);
       if (target ? !isActive(target) : instance !== null) {
         setDrop(null);
         if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
@@ -1033,7 +1060,15 @@ export function ListView(props: ListViewProps) {
   };
 
   const onDrop = (event: DragEvent): void => {
-    if (!source || !drop) return;
+    if (!source) return;
+    if (partDrop && documents) {
+      event.preventDefault();
+      if (documents.transfer(partDrop.name, partDrop.reference.pos, source, partDrop.doc, partDrop.target))
+        props.announce?.(sprintf(__("ListView.Moved"), rows[source.first]?.title ?? __("InserterLibrary.Blocks")));
+      dragEnd();
+      return;
+    }
+    if (!drop) return;
     event.preventDefault();
     if (
       scoped &&

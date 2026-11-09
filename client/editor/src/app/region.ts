@@ -73,6 +73,23 @@ export interface RegionStoreOptions {
   readonly fetcher?: typeof fetch | undefined;
 }
 
+export interface LinkedPartWrite {
+  readonly slug: string;
+  readonly body: BlockTree;
+  readonly entityVersion: RegionEntityVersion | null;
+}
+
+export interface LinkedPartSnapshot {
+  readonly body: BlockTree;
+  readonly entityVersion: RegionEntityVersion | null;
+  readonly version: number;
+  readonly updatedAt: string | null;
+}
+
+export interface LinkedSaveOutcome extends SaveOutcome {
+  readonly parts?: Readonly<Record<string, LinkedPartSnapshot>>;
+}
+
 /** 建区域存取（PostStore 接口）。 */
 export function createRegionStore(options: RegionStoreOptions): PostStore {
   const listeners = new Set<() => void>();
@@ -90,23 +107,33 @@ export function createRegionStore(options: RegionStoreOptions): PostStore {
     for (const listener of listeners) listener();
   };
   let generation = 0;
-  const save = async (): Promise<SaveOutcome> => {
+  let baseline = JSON.stringify(options.getBody());
+  let unsaved = state.bodyDirty;
+  const save = async (parts?: readonly LinkedPartWrite[]): Promise<LinkedSaveOutcome> => {
     if (state.saving) return { ok: false };
     set({ saving: "save", error: null });
     const sent = generation;
     try {
       const body = options.getBody();
-      const json = await apiFetch<RegionJson>(
-        options.context,
-        `${options.context.apiBase}${options.region.apiPath}`,
-        {
+      const endpoint = `${options.context.apiBase}${options.region.apiPath}`;
+      const entityVersion = readRegionEntityVersion(state.record);
+      let json: RegionJson;
+      let savedParts: LinkedSaveOutcome["parts"];
+      if (parts) {
+        const [path, query] = endpoint.split("?", 2);
+        const result = await apiFetch<{ template: RegionJson; parts: LinkedSaveOutcome["parts"] }>(
+          options.context, `${path}/linked${query ? `?${query}` : ""}`, {
+            method: "PUT", body: { template: { body, entityVersion }, parts }, fetcher: options.fetcher,
+          });
+        json = result.template;
+        savedParts = result.parts;
+      } else {
+        json = await apiFetch<RegionJson>(options.context, endpoint, {
           method: "PUT",
-          body: options.region.versioned
-            ? { body, entityVersion: readRegionEntityVersion(state.record) }
-            : { body },
+          body: options.region.versioned ? { body, entityVersion } : { body },
           fetcher: options.fetcher,
-        },
-      );
+        });
+      }
       const record: RegionRecord = {
         ...state.record,
         body: json.body ?? state.record.body,
@@ -114,14 +141,16 @@ export function createRegionStore(options: RegionStoreOptions): PostStore {
         updatedAt: json.updatedAt ?? null,
         ...(options.region.versioned && { entityVersion: json.entityVersion ?? null }),
       };
+      baseline = JSON.stringify(body);
+      unsaved = false;
       set({
         record,
-        bodyDirty: generation !== sent,
+        bodyDirty: generation !== sent && JSON.stringify(options.getBody()) !== baseline,
         saving: null,
         savedAt: Date.now(),
         conflict: false,
       });
-      return { ok: true, status: "published" };
+      return { ok: true, status: "published", ...(savedParts ? { parts: savedParts } : {}) };
     } catch (error) {
       const message = error instanceof Error ? error.message : __("Post.SavingFailed");
       const conflict =
@@ -136,13 +165,15 @@ export function createRegionStore(options: RegionStoreOptions): PostStore {
     edit(edits) {
       set({ edits: { ...state.edits, ...edits } });
     },
-    markBodyChanged() {
+    markBodyChanged(historyBody) {
       generation++;
-      if (!state.bodyDirty) set({ bodyDirty: true });
+      const dirty = unsaved || historyBody === undefined || JSON.stringify(historyBody) !== baseline;
+      if (dirty !== state.bodyDirty) set({ bodyDirty: dirty });
     },
     markFieldsChanged: () => false,
     isDirty: () => state.bodyDirty,
     save: () => save(),
+    ...(options.region.versioned ? { saveLinkedTemplate: (parts: readonly LinkedPartWrite[]) => save(parts) } : {}),
     trash: () =>
       Promise.resolve({ ok: false, message: __("Region.RegionsCannotBeMovedToTheTrash") }),
     setFieldsProvider(provider: (() => Promise<FieldsResult>) | null) {

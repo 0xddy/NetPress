@@ -4766,6 +4766,8 @@ internal static class SourceMessages
         ["TemplateWorkbench.DateArchives"] = ["\u65E5\u671F\u5F52\u6863"],
         ["TemplateWorkbench.FallbackContent"] = ["\u9ED8\u8BA4\u5185\u5BB9"],
         ["TemplateWorkbench.FrontPage"] = ["\u9996\u9875"],
+        ["TemplateWorkbench.LinkedHistoryBlocked"] = ["\u8BF7\u5148\u64A4\u9500\u6216\u91CD\u505A\u53E6\u4E00\u5904\u6A21\u677F\u4E2D\u7684\u8F83\u65B0\u66F4\u6539\u3002"],
+        ["TemplateWorkbench.LinkedMove"] = ["\u533A\u5757\u79FB\u52A8\u4F1A\u4E0E\u6240\u6D89\u53CA\u7684\u6A21\u677F\u90E8\u4EF6\u4E00\u8D77\u4FDD\u5B58\u3002"],
         ["TemplateWorkbench.OpenCanvas"] = ["\u6253\u5F00\u533A\u5757\u7F16\u8F91\u5668"],
         ["TemplateWorkbench.PartConflict"] = ["\u6B64\u6A21\u677F\u5185\u5BB9\u5DF2\u5728\u522B\u5904\u66F4\u65B0\u3002\u4F60\u7684\u8349\u7A3F\u5DF2\u4FDD\u7559\u3002"],
         ["TemplateWorkbench.ResetTemplate"] = ["\u79FB\u9664\u81EA\u5B9A\u4E49\u6A21\u677F"],

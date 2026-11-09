@@ -121,7 +121,7 @@ public sealed partial class TemplateOverrideStore : ITemplateOverrideStore
             if (history is not null)
                 _db.Entry(history).State = EntityState.Detached;
         }
-        await RefreshRuntimeAsync(themeId, cancellationToken);
+        await _db.AfterSaveAsync(token => RefreshRuntimeAsync(themeId, token), cancellationToken);
         ThemingLog.TemplateOverrideSaved(_logger, themeId, normalized);
         return TemplateSaveResult.Saved(Map(row), validation.Warnings);
     }

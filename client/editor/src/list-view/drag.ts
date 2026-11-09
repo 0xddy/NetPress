@@ -8,12 +8,14 @@ import { editingDocument, type EditingContext } from "../canvas/editing-mode";
  * - 放不下（父级不收这种区块、放进自己里面）就不换目标。
  * 行高固定（--npa-wp-lv-row），所以不量每一行，按下标算位置。
  */
-import { Fragment, type Node } from "prosemirror-model";
+import { Fragment, Node } from "prosemirror-model";
 import { NodeSelection, type EditorState, type Transaction } from "prosemirror-state";
 import { SiblingSelection } from "../canvas/block-selection";
 import { subtreeEnd, type TreeRow } from "./tree";
 import { canChangeBlocks, canInsertChildren } from "../canvas/locks";
 import { allowsBlockNodes } from "../canvas/allowed-blocks";
+import { findById } from "../serialize/ids";
+import { nodeName } from "../schema/schema";
 
 /** 行高。 */
 export const ROW_HEIGHT = 32;
@@ -162,9 +164,10 @@ function target(
   index: number,
   depth: number,
   nestIn: number,
+  accepts: (parentPos: number | null, index: number) => boolean,
 ): DropTarget | null {
   const doc = editingDocument(context);
-  if (!canDrop(context, source, parentPos, index)) return null;
+  if (!accepts(parentPos, index)) return null;
   const at = insertPos(doc, parentPos, index);
   return { parentPos, index, at, depth, nestIn, gapBefore: gapRow(rows, source, at) };
 }
@@ -179,6 +182,7 @@ export function dropTarget(
   source: DragSource,
   point: DropPoint,
   current: DropTarget | null,
+  accepts = (parentPos: number | null, index: number) => canDrop(context, source, parentPos, index),
 ): DropTarget | null {
   const visible = visibleRows(rows, source);
   if (visible.length === 0) return null;
@@ -199,13 +203,13 @@ export function dropTarget(
     }
   }
   const row = rows[candidate]!;
-  if (!below) return target(context, rows, source, row.parentPos, row.childIndex, row.depth, -1);
+  if (!below) return target(context, rows, source, row.parentPos, row.childIndex, row.depth, -1, accepts);
 
   const indent = (row.depth + 1) * INDENT;
   // 放进容器：展开着且有孩子，或指针往右超过缩进一格
   if (row.listFrom !== null && ((row.expanded && row.expandable) || point.x > indent + INDENT)) {
     const index = row.expanded ? row.listFrom : row.node.childCount;
-    const inside = target(context, rows, source, row.pos, index, row.depth + 1, candidate);
+    const inside = target(context, rows, source, row.pos, index, row.depth + 1, candidate, accepts);
     if (inside) return inside;
   }
   // 往外提：指针在缩进左边、而且它后面那一行更浅（它是父级最后一个）
@@ -218,11 +222,43 @@ export function dropTarget(
     for (let i = 0; i < levels && rows[outer]!.parent >= 0; i++) outer = rows[outer]!.parent;
     if (outer !== candidate) {
       const up = rows[outer]!;
-      const lifted = target(context, rows, source, up.parentPos, up.childIndex + 1, up.depth, -1);
+      const lifted = target(context, rows, source, up.parentPos, up.childIndex + 1, up.depth, -1, accepts);
       if (lifted) return lifted;
     }
   }
-  return target(context, rows, source, row.parentPos, row.childIndex + 1, row.depth, -1);
+  return target(context, rows, source, row.parentPos, row.childIndex + 1, row.depth, -1, accepts);
+}
+
+/** 验证移动范围并把节点带到部件自己的 schema，保留块 ID。 */
+export function transferableBlocks(from: EditorState, to: EditorState, source: DragSource): Fragment | null {
+  if (!canChangeBlocks(from, source.from, source.to, "move") ||
+      !canChangeBlocks(from, source.from, source.to, "remove")) return null;
+  const content = from.doc.slice(source.from, source.to);
+  if (content.openStart || content.openEnd) return null;
+  let valid = true;
+  content.content.descendants(node => {
+    if (node.type.name === nodeName("core/template-part") ||
+        typeof node.attrs.id === "string" && findById(to.doc, node.attrs.id)) valid = false;
+    return valid;
+  });
+  if (!valid) return null;
+  const schema = to.doc.type.schema;
+  return Fragment.from(source.nodes.map(node => Node.fromJSON(schema, node.toJSON())));
+}
+
+export function acceptsTransfer(state: EditorState, content: Fragment, parentPos: number | null, index: number): boolean {
+  const parent = parentNode(state.doc, parentPos);
+  if (!parent || index < 0 || index > parent.childCount || !canInsertChildren(state, parentPos)) return false;
+  const nodes: Node[] = [];
+  content.forEach(node => nodes.push(node));
+  return allowsBlockNodes(parent, nodes) && parent.canReplace(index, index, content);
+}
+
+export function transferredSelection(tr: Transaction, at: number, content: Fragment): Transaction {
+  const first = content.firstChild!;
+  return tr.setSelection(content.childCount === 1 && NodeSelection.isSelectable(first)
+    ? NodeSelection.create(tr.doc, at)
+    : SiblingSelection.fromJSON(tr.doc, { anchor: at, head: at + content.size }));
 }
 
 /** 放下：把被拖的区块移到目标处，选中它们；放回原处给 null。 */
@@ -237,9 +273,5 @@ export function moveTransaction(
   const tr = state.tr.delete(source.from, source.to);
   const at = tr.mapping.map(drop.at);
   tr.insert(at, content);
-  const size = content.size;
-  if (source.nodes.length === 1 && NodeSelection.isSelectable(source.nodes[0]!))
-    tr.setSelection(NodeSelection.create(tr.doc, at));
-  else tr.setSelection(SiblingSelection.fromJSON(tr.doc, { anchor: at, head: at + size }));
-  return tr.setMeta("uiEvent", "drop").scrollIntoView();
+  return transferredSelection(tr, at, content).setMeta("uiEvent", "drop").scrollIntoView();
 }

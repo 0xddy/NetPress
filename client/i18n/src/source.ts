@@ -2654,6 +2654,8 @@ export const sourceMessages: Record<string, string> = {
   "TemplatePartPicker.ChooseTemplatePart": "\u9009\u62E9\u6A21\u677F\u90E8\u4EF6",
   "TemplatePartPicker.ExistingTemplateParts": "\u73B0\u6709\u6A21\u677F\u90E8\u4EF6",
   "TemplateWorkbench.ConfirmReset": "\u79FB\u9664\u5F53\u524D\u4FDD\u5B58\u7684\u6A21\u677F\u5E76\u6062\u590D\u4E3B\u9898\u9ED8\u8BA4\u6A21\u677F\uFF1F",
+  "TemplateWorkbench.LinkedHistoryBlocked": "\u8BF7\u5148\u64A4\u9500\u6216\u91CD\u505A\u53E6\u4E00\u5904\u6A21\u677F\u4E2D\u7684\u8F83\u65B0\u66F4\u6539\u3002",
+  "TemplateWorkbench.LinkedMove": "\u533A\u5757\u79FB\u52A8\u4F1A\u4E0E\u6240\u6D89\u53CA\u7684\u6A21\u677F\u90E8\u4EF6\u4E00\u8D77\u4FDD\u5B58\u3002",
   "TemplateWorkbench.PartConflict": "\u6B64\u6A21\u677F\u5185\u5BB9\u5DF2\u5728\u522B\u5904\u66F4\u65B0\u3002\u4F60\u7684\u8349\u7A3F\u5DF2\u4FDD\u7559\u3002",
   "TemplateWorkbench.ResetTemplate": "\u79FB\u9664\u81EA\u5B9A\u4E49\u6A21\u677F",
   "TemplateWorkbench.Revisions": "\u4FEE\u8BA2\u7248\u672C",

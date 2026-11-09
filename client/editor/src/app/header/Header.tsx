@@ -79,7 +79,8 @@ function DocumentTools({ phone }: { readonly phone: boolean }) {
   const state = useEditorState(app.store);
   const { view } = app.store.canvas;
   const run = (command: typeof undo, said: string) => {
-    if (!command(view.state, view.dispatch)) return;
+    const before = view.state;
+    if (!command(before, view.dispatch) || view.state === before) return;
     app.announce(said);
   };
   return (

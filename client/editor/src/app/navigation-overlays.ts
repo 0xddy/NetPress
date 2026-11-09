@@ -4,6 +4,7 @@ import { closeHistory } from "prosemirror-history";
 import { NodeSelection } from "prosemirror-state";
 import { createCanvas } from "../canvas/create";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
+import { linkMove, type LinkedMove } from "../canvas/linked-history";
 import { createStore, type EditorStore } from "../ui/store";
 import { createModuleRegistry } from "../plugins/modules";
 import { createPatternService } from "../patterns/service";
@@ -14,6 +15,8 @@ import { createUiStore } from "./ui";
 import { isNavigationMenuOnly } from "../navigation-menus";
 import { treeToDoc } from "../serialize/json";
 import { nodeName } from "../schema/schema";
+import { acceptsTransfer, insertPos, transferableBlocks, transferredSelection, type DragSource, type DropTarget } from "../list-view/drag";
+import type { Node as PmNode } from "prosemirror-model";
 
 export interface OverlayRecord {
   readonly theme: string;
@@ -58,6 +61,7 @@ export class NavigationOverlays {
   private readonly listeners = new Set<() => void>();
   private partRequest: AbortController | null = null;
   private readonly partLoads = new Map<string, { request: AbortController; result: Promise<OverlaySession | null> }>();
+  private readonly partMoves = new Map<LinkedMove, OverlaySession>();
   private partReturn: { readonly reference: HTMLElement; readonly viewport: HTMLElement | null; readonly top: number } | null = null;
   busy = false;
   indexRevision = 0;
@@ -72,6 +76,9 @@ export class NavigationOverlays {
       JSON.stringify(session.store.canvas.getTree()) !== session.savedBody;
   }
   get pending() { return [...this.sessions.values()].filter((session) => this.dirty(session)); }
+  get linkedParts() {
+    return new Set([...this.partMoves].filter(([move]) => move.applied !== move.saved).map(([, session]) => session));
+  }
   async open(record: OverlayRecord) {
     this.partRequest?.abort();
     this.show(this.session(record), null);
@@ -132,6 +139,31 @@ export class NavigationOverlays {
       ? reference.querySelector<HTMLElement>(":scope > .npe-plugin__inline") : null;
     if (!session || !anchor?.isConnected || this.busy) return false;
     if (anchor !== this.inlineAnchor) this.show(session, anchor, false);
+    return true;
+  }
+  transferPart(name: string, referencePos: number, source: DragSource, targetDoc: PmNode, drop: DropTarget) {
+    const session = this.partSession(name);
+    if (!session || !this.root.post.saveLinkedTemplate || this.busy || this.root.post.get().saving) return false;
+    const from = this.root.store.canvas;
+    const to = session.store.canvas;
+    const rootDoc = from.view.state.doc;
+    if (to.view.state.doc !== targetDoc || from.view.composing || to.view.composing ||
+        hasPendingHtml(from.view.state) || hasPendingHtml(to.view.state)) return false;
+    const reference = rootDoc.nodeAt(referencePos);
+    if (reference?.type.name !== nodeName("core/template-part") || reference.attrs.slug !== name) return false;
+    const content = transferableBlocks(from.view.state, to.view.state, source);
+    if (!content || !acceptsTransfer(to.view.state, content, drop.parentPos, drop.index)) return false;
+    const at = insertPos(targetDoc, drop.parentPos, drop.index);
+    const remove = closeHistory(from.view.state.tr.delete(source.from, source.to)).setMeta("uiEvent", "drop");
+    const insert = closeHistory(transferredSelection(to.view.state.tr.insert(at, content), at, content)).setMeta("uiEvent", "drop");
+    const moved = linkMove(from.view, remove, to.view, insert,
+      () => this.root.notices.notify(__("TemplateWorkbench.LinkedHistoryBlocked")), this.notify);
+    if (!moved) return false;
+    this.partMoves.set(moved, session);
+    from.view.dispatch(closeHistory(from.view.state.tr));
+    to.view.dispatch(closeHistory(to.view.state.tr));
+    this.selectListDocument(remove.mapping.map(referencePos), name);
+    this.notify();
     return true;
   }
   private partURL(part: Pick<TemplatePartSession, "apiPath">) {
@@ -259,6 +291,7 @@ export class NavigationOverlays {
     this.notify();
   }
   async save(session: OverlaySession) {
+    if (this.linkedParts.has(session)) throw new Error(__("TemplateWorkbench.LinkedMove"));
     if (!flushBlockHtml(session.store.canvas.view, session.store.canvas.codec))
       throw new Error(__("Actions.SavingFailed"));
     const body = session.store.canvas.getTree();
@@ -292,6 +325,36 @@ export class NavigationOverlays {
         throw new Error(session.part ? __("TemplateWorkbench.PartConflict") : __("Navigation.OverlayConflict"));
       throw error;
     } finally { this.notify(); }
+  }
+  async saveLinkedParts() {
+    const save = this.root.post.saveLinkedTemplate;
+    const moves = [...this.partMoves].filter(([move]) => move.applied !== move.saved);
+    if (!save || !moves.length) return false;
+    const sessions = new Set(moves.map(([, session]) => session));
+    const root = this.root.store.canvas;
+    if (!flushBlockHtml(root.view, root.codec)) throw new Error(__("Actions.SavingFailed"));
+    const payload = [...sessions].map(session => {
+      const { view, codec } = session.store.canvas;
+      if (!flushBlockHtml(view, codec)) throw new Error(__("Actions.SavingFailed"));
+      return { session, slug: session.part!.name, body: session.store.canvas.getTree(), entityVersion: session.part!.entityVersion };
+    });
+    const sent = moves.map(([move]) => [move, move.applied] as const);
+    const outcome = await save(payload.map(({ slug, body, entityVersion }) => ({ slug, body, entityVersion })));
+    if (!outcome.ok || !outcome.parts)
+      throw new Error(this.root.post.get().conflict ? __("TemplateWorkbench.PartConflict") : outcome.message ?? __("Actions.SavingFailed"));
+    for (const { session, slug, body } of payload) {
+      const snapshot = outcome.parts[slug];
+      if (!snapshot) throw new Error(__("Actions.SavingFailed"));
+      session.part!.entityVersion = snapshot.entityVersion;
+      session.record = { ...session.record, body: snapshot.body, version: snapshot.version, updatedAt: snapshot.updatedAt };
+      session.savedBody = JSON.stringify(body);
+      const { view } = session.store.canvas;
+      if (!view.isDestroyed) view.dispatch(closeHistory(view.state.tr));
+    }
+    for (const [move, applied] of sent) move.saved = applied;
+    root.plugins?.preview.invalidate?.();
+    this.notify();
+    return true;
   }
   /** 恢复后只更新这个共享部件及其保存基线，其他画布和草稿仍在原会话。 */
   acceptPartRestore(session: OverlaySession, restored: TemplatePartRecord) {

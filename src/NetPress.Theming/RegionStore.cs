@@ -134,7 +134,11 @@ public sealed class RegionStore : IRegionStore
             if (history is not null)
                 _db.Entry(history).State = EntityState.Detached;
         }
-        _cache.Remove(Key(themeId, region));
+        await _db.AfterSaveAsync(_ =>
+        {
+            _cache.Remove(Key(themeId, region));
+            return Task.CompletedTask;
+        }, cancellationToken);
         return Map(row);
     }
 

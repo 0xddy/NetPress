@@ -63,7 +63,7 @@ export function PublishButton() {
         else void saveNavigationOverlay(app);
       }}>{busy ? __("PublishButton.Saving") : __("Common.Save")}</Button>;
   }
-  if (menus.pending.length || identity?.pending.length || overlays.pending.length || globals.pending || related?.pending.length || ui.publishPanel === "save") {
+  if (menus.pending.length || identity?.pending.length || overlays.pending.length || overlays.linkedParts.size || globals.pending || related?.pending.length || ui.publishPanel === "save") {
     const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null || related?.busy === true;
     return (
       <Button

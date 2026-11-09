@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
 using NetPress.Blocks;
+using NetPress.Data;
 using NetPress.Kernel.Shells;
 using NetPress.Themes;
 using NetPress.Users;
@@ -29,6 +30,7 @@ internal static class TemplateWorkbenchEndpoints
         var group = endpoints.MapGroup("/api/v1" + ApiPath).AddEndpointFilter(AuthorizeAsync).ExcludeFromDescription();
         group.MapGet("", ReadAsync);
         group.MapPut("", SaveAsync).DisableAntiforgery();
+        group.MapPut("/linked", SaveLinkedAsync).DisableAntiforgery();
         group.MapGet("/history", HistoryAsync);
         group.MapPost("/history/restore", RestoreAsync).DisableAntiforgery();
         group.MapPost("/reset", ResetAsync).DisableAntiforgery();
@@ -52,7 +54,7 @@ internal static class TemplateWorkbenchEndpoints
         if (!HttpMethods.IsGet(http.Request.Method))
         {
             if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
-                limit.MaxRequestBodySize = 2 * 1024 * 1024 + 65536;
+                limit.MaxRequestBodySize = (http.Request.Path.Value?.EndsWith("/linked", StringComparison.OrdinalIgnoreCase) == true ? 8 : 2) * 1024 * 1024 + 65536;
             try
             {
                 await services.GetRequiredService<IAntiforgery>().ValidateRequestAsync(http);
@@ -80,6 +82,61 @@ internal static class TemplateWorkbenchEndpoints
             return Results.BadRequest();
         var result = await store.SaveAsync(template.Path, template.Document with { Body = body }, request.EntityVersion, ct);
         return SaveResult(result);
+    }
+
+    private static async Task<IResult> SaveLinkedAsync(HttpContext http, string? path, IVisualTemplateStore store,
+        TemplateDraftService drafts, ShellBuildContext shell, SiteTemplatePartsService parts, NetPressDbContext db,
+        ICapabilityChecker capabilities, CancellationToken ct)
+    {
+        if (!ValidPath(path) || shell.Descriptor.Theme is not { } theme ||
+            await LoadAsync(http, path!, store, drafts, shell, ct) is not { } template)
+        {
+            return Results.NotFound();
+        }
+        if (!http.Request.HasJsonContentType())
+            return Results.BadRequest();
+
+        TemplateWorkbenchBatch? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync(TemplateWorkbenchJsonContext.Default.TemplateWorkbenchBatch, ct);
+        }
+        catch (JsonException)
+        {
+            return Results.BadRequest();
+        }
+        if (request is not { Template.Body: { } body, Parts: { Count: > 0 and <= 24 } writes } ||
+            writes.Any(static write => write is not { Slug.Length: > 0 and <= 240, Body: not null }) ||
+            writes.Select(static write => write.Slug).Distinct(StringComparer.Ordinal).Count() != writes.Count)
+        {
+            return Results.BadRequest();
+        }
+
+        var unfiltered = await capabilities.HasAsync(http.User, Capabilities.HtmlUnfiltered, ct);
+        var author = http.User.GetUserId();
+        return await db.SaveBatchAsync<IResult>(async token =>
+        {
+            var snapshots = new Dictionary<string, TemplateWorkbenchCanvas>(StringComparer.Ordinal);
+            foreach (var write in writes)
+            {
+                if (await parts.GetAsync(theme, write.Slug!, token) is not { } part)
+                    return (false, Results.NotFound());
+                if (part.Version != write.EntityVersion)
+                    return (false, Results.Conflict());
+                var result = await parts.SaveAsync(theme, part, write.Body!, unfiltered, author, token);
+                if (result.Part is not { Body: { } saved } updated)
+                    return (false, PartError(result.Status));
+                snapshots.Add(part.Slug, Snapshot(saved, updated.Version, updated.UpdatedAt));
+            }
+            var root = await store.SaveAsync(template.Path, template.Document with { Body = body }, request.Template!.EntityVersion, token);
+            if (root?.Override is not { } savedRoot)
+                return (false, SaveResult(root));
+            return (true, Results.Ok(new
+            {
+                template = Snapshot(BlockTree.Parse(savedRoot.Content), new(savedRoot.Id, savedRoot.Version), savedRoot.UpdatedAt),
+                parts = snapshots,
+            }));
+        }, ct);
     }
 
     private static async Task<VisualTemplateSnapshot?> LoadAsync(HttpContext http, string path, IVisualTemplateStore store, TemplateDraftService drafts, ShellBuildContext shell, CancellationToken ct)
@@ -245,15 +302,32 @@ internal static class TemplateWorkbenchEndpoints
     };
 
     private static IResult Canvas(BlockTree body, VisualEntityVersion? entityVersion, DateTimeOffset? updatedAt = null) =>
-        Results.Ok(new { body, entityVersion, version = entityVersion?.Version ?? 0, updatedAt });
+        Results.Ok(Snapshot(body, entityVersion, updatedAt));
+
+    private static TemplateWorkbenchCanvas Snapshot(BlockTree body, VisualEntityVersion? entityVersion, DateTimeOffset? updatedAt) =>
+        new(body, entityVersion, entityVersion?.Version ?? 0, updatedAt);
 }
 
-internal sealed class TemplateWorkbenchWrite
+internal class TemplateWorkbenchWrite
 {
     public BlockTree? Body { get; set; }
     public VisualEntityVersion? EntityVersion { get; set; }
 }
 
+internal sealed class TemplateWorkbenchPartWrite : TemplateWorkbenchWrite
+{
+    public string? Slug { get; set; }
+}
+
+internal sealed class TemplateWorkbenchBatch
+{
+    public TemplateWorkbenchWrite? Template { get; set; }
+    public List<TemplateWorkbenchPartWrite>? Parts { get; set; }
+}
+
+internal sealed record TemplateWorkbenchCanvas(BlockTree Body, VisualEntityVersion? EntityVersion, long Version, DateTimeOffset? UpdatedAt);
+
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(TemplateWorkbenchWrite))]
+[JsonSerializable(typeof(TemplateWorkbenchBatch))]
 internal sealed partial class TemplateWorkbenchJsonContext : JsonSerializerContext;

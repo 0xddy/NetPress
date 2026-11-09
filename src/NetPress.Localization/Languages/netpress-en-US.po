@@ -27226,6 +27226,12 @@ msgstr "Fallback content"
 msgid "TemplateWorkbench.FrontPage"
 msgstr "Front Page"
 
+msgid "TemplateWorkbench.LinkedHistoryBlocked"
+msgstr "Undo or redo the newer change in the other template first."
+
+msgid "TemplateWorkbench.LinkedMove"
+msgstr "The block move will be saved with the affected template parts."
+
 #: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:62
 msgid "TemplateWorkbench.OpenCanvas"
 msgstr "Open block editor"

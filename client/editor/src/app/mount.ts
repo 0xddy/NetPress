@@ -173,7 +173,7 @@ export function startApp(
       if (isInitialMathProjection(transaction)) {
         post?.applyMathProjection?.(canvas.getTree());
       } else if (transaction.docChanged && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(canvas.codec, transaction)) {
-        post?.markBodyChanged(!data.region && isHistoryTransaction(transaction) ? canvas.getTree() : undefined);
+        post?.markBodyChanged(isHistoryTransaction(transaction) ? canvas.getTree() : undefined);
         autosave.current?.markChanged();
         schedulePreview();
       }
@@ -395,18 +395,21 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
   const subscriptions = [post.subscribe(notifyWorkspace), overlays.subscribe(notifyWorkspace), globals.subscribe(notifyWorkspace),
     menus.subscribe(notifyWorkspace), siteIdentity?.subscribe(notifyWorkspace), related?.subscribe(notifyWorkspace)];
   const unregister = registerWorkspaceSource(() => {
+    const linked = overlays.linkedParts;
     const changes: WorkspaceChange[] = [{
       key: editorKey(context, data, post.current().id),
       label: data.type.label,
-      title: () => post.current().title || data.region?.label || data.type.label,
-      dirty: () => post.isDirty(),
+      title: () => [post.current().title || data.region?.label || data.type.label,
+        ...[...overlays.linkedParts].map(session => session.record.title)].join(" / "),
+      dirty: () => post.isDirty() || overlays.linkedParts.size > 0,
       async save() {
+        if (overlays.linkedParts.size) return overlays.saveLinkedParts();
         const result = await post.save(data.region || isPublished(post.current().status) ? "save" : "draft");
         if (!result.ok && result.message) throw new Error(result.message);
         return result.ok;
       },
     }];
-    for (const session of overlays.pending) changes.push({
+    for (const session of overlays.pending) if (!linked.has(session)) changes.push({
       key: entityKey(context, session.part?.apiPath ?? `navigation-overlay:${session.record.theme}:${session.record.slug}`),
       label: __("Navigation.TemplatePart"),
       title: () => session.record.title,
@@ -445,7 +448,7 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
   });
   return {
     app,
-    pending: () => post.isDirty() || post.get().saving !== null || overlays.pending.length > 0 || globals.pending ||
+    pending: () => post.isDirty() || post.get().saving !== null || overlays.pending.length > 0 || overlays.linkedParts.size > 0 || globals.pending ||
       menus.pending.length > 0 || !!siteIdentity?.pending.length || !!related?.pending.length,
     destroy() {
       unregister();

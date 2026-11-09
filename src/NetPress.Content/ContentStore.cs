@@ -411,8 +411,11 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
         else
         {
-            InvalidateQueries(content.Type);
-            await NotifyAsync(cancellationToken);
+            await _db.AfterSaveAsync(token =>
+            {
+                InvalidateQueries(content.Type);
+                return NotifyAsync(token);
+            }, cancellationToken);
         }
         return ContentSaveResult.Saved(content);
     }

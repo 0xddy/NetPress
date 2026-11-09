@@ -14,6 +14,46 @@ namespace NetPress.Data;
 /// </summary>
 public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> options, TimeProvider timeProvider) : IdentityDbContext<UserRecord, RoleRecord, long>(options)
 {
+    private List<Func<CancellationToken, Task>>? _afterBatch;
+
+    /// <summary>同一作用域内提交一组保存，并在事务提交后刷新运行时和发出通知。</summary>
+    public async Task<T> SaveBatchAsync<T>(Func<CancellationToken, Task<(bool Commit, T Result)>> save, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        var afterCommit = new List<Func<CancellationToken, Task>>();
+        T result;
+        await using (var transaction = await Database.BeginTransactionAsync(cancellationToken))
+        {
+            _afterBatch = afterCommit;
+            try
+            {
+                var outcome = await save(cancellationToken);
+                if (!outcome.Commit)
+                    return outcome.Result;
+                await transaction.CommitAsync(cancellationToken);
+                result = outcome.Result;
+            }
+            finally
+            {
+                _afterBatch = null;
+            }
+        }
+
+        foreach (var action in afterCommit)
+            await action(CancellationToken.None);
+        return result;
+    }
+
+    /// <summary>普通保存立即通知，批量保存等到整组提交。</summary>
+    public Task AfterSaveAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (_afterBatch is null)
+            return action(cancellationToken);
+        _afterBatch.Add(action);
+        return Task.CompletedTask;
+    }
+
     /// <summary>站点设置，只有一行。</summary>
     public DbSet<SiteRecord> Sites => Set<SiteRecord>();
 

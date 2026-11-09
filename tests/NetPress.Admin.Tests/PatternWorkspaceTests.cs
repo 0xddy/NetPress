@@ -115,6 +115,66 @@ public sealed partial class PatternWorkspaceTests
         }
     }
 
+    /// <summary>源模板的乐观版本校验失败时，原生区域和独立部件都不产生新版本。</summary>
+    [Fact]
+    public async Task 跨模板部件移动遇到源版本冲突时回滚所有部件()
+    {
+        const string workbench = "/api/v1/admin/template-workbench";
+        const string parts = workbench + "/parts/";
+        const string query = "?path=templates%2Fsingle-page.liquid";
+        var ct = TestContext.Current.CancellationToken;
+        var themes = Path.GetFullPath(Path.Combine(AdminSite.ThemesPath, "..", "..", "..", "themes"));
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, "twentytwentyfive", ct);
+        var (token, headers) = Antiforgery(await site.GetAsync("/admin/site-editor/patterns?kind=parts", site.Admin, ct));
+        headers["X-CSRF-Token"] = token;
+        var creation = await site.FormAsync(parts + "action", [new("__RequestVerificationToken", token), new("operation", "create"),
+            new("title", "Move fixture"), new("area", "header")], site.Admin, headers, ct);
+        Assert.Equal(StatusCodes.Status302Found, creation.StatusCode);
+        var slug = new Uri("http://localhost" + creation.Headers.Location).Segments[^1];
+
+        var root = await ReadAsync(workbench + query);
+        var footer = await ReadAsync(parts + "footer");
+        var custom = await ReadAsync(parts + slug);
+        var moves = new[]
+        {
+            new { slug = "footer", body = BlockTree.FromText("new footer"), entityVersion = footer.GetProperty("entityVersion") },
+            new { slug, body = BlockTree.FromText("new custom part"), entityVersion = custom.GetProperty("entityVersion") },
+        };
+        var conflict = await SaveAsync(JsonSerializer.SerializeToElement(new { id = long.MaxValue, version = 1 }));
+        Assert.Equal(StatusCodes.Status409Conflict, conflict.StatusCode);
+        Assert.Equal(root.GetRawText(), (await ReadAsync(workbench + query)).GetRawText());
+        Assert.Equal(footer.GetRawText(), (await ReadAsync(parts + "footer")).GetRawText());
+        Assert.Equal(custom.GetRawText(), (await ReadAsync(parts + slug)).GetRawText());
+
+        var saved = await SaveAsync(root.GetProperty("entityVersion"));
+        Assert.Equal(StatusCodes.Status200OK, saved.StatusCode);
+        Assert.Contains("new template", (await ReadAsync(workbench + query)).GetRawText(), StringComparison.Ordinal);
+        Assert.Contains("new footer", (await ReadAsync(parts + "footer")).GetRawText(), StringComparison.Ordinal);
+        Assert.Contains("new custom part", (await ReadAsync(parts + slug)).GetRawText(), StringComparison.Ordinal);
+
+        Task<TestResponse> SaveAsync(JsonElement version) =>
+            site.Site.SendAsync(new TestRequest(workbench + "/linked" + query)
+            {
+                Method = "PUT",
+                User = site.Admin,
+                ContentType = "application/json",
+                Headers = headers,
+                Body = JsonSerializer.Serialize(new
+                {
+                    template = new { body = BlockTree.FromText("new template"), entityVersion = version },
+                    parts = moves,
+                }),
+            }, ct);
+
+        async Task<JsonElement> ReadAsync(string path)
+        {
+            var response = await site.GetAsync(path, site.Admin, ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            using var json = JsonDocument.Parse(response.Body);
+            return json.RootElement.Clone();
+        }
+    }
+
     /// <summary>模板部件正文、名称及导航覆盖层共享既有写入管线，并核对版本及主题边界。</summary>
     [Fact]
     public async Task 独立模板部件可编辑复制并按版本删除()

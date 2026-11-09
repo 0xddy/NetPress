@@ -137,7 +137,9 @@ export function useShortcuts(app: AppServices, active: boolean) {
         }
         if (app.overlayRoot) { void saveNavigationOverlay(app); return; }
         if (app.post.get().saving || blockGlobals(app.store).busy || app.store.canvas.relatedDiscussions?.busy) return;
-        if (navigationMenus(app.context).pending.length || app.siteIdentity?.pending.length || blockGlobals(app.store).pending || navigationOverlays(app).pending.length || app.store.canvas.relatedDiscussions?.pending.length || ui.publishPanel === "save") {
+        const overlays = navigationOverlays(app);
+        if (navigationMenus(app.context).pending.length || app.siteIdentity?.pending.length || blockGlobals(app.store).pending ||
+            overlays.pending.length || overlays.linkedParts.size || app.store.canvas.relatedDiscussions?.pending.length || ui.publishPanel === "save") {
           app.ui.set({ publishPanel: "save" });
           return;
         }

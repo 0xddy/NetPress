@@ -58,6 +58,7 @@ export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
           if (!store.canvas.view.isDestroyed) store.canvas.view.focus();
         });
       },
+      transfer: (name, reference, source, doc, drop) => overlays.transferPart(name, reference, source, doc, drop),
     } : undefined;
   const [tab, setTab] = useState("list");
   const [creating, setCreating] = useState<{ from: number; to: number } | null>(null);

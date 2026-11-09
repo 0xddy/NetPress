@@ -35,7 +35,7 @@ export function isPublished(status: string): boolean {
 /** 有其他站点实体待保存时先复核；当前文档可以直接保存。 */
 export function workspaceNeedsReview(app: AppServices, pending: number): boolean {
   return !!((app.overlayRoot ?? app).workspace && pending && (app.overlayRoot ||
-    app.data.type.name === "navigation" || pending > Number(app.post.isDirty())));
+    app.data.type.name === "navigation" || navigationOverlays(app).linkedParts.size || pending > Number(app.post.isDirty())));
 }
 
 /** 发布时间在将来（主按钮叫「计划…」）。 */
@@ -62,7 +62,7 @@ function failed(app: AppServices, message: string | undefined) {
 export function navigationOverlayNeedsReview(app: AppServices): boolean {
   const overlays = navigationOverlays(app);
   const root = overlays.root;
-  return root.post.isDirty() || navigationMenus(root.context).pending.length > 0 ||
+  return root.post.isDirty() || overlays.linkedParts.size > 0 || navigationMenus(root.context).pending.length > 0 ||
     !!root.store.canvas.relatedDiscussions?.pending.length ||
     !!root.siteIdentity?.pending.length || blockGlobals(root.store).pending ||
     overlays.pending.some((session) => session !== overlays.active);
