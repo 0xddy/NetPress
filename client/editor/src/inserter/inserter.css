@@ -936,6 +936,12 @@
   pointer-events: none;
 }
 
+/* 远程样板按登记的视口宽排版，缩略图只量样板内容。 */
+.npe-app .npe-ins-frame.is-directory-preview .npe-ins-frame__content {
+  min-height: 0;
+  padding: 0;
+}
+
 /* —— 画布里的插入线（block-list__insertion-point-indicator） —— */
 .npe-ins-indicator {
   position: absolute;

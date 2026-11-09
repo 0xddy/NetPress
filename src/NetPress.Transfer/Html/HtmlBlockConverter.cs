@@ -34,6 +34,9 @@ public sealed record HtmlConvertOptions
 
     /// <summary>WXR 在所有内容登记后再回填查询内容引用；普通转换仍立即使用映射回调。</summary>
     internal bool DeferQueryContentReferences { get; init; }
+
+    /// <summary>远程样板是区块作者的布局，保留明确登记的空段落。</summary>
+    internal bool PreserveEmptyParagraphs { get; init; }
 }
 
 /// <summary>
@@ -352,7 +355,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             {
                 var p = body.QuerySelector("p");
                 var text = (p?.InnerHtml ?? inner).Trim();
-                return text.Length == 0 && BindingTransfer.Declarations(attrs) is not { Count: > 0 } ? [] : [Make("core/paragraph", TextBlockTransfer.Import(attrs, p, RewriteInline(text, options), heading: false))];
+                return text.Length == 0 && !options.PreserveEmptyParagraphs && BindingTransfer.Declarations(attrs) is not { Count: > 0 }
+                    ? [] : [Make("core/paragraph", TextBlockTransfer.Import(attrs, p, RewriteInline(text, options), heading: false))];
             }
 
             case "core/heading":

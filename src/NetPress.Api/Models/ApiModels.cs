@@ -1495,7 +1495,7 @@ public sealed class PatternResponse
     /// <summary>搜索关键词。</summary>
     public IReadOnlyList<string> Keywords { get; set; } = [];
 
-    /// <summary>来源：<c>theme</c>、<c>plugin</c>、<c>user</c>。</summary>
+    /// <summary>来源：主题、插件、用户或 WordPress.org 目录中的核心与精选。</summary>
     public string Source { get; set; } = "plugin";
 
     /// <summary>是否同步样板（插进去是 <c>core/pattern-ref</c> 引用）。</summary>
@@ -1527,6 +1527,10 @@ public sealed class PatternCategoryResponse
 /// <summary><c>GET /patterns</c> 的结果。</summary>
 public sealed class PatternsResponse
 {
+    /// <summary>活动主题启用远程目录时，可另行请求目录样板。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DirectoryAvailable { get; set; }
+
     /// <summary>样板。</summary>
     public IReadOnlyList<PatternResponse> Items { get; set; } = [];
 

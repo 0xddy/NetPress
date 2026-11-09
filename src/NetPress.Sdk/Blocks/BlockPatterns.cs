@@ -14,6 +14,12 @@ public enum BlockPatternSource
 
     /// <summary>用户在后台或编辑器里存的样板（内容类型 <see cref="PatternContent.Type"/>）。</summary>
     User,
+
+    /// <summary>WordPress.org 样板目录中标为 Core 的样板。</summary>
+    WordPressCore,
+
+    /// <summary>WordPress.org 样板目录中标为 Featured 的样板。</summary>
+    WordPressFeatured,
 }
 
 /// <summary>
@@ -133,6 +139,19 @@ public interface IBlockPatternSource
     /// <returns>分类。</returns>
     ValueTask<IReadOnlyList<BlockPatternCategory>> GetCategoriesAsync(CancellationToken cancellationToken = default)
         => ValueTask.FromResult<IReadOnlyList<BlockPatternCategory>>([]);
+}
+
+/// <summary>为块插入器提供可按需加载的 WordPress.org 样板目录。</summary>
+public interface IBlockPatternDirectory
+{
+    /// <summary>活动主题是否启用远程目录。</summary>
+    bool Enabled { get; }
+
+    /// <summary>读取指定编辑语言的目录。暂时无法获取的远程来源返回空列表。</summary>
+    /// <param name="locale">编辑界面语言。</param>
+    /// <param name="cancellationToken">取消等待的令牌。</param>
+    /// <returns>可以作为副本插入的样板。</returns>
+    ValueTask<IReadOnlyList<BlockPattern>> GetPatternsAsync(string locale, CancellationToken cancellationToken = default);
 }
 
 /// <summary>运行期的样板汇总（请求作用域）：注册表 + 各个 <see cref="IBlockPatternSource"/>（主题）+ 已发布的用户样板。编辑器的插入器与 REST 读它。</summary>

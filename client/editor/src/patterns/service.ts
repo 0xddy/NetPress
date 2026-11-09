@@ -1,6 +1,6 @@
 /**
  * 样板服务（WordPress 的区块样板与同步样板 wp_block）：插入器的「样板」页签、同步样板的节点视图与工具栏对服务端的依赖都在这里。
- * - `GET {apiBase}/patterns`：主题 / 插件登记的样板、用户样板（同步与否）与分类；首次使用时读取，原样板保存后更新；
+ * - `GET {apiBase}/patterns`：主题 / 插件登记的样板、用户样板（同步与否）与分类；主题启用时另取 WordPress.org 目录；
  * - `POST {apiBase}/blocks/render` 带 `tree`：整棵树的服务端预览（插入器里样板的缩略图），同样的树只渲染一次；
  * - `GET {apiBase}/content/pattern/{id}`：读原样板（「脱离同步」）；
  * - `POST {apiBase}/content/pattern`：创建样板；分类通过既有术语接口创建或复用，失败时保留表单供重试。
@@ -10,7 +10,7 @@ import { __, ApiError, apiFetch, type Block, type BlockTree } from "@netpress/ed
 import type { MountContext } from "../context";
 
 /** 样板从哪来。 */
-export type PatternSource = "theme" | "plugin" | "user";
+export type PatternSource = "theme" | "plugin" | "user" | "pattern-directory/core" | "pattern-directory/featured";
 
 /** 列表里的一个样板（`GET /patterns` 的 items）。 */
 export interface PatternInfo {
@@ -120,7 +120,7 @@ export function readTree(value: unknown): BlockTree {
 }
 
 function readSource(value: unknown): PatternSource {
-  return value === "user" || value === "plugin" ? value : "theme";
+  return value === "user" || value === "plugin" || value === "pattern-directory/core" || value === "pattern-directory/featured" ? value : "theme";
 }
 
 /** `GET /patterns` 的回应 → 列表（缺的字段补上；同步只认有 ID 的用户样板）。 */
@@ -180,6 +180,7 @@ export function createPatternService(
   const previews = new Map<string, Promise<string>>();
   let current: PatternList | null = null;
   let pending: Promise<PatternList> | null = null;
+  let directory: Promise<PatternList> | null = null;
   let generation = 0;
   const notify = (changedId?: number) => {
     for (const listener of listeners) listener(changedId);
@@ -197,6 +198,24 @@ export function createPatternService(
     }
   };
 
+  const loadDirectory = (requested: number) => {
+    directory ??= request<unknown>("/patterns/directory").then(readList).catch(() => {
+      directory = null;
+      return EMPTY_LIST;
+    });
+    void directory.then((remote) => {
+      if (requested !== generation || !current || !remote.items.length) return;
+      const local = current.items;
+      const names = new Set(local.map((item) => item.name));
+      current = { ...current, items: [
+        ...local.filter((item) => item.source !== "user"),
+        ...remote.items.filter((item) => !names.has(item.name)),
+        ...local.filter((item) => item.source === "user"),
+      ] };
+      notify();
+    });
+  };
+
   const list = (): Promise<PatternList> => {
     if (current) return Promise.resolve(current);
     // 带上正在编辑的类型：服务端去掉只给别的类型用的样板（WordPress 的 postTypes）
@@ -209,6 +228,7 @@ export function createPatternService(
         current = next;
         pending = null;
         notify();
+        if ((body as { directoryAvailable?: boolean } | null)?.directoryAvailable === true) loadDirectory(requested);
         return next;
       },
       (error: unknown) => {

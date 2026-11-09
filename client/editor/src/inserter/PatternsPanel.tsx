@@ -254,6 +254,7 @@ export function PatternItem({
 
   const rendered = html !== null && html.trim() !== "";
   const draggable = !!drag && (pattern.synced || pattern.content.blocks.length > 0);
+  const directory = pattern.source === "pattern-directory/core" || pattern.source === "pattern-directory/featured";
   return (
     <div class="npe-ins-pattern-item">
       <button
@@ -274,7 +275,7 @@ export function PatternItem({
       >
         <span class="npe-ins-pattern__preview">
           {rendered ? (
-            <PreviewFrame html={html} viewport={pattern.viewportWidth ?? PATTERN_VIEWPORT} width={width} />
+            <PreviewFrame html={html} viewport={pattern.viewportWidth ?? PATTERN_VIEWPORT} width={width} class={directory ? "is-directory-preview" : undefined} />
           ) : (
             <span class="npe-ins-pattern__outline" aria-hidden="true">
               {fallback}

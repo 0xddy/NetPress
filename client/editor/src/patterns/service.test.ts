@@ -11,6 +11,30 @@ const context: MountContext = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
+it("本地样板先显示，远程结果补入刷新后的列表且只取一次", async () => {
+  let finish!: (response: Response) => void;
+  const directory = new Promise<Response>((resolve) => { finish = resolve; });
+  const local = (canEdit: boolean) => json({ directoryAvailable: true, items: [
+    { name: "theme/hero", source: "theme" }, { name: "user/8", source: "user", id: 8, canEdit },
+  ] });
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(local(true)).mockReturnValueOnce(directory).mockResolvedValueOnce(local(false));
+  const service = createPatternService(context, { fetcher });
+
+  expect((await service.list()).items.map((item) => item.name)).toEqual(["theme/hero", "user/8"]);
+  service.refresh(8);
+  expect((await service.list()).items.at(-1)?.canEdit).toBe(false);
+  finish(json({ items: [
+    { name: "core/directory-hero", source: "pattern-directory/core", viewportWidth: 800 },
+    { name: "directory-featured", source: "pattern-directory/featured", id: 9, synced: true, canEdit: true },
+  ] }));
+
+  await vi.waitFor(() => expect(service.loaded()?.items.map((item) => item.name))
+    .toEqual(["theme/hero", "core/directory-hero", "directory-featured", "user/8"]));
+  expect(service.loaded()?.items[2]).toMatchObject({ source: "pattern-directory/featured", synced: false, canEdit: false });
+  expect(service.loaded()?.items.at(-1)?.canEdit).toBe(false);
+  expect(fetcher.mock.calls.filter(([url]) => url === "/api/v1/patterns/directory")).toHaveLength(1);
+});
+
 it("区域样板刷新预览和授权，迟到的列表不恢复旧编辑权限", async () => {
   const pattern = { name: "user/8", source: "user", id: 8, synced: true };
   const editable = { ...pattern, canEdit: true };

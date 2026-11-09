@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -26,6 +27,10 @@ public static class PatternEndpoints
             .WithTags("区块")  // i18n: ignore
             .WithName("ListPatterns")
             .WithSummary("插入器的样板：插件、主题、已发布的用户样板（type 只要能在这类内容里用的），加分类（用户样板分类法里有同名术语的带 termId）；要登录");  // i18n: ignore
+        api.MapGet("/patterns/directory", ListDirectoryAsync)
+            .WithTags("区块")  // i18n: ignore
+            .WithName("ListDirectoryPatterns")
+            .WithSummary("活动主题启用的 WordPress.org 核心与精选样板；要登录");  // i18n: ignore
     }
 
     private static async Task<IResult> ListAsync(HttpContext http, string? type, IStringLocalizer translator, IStringLocalizerFactory factory, CancellationToken cancellationToken)
@@ -79,26 +84,8 @@ public static class PatternEndpoints
 
         return Results.Ok(new PatternsResponse
         {
-            Items = [.. items.Select(p => new PatternResponse
-            {
-                Name = p.Name,
-                Title = p.Source == BlockPatternSource.User ? p.Title : ApiText.Translate(factory.Create(p.Owner, string.Empty), p.Title),
-                Description = p.Source == BlockPatternSource.User || p.Description is null ? p.Description : ApiText.Translate(factory.Create(p.Owner, string.Empty), p.Description),
-                Categories = p.Categories,
-                Keywords = p.Source == BlockPatternSource.User ? p.Keywords : [.. p.Keywords.Select(keyword => ApiText.Translate(factory.Create(p.Owner, string.Empty), keyword))],
-                BlockTypes = p.BlockTypes,
-                ViewportWidth = p.ViewportWidth,
-                Source = p.Source switch
-                {
-                    BlockPatternSource.Theme => "theme",
-                    BlockPatternSource.User => "user",
-                    _ => "plugin",
-                },
-                Synced = p.Synced,
-                Id = p.ContentId,
-                CanEdit = p.ContentId is { } id && editable.Contains(id),
-                Content = p.Content,
-            })],
+            Items = [.. items.Select(p => Response(p, p.Source == BlockPatternSource.User ? null : factory.Create(p.Owner, string.Empty), p.ContentId is { } id && editable.Contains(id)))],
+            DirectoryAvailable = http.RequestServices.GetService<IBlockPatternDirectory>()?.Enabled == true,
             Categories = [.. categories.Select(c => new PatternCategoryResponse
             {
                 Name = c.Name,
@@ -108,4 +95,39 @@ public static class PatternEndpoints
             })],
         });
     }
+
+    private static async Task<IResult> ListDirectoryAsync(HttpContext http, CancellationToken cancellationToken)
+    {
+        if (!RequestIdentity.IsAuthenticated(http.User))
+            return CapabilityEndpointExtensions.Unauthenticated();
+
+        if (http.RequestServices.GetService<IBlockPatternDirectory>() is not { Enabled: true } directory)
+            return Results.Ok(new PatternsResponse());
+
+        var items = await directory.GetPatternsAsync(CultureInfo.CurrentUICulture.Name, cancellationToken);
+        return Results.Ok(new PatternsResponse { Items = [.. items.Select(static pattern => Response(pattern))] });
+    }
+
+    private static PatternResponse Response(BlockPattern pattern, IStringLocalizer? localizer = null, bool canEdit = false) => new()
+    {
+        Name = pattern.Name,
+        Title = localizer is null ? pattern.Title : ApiText.Translate(localizer, pattern.Title),
+        Description = localizer is null || pattern.Description is null ? pattern.Description : ApiText.Translate(localizer, pattern.Description),
+        Categories = pattern.Categories,
+        Keywords = localizer is null ? pattern.Keywords : [.. pattern.Keywords.Select(keyword => ApiText.Translate(localizer, keyword))],
+        BlockTypes = pattern.BlockTypes,
+        ViewportWidth = pattern.ViewportWidth,
+        Source = pattern.Source switch
+        {
+            BlockPatternSource.Theme => "theme",
+            BlockPatternSource.User => "user",
+            BlockPatternSource.WordPressCore => "pattern-directory/core",
+            BlockPatternSource.WordPressFeatured => "pattern-directory/featured",
+            _ => "plugin",
+        },
+        Synced = pattern.Synced,
+        Id = pattern.ContentId,
+        CanEdit = canEdit,
+        Content = pattern.Content,
+    };
 }

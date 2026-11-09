@@ -16055,8 +16055,8 @@ msgid "Patterns.SyncedName"
 msgstr ""
 
 #: client/editor/src/inserter/PatternsPanel.tsx:48
-#: client/editor/src/inserter/PatternsPanel.tsx:378
-#: client/editor/src/inserter/PatternsPanel.tsx:383
+#: client/editor/src/inserter/PatternsPanel.tsx:379
+#: client/editor/src/inserter/PatternsPanel.tsx:384
 #: client/editor/src/toolbar/IconToolbar.tsx:237
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:98
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:145
@@ -16075,7 +16075,7 @@ msgstr ""
 msgid "PatternsPanel.BlocksIncluding"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:422
+#: client/editor/src/inserter/PatternsPanel.tsx:423
 msgid "PatternsPanel.ClickAPatternToInsertItIntoTheCanvas"
 msgstr ""
 
@@ -16083,7 +16083,7 @@ msgstr ""
 msgid "PatternsPanel.CouldNotRetrievePatterns"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:421
+#: client/editor/src/inserter/PatternsPanel.tsx:422
 msgid "PatternsPanel.DragOrClickToInsert"
 msgstr ""
 
@@ -16091,12 +16091,12 @@ msgstr ""
 msgid "PatternsPanel.EmptyPattern"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:393
+#: client/editor/src/inserter/PatternsPanel.tsx:394
 msgid "PatternsPanel.FilterBlockPatterns"
 msgstr ""
 
 #: client/editor/src/inserter/PatternExplorer.tsx:115
-#: client/editor/src/inserter/PatternsPanel.tsx:440
+#: client/editor/src/inserter/PatternsPanel.tsx:441
 #: client/npui/src/behaviors/comments.ts:259
 #: client/npui/src/behaviors/plugins.ts:540
 #: client/npui/src/behaviors/roles.ts:136
@@ -16116,7 +16116,7 @@ msgstr ""
 msgid "PatternsPanel.MyPatterns"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:426
+#: client/editor/src/inserter/PatternsPanel.tsx:427
 msgid "PatternsPanel.NoPatternsInThisCategoryMatchTheFilters"
 msgstr ""
 
@@ -16125,7 +16125,7 @@ msgstr ""
 msgid "PatternsPanel.NoPatternsYet"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:385
+#: client/editor/src/inserter/PatternsPanel.tsx:386
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:147
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:721
 msgid "PatternsPanel.NotSynced"
@@ -16139,13 +16139,13 @@ msgstr ""
 msgid "PatternsPanel.SelectABlockThenChooseCreatePatternFromOptionsIn"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:398
+#: client/editor/src/inserter/PatternsPanel.tsx:399
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:134
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:724
 msgid "PatternsPanel.Source"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:384
+#: client/editor/src/inserter/PatternsPanel.tsx:385
 #: client/editor/src/inspector/PatternRefPanel.tsx:40
 #: client/editor/src/patterns/CreatePatternDialog.tsx:273
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:146
@@ -16160,11 +16160,11 @@ msgstr ""
 msgid "PatternsPanel.SyncedPattern"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:379
+#: client/editor/src/inserter/PatternsPanel.tsx:380
 msgid "PatternsPanel.ThemesAndPlugins"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:408
+#: client/editor/src/inserter/PatternsPanel.tsx:409
 #: client/npui/src/behaviors/media-library.ts:1000
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:752
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:192
@@ -16172,7 +16172,7 @@ msgstr ""
 msgid "PatternsPanel.Type"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:380
+#: client/editor/src/inserter/PatternsPanel.tsx:381
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:100
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:195
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:232
@@ -21330,7 +21330,7 @@ msgstr ""
 msgid "SeparatorGlobal.SaveFailed"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:317
+#: client/editor/src/patterns/service.ts:337
 msgid "Service.CouldNotCreateThePatternTheServerDidNotReturn"
 msgstr ""
 
@@ -21340,7 +21340,7 @@ msgstr ""
 msgid "Service.CouldNotResolveThisURL"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:196
+#: client/editor/src/patterns/service.ts:197
 #: client/npui/src/api.ts:55
 #: client/npui/src/behaviors/media-picker.ts:2001
 msgid "Service.NetworkUnavailablePleaseTryAgainLater"

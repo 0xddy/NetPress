@@ -40,6 +40,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(options);
             shell.AddSingleton<HtmlBlockConverter>();
             shell.AddSingleton<NetPress.Blocks.IWordPressBlockReader>(static services => services.GetRequiredService<HtmlBlockConverter>());
+            shell.AddSingleton<NetPress.Blocks.IBlockPatternDirectory, WordPressPatternDirectory>();
             shell.AddSingleton<IAttachmentFetcher, HttpAttachmentFetcher>();
             shell.AddScoped<WxrExporter>();
             shell.AddScoped<IWxrExporter>(static services => services.GetRequiredService<WxrExporter>());

@@ -927,4 +927,13 @@
 </tbody></table>
 <p>证据均在 G 盘，包括 <code>w55-native-template-design-source.json</code>、<code>w55-native-bridged.json</code>、<code>w55-native-design-ui.json</code>、<code>w55-native-new-ui.json</code> 和 <code>w55-np-design-ui.json</code>。本站验收宿主 5275 使用独立数据目录。</p>
 <p>Release 构建零警告，Debug 和 Release 各 784 项通过、64 项按条件跳过，编辑器 1000 项通过。类型检查、正式资产构建、变更文件格式、CLI 安装与宿主健康检查通过。</p>
+<h2 id="wordpress-directory-patterns">TT5-W56 WordPress.org 样板目录</h2>
+<p>基准 <code>8fbb3588</code>。核对已安装 WordPress 的目录控制器、样板登记和站点编辑器筛选，并在 Docker 原版的文章及模板画布打开样板插入器。Docker 外部请求超时，参考测试使用 Windows 取得的官方响应，经原版 REST 控制器重放。NetPress 隔离宿主直接读取官方目录。</p>
+<table><thead><tr><th>编号</th><th>状态与验收</th></tr></thead><tbody>
+<tr><td>W56-A</td><td>通过。启用目录的主题按编辑语言分别获取核心和精选，复现一小时成功缓存、五秒失败缓存及同名登记规则。英文 43 个核心、9 个精选与原版逐项同序，元数据和区块树结构全部相同。中文 46 个核心、10 个精选同序，保留上游本地化标题。验证并发共用请求、取消等待、一路失败后重试及外部媒体标识隔离。</td></tr>
+<tr><td>W56-B</td><td>通过。文章及模板插入器能搜索远程样板，桌面全屏浏览可实际插入。管理目录与首页、页眉、页脚的设计列表保留原版筛选。目录请求挂起与中断期间，本地卡片可搜索和预览。</td></tr>
+<tr><td>W56-C</td><td>通过。52 个英文样板全部从实际渲染端点返回预览。核心封面桌面点击、远程查询鼠标拖入、精选样板手机键盘插入均验证。两宽验证撤销、重做、保存、重开和匿名访客，桌面访客实际下载官方封面图。迁移三种旧分类，并保留两项样板明确登记的空段落。</td></tr>
+<tr><td>W56-D</td><td>部分通过。远程缩略图去除编辑画布留白，四个样板的 390px、1440px 两端实拍记录在 G 盘。同为 800px 样板排版宽，原版促销横幅 160px 作者字号计算为约 113.5px，本站仍按固定值显示。继续对齐流体字号、预览内视口单位及残余垂直间距。</td></tr>
+</tbody></table>
+<p>1.0.21。Release 零警告、785 项通过和 64 项按条件跳过。Debug 全量 784 项通过，主题安装用例因 Windows 临时文件锁失败后独立复跑通过。编辑器 1001 项通过，最后的缩略图改动复跑受影响的 24 项。类型、变更样式检查、格式、CLI 安装和宿主健康检查通过。G 盘证据见 <code>w56-native-ui.json</code>、<code>w56-native-extra.json</code>、<code>w56-np-directory-final-audit.json</code>、<code>w56-np-zh-audit.json</code>、<code>w56-browser-actions.json</code>、<code>w56-editor-previews.json</code> 和 <code>w56-fluid-native.json</code>。</p>
 </article></main></body></html>

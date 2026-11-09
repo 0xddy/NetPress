@@ -2167,6 +2167,8 @@ NetPress.Blocks.BlockPatternSource
 NetPress.Blocks.BlockPatternSource.Plugin = 0 -> NetPress.Blocks.BlockPatternSource
 NetPress.Blocks.BlockPatternSource.Theme = 1 -> NetPress.Blocks.BlockPatternSource
 NetPress.Blocks.BlockPatternSource.User = 2 -> NetPress.Blocks.BlockPatternSource
+NetPress.Blocks.BlockPatternSource.WordPressCore = 3 -> NetPress.Blocks.BlockPatternSource
+NetPress.Blocks.BlockPatternSource.WordPressFeatured = 4 -> NetPress.Blocks.BlockPatternSource
 NetPress.Blocks.BlockSupports.Inserter.get -> bool
 NetPress.Blocks.BlockSupports.Inserter.init -> void
 NetPress.Blocks.IBlockPatternRegistry
@@ -2178,6 +2180,9 @@ NetPress.Blocks.IBlockPatternRegistry.Find(string! name) -> NetPress.Blocks.Bloc
 NetPress.Blocks.IBlockPatternRegistry.Remove(string! name) -> bool
 NetPress.Blocks.IBlockPatternRegistry.RemoveCategory(string! name) -> bool
 NetPress.Blocks.IBlockPatternSource
+NetPress.Blocks.IBlockPatternDirectory
+NetPress.Blocks.IBlockPatternDirectory.Enabled.get -> bool
+NetPress.Blocks.IBlockPatternDirectory.GetPatternsAsync(string! locale, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPattern!>!>
 NetPress.Blocks.IBlockPatternSource.GetPatternsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPattern!>!>
 NetPress.Blocks.IBlockPatterns
 NetPress.Blocks.IBlockPatterns.CategoriesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPatternCategory!>!>
