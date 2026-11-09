@@ -428,7 +428,7 @@ public sealed class QueryLoopBindingTests
         }
         Assert.Equal("", (await renderer.RenderBlockAsync(gallery, new BlockRenderOptions { Context = PostData.ContextFor(other) }, Ct)).Html.Value);
 
-        var featured = new Block { Type = "core/post-featured-image", Attrs = JsonSerializer.SerializeToElement(new { isLink = true, size = "full", linkTarget = "_blank", rel = "opener nofollow", aspectRatio = "4/3", width = "32vw", height = "12rem", scale = "contain", dimRatio = 35 }) };
+        var featured = new Block { Type = "core/post-featured-image", Attrs = JsonSerializer.SerializeToElement(new { isLink = true, size = "full", linkTarget = "_blank", rel = "opener nofollow", aspectRatio = "4/3", width = "32vw", height = "12rem", scale = "fill", dimRatio = 35, customOverlayColor = "#123456", customGradient = "linear-gradient(90deg,#123456,#abcdef)" }) };
         using (var preview = await PreviewAsync(featured, owner.Id, new { featuredMediaId = images[1].Id }))
         {
             Assert.Equal("Alpha", Assert.Single(preview.QuerySelectorAll("img")).GetAttribute("alt"));
@@ -436,9 +436,12 @@ public sealed class QueryLoopBindingTests
             Assert.Equal("_blank", link.GetAttribute("target"));
             Assert.Equal("nofollow noopener", link.GetAttribute("rel"));
             var style = preview.QuerySelector("img")!.GetAttribute("style")!;
-            foreach (var declaration in new[] { "aspect-ratio:4/3", "width:32vw", "height:12rem", "object-fit:contain" })
+            foreach (var declaration in new[] { "aspect-ratio:4/3", "width:32vw", "height:12rem", "object-fit:fill" })
                 Assert.Contains(declaration, style, StringComparison.Ordinal);
-            Assert.Equal("opacity:0.35", preview.QuerySelector(".np-post-featured-image__overlay")!.GetAttribute("style"));
+            var overlay = preview.QuerySelector(".np-post-featured-image__overlay")!.GetAttribute("style")!;
+            Assert.Contains("opacity:0.35", overlay, StringComparison.Ordinal);
+            Assert.Contains("background-color:transparent", overlay, StringComparison.Ordinal);
+            Assert.Contains("background-image:linear-gradient(90deg,#123456,#abcdef)", overlay, StringComparison.Ordinal);
         }
         using (var cleared = await PreviewAsync(featured, owner.Id, new { featuredMediaId = (long?)null }))
             Assert.Empty(cleared.QuerySelectorAll("img"));

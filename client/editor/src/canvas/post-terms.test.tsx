@@ -920,6 +920,8 @@ async function postContentScenario() {
     expect(tag).not.toBeNull();
     expect(Array.from(tag.options).map(option => option.value)).toEqual(["div", "main", "section", "article"]);
     expect(sidebar.querySelector('[role="tablist"]')).toBeNull();
+    const spacing = sidebar.querySelector<HTMLInputElement>(`input[type="range"][aria-label="${__("DimensionsPanel.BlockSpacing")}"]`);
+    expect(spacing?.disabled).toBe(false);
     tag.value = "article"; await act(() => { tag.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(found("content-placeholder").node.attrs.tagName).toBe("article");
     expect(root("content-placeholder").tagName).toBe("DIV");

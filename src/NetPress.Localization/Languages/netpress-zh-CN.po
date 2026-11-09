@@ -2006,6 +2006,8 @@ msgstr "未连接"
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:528
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:681
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:774
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:37
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:77
 msgid "BindingsPanel.ResetAll"
 msgstr "重置全部"
 
@@ -2306,6 +2308,7 @@ msgstr "设置 选项"
 #: client/editor/src/inspector/SpacerSettings.tsx:56
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:124
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:540
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:30
 msgid "Spacer.Height"
 msgstr "高度"
 
@@ -4647,6 +4650,7 @@ msgstr "垂直对齐"
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:88
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:212
 #: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:39
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:29
 msgid "Common.Width"
 msgstr "宽度"
 
@@ -5599,7 +5603,7 @@ msgstr "链到作者归档"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:368
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:379
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:397
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:45
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:33
 msgid "CoreBlocks.LinkToPost"
 msgstr "链到这篇"
 
@@ -5622,6 +5626,10 @@ msgstr "页码"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:394
 msgid "CoreBlocks.PostFeaturedImage"
 msgstr "文章特色图片"
+
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:41
+msgid "PostFeaturedImage.MakeImageALink"
+msgstr "将图像设为链接"
 
 #. 文章列表
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:280
@@ -7109,6 +7117,7 @@ msgstr "最小宽度"
 
 #. 重置 {0}
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:506
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:73
 msgid "DimensionsPanel.Reset"
 msgstr "重置 {0}"
 
@@ -20536,10 +20545,12 @@ msgid "BackgroundImage.Fixed"
 msgstr "固定背景"
 
 #: client/editor/src/inspector/BackgroundImageRow.tsx
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:110
 msgid "BackgroundImage.Cover"
 msgstr "覆盖"
 
 #: client/editor/src/inspector/BackgroundImageRow.tsx
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:111
 msgid "BackgroundImage.Contain"
 msgstr "包含"
 
@@ -20740,6 +20751,7 @@ msgstr "对辅助技术隐藏。"
 #. 填充
 #: client/editor/src/schema/definitions.ts
 #: src/NetPress.Blocks/BlockStyleRegistry.cs
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:112
 msgid "Button.Fill"
 msgstr "填充"
 
@@ -21434,24 +21446,31 @@ msgstr "自由"
 msgid "ImageDialog.AspectOriginal"
 msgstr "原始"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:82
 msgid "ImageDialog.AspectSquare"
 msgstr "正方形 - 1:1"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:82
 msgid "ImageDialog.AspectStandard"
 msgstr "标准 - 4:3"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:82
 msgid "ImageDialog.AspectPortrait"
 msgstr "纵向 - 3:4"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:83
 msgid "ImageDialog.AspectClassic"
 msgstr "经典 - 3:2"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:83
 msgid "ImageDialog.AspectClassicPortrait"
 msgstr "经典纵向 - 2:3"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:84
 msgid "ImageDialog.AspectWide"
 msgstr "宽幅 - 16:9"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:84
 msgid "ImageDialog.AspectTall"
 msgstr "高幅 - 9:16"
 
@@ -21575,9 +21594,11 @@ msgstr "蓝色与橙色"
 msgid "ImageDuotone.Apply"
 msgstr "应用双色过滤器"
 
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:126
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:133
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:179
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:28
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:118
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:141
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:148
 msgid "ImageDuotone.Title"
 msgstr "双色"
 
@@ -21642,7 +21663,9 @@ msgstr "裁剪背景图片"
 msgid "Cover.Inspector"
 msgstr "封面检查器"
 
-#: client/editor/src/inspector/ArchivesPanel.tsx:61 client/editor/src/inspector/AvatarPanel.tsx:70 client/editor/src/inspector/BlockPanel.tsx:546 client/editor/src/inspector/BreadcrumbsPanel.tsx:55 client/editor/src/inspector/CategoriesPanel.tsx:105 client/editor/src/inspector/CategoriesPanel.tsx:112 client/editor/src/inspector/CategoriesPanel.tsx:114 client/editor/src/inspector/CategoriesPanel.tsx:121 client/editor/src/inspector/ColumnsSettingsPanel.tsx:80 client/editor/src/inspector/ContentBoundaryPanel.tsx:57 client/editor/src/inspector/ContentBoundaryPanel.tsx:59 client/editor/src/inspector/ContentBoundaryPanel.tsx:66 client/editor/src/inspector/CoverInspector.tsx:96 client/editor/src/inspector/CoverInspector.tsx:103 client/editor/src/inspector/IconPanel.tsx:71 client/editor/src/inspector/IconPanel.tsx:73 client/editor/src/inspector/IconPanel.tsx:80 client/editor/src/inspector/LatestPostsPanel.tsx:537 client/editor/src/inspector/LoginOutPanel.tsx:50 client/editor/src/inspector/MediaTextPanel.tsx:288 client/editor/src/inspector/MediaTextPanel.tsx:295 client/editor/src/inspector/MediaTextPanel.tsx:297 client/editor/src/inspector/MediaTextPanel.tsx:304 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:76 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:79 client/editor/src/inspector/PatternRefPanel.tsx:39 client/editor/src/inspector/PlaylistPanel.tsx:117 client/editor/src/inspector/PlaylistPanel.tsx:126 client/editor/src/inspector/PostFeaturedImagePanel.tsx:37 client/editor/src/inspector/PostLeafSettingsPanel.tsx:55 client/editor/src/inspector/PostTimeToReadPanel.tsx:107 client/editor/src/inspector/PostTimeToReadPanel.tsx:119 client/editor/src/inspector/PostTimeToReadPanel.tsx:121 client/editor/src/inspector/PostTimeToReadPanel.tsx:128 client/editor/src/inspector/ReadMorePanel.tsx:62 client/editor/src/inspector/SearchPanel.tsx:57 client/editor/src/inspector/SocialLinksPanel.tsx:78 client/editor/src/inspector/SocialLinksPanel.tsx:88 client/editor/src/inspector/TableSettingsPanel.tsx:67
+#: client/editor/src/inspector/ArchivesPanel.tsx:61 client/editor/src/inspector/AvatarPanel.tsx:70 client/editor/src/inspector/BlockPanel.tsx:546 client/editor/src/inspector/BreadcrumbsPanel.tsx:55 client/editor/src/inspector/CategoriesPanel.tsx:105 client/editor/src/inspector/CategoriesPanel.tsx:112 client/editor/src/inspector/CategoriesPanel.tsx:114 client/editor/src/inspector/CategoriesPanel.tsx:121 client/editor/src/inspector/ColumnsSettingsPanel.tsx:80 client/editor/src/inspector/ContentBoundaryPanel.tsx:57 client/editor/src/inspector/ContentBoundaryPanel.tsx:59 client/editor/src/inspector/ContentBoundaryPanel.tsx:66 client/editor/src/inspector/CoverInspector.tsx:96 client/editor/src/inspector/CoverInspector.tsx:103 client/editor/src/inspector/IconPanel.tsx:71 client/editor/src/inspector/IconPanel.tsx:73 client/editor/src/inspector/IconPanel.tsx:80 client/editor/src/inspector/LatestPostsPanel.tsx:537 client/editor/src/inspector/LoginOutPanel.tsx:50 client/editor/src/inspector/MediaTextPanel.tsx:288 client/editor/src/inspector/MediaTextPanel.tsx:295 client/editor/src/inspector/MediaTextPanel.tsx:297 client/editor/src/inspector/MediaTextPanel.tsx:304 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:76 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:79 client/editor/src/inspector/PatternRefPanel.tsx:39 client/editor/src/inspector/PlaylistPanel.tsx:117 client/editor/src/inspector/PlaylistPanel.tsx:126 client/editor/src/inspector/PostLeafSettingsPanel.tsx:55 client/editor/src/inspector/PostTimeToReadPanel.tsx:107 client/editor/src/inspector/PostTimeToReadPanel.tsx:119 client/editor/src/inspector/PostTimeToReadPanel.tsx:121 client/editor/src/inspector/PostTimeToReadPanel.tsx:128 client/editor/src/inspector/ReadMorePanel.tsx:62 client/editor/src/inspector/SearchPanel.tsx:57 client/editor/src/inspector/SocialLinksPanel.tsx:78 client/editor/src/inspector/SocialLinksPanel.tsx:88 client/editor/src/inspector/TableSettingsPanel.tsx:67
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:31
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:32
 msgid "Cover.Settings"
 msgstr "设置"
 
@@ -21678,12 +21701,11 @@ msgid "Cover.HTMLElement"
 msgstr "HTML 元素"
 
 #: client/editor/src/canvas/views/cover.ts:207
-#: client/editor/src/inspector/CoverInspector.tsx:243
+#: client/editor/src/inspector/OverlayColorPanel.tsx:50
 msgid "Cover.Overlay"
 msgstr "遮罩"
 
-#: client/editor/src/inspector/CoverInspector.tsx:263
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:67
+#: client/editor/src/inspector/OverlayColorPanel.tsx:51
 msgid "Cover.Opacity"
 msgstr "遮罩不透明度"
 
@@ -21831,7 +21853,7 @@ msgstr "栏目"
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:95
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:123
 #: client/editor/src/inspector/LatestPostsPanel.tsx:347
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:40
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:49
 msgid "GallerySettings.Resolution"
 msgstr "分辨率"
 
@@ -21844,26 +21866,38 @@ msgstr "裁剪图片"
 msgid "GallerySettings.RandomOrder"
 msgstr "随机排序"
 
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:50
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:28
 msgid "GallerySettings.AspectRatio"
 msgstr "纵横比"
 
 msgid "GallerySettings.AspectRatioHelp"
 msgstr "为画廊中的所有图片设置一致的纵横比。"
 
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:51
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:78
 msgid "GallerySettings.Original"
 msgstr "原始"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx:262
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:65
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:52
 msgid "GallerySettings.Thumbnail"
 msgstr "缩略图"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx:263
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:66
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:53
 msgid "GallerySettings.Medium"
 msgstr "中等"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx:264
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:67
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:54
 msgid "GallerySettings.Large"
 msgstr "大"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx:265
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:68
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:55
 msgid "GallerySettings.Full"
 msgstr "全尺寸"
 
@@ -21934,12 +21968,12 @@ msgstr "链接设置"
 
 #: client/editor/src/inspector/BlockPanel.tsx:584
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:231
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:42
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:52
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:25
 #: client/editor/src/toolbar/ImageLinkControl.tsx:375
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:306
 #: client/editor/src/toolbar/WpLinkPopover.tsx:277
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:44
 msgid "ImageLink.OpenInNewWindow"
 msgstr "在新窗口打开"
 
@@ -21995,27 +22029,47 @@ msgstr "水平"
 msgid "GroupLayout.AllowWrap"
 msgstr "允许换行到多行"
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:50
 msgid "GridLayout.ColumnsAndRows"
 msgstr "列和行"
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:109
 msgid "GridLayout.ResetOption"
 msgstr "重置 {0}"
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:58
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:238
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:245
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:259
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:295
 msgid "GridLayout.MinimumColumnWidth"
 msgstr "最小列宽"
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:187
 msgid "GridLayout.MaximumColumns"
 msgstr "最大列数"
 
+#: client/editor/src/inspector/PostTemplatePanel.tsx:39
+#: client/editor/src/inspector/PostTemplatePanel.tsx:43
+#: client/editor/src/inspector/PostTemplatePanel.tsx:49
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:187
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:194
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:208
 msgid "GridLayout.Columns"
-msgstr "栏目"
+msgstr "列数"
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:121
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:124
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:137
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:305
 msgid "GridLayout.FillAvailableSpace"
 msgstr "填充可用空间"
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:299
 msgid "GridLayout.MinimumWidthHelp"
 msgstr "当列无法再维持最小宽度时，将折叠为每行显示较少的列。"
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:308
 msgid "GridLayout.FillAvailableSpaceHelp"
 msgstr "拉伸列以填充可用空间，而不是在项目太少而无法填充行时留下间隙。"
 
@@ -22202,13 +22256,14 @@ msgstr "菜单已被其他用户修改。你的更改已保留，请重新加载
 msgid "Navigation.DiscardMenu"
 msgstr "放弃菜单更改"
 
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:66
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:31
 msgid "ImageDimensions.Scale"
 msgstr "拉伸"
 
 msgid "ImageDimensions.Cover"
 msgstr "封面"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:87
 msgid "ImageDimensions.Custom"
 msgstr "自定义"
 
@@ -25296,6 +25351,7 @@ msgid "PostLeafSettings.LinkAuthor"
 msgstr "链接到作者归档"
 
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:46
 msgid "PostLeafSettings.Rel"
 msgstr "链接关系（rel）"
 
@@ -26933,6 +26989,10 @@ msgstr "在此主题中找不到该模板。"
 msgid "TemplateWorkspace.NoMatches"
 msgstr "没有与搜索条件匹配的模板。"
 
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:136
+msgid "TemplateWorkspace.PageFallback"
+msgstr "页面后备模板"
+
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:59
 msgid "TemplateWorkspace.NoSample"
 msgstr "此模板没有可用的预览样例。"
@@ -27266,6 +27326,7 @@ msgid "ThemeDesign.BlockExpandOnClick"
 msgstr "点击放大"
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:112
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:71
 msgid "ThemeDesign.BlockFilters"
 msgstr "滤镜"
 

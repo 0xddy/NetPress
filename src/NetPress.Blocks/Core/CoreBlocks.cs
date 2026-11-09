@@ -774,13 +774,23 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("aspectRatio", defaultValue: "auto"))
             .Attribute(BlockAttributeDefinition.Text("width", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Text("height", defaultValue: null))
-            .Attribute(BlockAttributeDefinition.Enum("scale", ["cover", "contain"]) with { Default = null })
+            .Attribute(BlockAttributeDefinition.Enum("scale", ["cover", "contain", "fill"]) with { Default = null })
             .Attribute(BlockAttributeDefinition.WholeNumber("dimRatio", defaultValue: 0, min: 0, max: 100))
+            .Attribute(BlockAttributeDefinition.Text("overlayColor", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("customOverlayColor", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("gradient", defaultValue: null))
+            .Attribute(BlockAttributeDefinition.Text("customGradient", defaultValue: null))
             .Attribute(BlockAttributeDefinition.List("duotone", BlockAttributeType.Text) with { Default = null })
             .Attribute(BlockAttributeDefinition.Text("duotonePreset", defaultValue: null))
             .Content(BlockContent.None)
             .UsesContext(PostContext)
-            .Supports(new BlockSupports { Align = WideAligns })
+            .Supports(new BlockSupports
+            {
+                Anchor = true,
+                Align = AllAligns,
+                Padding = true,
+                Margin = ["top", "bottom", "left", "right"],
+            })
             .RenderWith<PostFeaturedImageBlock>());
 
         registry.AddCore("core/post-author", b => b

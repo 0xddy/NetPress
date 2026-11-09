@@ -14,6 +14,7 @@ using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Sites;
+using NetPress.Themes;
 using NetPress.Users;
 
 namespace NetPress.Blocks;
@@ -473,7 +474,7 @@ public sealed record PostFeaturedImageAttrs(string? Size, bool? IsLink)
     public JsonElement? Width { get; set; }
     /// <summary>图像高度。</summary>
     public JsonElement? Height { get; set; }
-    /// <summary>裁切或包含。</summary>
+    /// <summary>裁切、包含或填充。</summary>
     public string? Scale { get; set; }
     /// <summary>遮罩百分比。</summary>
     public int DimRatio { get; set; }
@@ -513,14 +514,12 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
         var cssHeight = ImageDimensions.Length(context.TypedAttrs?.Height);
         if (ratio is not null)
             styles.Add("aspect-ratio:" + ratio);
-        if (cssWidth is not null)
-            styles.Add("width:" + cssWidth);
-        if (cssHeight is not null)
-            styles.Add("height:" + cssHeight);
-        if (context.TypedAttrs?.Scale is ("contain" or "cover") and var scale)
-            styles.Add("object-fit:" + scale);
-        else if (ratio is not null || cssWidth is not null and not "auto" && cssHeight is not null and not "auto")
-            styles.Add("object-fit:cover");
+        styles.Add("width:" + (cssWidth ?? "100%"));
+        styles.Add("max-width:100%");
+        styles.Add("height:" + (cssHeight ?? "auto"));
+        styles.Add("object-fit:" + (context.TypedAttrs?.Scale is ("contain" or "fill") and var scale ? scale : "cover"));
+        styles.Add("vertical-align:bottom");
+        styles.Add("box-sizing:border-box");
         image.Append((effects with { Style = styles.Count > 0 ? string.Join(';', styles) : null }).ToAttributes());
         if ((variant?.Width ?? item.Width) is { } width && width > 0)
         {
@@ -535,7 +534,25 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
         image.Append(" loading=\"lazy\" decoding=\"async\">");
         var opacity = Math.Clamp(context.TypedAttrs?.DimRatio ?? 0, 0, 100);
         if (opacity > 0)
-            image.Append("<span class=\"np-post-featured-image__overlay\" aria-hidden=\"true\" style=\"opacity:").Append((opacity / 100d).ToString("0.##", CultureInfo.InvariantCulture)).Append("\"></span>");
+        {
+            var palette = context.Services.GetService<IThemePalette>();
+            var overlay = context.Block.GetString("customOverlayColor");
+            if (context.Block.GetString("overlayColor") is { Length: > 0 } slug)
+                overlay = palette?.Colors.FirstOrDefault(color => color.Slug == slug)?.Value;
+            var gradient = context.Block.GetString("customGradient");
+            if (!BlockGradient.IsValid(gradient) && context.Block.GetString("gradient") is { Length: > 0 } preset)
+                gradient = palette?.Gradients.FirstOrDefault(item => item.Slug == preset)?.Value;
+
+            image.Append("<span class=\"np-post-featured-image__overlay\" aria-hidden=\"true\" style=\"opacity:")
+                .Append((opacity / 100d).ToString("0.##", CultureInfo.InvariantCulture));
+            if (gradient is not null && BlockGradient.IsValid(gradient))
+                image.Append(";background-color:transparent;background-image:").Append(Html.Escape(gradient));
+            else if (BlockDuotone.TryColor(overlay, out var color))
+                image.Append(CultureInfo.InvariantCulture, $";background-color:#{color.R:x2}{color.G:x2}{color.B:x2}{color.A:x2}");
+            else
+                image.Append(";background-color:#000");
+            image.Append("\"></span>");
+        }
         var newTab = context.TypedAttrs?.LinkTarget == "_blank";
         var rel = context.TypedAttrs?.Rel ?? "";
         if (newTab)

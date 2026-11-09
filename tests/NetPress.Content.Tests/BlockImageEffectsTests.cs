@@ -145,6 +145,7 @@ public sealed class BlockImageEffectsTests
             Assert.Equal("真实特色图", featuredImage.GetAttribute("alt"));
             Assert.Contains("border-radius:9px", featuredImage.GetAttribute("style")!, StringComparison.Ordinal);
             Assert.Contains("box-shadow:inset 1px 2px 3px #123456", featuredImage.GetAttribute("style")!, StringComparison.Ordinal);
+            Assert.Contains("width:100%;max-width:100%;height:auto;object-fit:cover", featuredImage.GetAttribute("style")!, StringComparison.Ordinal);
             Assert.Equal("/image-effects", featuredImage.ParentElement!.GetAttribute("href"));
             var gallery = Assert.Single(document.QuerySelectorAll("figure.effects-gallery"));
             Assert.Contains("border-radius:10px", gallery.QuerySelector("img")!.GetAttribute("style")!, StringComparison.Ordinal);

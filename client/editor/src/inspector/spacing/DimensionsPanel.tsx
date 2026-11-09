@@ -35,7 +35,12 @@ import {
 import type { ThemePreset } from "../controls/types";
 import type { DimensionsPanelProps } from "./types";
 import { useImageDimensions } from "../ImageDimensionsControls";
-import { PostFeaturedImageDimensions } from "../PostFeaturedImageDimensions";
+import {
+  FEATURED_IMAGE_DIMENSION_DEFAULTS,
+  featuredImageDimensionLabels,
+  featuredImageEdits,
+  PostFeaturedImageDimensions,
+} from "../PostFeaturedImageDimensions";
 import { FlexItemControl } from "../FlexItemControl";
 import { SpacingIcon } from "./SpacingIcon";
 import "../../tokens/wp-spacing.css";
@@ -469,6 +474,10 @@ function DimensionsSession({
   const imageMenu = definition.name === "core/image";
   const image = useImageDimensions(store, node, prefix);
   const featuredImage = store && definition.name === "core/post-featured-image";
+  const featuredEdits = featuredImage ? featuredImageEdits(store, node) : null;
+  const featuredNames = featuredImage
+    ? Object.keys(FEATURED_IMAGE_DIMENSION_DEFAULTS) as (keyof typeof FEATURED_IMAGE_DIMENSION_DEFAULTS)[]
+    : [];
   const minimums = dimensionAttributes(definition);
   const gap = !!definition.supports?.blockGap;
   const gapAxes = !!definition.supports?.blockGapAxes;
@@ -479,6 +488,7 @@ function DimensionsSession({
   const buttonWidth = definition.name === "core/button" && !!definition.attributes.buttonWidth;
   const supported = [
     ...image.names,
+    ...featuredNames,
     ...(iconWidth ? ["width"] : []),
     ...spacingAttributes(definition),
     ...(gap ? ["blockGap", "customBlockGap"] : []),
@@ -540,6 +550,8 @@ function DimensionsSession({
   const legacyDefaultVisible = (kind: DimensionKind) =>
     (iconWidth && kind === "width") ||
     (image.names.length > 0 && kind === "margin") ||
+    (featuredImage && (kind === "padding" || kind === "margin")) ||
+    (definition.name === "core/post-content" && kind === "blockGap") ||
     (defaultsVisible && (kind === "padding" || kind === "margin" || kind === "blockGap")) ||
     (buttonGap && kind === "buttonGap") ||
     (buttonWidth && kind === "buttonWidth") ||
@@ -548,6 +560,8 @@ function DimensionsSession({
     (["core/separator", "core/spacer"].includes(definition.name) && kind === "margin");
   const blocked = (name: string) =>
     disabled ||
+    (featuredEdits !== null && Object.hasOwn(FEATURED_IMAGE_DIMENSION_DEFAULTS, name) &&
+      !featuredEdits.can({ [name]: null })) ||
     (name === "minHeight" && ratioSupported && !!bindings.aspectRatio) ||
     (name === "aspectRatio" && !!bindings.aspectRatio) ||
     (image.names.some((key) => key === name) && Object.hasOwn(bindings, name)) ||
@@ -575,8 +589,11 @@ function DimensionsSession({
         name.startsWith(kind) ||
         name.startsWith(`custom${kind[0]!.toUpperCase()}${kind.slice(1)}`),
     );
+  const resetValue = (name: string) =>
+    featuredImage && name === "aspectRatio" ? FEATURED_IMAGE_DIMENSION_DEFAULTS.aspectRatio : null;
+  const modified = (name: string) => (node.attrs[name] ?? resetValue(name)) !== resetValue(name);
   const reset = (names: readonly string[]) => {
-    const entries = names.filter((name) => !blocked(name)).map((name) => [name, null]);
+    const entries = names.filter((name) => !blocked(name)).map((name) => [name, resetValue(name)]);
     const patch = Object.fromEntries(entries);
     if (gapAxes && Object.hasOwn(patch, "blockGap")) {
       const current = node.attrs.blockGap;
@@ -589,6 +606,7 @@ function DimensionsSession({
     }
     if (entries.length) onChange(patch, true);
   };
+  const featuredLabels = featuredImageDimensionLabels();
   const hasImageDimensions = featuredImage || image.names.length > 0;
   if (!groups.length && !hasImageDimensions) return null;
   const empty = !hasImageDimensions && !groups.some(({ kind }) => visible(kind));
@@ -654,6 +672,21 @@ function DimensionsSession({
                   },
                 })),
                 ...image.items,
+                ...featuredNames.map(name => {
+                  const label = featuredLabels[name];
+                  const hasValue = modified(name);
+                  return {
+                    id: `featured-image-${name}`,
+                    label,
+                    ariaLabel: hasValue ? sprintf(__("DimensionsPanel.Reset"), label) : label,
+                    checked: hasValue ? undefined : true,
+                    shortcut: hasValue ? __("ColorRow.Reset") : undefined,
+                    accessibleWhenDisabled: true,
+                    disabled: !hasValue || blocked(name),
+                    closeOnSelect: false,
+                    onSelect: () => reset([name]),
+                  };
+                }),
               ],
             },
             {
@@ -666,7 +699,7 @@ function DimensionsSession({
                   disabled:
                     disabled ||
                     (!groups.some(({ kind }) => !defaultVisible(kind) && visible(kind)) &&
-                      !supported.some((name) => node.attrs[name] != null && !blocked(name))),
+                      !supported.some((name) => modified(name) && !blocked(name))),
                   onSelect: () => {
                     if (disabled) return;
                     reset(supported);
@@ -1009,7 +1042,7 @@ function DimensionsSession({
           ),
         )}
       {image.controls}
-      {featuredImage && <PostFeaturedImageDimensions store={store} definition={definition} node={node} prefix={prefix} />}
+      {featuredImage && <PostFeaturedImageDimensions store={store} node={node} prefix={prefix} />}
     </section>
   );
 }

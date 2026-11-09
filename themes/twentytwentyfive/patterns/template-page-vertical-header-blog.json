@@ -409,7 +409,8 @@
         "paddingBottom": "50",
         "layout": {
           "type": "constrained"
-        }
+        },
+        "tagName": "footer"
       },
       "children": [
         {

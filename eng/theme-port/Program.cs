@@ -332,9 +332,21 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         target.Attrs = JsonSerializer.SerializeToElement(attrs);
     }
 
-    /// <summary>恢复展开模板部件时丢失的页眉外层与整页布局标记，保留已分配的区块 ID。</summary>
+    /// <summary>恢复展开模板部件时丢失的地标与整页布局标记，保留已分配的区块 ID。</summary>
     private static void AdaptTemplateLayout(string relative, IReadOnlyList<Block> blocks)
     {
+        if (relative is "post-with-left-aligned-content" or "template-single-offset" or "template-single-text-blog"
+            or "template-single-photo-blog" or "template-single-news-blog" or "template-single-vertical-header-blog"
+            or "template-page-photo-blog" or "template-page-vertical-header-blog")
+        {
+            if (blocks is not [.., { Type: "core/group", Attrs: { } footerRaw } footer])
+                throw new InvalidDataException($"不能匹配页脚组：{relative}。");
+
+            var attrs = JsonNode.Parse(footerRaw.GetRawText())!.AsObject();
+            attrs["tagName"] = "footer";
+            footer.Attrs = JsonSerializer.SerializeToElement(attrs);
+        }
+
         var headerClass = relative switch
         {
             "template-single-offset" => "is-tt5-offset-header",
@@ -344,7 +356,8 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         };
         var largeNewsHeader = relative is "template-home-news-blog" or "template-home-posts-grid-news-blog"
             or "template-home-with-sidebar-news-blog" or "template-archive-news-blog" or "template-single-news-blog";
-        if (headerClass is not null || largeNewsHeader)
+        if (headerClass is not null || largeNewsHeader
+            || relative is "template-single-text-blog" or "template-single-photo-blog" or "template-page-photo-blog")
         {
             if (blocks is not [{ Type: "core/group", Attrs: { } headerRaw } header, ..])
             {
@@ -354,6 +367,13 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
             attrs["tagName"] = "header";
             if (headerClass is not null)
                 AppendClass(attrs, headerClass);
+            if (largeNewsHeader)
+            {
+                // 页眉边框延伸到视口边缘，标题与导航仍位于全站横向留白内。
+                attrs["align"] = "full";
+                attrs["paddingLeft"] = "50";
+                attrs["paddingRight"] = "50";
+            }
             header.Attrs = JsonSerializer.SerializeToElement(attrs);
             return;
         }

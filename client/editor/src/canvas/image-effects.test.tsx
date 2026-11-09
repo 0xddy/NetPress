@@ -1,4 +1,4 @@
-import { __, type Block } from "@netpress/editor-sdk";
+import { __, sprintf, type Block } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { closeHistory, redo, undo } from "prosemirror-history";
@@ -372,8 +372,19 @@ async function featuredImageScenario() {
     tree: { v: 1, blocks: [{ id: "featured-real", type: definition.name, attrs: { aspectRatio: "4/3", width: "200px", height: "150px", scale: "cover", dimRatio: 20 } }] },
     plugins: { preview: { render: renderPreview, getContext: () => ({ contentId: 3, contentType: "post" }) }, modules: createModuleRegistry(), host: { apiBase: "/api", csrf: { header: "X", token: "t" }, locale: "zh-CN", user: { id: 1, name: "作者", capabilities: [] }, contentId: 3, contentType: "post" } } });
   const view = canvas.view, store = createStore(canvas, null);
+  store.setPalette({
+    colors: [{ slug: "ink", name: "Ink", value: "#123456" }],
+    gradients: [{ slug: "dawn", name: "Dawn", value: "linear-gradient(90deg,#123456,#ffffff)" }],
+    spacing: [], fontSizes: [],
+  });
   const prefix = "npe-featured-real";
   const show = async () => { await act(() => render(<BlockPanel store={store} variant="sidebar" announce={() => {}} />, panel)); };
+  const click = async (selector: string) => {
+    const button = document.querySelector<HTMLButtonElement>(selector);
+    expect(button, selector).not.toBeNull();
+    await act(() => button!.click());
+    await show();
+  };
   try {
     await act(() => Promise.resolve());
     expect(host.querySelector(".np-post-featured-image img")?.getAttribute("src")).toBe("/featured-41.png");
@@ -382,6 +393,11 @@ async function featuredImageScenario() {
     expect(JSON.stringify(canvas.getTree())).not.toContain("/featured-");
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
     await show();
+    expect(panel.querySelector(`input[name="${prefix}-size"]`)?.closest(".npe-query__section")).not.toBeNull();
+    expect(panel.querySelector(`#${prefix}-isLink`)).not.toBeNull();
+    expect(panel.querySelector(".npe-dimensions")).toBeNull();
+    await click(`#${prefix}-post-featured-image-tab-styles`);
+    expect(panel.querySelector(`#${prefix}-isLink`)).toBeNull();
     const dimension = (axis: "width" | "height") => panel.querySelector<HTMLInputElement>(`#${prefix}-${axis}`)!;
     const unit = (axis: "width" | "height") => dimension(axis).parentElement!.querySelector("select")!;
     const pickUnit = async (axis: "width" | "height", value: string) => {
@@ -403,7 +419,7 @@ async function featuredImageScenario() {
     expect(dimensions.contains(pair)).toBe(true);
     expect(dimensions.querySelector(`#${prefix}-aspectRatio`)).not.toBeNull();
     expect(dimensions.querySelector(`input[name="${prefix}-scale"]`)).not.toBeNull();
-    expect(panel.querySelector(`#${prefix}-size`)?.closest(".npe-query__section")).not.toBeNull();
+    expect(dimensions.querySelectorAll(".npe-spacing-control")).toHaveLength(2);
     expect(dimension("width").type).toBe("number");
     expect(dimension("width").value).toBe("200");
     expect(unit("width").value).toBe("px");
@@ -429,7 +445,7 @@ async function featuredImageScenario() {
     await editDimension("width", "65");
     expect(canvas.getTree().blocks[0]?.attrs?.height).toBe("calc(100vh - 2rem)");
     const scaleInputs = () => panel.querySelectorAll<HTMLInputElement>(`input[name="${prefix}-scale"]`);
-    expect(scaleInputs()).toHaveLength(2);
+    expect(scaleInputs()).toHaveLength(3);
     expect(Array.from(scaleInputs()).find(input => input.checked)?.value).toBe("cover");
     const contain = panel.querySelector<HTMLInputElement>(`input[name="${prefix}-scale"][value="contain"]`)!;
     contain.checked = true;
@@ -443,10 +459,38 @@ async function featuredImageScenario() {
     await pickUnit("height", "rem");
     expect(canvas.getTree()).toEqual(beforeUnit);
     await editDimension("height", "12.5");
-    expect(canvas.getTree().blocks[0]?.attrs).toMatchObject({ height: "12.5rem", scale: "cover" });
-    expect(scaleInputs()).toHaveLength(2);
+    expect(canvas.getTree().blocks[0]?.attrs?.height).toBe("12.5rem");
+    expect(view.state.doc.firstChild?.attrs.scale).toBeNull();
+    expect(scaleInputs()).toHaveLength(3);
+    expect(Array.from(scaleInputs()).find(input => input.checked)?.value).toBe("cover");
+    await click(`input[name="${prefix}-scale"][value="fill"]`);
+    expect(canvas.getTree().blocks[0]?.attrs?.scale).toBe("fill");
+    await click(`.npe-dimensions button[aria-label="${__("DimensionsPanel.DimensionsOptions")}"]`);
+    await click(`[role="menuitem"][aria-label="${sprintf(__("DimensionsPanel.Reset"), __("ImageDimensions.Scale"))}"]`);
+    expect(view.state.doc.firstChild?.attrs.scale).toBeNull();
+    undo(view.state, view.dispatch);
+    expect(view.state.doc.firstChild?.attrs.scale).toBe("fill");
+    await show();
+    await click(`#${prefix}-overlay`);
+    await click('button[role="option"][aria-label="Ink"]');
+    expect(view.state.doc.firstChild?.attrs.overlayColor).toBe("ink");
+    await click(`#${prefix}-overlay-gradient`);
+    await click('.npe-cover-color__popover button[aria-label="Dawn"]');
+    expect(view.state.doc.firstChild?.attrs).toMatchObject({ gradient: "dawn", overlayColor: null });
+    await act(() => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(panel.querySelector(".npe-color-row__button")?.textContent).toContain(__("Cover.Overlay"));
+    expect([...panel.querySelectorAll(".npe-color-row__button")].some(button => button.textContent === __("ImageDuotone.Title"))).toBe(true);
     const opacity = () => panel.querySelector<HTMLInputElement>(`#${prefix}-dimRatio`)!;
-    opacity().value = "65"; await act(() => { opacity().dispatchEvent(new Event("input", { bubbles: true })); });
+    const slider = panel.querySelector<HTMLInputElement>(`#${prefix}-dimRatio-range`)!;
+    await act(() => {
+      slider.value = "65";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(opacity().value).toBe("65");
+    expect(view.state.doc.firstChild?.attrs.dimRatio).toBe(20);
+    await act(() => { slider.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(view.state.doc.firstChild?.attrs.dimRatio).toBe(65);
     undo(view.state, view.dispatch); expect(view.state.doc.firstChild?.attrs.dimRatio).toBe(20);
     view.setProps({ editable: () => false }); await show(); expect(opacity().disabled).toBe(true);

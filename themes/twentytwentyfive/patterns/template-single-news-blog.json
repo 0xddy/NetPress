@@ -14,7 +14,10 @@
         "layout": {
           "type": "constrained"
         },
-        "tagName": "header"
+        "tagName": "header",
+        "align": "full",
+        "paddingLeft": "50",
+        "paddingRight": "50"
       },
       "children": [
         {
@@ -798,7 +801,8 @@
         "layout": {
           "type": "constrained",
           "justifyContent": "center"
-        }
+        },
+        "tagName": "footer"
       },
       "children": [
         {

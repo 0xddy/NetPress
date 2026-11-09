@@ -5,9 +5,7 @@ import type { Node } from "prosemirror-model";
 import { bindingsOf } from "../bindings/service";
 import { blockTarget, setBlockAttrs } from "../canvas/blocks";
 import { canRemoveBlock } from "../canvas/locks";
-import type { BlockDefinition } from "../schema/definitions";
 import { IMAGE_ASPECT_RATIOS, imageAspectRatio, imageDimension } from "../schema/dimensions";
-import { findById } from "../serialize/ids";
 import type { EditorStore } from "../ui/store";
 import { SelectControl } from "./controls";
 import { ImageDimensionField } from "./ImageDimensionsControls";
@@ -15,57 +13,87 @@ import { ImageDimensionField } from "./ImageDimensionsControls";
 interface FeaturedImageProps {
   readonly store: EditorStore;
   readonly node: Node;
-  readonly definition: BlockDefinition;
   readonly prefix: string;
 }
 
-export function featuredImageEdits(store: EditorStore, node: Node, definition: BlockDefinition) {
-  const view = store.canvas.view;
-  const can = (patch: Record<string, unknown>) => {
-    if (view.isDestroyed || !view.editable || blockTarget(view.state)?.node !== node) return false;
-    const live = findById(view.state.doc, String(node.attrs.id));
-    return live?.node === node && canRemoveBlock(view.state, live.pos) &&
-      Object.keys(patch).every(key => !!definition.attributes[key] && !bindingsOf(node)[key]);
+export const FEATURED_IMAGE_DIMENSION_DEFAULTS = {
+  aspectRatio: "auto",
+  width: null,
+  height: null,
+  scale: null,
+};
+
+export function featuredImageDimensionLabels() {
+  return {
+    aspectRatio: __("GallerySettings.AspectRatio"),
+    width: __("Common.Width"),
+    height: __("Spacer.Height"),
+    scale: __("ImageDimensions.Scale"),
   };
-  const change = (patch: Record<string, unknown>) => {
+}
+
+export function featuredImageEdits(store: EditorStore, node: Node) {
+  const view = store.canvas.view;
+  const can = (patch: Readonly<Record<string, unknown>>) => {
+    if (view.isDestroyed || !view.editable) return false;
+    const live = blockTarget(view.state);
+    if (!live || live.node.attrs.id !== node.attrs.id || live.node.type !== node.type ||
+        !canRemoveBlock(view.state, live.pos)) return false;
+    const bindings = bindingsOf(live.node);
+    return Object.keys(patch).every(key => key in live.node.attrs && !bindings[key]) &&
+      (Object.keys(patch).length === 0 || setBlockAttrs(patch)(view.state, undefined, view));
+  };
+  const change = (patch: Readonly<Record<string, unknown>>, separate = true) => {
     if (!can(patch)) return;
-    setBlockAttrs(patch)(view.state, tr => view.dispatch(closeHistory(tr)));
-    view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
+    const live = blockTarget(view.state)!;
+    if (!Object.entries(patch).some(([name, value]) => live.node.attrs[name] !== value)) return;
+    setBlockAttrs(patch)(view.state, tr => {
+      view.dispatch(separate ? closeHistory(tr) : tr);
+      if (separate) view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
+    }, view);
   };
   return { can, change };
 }
 
-export function PostFeaturedImageDimensions({ store, node, definition, prefix }: FeaturedImageProps) {
-  const { can, change } = featuredImageEdits(store, node, definition);
+export function PostFeaturedImageDimensions({ store, node, prefix }: FeaturedImageProps) {
+  const { can, change } = featuredImageEdits(store, node);
+  const labels = featuredImageDimensionLabels();
+  const ratio = imageAspectRatio(node.attrs.aspectRatio);
   const dimensions = { width: imageDimension(node.attrs.width), height: imageDimension(node.attrs.height) };
   const hasSize = (value: string | null) => !!value && value !== "auto";
-  const showScale = !!imageAspectRatio(node.attrs.aspectRatio) ||
-    (hasSize(dimensions.width) && hasSize(dimensions.height));
+  const showScale = !!ratio || (hasSize(dimensions.width) && hasSize(dimensions.height));
+  const scale = node.attrs.scale === "contain" || node.attrs.scale === "fill" ? node.attrs.scale : "cover";
   const changeDimension = (axis: "width" | "height", value: string, unit: string) => {
     const normalized = value.trim() ? imageDimension(`${value}${unit}`) : null;
     if (value.trim() && !normalized) return;
-    const other = dimensions[axis === "width" ? "height" : "width"];
-    const defaultScale = hasSize(normalized) && hasSize(other) && !node.attrs.scale && !bindingsOf(node).scale;
-    change({ [axis]: normalized, ...(defaultScale ? { scale: "cover" } : {}) });
+    change({ [axis]: normalized });
   };
   return <>
     <SelectControl
       id={`${prefix}-aspectRatio`}
-      label={__("GallerySettings.AspectRatio")}
-      value={node.attrs.aspectRatio || "auto"}
-      disabled={!can({ aspectRatio: "auto", scale: null })}
+      label={labels.aspectRatio}
+      value={ratio ?? "auto"}
+      disabled={!can({ aspectRatio: "auto" })}
       options={[
         { value: "auto", label: __("GallerySettings.Original") },
-        ...IMAGE_ASPECT_RATIOS.map(value => ({ value, label: value.replace("/", ":") })),
+        ...IMAGE_ASPECT_RATIOS.map((value, index) => ({
+          value,
+          label: [
+            __("ImageDialog.AspectSquare"), __("ImageDialog.AspectStandard"), __("ImageDialog.AspectPortrait"),
+            __("ImageDialog.AspectClassic"), __("ImageDialog.AspectClassicPortrait"),
+            __("ImageDialog.AspectWide"), __("ImageDialog.AspectTall"),
+          ][index]!,
+        })),
+        ...(ratio && !IMAGE_ASPECT_RATIOS.includes(ratio) ? [{ value: ratio, label: __("ImageDimensions.Custom") }] : []),
       ]}
-      onChange={value => change({ aspectRatio: value, scale: value === "auto" ? null : "cover" })}
+      onChange={value => change({ aspectRatio: value })}
     />
     <div class="npe-image-dimensions npe-image-dimensions__pair npe-image-dimensions__pair--selectable">
       {(["width", "height"] as const).map(axis => (
         <ImageDimensionField
           key={axis}
           id={`${prefix}-${axis}`}
-          label={__(axis === "width" ? "Common.Width" : "Spacer.Height")}
+          label={labels[axis]}
           value={dimensions[axis]}
           disabled={!can({ [axis]: null })}
           selectableUnits
@@ -75,12 +103,13 @@ export function PostFeaturedImageDimensions({ store, node, definition, prefix }:
     </div>
     {showScale && <SelectControl
       id={`${prefix}-scale`}
-      label={__("ImageDimensions.Scale")}
-      value={node.attrs.scale || "cover"}
+      label={labels.scale}
+      value={scale}
       disabled={!can({ scale: "cover" })}
       options={[
         { value: "cover", label: __("BackgroundImage.Cover") },
         { value: "contain", label: __("BackgroundImage.Contain") },
+        { value: "fill", label: __("Button.Fill") },
       ]}
       onChange={value => change({ scale: value })}
     />}

@@ -2006,6 +2006,8 @@ msgstr "Not connected"
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:528
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:681
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:774
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:37
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:77
 msgid "BindingsPanel.ResetAll"
 msgstr "Reset all"
 
@@ -2306,6 +2308,7 @@ msgstr "Settings options"
 #: client/editor/src/inspector/SpacerSettings.tsx:56
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:124
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:540
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:30
 msgid "Spacer.Height"
 msgstr "Height"
 
@@ -4647,6 +4650,7 @@ msgstr "Vertical Alignment"
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:88
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:212
 #: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:39
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:29
 msgid "Common.Width"
 msgstr "Width"
 
@@ -5599,7 +5603,7 @@ msgstr "Link to Author Archive"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:368
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:379
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:397
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:45
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:33
 msgid "CoreBlocks.LinkToPost"
 msgstr "Link to Post"
 
@@ -5622,6 +5626,10 @@ msgstr "Page numbers"
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:394
 msgid "CoreBlocks.PostFeaturedImage"
 msgstr "Post Featured Image"
+
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:41
+msgid "PostFeaturedImage.MakeImageALink"
+msgstr "Make image a link"
 
 #. 文章列表
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:280
@@ -7109,6 +7117,7 @@ msgstr "Minimum width"
 
 #. 重置 {0}
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:506
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:73
 msgid "DimensionsPanel.Reset"
 msgstr "Reset {0}"
 
@@ -20536,10 +20545,12 @@ msgid "BackgroundImage.Fixed"
 msgstr "Fixed background"
 
 #: client/editor/src/inspector/BackgroundImageRow.tsx
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:110
 msgid "BackgroundImage.Cover"
 msgstr "Cover"
 
 #: client/editor/src/inspector/BackgroundImageRow.tsx
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:111
 msgid "BackgroundImage.Contain"
 msgstr "Contain"
 
@@ -20740,6 +20751,7 @@ msgstr "Hidden from assistive technology."
 #. 填充
 #: client/editor/src/schema/definitions.ts
 #: src/NetPress.Blocks/BlockStyleRegistry.cs
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:112
 msgid "Button.Fill"
 msgstr "Fill"
 
@@ -21434,24 +21446,31 @@ msgstr "Free"
 msgid "ImageDialog.AspectOriginal"
 msgstr "Original"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:82
 msgid "ImageDialog.AspectSquare"
 msgstr "Square - 1:1"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:82
 msgid "ImageDialog.AspectStandard"
 msgstr "Standard - 4:3"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:82
 msgid "ImageDialog.AspectPortrait"
 msgstr "Portrait - 3:4"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:83
 msgid "ImageDialog.AspectClassic"
 msgstr "Classic - 3:2"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:83
 msgid "ImageDialog.AspectClassicPortrait"
 msgstr "Classic portrait - 2:3"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:84
 msgid "ImageDialog.AspectWide"
 msgstr "Wide - 16:9"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:84
 msgid "ImageDialog.AspectTall"
 msgstr "Tall - 9:16"
 
@@ -21575,9 +21594,11 @@ msgstr "Blue and orange"
 msgid "ImageDuotone.Apply"
 msgstr "Apply duotone filter"
 
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:126
-#: client/editor/src/toolbar/ImageDuotoneControl.tsx:133
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:179
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:28
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:118
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:141
+#: client/editor/src/toolbar/ImageDuotoneControl.tsx:148
 msgid "ImageDuotone.Title"
 msgstr "Duotone"
 
@@ -21642,7 +21663,9 @@ msgstr "Crop background image"
 msgid "Cover.Inspector"
 msgstr "Cover inspector"
 
-#: client/editor/src/inspector/ArchivesPanel.tsx:61 client/editor/src/inspector/AvatarPanel.tsx:70 client/editor/src/inspector/BlockPanel.tsx:546 client/editor/src/inspector/BreadcrumbsPanel.tsx:55 client/editor/src/inspector/CategoriesPanel.tsx:105 client/editor/src/inspector/CategoriesPanel.tsx:112 client/editor/src/inspector/CategoriesPanel.tsx:114 client/editor/src/inspector/CategoriesPanel.tsx:121 client/editor/src/inspector/ColumnsSettingsPanel.tsx:80 client/editor/src/inspector/ContentBoundaryPanel.tsx:57 client/editor/src/inspector/ContentBoundaryPanel.tsx:59 client/editor/src/inspector/ContentBoundaryPanel.tsx:66 client/editor/src/inspector/CoverInspector.tsx:96 client/editor/src/inspector/CoverInspector.tsx:103 client/editor/src/inspector/IconPanel.tsx:71 client/editor/src/inspector/IconPanel.tsx:73 client/editor/src/inspector/IconPanel.tsx:80 client/editor/src/inspector/LatestPostsPanel.tsx:537 client/editor/src/inspector/LoginOutPanel.tsx:50 client/editor/src/inspector/MediaTextPanel.tsx:288 client/editor/src/inspector/MediaTextPanel.tsx:295 client/editor/src/inspector/MediaTextPanel.tsx:297 client/editor/src/inspector/MediaTextPanel.tsx:304 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:76 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:79 client/editor/src/inspector/PatternRefPanel.tsx:39 client/editor/src/inspector/PlaylistPanel.tsx:117 client/editor/src/inspector/PlaylistPanel.tsx:126 client/editor/src/inspector/PostFeaturedImagePanel.tsx:37 client/editor/src/inspector/PostLeafSettingsPanel.tsx:55 client/editor/src/inspector/PostTimeToReadPanel.tsx:107 client/editor/src/inspector/PostTimeToReadPanel.tsx:119 client/editor/src/inspector/PostTimeToReadPanel.tsx:121 client/editor/src/inspector/PostTimeToReadPanel.tsx:128 client/editor/src/inspector/ReadMorePanel.tsx:62 client/editor/src/inspector/SearchPanel.tsx:57 client/editor/src/inspector/SocialLinksPanel.tsx:78 client/editor/src/inspector/SocialLinksPanel.tsx:88 client/editor/src/inspector/TableSettingsPanel.tsx:67
+#: client/editor/src/inspector/ArchivesPanel.tsx:61 client/editor/src/inspector/AvatarPanel.tsx:70 client/editor/src/inspector/BlockPanel.tsx:546 client/editor/src/inspector/BreadcrumbsPanel.tsx:55 client/editor/src/inspector/CategoriesPanel.tsx:105 client/editor/src/inspector/CategoriesPanel.tsx:112 client/editor/src/inspector/CategoriesPanel.tsx:114 client/editor/src/inspector/CategoriesPanel.tsx:121 client/editor/src/inspector/ColumnsSettingsPanel.tsx:80 client/editor/src/inspector/ContentBoundaryPanel.tsx:57 client/editor/src/inspector/ContentBoundaryPanel.tsx:59 client/editor/src/inspector/ContentBoundaryPanel.tsx:66 client/editor/src/inspector/CoverInspector.tsx:96 client/editor/src/inspector/CoverInspector.tsx:103 client/editor/src/inspector/IconPanel.tsx:71 client/editor/src/inspector/IconPanel.tsx:73 client/editor/src/inspector/IconPanel.tsx:80 client/editor/src/inspector/LatestPostsPanel.tsx:537 client/editor/src/inspector/LoginOutPanel.tsx:50 client/editor/src/inspector/MediaTextPanel.tsx:288 client/editor/src/inspector/MediaTextPanel.tsx:295 client/editor/src/inspector/MediaTextPanel.tsx:297 client/editor/src/inspector/MediaTextPanel.tsx:304 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:76 client/editor/src/inspector/NavigationQueryTitlePanel.tsx:79 client/editor/src/inspector/PatternRefPanel.tsx:39 client/editor/src/inspector/PlaylistPanel.tsx:117 client/editor/src/inspector/PlaylistPanel.tsx:126 client/editor/src/inspector/PostLeafSettingsPanel.tsx:55 client/editor/src/inspector/PostTimeToReadPanel.tsx:107 client/editor/src/inspector/PostTimeToReadPanel.tsx:119 client/editor/src/inspector/PostTimeToReadPanel.tsx:121 client/editor/src/inspector/PostTimeToReadPanel.tsx:128 client/editor/src/inspector/ReadMorePanel.tsx:62 client/editor/src/inspector/SearchPanel.tsx:57 client/editor/src/inspector/SocialLinksPanel.tsx:78 client/editor/src/inspector/SocialLinksPanel.tsx:88 client/editor/src/inspector/TableSettingsPanel.tsx:67
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:31
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:32
 msgid "Cover.Settings"
 msgstr "Settings"
 
@@ -21678,12 +21701,11 @@ msgid "Cover.HTMLElement"
 msgstr "HTML element"
 
 #: client/editor/src/canvas/views/cover.ts:207
-#: client/editor/src/inspector/CoverInspector.tsx:243
+#: client/editor/src/inspector/OverlayColorPanel.tsx:50
 msgid "Cover.Overlay"
 msgstr "Overlay"
 
-#: client/editor/src/inspector/CoverInspector.tsx:263
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:67
+#: client/editor/src/inspector/OverlayColorPanel.tsx:51
 msgid "Cover.Opacity"
 msgstr "Overlay opacity"
 
@@ -21831,7 +21853,7 @@ msgstr "Columns"
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:95
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:123
 #: client/editor/src/inspector/LatestPostsPanel.tsx:347
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:40
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:49
 msgid "GallerySettings.Resolution"
 msgstr "Resolution"
 
@@ -21844,26 +21866,38 @@ msgstr "Crop images to fit"
 msgid "GallerySettings.RandomOrder"
 msgstr "Randomize order"
 
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:50
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:28
 msgid "GallerySettings.AspectRatio"
 msgstr "Aspect ratio"
 
 msgid "GallerySettings.AspectRatioHelp"
 msgstr "Set a consistent aspect ratio for all images in the gallery."
 
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:51
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:78
 msgid "GallerySettings.Original"
 msgstr "Original"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx:262
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:65
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:52
 msgid "GallerySettings.Thumbnail"
 msgstr "Thumbnail"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx:263
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:66
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:53
 msgid "GallerySettings.Medium"
 msgstr "Medium"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx:264
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:67
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:54
 msgid "GallerySettings.Large"
 msgstr "Large"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx:265
+#: client/editor/src/inspector/ImageResolutionPanel.tsx:68
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:55
 msgid "GallerySettings.Full"
 msgstr "Full Size"
 
@@ -21934,12 +21968,12 @@ msgstr "Link settings"
 
 #: client/editor/src/inspector/BlockPanel.tsx:584
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:231
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:42
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:52
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:25
 #: client/editor/src/toolbar/ImageLinkControl.tsx:375
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:306
 #: client/editor/src/toolbar/WpLinkPopover.tsx:277
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:44
 msgid "ImageLink.OpenInNewWindow"
 msgstr "Open in new window"
 
@@ -21995,27 +22029,47 @@ msgstr "Horizontal"
 msgid "GroupLayout.AllowWrap"
 msgstr "Allow to wrap to multiple lines"
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:50
 msgid "GridLayout.ColumnsAndRows"
 msgstr "Columns & Rows"
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:109
 msgid "GridLayout.ResetOption"
 msgstr "Reset {0}"
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:58
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:238
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:245
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:259
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:295
 msgid "GridLayout.MinimumColumnWidth"
 msgstr "Minimum column width"
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:187
 msgid "GridLayout.MaximumColumns"
 msgstr "Maximum columns"
 
+#: client/editor/src/inspector/PostTemplatePanel.tsx:39
+#: client/editor/src/inspector/PostTemplatePanel.tsx:43
+#: client/editor/src/inspector/PostTemplatePanel.tsx:49
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:187
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:194
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:208
 msgid "GridLayout.Columns"
 msgstr "Columns"
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:121
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:124
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:137
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:305
 msgid "GridLayout.FillAvailableSpace"
 msgstr "Fill available space"
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:299
 msgid "GridLayout.MinimumWidthHelp"
 msgstr "When columns cannot maintain their minimum width, they will collapse to show fewer columns per row."
 
+#: client/editor/src/inspector/layout/GridLayoutPanel.tsx:308
 msgid "GridLayout.FillAvailableSpaceHelp"
 msgstr "Stretch columns to fill available space instead of leaving gaps when there are too few items to fill a row."
 
@@ -22202,13 +22256,14 @@ msgstr "The menu was changed by another user. Your changes have been retained. R
 msgid "Navigation.DiscardMenu"
 msgstr "Discard menu changes"
 
-#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:66
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:31
 msgid "ImageDimensions.Scale"
 msgstr "Scale"
 
 msgid "ImageDimensions.Cover"
 msgstr "Cover"
 
+#: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:87
 msgid "ImageDimensions.Custom"
 msgstr "Custom"
 
@@ -25296,6 +25351,7 @@ msgid "PostLeafSettings.LinkAuthor"
 msgstr "Link to author archive"
 
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:46
 msgid "PostLeafSettings.Rel"
 msgstr "Link relation (rel)"
 
@@ -26933,6 +26989,10 @@ msgstr "This template was not found in the theme."
 msgid "TemplateWorkspace.NoMatches"
 msgstr "No templates match your search."
 
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:136
+msgid "TemplateWorkspace.PageFallback"
+msgstr "Page fallback"
+
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:59
 msgid "TemplateWorkspace.NoSample"
 msgstr "There is no preview sample for this template."
@@ -27266,6 +27326,7 @@ msgid "ThemeDesign.BlockExpandOnClick"
 msgstr "Enlarge on click"
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:112
+#: client/editor/src/inspector/PostFeaturedImagePanel.tsx:71
 msgid "ThemeDesign.BlockFilters"
 msgstr "Filters"
 

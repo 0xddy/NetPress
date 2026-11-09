@@ -181,7 +181,7 @@ type InspectorTab = "content" | "list" | "settings" | "styles";
 const IMAGE_TABS: readonly InspectorTab[] = ["content", "settings", "styles"];
 const SETTINGS_TABS: readonly InspectorTab[] = ["settings", "styles"];
 const ACCORDION_TABS: readonly InspectorTab[] = ["list", ...SETTINGS_TABS];
-const DATA_SETTINGS_STYLES = new Set(["core/comments", "core/latest-comments", "core/terms-query", "core/term-name", "core/tag-cloud", "core/embed", "core/post-title", "core/post-date", "core/post-excerpt"]);
+const DATA_SETTINGS_STYLES = new Set(["core/comments", "core/latest-comments", "core/terms-query", "core/term-name", "core/tag-cloud", "core/embed", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image"]);
 
 /** 区块标签。 */
 export function BlockPanel({
@@ -864,7 +864,7 @@ export function BlockPanel({
             beforeAdvanced={<BindingsPanel store={store} target={target} definition={definition} />} />
         )}
         {POST_LEAVES.includes(definition.name) && dataSection !== "styles" && autoInspector && <PostLeafSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
-        {definition.name === "core/post-featured-image" && autoInspector && <PostFeaturedImagePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
+        {definition.name === "core/post-featured-image" && autoInspector && <PostFeaturedImagePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} section={dataSection} />}
         {definition.name === "core/post-template" && autoInspector && <PostTemplatePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {FINITE_NAMES.includes(definition.name) && autoInspector && ((!accordionSidebar && !detailsSidebar) || tab === "settings") && <FiniteSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
         {definition.name === "core/html" && autoInspector && <HtmlSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}

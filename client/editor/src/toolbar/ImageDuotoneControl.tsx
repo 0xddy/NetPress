@@ -16,7 +16,10 @@ import type { SegmentProps } from "./segments";
 import { ToolbarButton } from "./ToolbarParts";
 import "./ImageDuotoneControl.css";
 
-export function ImageDuotoneControl({ props }: { readonly props: SegmentProps }) {
+export function ImageDuotoneControl({ props, sidebar = false }: {
+  readonly props: SegmentProps;
+  readonly sidebar?: boolean;
+}) {
   const { palette, canvas } = props.store;
   const attrs = props.target.node.attrs;
   const id: unknown = attrs.id;
@@ -101,8 +104,20 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
   const toggle = (index: number) =>
     setExpanded(expanded.map((value, at) => (at === index ? !value : value)));
   return (
-    <div ref={host} class="npe-wbt__menu">
-      <ToolbarButton
+    <div ref={host} class={sidebar ? "npe-color-row" : "npe-wbt__menu"}>
+      {sidebar ? (
+        <button
+          type="button"
+          class={`npe-color-row__button${open ? " is-open" : ""}`}
+          disabled={disabled}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => (open ? close() : setOpen(true))}
+        >
+          <span class="npe-color-row__swatch" style={{ background: hasValue ? gradient : undefined }} aria-hidden="true" />
+          <span class="npe-color-row__label">{__("ImageDuotone.Title")}</span>
+        </button>
+      ) : <ToolbarButton
         class="has-icon"
         showTooltip
         label={__("ImageDuotone.Apply")}
@@ -118,7 +133,7 @@ export function ImageDuotoneControl({ props }: { readonly props: SegmentProps })
             <path d="M12 3 2 21h20L12 3Zm0 3.1L19.5 19H12V6.1Z" />
           </svg>
         )}
-      </ToolbarButton>
+      </ToolbarButton>}
       {open && !disabled && (
         <Popover
           anchor={host.current?.querySelector("button") ?? null}

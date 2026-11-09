@@ -34,6 +34,17 @@ public sealed partial class TemplateEditorTests
         Assert.Contains("data-np-template-results=\"table\"", directory.Body, StringComparison.Ordinal);
         Assert.Contains("data-np-template-item=\"templates/single.liquid\"", directory.Body, StringComparison.Ordinal);
 
+        await using (var scope = site.Site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<ITemplateOverrideStore>();
+            const string markup = "{% layout 'base' %}<p>页面内容</p>";
+            Assert.NotNull((await store.SaveAsync("aurora", "templates/single-page.liquid", markup, Ct)).Override);
+            Assert.NotNull((await store.SaveAsync("aurora", "templates/page.liquid", markup, Ct)).Override);
+        }
+        var pages = await site.GetAsync(workspace + "?view=table&q=page", site.Admin, Ct);
+        Assert.Contains("data-np-template-item=\"templates/single-page.liquid\">页面</a>", pages.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-template-item=\"templates/page.liquid\">页面后备模板</a>", pages.Body, StringComparison.Ordinal);
+
         var settings = await site.GetAsync("/admin/themes/aurora/design/templates" + filters, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, settings.StatusCode);
         Assert.DoesNotContain("data-site-directory", settings.Body, StringComparison.Ordinal);
