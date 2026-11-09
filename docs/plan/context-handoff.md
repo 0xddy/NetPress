@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W61 基准 `d582b9f5`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5293、修后 5294。对照原版加载器、REST、编辑器和键盘源码，核索引真实保存、重开、匿名回退、分页、无结果及恢复。单改模板或独立部件时顶栏和 Ctrl+S 直接保存，多实体继续按项复核。两宽四组索引、四组部件实际写入重开，四组混合草稿确认前零写入。G 盘 `w61-index-acceptance.json`、`w61-buttons-acceptance.json`、`w61-parts-acceptance.json` 与 `w61-parts-cleanup.json`，台账 `#index-fallback-and-direct-template-save`。系统索引与默认关闭的实验复制保持区分。接续 E-039 对照 45 号台账的剩余逐值条件，优先复用关联数据及已验共享控件，成组核定相同页面的未覆盖值。
+
 - TT5-W60 基准 `4ff9d41c`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5291、修后 5292。核读原版查询标题编辑器、PHP、元数据和索引目录源码，合批对齐特定归档画布、空循环文章类型标签和设置文字。两站 1440/390 验证归档、搜索、文章类型三种标题，四组保存重开及访客读回。索引两宽 74 项，默认进入系统索引，实验复制开关关闭。G 盘 `w60-query-final.json`、`w60-templates-final.json`、`w60-index-acceptance.json`，台账 `#query-title-context-and-index`。继续核索引保存与访客回退，区分系统兜底模板与实验复制实体，再对照 E-039 尚未核销的逐值条件。另将 8 个旧测试文件迁往 G 盘，清单 `c-temp-recovery-w60/move-report.json`。
 
 - TT5-W59 基准 `14874ba0`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5282、修后 5291。E-007、E-019 G22/G24/G27 与 E-039 的文章信息成批核对。修复零评论跳 `#respond`、默认评论块样式控件、旧作者设置/样式与重建提示、阅读模式的切换标签。两端 1440/390 四组实际变换、范围单值、旧作者撤销重做、保存重开和查询目标。28 项组合断言含 8 次匿名链接跳转。Debug／Release 各 784 项通过、64 跳过，翻译生成同步后两配置定向复跑通过。编辑器 1003。G 盘 `w59-freeze.json`、`w59-metadata-acceptance.json`，台账 `#post-metadata-authoring-and-comment-targets`。W58 原版首测 419 来自段落继承字号，首次高度通过 100vh 保持，作者样式应用后稳定固有高度两端 317，见 `w59-preview-timeline-0-1440-768-390.json`。接续 E-039 查询与文章相关块剩余条件时先复用 W38–W42、W46、W53 及本批，核索引副本、查询标题和逐值设置的真实入口，再集中冻结与修复。

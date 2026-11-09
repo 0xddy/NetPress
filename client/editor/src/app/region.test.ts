@@ -1,6 +1,7 @@
 import { __, sprintf, type BlockTree } from "@netpress/editor-sdk";
 import { act } from "preact/test-utils";
 import { expect, it, vi } from "vitest";
+import { registerWorkspaceChange, siteWorkspace } from "../../../site-workspace";
 import type { MountContext } from "../context";
 import { CORE_BLOCKS } from "../schema/definitions";
 import type { EditorPageData, RegionInfo } from "./data";
@@ -30,10 +31,11 @@ const template: RegionInfo = {
   versioned: true,
 };
 
-it("模板编辑器入口打开空白新模板后可以点击保存", async () => {
+it("站点模板单独直接保存，其他实体有草稿时先复核", async () => {
   const region = { ...template, newTemplate: true };
   const data: EditorPageData = {
     region,
+    siteEditor: true,
     type: { name: "region", label: "模板", icon: "posts", supports: ["body"] },
     contentId: null,
     can: { publish: true, delete: false, editOthers: true, unfilteredHtml: true },
@@ -83,6 +85,11 @@ it("模板编辑器入口打开空白新模板后可以点击保存", async () =
   );
   const host = document.createElement("div");
   document.body.append(host);
+  const previousUrl = location.href;
+  history.replaceState(null, "", "/admin/site-editor/templates/edit");
+  const review = vi.fn();
+  siteWorkspace().events.addEventListener("review", review);
+  let removeOther: (() => void) | undefined;
   let unmount: (() => void) | undefined;
   try {
     await act(async () => {
@@ -91,6 +98,21 @@ it("模板编辑器入口打开空白新模板后可以点击保存", async () =
     const save = () => host.querySelector<HTMLButtonElement>(".npe-header__publish");
     await vi.waitFor(() => expect(save()).not.toBeNull());
     expect(save()?.getAttribute("aria-disabled")).toBeNull();
+    await act(() => {
+      removeOther = registerWorkspaceChange({
+        key: "footer",
+        label: "模板部件",
+        title: () => "页脚",
+        dirty: () => true,
+        save: async () => true,
+      });
+    });
+    expect(save()?.getAttribute("aria-haspopup")).toBe("dialog");
+    await act(() => save()?.click());
+    expect(review).toHaveBeenCalledOnce();
+    expect(requests).toEqual([]);
+    await act(() => removeOther?.());
+    expect(save()?.hasAttribute("aria-haspopup")).toBe(false);
     await act(async () => save()?.click());
     expect(requests).toEqual([
       {
@@ -103,8 +125,13 @@ it("模板编辑器入口打开空白新模板后可以点击保存", async () =
         sprintf(__("Notices.ItemUpdated"), data.type.label),
       ),
     );
+    expect(save()?.getAttribute("aria-disabled")).toBe("true");
+    expect(review).toHaveBeenCalledOnce();
   } finally {
+    removeOther?.();
     act(() => unmount?.());
+    siteWorkspace().events.removeEventListener("review", review);
+    history.replaceState(null, "", previousUrl);
     host.remove();
     vi.unstubAllGlobals();
   }

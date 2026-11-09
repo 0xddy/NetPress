@@ -32,9 +32,9 @@ export function isPublished(status: string): boolean {
   return status === STATUS.published || status === STATUS.private || status === STATUS.scheduled;
 }
 
-/** 站点级更改通过复核；只改当前页面或样板时沿用文档的保存入口。 */
+/** 有其他站点实体待保存时先复核；当前文档可以直接保存。 */
 export function workspaceNeedsReview(app: AppServices, pending: number): boolean {
-  return !!((app.overlayRoot ?? app).workspace && pending && (app.overlayRoot || app.data.region ||
+  return !!((app.overlayRoot ?? app).workspace && pending && (app.overlayRoot ||
     app.data.type.name === "navigation" || pending > Number(app.post.isDirty())));
 }
 

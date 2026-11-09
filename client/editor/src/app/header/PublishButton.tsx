@@ -43,7 +43,7 @@ export function PublishButton() {
   const status = post.record.status;
   if (status === "trashed") return null;
   const pending = workspace ? pendingWorkspaceChanges() : [];
-  const siteEntity = app.data.region || app.overlayRoot || app.data.type.name === "navigation";
+  const siteEntity = app.overlayRoot || app.data.type.name === "navigation";
   if (workspace && (siteEntity || (isPublished(status) && workspaceNeedsReview(app, pending.length)))) {
     const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null || related?.busy === true;
     return <Button class="npe-header__publish" variant="primary" size="compact" busy={busy}

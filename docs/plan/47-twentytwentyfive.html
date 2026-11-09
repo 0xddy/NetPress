@@ -975,6 +975,16 @@
 <tr><td>W60-B · E-039</td><td>文章类型标题读取所在查询循环的类型，有结果与无结果时均显示。对齐归档设置和画布示例，访客保留原版引号。两站两宽按空格切换三种标题设置，桌面完成撤销与重做，四组保存重开及匿名回读通过。</td></tr>
 <tr><td>W60-C · E-039</td><td>原版默认目录的索引入口直接打开系统模板。两站两宽的索引样板模式、进入与退出设计、查询继承切换和重置、文章模板布局、文章链接及分页重置共 74 项通过。本轮索引操作留在编辑草稿中。实验开关 <code>__experimentalTemplateActivate</code> 在原版默认配置关闭，独立复制和激活流程另行记录。</td></tr>
 </tbody></table>
-<p>G 盘记录 <code>w60-native-source.json</code>、<code>w60-freeze.json</code>、<code>w60-query-final.json</code>、<code>w60-templates-final.json</code> 和 <code>w60-index-acceptance.json</code>。两站临时页面、分类与模板已回收。索引模板的保存与匿名回退仍待配对。</p>
+<p>G 盘记录 <code>w60-native-source.json</code>、<code>w60-freeze.json</code>、<code>w60-query-final.json</code>、<code>w60-templates-final.json</code> 和 <code>w60-index-acceptance.json</code>。两站临时页面、分类与模板已回收。索引模板的保存与匿名回退见 <a href="#index-fallback-and-direct-template-save">W61 实测</a>。</p>
 <p>Debug 与 Release 构建零警告。全量 Debug 784 项、Release 783 项通过，各 64 项按条件跳过。Debug 插件安装一项及 Release 主题安装两项的首次失败均独立复跑通过。编辑器 1003 项通过。类型、格式、生产资产、CLI 安装与宿主健康检查通过。</p>
+<h2 id="index-fallback-and-direct-template-save">TT5-W61 索引回退与模板直接保存</h2>
+<p>基准 <code>d582b9f5</code>。对照 Docker WordPress 7.1.3／二〇二五 1.5 安装版模板加载器、模板 REST 控制器及当前实体保存判断。原版 8096 经 18097，本站修前 5293、修后 5294。先采集索引持久化与回退，并核对顶栏、快捷键、当前实体和多实体草稿，再集中对齐保存入口。</p>
+<table><thead><tr><th>核对范围</th><th>实测结果</th></tr></thead><tbody>
+<tr><td>索引保存与重开</td><td>两站 1440px 点击顶栏、390px 使用 Ctrl+S，共四组真实写入。查询继承、关闭文章标题链接和分页尖括号均在重开时保留。原版将主题模板保存为同名数据库覆盖，本站写入版本化 <code>index.json</code>。</td></tr>
+<tr><td>匿名回退</td><td>普通搜索继续匹配专用模板。模拟专用模板缺失时，搜索与分类归档落到索引。12 篇夹具文章在搜索首页与第二页分为 10／2，实际点击分页后无重复。草稿对访客不可见，发布后读回标题链接与分页变化。无结果页面与重置恢复通过。</td></tr>
+<tr><td>单实体和混合草稿</td><td>模板和独立模板部件只改当前实体时，顶栏和 Ctrl+S 均直接保存。两站两宽的四个独立部件真实保存重开通过。模板与部件同时有草稿时，四组浏览器都列出两项并在确认前保持零写入。清洁画布的保存按钮保持禁用。</td></tr>
+</tbody></table>
+<p>WordPress 回退夹具仅在单请求过滤优先候选，由原版 PHP 模板加载器生成访客页面，再交给 Chromium。NetPress 使用仅匹配夹具搜索词和分类的隔离插件，从正常匿名 HTTP 入口核对。原版系统模板指纹、本站模板版本和夹具均已复原。实验模板复制与激活入口在当前原版配置关闭。</p>
+<p>G 盘证据为 <code>w61-native-index-source.json</code>、<code>w61-native-save-source.json</code>、<code>w61-freeze.json</code>、<code>w61-index-acceptance.json</code>、<code>w61-buttons-acceptance.json</code>、<code>w61-parts-acceptance.json</code>、<code>w61-parts-cleanup.json</code> 与 <code>w61-browser-verification.json</code>。</p>
+<p>Debug 与 Release 最终构建零警告，两配置全量各 785 项通过、64 项按条件跳过。编辑器 1003 项通过，类型、格式、正式资产、CLI 和宿主健康检查通过。</p>
 </article></main></body></html>
