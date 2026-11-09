@@ -6,19 +6,23 @@ namespace NetPress.Blocks;
 /// <summary>四边间距与旧版整体内边距共用的包装规则。</summary>
 internal static partial class BlockSpacing
 {
+    internal const string InlinePaddingClass = "np-has-inline-padding";
     private static readonly string[] Sides = ["top", "bottom", "left", "right"];
 
     internal static string? Build(BlockSupports supports, JsonElement attrs, List<string> classes, bool inlinePresets = false)
     {
         var declarations = new List<string>();
+        var hasInlinePadding = false;
         if (supports.Padding && Text(attrs, "padding") is { } padding && Slug().IsMatch(padding))
         {
             classes.Add("has-padding-" + padding);
+            hasInlinePadding = true;
         }
 
         foreach (var side in Sides)
         {
-            Add(supports.Padding, "padding", side, Length().IsMatch);
+            var hasPadding = Add(supports.Padding, "padding", side, Length().IsMatch);
+            hasInlinePadding |= hasPadding && side is ("left" or "right");
         }
 
         foreach (var side in Sides)
@@ -26,13 +30,17 @@ internal static partial class BlockSpacing
             Add(supports.Margin.Contains(side, StringComparer.Ordinal), "margin", side, SignedLength().IsMatch);
         }
 
+        // 约束布局需要区分作者横向留白与只在纵向设置的间距。
+        if (supports.Layout && hasInlinePadding)
+            classes.Add(InlinePaddingClass);
+
         return declarations.Count == 0 ? null : string.Join(';', declarations);
 
-        void Add(bool supported, string kind, string side, Func<string, bool> accepts)
+        bool Add(bool supported, string kind, string side, Func<string, bool> accepts)
         {
             if (!supported)
             {
-                return;
+                return false;
             }
 
             var suffix = char.ToUpperInvariant(side[0]) + side[1..];
@@ -43,11 +51,14 @@ internal static partial class BlockSpacing
                 classes.Add($"has-{kind}-{side}-{preset}");
                 if (inlinePresets)
                     declarations.Add($"{kind}-{side}:var(--np-spacing-{preset})");
+                return true;
             }
-            else if (Text(attrs, customName) is { } custom && accepts(custom))
+            if (Text(attrs, customName) is { } custom && accepts(custom))
             {
                 declarations.Add(kind + "-" + side + ":" + custom);
+                return true;
             }
+            return false;
         }
     }
 

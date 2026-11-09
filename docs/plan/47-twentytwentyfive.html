@@ -582,4 +582,16 @@
 <p>源码核对包括已安装的 <code>edit-post.js</code> 偏好重载及元框布局、<code>template.php</code> 字段列表和新建切换、<code>ajax-actions.php</code> 行更新及权限、<code>editor.js</code> 站内链接补全和 REST 发布内容过滤。底部元框根元素的开合过渡为 0s，原版键盘调高时测到一个后代动画为 300ms，具体节点待确认。修前证据 <code>w21-authoring-freeze.json</code>、<code>w21-native-source.json</code>、<code>w21-editor-authoring-discovery-panels.json</code>、<code>w21-editor-authoring-discovery-dock.json</code> 和 <code>w21-editor-authoring-discovery-link-save.json</code>。</p>
 <p>修后隔离站 5200。两端作者和投稿者的 1440px／390px 共八组完成偏好重载、折叠、键盘和指针调高、尺寸恢复、字段增删改、正文保存重开、站内链接及 403 拒绝。本站展开、折叠及两次方向键后的高度与原版相同，向上拖动后为 454px／498px。390×540px 时两端均隐藏调高手柄，滚动后可以聚焦值输入，本站元框实测 310px，原版 409px。减少动效时本站手柄过渡为 0s。源码和实测还确认原版列出了他人草稿的测试键，本站候选排除该键和私密、密码保护来源的键。</p>
 <p>实测 <code>w21-editor-authoring-acceptance-both.json</code> 中四项 NetPress 候选断言因选项属性定位超时。复验 <code>w21-editor-authoring-acceptance-np-choices.json</code> 改用实际选择动作，四组均完成复用、进入新建、取消和回焦。声明字段共存、折叠保留表单、空白名称再次复用由组件用例覆盖。Release 构建零警告，Debug 和 Release 各 779 项通过、64 项条件跳过。编辑器 991 项、NP/UI 250 项通过，格式、CLI 与宿主冒烟通过。原版临时账号和夹具已删除，本站隔离账号已删除、夹具已入回收站。</p>
+<h2 id="author-blocks-and-media-layout">TT5-W22 专用作者区块与窄屏正文</h2>
+<p>基准 <code>ae796fd9</code>。实际 Docker WordPress 7.1.3、Twenty Twenty-Five 1.5 与隔离 NetPress 5201。四组为两端的 1440px 作者和 390px 投稿者。集中核对预格式、诗、引文、媒体和文本、阅读更多、分类目录、最新文章及术语查询，复用同一图片、父子分类和空分类夹具。已比对安装版 <code>block-library.js</code> 的编辑器、保存和渲染代码以及媒体 CSS 和主题根留白代码。</p>
+<table><thead><tr><th>编号</th><th>已证实差异</th><th>集中验收范围</th></tr></thead><tbody>
+<tr><td>W22-A／E-045 G16</td><td>裁切状态下，原版图片绝对定位，桌面真实拖宽后区块仍高 250px。本站图片留在网格排版中，桌面拖宽时高度从 323px 增至 374px，匿名页同为 374px。源码差异位于原版媒体与文字的 <code>style.css:102–118</code> 及本站 <code>BlockBaseCss.cs:113–119</code>。</td><td>编辑和访客共用裁切布局。实际拖动、重开、焦点和链接。核对较长正文、左右位置、移动堆叠、未裁切、视频和空态。</td></tr>
+<tr><td>W22-B／TT5-B05a</td><td>六条匿名路由在三宽共 18 个样本。390px 默认文章、页面与 RSS 正文在本站宽 330px，普通子块又减去两侧留白成为 270px，原版普通子块为 330px。768px 为约 614px 对 645px。1440px 普通块两端为 645px。本站 <code>theme.json</code> 的 body 留白与 <code>main.css:85–88</code> 的正文限宽叠加。</td><td>默认文章、独立页面、RSS、已全幅模板及普通、宽幅、全幅和嵌套。保留作者自定义留白与密码表单。在 390／768／1440px 同批核对内容宽度和页面溢出。</td></tr>
+</tbody></table>
+<p>正文保留预格式与诗的空白，桌面引文专门复验确认光标、撤销重做和同一记录重开。阅读更多的新标签、分类计数和下拉标签、最新文章全文及媒体、术语空项和数量均有实际控制与保存证据。原版作者整篇重载有一次超时，保存结果已从容器中的真实块标记核实。390px 投稿者两端均无上传入口，本站额外支持媒体库选入现有附件并保存，该授权差异单列。</p>
+<p>冻结清单 <code>w22-author-blocks-freeze.json</code>，含安装源码、作者与投稿者实测、裁切匿名页、三宽路由、引文和媒体库专项证据。临时 WordPress 账号、文章、术语及图片已删除，NetPress 隔离文章已入回收站，账号与术语已删除。</p>
+<p>W22-A 和 W22-B 合批修复。裁切图像由编辑器和前台共用基础样式控制，图像铺满媒体区域，区域高度由 250px 下限和正文共同决定。修后 5202 实测桌面作者、手机投稿者拖宽，裁切区分别在 58% 和 65% 保存后读回，拖动前后均高 250px，根过渡为 0s。匿名页核对左右位置、长正文、移动堆叠、焦点、未裁切及空态。裁切图链接实际开启新标签，视频实际播放。</p>
+<p>默认模板的全幅正文补偿 body 留白，普通及宽幅子块按视口限宽。区块布局明确区分作者横向内边距和纵向间距。手机、平板的作者横向值沿用现有设备样式规则。390px 的普通正文与宽幅块为 330px，全幅正文、全幅组和嵌套全幅为 390px。基础或手机左右各 22px 的全幅组内宽 346px，仅纵向留白的全幅组内宽 330px。兼容旧版整体内边距与独立纵向值。768px 和 1440px 普通正文为 645px。密码表单 330px，原返回路径保留。主题资源版本为 1.0.8。</p>
+<p>修后证据 <code>w22-layout-acceptance.json</code> 包含默认文章、默认页面与已有全幅主区夹具在三宽的 9 组验收。<code>w22-route-gutters-acceptance.json</code> 为两端 18 个路由与视口样本，<code>w22-author-blocks-discovery-np-acceptance.json</code> 为实际编辑、拖动、保存重开。样式生成输入与容器原版主题哈希一致。隔离文章已入回收站，临时账号、术语、模板覆盖及上传视频已回收。</p>
+<p>Release 构建零警告。Debug 和 Release 各 779 项通过、64 项按条件跳过。格式检查、CLI 和隔离宿主冒烟均通过。</p>
 </article></main></body></html>

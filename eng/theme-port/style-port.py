@@ -524,7 +524,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.7",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.8",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -570,10 +570,18 @@ SEARCH_CSS = """/* 搜索按钮沿用主题按钮间距，窄容器优先为输�
 FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自己的内边距。 */
 .np-twentytwentyfive>#main>:is(.np-columns.is-tt5-vertical-layout,.is-tt5-left-header){width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-twentytwentyfive .is-tt5-vertical-layout>.np-column{box-sizing:content-box}
-/* 全宽正文和全宽组保持铺满，普通及宽幅子块使用主题的全局留白。 */
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained):not([style*="padding"],[class*="has-padding-"])>:where(:not(.alignfull,.alignwide,.alignleft,.alignright,.post-password-form)){max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),calc(100% - var(--np-spacing-50) * 2))}
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained):not([style*="padding"],[class*="has-padding-"])>.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),calc(100% - var(--np-spacing-50) * 2))}
+/* 默认单篇主容器已在 body 留白内。全宽正文补偿这层留白及父块自己的内边距。 */
+.np-twentytwentyfive.singular>#main>main.is-layout-constrained:not(.alignfull,.alignwide,.alignleft,.alignright)>.np-post-content.alignfull,
+.np-twentytwentyfive.singular>#main>main.is-layout-constrained:not(.alignfull,.alignwide,.alignleft,.alignright)>.alignfull.is-layout-constrained>.np-post-content.alignfull{
+  margin-left:calc((var(--np-parent-padding-left,0px) + var(--np-spacing-50)) * -1)!important;
+  margin-right:calc((var(--np-parent-padding-right,0px) + var(--np-spacing-50)) * -1)!important;
+}
 .np-post-content>.post-password-form{max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),100%)}
+/* 按视口限宽。作者设置横向留白时，子块按父块的内容区域限宽。 */
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>*{--np-parent-inline-size:100%}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>*{--np-parent-inline-size:calc(100vw - var(--np-spacing-50) * 2)}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>:where(:not(.alignfull,.alignwide,.alignleft,.alignright)){max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),var(--np-parent-inline-size))}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),var(--np-parent-inline-size))}
 .post-password-form>:is(p,.post-password-form-invalid-password)+p{margin-block-start:var(--np-style-block-gap,1.2rem)}
 .post-password-form .wp-element-button{border:0;line-height:1.4}
 /* 对齐宽度的标题在弹性组中由布局控制，展开的页眉约束组补上全局留白。 */

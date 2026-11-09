@@ -142,7 +142,10 @@ internal static partial class BlockViewportStyles
         var declarations = new List<string>();
         Add(BlockTypography.Build(supports, attrs));
         Add(BlockColors.Build(definition, attrs, [], inlinePresets: true));
-        Add(BlockSpacing.Build(supports, attrs, [], inlinePresets: true));
+        var spacingClasses = new List<string>();
+        Add(BlockSpacing.Build(supports, attrs, spacingClasses, inlinePresets: true));
+        if (spacingClasses.Contains(BlockSpacing.InlinePaddingClass, StringComparer.Ordinal))
+            rules.Add(new Rule(selector + ">*", "--np-parent-inline-size:100%"));
         Add(BlockDimensions.Build(supports, attrs));
         if (definition.Attribute("backgroundImage") is not null)
         {

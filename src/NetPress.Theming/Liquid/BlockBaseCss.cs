@@ -115,7 +115,9 @@ public static class BlockBaseCss
         .np-media-text.has-media-on-the-right>.np-media-text__media{grid-column:2}.np-media-text.has-media-on-the-right>.np-media-text__content{grid-column:1}
         .np-media-text>.np-media-text__media :is(img,video){display:block;max-width:100%;height:auto;vertical-align:middle}.np-media-text>.np-media-text__media a{display:block}
         .np-media-text.is-vertically-aligned-top>:is(.np-media-text__media,.np-media-text__content){align-self:start}.np-media-text.is-vertically-aligned-bottom>:is(.np-media-text__media,.np-media-text__content){align-self:end}
-        .np-media-text.is-image-fill-element>.np-media-text__media{height:100%;min-height:250px}.np-media-text.is-image-fill-element>.np-media-text__media :is(img,a){width:100%;height:100%}.np-media-text.is-image-fill-element>.np-media-text__media img{object-fit:cover}
+        .np-media-text.is-image-fill-element>.np-media-text__media{position:relative;height:100%;min-height:250px}
+        .np-media-text.is-image-fill-element>.np-media-text__media>a{height:100%}
+        .np-media-text.is-image-fill-element>.np-media-text__media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
         @media(max-width:600px){.np-media-text.is-stacked-on-mobile{grid-template-columns:100%!important}.np-media-text.is-stacked-on-mobile>.np-media-text__media{grid-column:1;grid-row:1}.np-media-text.is-stacked-on-mobile>.np-media-text__content{grid-column:1;grid-row:2}}
         .np-cover{display:flex;align-items:center;justify-content:center;position:relative;isolation:isolate;min-height:430px;padding:1em;box-sizing:border-box;overflow:hidden}
         .np-cover.has-default-cover-font{--np-font-size-large:clamp(1.125rem,1.125rem + ((1vw - .2rem) * .392),1.375rem)}
