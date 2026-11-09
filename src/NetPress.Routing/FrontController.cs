@@ -203,6 +203,8 @@ public sealed class FrontController
         }
 
         // 3. 请求上下文就绪
+        if (contents.Items.Any(static item => item.IsProtected))
+            SetVisitorCacheHeaders(http, passwordProtected: true);
         _request.SetMain(route, contents, term, author, attachment);
         var resolved = new RequestResolved(_request);
         await _hooks.DoAsync(RequestHooks.Resolved, resolved, cancellationToken);
@@ -243,7 +245,7 @@ public sealed class FrontController
         await _hooks.DoAsync(RequestHooks.Completed, new RequestCompleted(_request, http.Response.StatusCode), cancellationToken);
     }
 
-    private static void SetVisitorCacheHeaders(HttpContext http)
+    private static void SetVisitorCacheHeaders(HttpContext http, bool passwordProtected = false)
     {
         var headers = http.Response.Headers;
         var vary = headers.GetCommaSeparatedValues(HeaderNames.Vary);
@@ -255,7 +257,7 @@ public sealed class FrontController
                 headers.AppendCommaSeparatedValues(HeaderNames.Vary, HeaderNames.Authorization);
         }
 
-        if (http.User.Identities.Any(static identity => identity.IsAuthenticated))
+        if (passwordProtected || http.User.Identities.Any(static identity => identity.IsAuthenticated))
         {
             if (!headers.GetCommaSeparatedValues(HeaderNames.CacheControl).Contains("no-store", StringComparer.OrdinalIgnoreCase))
                 headers.CacheControl = "private, no-store";

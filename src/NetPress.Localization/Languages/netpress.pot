@@ -29,6 +29,7 @@ msgstr ""
 msgid "Ability.ListAbilitiesAvailableToTheCurrentUser"
 msgstr ""
 
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:272
 #: src/NetPress.Api/Endpoints/OAuthApplicationEndpoints.cs:89
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:267
 #: src/NetPress.Theming/core/templates/account-denied.liquid:3
@@ -2477,28 +2478,28 @@ msgid "BlockPreviewContext.AContentTypeIsRequired"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/BlockPreviewContext.cs:32
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:216
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:339
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:435
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:448
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:467
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:500
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:523
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:551
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:218
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:346
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:442
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:455
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:474
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:507
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:530
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:558
 msgid "BlockPreviewContext.ContentDoesNotExist"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/BlockPreviewContext.cs:44
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:42
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:103
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:210
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:283
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:333
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:429
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:461
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:494
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:517
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:545
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:105
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:212
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:290
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:340
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:436
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:468
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:501
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:524
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:552
 #: src/NetPress.Api/Endpoints/TypeEndpoints.cs:56
 msgid "BlockPreviewContext.ContentTypeIsNotRegistered"
 msgstr ""
@@ -5431,7 +5432,7 @@ msgstr ""
 msgid "Content.Autosave"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:534
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:541
 msgid "Content.ContentHasNoRevisionNumbered"
 msgstr ""
 
@@ -8370,7 +8371,7 @@ msgstr ""
 msgid "EditorNotes.Invalid"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:236
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:238
 #: src/NetPress.Api/Endpoints/EditorNoteEndpoints.cs:184
 msgid "EditorNotes.InvalidSearch"
 msgstr ""
@@ -18132,6 +18133,7 @@ msgstr ""
 msgid "PostPassword.Enter"
 msgstr ""
 
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:272
 #: src/NetPress.Routing/ContentPasswordGate.cs:96
 msgid "PostPassword.Invalid"
 msgstr ""
@@ -21829,7 +21831,7 @@ msgstr ""
 msgid "SiteEditor.FrontPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:387
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:394
 msgid "SiteEditor.FutureDateRequired"
 msgstr ""
 
@@ -21850,7 +21852,7 @@ msgstr ""
 msgid "SiteEditor.Identity"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:371
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:378
 msgid "SiteEditor.InvalidParent"
 msgstr ""
 
@@ -21942,7 +21944,7 @@ msgstr ""
 msgid "SiteEditor.QuickEdit"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:366
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:373
 msgid "SiteEditor.ReadingTemplateLocked"
 msgstr ""
 

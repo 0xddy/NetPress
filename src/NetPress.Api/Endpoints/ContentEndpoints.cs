@@ -66,6 +66,8 @@ public static class ContentEndpoints
         }
 
         var result = await contents.QueryAsync(query, cancellationToken);
+        if (result.Items.Any(static item => item.IsProtected))
+            http.Response.Headers.CacheControl = "private, no-store";
         Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
         var items = await writer.WriteAsync(result.Items, IncludeSet.Parse(Value(q["include"])), http, cancellationToken);
         return Results.Ok(new PageResponse<System.Text.Json.Nodes.JsonObject>(items, result.Page, result.PageSize, result.Total));
@@ -203,7 +205,7 @@ public static class ContentEndpoints
         return (query, null);
     }
 
-    private static async Task<IResult> GetAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ContentJson writer, ISiteOptions site, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, IContentPasswordGate passwords, ContentJson writer, ISiteOptions site, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
@@ -255,8 +257,8 @@ public static class ContentEndpoints
             return Results.Ok(options);
         }
 
-        // 修订数量随编辑权限和历史保留策略变化，文章版本不能单独验证这种表示。
-        if (quickEdit || http.Request.Query["revisionCount"] == "1")
+        // 密码、修订权限和历史保留策略均可能改变同一内容版本的响应正文。
+        if (content.IsProtected || quickEdit || http.Request.Query["revisionCount"] == "1")
         {
             http.Response.Headers.CacheControl = "private, no-store";
         }
@@ -265,6 +267,11 @@ public static class ContentEndpoints
             return Results.StatusCode(StatusCodes.Status304NotModified);
         }
 
+        var password = http.Request.Query["password"];
+        if (content.IsProtected && !StringValues.IsNullOrEmpty(password) && !passwords.Matches(content, password.ToString()))
+            return Problems.Problem(StatusCodes.Status403Forbidden, "Ability.NoPermission", "PostPassword.Invalid");
+
+        // 保留写入时 If-Match 所需的版本标签。
         Etags.Write(http, content.Version);
         var response = await writer.WriteAsync(content, IncludeSet.Parse(Value(http.Request.Query["include"])), http, cancellationToken);
         if (quickEdit)

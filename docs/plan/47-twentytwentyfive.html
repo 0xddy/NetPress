@@ -679,4 +679,14 @@
 <p>本站 390px 投稿者的原件访问与写入均返回 403，脱离同步、撤销、重做、保存 200 及重开通过。桌面作者只获自己原件的编辑链接。原件保存 200 后，原编辑页预览和另一打开窗口中的实例都更新。原编辑页保留未保存的段落，实例覆盖字段、两篇访客文章和当前文章的已保存版本均保留。</p>
 <p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w31-native-source.json</code>、<code>w31-native-crash-baseline.json</code>、<code>w31-freeze.json</code>、两组修前证据、<code>w31-final-verification.json</code> 及对应原始记录。原版临时夹具已删除，本站临时账号、测试插件已删除，文章移入回收站，两座隔离宿主已关闭。</p>
 <p>Release 构建零警告，全量 779 项通过、64 项按条件跳过。Debug 全量首轮 778 项通过、64 项按条件跳过，一条主题更新角标用例失败，隔离目录定向复验该类 5 项通过。编辑器 992 项、类型、定向 ESLint、翻译清单、CLI 和宿主健康检查通过。格式校验退出 0，加载工作区时报告警告。</p>
+<h2 id="visitor-password-form-and-cache">TT5-W32 密码保护访客页与缓存边界</h2>
+<p>基准 <code>876e0291</code>。原版 Docker WordPress 7.1.3、Twenty Twenty-Five 1.5，本站修前 5222、修后 5223。核对安装版 <code>get_the_password_form</code>、<code>post_password_required</code>、<code>wp-login.php</code> 的 <code>postpass</code> 分支、正文块和 REST 读取权限，并对照本站表单、提交、前台控制器与 API 内容投影。</p>
+<table><thead><tr><th>编号</th><th>修前实测</th><th>批量处理</th></tr></thead><tbody>
+<tr><td>W32-A／E-020 表单交互</td><td>当前两端的必填、错误提示和回车解锁已接通。原版错密表单另有 <code>password-form-error</code> 状态类。</td><td>补齐状态类。统一复验浏览器必填、焦点、错密提示与字段关联、同页刷新和跨页隔离。</td></tr>
+<tr><td>W32-B／E-020 访客 HTML</td><td>本站无评论的保护页面解锁后缺少 <code>Cache-Control</code>。原版解锁后仍禁用存储。</td><td>含保护内容的主查询响应禁用存储并按 Cookie 区分。新访客仍只看到表单。</td></tr>
+<tr><td>W32-C／E-020 REST</td><td>本站单条的锁定与解锁表示共用版本校验，锁定请求带旧标签返回 304。含保护内容的列表和单条读取没有禁止存储。原版单条显式错密返回 403，本站沿用 Cookie 权限。</td><td>单条和列表明确禁止存储。保护单条根据当前请求生成响应，版本标签继续供写入并发校验使用。显式错密返回 403，缺省匿名读取保留正文和摘要的遮蔽。</td></tr>
+</tbody></table>
+<p>两端 1440、390、320px 共六组，673 项浏览器断言通过。覆盖正文、评论表单恢复、同密码页面、不同密码页面、替换密码后旧文章重锁，以及全新匿名上下文。表单宽度分别为 645、330、260px，均无横向溢出且无转场。桌面两端导航夹具的内容量不同，截图使用表单内部尺寸核对。本站保留 <code>HttpOnly</code>、<code>aria-invalid</code> 和当前密码自动填充。</p>
+<p>G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w32-native-source.json</code>、<code>w32-freeze.json</code>、<code>w32-visitor-baseline.json</code>、<code>w32-visitor-acceptance.json</code> 和 <code>w32-final-verification.json</code>。临时文章与页面已回收，两座隔离宿主已关闭。订阅与嵌入继续引用 W12 和 W28 的证据。</p>
+<p>Release 构建零警告。Debug 与 Release 全量首轮各 778 项通过、64 项按条件跳过，各有一条翻译清单源码位置校验失败。重新提取后翻译键集合一致，两个配置定向复验各 2 项通过。密码保护定向场景 3 项通过，CLI 与宿主冒烟通过。格式校验退出 0，加载工作区时报告警告。</p>
 </article></main></body></html>

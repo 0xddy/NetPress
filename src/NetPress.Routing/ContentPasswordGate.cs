@@ -96,8 +96,9 @@ public sealed class ContentPasswordGate : IContentPasswordGate
             ? $"<div class=\"post-password-form-invalid-password\" role=\"alert\"><p id=\"{errorId}\">{WebUtility.HtmlEncode(_translator["PostPassword.Invalid"].Value)}</p></div>"
             : "";
         var describedBy = incorrect ? $" aria-invalid=\"true\" aria-describedby=\"{errorId}\"" : "";
+        var errorClass = incorrect ? " password-form-error" : "";
         return new Html(
-            $"<form class=\"post-password-form\" method=\"post\" action=\"{ContentPassword.FormAction}\">" +
+            $"<form class=\"post-password-form{errorClass}\" method=\"post\" action=\"{ContentPassword.FormAction}\">" +
             error +
             $"<p>{WebUtility.HtmlEncode(prompt)}</p>" +
             $"<p><label for=\"{id}\">{WebUtility.HtmlEncode(label)} <input name=\"password\" id=\"{id}\" type=\"password\" spellcheck=\"false\" size=\"20\" autocomplete=\"current-password\" required{describedBy}></label> " +

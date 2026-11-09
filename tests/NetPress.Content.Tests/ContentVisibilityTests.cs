@@ -65,7 +65,8 @@ public sealed partial class ContentVisibilityTests
         Assert.Null(opened.Password);
 
         // —— 步骤：前台密码保护的内容先出密码表单 ——
-        await SaveAsync(store, new ContentDraft("post") { Title = "机密", Slug = "secret", Status = ContentStatus.Published, Password = "open-sesame", Excerpt = "真正的摘要", Body = BlockTree.FromText("机密正文") });
+        var protectedPost = await SaveAsync(store, new ContentDraft("post") { Title = "机密", Slug = "secret", Status = ContentStatus.Published, Password = "open-sesame", Excerpt = "真正的摘要", Body = BlockTree.FromText("机密正文") });
+        await SaveAsync(store, new ContentDraft("page") { Title = "机密页面", Slug = "protected-page", Status = ContentStatus.Published, Password = "open-sesame", Body = BlockTree.FromText("机密页面正文") });
 
         var locked = await site.SendAsync("/secret", Ct);
         Assert.Equal(200, locked.StatusCode);
@@ -112,6 +113,7 @@ public sealed partial class ContentVisibilityTests
         Assert.Contains("post-password-form-invalid-password", stillLocked.Body, StringComparison.Ordinal);
         using (var retry = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(stillLocked.Body))
         {
+            Assert.NotNull(retry.QuerySelector("form.post-password-form.password-form-error"));
             var describedBy = retry.QuerySelector(".post-password-form input[name=password]")!.GetAttribute("aria-describedby");
             Assert.NotNull(describedBy);
             Assert.Equal("密码无效。", retry.GetElementById(describedBy)!.TextContent);
@@ -133,6 +135,26 @@ public sealed partial class ContentVisibilityTests
         Assert.DoesNotContain("post-password-form", unlocked.Body, StringComparison.Ordinal);
         var frontUnlocked = await site.SendAsync(new TestRequest("/") { Headers = ApiClient.Headers(("Cookie", postpass)) }, Ct);
         Assert.Contains("真正的摘要", frontUnlocked.Body, StringComparison.Ordinal);
+
+        // 同密码的无评论页面也能解锁，后续没有 Cookie 的访客仍只能看到表单。
+        var passwordCookie = ApiClient.Headers(("Cookie", postpass));
+        var unlockedPage = await ApiClient.GetAsync(site, "/protected-page", headers: passwordCookie, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, unlockedPage.StatusCode);
+        Assert.Contains("<p>机密页面正文</p>", unlockedPage.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"comments\"", unlockedPage.Body, StringComparison.Ordinal);
+        Assert.Contains("private", unlockedPage.Headers.GetCommaSeparatedValues("Cache-Control"));
+        Assert.Contains("no-store", unlockedPage.Headers.GetCommaSeparatedValues("Cache-Control"));
+        Assert.Contains("Cookie", unlockedPage.Headers.Vary.ToString(), StringComparison.OrdinalIgnoreCase);
+        var lockedPage = await site.SendAsync("/protected-page", Ct);
+        Assert.Contains("post-password-form", lockedPage.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("机密页面正文", lockedPage.Body, StringComparison.Ordinal);
+
+        var apiPath = $"/api/v1/content/post/{protectedPost.Id}";
+        var cookieResponse = await ApiClient.GetAsync(site, apiPath, headers: passwordCookie, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, cookieResponse.StatusCode);
+        Assert.Equal("真正的摘要", ApiClient.Json(cookieResponse).GetProperty("excerpt").GetString());
+        var wrongWithCookie = await ApiClient.GetAsync(site, apiPath + "?password=nope", headers: passwordCookie, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, wrongWithCookie.StatusCode);
 
         // 共享订阅按请求处理密码，匿名请求不会收到已解锁的摘要或全文。
         var settings = scope.ServiceProvider.GetRequiredService<ISettingStore>();
@@ -171,45 +193,71 @@ public sealed partial class ContentVisibilityTests
         await using (var scope = site.CreateScope())
         {
             var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
-            id = (await SaveAsync(store, new ContentDraft("post") { Title = "公开的", Status = ContentStatus.Published, Body = BlockTree.FromText("正文在这") })).Id;
+            id = (await SaveAsync(store, new ContentDraft("post") { Title = "公开的", Status = ContentStatus.Published, Excerpt = "受保护的摘要", Body = BlockTree.FromText("protected body") })).Id;
         }
 
         // —— 步骤：REST 的密码与置顶字段 ——
         // 编辑设密码并置顶
+        const string password = "rest-open-sesame";
+        var path = $"/api/v1/content/post/{id}";
         var customFields = new Dictionary<string, string[]>(StringComparer.Ordinal) { ["  来源  "] = ["", "中文😀", "<script>文本()</script>", "中文😀"] };
-        var put = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{id}", new { password = "pw", sticky = true, customFields }, users.Editor, cancellationToken: Ct);
+        var put = await ApiClient.SendAsync(site, "PUT", path, new { password, sticky = true, customFields }, users.Editor, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, put.StatusCode);
         var edited = ApiClient.Json(put);
         Assert.True(edited.GetProperty("protected").GetBoolean());
         Assert.True(edited.GetProperty("sticky").GetBoolean());
-        Assert.Equal("pw", edited.GetProperty("password").GetString());
+        Assert.Equal(password, edited.GetProperty("password").GetString());
         Assert.Equal(customFields["  来源  "], edited.GetProperty("customFields").GetProperty("来源").EnumerateArray().Select(value => value.GetString()));
         Assert.Equal(JsonValueKind.Object, edited.GetProperty("fields").ValueKind);
         Assert.False(edited.GetProperty("fields").TryGetProperty("来源", out _));
 
-        // 匿名：只知道受保护，正文与摘要没有；带 ?password= 对了就有
-        var anonymous = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{id}", cancellationToken: Ct));
+        // 同一版本的条件请求仍按本次密码返回对应的正文，显式输错返回 403。
+        var passwordPath = path + "?password=" + password;
+        var unlockedResponse = await ApiClient.GetAsync(site, passwordPath, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, unlockedResponse.StatusCode);
+        Assert.Contains("private", unlockedResponse.Headers.GetCommaSeparatedValues("Cache-Control"));
+        Assert.Contains("no-store", unlockedResponse.Headers.GetCommaSeparatedValues("Cache-Control"));
+        var withPassword = ApiClient.Json(unlockedResponse);
+        Assert.Equal("protected body", withPassword.GetProperty("body").GetProperty("blocks")[0].GetProperty("attrs").GetProperty("text").GetString());
+        Assert.Equal("受保护的摘要", withPassword.GetProperty("excerpt").GetString());
+        Assert.False(withPassword.TryGetProperty("password", out _));
+        Assert.False(withPassword.TryGetProperty("customFields", out _));
+        Assert.DoesNotContain(password, unlockedResponse.Body, StringComparison.Ordinal);
+
+        var etag = unlockedResponse.Headers.ETag.ToString();
+        Assert.NotEmpty(etag);
+        var conditional = ApiClient.Headers(("If-None-Match", etag));
+        var anonymousResponse = await ApiClient.GetAsync(site, path, headers: conditional, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, anonymousResponse.StatusCode);
+        Assert.Equal(etag, anonymousResponse.Headers.ETag.ToString());
+        var anonymous = ApiClient.Json(anonymousResponse);
         Assert.True(anonymous.GetProperty("protected").GetBoolean());
         Assert.Equal(0, anonymous.GetProperty("body").GetProperty("blocks").GetArrayLength());
         Assert.Equal(JsonValueKind.Null, anonymous.GetProperty("excerpt").ValueKind);
         Assert.False(anonymous.TryGetProperty("password", out _));
         Assert.False(anonymous.TryGetProperty("customFields", out _));
-        var withPassword = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{id}?password=pw", cancellationToken: Ct));
-        Assert.Equal(1, withPassword.GetProperty("body").GetProperty("blocks").GetArrayLength());
-        Assert.False(withPassword.TryGetProperty("password", out _));
-        Assert.False(withPassword.TryGetProperty("customFields", out _));
-        var reader = ApiClient.Json(await ApiClient.GetAsync(site, $"/api/v1/content/post/{id}", users.Subscriber, cancellationToken: Ct));
+        var conditionalUnlocked = await ApiClient.GetAsync(site, passwordPath, headers: conditional, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, conditionalUnlocked.StatusCode);
+        Assert.Equal(unlockedResponse.Body, conditionalUnlocked.Body);
+        var wrongPassword = await ApiClient.GetAsync(site, path + "?password=nope", headers: conditional, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, wrongPassword.StatusCode);
+        var reader = ApiClient.Json(await ApiClient.GetAsync(site, path, users.Subscriber, cancellationToken: Ct));
         Assert.False(reader.TryGetProperty("customFields", out _));
 
         // 列表筛选置顶
-        var stickyList = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/post?sticky=true", cancellationToken: Ct));
+        var stickyResponse = await ApiClient.GetAsync(site, "/api/v1/content/post?sticky=true", cancellationToken: Ct);
+        Assert.Contains("private", stickyResponse.Headers.GetCommaSeparatedValues("Cache-Control"));
+        Assert.Contains("no-store", stickyResponse.Headers.GetCommaSeparatedValues("Cache-Control"));
+        var stickyList = ApiClient.Json(stickyResponse);
         Assert.Equal(1, stickyList.GetProperty("total").GetInt32());
         Assert.False(stickyList.GetProperty("items")[0].TryGetProperty("customFields", out _));
         var plainList = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/content/post?sticky=false", cancellationToken: Ct));
         Assert.Equal(0, plainList.GetProperty("total").GetInt32());
 
-        // 空串去掉密码
-        var cleared = ApiClient.Json(await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/post/{id}", new { password = "" }, users.Editor, cancellationToken: Ct));
+        // 读取返回的版本标签仍可用来匹配写入，空串去掉密码。
+        var clearedResponse = await ApiClient.SendAsync(site, "PUT", path, new { password = "" }, users.Editor, ApiClient.Headers(("If-Match", etag)), Ct);
+        Assert.Equal(StatusCodes.Status200OK, clearedResponse.StatusCode);
+        var cleared = ApiClient.Json(clearedResponse);
         Assert.False(cleared.GetProperty("protected").GetBoolean());
         Assert.True(cleared.GetProperty("sticky").GetBoolean());
         // PUT 省略元数据保留快照，显式空对象清空；拒绝写入不能偷改版本。
