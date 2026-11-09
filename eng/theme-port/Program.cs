@@ -51,8 +51,9 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         Load("patterns", "*.php", 98);
         Load("parts", "*.html", 7);
         Load("templates", "*.html", 8);
+        var templatePartAreas = LoadTemplatePartAreas();
         foreach (var source in _sources.Values.OrderBy(static item => item.Key, StringComparer.Ordinal))
-            Convert(source);
+            Convert(source, templatePartAreas);
 
         var report = new JsonObject
         {
@@ -125,8 +126,32 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         }
     }
 
-    private void Convert(SourceFile source)
+    /// <summary>从上游主题登记读取模板部件所属区域。</summary>
+    private Dictionary<string, string> LoadTemplatePartAreas()
     {
+        var theme = JsonNode.Parse(File.ReadAllText(Path.Combine(sourceDirectory, "theme.json")));
+        if (theme?["templateParts"] is not JsonArray parts)
+            throw new InvalidDataException("上游主题缺少模板部件登记。");
+
+        var areas = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var part in parts)
+        {
+            if (part?["name"]?.GetValue<string>() is not { Length: > 0 } name
+                || part["area"]?.GetValue<string>() is not { Length: > 0 } area
+                || !areas.TryAdd(name, area))
+            {
+                throw new InvalidDataException($"上游模板部件登记无效：{part}。");
+            }
+        }
+        return areas;
+    }
+
+    private void Convert(SourceFile source, IReadOnlyDictionary<string, string> templatePartAreas)
+    {
+        var templateTypes = Split(source.Headers.GetValueOrDefault("Template Types"));
+        var templateRoots = source.Directory == "patterns" && templateTypes.Length > 0
+            ? ParseBlocks(source.Markup).Where(static block => block.Indices.Length == 1).ToArray()
+            : [];
         var references = new JsonArray();
         var expanded = Expand(source, [], references, source.Directory == "templates");
         var sourceBlocks = ParseBlocks(expanded);
@@ -142,7 +167,7 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
             Adapt(block, matched, adaptations);
             Audit(block, expanded, differences, matched, adaptations);
         }
-        AdaptTemplateLayout(relative, tree.Blocks);
+        AdaptTemplateLayout(relative, tree.Blocks, templateRoots, templatePartAreas);
         AdaptQueryPatternIdentity(relative, tree);
         foreach (var block in tree.Flatten())
         {
@@ -165,7 +190,7 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         {
             ["file"] = source.Key + (source.Directory == "patterns" ? ".php" : ".html"),
             ["categories"] = Strings(categories),
-            ["templateTypes"] = Strings(Split(source.Headers.GetValueOrDefault("Template Types"))),
+            ["templateTypes"] = Strings(templateTypes),
             ["viewportWidth"] = source.Headers.GetValueOrDefault("Viewport width"),
             ["inserter"] = sourceInserter,
         };
@@ -333,11 +358,10 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
     }
 
     /// <summary>恢复展开模板部件时丢失的地标与整页布局标记，保留已分配的区块 ID。</summary>
-    private static void AdaptTemplateLayout(string relative, IReadOnlyList<Block> blocks)
+    private static void AdaptTemplateLayout(string relative, IReadOnlyList<Block> blocks,
+        IReadOnlyList<SourceBlock> templateRoots, IReadOnlyDictionary<string, string> templatePartAreas)
     {
-        if (relative is "post-with-left-aligned-content" or "template-single-offset" or "template-single-text-blog"
-            or "template-single-photo-blog" or "template-single-news-blog" or "template-single-vertical-header-blog"
-            or "template-page-photo-blog" or "template-page-vertical-header-blog")
+        if (templateRoots is [.., var last] && IsTemplatePartArea(last, "footer", templatePartAreas))
         {
             if (blocks is not [.., { Type: "core/group", Attrs: { } footerRaw } footer])
                 throw new InvalidDataException($"不能匹配页脚组：{relative}。");
@@ -356,8 +380,7 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
         };
         var largeNewsHeader = relative is "template-home-news-blog" or "template-home-posts-grid-news-blog"
             or "template-home-with-sidebar-news-blog" or "template-archive-news-blog" or "template-single-news-blog";
-        if (headerClass is not null || largeNewsHeader
-            || relative is "template-single-text-blog" or "template-single-photo-blog" or "template-page-photo-blog")
+        if (templateRoots is [var first, ..] && IsTemplatePartArea(first, "header", templatePartAreas))
         {
             if (blocks is not [{ Type: "core/group", Attrs: { } headerRaw } header, ..])
             {
@@ -412,6 +435,12 @@ internal sealed partial class Port(string sourceDirectory, string outputDirector
             },
         ];
     }
+
+    /// <summary>通过未展开的部件引用查询其登记区域。</summary>
+    private static bool IsTemplatePartArea(SourceBlock source, string area, IReadOnlyDictionary<string, string> templatePartAreas)
+        => source.Type == "core/template-part"
+            && source.Attributes["slug"]?.GetValue<string>() is { } slug
+            && templatePartAreas.GetValueOrDefault(slug) == area;
 
     /// <summary>恢复已核对的单根查询样板身份，让展开的区段仍可切换内容与设计编辑。</summary>
     private void AdaptQueryPatternIdentity(string relative, BlockTree tree)

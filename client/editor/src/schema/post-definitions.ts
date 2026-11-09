@@ -15,6 +15,7 @@ export const POST_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
       overlayColor: { type: "string", default: null }, customOverlayColor: { type: "string", default: null },
       gradient: { type: "string", default: null }, customGradient: { type: "string", default: null },
       duotone: { type: "array", items: "string", default: null }, duotonePreset: { type: "string", default: null },
+      useFirstImageFromPost: { type: "boolean", default: false },
     } },
   { name: "core/post-content", get title() { return __("PostContent.Title"); }, get description() { return __("PostContent.Description"); }, category: "theme", icon: "post-content", usesContext: ["contentId", "contentType"], render: "renderer", content: { kind: "none" },
     attributes: { tagName: { type: "enum", values: ["div", "main", "section", "article"], default: "div" }, customCss: { type: "string", default: null, maxLength: 8192 }, elements: { type: "object" }, layout: { type: "object" }, backgroundImage: { type: "object" },

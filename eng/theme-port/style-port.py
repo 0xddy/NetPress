@@ -507,6 +507,10 @@ ul.is-style-checkmark-list li{padding-inline-start:1ch}
 :where(.np-post-terms.is-style-post-terms-1)>a{display:inline-block}
 .skip-link:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip-link:focus{position:fixed;inset-block-start:1rem;inset-inline-start:1rem;z-index:100000;padding:.75rem 1rem;background:var(--np-color-base);color:var(--np-color-contrast)}
+/* 桌面独立子菜单箭头按原版图标宽度占位。 */
+@media(min-width:600px){
+  .np-navigation>.np-navigation__list .np-navigation__toggle:not([hidden],[data-trigger="click"],[data-indicator="none"],.np-navigation__dialog *){min-width:.6em;min-height:.6em}
+}
 """
 
 
@@ -524,7 +528,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.8",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.9",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -570,6 +574,15 @@ SEARCH_CSS = """/* 搜索按钮沿用主题按钮间距，窄容器优先为输�
 FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自己的内边距。 */
 .np-twentytwentyfive>#main>:is(.np-columns.is-tt5-vertical-layout,.is-tt5-left-header){width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-twentytwentyfive .is-tt5-vertical-layout>.np-column{box-sizing:content-box}
+/* 将 body 的横向留白移到地标内部，大标题组的底边也延伸至视口边缘。 */
+.np-twentytwentyfive>:is(.site-header,.site-footer),
+.np-twentytwentyfive>.site-header>.np-region-header-large-title>.np-group:not(.alignfull,.np-has-inline-padding):has(>.alignwide>.is-tt5-large-site-title),
+.np-twentytwentyfive>#main>:is(header,footer).np-group:not(.alignfull,.np-has-inline-padding,.is-tt5-left-header,.is-tt5-offset-header,.is-tt5-news-search-header){
+  width:calc(100% + var(--np-spacing-50) * 2);
+  max-width:none;
+  margin-inline:calc(var(--np-spacing-50) * -1);
+  padding-inline:var(--np-spacing-50);
+}
 /* 默认单篇主容器已在 body 留白内。全宽正文补偿这层留白及父块自己的内边距。 */
 .np-twentytwentyfive.singular>#main>main.is-layout-constrained:not(.alignfull,.alignwide,.alignleft,.alignright)>.np-post-content.alignfull,
 .np-twentytwentyfive.singular>#main>main.is-layout-constrained:not(.alignfull,.alignwide,.alignleft,.alignright)>.alignfull.is-layout-constrained>.np-post-content.alignfull{

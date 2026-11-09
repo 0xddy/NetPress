@@ -8,7 +8,8 @@
         "align": "full",
         "layout": {
           "type": "default"
-        }
+        },
+        "tagName": "header"
       },
       "children": [
         {
@@ -281,7 +282,8 @@
         "paddingBottom": "50",
         "layout": {
           "type": "constrained"
-        }
+        },
+        "tagName": "footer"
       },
       "children": [
         {

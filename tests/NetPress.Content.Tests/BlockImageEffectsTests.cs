@@ -40,7 +40,7 @@ public sealed class BlockImageEffectsTests
         var body = BlockTree.Parse("""
             {"v":1,"future":{"keep":[null,"未知"]},"blocks":[
               {"type":"core/image","id":"effects-main","attrs":{"src":"/main-effects.png","alt":"主图片","caption":"图注<strong>原样</strong>","title":"图片标题","className":"effects-main author-image","marginTop":"small","customMarginBottom":"12px","metadata":{"plugin":{"keep":true}},"aspectRatio":"4/3","width":320,"height":"180px","scale":"cover","focalPoint":{"x":0.25,"y":0.75},"link":"/image-target","linkDestination":"custom","linkTarget":"_blank","rel":"nofollow","linkClass":"author-link","duotone":["#123456","#abcdef"],"border":{"color":"var:preset|color|primary","width":"3px","style":"solid"},"borderTop":{"color":"#112233","width":"4px","style":"dashed"},"borderRight":{"color":"#223344","width":"0","style":"none"},"borderBottom":{"color":"#334455","width":"2em","style":"dotted"},"borderLeft":{"color":"#445566","width":"1rem","style":"solid"},"borderRadius":{"topLeft":"5px","topRight":"6px","bottomLeft":"7px","bottomRight":"8px"},"shadow":"var:preset|shadow|deep","futureEffect":{"keep":true}}},
-              {"type":"core/post-featured-image","attrs":{"className":"effects-featured","isLink":true,"size":"full","border":{"color":"#abcdef","width":"2px","style":"solid"},"borderRadius":{"all":"9px"},"shadow":"inset 1px 2px 3px #123456"}},
+              {"type":"core/post-featured-image","attrs":{"className":"effects-featured","isLink":true,"useFirstImageFromPost":true,"size":"full","border":{"color":"#abcdef","width":"2px","style":"solid"},"borderRadius":{"all":"9px"},"shadow":"inset 1px 2px 3px #123456"}},
               {"type":"core/gallery","children":[{"type":"core/image","attrs":{"src":"/gallery-effects.png","alt":"图库图片","caption":"图库图注","className":"effects-gallery","borderRadius":{"all":"10px"},"shadow":"none"}}]},
               {"type":"core/image","attrs":{"src":"/unsafe-effects.png","className":"effects-unsafe","border":{"color":"url(/unsafe-border)","width":"1px;color:red","style":"url(/unsafe-line)"},"borderRadius":{"all":"url(/unsafe-radius)"},"shadow":"url(/unsafe-shadow)"}},
               {"type":"core/image","attrs":{"src":"/declarations-effects.png","className":"effects-declarations","border":{"width":"0","style":"none"},"shadow":"1px 1px #fff;color:red"}},
@@ -214,6 +214,7 @@ public sealed class BlockImageEffectsTests
             Assert.Equal(320, restoredImage.GetInt32("width"));
             Assert.Equal(180, restoredImage.GetInt32("height"));
             Assert.Equal("core/post-featured-image", restored.Blocks[1].Type);
+            Assert.True(restored.Blocks[1].GetBoolean("useFirstImageFromPost"));
             Assert.Equal("full", restored.Blocks[1].GetString("size"));
             Assert.True(restored.Blocks[1].GetBoolean("isLink"));
             Assert.Equal("effects-featured", restored.Blocks[1].GetString("className"));

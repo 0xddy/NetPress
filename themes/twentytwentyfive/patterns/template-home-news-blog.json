@@ -958,7 +958,8 @@
         "layout": {
           "type": "constrained",
           "justifyContent": "center"
-        }
+        },
+        "tagName": "footer"
       },
       "children": [
         {

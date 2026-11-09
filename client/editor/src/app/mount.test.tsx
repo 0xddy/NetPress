@@ -1,11 +1,12 @@
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import { __, type MediaChoice } from "@netpress/editor-sdk";
+import { __, type Block, type MediaChoice, type PreviewContext } from "@netpress/editor-sdk";
 import { undo, redo } from "prosemirror-history";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { editPostText, closePostTextHistory } from "../canvas/post-text";
 import { toggleBlockHtml } from "../canvas/inline-html";
 import { setImageDimensions } from "../canvas/image-dimensions";
+import { findById } from "../serialize/ids";
 import type { MountContext } from "../context";
 import { BINDINGS_ATTR } from "../schema/schema";
 import { CORE_BLOCKS } from "../schema/definitions";
@@ -109,6 +110,56 @@ function enter(source: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+it("当前文章未保存的正文图变化只刷新启用回退的特色图预览", async () => {
+  const previews: { block: Block; context: PreviewContext }[] = [];
+  const originalFetch = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (!String(url).endsWith("/blocks/render")) return originalFetch(url, init);
+    const request = JSON.parse(String(init?.body)) as (typeof previews)[number];
+    if (request.block.type !== "core/post-featured-image") return Response.json({ html: "" });
+    previews.push(request);
+    const source = request.block.attrs?.useFirstImageFromPost === true
+      ? request.context.draft?.body?.blocks.find((block) => block.type === "core/image")?.attrs?.src
+      : undefined;
+    return Response.json({ html: `<figure class="np-post-featured-image">${source ? `<img src="${source}">` : ""}</figure>` });
+  });
+  const settlePreview = () => vi.advanceTimersByTimeAsync(600);
+  await act(async () => {
+    mounted.destroy();
+    mounted = startApp(host, context, data, CORE_BLOCKS, {
+      ...emptyPost("posts"), id: 7,
+      body: { v: 1, blocks: [
+        { id: "fallback", type: "core/post-featured-image", attrs: { useFirstImageFromPost: true } },
+        { id: "default", type: "core/post-featured-image" },
+        { id: "body-image", type: "core/image", attrs: { src: "/body-original.png" } },
+      ] },
+    });
+    await settlePreview();
+  });
+
+  const { canvas } = mounted.services.store;
+  const { view } = canvas;
+  const node = (id: string) => findById(view.state.doc, id)!;
+  const source = (id: string) => (view.nodeDOM(node(id).pos) as Element).querySelector("img")?.getAttribute("src");
+  expect(source("fallback")).toBe("/body-original.png");
+  expect(source("default")).toBeUndefined();
+  expect(node("default").node.attrs.useFirstImageFromPost).toBe(false);
+  previews.length = 0;
+
+  await act(async () => {
+    view.dispatch(view.state.tr.setNodeAttribute(node("body-image").pos, "src", "/body-draft.png"));
+    await settlePreview();
+  });
+
+  expect(source("fallback")).toBe("/body-draft.png");
+  expect(source("default")).toBeUndefined();
+  expect(previews).toHaveLength(1);
+  expect(previews[0]).toMatchObject({
+    block: { id: "fallback", attrs: { useFirstImageFromPost: true } },
+    context: { contentId: 7, contentType: "posts", draft: { body: canvas.getTree() } },
+  });
+});
 
 it("旧数学公式自动投影不标脏，正文撤销回到干净状态且标题保存带出公式", async () => {
   await import("temml");

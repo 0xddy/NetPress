@@ -185,12 +185,15 @@ export class PostLeafView implements NodeView {
     const stableRaw = { ...raw, attrs: { ...raw.attrs, ...(this.attribute ? { [this.attribute]: "" } : {}) } };
     const stableBlock = query ? queryPreviewBlock(this.codec, query, stableRaw) : stableRaw;
     const draft = ctx && "draft" in ctx ? ctx.draft : undefined;
+    const currentFeatured = this.definition.name === "core/post-featured-image" && !query;
+    const usesDraftBody = (this.field === "excerpt" && !draft?.excerpt) ||
+      (currentFeatured && raw.attrs?.useFirstImageFromPost === true);
     const key = JSON.stringify([previewKey(stableBlock), indices, ctx?.contentId, ctx?.contentType,
       ctx && "contentVersion" in ctx ? ctx.contentVersion : undefined, draft?.title, draft?.excerpt,
       this.definition.name === "core/post-author" || this.definition.name === "core/post-author-name" ? draft?.authorId : undefined,
-      this.field === "excerpt" && !draft?.excerpt ? draft?.body : undefined,
+      usesDraftBody ? draft?.body : undefined,
       raw.bindings && Object.keys(raw.bindings).length ? draft?.fields : undefined,
-      this.definition.name === "core/post-featured-image" && !query ? [this.context.featuredMediaId?.(), draft?.featuredMediaId] : undefined]);
+      currentFeatured ? [this.context.featuredMediaId?.(), draft?.featuredMediaId] : undefined]);
     const identityKey = JSON.stringify([previewKey(stableBlock), indices, ctx?.contentId, ctx?.contentType]);
     if (identityKey !== this.identityKey) { this.identityKey = identityKey; this.identity = null; this.excerptSource = ""; }
     this.attachEntity();

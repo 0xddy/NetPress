@@ -447,6 +447,68 @@ public sealed class QueryLoopBindingTests
             Assert.Empty(cleared.QuerySelectorAll("img"));
         Assert.Null((await contents.GetAsync(owner.Id, Ct))!.FeaturedMediaId);
 
+        var fallback = new Block { Type = "core/post-featured-image", Attrs = JsonSerializer.SerializeToElement(new { useFirstImageFromPost = true }) };
+        var attachmentBody = new BlockTree
+        {
+            Blocks =
+            [
+                new Block
+                {
+                    Type = "core/group",
+                    Children = [new Block { Type = "core/image", Attrs = JsonSerializer.SerializeToElement(new { media = images[0].Id, alt = "正文首图" }) }],
+                },
+                new Block { Type = "core/image", Attrs = JsonSerializer.SerializeToElement(new { media = images[2].Id }) },
+            ],
+        };
+        using (var assigned = await PreviewAsync(fallback, owner.Id, new { body = attachmentBody, featuredMediaId = images[1].Id }))
+            Assert.Equal("Alpha", Assert.Single(assigned.QuerySelectorAll("img")).GetAttribute("alt"));
+        using (var first = await PreviewAsync(fallback, owner.Id, new { body = attachmentBody, featuredMediaId = (long?)null }))
+            Assert.Equal("正文首图", Assert.Single(first.QuerySelectorAll("img")).GetAttribute("alt"));
+        using (var disabled = await PreviewAsync(featured, owner.Id, new { body = attachmentBody }))
+            Assert.Empty(disabled.QuerySelectorAll("img"));
+
+        foreach (var (position, expectedAlt) in new[] { ("left", "组合媒体首图"), ("right", "组合正文首图") })
+        {
+            var combinedBody = new BlockTree
+            {
+                Blocks = [new Block
+                {
+                    Type = "core/media-text",
+                    Attrs = JsonSerializer.SerializeToElement(new
+                    {
+                        mediaId = images[0].Id, mediaType = "image", mediaPosition = position, mediaAlt = "组合媒体首图",
+                    }),
+                    Children = [new Block { Type = "core/image", Attrs = JsonSerializer.SerializeToElement(new { media = images[2].Id, alt = "组合正文首图" }) }],
+                }],
+            };
+            using var preview = await PreviewAsync(fallback, owner.Id, new { body = combinedBody });
+            Assert.Equal(expectedAlt, Assert.Single(preview.QuerySelectorAll("img")).GetAttribute("alt"));
+        }
+
+        var rawBody = new BlockTree
+        {
+            Blocks = [new Block
+            {
+                Type = "core/html",
+                Attrs = JsonSerializer.SerializeToElement(new
+                {
+                    html = """<img src="javascript:unsafe()" alt="忽略"><img src="/first.png" alt="HTML 首图" width="80" height="70" onerror="unsafe()"><img src="/second.png">""",
+                }),
+            }],
+        };
+        using (var html = await PreviewAsync(fallback, owner.Id, new { body = rawBody }))
+        {
+            var img = Assert.Single(html.QuerySelectorAll("img"));
+            Assert.Equal("/first.png", img.GetAttribute("src"));
+            Assert.Equal("HTML 首图", img.GetAttribute("alt"));
+            Assert.Equal("80", img.GetAttribute("width"));
+            Assert.Equal("70", img.GetAttribute("height"));
+            Assert.Null(img.GetAttribute("onerror"));
+        }
+        var locked = owner with { Body = rawBody, Password = "b1-fallback-locked" };
+        Assert.Empty(await TitlesAsync(fallback, locked));
+        Assert.Empty(await TitlesAsync(fallback, owner));
+
         async Task<string[]> TitlesAsync(Block block, Content content)
         {
             var result = await renderer.RenderBlockAsync(block, new BlockRenderOptions { Context = PostData.ContextFor(content) }, Ct);

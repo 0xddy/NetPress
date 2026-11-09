@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Html.Parser;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Contents;
@@ -480,29 +481,35 @@ public sealed record PostFeaturedImageAttrs(string? Size, bool? IsLink)
     public int DimRatio { get; set; }
 }
 
-/// <summary>特色图（<c>core/post-featured-image</c>）：当前内容的特色图；没有就不输出。</summary>
+/// <summary>显示当前内容的特色图；样板可指定使用正文首图回退。</summary>
 public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttrs>
 {
+    private sealed record ImageSource(string Url, string Alt, int? Width, int? Height);
+
     /// <inheritdoc />
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostFeaturedImageAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
             return Html.Empty;
-        if (content.FeaturedMediaId is not { } mediaId || context.Services.GetService<IMediaLibrary>() is not { } library
-            || await library.GetAsync(mediaId, context.CancellationToken).ConfigureAwait(false) is not { } item)
+        var size = context.TypedAttrs?.Size is { Length: > 0 } wanted ? wanted : "large";
+        var source = content.FeaturedMediaId is { } mediaId
+            ? await FromMediaAsync(context.Inner, mediaId, size).ConfigureAwait(false)
+            : null;
+        if (source is null && context.Block.GetBoolean("useFirstImageFromPost") &&
+            await CanReadBodyAsync(context.Inner, content).ConfigureAwait(false))
+        {
+            source = await FirstBodyImageAsync(context.Inner, content.Body).ConfigureAwait(false);
+        }
+        if (source is null)
         {
             return context.Inner.Options.Preview
                 ? new Html($"<figure{context.Wrapper("np-post-featured-image")}{PostData.PreviewIdentity(context.Inner, content)}></figure>\n") : Html.Empty;
         }
 
-        context.Inner.AddCacheTag("media:" + mediaId.ToString(CultureInfo.InvariantCulture));
-        var size = context.TypedAttrs?.Size is { Length: > 0 } wanted ? wanted : "large";
-        var variant = size != "full" && item.Variants.TryGetValue(size, out var found) ? found : null;
-        var source = variant is null ? item.Url : library.UrlFor(item, size);
         var image = new StringBuilder(160);
         var filter = ImageDuotone.AppendDefinition(image, context.Block, context.Services);
-        image.Append("<img src=\"").Append(Html.Escape(source)).Append("\" alt=\"").Append(Html.Escape(item.Alt)).Append('"');
+        image.Append("<img src=\"").Append(Html.Escape(source.Url)).Append("\" alt=\"").Append(Html.Escape(source.Alt)).Append('"');
         var effects = ImageEffects.Build(context.Definition, context.Attrs);
         var styles = new List<string>();
         if (effects.Style is { Length: > 0 } effectStyle)
@@ -521,12 +528,12 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
         styles.Add("vertical-align:bottom");
         styles.Add("box-sizing:border-box");
         image.Append((effects with { Style = styles.Count > 0 ? string.Join(';', styles) : null }).ToAttributes());
-        if ((variant?.Width ?? item.Width) is { } width && width > 0)
+        if (source.Width is { } width && width > 0)
         {
             image.Append(" width=\"").Append(width.ToString(CultureInfo.InvariantCulture)).Append('"');
         }
 
-        if ((variant?.Height ?? item.Height) is { } height && height > 0)
+        if (source.Height is { } height && height > 0)
         {
             image.Append(" height=\"").Append(height.ToString(CultureInfo.InvariantCulture)).Append('"');
         }
@@ -561,6 +568,103 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
             ? $"<a href=\"{Html.Escape(url)}\"{(newTab ? " target=\"_blank\"" : "")}{(rel.Length > 0 ? " rel=\"" + Html.Escape(rel) + "\"" : "")}>{image}</a>"
             : image.ToString();
         return new Html($"<figure{context.Wrapper("np-post-featured-image")}{PostData.PreviewIdentity(context.Inner, content)}>{inner}</figure>\n");
+    }
+
+    private static async ValueTask<ImageSource?> FromMediaAsync(BlockRenderContext context, long id, string size)
+    {
+        context.AddCacheTag("media:" + id.ToString(CultureInfo.InvariantCulture));
+        if (context.Services.GetService<IMediaLibrary>() is not { } library ||
+            await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is not { } item)
+        {
+            return null;
+        }
+        var variant = size != "full" && item.Variants.TryGetValue(size, out var found) ? found : null;
+        return new ImageSource(variant is null ? item.Url : library.UrlFor(item, size), item.Alt ?? "",
+            variant?.Width ?? item.Width, variant?.Height ?? item.Height);
+    }
+
+    private static async ValueTask<bool> CanReadBodyAsync(BlockRenderContext context, Content content)
+    {
+        var locked = content.IsProtected && (context.Services.GetService<IContentPasswordGate>()?.IsLocked(content) ?? true);
+        if (content.IsPublished && !locked)
+            return true;
+        if ((!context.Options.Preview && locked) ||
+            context.Services.GetService<IHttpContextAccessor>()?.HttpContext is not { } http ||
+            context.Services.GetService<IContentAuthorizer>() is not { } authorizer)
+        {
+            return false;
+        }
+        return await authorizer.CanAsync(http.User, context.Options.Preview ? ContentOperation.Edit : ContentOperation.Read,
+            content, context.CancellationToken).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<ImageSource?> FirstBodyImageAsync(BlockRenderContext context, BlockTree body)
+    {
+        foreach (var block in BodyImageOrder(body.Blocks))
+        {
+            var mediaText = block.Type == "core/media-text";
+            if (block.Type == "core/image" || mediaText && block.GetString("mediaType") != "video" && !block.GetBoolean("useFeaturedImage"))
+            {
+                var url = mediaText ? block.GetString("mediaUrl") : block.GetString("src");
+                if (!mediaText && string.IsNullOrEmpty(url))
+                    url = block.GetString("url");
+                var media = Attribute(block, mediaText ? "mediaId" : "media");
+                var fromMedia = media is { ValueKind: JsonValueKind.Number } value && value.TryGetInt64(out var id) && id > 0
+                    ? await FromMediaAsync(context, id, block.GetString(mediaText ? "mediaSizeSlug" : "size") ?? "full").ConfigureAwait(false)
+                    : null;
+                if (!InlineImage.IsSafeSource(url))
+                    url = fromMedia?.Url;
+                if (InlineImage.IsSafeSource(url))
+                {
+                    var alt = mediaText ? block.GetString("mediaAlt") ?? "" :
+                        block.GetBoolean("isDecorative") ? "" : block.GetString("alt") ?? fromMedia?.Alt ?? "";
+                    return new ImageSource(url, alt,
+                        ImageDimensions.Pixels(Attribute(block, "width")) ?? fromMedia?.Width,
+                        ImageDimensions.Pixels(Attribute(block, "height")) ?? fromMedia?.Height);
+                }
+            }
+
+            var markup = block.Type switch
+            {
+                "core/html" or "core/freeform" => block.GetString("html"),
+                "core/paragraph" or "core/heading" or "core/list-item" => block.GetString("text"),
+                _ => null,
+            };
+            if (markup?.Contains("<img", StringComparison.OrdinalIgnoreCase) != true)
+                continue;
+            using var document = new HtmlParser().ParseDocument(markup);
+            foreach (var image in document.QuerySelectorAll("img"))
+            {
+                var url = image.GetAttribute("src");
+                if (InlineImage.IsSafeSource(url))
+                {
+                    return new ImageSource(url, image.GetAttribute("alt") ?? "",
+                        PositivePixels(image.GetAttribute("width")), PositivePixels(image.GetAttribute("height")));
+                }
+            }
+        }
+        return null;
+
+        static JsonElement? Attribute(Block block, string name) =>
+            block.Attrs is { ValueKind: JsonValueKind.Object } attrs && attrs.TryGetProperty(name, out var value) ? value : null;
+
+        static int? PositivePixels(string? raw) =>
+            int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0 ? number : null;
+
+        // 右置媒体的保存 HTML 先输出正文，再输出媒体。
+        static IEnumerable<Block> BodyImageOrder(IReadOnlyList<Block> blocks)
+        {
+            foreach (var block in blocks)
+            {
+                var mediaAfterContent = block.Type == "core/media-text" && block.GetString("mediaPosition") == "right";
+                if (!mediaAfterContent)
+                    yield return block;
+                foreach (var child in BodyImageOrder(block.Children))
+                    yield return child;
+                if (mediaAfterContent)
+                    yield return block;
+            }
+        }
     }
 }
 

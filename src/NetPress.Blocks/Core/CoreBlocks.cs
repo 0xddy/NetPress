@@ -769,6 +769,7 @@ internal static partial class CoreBlocks
             .Description(I18n.Mark("CoreBlocks.DisplayAPostSFeaturedImage"))
             .Attribute(BlockAttributeDefinition.Enum("size", ImageSizeNames, I18n.Mark("DimensionsPanel.Size"), "large"))
             .Attribute(BlockAttributeDefinition.Boolean("isLink", I18n.Mark("CoreBlocks.LinkToPost")))
+            .Attribute(BlockAttributeDefinition.Boolean("useFirstImageFromPost"))
             .Attribute(BlockAttributeDefinition.Text("linkTarget", defaultValue: "_self"))
             .Attribute(BlockAttributeDefinition.Text("rel", defaultValue: ""))
             .Attribute(BlockAttributeDefinition.Text("aspectRatio", defaultValue: "auto"))

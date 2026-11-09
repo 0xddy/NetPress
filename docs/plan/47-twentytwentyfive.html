@@ -788,4 +788,14 @@
 <p>两站站点名和默认导航页面数量各自独立，整页高度仍需在同导航内容下逐项比对。原版无特色图时的默认省略已核对，使用正文首图的条件入口在本次模板上下文未出现，继续独立实测。</p>
 <p>Release 与隔离 Debug 构建均零警告。Release 最终全量 780 项通过，Debug 全量 780 项通过，两套各按条件跳过 64 项。目录和图片末次调整后的 Debug 定向复验共 6 项通过。编辑器最终全量 997 项通过。类型、ESLint、Stylelint、资产构建、格式、CLI 和隔离宿主冒烟通过。格式工具报告工作区加载警告。</p>
 <p>原版临时文章、评论和附件已回收。本站临时文件、构建及证据均放在 G 盘。证据含 <code>w41-native-inner-source.json</code>、<code>w41-native-inner-render-source.json</code>、<code>w41-freeze.json</code>、<code>w41-inner-visitor-acceptance.json</code>、<code>w41-inner-save-canonical-page.json</code> 和 <code>w41-final-verification.json</code>。</p>
+<h2 id="navigation-landmarks-and-first-body-image">TT5-W42 导航、页眉页脚与正文首图</h2>
+<p>基准 <code>15a81b7e</code>。对照 Docker 中实际安装的 WordPress 7.1.3 与二〇二五 1.5。核对主题 <code>theme.json</code> 的模板部件区域、相关样板引用、导航 <code>style.css</code> 和 <code>view.js</code>，以及特色图的 <code>block-library.js</code> 定义和 <code>post-featured-image.php</code> 渲染。比较两站使用同一个站点名称、描述和三层六链接导航，统一去除测试站点标志，并等待字体就绪。先采集 92 个导航视图、26 个匹配站点标识的几何视图、20 个首图视图和原版编辑器，再冻结并集中修复。</p>
+<table><thead><tr><th>编号</th><th>源码与实测</th><th>批量修复</th></tr></thead><tbody>
+<tr><td>W42-A／E-039 特色图回退</td><td>原版的 <code>useFirstImageFromPost</code> 默认关闭。启用后，未指定特色图时可从正文回退到首张图，显式指定优先。实测原版设置菜单显示链接选项，首图开关在所检上下文未出现。</td><td>本站支持保存、迁入和预览该属性，沿用现有特色图样式。授权作者的模板预览随未保存正文变化。原版在锁定测试文章上向访客输出了首图，本站在正确输入密码后才显示正文及首图。</td></tr>
+<tr><td>W42-B 模板地标</td><td>部分首页、归档、搜索和 404 样板在展开模板部件时丢失页眉页脚语义。</td><td>生成器按上游部件登记识别顶层地标，15 份样板恢复 6 个页眉和 15 个页脚，保留区块 ID 与纵向版式的嵌套。</td></tr>
+<tr><td>W42-C 页面外壳与导航</td><td>部分地标外框被压缩至内容区。原版默认桌面菜单的独立箭头宽 11px，本站原先为 23px。</td><td>扩展地标外框，保留内部留白，并按原版调整桌面悬停子菜单的箭头占位。移动覆盖层继续沿用现有触控与键盘行为。</td></tr>
+</tbody></table>
+<p>修后核对 28 个默认及变体路由，在 1440px、600px 和 390px 加上减少动效场景共 170 个视图。85 对页眉页脚的横坐标、宽和高误差均在 1px 内，73 对导航通过同一阈值。纯文本与摄影的首页、归档和搜索在 600px、390px 下各剩 30px 的导航横向偏移，集中列入下批。26 个操作视图核对鼠标悬停、键盘展开、手机嵌套菜单和焦点归还，覆盖层的普通和减少动效分别为 100ms 和 0ms。正文内容与整页高度仍需按同一文章清单比对。</p>
+<p>28 个首图访客视图覆盖附件、HTML 图像、空正文、密码保护、显式特色图和「媒体与文字」。该组合块按安装版保存顺序取图，左置时媒体在前，右置时正文在前。本站真实编辑器改写正文图片替代文本后，特色图预览即时更新，已保存文章仍保留原替代文本。Debug 与 Release 构建零警告，各 780 项测试通过、64 项按条件跳过。最后核正组合块取图后，两种配置的受影响场景各复验 1 项通过。编辑器 998 项通过，类型、ESLint、Stylelint、正式资产、翻译清单、CLI 和隔离宿主冒烟通过。格式检查退出 0，报告工作区加载警告。</p>
+<p>原版临时夹具回收后为零，隔离宿主已关闭。G 盘证据位于 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w42-native-nav-source.json</code>、<code>w42-featured-fallback-source.json</code>、<code>w42-media-text-source.json</code>、<code>w42-freeze.json</code>、<code>w42-parity-acceptance.json</code>、<code>w42-parity-media-text-acceptance.json</code> 和 <code>w42-final-verification.json</code>。</p>
 </article></main></body></html>
