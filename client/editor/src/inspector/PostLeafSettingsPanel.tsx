@@ -22,6 +22,24 @@ export function postTitleLevels(node: Node): number[] {
     : [1, 2, 3, 4, 5, 6, 0];
 }
 
+export function PostAuthorRecreate({ store, node, definition }: {
+  readonly store: EditorStore; readonly node: Node; readonly definition: BlockDefinition;
+}) {
+  const { codec, view } = store.canvas;
+  if (!codec.definitions.has("core/group")) return null;
+  const recreate = recreatePostAuthor(codec);
+  return (
+    <div class="npe-insp__post-author-recreate">
+      <p class="npe-sb-help">{definition.description || __("PostLeafSettings.AuthorDeprecatedDescription")}</p>
+      <Button variant="primary" disabled={!view.editable || view.isDestroyed || !recreate(view.state, undefined, view)}
+        onClick={() => {
+          if (!view.editable || view.isDestroyed || blockTarget(view.state)?.node !== node) return;
+          recreate(view.state, tr => view.dispatch(closeHistory(tr)), view);
+        }}>{__("PostLeafSettings.Recreate")}</Button>
+    </div>
+  );
+}
+
 export function PostLeafSettingsPanel({ store, node, definition, prefix, announce }: {
   readonly store: EditorStore; readonly node: Node; readonly definition: BlockDefinition;
   readonly prefix: string; readonly announce: (text: string) => void;
@@ -77,11 +95,6 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
         onChange={value => change({ excerptLength: Math.min(100, Math.max(10, Number(value) || 10)) })} />
     </> : <>
       {author && <>
-        <Button variant="secondary" disabled={!view.editable || view.isDestroyed || !recreatePostAuthor(store.canvas.codec)(view.state, undefined, view)}
-          onClick={() => {
-            if (!view.editable || view.isDestroyed || blockTarget(view.state)?.node !== node) return;
-            recreatePostAuthor(store.canvas.codec)(view.state, tr => view.dispatch(closeHistory(tr)), view);
-          }}>{__("PostLeafSettings.Recreate")}</Button>
         {toggle("showAvatar", __("PostLeafSettings.ShowAvatar"), true)}
         {node.attrs.showAvatar && shown("avatarSize") && <SelectControl id={`${prefix}-avatarSize`} label={__("Avatar.Size")}
           value={String(node.attrs.avatarSize ?? 48)} segmented={false} disabled={!can("avatarSize")}

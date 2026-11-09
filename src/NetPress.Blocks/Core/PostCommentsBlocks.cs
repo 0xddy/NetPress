@@ -56,7 +56,8 @@ public sealed class PostCommentsLinkBlock : BlockRenderer
                 : string.Format(CultureInfo.CurrentCulture, translator.TranslatePlural("PostComments.CommentsWithTitle", "PostComments.CommentsWithTitle", count),
                     count.ToString("N0", CultureInfo.CurrentCulture), Html.Escape(title));
         }
-        var url = permalink is null ? "#post-comments-link-pseudo-link" : permalink + "#comments";
+        var url = context.Options.Preview ? "#post-comments-link-pseudo-link"
+            : permalink + (count == 0 ? "#respond" : "#comments");
         return new Html("<div" + context.Wrapper(PostCommentsData.Classes(context, link: true)) + "><a href=\"" + Html.Escape(url) + "\">" + label + "</a></div>\n");
     }
 }

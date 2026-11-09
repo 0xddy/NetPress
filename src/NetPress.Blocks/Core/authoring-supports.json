@@ -883,6 +883,18 @@
     "elementColors": [
       "link"
     ],
+    "defaultControls": {
+      "spacing": [
+        "padding",
+        "margin"
+      ],
+      "border": [
+        "color",
+        "style",
+        "width",
+        "radius"
+      ]
+    },
     "interactivity": {
       "clientNavigation": true
     },
@@ -2065,6 +2077,12 @@
     "contentRole": false
   },
   "core/post-comments-count": {
+    "defaultControls": {
+      "spacing": [
+        "padding",
+        "margin"
+      ]
+    },
     "interactivity": {
       "clientNavigation": true
     },

@@ -1926,8 +1926,8 @@ msgid "Avatar.Resize"
 msgstr ""
 
 #: client/editor/src/inspector/AvatarPanel.tsx:45
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:51
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:86
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:69
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:99
 msgid "Avatar.Size"
 msgstr ""
 
@@ -5231,7 +5231,7 @@ msgstr ""
 #: client/editor/src/inspector/PageListPanel.tsx:180
 #: client/editor/src/inspector/PageListPanel.tsx:248
 #: client/editor/src/inspector/PlaylistPanel.tsx:137
-#: client/editor/src/inspector/PostTimeToReadPanel.tsx:134
+#: client/editor/src/inspector/PostTimeToReadPanel.tsx:140
 #: client/editor/src/inspector/RssPanel.tsx:61
 #: client/editor/src/inspector/SearchPanel.tsx:59
 #: client/editor/src/inspector/SocialLinksPanel.tsx:97
@@ -6557,12 +6557,12 @@ msgstr ""
 #: client/editor/src/inspector/PlaylistPanel.tsx:127
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:31
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:32
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:59
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:60
-#: client/editor/src/inspector/PostTimeToReadPanel.tsx:107
-#: client/editor/src/inspector/PostTimeToReadPanel.tsx:119
-#: client/editor/src/inspector/PostTimeToReadPanel.tsx:121
-#: client/editor/src/inspector/PostTimeToReadPanel.tsx:128
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:77
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:78
+#: client/editor/src/inspector/PostTimeToReadPanel.tsx:113
+#: client/editor/src/inspector/PostTimeToReadPanel.tsx:125
+#: client/editor/src/inspector/PostTimeToReadPanel.tsx:127
+#: client/editor/src/inspector/PostTimeToReadPanel.tsx:134
 #: client/editor/src/inspector/ReadMorePanel.tsx:62
 #: client/editor/src/inspector/SearchPanel.tsx:57
 #: client/editor/src/inspector/SocialLinksPanel.tsx:78
@@ -6578,7 +6578,7 @@ msgstr ""
 #: client/editor/src/inspector/MediaTextPanel.tsx:288
 #: client/editor/src/inspector/NavigationQueryTitlePanel.tsx:87
 #: client/editor/src/inspector/PlaylistPanel.tsx:118
-#: client/editor/src/inspector/PostTimeToReadPanel.tsx:107
+#: client/editor/src/inspector/PostTimeToReadPanel.tsx:113
 #: client/editor/src/inspector/ReadMorePanel.tsx:62
 #: client/editor/src/inspector/SocialLinksPanel.tsx:78
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:54
@@ -7930,7 +7930,7 @@ msgstr ""
 #: client/editor/src/inspector/OverlayColorPanel.tsx:103
 #: client/editor/src/inspector/OverlayColorPanel.tsx:109
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:73
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:63
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:81
 #: client/editor/src/inspector/SpacerSettings.tsx:31
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:109
 #: client/editor/src/inspector/query/QueryPanel.tsx:465
@@ -9665,7 +9665,7 @@ msgstr ""
 #: client/editor/src/inspector/MediaTextPanel.tsx:300
 #: client/editor/src/inspector/PageListPanel.tsx:170
 #: client/editor/src/inspector/PlaylistPanel.tsx:131
-#: client/editor/src/inspector/PostTimeToReadPanel.tsx:124
+#: client/editor/src/inspector/PostTimeToReadPanel.tsx:130
 #: client/editor/src/inspector/RssPanel.tsx:52
 #: client/editor/src/inspector/SocialLinksPanel.tsx:91
 msgid "GallerySettings.Options"
@@ -9699,8 +9699,8 @@ msgstr ""
 #: client/editor/src/inspector/NavigationQueryTitlePanel.tsx:93
 #: client/editor/src/inspector/PageListPanel.tsx:189
 #: client/editor/src/inspector/PlaylistPanel.tsx:146
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:67
-#: client/editor/src/inspector/PostTimeToReadPanel.tsx:147
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:85
+#: client/editor/src/inspector/PostTimeToReadPanel.tsx:153
 #: client/editor/src/inspector/RssPanel.tsx:71
 #: client/editor/src/inspector/SearchPanel.tsx:61
 #: client/editor/src/inspector/SocialLinksPanel.tsx:106
@@ -11062,7 +11062,7 @@ msgstr ""
 #: client/editor/src/inspector/BlockPanel.tsx:769
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:249
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:44
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:53
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:71
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:25
 #: client/editor/src/schema/definitions.ts:1638
 #: client/editor/src/toolbar/ImageLinkControl.tsx:384
@@ -18076,6 +18076,7 @@ msgstr ""
 msgid "PostLeafSettings.AuthorDeprecated"
 msgstr ""
 
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:33
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:807
 msgid "PostLeafSettings.AuthorDeprecatedDescription"
 msgstr ""
@@ -18084,7 +18085,7 @@ msgstr ""
 msgid "PostLeafSettings.Byline"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:74
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:92
 msgid "PostLeafSettings.LegacyExcerpt"
 msgstr ""
 
@@ -18092,18 +18093,18 @@ msgstr ""
 msgid "PostLeafSettings.Level"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:52
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:92
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:70
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:105
 msgid "PostLeafSettings.LinkAuthor"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:52
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:92
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:70
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:105
 msgid "PostLeafSettings.LinkTitle"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:50
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:75
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:68
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:93
 msgid "PostLeafSettings.MaxWords"
 msgstr ""
 
@@ -18111,8 +18112,8 @@ msgstr ""
 msgid "PostLeafSettings.MoreText"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:50
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:73
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:68
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:91
 msgid "PostLeafSettings.NewLine"
 msgstr ""
 
@@ -18130,23 +18131,23 @@ msgstr ""
 msgid "PostLeafSettings.Paragraph"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:84
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:38
 msgid "PostLeafSettings.Recreate"
 msgstr ""
 
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:46
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:53
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:96
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:71
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:109
 msgid "PostLeafSettings.Rel"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:51
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:85
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:69
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:98
 msgid "PostLeafSettings.ShowAvatar"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:51
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:90
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:69
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:103
 msgid "PostLeafSettings.ShowBio"
 msgstr ""
 
@@ -18251,6 +18252,7 @@ msgid "PostNavigation.Title"
 msgstr ""
 
 #: client/editor/src/inspector/NavigationQueryTitlePanel.tsx:61
+#: client/editor/src/inspector/PostTimeToReadPanel.tsx:67
 msgid "PostNavigation.TransformTo"
 msgstr ""
 
@@ -27104,7 +27106,7 @@ msgid "WpLinkPopover.LinkRemoved"
 msgstr ""
 
 #: client/editor/src/inspector/BlockPanel.tsx:768
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:53
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:71
 #: client/editor/src/toolbar/WpLinkPopover.tsx:347
 msgid "WpLinkPopover.OpenInNewTab"
 msgstr ""

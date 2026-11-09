@@ -75,6 +75,7 @@ public sealed class PostCommentsBlocksTests
         using (var preview = Parse((await renderer.RenderAsync(tree, Options(first, preview: true), Ct)).Value))
         {
             Assert.Equal("1 条评论", preview.QuerySelector(".np-post-comments-link a")!.TextContent);
+            Assert.Equal("#post-comments-link-pseudo-link", preview.QuerySelector(".np-post-comments-link a")!.GetAttribute("href"));
             Assert.Null(preview.QuerySelector(".screen-reader-text"));
             Assert.DoesNotContain(first.Title, preview.Body!.TextContent, StringComparison.Ordinal);
         }
@@ -128,7 +129,7 @@ public sealed class PostCommentsBlocksTests
             var rows = loop.QuerySelectorAll(".np-post-template > li");
             Assert.Equal(2, rows.Length);
             Assert.Equal(["1", "0"], rows.Select(static row => row.QuerySelector(".np-post-comments-count")!.TextContent));
-            Assert.Equal(["/comments-first#comments", "/comments-second#comments"], rows.Select(static row => row.QuerySelector("a")!.GetAttribute("href")));
+            Assert.Equal(["/comments-first#comments", "/comments-second#respond"], rows.Select(static row => row.QuerySelector("a")!.GetAttribute("href")));
             Assert.Contains(first.Title, rows[0].QuerySelector(".screen-reader-text")!.TextContent, StringComparison.Ordinal);
             Assert.DoesNotContain(second.Title, rows[0].TextContent, StringComparison.Ordinal);
         }
@@ -201,6 +202,11 @@ public sealed class PostCommentsBlocksTests
                 Assert.True(countDefinition.GetProperty("supports").GetProperty("textColor").GetBoolean());
                 Assert.False(linkDefinition.GetProperty("supports").GetProperty("textColor").GetBoolean());
                 Assert.True(linkDefinition.GetProperty("supports").GetProperty("backgroundColor").GetBoolean());
+                var countControls = countDefinition.GetProperty("supports").GetProperty("defaultControls");
+                var linkControls = linkDefinition.GetProperty("supports").GetProperty("defaultControls");
+                Assert.Equal(["padding", "margin"], countControls.GetProperty("spacing").EnumerateArray().Select(static value => value.GetString()));
+                Assert.Equal(["padding", "margin"], linkControls.GetProperty("spacing").EnumerateArray().Select(static value => value.GetString()));
+                Assert.Equal(["color", "style", "width", "radius"], linkControls.GetProperty("border").EnumerateArray().Select(static value => value.GetString()));
                 Assert.DoesNotContain(linkDefinition.GetProperty("attributes").EnumerateObject(), static value => value.Name is "gradient" or "customGradient");
                 foreach (var number in new[] { 0, 1, 1234 })
                 {

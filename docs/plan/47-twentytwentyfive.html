@@ -957,4 +957,15 @@
 <p>本站 1440px 点击与 390px Enter 插入均完成撤销、重做、保存重开及访客验证。实机动态验收八项通过，Logo 设置恢复，七个夹具回收。版本 1.0.22。G 盘证据包括 <code>w58-freeze.json</code>、<code>w58-native-padding.json</code>、<code>w58-acceptance-5281-1440-768-390.json</code>、<code>w58-affected-5282-1440-768-390.json</code>、<code>w58-viewport-probe-5279-1440-768-390.json</code> 和 <code>w58-dynamic-acceptance.json</code>。</p>
 <p>最终 156 对宽度一致，153 对高度差在 1px 内，修前为 93 对。可配对的正文与标题颜色一致，图片均解码。最后一次颜色修正复采受影响的 12 张卡片，合并报告为 <code>w58-acceptance-5281-1440-768-390-comparison.json</code>。</p>
 <p>Debug 和 Release 构建零警告。全量各 784 项通过、64 项按条件跳过，Debug 的插件包测试和 Release 的主题安装测试各一项独立复跑通过。最终受影响的样式、颜色和迁移测试通过。编辑器 1003 项通过，颜色返修后四个文件的 24 项定向测试通过。类型、格式、样式、生产资产、CLI 安装与宿主健康检查通过。</p>
+<h2 id="post-metadata-authoring-and-comment-targets">TT5-W59 文章元信息与评论定位</h2>
+<p>基准 <code>14874ba0</code>。从 Docker WordPress 7.1.3／二〇二五 1.5 核读评论链接 PHP、文章信息块设置和旧作者重建源码。两端以 1440px 和 390px 编辑 272 词的文章与双结果查询页。匹配两条通过评论、一条待审评论，以及分别有 90 词和 450 词的查询项。</p>
+<table><thead><tr><th>编号</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W59-A · E-019 G24</td><td>零评论访客链接定位 <code>#respond</code>，有评论定位 <code>#comments</code>。两站在两宽从查询结果实际跳转，两目标都存在。编辑预览使用原版伪链接，关闭评论继续按访客规则隐藏。</td></tr>
+<tr><td>W59-B · E-039</td><td>评论计数和链接默认展开内、外边距，评论链接也默认展开边框与圆角。两站实际改计数内边距并变换到评论链接，验证默认可操作。</td></tr>
+<tr><td>W59-C · E-007</td><td>旧作者检查器分为设置和样式，页签末尾有说明和主重建按钮。两站两宽实际重建并保留 96px 头像、署名、姓名链接和简介，完成撤销、重做、保存及重开。</td></tr>
+<tr><td>W59-D · E-019 G27</td><td>当前阅读模式保留标题，另一个模式读出切换动作。两站实际关掉范围显示、切换字数为阅读时间并读回保存值。单篇 272 词，查询的 90／450 词分别为 1–2／2–3 分钟。</td></tr>
+</tbody></table>
+<p>28 项组合断言通过，含四组实际保存重开、八次访客链接跳转。原版与本站试验文章和页面已回收。G 盘 <code>w59-freeze.json</code>、<code>w59-metadata-final-5291.json</code>、<code>w59-metadata-acceptance.json</code> 记录修前、修后和补采。</p>
+<p>补查 W58 全高媒体卡。原版三档的首帧段落使用继承的 21.4496px，内容首次测得 419px。作者字号 16.5872px 随后生效，已赋给 iframe 的 419px 经 <code>100vh</code> 继续作为最小高度。重测后两端稳定内容高度均为 317px。Manrope 在首测已载入，延迟字体的复采也观察到相同的顺序。证据为 <code>w59-preview-timeline-0-1440-768-390.json</code> 与 <code>w59-preview-timeline-850-1440.json</code>。</p>
+<p>Debug 与 Release 构建零警告。全量各 784 项通过、64 项按条件跳过，翻译生成文件同步后，两个配置的两项翻译检查均通过。编辑器 1003 项通过。类型、格式、变更样式、正式资产、CLI 安装和健康检查通过。</p>
 </article></main></body></html>

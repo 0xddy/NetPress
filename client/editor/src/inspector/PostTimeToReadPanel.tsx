@@ -1,5 +1,5 @@
 /** 阅读时间只保存作者设置，计数由共用服务端预览提供。 */
-import { __, WpIcon } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { Node } from "prosemirror-model";
@@ -60,20 +60,26 @@ export function PostTimeToReadPanel({
   return (
     <>
       <div class="npe-post-time-variations" role="group" aria-label={definition.title}>
-        {(definition.variations ?? []).map((variation) => (
-          <button
-            key={variation.name}
-            type="button"
-            class="np-icon-btn"
-            title={variation.title}
-            aria-label={variation.title}
-            aria-pressed={node.attrs.displayMode === variation.attributes.displayMode}
-            disabled={!can(["displayMode"])}
-            onClick={() => change({ displayMode: variation.attributes.displayMode })}
-          >
-            <WpIcon name={variation.icon ?? definition.icon} />
-          </button>
-        ))}
+        {(definition.variations ?? []).map((variation) => {
+          const active = node.attrs.displayMode === variation.attributes.displayMode;
+          const actionLabel = active
+            ? variation.title
+            : sprintf(__("PostNavigation.TransformTo"), variation.title);
+          return (
+            <button
+              key={variation.name}
+              type="button"
+              class="np-icon-btn"
+              title={actionLabel}
+              aria-label={actionLabel}
+              aria-pressed={active}
+              disabled={!can(["displayMode"])}
+              onClick={() => change({ displayMode: variation.attributes.displayMode })}
+            >
+              <WpIcon name={variation.icon ?? definition.icon} />
+            </button>
+          );
+        })}
       </div>
       {time && (
         <div class="npe-post-time-tabs" role="tablist" aria-label={definition.title}>

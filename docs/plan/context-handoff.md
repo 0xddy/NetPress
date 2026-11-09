@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W59 基准 `14874ba0`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5282、修后 5291。E-007、E-019 G22/G24/G27 与 E-039 的文章信息成批核对。修复零评论跳 `#respond`、默认评论块样式控件、旧作者设置/样式与重建提示、阅读模式的切换标签。两端 1440/390 四组实际变换、范围单值、旧作者撤销重做、保存重开和查询目标。28 项组合断言含 8 次匿名链接跳转。Debug／Release 各 784 项通过、64 跳过，翻译生成同步后两配置定向复跑通过。编辑器 1003。G 盘 `w59-freeze.json`、`w59-metadata-acceptance.json`，台账 `#post-metadata-authoring-and-comment-targets`。W58 原版首测 419 来自段落继承字号，首次高度通过 100vh 保持，作者样式应用后稳定固有高度两端 317，见 `w59-preview-timeline-0-1440-768-390.json`。接续 E-039 查询与文章相关块剩余条件时先复用 W38–W42、W46、W53 及本批，核索引副本、查询标题和逐值设置的真实入口，再集中冻结与修复。
+
 - TT5-W58 基准 `13ad6b2d`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5279，统一实机 5281，颜色返修 5282。1.0.22 批量对齐目录预览的标题、隐藏预设、根留白、列与媒体间距、空 Logo 和静态分页。52 张英文卡片三档 156 对宽度一致，153 对高度 ≤1px，可配对正文与标题颜色一致，图像全部解码。本站八项动态验收含桌面／手机插入、历史、保存重开、Logo 和访客分页。G 盘 `w58-freeze.json`、`w58-acceptance-5281-1440-768-390-comparison.json`、`w58-dynamic-acceptance.json`，台账 `#directory-preview-layout-and-placeholders`。剩全高媒体文字卡原版初次 419px，本站 317px，原版预览框重新测高后三档也为 317px。下一批先核原版初次 iframe 的实际测高事件，再复用 45、47 号台账检查尚缺配对的作者交互，继续集中冻结、批修与统一验收。
 
 - TT5-W57 基准 `ae862439`，Docker WordPress 7.1.3／二〇二五 1.5，本站修前 5277、修后 5279。核读原版 PHP 流体字号、`ScaledBlockPreview` 的固定宽／自动测高及样板间距。访客、画布与缩略图按各自有效视口计算作者字号，保存与导出保留原始输入。两站三档宽度验证五种字号，本站真实检查器改 160px 为 148px 后立即重绘、保存重开及手机访客读回。链接主页、促销横幅、渐变封面、图文样板共 12 对预览宽高一致。Debug 783 项加两项复跑、Release 784 项加一项复跑，编辑器 1001 项加一项复跑均通过。G 盘 `w57-native-preview-source.json`、`w57-editor-previews-verified.json` 和 `w57-author-actions.json`，台账 `#directory-preview-fluid-typography`。下一批复用 W56 的 52 项源数据，对剩余 48 张英文卡片集中测量，按源块和预览上下文冻结差异后合批验收。

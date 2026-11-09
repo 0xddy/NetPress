@@ -1,4 +1,4 @@
-import { __, type Block, type PreviewContext, type PreviewResult } from "@netpress/editor-sdk";
+import { __, sprintf, type Block, type PreviewContext, type PreviewResult } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { DOMSerializer } from "prosemirror-model";
@@ -189,6 +189,9 @@ it("阅读时间整场景：两种原生入口、变体与范围、通用样式�
       sidebar.querySelector<HTMLButtonElement>(
         `.npe-post-time-variations button[aria-label="${title}"]`,
       );
+    const transformLabel = (title: string) => sprintf(__("PostNavigation.TransformTo"), title);
+    expect(variationButton(item.title)?.getAttribute("aria-pressed")).toBe("true");
+    expect(variationButton(transformLabel(wordItem.title))?.getAttribute("aria-pressed")).toBe("false");
     const range = () => sidebar.querySelector<HTMLInputElement>(`#npe-${id}-display-as-range`)!;
     expect(range().checked).toBe(true);
     await click(range());
@@ -202,8 +205,10 @@ it("阅读时间整场景：两种原生入口、变体与范围、通用样式�
       }),
     );
     await flush();
-    await click(variationButton(wordItem.title));
+    await click(variationButton(transformLabel(wordItem.title)));
     expect(found().node.attrs.displayMode).toBe("words");
+    expect(variationButton(wordItem.title)?.getAttribute("aria-pressed")).toBe("true");
+    expect(variationButton(transformLabel(item.title))?.getAttribute("aria-pressed")).toBe("false");
     expect(found().node.attrs.displayAsRange).toBe(false);
     expect(found().node.attrs.averageReadingSpeed).toBe(210);
     expect(found().node.attrs.className).toBe("retained");
@@ -348,11 +353,11 @@ it("阅读时间整场景：两种原生入口、变体与范围、通用样式�
     await flush();
     expect(canMoveBlock(view.state.doc, found().pos)).toBe(false);
     expect(canRemoveBlock(view.state.doc, found().pos)).toBe(false);
-    expect(variationButton(item.title)?.disabled).toBe(false);
+    expect(variationButton(transformLabel(item.title))?.disabled).toBe(false);
     view.setProps({ editable: () => false });
     store.notify(view.state.tr);
     await flush();
-    expect(variationButton(item.title)?.disabled).toBe(true);
+    expect(variationButton(transformLabel(item.title))?.disabled).toBe(true);
     view.setProps({ editable: () => true });
     store.notify(view.state.tr);
     await flush();
@@ -363,7 +368,7 @@ it("阅读时间整场景：两种原生入口、变体与范围、通用样式�
       }),
     );
     await flush();
-    expect(variationButton(item.title)?.disabled).toBe(true);
+    expect(variationButton(transformLabel(item.title))?.disabled).toBe(true);
     view.dispatch(
       view.state.tr.setNodeMarkup(found().pos, undefined, {
         ...found().node.attrs,

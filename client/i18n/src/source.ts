@@ -1964,6 +1964,7 @@ export const sourceMessages: Record<string, string> = {
   "PostFormat.Status": "\u72B6\u6001",
   "PostFormat.Video": "\u89C6\u9891",
   "PostLeafSettings.AuthorDeprecated": "\u4F5C\u8005\uFF08\u5DF2\u5F03\u7528\uFF09",
+  "PostLeafSettings.AuthorDeprecatedDescription": "\u6B64\u533A\u5757\u5DF2\u5F03\u7528\u3002\u8BF7\u6539\u7528\u5934\u50CF\u3001\u4F5C\u8005\u59D3\u540D\u548C\u4F5C\u8005\u7B80\u4ECB\u533A\u5757\u3002",
   "PostLeafSettings.Byline": "\u4F5C\u8005\u7F72\u540D",
   "PostLeafSettings.LegacyExcerpt": "\u5F53\u524D\u6458\u8981\u6309 %s \u4E2A\u5B57\u7B26\u622A\u53D6\u3002\u4FEE\u6539\u4E0B\u65B9\u6570\u91CF\u540E\uFF0C\u5C06\u6309\u7AD9\u70B9\u8BED\u8A00\u7684\u5B57\u6570\u89C4\u5219\u622A\u53D6\u3002",
   "PostLeafSettings.Level": "\u6807\u9898\u7EA7\u522B",
