@@ -10,7 +10,7 @@
     var orderedProperties = selectedProperties.Concat(AvailableProperties.Except(selectedProperties)).ToArray();
 }
 
-<section class="pg-site-editor__pages" aria-labelledby="site-pages-title" data-site-pages
+<section class="pg-site-editor__pages" aria-labelledby="site-pages-title" data-site-pages data-directory-preferences="@DirectoryViewPreferences.Pages"
          data-zone="@BlockEditorPage.IanaZone(Clock.Zone.Id)" data-write-error="@T["Comments.NothingWasSaved"].Value"
          data-updated="@T["SiteEditor.LastEdited", "{0}"].Value"
          data-conflict="@T["ConflictDialog.ThisContentWasChangedAfterYouOpenedIt"].Value">
@@ -82,7 +82,7 @@
           </fieldset>
         </details>
         <div class="pg-site-editor__menu-footer">
-          <a href="@Model.Query.Without(["author", "authorOperator", "dateFrom", "dateTo", "status", "pageStatus"])">@T["ContentList.ClearFilters"].Value</a>
+          <a href="@Model.Query.Without(["author", "authorOperator", "dateFrom", "dateTo", "status", "pageStatus"])" data-directory-clear-page-filters>@T["ContentList.ClearFilters"].Value</a>
           <button class="np-btn" type="submit">@T["Linktoolbar.Apply"].Value</button>
         </div>
       </form>
@@ -97,7 +97,7 @@
         }
       </div>
     </details>
-    <SiteEditorDirectoryAppearance ResetUrl="@Model.Query.Without(["order", "sortBy", "direction", "view", "density", "pageSize", "property"])">
+    <SiteEditorDirectoryAppearance ResetUrl="@Model.Query.Without(["order", "sortBy", "direction", "view", "density", "pageSize", "property", "author", "authorOperator", "dateFrom", "dateTo", "pageStatus"])">
       <form method="get" action="@AdminPaths.SiteEditorPages" data-directory-view>
         @QueryInputs("q", "order", "sortBy", "direction", "density", "pageSize", "property")
         <label>@T["TemplateWorkspace.SortBy"].Value

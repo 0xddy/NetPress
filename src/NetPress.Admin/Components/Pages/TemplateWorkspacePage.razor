@@ -8,6 +8,7 @@
 @inject IThemeCatalog Catalog
 @inject NavigationManager Navigation
 @inject IServiceProvider Services
+@inject DirectoryViewPreferences ViewPreferences
 
 <PageTitle>@(_selected?.Title ?? T["Rows.Templates"].Value) · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
@@ -25,7 +26,7 @@
                           Description="@T["TemplateWorkspace.ManageTemplates"].Value" Filters="@SourceNavigation"
                           Canvas="@(HasListCanvas ? ListCanvas : null)">
 <ChildContent>
-<div class="pg-template-workspace" data-np-template-workspace>
+<div class="pg-template-workspace" data-np-template-workspace data-directory-preferences="@(InSiteEditor ? DirectoryViewPreferences.Templates : null)">
   @if (_selected is { } selected)
   {
     <NpPageHeader Title="@selected.Title" BackUrl="@WorkspaceUrl()" BackLabel="@T["Rows.Templates"].Value">
@@ -289,32 +290,11 @@
     [SupplyParameterFromQuery(Name = "q")]
     public string? Search { get; set; }
 
-    /// <summary>目录布局。</summary>
-    [SupplyParameterFromQuery(Name = "view")]
-    public string? View { get; set; }
-
     /// <summary>筛选的模板来源。</summary>
     [SupplyParameterFromQuery(Name = "source")]
     public string? Source { get; set; }
 
-    /// <summary>排序字段。</summary>
-    [SupplyParameterFromQuery(Name = "sort")]
-    public string? Sort { get; set; }
-
-    /// <summary>排序方向。</summary>
-    [SupplyParameterFromQuery(Name = "dir")]
-    public string? Direction { get; set; }
-
-    [SupplyParameterFromQuery(Name = "density")]
-    public string? Density { get; set; }
-
     [SupplyParameterFromQuery(Name = "page")] private string? PageNumber { get; set; }
-    [SupplyParameterFromQuery(Name = "pageSize")] private string? PageSize { get; set; }
-    [SupplyParameterFromQuery(Name = "previewWidth")] private string? PreviewWidth { get; set; }
-    [SupplyParameterFromQuery(Name = "hidePreview")] private string? HidePreview { get; set; }
-    [SupplyParameterFromQuery(Name = "showPreview")] private string? ShowPreview { get; set; }
-    [SupplyParameterFromQuery(Name = "hideAuthor")] private string? HideAuthor { get; set; }
-    [SupplyParameterFromQuery(Name = "hideDescription")] private string? HideDescription { get; set; }
     [SupplyParameterFromQuery(Name = "selected")] private string? ListSelection { get; set; }
 
     /// <summary>详情中的模板文件相对路径。</summary>
@@ -362,18 +342,22 @@
         _active = string.Equals(theme, activeTheme, StringComparison.Ordinal);
         var visuals = _active ? Services.GetService(typeof(IVisualTemplateStore)) as IVisualTemplateStore : null;
         _canCreateTemplate = visuals is not null;
+        var uri = new Uri(Navigation.Uri);
+        var settings = InSiteEditor
+            ? (await ViewPreferences.ResolveAsync(DirectoryViewPreferences.Templates, uri, ct)).Query
+            : ListQuery.Parse(uri.PathAndQuery);
         _query = Search?.Trim() ?? "";
-        _view = View is "table" or "list" ? View : "grid";
+        _view = settings.Text("view") is "table" or "list" ? settings.Text("view")! : "grid";
         _source = Source is "theme" or "parent" or "core" or "custom" || InSiteEditor && IsAuthorSource(Source) ? Source! : "";
-        _sort = Sort == "source" ? "source" : "title";
-        _direction = Direction == "desc" ? "desc" : "asc";
-        _density = InSiteEditor ? Density is "compact" or "comfortable" ? Density : "balanced" : "comfortable";
-        _pageSize = InSiteEditor && int.TryParse(PageSize, out var size) && PageSizes.Contains(size) ? size : 20;
+        _sort = settings.Text("sort") == "source" ? "source" : "title";
+        _direction = settings.Text("dir") == "desc" ? "desc" : "asc";
+        _density = InSiteEditor ? settings.Text("density") is "compact" or "comfortable" ? settings.Text("density")! : "balanced" : "comfortable";
+        _pageSize = InSiteEditor && settings.Number("pageSize") is { } size && PageSizes.Contains(size) ? size : 20;
         _page = InSiteEditor && int.TryParse(PageNumber, out var number) ? Math.Max(1, number) : 1;
-        _previewWidth = InSiteEditor && int.TryParse(PreviewWidth, out var width) && PreviewWidths.Contains(width) ? width : DefaultPreviewWidth;
-        _showPreview = !InSiteEditor || HidePreview != "1" && (_view == "grid" || ShowPreview == "1");
-        _showAuthor = !InSiteEditor || HideAuthor != "1";
-        _showDescription = InSiteEditor && HideDescription != "1";
+        _previewWidth = InSiteEditor && settings.Number("previewWidth") is { } width && PreviewWidths.Contains(width) ? width : DefaultPreviewWidth;
+        _showPreview = !InSiteEditor || settings.Text("hidePreview") != "1" && (_view == "grid" || settings.Text("showPreview") == "1");
+        _showAuthor = !InSiteEditor || settings.Text("hideAuthor") != "1";
+        _showDescription = InSiteEditor && settings.Text("hideDescription") != "1";
         _selected = entries.FirstOrDefault(entry => string.Equals(entry.File.Path, SelectedPath, StringComparison.Ordinal));
         if (_selected is null)
         {

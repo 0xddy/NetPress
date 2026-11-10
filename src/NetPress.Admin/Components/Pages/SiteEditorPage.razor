@@ -147,7 +147,7 @@
                 return;
             }
 
-            var query = ListQuery.Parse(AdminPaths.SiteEditorPages + uri.Query);
+            var (query, _) = await Services.GetRequiredService<DirectoryViewPreferences>().ResolveAsync(DirectoryViewPreferences.Pages, uri, ct);
             if (query.Order is null)
                 query = ListQuery.Parse(query.With("order", "title", resetPage: false));
             _model = await Lists.LoadAsync(type, query, ct);

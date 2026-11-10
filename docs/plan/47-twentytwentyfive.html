@@ -1142,4 +1142,13 @@
 </tbody></table>
 <p>两站在 390、1440px 实测无样例模板。本站另复验五组模板目录操作、权限、真实公开样例和两账号保存。所有临时模板、页面与账号均已清理。G 盘证据包括 <code>w78-freeze.json</code>、<code>w78-native-metadata-source.json</code>、<code>w78-discovery.json</code> 和 <code>w78-final-browser.json</code>。原版在无内容上下文时可提供动态区块示例文案。本站显示已保存的模板结构，动态区域使用空主查询。按用户保存视图偏好仍有差异。</p>
 <p>Debug 和 Release 各通过 793 项并按条件跳过 58 项，最终宿主构建零警告。模板和本地化定向复验、CLI、首页及宿主健康检查通过。格式检查退出 0，加载工作区时报告警告。</p>
+<h2 id="site-editor-directory-account-views">TT5-W79 站点编辑器目录的账号视图</h2>
+<p>基准 <code>82b551ea</code>。核读 Docker WordPress 7.1.3 的 <code>useView</code>、视图合并、<code>PageTemplates2</code>、<code>PostList</code>、<code>DataviewsPatterns</code> 和账号偏好持久化源码。原版实际为页面、模板、样板和模板部件保存四个独立的用户视图。两账号实测布局、每页条数、搜索、重置和隔离。远程样板目录沿用参考站已采集的响应，偏好读写使用实际 WordPress。</p>
+<table><thead><tr><th>差异</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W79-A 账号视图</td><td>复用站点的后台文档存储，分别保存四个目录的布局、排序、密度、每页条数和各自支持的字段。页面的可编辑筛选和样板同步筛选也随账号恢复。本站在 1440px 修改，在 390px 的新浏览器配置重新登录读回。第二账号仍使用默认设置。</td></tr>
+<tr><td>W79-B 地址优先级</td><td>保留本站既有深链接，显式参数覆盖对应的账号偏好。搜索、页码、选择、模板来源、样板分类和状态标签继续由路由管理。浏览和打开深链接均无偏好写入。已验证已发布标签覆盖账号保存的草稿筛选，以及旧排序参数的优先级。</td></tr>
+<tr><td>W79-C 重置与安全</td><td>重置清除当前目录的已保存视图，保留搜索和路由分组。验证样板重置后模板部件仍保持自己的布局。并发写入不同字段时保持合并结果。匿名 401、缺权限 403、无防伪令牌或提交搜索字段 400。</td></tr>
+</tbody></table>
+<p>本站保留现有链接中的显式视图参数和样板来源筛选，原版将搜索、页码和导航状态放到地址。保存响应延迟时按 Escape，设置保存后外观面板保持关闭。另通过五组模板画布和六组页面／模板工具栏回归，覆盖分页、字段顺序、焦点、动效及进入编辑器后返回。证据位于 G 盘 <code>w79-freeze.json</code>、<code>w79-native-source.json</code>、<code>w79-discovery-wp.json</code>、<code>w79-discovery-np.json</code>、<code>w79-final-browser.json</code>、<code>w79-canvas-regression-np.json</code> 和 <code>w79-toolbar-regression-np.json</code>。所有临时账号、页面及其偏好已清理。</p>
+<p>Debug、Release 构建零警告。各配置全量通过 793 项、条件跳过 58 项。唯一失败是本地化源码行号快照，重提取后两配置的两项本地化检查均通过，合计各 794 项通过。格式检查退出 0，加载工作区时报告警告。CLI、首页和健康检查通过。</p>
 </article></main></body></html>

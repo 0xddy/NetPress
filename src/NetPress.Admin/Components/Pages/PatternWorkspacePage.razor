@@ -15,6 +15,7 @@
 @inject NavigationManager Navigation
 @inject SiteTemplatePartsService Parts
 @inject ITermStore Terms
+@inject DirectoryViewPreferences ViewPreferences
 
 <PageTitle>@(_selected?.Title ?? Title) · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
@@ -31,7 +32,7 @@
 <SiteEditorDirectoryFrame Embedded="InSiteEditor" Title="@Title" Description="@T["PatternWorkspace.ManageDescription"].Value"
                           Filters="@CategoryNavigation" MobileNavigation="@MobileNavigation" MobileCategories="@(InSiteEditor ? PagePath : null)">
 <ChildContent>
-<div class="pg-pattern-workspace" data-np-pattern-workspace inert="@(_operation is not null || _partOperation is not null)">
+<div class="pg-pattern-workspace" data-np-pattern-workspace data-directory-preferences="@(InSiteEditor ? DirectoryKind : null)" inert="@(_operation is not null || _partOperation is not null)">
   @if (_selected is { } selected)
   {
     <NpPageHeader Title="@selected.Title" Description="@selected.Description" BackUrl="@PageUrl(_page)" BackLabel="@Title">
@@ -393,28 +394,19 @@
     [SupplyParameterFromQuery(Name = "source")]
     public string? Source { get; set; }
 
-    /// <summary>同步状态。</summary>
-    [SupplyParameterFromQuery(Name = "sync")]
-    public string? Sync { get; set; }
-
     /// <summary>目录页码，从一开始。</summary>
     [SupplyParameterFromQuery(Name = "page")]
     public string? PageNumber { get; set; }
 
     [SupplyParameterFromQuery(Name = "kind")] private string? Kind { get; set; }
-    [SupplyParameterFromQuery(Name = "view")] private string? View { get; set; }
-    [SupplyParameterFromQuery(Name = "dir")] private string? Direction { get; set; }
-    [SupplyParameterFromQuery(Name = "density")] private string? Density { get; set; }
-    [SupplyParameterFromQuery(Name = "size")] private string? Size { get; set; }
-    [SupplyParameterFromQuery(Name = "preview")] private string? Preview { get; set; }
-    [SupplyParameterFromQuery(Name = "previewWidth")] private string? PreviewWidth { get; set; }
-    [SupplyParameterFromQuery(Name = "titleField")] private string? TitleField { get; set; }
-    [SupplyParameterFromQuery(Name = "statusField")] private string? StatusField { get; set; }
+    private bool _modifiedView;
 
     private string Title => T["QueryStarter.Patterns"].Value;
     private bool InSiteEditor => new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/') == AdminPaths.SiteEditorPatterns;
+    private string DirectoryKind => _parts ? DirectoryViewPreferences.Parts : DirectoryViewPreferences.Patterns;
     private string PagePath => InSiteEditor ? AdminPaths.SiteEditorPatterns : AdminPaths.PatternWorkspace;
-    private bool MobileNavigation => InSiteEditor && Kind is null && _selected is null && !HasFilters;
+    private bool MobileNavigation => InSiteEditor && Kind is null && _selected is null &&
+        _query.Length == 0 && _category.Length == 0 && _source == "all" && !_explicitSync;
     private string DirectoryTitle => !InSiteEditor ? Title : _parts ? PartLabel(_category) :
         _category == MyPatterns ? T["PatternsPanel.MyPatterns"].Value :
         _categories.FirstOrDefault(category => category.Name == _category)?.Label ?? T["PatternWorkspace.AllPatterns"].Value;
@@ -426,6 +418,7 @@
     private bool CanImport => _canCreate && Workspace.Reader is not null;
 
     private bool HasFilters => _query.Length > 0 || _category.Length > 0 || _source != "all" || _sync != "all";
+    private bool _explicitSync;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -440,18 +433,23 @@
         _query = Search?.Trim() ?? "";
         _category = Category?.Trim() ?? "";
         _parts = InSiteEditor && Kind == "parts";
+        var uri = new Uri(Navigation.Uri);
+        _explicitSync = ListQuery.Parse(uri.PathAndQuery).Text("sync") is "synced" or "unsynced";
+        var (settings, modified) = InSiteEditor ? await ViewPreferences.ResolveAsync(DirectoryKind, uri, ct) : (ListQuery.Parse(uri.PathAndQuery), false);
+        _modifiedView = modified;
         if (InSiteEditor && !_parts && _category == "query")
             _category = "posts";
-        _view = InSiteEditor && View == "table" ? "table" : "grid";
-        _density = InSiteEditor && Density is "compact" or "comfortable" ? Density : "balanced";
-        _direction = InSiteEditor && Direction is "asc" or "desc" ? Direction : "";
-        _showPreview = !InSiteEditor || Preview != "hide";
-        _showStatus = !InSiteEditor || _parts || StatusField != "hide";
-        _showTitle = !InSiteEditor || _parts || TitleField != "hide" || (!_showStatus && (!_showPreview || _view == "table"));
-        _previewWidth = InSiteEditor && int.TryParse(PreviewWidth, NumberStyles.None, CultureInfo.InvariantCulture, out var width) && PreviewWidths.Contains(width) ? width : DefaultPreviewWidth;
-        _pageSize = InSiteEditor && int.TryParse(Size, NumberStyles.None, CultureInfo.InvariantCulture, out var size) && size is 10 or 20 or 50 or 100 ? size : DefaultPageSize;
+        _view = InSiteEditor && settings.Text("view") == "table" ? "table" : "grid";
+        _density = InSiteEditor && settings.Text("density") is "compact" or "comfortable" ? settings.Text("density")! : "balanced";
+        _direction = InSiteEditor && settings.Text("dir") is "asc" or "desc" ? settings.Text("dir")! : "";
+        _showPreview = !InSiteEditor || settings.Text("preview") != "hide";
+        _showStatus = !InSiteEditor || _parts || settings.Text("statusField") != "hide";
+        _showTitle = !InSiteEditor || _parts || settings.Text("titleField") != "hide" || (!_showStatus && (!_showPreview || _view == "table"));
+        _previewWidth = InSiteEditor && settings.Number("previewWidth") is { } width && PreviewWidths.Contains(width) ? width : DefaultPreviewWidth;
+        var size = settings.Number("size");
+        _pageSize = InSiteEditor && size is 10 or 20 or 50 or 100 ? size.Value : DefaultPageSize;
         _source = Source is "theme" or "user" || !_parts && Source == "plugin" ? Source : "all";
-        _sync = !_parts && (Sync is "synced" or "unsynced") ? Sync : "all";
+        _sync = !_parts && settings.Text("sync") is "synced" or "unsynced" ? settings.Text("sync")! : "all";
         _selected = _parts ? null : entries.FirstOrDefault(pattern => string.Equals(pattern.Name, SelectedName, StringComparison.Ordinal));
         _canCreate = !_parts && Workspace.CreateCapability() is not null && await ContentAuthorizer.CanCreateAsync(Admin.Principal, PatternContent.Type, ct);
         _canManage = _selected is null && Workspace.ManageCapabilities() is { Count: > 0 } manageCapabilities &&
@@ -607,7 +605,7 @@
         {
             query = query.Add("source", _source);
         }
-        if (_sync != "all" && clearFilter is not ("sync" or "all"))
+        if (!resetView && _sync != "all" && clearFilter is not ("sync" or "all"))
         {
             query = query.Add("sync", _sync);
         }
@@ -730,7 +728,7 @@
     private static readonly (string Value, string Label)[] Densities =
         [("comfortable", "SiteEditor.Comfortable"), ("balanced", I18n.Mark("PatternWorkspace.Balanced")), ("compact", "SiteEditor.Compact")];
     private static readonly string[] PageSizes = ["10", "20", "50", "100"];
-    private bool CanResetView => _view != "grid" || _density != "balanced" || _direction.Length != 0 || _pageSize != DefaultPageSize ||
+    private bool CanResetView => _modifiedView || _sync != "all" || _view != "grid" || _density != "balanced" || _direction.Length != 0 || _pageSize != DefaultPageSize ||
         !_showPreview || !_showTitle || !_showStatus || _previewWidth != DefaultPreviewWidth;
 
     private string SearchLabel => T[_parts ? I18n.Mark("PatternWorkspace.SearchParts") : "PatternWorkspace.Search"].Value;

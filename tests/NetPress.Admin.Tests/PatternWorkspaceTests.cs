@@ -16,6 +16,41 @@ namespace NetPress.Admin.Tests;
 public sealed partial class PatternWorkspaceTests
 {
     [Fact]
+    public async Task 目录视图合并同时保存的字段并保留显式地址优先级()
+    {
+        const string directory = "/admin/site-editor/patterns?kind=patterns";
+        const string parts = "/admin/site-editor/patterns?kind=parts";
+        const string endpoint = "/admin/_actions/site-directory-view";
+        var ct = TestContext.Current.CancellationToken;
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], AdminSite.ThemesPath, "aurora", ct);
+        var (token, headers) = Antiforgery(await site.GetAsync(directory, site.Admin, ct));
+        headers["X-CSRF-Token"] = token;
+
+        var saves = await Task.WhenAll(SaveAsync("patterns", "view", "table"), SaveAsync("patterns", "density", "compact"),
+            SaveAsync("parts", "view", "table"));
+        Assert.All(saves, static response => Assert.Equal(StatusCodes.Status204NoContent, response.StatusCode));
+        Assert.Equal(StatusCodes.Status400BadRequest, (await SaveAsync("patterns", "q", "transient")).StatusCode);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.FormAsync(endpoint, [new("directory", "patterns")], cancellationToken: ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.FormAsync(endpoint, [new("directory", "patterns")], site.Subscriber, cancellationToken: ct)).StatusCode);
+
+        var bare = await site.GetAsync(directory, site.Admin, ct);
+        Assert.Contains("data-pattern-view=\"table\" data-pattern-density=\"compact\"", bare.Body, StringComparison.Ordinal);
+        var linked = await site.GetAsync(directory + "&view=grid&q=Search", site.Admin, ct);
+        Assert.Contains("data-pattern-view=\"grid\" data-pattern-density=\"compact\"", linked.Body, StringComparison.Ordinal);
+        var reopened = await site.GetAsync(directory, site.Admin, ct);
+        Assert.Contains("data-pattern-view=\"table\"", reopened.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("value=\"Search\"", reopened.Body, StringComparison.Ordinal);
+
+        var reset = await site.FormAsync(endpoint, [new("directory", "patterns"), new("reset", "1")], site.Admin, headers, ct);
+        Assert.Equal(StatusCodes.Status204NoContent, reset.StatusCode);
+        Assert.Contains("data-pattern-view=\"grid\" data-pattern-density=\"balanced\"", (await site.GetAsync(directory, site.Admin, ct)).Body, StringComparison.Ordinal);
+        Assert.Contains("data-pattern-view=\"table\" data-pattern-density=\"balanced\"", (await site.GetAsync(parts, site.Admin, ct)).Body, StringComparison.Ordinal);
+
+        Task<TestResponse> SaveAsync(string scope, string field, string value) =>
+            site.FormAsync(endpoint, [new("directory", scope), new("field", field), new(field, value)], site.Admin, headers, ct);
+    }
+
+    [Fact]
     public async Task 站点样板目录创建草稿并保留安全返回地址()
     {
         const string directory = "/admin/site-editor/patterns";

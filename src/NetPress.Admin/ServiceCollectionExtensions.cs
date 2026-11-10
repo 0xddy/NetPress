@@ -83,6 +83,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<DashboardService>();
             shell.AddScoped<ContentListService>();
             shell.AddScoped<PostListMode>();
+            shell.AddScoped<DirectoryViewPreferences>();
             shell.AddScoped<ContentEditService>();
             shell.AddScoped<ClassicEditorSelection>();
             shell.AddScoped<AdminSettingsService>();
@@ -228,6 +229,7 @@ public static class ServiceCollectionExtensions
 
             Endpoints.AdminActionEndpoints.Map(endpoints);
             Endpoints.ScreenOptionsEndpoints.Map(endpoints);
+            Endpoints.DirectoryViewEndpoints.Map(endpoints);
             Endpoints.ContentEditEndpoints.Map(endpoints);
             Endpoints.PluginActionEndpoints.Map(endpoints);
             Endpoints.CommentActionEndpoints.Map(endpoints);

@@ -10,6 +10,37 @@ function visit(url, replaceHistoryEntry = false) {
   else location.assign(url);
 }
 
+function isPlainClick(event) {
+  return event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+}
+
+function directoryPreferenceWriter(root, signal) {
+  const directory = root.querySelector('[data-directory-preferences]')?.dataset.directoryPreferences;
+  const csrf = document.querySelector('meta[name="np-csrf"]');
+  let queued = Promise.resolve();
+  let latest = 0;
+  return (keys, fields, next, reset = false) => {
+    if (!directory || !csrf) {
+      next();
+      return;
+    }
+    const body = new URLSearchParams({ directory });
+    if (reset) body.set('reset', '1');
+    for (const key of keys) {
+      body.append('field', key);
+      for (const value of fields.getAll(key)) body.append(key, value);
+    }
+    const revision = ++latest;
+    queued = queued.then(() => fetch('/admin/_actions/site-directory-view', {
+      method: 'POST', body, headers: { [csrf.dataset.header || 'X-CSRF-Token']: csrf.content },
+      keepalive: true, signal: AbortSignal.timeout(4000),
+    })).catch(() => {});
+    void queued.then(() => {
+      if (!signal.aborted && revision === latest) next();
+    });
+  };
+}
+
 // 站点目录菜单使用原生折叠控件，并在 Escape 时恢复焦点。
 function handleMenuKey(event, menu) {
   if (!menu) return;
@@ -104,12 +135,12 @@ function mountDirectoryAppearance(root, signal) {
   return { appearance, dialog };
 }
 
-function mountDirectoryView(root, signal) {
+function mountDirectoryView(root, signal, remember) {
   const mounted = mountDirectoryAppearance(root, signal);
   if (!mounted) return;
   const { appearance, dialog } = mounted;
   if (appearance.matches('[data-pattern-appearance]')) {
-    mountPatternAppearance(root, appearance, dialog, signal);
+    mountPatternAppearance(root, appearance, dialog, signal, remember);
     return;
   }
   const form = dialog.querySelector('[data-directory-view]');
@@ -126,13 +157,14 @@ function mountDirectoryView(root, signal) {
     }, { once: true, signal });
   }
   const search = root.querySelector('[role=search] input[name=q]');
-  function updateView(url, control) {
+  function updateView(url, control, keys, reset = false) {
     const term = search?.value.trim();
     if (term) url.searchParams.set('q', term);
     else url.searchParams.delete('q');
-    if (url.href === location.href) return;
-    directoryAppearanceReturn = { url: url.pathname + url.search, focus: directoryFocusKey(control) };
-    visit(url.href, true);
+    remember(keys, url.searchParams, () => {
+      if (dialog.open) directoryAppearanceReturn = { url: url.pathname + url.search, focus: directoryFocusKey(control) };
+      visit(url.href, true);
+    }, reset);
   }
   let changedControl;
   form.addEventListener('change', event => {
@@ -151,13 +183,15 @@ function mountDirectoryView(root, signal) {
     }
     const url = new URL(form.action);
     url.search = new URLSearchParams(fields).toString();
-    updateView(url, changedControl ?? event.submitter ?? document.activeElement);
+    const control = changedControl ?? event.submitter ?? document.activeElement;
+    const field = control.dataset.directoryVisibleField || (control.matches('[data-directory-preview-widths]') ? 'previewWidth' : control.name);
+    updateView(url, control, [field || 'property']);
   }, { signal });
   dialog.addEventListener('click', event => {
     const reset = event.target.closest('[data-directory-reset]');
-    if (!reset || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (!reset || !isPlainClick(event)) return;
     event.preventDefault();
-    updateView(new URL(reset.href), reset);
+    updateView(new URL(reset.href), reset, [], true);
   }, { signal });
 }
 
@@ -170,7 +204,7 @@ function directoryFocusKey(input) {
   return input.name || undefined;
 }
 
-function mountPatternAppearance(root, appearance, dialog, signal) {
+function mountPatternAppearance(root, appearance, dialog, signal, remember) {
   if (patternAppearanceReturn === location.pathname + location.search) appearance.open = true;
   patternAppearanceReturn = undefined;
   const slider = dialog.querySelector('[data-pattern-preview-size]');
@@ -199,15 +233,24 @@ function mountPatternAppearance(root, appearance, dialog, signal) {
     if (!width) return;
     widthField.value = String(width);
     widthField.disabled = width === sizes[2];
-    form.requestSubmit();
+    remember(['previewWidth'], new FormData(form), () => form.requestSubmit());
   }, { signal });
 }
 
 export default function mount(root) {
   const controller = new AbortController();
   const { signal } = controller;
+  const remember = directoryPreferenceWriter(root, signal);
   mountDirectoryCanvas(root, signal);
-  mountDirectoryView(root, signal);
+  mountDirectoryView(root, signal, remember);
+  root.addEventListener('click', event => {
+    const choice = event.target.closest('[data-directory-layout] a, [data-pattern-layout-options] a');
+    if (!choice || !isPlainClick(event)) return;
+    const url = new URL(choice.href);
+    if (!url.searchParams.has('view')) url.searchParams.set('view', 'grid');
+    event.preventDefault();
+    remember(['view'], url.searchParams, () => visit(url.href));
+  }, { signal });
   root.addEventListener('change', event => {
     if (!event.target.matches('[data-directory-page]')) return;
     const url = event.target.selectedOptions[0]?.dataset.url;
@@ -230,7 +273,10 @@ export default function mount(root) {
           return;
         }
       }
-      input.form?.requestSubmit();
+      const form = input.form;
+      if (!form) return;
+      if (input.name === 'source') form.requestSubmit();
+      else remember([input.name], new FormData(form), () => form.requestSubmit());
     }, { signal });
     const operation = root.querySelector('dialog[data-site-pattern-op]');
     if (operation) {
@@ -259,22 +305,25 @@ export default function mount(root) {
         event.preventDefault();
         return;
       }
-      if (reset && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      if (reset && isPlainClick(event)) {
         event.preventDefault();
         const url = new URL(reset.href);
         const form = root.querySelector('#np-pattern-search-form');
-        for (const name of ['q', 'sync', 'source']) {
+        for (const name of ['q', 'source']) {
           const value = form.elements.namedItem(name)?.value.trim();
           if (value && (name === 'q' || value !== 'all')) url.searchParams.set(name, value);
           else url.searchParams.delete(name);
         }
-        patternAppearanceReturn = url.pathname + url.search;
-        reset.closest('dialog').close();
-        visit(url.href);
+        remember([], url.searchParams, () => {
+          const dialog = reset.closest('dialog');
+          if (dialog.open) patternAppearanceReturn = url.pathname + url.search;
+          dialog.close();
+          visit(url.href);
+        }, true);
         return;
       }
       const clear = event.target.closest('[data-pattern-clear]');
-      if (clear && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      if (clear && isPlainClick(event)) {
         event.preventDefault();
         const form = root.querySelector('#np-pattern-search-form');
         for (const name of ['sync', 'source']) {
@@ -282,7 +331,8 @@ export default function mount(root) {
           if (field && (clear.dataset.patternClear === name || clear.dataset.patternClear === 'all')) field.value = 'all';
         }
         root.querySelector('.pg-pattern-workspace__filter summary')?.focus();
-        form.requestSubmit();
+        if (clear.dataset.patternClear === 'source') form.requestSubmit();
+        else remember(['sync'], new FormData(form), () => form.requestSubmit());
         return;
       }
       const opener = event.target.closest('[data-site-pattern-create]');
@@ -315,6 +365,22 @@ export default function mount(root) {
   const page = root.querySelector('[data-site-pages]');
   if (!page) return () => controller.abort();
   initSitePageDirectory(page, signal);
+  const filterFields = ['author', 'authorOperator', 'dateFrom', 'dateTo', 'pageStatus'];
+  root.addEventListener('submit', event => {
+    const form = event.target;
+    if (!form.matches('[data-site-page-filters]')) return;
+    const url = new URL(form.action);
+    url.search = new URLSearchParams(new FormData(form)).toString();
+    event.preventDefault();
+    remember(filterFields, url.searchParams, () => visit(url.href));
+  }, { signal });
+  root.addEventListener('click', event => {
+    const clear = event.target.closest('[data-directory-clear-page-filters]');
+    if (!clear || !isPlainClick(event)) return;
+    const url = new URL(clear.href);
+    event.preventDefault();
+    remember(filterFields, url.searchParams, () => visit(url.href));
+  }, { signal });
   const sidebar = () => root.querySelector('[data-site-sidebar]');
   const toggle = root.querySelector('[data-site-sidebar-toggle]');
   const csrf = document.querySelector('meta[name="np-csrf"]');
