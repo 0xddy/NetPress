@@ -33,6 +33,7 @@ internal sealed class TemplateWorkspacePreviewPipeline : IShellPipelineContribut
     {
         http.Response.Headers.CacheControl = "no-store";
         http.Response.Headers.XFrameOptions = "SAMEORIGIN";
+        http.Response.Headers["X-Robots-Tag"] = "noindex";
         if (!HttpMethods.IsGet(http.Request.Method))
         {
             http.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
@@ -60,20 +61,29 @@ internal sealed class TemplateWorkspacePreviewPipeline : IShellPipelineContribut
             template = entries?.FirstOrDefault(entry => entry.File.Overridden && entry.File.Path == System.IO.Path.ChangeExtension(path, ".json")) ?? template;
         if (template is null && path.EndsWith(".json", StringComparison.Ordinal))
             template = entries?.FirstOrDefault(entry => entry.File.Path == System.IO.Path.ChangeExtension(path, ".liquid"));
-        if (template is null || await workspace.SampleAsync(template, ct) is not { } sample)
+        if (template is null)
         {
             http.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
         }
 
         http.Features.Get<IPageCacheFeature>()?.Exclude();
+        var sample = await workspace.SampleAsync(template, ct);
         http.Features.Set<ITemplatePreviewFeature>(new TemplatePreview(template.File.Path));
         var originalPath = http.Request.Path;
         var originalQuery = http.Request.QueryString;
         try
         {
-            http.Request.Path = sample.Path;
-            http.Request.QueryString = sample.Query;
+            if (sample is not { } route)
+            {
+                // 没有公开样例时，渲染指定模板与实际主题样式，主查询保持为空。
+                await services.GetRequiredService<IPageRenderer>().RenderPageAsync(http, template.Name,
+                    new Dictionary<string, object?>(StringComparer.Ordinal), cancellationToken: ct);
+                return;
+            }
+
+            http.Request.Path = route.Path;
+            http.Request.QueryString = route.Query;
             await next(http);
         }
         finally

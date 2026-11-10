@@ -1133,4 +1133,13 @@
 </tbody></table>
 <p>两站十组目录操作、五组本站页面目录回归及模板历史补测通过。临时模板和文章已清理。G 盘证据包括 <code>w77-freeze.json</code>、<code>w77-native-template-source.json</code>、<code>w77-final-browser.json</code> 和 <code>w77-grid-geometry.json</code>。本站来源按文件层与站点覆盖分组，模板说明来自标准类型。原版还支持作者账号分组和自定义模板说明，并能展示缺少已发布样例的模板结构。用户视图偏好仍按 W75 差异跟进。</p>
 <p>Debug 和 Release 全量各通过 793 项，58 项按条件跳过，最终宿主构建零警告。两配置本地化提取复测各两项通过。NP/UI 250 项、类型、正式资产、CLI 和宿主冒烟通过。格式检查退出 0，加载工作区时报告警告。</p>
+<h2 id="template-author-description-and-empty-sample-preview">TT5-W78 自建模板作者、说明与无样例预览</h2>
+<p>基准 <code>fa2ed7a3</code>。核读 Docker WordPress 7.1.3 模板 REST 控制器的原始来源、<code>author_text</code> 与说明写入，另对照模板实体构建和二〇二五 1.5 的区块预览。原版的临时模板没有绑定公开内容，在 390、1440px 仍显示真实模板区块、创建者和自定义说明。</p>
+<table><thead><tr><th>差异</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W78-A 无样例预览</td><td>目录缩略图、列表画布和独立预览直接渲染指定模板及主题资源。已有公开样例时仍使用真实页面内容。验证无样例时可以读回已保存的模板区块。匿名 401、无主题权限 403、未知模板 404，响应禁缓存和索引。</td></tr>
+<tr><td>W78-B 作者来源</td><td>新建的可视模板记录首次保存账号，目录可以按该账号筛选。第二位管理员保存后仍显示创建者。原装模板及其修改版继续显示主题来源。旧自建模板缺少作者记录时仍归入自定义。</td></tr>
+<tr><td>W78-C 自定义说明</td><td>模板工作台 API 可保存、读回及清空纯文本说明。普通区块保存保留说明，目录复用现有说明显示设置，用户输入按文本渲染。原版行操作只核到编辑和删除，本批沿用现有工作台 API。</td></tr>
+</tbody></table>
+<p>两站在 390、1440px 实测无样例模板。本站另复验五组模板目录操作、权限、真实公开样例和两账号保存。所有临时模板、页面与账号均已清理。G 盘证据包括 <code>w78-freeze.json</code>、<code>w78-native-metadata-source.json</code>、<code>w78-discovery.json</code> 和 <code>w78-final-browser.json</code>。原版在无内容上下文时可提供动态区块示例文案。本站显示已保存的模板结构，动态区域使用空主查询。按用户保存视图偏好仍有差异。</p>
+<p>Debug 和 Release 各通过 793 项并按条件跳过 58 项，最终宿主构建零警告。模板和本地化定向复验、CLI、首页及宿主健康检查通过。格式检查退出 0，加载工作区时报告警告。</p>
 </article></main></body></html>

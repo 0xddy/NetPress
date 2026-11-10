@@ -47,9 +47,9 @@
       <div class="pg-template-workspace__bar">
         <div class="pg-template-workspace__summary">
           <h2 id="np-template-preview-title">@T["ThemeDesign.SitePreview"].Value</h2>
-          @FileDetails(selected.File)
+          @FileDetails(selected)
         </div>
-        @if (_sample is not null)
+        @if (_active)
         {
           <fieldset class="pg-template-workspace__devices">
             <legend class="np-sr">@T["ThemeDesign.PreviewDevice"].Value</legend>
@@ -59,7 +59,7 @@
           </fieldset>
         }
       </div>
-      @if (_sample is not null)
+      @if (_active)
       {
         <div class="pg-template-workspace__viewport">
           <iframe title="@selected.Title" src="@TemplateWorkspaceService.PreviewUrl(selected.File.Path)" sandbox="allow-same-origin" data-np-template-frame></iframe>
@@ -210,7 +210,7 @@
                 }
                 @if (_showAuthor)
                 {
-                  <td>@SourceBadges(entry.File)</td>
+                    <td>@SourceBadges(entry)</td>
                 }
                 <td>@(InSiteEditor ? EntryActions(entry, index) : SourceLink(entry))</td>
               </tr>
@@ -233,7 +233,7 @@
               @DescriptionText(entry)
               @if (_showAuthor || !InSiteEditor)
               {
-                @FileDetails(entry.File)
+                @FileDetails(entry)
               }
               @(InSiteEditor ? EntryActions(entry, index) : SourceLink(entry))
             </li>
@@ -264,7 +264,6 @@
     private bool _showPreview;
     private bool _showAuthor;
     private bool _showDescription;
-    private readonly HashSet<string> _thumbnails = new(StringComparer.Ordinal);
     private readonly HashSet<string> _editable = new(StringComparer.Ordinal);
     private WorkspaceTemplate? _selected;
     private WorkspaceTemplate? _listSelection;
@@ -335,7 +334,6 @@
         _pageItems = [];
         _total = 0;
         _pageCount = 1;
-        _thumbnails.Clear();
         _editable.Clear();
         _selected = null;
         _listSelection = null;
@@ -366,7 +364,7 @@
         _canCreateTemplate = visuals is not null;
         _query = Search?.Trim() ?? "";
         _view = View is "table" or "list" ? View : "grid";
-        _source = Source is "theme" or "parent" or "core" or "custom" ? Source : "";
+        _source = Source is "theme" or "parent" or "core" or "custom" || InSiteEditor && IsAuthorSource(Source) ? Source! : "";
         _sort = Sort == "source" ? "source" : "title";
         _direction = Direction == "desc" ? "desc" : "asc";
         _density = InSiteEditor ? Density is "compact" or "comfortable" ? Density : "balanced" : "comfortable";
@@ -381,10 +379,10 @@
         {
             var matching = entries.GroupBy(static entry => entry.Name, StringComparer.Ordinal)
                 .Select(static group => group.FirstOrDefault(entry => entry.File.Overridden && entry.File.Path.EndsWith(".json", StringComparison.Ordinal)) ?? group.First())
-                .Where(entry => (_source.Length == 0 || SourceKey(entry.File) == _source) && MatchesQuery(entry));
+                .Where(entry => (_source.Length == 0 || SourceKey(entry) == _source) && MatchesQuery(entry));
             var titles = StringComparer.CurrentCultureIgnoreCase;
             Func<WorkspaceTemplate, string> sortKey = _sort == "source"
-                ? entry => InSiteEditor ? AuthorLabel(SourceKey(entry.File)) : DirectorySourceLabel(entry.File)
+                ? entry => InSiteEditor ? AuthorLabel(SourceKey(entry)) : DirectorySourceLabel(entry.File)
                 : static entry => entry.Title;
             var ordered = _direction == "desc" ? matching.OrderByDescending(sortKey, titles) : matching.OrderBy(sortKey, titles);
             var sorted = ordered.ThenBy(static entry => entry.Title, titles).ThenBy(static entry => entry.File.Path, StringComparer.Ordinal).ToArray();
@@ -407,22 +405,13 @@
                         _editable.Add(entry.File.Path);
                 }
             }
-            if (_active && _showPreview && (InSiteEditor || _view == "grid"))
-            {
-                // 只有存在前台样例的模板才加载预览，避免在网格中嵌入错误页。
-                foreach (var entry in _pageItems)
-                {
-                    if (entry.SampleKind is not null && await Workspace.SampleAsync(entry, ct) is not null)
-                        _thumbnails.Add(entry.File.Path);
-                }
-            }
             if (HasListCanvas)
             {
                 _listSelection = entries.FirstOrDefault(entry => entry.File.Path == SelectedListPath);
                 if (_listSelection is { } selection)
                 {
                     var path = selection.File.Path;
-                    if (_thumbnails.Contains(path) || _active && await Workspace.SampleAsync(selection, ct) is not null)
+                    if (_active)
                         _listPreviewUrl = TemplateWorkspaceService.PreviewUrl(path);
                     if (_editable.Contains(path) || visuals is not null && await visuals.OpenAsync(path, ct) is not null)
                         _listEditUrl = CanvasUrl(path);
@@ -523,14 +512,14 @@
     </text>;
 
     private RenderFragment Thumbnail(WorkspaceTemplate entry) => @<div class="pg-template-workspace__thumbnail">
-      @if (_thumbnails.Contains(entry.File.Path))
+      @if (_active)
       {
         <iframe title="@entry.Title" src="@TemplateWorkspaceService.PreviewUrl(entry.File.Path)" loading="lazy" tabindex="-1"
                 sandbox="allow-same-origin" inert aria-hidden="true" data-np-template-thumbnail="@entry.File.Path"></iframe>
       }
       else
       {
-        <span>@(_active ? T["TemplateWorkspace.NoSample"].Value : T["TemplateWorkspace.PreviewInactive"].Value)</span>
+        <span>@T["TemplateWorkspace.PreviewInactive"].Value</span>
       }
       @if (_view == "grid" && _editable.Contains(entry.File.Path))
       {
@@ -543,12 +532,24 @@
 
     private string? SortState(string key) => _sort == key ? (_direction == "desc" ? "descending" : "ascending") : null;
 
-    private static string SourceKey(ThemeFile file) => file.Overridden ? "custom" : file.Layer switch
+    private static bool IsAuthorSource(string? source) => source?.StartsWith("author-", StringComparison.Ordinal) == true
+        && long.TryParse(source.AsSpan("author-".Length), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0;
+
+    private static string LayerSource(ThemeFileLayer layer) => layer switch
     {
         ThemeFileLayer.Theme => "theme",
         ThemeFileLayer.Parent => "parent",
         _ => "core",
     };
+
+    private string SourceKey(WorkspaceTemplate entry)
+    {
+        if (!InSiteEditor)
+            return entry.File.Overridden ? "custom" : LayerSource(entry.File.Layer);
+        if (entry.Origin is { } origin)
+            return LayerSource(origin.Layer);
+        return entry.AuthorId is { } author ? "author-" + author.ToString(CultureInfo.InvariantCulture) : "custom";
+    }
 
     private string DirectorySourceLabel(ThemeFile file) => file.Overridden ? T["TemplateWorkspace.CustomSource"].Value : SourceLabel(file.Layer);
 
@@ -563,8 +564,8 @@
 
     private RenderFragment SourceLink(WorkspaceTemplate entry) => @<a class="pg-template-workspace__source" href="@SourceUrl(entry.File.Path)">@T["TemplateWorkspace.EditSource"].Value<span class="np-sr">: @entry.Title</span></a>;
 
-    private static readonly string[] SourceKeys = ["theme", "parent", "core", "custom"];
-    private IEnumerable<string> AvailableSources => SourceKeys.Where(source => _entries?.Any(entry => SourceKey(entry.File) == source) == true);
+    private IEnumerable<string> AvailableSources => (_entries ?? []).Select(SourceKey).Distinct(StringComparer.Ordinal)
+        .OrderBy(IsAuthorSource).ThenBy(AuthorLabel, StringComparer.CurrentCultureIgnoreCase);
 
     private string AuthorLabel(string source) => source switch
     {
@@ -572,7 +573,8 @@
         "parent" => SourceLabel(ThemeFileLayer.Parent),
         "core" => SourceLabel(ThemeFileLayer.Core),
         "custom" => T["TemplateWorkspace.CustomSource"].Value,
-        _ => T["TemplateWorkspace.AllTemplates"].Value,
+        "" => T["TemplateWorkspace.AllTemplates"].Value,
+        _ => _entries?.FirstOrDefault(entry => SourceKey(entry) == source)?.AuthorName ?? T["TemplateWorkspace.CustomSource"].Value,
     };
 
     private RenderFragment SourceNavigation => @<nav aria-label="@T["SiteEditor.Author"].Value" data-template-source-links>
@@ -682,14 +684,14 @@
       </NpDropdown>
     </div>;
 
-    private RenderFragment FileDetails(ThemeFile file) => @<div class="pg-template-workspace__details">
-        <code class="pg-template-workspace__path">@file.Path</code>
-        @SourceBadges(file)
+    private RenderFragment FileDetails(WorkspaceTemplate entry) => @<div class="pg-template-workspace__details">
+        <code class="pg-template-workspace__path">@entry.File.Path</code>
+        @SourceBadges(entry)
       </div>;
 
-    private RenderFragment SourceBadges(ThemeFile file) => @<div class="pg-template-workspace__badges">
-        <span>@(InSiteEditor ? AuthorLabel(SourceKey(file)) : SourceLabel(file.Layer))</span>
-        @if (file.Overridden)
+    private RenderFragment SourceBadges(WorkspaceTemplate entry) => @<div class="pg-template-workspace__badges">
+        <span>@(InSiteEditor ? AuthorLabel(SourceKey(entry)) : SourceLabel(entry.File.Layer))</span>
+        @if (entry.File.Overridden)
         {
           <span class="pg-template-workspace__override">@T["TemplateWorkspace.Override"].Value</span>
         }

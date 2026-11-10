@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W78 基准 `fa2ed7a3`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5311。核模板 REST 作者来源、说明和无样例预览。完成无公开样例时渲染指定主题模板、自建可视模板记录真实创建者、内置修改版保持主题来源、工作台 API 说明写入及清空。两端 390／1440px 和本站五组目录回归通过；实测第二账号保存、401／403／404、公开样例、纯文本转义和夹具清理。双配置各 793 过／58 跳过，最终构建零警告。G 盘 `w78-freeze.json`、`w78-native-metadata-source.json` 和 `w78-final-browser.json`，台账 `#template-author-description-and-empty-sample-preview`。继续核原版 `core/views` 的按用户视图与 URL 查询优先级，复用现有用户偏好机制。另有动态区块无样例占位和 W76 极限拖宽差异。临时文件留在 G 盘。
+
 - TT5-W77 基准 `8f539b68`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5310。核读 `PageTemplates2`、模板路由和默认类型说明。完成三视图可见字段、标准说明、1440px 四列 251px 网格、380px 列表加真实主题画布、窄屏操作菜单、拖动／键盘／减少动效和返回。两站十组目录、本站五组页面目录及延迟搜索历史通过。双配置各 793 过／58 跳过，最终构建零警告，NP/UI 250 项。G 盘 `w77-freeze.json`、`w77-native-template-source.json`、`w77-final-browser.json` 和 `w77-grid-geometry.json`，台账 `#site-template-directory-description-and-preview`。接续核真实模板作者、自定义说明和没有公开样例的块画布；原版 `core/views` 的持久化继续按共享存储契约核对。临时文件留在 G 盘。
 
 - TT5-W76 基准 `73b2a2dd`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5309。核读 `edit-site.js` 的列表路由、区域、画布实体与调宽源码。合批实现桌面 380px 列表及选中预览、独立 Edit、触屏目录、调宽与减少动效、编辑返回焦点，以及受授权的草稿／私密／密码页预览。两站 390／782／783／1440px 共十组通过，无脚本异常且夹具已清理。Debug／Release 各 793 通过、58 跳过，NP/UI 250 项。证据 `w76-freeze.json`、`w76-native-shell-source.json`、`w76-native-resize-source.json` 和 `w76-final-browser.json`，台账 `#site-page-list-preview-canvas`。本站画布调宽受右栏限制，原版极限拖宽切编辑仍有差异。接续集中核对模板目录的说明字段、属性、列表右侧画布与来源视图，原版 `core/views` 用户偏好另有共享存储契约。临时文件留在 G 盘。

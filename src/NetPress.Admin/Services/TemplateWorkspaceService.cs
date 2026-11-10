@@ -10,7 +10,12 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Services;
 
-internal sealed record WorkspaceTemplate(ThemeFile File, string Name, string Title, string? SampleKind, string? Description);
+internal sealed record WorkspaceTemplate(ThemeFile File, string Name, string Title, string? SampleKind, string? Description)
+{
+    internal ThemeFile? Origin { get; init; }
+    internal long? AuthorId { get; init; }
+    internal string? AuthorName { get; init; }
+}
 
 internal sealed class TemplateWorkspaceService(
     IThemeCatalog themes,
@@ -35,20 +40,43 @@ internal sealed class TemplateWorkspaceService(
         if (themes.Find(theme) is not { } manifest)
             return null;
 
-        var available = await files.ListAsync(theme, ct);
+        var available = (await files.ListAsync(theme, ct)).Where(IsPageTemplate).ToDictionary(file => file.Path, StringComparer.Ordinal);
         var entries = new List<WorkspaceTemplate>();
-        foreach (var file in available.Where(IsPageTemplate))
+        var authors = new Dictionary<long, User?>();
+        foreach (var file in available.Values)
         {
-            var entry = Describe(file, manifest);
+            var origin = await FindOriginAsync(theme, file, available, ct);
+            var entry = Describe(file, manifest) with { Origin = origin };
             if (file.Path.EndsWith(".json", StringComparison.Ordinal) && visuals is not null && admin?.Descriptor.Theme == theme &&
-                await visuals.ReadAsync(file.Path, ct) is { Title: { Length: > 0 } title } document)
+                await visuals.ReadAsync(file.Path, ct) is { } document)
             {
                 var kind = document.ContentTypes.Contains("page", StringComparer.Ordinal) ? "page" : document.ContentTypes is [var first, ..] ? first : null;
-                entry = entry with { Title = title, SampleKind = entry.SampleKind ?? kind };
+                entry = entry with
+                {
+                    Title = document.Title is { Length: > 0 } title ? title : entry.Title,
+                    SampleKind = entry.SampleKind ?? kind,
+                    Description = document.Description ?? entry.Description,
+                };
+                if (origin is null && document.AuthorId is { } authorId && users is not null)
+                {
+                    if (!authors.TryGetValue(authorId, out var author))
+                        authors[authorId] = author = await users.GetAsync(authorId, ct);
+                    if (author is not null)
+                        entry = entry with { AuthorId = authorId, AuthorName = author.DisplayName };
+                }
             }
             entries.Add(entry);
         }
         return [.. entries.OrderBy(static entry => entry.File.Layer).ThenBy(static entry => entry.Title, StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    private async Task<ThemeFile?> FindOriginAsync(string theme, ThemeFile file, IReadOnlyDictionary<string, ThemeFile> available, CancellationToken ct)
+    {
+        if (!file.Overridden || await files.ReadAsync(theme, file.Path, ct) is not null)
+            return file;
+        var extension = file.Path.EndsWith(".json", StringComparison.Ordinal) ? ".liquid" : ".json";
+        var sibling = available.GetValueOrDefault(Path.ChangeExtension(file.Path, extension));
+        return sibling is not null && (!sibling.Overridden || await files.ReadAsync(theme, sibling.Path, ct) is not null) ? sibling : null;
     }
 
     public async Task<(PathString Path, QueryString Query, Content? Content)?> SampleAsync(WorkspaceTemplate template, CancellationToken ct)

@@ -87,6 +87,8 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
         var document = (starter?.Document ?? new VisualTemplateDocument(new BlockTree()) { Frame = theme == "twentytwentyfive" ? theme : null }) with
         {
             Title = title.Length > 200 ? title[..200] : title,
+            Description = null,
+            AuthorId = null,
             ContentTypes = kind.Key == "custom" ? ["post", "page"] : [],
         };
         return new(prefix + ".json", document, null);

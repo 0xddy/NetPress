@@ -133,7 +133,12 @@ public sealed class FluidPageRenderer : IPageRenderer
     private async Task RenderCoreAsync(HttpContext http, IRequestContext request, int statusCode, CancellationToken cancellationToken)
     {
         string html;
-        var preview = request is not CustomRequest ? http.Features.Get<ITemplatePreviewFeature>() : null;
+        var preview = http.Features.Get<ITemplatePreviewFeature>();
+        if (request is CustomRequest && preview is not null &&
+            !string.Equals(request.Route.Template, Path.GetFileNameWithoutExtension(preview.TemplatePath), StringComparison.Ordinal))
+        {
+            preview = null;
+        }
         var cache = preview is null && request is not CustomRequest && statusCode == StatusCodes.Status200OK
             ? http.Features.Get<NetPress.Caching.IPageCacheFeature>() as PublicPageCacheRequest : null;
         try

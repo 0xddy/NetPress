@@ -12,6 +12,12 @@ public sealed record VisualTemplateDocument(BlockTree Body)
     /// <summary>自定义模板名称。</summary>
     public string? Title { get; init; }
 
+    /// <summary>作者为此模板提供的纯文本说明。</summary>
+    public string? Description { get; init; }
+
+    /// <summary>首次保存此模板覆盖的账号；旧记录可能没有作者。</summary>
+    public long? AuthorId { get; init; }
+
     /// <summary>可手动分配到的内容类型。空表示走请求模板层级。</summary>
     public IReadOnlyList<string> ContentTypes { get; init; } = [];
 }

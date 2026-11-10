@@ -71,7 +71,7 @@ internal static class TemplateWorkbenchEndpoints
     {
         if (!ValidPath(path) || await LoadAsync(http, path!, store, drafts, shell, ct) is not { } template)
             return Results.NotFound();
-        return Canvas(template.Document.Body, template.Version);
+        return Canvas(template.Document.Body, template.Version, description: template.Document.Description);
     }
 
     private static async Task<IResult> SaveAsync(HttpContext http, string? path, IVisualTemplateStore store, TemplateDraftService drafts, ShellBuildContext shell, CancellationToken ct)
@@ -80,8 +80,9 @@ internal static class TemplateWorkbenchEndpoints
             return Results.NotFound();
         if (await ReadBodyAsync(http, ct) is not { Body: { } body } request)
             return Results.BadRequest();
-        var result = await store.SaveAsync(template.Path, template.Document with { Body = body }, request.EntityVersion, ct);
-        return SaveResult(result);
+        var document = WithWrite(template.Document, body, request.Description);
+        var result = await store.SaveAsync(template.Path, document, request.EntityVersion, ct);
+        return SaveResult(result, document.Description);
     }
 
     private static async Task<IResult> SaveLinkedAsync(HttpContext http, string? path, IVisualTemplateStore store,
@@ -128,12 +129,14 @@ internal static class TemplateWorkbenchEndpoints
                     return (false, PartError(result.Status));
                 snapshots.Add(part.Slug, Snapshot(saved, updated.Version, updated.UpdatedAt));
             }
-            var root = await store.SaveAsync(template.Path, template.Document with { Body = body }, request.Template!.EntityVersion, token);
+            var templateWrite = request.Template!;
+            var document = WithWrite(template.Document, body, templateWrite.Description);
+            var root = await store.SaveAsync(template.Path, document, templateWrite.EntityVersion, token);
             if (root?.Override is not { } savedRoot)
                 return (false, SaveResult(root));
             return (true, Results.Ok(new
             {
-                template = Snapshot(BlockTree.Parse(savedRoot.Content), new(savedRoot.Id, savedRoot.Version), savedRoot.UpdatedAt),
+                template = Snapshot(BlockTree.Parse(savedRoot.Content), new(savedRoot.Id, savedRoot.Version), savedRoot.UpdatedAt, document.Description),
                 parts = snapshots,
             }));
         }, ct);
@@ -294,24 +297,28 @@ internal static class TemplateWorkbenchEndpoints
 
     private static bool ValidPath(string? path) => path is { Length: > 0 and <= 240 };
 
-    private static IResult SaveResult(TemplateSaveResult? result) => result switch
+    private static VisualTemplateDocument WithWrite(VisualTemplateDocument document, BlockTree body, string? description) =>
+        document with { Body = body, Description = description is null ? document.Description : description.Trim() };
+
+    private static IResult SaveResult(TemplateSaveResult? result, string? description = null) => result switch
     {
-        { Override: { } saved } => Canvas(BlockTree.Parse(saved.Content), new(saved.Id, saved.Version), saved.UpdatedAt),
+        { Override: { } saved } => Canvas(BlockTree.Parse(saved.Content), new(saved.Id, saved.Version), saved.UpdatedAt, description),
         { Vetoed: true } => Results.UnprocessableEntity(new { message = string.Join("\n", result.Messages) }),
         _ => Results.Conflict(),
     };
 
-    private static IResult Canvas(BlockTree body, VisualEntityVersion? entityVersion, DateTimeOffset? updatedAt = null) =>
-        Results.Ok(Snapshot(body, entityVersion, updatedAt));
+    private static IResult Canvas(BlockTree body, VisualEntityVersion? entityVersion, DateTimeOffset? updatedAt = null, string? description = null) =>
+        Results.Ok(Snapshot(body, entityVersion, updatedAt, description));
 
-    private static TemplateWorkbenchCanvas Snapshot(BlockTree body, VisualEntityVersion? entityVersion, DateTimeOffset? updatedAt) =>
-        new(body, entityVersion, entityVersion?.Version ?? 0, updatedAt);
+    private static TemplateWorkbenchCanvas Snapshot(BlockTree body, VisualEntityVersion? entityVersion, DateTimeOffset? updatedAt, string? description = null) =>
+        new(body, entityVersion, entityVersion?.Version ?? 0, updatedAt, string.IsNullOrEmpty(description) ? null : description);
 }
 
 internal class TemplateWorkbenchWrite
 {
     public BlockTree? Body { get; set; }
     public VisualEntityVersion? EntityVersion { get; set; }
+    public string? Description { get; set; }
 }
 
 internal sealed class TemplateWorkbenchPartWrite : TemplateWorkbenchWrite
@@ -325,7 +332,7 @@ internal sealed class TemplateWorkbenchBatch
     public List<TemplateWorkbenchPartWrite>? Parts { get; set; }
 }
 
-internal sealed record TemplateWorkbenchCanvas(BlockTree Body, VisualEntityVersion? EntityVersion, long Version, DateTimeOffset? UpdatedAt);
+internal sealed record TemplateWorkbenchCanvas(BlockTree Body, VisualEntityVersion? EntityVersion, long Version, DateTimeOffset? UpdatedAt, string? Description);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(TemplateWorkbenchWrite))]

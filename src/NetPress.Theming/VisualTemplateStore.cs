@@ -33,7 +33,7 @@ internal sealed class VisualTemplateStore(
         ArgumentNullException.ThrowIfNull(document);
         if (runtime.Theme?.Id is not { } theme || !TemplateOverrideStore.IsVisualPath(path) ||
             document.Frame is not null && (document.Frame != VisualTemplateFormat.TwentyTwentyFiveFrame || document.Frame != theme) ||
-            document.Title is { Length: > 200 } || document.ContentTypes.Count > 2 ||
+            document.Title is { Length: > 200 } || document.Description is { Length: > 1000 } || document.ContentTypes.Count > 2 ||
             document.ContentTypes.Any(static type => type is not ("post" or "page")) ||
             document.ContentTypes.Count > 0 && string.IsNullOrWhiteSpace(document.Title))
         {
@@ -43,10 +43,14 @@ internal sealed class VisualTemplateStore(
         if (services.GetService<IBlockSanitizer>() is not { } sanitizer)
             return TemplateSaveResult.Rejected(["The block editor is unavailable."]);
         var unfiltered = await capabilities.HasAsync(currentUser.Principal, Capabilities.HtmlUnfiltered, cancellationToken);
+        var author = expected is null ? currentUser.Principal.GetUserId()
+            : await overrides.GetAsync(theme, path, cancellationToken) is { } saved ? VisualTemplateFormat.ReadAuthorId(saved.Content) : null;
         var clean = document with
         {
             Body = sanitizer.Sanitize(document.Body, new SanitizeContext(unfiltered) { AllowCustomCss = true }),
             Title = document.Title?.Trim(),
+            Description = string.IsNullOrWhiteSpace(document.Description) ? null : document.Description.Trim(),
+            AuthorId = author,
             ContentTypes = [.. document.ContentTypes.Distinct(StringComparer.Ordinal)],
         };
         var payload = VisualTemplateFormat.Write(clean);

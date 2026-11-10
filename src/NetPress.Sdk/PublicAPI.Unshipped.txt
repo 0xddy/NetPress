@@ -3467,10 +3467,14 @@ NetPress.Themes.IThemeTemplateParts.RenderAsync(string! name, NetPress.Blocks.Bl
 NetPress.Themes.IVisualTemplateSource
 NetPress.Themes.IVisualTemplateSource.ReadAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.VisualTemplateDocument?>!
 NetPress.Themes.VisualTemplateDocument
+NetPress.Themes.VisualTemplateDocument.AuthorId.get -> long?
+NetPress.Themes.VisualTemplateDocument.AuthorId.init -> void
 NetPress.Themes.VisualTemplateDocument.Body.get -> NetPress.Blocks.BlockTree!
 NetPress.Themes.VisualTemplateDocument.Body.init -> void
 NetPress.Themes.VisualTemplateDocument.ContentTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
 NetPress.Themes.VisualTemplateDocument.ContentTypes.init -> void
+NetPress.Themes.VisualTemplateDocument.Description.get -> string?
+NetPress.Themes.VisualTemplateDocument.Description.init -> void
 NetPress.Themes.VisualTemplateDocument.Frame.get -> string?
 NetPress.Themes.VisualTemplateDocument.Frame.init -> void
 NetPress.Themes.VisualTemplateDocument.Title.get -> string?
