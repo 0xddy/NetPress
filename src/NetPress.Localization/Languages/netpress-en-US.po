@@ -27763,6 +27763,21 @@ msgstr "Uncategorized"
 msgid "PatternWorkspace.ReadOnlyPattern"
 msgstr "This pattern cannot be edited."
 
+msgid "PatternWorkspace.PreviewSize"
+msgstr "Preview size"
+
+msgid "PatternWorkspace.HideTitle"
+msgstr "Hide title"
+
+msgid "PatternWorkspace.HideSyncStatus"
+msgstr "Hide sync status"
+
+msgid "PatternWorkspace.RemoveFilter"
+msgstr "Remove the {0} filter"
+
+msgid "PatternWorkspace.PageOf"
+msgstr "Page {0} of {1}"
+
 #: client/editor/src/inserter/PatternsPanel.tsx:58
 msgid "PatternsPanel.StarterContent"
 msgstr "Starter content"

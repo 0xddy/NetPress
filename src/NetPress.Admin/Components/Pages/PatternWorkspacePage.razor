@@ -152,7 +152,8 @@
     </form>
     }
 
-    <div class="pg-pattern-workspace__results" data-pattern-view="@_view" data-pattern-density="@_density" data-pattern-preview="@(_showPreview ? "show" : "hide")" data-np-live-count="@_total">
+    <div class="pg-pattern-workspace__results" data-pattern-view="@_view" data-pattern-density="@_density" data-pattern-preview="@(_showPreview ? "show" : "hide")"
+         data-pattern-card-width="@_previewWidth" data-np-live-count="@_total">
       @if (!_parts && !string.IsNullOrEmpty(SelectedName))
       {
         <p class="pg-pattern-workspace__empty">@T["PatternWorkspace.MissingPattern"].Value</p>
@@ -170,12 +171,20 @@
         @if (_view == "table")
         {
           <table class="pg-pattern-workspace__table" aria-label="@DirectoryTitle">
-            <thead><tr><th scope="col">@T["Decorations.Title"].Value</th><th scope="col">@T["PostsPlugin.SyncStatus"].Value</th><th scope="col">@T["PostSummary.Actions"].Value</th></tr></thead>
+            <thead><tr>
+              <th scope="col" class="@(!_showTitle ? "np-sr" : null)">@T["Decorations.Title"].Value</th>
+              @if (_showStatus) { <th scope="col">@T["PostsPlugin.SyncStatus"].Value</th> }
+              <th scope="col">@T["PostSummary.Actions"].Value</th>
+            </tr></thead>
             <tbody>
               @for (var index = 0; index < _items.Count; index++)
               {
                 var pattern = _items[index];
-                <tr><th scope="row">@PatternLink(pattern)</th><td>@SyncLabel(pattern)</td><td>@PatternActions(pattern, $"np-pattern-actions-{index}", true)</td></tr>
+                <tr>
+                  <th scope="row" class="@(!_showTitle ? "np-sr" : null)">@PatternLink(pattern)</th>
+                  @if (_showStatus) { <td>@SyncLabel(pattern)</td> }
+                  <td>@PatternActions(pattern, $"np-pattern-actions-{index}", true)</td>
+                </tr>
               }
             </tbody>
           </table>
@@ -197,10 +206,10 @@
               }
               <div class="pg-pattern-workspace__label">
                 <h2>
-                  @PatternLink(pattern)
+                  @PatternLink(pattern, !_showTitle)
                   @if (InSiteEditor && !_editableVersions.ContainsKey(pattern.Name))
                   {
-                    <span class="pg-pattern-workspace__readonly" title="@T["PatternWorkspace.ReadOnlyPattern"].Value">
+                    <span class="@(_showTitle ? "pg-pattern-workspace__readonly" : "np-sr")" title="@T["PatternWorkspace.ReadOnlyPattern"].Value">
                       <NpIcon Name="lock" Size="16" />
                       <span class="np-sr">@T["PatternWorkspace.ReadOnlyPattern"].Value</span>
                     </span>
@@ -211,7 +220,7 @@
                   {
                     <span>@SourceLabel(pattern.Source)</span>
                   }
-                  @if (InSiteEditor || pattern.Synced)
+                  @if (_showStatus && (InSiteEditor || pattern.Synced))
                   {
                     <span>@SyncLabel(pattern)</span>
                   }
@@ -222,7 +231,8 @@
           }
         </ul>
         }
-        <NpPagination Id="np-pattern-pager" Page="@_page" PageCount="@_pages" Total="@_total" PageSize="@_pageSize" UrlFor="@PageUrl" />
+        @if (InSiteEditor) { @DirectoryPager() }
+        else { <NpPagination Id="np-pattern-pager" Page="@_page" PageCount="@_pages" Total="@_total" PageSize="@_pageSize" UrlFor="@PageUrl" /> }
       }
     </div>
   }
@@ -346,9 +356,14 @@
     private int _pageSize;
     private bool _parts;
     private bool _showPreview;
+    private bool _showTitle;
+    private bool _showStatus;
+    private const int DefaultPreviewWidth = 200;
+    private static readonly int[] PreviewWidths = [120, 170, DefaultPreviewWidth, 290, 350, 430];
+    private int _previewWidth;
     private string _direction = "";
     private string _view = "grid";
-    private string _density = "comfortable";
+    private string _density = "balanced";
     private bool _loaded;
     private bool _canCreate;
     private bool _canManage;
@@ -392,6 +407,9 @@
     [SupplyParameterFromQuery(Name = "density")] private string? Density { get; set; }
     [SupplyParameterFromQuery(Name = "size")] private string? Size { get; set; }
     [SupplyParameterFromQuery(Name = "preview")] private string? Preview { get; set; }
+    [SupplyParameterFromQuery(Name = "previewWidth")] private string? PreviewWidth { get; set; }
+    [SupplyParameterFromQuery(Name = "titleField")] private string? TitleField { get; set; }
+    [SupplyParameterFromQuery(Name = "statusField")] private string? StatusField { get; set; }
 
     private string Title => T["QueryStarter.Patterns"].Value;
     private bool InSiteEditor => new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/') == AdminPaths.SiteEditorPatterns;
@@ -425,9 +443,12 @@
         if (InSiteEditor && !_parts && _category == "query")
             _category = "posts";
         _view = InSiteEditor && View == "table" ? "table" : "grid";
-        _density = InSiteEditor && Density is "compact" or "balanced" ? Density : "comfortable";
+        _density = InSiteEditor && Density is "compact" or "comfortable" ? Density : "balanced";
         _direction = InSiteEditor && Direction is "asc" or "desc" ? Direction : "";
         _showPreview = !InSiteEditor || Preview != "hide";
+        _showStatus = !InSiteEditor || _parts || StatusField != "hide";
+        _showTitle = !InSiteEditor || _parts || TitleField != "hide" || (!_showStatus && (!_showPreview || _view == "table"));
+        _previewWidth = InSiteEditor && int.TryParse(PreviewWidth, NumberStyles.None, CultureInfo.InvariantCulture, out var width) && PreviewWidths.Contains(width) ? width : DefaultPreviewWidth;
         _pageSize = InSiteEditor && int.TryParse(Size, NumberStyles.None, CultureInfo.InvariantCulture, out var size) && size is 10 or 20 or 50 or 100 ? size : DefaultPageSize;
         _source = Source is "theme" or "user" || !_parts && Source == "plugin" ? Source : "all";
         _sync = !_parts && (Sync is "synced" or "unsynced") ? Sync : "all";
@@ -551,6 +572,7 @@
     }
 
     private string PageUrl(int page) => WorkspaceUrl(page);
+    private string ClearFilterUrl(string filter) => PagePath + FilterQuery(1, clearFilter: filter);
 
     private string WorkspaceUrl(int page, string? name = null, string? action = null, string? target = null, string? view = null, bool resetView = false)
     {
@@ -566,7 +588,7 @@
         return PagePath + query.Add(FilterQuery(page, view, resetView));
     }
 
-    private QueryString FilterQuery(int page, string? view = null, bool resetView = false)
+    private QueryString FilterQuery(int page, string? view = null, bool resetView = false, string? clearFilter = null)
     {
         var query = QueryString.Empty;
         if (page > 1)
@@ -581,11 +603,11 @@
         {
             query = query.Add("category", _category);
         }
-        if (_source != "all")
+        if (_source != "all" && clearFilter is not ("source" or "all"))
         {
             query = query.Add("source", _source);
         }
-        if (_sync != "all")
+        if (_sync != "all" && clearFilter is not ("sync" or "all"))
         {
             query = query.Add("sync", _sync);
         }
@@ -595,10 +617,13 @@
             if (!resetView)
             {
                 if ((view ?? _view) != "grid") query = query.Add("view", view ?? _view);
-                if (_density != "comfortable") query = query.Add("density", _density);
+                if (_density != "balanced") query = query.Add("density", _density);
                 if (_direction.Length > 0) query = query.Add("dir", _direction);
                 if (_pageSize != DefaultPageSize) query = query.Add("size", _pageSize.ToString(CultureInfo.InvariantCulture));
                 if (!_showPreview) query = query.Add("preview", "hide");
+                if (_previewWidth != DefaultPreviewWidth) query = query.Add("previewWidth", _previewWidth.ToString(CultureInfo.InvariantCulture));
+                if (!_showTitle) query = query.Add("titleField", "hide");
+                if (!_showStatus) query = query.Add("statusField", "hide");
             }
         }
         return query;
@@ -656,8 +681,8 @@
 
     private string PartUrl(SiteTemplatePart part) => QueryHelpers.AddQueryString(AdminPaths.SiteEditorPatternParts + "/" + Uri.EscapeDataString(part.Slug), "siteEditorBack", PageUrl(_page));
 
-    private RenderFragment PatternLink(BlockPattern pattern) => @<a href="@(InSiteEditor && pattern.ContentId is { } id && _editableVersions.ContainsKey(pattern.Name) ? EditUrl(id) : WorkspaceUrl(_page, pattern.Name))"
-        data-enhance-nav="@(InSiteEditor && _editableVersions.ContainsKey(pattern.Name) ? "false" : null)" data-np-pattern-item="@pattern.Name">@pattern.Title</a>;
+    private RenderFragment PatternLink(BlockPattern pattern, bool hideTitle = false) => @<a href="@(InSiteEditor && pattern.ContentId is { } id && _editableVersions.ContainsKey(pattern.Name) ? EditUrl(id) : WorkspaceUrl(_page, pattern.Name))"
+        data-enhance-nav="@(InSiteEditor && _editableVersions.ContainsKey(pattern.Name) ? "false" : null)" data-np-pattern-item="@pattern.Name">@if (hideTitle) { <span class="np-sr">@pattern.Title</span> } else { <text>@pattern.Title</text> }</a>;
 
     private static readonly string[] PartAreas = ["general", "header", "footer", SiteTemplatePartsService.OverlayArea];
     private static readonly string[] PartCategories = ["header", "footer", "general", SiteTemplatePartsService.OverlayArea];
@@ -704,23 +729,26 @@
     private static readonly (string Value, string Label)[] Layouts = [("grid", "LatestPosts.Grid"), ("table", "Common.Table")];
     private static readonly (string Value, string Label)[] Densities =
         [("comfortable", "SiteEditor.Comfortable"), ("balanced", I18n.Mark("PatternWorkspace.Balanced")), ("compact", "SiteEditor.Compact")];
+    private static readonly string[] PageSizes = ["10", "20", "50", "100"];
+    private bool CanResetView => _view != "grid" || _density != "balanced" || _direction.Length != 0 || _pageSize != DefaultPageSize ||
+        !_showPreview || !_showTitle || !_showStatus || _previewWidth != DefaultPreviewWidth;
 
     private string SearchLabel => T[_parts ? I18n.Mark("PatternWorkspace.SearchParts") : "PatternWorkspace.Search"].Value;
 
     private RenderFragment DirectoryControls() => @<div class="pg-pattern-workspace__toolbar" data-pattern-toolbar>
       <form id="np-pattern-search-form" method="get" action="@PagePath" role="search">
-        @InputsExcept("q", "sync", "source", "dir", "density", "size", _view == "grid" ? "preview" : "")
+        @InputsExcept("q", "sync", "source", "dir", "density", "size", "previewWidth", "titleField", "statusField", _view == "grid" ? "preview" : "")
+        <input type="hidden" name="previewWidth" value="@_previewWidth" disabled="@(_previewWidth == DefaultPreviewWidth)" />
         <label class="np-sr" for="np-pattern-search">@SearchLabel</label>
         <input class="np-input" id="np-pattern-search" type="search" name="q" value="@_query" placeholder="@SearchLabel"
                data-np-live-search data-np-live-min="0"
-               data-np-live-target=".pg-pattern-workspace__results|[data-pattern-navigation]|[data-pattern-layout-options]|[data-pattern-reset-view]|[data-np-pattern-action=import]|[data-pattern-part-action=create]"
+               data-np-live-target=".pg-pattern-workspace__results|[data-pattern-navigation]|[data-pattern-layout-options]|[data-pattern-active-filters]|[data-pattern-reset-view]|[data-np-pattern-action=import]|[data-pattern-part-action=create]"
                data-np-live-found="@T[_parts ? I18n.Mark("PatternWorkspace.PartsFoundD") : "PatternWorkspace.FoundD"].Value"
                data-np-live-none="@T[_parts ? I18n.Mark("PatternWorkspace.NoMatchingParts") : "PatternWorkspace.NoMatches"].Value" />
         <button class="np-sr" type="submit">@T["Common.Search"].Value</button>
       </form>
-      <div class="pg-site-editor__options" data-pattern-controls>
-        <details data-site-menu>
-          <summary>@T["SiteEditor.AddFilter"].Value</summary>
+        <details class="pg-pattern-workspace__filter" data-site-menu>
+          <summary aria-label="@T["SiteEditor.AddFilter"].Value" title="@T["SiteEditor.AddFilter"].Value"><NpIcon Name="filter" /></summary>
           <div class="pg-site-editor__menu">
             @if (!_parts)
             {
@@ -742,8 +770,9 @@
             <noscript><button class="np-btn" type="submit" form="np-pattern-search-form">@T["Linktoolbar.Apply"].Value</button></noscript>
           </div>
         </details>
+      <div class="pg-site-editor__options" data-pattern-controls>
         <details data-site-menu>
-          <summary>@T["LayoutPanel.Layout"].Value</summary>
+          <summary aria-label="@T["LayoutPanel.Layout"].Value" title="@T["LayoutPanel.Layout"].Value"><NpIcon Name="@_view" /></summary>
           <div class="pg-site-editor__menu" role="menu" aria-label="@T["LayoutPanel.Layout"].Value" data-pattern-layout-options>
             @foreach (var (value, key) in Layouts)
             {
@@ -751,41 +780,101 @@
             }
           </div>
         </details>
-        <details data-site-menu>
-          <summary>@T["SiteEditor.ViewOptions"].Value</summary>
-          <div class="pg-site-editor__menu">
-            <fieldset class="pg-pattern-workspace__sort">
+        <details data-site-menu data-pattern-appearance>
+          <summary aria-label="@T["SiteEditor.ViewOptions"].Value" title="@T["SiteEditor.ViewOptions"].Value" aria-haspopup="dialog"><NpIcon Name="settings" /></summary>
+          <dialog class="pg-pattern-workspace__appearance" aria-labelledby="np-pattern-appearance-title">
+            <header>
+              <h2 id="np-pattern-appearance-title">@T["TypographyPanel.Appearance"].Value</h2>
+              <a href="@WorkspaceUrl(1, resetView: true)" aria-disabled="@(!CanResetView ? "true" : null)" data-pattern-reset-view>@T["SiteEditor.ResetView"].Value</a>
+              <NpIconButton Icon="close" Label="@T["Common.Close"].Value" Size="NpSize.Sm" data-pattern-close-appearance />
+            </header>
+            <fieldset class="pg-pattern-workspace__segments">
               <legend>@T["Rows.Order"].Value</legend>
               <label><input type="radio" name="dir" value="asc" form="np-pattern-search-form" data-pattern-live-option
-                            checked="@(_direction == "asc")" />@T["SiteEditor.SortAscending"].Value</label>
+                            checked="@(_direction == "asc")" /><span>@T["SiteEditor.SortAscending"].Value</span></label>
               <label><input type="radio" name="dir" value="desc" form="np-pattern-search-form" data-pattern-live-option
-                            checked="@(_direction == "desc")" />@T["SiteEditor.SortDescending"].Value</label>
+                            checked="@(_direction == "desc")" /><span>@T["SiteEditor.SortDescending"].Value</span></label>
             </fieldset>
-            <label>@T["SiteEditor.Density"].Value<select class="np-select" name="density" form="np-pattern-search-form" data-pattern-live-option>
+            <fieldset class="pg-pattern-workspace__segments">
+              <legend>@T["SiteEditor.Density"].Value</legend>
               @foreach (var (value, key) in Densities)
               {
-                <option value="@value" selected="@(_density == value)">@T[key].Value</option>
+                <label><input type="radio" name="density" value="@value" form="np-pattern-search-form" data-pattern-live-option checked="@(_density == value)" /><span>@T[key].Value</span></label>
               }
-            </select></label>
-            <label>@T["SiteEditor.ItemsPerPage"].Value<select class="np-select" name="size" form="np-pattern-search-form" data-pattern-live-option>
-              @foreach (var size in new[] { 10, 20, 50, 100 })
-              {
-                <option value="@size" selected="@(_pageSize == size)">@size</option>
-              }
-            </select></label>
+            </fieldset>
             @if (_view == "grid")
             {
-              <label><input type="checkbox" name="preview" value="hide" form="np-pattern-search-form" data-pattern-live-option
-                            checked="@(!_showPreview)" />@T["PatternWorkspace.HidePreview"].Value</label>
+              <label class="pg-pattern-workspace__preview-size">@T["PatternWorkspace.PreviewSize"].Value
+                <input type="range" min="0" max="2" value="@Array.IndexOf(PreviewWidths, _previewWidth)" data-pattern-preview-size="@string.Join(',', PreviewWidths)" />
+              </label>
             }
-            <div class="pg-site-editor__menu-footer">
-              <a href="@WorkspaceUrl(1, resetView: true)" data-pattern-reset-view>@T["SiteEditor.ResetView"].Value</a>
-              <noscript><button class="np-btn" type="submit" form="np-pattern-search-form">@T["Linktoolbar.Apply"].Value</button></noscript>
-            </div>
-          </div>
+            <fieldset class="pg-pattern-workspace__segments">
+              <legend>@T["SiteEditor.ItemsPerPage"].Value</legend>
+              @foreach (var size in PageSizes)
+              {
+                <label><input type="radio" name="size" value="@size" form="np-pattern-search-form" data-pattern-live-option checked="@(_pageSize.ToString(CultureInfo.InvariantCulture) == size)" /><span>@size</span></label>
+              }
+            </fieldset>
+            <fieldset class="pg-pattern-workspace__properties">
+              <legend>@T["SiteEditor.Properties"].Value</legend>
+              @if (!_parts)
+              {
+                <label><input type="checkbox" name="titleField" value="hide" form="np-pattern-search-form" data-pattern-live-option data-pattern-property checked="@(!_showTitle)" />@T["PatternWorkspace.HideTitle"].Value</label>
+              }
+              @if (_view == "grid")
+              {
+                <label><input type="checkbox" name="preview" value="hide" form="np-pattern-search-form" data-pattern-live-option data-pattern-property checked="@(!_showPreview)" />@T["PatternWorkspace.HidePreview"].Value</label>
+              }
+              @if (!_parts)
+              {
+                <label><input type="checkbox" name="statusField" value="hide" form="np-pattern-search-form" data-pattern-live-option data-pattern-property checked="@(!_showStatus)" />@T["PatternWorkspace.HideSyncStatus"].Value</label>
+              }
+            </fieldset>
+          </dialog>
         </details>
       </div>
+      <div class="pg-pattern-workspace__active-filters" data-pattern-active-filters hidden="@(_sync == "all" && _source == "all")">
+        @if (_sync != "all")
+        {
+          var sync = T[_sync == "synced" ? "PatternsPanel.Synced" : "PatternsPanel.NotSynced"].Value;
+          <a href="@ClearFilterUrl("sync")" data-pattern-clear="sync" aria-label="@T["PatternWorkspace.RemoveFilter", sync].Value">@sync<NpIcon Name="close" Size="14" /></a>
+        }
+        @if (_source != "all")
+        {
+          var source = SourceLabel(_source == "theme" ? BlockPatternSource.Theme : _source == "user" ? BlockPatternSource.User : BlockPatternSource.Plugin);
+          <a href="@ClearFilterUrl("source")" data-pattern-clear="source" aria-label="@T["PatternWorkspace.RemoveFilter", source].Value">@source<NpIcon Name="close" Size="14" /></a>
+        }
+        <a href="@ClearFilterUrl("all")" data-pattern-clear="all">@T["Common.Reset"].Value</a>
+      </div>
     </div>;
+
+    private RenderFragment DirectoryPager() => @<text>
+      @if (_pages > 1)
+      {
+        <nav class="pg-pattern-workspace__pager" aria-label="@T["Querypagination.Pagination"].Value">
+          <label class="np-sr" for="np-pattern-pager-current">@T["NpText.CurrentPage"].Value</label>
+          <select class="np-select" id="np-pattern-pager-current" data-pattern-page>
+            @for (var number = 1; number <= _pages; number++)
+            {
+              <option value="@number" data-url="@PageUrl(number)" selected="@(number == _page)">@T["PatternWorkspace.PageOf", number, _pages].Value</option>
+            }
+          </select>
+          @DirectoryPageArrow(_page - 1, "‹", "Querypagination.PreviousPage")
+          @DirectoryPageArrow(_page + 1, "›", "Querypagination.NextPage")
+        </nav>
+      }
+    </text>;
+
+    private RenderFragment DirectoryPageArrow(int page, string glyph, string key) => @<text>
+      @if (page >= 1 && page <= _pages)
+      {
+        <a href="@PageUrl(page)" class="np-btn" aria-label="@T[key].Value">@glyph</a>
+      }
+      else
+      {
+        <button type="button" class="np-btn" disabled aria-label="@T[key].Value">@glyph</button>
+      }
+    </text>;
 
     private RenderFragment PartLink(SiteTemplatePart part) => @<a href="@PartUrl(part)" data-enhance-nav="false" data-pattern-part="@part.Slug">@part.Title</a>;
 
@@ -834,7 +923,7 @@
           }
         </ul>
       }
-      <NpPagination Id="np-pattern-part-pager" Page="@_page" PageCount="@_pages" Total="@_total" PageSize="@_pageSize" UrlFor="@PageUrl" />
+      @DirectoryPager()
     </text>;
 
     private static string PartMenuId(SiteTemplatePart part) => "np-template-part-actions-" + part.Slug;

@@ -1096,4 +1096,13 @@
 </tbody></table>
 <p>两站 390px 普通和减少动效、768、782、783、1440px 共 12 组目录采集，另有 4 组可编辑样板打开与返回，夹具已清理。G 盘 <code>w73-freeze.json</code>、<code>w73-native-layout-source.json</code>、<code>w73-native-breakpoint-source.json</code> 和 <code>w73-final-browser.json</code>。窄屏工具栏、视图设置及各类筛选的组合继续按原台账核对。</p>
 <p>NP/UI 250 项及类型、资源构建通过，Debug 与最终 Release 构建均零警告。Debug 792 项通过、58 项条件跳过。Release 首轮通过 791 项、跳过 58 项，一项主题安装失败后隔离复跑通过。6 项样板工作区定向测试、CLI 与宿主健康检查通过。格式检查退出 0，加载工作区时报告警告。</p>
+<h2 id="site-pattern-directory-toolbar">TT5-W74 站点样板目录工具栏与视图</h2>
+<p>基准 <code>6e63b860</code>。对照 Docker WordPress 7.1.3／二〇二五 1.5。核读 <code>edit-site.js</code> 内的 <code>DataviewsPatterns</code>、分页、外观面板、属性和预览尺寸选择器。原版目录请求复放安装版控制器的响应，控件、路由和真实同步样板均在安装站运行。三宽先集中核对工具栏、搜索、布局、筛选、视图和分页，再按冻结项合批。</p>
+<table><thead><tr><th>差异</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W74-A 紧凑工具栏</td><td>搜索和三个 32px 图标触发器同行。390px 筛选与布局菜单全部落在视口内，Escape 关闭并归还焦点。图标有可读名称。</td></tr>
+<tr><td>W74-B 外观</td><td>手机和平板的对话框铺满管理栏下方，桌面使用锚定面板。方向、密度和每页数量用单选组。可改变预览尺寸和标题、预览、同步状态的可见性。390px 将预览调小后由一列变为两列。外观重置恢复网格和默认视图，保留搜索及筛选，并回到外观面板。默认状态下重置禁用。实测普通和减少动效的外观面板均无入场动画。另验 320px 筛选、开着外观面板跨断点、保留滑杆值及关闭回焦。</td></tr>
+<tr><td>W74-C 筛选与分页</td><td>活动的同步和来源筛选可以逐项清除或一起重置，搜索结果继续保留。页码选择器和前后翻页保持搜索、卡片大小、页长和筛选。浏览器后退恢复原页。原版另用两类自有样板实测同步筛选和重置。</td></tr>
+</tbody></table>
+<p>三组原版工具栏、两组原版同步筛选和四组本站组合流程通过。两站搜索 <code>link bio</code> 均得三项。本站的视图状态由地址承载，原版的用户视图偏好另由 <code>core/views</code> 保存。G 盘证据包括 <code>w74-freeze.json</code>、<code>w74-native-toolbar-source.json</code>、<code>w74-native-options-source.json</code> 和 <code>w74-final-browser.json</code>。</p>
+<p>Debug 和最终 Release 构建零警告。两配置各 792 项通过、58 项条件跳过。JavaScript 语法检查、翻译生成、CLI 与宿主健康检查通过。格式检查退出 0，加载工作区时报告警告。</p>
 </article></main></body></html>

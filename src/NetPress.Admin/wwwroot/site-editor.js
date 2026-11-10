@@ -1,6 +1,7 @@
 import { initSitePageDirectory } from './site-page-directory.js';
 
 const bulkFields = ['status', 'publishedAt', 'authorId', 'commentsOpen'];
+let patternAppearanceReturn;
 
 function visit(url, replaceHistoryEntry = false) {
   if (window.Blazor?.navigateTo) window.Blazor.navigateTo(url, { forceLoad: false, replaceHistoryEntry });
@@ -65,13 +66,92 @@ function mountPatternThumbnails(root, signal) {
   }, { once: true });
 }
 
+function mountPatternAppearance(root, signal) {
+  const appearance = root.querySelector('[data-pattern-appearance]');
+  if (!appearance) return;
+  const trigger = appearance.querySelector('summary');
+  const dialog = appearance.querySelector('dialog');
+  const narrow = matchMedia('(max-width: 782px)');
+  const show = () => narrow.matches ? dialog.showModal() : dialog.show();
+  const close = () => {
+    dialog.close();
+    appearance.open = false;
+    trigger.focus();
+  };
+  appearance.addEventListener('toggle', () => {
+    if (appearance.open && !dialog.open) show();
+    if (!appearance.open && dialog.open) dialog.close();
+  }, { signal });
+  narrow.addEventListener('change', () => {
+    if (!appearance.open) return;
+    dialog.close();
+    show();
+  }, { signal });
+  dialog.querySelector('[data-pattern-close-appearance]').addEventListener('click', close, { signal });
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    close();
+  }, { signal });
+  dialog.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  }, { signal });
+  if (patternAppearanceReturn === location.pathname + location.search) appearance.open = true;
+  patternAppearanceReturn = undefined;
+  const slider = dialog.querySelector('[data-pattern-preview-size]');
+  if (!slider) return;
+  const form = root.querySelector('#np-pattern-search-form');
+  const widthField = form.elements.namedItem('previewWidth');
+  const sizes = slider.dataset.patternPreviewSize.split(',').map(Number);
+  const breakpoints = [1, 1, 1, 1112, 1636, 588];
+  let available = [];
+  const sync = width => {
+    available = sizes.filter((_, index) => width >= breakpoints[index]);
+    if (!available.length) return;
+    const selected = Number(widthField.value);
+    slider.max = String(available.length - 1);
+    slider.value = String(available.findLastIndex(value => value <= selected));
+  };
+  const workspace = root.querySelector('[data-np-pattern-workspace]');
+  sync(workspace.clientWidth + 48);
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(([entry]) => sync(entry.contentRect.width + 48));
+    observer.observe(workspace);
+    signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  }
+  slider.addEventListener('change', () => {
+    const width = available[Number(slider.value)];
+    if (!width) return;
+    widthField.value = String(width);
+    widthField.disabled = width === sizes[2];
+    form.requestSubmit();
+  }, { signal });
+}
+
 export default function mount(root) {
   const controller = new AbortController();
   const { signal } = controller;
   if (root.matches('[data-site-directory]')) {
     mountPatternThumbnails(root, signal);
+    mountPatternAppearance(root, signal);
     root.addEventListener('change', event => {
-      if (event.target.matches('[data-pattern-live-option]')) event.target.form?.requestSubmit();
+      const input = event.target;
+      if (input.matches('[data-pattern-page]')) {
+        const url = input.selectedOptions[0]?.dataset.url;
+        if (url) visit(url);
+        return;
+      }
+      if (!input.matches('[data-pattern-live-option]')) return;
+      if (input.matches('[data-pattern-property]')) {
+        const properties = input.closest('fieldset').querySelectorAll('[data-pattern-property]');
+        if (properties.length > 1 && [...properties].every(item => item.checked)) {
+          input.checked = false;
+          return;
+        }
+      }
+      input.form?.requestSubmit();
     }, { signal });
     const operation = root.querySelector('dialog[data-site-pattern-op]');
     if (operation) {
@@ -93,6 +173,37 @@ export default function mount(root) {
       if (root.contains(trigger)) trigger.focus({ preventScroll: true });
     }
     root.addEventListener('click', event => {
+      const reset = event.target.closest('[data-pattern-reset-view]');
+      if (reset?.getAttribute('aria-disabled') === 'true') {
+        event.preventDefault();
+        return;
+      }
+      if (reset && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        event.preventDefault();
+        const url = new URL(reset.href);
+        const form = root.querySelector('#np-pattern-search-form');
+        for (const name of ['q', 'sync', 'source']) {
+          const value = form.elements.namedItem(name)?.value.trim();
+          if (value && (name === 'q' || value !== 'all')) url.searchParams.set(name, value);
+          else url.searchParams.delete(name);
+        }
+        patternAppearanceReturn = url.pathname + url.search;
+        reset.closest('dialog').close();
+        visit(url.href);
+        return;
+      }
+      const clear = event.target.closest('[data-pattern-clear]');
+      if (clear && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        event.preventDefault();
+        const form = root.querySelector('#np-pattern-search-form');
+        for (const name of ['sync', 'source']) {
+          const field = form.elements.namedItem(name);
+          if (field && (clear.dataset.patternClear === name || clear.dataset.patternClear === 'all')) field.value = 'all';
+        }
+        root.querySelector('.pg-pattern-workspace__filter summary')?.focus();
+        form.requestSubmit();
+        return;
+      }
       const opener = event.target.closest('[data-site-pattern-create]');
       if (!opener) return;
       const dialog = root.querySelector('#np-site-pattern-create');

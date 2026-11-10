@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W74 基准 `6e63b860`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5307。核读安装版 DataViews 路由、筛选、外观、预览尺寸与分页。合批修复窄屏图标工具栏、越界菜单、外观面板、活动筛选和页码选择。9 组浏览器操作通过，含 390px 两种动效偏好、同步筛选的真实原版夹具、视图重置和后退后的组合状态。本站设置随地址，原版用户偏好另存。G 盘 `w74-freeze.json`、`w74-native-toolbar-source.json`、`w74-native-options-source.json` 和 `w74-final-browser.json`，台账 `#site-pattern-directory-toolbar`。接续从站点页面、模板目录的同类窄屏控件与路由开始，先核既有验收和真实 WordPress 源码。
+
 - TT5-W73 基准 `3e636a47`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5306。恢复专用参考站，核读 `edit-site.js`、`compose.js` 和 `edit-site/style.css`。补齐 W48 手机卡片标题证据，合批修正 782px 含边界的分类导航与卡片列宽、只读标记、目录与详情返回焦点。两站 12 组目录状态加四组手机／键盘用户样板实进块编辑器与返回，临时作者样板已清理。本站保留主题卡只读详情。G 盘 `w73-freeze.json`、`w73-native-layout-source.json`、`w73-native-breakpoint-source.json` 和 `w73-final-browser.json`，台账 `#site-pattern-directory-responsive-navigation`。接续核样板目录在窄屏的工具栏、视图和筛选组合，复用 W48 桌面及本批目录路线证据。
 
 - TT5-W72 基准 `8fded046`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5305。核读安装版 `usePatternCategories`、`searchItems`、`BlockPatternsTab`、样板 REST 与三个主题 PHP。合批对齐分类、拆词搜索、样板优先和全屏继承，保留本站 390px 全屏入口。两站共 12 组实插、保存、重开、访客读回，桌面真实拖放和历史均过。本站全屏搜索跨分类、清除、回焦通过。参考浏览器只复放目录响应，其他请求实际走安装站。G 盘 `w72-freeze.json`、`w72-native-source-branches.json`、`w72-native-search-source.json`、`w72-pattern-probe-paired.json` 和 `w72-final-browser.json`，台账 `#page-pattern-inserter-search-and-categories`。接续核对站点编辑器的样板目录窄屏分类、卡片和详情返回，并与正文插入器区分。
