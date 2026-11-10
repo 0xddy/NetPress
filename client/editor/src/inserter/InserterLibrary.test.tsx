@@ -312,6 +312,8 @@ describe("区块库", () => {
       "core/embed#vimeo",
       "core/embed#dailymotion",
       "core/embed#soundcloud",
+      "core/embed#mixcloud",
+      "core/embed#reverbnation",
       "core/embed#ted",
       "core/embed#videopress",
       "core/embed#wordpress-tv",
@@ -321,6 +323,8 @@ describe("区块库", () => {
 
   it.each([
     ["dailymotion", "Dailymotion", "Dailymotion", "embed-dailymotion"],
+    ["mixcloud", "Mixcloud", "Mixcloud", "audio"],
+    ["reverbnation", "ReverbNation", "ReverbNation", "audio"],
     ["videopress", "VideoPress", "VideoPress", "video"],
     ["wordpress-tv", "WordPress.tv", "WordPressTv", "video"],
     ["pocket-casts", "Pocket Casts", "PocketCasts", "audio"],

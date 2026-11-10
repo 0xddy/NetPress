@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,18 +10,35 @@ using NetPress.Sites;
 namespace NetPress.Blocks;
 
 /// <summary>本站文章只通过当前站点的固定链接路由和存储解析，不向作者提供的地址发送请求。</summary>
-internal sealed class LocalEmbedResolver(EmbedResolver external, WordPressTvEmbedResolver wordPressTv, IServiceProvider services) : IEmbedResolver
+internal sealed class LocalEmbedResolver(EmbedResolver external, WordPressTvEmbedResolver wordPressTv, IServiceProvider services,
+    ReverbNationEmbedResolver? reverbNation = null) : IEmbedResolver
 {
     public async ValueTask<EmbedResult?> ResolveAsync(string url, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (external.Resolve(url) is { } known)
         {
+            if (known.Provider == "mixcloud" && services.GetService<IEmbedPlaybackReader>() is { } playback)
+            {
+                // 已确认不存在的节目在访客页回退成链接。网络波动仍使用固定播放器地址。
+                try
+                {
+                    await playback.ReadAsync(known, cancellationToken).ConfigureAwait(false);
+                }
+                catch (HttpRequestException error) when (error.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
+                {
+                    return null;
+                }
+            }
             return known;
         }
         if (await wordPressTv.ResolveAsync(url, cancellationToken).ConfigureAwait(false) is { } video)
         {
             return video;
+        }
+        if (reverbNation is not null && await reverbNation.ResolveAsync(url, cancellationToken).ConfigureAwait(false) is { } widget)
+        {
+            return widget;
         }
         if (string.IsNullOrWhiteSpace(url) || url.Contains('\\', StringComparison.Ordinal) ||
             services.GetService<IPermalinkRouter>() is not { } router ||

@@ -1169,15 +1169,18 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     {
         if (provider is null && Uri.TryCreate(url, UriKind.Absolute, out var uri))
             provider = InferEmbedProvider(uri) ?? ProviderOf(uri.Host);
-        if (provider == "wordpress-tv-embed")
-            provider = "wordpress-tv";
-        if (provider == "ted")
-            url = NormalizeTedEmbedUrl(url);
+        provider = provider switch
+        {
+            "wordpress-tv-embed" => "wordpress-tv",
+            "reverbnation-embed" => "reverbnation",
+            _ => provider,
+        };
+        url = NormalizeEmbedUrl(url, provider);
         var appearance = RootAuthoringTransfer.Import("core/embed", source, shell);
         var slug = QuoteTransfer.Text(source, "providerNameSlug") ?? (provider switch
         {
-            "wordpress-tv" => "wordpress-tv-embed",
-            "soundcloud" or "ted" or "videopress" or "pocket-casts" => provider,
+            "wordpress-tv" or "reverbnation" => RootAuthoringTransfer.NativeEmbedProviderSlug(provider),
+            "soundcloud" or "ted" or "videopress" or "pocket-casts" or "mixcloud" => provider,
             _ => null,
         });
         if (slug is not null && QuoteTransfer.Text(appearance, "className") is { } classes)
@@ -1186,18 +1189,20 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             var providerClass = "is-provider-" + slug;
             var nativeType = QuoteTransfer.Text(source, "type") ?? (slug switch
             {
-                "soundcloud" or "pocket-casts" => "rich",
+                "soundcloud" or "pocket-casts" or "mixcloud" or "reverbnation" or "reverbnation-embed" => "rich",
                 "ted" or "videopress" or "wordpress-tv" or "wordpress-tv-embed" => "video",
                 _ => null,
             });
             var typeClass = nativeType is null ? null : "is-type-" + nativeType;
             var declared = QuoteTransfer.Text(source, "className")?.Split(' ') ?? [];
-            // 默认宽高比由渲染器提供，无需把导出生成的 16:9 标记带进作者类。
+            // 原生比例类由提供者和缩放设置决定，导出时重新生成。
             var defaultRatio = typeClass == "is-type-video" && slug is "youtube" or "vimeo" &&
                 source?["responsive"] is JsonValue support && support.TryGetValue<bool>(out var enabled) && enabled &&
                 declared.Contains("wp-embed-aspect-16-9", StringComparer.Ordinal) && declared.Contains("wp-has-aspect-ratio", StringComparer.Ordinal);
+            var providerRatio = provider is "mixcloud" or "reverbnation";
             var custom = string.Join(' ', classes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(token =>
                 (!defaultRatio || token is not ("wp-embed-aspect-16-9" or "wp-has-aspect-ratio")) &&
+                (!providerRatio || token != "wp-has-aspect-ratio" && !token.StartsWith("wp-embed-aspect-", StringComparison.Ordinal)) &&
                 ((token != providerClass && token != typeClass) || declared.Contains(token, StringComparer.Ordinal))));
             if (custom.Length == 0)
                 appearance.Remove("className");
@@ -1515,11 +1520,29 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         "videopress.com" or "video.wordpress.com" when VideoPressUrlPattern().IsMatch(url.OriginalString) => "videopress",
         "wordpress.tv" when url.IsDefaultPort && url.UserInfo.Length == 0 && WordPressTvPathPattern().IsMatch(url.AbsolutePath) => "wordpress-tv",
         "pca.st" when PocketCastsUrlPattern().IsMatch(url.OriginalString) => "pocket-casts",
+        "mixcloud.com" or "www.mixcloud.com" when MixcloudUrlPattern().IsMatch(url.OriginalString) => "mixcloud",
+        "reverbnation.com" or "www.reverbnation.com" or "legacy.reverbnation.com" when ReverbNationSharePath(url) => "reverbnation",
         _ => null,
     } : null;
 
+    /// <summary>生成原生区块保存时使用的公共分享地址。</summary>
+    internal static string NormalizeEmbedUrl(string url, string? provider)
+    {
+        if (provider == "ted")
+            return NormalizeTedEmbedUrl(url);
+        // 旧域名也可能用于分享，播放器地址不会替代可编辑的艺人或歌曲地址。
+        if (provider is "reverbnation" or "reverbnation-embed" && Uri.TryCreate(url, UriKind.Absolute, out var uri) && InferEmbedProvider(uri) == "reverbnation")
+            return "https://www.reverbnation.com" + uri.AbsolutePath.TrimEnd('/');
+        return url;
+    }
+
+    /// <summary>双段分享地址为节目，单段地址为资料卡。</summary>
+    internal static bool IsMixcloudShow(string? url) => url is not null && MixcloudUrlPattern().Match(url).Groups["show"].Success;
+
+    private static bool ReverbNationSharePath(Uri url) => url.IsDefaultPort && url.UserInfo.Length == 0 && ReverbNationSharePathPattern().IsMatch(url.AbsolutePath);
+
     // 原生 WordPress 保存 TED 的公共演讲地址，播放器地址只用于播放。
-    internal static string NormalizeTedEmbedUrl(string url)
+    private static string NormalizeTedEmbedUrl(string url)
     {
         var match = TedUrlPattern().Match(url);
         if (match.Groups["language"] is { Success: true } language)
@@ -1539,6 +1562,12 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
     [GeneratedRegex(@"\Ahttps?://pca\.st/(?:embed/)?[a-z0-9]{4,16}/?(?:[?#].*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PocketCastsUrlPattern();
+
+    [GeneratedRegex(@"\Ahttps?://(?:www\.)?mixcloud\.com/[a-z0-9_-]{1,100}(?:/(?<show>[a-z0-9_-]{1,160}))?/?(?:[?#].*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MixcloudUrlPattern();
+
+    [GeneratedRegex(@"\A/[a-z0-9_-]{1,100}(?:/song/[0-9]{1,12}(?:-[a-z0-9_-]{1,160})?)?/?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ReverbNationSharePathPattern();
 
     private static string? ProviderOf(string host)
     {

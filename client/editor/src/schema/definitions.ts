@@ -1036,6 +1036,20 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
         icon: "social:soundcloud",
       },
       {
+        name: "mixcloud",
+        get title() { return __("Embed.MixcloudTitle"); },
+        get description() { return __("Embed.MixcloudDescription"); },
+        attributes: { provider: "mixcloud" },
+        icon: "audio",
+      },
+      {
+        name: "reverbnation",
+        get title() { return __("Embed.ReverbNationTitle"); },
+        get description() { return __("Embed.ReverbNationDescription"); },
+        attributes: { provider: "reverbnation" },
+        icon: "audio",
+      },
+      {
         name: "ted",
         get title() { return __("Embed.TedTitle"); },
         get description() { return __("Embed.TedDescription"); },

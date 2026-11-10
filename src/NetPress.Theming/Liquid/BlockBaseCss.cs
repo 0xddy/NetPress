@@ -330,6 +330,7 @@ public static class BlockBaseCss
         .np-embed.wp-embed-aspect-9-16{--np-embed-ratio:9/16}
         .np-embed.wp-embed-aspect-1-2{--np-embed-ratio:1/2}
         .np-embed.np-embed--spotify-responsive{--np-embed-ratio:21/9}
+        .np-embed.np-embed--mixcloud-responsive{--np-embed-ratio:21/9}
         .np-separator{border:0;border-bottom:1px solid currentColor;height:0}
         :is(hr,.np-separator).is-style-wide{width:100%}
         :is(hr,.np-separator).is-style-dots{width:auto;border:0;background:none!important;height:auto;text-align:center}

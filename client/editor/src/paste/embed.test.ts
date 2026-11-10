@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
-import { embedUrlOf } from "./embed";
+import { embedUrlOf, supportsPastedEmbedPlayback } from "./embed";
 import { createPastePlugin } from "./index";
 
 const schema = buildSchema(CORE_BLOCKS);
@@ -60,6 +60,10 @@ describe("embedUrlOf", () => {
       "https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl",
       "https://play.spotify.com/intl-fr/embed/album/4aawyAB9vmqN3uQ7FjRGTy?si=share",
       "https://geo.dailymotion.com/player/xzyzw.html?video=x84sh87",
+      "https://geo.dailymotion.com/player/xzyzw.html?startTime=30&video=x84sh87&mute=true",
+      "https://geo.dailymotion.com/player/xzyzw.html?mute=true&playlist=x7xj9",
+      "https://www.mixcloud.com/sohoradio/the-dispatch-show-60-with-sonia-bernardo-26052025/?share=1",
+      "https://legacy.reverbnation.com/whohasmusicforus/song/34998147-example",
       "https://videopress.com/v/4llYxnAK?at=10",
       "https://videopress.com/embed/4llYxnAK",
       "https://video.wordpress.com/embed/4llYxnAK",
@@ -100,6 +104,13 @@ describe("embedUrlOf", () => {
       "https://open.spotify.com/track/abc",
       "https://www.dailymotion.com/video/x84sh87",
       "https://geo.dailymotion.com/player.html?video=x84sh87",
+      "https://geo.dailymotion.com/player.html?playlist=x7xj9",
+      "https://geo.dailymotion.com/player/xzyzw.html?mute=true#section&video=x84sh87",
+      "https://www.mixcloud.com/sohoradio/",
+      "https://www.mixcloud.com/sohoradio/playlists/example/",
+      "https://www.reverbnation.com/whohasmusicforus",
+      "https://www.reverbnation.com/whohasmusicforus/playlist/34998147",
+      "https://www.reverbnation.com/whohasmusicforus/song/example",
       "https://videopress.com/",
       "https://videopress.com/v/4llYxnA",
       "https://videopress.com/v/4llYxnAK/archive",
@@ -146,11 +157,24 @@ describe("粘贴视频地址", () => {
     "https://videopress.com/v/4llYxnAK",
     "https://wordpress.tv/2025/12/03/state-of-the-word-2025/",
     "https://pca.st/0dy6",
+    "https://geo.dailymotion.com/player/xzyzw.html?mute=true&playlist=x7xj9",
   ])("粘贴 %s 后插入并选中嵌入区块", (url) => {
     const view = open();
     expect(paste(view, url)).toBe(true);
     expect(blocks(view)).toEqual([expect.objectContaining({ type: "core/embed", attrs: expect.objectContaining({ url }) })]);
     expect(view.state.selection instanceof NodeSelection).toBe(true);
+  });
+
+  it.each([
+    ["https://www.mixcloud.com/sohoradio/the-dispatch-show-60-with-sonia-bernardo-26052025/", "https://www.mixcloud.com/sohoradio/"],
+    ["https://www.reverbnation.com/whohasmusicforus/song/34998147-example", "https://www.reverbnation.com/whohasmusicforus"],
+  ])("粘贴 %s 时请求播放器资料，单段资料页保留为普通地址", (url, profile) => {
+    const view = open();
+    expect(paste(view, profile)).toBe(false);
+    expect(paste(view, url)).toBe(true);
+    expect(blocks(view)).toEqual([expect.objectContaining({ type: "core/embed", attrs: expect.objectContaining({ url }) })]);
+    expect(supportsPastedEmbedPlayback(url)).toBe(true);
+    expect(supportsPastedEmbedPlayback(profile)).toBe(false);
   });
 
   it("普通文字还按原来的路走", () => {

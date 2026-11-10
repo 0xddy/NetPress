@@ -57,7 +57,8 @@ export interface EmbedPlayback {
 /** 这些来源支持在作者提交时读取播放器数据。 */
 export function supportsEmbedPlayback(provider: string): boolean {
   return provider === "youtube" || provider === "vimeo" || provider === "spotify" ||
-    provider === "soundcloud" || provider === "ted" || provider === "videopress" ||
+    provider === "soundcloud" || provider === "mixcloud" || provider === "reverbnation" ||
+    provider === "ted" || provider === "videopress" ||
     provider === "wordpress-tv" || provider === "pocket-casts";
 }
 

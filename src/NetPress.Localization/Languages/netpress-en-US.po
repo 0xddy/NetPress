@@ -28438,3 +28438,15 @@ msgstr "Pocket Casts"
 
 msgid "Embed.PocketCastsDescription"
 msgstr "Embed a podcast player from Pocket Casts."
+
+msgid "Embed.MixcloudTitle"
+msgstr "Mixcloud"
+
+msgid "Embed.MixcloudDescription"
+msgstr "Embed Mixcloud content."
+
+msgid "Embed.ReverbNationTitle"
+msgstr "ReverbNation"
+
+msgid "Embed.ReverbNationDescription"
+msgstr "Embed ReverbNation content."

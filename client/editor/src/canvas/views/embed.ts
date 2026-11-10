@@ -16,7 +16,7 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { bindingsOf, hasBindings } from "../../bindings/service";
 import { supportsEmbedPlayback, type EmbedAspect, type EmbedInfo, type EmbedPlayback } from "../../media/service";
-import { supportsPastedEmbedPlayback } from "../../paste/embed";
+import { isMixcloudShow, supportsPastedEmbedPlayback } from "../../paste/embed";
 import {
   BINDINGS_ATTR,
   EXTRA_ATTRS,
@@ -42,6 +42,8 @@ const PROVIDERS: Readonly<Record<string, string>> = {
   vimeo: "Vimeo",
   spotify: "Spotify",
   soundcloud: "SoundCloud",
+  get mixcloud() { return __("Embed.MixcloudTitle"); },
+  get reverbnation() { return __("Embed.ReverbNationTitle"); },
   ted: "TED",
   dailymotion: "Dailymotion",
   get videopress() { return __("Embed.VideoPressTitle"); },
@@ -198,20 +200,25 @@ export class EmbedView implements NodeView {
       if (validPlayback(value, this.url(), provider)) playback = value;
       else if (info && validPlayback(info.playback, info.url, provider)) playback = info.playback;
     }
-    const size = playback && playback.width > 0 ? playback : null;
+    const mixcloudShow = provider === "mixcloud" && isMixcloudShow(info?.url ?? this.url());
+    const fixedPlayer = provider === "reverbnation" || (provider === "mixcloud" && !mixcloudShow);
+    // Mixcloud 节目的固定高度由播放器提供，响应式时使用节目专用比例。
+    const size = playback && playback.width > 0 && !mixcloudShow ? playback : null;
     const soundCloud = provider === "soundcloud";
     const pocketCasts = provider === "pocket-casts";
-    const aspect = size && !pocketCasts ? playbackAspect(size, soundCloud) : null;
+    const aspect = size && !pocketCasts && !fixedPlayer ? playbackAspect(size, soundCloud) : null;
     const lacksRatio = size ? aspect === null : soundCloud && !this.dom.classList.contains("wp-has-aspect-ratio");
-    const rich = ready && !soundCloud &&
-      (pocketCasts || (playback?.kind ?? (provider === "spotify" ? "rich" : "video")) === "rich");
+    const rich = ready && !soundCloud && !fixedPlayer &&
+      (mixcloudShow || pocketCasts || (playback?.kind ?? (provider === "spotify" ? "rich" : "video")) === "rich");
     const spotifyResponsive = rich && provider === "spotify" && this.node.attrs.allowResponsive !== false;
+    const mixcloudResponsive = ready && mixcloudShow && this.node.attrs.allowResponsive !== false;
     this.dom.classList.toggle("np-embed--spotify-responsive", spotifyResponsive);
-    this.dom.classList.toggle("np-embed--rich", rich && !spotifyResponsive);
+    this.dom.classList.toggle("np-embed--mixcloud-responsive", mixcloudResponsive);
+    this.dom.classList.toggle("np-embed--rich", rich && !spotifyResponsive && !mixcloudResponsive);
     this.dom.classList.toggle("np-embed--has-size", !!size);
     this.dom.classList.toggle(
       "np-embed--fixed",
-      ready && !rich && (lacksRatio ||
+      ready && !rich && (fixedPlayer || lacksRatio ||
         (embedResizable === "true" && this.node.attrs.allowResponsive === false)),
     );
     const style = this.dom.style;
@@ -376,7 +383,8 @@ export class EmbedView implements NodeView {
     }
     const iframe = frame.querySelector("iframe");
     const resizable = !!iframe && (info.provider === "wordpress" || info.provider === "spotify" ||
-      info.provider === "pocket-casts" || hasIntrinsicSize(iframe));
+      info.provider === "pocket-casts" || info.provider === "mixcloud" || info.provider === "reverbnation" ||
+      hasIntrinsicSize(iframe));
     this.chrome.appendChild(frame);
     this.setState("ready", resizable);
   }

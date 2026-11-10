@@ -366,6 +366,14 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
                     sizing = " np-embed--responsive";
                 }
             }
+            else if (embed.Provider == "mixcloud" && EmbedResolver.IsMixcloudShow(embed.Url))
+            {
+                sizing = context.TypedAttrs.AllowResponsive != false ? " np-embed--mixcloud-responsive" : " np-embed--rich";
+            }
+            else if (embed.Provider is "mixcloud" or "reverbnation")
+            {
+                sizing = " np-embed--fixed";
+            }
             else
             {
                 var playback = embed.Provider is "youtube" or "vimeo" or "spotify" or "soundcloud" or "ted" or "videopress" or "wordpress-tv" or "pocket-casts"

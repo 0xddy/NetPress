@@ -92,6 +92,14 @@ public sealed partial class EmbedResolver : IEmbedResolver
         },
         new EmbedProvider
         {
+            Name = "mixcloud",
+            Title = I18n.Mark("Embed.MixcloudTitle"),
+            Match = static url => Capture(Mixcloud(), url),
+            Player = MixcloudPlayer,
+            Canonical = MixcloudShareAddress,
+        },
+        new EmbedProvider
+        {
             Name = "ted",
             Title = I18n.Mark("Embed.TedTitle"),
             Match = TedAddress,
@@ -102,8 +110,7 @@ public sealed partial class EmbedResolver : IEmbedResolver
         {
             Name = "dailymotion",
             Title = I18n.Mark("Embed.DailymotionTitle"),
-            Match = static url => Dailymotion().Match(url) is { Success: true } match
-                ? $"{match.Groups[1].Value}.html?video={match.Groups[2].Value}" : null,
+            Match = DailymotionAddress,
             Player = static id => $"https://geo.dailymotion.com/player/{id}",
             Canonical = static id => $"https://geo.dailymotion.com/player/{id}",
         },
@@ -167,6 +174,7 @@ public sealed partial class EmbedResolver : IEmbedResolver
                     ? " width=\"100%\" height=\"152\"" : " width=\"100%\" height=\"352\"",
                 "soundcloud" => id.Contains('/') && !id.Contains("/sets/", StringComparison.OrdinalIgnoreCase)
                     ? " width=\"500\" height=\"400\"" : " width=\"500\" height=\"450\"",
+                "mixcloud" => id.Contains('/') ? " width=\"100%\" height=\"120\"" : " width=\"200\" height=\"250\"",
                 "ted" => " width=\"500\" height=\"282\"",
                 "pocket-casts" => " width=\"100%\" height=\"450\"",
                 _ => "",
@@ -176,8 +184,9 @@ public sealed partial class EmbedResolver : IEmbedResolver
                 "vimeo" => " allow=\"autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\"",
                 "spotify" => " allow=\"autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture\"",
                 "soundcloud" => " allow=\"autoplay; encrypted-media\"",
+                "mixcloud" => " allow=\"encrypted-media; fullscreen; autoplay; idle-detection; speaker-selection; web-share\"",
                 "ted" => " allow=\"autoplay; fullscreen; encrypted-media; picture-in-picture\" referrerpolicy=\"strict-origin-when-cross-origin\"",
-                "dailymotion" => " allow=\"fullscreen; picture-in-picture\" referrerpolicy=\"strict-origin-when-cross-origin\"",
+                "dailymotion" => " allow=\"autoplay; fullscreen; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\"",
                 "videopress" => " allow=\"autoplay; clipboard-write; presentation\"",
                 _ => "",
             };
@@ -240,6 +249,45 @@ public sealed partial class EmbedResolver : IEmbedResolver
         return separator < 0 ? prefix + address : $"{prefix}{address[(separator + 1)..]}?language={address[..separator]}";
     }
 
+    internal static bool IsMixcloudShow(string url) => Mixcloud().Match(url).Groups["show"].Success;
+
+    private static string MixcloudShareAddress(string address) => $"https://www.mixcloud.com/{address}/";
+
+    private static string MixcloudPlayer(string address)
+    {
+        var encoded = Uri.EscapeDataString(MixcloudShareAddress(address));
+        return address.Contains('/') ? $"https://www.mixcloud.com/widget/iframe/?feed={encoded}&hide_cover=1"
+            : $"https://www.mixcloud.com/widget/follow/?u={encoded}";
+    }
+
+    private static string? DailymotionAddress(string url)
+    {
+        if (Dailymotion().Match(url) is not { Success: true } match)
+            return null;
+
+        var query = QueryHelpers.ParseQuery(match.Groups["query"].Value);
+        var options = new Dictionary<string, string?>();
+        foreach (var key in new[] { "video", "playlist" })
+        {
+            if (!query.TryGetValue(key, out var id))
+                continue;
+            if (!DailymotionId().IsMatch(id.ToString()))
+                return null;
+            options[key] = id.ToString();
+        }
+        if (options.Count == 0)
+            return null;
+
+        if (uint.TryParse(query.GetValueOrDefault("startTime").ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var startTime))
+            options["startTime"] = startTime.ToString(CultureInfo.InvariantCulture);
+        foreach (var key in new[] { "mute", "loop" })
+        {
+            if (bool.TryParse(query.GetValueOrDefault(key).ToString(), out var enabled))
+                options[key] = enabled ? "true" : "false";
+        }
+        return QueryHelpers.AddQueryString(match.Groups["player"].Value + ".html", options);
+    }
+
     internal static string VideoPressPlayer(string address, bool highDefinition)
     {
         var separator = address.Contains('?', StringComparison.Ordinal) ? '&' : '?';
@@ -283,6 +331,9 @@ public sealed partial class EmbedResolver : IEmbedResolver
     [GeneratedRegex(@"^https?://(?:www\.|m\.)?soundcloud\.com/([a-z0-9_-]{1,100}(?:/(?:sets/)?[a-z0-9_-]{1,100})?)/?(?:[?#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SoundCloud();
 
+    [GeneratedRegex(@"\Ahttps?://(?:www\.)?mixcloud\.com/([a-z0-9_-]{1,100}(?:/(?<show>[a-z0-9_-]{1,160}))?)/?(?:[?#].*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Mixcloud();
+
     [GeneratedRegex(@"\Ahttps?://(?:www\.|embed\.)?ted\.com/talks/(?:lang/(?<language>" + TedLanguagePattern + @")/)?(?<slug>[a-z0-9_-]{1,160})/?(?<query>\?[^#]*)?(?:#.*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Ted();
 
@@ -290,8 +341,11 @@ public sealed partial class EmbedResolver : IEmbedResolver
     private static partial Regex TedLanguage();
 
     // 旧的无 Player ID 地址会被提供者拒绝，只使用作者提供的有效播放器入口。
-    [GeneratedRegex(@"^https://geo\.dailymotion\.com/player/([A-Za-z0-9]{1,20})\.html\?video=([A-Za-z0-9]{1,32})(?:[&#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\Ahttps://geo\.dailymotion\.com/player/(?<player>[a-z0-9]{1,20})\.html(?<query>\?[^#]+)(?:#.*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Dailymotion();
+
+    [GeneratedRegex(@"\A[a-z0-9]{1,32}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DailymotionId();
 
     [GeneratedRegex(@"\Ahttps?://(?:videopress\.com/v|(?:videopress\.com|video\.wordpress\.com)/embed)/([a-z0-9]{8})/?(\?[^#]*)?(?:#.*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex VideoPress();

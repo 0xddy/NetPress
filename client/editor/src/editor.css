@@ -959,7 +959,7 @@ input.npe-file {
 .npe-embed.wp-embed-aspect-1-1 { --np-embed-ratio: 1 / 1; }
 .npe-embed.wp-embed-aspect-9-16 { --np-embed-ratio: 9 / 16; }
 .npe-embed.wp-embed-aspect-1-2 { --np-embed-ratio: 1 / 2; }
-.npe-embed.np-embed--spotify-responsive { --np-embed-ratio: 21 / 9; }
+.npe-embed:is(.np-embed--spotify-responsive, .np-embed--mixcloud-responsive) { --np-embed-ratio: 21 / 9; }
 
 /* 固定态沿用 iframe 的尺寸属性，窄画布只限制宽度。 */
 .npe-embed.np-embed--fixed:not([data-provider="wordpress"]) .npe-embed__frame {

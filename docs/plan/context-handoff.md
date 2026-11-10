@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W101 基准 `3b0ee683`，真实 WordPress 7.1.3／二〇二五 1.5 在 8096，本站验收 5342 和 5343。核读提供者表、原版变体、比例算法与保存标记。补 Mixcloud 节目和资料卡、ReverbNation 艺人和歌曲、Dailymotion 带 Player ID 的列表及参数和权限。两站 1440／390px 插入、切换尺寸、保存重开，两篇本站 WXR 经原版解析六块有效。Mixcloud 与 ReverbNation 访客实测持续播放，本站双宽失效 Mixcloud 回退链接。编辑器 1030 项，最终两配置构建零警告、相关组各 81 项。首轮 Debug 823 项通过、59 跳过，Release 822 通过、59 跳过、1 项主题切换 CLI 失败，隔离复验通过。G 盘证据 `w101-freeze.json`、`w101-author-{wp,np-final}.json`、`w101-site-wp-saved-sdk.json`、`w101-site-np-{verified,verified-final,boundaries-final}.json`，台账 `#mixcloud-reverbnation-dailymotion`。E-041 剩余 Vimeo、Spotify、配置 Dailymotion 实播，以及 Anghami、Animoto 和 Mixcloud 列表的有效嵌入样本。第三方修改旧私有正文的 WXR 合并仍独立。
+
 - TT5-W100 基准 `8963eae4`，Docker WordPress 7.1.3／二〇二五 1.5 8096，本站最终 5341。核读原版 oEmbed 提供者表、嵌入变体和实际保存标记，本站对照粘贴、服务端解析、画布、访客和 WXR。批量修复 TED 语言、Vimeo 分享哈希、Vimeo 和 Spotify 播放器权限及 Spotify 富媒体导出 21:9。两站 1440／390px 实际插入、双向切换尺寸、保存重开；两篇本站 WXR 经原版区块解析，六块有效。TED 西班牙语与 SoundCloud 双站双宽测得持续进度。夹具已清理。两配置构建零警告，编辑器全量复验 1025 项。Release 813 过、59 跳过。Debug 首轮 812 过、59 跳过、1 个插件启用 422，隔离复验该组 3 过。G 盘证据 `w100-freeze.json`、`w100-wp-oembed.json`、`w100-author-{wp,np}.json`、`w100-site-np-verified.json`、`w100-site-{wp,np}-soundcloud.json`、`w100-spotify-wxr-verified.json`，台账 `#remote-embed-source-options`。E-041 继续集中核对 Vimeo、Spotify 和带 Player ID 的 Dailymotion 持续播放，以及 Mixcloud、Anghami、Animoto 和 ReverbNation 有效访客样本。第三方修改旧私有正文的 WXR 合并仍是独立余项。
 
 - W99 验证记录补充。两配置零警告，编辑器 1021 项。全量首轮两配置各 799 项通过、59 跳过、1 个既有主题安装用例失败。最终相关组 Release 63 过，Debug 62 过，另一个主题安装用例失败。两个 Debug 用例单独复验均通过。证据为 `w99-{Debug,Release}-{build,test,recheck}.log`、`w99-Debug-theme-isolated.log`。

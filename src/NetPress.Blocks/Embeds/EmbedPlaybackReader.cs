@@ -10,8 +10,9 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
     private readonly IObjectCache _cache;
     private readonly HttpClient _client;
     private readonly WordPressTvEmbedResolver? _wordPressTv;
+    private readonly ReverbNationEmbedResolver? _reverbNation;
 
-    public EmbedPlaybackReader(IObjectCache cache, WordPressTvEmbedResolver wordPressTv) : this(cache, new HttpClient(new SocketsHttpHandler
+    public EmbedPlaybackReader(IObjectCache cache, WordPressTvEmbedResolver wordPressTv, ReverbNationEmbedResolver reverbNation) : this(cache, new HttpClient(new SocketsHttpHandler
     {
         AllowAutoRedirect = false,
         UseCookies = false,
@@ -21,6 +22,7 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
     }))
     {
         _wordPressTv = wordPressTv;
+        _reverbNation = reverbNation;
     }
 
     internal EmbedPlaybackReader(IObjectCache cache, HttpClient client)
@@ -38,6 +40,8 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
         }
         if (embed.Provider == "wordpress-tv")
             return _wordPressTv is null ? null : await _wordPressTv.PlaybackAsync(embed.Url, cancellationToken).ConfigureAwait(false);
+        if (embed.Provider == "reverbnation")
+            return _reverbNation is null ? null : await _reverbNation.PlaybackAsync(embed.Url, cancellationToken).ConfigureAwait(false);
 
         var endpoint = (embed.Provider, address.Host) switch
         {
@@ -45,6 +49,7 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
             ("vimeo", "vimeo.com") => "https://vimeo.com/api/oembed.json",
             ("spotify", "open.spotify.com") => "https://open.spotify.com/oembed",
             ("soundcloud", "soundcloud.com") => "https://soundcloud.com/oembed",
+            ("mixcloud", "www.mixcloud.com") => "https://app.mixcloud.com/oembed/",
             ("ted", "www.ted.com") => "https://www.ted.com/services/v1/oembed.json",
             ("videopress", "videopress.com") => "https://public-api.wordpress.com/oembed/",
             ("pocket-casts", "pca.st") => "https://pca.st/oembed.json",
@@ -76,7 +81,7 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(3));
-        var maxWidth = embed.Provider is "soundcloud" or "ted" or "videopress" or "pocket-casts" ? "600" : "500";
+        var maxWidth = embed.Provider is "soundcloud" or "mixcloud" or "ted" or "videopress" or "pocket-casts" ? "600" : "500";
         var target = $"{endpoint}?maxwidth={maxWidth}&maxheight=750&url={Uri.EscapeDataString(embed.Url)}&dnt=1&format=json";
         if (embed.Provider == "videopress")
             target += "&for=netpress";
@@ -98,7 +103,7 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
         var expectedKind = embed.Provider switch
         {
             "spotify" => playback.Kind,
-            "soundcloud" or "pocket-casts" => "rich",
+            "soundcloud" or "mixcloud" or "pocket-casts" => "rich",
             _ => "video",
         };
         return w > 0 && h > 0 && playback.Matches(embed.Url) && playback.Kind == expectedKind

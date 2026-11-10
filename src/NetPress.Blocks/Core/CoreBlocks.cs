@@ -415,6 +415,8 @@ internal static partial class CoreBlocks
             .Variation("vimeo", I18n.Mark("Embed.VimeoTitle"), new { provider = "vimeo" }, "social:vimeo", I18n.Mark("Embed.VimeoDescription"))
             .Variation("dailymotion", I18n.Mark("Embed.DailymotionTitle"), new { provider = "dailymotion" }, "embed-dailymotion", I18n.Mark("Embed.DailymotionDescription"))
             .Variation("soundcloud", I18n.Mark("Embed.SoundCloudTitle"), new { provider = "soundcloud" }, "social:soundcloud", I18n.Mark("Embed.SoundCloudDescription"))
+            .Variation("mixcloud", I18n.Mark("Embed.MixcloudTitle"), new { provider = "mixcloud" }, "audio", I18n.Mark("Embed.MixcloudDescription"))
+            .Variation("reverbnation", I18n.Mark("Embed.ReverbNationTitle"), new { provider = "reverbnation" }, "audio", I18n.Mark("Embed.ReverbNationDescription"))
             .Variation("ted", I18n.Mark("Embed.TedTitle"), new { provider = "ted" }, "video", I18n.Mark("Embed.TedDescription"))
             .Variation("videopress", I18n.Mark("Embed.VideoPressTitle"), new { provider = "videopress" }, "video", I18n.Mark("Embed.VideoPressDescription"))
             .Variation("wordpress-tv", I18n.Mark("Embed.WordPressTvTitle"), new { provider = "wordpress-tv" }, "video", I18n.Mark("Embed.WordPressTvDescription"))

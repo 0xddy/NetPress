@@ -4,8 +4,19 @@
  * 判得严是为了别把普通链接（文章、主页）也吞成嵌入区块。
  */
 
+/** 两段路径是节目，单段资料页由专用变体手动插入。 */
+const MIXCLOUD_SHOW = /^https?:\/\/(?:www\.)?mixcloud\.com\/[a-z0-9_-]{1,100}\/[a-z0-9_-]{1,160}\/?(?:[?#].*)?$/i;
+
+/** Mixcloud 节目使用独立的响应式比例。 */
+export function isMixcloudShow(url: string): boolean {
+  return MIXCLOUD_SHOW.test(url);
+}
+
 /** 这些地址粘贴后即使没有来源属性，也应请求播放器尺寸。 */
 const PLAYBACK_ON_PASTE: readonly RegExp[] = [
+  MIXCLOUD_SHOW,
+  // ReverbNation：仅自动嵌入路径中有明确歌曲编号的地址。
+  /^https?:\/\/(?:(?:www|legacy)\.)?reverbnation\.com\/[a-z0-9_-]{1,100}\/song\/[0-9]{1,12}(?:-[a-z0-9_-]{1,160})?\/?(?:[?#].*)?$/i,
   // VideoPress：视频分享页与专用播放器地址使用相同的八位编号。
   /^https?:\/\/(?:videopress\.com\/v|(?:videopress\.com|video\.wordpress\.com)\/embed)\/[a-z0-9]{8}\/?(?:[?#].*)?$/i,
   // WordPress.tv：带日期和视频别名的公开文章。
@@ -26,8 +37,8 @@ const PATTERNS: readonly RegExp[] = [
   /^https?:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?[0-9]{6,12}(?:\/[a-z0-9]{6,32})?\/?(?:[?#].*)?$/i,
   // Spotify：曲目、单集、节目、专辑、艺人和播放列表。
   /^https?:\/\/(?:open|play)\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:embed\/)?(?:track|episode|show|album|artist|playlist)\/[a-z0-9]{22}(?:[/?#].*)?$/i,
-  // Dailymotion：必须显式提供 Player ID 和视频 ID。
-  /^https:\/\/geo\.dailymotion\.com\/player\/[a-z0-9]{1,20}\.html\?video=[a-z0-9]{1,32}(?:[&#].*)?$/i,
+  // Dailymotion：必须显式提供 Player ID，视频或播放列表参数可位于查询串任意位置。
+  /^https:\/\/geo\.dailymotion\.com\/player\/[a-z0-9]{1,20}\.html\?(?:[^#&]*&)*(?:video|playlist)=[a-z0-9]{1,32}(?:[&#].*)?$/i,
   // SoundCloud：曲目和歌单。单段用户主页由专用变体手动插入。
   /^https?:\/\/(?:www\.|m\.)?soundcloud\.com\/[a-z0-9_-]{1,100}\/(?:sets\/)?[a-z0-9_-]{1,100}\/?(?:[?#].*)?$/i,
   // TED：演讲页与可带语言路径的播放器地址，查询参数中的 language 由服务端解析。

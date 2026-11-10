@@ -1684,6 +1684,114 @@ public sealed class TransferTests
         }
     }
 
+    [Fact]
+    public async Task Mixcloud及ReverbNation与Dailymotion经公开Wxr往返保留原生嵌入()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var author = (await TestUsers.CreateAsync(site, Ct)).Admin.GetUserId();
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var importer = services.GetRequiredService<IWxrImporter>();
+        var store = services.GetRequiredService<IContentStore>();
+        const string slug = "w101-public-embeds";
+        const string caption = "<strong>播放说明</strong>";
+        const string show = "https://www.mixcloud.com/sohoradio/the-dispatch-show-60-with-sonia-bernardo-26052025/";
+        const string profile = "https://www.mixcloud.com/sohoradio/";
+        const string artist = "https://www.reverbnation.com/whohasmusicforus";
+        const string song = artist + "/song/11532286";
+        const string video = "https://geo.dailymotion.com/player/x8lr5.html?video=x84sh87&startTime=10&mute=true";
+        const string playlist = "https://geo.dailymotion.com/player/x8lr5.html?playlist=x5zhzj&mute=false&loop=true";
+        var embeds = new (string Provider, string NativeSlug, string? InputSlug, string Url, string InputUrl, bool Resize, string? Aspect)[]
+        {
+            ("mixcloud", "mixcloud", "mixcloud", show, show, true, "wp-embed-aspect-21-9"),
+            ("mixcloud", "mixcloud", "mixcloud", show, show, false, null),
+            ("mixcloud", "mixcloud", null, profile, profile, true, null),
+            ("mixcloud", "mixcloud", "mixcloud", profile, profile, false, null),
+            ("reverbnation", "reverbnation-embed", "reverbnation-embed", artist, artist, true, null),
+            ("reverbnation", "reverbnation-embed", "reverbnation", song, "http://legacy.reverbnation.com/whohasmusicforus/song/11532286/?source=author", false, null),
+            ("dailymotion", "dailymotion", "dailymotion", video, video, true, "wp-embed-aspect-16-9"),
+            ("dailymotion", "dailymotion", "dailymotion", playlist, playlist, false, null),
+        };
+        var native = string.Concat(embeds.Select(embed =>
+        {
+            var type = embed.Provider == "dailymotion" ? "video" : "rich";
+            var classes = "author-player" + (embed.Provider != "dailymotion" ? " wp-embed-aspect-21-9 wp-has-aspect-ratio" : "");
+            var attrs = new JsonObject { ["url"] = embed.InputUrl, ["type"] = type, ["responsive"] = true, ["className"] = classes };
+            if (embed.InputSlug is not null)
+                attrs["providerNameSlug"] = embed.InputSlug;
+            if (!embed.Resize)
+                attrs["allowResponsive"] = false;
+            var providerSlug = embed.InputSlug ?? embed.NativeSlug;
+            return $"<!-- wp:embed {attrs.ToJsonString()} -->"
+                + $"<figure class=\"wp-block-embed is-type-{type} is-provider-{providerSlug} wp-block-embed-{providerSlug} {classes}\">"
+                + $"<div class=\"wp-block-embed__wrapper\">{WebUtility.HtmlEncode(embed.InputUrl)}</div>"
+                + $"<figcaption>{caption}</figcaption></figure><!-- /wp:embed -->";
+        }));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var source = new XDocument(new XElement("rss", new XAttribute(XNamespace.Xmlns + "wp", wp), new XAttribute(XNamespace.Xmlns + "content", content),
+            new XElement("channel", new XElement(wp + "base_site_url", "https://w101-source.example"),
+                new XElement("item", new XElement("title", "公开嵌入迁移"), new XElement(wp + "post_id", 1010001),
+                    new XElement(wp + "post_name", slug), new XElement(wp + "post_type", "post"), new XElement(wp + "status", "publish"),
+                    new XElement(content + "encoded", new XCData(native))))));
+        var imported = await ImportAsync(source, slug);
+        AssertEditable(imported);
+
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        var item = Assert.Single(exported.Descendants("item"), entry => entry.Element(wp + "post_name")?.Value == slug);
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.DoesNotContain("<iframe", markup, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("playback", markup, StringComparison.Ordinal);
+        using var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup);
+        var figures = document.QuerySelectorAll("figure.wp-block-embed");
+        Assert.Equal(embeds.Length, figures.Length);
+        foreach (var (embed, figure) in embeds.Zip(figures))
+        {
+            Assert.Contains("wp-block-embed-" + embed.NativeSlug, figure.ClassList);
+            Assert.Contains("is-provider-" + embed.NativeSlug, figure.ClassList);
+            Assert.Contains(embed.Provider == "dailymotion" ? "is-type-video" : "is-type-rich", figure.ClassList);
+            Assert.Contains("author-player", figure.ClassList);
+            Assert.Equal(embed.Aspect is not null, figure.ClassList.Contains("wp-has-aspect-ratio"));
+            Assert.Equal(embed.Aspect, figure.ClassList.SingleOrDefault(token => token.StartsWith("wp-embed-aspect-", StringComparison.Ordinal)));
+            Assert.Equal(embed.Url, figure.QuerySelector(".wp-block-embed__wrapper")!.TextContent.Trim());
+            Assert.Equal(caption, figure.QuerySelector("figcaption.wp-element-caption")!.InnerHtml);
+        }
+        const string roundtripSlug = slug + "-roundtrip";
+        item.Element(wp + "post_name")!.Value = roundtripSlug;
+        item.Element(wp + "post_id")!.Value = "1010002";
+        AssertEditable(await ImportAsync(exported, roundtripSlug));
+
+        async Task<BlockTree> ImportAsync(XDocument wxr, string postSlug)
+        {
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(wxr.ToString()));
+            var report = await importer.ImportAsync(input, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+            Assert.Empty(report.Problems);
+            Assert.Equal(1, report.Contents);
+            return (await store.FindAsync("post", postSlug, Ct))!.Body;
+        }
+
+        void AssertEditable(BlockTree tree)
+        {
+            Assert.Equal(embeds.Length, tree.Blocks.Count);
+            foreach (var (embed, block) in embeds.Zip(tree.Blocks))
+            {
+                Assert.Equal("core/embed", block.Type);
+                Assert.Equal(embed.Provider, block.GetString("provider"));
+                Assert.Equal(embed.Url, block.GetString("url"));
+                Assert.Equal(embed.Resize, block.GetBoolean("allowResponsive", fallback: true));
+                Assert.Equal(caption, block.GetString("caption"));
+                var classes = block.GetString("className")!.Split(' ');
+                Assert.Contains("author-player", classes);
+                Assert.DoesNotContain(classes, token => token.StartsWith("is-provider-", StringComparison.Ordinal) || token.StartsWith("is-type-", StringComparison.Ordinal));
+                if (embed.Provider != "dailymotion")
+                    Assert.Equal("author-player", block.GetString("className"));
+            }
+        }
+    }
+
     /// <summary>同站聚合验证文章模板布局与局部翻页配置的公私有 WXR，查询结果永不进入保存串。</summary>
     private static async Task VerifyQueryLayoutNavigationTransferAsync(IServiceProvider services, long authorId, long fallbackAuthorId)
     {

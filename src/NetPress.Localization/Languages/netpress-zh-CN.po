@@ -28438,3 +28438,15 @@ msgstr "Pocket Casts"
 
 msgid "Embed.PocketCastsDescription"
 msgstr "嵌入 Pocket Casts 播客播放器。"
+
+msgid "Embed.MixcloudTitle"
+msgstr "Mixcloud"
+
+msgid "Embed.MixcloudDescription"
+msgstr "嵌入 Mixcloud 内容。"
+
+msgid "Embed.ReverbNationTitle"
+msgstr "ReverbNation"
+
+msgid "Embed.ReverbNationDescription"
+msgstr "嵌入 ReverbNation 内容。"

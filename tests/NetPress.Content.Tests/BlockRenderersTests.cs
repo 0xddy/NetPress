@@ -1324,6 +1324,11 @@ public sealed class EmbedResolverTests
     [InlineData("https://player.vimeo.com/video/123456789?h=abc123&h=abc123")]
     [InlineData("https://player.vimeo.com/video/123456789?h=abc%2F123")]
     [InlineData("https://vimeo.com/123456789/abc-123")]
+    [InlineData("https://www.dailymotion.com/video/x84sh87")]
+    [InlineData("https://geo.dailymotion.com/player.html?video=x84sh87")]
+    [InlineData("https://geo.dailymotion.com/player/x8lr5.html?mute=true")]
+    [InlineData("https://geo.dailymotion.com/player/x8lr5.html?video=x84sh87&video=x84sh87")]
+    [InlineData("https://geo.dailymotion.com/player/x8lr5.html?playlist=x5zhzj&playlist=x5zhzj")]
     [InlineData("javascript:alert(1)")]
     [InlineData("https://notyoutube.com/watch?v=dQw4w9WgXcQ")]
     public void 不认识的地址与坏ID都不嵌入(string url)
@@ -1384,10 +1389,131 @@ public sealed class EmbedResolverTests
     }
 
     [Fact]
+    public async Task Mixcloud节目与资料卡使用固定播放器并在内容失效时回退()
+    {
+        const string showUrl = "https://www.mixcloud.com/sohoradio/the-dispatch-show-60-with-sonia-bernardo-26052025/";
+        const string profileUrl = "https://www.mixcloud.com/sohoradio/";
+        var ct = TestContext.Current.CancellationToken;
+        var cache = new MemoryObjectCache(TimeProvider.System);
+        var handler = new PlaybackHandler
+        {
+            Body = """{"provider_name":"Mixcloud","type":"rich","width":600,"height":120}""",
+        };
+        using var reader = new EmbedPlaybackReader(cache, new HttpClient(handler));
+        using var wordPressTv = new WordPressTvEmbedResolver(cache, new HttpClient(handler, disposeHandler: false));
+        using var services = new ServiceCollection().AddSingleton<IEmbedPlaybackReader>(reader).BuildServiceProvider();
+        var resolver = new LocalEmbedResolver(Resolver, wordPressTv, services);
+
+        var show = Assert.IsType<EmbedResult>(await resolver.ResolveAsync(showUrl.TrimEnd('/') + "?share=1#player", ct));
+        Assert.Equal(new EmbedPlayback(showUrl, 600, 120, "rich"), await reader.ReadAsync(show, ct));
+        handler.Body = """{"provider_name":"Mixcloud","type":"rich","width":200,"height":250}""";
+        var profile = Assert.IsType<EmbedResult>(await resolver.ResolveAsync("http://mixcloud.com/sohoradio?share=1", ct));
+        Assert.Equal(new EmbedPlayback(profileUrl, 200, 250, "rich"), await reader.ReadAsync(profile, ct));
+        Assert.Equal("mixcloud", show.Provider);
+        Assert.Equal("mixcloud", profile.Provider);
+        Assert.Equal(showUrl, show.Url);
+        Assert.Equal(profileUrl, profile.Url);
+        Assert.Contains($"src=\"https://www.mixcloud.com/widget/iframe/?feed={Uri.EscapeDataString(showUrl)}&amp;hide_cover=1\" width=\"100%\" height=\"120\"",
+            show.Html.Value, StringComparison.Ordinal);
+        Assert.Contains($"src=\"https://www.mixcloud.com/widget/follow/?u={Uri.EscapeDataString(profileUrl)}\" width=\"200\" height=\"250\"",
+            profile.Html.Value, StringComparison.Ordinal);
+
+        Assert.Equal($"https://app.mixcloud.com/oembed/?maxwidth=600&maxheight=750&url={Uri.EscapeDataString(showUrl)}&dnt=1&format=json",
+            handler.Requests[0]);
+
+        var missing = Assert.IsType<EmbedResult>(Resolver.Resolve("https://www.mixcloud.com/sohoradio/netpress-w101-missing-show/"));
+        handler.Body = """{"provider_name":"Mixcloud","type":"video","width":600,"height":120}""";
+        Assert.Null(await reader.ReadAsync(missing, ct));
+        handler.Status = HttpStatusCode.NotFound;
+        var unavailable = await Assert.ThrowsAsync<HttpRequestException>(() => reader.ReadAsync(missing, ct).AsTask());
+        Assert.Equal(HttpStatusCode.NotFound, unavailable.StatusCode);
+        // 确认内容失效时，访客渲染得到空结果并使用来源链接。
+        Assert.Null(await resolver.ResolveAsync(missing.Url, ct));
+        handler.Status = HttpStatusCode.Gone;
+        Assert.Null(await resolver.ResolveAsync(missing.Url, ct));
+        handler.Status = HttpStatusCode.ServiceUnavailable;
+        Assert.Equal(missing, await resolver.ResolveAsync(missing.Url, ct));
+    }
+
+    [Fact]
+    public async Task ReverbNation重建艺人与歌曲播放器并保留原始元数据尺寸()
+    {
+        const string artistUrl = "https://www.reverbnation.com/whohasmusicforus";
+        const string songUrl = artistUrl + "/song/11532286";
+        const string widget = "https://legacy.reverbnation.com/widget_code/html_widget/artist_1746437";
+        var ct = TestContext.Current.CancellationToken;
+        var cache = new MemoryObjectCache(TimeProvider.System);
+        var handler = new PlaybackHandler();
+        using var reverbNation = new ReverbNationEmbedResolver(cache, new HttpClient(handler));
+        using var wordPressTv = new WordPressTvEmbedResolver(cache);
+        using var reader = new EmbedPlaybackReader(cache, wordPressTv, reverbNation);
+        using var services = new ServiceCollection()
+            .AddSingleton<IEmbedResolver>(provider => new LocalEmbedResolver(Resolver, wordPressTv, provider, reverbNation))
+            .BuildServiceProvider();
+        var resolver = services.GetRequiredService<IEmbedResolver>();
+        var registry = new BlockRegistry();
+        CoreBlocks.Register(registry);
+        registry.Freeze();
+        var renderer = new CoreBlockRenderer(registry, services);
+
+        foreach (var (source, canonical, key, value) in new[]
+        {
+            ("http://reverbnation.com/whohasmusicforus/?share=1", artistUrl, "included_songs", "1"),
+            (songUrl, songUrl, "song_ids", "11532286"),
+        })
+        {
+            handler.Body = $$"""
+                {"provider-name":"ReverbNation","type":"rich","width":"600","height":"750",
+                 "html":"<iframe src='{{widget}}?pwc[{{key}}]={{value}}&amp;widget_id=55' onload='remote()' width='999'></iframe><script>remote()</script>"}
+                """;
+            var embed = Assert.IsType<EmbedResult>(await resolver.ResolveAsync(source, ct));
+            Assert.Equal("reverbnation", embed.Provider);
+            Assert.Equal(canonical, embed.Url);
+            Assert.Equal(new EmbedPlayback(canonical, 600, 750, "rich"), await reader.ReadAsync(embed, ct));
+
+            var tree = BlockTree.Parse($$"""
+                {"v":1,"blocks":[{"type":"core/embed","attrs":{"url":{{JsonSerializer.Serialize(source)}} } }]}
+                """);
+            var rendered = await renderer.RenderBlockAsync(tree.Blocks[0], cancellationToken: ct);
+            using var document = new HtmlParser().ParseDocument(rendered.Html.Value);
+            var frame = Assert.Single(document.QuerySelectorAll("figure.np-embed--fixed > iframe"));
+            Assert.Equal($"{widget}?widget_id=55&pwc%5B{key}%5D={value}", frame.GetAttribute("src"));
+            Assert.Equal("500", frame.GetAttribute("width"));
+            Assert.Equal("750", frame.GetAttribute("height"));
+            Assert.False(frame.HasAttribute("onload"));
+            Assert.Empty(document.QuerySelectorAll("script"));
+        }
+
+        const string badWidgetUrl = artistUrl + "/song/1234";
+        handler.Body = """
+            {"provider-name":"ReverbNation","type":"rich","width":"600","height":"750",
+             "html":"<iframe src='https://attacker.example/widget_code/html_widget/artist_1746437?widget_id=55&amp;pwc[song_ids]=1234'></iframe>"}
+            """;
+        Assert.Null(await resolver.ResolveAsync(badWidgetUrl, ct));
+        Assert.Null(await resolver.ResolveAsync("https://reverbnation.com.attacker.example/whohasmusicforus", ct));
+        Assert.Equal(new[] { artistUrl, songUrl, badWidgetUrl }.Select(static canonical =>
+            "https://legacy.reverbnation.com/oembed?format=json&maxwidth=600&maxheight=750&url=" + Uri.EscapeDataString(canonical)), handler.Requests);
+    }
+
+    [Theory]
+    [InlineData("video=x84sh87&startTime=010&mute=TRUE&loop=false&custom=extra#fragment", "video=x84sh87&startTime=10&mute=true&loop=false")]
+    [InlineData("playlist=x5zhzj&startTime=-1&mute=invalid", "playlist=x5zhzj")]
+    public void Dailymotion显式播放器保留有效内容与选项并委派播放权限(string sourceQuery, string playerQuery)
+    {
+        const string player = "https://geo.dailymotion.com/player/x8lr5.html?";
+        var embed = Assert.IsType<EmbedResult>(Resolver.Resolve(player + sourceQuery));
+        Assert.Equal("dailymotion", embed.Provider);
+        Assert.Equal(player + playerQuery, embed.Url);
+        using var document = new HtmlParser().ParseDocument(embed.Html.Value);
+        var frame = Assert.Single(document.QuerySelectorAll("iframe"));
+        Assert.Equal(embed.Url, frame.GetAttribute("src"));
+        Assert.Equal("autoplay; fullscreen; picture-in-picture; web-share", frame.GetAttribute("allow"));
+    }
+
+    [Fact]
     public async Task 媒体嵌入使用可信播放器且只接收匹配的尺寸元数据()
     {
         const string vimeoUrl = "https://vimeo.com/1114019396";
-        const string explicitPlayer = "https://geo.dailymotion.com/player/x8lr5.html?video=x84sh87";
         var ct = TestContext.Current.CancellationToken;
         var handler = new PlaybackHandler();
         using var reader = new EmbedPlaybackReader(new MemoryObjectCache(TimeProvider.System), new HttpClient(handler));
@@ -1432,9 +1558,6 @@ public sealed class EmbedResolverTests
         Assert.StartsWith("https://www.ted.com/services/v1/oembed.json?maxwidth=600", handler.Requests[^1], StringComparison.Ordinal);
         Assert.Null(Resolver.Resolve("https://soundcloud.com.evil.test/forss/flickermood"));
         Assert.Null(Resolver.Resolve("https://www.ted.com/speakers/sir_ken_robinson"));
-        Assert.Equal(explicitPlayer, Resolver.Resolve(explicitPlayer)?.Url);
-        Assert.Null(Resolver.Resolve("https://www.dailymotion.com/video/x84sh87"));
-        Assert.Null(Resolver.Resolve("https://geo.dailymotion.com/player.html?video=x84sh87"));
     }
 
     [Fact]
