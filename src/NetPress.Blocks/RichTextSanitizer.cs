@@ -77,12 +77,15 @@ public sealed partial class RichTextSanitizer : IRichTextSanitizer
     [GeneratedRegex(@"\Afont-size:\s*([0-9]{1,4}(?:\.[0-9]{1,6})?(?:px|em|rem|vw|vh))\s*;?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex InlineFontSize();
 
+    [GeneratedRegex(@"\A[a-z][a-z0-9_-]{0,63}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex LinkEntityType();
+
     private static HtmlSanitizer Create(IEnumerable<string> tags, bool keepMore = false, bool blockInline = false)
     {
         var sanitizer = new HtmlSanitizer(new HtmlSanitizerOptions
         {
             AllowedTags = new HashSet<string>(tags, StringComparer.OrdinalIgnoreCase),
-            AllowedAttributes = new HashSet<string>(keepMore || blockInline ? [.. Attributes, "style", "data-fn", "data-id"] : [.. Attributes, "style"], StringComparer.OrdinalIgnoreCase),
+            AllowedAttributes = new HashSet<string>(keepMore || blockInline ? [.. Attributes, "style", "data-fn", "data-id", "data-type"] : [.. Attributes, "style"], StringComparer.OrdinalIgnoreCase),
             AllowedSchemes = new HashSet<string>(Schemes, StringComparer.OrdinalIgnoreCase),
             UriAttributes = new HashSet<string>(["href", "src"], StringComparer.OrdinalIgnoreCase),
             AllowedCssProperties = new HashSet<string>(keepMore || blockInline ? ["width", "font-size"] : ["font-size"], StringComparer.OrdinalIgnoreCase),
@@ -106,17 +109,25 @@ public sealed partial class RichTextSanitizer : IRichTextSanitizer
         };
         sanitizer.PostProcessNode += (_, e) =>
         {
-            if (e.Node is IElement note && note.GetAttribute("data-id") is { } noteId)
+            if (e.Node is IElement identity && (identity.HasAttribute("data-id") || identity.HasAttribute("data-type")))
             {
-                if (note.LocalName != "mark" || !note.ClassList.Contains("wp-note")
-                    || !long.TryParse(noteId, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsedNote)
-                    || parsedNote is <= 0 or > 9007199254740991)
+                var link = identity is IHtmlAnchorElement && identity.HasAttribute("href")
+                    && identity.GetAttribute("data-type") is { } type && LinkEntityType().IsMatch(type);
+                var note = identity.LocalName == "mark" && identity.ClassList.Contains("wp-note");
+                if (!link)
                 {
-                    note.RemoveAttribute("data-id");
+                    identity.RemoveAttribute("data-type");
+                }
+                if ((link || note)
+                    && long.TryParse(identity.GetAttribute("data-id"), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var entityId)
+                    && entityId is > 0 and <= 9007199254740991)
+                {
+                    identity.SetAttribute("data-id", entityId.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 }
                 else
                 {
-                    note.SetAttribute("data-id", parsedNote.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    identity.RemoveAttribute("data-id");
+                    identity.RemoveAttribute("data-type");
                 }
             }
             if (e.Node is IElement footnote && footnote.GetAttribute("data-fn") is { } id)

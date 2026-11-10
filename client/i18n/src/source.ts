@@ -1210,6 +1210,8 @@ export const sourceMessages: Record<string, string> = {
   "Imageedit.SavingFailedTryAgainLater": "\u4FDD\u5B58\u5931\u8D25\uFF0C\u7A0D\u540E\u518D\u8BD5",
   "Imageedit.TheImageWasRestoredSuccessfully": "\u56FE\u7247\u8FD8\u539F\u6210\u529F\u3002",
   "InlineLink.AdditionalCssClasses": "\u989D\u5916 CSS \u7C7B",
+  "InlineLink.CreatePage": "\u521B\u5EFA\u9875\u9762\uFF1A%s",
+  "InlineLink.CreatingPage": "\u6B63\u5728\u521B\u5EFA\u9875\u9762\u2026",
   "InlineLink.CssClasses": "CSS \u7C7B",
   "InlineLink.Text": "\u6587\u5B57",
   "InlineMath.Invalid": "\u65E0\u6CD5\u89E3\u6790\u6B64\u6570\u5B66\u8868\u8FBE\u5F0F\u3002",

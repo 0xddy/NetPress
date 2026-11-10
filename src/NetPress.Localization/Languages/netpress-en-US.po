@@ -7966,6 +7966,7 @@ msgstr "December"
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:626
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:104
 #: src/NetPress.Admin/Services/ContentListService.cs:756
+#: client/editor/src/toolbar/InlineLinkPreview.tsx
 msgid "Format.Draft"
 msgstr "Draft"
 
@@ -28349,3 +28350,11 @@ msgstr "Additional CSS class(es)"
 #: client/editor/src/toolbar/WpLinkPopover.tsx
 msgid "InlineLink.CssClasses"
 msgstr "CSS classes"
+
+#: client/editor/src/toolbar/WpLinkPopover.tsx
+msgid "InlineLink.CreatePage"
+msgstr "Create page: %s"
+
+#: client/editor/src/toolbar/WpLinkPopover.tsx
+msgid "InlineLink.CreatingPage"
+msgstr "Creating page…"

@@ -219,6 +219,12 @@ public sealed class SanitizerTests
         const string generatedClass = "np-custom-css-fe972b41df22c8e7";
         Assert.Equal("<span class=\"editorial\">粗体</span>", _sanitizer.SanitizeInline($"<span class=\"editorial {generatedClass}\">粗体</span>"));
         Assert.Equal("<div>正文</div>", _sanitizer.SanitizeBlock($"<div class=\"{generatedClass}\">正文</div>"));
+        Assert.Equal("<a href=\"/page\" data-type=\"page\" data-id=\"42\">页面</a>",
+            _sanitizer.SanitizeBlockInline("<a href='/page' data-type='page' data-id='0042'>页面</a>"));
+        Assert.Equal("<a>坏链接</a><a href=\"/page\">坏编号</a><span>坏标记</span><mark class=\"wp-note\" data-id=\"42\">批注</mark>",
+            _sanitizer.SanitizeBlockInline("<a href='javascript:x()' data-type='page' data-id='42'>坏链接</a>"
+                + "<a href='/page' data-type='page' data-id='9007199254740992'>坏编号</a><span data-type='page' data-id='42'>坏标记</span>"
+                + "<mark class='wp-note' data-type='page' data-id='42'>批注</mark>"));
 
         // —— 步骤：块级白名单保留段落、图片、表格，去掉框架与表单 ——
         var block = "<h2>标题</h2><p class=\"lead\">段</p><img src=\"/a.webp\" alt=\"图\" onerror=\"x()\"><iframe src=\"https://evil\"></iframe>"

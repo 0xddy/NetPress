@@ -2229,6 +2229,8 @@ internal static class SourceMessages
         ["ImportWordPressPage.UnnamedSite"] = ["\uFF08\u672A\u547D\u540D\u7AD9\u70B9\uFF09"],
         ["ImportWordPressPage.UploadFileAndImport"] = ["\u4E0A\u4F20\u6587\u4EF6\u5E76\u5BFC\u5165"],
         ["InlineLink.AdditionalCssClasses"] = ["\u989D\u5916 CSS \u7C7B"],
+        ["InlineLink.CreatePage"] = ["\u521B\u5EFA\u9875\u9762\uFF1A%s"],
+        ["InlineLink.CreatingPage"] = ["\u6B63\u5728\u521B\u5EFA\u9875\u9762\u2026"],
         ["InlineLink.CssClasses"] = ["CSS \u7C7B"],
         ["InlineLink.Text"] = ["\u6587\u5B57"],
         ["InlineMath.Invalid"] = ["\u65E0\u6CD5\u89E3\u6790\u6B64\u6570\u5B66\u8868\u8FBE\u5F0F\u3002"],

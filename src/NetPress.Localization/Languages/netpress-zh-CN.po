@@ -7966,6 +7966,7 @@ msgstr "12 月"
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:626
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:104
 #: src/NetPress.Admin/Services/ContentListService.cs:756
+#: client/editor/src/toolbar/InlineLinkPreview.tsx
 msgid "Format.Draft"
 msgstr "草稿"
 
@@ -28349,3 +28350,11 @@ msgstr "额外 CSS 类"
 #: client/editor/src/toolbar/WpLinkPopover.tsx
 msgid "InlineLink.CssClasses"
 msgstr "CSS 类"
+
+#: client/editor/src/toolbar/WpLinkPopover.tsx
+msgid "InlineLink.CreatePage"
+msgstr "创建页面：%s"
+
+#: client/editor/src/toolbar/WpLinkPopover.tsx
+msgid "InlineLink.CreatingPage"
+msgstr "正在创建页面…"

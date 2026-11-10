@@ -6,6 +6,7 @@
 import type { Mark, MarkType, ResolvedPos } from "prosemirror-model";
 import { TextSelection, type Command, type EditorState } from "prosemirror-state";
 import { linkRel } from "../schema/link-rel";
+import { inlineLinkEntity, type InlineLinkEntity } from "../schema/link-entity";
 import { safeAddress } from "./figure-html";
 
 /** 光标 / 选区上这个标记生效没有。 */
@@ -37,6 +38,7 @@ export interface LinkInfo {
   readonly newTab: boolean;
   readonly rel: string | null;
   readonly className: string | null;
+  readonly entity?: InlineLinkEntity | undefined;
   readonly from: number;
   readonly to: number;
 }
@@ -97,6 +99,7 @@ export function linkAt(state: EditorState): LinkInfo | null {
     newTab: found.mark.attrs.target === "_blank",
     rel: typeof found.mark.attrs.rel === "string" ? found.mark.attrs.rel : null,
     className: typeof found.mark.attrs.class === "string" ? found.mark.attrs.class : null,
+    entity: inlineLinkEntity(found.mark.attrs.entityId, found.mark.attrs.entityType),
     from: found.from,
     to: found.to,
   };
@@ -117,7 +120,12 @@ export function setLink(
   href: string,
   newTab: boolean,
   insertAtCaret = false,
-  options: { readonly text?: string | undefined; readonly nofollow?: boolean | undefined; readonly className?: string | undefined } = {},
+  options: {
+    readonly text?: string | undefined;
+    readonly nofollow?: boolean | undefined;
+    readonly className?: string | undefined;
+    readonly entity?: InlineLinkEntity | undefined;
+  } = {},
 ): Command {
   return (state, dispatch) => {
     const type = state.schema.marks.link;
@@ -146,12 +154,15 @@ export function setLink(
       if (!newTab) rel.delete("noopener");
       if (options.nofollow === true) rel.add("nofollow");
       if (options.nofollow === false) rel.delete("nofollow");
+      const entity = options.entity ?? (existing?.href === href ? existing.entity : undefined);
       const mark = type.create({
         href,
         title: existing?.title ?? null,
         target: newTab ? "_blank" : null,
         rel: linkRel([...rel].join(" "), newTab),
         class: options.className === undefined ? existing?.className ?? null : options.className || null,
+        entityId: entity?.id ?? null,
+        entityType: entity?.type ?? null,
       });
       const tr = state.tr;
       if (target) {

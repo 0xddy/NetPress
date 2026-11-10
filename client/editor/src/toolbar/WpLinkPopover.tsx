@@ -6,12 +6,14 @@
  * 用在行内链接（link 标记）与属性链接（图片的链接、按钮的地址）两处：给了 onApply 就只把值交出去。
  */
 import { useCallback, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { __, WpIcon } from "@netpress/editor-sdk";
+import { __, apiFetch, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { linkAt, normalizeHref, removeLink, setLink } from "../canvas/marks";
 import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
 import type { EditorStore } from "../ui/store";
 import { useContentSearch, type SearchHit } from "../content-search";
+import { inlineLinkEntity } from "../schema/link-entity";
+import { InlineLinkPreview } from "./InlineLinkPreview";
 import "./link-search.css";
 import type { EditorView } from "prosemirror-view";
 import type { EditorState } from "prosemirror-state";
@@ -85,6 +87,12 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   const [editClass, setEditClass] = useState(currentClass !== "");
   const [advanced, setAdvanced] = useState(false);
   const [bad, setBad] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const writing = useRef(false);
+  const alive = useRef(true);
+  const created = useRef<SearchHit | null>(null);
+  useLayoutEffect(() => () => { alive.current = false; }, []);
   const query = editing ? href.trim() : "";
   const pageOnly = props.linkMode === "page";
   const initialPages = editing && props.inlineOptions === true && !hasLink && query === "";
@@ -92,6 +100,11 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
     suggestions: initialPages || (editing && props.linkMode !== undefined),
     type: initialPages || pageOnly || (props.linkMode === "custom" && !query) ? "page" : undefined,
   });
+  const context = props.store.context;
+  const createOption = props.inlineOptions === true && context?.user.capabilities.includes("content:page:create") &&
+    query.length > 0 && query.length <= 512 &&
+    !(/^[#./]|^[a-z][a-z\d+.-]*:/i.test(query) || (!/\s/.test(query) && /\.[a-z]{2,}(?=[:/?#]|$)/i.test(query)));
+  const resultCount = hits.length + (createOption ? 1 : 0);
   const [active, setActive] = useState(-1);
   const listId = useId();
   const advancedId = useId();
@@ -145,34 +158,60 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   };
 
   const apply = (url = href, hit?: SearchHit) => {
-    if (pageOnly && !hit) return;
+    if (pageOnly && !hit) return false;
     const value = normalizeHref(url);
     if (!value) {
       setBad(true);
       input.current?.focus();
-      return;
+      return false;
     }
     if (expandedEditor && url === href && !changed) {
       setEditing(false);
-      return;
+      return true;
     }
     if (props.onInsert) {
-      if (props.onInsert(value, newTab, hit) === false) return;
+      if (props.onInsert(value, newTab, hit) === false) return false;
     } else if (props.onApply) {
       const applied = props.nofollow === undefined
         ? props.onApply(value, newTab)
         : props.onApply(value, newTab, nofollow);
-      if (applied === false) return;
+      if (applied === false) return false;
     } else if (!view.editable || !setLink(value, newTab, props.insertAtCaret, {
       text: inlineEdit ? text : hit?.title,
       nofollow: inlineEdit ? nofollow : undefined,
       className: inlineEdit ? className.replace(/[,\s]+/g, " ").trim() : undefined,
+      entity: inlineLinkEntity(hit?.id, hit?.type),
     })(view.state, view.dispatch))
-      return;
+      return false;
     props.announce?.(__("LinkPopover.LinkAdded"));
     if (props.advancedOptions) setEditing(false);
     else close();
+    return true;
   };
+
+  const createPage = async () => {
+    if (!createOption || !context || writing.current || !view.editable) return;
+    const state = view.state;
+    writing.current = true;
+    setCreating(true);
+    setCreateError("");
+    try {
+      const page = created.current?.title === query ? created.current : await apiFetch<SearchHit>(
+        context, `${context.apiBase}/content/page`, { method: "POST", body: { title: query, status: "draft" } },
+      );
+      if (!alive.current || view.isDestroyed) return;
+      created.current = page;
+      if (!page.url || view.state.doc !== state.doc || !view.state.selection.eq(state.selection) || !apply(page.url, page))
+        setCreateError(__("Navigation.PageCreatedLinkFailed"));
+    } catch {
+      if (alive.current) setCreateError(__("Navigation.PageCreationFailed"));
+    } finally {
+      writing.current = false;
+      if (alive.current) setCreating(false);
+    }
+  };
+
+  const dismiss = () => { if (!writing.current) close(); };
 
   const resetDraft = () => {
     setHref(current);
@@ -211,6 +250,10 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
     props.announce?.(__("WpLinkPopover.LinkRemoved"));
     close();
   };
+  const previewActions = <>
+    <Button icon="pencil" label={__("Common.Edit")} size="compact" onClick={edit} />
+    <Button icon="link-off" label={__("WpLinkPopover.Unlink")} size="compact" onClick={drop} />
+  </>;
 
   return (
     <Popover
@@ -218,8 +261,8 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       anchorRect={props.inlineOptions ? inlineAnchor : undefined}
       placement={props.advancedOptions || props.inlineOptions ? "bottom" : "bottom-start"}
       offset={props.advancedOptions ? 0 : undefined}
-      onClose={close}
-      onEscape={props.advancedOptions && hasLink ? () => view.focus() : props.openedFromCanvas ? close : undefined}
+      onClose={dismiss}
+      onEscape={creating ? dismiss : props.advancedOptions && hasLink ? () => view.focus() : props.openedFromCanvas ? dismiss : undefined}
       label={props.label ?? __("Common.Link")}
       role="dialog"
       class={`npe-wlink npe-wlink-search ${expandedEditor ? "npe-wlink--advanced" : ""} ${props.inlineOptions ? "npe-wlink--inline" : ""} ${props.class ?? ""}`}
@@ -232,9 +275,9 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
             {inlineEdit && (
               <label class="npe-wlink__text-field">
                 {__("InlineLink.Text")}
-                <input ref={textField} value={text} onInput={(event) => setText(event.currentTarget.value)}
+                <input ref={textField} value={text} readOnly={creating} onInput={(event) => setText(event.currentTarget.value)}
                   onKeyDown={(event) => {
-                    if (event.key !== "Enter" || event.isComposing) return;
+                    if (event.key !== "Enter" || event.isComposing || creating) return;
                     event.preventDefault();
                     apply();
                   }} />
@@ -250,27 +293,30 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                 aria-invalid={bad ? "true" : undefined}
                 role="combobox"
                 aria-autocomplete="list"
-                aria-expanded={hits.length > 0}
-                aria-controls={hits.length > 0 ? listId : undefined}
-                aria-activedescendant={hits[active] ? `${listId}-${active}` : undefined}
+                aria-expanded={resultCount > 0}
+                aria-controls={resultCount > 0 ? listId : undefined}
+                aria-activedescendant={active >= 0 && active < resultCount ? `${listId}-${active}` : undefined}
                 autoComplete="off"
                 value={href}
+                readOnly={creating}
                 onInput={(event) => {
                   setHref(event.currentTarget.value);
                   setBad(false);
+                  setCreateError("");
                   setActive(-1);
                 }}
                 onKeyDown={(event) => {
-                  if (event.isComposing) return;
-                  if ((event.key === "ArrowDown" || event.key === "ArrowUp") && hits.length > 0) {
+                  if (event.isComposing || creating) return;
+                  if ((event.key === "ArrowDown" || event.key === "ArrowUp") && resultCount > 0) {
                     event.preventDefault();
                     event.stopPropagation();
                     const next = event.key === "ArrowDown" ? active + 1 : active - 1;
-                    setActive(next < 0 ? hits.length - 1 : next % hits.length);
+                    setActive(next < 0 ? resultCount - 1 : next % resultCount);
                   } else if (event.key === "Enter") {
                     event.preventDefault();
                     event.stopPropagation();
-                    apply(hits[active]?.url ?? href, hits[active]);
+                    if (createOption && active === hits.length) void createPage();
+                    else apply(hits[active]?.url ?? href, hits[active]);
                   }
                 }}
               />
@@ -280,7 +326,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                   icon="keyboard-return"
                   label={__("Linktoolbar.Apply")}
                   size="compact"
-                  disabled={pageOnly || href.trim() === ""}
+                  disabled={creating || pageOnly || href.trim() === ""}
                   onClick={() => apply()}
                 />
               )}
@@ -290,7 +336,8 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                 {__("WpLinkPopover.ThisIsNotAValidURL")}
               </p>
             )}
-            {hits.length > 0 && (
+            {createError && <p class="npe-wlink__error" role="alert">{createError}</p>}
+            {resultCount > 0 && (
               <div
                 ref={list}
                 id={listId}
@@ -307,6 +354,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                     role="option"
                     aria-selected={active === index}
                     tabIndex={-1}
+                    disabled={creating}
                     // 建议项不夺走输入焦点，画布中的 ProseMirror 选区保持原样。
                     onMouseDown={(event) => event.preventDefault()}
                     onMouseEnter={() => setActive(index)}
@@ -322,6 +370,17 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                     </span>
                   </button>
                 ))}
+                {createOption && (
+                  <button id={`${listId}-${hits.length}`} class="npe-wlink-search__item" type="button" role="option"
+                    aria-selected={active === hits.length} tabIndex={-1} disabled={creating}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onMouseEnter={() => setActive(hits.length)} onClick={() => void createPage()}>
+                    <WpIcon name="plus" size={24} />
+                    <span role={creating ? "status" : undefined}>
+                      {creating ? __("InlineLink.CreatingPage") : sprintf(__("InlineLink.CreatePage"), query)}
+                    </span>
+                  </button>
+                )}
               </div>
             )}
             {(props.onCreatePage || props.onAddBlock) && (
@@ -387,12 +446,12 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                   </>}
                 </div>
                 <div class="npe-wlink__actions">
-                  <Button variant="tertiary" onClick={cancel}>
+                  <Button variant="tertiary" disabled={creating} onClick={cancel}>
                     {__("Common.Cancel")}
                   </Button>
                   <Button
                     variant="primary"
-                    disabled={!changed || href.trim() === ""}
+                    disabled={creating || !changed || href.trim() === ""}
                     onClick={() => apply()}
                   >
                     {__("Linktoolbar.Apply")}
@@ -426,6 +485,11 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
               </>
             )}
           </>
+        ) : inlineEdit ? (
+          <InlineLinkPreview href={current} text={currentText} entity={link?.entity} context={context}
+            previewRef={preview} announce={props.announce}>
+            {previewActions}
+          </InlineLinkPreview>
         ) : (
           <div class="npe-wlink__preview">
             <span class="npe-wlink__icon" aria-hidden="true">
@@ -439,20 +503,9 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
               rel="noopener noreferrer"
               title={current}
             >
-              {inlineEdit ? currentText || current : current}
+              {current}
             </a>
-            <Button
-              icon="pencil"
-              label={__("Common.Edit")}
-              size="compact"
-              onClick={edit}
-            />
-            <Button
-              icon="link-off"
-              label={__("WpLinkPopover.Unlink")}
-              size="compact"
-              onClick={drop}
-            />
+            {previewActions}
           </div>
         )}
       </div>

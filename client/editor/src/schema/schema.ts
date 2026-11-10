@@ -42,6 +42,7 @@ import { buttonWidthStyle, layoutStyle } from "./layout";
 import { imageDimensionStyle, readImageDimensions } from "./dimensions";
 import { imageEffects, readImageEffects } from "./image-effects";
 import { linkRel } from "./link-rel";
+import { inlineLinkEntity } from "./link-entity";
 import { imageAnchor, readImageAnchor } from "./image-link";
 import { listDomAttrs, listNumberStyle } from "./list";
 import {
@@ -1031,18 +1032,25 @@ const MARKS: Record<string, MarkSpec> = {
       target: { default: null },
       rel: { default: null },
       class: { default: null },
+      entityId: { default: null },
+      entityType: { default: null },
     },
     inclusive: false,
     parseDOM: [
       {
         tag: "a[href]",
-        getAttrs: (dom) => ({
-          href: dom.getAttribute("href"),
-          title: dom.getAttribute("title"),
-          target: dom.getAttribute("target") === "_blank" ? "_blank" : null,
-          rel: linkRel(dom.getAttribute("rel"), dom.getAttribute("target") === "_blank"),
-          class: dom.getAttribute("class"),
-        }),
+        getAttrs: (dom) => {
+          const entity = inlineLinkEntity(dom.getAttribute("data-id"), dom.getAttribute("data-type"));
+          return {
+            href: dom.getAttribute("href"),
+            title: dom.getAttribute("title"),
+            target: dom.getAttribute("target") === "_blank" ? "_blank" : null,
+            rel: linkRel(dom.getAttribute("rel"), dom.getAttribute("target") === "_blank"),
+            class: dom.getAttribute("class"),
+            entityId: entity?.id ?? null,
+            entityType: entity?.type ?? null,
+          };
+        },
       },
     ],
     toDOM: (mark) => [
@@ -1053,6 +1061,8 @@ const MARKS: Record<string, MarkSpec> = {
         target: mark.attrs.target === "_blank" ? "_blank" : null,
         rel: linkRel(mark.attrs.rel, mark.attrs.target === "_blank"),
         class: mark.attrs.class,
+        "data-id": mark.attrs.entityId,
+        "data-type": mark.attrs.entityType,
       },
       0,
     ],
