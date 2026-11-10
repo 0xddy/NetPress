@@ -29,7 +29,7 @@ import {
   addNavigationSubmenu,
   setNavigationLink,
 } from "../canvas/navigation-menu";
-import { COLUMNS_PRESETS, applyColumnsPreset, currentPreset } from "../canvas/columns";
+import { COLUMNS_PRESETS, applyColumnsPreset, currentPreset, setColumnsVerticalAlignment } from "../canvas/columns";
 import { indentListItem, outdentListItem, setListOrdered } from "../canvas/lists";
 import {
   addColumn,
@@ -198,6 +198,8 @@ export function BlockSegment(props: SegmentProps) {
       return <TableSegment {...props} />;
     case "core/columns":
       return <ColumnsSegment {...props} />;
+    case "core/column":
+      return <><Sep /><ColumnsVerticalAlignment {...props} /></>;
     case "core/list":
     case "core/list-item":
       return <ListSegment {...props} />;
@@ -558,6 +560,7 @@ function ColumnsSegment(props: SegmentProps) {
   return (
     <>
       <Sep />
+      <ColumnsVerticalAlignment {...props} />
       <ToolbarMenu
         label={sprintf(__("Segments.Layout"), shown)}
         text={shown}
@@ -566,6 +569,28 @@ function ColumnsSegment(props: SegmentProps) {
       />
     </>
   );
+}
+
+function ColumnsVerticalAlignment({ target, definition, can, run, store }: SegmentProps) {
+  const child = definition.name === "core/column";
+  const current = target.node.attrs.verticalAlign;
+  const options = [
+    { value: "top", label: __("ButtonGroupLayout.Top"), icon: "arrow-up" },
+    { value: "center", label: __("BlockTools.AlignCenter"), icon: "position-center" },
+    { value: "bottom", label: __("ButtonGroupLayout.Bottom"), icon: "arrow-down" },
+    ...(child ? [{ value: "stretch", label: __("GroupLayout.StretchItems"), icon: "stretch-full-width" }] : []),
+  ];
+  const items = options.map(({ value, label, icon }) => {
+    const checked = current === value && (child || value !== "top" ||
+      target.node.children.every(column => column.attrs.verticalAlign === "top"));
+    const command = setColumnsVerticalAlignment(checked ? null : value);
+    return { id: value, label, icon, radio: true, checked, disabled: !can(command),
+      onSelect: () => run(command, label) };
+  });
+  return <ToolbarMenu label={__("ButtonGroupLayout.ChangeVertical")}
+    icon={options.find(option => option.value === current)?.icon ?? "arrow-up"}
+    disabled={items.every(item => item.disabled)} groups={[{ items }]}
+    onClose={() => store.canvas.view.focus()} />;
 }
 
 function ListSegment(props: SegmentProps) {

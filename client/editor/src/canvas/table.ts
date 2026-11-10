@@ -33,6 +33,7 @@ import {
 } from "../schema/canvas";
 import { bindingsOf } from "../bindings/service";
 import { canvasKind, nodeName } from "../schema/schema";
+import { finiteBlocked } from "./finite";
 
 /** 光标 / 选区所在的表格与格。 */
 export interface TableLocation {
@@ -249,51 +250,70 @@ export const toggleHeader: Command = (state, dispatch) => {
   return true;
 };
 
-/** 页脚开关添加空行，关闭时完整移除末尾页脚组。 */
-export const toggleFooter: Command = (state, dispatch) => {
-  const loc = tableAt(state);
-  if (!loc || !("footerRowCount" in loc.table.attrs)) return false;
-  const bindings = bindingsOf(loc.table);
-  if (bindings.rows || bindings.footerRowCount) return false;
-  const count = footerCount(loc.table);
-  const tr = state.tr;
-  if (!count) {
-    insertRow(tr, rectangle(state, loc), loc.table.childCount);
-    setFooterCount(tr, loc, 1);
-  } else {
-    const rows: Node[] = [];
-    for (let i = 0; i < loc.table.childCount - count; i++) rows.push(loc.table.child(i));
-    if (!rows.length) rows.push(state.schema.nodes[TABLE_ROW]!.create(null,
-      Array.from({ length: TableMap.get(loc.table).width }, () => state.schema.nodes[TABLE_CELL]!.create())));
-    if (loc.table.childCount > count) {
-      let from = loc.tablePos + 1;
-      for (let i = 0; i < loc.table.childCount - count; i++) from += loc.table.child(i).nodeSize;
-      tr.delete(from, loc.tablePos + loc.table.nodeSize - 1);
-      setFooterCount(tr, loc, 0);
+type TableSetting = "hasHeader" | "footerRowCount" | "hasFixedLayout";
+const defaults = { hasHeader: false, footerRowCount: false, hasFixedLayout: true };
+
+/** 设置面板添加空白表头或页脚，重置同时移除选中的分组并恢复定宽。 */
+function changeTableSettings(keys: readonly TableSetting[], reset: boolean): Command {
+  return (state, dispatch, view) => {
+    const loc = tableAt(state);
+    if (!loc || view?.editable === false || finiteBlocked(state, loc.tablePos)) return false;
+    const { table, tablePos, row } = loc;
+    const current = {
+      hasHeader: table.attrs.hasHeader === true,
+      footerRowCount: footerCount(table) > 0,
+      hasFixedLayout: table.attrs.hasFixedLayout === true,
+    };
+    const changed = keys.filter(key => !reset || current[key] !== defaults[key]);
+    const bindings = bindingsOf(table);
+    if (!changed.length || changed.some(key =>
+      !(key in table.attrs) || bindings[key] || (key !== "hasFixedLayout" && bindings.rows))) return false;
+    const next = { ...current };
+    for (const key of changed) next[key] = reset ? defaults[key] : !current[key];
+
+    const footer = footerCount(table);
+    const end = table.childCount - footer;
+    const removeHead = current.hasHeader && !next.hasHeader;
+    const removeFoot = current.footerRowCount && !next.footerRowCount;
+    const attrs = {
+      ...table.attrs,
+      ...(changed.includes("hasHeader") ? { hasHeader: next.hasHeader } : {}),
+      ...(changed.includes("footerRowCount") ? { footerRowCount: next.footerRowCount ? Math.max(1, footer) : 0 } : {}),
+      ...(changed.includes("hasFixedLayout") ? { hasFixedLayout: next.hasFixedLayout } : {}),
+    };
+    const tr = state.tr;
+    const start = tablePos + 1;
+    if ((removeHead ? 1 : 0) + (removeFoot ? footer : 0) === table.childCount) {
+      const cells = Array.from({ length: TableMap.get(table).width }, () => state.schema.nodes[TABLE_CELL]!.create());
+      const emptyRow = state.schema.nodes[TABLE_ROW]!.create(null, cells);
+      tr.replaceWith(tablePos, tablePos + table.nodeSize, table.type.create(attrs, emptyRow, table.marks));
     } else {
-      tr.replaceWith(loc.tablePos, loc.tablePos + loc.table.nodeSize,
-        loc.table.type.create({ ...loc.table.attrs, footerRowCount: 0 }, rows, loc.table.marks));
+      if (removeFoot) {
+        let from = start;
+        for (let index = 0; index < end; index++) from += table.child(index).nodeSize;
+        tr.delete(from, tablePos + table.nodeSize - 1);
+      }
+      if (removeHead) tr.delete(start, start + table.child(0).nodeSize);
+      if (!current.hasHeader && next.hasHeader) insertRow(tr, rectangle(state, loc), 0);
+      if (!current.footerRowCount && next.footerRowCount) insertRow(tr, rectangle(state, loc), table.childCount);
+      tr.setNodeMarkup(tablePos, undefined, attrs);
     }
-  }
-  if (!validTable(tr, loc.tablePos)) return false;
-  if (count && loc.row !== null && loc.row >= loc.table.childCount - count)
-    selectCell(tr, loc.tablePos, tr.doc.nodeAt(loc.tablePos)!.childCount - 1, rectangle(state, loc).left);
-  else preserveSelection(state, tr, loc);
-  dispatch?.(tr.scrollIntoView());
-  return true;
-};
+    if (changed.some(key => key !== "hasFixedLayout") && !validTable(tr, tablePos)) return false;
+    if (row !== null && ((removeHead && row === 0) || (removeFoot && row >= end))) {
+      selectCell(tr, tablePos, removeHead && row === 0 ? 0 : tr.doc.nodeAt(tablePos)!.childCount - 1,
+        rectangle(state, loc).left);
+    } else preserveSelection(state, tr, loc);
+    dispatch?.(tr.scrollIntoView());
+    return true;
+  };
+}
+
+export const toggleHeaderSection = changeTableSettings(["hasHeader"], false);
+export const toggleFooter = changeTableSettings(["footerRowCount"], false);
 
 /** 旧表格默认自动列宽，新表格入口显式启用定宽。 */
-export const toggleFixedLayout: Command = (state, dispatch) => {
-  const loc = tableAt(state);
-  if (!loc || !("hasFixedLayout" in loc.table.attrs) || bindingsOf(loc.table).hasFixedLayout) return false;
-  const tr = state.tr.setNodeMarkup(loc.tablePos, undefined, {
-    ...loc.table.attrs, hasFixedLayout: loc.table.attrs.hasFixedLayout !== true,
-  });
-  preserveSelection(state, tr, loc);
-  dispatch?.(tr);
-  return true;
-};
+export const toggleFixedLayout = changeTableSettings(["hasFixedLayout"], false);
+export const resetTableSettings = changeTableSettings(["hasHeader", "footerRowCount", "hasFixedLayout"], true);
 
 /** 矩形合并：沿阅读顺序拼接内联内容，非空格之间保留换行。 */
 export const mergeTableCells: Command = (state, dispatch) => {

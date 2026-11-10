@@ -100,8 +100,8 @@ public sealed partial class ColumnBlock : ContainerBlockRenderer
 
     private static string? WidthValue(string? value) => value is { Length: > 0 and <= 64 } && Width().IsMatch(value) ? value : null;
 
-    /// <summary>只认数字加 <c>%</c> / <c>px</c> / <c>rem</c> / <c>em</c>（百分比最常见）：进 style 的值必须自己可控。</summary>
-    [GeneratedRegex(@"\A\d+(\.\d+)?(%|px|rem|em|vw|vh)\z")]
+    /// <summary>接受无单位的零以及编辑器支持的非负长度。</summary>
+    [GeneratedRegex(@"\A(?:0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:%|px|rem|em|vw|vh))\z")]
     private static partial Regex Width();
 }
 

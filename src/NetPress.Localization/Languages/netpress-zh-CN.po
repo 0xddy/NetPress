@@ -25522,6 +25522,10 @@ msgid "PostContent.Protected"
 msgstr "此内容受密码保护。"
 
 #: client/editor/src/inspector/TableSettingsPanel.tsx
+msgid "Table.HeaderSection"
+msgstr "表头部分"
+
+#: client/editor/src/inspector/TableSettingsPanel.tsx
 msgid "Table.FooterSection"
 msgstr "页脚部分"
 

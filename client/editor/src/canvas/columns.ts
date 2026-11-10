@@ -10,7 +10,8 @@ import { bindingsOf } from "../bindings/service";
 import { newId } from "../serialize/ids";
 import { nodeName } from "../schema/schema";
 import type { Codec } from "../serialize/json";
-import { blockTarget } from "./blocks";
+import { blockTarget, setBlockMarkup } from "./blocks";
+import { finiteBlocked } from "./finite";
 import { canInsertChildren, canRemoveBlock } from "./locks";
 
 export interface ColumnsPreset {
@@ -115,18 +116,53 @@ export function columnsAt(
 
 /** 换布局预设。 */
 export function applyColumnsPreset(codec: Codec, preset: ColumnsPreset, at?: number): Command {
-  return (state, dispatch) => {
+  if (preset.widths.length < 1 || preset.widths.length > 6 ||
+    preset.widths.some(width => width !== "" && !/^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|%|em|rem|vw|vh))$/.test(width)))
+    return () => false;
+  return resizeColumns(codec, () => preset.widths, at);
+}
+
+const roundWidth = (width: number) => Number(width.toFixed(2));
+
+/** 改栏数时，自动栏宽继续自动，百分比栏宽按原来的比例分配余量。 */
+export function setColumnsCount(codec: Codec, count: number): Command {
+  return resizeColumns(codec, node => {
+    if (!Number.isInteger(count) || count < 1 || count > Math.max(6, node.childCount) ||
+      count === node.childCount) return null;
+    const existing: number[] = [];
+    node.forEach(column => {
+      const width = column.attrs.width;
+      existing.push(typeof width === "string" && width.endsWith("%")
+        ? roundWidth(Number.parseFloat(width)) : Number.NaN);
+    });
+    const kept = existing.slice(0, count);
+    const total = kept.reduce((sum, width) => sum + width, 0);
+    if (!existing.every(Number.isFinite) || total <= 0)
+      return Array<undefined>(count).fill(undefined);
+    const addedWidth = roundWidth(100 / count);
+    const available = 100 - (count - kept.length) * addedWidth;
+    return Array.from({ length: count }, (_, index) =>
+      `${index < kept.length ? roundWidth(available * kept[index]! / total) : addedWidth}%`);
+  });
+}
+
+function resizeColumns(
+  codec: Codec,
+  getWidths: (node: Node) => readonly (string | undefined)[] | null,
+  at?: number,
+): Command {
+  return (state, dispatch, view) => {
     const explicit = at === undefined ? null : state.doc.nodeAt(at);
     const found = at === undefined ? columnsAt(codec, state) :
       explicit?.type.name === nodeName("core/columns") ? { node: explicit, pos: at } : null;
     const columnType = codec.schema.nodes[nodeName("core/column")];
-    if (!found || !columnType) return false;
-    const count = preset.widths.length;
-    if (count < 1 || count > 6 || preset.widths.some(width => width !== "" && !/^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|%|em|rem|vw|vh))$/.test(width))) return false;
-    // 预设会改所有保留栏的宽度；绑定值不可被结构入口间接覆盖。
+    if (!found || !columnType || view?.editable === false) return false;
+    const widths = getWidths(found.node);
+    if (!widths) return false;
+    const count = widths.length;
     let bound = false;
     found.node.forEach((column, _offset, index) => {
-      if (index < count && bindingsOf(column).width) bound = true;
+      if (widths[index] !== undefined && bindingsOf(column).width) bound = true;
     });
     if (bound) return false;
     if (count > found.node.childCount && !canInsertChildren(state, found.pos)) return false;
@@ -155,18 +191,40 @@ export function applyColumnsPreset(codec: Codec, preset: ColumnsPreset, at?: num
         kept[kept.length - 1] = last.copy(content);
       }
       while (kept.length < count) kept.push(columnType.createAndFill({ id: newId() })!);
-      const columns = kept.map((column, index) =>
-        column.type.create(
-          { ...column.attrs, width: preset.widths[index] },
-          column.content,
-          column.marks,
-        ),
-      );
+      const columns = kept.map((column, index) => {
+        const width = widths[index];
+        return width === undefined || width === column.attrs.width ? column :
+          column.type.create({ ...column.attrs, width }, column.content, column.marks);
+      });
       const next = node.type.create(node.attrs, columns, node.marks);
       const tr = state.tr.replaceWith(pos, pos + node.nodeSize, next);
       if (node.childCount === 0) closeHistory(tr);
       tr.setSelection(NodeSelection.create(tr.doc, pos));
       dispatch(tr.scrollIntoView());
+    }
+    return true;
+  };
+}
+
+/** 父级对齐同时更新所有栏。单栏对齐时移除父级覆盖。 */
+export function setColumnsVerticalAlignment(value: string | null): Command {
+  return (state, dispatch, view) => {
+    const target = blockTarget(state);
+    if (!target || view?.editable === false) return false;
+    const { node, pos, parent } = target;
+    const patches = [{ node, pos, value }];
+    if (node.type.name === nodeName("core/columns")) {
+      node.forEach((child, offset) => patches.push({ node: child, pos: pos + 1 + offset, value }));
+    } else if (node.type.name === nodeName("core/column") && parent.type.name === nodeName("core/columns")) {
+      patches.push({ node: parent, pos: state.doc.resolve(pos).before(), value: null });
+    } else return false;
+    const changes = patches.filter(patch => patch.node.attrs.verticalAlign !== patch.value);
+    if (!changes.length || changes.some(patch =>
+      bindingsOf(patch.node).verticalAlign || finiteBlocked(state, patch.pos))) return false;
+    if (dispatch) {
+      const tr = state.tr;
+      for (const patch of changes) setBlockMarkup(tr, patch.pos, { ...patch.node.attrs, verticalAlign: patch.value });
+      dispatch(tr);
     }
     return true;
   };

@@ -2629,6 +2629,7 @@ export const sourceMessages: Record<string, string> = {
   "Table.ColumnsAnnouncement": "\u5217\u6570\uFF1A{0} \u5217",
   "Table.FixedWidth": "\u56FA\u5B9A\u5BBD\u5EA6\u7684\u8868\u683C\u5355\u5143\u683C",
   "Table.FooterSection": "\u9875\u811A\u90E8\u5206",
+  "Table.HeaderSection": "\u8868\u5934\u90E8\u5206",
   "Table.MergeCells": "\u5408\u5E76\u5355\u5143\u683C",
   "Table.SplitCell": "\u62C6\u5206\u5355\u5143\u683C",
   "Table.Stripes": "\u6761\u7EB9",

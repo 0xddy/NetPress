@@ -511,7 +511,8 @@ export function BlockTools(props: BlockToolsProps) {
     })).filter(group => group.items.length > 0);
 
   const horizontal =
-    definition?.name === "core/button" && target?.parent.attrs.layout?.orientation !== "vertical";
+    definition?.name === "core/column" ||
+    (definition?.name === "core/button" && target?.parent.attrs.layout?.orientation !== "vertical");
   const movers = (defaultEditing || partContent) && (
     <>
       {defaultEditing && openLock && (lock?.move || lock?.remove) && (

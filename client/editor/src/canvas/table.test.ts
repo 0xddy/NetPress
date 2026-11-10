@@ -30,8 +30,10 @@ import {
   tableAt,
   tableKeymap,
   toggleHeader,
+  toggleHeaderSection,
   toggleFooter,
   toggleFixedLayout,
+  resetTableSettings,
 } from "./table";
 
 const schema = buildSchema(CORE_BLOCKS);
@@ -108,6 +110,21 @@ function viewAt(view: EditorView): [number | null, number | null] {
 }
 
 describe("表格往返", () => {
+  it("添加独立的空表头并一次重置设置，保留正文、光标与撤销", () => {
+    const body = stateOf(ONE, inCell(0, 0, 1));
+    const header = run(toggleHeaderSection, body)!;
+    expect(cells(header)).toEqual([[""], ["只"]]);
+    expect(at(header)).toEqual([1, 0]);
+    const grouped = run(toggleFooter, header)!;
+    expect(cells(grouped)).toEqual([[""], ["只"], [""]]);
+    const before = grouped.apply(closeHistory(grouped.tr));
+    const reset = run(resetTableSettings, before)!;
+    expect(cells(reset)).toEqual([["只"]]);
+    expect(at(reset)).toEqual([0, 0]);
+    expect(reset.doc.firstChild!.attrs).toMatchObject({ hasHeader: false, footerRowCount: 0, hasFixedLayout: true });
+    expect(run(undo, reset)!.doc.eq(before.doc)).toBe(true);
+  });
+
   it("rows 顺序、富文本与表头往返字节相同", () => {
     const tree = JSON.parse(TABLE) as unknown;
     const doc = treeToDoc(codec, tree as never);

@@ -1178,4 +1178,14 @@
 </tbody></table>
 <p>证据在 G 盘 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w82-native-media-metadata.json</code>、<code>w82-native-media-source.json</code>、<code>w82-freeze.json</code>、<code>w82-reference-wp.json</code>、<code>w82-embed-public-wp.json</code>、<code>w82-accepted-np.json</code>、<code>w82-drag-np.json</code> 及两宽图库截图。两站临时文章、视频和图片已清理。后续继续核对 E-039 中的分栏与表格检查器组合。</p>
 <p>Debug／Release 构建零警告，各 795 项通过、58 项按条件跳过。编辑器全量 1008 项通过，类型、所改脚本和样式的静态检查及构建通过。格式检查通过，加载工作区时报告警告。CLI 当前主题、宿主健康和匿名首页均通过。</p>
+<h2 id="columns-and-table-authoring">TT5-W83 分栏、单栏和表格</h2>
+<p>基准 <code>89c71ac9</code>。核读 Docker WordPress 7.1.3／二〇二五 1.5 的区块声明、<code>block-library.js</code> 中的栏数和表格分组命令、<code>block-editor.js</code> 的垂直对齐菜单，以及 Columns、Table 的前台样式。在两站分别以 1440px、390px 核对设置、样式、工具栏与画布，集中冻结四项差异。</p>
+<table><thead><tr><th>范围</th><th>批量修复与验收</th></tr></thead><tbody>
+<tr><td>W83-A 栏数</td><td>两栏 35%／65% 加一栏后，两端都得到 23.33%／43.34%／33.33%。自动栏宽保持自动，减少栏数时继续把移除栏的正文并入末栏。宽度绑定和结构锁约束仍作用于栏数命令。</td></tr>
+<tr><td>W83-B 对齐与重排</td><td>父级工具栏一次对齐所有栏，单栏改为拉伸时清除父级覆盖并保留其余栏的对齐。单栏移动用横向按钮，桌面两站实际拖动并撤销。两宽的对齐和正文均保存重开。</td></tr>
+<tr><td>W83-C 栏宽与堆叠</td><td>两宽实测切换和重置窄屏堆叠，以及修改 <code>vw</code> 栏宽后保存。关闭堆叠的三栏在匿名页保持水平布局。单栏可逐项重置宽度或全部重置。访客宽度校验接收无单位的零和省略整数部分的小数。</td></tr>
+<tr><td>W83-D 表格设置</td><td>检查器使用独立表头与表尾，开启时新增空行。逐项或全部重置恢复默认定宽、移除相应分组，保留正文。两宽修改后保存重开，匿名页核对 <code>thead</code>、<code>tbody</code>、<code>tfoot</code>、自动列宽与图注。既有表格的默认宽度和工具栏提升首行的入口继续兼容。</td></tr>
+</tbody></table>
+<p>两站临时文章已清理。G 盘证据含 <code>w83-native-layout-source.json</code>、<code>w83-native-layout-metadata.json</code>、<code>w83-freeze.json</code>、两端 <code>w83-discovery-*.json</code>、原版 <code>w83-reference-*-wp.json</code> 与本站 <code>w83-accepted-*-np.json</code>。原版表格的工具栏图注入口和编辑画布的独立分组标记仍有差异，另行核对。</p>
+<p>Debug／Release 构建零警告，各 795 项通过、58 项按条件跳过。编辑器 1011 项、类型检查和构建通过。格式检查通过，加载工作区时报告警告。CLI 当前主题、宿主健康和匿名首页均通过。</p>
 </article></main></body></html>

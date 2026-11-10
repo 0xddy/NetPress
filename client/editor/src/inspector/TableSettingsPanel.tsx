@@ -6,7 +6,7 @@ import type { Command } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
 import { bindingsOf } from "../bindings/service";
 import { blockTarget, setBlockAttrs } from "../canvas/blocks";
-import { toggleHeader, toggleFooter, toggleFixedLayout } from "../canvas/table";
+import { toggleHeaderSection, toggleFooter, toggleFixedLayout, resetTableSettings } from "../canvas/table";
 import { tableFooterCount } from "../schema/canvas";
 import type { BlockDefinition } from "../schema/definitions";
 import { findById } from "../serialize/ids";
@@ -30,11 +30,9 @@ export function TableSettingsPanel({ store, node, definition, prefix, announce }
       findById(view.state.doc, String(node.attrs.id))?.node === node &&
       blockTarget(view.state)?.node === node;
   };
-  const can = (keys: readonly string[], command?: Command) => current() &&
-    keys.every(key => (key in node.attrs || key === "rows") && !bindingsOf(node)[key]) &&
-    (!command || command(store.canvas.view.state));
-  const run = (command: Command, keys: readonly string[], label: string) => {
-    if (!can(keys, command)) return;
+  const canRun = (command: Command) => current() && command(store.canvas.view.state);
+  const run = (command: Command, label: string) => {
+    if (!canRun(command)) return;
     const view = store.canvas.view;
     if (command(view.state, tr => view.dispatch(closeHistory(tr)))) {
       view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
@@ -42,15 +40,15 @@ export function TableSettingsPanel({ store, node, definition, prefix, announce }
     }
   };
   const change = (patch: Readonly<Record<string, unknown>>) => {
-    if (!can(Object.keys(patch))) return;
+    if (!current() || !Object.keys(patch).every(key => key in node.attrs && !bindingsOf(node)[key])) return;
     const view = store.canvas.view;
     setBlockAttrs(patch)(view.state, tr => view.dispatch(closeHistory(tr)));
     view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
   };
   const fields = [
-    { key: "hasHeader", label: __("Segments.HeaderRow"), value: node.attrs.hasHeader === true, command: toggleHeader, keys: ["hasHeader", "rows"] },
-    { key: "footerRowCount", label: __("Table.FooterSection"), value: tableFooterCount(node.attrs.footerRowCount, node.childCount, node.attrs.hasHeader === true) > 0, command: toggleFooter, keys: ["footerRowCount", "rows"] },
-    { key: "hasFixedLayout", label: __("Table.FixedWidth"), value: node.attrs.hasFixedLayout === true, command: toggleFixedLayout, keys: ["hasFixedLayout"] },
+    { key: "hasFixedLayout", label: __("Table.FixedWidth"), value: node.attrs.hasFixedLayout === true, defaultValue: true, command: toggleFixedLayout },
+    { key: "hasHeader", label: __("Table.HeaderSection"), value: node.attrs.hasHeader === true, defaultValue: false, command: toggleHeaderSection },
+    { key: "footerRowCount", label: __("Table.FooterSection"), value: tableFooterCount(node.attrs.footerRowCount, node.childCount, node.attrs.hasHeader === true) > 0, defaultValue: false, command: toggleFooter },
   ];
   return <>
     <div class="npe-navigation-query-tabs" role="tablist" aria-label={definition.title}>
@@ -65,10 +63,17 @@ export function TableSettingsPanel({ store, node, definition, prefix, announce }
     </div>
     <div role="tabpanel" id={`${prefix}-${tab}`} aria-labelledby={`${prefix}-tab-${tab}`}>
       {tab === "settings" && <QuerySection title={__("Cover.Settings")} menu={[
-        { items: fields.map(field => ({ id: field.key, label: field.label, checked: field.value, disabled: !can(field.keys, field.command), onSelect: () => run(field.command, field.keys, field.label) })) },
+        { items: fields.map(field => {
+          const atDefault = field.value === field.defaultValue;
+          return { id: field.key, label: field.label, checked: atDefault ? true : undefined,
+            accessibleWhenDisabled: true, disabled: atDefault || !canRun(field.command),
+            shortcut: atDefault ? undefined : __("Common.Reset"), onSelect: () => run(field.command, field.label) };
+        }) },
+        { items: [{ id: "reset-all", label: __("GallerySettings.ResetAll"), disabled: !canRun(resetTableSettings),
+          onSelect: () => run(resetTableSettings, __("GallerySettings.ResetAll")) }] },
       ]}>
         {fields.map(field => <ToggleControl key={field.key} id={`${prefix}-${field.key}`} label={field.label}
-          value={field.value} disabled={!can(field.keys, field.command)} onChange={() => run(field.command, field.keys, field.label)} />)}
+          value={field.value} disabled={!canRun(field.command)} onChange={() => run(field.command, field.label)} />)}
       </QuerySection>}
       <SupportsPanels store={store} node={node} definition={definition} palette={store.palette} prefix={prefix} sidebar
         section={tab === "settings" ? "advanced" : "styles"} announce={announce}

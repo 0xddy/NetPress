@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { BINDINGS_ATTR, buildSchema } from "../schema/schema";
 import { createCodec, treeToDoc } from "../serialize/json";
-import { COLUMNS_PRESETS, applyColumnsPreset, columnsAt, currentPreset } from "./columns";
+import { COLUMNS_PRESETS, applyColumnsPreset, columnsAt, currentPreset, setColumnsCount, setColumnsVerticalAlignment } from "./columns";
 import { createCanvas, idsPlugin } from "./create";
 
 const schema = buildSchema(CORE_BLOCKS);
@@ -51,6 +51,38 @@ function widthsOf(state: EditorState): unknown[] {
 }
 
 describe("多列的布局预设", () => {
+  it("增减栏数保留显式宽度的比例、隐式宽度和已输入的正文", () => {
+    const resize = (state: EditorState, count: number) => {
+      let next = state;
+      expect(setColumnsCount(codec, count)(state, tr => { next = state.apply(tr); })).toBe(true);
+      return next;
+    };
+    const sized = run(selected(TWO), "33-67");
+    const added = resize(sized, 3);
+    expect(widthsOf(added)).toEqual(["22.22%", "44.45%", "33.33%"]);
+    expect(widthsOf(resize(added, 2))).toEqual(widthsOf(sized));
+    expect(widthsOf(resize(selected(TWO), 3))).toEqual(["", "", ""]);
+    expect(resize(sized, 1).doc.textContent).toBe("左右");
+  });
+
+  it("父级对齐应用到各栏，单栏覆盖时保留同级栏的设置和选区", () => {
+    let state = selected(TWO);
+    const apply = (value: string) => {
+      expect(setColumnsVerticalAlignment(value)(state, tr => { state = state.apply(tr); })).toBe(true);
+    };
+    apply("bottom");
+    const parent = state.doc.child(0);
+    expect([parent, parent.child(0), parent.child(1)].map(node => node.attrs.verticalAlign))
+      .toEqual(["bottom", "bottom", "bottom"]);
+    state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 1)));
+    apply("stretch");
+    const updated = state.doc.child(0);
+    expect([updated, updated.child(0), updated.child(1)].map(node => node.attrs.verticalAlign))
+      .toEqual([null, "stretch", "bottom"]);
+    expect(state.selection).toBeInstanceOf(NodeSelection);
+    expect(state.selection.from).toBe(1);
+  });
+
   it("没填宽度的两栏算「两栏均分」；填了宽度按宽度匹配", () => {
     const state = selected(TWO);
     expect(currentPreset(state.doc.child(0))?.id).toBe("50-50");
