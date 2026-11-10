@@ -146,6 +146,38 @@ public sealed class ContentPreviewTests
         }
     }
 
+    [Fact]
+    public async Task 站点画布只向能编辑的用户展示口令页面正文()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ApiPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        const string title = "Canvas Protected Page";
+        const string text = "站点画布里的口令页面正文";
+        var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/page",
+            new { title, text, status = "published", password = "canvas-fixture" }, users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
+        var page = ApiClient.Json(created);
+        var id = page.GetProperty("id").GetInt64();
+        var preview = ContentPreview.Path(id);
+        var canvas = preview + "?editorCanvas=1";
+
+        foreach (var path in new[] { page.GetProperty("url").GetString()! + "?editorCanvas=1", preview })
+        {
+            var locked = await site.SendAsync(path, users.Editor, Ct);
+            Assert.Equal(StatusCodes.Status200OK, locked.StatusCode);
+            Assert.DoesNotContain(text, locked.Body, StringComparison.Ordinal);
+        }
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.SendAsync(canvas, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.SendAsync(canvas, users.Subscriber, Ct)).StatusCode);
+        AssertProtectedPage(await site.SendAsync(canvas, users.Editor, Ct), title, text);
+
+        var trashed = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/page/{id}",
+            new { status = "trashed" }, users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, trashed.StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.SendAsync(canvas, users.Editor, Ct)).StatusCode);
+    }
+
     private static void AssertProtectedPage(TestResponse response, string title, string text)
     {
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);

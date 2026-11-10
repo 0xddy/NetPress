@@ -16,11 +16,13 @@ const SURFACES: Readonly<Record<string, string>> = {
   "/admin/site-editor/navigation": "[data-np-navigation-manager]",
 };
 const MOTION = /^\/admin\/site-editor\/(?:pages|patterns|navigation)\/?$/;
+const PAGES_PATH = "/admin/site-editor/pages";
 const PATTERNS_PATH = "/admin/site-editor/patterns";
 const PATTERN_LOCATION_FIELDS = ["kind", "category", "name", "page"];
 let installed = false;
 let previousPath = location.pathname;
 let previousSearch = location.search;
+let pageReturnRequested = false;
 let review: HTMLDialogElement | undefined;
 let writing = false;
 
@@ -41,6 +43,14 @@ export function init(): void {
   const current = new URL(location.href);
   const surfaceSelector = SURFACES[current.pathname];
   const surface = surfaceSelector ? document.querySelector<HTMLElement>(surfaceSelector) : null;
+  const returningToPages = surface && current.pathname === PAGES_PATH
+    && (pageReturnRequested || previousPath !== PAGES_PATH && editorReturnsToPages(previousSearch));
+  if (returningToPages) {
+    pageReturnRequested = false;
+    const backTarget = surface.querySelector<HTMLElement>(matchMedia("(max-width: 782px)").matches
+      ? "[data-site-sidebar-toggle]" : "aside header a");
+    focusSurface(surface, backTarget ?? undefined, true);
+  }
   if (previousPath !== current.pathname && surface) {
     const entering = MOTION.test(current.pathname);
     const returning = current.pathname === "/admin/site-editor" && MOTION.test(previousPath);
@@ -57,11 +67,19 @@ export function init(): void {
         { duration: 140, easing: "ease-out", id: "np-site-section-slide" },
       );
     }
-    focusSurface(surface);
+    if (!returningToPages) focusSurface(surface);
   } else if (surface && current.pathname === PATTERNS_PATH && previousSearch !== current.search) {
     const from = new URLSearchParams(previousSearch);
     if (PATTERN_LOCATION_FIELDS.some((key) => from.get(key) !== current.searchParams.get(key))) {
       focusSurface(surface, patternFocusTarget(surface, from, current.searchParams));
+    }
+  } else if (surface && current.pathname === PAGES_PATH && previousSearch !== current.search) {
+    const previousPage = new URLSearchParams(previousSearch).get("pageId");
+    const page = current.searchParams.get("pageId");
+    if (previousPage !== page) {
+      const rows = surface.querySelectorAll<HTMLElement>("[data-page-id]");
+      const row = [...rows].find((item) => item.dataset.pageId === (page ?? previousPage));
+      focusSurface(surface, row?.querySelector<HTMLElement>("[data-site-page-pick]") ?? undefined);
     }
   }
   if (surface || !surfaceSelector) {
@@ -88,12 +106,16 @@ function patternFocusTarget(surface: HTMLElement, from: URLSearchParams, to: URL
   return surface.querySelector<HTMLElement>(".pg-pattern-workspace .np-page-head h1") ?? undefined;
 }
 
-function focusSurface(surface: HTMLElement, preferred?: HTMLElement): void {
+function editorReturnsToPages(search: string): boolean {
+  return new URLSearchParams(search).get("siteEditorBack")?.split("?", 1)[0] === PAGES_PATH;
+}
+
+function focusSurface(surface: HTMLElement, preferred?: HTMLElement, forcePreferred = false): void {
   requestAnimationFrame(() => {
     if (!surface.isConnected) return;
     const active = document.activeElement;
     if (
-      active &&
+      !forcePreferred && active &&
       surface.contains(active) &&
       active.getClientRects().length &&
       getComputedStyle(active).visibility === "visible"
@@ -143,6 +165,7 @@ function navigate(event: MouseEvent): void {
   if (!blazor?.navigateTo) return;
   const within = isWorkspaceUrl(next);
   if (!within && !pendingWorkspaceChanges().length) return;
+  pageReturnRequested = next.pathname === PAGES_PATH && editorReturnsToPages(current.search);
   event.preventDefault();
   blazor.navigateTo(next.href, { forceLoad: !within });
 }

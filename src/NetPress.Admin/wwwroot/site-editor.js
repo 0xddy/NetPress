@@ -1,4 +1,4 @@
-import { initSitePageDirectory } from './site-page-directory.js';
+import { initSitePageDirectory, mountPagePreview, retainPageSearch } from './site-page-directory.js';
 
 const bulkFields = ['status', 'publishedAt', 'authorId', 'commentsOpen'];
 let patternAppearanceReturn;
@@ -311,6 +311,7 @@ export default function mount(root) {
   const page = root.querySelector('[data-site-pages]');
   if (!page) return () => controller.abort();
   initSitePageDirectory(page, signal);
+  mountPagePreview(root, signal);
   const sidebar = () => root.querySelector('[data-site-sidebar]');
   const toggle = root.querySelector('[data-site-sidebar-toggle]');
   const csrf = document.querySelector('meta[name="np-csrf"]');
@@ -820,6 +821,7 @@ export default function mount(root) {
 
   root.addEventListener('click', event => {
     const el = event.target;
+    retainPageSearch(page, el);
     const fieldButton = el.closest('[data-page-field-toggle]');
     if (fieldButton && !busy) {
       openField(fieldButton);

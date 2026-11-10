@@ -137,8 +137,11 @@ function schedule(host: HTMLElement): void {
 
   window.clearTimeout(state.timer);
   const delay = Number(host.dataset["npLiveDelay"] ?? "500");
+  const scheduledFor = location.pathname + location.search;
   state.timer = window.setTimeout(
-    () => void run(host, false),
+    () => {
+      if (host.isConnected && location.pathname + location.search === scheduledFor) void run(host, false);
+    },
     Number.isFinite(delay) ? delay : 500,
   );
 }
@@ -219,7 +222,7 @@ async function run(host: HTMLElement, force: boolean): Promise<void> {
       signal: request.signal,
     });
     const html = await response.text();
-    if (request.signal.aborted) {
+    if (request.signal.aborted || location.pathname + location.search !== url.pathname + url.search) {
       return;
     }
 

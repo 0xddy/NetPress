@@ -192,6 +192,10 @@ public static class AdminPaths
     internal static string? SiteEditorReturn(string? value) =>
         Local(value) is { } local && local.Split('?', 2)[0] is SiteEditor or SiteEditorPages ? local : null;
 
+    internal static string SiteEditorPageEdit(long? id, string back) =>
+        Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+            (id is { } page ? ContentEdit("page", page) : ContentNew("page")) + "?editor=block", "siteEditorBack", back);
+
     internal static string? PatternWorkspaceReturn(string? value) =>
         Local(value) is { } local && local.Split('?', 2)[0] == SiteEditorPatterns ? local : null;
 

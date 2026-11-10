@@ -1,5 +1,4 @@
 @using System.Globalization
-@using Microsoft.AspNetCore.WebUtilities
 @using NetPress.Settings
 @inject IStringLocalizer T
 
@@ -29,7 +28,7 @@
       @QueryInputs("q")
       <label class="np-sr" for="site-pages-search">@T["Common.Search"].Value</label>
       <input type="search" id="site-pages-search" class="np-input" name="q" value="@Model.Query.Search" placeholder="@T["Common.Search"].Value"
-             data-np-live-search data-np-live-min="0" data-np-live-target="[data-site-results]|[data-site-search-reset]|[data-site-add-state]|[data-site-sidebar]|[data-site-page-filters]|[data-directory-layout]|[data-directory-reset]"
+             data-np-live-search data-np-live-min="0" data-np-live-target="[data-site-results]|[data-site-search-reset]|[data-site-add-state]|[data-site-sidebar]|[data-site-page-filters]|[data-directory-layout]|[data-directory-reset]|[data-site-page-canvas-edit]"
              data-np-live-found="@T["SiteEditor.ItemsFound"].Value" data-np-live-none="@T["SiteEditor.NoPages"].Value" />
       <button type="submit" class="np-sr">@T["Common.Search"].Value</button>
       <a href="@Model.Query.With("q", null)" data-site-search-reset hidden="@(Model.Query.Search is null)"
@@ -94,7 +93,7 @@
       <div class="pg-site-editor__menu" role="menu" aria-label="@T["LayoutPanel.Layout"].Value" data-directory-layout>
         @foreach (var (view, key) in Views)
         {
-          <a href="@Model.Query.With("view", view, resetPage: false)" role="menuitemradio" aria-checked="@(View == view ? "true" : "false")">@T[key].Value</a>
+          <a href="@ViewLink(view)" role="menuitemradio" aria-checked="@(View == view ? "true" : "false")">@T[key].Value</a>
         }
       </div>
     </details>
@@ -200,9 +199,10 @@
           var content = row.Content;
           var title = string.IsNullOrWhiteSpace(content.Title) ? T["Header.Untitled"].Value : content.Title;
           var edit = EditLink(content.Id);
+          var selected = SelectedPage == content.Id;
           var state = Model.Tabs.FirstOrDefault(tab => tab.Key == content.Status) is { } tab ? StatusLabel(T, tab) : content.Status;
           <article role="row" class="pg-site-editor__row" data-page-id="@content.Id" data-page-version="@content.Version"
-                   data-page-can-edit="@(row.CanEdit && !Model.InTrash ? "true" : null)"
+                   data-page-can-edit="@(row.CanEdit && !Model.InTrash ? "true" : null)" data-site-page-selected="@(selected ? "" : null)"
                    data-page-title="@content.Title" data-page-order="@content.SortOrder" data-page-home="@(Reading.FrontPageId == content.Id ? "true" : null)" data-page-posts="@(Reading.PostsPageId == content.Id ? "true" : null)">
             <div role="gridcell" class="pg-site-editor__title-cell">
               @if (row.CanDelete || row.CanEdit)
@@ -211,7 +211,14 @@
               }
               @if (row.CanEdit && !Model.InTrash)
               {
-                <a href="@edit" class="pg-site-editor__name" data-enhance-nav="false">@title</a>
+                @if (View == "list")
+                {
+                  <a href="@SelectionLink(selected ? null : content.Id)" class="pg-site-editor__name" data-site-page-pick aria-current="@(selected ? "true" : null)">@title</a>
+                }
+                else
+                {
+                  <a href="@edit" class="pg-site-editor__name" data-enhance-nav="false">@title</a>
+                }
               }
               else
               {
@@ -305,6 +312,7 @@
     [Parameter, EditorRequired] public ReadingSettings Reading { get; set; } = null!;
     [Parameter] public bool CanSettings { get; set; }
     [Parameter] public bool CanChooseMedia { get; set; }
+    [Parameter] public long? SelectedPage { get; set; }
     private static readonly (string Value, string Key)[] Views = [("list", "LatestPosts.List"), ("grid", "LatestPosts.Grid"), ("table", "Common.Table")];
     private static readonly (string Value, string Key)[] Orders =
     [
@@ -362,7 +370,12 @@
         ContentStatus.Trashed => localizer["Format.Trash"].Value,
         _ => tab.Label,
     };
-    private string EditLink(long? id) => QueryHelpers.AddQueryString((id is { } key ? AdminPaths.ContentEdit("page", key) : AdminPaths.ContentNew("page")) + "?editor=block", "siteEditorBack", Model.Query.ToString());
+    private string SelectionLink(long? id) => Model.Query.With("pageId", id?.ToString(CultureInfo.InvariantCulture), resetPage: false);
+
+    private string ViewLink(string view) =>
+        ListQuery.Parse(SelectionLink(view == "list" ? SelectedPage : null)).With("view", view, resetPage: false);
+
+    private string EditLink(long? id) => AdminPaths.SiteEditorPageEdit(id, SelectionLink(View == "list" ? id ?? SelectedPage : null));
 
     private RenderFragment QueryInputs(params string[] except) => @<text>
       @foreach (var field in Model.Query.Hidden().Where(field => !except.Contains(field.Key, StringComparer.Ordinal)))

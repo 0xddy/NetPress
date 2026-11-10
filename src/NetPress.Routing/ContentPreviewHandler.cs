@@ -89,6 +89,12 @@ internal sealed class ContentPreviewHandler
             content = content with { Title = autosave.Title, Excerpt = autosave.Excerpt, Body = autosave.Body, Fields = autosave.Fields };
         }
 
+        // 站点编辑器的画布由具备单页编辑权限的当前用户查看。
+        if (content is { Type: "page", IsProtected: true } && IsOn(http.Request.Query["editorCanvas"]))
+        {
+            content = content with { Password = null };
+        }
+
         // 构造与固定链接命中时相同的上下文：单页、当前内容就是这一条（类型不公开时路径退回预览地址）
         var route = new RouteValues
         {

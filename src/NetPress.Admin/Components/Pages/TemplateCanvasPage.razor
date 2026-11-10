@@ -88,9 +88,12 @@
         data["type"]!["label"] = T["TemplateWorkbench.Template"].Value;
         var directory = QueryString.Empty;
         var backToDesign = false;
+        string? siteEditorBack = null;
         if (HttpContext is { } currentRequest)
         {
             backToDesign = siteEditor && currentRequest.Request.Query["from"] == "design";
+            if (siteEditor)
+                siteEditorBack = AdminPaths.SiteEditorReturn(currentRequest.Request.Query["siteEditorBack"]);
             foreach (var key in TemplateWorkspaceService.DirectoryQueryKeys)
             {
                 if (currentRequest.Request.Query[key].ToString() is { Length: > 0 and <= 240 } value)
@@ -103,9 +106,11 @@
             data["siteEditor"] = true;
             data["urls"]!["patterns"] = AdminPaths.SiteEditorPatterns + "?kind=patterns";
         }
-        data["urls"]!["list"] = backToDesign ? AdminPaths.SiteEditor : route + back;
+        data["urls"]!["list"] = siteEditorBack ?? (backToDesign ? AdminPaths.SiteEditor : route + back);
         data["urls"]!["new"] = route;
-        data["urls"]!["edit"] = route + "/edit" + pathQuery.Add(backToDesign ? QueryString.Create("from", "design") : directory);
+        var editorReturn = siteEditorBack is not null ? QueryString.Create("siteEditorBack", siteEditorBack)
+            : backToDesign ? QueryString.Create("from", "design") : directory;
+        data["urls"]!["edit"] = route + "/edit" + pathQuery.Add(editorReturn);
         var region = data["region"]!.AsObject();
         var query = QueryString.Create("path", snapshot.Path);
         region["templateSlug"] = Path.GetFileNameWithoutExtension(snapshot.Path);

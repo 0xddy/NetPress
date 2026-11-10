@@ -1,4 +1,99 @@
 const property = '[data-site-page-property]';
+const minimumPreviewWidth = 320;
+let previewWidth;
+
+export function mountPagePreview(root, signal) {
+  const preview = root.querySelector('[data-site-page-preview]');
+  if (!preview) {
+    previewWidth = undefined;
+    return;
+  }
+  const canvas = preview.querySelector('[data-site-page-canvas]');
+  const template = canvas.querySelector('[data-site-page-preview-template]');
+  const handle = canvas.querySelector('[data-site-page-resize]');
+  const desktop = matchMedia('(min-width: 783px)');
+  const direction = getComputedStyle(preview).direction === 'rtl' ? -1 : 1;
+  let drag;
+
+  function updateSize() {
+    const maximum = preview.clientWidth;
+    if (!maximum) return;
+    const minimum = Math.min(minimumPreviewWidth, maximum);
+    const width = Math.min(maximum, Math.max(minimum, previewWidth ?? maximum));
+    canvas.style.setProperty('--np-page-preview-width', width + 'px');
+    canvas.style.setProperty('--np-page-preview-height', Math.round(preview.clientHeight * width / maximum) + 'px');
+    handle.hidden = maximum <= minimum;
+    handle.setAttribute('aria-valuemin', String(minimum));
+    handle.setAttribute('aria-valuemax', String(maximum));
+    handle.setAttribute('aria-valuenow', String(Math.round(width)));
+  }
+
+  function setWidth(width) {
+    const maximum = preview.clientWidth;
+    previewWidth = width >= maximum ? undefined : Math.max(Math.min(minimumPreviewWidth, maximum), Math.round(width));
+    updateSize();
+  }
+
+  function updateViewport() {
+    const current = canvas.querySelector('iframe');
+    if (desktop.matches) {
+      const src = template.dataset.sitePagePreviewTemplate;
+      if (current?.getAttribute('src') !== src) {
+        // 每个预览创建新的浏览上下文，选页时不在浏览器历史里插入 iframe 导航。
+        const frame = template.content.firstElementChild.cloneNode(true);
+        frame.src = src;
+        frame.dataset.sitePagePreviewSrc = src;
+        current?.remove();
+        canvas.prepend(frame);
+      }
+      updateSize();
+    } else {
+      current?.remove();
+    }
+  }
+
+  handle.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const delta = (event.shiftKey ? 100 : 20) * (event.key === 'ArrowLeft' ? direction : -direction);
+    setWidth(Number(handle.getAttribute('aria-valuenow')) + delta);
+  }, { signal });
+  handle.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    drag = { id: event.pointerId, x: event.clientX, width: Number(handle.getAttribute('aria-valuenow')) };
+    canvas.dataset.sitePageResizing = '';
+    handle.setPointerCapture(drag.id);
+  }, { signal });
+  handle.addEventListener('pointermove', event => {
+    if (event.pointerId === drag?.id) setWidth(drag.width + (drag.x - event.clientX) * direction * 2);
+  }, { signal });
+  handle.addEventListener('lostpointercapture', () => {
+    drag = undefined;
+    delete canvas.dataset.sitePageResizing;
+  }, { signal });
+  desktop.addEventListener('change', updateViewport, { signal });
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(preview);
+    signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  }
+  updateViewport();
+}
+
+export function retainPageSearch(page, target) {
+  const link = target.closest('[data-site-page-pick], [data-site-page-canvas-edit], [data-page-id] a[data-enhance-nav=false]');
+  if (!link) return;
+  const url = new URL(link.href);
+  const back = url.searchParams.get('siteEditorBack');
+  const directory = back ? new URL(back, location.origin) : url;
+  const search = page.querySelector('[role=search] input[name=q]').value.trim();
+  if ((directory.searchParams.get('q') ?? '') === search) return;
+  if (search) directory.searchParams.set('q', search);
+  else directory.searchParams.delete('q');
+  directory.searchParams.delete('page');
+  if (back) url.searchParams.set('siteEditorBack', directory.pathname + directory.search);
+  link.href = url.href;
+}
 
 function updateMoveButtons(list) {
   const rows = [...list.querySelectorAll(property)];
