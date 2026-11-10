@@ -22200,6 +22200,7 @@ msgstr "在网格中排列区块。"
 msgid "GroupLayout.ChooseLayout"
 msgstr "将区块组合在一起。选择布局："
 
+#: client/editor/src/toolbar/WpLinkPopover.tsx
 msgid "Link.MarkAsNofollow"
 msgstr "标记为 nofollow"
 
@@ -28336,3 +28337,15 @@ msgstr "无效日期"
 
 msgid "PostExcerpt.TemplatePlaceholder"
 msgstr "此区块将显示摘要。"
+
+#: client/editor/src/toolbar/WpLinkPopover.tsx
+msgid "InlineLink.Text"
+msgstr "文字"
+
+#: client/editor/src/toolbar/WpLinkPopover.tsx
+msgid "InlineLink.AdditionalCssClasses"
+msgstr "额外 CSS 类"
+
+#: client/editor/src/toolbar/WpLinkPopover.tsx
+msgid "InlineLink.CssClasses"
+msgstr "CSS 类"

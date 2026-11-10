@@ -29,7 +29,7 @@ export interface BlockFormatsProps {
   readonly popoverClass?: string | undefined;
   readonly hideLink?: boolean;
   readonly withoutInteractiveFormatting?: boolean;
-  readonly linkRequested?: boolean | undefined;
+  readonly linkRequested?: boolean | "pointer" | undefined;
   readonly onLinkClose?: (() => void) | undefined;
   readonly announce: (text: string) => void;
 }
@@ -77,15 +77,16 @@ export function BlockFormats({
   );
   const link = linkAt(state);
   const hasLink = link !== null;
-  const linkable = view.editable && store.canvas.view.editable && canLink(state);
+  const editable = view.editable && store.canvas.view.editable;
+  const linkable = editable && canLink(state);
 
   // 选区挪到不能加格式、也不在链接里的地方：浮层跟着关
   useEffect(() => {
-    if (!linkable && !hasLink) {
+    if (!editable || (!hasLink && (!linkable || linkRequested === "pointer"))) {
       setLinkOpen(false);
       if (linkRequested) onLinkClose?.();
     }
-  }, [linkable, hasLink, linkRequested, onLinkClose]);
+  }, [editable, linkable, hasLink, linkRequested, onLinkClose]);
 
   const closeLink = () => {
     setLinkOpen(false);
@@ -225,7 +226,7 @@ export function BlockFormats({
             shortcut="Ctrl+K"
             icon="link"
             pressed={hasLink}
-            disabled={!linkable && !hasLink}
+            disabled={!editable || (!linkable && !hasLink)}
             aria-haspopup="dialog"
             aria-expanded={Boolean(showLink)}
             onMouseDown={(event) => event.preventDefault()}
@@ -238,6 +239,9 @@ export function BlockFormats({
               view={view}
               state={state}
               insertAtCaret
+              inlineOptions={!nestedView}
+              openedFromCanvas={Boolean(linkRequested)}
+              focusPreview={linkRequested !== "pointer"}
               class={popoverClass}
               anchor={linkButton?.querySelector("button") ?? null}
               announce={announce}

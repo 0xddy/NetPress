@@ -14,6 +14,35 @@
   padding-left: 8px;
 }
 
+.npe-c-popover.npe-wlink--inline.is-positioned {
+  animation: none;
+}
+
+.npe-wlink__text-field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+  font-size: var(--npa-wp-fs-md);
+}
+
+.npe-wlink__text-field input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--npa-wp-input-border);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text);
+  font: inherit;
+}
+
+.npe-wlink__text-field input:focus {
+  border-color: var(--npa-wp-block-outline);
+  outline: none;
+  box-shadow: var(--npa-wp-input-focus);
+}
+
 .npe-wlink-search__list {
   max-height: var(--npa-wp-link-search-max-height);
   margin-top: 8px;

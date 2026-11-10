@@ -1271,4 +1271,15 @@
 <p>两站边界采集核对 781、782 和 783px，覆盖式面板用到 782px。F6 在两站都没有注册为编辑器区域快捷键。Apple 组合键由 Chromium 模拟平台标识。源码冻结和原版浏览器记录在 G 盘 <code>w91-freeze.json</code>、<code>w91-discovery-wp.json</code>、<code>w91-focused-wp.json</code> 和 <code>w91-boundaries-{wp,np}.json</code>。</p>
 <p>本站 5328 在普通页面、索引模板、独立页脚完成 13 组统一验收。从父模板进入的页脚聚焦编辑另完成 4 组。覆盖 1440、782、390px 及两种平台按键，无浏览器错误，正文模型保持一致，临时页面已清理。首轮验收发现 ProseMirror 的初始选区误打开区块页签，修正后各组通过。证据为 <code>w91-accepted-np-final.json</code> 和 <code>w91-accepted-np-final-focused.json</code>。</p>
 <p>编辑器全量 1014 项通过。原有分页测试夹具同步计时器、第一条结果链接焦点和缓存历史的断言。两配置构建零警告，类型、ESLint、Stylelint、格式、CLI 当前主题和宿主冒烟通过。最终两配置的全量测试各 795 项通过、59 项条件跳过，唯一失败为翻译清单的源码位置。重新提取后，该组各 2 项定向复验通过。</p>
+<h2 id="inline-link-and-inserter-focus">TT5-W92 正文链接和插入器焦点</h2>
+<p>基准 <code>7220fa6b</code>。核读 Docker WordPress 7.1.3／二〇二五 1.5 安装版的 <code>format-library.js</code>、<code>block-editor.js</code> 和 <code>editor.js</code>，确认行内链接的标记更新、文本边界、建议、浮层定位和插入器的 Escape 监听。两站用独立普通页面和文章在 1440px 与 390px 操作。</p>
+<table><thead><tr><th>范围</th><th>批量修复与核对</th></tr></thead><tbody>
+<tr><td>W92-A 建议</td><td>空输入推荐最近的已发布页面。输入后仍可搜索站内内容和手工输入网址，光标处选择建议插入页面标题，选择文字时保留原文。</td></tr>
+<tr><td>W92-B 浮层与选区</td><td>正文的已有链接可直接点开预览，焦点留在画布。键盘或工具栏打开已有链接时可以操作预览，Escape 回到相应入口。链接浮层以光标、选区或链接为锚点并即时显示。沿用画布的原生选区同步，处理点击或扩选与快捷键紧接的情况。</td></tr>
+<tr><td>W92-C 编辑与保存</td><td>已有链接提供显示文字、网址、取消、应用，以及高级区的新窗口、nofollow 和额外 CSS 类。链接关系和样式随正文保存，移除链接只去掉链接标记。引文署名沿用现有的新窗口入口。</td></tr>
+<tr><td>E-035 全局插入器</td><td>非空搜索按一次 Escape 关闭并回顶栏开关。再次打开清空搜索内容，清空按钮也可在面板内单独使用。</td></tr>
+</tbody></table>
+<p>本站沿用折叠光标处的 Ctrl+K 链接入口，原版此时用 Ctrl+K 打开命令面板，工具栏可新建链接。新窗口继续使用本站原有的 <code>noreferrer</code> 保存规则。正文中的草稿页面创建与解析、复制按钮、实体富预览以及绑定字段的双站只读宿主验证仍单列。</p>
+<p>两站各 4 组页面与文章场景。本站最终 5330 实测英文控件、选区和焦点、无动画入场、一次撤销重做、取消和移除、保存重开与匿名读回。四组均读到新的文字、网址、目标窗口和 CSS 类，桌面关闭 nofollow，窄屏保留。测试页面和文章均已清理。G 盘证据为 <code>w92-freeze.json</code>、<code>w92-wp-matrix.json</code>、<code>w92-{wp,np}-branches.json</code>、<code>w92-{wp,np}-controls.json</code> 和 <code>w92-np-verified-final.json</code>。</p>
+<p>最终编辑器 1014 项通过，Debug／Release 构建零警告，各 796 项通过、59 项条件跳过。类型、ESLint、Stylelint、格式、CLI 与宿主健康及匿名首页通过。首轮回归发现引文的新窗口控件、语言包引用和画布点击选区时序，修正后统一验收通过。Debug 首轮生成器文件锁定，重建通过。</p>
 </article></main></body></html>

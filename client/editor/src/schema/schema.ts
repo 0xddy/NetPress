@@ -1030,6 +1030,7 @@ const MARKS: Record<string, MarkSpec> = {
       title: { default: null },
       target: { default: null },
       rel: { default: null },
+      class: { default: null },
     },
     inclusive: false,
     parseDOM: [
@@ -1040,6 +1041,7 @@ const MARKS: Record<string, MarkSpec> = {
           title: dom.getAttribute("title"),
           target: dom.getAttribute("target") === "_blank" ? "_blank" : null,
           rel: linkRel(dom.getAttribute("rel"), dom.getAttribute("target") === "_blank"),
+          class: dom.getAttribute("class"),
         }),
       },
     ],
@@ -1050,6 +1052,7 @@ const MARKS: Record<string, MarkSpec> = {
         title: mark.attrs.title,
         target: mark.attrs.target === "_blank" ? "_blank" : null,
         rel: linkRel(mark.attrs.rel, mark.attrs.target === "_blank"),
+        class: mark.attrs.class,
       },
       0,
     ],

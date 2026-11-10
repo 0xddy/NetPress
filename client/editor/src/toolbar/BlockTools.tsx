@@ -163,7 +163,7 @@ export interface BlockToolsProps {
   readonly onEditBlockHtml?: ((id: string) => void) | undefined;
   readonly onVisibilityBlock?: ((ids: readonly string[]) => void) | undefined;
   /** 外壳保留 Ctrl K 的打开请求，直到链接浮层关闭。 */
-  readonly linkRequested?: boolean | undefined;
+  readonly linkRequested?: boolean | "pointer" | undefined;
   readonly onLinkClose?: (() => void) | undefined;
 }
 
@@ -801,7 +801,7 @@ interface SingleProps {
   readonly optionGroups: (title: string) => readonly MenuGroup[];
   readonly contextRequest?: BlockContextMenuRequest | null | undefined;
   readonly onContextClose?: (() => void) | undefined;
-  readonly linkRequested?: boolean | undefined;
+  readonly linkRequested?: boolean | "pointer" | undefined;
   readonly onLinkClose?: (() => void) | undefined;
 }
 

@@ -5,7 +5,7 @@
  * 回车应用、Esc 关掉；地址不合法就在输入下面挂一条错误，不关浮层。
  * 用在行内链接（link 标记）与属性链接（图片的链接、按钮的地址）两处：给了 onApply 就只把值交出去。
  */
-import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { __, WpIcon } from "@netpress/editor-sdk";
 import { linkAt, normalizeHref, removeLink, setLink } from "../canvas/marks";
 import { Button } from "../app/components/Button";
@@ -31,6 +31,9 @@ export interface WpLinkPopoverProps {
   readonly view?: EditorView | undefined;
   readonly state?: EditorState | undefined;
   readonly insertAtCaret?: boolean | undefined;
+  readonly inlineOptions?: boolean | undefined;
+  readonly openedFromCanvas?: boolean | undefined;
+  readonly focusPreview?: boolean | undefined;
   /** 浮层贴着的元素（工具栏上的「链接」按钮）。 */
   readonly anchor: HTMLElement | null;
   readonly onClose: () => void;
@@ -63,30 +66,56 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   const link = attrMode ? null : linkAt(props.state ?? view.state);
   const current = attrMode ? (props.value ?? "") : (link?.href ?? "");
   const hasLink = current !== "";
+  const inlineEdit = props.inlineOptions === true && hasLink;
+  const expandedEditor = props.advancedOptions || inlineEdit;
+  const currentText = link ? (props.state ?? view.state).doc.textBetween(link.from, link.to) : "";
+  const currentNofollow = props.nofollow ?? link?.rel?.split(/\s+/).includes("nofollow") ?? false;
+  const currentClass = link?.className ?? "";
   const input = useRef<HTMLInputElement>(null);
+  const textField = useRef<HTMLInputElement>(null);
   const actions = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(!hasLink);
   const wasEditing = useRef(editing);
   const preview = useRef<HTMLAnchorElement>(null);
   const [href, setHref] = useState(current || props.initialQuery || "");
   const [newTab, setNewTab] = useState(props.newTab ?? link?.newTab ?? false);
-  const [nofollow, setNofollow] = useState(props.nofollow ?? false);
+  const [nofollow, setNofollow] = useState(currentNofollow);
+  const [text, setText] = useState(currentText);
+  const [className, setClassName] = useState(currentClass);
+  const [editClass, setEditClass] = useState(currentClass !== "");
   const [advanced, setAdvanced] = useState(false);
   const [bad, setBad] = useState(false);
   const query = editing ? href.trim() : "";
   const pageOnly = props.linkMode === "page";
+  const initialPages = editing && props.inlineOptions === true && !hasLink && query === "";
   const hits = useContentSearch(props.store.context, query, {
-    suggestions: editing && props.linkMode !== undefined,
-    type: pageOnly || (props.linkMode === "custom" && !query) ? "page" : undefined,
+    suggestions: initialPages || (editing && props.linkMode !== undefined),
+    type: initialPages || pageOnly || (props.linkMode === "custom" && !query) ? "page" : undefined,
   });
   const [active, setActive] = useState(-1);
   const listId = useId();
   const advancedId = useId();
   const list = useRef<HTMLDivElement>(null);
+  const linkFrom = link?.from;
+  const linkTo = link?.to;
+  const inlineAnchor = useCallback(() => {
+    const { from, to } = view.state.selection;
+    try {
+      const start = view.domAtPos(linkFrom ?? from);
+      const end = view.domAtPos(linkTo ?? to);
+      const range = view.dom.ownerDocument.createRange();
+      range.setStart(start.node, start.offset);
+      range.setEnd(end.node, end.offset);
+      const rect = range.getBoundingClientRect();
+      if (rect.height > 0) return rect;
+    } catch { /* 画布重排时沿用工具栏位置。 */ }
+    return props.anchor?.getBoundingClientRect() ?? view.dom.getBoundingClientRect();
+  }, [linkFrom, linkTo, props.anchor, view]);
   const changed =
     href !== current ||
     newTab !== (props.newTab ?? link?.newTab ?? false) ||
-    nofollow !== (props.nofollow ?? false);
+    nofollow !== currentNofollow ||
+    text !== currentText || className !== currentClass;
 
   // 编辑结束后仍保留弹层焦点，Escape 和后续 Tab 才能继续操作链接预览。
   useLayoutEffect(() => {
@@ -94,12 +123,15 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       const action = props.returnTo ? actions.current?.querySelector<HTMLButtonElement>(`[data-link-action="${props.returnTo}"] button`) : null;
       if (action) action.focus();
       else {
-        input.current?.focus();
-        input.current?.select();
+        const field = textField.current ?? input.current;
+        field?.focus();
+        field?.select();
       }
-    } else if (props.advancedOptions && wasEditing.current) preview.current?.focus();
+    } else if ((props.advancedOptions && wasEditing.current) || (inlineEdit && props.focusPreview !== false)) {
+      preview.current?.focus();
+    }
     wasEditing.current = editing;
-  }, [editing, props.advancedOptions, props.returnTo]);
+  }, [editing, inlineEdit, props.advancedOptions, props.focusPreview, props.returnTo]);
 
   useLayoutEffect(() => {
     list.current
@@ -120,7 +152,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       input.current?.focus();
       return;
     }
-    if (props.advancedOptions && url === href && !changed) {
+    if (expandedEditor && url === href && !changed) {
       setEditing(false);
       return;
     }
@@ -131,11 +163,27 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
         ? props.onApply(value, newTab)
         : props.onApply(value, newTab, nofollow);
       if (applied === false) return;
-    } else if (!setLink(value, newTab, props.insertAtCaret, hit?.title)(view.state, view.dispatch))
+    } else if (!view.editable || !setLink(value, newTab, props.insertAtCaret, {
+      text: inlineEdit ? text : hit?.title,
+      nofollow: inlineEdit ? nofollow : undefined,
+      className: inlineEdit ? className.replace(/[,\s]+/g, " ").trim() : undefined,
+    })(view.state, view.dispatch))
       return;
     props.announce?.(__("LinkPopover.LinkAdded"));
     if (props.advancedOptions) setEditing(false);
     else close();
+  };
+
+  const resetDraft = () => {
+    setHref(current);
+    setNewTab(props.newTab ?? link?.newTab ?? false);
+    setNofollow(currentNofollow);
+    setText(currentText);
+    setClassName(currentClass);
+    setEditClass(currentClass !== "");
+    setBad(false);
+    setActive(-1);
+    setAdvanced(false);
   };
 
   const cancel = () => {
@@ -144,24 +192,14 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
       return;
     }
     // 放弃本轮暂存，下次编辑仍从当前链接及选项开始。
-    setHref(current);
-    setNewTab(props.newTab ?? link?.newTab ?? false);
-    setNofollow(props.nofollow ?? false);
-    setBad(false);
-    setActive(-1);
-    setAdvanced(false);
+    resetDraft();
     setEditing(false);
   };
 
   const edit = () => {
-    if (props.advancedOptions) {
+    if (expandedEditor) {
       // 绑定来源可能未接受上次暂存，以父级最新解析值重开编辑。
-      setHref(current);
-      setNewTab(props.newTab ?? link?.newTab ?? false);
-      setNofollow(props.nofollow ?? false);
-      setAdvanced(false);
-      setBad(false);
-      setActive(-1);
+      resetDraft();
     }
     setEditing(true);
   };
@@ -169,7 +207,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   const drop = () => {
     if (props.onRemove) {
       if (props.onRemove() === false) return;
-    } else if (!props.onInsert) removeLink(view.state, view.dispatch);
+    } else if (!props.onInsert && (!view.editable || !removeLink(view.state, view.dispatch))) return;
     props.announce?.(__("WpLinkPopover.LinkRemoved"));
     close();
   };
@@ -177,18 +215,31 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
   return (
     <Popover
       anchor={props.anchor}
-      placement={props.advancedOptions ? "bottom" : "bottom-start"}
+      anchorRect={props.inlineOptions ? inlineAnchor : undefined}
+      placement={props.advancedOptions || props.inlineOptions ? "bottom" : "bottom-start"}
       offset={props.advancedOptions ? 0 : undefined}
       onClose={close}
-      onEscape={props.advancedOptions && hasLink ? () => view.focus() : undefined}
+      onEscape={props.advancedOptions && hasLink ? () => view.focus() : props.openedFromCanvas ? close : undefined}
       label={props.label ?? __("Common.Link")}
       role="dialog"
-      class={`npe-wlink npe-wlink-search ${props.advancedOptions ? "npe-wlink--advanced" : ""} ${props.class ?? ""}`}
+      class={`npe-wlink npe-wlink-search ${expandedEditor ? "npe-wlink--advanced" : ""} ${props.inlineOptions ? "npe-wlink--inline" : ""} ${props.class ?? ""}`}
       focusOnMount={false}
+      trapFocus={props.inlineOptions}
     >
       <div class="npe-wlink__body">
         {editing ? (
           <>
+            {inlineEdit && (
+              <label class="npe-wlink__text-field">
+                {__("InlineLink.Text")}
+                <input ref={textField} value={text} onInput={(event) => setText(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" || event.isComposing) return;
+                    event.preventDefault();
+                    apply();
+                  }} />
+              </label>
+            )}
             <div class="npe-wlink__field">
               <input
                 ref={input}
@@ -223,7 +274,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                   }
                 }}
               />
-              {!props.advancedOptions && (
+              {!expandedEditor && (
                 <Button
                   class="npe-wlink__submit"
                   icon="keyboard-return"
@@ -289,7 +340,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                 </span>}
               </div>
             )}
-            {props.advancedOptions ? (
+            {expandedEditor ? (
               <>
                 <Button
                   class="npe-wlink__advanced-button"
@@ -320,6 +371,20 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                     />
                     <span>{__("Link.MarkAsNofollow")}</span>
                   </label>
+                  {inlineEdit && <>
+                    <label class="npe-wlink__checkbox">
+                      <input type="checkbox" checked={editClass} onChange={(event) => {
+                        const enabled = event.currentTarget.checked;
+                        setEditClass(enabled);
+                        if (!enabled) setClassName("");
+                      }} />
+                      <span>{__("InlineLink.AdditionalCssClasses")}</span>
+                    </label>
+                    {editClass && <label class="npe-wlink__text-field">
+                      {__("InlineLink.CssClasses")}
+                      <input value={className} onInput={(event) => setClassName(event.currentTarget.value)} />
+                    </label>}
+                  </>}
                 </div>
                 <div class="npe-wlink__actions">
                   <Button variant="tertiary" onClick={cancel}>
@@ -334,7 +399,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
                   </Button>
                 </div>
               </>
-            ) : (
+            ) : !props.inlineOptions && (
               <>
                 <label class="npe-wlink__toggle">
                   <input
@@ -374,7 +439,7 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
               rel="noopener noreferrer"
               title={current}
             >
-              {current}
+              {inlineEdit ? currentText || current : current}
             </a>
             <Button
               icon="pencil"

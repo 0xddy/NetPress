@@ -36,6 +36,7 @@ export interface LinkInfo {
   readonly title: string | null;
   readonly newTab: boolean;
   readonly rel: string | null;
+  readonly className: string | null;
   readonly from: number;
   readonly to: number;
 }
@@ -95,6 +96,7 @@ export function linkAt(state: EditorState): LinkInfo | null {
     title: typeof title === "string" ? title : null,
     newTab: found.mark.attrs.target === "_blank",
     rel: typeof found.mark.attrs.rel === "string" ? found.mark.attrs.rel : null,
+    className: typeof found.mark.attrs.class === "string" ? found.mark.attrs.class : null,
     from: found.from,
     to: found.to,
   };
@@ -115,7 +117,7 @@ export function setLink(
   href: string,
   newTab: boolean,
   insertAtCaret = false,
-  text?: string,
+  options: { readonly text?: string | undefined; readonly nofollow?: boolean | undefined; readonly className?: string | undefined } = {},
 ): Command {
   return (state, dispatch) => {
     const type = state.schema.marks.link;
@@ -140,22 +142,27 @@ export function setLink(
       const previous = linkAt(state);
       const existing =
         target && previous?.from === target.from && previous.to === target.to ? previous : null;
-      const rel = existing?.rel
-        ?.split(/\s+/)
-        .filter((token) => newTab || token !== "noopener")
-        .join(" ");
+      const rel = new Set(existing?.rel?.split(/\s+/));
+      if (!newTab) rel.delete("noopener");
+      if (options.nofollow === true) rel.add("nofollow");
+      if (options.nofollow === false) rel.delete("nofollow");
       const mark = type.create({
         href,
         title: existing?.title ?? null,
         target: newTab ? "_blank" : null,
-        rel: linkRel(rel, newTab),
+        rel: linkRel([...rel].join(" "), newTab),
+        class: options.className === undefined ? existing?.className ?? null : options.className || null,
       });
       const tr = state.tr;
-      if (target) tr.removeMark(target.from, target.to, type).addMark(target.from, target.to, mark);
+      if (target) {
+        if (existing && options.text !== undefined && options.text !== state.doc.textBetween(target.from, target.to))
+          tr.replaceWith(target.from, target.to, state.schema.text(options.text || href, [mark]));
+        else tr.removeMark(target.from, target.to, type).addMark(target.from, target.to, mark);
+      }
       else
         tr.replaceSelectionWith(
           state.schema.text(
-            text || href,
+            options.text || href,
             mark.addToSet(state.storedMarks ?? state.selection.$from.marks()),
           ),
           false,

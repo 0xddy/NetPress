@@ -23,6 +23,7 @@ import { bindingsOf } from "../../bindings/service";
 import { bindingControl } from "../../bindings/control";
 import { findById } from "../../serialize/ids";
 import { canLink, linkAt } from "../../canvas/marks";
+import { syncNativeTextSelection } from "../../canvas/native-selection";
 import { setVisibilityViewport } from "../../canvas/visibility";
 import { viewportBreakpointPixels } from "../../schema/viewport-css";
 import type { ViewportBreakpoints } from "../../schema/viewport-styles";
@@ -72,7 +73,7 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
   const [typing, setTyping] = useState(false);
   const [toolbarFocusFrom, setToolbarFocusFrom] = useState<HTMLElement | null>(null);
   const [sectionId, setSectionId] = useState<string | null>(null);
-  const [linkRequested, setLinkRequested] = useState(false);
+  const [linkRequested, setLinkRequested] = useState<boolean | "pointer">(false);
   const [creating, setCreating] = useState<{ readonly from: number; readonly to: number } | null>(
     null,
   );
@@ -199,20 +200,31 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
           () => findById(view.state.doc, target.node.attrs.id)?.pos,
           "url",
         )?.editable() === true);
-    const previewButton = (event: MouseEvent) => {
+    const previewLink = (event: MouseEvent) => {
+      if (!view.editable || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+        !(event.target instanceof Element)) return;
       const button = selectedLinkBlock();
       if (
-        view.editable &&
         button?.node.attrs.tagName !== "button" &&
         button?.node.attrs.url &&
         editableUrl(button) &&
-        event.target instanceof Element &&
         view.nodeDOM(button.pos)?.contains(event.target.closest(".npe-button"))
-      )
+      ) {
         setLinkRequested(true);
+        return;
+      }
+      const anchor = event.target.closest<HTMLAnchorElement>("a[href]");
+      if (anchor?.closest("[contenteditable]") !== view.dom) return;
+      event.preventDefault();
+      syncNativeTextSelection(view);
+      if (linkAt(view.state)?.href === anchor.getAttribute("href")) setLinkRequested("pointer");
     };
     const onKey = (event: KeyboardEvent) => {
       const target = event.target;
+      if (event.key === "Escape" && linkRequested === "pointer" && target instanceof Node && view.dom.contains(target)) {
+        setLinkRequested(false);
+        return;
+      }
       if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === "F10") {
         if (event.defaultPrevented || event.repeat || event.isComposing || view.composing ||
           app.ui.get().distractionFree || !(target instanceof HTMLElement)) return;
@@ -251,6 +263,7 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
       ) {
         event.preventDefault();
         event.stopPropagation();
+        if (!event.isComposing) syncNativeTextSelection(view);
         const button = selectedLinkBlock();
         if (
           view.editable &&
@@ -274,12 +287,12 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
     };
     // 先让 ProseMirror 处理画布按键，再拦住后台的命令面板快捷键。
     body.addEventListener("keydown", onKey);
-    body.addEventListener("click", previewButton);
+    body.addEventListener("click", previewLink);
     return () => {
       body.removeEventListener("keydown", onKey);
-      body.removeEventListener("click", previewButton);
+      body.removeEventListener("click", previewLink);
     };
-  }, [app, body, view, store, inactive, titleHost]);
+  }, [app, body, view, store, inactive, titleHost, linkRequested]);
 
   // 只对可操作的作者区块覆盖浏览器菜单；动态预览内部没有独立区块入口。
   useLayoutEffect(() => {

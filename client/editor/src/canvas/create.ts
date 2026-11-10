@@ -2,6 +2,7 @@ import { shortcodeMedia, shortcodePlugin } from "./shortcode";
 import { fileMediaScopes, filePlugin } from "./file";
 import { finiteBlocked, finitePlugin } from "./finite";
 import { postLinkPlugin } from "../toolbar/PostLinkAutocomplete";
+import { syncNativeTextSelection } from "./native-selection";
 /**
  * 画布：在一个元素里起 ProseMirror 视图。第 1 周只有内核——schema、序列化、历史、键盘、输入规则、拖放、块级抓手；
  * 插入器 / 列表视图 / 工具栏 / 检查器第 5、6 周加。
@@ -26,9 +27,7 @@ import { keydownHandler, keymap } from "prosemirror-keymap";
 import type { Schema } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from "prosemirror-schema-list";
 import {
-  AllSelection,
   EditorState,
-  NodeSelection,
   Plugin,
   TextSelection,
   type Command,
@@ -374,48 +373,7 @@ function nativeSelectionPlugin(): Plugin {
   return new Plugin({
     props: {
       handleKeyDown(view, event) {
-        if (
-          !view.editable ||
-          view.composing ||
-          event.isComposing ||
-          !["Enter", "Backspace", "Delete"].includes(event.key) ||
-          !view.hasFocus() ||
-          !(
-            view.state.selection instanceof TextSelection ||
-            view.state.selection instanceof AllSelection ||
-            view.state.selection instanceof NodeSelection
-          )
-        )
-          return false;
-        const selection = view.dom.ownerDocument.getSelection();
-        if (!selection?.rangeCount || !selection.anchorNode || !selection.focusNode) return false;
-        // 点击文字的原生光标可能先到，PM 仍保留旧整块选区；真正的节点选区不能被重解释。
-        if (view.state.selection instanceof NodeSelection &&
-          (!selection.isCollapsed || selection.anchorNode.nodeType !== 3)) return false;
-        const belongs = (node: globalThis.Node) =>
-          view.dom.contains(node) &&
-          (node.nodeType === 1 ? (node as Element) : node.parentElement)?.closest(
-            ".ProseMirror",
-          ) === view.dom;
-        if (!belongs(selection.anchorNode) || !belongs(selection.focusNode)) return false;
-        let anchor, head;
-        try {
-          anchor = view.state.doc.resolve(
-            view.posAtDOM(selection.anchorNode, selection.anchorOffset, 1),
-          );
-          head = view.state.doc.resolve(
-            view.posAtDOM(selection.focusNode, selection.focusOffset, 1),
-          );
-        } catch {
-          // 浏览器正在重排节点时不猜位置，仍交回原命令与正常 DOM observer 处理。
-          return false;
-        }
-        if (!anchor.parent.inlineContent || !head.parent.inlineContent) return false;
-        const next =
-          view.someProp("createSelectionBetween", (create) => create(view, anchor, head)) ??
-          TextSelection.between(anchor, head);
-        if (!next.eq(view.state.selection))
-          view.dispatch(view.state.tr.setSelection(next).setMeta("addToHistory", false));
+        if (!event.isComposing && ["Enter", "Backspace", "Delete"].includes(event.key)) syncNativeTextSelection(view);
         return false;
       },
     },

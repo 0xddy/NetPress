@@ -22200,6 +22200,7 @@ msgstr "Arrange blocks in a grid."
 msgid "GroupLayout.ChooseLayout"
 msgstr "Group blocks together. Select a layout:"
 
+#: client/editor/src/toolbar/WpLinkPopover.tsx
 msgid "Link.MarkAsNofollow"
 msgstr "Mark as nofollow"
 
@@ -28336,3 +28337,15 @@ msgstr "Invalid date"
 
 msgid "PostExcerpt.TemplatePlaceholder"
 msgstr "This block will display the excerpt."
+
+#: client/editor/src/toolbar/WpLinkPopover.tsx
+msgid "InlineLink.Text"
+msgstr "Text"
+
+#: client/editor/src/toolbar/WpLinkPopover.tsx
+msgid "InlineLink.AdditionalCssClasses"
+msgstr "Additional CSS class(es)"
+
+#: client/editor/src/toolbar/WpLinkPopover.tsx
+msgid "InlineLink.CssClasses"
+msgstr "CSS classes"
