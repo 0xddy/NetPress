@@ -56,6 +56,12 @@ describe("embedUrlOf", () => {
       "https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl",
       "https://play.spotify.com/intl-fr/embed/album/4aawyAB9vmqN3uQ7FjRGTy?si=share",
       "https://geo.dailymotion.com/player/xzyzw.html?video=x84sh87",
+      "https://videopress.com/v/4llYxnAK?at=10",
+      "https://videopress.com/embed/4llYxnAK",
+      "https://video.wordpress.com/embed/4llYxnAK",
+      "https://wordpress.tv/2025/12/03/state-of-the-word-2025/",
+      "https://pca.st/0dy6",
+      "https://pca.st/embed/0dy6",
     ];
     for (const url of urls) expect(embedUrlOf(url)).toBe(url);
   });
@@ -79,6 +85,18 @@ describe("embedUrlOf", () => {
       "https://open.spotify.com/track/abc",
       "https://www.dailymotion.com/video/x84sh87",
       "https://geo.dailymotion.com/player.html?video=x84sh87",
+      "https://videopress.com/",
+      "https://videopress.com/v/4llYxnA",
+      "https://videopress.com/v/4llYxnAK/archive",
+      "https://videopress.com.example.org/v/4llYxnAK",
+      "https://video.wordpress.com/v/4llYxnAK",
+      "https://wordpress.tv/2025/12/03/",
+      "https://wordpress.tv/category/videos/",
+      "https://wordpress.tv.example.org/2025/12/03/state-of-the-word-2025/",
+      "https://pca.st/",
+      "https://pca.st/embed/123",
+      "https://pca.st/episode/12345678",
+      "https://pca.st.example.org/embed/0dy6",
       "ftp://vimeo.com/76979871",
     ];
     for (const text of no) expect(embedUrlOf(text)).toBeNull();
@@ -103,6 +121,17 @@ describe("粘贴视频地址", () => {
     const view = open();
     paste(view, "https://vimeo.com/76979871");
     expect(blocks(view).map((block) => block.type)).toEqual(["core/embed"]);
+  });
+
+  it.each([
+    "https://videopress.com/v/4llYxnAK",
+    "https://wordpress.tv/2025/12/03/state-of-the-word-2025/",
+    "https://pca.st/0dy6",
+  ])("粘贴 %s 后插入并选中嵌入区块", (url) => {
+    const view = open();
+    expect(paste(view, url)).toBe(true);
+    expect(blocks(view)).toEqual([expect.objectContaining({ type: "core/embed", attrs: expect.objectContaining({ url }) })]);
+    expect(view.state.selection instanceof NodeSelection).toBe(true);
   });
 
   it("普通文字还按原来的路走", () => {

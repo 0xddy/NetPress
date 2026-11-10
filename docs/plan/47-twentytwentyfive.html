@@ -1343,4 +1343,14 @@
 </tbody></table>
 <p>原版 8096 和本站 5337 在 1440px／390px 实测，夹具均已清理。本站关闭后再提交返回 422。G 盘证据为 <code>w98-freeze.json</code>、<code>w98-{wp,np}-{discovery,verified,page-list}.json</code> 和 <code>w98-postgres-test.log</code>。</p>
 <p>两配置构建零警告，编辑器 1014 项，类型、资产构建、格式、CLI 和新宿主冒烟通过。全量首轮每种配置有两条后台测试失败，原因分别为旧页面无讨论控件断言和经典编辑重开未指定模式。修正后两配置后台各 105 项通过、1 项条件跳过。Release 首轮另有既有主题包安装返回 422，该组独立复验 3 项通过。其余全量结果保持通过，两配置各有 59 项条件跳过。</p>
+<h2 id="remote-videopress-and-podcasts">TT5-W99 远端视频与播客播放</h2>
+<p>基准 <code>0e2b63c9</code>。核读实际 WordPress 的 <code>class-wp-oembed.php</code> 提供者表、<code>block-library.js</code> 的区块变体、媒体设置和选块遮罩，以及本站服务端目录、画布、来源解析和 WXR。原版 8096 与修前本站 5337 在 1440px／390px 对照。三种已核实可播放的来源在原版返回播放器，本站修前编辑器返回 422，访客页回退链接。<a href="https://developer.wordpress.org/reference/classes/wp_oembed/">WordPress oEmbed 源码</a>，<a href="https://wordpress.org/documentation/article/videopress-embed/">VideoPress 区块</a>，<a href="https://support.pocketcasts.com/knowledge-base/embedding-the-pocket-casts-player-on-your-website/">Pocket Casts 分享方式</a>。</p>
+<table><thead><tr><th>范围</th><th>处理和验收</th></tr></thead><tbody>
+<tr><td>W99-A VideoPress</td><td>补专用插入和粘贴识别。分享页和标准播放器地址统一解析，保留合法的起播时间、自动播放和循环。真实宿主验证普通链接和响应式开关，离线回归覆盖无参数、单参数、非法参数和额外参数。</td></tr>
+<tr><td>W99-B WordPress.tv</td><td>保留公开文章地址，从固定官方 oEmbed 端点读取并缓存受信任的 VideoPress 编号和尺寸。本站生成 iframe，取不到有效视频时使用链接。WXR 使用原版实际保存的 <code>wordpress-tv-embed</code>。</td></tr>
+<tr><td>W99-C Pocket Casts</td><td>补专用插入、短链和对应嵌入地址。现有两宽访客页分别为 645×450px 与 330×450px，尺寸开关保存及重开通过。公开 WXR 使用原版富媒体结构。</td></tr>
+</tbody></table>
+<p>本站 5340 通过专用插入、尺寸开关双向切换、保存重开和三种访客播放器。两宽每种都取到两个未暂停的媒体时间样本，时间各前进约 2.3 秒。原版在两宽完成同一编辑流程并在访客页测得持续播放。本站两个公开 WXR 条目由真实原版解析，六块均有效且输出不含运行时 iframe 或脚本。夹具已清理。G 盘证据为 <code>w99-freeze.json</code>、<code>w99-wp-oembed.json</code>、<code>w99-site-{wp,np}-candidate.json</code> 和 <code>w99-author-{wp,np}.json</code>。</p>
+<p>E-041 继续保留余项。两站的桌面 YouTube 已确认持续播放。Vimeo、Spotify、SoundCloud 和 TED 的本轮探针尚未确认持续进度。原版 Dailymotion 的无 Player ID 播放器仍返回 403。Mixcloud 与 Anghami 的 oEmbed 可返回框架，但本机原版访客浏览器分别遇到连接关闭和 406。Animoto 与 ReverbNation 仍需有效样本。证据见 <code>w99-site-{wp,np}-existing.json</code> 与 <code>w99-direct-playback.json</code>。</p>
+<p>编辑器最终 1021 项通过，Debug／Release 构建零警告。类型、样式、资产、格式、CLI 和宿主冒烟通过。全量首轮两配置各 799 项通过、59 项条件跳过，各有一条既有主题安装测试失败。最终相关组在 Release 63 项通过，Debug 62 项通过，另一个主题安装场景失败。两个 Debug 主题安装场景在隔离目录复验均通过。</p>
 </article></main></body></html>

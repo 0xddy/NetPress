@@ -1042,6 +1042,27 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
         attributes: { provider: "ted" },
         icon: "video",
       },
+      {
+        name: "videopress",
+        get title() { return __("Embed.VideoPressTitle"); },
+        get description() { return __("Embed.VideoPressDescription"); },
+        attributes: { provider: "videopress" },
+        icon: "video",
+      },
+      {
+        name: "wordpress-tv",
+        get title() { return __("Embed.WordPressTvTitle"); },
+        get description() { return __("Embed.WordPressTvDescription"); },
+        attributes: { provider: "wordpress-tv" },
+        icon: "video",
+      },
+      {
+        name: "pocket-casts",
+        get title() { return __("Embed.PocketCastsTitle"); },
+        get description() { return __("Embed.PocketCastsDescription"); },
+        attributes: { provider: "pocket-casts" },
+        icon: "audio",
+      },
     ],
     attributes: {
       caption: richtext(() => __("Common.Description")),

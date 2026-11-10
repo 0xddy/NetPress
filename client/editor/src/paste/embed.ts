@@ -4,6 +4,16 @@
  * 判得严是为了别把普通链接（文章、主页）也吞成嵌入区块。
  */
 
+/** 这些地址粘贴后即使没有来源属性，也应请求播放器尺寸。 */
+const PLAYBACK_ON_PASTE: readonly RegExp[] = [
+  // VideoPress：视频分享页与专用播放器地址使用相同的八位编号。
+  /^https?:\/\/(?:videopress\.com\/v|(?:videopress\.com|video\.wordpress\.com)\/embed)\/[a-z0-9]{8}\/?(?:[?#].*)?$/i,
+  // WordPress.tv：带日期和视频别名的公开文章。
+  /^https?:\/\/wordpress\.tv\/\d{4}\/\d{2}\/\d{2}\/(?:[a-z0-9_-]|%[0-9a-f]{2}){1,200}\/?(?:[?#].*)?$/i,
+  // Pocket Casts：播客分享短链与对应的嵌入地址。
+  /^https?:\/\/pca\.st\/(?:embed\/)?[a-z0-9]{4,16}\/?(?:[?#].*)?$/i,
+];
+
 /** 白名单地址的样子。 */
 const PATTERNS: readonly RegExp[] = [
   // 哔哩哔哩：/video/BV1xx411c7mD（或老的 av 号）
@@ -22,7 +32,13 @@ const PATTERNS: readonly RegExp[] = [
   /^https?:\/\/(?:www\.|m\.)?soundcloud\.com\/[a-z0-9_-]{1,100}\/(?:sets\/)?[a-z0-9_-]{1,100}\/?(?:[?#].*)?$/i,
   // TED：演讲页与专用播放器地址。
   /^https?:\/\/(?:www\.|embed\.)?ted\.com\/talks\/[a-z0-9_-]{1,160}\/?(?:[?#].*)?$/i,
+  ...PLAYBACK_ON_PASTE,
 ];
+
+/** 来源尚未写入时，按粘贴白名单决定是否一并读取播放器资料。 */
+export function supportsPastedEmbedPlayback(url: string): boolean {
+  return PLAYBACK_ON_PASTE.some((pattern) => pattern.test(url));
+}
 
 /** 返回去掉首尾空白的可嵌入媒体地址，其他内容返回 null。 */
 export function embedUrlOf(text: string): string | null {

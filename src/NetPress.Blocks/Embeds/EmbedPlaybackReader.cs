@@ -9,8 +9,9 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
 {
     private readonly IObjectCache _cache;
     private readonly HttpClient _client;
+    private readonly WordPressTvEmbedResolver? _wordPressTv;
 
-    public EmbedPlaybackReader(IObjectCache cache) : this(cache, new HttpClient(new SocketsHttpHandler
+    public EmbedPlaybackReader(IObjectCache cache, WordPressTvEmbedResolver wordPressTv) : this(cache, new HttpClient(new SocketsHttpHandler
     {
         AllowAutoRedirect = false,
         UseCookies = false,
@@ -19,6 +20,7 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
         PooledConnectionLifetime = TimeSpan.FromMinutes(2),
     }))
     {
+        _wordPressTv = wordPressTv;
     }
 
     internal EmbedPlaybackReader(IObjectCache cache, HttpClient client)
@@ -34,6 +36,9 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
         {
             return null;
         }
+        if (embed.Provider == "wordpress-tv")
+            return _wordPressTv is null ? null : await _wordPressTv.PlaybackAsync(embed.Url, cancellationToken).ConfigureAwait(false);
+
         var endpoint = (embed.Provider, address.Host) switch
         {
             ("youtube", "www.youtube.com") => "https://www.youtube.com/oembed",
@@ -41,6 +46,8 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
             ("spotify", "open.spotify.com") => "https://open.spotify.com/oembed",
             ("soundcloud", "soundcloud.com") => "https://soundcloud.com/oembed",
             ("ted", "www.ted.com") => "https://www.ted.com/services/v1/oembed.json",
+            ("videopress", "videopress.com") => "https://public-api.wordpress.com/oembed/",
+            ("pocket-casts", "pca.st") => "https://pca.st/oembed.json",
             _ => null,
         };
         if (endpoint is null)
@@ -69,15 +76,18 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(3));
-        var maxWidth = embed.Provider is "soundcloud" or "ted" ? "600" : "500";
+        var maxWidth = embed.Provider is "soundcloud" or "ted" or "videopress" or "pocket-casts" ? "600" : "500";
         var target = $"{endpoint}?maxwidth={maxWidth}&maxheight=750&url={Uri.EscapeDataString(embed.Url)}&dnt=1&format=json";
+        if (embed.Provider == "videopress")
+            target += "&for=netpress";
         using var response = await _client.GetAsync(target, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         await response.Content.LoadIntoBufferAsync(65536, deadline.Token).ConfigureAwait(false);
         using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false));
         var root = json.RootElement;
+        var expectedProvider = embed.Provider == "pocket-casts" ? "Pocket Casts" : embed.Provider;
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("provider_name", out var provider) ||
-            provider.ValueKind != JsonValueKind.String || !string.Equals(provider.GetString(), embed.Provider, StringComparison.OrdinalIgnoreCase) ||
+            provider.ValueKind != JsonValueKind.String || !string.Equals(provider.GetString(), expectedProvider, StringComparison.OrdinalIgnoreCase) ||
             !root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String ||
             !root.TryGetProperty("width", out var width) || width.ValueKind != JsonValueKind.Number || !width.TryGetInt32(out var w) ||
             !root.TryGetProperty("height", out var height) || height.ValueKind != JsonValueKind.Number || !height.TryGetInt32(out var h))
@@ -88,7 +98,7 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
         var expectedKind = embed.Provider switch
         {
             "spotify" => playback.Kind,
-            "soundcloud" => "rich",
+            "soundcloud" or "pocket-casts" => "rich",
             _ => "video",
         };
         return w > 0 && h > 0 && playback.Matches(embed.Url) && playback.Kind == expectedKind

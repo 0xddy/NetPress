@@ -1168,16 +1168,28 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     private static Block Embed(string url, string? provider, JsonObject? source = null, IElement? shell = null)
     {
         if (provider is null && Uri.TryCreate(url, UriKind.Absolute, out var uri))
-            provider = InferSoundCloudOrTedProvider(uri) ?? ProviderOf(uri.Host);
+            provider = InferEmbedProvider(uri) ?? ProviderOf(uri.Host);
+        if (provider == "wordpress-tv-embed")
+            provider = "wordpress-tv";
         if (provider == "ted")
             url = NormalizeTedEmbedUrl(url);
         var appearance = RootAuthoringTransfer.Import("core/embed", source, shell);
-        var slug = QuoteTransfer.Text(source, "providerNameSlug") ?? (provider is "soundcloud" or "ted" ? provider : null);
+        var slug = QuoteTransfer.Text(source, "providerNameSlug") ?? (provider switch
+        {
+            "wordpress-tv" => "wordpress-tv-embed",
+            "soundcloud" or "ted" or "videopress" or "pocket-casts" => provider,
+            _ => null,
+        });
         if (slug is not null && QuoteTransfer.Text(appearance, "className") is { } classes)
         {
             // 原生保存自动生成类型和提供者类，显式作者类与比例类保留。
             var providerClass = "is-provider-" + slug;
-            var nativeType = QuoteTransfer.Text(source, "type") ?? (slug switch { "soundcloud" => "rich", "ted" => "video", _ => null });
+            var nativeType = QuoteTransfer.Text(source, "type") ?? (slug switch
+            {
+                "soundcloud" or "pocket-casts" => "rich",
+                "ted" or "videopress" or "wordpress-tv" or "wordpress-tv-embed" => "video",
+                _ => null,
+            });
             var typeClass = nativeType is null ? null : "is-type-" + nativeType;
             var declared = QuoteTransfer.Text(source, "className")?.Split(' ') ?? [];
             // 默认宽高比由渲染器提供，无需把导出生成的 16:9 标记带进作者类。
@@ -1491,15 +1503,18 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     }
 
     private static bool IsEmbedUrl(Uri url) => EmbedHosts.Contains(url.Host) || url.Host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase) ||
-        InferSoundCloudOrTedProvider(url) is not null;
+        InferEmbedProvider(url) is not null;
 
-    internal static string? InferSoundCloudOrTedProvider(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
-        ? InferSoundCloudOrTedProvider(uri) : null;
+    internal static string? InferEmbedProvider(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        ? InferEmbedProvider(uri) : null;
 
-    private static string? InferSoundCloudOrTedProvider(Uri url) => url.Scheme is "http" or "https" ? url.Host.ToLowerInvariant() switch
+    private static string? InferEmbedProvider(Uri url) => url.Scheme is "http" or "https" ? url.Host.ToLowerInvariant() switch
     {
         "soundcloud.com" or "www.soundcloud.com" or "m.soundcloud.com" => "soundcloud",
         "ted.com" or "www.ted.com" or "embed.ted.com" when TedUrlPattern().IsMatch(url.OriginalString) => "ted",
+        "videopress.com" or "video.wordpress.com" when VideoPressUrlPattern().IsMatch(url.OriginalString) => "videopress",
+        "wordpress.tv" when url.IsDefaultPort && url.UserInfo.Length == 0 && WordPressTvPathPattern().IsMatch(url.AbsolutePath) => "wordpress-tv",
+        "pca.st" when PocketCastsUrlPattern().IsMatch(url.OriginalString) => "pocket-casts",
         _ => null,
     } : null;
 
@@ -1512,6 +1527,15 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
     [GeneratedRegex(@"\Ahttps?://(?:(?<player>embed\.)|www\.)?ted\.com(?<path>/talks/[a-z0-9_-]{1,160}/?(?:[?#].*)?)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TedUrlPattern();
+
+    [GeneratedRegex(@"\Ahttps?://(?:videopress\.com/v|(?:videopress\.com|video\.wordpress\.com)/embed)/[a-z0-9]{8}/?(?:\?[^#]*)?(?:#.*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex VideoPressUrlPattern();
+
+    [GeneratedRegex(@"\A/[0-9]{4}/[0-9]{2}/[0-9]{2}/(?:[a-z0-9_-]|%[0-9a-f]{2}){1,200}/?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex WordPressTvPathPattern();
+
+    [GeneratedRegex(@"\Ahttps?://pca\.st/(?:embed/)?[a-z0-9]{4,16}/?(?:[?#].*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PocketCastsUrlPattern();
 
     private static string? ProviderOf(string host)
     {

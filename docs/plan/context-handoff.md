@@ -2,6 +2,10 @@
 
 ## 当前入口
 
+- W99 验证记录补充。两配置零警告，编辑器 1021 项。全量首轮两配置各 799 项通过、59 跳过、1 个既有主题安装用例失败。最终相关组 Release 63 过，Debug 62 过，另一个主题安装用例失败。两个 Debug 用例单独复验均通过。证据为 `w99-{Debug,Release}-{build,test,recheck}.log`、`w99-Debug-theme-isolated.log`。
+
+- TT5-W99 基准 `0e2b63c9`，Docker WordPress 7.1.3／二〇二五 1.5 8096，本站最终 5340。两宽发现并修复 VideoPress、WordPress.tv 和 Pocket Casts 在编辑器 422、访客链接回退。服务端目录和前端均注册，WordPress.tv 固定 oEmbed 端点读取经验证的编号和尺寸，公开 WXR 保留原版 `wordpress-tv-embed`。两站双宽实际插入、尺寸切换、保存重开，三种播放器访客时间均持续前进。本站两篇公开导出由原版解析六块有效，夹具已清理。G 盘证据 `w99-freeze.json`、`w99-wp-oembed.json`、`w99-site-{wp,np}-{candidate,existing}.json`、`w99-author-{wp,np}.json`，台账 `#remote-videopress-and-podcasts`。YouTube 桌面双站持续播放已补证。继续按 E-041 处理其余播放状态与可用提供者，Mixcloud 原版播放器连接关闭、Anghami 返回 406，Vimeo、Spotify、SoundCloud 和 TED 当前仍未确认持续进度。第三方修改旧私有正文的 WXR 合并仍是独立余项。
+
 - TT5-W98 基准 `65b0bd32`，原版 Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站最终 5337。核读原版默认讨论、编辑器与列表控制、页面模板和评论区块，本站对照初始化、存储、渲染与订阅。页面新建默认关闭，文章随站点设置，旧库两种 provider 升级关闭旧页面的开启标志并递增版本，保留留言。WXR 显式状态往返，缺省页面关闭。两站 1440／390px 完成讨论开关保存重开、访客提交与回复、关闭后留存和订阅；本站从块插入器新增表单块并保存草稿，双站桌面快速／批量编辑实测。夹具已清理。两配置构建零警告、编辑器 1014 项。首轮后台两条断言调整后全模块各 105 过、1 跳过，Release 主题包 422 独立复验 3 过。PostgreSQL 迁移 1 过。G 盘证据 `w98-freeze.json`、`w98-{wp,np}-{discovery,verified,page-list}.json` 及日志，台账 `#page-discussion`。W97-D 闭合。接续按台账集中核实 E-041 余下远端提供者及播放进度，第三方修改旧私有正文的合并仍是独立余项。
 
 - TT5-W97 基准 `77eda912`，Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5335／5336。核读发现链接、评论查询及 RSS/Atom 模板，修复全站和单篇订阅缺失。两站 1440／390px 验证获批留言、锁定及解锁、私密单篇和站点隔离。本站补 RSS 发现、路径和朴素查询别名、稳定 GUID、Atom 回复、HEAD 与审核 4／3 条更新，实际点到第一页回复及第二页锚点。锁定条目引导回文章解锁，未授权私密订阅 404，原版为空 XML。本站页面类型当前仍拒绝发表评论，显式页面订阅可访问。补采原版页面默认关闭且可手动开启，本站新建页面原始标志 true 但不支持评论。继续核对显式设置、既有页面默认和模板显示再决定迁移。临时内容已清理、原版选项已还原。编辑器 1014 项，两配置各 796 项、59 条件跳过，零警告。G 盘证据 `w97-freeze.json`、`w97-wp-{baseline,reference}.json`、`w97-np-{baseline,verified}.json`、`w97-page-discussion-defaults.json`，台账 `#visitor-comment-feeds`。E-041 其他提供者与持续播放、WXR 第三方修改旧私有正文合并继续单列。

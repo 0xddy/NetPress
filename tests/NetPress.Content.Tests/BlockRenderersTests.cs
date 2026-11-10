@@ -1377,15 +1377,105 @@ public sealed class EmbedResolverTests
         Assert.Null(Resolver.Resolve("https://geo.dailymotion.com/player.html?video=x84sh87"));
     }
 
+    [Fact]
+    public async Task 远端媒体播放器只使用白名单地址参数与尺寸并在无法嵌入时回退()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var cache = new MemoryObjectCache(TimeProvider.System);
+
+        // VideoPress 只接受正数起点和启用的播放开关，其他参数不进入播放器。
+        var videoPress = Assert.IsType<EmbedResult>(Resolver.Resolve(
+            "https://videopress.com/v/Ab12Cd34?at=17&autoplay=true&loop=1&hd=1&cover=0&custom=extra#fragment"));
+        Assert.Equal("https://videopress.com/v/Ab12Cd34?at=17&autoplay=1&loop=1", videoPress.Url);
+        Assert.Contains("src=\"https://video.wordpress.com/embed/Ab12Cd34?at=17&amp;autoPlay=1&amp;loop=1&amp;hd=0&amp;cover=1\"",
+            videoPress.Html.Value, StringComparison.Ordinal);
+        var disabled = Assert.IsType<EmbedResult>(Resolver.Resolve(
+            "https://video.wordpress.com/embed/Ab12Cd34?at=-1&autoplay=false&loop=0"));
+        Assert.Contains("src=\"https://video.wordpress.com/embed/Ab12Cd34?hd=0&amp;cover=1\"", disabled.Html.Value, StringComparison.Ordinal);
+
+        var plain = Assert.IsType<EmbedResult>(Resolver.Resolve("https://videopress.com/v/Ab12Cd34"));
+        Assert.Equal(disabled.Html.Value, plain.Html.Value);
+        var loop = Assert.IsType<EmbedResult>(Resolver.Resolve("https://videopress.com/v/Ab12Cd34?loop=1"));
+        Assert.Equal("https://videopress.com/v/Ab12Cd34?loop=1", loop.Url);
+
+        // Pocket Casts 用固定播放器，oEmbed 只补数值尺寸和类型。
+        const string pocketUrl = "https://pca.st/a1b2c3";
+        var pocketHandler = new PlaybackHandler
+        {
+            Body = """{"provider_name":"Pocket Casts","type":"rich","width":600,"height":450,"html":"<iframe src='https://attacker.example'></iframe>"}""",
+        };
+        using var reader = new EmbedPlaybackReader(cache, new HttpClient(pocketHandler));
+        var pocket = Assert.IsType<EmbedResult>(Resolver.Resolve("https://pca.st/embed/a1b2c3?ref=example"));
+        Assert.Equal(pocketUrl, pocket.Url);
+        Assert.Contains("src=\"https://pca.st/embed/a1b2c3\" width=\"100%\" height=\"450\"", pocket.Html.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("attacker.example", pocket.Html.Value, StringComparison.Ordinal);
+        var pocketSize = new EmbedPlayback(pocketUrl, 600, 450, "rich");
+        Assert.Equal(pocketSize, await reader.ReadAsync(pocket, ct));
+        Assert.Equal(pocketSize, await reader.ReadAsync(pocket, ct));
+        Assert.Equal("https://pca.st/oembed.json?maxwidth=600&maxheight=750&url=https%3A%2F%2Fpca.st%2Fa1b2c3&dnt=1&format=json",
+            Assert.Single(pocketHandler.Requests));
+
+        // WordPress.tv 从固定端点取回视频编号和尺寸，前台用可信模板重新生成 iframe。
+        const string talkUrl = "https://wordpress.tv/2025/06/20/sample-talk/";
+        var wordPressHandler = new PlaybackHandler
+        {
+            Body = """
+                {"provider_name":"WordPress.tv","type":"video","width":600,"height":338,
+                 "html":"<iframe src='https://video.wordpress.com/embed/Zx98Yw76?untrusted=1' onload='remote()'></iframe><script>remote()</script><iframe src='https://attacker.example/embed/Zx98Yw76'></iframe>"}
+                """,
+        };
+        using var wordPressTv = new WordPressTvEmbedResolver(cache, new HttpClient(wordPressHandler));
+        using var services = new ServiceCollection()
+            .AddSingleton(wordPressTv)
+            .AddSingleton<IEmbedResolver>(provider => new LocalEmbedResolver(Resolver, wordPressTv, provider))
+            .BuildServiceProvider();
+        var registry = new BlockRegistry();
+        CoreBlocks.Register(registry);
+        registry.Freeze();
+        var renderer = new CoreBlockRenderer(registry, services);
+
+        var renderedTalk = await RenderEmbedAsync("http://wordpress.tv/2025/06/20/sample-talk?share=1");
+        Assert.Contains("src=\"https://video.wordpress.com/embed/Zx98Yw76?hd=1&amp;cover=1\" width=\"500\" height=\"282\"",
+            renderedTalk, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script", renderedTalk, StringComparison.Ordinal);
+        Assert.DoesNotContain("onload=", renderedTalk, StringComparison.Ordinal);
+        Assert.DoesNotContain("attacker.example", renderedTalk, StringComparison.Ordinal);
+        Assert.Contains("--np-embed-width:500px;--np-embed-height:282px", renderedTalk, StringComparison.Ordinal);
+        Assert.Equal(renderedTalk, await RenderEmbedAsync(talkUrl));
+        Assert.Equal("https://wordpress.tv/oembed/?format=json&maxwidth=600&maxheight=750&url=https%3A%2F%2Fwordpress.tv%2F2025%2F06%2F20%2Fsample-talk%2F",
+            Assert.Single(wordPressHandler.Requests));
+        Assert.Equal("NetPress", wordPressHandler.LastUserAgent);
+
+        const string otherHostUrl = "https://wordpress.tv/2025/06/20/other-player/";
+        wordPressHandler.Body = """{"type":"video","width":600,"height":338,"html":"<iframe src='https://attacker.example/embed/Zx98Yw76'></iframe>"}""";
+        Assert.Equal($"<p><a href=\"{otherHostUrl}\" rel=\"noopener noreferrer\" target=\"_blank\">{otherHostUrl}</a></p>\n", await RenderEmbedAsync(otherHostUrl));
+        const string missingUrl = "https://wordpress.tv/2025/06/20/missing/";
+        wordPressHandler.Status = HttpStatusCode.NotFound;
+        Assert.Equal($"<p><a href=\"{missingUrl}\" rel=\"noopener noreferrer\" target=\"_blank\">{missingUrl}</a></p>\n", await RenderEmbedAsync(missingUrl));
+        Assert.Equal("<p>data:text/html,example</p>\n", await RenderEmbedAsync("data:text/html,example"));
+        Assert.Null(await wordPressTv.ResolveAsync("not-a-url", ct));
+        Assert.Equal(3, wordPressHandler.Requests.Count);
+
+        async Task<string> RenderEmbedAsync(string url)
+        {
+            var tree = BlockTree.Parse($$"""
+                {"v":1,"blocks":[{"type":"core/embed","attrs":{"url":{{JsonSerializer.Serialize(url)}} } }]}
+                """);
+            return (await renderer.RenderBlockAsync(tree.Blocks[0], cancellationToken: ct)).Html.Value;
+        }
+    }
+
     private sealed class PlaybackHandler : HttpMessageHandler
     {
         internal List<string> Requests { get; } = [];
+        internal string? LastUserAgent { get; private set; }
         internal HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
         internal string Body { get; set; } = """{"provider_name":"Vimeo","type":"video","width":422,"height":750,"html":"<iframe src='https://attacker.example'></iframe>"}""";
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request.RequestUri!.AbsoluteUri);
+            LastUserAgent = request.Headers.UserAgent.ToString();
             return Task.FromResult(new HttpResponseMessage(Status)
             {
                 Content = new StringContent(Body),

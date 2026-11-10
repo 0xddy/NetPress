@@ -239,6 +239,14 @@ public sealed class BlockPreviewApiTests
         Assert.Contains("</a><figcaption>示例说明</figcaption>", toned, StringComparison.Ordinal);
 
         // —— 步骤：嵌入接口按白名单解析，需要媒体上传或内容编辑能力 ——
+        var catalog = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/blocks", users.Author, cancellationToken: Ct));
+        var variations = catalog.GetProperty("items").EnumerateArray()
+            .Single(static item => item.GetProperty("name").GetString() == "core/embed").GetProperty("variations");
+        foreach (var provider in new[] { "videopress", "wordpress-tv", "pocket-casts" })
+        {
+            var variation = Assert.Single(variations.EnumerateArray(), item => item.GetProperty("name").GetString() == provider);
+            Assert.Equal(provider, variation.GetProperty("attributes").GetProperty("provider").GetString());
+        }
         var youtube = new { url = "https://youtu.be/dQw4w9WgXcQ" };
 
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", youtube, cancellationToken: Ct)).StatusCode);

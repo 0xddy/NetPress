@@ -9,7 +9,7 @@ using NetPress.Sites;
 namespace NetPress.Blocks;
 
 /// <summary>本站文章只通过当前站点的固定链接路由和存储解析，不向作者提供的地址发送请求。</summary>
-internal sealed class LocalEmbedResolver(EmbedResolver external, IServiceProvider services) : IEmbedResolver
+internal sealed class LocalEmbedResolver(EmbedResolver external, WordPressTvEmbedResolver wordPressTv, IServiceProvider services) : IEmbedResolver
 {
     public async ValueTask<EmbedResult?> ResolveAsync(string url, CancellationToken cancellationToken = default)
     {
@@ -17,6 +17,10 @@ internal sealed class LocalEmbedResolver(EmbedResolver external, IServiceProvide
         if (external.Resolve(url) is { } known)
         {
             return known;
+        }
+        if (await wordPressTv.ResolveAsync(url, cancellationToken).ConfigureAwait(false) is { } video)
+        {
+            return video;
         }
         if (string.IsNullOrWhiteSpace(url) || url.Contains('\\', StringComparison.Ordinal) ||
             services.GetService<IPermalinkRouter>() is not { } router ||

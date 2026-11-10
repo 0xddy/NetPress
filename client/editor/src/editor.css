@@ -993,6 +993,17 @@ input.npe-file {
   height: var(--np-embed-height);
 }
 
+/* Pocket Casts 播放器占满宽度，原版外层预留 4px 的行内框间隙。 */
+.npe-embed.np-embed--rich[data-provider="pocket-casts"] .npe-embed__frame {
+  padding-block-end: 4px;
+  background: transparent;
+}
+
+.npe-embed.np-embed--rich[data-provider="pocket-casts"] .npe-embed__frame iframe {
+  height: 450px;
+  border-radius: var(--npa-r-lg);
+}
+
 /* 站内卡片固定模式采用沙箱回报高度，响应式模式沿用预览比例。 */
 .npe-embed[data-provider="wordpress"].np-embed--fixed .npe-embed__frame {
   width: min(600px, 100%);

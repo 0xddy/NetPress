@@ -1445,6 +1445,122 @@ public sealed class TransferTests
         }
     }
 
+    [Fact]
+    public async Task VideoPressWordPressTv及PocketCasts经公开WXR保留可编辑嵌入()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var author = (await TestUsers.CreateAsync(site, Ct)).Admin.GetUserId();
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var converter = new HtmlBlockConverter();
+        const string slug = "w99-public-embeds";
+        const string caption = "<strong>播放说明</strong>";
+        var embeds = new (string Provider, string Url, string Type, bool Responsive, string? Aspect)[]
+        {
+            ("videopress", "https://videopress.com/v/4llYxnAK?at=24&autoplay=1&loop=1", "video", true, "wp-embed-aspect-16-9"),
+            ("wordpress-tv", "https://wordpress.tv/2025/12/03/state-of-the-word-2025/", "video", false, null),
+            ("pocket-casts", "https://pca.st/0dy6", "rich", true, null),
+        };
+        var native = string.Concat(embeds.Select(embed =>
+        {
+            var providerSlug = NativeProviderSlug(embed.Provider);
+            var attrs = new JsonObject { ["url"] = embed.Url, ["className"] = "author-" + embed.Provider };
+            if (embed.Provider == "wordpress-tv")
+                attrs["providerNameSlug"] = providerSlug;
+            if (!embed.Responsive)
+                attrs["allowResponsive"] = false;
+            return $"<!-- wp:embed {attrs.ToJsonString()} -->"
+                + $"<figure class=\"wp-block-embed is-type-{embed.Type} is-provider-{providerSlug} wp-block-embed-{providerSlug} np-embed--rich\">"
+                + "<div class=\"wp-block-embed__wrapper\"><iframe src=\"https://runtime.invalid/player\"></iframe>"
+                + $"<script src=\"https://runtime.invalid/player.js\"></script></div><figcaption>{caption}</figcaption></figure><!-- /wp:embed -->";
+        }));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var source = new XDocument(new XElement("rss", new XAttribute(XNamespace.Xmlns + "wp", wp), new XAttribute(XNamespace.Xmlns + "content", content),
+            new XElement("channel", new XElement(wp + "base_site_url", "https://w99-source.example"),
+                new XElement("item", new XElement("title", "公开嵌入迁移"), new XElement(wp + "post_id", 990001),
+                    new XElement(wp + "post_name", slug), new XElement(wp + "post_type", "post"), new XElement(wp + "status", "publish"),
+                    new XElement(content + "encoded", new XCData(native))))));
+        using var input = new MemoryStream(Encoding.UTF8.GetBytes(source.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(input, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+        Assert.Empty(report.Problems);
+        Assert.Equal(1, report.Contents);
+        var imported = await services.GetRequiredService<IContentStore>().FindAsync("post", slug, Ct);
+        Assert.NotNull(imported);
+        AssertEditable(imported.Body);
+        Assert.DoesNotContain("runtime.invalid", imported.Body.ToJson(), StringComparison.Ordinal);
+
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        var item = Assert.Single(exported.Descendants("item"), entry => entry.Element(wp + "post_name")?.Value == slug);
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.DoesNotContain("<iframe", markup, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("<script", markup, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("runtime.invalid", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("np-embed", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("playback", markup, StringComparison.Ordinal);
+        AssertEditable(converter.Convert(markup));
+        using var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup);
+        Assert.Equal(embeds.Length, document.QuerySelectorAll("figure.wp-block-embed").Length);
+        foreach (var embed in embeds)
+        {
+            var providerSlug = NativeProviderSlug(embed.Provider);
+            var figure = document.QuerySelector($"figure.wp-block-embed-{providerSlug}.is-provider-{providerSlug}.is-type-{embed.Type}.author-{embed.Provider}");
+            Assert.NotNull(figure);
+            Assert.Equal(embed.Url, figure.QuerySelector(".wp-block-embed__wrapper")!.TextContent.Trim());
+            Assert.Equal(caption, figure.QuerySelector("figcaption.wp-element-caption")!.InnerHtml);
+            Assert.Equal(embed.Aspect is not null, figure.ClassList.Contains("wp-has-aspect-ratio"));
+            if (embed.Aspect is { } aspect)
+                Assert.Contains(aspect, figure.ClassList);
+        }
+
+        foreach (var (url, provider) in new[]
+        {
+            ("https://videopress.com/embed/4llYxnAK", "videopress"),
+            ("https://video.wordpress.com/embed/4llYxnAK", "videopress"),
+            ("https://wordpress.tv/2025/12/03/state-of-the-word-2025/", "wordpress-tv"),
+            ("https://pca.st/embed/0dy6", "pocket-casts"),
+        })
+        {
+            var inferred = Assert.Single(converter.Convert(url).Blocks);
+            Assert.Equal("core/embed", inferred.Type);
+            Assert.Equal(provider, inferred.GetString("provider"));
+            var exportedAlias = RootAuthoringTransfer.Export(new Block { Type = "core/embed", Attrs = JsonSerializer.SerializeToElement(new { url }) }, "");
+            Assert.Contains("wp-block-embed-" + NativeProviderSlug(provider), exportedAlias.Html, StringComparison.Ordinal);
+        }
+        foreach (var url in new[]
+        {
+            "https://videopress.com.example/v/4llYxnAK", "https://videopress.com/v/short",
+            "https://video.wordpress.com/v/4llYxnAK", "https://wordpress.tv/2025/12/state-of-the-word-2025/",
+            "https://wordpress.tv:8443/2025/12/03/state-of-the-word-2025/", "https://pca.st/embed/a-bc",
+            "https://pca.st/episode/32f258fe-766d-4e14-aa13-5aece53dff6b", "https://pca.st/abcdefghijklmnopq",
+        })
+        {
+            Assert.Equal("core/paragraph", Assert.Single(converter.Convert(url).Blocks).Type);
+        }
+
+        static string NativeProviderSlug(string provider) => provider == "wordpress-tv" ? "wordpress-tv-embed" : provider;
+
+        void AssertEditable(BlockTree tree)
+        {
+            Assert.Equal(embeds.Length, tree.Blocks.Count);
+            foreach (var (embed, block) in embeds.Zip(tree.Blocks))
+            {
+                Assert.Equal("core/embed", block.Type);
+                Assert.Equal(embed.Url, block.GetString("url"));
+                Assert.Equal(embed.Provider, block.GetString("provider"));
+                Assert.Equal(embed.Responsive, block.GetBoolean("allowResponsive", fallback: true));
+                Assert.Equal(caption, block.GetString("caption"));
+                var classes = block.GetString("className")!.Split(' ');
+                Assert.Contains("author-" + embed.Provider, classes);
+                Assert.DoesNotContain("is-provider-" + embed.Provider, classes);
+                Assert.DoesNotContain("is-type-" + embed.Type, classes);
+            }
+        }
+    }
+
     /// <summary>同站聚合验证文章模板布局与局部翻页配置的公私有 WXR，查询结果永不进入保存串。</summary>
     private static async Task VerifyQueryLayoutNavigationTransferAsync(IServiceProvider services, long authorId, long fallbackAuthorId)
     {

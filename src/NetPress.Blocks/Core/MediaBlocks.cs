@@ -368,12 +368,14 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
             }
             else
             {
-                var playback = embed.Provider is "youtube" or "vimeo" or "spotify" or "soundcloud" or "ted"
+                var playback = embed.Provider is "youtube" or "vimeo" or "spotify" or "soundcloud" or "ted" or "videopress" or "wordpress-tv" or "pocket-casts"
                     ? EmbedPlayback.Read(context.TypedAttrs.Playback, context.TypedAttrs.Url) : null;
+                if (playback is null && embed.Provider == "wordpress-tv" && context.Services.GetService<WordPressTvEmbedResolver>() is { } wordPressTv)
+                    playback = await wordPressTv.PlaybackAsync(embed.Url, context.CancellationToken).ConfigureAwait(false);
                 var soundCloud = embed.Provider == "soundcloud";
                 var sizingPlayback = soundCloud && playback is not null ? playback with { Kind = "video" } : playback;
                 var aspect = sizingPlayback?.Aspect;
-                var rich = !soundCloud && (playback?.Kind ?? (embed.Provider == "spotify" ? "rich" : "video")) == "rich";
+                var rich = !soundCloud && (playback?.Kind ?? (embed.Provider is "spotify" or "pocket-casts" ? "rich" : "video")) == "rich";
                 var spotifyResponsive = rich && embed.Provider == "spotify" && context.TypedAttrs.AllowResponsive != false;
                 if (rich)
                 {
@@ -386,8 +388,9 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
                 }
                 if (playback is { Width: > 0 } size)
                 {
-                    var width = embed.Provider is "soundcloud" or "ted" ? Math.Min(500, size.Width) : size.Width;
-                    var height = embed.Provider == "ted" ? (int)Math.Round((double)width * size.Height / size.Width) : size.Height;
+                    var capVideoWidth = embed.Provider is "ted" or "videopress" or "wordpress-tv";
+                    var width = capVideoWidth || soundCloud ? Math.Min(500, size.Width) : size.Width;
+                    var height = capVideoWidth ? (int)Math.Round((double)width * size.Height / size.Width) : size.Height;
                     var css = FormattableString.Invariant($";--np-embed-width:{width}px;--np-embed-height:{height}px");
                     if (aspect is { } ratio)
                         css += ";--np-embed-ratio:" + ratio.Replace('-', '/');

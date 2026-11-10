@@ -106,15 +106,15 @@ internal static class RootAuthoringTransfer
         var source = block.Attrs is { } raw ? JsonNode.Parse(raw.GetRawText())!.AsObject() : null;
         var appearance = Import(block.Type, source, null);
         var url = block.Type == "core/embed" ? block.GetString("url") : null;
-        var providerName = block.Type == "core/embed" ? block.GetString("provider") ?? HtmlBlockConverter.InferSoundCloudOrTedProvider(url) : null;
+        var providerName = block.Type == "core/embed" ? block.GetString("provider") ?? HtmlBlockConverter.InferEmbedProvider(url) : null;
         var playback = block.Attrs is { ValueKind: JsonValueKind.Object } data && data.TryGetProperty("playback", out var dimensions)
             ? EmbedPlayback.Read(dimensions, url) : null;
         var nativeEmbedType = providerName switch
         {
-            "youtube" or "vimeo" or "dailymotion" or "ted" => "video",
+            "youtube" or "vimeo" or "dailymotion" or "ted" or "videopress" or "wordpress-tv" or "wordpress-tv-embed" => "video",
             "wordpress" => "wp-embed",
             "spotify" => playback?.Kind ?? "rich",
-            "soundcloud" => "rich",
+            "soundcloud" or "pocket-casts" => "rich",
             _ => null,
         };
         var allowResponsive = block.GetBoolean("allowResponsive", fallback: true);
@@ -122,6 +122,8 @@ internal static class RootAuthoringTransfer
             SetEmbedAspectClasses(appearance, allowResponsive, playback, defaultRatio: "wp-embed-aspect-16-9");
         else if (providerName == "soundcloud")
             SetEmbedAspectClasses(appearance, allowResponsive, playback is null ? null : playback with { Kind = "video" }, defaultRatio: null);
+        else if (providerName == "pocket-casts")
+            SetEmbedAspectClasses(appearance, allowResponsive: false, playback: null, defaultRatio: null);
         // 只复用共享样式的校验和标准编码；不让 group 的布局/位置改变这四类外壳。
         var group = new Block { Type = "core/group", Attrs = JsonSerializer.SerializeToElement(appearance) };
         var saved = TextBlockTransfer.Export(group, groupContent: "");
@@ -152,7 +154,7 @@ internal static class RootAuthoringTransfer
                 url = HtmlBlockConverter.NormalizeTedEmbedUrl(url);
             attrs["url"] = url;
             if (providerName is { Length: > 0 })
-                attrs["providerNameSlug"] = providerName;
+                attrs["providerNameSlug"] = providerName == "wordpress-tv" ? "wordpress-tv-embed" : providerName;
             if (!allowResponsive)
                 attrs["allowResponsive"] = false;
             if (nativeEmbedType is not null)

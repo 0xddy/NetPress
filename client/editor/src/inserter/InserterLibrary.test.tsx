@@ -302,8 +302,8 @@ describe("区块库", () => {
     expect(document.querySelector(".npe-ins-preview")).toBeNull();
   });
 
-  it("嵌入来源可搜索，插入后在列表和工具栏沿用来源名称与图标", async () => {
-    const { ui, canvas, store } = setup();
+  it("按目录顺序展示嵌入区块和专用来源", () => {
+    const { ui } = setup();
     const keys = items(ui).map((item) => item.dataset.key);
     expect(keys.filter((key) => key?.startsWith("core/embed"))).toEqual([
       "core/embed",
@@ -313,23 +313,34 @@ describe("区块库", () => {
       "core/embed#dailymotion",
       "core/embed#soundcloud",
       "core/embed#ted",
+      "core/embed#videopress",
+      "core/embed#wordpress-tv",
+      "core/embed#pocket-casts",
     ]);
+  });
 
-    const title = __("Embed.DailymotionTitle");
-    type(searchBox(ui), "Dailymotion");
+  it.each([
+    ["dailymotion", "Dailymotion", "Dailymotion", "embed-dailymotion"],
+    ["videopress", "VideoPress", "VideoPress", "video"],
+    ["wordpress-tv", "WordPress.tv", "WordPressTv", "video"],
+    ["pocket-casts", "Pocket Casts", "PocketCasts", "audio"],
+  ])("嵌入来源 %s 可搜索，插入后在列表和工具栏沿用来源名称与图标", async (provider, query, key, icon) => {
+    const { ui, canvas, store } = setup();
+    const title = __(`Embed.${key}Title`);
+    type(searchBox(ui), query);
     await flush();
     expect(items(ui).map((item) => item.textContent)).toEqual([title]);
     const [item] = items(ui);
     const path = item!.querySelector("svg.npe-wp-icon path")!;
-    expect(path.getAttribute("fill")).toBe("#333436");
+    if (provider === "dailymotion") expect(path.getAttribute("fill")).toBe("#333436");
     item!.dispatchEvent(new MouseEvent("mouseenter"));
     await flush();
-    expect(document.querySelector(".npe-ins-preview")?.textContent).toContain(__("Embed.DailymotionDescription"));
+    expect(document.querySelector(".npe-ins-preview")?.textContent).toContain(__(`Embed.${key}Description`));
 
     item!.click();
     const { view, codec } = canvas;
-    expect(canvas.getTree().blocks).toMatchObject([{ type: "core/embed", attrs: { provider: "dailymotion" } }]);
-    expect(buildTree(codec, view.state.doc, new Set())).toMatchObject([{ label: title, icon: "embed-dailymotion" }]);
+    expect(canvas.getTree().blocks).toMatchObject([{ type: "core/embed", attrs: { provider } }]);
+    expect(buildTree(codec, view.state.doc, new Set())).toMatchObject([{ label: title, icon }]);
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
     const toolbar = document.body.appendChild(document.createElement("div"));
     mounts.push(toolbar);

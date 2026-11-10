@@ -416,6 +416,9 @@ internal static partial class CoreBlocks
             .Variation("dailymotion", I18n.Mark("Embed.DailymotionTitle"), new { provider = "dailymotion" }, "embed-dailymotion", I18n.Mark("Embed.DailymotionDescription"))
             .Variation("soundcloud", I18n.Mark("Embed.SoundCloudTitle"), new { provider = "soundcloud" }, "social:soundcloud", I18n.Mark("Embed.SoundCloudDescription"))
             .Variation("ted", I18n.Mark("Embed.TedTitle"), new { provider = "ted" }, "video", I18n.Mark("Embed.TedDescription"))
+            .Variation("videopress", I18n.Mark("Embed.VideoPressTitle"), new { provider = "videopress" }, "video", I18n.Mark("Embed.VideoPressDescription"))
+            .Variation("wordpress-tv", I18n.Mark("Embed.WordPressTvTitle"), new { provider = "wordpress-tv" }, "video", I18n.Mark("Embed.WordPressTvDescription"))
+            .Variation("pocket-casts", I18n.Mark("Embed.PocketCastsTitle"), new { provider = "pocket-casts" }, "audio", I18n.Mark("Embed.PocketCastsDescription"))
             .Content(BlockContent.None)
             .RenderWith<EmbedBlock>());
 

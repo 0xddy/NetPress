@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Localization;
 using NetPress.Localization;
 
@@ -103,6 +105,22 @@ public sealed partial class EmbedResolver : IEmbedResolver
             Player = static id => $"https://geo.dailymotion.com/player/{id}",
             Canonical = static id => $"https://geo.dailymotion.com/player/{id}",
         },
+        new EmbedProvider
+        {
+            Name = "videopress",
+            Title = I18n.Mark("Embed.VideoPressTitle"),
+            Match = VideoPressAddress,
+            Player = static id => VideoPressPlayer(id, highDefinition: false),
+            Canonical = static id => $"https://videopress.com/v/{id}",
+        },
+        new EmbedProvider
+        {
+            Name = "pocket-casts",
+            Title = I18n.Mark("Embed.PocketCastsTitle"),
+            Match = static url => Capture(PocketCasts(), url),
+            Player = static id => $"https://pca.st/embed/{id}",
+            Canonical = static id => $"https://pca.st/{id}",
+        },
     ];
 
     private readonly IReadOnlyList<EmbedProvider> _providers;
@@ -142,12 +160,13 @@ public sealed partial class EmbedResolver : IEmbedResolver
             var title = _localizer[provider.Title].Value;
             var size = provider.Name switch
             {
-                "bilibili" or "youtube" or "vimeo" or "dailymotion" => " width=\"500\" height=\"281\"",
+                "bilibili" or "youtube" or "vimeo" or "dailymotion" or "videopress" => " width=\"500\" height=\"281\"",
                 "spotify" => id.StartsWith("track/", StringComparison.OrdinalIgnoreCase) || id.StartsWith("episode/", StringComparison.OrdinalIgnoreCase)
                     ? " width=\"100%\" height=\"152\"" : " width=\"100%\" height=\"352\"",
                 "soundcloud" => id.Contains('/') && !id.Contains("/sets/", StringComparison.OrdinalIgnoreCase)
                     ? " width=\"500\" height=\"400\"" : " width=\"500\" height=\"450\"",
                 "ted" => " width=\"500\" height=\"282\"",
+                "pocket-casts" => " width=\"100%\" height=\"450\"",
                 _ => "",
             };
             var playerOptions = provider.Name switch
@@ -156,6 +175,7 @@ public sealed partial class EmbedResolver : IEmbedResolver
                 "soundcloud" => " allow=\"autoplay; encrypted-media\"",
                 "ted" => " allow=\"autoplay; fullscreen; encrypted-media; picture-in-picture\" referrerpolicy=\"strict-origin-when-cross-origin\"",
                 "dailymotion" => " allow=\"fullscreen; picture-in-picture\" referrerpolicy=\"strict-origin-when-cross-origin\"",
+                "videopress" => " allow=\"autoplay; clipboard-write; presentation\"",
                 _ => "",
             };
             var html = new Html(
@@ -170,6 +190,28 @@ public sealed partial class EmbedResolver : IEmbedResolver
     {
         var match = pattern.Match(url);
         return match.Success ? match.Groups[1].Value : null;
+    }
+
+    internal static string VideoPressPlayer(string address, bool highDefinition)
+    {
+        var separator = address.Contains('?', StringComparison.Ordinal) ? '&' : '?';
+        return $"https://video.wordpress.com/embed/{address.Replace("autoplay=", "autoPlay=", StringComparison.Ordinal)}{separator}hd={(highDefinition ? 1 : 0)}&cover=1";
+    }
+
+    private static string? VideoPressAddress(string url)
+    {
+        if (VideoPress().Match(url) is not { Success: true } match)
+            return null;
+
+        var address = match.Groups[1].Value;
+        var query = QueryHelpers.ParseQuery(match.Groups[2].Value);
+        if (int.TryParse(query.GetValueOrDefault("at"), NumberStyles.None, CultureInfo.InvariantCulture, out var at) && at > 0)
+            address = QueryHelpers.AddQueryString(address, "at", at.ToString(CultureInfo.InvariantCulture));
+        if (query.GetValueOrDefault("autoplay").ToString() is "1" or "true")
+            address = QueryHelpers.AddQueryString(address, "autoplay", "1");
+        if (query.GetValueOrDefault("loop").ToString() is "1" or "true")
+            address = QueryHelpers.AddQueryString(address, "loop", "1");
+        return address;
     }
 
     // BV 号是固定 10 位的字母数字（av 号与分 P 参数不收）
@@ -196,4 +238,10 @@ public sealed partial class EmbedResolver : IEmbedResolver
     // 旧的无 Player ID 地址会被提供者拒绝，只使用作者提供的有效播放器入口。
     [GeneratedRegex(@"^https://geo\.dailymotion\.com/player/([A-Za-z0-9]{1,20})\.html\?video=([A-Za-z0-9]{1,32})(?:[&#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Dailymotion();
+
+    [GeneratedRegex(@"\Ahttps?://(?:videopress\.com/v|(?:videopress\.com|video\.wordpress\.com)/embed)/([a-z0-9]{8})/?(\?[^#]*)?(?:#.*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex VideoPress();
+
+    [GeneratedRegex(@"\Ahttps?://pca\.st/(?:embed/)?([a-z0-9]{4,16})/?(?:[?#].*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PocketCasts();
 }

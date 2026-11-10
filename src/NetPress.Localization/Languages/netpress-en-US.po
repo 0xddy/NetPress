@@ -28420,3 +28420,21 @@ msgstr "Protected: {0}"
 #: modules/NetPress.Modules.Feeds/CommentFeeds.cs
 msgid "Feed.PrivateTitle"
 msgstr "Private: {0}"
+
+msgid "Embed.VideoPressTitle"
+msgstr "VideoPress"
+
+msgid "Embed.VideoPressDescription"
+msgstr "Embed a VideoPress video."
+
+msgid "Embed.WordPressTvTitle"
+msgstr "WordPress.tv"
+
+msgid "Embed.WordPressTvDescription"
+msgstr "Embed a WordPress.tv video."
+
+msgid "Embed.PocketCastsTitle"
+msgstr "Pocket Casts"
+
+msgid "Embed.PocketCastsDescription"
+msgstr "Embed a podcast player from Pocket Casts."

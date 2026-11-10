@@ -16,6 +16,7 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { bindingsOf, hasBindings } from "../../bindings/service";
 import { supportsEmbedPlayback, type EmbedAspect, type EmbedInfo, type EmbedPlayback } from "../../media/service";
+import { supportsPastedEmbedPlayback } from "../../paste/embed";
 import {
   BINDINGS_ATTR,
   EXTRA_ATTRS,
@@ -43,6 +44,9 @@ const PROVIDERS: Readonly<Record<string, string>> = {
   soundcloud: "SoundCloud",
   ted: "TED",
   dailymotion: "Dailymotion",
+  get videopress() { return __("Embed.VideoPressTitle"); },
+  get "wordpress-tv"() { return __("Embed.WordPressTvTitle"); },
+  get "pocket-casts"() { return __("Embed.PocketCastsTitle"); },
 };
 
 /** 与前台一致，以宽高比乘 100 后的整数匹配原生比例。 */
@@ -196,9 +200,11 @@ export class EmbedView implements NodeView {
     }
     const size = playback && playback.width > 0 ? playback : null;
     const soundCloud = provider === "soundcloud";
-    const aspect = size ? playbackAspect(size, soundCloud) : null;
+    const pocketCasts = provider === "pocket-casts";
+    const aspect = size && !pocketCasts ? playbackAspect(size, soundCloud) : null;
     const lacksRatio = size ? aspect === null : soundCloud && !this.dom.classList.contains("wp-has-aspect-ratio");
-    const rich = ready && !soundCloud && (playback?.kind ?? (provider === "spotify" ? "rich" : "video")) === "rich";
+    const rich = ready && !soundCloud &&
+      (pocketCasts || (playback?.kind ?? (provider === "spotify" ? "rich" : "video")) === "rich");
     const spotifyResponsive = rich && provider === "spotify" && this.node.attrs.allowResponsive !== false;
     this.dom.classList.toggle("np-embed--spotify-responsive", spotifyResponsive);
     this.dom.classList.toggle("np-embed--rich", rich && !spotifyResponsive);
@@ -369,7 +375,8 @@ export class EmbedView implements NodeView {
       });
     }
     const iframe = frame.querySelector("iframe");
-    const resizable = !!iframe && (info.provider === "wordpress" || info.provider === "spotify" || hasIntrinsicSize(iframe));
+    const resizable = !!iframe && (info.provider === "wordpress" || info.provider === "spotify" ||
+      info.provider === "pocket-casts" || hasIntrinsicSize(iframe));
     this.chrome.appendChild(frame);
     this.setState("ready", resizable);
   }
@@ -411,7 +418,9 @@ export class EmbedView implements NodeView {
       return;
     }
     const provider = providerOf(this.node);
-    const verify = supportsEmbedPlayback(provider) && !validPlayback(this.node.attrs.playback, url, provider);
+    const verify = provider
+      ? supportsEmbedPlayback(provider) && !validPlayback(this.node.attrs.playback, url, provider)
+      : supportsPastedEmbedPlayback(url);
     const media = this.context.media;
     void (verify ? media.resolveEmbed(url, true) : media.resolveEmbed(url))
       .then((info) => {
