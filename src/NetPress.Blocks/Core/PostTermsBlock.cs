@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Caching;
 using NetPress.Contents.Taxonomies;
 using NetPress.Routing;
@@ -15,12 +16,22 @@ public sealed class PostTermsBlock : BlockRenderer
     {
         ArgumentNullException.ThrowIfNull(context);
         if (context.Block.GetString("term") is not { Length: > 0 } name ||
-            context.Services.GetService<ITaxonomyRegistry>()?.Find(name) is not { IsPublic: true } ||
-            context.Services.GetService<IPermalinkRouter>() is not { } router ||
-            await PostData.CurrentAsync(context).ConfigureAwait(false) is not { Id: > 0 } content)
+            context.Services.GetService<ITaxonomyRegistry>()?.Find(name) is not { IsPublic: true } taxonomy)
         {
             return Html.Empty;
         }
+        var classes = "np-post-terms taxonomy-" + name;
+        if (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } alignment)
+            classes += " " + alignment;
+        if (await PostData.CurrentAsync(context).ConfigureAwait(false) is not { Id: > 0 } content)
+        {
+            if (!context.Options.UseTemplateExamples)
+                return Html.Empty;
+            var translator = context.Services.GetService<IStringLocalizerFactory>()?.Create(taxonomy.PluginId, string.Empty) ?? PostData.Translator(context.Services);
+            return new Html("<div" + context.Wrapper(classes) + ">" + Html.Escape(translator[taxonomy.Label].Value) + "</div>\n");
+        }
+        if (context.Services.GetService<IPermalinkRouter>() is not { } router)
+            return Html.Empty;
         context.AddCacheTag(CacheTags.Terms);
         context.AddCacheTag(CacheTags.Contents);
         var scope = context.Context.GetValueOrDefault(PostTermsReadScope.Key) as PostTermsReadScope ?? new PostTermsReadScope([]);
@@ -31,9 +42,6 @@ public sealed class PostTermsBlock : BlockRenderer
         var links = items.Select(term => router.TermArchiveFor(term.Taxonomy, term.Slug)).ToArray();
         if (links.Any(static link => link is null))
             return Html.Empty;
-        var classes = "np-post-terms taxonomy-" + name;
-        if (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } alignment)
-            classes += " " + alignment;
         var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
         var html = new StringBuilder("<div").Append(context.Wrapper(classes)).Append('>');
         AppendAffix("prefix");

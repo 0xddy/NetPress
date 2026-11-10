@@ -15,6 +15,8 @@ internal sealed record WorkspaceTemplate(ThemeFile File, string Name, string Tit
     internal ThemeFile? Origin { get; init; }
     internal long? AuthorId { get; init; }
     internal string? AuthorName { get; init; }
+    internal bool RequiresAssignment => SampleKind is not (null or "index" or "home" or "archive" or "404" or "category" or "tag" or "date" or "author" or "search") &&
+        Name is not ("single" or "single-post" or "single-page" or "page");
 }
 
 internal sealed class TemplateWorkspaceService(
@@ -34,6 +36,9 @@ internal sealed class TemplateWorkspaceService(
         ["view", "source", "sort", "dir", "density", "q", "page", "pageSize", "previewWidth", "hidePreview", "showPreview", "hideAuthor", "hideDescription", "selected"];
 
     internal static string PreviewUrl(string path) => Endpoints.TemplateWorkspacePreviewPipeline.Path + QueryString.Create("path", path);
+
+    internal static string DirectoryPreviewUrl(WorkspaceTemplate template) =>
+        PreviewUrl(template.File.Path) + (template.RequiresAssignment ? "&examples=1" : "");
 
     public async Task<IReadOnlyList<WorkspaceTemplate>?> ListAsync(string theme, CancellationToken ct)
     {
@@ -84,6 +89,8 @@ internal sealed class TemplateWorkspaceService(
         var kind = template.SampleKind;
         if (kind is null)
             return null;
+        if (template.RequiresAssignment)
+            return await AssignedSampleAsync(template.Name, kind, ct);
         if (kind == "index")
             return (router.FrontPage(), QueryString.Empty, null);
         if (kind == "home")
@@ -143,6 +150,23 @@ internal sealed class TemplateWorkspaceService(
                 return (PathString.FromUriComponent(url), QueryString.Empty, sample);
         }
         return null;
+    }
+
+    private async Task<(PathString Path, QueryString Query, Content? Content)?> AssignedSampleAsync(string template, string type, CancellationToken ct)
+    {
+        var query = ContentQuery.For(type) with { Template = template, Statuses = [ContentStatus.Published], PageSize = 20 };
+        while (true)
+        {
+            var page = await content.QueryAsync(query, ct);
+            foreach (var sample in page.Items)
+            {
+                if (!sample.IsProtected && router.PermalinkFor(sample) is { } url)
+                    return (PathString.FromUriComponent(url), QueryString.Empty, sample);
+            }
+            if ((long)query.Page * query.PageSize >= page.Total || page.Items.Count == 0)
+                return null;
+            query = query with { Page = query.Page + 1 };
+        }
     }
 
     private static bool IsPageTemplate(ThemeFile file) =>

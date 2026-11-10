@@ -1,5 +1,8 @@
 const property = '[data-site-page-property]';
 const minimumPreviewWidth = 320;
+const previewReferenceWidth = 1300;
+const previewPhoneAspectRatio = 9 / 19.5;
+const editSnapRemainder = 200;
 let previewWidth;
 
 export function mountDirectoryCanvas(root, signal) {
@@ -19,13 +22,17 @@ export function mountDirectoryCanvas(root, signal) {
     const maximum = preview.clientWidth;
     if (!maximum) return;
     const minimum = Math.min(minimumPreviewWidth, maximum);
-    const width = Math.min(maximum, Math.max(minimum, previewWidth ?? maximum));
+    const width = drag?.current ?? Math.min(maximum, Math.max(minimum, previewWidth ?? maximum));
+    const height = preview.clientHeight;
+    const ratio = maximum / (height || 1);
+    const phoneWeight = 1 - Math.max(0, Math.min(1, (width - minimumPreviewWidth) / (previewReferenceWidth - minimumPreviewWidth)));
+    const canvasHeight = width >= maximum ? height : Math.min(height, width / (ratio + (previewPhoneAspectRatio - ratio) * phoneWeight));
     canvas.style.setProperty('--np-page-preview-width', width + 'px');
-    canvas.style.setProperty('--np-page-preview-height', Math.round(preview.clientHeight * width / maximum) + 'px');
+    canvas.style.setProperty('--np-page-preview-height', Math.round(canvasHeight) + 'px');
     handle.hidden = maximum <= minimum;
     handle.setAttribute('aria-valuemin', String(minimum));
     handle.setAttribute('aria-valuemax', String(maximum));
-    handle.setAttribute('aria-valuenow', String(Math.round(width)));
+    handle.setAttribute('aria-valuenow', String(Math.min(maximum, Math.round(width))));
   }
 
   function setWidth(width) {
@@ -61,17 +68,42 @@ export function mountDirectoryCanvas(root, signal) {
   }, { signal });
   handle.addEventListener('pointerdown', event => {
     if (event.button !== 0 || !event.isPrimary) return;
-    drag = { id: event.pointerId, x: event.clientX, width: Number(handle.getAttribute('aria-valuenow')) };
+    const width = Number(handle.getAttribute('aria-valuenow'));
+    drag = { id: event.pointerId, x: event.clientX, width, current: width };
     canvas.dataset.sitePageResizing = '';
     handle.setPointerCapture(drag.id);
   }, { signal });
-  handle.addEventListener('pointermove', event => {
-    if (event.pointerId === drag?.id) setWidth(drag.width + (drag.x - event.clientX) * direction * 2);
+  canvas.addEventListener('dragstart', event => {
+    if (drag) event.preventDefault();
   }, { signal });
-  handle.addEventListener('lostpointercapture', () => {
+  handle.addEventListener('pointermove', event => {
+    if (event.pointerId !== drag?.id) return;
+    const maximum = preview.clientWidth;
+    const bounds = preview.getBoundingClientRect();
+    const viewport = document.documentElement.clientWidth;
+    const edge = direction === 1 ? bounds.right : viewport - bounds.left;
+    const limit = Math.min(maximum * 1.5, edge);
+    const distance = (drag.x - event.clientX) * direction;
+    const toDefault = (maximum - drag.width) / 2;
+    const delta = distance > toDefault ? distance + toDefault : distance * 2;
+    drag.current = Math.round(Math.min(limit, Math.max(Math.min(minimumPreviewWidth, maximum), drag.width + delta)));
+    updateSize();
+  }, { signal });
+  function endDrag(event, released) {
+    if (event.pointerId !== drag?.id) return;
+    const { current, width } = drag;
     drag = undefined;
     delete canvas.dataset.sitePageResizing;
-  }, { signal });
+    const maximum = preview.clientWidth;
+    const edit = canvas.querySelector('[data-site-page-canvas-edit]');
+    if (released && current > maximum && edit && document.documentElement.clientWidth - current <= editSnapRemainder) {
+      edit.click();
+      return;
+    }
+    setWidth(released ? current : width);
+  }
+  handle.addEventListener('pointerup', event => endDrag(event, true), { signal });
+  handle.addEventListener('lostpointercapture', event => endDrag(event, false), { signal });
   desktop.addEventListener('change', updateViewport, { signal });
   if (window.ResizeObserver) {
     const observer = new ResizeObserver(updateSize);

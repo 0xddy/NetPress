@@ -19,7 +19,7 @@ public sealed class PostContentBlock : BlockRenderer
         var content = await PostData.CurrentAsync(context).ConfigureAwait(false);
         if (content is null)
         {
-            return context.Options.Preview ? new Html("<div" + context.Wrapper("np-post-content entry-content") + "><p>" + Html.Escape(translator["PostContent.Placeholder"].Value)
+            return context.Options.Preview || context.Options.UseTemplateExamples ? new Html("<div" + context.Wrapper("np-post-content entry-content") + "><p>" + Html.Escape(translator["PostContent.Placeholder"].Value)
                 + "</p><p>" + Html.Escape(translator["PostContent.PlaceholderComposition"].Value) + "</p><p>" + Html.Escape(translator["PostContent.PlaceholderCustomTypes"].Value) + "</p></div>") : Html.Empty;
         }
         var ancestors = context.Context.GetValueOrDefault(RenderingKey) as IReadOnlySet<long> ?? new HashSet<long>();

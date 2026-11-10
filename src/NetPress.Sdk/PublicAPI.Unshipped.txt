@@ -3551,3 +3551,8 @@ const NetPress.Blocks.TemplatePartContent.Type = "template-part" -> string!
 static NetPress.Blocks.TemplatePartContent.HasValidIdentity(NetPress.Contents.ContentDraft! draft) -> bool
 static NetPress.Blocks.TemplatePartContent.Identify(NetPress.Contents.Content! content, string! theme) -> (string! Slug, string! Area)?
 static NetPress.Blocks.TemplatePartContent.StorageSlug(string! theme, string! slug) -> string!
+NetPress.Rendering.ITemplatePreviewFeature.UseExamples.get -> bool
+NetPress.Blocks.BlockRenderOptions.UseTemplateExamples.get -> bool
+NetPress.Blocks.BlockRenderOptions.UseTemplateExamples.init -> void
+NetPress.Contents.ContentQuery.Template.get -> string?
+NetPress.Contents.ContentQuery.Template.init -> void

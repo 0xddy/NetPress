@@ -157,6 +157,9 @@ public sealed record ContentQuery
     /// <summary>精确匹配 slug。</summary>
     public string? Slug { get; init; }
 
+    /// <summary>精确匹配内容显式选择的模板名。</summary>
+    public string? Template { get; init; }
+
     /// <summary>只要这些 ID。</summary>
     public IReadOnlyList<long> Ids { get; init; } = [];
 

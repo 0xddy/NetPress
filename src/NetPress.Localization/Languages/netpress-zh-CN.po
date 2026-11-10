@@ -28210,3 +28210,12 @@ msgstr "您的站点暂不支持“{0}”区块。"
 
 msgid "UnknownBlock.KeepAsHTML"
 msgstr "保留为 HTML"
+
+msgid "PostAuthor.TemplatePlaceholder"
+msgstr "文章作者"
+
+msgid "PostDate.TemplatePlaceholder"
+msgstr "无效日期"
+
+msgid "PostExcerpt.TemplatePlaceholder"
+msgstr "此区块将显示摘要。"

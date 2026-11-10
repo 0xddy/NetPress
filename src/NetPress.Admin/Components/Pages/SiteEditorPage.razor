@@ -86,14 +86,21 @@
       <div class="pg-site-editor__identity-resize" data-identity-resize role="separator" aria-orientation="vertical"
            aria-label="@T["SiteEditor.ResizeIdentity"].Value" aria-valuemin="280" aria-valuemax="540" aria-valuenow="380" tabindex="0"></div>
     }
-    <div class="pg-site-editor__preview">
-      <iframe title="@T["ThemeDesign.SitePreview"].Value" src="/" name="@(_identity ? "np-identity-preview" : null)"
-              data-identity-preview-frame="@(_identity ? "" : null)" sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
-      @if (_editHome is { } edit)
-      {
-        <a href="@edit" class="pg-site-editor__edit-preview" aria-label="@T["SiteEditor.EditSite"].Value" data-enhance-nav="false"></a>
-      }
-    </div>
+    @if (_identity)
+    {
+      <div class="pg-site-editor__preview">
+        <iframe title="@T["ThemeDesign.SitePreview"].Value" src="/" name="np-identity-preview" data-identity-preview-frame
+                sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
+        @if (_editHome is { } edit)
+        {
+          <a href="@edit" class="pg-site-editor__edit-preview" aria-label="@T["SiteEditor.EditSite"].Value" data-enhance-nav="false"></a>
+        }
+      </div>
+    }
+    else
+    {
+      <SiteEditorDirectoryCanvas PreviewUrl="/" EditUrl="@_editHome" EditLabel="@T["SiteEditor.EditSite"].Value" />
+    }
   }
 </section>
 

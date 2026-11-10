@@ -273,6 +273,16 @@ public sealed class BlockPipelineTests
         await renderer.RenderAsync(cached, new BlockRenderOptions { Preview = true }, Ct);
         Assert.Equal(5, PipelinePlugin.CachedRenders);
 
+        // 模板占位使用实际页面资源，缓存仍与访客请求隔离。
+        cache.RemoveByTag("content:7");
+        var templateExamples = new BlockRenderOptions { UseTemplateExamples = true };
+        await renderer.RenderAsync(cached, templateExamples, Ct);
+        await renderer.RenderAsync(cached, templateExamples, Ct);
+        Assert.Equal(7, PipelinePlugin.CachedRenders);
+        await renderer.RenderAsync(cached, cancellationToken: Ct);
+        await renderer.RenderAsync(cached, cancellationToken: Ct);
+        Assert.Equal(8, PipelinePlugin.CachedRenders);
+
         // —— 步骤：未知父块只传递上下文，子块仍经过绑定、属性钩子、样式、资源与缓存 ——
         var fallbackTree = BlockTree.Parse("""
             { "v": 1, "blocks": [

@@ -312,7 +312,7 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
 
             // 4. 缓存：定义声明了 cache、不是预览、有缓存服务才走
             CachedBlock rendered;
-            if (definition.Cache is { } cache && !Options.Preview && _cache is not null && !ContainsQuery(ready))
+            if (definition.Cache is { } cache && !Options.Preview && !Options.UseTemplateExamples && _cache is not null && !ContainsQuery(ready))
             {
                 var staticTags = StaticTags(definition, cache, attrs);
                 rendered = await _cache.GetOrCreateAsync(

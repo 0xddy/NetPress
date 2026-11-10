@@ -396,7 +396,7 @@
                 {
                     var path = selection.File.Path;
                     if (_active)
-                        _listPreviewUrl = TemplateWorkspaceService.PreviewUrl(path);
+                        _listPreviewUrl = TemplateWorkspaceService.DirectoryPreviewUrl(selection);
                     if (_editable.Contains(path) || visuals is not null && await visuals.OpenAsync(path, ct) is not null)
                         _listEditUrl = CanvasUrl(path);
                 }
@@ -498,7 +498,7 @@
     private RenderFragment Thumbnail(WorkspaceTemplate entry) => @<div class="pg-template-workspace__thumbnail">
       @if (_active)
       {
-        <iframe title="@entry.Title" src="@TemplateWorkspaceService.PreviewUrl(entry.File.Path)" loading="lazy" tabindex="-1"
+        <iframe title="@entry.Title" src="@(InSiteEditor ? TemplateWorkspaceService.DirectoryPreviewUrl(entry) : TemplateWorkspaceService.PreviewUrl(entry.File.Path))" loading="lazy" tabindex="-1"
                 sandbox="allow-same-origin" inert aria-hidden="true" data-np-template-thumbnail="@entry.File.Path"></iframe>
       }
       else

@@ -21,7 +21,7 @@ public sealed class QueryTitleBlock : BlockRenderer
         var prefix = context.Block.GetBoolean("showPrefix", true);
         var search = context.Block.GetBoolean("showSearchTerm", true);
         string title;
-        if (context.Options.Preview)
+        if (context.Options.Preview || context.Options.UseTemplateExamples)
         {
             title = type switch
             {

@@ -309,16 +309,21 @@ public sealed class PostTitleBlock : BlockRenderer<PostTitleAttrs>
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostTitleAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        var level = Math.Clamp(context.TypedAttrs?.Level ?? 2, 0, 6);
+        var tag = level == 0 ? "p" : "h" + level.ToString(CultureInfo.InvariantCulture);
+        var classes = "np-post-title" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
         if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
         {
-            return Html.Empty;
+            if (!context.Options.UseTemplateExamples)
+                return Html.Empty;
+            var label = context.Block.GetString("placeholder");
+            label = string.IsNullOrEmpty(label) ? PostData.Translator(context.Services)["Decorations.Title"].Value : label;
+            return new Html($"<{tag}{context.Wrapper(classes)}>{Html.Escape(label)}</{tag}>\n");
         }
 
         var displayTitle = PostData.DisplayTitle(context.Inner, content);
         if (!context.Options.Preview && (displayTitle.Length == 0 || displayTitle == "0"))
             return Html.Empty;
-        var level = Math.Clamp(context.TypedAttrs?.Level ?? 2, 0, 6);
-        var tag = level == 0 ? "p" : "h" + level.ToString(CultureInfo.InvariantCulture);
         var title = Html.Escape(displayTitle);
         if (context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url)
         {
@@ -327,7 +332,6 @@ public sealed class PostTitleBlock : BlockRenderer<PostTitleAttrs>
             title = $"<a href=\"{Html.Escape(url)}\" target=\"{Html.Escape(target)}\"{rel}>{title}</a>";
         }
 
-        var classes = "np-post-title" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
         return new Html($"<{tag}{context.Wrapper(classes)}{PostData.PreviewIdentity(context.Inner, content)}>{title}</{tag}>\n");
     }
 }
@@ -352,7 +356,11 @@ public sealed class PostDateBlock : BlockRenderer<PostDateAttrs>
             !(context.Attrs.TryGetProperty("wpBindingDeclarations", out var declarations) && declarations.ValueKind == System.Text.Json.JsonValueKind.Object && declarations.TryGetProperty("datetime", out _)))
         {
             if (content is null)
-                return Html.Empty;
+            {
+                return context.Options.UseTemplateExamples
+                    ? new Html("<div" + context.Wrapper("np-post-date") + "><time>" + Html.Escape(PostData.Translator(context.Services)[NetPress.Localization.I18n.Mark("PostDate.TemplatePlaceholder")].Value) + "</time></div>\n")
+                    : Html.Empty;
+            }
             legacyModified = context.TypedAttrs?.DisplayType == "modified";
             machineDate = PostData.MachineDate(context.Services, content, legacyModified);
         }
@@ -401,12 +409,14 @@ public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostExcerptAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        var translator = PostData.Translator(context.Services);
         if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
         {
-            return Html.Empty;
+            return context.Options.UseTemplateExamples
+                ? new Html("<div" + context.Wrapper("np-post-excerpt") + "><p class=\"np-post-excerpt__excerpt\">" + Html.Escape(translator[NetPress.Localization.I18n.Mark("PostExcerpt.TemplatePlaceholder")].Value) + "</p></div>\n")
+                : Html.Empty;
         }
 
-        var translator = PostData.Translator(context.Services);
         var native = context.TypedAttrs?.ExcerptLength is not null;
         var onlyWhenTruncated = context.TypedAttrs?.MoreOnlyWhenTruncated == true;
         var automatic = !content.IsProtected && string.IsNullOrWhiteSpace(content.Excerpt);
@@ -491,7 +501,7 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
     {
         ArgumentNullException.ThrowIfNull(context);
         if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
-            return Html.Empty;
+            return context.Options.UseTemplateExamples ? TemplateExample(context) : Html.Empty;
         var size = context.TypedAttrs?.Size is { Length: > 0 } wanted ? wanted : "large";
         var source = content.FeaturedMediaId is { } mediaId
             ? await FromMediaAsync(context.Inner, mediaId, size).ConfigureAwait(false)
@@ -575,6 +585,17 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
             ? $"<a href=\"{Html.Escape(url)}\"{linkLabel}{(newTab ? " target=\"_blank\"" : "")}{(rel.Length > 0 ? " rel=\"" + Html.Escape(rel) + "\"" : "")}>{image}</a>"
             : image.ToString();
         return new Html($"<figure{context.Wrapper("np-post-featured-image")}{PostData.PreviewIdentity(context.Inner, content)}>{inner}</figure>\n");
+    }
+
+    private static Html TemplateExample(BlockRenderContext<PostFeaturedImageAttrs> context)
+    {
+        var width = ImageDimensions.Length(context.TypedAttrs?.Width) ?? "100%";
+        var height = ImageDimensions.Length(context.TypedAttrs?.Height);
+        var ratio = ImageDimensions.Ratio(context.TypedAttrs?.AspectRatio) ?? "3 / 2";
+        var style = $"display:block;width:{width};max-width:100%;aspect-ratio:{ratio}" + (height is null ? "" : ";height:" + height);
+        return new Html("<figure" + context.Wrapper("np-post-featured-image") + ">" +
+            "<svg aria-hidden=\"true\" class=\"np-post-featured-image__placeholder\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" style=\"" + Html.Escape(style) + "\">" +
+            "<rect width=\"100\" height=\"100\" fill=\"#f0f0f0\"/><path d=\"M0 100L100 0\" stroke=\"#a0a0a0\" vector-effect=\"non-scaling-stroke\"/></svg></figure>\n");
     }
 
     private static async ValueTask<ImageSource?> FromMediaAsync(BlockRenderContext context, long id, string size)
@@ -752,25 +773,32 @@ public sealed class PostAuthorBlock : BlockRenderer<PostAuthorAttrs>
         {
             author = PostData.ContentId(context.Context) is null && context.Services.GetService<IRequestContext>() is { IsAuthorArchive: true } request ? request.Author : null;
         }
-        if (author is null)
+        if (author is null && !(context.Options.UseTemplateExamples && content is null))
             return Html.Empty;
-        context.Inner.AddCacheTag("user:" + author.Id.ToString(CultureInfo.InvariantCulture));
-        var name = Html.Escape(author.DisplayName);
-        if (context.TypedAttrs?.IsLink == true && context.Services.GetService<IPermalinkRouter>() is { } router)
+        if (author is not null)
+            context.Inner.AddCacheTag("user:" + author.Id.ToString(CultureInfo.InvariantCulture));
+        var translator = PostData.Translator(context.Services);
+        var name = Html.Escape(author?.DisplayName ?? translator[NetPress.Localization.I18n.Mark("PostAuthor.TemplatePlaceholder")].Value);
+        if (author is not null && context.TypedAttrs?.IsLink == true && context.Services.GetService<IPermalinkRouter>() is { } router)
             name = "<a href=\"" + Html.Escape(router.AuthorArchiveFor(author.Slug)) + "\" target=\"" + Html.Escape(context.TypedAttrs.LinkTarget ?? "_self") + "\">" + name + "</a>";
         var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
         var attrs = context.TypedAttrs;
         var classes = "np-post-author" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
         var html = new StringBuilder("<div").Append(context.Wrapper(classes)).Append('>');
         if (attrs?.ShowAvatar == true)
-            html.Append("<div class=\"np-post-author__avatar\">").Append(await AvatarBlock.RenderUserImageAsync(context.Inner, author, Math.Clamp(attrs.AvatarSize ?? 48, 1, 512)).ConfigureAwait(false)).Append("</div>");
+        {
+            var size = Math.Clamp(attrs.AvatarSize ?? 48, 1, 512);
+            var avatar = author is not null ? await AvatarBlock.RenderUserImageAsync(context.Inner, author, size).ConfigureAwait(false) :
+                $"<svg role=\"img\" aria-label=\"{Html.Escape(translator["Avatar.Default"].Value)}\" width=\"{size.ToString(CultureInfo.InvariantCulture)}\" height=\"{size.ToString(CultureInfo.InvariantCulture)}\" viewBox=\"0 0 48 48\"><rect width=\"48\" height=\"48\" fill=\"#f0f0f0\"/><circle cx=\"24\" cy=\"17\" r=\"8\" fill=\"#aaa\"/><path d=\"M8 43a16 16 0 0 1 32 0\" fill=\"#aaa\"/></svg>";
+            html.Append("<div class=\"np-post-author__avatar\">").Append(avatar).Append("</div>");
+        }
         html.Append("<div class=\"np-post-author__content\">");
         if (attrs?.Byline is { Length: > 0 } byline && byline != "0")
             html.Append("<p class=\"np-post-author__byline\">").Append(QuoteBlock.SanitizeCitation(byline, sanitizer)).Append("</p>");
         else if (attrs?.Byline is null && attrs?.Prefix is { Length: > 0 } prefix)
             html.Append("<span class=\"np-post-author__prefix\">").Append(Html.Escape(prefix)).Append("</span>");
         html.Append("<p class=\"np-post-author__name\">").Append(name).Append("</p>");
-        if (attrs?.ShowBio == true && author.Bio is { Length: > 0 } bio && bio != "0")
+        if (attrs?.ShowBio == true && author?.Bio is { Length: > 0 } bio && bio != "0")
             html.Append("<p class=\"np-post-author__bio\">").Append(QuoteBlock.SanitizeCitation(bio, sanitizer)).Append("</p>");
         return new Html(html.Append("</div></div>\n").ToString());
     }

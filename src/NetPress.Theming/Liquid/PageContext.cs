@@ -60,6 +60,8 @@ public sealed class PageContext
     /// <summary>当前请求上下文。</summary>
     public IRequestContext? Request { get; init; }
 
+    internal bool UseTemplateExamples { get; init; }
+
     /// <summary>防伪字段（<c>{% csrf %}</c> 与 <c>{% form %}</c> 输出）。</summary>
     public Html? CsrfField { get => field ?? DeferredCsrfField?.Value; init; }
 

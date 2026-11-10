@@ -1151,4 +1151,13 @@
 </tbody></table>
 <p>本站保留现有链接中的显式视图参数和样板来源筛选，原版将搜索、页码和导航状态放到地址。保存响应延迟时按 Escape，设置保存后外观面板保持关闭。另通过五组模板画布和六组页面／模板工具栏回归，覆盖分页、字段顺序、焦点、动效及进入编辑器后返回。证据位于 G 盘 <code>w79-freeze.json</code>、<code>w79-native-source.json</code>、<code>w79-discovery-wp.json</code>、<code>w79-discovery-np.json</code>、<code>w79-final-browser.json</code>、<code>w79-canvas-regression-np.json</code> 和 <code>w79-toolbar-regression-np.json</code>。所有临时账号、页面及其偏好已清理。</p>
 <p>Debug、Release 构建零警告。各配置全量通过 793 项、条件跳过 58 项。唯一失败是本地化源码行号快照，重提取后两配置的两项本地化检查均通过，合计各 794 项通过。格式检查退出 0，加载工作区时报告警告。CLI、首页和健康检查通过。</p>
+<h2 id="site-editor-template-examples-and-canvas-snap">TT5-W80 模板占位和拖宽进入编辑器</h2>
+<p>基准 <code>43187db6</code>。核读 Docker WordPress 7.1.3 的 <code>PreviewField2</code>、动态区块的缺省上下文、<code>ResizableFrame</code>、超宽贴边和编辑路由。原版自建模板有无公开分配时，目录均显示模板区块及其示例。实际 1440px 的页面和模板列表最多拖到 1092px，松手回弹。1920px 的两列表达到阈值后进编辑，首页设计画布在 1440px 即可进入。</p>
+<table><thead><tr><th>差异</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W80-A 自建模板的目录预览</td><td>缩略图和选中画布保留真实主题样式及保存的区块，补齐标题、正文、摘要、特色图、日期、作者、术语与查询标题八类占位。实测 390 和 1440px 缩略图、桌面列表及分配前后状态，特色图占位承接宽高比。占位模式隔离页面和区块缓存。</td></tr>
+<tr><td>W80-B 实际样例</td><td>独立预览仅从实际分配给自建模板的已发布、无密码内容挑选样例。其他公开内容以及已分配的私密、密码保护页面均未进入样例。真实公开分配成功后，独立预览读回实际正文，目录继续显示模板结构。匿名 401，订阅者 403，响应禁缓存及索引。</td></tr>
+<tr><td>W80-C 画布拖宽</td><td>首页设计、页面和模板列表共享缩放手柄。画布可贴边越过侧栏，宽度上限为常规画布的 150%，松手时距视口全宽不超过 200px 才使用已授权编辑入口。两站 1440 和 1920px 实拖验证回弹、打开和返回，方向键上限为常规宽度。普通回弹过渡 500ms，减少动效时立即回位。连续拖动避免编辑链接抢走鼠标捕获。</td></tr>
+</tbody></table>
+<p>本站保留原装模板的真实上下文预览。进入编辑器使用本站现有的路由过渡，原版的专用过渡仍待逐帧对照。G 盘证据含 <code>w80-freeze.json</code>、<code>w80-native-source.json</code>、<code>w80-discovery-wp.json</code>、<code>w80-discovery-np.json</code> 和 <code>w80-accepted-np.json</code>。</p>
+<p>另通过五组模板目录画布和五组页面目录回归，覆盖 782px 边界、减少动效、私密／密码页面、回收站和返回焦点。临时页面、模板与账号已清理。Debug 和 Release 各通过 794 项，按条件跳过 58 项，最终构建零警告。最后的区块缓存隔离调整在两配置各复验两项。CLI、首页、健康和格式检查通过。</p>
 </article></main></body></html>

@@ -34,6 +34,6 @@ internal static class BlockContexts
         }
 
         // 页面上下文走选项的正式槽位，不混进模板能看到的 context
-        return new BlockRenderOptions { Context = context, Preview = preview, Page = page };
+        return new BlockRenderOptions { Context = context, Preview = preview, Page = page, UseTemplateExamples = page?.UseTemplateExamples == true };
     }
 }

@@ -68,15 +68,15 @@ internal sealed class TemplateWorkspacePreviewPipeline : IShellPipelineContribut
         }
 
         http.Features.Get<IPageCacheFeature>()?.Exclude();
-        var sample = await workspace.SampleAsync(template, ct);
-        http.Features.Set<ITemplatePreviewFeature>(new TemplatePreview(template.File.Path));
+        var sample = template.RequiresAssignment && http.Request.Query["examples"] == "1" ? null : await workspace.SampleAsync(template, ct);
+        http.Features.Set<ITemplatePreviewFeature>(new TemplatePreview(template.File.Path, UseExamples: sample is null));
         var originalPath = http.Request.Path;
         var originalQuery = http.Request.QueryString;
         try
         {
             if (sample is not { } route)
             {
-                // 没有公开样例时，渲染指定模板与实际主题样式，主查询保持为空。
+                // 在模板结构画布中渲染示例区块，主查询与主题样式仍按页面渲染规则处理。
                 await services.GetRequiredService<IPageRenderer>().RenderPageAsync(http, template.Name,
                     new Dictionary<string, object?>(StringComparer.Ordinal), cancellationToken: ct);
                 return;
@@ -94,5 +94,5 @@ internal sealed class TemplateWorkspacePreviewPipeline : IShellPipelineContribut
         }
     }
 
-    private sealed record TemplatePreview(string TemplatePath) : ITemplatePreviewFeature;
+    private sealed record TemplatePreview(string TemplatePath, bool UseExamples) : ITemplatePreviewFeature;
 }

@@ -150,7 +150,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             else
             {
                 var template = preview?.TemplatePath ?? _theme.Resolver.Resolve(request, _hooks);
-                var context = await CreateContextAsync(http, request, cancellationToken);
+                var context = await CreateContextAsync(http, request, preview?.UseExamples == true, cancellationToken);
                 using var writer = new StringWriter(CultureInfo.InvariantCulture);
                 var pageAssets = ((PageContext)context.AmbientValues[PageContext.AmbientKey]).Assets;
                 pageAssets.DeferOutput();
@@ -264,7 +264,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             $"<meta name=\"msapplication-TileImage\" content=\"{Url(270)}\">\n");
     }
 
-    private async Task<TemplateContext> CreateContextAsync(HttpContext http, IRequestContext request, CancellationToken cancellationToken)
+    private async Task<TemplateContext> CreateContextAsync(HttpContext http, IRequestContext request, bool useTemplateExamples, CancellationToken cancellationToken)
     {
         var site = _site.Current;
         if (http.Features.Get<NetPress.Sites.SiteInfo>() is { } identity)
@@ -366,6 +366,7 @@ public sealed class FluidPageRenderer : IPageRenderer
         var footerHtml = await _hooks.ApplyAsync(RenderHooks.Footer, Html.Empty, request, cancellationToken);
         var page = new PageContext
         {
+            UseTemplateExamples = useTemplateExamples,
             DeferredCsrfField = csrfField,
             Title = title,
             Description = content?.Excerpt is { Length: > 0 } excerpt ? excerpt : site.Description,

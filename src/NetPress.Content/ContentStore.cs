@@ -605,6 +605,10 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         {
             rows = rows.Where(c => c.Slug == slug);
         }
+        if (query.Template is { } template)
+        {
+            rows = rows.Where(c => EF.Property<string?>(c, nameof(ContentRecord.Template)) == template);
+        }
 
         if (query.Ids.Count > 0)
         {
@@ -898,6 +902,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             AppendValue(status);
         text.Append('|');
         AppendValue(query.Slug).Append('|');
+        AppendValue(query.Template).Append('|');
         text.AppendJoin(',', query.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         text.AppendJoin(',', query.ExcludeIds.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         text.Append(query.ParentId?.ToString(CultureInfo.InvariantCulture)).Append('|');

@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W80 基准 `43187db6`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5313。核原版模板目录 `PreviewField2`、八类动态区块和 `ResizableFrame`。自建模板目录与列表画布在有无分配时均呈现占位，独立预览只选实际分配的无密码公开内容。首页、页面和模板列表补齐 150% 拖宽、200px 阈值、松手回弹或进入编辑，方向键保持常规范围。两站实测 1440／1920px 和返回，本站另验 390px 缩略图、权限及公开样例。证据 `w80-native-source.json`、`w80-freeze.json`、`w80-discovery-wp.json`、`w80-discovery-np.json` 和 `w80-accepted-np.json`，台账 `#site-editor-template-examples-and-canvas-snap`。继续对照原装模板在列表与网格的具体动态区块，以及原版 `canvas-mode-edit-transition` 与本站路由过渡差异。临时文件留在 G 盘。
+
 - TT5-W79 基准 `82b551ea`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5312。核 `core/views`、四目录 useView 和原版账号元数据。按账号分别保存页面、模板、样板、模板部件的布局、排序、密度、条数、适用字段和筛选。旧深链接显式参数优先，搜索、选择、页码及路由分组继续由地址承载。两站均实测两账号，本站 1440 修改、390 重新登录验证恢复、重置、权限及筛选。Debug／Release 零警告，完整门禁唯一失败为本地化行号，刷新复验后各 794 项通过、58 跳过。G 盘证据 `w79-native-source.json`、`w79-freeze.json`、`w79-discovery-wp.json`、`w79-discovery-np.json`、`w79-final-browser.json` 和 `w79-canvas-regression-np.json`，台账 `#site-editor-directory-account-views`。接续从原版无样例时动态区块的预览数据，以及极限拖宽到全编辑的交互开始集中核对。临时文件留在 G 盘。
 
 - TT5-W78 基准 `fa2ed7a3`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5311。核模板 REST 作者来源、说明和无样例预览。完成无公开样例时渲染指定主题模板、自建可视模板记录真实创建者、内置修改版保持主题来源、工作台 API 说明写入及清空。两端 390／1440px 和本站五组目录回归通过；实测第二账号保存、401／403／404、公开样例、纯文本转义和夹具清理。双配置各 793 过／58 跳过，最终构建零警告。G 盘 `w78-freeze.json`、`w78-native-metadata-source.json` 和 `w78-final-browser.json`，台账 `#template-author-description-and-empty-sample-preview`。继续核原版 `core/views` 的按用户视图与 URL 查询优先级，复用现有用户偏好机制。另有动态区块无样例占位和 W76 极限拖宽差异。临时文件留在 G 盘。

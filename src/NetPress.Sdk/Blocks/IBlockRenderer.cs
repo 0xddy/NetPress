@@ -16,6 +16,9 @@ public sealed record BlockRenderOptions
     /// <summary>编辑器预览：不走区块缓存、不排队资源。</summary>
     public bool Preview { get; init; }
 
+    /// <summary>无内容上下文的只读模板画布使用示例。权限和资源仍按页面渲染规则处理。</summary>
+    public bool UseTemplateExamples { get; init; }
+
     /// <summary>文档完成后执行已登记简码；迁移保存外壳应关闭。编辑器区块预览不执行文档末尾的简码阶段。</summary>
     public bool ProcessShortcodes { get; init; } = true;
 

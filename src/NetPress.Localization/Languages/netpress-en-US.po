@@ -28210,3 +28210,12 @@ msgstr "Your site does not include support for the ‘{0}’ block."
 
 msgid "UnknownBlock.KeepAsHTML"
 msgstr "Keep as HTML"
+
+msgid "PostAuthor.TemplatePlaceholder"
+msgstr "Post Author"
+
+msgid "PostDate.TemplatePlaceholder"
+msgstr "Invalid date"
+
+msgid "PostExcerpt.TemplatePlaceholder"
+msgstr "This block will display the excerpt."

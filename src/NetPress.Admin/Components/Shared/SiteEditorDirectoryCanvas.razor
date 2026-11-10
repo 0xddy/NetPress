@@ -11,7 +11,7 @@
     }
     @if (EditUrl is { } edit)
     {
-      <a class="pg-site-editor__edit-preview" href="@edit" aria-label="@T["Common.Edit"].Value" data-site-page-canvas-edit data-enhance-nav="false"></a>
+      <a class="pg-site-editor__edit-preview" href="@edit" aria-label="@(EditLabel ?? T["Common.Edit"].Value)" data-site-page-canvas-edit data-enhance-nav="false"></a>
     }
     <button type="button" class="pg-site-editor__page-resize" data-site-page-resize role="separator"
             aria-label="@T["Canvas.DragToResize"].Value" aria-orientation="vertical" hidden></button>
@@ -21,4 +21,5 @@
 @code {
     [Parameter] public string? PreviewUrl { get; set; }
     [Parameter] public string? EditUrl { get; set; }
+    [Parameter] public string? EditLabel { get; set; }
 }
