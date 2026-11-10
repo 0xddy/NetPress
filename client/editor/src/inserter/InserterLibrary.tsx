@@ -367,27 +367,48 @@ export function InserterLibrary(props: InserterLibraryProps) {
   const noBlocks = groups.every((group) => group.items.length === 0);
 
   // —— 样板页签 ——
-  const searchBoth = tab === "blocks" && trimmed !== "" && patterns.available;
+  const searching = tab !== "media" && trimmed !== "";
+  const searchBoth = searching && patterns.available;
   const patternState = usePatternList(patterns, tab === "patterns" || searchBoth);
   const patternList = patternState.list;
   const patternCats: CategoryTab[] = patternList ? patternTabs(patternList) : [];
   const patternHits = useMemo(() => {
     if (!patternList || !trimmed) return [];
-    const hits = searchPatterns(patternList.items, trimmed, ALL_PATTERNS);
-    return searchBoth
-      ? hits.filter((pattern) => insertPattern(codec, pattern, at, true)(state))
-      : hits;
-  }, [patternList, trimmed, searchBoth, codec, at, state]);
+    return searchPatterns(patternList.items, trimmed).filter((pattern) => insertPattern(codec, pattern, at, true)(state));
+  }, [patternList, trimmed, codec, at, state]);
 
   // —— 选中的分类 ——
   const mediaCategory = mediaCategoryList.find((c) => c.key === category);
   const patternCategory = patternCats.find((c) => c.key === category);
 
   const panelOpen =
-    (tab === "patterns" && patternCategory !== undefined) ||
+    (tab === "patterns" && !searching && patternCategory !== undefined) ||
     (tab === "media" && mediaCategory !== undefined);
   const hoveredType = hovered && codec.schema.nodes[nodeName(hovered.definition.name)];
   const hoveredPoint = hoveredType ? globalInsertionPoint(state, [hoveredType], at) : null;
+  const blockGroups = groups.map((group) =>
+    group.items.length === 0 ? null : (
+      <div class="npe-ins__group" key={group.key}>
+        {(group.key !== "results" || tab === "patterns") && (
+          <div class="npe-ins__panel-header">
+            <h2 class="npe-ins__panel-title">{tab === "patterns" ? __("InserterLibrary.Blocks") : group.label}</h2>
+          </div>
+        )}
+        <BlockTypesList
+          items={group.items}
+          label={group.label}
+          onSelect={insert}
+          onDragStart={startDrag}
+          canDrag={(item) => item.definition.name !== chooserType}
+          onDragEnd={() => {
+            view.dragging = null;
+          }}
+          onHover={setHovered}
+          isDisabled={(item) => !fits(item.definition)}
+        />
+      </div>
+    ),
+  );
 
   return (
     <div
@@ -438,37 +459,13 @@ export function InserterLibrary(props: InserterLibraryProps) {
               {help}
             </span>
           )}
-          {tab === "blocks" &&
-            noBlocks &&
+          {(tab === "blocks" || searching) && noBlocks &&
             (!searchBoth || (patternList && patternHits.length === 0)) && (
               <div class="npe-ins-empty is-search">
-                <p>{__("CommandPalette.NoResultsFound")}</p>
+                <p>{tab === "patterns" ? sprintf(__("InserterLibrary.NoPatternsNamed"), trimmed) : __("CommandPalette.NoResultsFound")}</p>
               </div>
             )}
-          {tab === "blocks" &&
-            groups.map((group) =>
-              group.items.length === 0 ? null : (
-                <div class="npe-ins__group" key={group.key}>
-                  {group.key !== "results" && (
-                    <div class="npe-ins__panel-header">
-                      <h2 class="npe-ins__panel-title">{group.label}</h2>
-                    </div>
-                  )}
-                  <BlockTypesList
-                    items={group.items}
-                    label={group.label}
-                    onSelect={insert}
-                    onDragStart={startDrag}
-                    canDrag={(item) => item.definition.name !== chooserType}
-                    onDragEnd={() => {
-                      view.dragging = null;
-                    }}
-                    onHover={setHovered}
-                    isDisabled={(item) => !fits(item.definition)}
-                  />
-                </div>
-              ),
-            )}
+          {tab === "blocks" && blockGroups}
           {searchBoth && !patternList && (
             <PatternListStatus service={patterns} state={patternState} />
           )}
@@ -488,26 +485,9 @@ export function InserterLibrary(props: InserterLibraryProps) {
               />
             </div>
           )}
-          {tab === "patterns" &&
-            (patternList === null ? (
-              <PatternListStatus service={patterns} state={patternState} />
-            ) : trimmed !== "" ? (
-              patternHits.length === 0 ? (
-                <div class="npe-ins-empty">
-                  <p>{sprintf(__("InserterLibrary.NoPatternsNamed"), trimmed)}</p>
-                </div>
-              ) : (
-                <PatternGrid
-                  patterns={patternHits}
-                  service={patterns}
-                  codec={codec}
-                  onInsert={insertFromPatterns}
-                  drag={patternDrag}
-                  label={__("InserterLibrary.PatternSearchResults")}
-                  columns={2}
-                />
-              )
-            ) : patternCats.length === 0 ? (
+          {tab === "patterns" && searching && blockGroups}
+          {tab === "patterns" && !searching &&
+            (patternCats.length === 0 ? (
               <PatternListStatus service={patterns} state={patternState} />
             ) : (
               <CategoryTabs
@@ -540,7 +520,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
             </Button>
           </div>
         )}
-        {tab === "patterns" && patterns.available && (
+        {tab === "patterns" && !searching && patternCats.length > 0 && (
           <div class="npe-ins__foot">
             <Button
               variant="secondary"
@@ -560,6 +540,7 @@ export function InserterLibrary(props: InserterLibraryProps) {
           service={patterns}
           state={patternState}
           codec={codec}
+          initialCategory={patternCategory?.key ?? ALL_PATTERNS}
           onInsert={insertFromExplorer}
           onClose={() => setExploring(false)}
         />

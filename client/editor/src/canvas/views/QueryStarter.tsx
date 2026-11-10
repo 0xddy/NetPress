@@ -74,7 +74,6 @@ export function QueryStarter({
   const matchingPatterns = searchPatterns(
     queryPatterns.map(({ pattern }) => pattern),
     search,
-    "",
   );
 
   return (

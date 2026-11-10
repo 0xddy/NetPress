@@ -1078,4 +1078,13 @@
 </tbody></table>
 <p>原版与本站各四组文章或页脚完成保存、重开及匿名页读回。本站两宽复验组样式，桌面七种区块通过悬停和键盘预览，手机七种均无预览。证据在 G 盘 <code>artifacts/twentytwentyfive/wp-parity</code>，包括 <code>w71-freeze.json</code>、<code>w71-native-style-source.json</code>、<code>w71-style-discovery.json</code> 和 <code>w71-final-browser.json</code>。</p>
 <p>编辑器全量 1007 项通过，定向 102 项通过，类型检查和资源构建通过。Debug 与 Release 构建均零警告，CLI 和宿主健康检查通过。Release 通过 786 项，Debug 首轮通过 785 项并有一项主题安装测试失败，隔离复跑通过。两配置各有 64 项按条件跳过。</p>
+<h2 id="page-pattern-inserter-search-and-categories">TT5-W72 页面样板的分类、搜索与插入</h2>
+<p>基准 <code>8fded046</code>。核读 Docker WordPress 7.1.3 的 <code>usePatternCategories</code>、<code>searchItems</code>、<code>BlockPatternsTab</code>、全屏浏览和样板 REST 控制器，以及二〇二五 1.5 的三个登记样板 PHP。普通页面在 1440px 和 390px 对照搜索、分类与插入。冷目录请求曾显示空结果。对照浏览器复放安装版控制器采集的样板目录响应，编辑、保存、重开与访客页仍由真实 WordPress 处理。</p>
+<table><thead><tr><th>差异</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W72-A 分类</td><td>正文插入器和全屏浏览使用同一套分类。按本地化标签排序，将 <code>query</code> 和 <code>posts</code> 合并显示，使用 <code>core/post-content</code> 辨识起始内容，并补上未分类。原样板的分类标识仍用于保存。两宽核验英文标签和唯一 Posts 入口。</td></tr>
+<tr><td>W72-B 搜索</td><td>按精确标题、标题前缀、多词匹配排列，支持不相邻或顺序不同的词。从样板页签搜索时样板结果优先，匹配的区块随后出现。两宽实测 <code>heading cover</code>、<code>grid products</code> 和 <code>bio tight</code> 找到原先缺失的三个结果。</td></tr>
+<tr><td>W72-C 全屏浏览</td><td>从当前分类打开全屏浏览。本站桌面实测从起始内容进入，搜索找到其他分类的商品样板，清空回到起始内容，Esc 回焦。桌面两站入场均为 0.2 秒。本站保留 390px 全屏入口，原版该宽度从普通插入器选样板。</td></tr>
+</tbody></table>
+<p>W49 缺少配对的封面大标题、商品网格 CTA 和窄边距个人简介，在两站两宽共 12 组完成插入、保存、重开与匿名读回。两站桌面均从插入器拖入封面并撤销重做，商品页核对价格字号，简介从全屏浏览插入。G 盘证据包括 <code>w72-freeze.json</code>、<code>w72-native-source-branches.json</code>、<code>w72-native-search-source.json</code>、<code>w72-pattern-probe-paired.json</code> 和 <code>w72-final-browser.json</code>。</p>
+<p>编辑器 160 个文件共 1007 项通过，类型、正式资产、CLI、宿主健康检查通过。Debug 和 Release 构建零警告，两配置全量分别通过 786 项并按条件跳过 64 项。最终浏览器翻译引用调整经独立 Release 构建、两项翻译定向测试与真实英文界面复验。格式检查退出 0，加载工作区时报告警告。</p>
 </article></main></body></html>

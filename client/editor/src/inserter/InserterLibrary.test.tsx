@@ -616,6 +616,7 @@ describe("区块库", () => {
           title: "首屏",
           categories: ["featured"],
           keywords: ["hero"],
+          blockTypes: ["core/post-content"],
           content: {
             v: 1,
             blocks: [
@@ -636,7 +637,7 @@ describe("区块库", () => {
     await flush();
     expect(patterns.calls).toEqual(["list"]);
     const cats = [...ui.querySelectorAll<HTMLButtonElement>(".npe-ins-cats__tab")];
-    expect(cats.map((c) => c.textContent)).toEqual(["全部", "我的样板", "精选"]);
+    expect(cats.map((c) => c.textContent)).toEqual(["全部", "我的样板", "起始内容", "精选", "未分类"]);
 
     cats[0]!.click();
     await waitForPanel(ui);

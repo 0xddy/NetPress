@@ -3180,6 +3180,7 @@ internal static class SourceMessages
         ["PatternsPanel.OnceConnectedToTheSitePatternsFromYourThemeAnd"] = ["\u8FDE\u4E0A\u7AD9\u70B9\u4E4B\u540E\uFF0C\u4E3B\u9898\u3001\u63D2\u4EF6\u548C\u4F60\u81EA\u5DF1\u521B\u5EFA\u7684\u6837\u677F\u4F1A\u5217\u5728\u8FD9\u91CC\u3002"],
         ["PatternsPanel.SelectABlockThenChooseCreatePatternFromOptionsIn"] = ["\u9009\u4E2D\u533A\u5757\uFF0C\u5728\u5DE5\u5177\u680F\u7684\u300C\u9009\u9879\u300D\u91CC\u70B9\u300C\u521B\u5EFA\u65B0\u6837\u677F\u300D\u3002"],
         ["PatternsPanel.Source"] = ["\u6E90"],
+        ["PatternsPanel.StarterContent"] = ["\u8D77\u59CB\u5185\u5BB9"],
         ["PatternsPanel.Synced"] = ["\u5DF2\u540C\u6B65"],
         ["PatternsPanel.SyncedPattern"] = ["\u540C\u6B65\u6837\u677F"],
         ["PatternsPanel.ThemesAndPlugins"] = ["\u4E3B\u9898\u4E0E\u63D2\u4EF6"],

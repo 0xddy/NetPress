@@ -10,6 +10,7 @@ import {
   PatternGrid,
   PatternListStatus,
   patternTabs,
+  patternsInCategory,
   searchPatterns,
   type PatternListState,
 } from "./PatternsPanel";
@@ -21,15 +22,16 @@ interface PatternExplorerProps {
   readonly service: PatternService;
   readonly state: PatternListState;
   readonly codec: Codec;
+  readonly initialCategory: string;
   /** 返回拒绝插入的原因；成功后由调用方关闭浏览器。 */
   readonly onInsert: (pattern: PatternInfo) => string | null;
   readonly onClose: () => void;
 }
 
 /** 插入器的全屏样板浏览。 */
-export function PatternExplorer({ service, state, codec, onInsert, onClose }: PatternExplorerProps) {
+export function PatternExplorer({ service, state, codec, initialCategory, onInsert, onClose }: PatternExplorerProps) {
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState(ALL_PATTERNS);
+  const [category, setCategory] = useState(initialCategory);
   const [requestedPage, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -38,7 +40,9 @@ export function PatternExplorer({ service, state, codec, onInsert, onClose }: Pa
   const searching = query.trim() !== "";
   const categories = state.list ? patternTabs(state.list) : [];
   const selected = categories.some((item) => item.key === category) ? category : ALL_PATTERNS;
-  const matches = searchPatterns(state.list?.items ?? [], query, searching ? ALL_PATTERNS : selected);
+  const matches = state.list
+    ? searchPatterns(patternsInCategory(state.list, searching ? ALL_PATTERNS : selected), query)
+    : [];
   const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
   const page = Math.min(requestedPage, pages);
   const visible = matches.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);

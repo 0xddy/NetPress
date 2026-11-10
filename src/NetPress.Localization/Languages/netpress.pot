@@ -3694,7 +3694,7 @@ msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:75
 #: client/editor/src/app/header/Header.tsx:102
-#: client/editor/src/inserter/InserterLibrary.tsx:397
+#: client/editor/src/inserter/InserterLibrary.tsx:418
 msgid "CommandPalette.BlockInserter"
 msgstr ""
 
@@ -3786,10 +3786,10 @@ msgstr ""
 
 #: client/editor/src/app/TemplatePartPicker.tsx:51
 #: client/editor/src/app/header/CommandPalette.tsx:199
-#: client/editor/src/canvas/views/QueryStarter.tsx:215
+#: client/editor/src/canvas/views/QueryStarter.tsx:214
 #: client/editor/src/canvas/views/comment-template.ts:147
 #: client/editor/src/canvas/views/query.ts:145
-#: client/editor/src/inserter/InserterLibrary.tsx:445
+#: client/editor/src/inserter/InserterLibrary.tsx:465
 #: client/editor/src/inserter/OpenversePanel.tsx:172
 #: client/npui/src/behaviors/menus.ts:916
 #: client/npui/src/behaviors/tag-suggest.ts:187
@@ -5303,10 +5303,10 @@ msgstr ""
 
 #: client/editor-sdk/src/controls/RefControl.tsx:184
 #: client/editor/src/app/TemplatePartPicker.tsx:47
-#: client/editor/src/canvas/views/QueryStarter.tsx:183
+#: client/editor/src/canvas/views/QueryStarter.tsx:182
 #: client/editor/src/classic/link-options.ts:104
-#: client/editor/src/inserter/InserterLibrary.tsx:430
-#: client/editor/src/inserter/PatternExplorer.tsx:73
+#: client/editor/src/inserter/InserterLibrary.tsx:451
+#: client/editor/src/inserter/PatternExplorer.tsx:77
 #: client/editor/src/inserter/QuickInserter.tsx:126
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:371
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:373
@@ -11525,8 +11525,8 @@ msgstr ""
 msgid "Inlineedit.SomeSelectedPostsHaveThisCategory"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:517
-#: client/editor/src/inserter/PatternExplorer.tsx:78
+#: client/editor/src/inserter/InserterLibrary.tsx:497
+#: client/editor/src/inserter/PatternExplorer.tsx:82
 msgid "InserterLibrary.BlockPatternCategories"
 msgstr ""
 
@@ -11534,6 +11534,7 @@ msgstr ""
 #: client/editor/src/app/NavigationBlockInserter.tsx:47
 #: client/editor/src/inserter/InserterLibrary.tsx:74
 #: client/editor/src/inserter/InserterLibrary.tsx:335
+#: client/editor/src/inserter/InserterLibrary.tsx:394
 #: client/editor/src/inserter/QuickInserter.tsx:136
 #: client/editor/src/inspector/Inspector.tsx:36
 #: client/editor/src/list-view/ListView.tsx:1081
@@ -11558,11 +11559,11 @@ msgstr ""
 msgid "InserterLibrary.CannotBeInsertedHere"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:411
+#: client/editor/src/inserter/InserterLibrary.tsx:432
 msgid "InserterLibrary.CloseBlockInserter"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:553
+#: client/editor/src/inserter/InserterLibrary.tsx:533
 msgid "InserterLibrary.ExploreAllPatterns"
 msgstr ""
 
@@ -11621,7 +11622,7 @@ msgstr ""
 msgid "InserterLibrary.Media"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:531
+#: client/editor/src/inserter/InserterLibrary.tsx:511
 msgid "InserterLibrary.MediaCategories"
 msgstr ""
 
@@ -11633,7 +11634,7 @@ msgstr ""
 msgid "InserterLibrary.NoBlockIsAvailableForThisFile"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:497
+#: client/editor/src/inserter/InserterLibrary.tsx:465
 msgid "InserterLibrary.NoPatternsNamed"
 msgstr ""
 
@@ -11641,7 +11642,7 @@ msgstr ""
 msgid "InserterLibrary.OnlyCanBePlacedIn"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:539
+#: client/editor/src/inserter/InserterLibrary.tsx:519
 #: client/editor/src/inserter/MediaPanel.tsx:509
 #: client/editor/src/inspector/BackgroundImageRow.tsx:188
 #: client/editor/src/toolbar/AudioControls.tsx:196
@@ -11658,8 +11659,7 @@ msgstr ""
 msgid "InserterLibrary.PatternIsEmpty"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:486
-#: client/editor/src/inserter/InserterLibrary.tsx:506
+#: client/editor/src/inserter/InserterLibrary.tsx:483
 msgid "InserterLibrary.PatternSearchResults"
 msgstr ""
 
@@ -11675,11 +11675,11 @@ msgstr ""
 msgid "InserterLibrary.TheBlockIsNotAvailableOnThisSite"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:524
+#: client/editor/src/inserter/InserterLibrary.tsx:504
 msgid "InserterLibrary.TheMediaLibraryCannotBeReachedFromHere"
 msgstr ""
 
-#: client/editor/src/inserter/InserterLibrary.tsx:405
+#: client/editor/src/inserter/InserterLibrary.tsx:426
 msgid "InserterLibrary.WhatToInsert"
 msgstr ""
 
@@ -13338,7 +13338,7 @@ msgstr ""
 
 #: client/editor-sdk/src/controls/MediaControl.tsx:105
 #: client/editor-sdk/src/controls/RefControl.tsx:164
-#: client/editor/src/canvas/views/QueryStarter.tsx:165
+#: client/editor/src/canvas/views/QueryStarter.tsx:164
 #: client/editor/src/inspector/GroupPositionPanel.tsx:149
 #: client/npui/src/behaviors/media-field.ts:120
 #: client/npui/src/behaviors/media-library.ts:996
@@ -13697,7 +13697,7 @@ msgid "MediaPanel.NoMatch"
 msgstr ""
 
 #: client/editor/src/inserter/MediaPanel.tsx:123
-#: client/editor/src/inserter/PatternsPanel.tsx:116
+#: client/editor/src/inserter/PatternsPanel.tsx:138
 #: client/npui/src/behaviors/media-picker.ts:2281
 msgid "MediaPanel.RequestFailed"
 msgstr ""
@@ -15853,19 +15853,19 @@ msgstr ""
 msgid "Pattern.ThisPatternIsEmpty"
 msgstr ""
 
-#: client/editor/src/inserter/PatternExplorer.tsx:118
+#: client/editor/src/inserter/PatternExplorer.tsx:122
 msgid "PatternExplorer.FirstPage"
 msgstr ""
 
-#: client/editor/src/inserter/PatternExplorer.tsx:125
+#: client/editor/src/inserter/PatternExplorer.tsx:129
 msgid "PatternExplorer.LastPage"
 msgstr ""
 
-#: client/editor/src/inserter/PatternExplorer.tsx:122
+#: client/editor/src/inserter/PatternExplorer.tsx:126
 msgid "PatternExplorer.PageOf"
 msgstr ""
 
-#: client/editor/src/inserter/PatternExplorer.tsx:100
+#: client/editor/src/inserter/PatternExplorer.tsx:104
 msgid "PatternExplorer.PatternsFound"
 msgstr ""
 
@@ -16089,6 +16089,7 @@ msgstr ""
 msgid "PatternWorkspace.Theme"
 msgstr ""
 
+#: client/editor/src/inserter/PatternsPanel.tsx:69
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:433
 msgid "PatternWorkspace.Uncategorized"
 msgstr ""
@@ -16097,9 +16098,9 @@ msgstr ""
 msgid "Patterns.SyncedName"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:48
-#: client/editor/src/inserter/PatternsPanel.tsx:379
-#: client/editor/src/inserter/PatternsPanel.tsx:384
+#: client/editor/src/inserter/PatternsPanel.tsx:54
+#: client/editor/src/inserter/PatternsPanel.tsx:401
+#: client/editor/src/inserter/PatternsPanel.tsx:406
 #: client/editor/src/toolbar/IconToolbar.tsx:237
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:98
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:145
@@ -16114,32 +16115,32 @@ msgstr ""
 msgid "PatternsPanel.All"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:109
+#: client/editor/src/inserter/PatternsPanel.tsx:131
 msgid "PatternsPanel.BlocksIncluding"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:423
+#: client/editor/src/inserter/PatternsPanel.tsx:445
 msgid "PatternsPanel.ClickAPatternToInsertItIntoTheCanvas"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:170
+#: client/editor/src/inserter/PatternsPanel.tsx:192
 msgid "PatternsPanel.CouldNotRetrievePatterns"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:422
+#: client/editor/src/inserter/PatternsPanel.tsx:444
 msgid "PatternsPanel.DragOrClickToInsert"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:106
+#: client/editor/src/inserter/PatternsPanel.tsx:128
 msgid "PatternsPanel.EmptyPattern"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:394
+#: client/editor/src/inserter/PatternsPanel.tsx:416
 msgid "PatternsPanel.FilterBlockPatterns"
 msgstr ""
 
-#: client/editor/src/inserter/PatternExplorer.tsx:115
-#: client/editor/src/inserter/PatternsPanel.tsx:441
+#: client/editor/src/inserter/PatternExplorer.tsx:119
+#: client/editor/src/inserter/PatternsPanel.tsx:463
 #: client/npui/src/behaviors/comments.ts:259
 #: client/npui/src/behaviors/plugins.ts:540
 #: client/npui/src/behaviors/roles.ts:136
@@ -16148,47 +16149,51 @@ msgid "PatternsPanel.Items"
 msgstr ""
 
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:160
-#: client/editor/src/inserter/PatternsPanel.tsx:180
+#: client/editor/src/inserter/PatternsPanel.tsx:202
 msgid "PatternsPanel.LoadingPatterns"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:50
+#: client/editor/src/inserter/PatternsPanel.tsx:56
 #: client/editor/src/patterns/CreatePatternDialog.tsx:170
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:392
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:677
 msgid "PatternsPanel.MyPatterns"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:427
+#: client/editor/src/inserter/PatternsPanel.tsx:449
 msgid "PatternsPanel.NoPatternsInThisCategoryMatchTheFilters"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:163
-#: client/editor/src/inserter/PatternsPanel.tsx:186
+#: client/editor/src/inserter/PatternsPanel.tsx:185
+#: client/editor/src/inserter/PatternsPanel.tsx:208
 msgid "PatternsPanel.NoPatternsYet"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:386
+#: client/editor/src/inserter/PatternsPanel.tsx:408
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:147
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:721
 msgid "PatternsPanel.NotSynced"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:164
+#: client/editor/src/inserter/PatternsPanel.tsx:186
 msgid "PatternsPanel.OnceConnectedToTheSitePatternsFromYourThemeAnd"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:187
+#: client/editor/src/inserter/PatternsPanel.tsx:209
 msgid "PatternsPanel.SelectABlockThenChooseCreatePatternFromOptionsIn"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:399
+#: client/editor/src/inserter/PatternsPanel.tsx:421
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:134
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:724
 msgid "PatternsPanel.Source"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:385
+#: client/editor/src/inserter/PatternsPanel.tsx:58
+msgid "PatternsPanel.StarterContent"
+msgstr ""
+
+#: client/editor/src/inserter/PatternsPanel.tsx:407
 #: client/editor/src/inspector/PatternRefPanel.tsx:40
 #: client/editor/src/patterns/CreatePatternDialog.tsx:273
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:146
@@ -16198,16 +16203,16 @@ msgstr ""
 msgid "PatternsPanel.Synced"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:106
+#: client/editor/src/inserter/PatternsPanel.tsx:128
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:563
 msgid "PatternsPanel.SyncedPattern"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:380
+#: client/editor/src/inserter/PatternsPanel.tsx:402
 msgid "PatternsPanel.ThemesAndPlugins"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:409
+#: client/editor/src/inserter/PatternsPanel.tsx:431
 #: client/npui/src/behaviors/media-library.ts:1000
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:752
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:192
@@ -16215,7 +16220,7 @@ msgstr ""
 msgid "PatternsPanel.Type"
 msgstr ""
 
-#: client/editor/src/inserter/PatternsPanel.tsx:381
+#: client/editor/src/inserter/PatternsPanel.tsx:403
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:100
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:195
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:232
@@ -18835,7 +18840,7 @@ msgstr ""
 #: client/editor/src/canvas/views/terms-query.tsx:294
 #: client/editor/src/inserter/MediaPanel.tsx:392
 #: client/editor/src/inserter/OpenversePanel.tsx:161
-#: client/editor/src/inserter/PatternsPanel.tsx:173
+#: client/editor/src/inserter/PatternsPanel.tsx:195
 #: client/editor/src/inspector/AvatarPanel.tsx:145
 #: client/editor/src/inspector/CategoriesPanel.tsx:152
 #: client/editor/src/inspector/LatestPostsPanel.tsx:513
@@ -19463,24 +19468,24 @@ msgstr ""
 msgid "QueryPanel.ZA"
 msgstr ""
 
-#: client/editor/src/canvas/views/QueryStarter.tsx:132
+#: client/editor/src/canvas/views/QueryStarter.tsx:131
 msgid "QueryStarter.AddTextOrBlocksThatWillDisplayWhenAQuery"
 msgstr ""
 
-#: client/editor/src/canvas/views/QueryStarter.tsx:91
+#: client/editor/src/canvas/views/QueryStarter.tsx:90
 msgid "QueryStarter.BlockVariations"
 msgstr ""
 
 #: client/editor/src/app/TemplateDesigns.tsx:59
-#: client/editor/src/canvas/views/QueryStarter.tsx:176
+#: client/editor/src/canvas/views/QueryStarter.tsx:175
 msgid "QueryStarter.ChooseAPattern"
 msgstr ""
 
-#: client/editor/src/canvas/views/QueryStarter.tsx:160
+#: client/editor/src/canvas/views/QueryStarter.tsx:159
 msgid "QueryStarter.ChooseAPatternForTheQueryLoopOrStartBlank"
 msgstr ""
 
-#: client/editor/src/canvas/views/QueryStarter.tsx:89
+#: client/editor/src/canvas/views/QueryStarter.tsx:88
 msgid "QueryStarter.ChooseAVariationToStartWith"
 msgstr ""
 
@@ -19488,22 +19493,22 @@ msgstr ""
 msgid "QueryStarter.ImageDateTitle"
 msgstr ""
 
-#: client/editor/src/canvas/views/QueryStarter.tsx:192
+#: client/editor/src/canvas/views/QueryStarter.tsx:191
 #: client/editor/src/inserter/InserterLibrary.tsx:80
-#: client/editor/src/inserter/InserterLibrary.tsx:478
-#: client/editor/src/inserter/PatternExplorer.tsx:37
+#: client/editor/src/inserter/InserterLibrary.tsx:475
+#: client/editor/src/inserter/PatternExplorer.tsx:39
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:387
 msgid "QueryStarter.Patterns"
 msgstr ""
 
-#: client/editor/src/canvas/views/QueryStarter.tsx:84
+#: client/editor/src/canvas/views/QueryStarter.tsx:83
 #: client/editor/src/inspector/query/QueryPanel.tsx:422
 #: client/editor/src/schema/query-definitions.ts:16
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:582
 msgid "QueryStarter.QueryLoop"
 msgstr ""
 
-#: client/editor/src/canvas/views/QueryStarter.tsx:169
+#: client/editor/src/canvas/views/QueryStarter.tsx:168
 msgid "QueryStarter.StartBlank"
 msgstr ""
 
@@ -19772,7 +19777,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/query-pagination.ts:88
 #: client/editor/src/inserter/MediaPanel.tsx:488
-#: client/editor/src/inserter/PatternExplorer.tsx:123
+#: client/editor/src/inserter/PatternExplorer.tsx:127
 #: client/editor/src/schema/query-definitions.ts:71
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:650
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:142
@@ -19788,7 +19793,7 @@ msgid "Querypagination.NextPageLink"
 msgstr ""
 
 #: client/editor/src/canvas/views/query-pagination.ts:46
-#: client/editor/src/inserter/PatternExplorer.tsx:117
+#: client/editor/src/inserter/PatternExplorer.tsx:121
 #: client/editor/src/schema/query-definitions.ts:46
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:25
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:614
@@ -19798,7 +19803,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/query-pagination.ts:87
 #: client/editor/src/inserter/MediaPanel.tsx:479
-#: client/editor/src/inserter/PatternExplorer.tsx:120
+#: client/editor/src/inserter/PatternExplorer.tsx:124
 #: client/editor/src/schema/query-definitions.ts:57
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:628
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:142

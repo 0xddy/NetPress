@@ -12,7 +12,6 @@ import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { DropdownMenu } from "../app/components/DropdownMenu";
 import { Button } from "../app/components/Button";
 import type {
-  PatternCategory,
   PatternInfo,
   PatternList,
   PatternService,
@@ -24,6 +23,8 @@ import type { CategoryTab } from "./CategoryTabs";
 /** 「全部」与「我的样板」两个虚拟分类的键。 */
 export const ALL_PATTERNS = "";
 export const MY_PATTERNS = "#user";
+const STARTER_PATTERNS = "#starter";
+const UNCATEGORIZED_PATTERNS = "uncategorized";
 
 /** 样板按 1200 宽排版（WP 的样板预览视口）。 */
 const PATTERN_VIEWPORT = 1200;
@@ -34,47 +35,68 @@ const GRID_PREVIEW_WIDTH = 155;
 /** 全屏三列时一列的预览宽。 */
 const EXPLORER_PREVIEW_WIDTH = 322;
 
-/** 筛选里列的分类：响应里给的分类按顺序、只留有样板的；样板上有、响应里没给的排在后面按原名显示。 */
-export function patternCategories(list: PatternList): PatternCategory[] {
-  const used = new Set(list.items.flatMap((item) => item.categories));
-  const out = list.categories.filter((category) => used.has(category.name));
-  const known = new Set(list.categories.map((category) => category.name));
-  for (const name of used) if (!known.has(name)) out.push({ name, label: name, termId: null });
-  return out;
+function categoryKey(name: string): string {
+  return name === "query" ? "posts" : name;
 }
 
-/** 分类列表：全部、我的样板（有用户样板时）、再是各分类。 */
+function isStarter(pattern: PatternInfo): boolean {
+  return pattern.blockTypes?.includes("core/post-content") === true;
+}
+
+function isUncategorized(pattern: PatternInfo, known: ReadonlySet<string>): boolean {
+  return pattern.categories.includes(UNCATEGORIZED_PATTERNS) ||
+    !pattern.categories.some((name) => known.has(categoryKey(name)));
+}
+
+/** 仅用于浏览目录，保留原分类标识供样板保存使用。 */
 export function patternTabs(list: PatternList): CategoryTab[] {
+  if (list.items.length === 0) return [];
   const tabs: CategoryTab[] = [{ key: ALL_PATTERNS, label: __("PatternsPanel.All") }];
   if (list.items.some((item) => item.source === "user"))
     tabs.push({ key: MY_PATTERNS, label: __("PatternsPanel.MyPatterns") });
-  for (const category of patternCategories(list))
-    tabs.push({ key: category.name, label: category.label });
+  if (list.items.some(isStarter))
+    tabs.push({ key: STARTER_PATTERNS, label: __("PatternsPanel.StarterContent") });
+  const known = new Map<string, string>();
+  for (const category of list.categories) {
+    const key = categoryKey(category.name);
+    if (!known.has(key) || key === category.name) known.set(key, category.label);
+  }
+  const used = new Set(list.items.flatMap((item) => item.categories.map(categoryKey)));
+  tabs.push(...[...known].filter(([key]) => key !== UNCATEGORIZED_PATTERNS && used.has(key))
+    .map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label)));
+  const knownKeys = new Set(known.keys());
+  if (list.items.some((item) => isUncategorized(item, knownKeys)))
+    tabs.push({ key: UNCATEGORIZED_PATTERNS, label: known.get(UNCATEGORIZED_PATTERNS) ?? __("PatternWorkspace.Uncategorized") });
   return tabs;
 }
 
-function normalize(text: string): string {
-  return text.trim().toLowerCase();
+export function patternsInCategory(list: PatternList, category: string): readonly PatternInfo[] {
+  if (category === ALL_PATTERNS) return list.items;
+  if (category === MY_PATTERNS) return list.items.filter((pattern) => pattern.source === "user");
+  if (category === STARTER_PATTERNS) return list.items.filter(isStarter);
+  if (category === UNCATEGORIZED_PATTERNS) {
+    const known = new Set(list.categories.map(({ name }) => categoryKey(name)));
+    return list.items.filter((pattern) => isUncategorized(pattern, known));
+  }
+  return list.items.filter((pattern) => pattern.categories.some((name) => categoryKey(name) === category));
 }
 
-/** 按分类（空 = 全部，MY_PATTERNS = 用户样板）与查询词（名称、关键词、说明包含）筛样板。 */
-export function searchPatterns(
-  items: readonly PatternInfo[],
-  query: string,
-  category: string,
-): PatternInfo[] {
-  const q = normalize(query);
-  return items.filter((item) => {
-    if (category === MY_PATTERNS) {
-      if (item.source !== "user") return false;
-    } else if (category !== ALL_PATTERNS && !item.categories.includes(category)) return false;
-    if (q === "") return true;
-    return (
-      normalize(item.title).includes(q) ||
-      item.keywords.some((k) => normalize(k).includes(q)) ||
-      normalize(item.description ?? "").includes(q)
-    );
-  });
+function normalizeSearch(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
+}
+
+/** 与原版一致优先精确标题和标题前缀，其余结果匹配分散的词。 */
+export function searchPatterns(items: readonly PatternInfo[], query: string): readonly PatternInfo[] {
+  const normalized = normalizeSearch(query);
+  const words = normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (words.length === 0) return items;
+  return items.map((pattern) => {
+    const title = normalizeSearch(pattern.title);
+    if (title === normalized) return { pattern, rank: 3 };
+    if (title.startsWith(normalized)) return { pattern, rank: 2 };
+    const text = normalizeSearch([pattern.name, pattern.title, pattern.description, ...pattern.keywords].join(" "));
+    return { pattern, rank: words.every((word) => text.includes(word)) ? 1 : 0 };
+  }).filter(({ rank }) => rank > 0).sort((a, b) => b.rank - a.rank).map(({ pattern }) => pattern);
 }
 
 /** 分类面板的筛选（WP 的「源」与「类型」）。 */
@@ -373,7 +395,7 @@ export function PatternCategoryPanel({
   const [filter, setFilter] = useState<PatternFilter>(NO_FILTER);
   const list = state.list;
   const shown = list
-    ? filterPatterns(searchPatterns(list.items, "", category.key), filter)
+    ? filterPatterns(patternsInCategory(list, category.key), filter)
     : ([] as PatternInfo[]);
   const sources: { readonly id: PatternFilter["source"]; readonly label: string }[] = [
     { id: "all", label: __("PatternsPanel.All") },
