@@ -649,6 +649,11 @@ it("窄屏从概览选择区块并关闭设置后能继续编辑，概览收起�
       key: "O", code: "KeyO", altKey: true, shiftKey: true, bubbles: true, cancelable: true,
     }));
   });
+  const settingsKey = () => act(async () => {
+    host.ownerDocument.activeElement?.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "<", code: "Comma", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true,
+    }));
+  });
   await act(async () => overview.focus());
   await overviewKey();
   await act(async () => {
@@ -666,6 +671,13 @@ it("窄屏从概览选择区块并关闭设置后能继续编辑，概览收起�
   expect(mounted.services.ui.get().secondary).toBe("listView");
   expect(host.ownerDocument.activeElement).toBe(closeSettings());
   await act(async () => closeSettings().click());
+  expect(host.querySelector(".npe-app__sidebar")).toBeNull();
+  expect(host.ownerDocument.activeElement?.closest(".npe-list-view-panel")).not.toBeNull();
+
+  await settingsKey();
+  expect(host.ownerDocument.activeElement?.closest(".npe-app__sidebar")).not.toBeNull();
+  expect(mounted.services.ui.get().sidebarTab).toBe("block");
+  await settingsKey();
   expect(host.querySelector(".npe-app__sidebar")).toBeNull();
   expect(host.ownerDocument.activeElement?.closest(".npe-list-view-panel")).not.toBeNull();
 

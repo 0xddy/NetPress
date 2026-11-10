@@ -55,6 +55,12 @@ html:has(.npe-app) {
   box-sizing: border-box;
 }
 
+/* 键盘轮换时标出当前编辑器区域，不影响其中控件的焦点样式。 */
+.npe-app [role="region"][tabindex="-1"]:focus-visible {
+  outline: 4px solid var(--npa-wp-accent);
+  outline-offset: -4px;
+}
+
 /* —— 顶栏 —— */
 .npe-app__header {
   position: relative;

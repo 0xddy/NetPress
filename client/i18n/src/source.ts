@@ -1268,6 +1268,7 @@ export const sourceMessages: Record<string, string> = {
   "KeyboardShortcuts.GroupMultipleBlocks": "\u5C06\u9009\u4E2D\u7684\u591A\u4E2A\u533A\u5757\u521B\u5EFA\u4E3A\u5206\u7EC4\u3002",
   "KeyboardShortcuts.InsertANewBlockAfterTheSelectedBlocks": "\u5728\u9009\u4E2D\u7684\u533A\u5757\u540E\u63D2\u5165\u4E00\u4E2A\u65B0\u533A\u5757\u3002",
   "KeyboardShortcuts.InsertANewBlockBeforeTheSelectedBlocks": "\u5728\u9009\u4E2D\u7684\u533A\u5757\u524D\u63D2\u5165\u4E00\u4E2A\u65B0\u533A\u5757\u3002",
+  "KeyboardShortcuts.ListViewShortcuts": "\u5217\u8868\u89C6\u56FE\u5FEB\u6377\u952E",
   "KeyboardShortcuts.MakeTheSelectedTextBold": "\u5C06\u9009\u4E2D\u7684\u6587\u5B57\u52A0\u7C97\u3002",
   "KeyboardShortcuts.MakeTheSelectedTextItalic": "\u5C06\u9009\u4E2D\u7684\u6587\u5B57\u8BBE\u4E3A\u659C\u4F53\u3002",
   "KeyboardShortcuts.MoveTheSelectedBlocksDown": "\u5411\u4E0B\u79FB\u52A8\u6240\u9009\u533A\u5757\u3002",

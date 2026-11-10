@@ -699,7 +699,7 @@ msgstr ""
 
 #: client/editor/src/app/actions.ts:149
 #: client/editor/src/app/actions.ts:185
-#: client/editor/src/app/header/Header.tsx:208
+#: client/editor/src/app/header/Header.tsx:210
 #: client/editor/src/app/sidebar/PublishPanel.tsx:129
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:59
 msgid "Actions.View"
@@ -3697,13 +3697,13 @@ msgid "Columns.TwoThirdsOneThird"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:75
-#: client/editor/src/app/header/Header.tsx:102
+#: client/editor/src/app/header/Header.tsx:103
 #: client/editor/src/inserter/InserterLibrary.tsx:418
 msgid "CommandPalette.BlockInserter"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:93
-#: client/editor/src/app/header/MoreMenu.tsx:72
+#: client/editor/src/app/header/MoreMenu.tsx:73
 msgid "CommandPalette.CodeEditor"
 msgstr ""
 
@@ -3742,19 +3742,19 @@ msgid "CommandPalette.Content"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:51
-#: client/editor/src/app/header/MoreMenu.tsx:30
+#: client/editor/src/app/header/MoreMenu.tsx:31
 #: client/editor/src/app/header/PreferencesModal.tsx:239
 msgid "CommandPalette.DistractionFree"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:63
-#: client/editor/src/app/header/MoreMenu.tsx:45
+#: client/editor/src/app/header/MoreMenu.tsx:46
 msgid "CommandPalette.FullscreenMode"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:99
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:167
-#: client/editor/src/app/header/MoreMenu.tsx:99
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:202
+#: client/editor/src/app/header/MoreMenu.tsx:100
 #: client/editor/src/classic/main.ts:351
 #: client/editor/src/classic/tools-dialog.ts:409
 msgid "CommandPalette.KeyboardShortcuts"
@@ -3813,8 +3813,8 @@ msgid "CommandPalette.SearchCommandsAndSettings"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:81
-#: client/editor/src/app/header/Header.tsx:235
-#: client/editor/src/app/sidebar/Sidebar.tsx:110
+#: client/editor/src/app/header/Header.tsx:237
+#: client/editor/src/app/sidebar/Sidebar.tsx:138
 #: client/editor/src/inspector/CommentsPanel.tsx:268
 #: client/editor/src/inspector/CommentsPanel.tsx:270
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:87
@@ -3832,7 +3832,7 @@ msgid "CommandPalette.Settings"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:57
-#: client/editor/src/app/header/MoreMenu.tsx:38
+#: client/editor/src/app/header/MoreMenu.tsx:39
 #: client/editor/src/app/header/PreferencesModal.tsx:248
 msgid "CommandPalette.SpotlightMode"
 msgstr ""
@@ -3846,13 +3846,13 @@ msgid "CommandPalette.Suggestions"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:45
-#: client/editor/src/app/header/MoreMenu.tsx:23
+#: client/editor/src/app/header/MoreMenu.tsx:24
 #: client/editor/src/app/header/PreferencesModal.tsx:232
 msgid "CommandPalette.TopToolbar"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:87
-#: client/editor/src/app/header/MoreMenu.tsx:65
+#: client/editor/src/app/header/MoreMenu.tsx:66
 msgid "CommandPalette.VisualEditor"
 msgstr ""
 
@@ -4704,7 +4704,7 @@ msgstr ""
 msgid "Common.ASingleColumnWithinAColumnsBlock"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:101
+#: client/editor/src/app/header/Header.tsx:102
 #: client/editor/src/canvas/views/gallery.ts:276
 #: client/editor/src/patterns/CreatePatternDialog.tsx:294
 #: client/editor/src/toolbar/segments.tsx:380
@@ -4855,7 +4855,7 @@ msgstr ""
 #: client/editor/src/app/canvas/ConflictDialog.tsx:22
 #: client/editor/src/app/components/Modal.tsx:117
 #: client/editor/src/app/components/Popover.tsx:260
-#: client/editor/src/app/header/Header.tsx:101
+#: client/editor/src/app/header/Header.tsx:102
 #: client/editor/src/app/secondary/ListViewPanel.tsx:77
 #: client/editor/src/app/sidebar/controls/controls.tsx:50
 #: client/editor/src/canvas/views/classic-block.tsx:198
@@ -7371,7 +7371,7 @@ msgstr ""
 msgid "DesignSection.ExitPattern"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:73
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:103
 msgid "DesignSection.ExitPatternInCanvas"
 msgstr ""
 
@@ -10133,25 +10133,25 @@ msgstr ""
 msgid "GroupLayout.WrapAsRow"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:136
+#: client/editor/src/app/header/Header.tsx:137
 #: client/editor/src/app/secondary/ListViewPanel.tsx:74
 #: client/editor/src/app/secondary/SecondarySidebar.tsx:61
 msgid "Header.DocumentOverview"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:91
+#: client/editor/src/app/header/Header.tsx:92
 msgid "Header.DocumentTools"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:198
+#: client/editor/src/app/header/Header.tsx:200
 msgid "Header.EditorTopBar"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:164
+#: client/editor/src/app/header/Header.tsx:166
 msgid "Header.OpenCommandPaletteCtrlK"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:125
+#: client/editor/src/app/header/Header.tsx:126
 #: client/editor/src/classic/tools-dialog.ts:391
 #: client/editor/src/ui/Bar.tsx:65
 #: client/editor/src/ui/Bar.tsx:66
@@ -10159,7 +10159,7 @@ msgstr ""
 msgid "Header.Redo"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:130
+#: client/editor/src/app/header/Header.tsx:131
 #: client/editor/src/canvas/create.ts:280
 #: client/editor/src/canvas/create.ts:281
 #: client/editor/src/list-view/ListView.tsx:630
@@ -10167,7 +10167,7 @@ msgstr ""
 msgid "Header.Redone"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:114
+#: client/editor/src/app/header/Header.tsx:115
 #: client/editor/src/app/mount.ts:321
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:145
 #: client/editor/src/classic/tools-dialog.ts:390
@@ -10181,7 +10181,7 @@ msgstr ""
 msgid "Header.Undo"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:119
+#: client/editor/src/app/header/Header.tsx:120
 #: client/editor/src/canvas/create.ts:279
 #: client/editor/src/list-view/ListView.tsx:630
 #: client/editor/src/ui/Bar.tsx:58
@@ -10189,14 +10189,14 @@ msgid "Header.Undone"
 msgstr ""
 
 #: client/editor/src/app/NavigationPageCreator.tsx:60
-#: client/editor/src/app/header/Header.tsx:165
-#: client/editor/src/app/header/Header.tsx:170
+#: client/editor/src/app/header/Header.tsx:167
+#: client/editor/src/app/header/Header.tsx:172
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:89
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:200
 msgid "Header.Untitled"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:65
+#: client/editor/src/app/header/Header.tsx:66
 msgid "Header.ZoomOut"
 msgstr ""
 
@@ -11761,191 +11761,195 @@ msgstr ""
 msgid "JsonControl.InvalidJSON"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:81
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:111
 msgid "KeyboardShortcuts.BlockShortcuts"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:128
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:157
 msgid "KeyboardShortcuts.ChangeTheBlockTypeAfterAddingANewParagraph"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:72
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:102
 msgid "KeyboardShortcuts.ClearSelection"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:84
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:197
 msgid "KeyboardShortcuts.CollapseOtherListItems"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:160
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:189
 msgid "KeyboardShortcuts.ConvertTheCurrentParagraphOrHeadingToAHeadingOf"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:141
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:170
 msgid "KeyboardShortcuts.ConvertTheSelectedTextIntoALink"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:151
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:180
 msgid "KeyboardShortcuts.ConvertTheSelectedTextToInlineCode"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:85
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:114
 msgid "KeyboardShortcuts.CopyTheSelectedBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:86
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:115
 msgid "KeyboardShortcuts.CutTheSelectedBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:109
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:138
 msgid "KeyboardShortcuts.DeleteSelection"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:27
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:49
 msgid "KeyboardShortcuts.DisplayTheseKeyboardShortcuts"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:93
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:122
 msgid "KeyboardShortcuts.DuplicateTheSelectedBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:40
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:70
 msgid "KeyboardShortcuts.EnableOrDisableFullscreenMode"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:56
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:86
 msgid "KeyboardShortcuts.EnterOrExitDistractionFreeMode"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:33
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:55
 msgid "KeyboardShortcuts.GlobalShortcuts"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:83
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:113
 msgid "KeyboardShortcuts.GroupMultipleBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:105
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:134
 msgid "KeyboardShortcuts.InsertANewBlockAfterTheSelectedBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:101
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:130
 msgid "KeyboardShortcuts.InsertANewBlockBeforeTheSelectedBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:138
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:195
+msgid "KeyboardShortcuts.ListViewShortcuts"
+msgstr ""
+
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:167
 msgid "KeyboardShortcuts.MakeTheSelectedTextBold"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:139
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:168
 msgid "KeyboardShortcuts.MakeTheSelectedTextItalic"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:118
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:147
 msgid "KeyboardShortcuts.MoveTheSelectedBlocksDown"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:114
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:143
 msgid "KeyboardShortcuts.MoveTheSelectedBlocksUp"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:38
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:68
 msgid "KeyboardShortcuts.NavigateToTheNearestToolbar"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:36
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:59
 msgid "KeyboardShortcuts.NextRegion"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:137
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:166
 msgid "KeyboardShortcuts.NonBreakingSpace"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:35
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:57
 msgid "KeyboardShortcuts.OpenCommandPalette"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:89
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:118
 msgid "KeyboardShortcuts.PasteTheCopiedStyleToTheSelectedBlockS"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:87
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:116
 msgid "KeyboardShortcuts.PasteTheSelectedBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:136
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:165
 msgid "KeyboardShortcuts.PostLinkAutocomplete"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:37
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:64
 msgid "KeyboardShortcuts.PreviousRegion"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:50
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:80
 msgid "KeyboardShortcuts.RedoYourLastUndo"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:144
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:173
 msgid "KeyboardShortcuts.RemoveALink"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:97
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:126
 msgid "KeyboardShortcuts.RemoveTheSelectedBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:122
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:151
 msgid "KeyboardShortcuts.RenameTheSelectedBlock"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:47
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:77
 msgid "KeyboardShortcuts.SaveYourChanges"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:69
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:99
 msgid "KeyboardShortcuts.SelectAllTextWhenTypingPressAgainToSelectAll"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:75
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:105
 msgid "KeyboardShortcuts.SelectTextAcrossMultipleBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:66
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:96
 msgid "KeyboardShortcuts.SelectionShortcuts"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:54
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:84
 msgid "KeyboardShortcuts.ShowOrHideListView"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:124
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:153
 msgid "KeyboardShortcuts.ShowOrHideTheSelectedBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:60
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:90
 msgid "KeyboardShortcuts.ShowOrHideTheSettingsSidebar"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:147
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:176
 msgid "KeyboardShortcuts.StrikethroughTheSelectedText"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:44
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:74
 msgid "KeyboardShortcuts.SwitchBetweenVisualEditorAndCodeEditor"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:134
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:163
 msgid "KeyboardShortcuts.TextFormatting"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:155
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:184
 msgid "KeyboardShortcuts.TransformTheCurrentHeadingToAParagraph"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:145
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:174
 msgid "KeyboardShortcuts.UnderlineTheSelectedText"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:48
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:78
 msgid "KeyboardShortcuts.UndoYourLastChanges"
 msgstr ""
 
@@ -14714,47 +14718,47 @@ msgstr ""
 msgid "Module.ThePageScriptDidNotLoad"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:24
+#: client/editor/src/app/header/MoreMenu.tsx:25
 msgid "MoreMenu.AccessAllBlockAndDocumentToolsInASinglePlace"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:119
+#: client/editor/src/app/header/MoreMenu.tsx:120
 msgid "MoreMenu.AllContentCopied"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:106
+#: client/editor/src/app/header/MoreMenu.tsx:107
 msgid "MoreMenu.CopyAllBlocks"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:120
+#: client/editor/src/app/header/MoreMenu.tsx:121
 msgid "MoreMenu.CopyFailedPleasePressCtrlAThenCtrlC"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:61
+#: client/editor/src/app/header/MoreMenu.tsx:62
 #: client/editor/src/ui/Bar.tsx:37
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:722
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:864
 msgid "MoreMenu.Editor"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:39
+#: client/editor/src/app/header/MoreMenu.tsx:40
 msgid "MoreMenu.FocusOnOneBlockAtATime"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:53
+#: client/editor/src/app/header/MoreMenu.tsx:54
 msgid "MoreMenu.FullscreenModeDisabled"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:54
+#: client/editor/src/app/header/MoreMenu.tsx:55
 msgid "MoreMenu.FullscreenModeEnabled"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:126
+#: client/editor/src/app/header/MoreMenu.tsx:127
 #: client/editor/src/patterns/ResolvedPatternActions.tsx:27
 msgid "MoreMenu.ManagePatterns"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:137
+#: client/editor/src/app/header/MoreMenu.tsx:138
 #: client/editor/src/inserter/MediaPanel.tsx:453
 #: client/editor/src/inserter/OpenversePanel.tsx:205
 #: client/editor/src/list-view/ListView.tsx:1161
@@ -14774,30 +14778,30 @@ msgstr ""
 msgid "MoreMenu.Options"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:81
+#: client/editor/src/app/header/MoreMenu.tsx:82
 msgid "MoreMenu.Panels"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:46
+#: client/editor/src/app/header/MoreMenu.tsx:47
 msgid "MoreMenu.ShowAndHideTheAdminUserInterface"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:86
+#: client/editor/src/app/header/MoreMenu.tsx:87
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:776
 msgid "MoreMenu.SwitchToTheClassicEditor"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:94
+#: client/editor/src/app/header/MoreMenu.tsx:95
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:205
 msgid "MoreMenu.Tools"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:19
+#: client/editor/src/app/header/MoreMenu.tsx:20
 #: src/NetPress.Admin/Components/Shared/SavedListViews.razor:9
 msgid "MoreMenu.View"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:31
+#: client/editor/src/app/header/MoreMenu.tsx:32
 msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
@@ -14825,7 +14829,7 @@ msgstr ""
 #: client/editor/src/app/NavigationBlockInserter.tsx:40
 #: client/editor/src/app/NavigationPageCreator.tsx:52
 #: client/editor/src/app/header/CommandPalette.tsx:41
-#: client/editor/src/app/header/Header.tsx:207
+#: client/editor/src/app/header/Header.tsx:209
 #: client/editor/src/app/header/PreferencesModal.tsx:146
 #: client/editor/src/app/related-editor.tsx:86
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:20
@@ -15206,7 +15210,7 @@ msgstr ""
 msgid "Notes.Actions"
 msgstr ""
 
-#: client/editor/src/app/header/KeyboardShortcuts.tsx:121
+#: client/editor/src/app/header/KeyboardShortcuts.tsx:150
 #: client/editor/src/app/notes/Notes.tsx:233
 #: client/editor/src/toolbar/BlockTools.tsx:419
 msgid "Notes.Add"
@@ -15220,8 +15224,8 @@ msgstr ""
 msgid "Notes.AddReply"
 msgstr ""
 
-#: client/editor/src/app/header/Header.tsx:227
-#: client/editor/src/app/header/MoreMenu.tsx:130
+#: client/editor/src/app/header/Header.tsx:229
+#: client/editor/src/app/header/MoreMenu.tsx:131
 #: client/editor/src/app/notes/Notes.tsx:219
 #: client/editor/src/app/notes/Notes.tsx:220
 #: client/editor/src/app/notes/Notes.tsx:224
@@ -18848,13 +18852,13 @@ msgstr ""
 msgid "Preferences.ThemeStylesHelp"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:131
+#: client/editor/src/app/header/MoreMenu.tsx:132
 #: client/editor/src/app/header/PreferencesModal.tsx:104
 #: client/editor/src/app/header/PreferencesModal.tsx:109
 msgid "Preferences.Title"
 msgstr ""
 
-#: client/editor/src/app/header/MoreMenu.tsx:96
+#: client/editor/src/app/header/MoreMenu.tsx:97
 #: client/editor/src/app/header/WelcomeGuide.tsx:20
 msgid "Preferences.WelcomeGuide"
 msgstr ""
@@ -21895,16 +21899,16 @@ msgstr ""
 msgid "Shortcode.Title"
 msgstr ""
 
-#: client/editor/src/app/sidebar/Sidebar.tsx:93
+#: client/editor/src/app/sidebar/Sidebar.tsx:121
 msgctxt "单个区块"
 msgid "Sidebar.Block"
 msgstr ""
 
-#: client/editor/src/app/sidebar/Sidebar.tsx:116
+#: client/editor/src/app/sidebar/Sidebar.tsx:144
 msgid "Sidebar.CloseSettings"
 msgstr ""
 
-#: client/editor/src/app/sidebar/Sidebar.tsx:101
+#: client/editor/src/app/sidebar/Sidebar.tsx:129
 msgid "Sidebar.EditorSettings"
 msgstr ""
 

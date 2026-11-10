@@ -8818,6 +8818,11 @@ msgstr "进入或退出专注模式"
 msgid "KeyboardShortcuts.GlobalShortcuts"
 msgstr "全局快捷键"
 
+#. 列表视图快捷键
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.ListViewShortcuts"
+msgstr "列表视图快捷键"
+
 #. 在选中的区块后插入一个新区块。
 #: client/editor/src/app/header/KeyboardShortcuts.tsx:100
 msgid "KeyboardShortcuts.InsertANewBlockAfterTheSelectedBlocks"

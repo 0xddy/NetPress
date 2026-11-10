@@ -4,12 +4,13 @@
 import { __ } from "@netpress/editor-sdk";
 import { Fragment } from "preact";
 import { Modal } from "../components/Modal";
+import { usesAppleKeyboard } from "../shortcut-platform";
 import "./shortcuts.css";
 
 interface Shortcut {
   readonly description: string;
   readonly keys: readonly string[];
-  readonly alternative?: readonly string[];
+  readonly alternatives?: readonly (readonly string[])[];
 }
 
 interface Section {
@@ -17,48 +18,77 @@ interface Section {
   readonly shortcuts: readonly Shortcut[];
 }
 
+const KEY_NAMES: Readonly<Record<string, string>> = {
+  "⌃": "Control",
+  "⌥": "Option",
+  "⇧": "Shift",
+  "⌘": "Command",
+  Ctrl: "Control",
+  "`": "Backquote",
+  "~": "Tilde",
+  "\\": "Backslash",
+  ",": "Comma",
+};
+
 /** 快捷键对话框。 */
 export function KeyboardShortcuts({ onClose }: { readonly onClose: () => void }) {
+  const apple = usesAppleKeyboard();
+  const control = apple ? "⌃" : "Ctrl";
+  const alt = apple ? "⌥" : "Alt";
+  const shift = apple ? "⇧" : "Shift";
+  const primary = apple ? "⌘" : control;
+  const primaryShift = apple ? [shift, primary] : [primary, shift];
+  const primaryAlt = apple ? [alt, primary] : [primary, alt];
+  const primaryShiftAlt = apple ? [shift, alt, primary] : [primary, shift, alt];
+  const access = [apple ? control : shift, alt];
   const SECTIONS: readonly Section[] = [
     {
       title: "",
       shortcuts: [
         {
           description: __("KeyboardShortcuts.DisplayTheseKeyboardShortcuts"),
-          keys: ["Shift", "Alt", "H"],
+          keys: [...access, "H"],
         },
       ],
     },
     {
       title: __("KeyboardShortcuts.GlobalShortcuts"),
       shortcuts: [
-        { description: __("KeyboardShortcuts.OpenCommandPalette"), keys: ["Ctrl", "K"] },
-        { description: __("KeyboardShortcuts.NextRegion"), keys: ["Ctrl", "`"], alternative: ["Shift", "Alt", "N"] },
-        { description: __("KeyboardShortcuts.PreviousRegion"), keys: ["Ctrl", "Shift", "`"], alternative: ["Shift", "Alt", "P"] },
-        { description: __("KeyboardShortcuts.NavigateToTheNearestToolbar"), keys: ["Alt", "F10"] },
+        { description: __("KeyboardShortcuts.OpenCommandPalette"), keys: [primary, "K"] },
+        {
+          description: __("KeyboardShortcuts.NextRegion"),
+          keys: [control, "`"],
+          alternatives: [[...access, "N"]],
+        },
+        {
+          description: __("KeyboardShortcuts.PreviousRegion"),
+          keys: [control, shift, "`"],
+          alternatives: [[...access, "P"], [control, shift, "~"]],
+        },
+        { description: __("KeyboardShortcuts.NavigateToTheNearestToolbar"), keys: [alt, "F10"] },
         {
           description: __("KeyboardShortcuts.EnableOrDisableFullscreenMode"),
-          keys: ["Ctrl", "Shift", "Alt", "F"],
+          keys: [...primaryShiftAlt, "F"],
         },
         {
           description: __("KeyboardShortcuts.SwitchBetweenVisualEditorAndCodeEditor"),
-          keys: ["Ctrl", "Shift", "Alt", "M"],
+          keys: [...primaryShiftAlt, "M"],
         },
-        { description: __("KeyboardShortcuts.SaveYourChanges"), keys: ["Ctrl", "S"] },
-        { description: __("KeyboardShortcuts.UndoYourLastChanges"), keys: ["Ctrl", "Z"] },
+        { description: __("KeyboardShortcuts.SaveYourChanges"), keys: [primary, "S"] },
+        { description: __("KeyboardShortcuts.UndoYourLastChanges"), keys: [primary, "Z"] },
         {
           description: __("KeyboardShortcuts.RedoYourLastUndo"),
-          keys: ["Ctrl", "Shift", "Z"],
-          alternative: ["Ctrl", "Y"],
+          keys: [...primaryShift, "Z"],
+          alternatives: [[primary, "Y"]],
         },
-        { description: __("KeyboardShortcuts.ShowOrHideListView"), keys: ["Shift", "Alt", "O"] },
+        { description: __("KeyboardShortcuts.ShowOrHideListView"), keys: [...access, "O"] },
         {
           description: __("KeyboardShortcuts.EnterOrExitDistractionFreeMode"),
-          keys: ["Ctrl", "Shift", "\\"],
+          keys: [...primaryShift, "\\"],
         },
         {
           description: __("KeyboardShortcuts.ShowOrHideTheSettingsSidebar"),
-          keys: ["Ctrl", "Shift", ","],
+          keys: [...primaryShift, ","],
         },
       ],
     },
@@ -67,62 +97,61 @@ export function KeyboardShortcuts({ onClose }: { readonly onClose: () => void })
       shortcuts: [
         {
           description: __("KeyboardShortcuts.SelectAllTextWhenTypingPressAgainToSelectAll"),
-          keys: ["Ctrl", "A"],
+          keys: [primary, "A"],
         },
         { description: __("KeyboardShortcuts.ClearSelection"), keys: ["escape"] },
         { description: __("DesignSection.ExitPatternInCanvas"), keys: ["escape"] },
         {
           description: __("KeyboardShortcuts.SelectTextAcrossMultipleBlocks"),
-          keys: ["Shift", "Arrow"],
+          keys: [shift, "Arrow"],
         },
       ],
     },
     {
       title: __("KeyboardShortcuts.BlockShortcuts"),
       shortcuts: [
-        { description: __("KeyboardShortcuts.GroupMultipleBlocks"), keys: ["Ctrl", "G"] },
-        { description: __("KeyboardShortcuts.CollapseOtherListItems"), keys: ["Alt", "L"] },
-        { description: __("KeyboardShortcuts.CopyTheSelectedBlocks"), keys: ["Ctrl", "C"] },
-        { description: __("KeyboardShortcuts.CutTheSelectedBlocks"), keys: ["Ctrl", "X"] },
-        { description: __("KeyboardShortcuts.PasteTheSelectedBlocks"), keys: ["Ctrl", "V"] },
+        { description: __("KeyboardShortcuts.GroupMultipleBlocks"), keys: [primary, "G"] },
+        { description: __("KeyboardShortcuts.CopyTheSelectedBlocks"), keys: [primary, "C"] },
+        { description: __("KeyboardShortcuts.CutTheSelectedBlocks"), keys: [primary, "X"] },
+        { description: __("KeyboardShortcuts.PasteTheSelectedBlocks"), keys: [primary, "V"] },
         {
           description: __("KeyboardShortcuts.PasteTheCopiedStyleToTheSelectedBlockS"),
-          keys: ["Ctrl", "Alt", "V"],
+          keys: [...primaryAlt, "V"],
         },
         {
           description: __("KeyboardShortcuts.DuplicateTheSelectedBlocks"),
-          keys: ["Ctrl", "Shift", "D"],
+          keys: [...primaryShift, "D"],
         },
         {
           description: __("KeyboardShortcuts.RemoveTheSelectedBlocks"),
-          keys: ["Shift", "Alt", "Z"],
+          keys: [shift, alt, "Z"],
         },
         {
           description: __("KeyboardShortcuts.InsertANewBlockBeforeTheSelectedBlocks"),
-          keys: ["Ctrl", "Alt", "T"],
+          keys: [control, alt, "T"],
         },
         {
           description: __("KeyboardShortcuts.InsertANewBlockAfterTheSelectedBlocks"),
-          keys: ["Ctrl", "Alt", "Y"],
+          keys: [control, alt, "Y"],
         },
         {
           description: __("KeyboardShortcuts.DeleteSelection"),
           keys: ["del"],
-          alternative: ["backspace"],
+          alternatives: [["backspace"]],
         },
         {
           description: __("KeyboardShortcuts.MoveTheSelectedBlocksUp"),
-          keys: ["Ctrl", "Shift", "Alt", "T"],
+          keys: [control, shift, alt, "T"],
         },
         {
           description: __("KeyboardShortcuts.MoveTheSelectedBlocksDown"),
-          keys: ["Ctrl", "Shift", "Alt", "Y"],
+          keys: [control, shift, alt, "Y"],
         },
-        { description: __("Notes.Add"), keys: ["Ctrl", "Alt", "M"] },
-        { description: __("KeyboardShortcuts.RenameTheSelectedBlock"), keys: ["Ctrl", "Alt", "R"] },
+        { description: __("Notes.Add"), keys: [...primaryAlt, "M"] },
+        { description: __("KeyboardShortcuts.RenameTheSelectedBlock"), keys: [...primaryAlt, "R"] },
         {
           description: __("KeyboardShortcuts.ShowOrHideTheSelectedBlocks"),
-          keys: ["Ctrl", "Shift", "H"],
+          keys: [...primaryShift, "H"],
         },
         {
           description: __("KeyboardShortcuts.ChangeTheBlockTypeAfterAddingANewParagraph"),
@@ -134,32 +163,38 @@ export function KeyboardShortcuts({ onClose }: { readonly onClose: () => void })
       title: __("KeyboardShortcuts.TextFormatting"),
       shortcuts: [
         { description: __("KeyboardShortcuts.PostLinkAutocomplete"), keys: ["[["] },
-        { description: __("KeyboardShortcuts.NonBreakingSpace"), keys: ["Ctrl", "Shift", "Space"] },
-        { description: __("KeyboardShortcuts.MakeTheSelectedTextBold"), keys: ["Ctrl", "B"] },
-        { description: __("KeyboardShortcuts.MakeTheSelectedTextItalic"), keys: ["Ctrl", "I"] },
+        { description: __("KeyboardShortcuts.NonBreakingSpace"), keys: [...primaryShift, "Space"] },
+        { description: __("KeyboardShortcuts.MakeTheSelectedTextBold"), keys: [primary, "B"] },
+        { description: __("KeyboardShortcuts.MakeTheSelectedTextItalic"), keys: [primary, "I"] },
         {
           description: __("KeyboardShortcuts.ConvertTheSelectedTextIntoALink"),
-          keys: ["Ctrl", "K"],
+          keys: [primary, "K"],
         },
-        { description: __("KeyboardShortcuts.RemoveALink"), keys: ["Ctrl", "Shift", "K"] },
-        { description: __("KeyboardShortcuts.UnderlineTheSelectedText"), keys: ["Ctrl", "U"] },
+        { description: __("KeyboardShortcuts.RemoveALink"), keys: [...primaryShift, "K"] },
+        { description: __("KeyboardShortcuts.UnderlineTheSelectedText"), keys: [primary, "U"] },
         {
           description: __("KeyboardShortcuts.StrikethroughTheSelectedText"),
-          keys: ["Shift", "Alt", "D"],
+          keys: [shift, alt, "D"],
         },
         {
           description: __("KeyboardShortcuts.ConvertTheSelectedTextToInlineCode"),
-          keys: ["Shift", "Alt", "X"],
+          keys: [shift, alt, "X"],
         },
         {
           description: __("KeyboardShortcuts.TransformTheCurrentHeadingToAParagraph"),
-          keys: ["Shift", "Alt", "0"],
-          alternative: ["Shift", "Alt", "7"],
+          keys: [shift, alt, "0"],
+          alternatives: [[shift, alt, "7"]],
         },
         {
           description: __("KeyboardShortcuts.ConvertTheCurrentParagraphOrHeadingToAHeadingOf"),
-          keys: ["Shift", "Alt", "1-6"],
+          keys: [shift, alt, "1-6"],
         },
+      ],
+    },
+    {
+      title: __("KeyboardShortcuts.ListViewShortcuts"),
+      shortcuts: [
+        { description: __("KeyboardShortcuts.CollapseOtherListItems"), keys: [alt, "L"] },
       ],
     },
   ];
@@ -173,18 +208,20 @@ export function KeyboardShortcuts({ onClose }: { readonly onClose: () => void })
               <li class="npe-shortcuts__item" key={shortcut.description}>
                 <span class="npe-shortcuts__description">{shortcut.description}</span>
                 <span class="npe-shortcuts__keys">
-                  {[shortcut.keys, ...(shortcut.alternative ? [shortcut.alternative] : [])].map(
-                    (keys, group) => (
-                      <kbd class="npe-shortcuts__combination" key={group}>
-                        {keys.map((key, index) => (
-                          <Fragment key={index}>
-                            {index > 0 && "+"}
-                            <kbd class="npe-shortcuts__key">{key}</kbd>
-                          </Fragment>
-                        ))}
-                      </kbd>
-                    ),
-                  )}
+                  {[shortcut.keys, ...(shortcut.alternatives ?? [])].map((keys) => (
+                    <kbd
+                      class="npe-shortcuts__combination"
+                      key={keys.join("+")}
+                      aria-label={keys.map((key) => KEY_NAMES[key] ?? key).join(apple ? " " : " + ")}
+                    >
+                      {keys.map((key, index) => (
+                        <Fragment key={key}>
+                          {!apple && index > 0 && "+"}
+                          <kbd class="npe-shortcuts__key">{key}</kbd>
+                        </Fragment>
+                      ))}
+                    </kbd>
+                  ))}
                 </span>
               </li>
             ))}

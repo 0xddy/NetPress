@@ -1,11 +1,12 @@
 /**
  * 右上角 ⋮（照 WordPress 的 MoreMenu）：
  * 视图——全屏模式（Ctrl+Shift+Alt+F，打勾）；编辑器——可视化编辑器 / 代码编辑器（Ctrl+Shift+Alt+M，单选）；
- * 面板——切换到经典编辑器（只用区块编辑器的类型没有）；工具——键盘快捷键（Shift+Alt+H）、复制全部区块、管理区块样板。
+ * 面板——切换到经典编辑器（只用区块编辑器的类型没有）；工具——键盘快捷键、复制全部区块、管理区块样板。
  */
 import { __ } from "@netpress/editor-sdk";
 import { copyBlocks } from "../../toolbar/clipboard";
 import { switchEditorMode } from "../actions";
+import { editorAccessLabel } from "../shortcut-platform";
 import { DropdownMenu, type MenuGroup } from "../components/DropdownMenu";
 import { useApp } from "../services";
 import { useUi } from "../ui";
@@ -97,7 +98,7 @@ export function MoreMenu() {
         {
           id: "shortcuts",
           label: __("CommandPalette.KeyboardShortcuts"),
-          shortcut: "Shift+Alt+H",
+            shortcut: editorAccessLabel("H"),
           closeOnSelect: false,
           onSelect: () => app.ui.set({ modal: "keyboard-shortcuts" }),
         },

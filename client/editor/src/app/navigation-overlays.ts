@@ -211,7 +211,7 @@ export class NavigationOverlays {
           this.notify();
         },
       });
-      const ui = createUiStore({ sidebarTab: "block", mode: "visual", zoomedOut: false, fixedToolbar: false });
+      const ui = createUiStore({ sidebarTab: part ? "post" : "block", mode: "visual", zoomedOut: false, fixedToolbar: false });
       const store = createStore(canvas, context, media, ui);
       store.setPalette(this.root.store.palette);
       const app: AppServices = {

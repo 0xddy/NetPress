@@ -10,7 +10,8 @@ import { isPublished, saveDraft, saveNavigationOverlay, switchEditorMode, update
 import { blockGlobals } from "./block-global";
 import { navigationOverlays } from "./navigation-overlays";
 import type { AppServices } from "./services";
-import { LIST_VIEW_SHORTCUT_EVENT } from "./ui";
+import { isEditorAccessShortcut } from "./shortcut-platform";
+import { LIST_VIEW_SHORTCUT_EVENT, SETTINGS_SHORTCUT_EVENT } from "./ui";
 import { openWorkspaceReview, pendingWorkspaceChanges } from "../../../site-workspace";
 
 /** 外壳级快捷键（同 WP 的 core/editor、core/edit-post 注册的那些）。 */
@@ -23,13 +24,16 @@ export function useShortcuts(app: AppServices, active: boolean) {
       const key = event.key.toLowerCase();
       const ui = app.ui.get();
       const element = event.target instanceof Element ? event.target : null;
+      const { view, events } = app.store.canvas;
+      const access = isEditorAccessShortcut(event);
+      const panelBlocked = () => event.isComposing || view.composing || ui.modal ||
+        ui.lockBlockId || ui.renameBlockId || ui.visibilityBlockIds ||
+        element?.closest('[role="dialog"], dialog[open], [inert], iframe');
       const regionKey = event.ctrlKey && !event.metaKey && !event.altKey &&
         (event.code === "Backquote" || event.key === "`" || event.key === "~");
-      const regionAlias = !mod && event.shiftKey && event.altKey &&
-        (event.code === "KeyN" || event.code === "KeyP");
+      const regionAlias = access && (event.code === "KeyN" || event.code === "KeyP");
       if (regionKey || regionAlias) {
-        if (event.isComposing || app.store.canvas.view.composing || ui.modal || ui.lockBlockId ||
-          ui.renameBlockId || ui.visibilityBlockIds || element?.closest('[role="dialog"], [inert], iframe')) return;
+        if (panelBlocked()) return;
         const shell = element?.closest<HTMLElement>(".npe-app");
         if (!shell) return;
         const visible = (node: HTMLElement) => {
@@ -149,8 +153,11 @@ export function useShortcuts(app: AppServices, active: boolean) {
         return;
       }
       if (mod && event.shiftKey && !event.altKey && (event.code === "Comma" || key === ",")) {
+        if (panelBlocked() || event.repeat || ui.distractionFree || ui.publishPanel) return;
+        const shell = view.dom.closest(".npe-app");
+        if (!element || !shell || (element.closest(".npe-app") !== shell && element !== shell.ownerDocument.body)) return;
         event.preventDefault();
-        app.ui.set({ notesArea: null, sidebarOpen: ui.notesArea !== null || !ui.sidebarOpen });
+        events.dispatchEvent(new Event(SETTINGS_SHORTCUT_EVENT));
         return;
       }
       if (mod && event.shiftKey && event.altKey && event.code === "KeyM") {
@@ -163,21 +170,21 @@ export function useShortcuts(app: AppServices, active: boolean) {
         app.ui.set({ fullscreen: !ui.fullscreen });
         return;
       }
-      if (!mod && event.shiftKey && event.altKey && event.code === "KeyO") {
-        const { view, events } = app.store.canvas;
+      if (access && event.code === "KeyO") {
         const shell = view.dom.closest(".npe-app");
         if (!element || !shell || (element.closest(".npe-app") !== shell && element !== shell.ownerDocument.body) ||
-          event.repeat || event.isComposing || view.composing || ui.mode !== "visual" || ui.distractionFree ||
-          ui.modal || ui.publishPanel || ui.lockBlockId || ui.renameBlockId || ui.visibilityBlockIds ||
-          element.closest('[role="dialog"], dialog[open], [inert], iframe')) return;
+          event.repeat || panelBlocked() || ui.publishPanel || ui.mode !== "visual" || ui.distractionFree) return;
         event.preventDefault();
         if (ui.secondary === "listView") events.dispatchEvent(new Event(LIST_VIEW_SHORTCUT_EVENT));
         else app.ui.toggleSecondary("listView");
         return;
       }
-      if (!mod && event.shiftKey && event.altKey && event.code === "KeyH") {
+      if (access && event.code === "KeyH") {
+        if (event.repeat || event.isComposing || view.composing) return;
+        const closing = ui.modal === "keyboard-shortcuts" && element?.closest(".npe-shortcuts");
+        if (!closing && (panelBlocked() || ui.publishPanel)) return;
         event.preventDefault();
-        app.ui.set({ modal: "keyboard-shortcuts" });
+        app.ui.set({ modal: closing ? null : "keyboard-shortcuts" });
       }
     };
     const openCommands = (event: MouseEvent) => {

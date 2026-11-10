@@ -11,6 +11,7 @@ import { Button } from "../components/Button";
 import { useViewportMatch } from "../components/useViewportMatch";
 import { sectionRoot } from "../canvas/section-root";
 import { useApp, usePost } from "../services";
+import { editorAccessKeys, editorAccessLabel, usesAppleKeyboard } from "../shortcut-platform";
 import { useUi } from "../ui";
 import { MoreMenu } from "./MoreMenu";
 import { PreviewDropdown } from "./PreviewDropdown";
@@ -134,7 +135,8 @@ function DocumentTools({ phone }: { readonly phone: boolean }) {
           size="compact"
           icon="list-view"
           label={__("Header.DocumentOverview")}
-          shortcut="Shift+Alt+O"
+          shortcut={editorAccessLabel("O")}
+          aria-keyshortcuts={`${editorAccessKeys()}+O`}
           pressed={ui.secondary === "listView"}
           aria-expanded={ui.secondary === "listView"}
           onMouseDown={keep}
@@ -233,7 +235,8 @@ export function Header({ covered = false, onBack }: {
           size="compact"
           icon="drawer-right"
           label={__("CommandPalette.Settings")}
-          shortcut="Ctrl+Shift+,"
+          shortcut={usesAppleKeyboard() ? "⇧⌘," : "Ctrl+Shift+,"}
+          aria-keyshortcuts={usesAppleKeyboard() ? "Shift+Meta+," : "Control+Shift+,"}
           pressed={ui.sidebarOpen && ui.notesArea === null}
           aria-expanded={ui.sidebarOpen && ui.notesArea === null}
           onMouseDown={keep}

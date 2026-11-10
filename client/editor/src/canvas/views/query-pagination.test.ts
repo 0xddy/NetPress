@@ -245,7 +245,7 @@ async function visitorQueryNavigation() {
   const scroll = vi.fn();
   const intoView = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
   Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
-  const sandbox = { window: runtime, document, history, location, fetch: fetcher, URL, DOMParser, Element, Node,
+  const sandbox = { window: runtime, document, history, location, fetch: fetcher, URL, DOMParser, Element, Node, setTimeout, clearTimeout,
     AbortController, CustomEvent, ResizeObserver: QueryResizeObserver, getComputedStyle, scrollX: 0, scrollY: 40, scrollTo: scroll };
   const root = (id: string) => document.querySelector<HTMLElement>(`[data-np-query-key="${id}"]`)!;
   const click = (id: string, number: number, ctrlKey = false) => {
@@ -278,7 +278,7 @@ async function visitorQueryNavigation() {
     expect(root("left").textContent).toContain("left-2");
     expect(root("right").textContent).toContain("right-1");
     expect(location.href).toContain("query-left-page=2");
-    expect(document.activeElement).toBe(root("left").querySelector(".np-post-template"));
+    expect(document.activeElement).toBe(root("left").querySelector(".np-post-template a"));
     expect(observed.has(oldImage)).toBe(false);
     expect(observed.has(root("left").querySelector("img")!)).toBe(true);
     const submenu = root("left").querySelector<HTMLButtonElement>(".np-navigation__toggle")!;
@@ -294,20 +294,22 @@ async function visitorQueryNavigation() {
     expect([...document.head.querySelectorAll("style")].some(style => style.textContent?.includes("query-default-policy-style"))).toBe(true);
     expect(root("left").textContent).toContain("left-2");
     expect(root("right").textContent).toContain("right-2");
+    const twoQueries = location.href;
     // 同一循环连续导航：即使服务器忽略取消令牌，旧回包也不能覆盖新页。
     click("left", 3); click("left", 4);
     await answer(3, 4, 2); await answer(2, 3, 2);
     expect(root("left").textContent).toContain("left-4");
     expect(new URL(location.href).searchParams.get("query-right-page")).toBe("2");
-    location.href = `${base}?query-left-page=2&query-right-page=2`;
+    location.href = twoQueries;
     runtime.dispatchEvent(new PopStateEvent("popstate", { state: { npQuery: { scroll: [10, 120] } } }));
-    await answer(4, 2, 2);
+    await settle();
+    expect(fetcher).toHaveBeenCalledTimes(4);
     expect(root("left").textContent).toContain("left-2");
     expect(root("right").textContent).toContain("right-2");
     expect(scroll).toHaveBeenCalledWith({ left: 10, top: 120, behavior: "instant" });
     // 服务端结构改变导致无法安全匹配时，保留普通全页导航。
-    click("left", 3);
-    pending[5]!.resolve(new Response("<html><body>会话已改变</body></html>", { headers: { "Content-Type": "text/html" } }));
+    click("right", 4);
+    pending[4]!.resolve(new Response("<html><body>会话已改变</body></html>", { headers: { "Content-Type": "text/html" } }));
     await settle();
     expect(location.assign).toHaveBeenCalledTimes(1);
   } finally {

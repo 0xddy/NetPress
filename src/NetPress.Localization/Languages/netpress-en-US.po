@@ -8818,6 +8818,11 @@ msgstr "Enter or exit distraction-free mode"
 msgid "KeyboardShortcuts.GlobalShortcuts"
 msgstr "Global shortcuts"
 
+#. 列表视图快捷键
+#: client/editor/src/app/header/KeyboardShortcuts.tsx
+msgid "KeyboardShortcuts.ListViewShortcuts"
+msgstr "List View shortcuts"
+
 #. 在选中的区块后插入一个新区块。
 #: client/editor/src/app/header/KeyboardShortcuts.tsx:100
 msgid "KeyboardShortcuts.InsertANewBlockAfterTheSelectedBlocks"
@@ -8921,7 +8926,7 @@ msgstr "Show or hide the selected blocks."
 #. 显示或隐藏设置面板。
 #: client/editor/src/app/header/KeyboardShortcuts.tsx:58
 msgid "KeyboardShortcuts.ShowOrHideTheSettingsSidebar"
-msgstr "Show or hide the settings sidebar."
+msgstr "Show or hide the Settings panel."
 
 #. 为所选文本添加删除线。
 #: client/editor/src/app/header/KeyboardShortcuts.tsx:139
@@ -26434,7 +26439,7 @@ msgstr "Get started"
 
 #: client/editor/src/app/header/KeyboardShortcuts.tsx
 msgid "KeyboardShortcuts.CollapseOtherListItems"
-msgstr "Collapse all other items in the List view, keeping the first target's ancestors visible."
+msgstr "Collapse all other items."
 
 #: client/editor/src/app/header/KeyboardShortcuts.tsx
 msgid "KeyboardShortcuts.GroupMultipleBlocks"

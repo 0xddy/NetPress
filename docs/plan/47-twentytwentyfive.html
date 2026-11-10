@@ -1260,4 +1260,15 @@
 </tbody></table>
 <p>本站 1440px 和 390px 各 10 组验收通过，临时夹具已清理。原版两宽发现记录以及补采的短代码、超时回退均来自实际安装站。G 盘证据见 <code>w90-freeze.json</code>、<code>w90-discovery-{wp,np}.json</code>、<code>w90-compatibility-{wp,np}.json</code>、<code>w90-reference-boundaries-wp.json</code> 和 <code>w90-accepted-np.json</code>。新增同一公开文章两个查询的 Chromium 回归，验证单次目标请求、真实结果焦点、历史复用和旧响应返回后的忙碌状态。</p>
 <p>Debug／Release 构建零警告，各 796 项通过，默认条件跳过 59 项，新增浏览器回归单独启用并通过。Release 首轮短代码测试失败，原用例单独和全量复跑均通过。格式检查、CLI 当前主题、宿主健康及匿名首页均通过。</p>
+<h2 id="editor-platform-shortcuts-and-keyboard-focus">TT5-W91 平台快捷键与设置面板焦点</h2>
+<p>基准 <code>9b3ccb67</code>。核读 Docker WordPress 7.1.3／二〇二五 1.5 安装目录的 <code>keycodes.js</code>、<code>editor.js</code>、<code>block-editor.js</code>、<code>components.js</code> 及组件焦点样式。源码分别确认访问组合键、帮助开关、设置页签选择、概览与工具栏、区域遍历和焦点边框。普通页面、索引模板和独立页脚使用同一键盘序列，另从首页父模板进入页脚聚焦编辑。Windows 的概览开关与工具栏操作沿用 W64 已验基线。</p>
+<table><thead><tr><th>范围</th><th>批量修复</th></tr></thead><tbody>
+<tr><td>W91-A 平台访问组合键</td><td>Windows 用 Shift+Alt，Apple 平台用 Control+Option。概览、快捷键帮助、下一个区域和上一个区域采用同一平台规则，顶栏的提示与无障碍快捷键名称对应实际组合键。</td></tr>
+<tr><td>W91-B 快捷键帮助</td><td>同一组合键可打开和关闭，关闭回到原触发点。帮助标明主修饰键和物理 Control 的区别，单列列表视图的 Alt+L。弹窗打开时，背景的概览、设置和区域轮换保持原状态。</td></tr>
+<tr><td>W91-C 设置页签与焦点</td><td>已选区块时打开区块设置，未进入画布时打开当前文档的设置。桌面保留打开时的焦点，窄屏聚焦选中的页签。从面板内关闭时回到露出的列表、可继续编辑的画布或顶栏。父模板和当前部件分开处理。</td></tr>
+<tr><td>W91-D 区域轮换</td><td>保留物理 Control 与反引号的正反向入口，为键盘聚焦区域增加 4px 内嵌焦点边框。窄屏继续跳过被覆盖的区域，也跳过隐藏区域和非活动编辑器。原版可以将焦点移入被覆盖的区域，关闭设置时也可能落到页面主体。</td></tr>
+</tbody></table>
+<p>两站边界采集核对 781、782 和 783px，覆盖式面板用到 782px。F6 在两站都没有注册为编辑器区域快捷键。Apple 组合键由 Chromium 模拟平台标识。源码冻结和原版浏览器记录在 G 盘 <code>w91-freeze.json</code>、<code>w91-discovery-wp.json</code>、<code>w91-focused-wp.json</code> 和 <code>w91-boundaries-{wp,np}.json</code>。</p>
+<p>本站 5328 在普通页面、索引模板、独立页脚完成 13 组统一验收。从父模板进入的页脚聚焦编辑另完成 4 组。覆盖 1440、782、390px 及两种平台按键，无浏览器错误，正文模型保持一致，临时页面已清理。首轮验收发现 ProseMirror 的初始选区误打开区块页签，修正后各组通过。证据为 <code>w91-accepted-np-final.json</code> 和 <code>w91-accepted-np-final-focused.json</code>。</p>
+<p>编辑器全量 1014 项通过。原有分页测试夹具同步计时器、第一条结果链接焦点和缓存历史的断言。两配置构建零警告，类型、ESLint、Stylelint、格式、CLI 当前主题和宿主冒烟通过。最终两配置的全量测试各 795 项通过、59 项条件跳过，唯一失败为翻译清单的源码位置。重新提取后，该组各 2 项定向复验通过。</p>
 </article></main></body></html>

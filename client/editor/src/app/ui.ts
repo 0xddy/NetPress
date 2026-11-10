@@ -214,3 +214,4 @@ export function useUi(store: UiStore): UiState {
 export const IconLabelsContext = createContext(false);
 
 export const LIST_VIEW_SHORTCUT_EVENT = "npe:list-view-shortcut";
+export const SETTINGS_SHORTCUT_EVENT = "npe:settings-shortcut";

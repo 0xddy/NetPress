@@ -12,7 +12,7 @@ import { usePresence } from "../components/presence";
 import { TabPanel, Tabs } from "../components/Tabs";
 import { useViewportMatch } from "../components/useViewportMatch";
 import { useApp } from "../services";
-import { useUi, type SidebarTab } from "../ui";
+import { SETTINGS_SHORTCUT_EVENT, useUi, type SidebarTab } from "../ui";
 import { BlockTab } from "./BlockTab";
 import { PostTab } from "./PostTab";
 import { RegionTab } from "./RegionTab";
@@ -29,8 +29,36 @@ export function Sidebar({ covered = false }: { readonly covered?: boolean } = {}
   const compact = useViewportMatch("(max-width: 782px)");
   const { mounted, isOpen } = usePresence(open, compact ? 0 : 300, root);
   const returnFocus = useRef(false);
+  const focusOnOpen = useRef(false);
   const wasCompact = useRef(compact);
   const restoreOnDesktop = useRef(false);
+
+  useLayoutEffect(() => {
+    const toggleSettings = () => {
+      const current = app.ui.get();
+      if (current.sidebarOpen && current.notesArea === null) {
+        const sidebar = root.current;
+        returnFocus.current = sidebar?.contains(sidebar.ownerDocument.activeElement) ?? false;
+        app.ui.set({ sidebarOpen: false });
+        return;
+      }
+      focusOnOpen.current = compact;
+      const { view } = app.store.canvas;
+      // ProseMirror keeps a default selection even before the author enters the canvas.
+      const sidebarTab = current.mode === "visual" && (current.sidebarTab === "block" || view.hasFocus()) &&
+        blockTarget(view.state) ? "block" : "post";
+      app.ui.set({ sidebarOpen: true, notesArea: null, sidebarTab });
+    };
+    const { events } = app.store.canvas;
+    events.addEventListener(SETTINGS_SHORTCUT_EVENT, toggleSettings);
+    return () => events.removeEventListener(SETTINGS_SHORTCUT_EVENT, toggleSettings);
+  }, [app, compact]);
+
+  useLayoutEffect(() => {
+    if (!isOpen || covered || !focusOnOpen.current) return;
+    focusOnOpen.current = false;
+    root.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+  }, [isOpen, covered]);
 
   useLayoutEffect(() => {
     const changed = wasCompact.current !== compact;
