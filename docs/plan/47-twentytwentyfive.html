@@ -1301,6 +1301,17 @@
 <tr><td>W94-D 播放器交互</td><td>远端播放器未选中时可点选区块，选中后可操作 iframe，离开后恢复选块入口。本站卡片继续使用其沙箱和高度消息。</td></tr>
 </tbody></table>
 <p>NetPress 5333 的桌面和窄屏均验证有效视频、换源、取消、重试、转链接、保存重开和匿名读回。Vimeo 不存在的视频在原版返回 404，本站返回 422 并保留重试。两站的固定视频匿名页分别为 500×281px 和 330×281px。原版画布固定视频的内层播放器为 600×338px，本站窄屏缩到 330px 并保留 338px 高度。两站 Spotify 响应式预览约为 645×276px 和 330×141px，固定播放器高 152px。本站从区块进入播放器并把焦点切回正文的流程通过。真实播放器文档有 200 响应，部分第三方请求报告网络错误，本批只核对了加载和可操作性。</p>
-<p>桌面初验在关闭设置后直接点固定 Spotify 预览时，侧栏有时回到段落。保持侧栏打开复验，开关两个方向均通过。关闭后重新选块的路径留在 E-041 核对。浏览器报告位于 G 盘，原版 <code>w94-wp-verified.json</code>、本站桌面 <code>w94-np-desktop-verified.json</code>、本站窄屏 <code>w94-np-final.json</code>，重选差异 <code>w94-np-accepted.json</code>，冻结清单 <code>w94-freeze.json</code>。测试文章已清理。</p>
+<p>桌面初验在关闭设置后直接点固定 Spotify 预览时，侧栏有时回到段落。保持侧栏打开复验，开关两个方向均通过。关闭后重新选块的路径在后续 W95 修复。浏览器报告位于 G 盘，原版 <code>w94-wp-verified.json</code>、本站桌面 <code>w94-np-desktop-verified.json</code>、本站窄屏 <code>w94-np-final.json</code>，重选差异 <code>w94-np-accepted.json</code>，冻结清单 <code>w94-freeze.json</code>。测试文章已清理。</p>
 <p>编辑器全量 1014 项通过，Debug／Release 构建零警告，两配置各 796 项通过、59 项条件跳过。类型、ESLint、Stylelint、格式、CLI、宿主健康及匿名首页通过。</p>
+<h2 id="remote-embed-selection-and-providers">TT5-W95 远端播放器重选与提供者</h2>
+<p>基准 <code>4f6c7dff</code>。核读实际安装的 WordPress 7.1.3／二〇二五 1.5 的 <code>block-library.js:25035–25075</code> 预览覆盖层、<code>block-library.js:25478–25484,25661–25668</code> 变体、<code>class-wp-oembed.php:63–84</code> 提供者登记，以及嵌入样式。用真实端点和浏览器画布验证尺寸、失效、持久化及匿名页。<a href="https://developers.soundcloud.com/docs/oembed">SoundCloud oEmbed</a>，<a href="https://www.ted.com/embed/sir_ken_robinson_do_schools_kill_creativity">TED 演讲样本</a>，<a href="https://developers.dailymotion.com/v0/reference/migration-guide-new-embed-endpoint">Dailymotion 播放器迁移说明</a>。</p>
+<table><thead><tr><th>范围</th><th>对照与结果</th></tr></thead><tbody>
+<tr><td>W95-A 选块手势</td><td>关闭设置后再点固定 Spotify 时，按下立即选中并启用 iframe，同一手势的抬起和点击随即离开画布。改为由画布接收完整点击后才选中区块。用原复现步骤验证侧栏回到 Spotify、固定与响应式可来回切换，第二次点击由实际播放器接收。</td></tr>
+<tr><td>W95-B SoundCloud</td><td>补专用插入、曲目和播放列表粘贴识别、公开曲目／个人页／列表的安全解析。实测曲目画布高 400px，匿名页桌面 500×400px、窄屏 330×400px。个人页响应式 4:3，固定高 450px。不存在的曲目走 422、重试和转链接入口。单段个人页地址可在专用块手输。</td></tr>
+<tr><td>W95-C TED</td><td>补专用插入和标准演讲地址粘贴，播放器子域规范到公开演讲地址。响应式为 16:9，固定画布高 338px，匿名页高 282px。旧 WXR 的演讲地址和响应开关保留，讲者主页仍按普通链接或段落导入。</td></tr>
+<tr><td>W95-D Dailymotion</td><td>原版普通链接的 oEmbed 返回 200，实际默认播放器返回 403。本站普通链接仍可转链接，官方示例的显式 Player ID 播放器在两宽返回 200。沿用 W36 对这两类地址的处理。</td></tr>
+</tbody></table>
+<p>NetPress 5334 在 1440px、390px 通过画布、尺寸开关、重试、保存重开与响应式和固定匿名输出。两宽从专用入口实际插入后导出，原版编辑器解析四块均有效。另用原版导出文件和最终 CLI 导入，确认 SoundCloud 4:3、TED 固定尺寸及普通讲者链接。SoundCloud 和 TED 播放器已加载，TED 媒体资源返回 200，持续播放进度未通过本轮浏览器探测。已有 SoundCloud 裸播放器只含数字 ID 时沿用迁移回退。</p>
+<p>G 盘证据为 <code>w95-freeze.json</code>、<code>w95-providers-{wp-baseline,np-final}.json</code>、<code>w94-np-w95-fixed-player-verified.json</code>、<code>w95-inserter-np-{final,mobile-verified}.json</code>、<code>w95-wxr-import.json</code> 和 <code>w95-ted-player.log</code>。两站测试内容、临时作者及提供者转发已清理。</p>
+<p>编辑器首轮两项异步用例失败，定向复验和最终全量 1014 项均通过。Debug／Release 各 796 项通过、59 项条件跳过，最终重建零警告，导入路径收口后两配置各 32 项 Transfer 复验通过。类型、ESLint、Stylelint、格式、CLI、宿主健康及匿名首页通过。</p>
 </article></main></body></html>

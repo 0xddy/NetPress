@@ -12,7 +12,7 @@ import type { Node } from "prosemirror-model";
 import { CORE_BLOCKS, type BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
 import { closeHistory } from "prosemirror-history";
-import { TextSelection } from "prosemirror-state";
+import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { bindingsOf, hasBindings } from "../../bindings/service";
 import { supportsEmbedPlayback, type EmbedAspect, type EmbedInfo, type EmbedPlayback } from "../../media/service";
@@ -40,6 +40,8 @@ const PROVIDERS: Readonly<Record<string, string>> = {
   youtube: "YouTube",
   vimeo: "Vimeo",
   spotify: "Spotify",
+  soundcloud: "SoundCloud",
+  ted: "TED",
   dailymotion: "Dailymotion",
 };
 
@@ -186,17 +188,24 @@ export class EmbedView implements NodeView {
   private paintSizing(ready = this.dom.dataset.state === "ready"): void {
     const { provider, embedResizable } = this.dom.dataset;
     const value: unknown = this.node.attrs.playback;
-    const playback = ready && validPlayback(value, this.url(), provider ?? "") ? value : null;
+    const info = this.resolved?.url === this.url() ? this.resolved.info : null;
+    let playback: EmbedPlayback | null = null;
+    if (ready && provider) {
+      if (validPlayback(value, this.url(), provider)) playback = value;
+      else if (info && validPlayback(info.playback, info.url, provider)) playback = info.playback;
+    }
     const size = playback && playback.width > 0 ? playback : null;
-    const aspect = size ? playbackAspect(size) : null;
-    const rich = ready && (playback?.kind ?? (provider === "spotify" ? "rich" : "video")) === "rich";
+    const soundCloud = provider === "soundcloud";
+    const aspect = size ? playbackAspect(size, soundCloud) : null;
+    const lacksRatio = size ? aspect === null : soundCloud && !this.dom.classList.contains("wp-has-aspect-ratio");
+    const rich = ready && !soundCloud && (playback?.kind ?? (provider === "spotify" ? "rich" : "video")) === "rich";
     const spotifyResponsive = rich && provider === "spotify" && this.node.attrs.allowResponsive !== false;
     this.dom.classList.toggle("np-embed--spotify-responsive", spotifyResponsive);
     this.dom.classList.toggle("np-embed--rich", rich && !spotifyResponsive);
     this.dom.classList.toggle("np-embed--has-size", !!size);
     this.dom.classList.toggle(
       "np-embed--fixed",
-      ready && !rich && ((size !== null && aspect === null) ||
+      ready && !rich && (lacksRatio ||
         (embedResizable === "true" && this.node.attrs.allowResponsive === false)),
     );
     const style = this.dom.style;
@@ -343,6 +352,22 @@ export class EmbedView implements NodeView {
     // 服务端按白名单生成的 iframe：原样放进来
     frame.innerHTML = info.html;
     if (info.provider === "wordpress") this.connectFrame(frame);
+    else {
+      // 让选块的整个点击留在画布，避免按下后鼠标抬起落入刚启用的 iframe。
+      frame.addEventListener("mousedown", (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      frame.addEventListener("click", (event) => {
+        if (event.button !== 0) return;
+        const pos = this.getPos();
+        if (pos === undefined) return;
+        event.stopPropagation();
+        this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)));
+        this.view.focus();
+      });
+    }
     const iframe = frame.querySelector("iframe");
     const resizable = !!iframe && (info.provider === "wordpress" || info.provider === "spotify" || hasIntrinsicSize(iframe));
     this.chrome.appendChild(frame);
@@ -625,8 +650,8 @@ function validPlayback(value: unknown, url: string, provider: string): value is 
         width > 0 && width <= 4096 && height > 0 && height <= 4096));
 }
 
-function playbackAspect(playback: EmbedPlayback): EmbedAspect | null {
-  if (playback.kind !== "video") return null;
+function playbackAspect(playback: EmbedPlayback, allowRich: boolean): EmbedAspect | null {
+  if (!allowRich && playback.kind !== "video") return null;
   const ratio = (100 * playback.width) / playback.height;
   const rounded = Math.round(ratio);
   // .NET 的 Math.Round 在正中间时取偶数。

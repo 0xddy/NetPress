@@ -1028,6 +1028,20 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
         attributes: { provider: "dailymotion" },
         icon: "embed-dailymotion",
       },
+      {
+        name: "soundcloud",
+        get title() { return __("Embed.SoundCloudTitle"); },
+        get description() { return __("Embed.SoundCloudDescription"); },
+        attributes: { provider: "soundcloud" },
+        icon: "social:soundcloud",
+      },
+      {
+        name: "ted",
+        get title() { return __("Embed.TedTitle"); },
+        get description() { return __("Embed.TedDescription"); },
+        attributes: { provider: "ted" },
+        icon: "video",
+      },
     ],
     attributes: {
       caption: richtext(() => __("Common.Description")),

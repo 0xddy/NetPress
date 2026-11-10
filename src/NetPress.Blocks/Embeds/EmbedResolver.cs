@@ -79,6 +79,23 @@ public sealed partial class EmbedResolver : IEmbedResolver
         },
         new EmbedProvider
         {
+            Name = "soundcloud",
+            Title = I18n.Mark("Embed.SoundCloudTitle"),
+            Match = static url => Capture(SoundCloud(), url),
+            Player = static id => "https://w.soundcloud.com/player/?visual=true&show_artwork=true&url=" +
+                Uri.EscapeDataString($"https://soundcloud.com/{id}"),
+            Canonical = static id => $"https://soundcloud.com/{id}",
+        },
+        new EmbedProvider
+        {
+            Name = "ted",
+            Title = I18n.Mark("Embed.TedTitle"),
+            Match = static url => Capture(Ted(), url),
+            Player = static id => $"https://embed.ted.com/talks/{id}",
+            Canonical = static id => $"https://www.ted.com/talks/{id}",
+        },
+        new EmbedProvider
+        {
             Name = "dailymotion",
             Title = I18n.Mark("Embed.DailymotionTitle"),
             Match = static url => Dailymotion().Match(url) is { Success: true } match
@@ -128,11 +145,16 @@ public sealed partial class EmbedResolver : IEmbedResolver
                 "bilibili" or "youtube" or "vimeo" or "dailymotion" => " width=\"500\" height=\"281\"",
                 "spotify" => id.StartsWith("track/", StringComparison.OrdinalIgnoreCase) || id.StartsWith("episode/", StringComparison.OrdinalIgnoreCase)
                     ? " width=\"100%\" height=\"152\"" : " width=\"100%\" height=\"352\"",
+                "soundcloud" => id.Contains('/') && !id.Contains("/sets/", StringComparison.OrdinalIgnoreCase)
+                    ? " width=\"500\" height=\"400\"" : " width=\"500\" height=\"450\"",
+                "ted" => " width=\"500\" height=\"282\"",
                 _ => "",
             };
             var playerOptions = provider.Name switch
             {
                 "spotify" => " allow=\"encrypted-media; fullscreen; picture-in-picture\"",
+                "soundcloud" => " allow=\"autoplay; encrypted-media\"",
+                "ted" => " allow=\"autoplay; fullscreen; encrypted-media; picture-in-picture\" referrerpolicy=\"strict-origin-when-cross-origin\"",
                 "dailymotion" => " allow=\"fullscreen; picture-in-picture\" referrerpolicy=\"strict-origin-when-cross-origin\"",
                 _ => "",
             };
@@ -164,6 +186,12 @@ public sealed partial class EmbedResolver : IEmbedResolver
 
     [GeneratedRegex(@"^https?://(?:open|play)\.spotify\.com/(?:intl-[a-z]{2}/)?(?:embed/)?((?:track|episode|show|album|artist|playlist)/[A-Za-z0-9]{22})(?:[/?#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Spotify();
+
+    [GeneratedRegex(@"^https?://(?:www\.|m\.)?soundcloud\.com/([a-z0-9_-]{1,100}(?:/(?:sets/)?[a-z0-9_-]{1,100})?)/?(?:[?#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SoundCloud();
+
+    [GeneratedRegex(@"^https?://(?:www\.|embed\.)?ted\.com/talks/([a-z0-9_\-]{1,160})/?(?:[?#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Ted();
 
     // 旧的无 Player ID 地址会被提供者拒绝，只使用作者提供的有效播放器入口。
     [GeneratedRegex(@"^https://geo\.dailymotion\.com/player/([A-Za-z0-9]{1,20})\.html\?video=([A-Za-z0-9]{1,32})(?:[&#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

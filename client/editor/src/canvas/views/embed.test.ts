@@ -232,6 +232,12 @@ describe("嵌入节点视图", () => {
     expect(iframe.width).toBe("500");
     expect(iframe.height).toBe("281");
     expect(dom.classList.contains("np-embed--fixed")).toBe(false);
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
+    const preview = iframe.parentElement!;
+    expect(preview.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }))).toBe(false);
+    expect(view.state.selection).toBeInstanceOf(TextSelection);
+    preview.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
     const setResponsive = (allowResponsive: boolean) => view.dispatch(
       view.state.tr.setNodeMarkup(0, undefined, { ...view.state.doc.firstChild!.attrs, allowResponsive }),
     );

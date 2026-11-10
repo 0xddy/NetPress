@@ -7624,6 +7624,32 @@ msgstr "Dailymotion 嵌入"
 msgid "Embed.DailymotionDescription"
 msgstr "使用播放器地址嵌入 Dailymotion 视频。"
 
+#. SoundCloud
+#: client/editor/src/schema/definitions.ts:1033
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:417
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:83
+msgid "Embed.SoundCloudTitle"
+msgstr "SoundCloud"
+
+#. 嵌入 SoundCloud 内容。
+#: client/editor/src/schema/definitions.ts:1034
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:417
+msgid "Embed.SoundCloudDescription"
+msgstr "嵌入 SoundCloud 内容。"
+
+#. TED
+#: client/editor/src/schema/definitions.ts:1040
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:418
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:92
+msgid "Embed.TedTitle"
+msgstr "TED"
+
+#. 嵌入 TED 视频。
+#: client/editor/src/schema/definitions.ts:1041
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:418
+msgid "Embed.TedDescription"
+msgstr "嵌入 TED 视频。"
+
 
 #. 哔哩哔哩视频
 #: src/NetPress.Blocks/Embeds/EmbedResolver.cs:46

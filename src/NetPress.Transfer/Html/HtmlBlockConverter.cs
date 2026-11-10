@@ -746,7 +746,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         }
 
         // 单独一行的地址：WordPress 会自动嵌入
-        if (Uri.TryCreate(chunk, UriKind.Absolute, out var bare) && !chunk.Contains('<', StringComparison.Ordinal) && !chunk.Any(char.IsWhiteSpace) && IsEmbedHost(bare.Host))
+        if (Uri.TryCreate(chunk, UriKind.Absolute, out var bare) && !chunk.Contains('<', StringComparison.Ordinal) && !chunk.Any(char.IsWhiteSpace) && IsEmbedUrl(bare))
         {
             return [Embed(chunk, null)];
         }
@@ -805,7 +805,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                     return [Image(children[0].Children[0], children[0], null, AlignFromClasses(children[0].Children[0]), null, null, options)];
                 }
 
-                if (children.Length == 0 && Uri.TryCreate(text, UriKind.Absolute, out var bare) && IsEmbedHost(bare.Host))
+                if (children.Length == 0 && Uri.TryCreate(text, UriKind.Absolute, out var bare) && IsEmbedUrl(bare))
                 {
                     return [Embed(text, null)];
                 }
@@ -892,7 +892,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "iframe":
             {
                 var src = element.GetAttribute("src");
-                return !string.IsNullOrEmpty(src) && Uri.TryCreate(src, UriKind.Absolute, out var uri) && IsEmbedHost(uri.Host) ? [Embed(src, null)] : [Make("core/html", Attrs(("html", element.OuterHtml)))];
+                return !string.IsNullOrEmpty(src) && Uri.TryCreate(src, UriKind.Absolute, out var uri) && IsEmbedUrl(uri) ? [Embed(src, null)] : [Make("core/html", Attrs(("html", element.OuterHtml)))];
             }
 
             case "div" or "section" or "article" or "aside" or "main" or "header" or "footer" or "nav" or "center":
@@ -1167,13 +1167,18 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
     private static Block Embed(string url, string? provider, JsonObject? source = null, IElement? shell = null)
     {
-        provider ??= Uri.TryCreate(url, UriKind.Absolute, out var uri) ? ProviderOf(uri.Host) : null;
+        if (provider is null && Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            provider = InferSoundCloudOrTedProvider(uri) ?? ProviderOf(uri.Host);
+        if (provider == "ted")
+            url = NormalizeTedEmbedUrl(url);
         var appearance = RootAuthoringTransfer.Import("core/embed", source, shell);
-        if (QuoteTransfer.Text(source, "providerNameSlug") is { } slug && QuoteTransfer.Text(appearance, "className") is { } classes)
+        var slug = QuoteTransfer.Text(source, "providerNameSlug") ?? (provider is "soundcloud" or "ted" ? provider : null);
+        if (slug is not null && QuoteTransfer.Text(appearance, "className") is { } classes)
         {
             // 原生保存自动生成类型和提供者类，显式作者类与比例类保留。
             var providerClass = "is-provider-" + slug;
-            var typeClass = QuoteTransfer.Text(source, "type") is { } type ? "is-type-" + type : null;
+            var nativeType = QuoteTransfer.Text(source, "type") ?? (slug switch { "soundcloud" => "rich", "ted" => "video", _ => null });
+            var typeClass = nativeType is null ? null : "is-type-" + nativeType;
             var declared = QuoteTransfer.Text(source, "className")?.Split(' ') ?? [];
             // 默认宽高比由渲染器提供，无需把导出生成的 16:9 标记带进作者类。
             var defaultRatio = typeClass == "is-type-video" && slug is "youtube" or "vimeo" &&
@@ -1485,7 +1490,28 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         return align is "center" or "right" || ((tableCell || allowLeft) && align == "left") ? align : null;
     }
 
-    private static bool IsEmbedHost(string host) => EmbedHosts.Contains(host) || host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase);
+    private static bool IsEmbedUrl(Uri url) => EmbedHosts.Contains(url.Host) || url.Host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase) ||
+        InferSoundCloudOrTedProvider(url) is not null;
+
+    internal static string? InferSoundCloudOrTedProvider(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        ? InferSoundCloudOrTedProvider(uri) : null;
+
+    private static string? InferSoundCloudOrTedProvider(Uri url) => url.Scheme is "http" or "https" ? url.Host.ToLowerInvariant() switch
+    {
+        "soundcloud.com" or "www.soundcloud.com" or "m.soundcloud.com" => "soundcloud",
+        "ted.com" or "www.ted.com" or "embed.ted.com" when TedUrlPattern().IsMatch(url.OriginalString) => "ted",
+        _ => null,
+    } : null;
+
+    // 原生 WordPress 保存 TED 的公共演讲地址，播放器地址只用于播放。
+    internal static string NormalizeTedEmbedUrl(string url)
+    {
+        var match = TedUrlPattern().Match(url);
+        return match.Groups["player"].Success ? "https://www.ted.com" + match.Groups["path"].Value : url;
+    }
+
+    [GeneratedRegex(@"\Ahttps?://(?:(?<player>embed\.)|www\.)?ted\.com(?<path>/talks/[a-z0-9_-]{1,160}/?(?:[?#].*)?)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TedUrlPattern();
 
     private static string? ProviderOf(string host)
     {

@@ -368,18 +368,28 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
             }
             else
             {
-                var playback = embed.Provider is "youtube" or "vimeo" or "spotify"
+                var playback = embed.Provider is "youtube" or "vimeo" or "spotify" or "soundcloud" or "ted"
                     ? EmbedPlayback.Read(context.TypedAttrs.Playback, context.TypedAttrs.Url) : null;
-                var rich = (playback?.Kind ?? (embed.Provider == "spotify" ? "rich" : "video")) == "rich";
+                var soundCloud = embed.Provider == "soundcloud";
+                var sizingPlayback = soundCloud && playback is not null ? playback with { Kind = "video" } : playback;
+                var aspect = sizingPlayback?.Aspect;
+                var rich = !soundCloud && (playback?.Kind ?? (embed.Provider == "spotify" ? "rich" : "video")) == "rich";
                 var spotifyResponsive = rich && embed.Provider == "spotify" && context.TypedAttrs.AllowResponsive != false;
                 if (rich)
+                {
                     sizing = spotifyResponsive ? " np-embed--spotify-responsive" : " np-embed--rich";
-                else if (context.TypedAttrs.AllowResponsive == false || playback is { Width: > 0, Aspect: null })
+                }
+                else if (context.TypedAttrs.AllowResponsive == false || (aspect is null &&
+                    (playback is { Width: > 0 } || (soundCloud && !wrapper.Classes.Contains("wp-has-aspect-ratio")))))
+                {
                     sizing = " np-embed--fixed";
+                }
                 if (playback is { Width: > 0 } size)
                 {
-                    var css = FormattableString.Invariant($";--np-embed-width:{size.Width}px;--np-embed-height:{size.Height}px");
-                    if (size.Aspect is { } ratio)
+                    var width = embed.Provider is "soundcloud" or "ted" ? Math.Min(500, size.Width) : size.Width;
+                    var height = embed.Provider == "ted" ? (int)Math.Round((double)width * size.Height / size.Width) : size.Height;
+                    var css = FormattableString.Invariant($";--np-embed-width:{width}px;--np-embed-height:{height}px");
+                    if (aspect is { } ratio)
                         css += ";--np-embed-ratio:" + ratio.Replace('-', '/');
                     wrapper = wrapper with { Style = wrapper.Style + css };
                     sizing += " np-embed--has-size";

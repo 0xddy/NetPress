@@ -105,19 +105,23 @@ internal static class RootAuthoringTransfer
     {
         var source = block.Attrs is { } raw ? JsonNode.Parse(raw.GetRawText())!.AsObject() : null;
         var appearance = Import(block.Type, source, null);
-        var providerName = block.Type == "core/embed" ? block.GetString("provider") : null;
+        var url = block.Type == "core/embed" ? block.GetString("url") : null;
+        var providerName = block.Type == "core/embed" ? block.GetString("provider") ?? HtmlBlockConverter.InferSoundCloudOrTedProvider(url) : null;
         var playback = block.Attrs is { ValueKind: JsonValueKind.Object } data && data.TryGetProperty("playback", out var dimensions)
-            ? EmbedPlayback.Read(dimensions, block.GetString("url")) : null;
+            ? EmbedPlayback.Read(dimensions, url) : null;
         var nativeEmbedType = providerName switch
         {
-            "youtube" or "vimeo" or "dailymotion" => "video",
+            "youtube" or "vimeo" or "dailymotion" or "ted" => "video",
             "wordpress" => "wp-embed",
             "spotify" => playback?.Kind ?? "rich",
+            "soundcloud" => "rich",
             _ => null,
         };
         var allowResponsive = block.GetBoolean("allowResponsive", fallback: true);
         if (nativeEmbedType is "video" or "wp-embed")
-            SetEmbedAspectClasses(appearance, allowResponsive, playback);
+            SetEmbedAspectClasses(appearance, allowResponsive, playback, defaultRatio: "wp-embed-aspect-16-9");
+        else if (providerName == "soundcloud")
+            SetEmbedAspectClasses(appearance, allowResponsive, playback is null ? null : playback with { Kind = "video" }, defaultRatio: null);
         // 只复用共享样式的校验和标准编码；不让 group 的布局/位置改变这四类外壳。
         var group = new Block { Type = "core/group", Attrs = JsonSerializer.SerializeToElement(appearance) };
         var saved = TextBlockTransfer.Export(group, groupContent: "");
@@ -144,9 +148,11 @@ internal static class RootAuthoringTransfer
         }
         else if (block.Type == "core/embed")
         {
-            attrs["url"] = block.GetString("url");
-            if (block.GetString("provider") is { Length: > 0 } provider)
-                attrs["providerNameSlug"] = provider;
+            if (url is not null && providerName == "ted")
+                url = HtmlBlockConverter.NormalizeTedEmbedUrl(url);
+            attrs["url"] = url;
+            if (providerName is { Length: > 0 })
+                attrs["providerNameSlug"] = providerName;
             if (!allowResponsive)
                 attrs["allowResponsive"] = false;
             if (nativeEmbedType is not null)
@@ -154,10 +160,10 @@ internal static class RootAuthoringTransfer
                 attrs["type"] = nativeEmbedType;
                 attrs["responsive"] = true;
             }
-            if (string.IsNullOrEmpty(block.GetString("url")))
+            if (string.IsNullOrEmpty(url))
                 return (attrs.ToJsonString(), "");
             // 公开嵌入仅保存可编辑地址；不把远端提供者的运行时 HTML 固化。
-            content = "<div class=\"wp-block-embed__wrapper\">\n" + WebUtility.HtmlEncode(block.GetString("url")) + "\n</div>";
+            content = "<div class=\"wp-block-embed__wrapper\">\n" + WebUtility.HtmlEncode(url) + "\n</div>";
             if (!string.IsNullOrEmpty(caption))
                 content += "<figcaption class=\"wp-element-caption\">" + caption + "</figcaption>";
         }
@@ -189,14 +195,14 @@ internal static class RootAuthoringTransfer
         return (attrs.Count > 0 ? attrs.ToJsonString() : null, html[..(html.IndexOf('>') + 1)] + content + "</" + tag + ">");
     }
 
-    private static void SetEmbedAspectClasses(JsonObject appearance, bool allowResponsive, EmbedPlayback? playback)
+    private static void SetEmbedAspectClasses(JsonObject appearance, bool allowResponsive, EmbedPlayback? playback, string? defaultRatio)
     {
         var classes = (QuoteTransfer.Text(appearance, "className") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
         var ratio = classes.FirstOrDefault(static token => token is "wp-embed-aspect-21-9" or "wp-embed-aspect-18-9" or "wp-embed-aspect-16-9" or
             "wp-embed-aspect-4-3" or "wp-embed-aspect-1-1" or "wp-embed-aspect-9-16" or "wp-embed-aspect-1-2");
         classes.RemoveAll(static token => token == "wp-has-aspect-ratio" || token.StartsWith("wp-embed-aspect-", StringComparison.Ordinal));
         var responsiveClass = playback is { Width: > 0 } ? playback.Aspect is { } aspect ? "wp-embed-aspect-" + aspect : null
-            : ratio ?? "wp-embed-aspect-16-9";
+            : ratio ?? defaultRatio;
         if (allowResponsive && responsiveClass is not null)
         {
             classes.Add(responsiveClass);

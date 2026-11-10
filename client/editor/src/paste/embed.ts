@@ -18,6 +18,10 @@ const PATTERNS: readonly RegExp[] = [
   /^https?:\/\/(?:open|play)\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:embed\/)?(?:track|episode|show|album|artist|playlist)\/[a-z0-9]{22}(?:[/?#].*)?$/i,
   // Dailymotion：必须显式提供 Player ID 和视频 ID。
   /^https:\/\/geo\.dailymotion\.com\/player\/[a-z0-9]{1,20}\.html\?video=[a-z0-9]{1,32}(?:[&#].*)?$/i,
+  // SoundCloud：曲目和歌单。单段用户主页由专用变体手动插入。
+  /^https?:\/\/(?:www\.|m\.)?soundcloud\.com\/[a-z0-9_-]{1,100}\/(?:sets\/)?[a-z0-9_-]{1,100}\/?(?:[?#].*)?$/i,
+  // TED：演讲页与专用播放器地址。
+  /^https?:\/\/(?:www\.|embed\.)?ted\.com\/talks\/[a-z0-9_-]{1,160}\/?(?:[?#].*)?$/i,
 ];
 
 /** 返回去掉首尾空白的可嵌入媒体地址，其他内容返回 null。 */

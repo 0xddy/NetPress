@@ -39,6 +39,8 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
             ("youtube", "www.youtube.com") => "https://www.youtube.com/oembed",
             ("vimeo", "vimeo.com") => "https://vimeo.com/api/oembed.json",
             ("spotify", "open.spotify.com") => "https://open.spotify.com/oembed",
+            ("soundcloud", "soundcloud.com") => "https://soundcloud.com/oembed",
+            ("ted", "www.ted.com") => "https://www.ted.com/services/v1/oembed.json",
             _ => null,
         };
         if (endpoint is null)
@@ -67,7 +69,8 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(3));
-        var target = $"{endpoint}?maxwidth=500&maxheight=750&url={Uri.EscapeDataString(embed.Url)}&dnt=1&format=json";
+        var maxWidth = embed.Provider is "soundcloud" or "ted" ? "600" : "500";
+        var target = $"{endpoint}?maxwidth={maxWidth}&maxheight=750&url={Uri.EscapeDataString(embed.Url)}&dnt=1&format=json";
         using var response = await _client.GetAsync(target, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         await response.Content.LoadIntoBufferAsync(65536, deadline.Token).ConfigureAwait(false);
@@ -82,7 +85,13 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
             throw new InvalidDataException();
         }
         var playback = new EmbedPlayback(embed.Url, w, h, type.GetString()!);
-        return w > 0 && h > 0 && playback.Matches(embed.Url) && (embed.Provider == "spotify" || playback.Kind == "video")
+        var expectedKind = embed.Provider switch
+        {
+            "spotify" => playback.Kind,
+            "soundcloud" => "rich",
+            _ => "video",
+        };
+        return w > 0 && h > 0 && playback.Matches(embed.Url) && playback.Kind == expectedKind
             ? playback : throw new InvalidDataException();
     }
 

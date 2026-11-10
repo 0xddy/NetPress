@@ -311,6 +311,8 @@ describe("区块库", () => {
       "core/embed#spotify",
       "core/embed#vimeo",
       "core/embed#dailymotion",
+      "core/embed#soundcloud",
+      "core/embed#ted",
     ]);
 
     const title = __("Embed.DailymotionTitle");

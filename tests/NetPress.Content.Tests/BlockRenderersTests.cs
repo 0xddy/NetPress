@@ -1357,6 +1357,21 @@ public sealed class EmbedResolverTests
         Assert.Equal(HttpStatusCode.NotFound, unavailable.StatusCode);
         handler.Status = HttpStatusCode.ServiceUnavailable;
         Assert.Null(await reader.ReadAsync(missing, ct));
+        handler.Status = HttpStatusCode.OK;
+        handler.Body = """{"provider_name":"SoundCloud","type":"rich","width":600,"height":400,"html":"<iframe src='https://attacker.example'></iframe>"}""";
+        var soundCloud = Assert.IsType<EmbedResult>(Resolver.Resolve("https://www.soundcloud.com/forss/flickermood?share=1"));
+        Assert.Equal("https://soundcloud.com/forss/flickermood", soundCloud.Url);
+        Assert.Contains("https://w.soundcloud.com/player/", soundCloud.Html.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("attacker.example", soundCloud.Html.Value, StringComparison.Ordinal);
+        Assert.Equal(new EmbedPlayback(soundCloud.Url, 600, 400, "rich"), await reader.ReadAsync(soundCloud, ct));
+        Assert.StartsWith("https://soundcloud.com/oembed?maxwidth=600", handler.Requests[^1], StringComparison.Ordinal);
+        handler.Body = """{"provider_name":"TED","type":"video","width":600,"height":338}""";
+        var ted = Assert.IsType<EmbedResult>(Resolver.Resolve("https://embed.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity"));
+        Assert.Equal("https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity", ted.Url);
+        Assert.Equal("16-9", (await reader.ReadAsync(ted, ct))?.Aspect);
+        Assert.StartsWith("https://www.ted.com/services/v1/oembed.json?maxwidth=600", handler.Requests[^1], StringComparison.Ordinal);
+        Assert.Null(Resolver.Resolve("https://soundcloud.com.evil.test/forss/flickermood"));
+        Assert.Null(Resolver.Resolve("https://www.ted.com/speakers/sir_ken_robinson"));
         Assert.Equal(explicitPlayer, Resolver.Resolve(explicitPlayer)?.Url);
         Assert.Null(Resolver.Resolve("https://www.dailymotion.com/video/x84sh87"));
         Assert.Null(Resolver.Resolve("https://geo.dailymotion.com/player.html?video=x84sh87"));
@@ -1366,13 +1381,14 @@ public sealed class EmbedResolverTests
     {
         internal List<string> Requests { get; } = [];
         internal HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+        internal string Body { get; set; } = """{"provider_name":"Vimeo","type":"video","width":422,"height":750,"html":"<iframe src='https://attacker.example'></iframe>"}""";
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request.RequestUri!.AbsoluteUri);
             return Task.FromResult(new HttpResponseMessage(Status)
             {
-                Content = new StringContent("""{"provider_name":"Vimeo","type":"video","width":422,"height":750,"html":"<iframe src='https://attacker.example'></iframe>"}"""),
+                Content = new StringContent(Body),
             });
         }
     }
