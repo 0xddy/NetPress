@@ -1087,4 +1087,13 @@
 </tbody></table>
 <p>W49 缺少配对的封面大标题、商品网格 CTA 和窄边距个人简介，在两站两宽共 12 组完成插入、保存、重开与匿名读回。两站桌面均从插入器拖入封面并撤销重做，商品页核对价格字号，简介从全屏浏览插入。G 盘证据包括 <code>w72-freeze.json</code>、<code>w72-native-source-branches.json</code>、<code>w72-native-search-source.json</code>、<code>w72-pattern-probe-paired.json</code> 和 <code>w72-final-browser.json</code>。</p>
 <p>编辑器 160 个文件共 1007 项通过，类型、正式资产、CLI、宿主健康检查通过。Debug 和 Release 构建零警告，两配置全量分别通过 786 项并按条件跳过 64 项。最终浏览器翻译引用调整经独立 Release 构建、两项翻译定向测试与真实英文界面复验。格式检查退出 0，加载工作区时报告警告。</p>
+<h2 id="site-pattern-directory-responsive-navigation">TT5-W73 站点样板目录的窄屏导航与返回</h2>
+<p>基准 <code>3e636a47</code>。恢复 Docker 专用参考站，核读安装版 WordPress 7.1.3 的 <code>edit-site.js</code>、<code>compose.js</code> 和 <code>edit-site/style.css</code> 中的布局、路由、卡片、权限与动效条件。使用二〇二五 1.5 的媒体分类补齐 W48 缺失的手机卡片证据，两张卡片标题在原版可见。只复放样板目录的控制器响应，其余浏览器请求、作者夹具和主题均由安装版处理。</p>
+<table><thead><tr><th>差异</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W73-A 窄屏布局</td><td>样板目录在 782px 及以下先显示分类，783px 起同时显示侧栏与结果。768px 媒体页从一列改为三列，卡宽从 404px 调整为 224px，原版为 220.7px。390px 两站一列，783px 均为 419px，1440px 均按四列布局，每卡 251px。另复验模板目录和独立样板目录。</td></tr>
+<tr><td>W73-B 卡片状态</td><td>站点目录为不可编辑的样板显示锁图标与读屏说明。原版主题卡点击仍在目录，本站主题卡可进入独立只读预览，实测预览正文与返回。两站可编辑样板分别以手机触摸和桌面键盘从「我的样板」打开实际块编辑器并返回原分类。</td></tr>
+<tr><td>W73-C 返回与焦点</td><td>手机进入分类时聚焦分类标题，打开预览时聚焦详情标题，使用详情返回或浏览器后退时聚焦原卡片。返回分类列表时聚焦原分类。分类和详情在同一文档中切换，两端 390px 的普通和减少动效模式下分类切换均无额外动画。</td></tr>
+</tbody></table>
+<p>两站 390px 普通和减少动效、768、782、783、1440px 共 12 组目录采集，另有 4 组可编辑样板打开与返回，夹具已清理。G 盘 <code>w73-freeze.json</code>、<code>w73-native-layout-source.json</code>、<code>w73-native-breakpoint-source.json</code> 和 <code>w73-final-browser.json</code>。窄屏工具栏、视图设置及各类筛选的组合继续按原台账核对。</p>
+<p>NP/UI 250 项及类型、资源构建通过，Debug 与最终 Release 构建均零警告。Debug 792 项通过、58 项条件跳过。Release 首轮通过 791 项、跳过 58 项，一项主题安装失败后隔离复跑通过。6 项样板工作区定向测试、CLI 与宿主健康检查通过。格式检查退出 0，加载工作区时报告警告。</p>
 </article></main></body></html>

@@ -27760,6 +27760,9 @@ msgstr "浏览来自各个来源的所有样板。"
 msgid "PatternWorkspace.Uncategorized"
 msgstr "未分类"
 
+msgid "PatternWorkspace.ReadOnlyPattern"
+msgstr "此样板无法编辑。"
+
 #: client/editor/src/inserter/PatternsPanel.tsx:58
 msgid "PatternsPanel.StarterContent"
 msgstr "起始内容"

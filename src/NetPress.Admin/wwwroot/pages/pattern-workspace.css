@@ -80,7 +80,7 @@
 }
 
 .is-directory .pg-pattern-workspace__grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
   gap: 24px;
 }
 
@@ -95,17 +95,22 @@
 }
 
 .is-directory .pg-pattern-workspace__label h2 {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: var(--npa-fs-sm);
   font-weight: 500;
+}
+
+.is-directory .pg-pattern-workspace__label h2 a {
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.is-directory .pg-pattern-workspace__label h2 a {
-  color: inherit;
-  text-decoration: none;
-}
+.pg-pattern-workspace__readonly { display: flex; flex: none; color: var(--npa-text-2); }
 
 .pg-pattern-workspace__sort {
   display: flex;

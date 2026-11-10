@@ -196,7 +196,16 @@
               </div>
               }
               <div class="pg-pattern-workspace__label">
-                <h2>@PatternLink(pattern)</h2>
+                <h2>
+                  @PatternLink(pattern)
+                  @if (InSiteEditor && !_editableVersions.ContainsKey(pattern.Name))
+                  {
+                    <span class="pg-pattern-workspace__readonly" title="@T["PatternWorkspace.ReadOnlyPattern"].Value">
+                      <NpIcon Name="lock" Size="16" />
+                      <span class="np-sr">@T["PatternWorkspace.ReadOnlyPattern"].Value</span>
+                    </span>
+                  }
+                </h2>
                 <div class="pg-pattern-workspace__badges">
                   @if (!InSiteEditor)
                   {

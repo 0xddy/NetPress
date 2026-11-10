@@ -3158,6 +3158,7 @@ internal static class SourceMessages
         ["PatternWorkspace.NoMatchingParts"] = ["\u6CA1\u6709\u5339\u914D\u7684\u6A21\u677F\u90E8\u4EF6\u3002"],
         ["PatternWorkspace.PartsFoundD"] = ["\u627E\u5230 %d \u4E2A\u6A21\u677F\u90E8\u4EF6"],
         ["PatternWorkspace.Plugin"] = ["\u63D2\u4EF6"],
+        ["PatternWorkspace.ReadOnlyPattern"] = ["\u6B64\u6837\u677F\u65E0\u6CD5\u7F16\u8F91\u3002"],
         ["PatternWorkspace.RenameTemplatePart"] = ["\u91CD\u547D\u540D\u6A21\u677F\u90E8\u4EF6"],
         ["PatternWorkspace.Search"] = ["\u641C\u7D22\u6837\u677F"],
         ["PatternWorkspace.SearchParts"] = ["\u641C\u7D22\u6A21\u677F\u90E8\u4EF6"],

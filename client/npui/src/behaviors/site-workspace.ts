@@ -16,8 +16,11 @@ const SURFACES: Readonly<Record<string, string>> = {
   "/admin/site-editor/navigation": "[data-np-navigation-manager]",
 };
 const MOTION = /^\/admin\/site-editor\/(?:pages|patterns|navigation)\/?$/;
+const PATTERNS_PATH = "/admin/site-editor/patterns";
+const PATTERN_LOCATION_FIELDS = ["kind", "category", "name", "page"];
 let installed = false;
 let previousPath = location.pathname;
+let previousSearch = location.search;
 let review: HTMLDialogElement | undefined;
 let writing = false;
 
@@ -55,12 +58,37 @@ export function init(): void {
       );
     }
     focusSurface(surface);
+  } else if (surface && current.pathname === PATTERNS_PATH && previousSearch !== current.search) {
+    const from = new URLSearchParams(previousSearch);
+    if (PATTERN_LOCATION_FIELDS.some((key) => from.get(key) !== current.searchParams.get(key))) {
+      focusSurface(surface, patternFocusTarget(surface, from, current.searchParams));
+    }
   }
-  if (surface || !surfaceSelector) previousPath = current.pathname;
+  if (surface || !surfaceSelector) {
+    previousPath = current.pathname;
+    previousSearch = current.search;
+  }
   updateControls();
 }
 
-function focusSurface(surface: HTMLElement): void {
+function patternFocusTarget(surface: HTMLElement, from: URLSearchParams, to: URLSearchParams): HTMLElement | undefined {
+  const previousName = from.get("name");
+  if (previousName && !to.has("name")) {
+    const links = surface.querySelectorAll<HTMLElement>("[data-np-pattern-item]");
+    const origin = [...links].find((link) => link.dataset.npPatternItem === previousName);
+    if (origin) return origin;
+  }
+  if (surface.classList.contains("is-mobile-navigation") && matchMedia("(max-width: 782px)").matches) {
+    const links = surface.querySelectorAll<HTMLAnchorElement>("[data-pattern-category]");
+    return [...links].find((link) => {
+      const query = new URL(link.href).searchParams;
+      return query.get("kind") === from.get("kind") && query.get("category") === from.get("category");
+    }) ?? surface.querySelector<HTMLElement>("aside h1") ?? undefined;
+  }
+  return surface.querySelector<HTMLElement>(".pg-pattern-workspace .np-page-head h1") ?? undefined;
+}
+
+function focusSurface(surface: HTMLElement, preferred?: HTMLElement): void {
   requestAnimationFrame(() => {
     if (!surface.isConnected) return;
     const active = document.activeElement;
@@ -74,12 +102,12 @@ function focusSurface(surface: HTMLElement): void {
     const selector = matchMedia("(max-width: 760px)").matches
       ? "input[type=search], h1, h2"
       : "h1, h2";
-    const target = [...surface.querySelectorAll<HTMLElement>(selector)].find(
-      (item) => item.getClientRects().length && getComputedStyle(item).visibility === "visible",
+    const target = [preferred, ...surface.querySelectorAll<HTMLElement>(selector)].find(
+      (item) => item?.getClientRects().length && getComputedStyle(item).visibility === "visible",
     );
     if (target) {
       if (target.matches("h1, h2") && !target.hasAttribute("tabindex")) target.tabIndex = -1;
-      target.focus({ preventScroll: true });
+      target.focus({ preventScroll: target !== preferred || !target.matches("a") });
     }
   });
 }

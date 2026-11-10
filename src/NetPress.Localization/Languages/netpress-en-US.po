@@ -27760,6 +27760,9 @@ msgstr "A list of all patterns from all sources."
 msgid "PatternWorkspace.Uncategorized"
 msgstr "Uncategorized"
 
+msgid "PatternWorkspace.ReadOnlyPattern"
+msgstr "This pattern cannot be edited."
+
 #: client/editor/src/inserter/PatternsPanel.tsx:58
 msgid "PatternsPanel.StarterContent"
 msgstr "Starter content"
