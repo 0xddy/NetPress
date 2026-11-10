@@ -159,14 +159,21 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         var shared = !inheritedQuery && wordpress is not null && !context.Options.Preview;
         var navigation = shared ? " data-np-query-shared=\"" + Html.Escape(parameter) + "\"" : "";
         if (!context.Options.Preview && context.Block.GetBoolean("enhancedPagination") &&
-            context.Services.GetService<IBlockRegistry>() is { } registry && QueryNavigationAssets.Compatible(context.Block, registry))
+            context.Services.GetService<IBlockRegistry>() is { } registry)
         {
-            context.Services.GetService<QueryNavigationAssets>()?.Enqueue();
-            var translator = PostData.Translator(context.Services);
-            navigation += " data-np-query-enhanced=\"true\" data-np-query-key=\"" + Html.Escape(instance) +
-                "\" data-np-query-parameter=\"" + Html.Escape(inheritedQuery ? "page" : parameter) +
-                "\" data-np-query-loading=\"" + Html.Escape(translator["QueryNavigation.Loading"].Value) +
-                "\" data-np-query-loaded=\"" + Html.Escape(translator["QueryNavigation.Loaded"].Value) + "\"";
+            if (QueryNavigationAssets.Compatible(context.Block, registry))
+            {
+                context.Services.GetService<QueryNavigationAssets>()?.Enqueue();
+                var translator = PostData.Translator(context.Services);
+                navigation += " data-np-query-enhanced=\"true\" data-np-query-key=\"" + Html.Escape(instance) +
+                    "\" data-np-query-parameter=\"" + Html.Escape(inheritedQuery ? "page" : parameter) +
+                    "\" data-np-query-loading=\"" + Html.Escape(translator["QueryNavigation.Loading"].Value) +
+                    "\" data-np-query-loaded=\"" + Html.Escape(translator["QueryNavigation.Loaded"].Value) + "\"";
+            }
+            else
+            {
+                navigation += " data-np-query-reload=\"true\"";
+            }
         }
         return new Html($"<{tag}{context.Wrapper("np-query")}{navigation}>\n{inner.Value}</{tag}>\n");
     }

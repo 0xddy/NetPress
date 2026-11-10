@@ -1248,5 +1248,16 @@
 <tr><td>W89-D 局部翻页</td><td>REST 区块目录传回现有交互能力声明。兼容查询在编辑、保存和重开后保留增强分页，访客的下一页和浏览器后退可在同一文档更新。原有共享页码、非兼容区块和请求失败的整页回退继续适用。</td></tr>
 </tbody></table>
 <p>双站两宽验收四个模板的工具栏和分页设置。本站桌面首页模板保存并重开后，通过隔离站点的重置接口恢复。手机首页用画布快捷键撤销。两站临时文章和查询结果夹具已清理。本站每档宽度的匿名访问只加载一次文档，点击下一页与后退各发一次局部请求。证据位于 G 盘 <code>w89-freeze.json</code>、<code>w89-scope-wp.json</code>、<code>w89-catalog-np.json</code>、<code>w89-accepted-wp.json</code>、<code>w89-accepted-np.json</code> 和 <code>w89-accepted-np-mobile-template.json</code>。最后一份替代本站首轮手机模板的工具栏撤销采集。</p>
-<p>Debug／Release 构建零警告，各 796 项通过、58 项条件跳过。编辑器 1014 项、类型、ESLint、Stylelint、资产构建、格式、CLI、宿主健康和匿名首页检查通过。局部翻页在聚焦、预取、快速连续操作以及多区域返回时的行为继续核对。WXR 的第三方编辑合并仍单独审查。</p>
+<p>Debug／Release 构建零警告，各 796 项通过、58 项条件跳过。编辑器 1014 项、类型、ESLint、Stylelint、资产构建、格式、CLI、宿主健康和匿名首页检查通过。局部翻页的相邻行为见下节。WXR 的第三方编辑合并仍单独审查。</p>
+<h2 id="query-navigation-history">TT5-W90 访客端局部翻页、预取与历史</h2>
+<p>基准 <code>cad75eae</code>。核读 Docker WordPress 7.1.3／二〇二五 1.5 的 <code>block-library/query/view.js</code>、<code>interactivity-router/index.js</code> 和 PHP 的区域、页码与兼容声明。用两档视口在真实前台录请求、活动焦点、地址、内容、滚动、历史长度和动画。按 E-036 冻结五组差异。</p>
+<table><thead><tr><th>范围</th><th>批量修复与验收</th></tr></thead><tbody>
+<tr><td>W90-A 预取</td><td>鼠标进入上下页链接预取，同一目的地址复用在途或完成的响应。翻页后预取当前查询的相邻链接。页码悬停和键盘聚焦仍只移动指针或焦点。实测桌面悬停后用回车、手机用触屏，目标各一次请求。</td></tr>
+<tr><td>W90-B 焦点与加载</td><td>完成后聚焦目标查询的第一条结果链接，已在视口内时保持滚动位置。无结果链接时聚焦结果容器。慢请求约 400ms 后播报加载，快速响应跳过加载播报。两宽均无访客查询入场动画，手机同时核对减少动效。</td></tr>
+<tr><td>W90-C 多区域历史</td><td>会话内最多缓存 12 个地址的页面数据。依次翻两个查询保留两个页码，前进和后退复用响应并恢复滚动。只有内容变化的区域重挂，未变化区块保留 DOM 和交互状态，分页链接会同步其他查询的当前参数。</td></tr>
+<tr><td>W90-D 连续激活与回退</td><td>仅最新请求提交内容、焦点和历史。快速换到另一查询后旧区域清除忙碌状态。同一目标连点合并为一个请求和一个历史条目。真实浏览器模拟 503 和 10 秒超时，均走可用的普通地址。</td></tr>
+<tr><td>W90-E 兼容声明</td><td>开启增强翻页的查询含不兼容区块时，全页按正常链接导航，跳过预取。共享页码的查询仍一起更新。原版局部翻页实测只刷新同号的增强区域，本站沿用整页导航以同步未增强的同组查询。</td></tr>
+</tbody></table>
+<p>本站 1440px 和 390px 各 10 组验收通过，临时夹具已清理。原版两宽发现记录以及补采的短代码、超时回退均来自实际安装站。G 盘证据见 <code>w90-freeze.json</code>、<code>w90-discovery-{wp,np}.json</code>、<code>w90-compatibility-{wp,np}.json</code>、<code>w90-reference-boundaries-wp.json</code> 和 <code>w90-accepted-np.json</code>。新增同一公开文章两个查询的 Chromium 回归，验证单次目标请求、真实结果焦点、历史复用和旧响应返回后的忙碌状态。</p>
+<p>Debug／Release 构建零警告，各 796 项通过，默认条件跳过 59 项，新增浏览器回归单独启用并通过。Release 首轮短代码测试失败，原用例单独和全量复跑均通过。格式检查、CLI 当前主题、宿主健康及匿名首页均通过。</p>
 </article></main></body></html>

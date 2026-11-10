@@ -270,6 +270,171 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         await ScreenshotAsync(page, "editor-query-pagination.png");
     }
 
+    /// <summary>同一篇公开文章的两个查询验证悬停预取、历史恢复与跨区翻页竞态。</summary>
+    [Fact]
+    public async Task 增强查询分页复用预取和历史且跨区竞态清除忙碌状态()
+    {
+        Ready();
+        await using var admin = await SignInAsync();
+        var prefix = "E2EPagination" + Guid.NewGuid().ToString("N");
+        var titles = new[] { prefix + " Alpha", prefix + " Beta", prefix + " Gamma" };
+        foreach (var title in titles)
+        {
+            await admin.Page.EvaluateAsync<JsonElement>(CreateScript, new
+            {
+                path = "/content/page",
+                body = new { title, status = "published", text = "查询分页测试数据。" },
+            });
+        }
+
+        var post = await admin.Page.EvaluateAsync<JsonElement>(CreateScript, new
+        {
+            path = "/content/post",
+            body = new
+            {
+                title = "增强查询分页 " + prefix,
+                slug = prefix,
+                status = "published",
+                body = new { v = 1, blocks = new[] { Query(901), Query(902) } },
+            },
+        });
+        var permalink = await PermalinkAsync(admin.Page, post.GetProperty("id").GetInt64());
+        var initial = permalink + (permalink.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "query-902-page=1";
+        await using var guest = await VisitAsync();
+        var page = guest.Page;
+        await page.GotoAsync(initial);
+        var initialUrl = new Uri(page.Url);
+        var left = page.Locator("[data-np-query-enhanced=true][data-np-query-parameter='query-901-page']");
+        var right = page.Locator("[data-np-query-enhanced=true][data-np-query-parameter='query-902-page']");
+        var leftResult = left.Locator(".np-post-template .np-post-title a");
+        var rightResult = right.Locator(".np-post-template .np-post-title a");
+        var busy = page.Locator("[data-np-query-enhanced=true][aria-busy]");
+        var next = right.Locator("a.np-query-pagination-next");
+        var wait = TimeSpan.FromMilliseconds(Timeout);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var hovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseHover = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var prefetchedThird = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var staleStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseStale = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var requests = 0;
+
+        await page.RouteAsync(url => new Uri(url).AbsolutePath == initialUrl.AbsolutePath, async route =>
+        {
+            Interlocked.Increment(ref requests);
+            var url = new Uri(route.Request.Url);
+            if (HasParameter(url, "query-902-page=2"))
+            {
+                hovered.TrySetResult();
+                await releaseHover.Task.WaitAsync(wait, cancellationToken);
+            }
+            if (HasParameter(url, "query-902-page=3"))
+            {
+                prefetchedThird.TrySetResult();
+            }
+            if (HasParameter(url, "query-901-page=2"))
+            {
+                staleStarted.TrySetResult();
+                await releaseStale.Task.WaitAsync(wait, cancellationToken);
+            }
+            await route.ContinueAsync();
+        });
+
+        try
+        {
+            await Assertions.Expect(leftResult).ToHaveTextAsync(titles[0]);
+            await Assertions.Expect(rightResult).ToHaveTextAsync(titles[0]);
+            var secondUrl = new Uri(initialUrl, (await next.GetAttributeAsync("href"))!).AbsoluteUri;
+            await next.HoverAsync();
+            await hovered.Task.WaitAsync(wait, cancellationToken);
+            await next.PressAsync("Enter");
+            await Assertions.Expect(right).ToHaveAttributeAsync("aria-busy", "true");
+            releaseHover.SetResult();
+            await Assertions.Expect(page).ToHaveURLAsync(secondUrl);
+            await Assertions.Expect(rightResult).ToHaveTextAsync(titles[1]);
+            await Assertions.Expect(rightResult).ToBeFocusedAsync();
+            await prefetchedThird.Task.WaitAsync(wait, cancellationToken);
+            Assert.Equal(2, Volatile.Read(ref requests)); // 第 2 页只请求一次，第 3 页由相邻预取发出。
+
+            await page.GoBackAsync();
+            await Assertions.Expect(page).ToHaveURLAsync(initialUrl.AbsoluteUri);
+            await Assertions.Expect(rightResult).ToHaveTextAsync(titles[0]);
+            await page.GoForwardAsync();
+            await Assertions.Expect(page).ToHaveURLAsync(secondUrl);
+            await Assertions.Expect(rightResult).ToHaveTextAsync(titles[1]);
+            await Assertions.Expect(busy).ToHaveCountAsync(0);
+            Assert.Equal(2, Volatile.Read(ref requests));
+
+            // 重新打开同一地址，清空前一轮的内存预取，让两个数字链接分别发出请求。
+            await page.GotoAsync(initialUrl.AbsoluteUri);
+            var leftSecond = left.Locator(".np-query-pagination-numbers").GetByRole(AriaRole.Link, new() { Name = "2", Exact = true });
+            var rightThird = right.Locator(".np-query-pagination-numbers").GetByRole(AriaRole.Link, new() { Name = "3", Exact = true });
+            var thirdUrl = new Uri(initialUrl, (await rightThird.GetAttributeAsync("href"))!).AbsoluteUri;
+            await leftSecond.ClickAsync();
+            await staleStarted.Task.WaitAsync(wait, cancellationToken);
+            await Assertions.Expect(left).ToHaveAttributeAsync("aria-busy", "true");
+            await rightThird.ClickAsync();
+            await Assertions.Expect(page).ToHaveURLAsync(thirdUrl);
+            await Assertions.Expect(rightResult).ToHaveTextAsync(titles[2]);
+            await Assertions.Expect(rightResult).ToBeFocusedAsync();
+
+            var stale = await page.RunAndWaitForResponseAsync(() =>
+            {
+                releaseStale.SetResult();
+                return Task.CompletedTask;
+            }, response => HasParameter(new Uri(response.Url), "query-901-page=2"));
+            Assert.True(stale.Ok);
+            Assert.Null(await stale.FinishedAsync());
+            await page.EvaluateAsync("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+            await Assertions.Expect(page).ToHaveURLAsync(thirdUrl);
+            await Assertions.Expect(leftResult).ToHaveTextAsync(titles[0]);
+            await Assertions.Expect(rightResult).ToHaveTextAsync(titles[2]);
+            await Assertions.Expect(rightResult).ToBeFocusedAsync();
+            await Assertions.Expect(busy).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            releaseHover.TrySetResult();
+            releaseStale.TrySetResult();
+        }
+
+        static bool HasParameter(Uri url, string parameter) => url.Query.Split(['?', '&']).Contains(parameter, StringComparer.Ordinal);
+
+        object Query(int queryId) => new
+        {
+            type = "core/query",
+            attrs = new
+            {
+                queryId,
+                enhancedPagination = true,
+                query = new { inherit = false },
+                perPage = 1,
+                postType = "page",
+                orderBy = "title",
+                order = "asc",
+                search = prefix,
+            },
+            children = new[]
+            {
+                new
+                {
+                    type = "core/post-template",
+                    children = new object[] { new { type = "core/post-title", attrs = new { isLink = true } } },
+                },
+                new
+                {
+                    type = "core/query-pagination",
+                    children = new object[]
+                    {
+                        new { type = "core/query-pagination-previous" },
+                        new { type = "core/query-pagination-numbers" },
+                        new { type = "core/query-pagination-next" },
+                    },
+                },
+            },
+        };
+    }
+
     /// <summary>以固定发布日期建三篇公开文章与一篇置顶草稿，并核验 REST 写入结果。</summary>
     private static async Task<QueryTerms> SeedAsync(IPage page, string prefix)
     {
