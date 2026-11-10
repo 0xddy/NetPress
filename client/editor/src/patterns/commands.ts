@@ -6,15 +6,16 @@ import { blockEditingMode, type EditingContext } from "../canvas/editing-mode";
 import type { Block, BlockTree } from "@netpress/editor-sdk";
 import { Fragment, type Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
-import { Selection, type Command, type Transaction } from "prosemirror-state";
+import { NodeSelection, Selection, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { globalInsertionPoint, insertionPoint, setBlockMarkup } from "../canvas/blocks";
 import { allowsBlockNodes } from "../canvas/allowed-blocks";
-import { canChangeBlocks, canInsertChildren, TEMPLATE_DESIGN_META } from "../canvas/locks";
+import { canChangeBlocks, canInsertChildren, lockAt, TEMPLATE_DESIGN_META } from "../canvas/locks";
 import { nodeName } from "../schema/schema";
 import { blockOf, blocksToNodes, treeToDoc, type Codec } from "../serialize/json";
-import { newId } from "../serialize/ids";
+import { findById, newId } from "../serialize/ids";
 import { PATTERN_REF, type PatternInfo } from "./service";
 import { projectPattern } from "./overrides";
+import { projectQueryDesign, queryDesignContext } from "./query-design";
 
 /** 区块的深拷贝，为每层分配新 ID；未知区块的原始子树也有独立身份。 */
 export function copyBlocks(blocks: readonly Block[]): Block[] {
@@ -117,6 +118,48 @@ export function replaceWithPattern(codec: Codec, pattern: PatternInfo): Command 
     const tr = closeHistory(state.tr);
     if (!replaceRange(state, tr, 0, state.doc.content.size, nodes)) return false;
     dispatch?.(tr);
+    return true;
+  };
+}
+
+/** 查询的换版式入口与提交都遵守选区位置、插入限制和移除／移动锁。 */
+export function canReplaceQueryDesign(state: EditorState, pos: number): boolean {
+  if (state.doc.nodeAt(pos)?.type.name !== nodeName("core/query")) return false;
+  const lock = lockAt(state, pos);
+  const $pos = state.doc.resolve(pos);
+  return !lock.move && !lock.remove && canInsertChildren(state, $pos.depth > 0 ? $pos.before() : null);
+}
+
+/** 复用通用样板替换事务，选中新查询；旧筛选与外壳由新设计接管。 */
+export function replaceQueryDesign(codec: Codec, id: string, pattern: PatternInfo): Command {
+  return (state, dispatch, view) => {
+    const found = findById(state.doc, id);
+    if (!found || view?.editable === false || !canReplaceQueryDesign(state, found.pos) ||
+        pattern.synced || pattern.content.blocks[0]?.type !== "core/query") return false;
+    const context = queryDesignContext(blockOf(codec, found.node).attrs);
+    const blocks = copyBlocks(projectQueryDesign(pattern.content, context).blocks);
+    if (blocks.length === 1) {
+      const root = blocks[0]!;
+      const metadata = root.attrs?.metadata;
+      blocks[0] = {
+        ...root,
+        name: root.name ?? pattern.title,
+        attrs: {
+          ...root.attrs,
+          metadata: {
+            ...(typeof metadata === "object" && metadata !== null && !Array.isArray(metadata) ? metadata : {}),
+            patternName: pattern.name,
+            categories: pattern.categories,
+          },
+        },
+      };
+    }
+    const nodes = blocksToNodes(codec, blocks);
+    const tr = closeHistory(state.tr);
+    if (!replaceRange(state, tr, found.pos, found.pos + found.node.nodeSize, nodes)) return false;
+    tr.setSelection(NodeSelection.create(tr.doc, found.pos));
+    dispatch?.(tr);
+    if (dispatch && view && !view.isDestroyed) view.dispatch(closeHistory(view.state.tr));
     return true;
   };
 }

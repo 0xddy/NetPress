@@ -3,7 +3,7 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { redo, undo } from "prosemirror-history";
 import { afterEach, expect, it, vi } from "vitest";
-import { nullPatternService } from "../../patterns/service";
+import { nullPatternService, type PatternInfo } from "../../patterns/service";
 import { fakePatternService, patternInfo } from "../../patterns/testing";
 import { QueryStarter } from "./QueryStarter";
 import { createCanvas } from "../create";
@@ -33,6 +33,8 @@ it("查询样板导入保留原内容与扩展区块，随后编辑和选择分�
       attributes: {
         perPage: { type: "integer", default: 10 },
         search: { type: "string", default: "" },
+        postType: { type: "string", default: "post" },
+        inherit: { type: "boolean", default: false },
       },
       content: { kind: "blocks" },
     },
@@ -49,13 +51,14 @@ it("查询样板导入保留原内容与扩展区块，随后编辑和选择分�
   const pattern = patternInfo({
     name: "theme/query",
     title: "保留样板",
+    blockTypes: ["core/query"],
     content: {
       v: 1,
       blocks: [
         {
           id: "original",
           type: "core/query",
-          attrs: { perPage: 6 },
+          attrs: { perPage: 6, inherit: true, postType: "post", query: { inherit: true, postType: "post" } },
           children: [
             {
               id: "template",
@@ -66,6 +69,7 @@ it("查询样板导入保留原内容与扩展区块，随后编辑和选择分�
             { id: "extraone", type: "plugin/custom", attrs: { future: { keep: true } } },
           ],
         },
+        { id: "design-tail", type: "core/paragraph", attrs: { text: "样板同级" } },
       ],
     },
   });
@@ -75,7 +79,7 @@ it("查询样板导入保留原内容与扩展区块，随后编辑和选择分�
     tree: {
       v: 1,
       blocks: [
-        { id: "queryone", type: "core/query", attrs: { search: "原查询", futureQuery: true } },
+        { id: "queryone", type: "core/query", attrs: { search: "原查询", futureQuery: true, postType: "page", namespace: "audit/page" } },
         { id: "tailtext", type: "core/paragraph", attrs: { text: "后文" } },
       ],
     },
@@ -90,18 +94,30 @@ it("查询样板导入保留原内容与扩展区块，随后编辑和选择分�
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
     await act(() => button(dialog, "保留样板").click());
     const imported = canvas.getTree();
-    expect(imported.blocks[0]!.attrs).toEqual({ perPage: 6, search: "原查询", futureQuery: true });
+    expect(imported.blocks[0]!.attrs).toMatchObject({
+      perPage: 6, postType: "page", inherit: false, namespace: "audit/page",
+      query: { postType: "page", inherit: false },
+    });
+    expect(imported.blocks[0]!.attrs).not.toHaveProperty("futureQuery");
+    expect(imported.blocks[0]!.attrs?.search).not.toBe("原查询");
     expect(imported.blocks[0]!.children!.map((child) => child.type)).toEqual([
       "core/post-template",
       "plugin/custom",
     ]);
     expect(imported.blocks[0]!.children![1]!.attrs).toEqual({ future: { keep: true } });
     expect(imported.blocks[0]!.children![0]!.attrs).toEqual({ futureLayout: { gap: 19.2 } });
+    expect(imported.blocks[1]!.attrs?.text).toBe("样板同级");
+    expect(imported.blocks[2]!.id).toBe("tailtext");
+    const copied = allBlocks(imported.blocks.slice(0, 2));
+    const sourceIds = allBlocks(pattern.content.blocks).map((block) => block.id);
+    expect(copied.every((block) => block.id !== "queryone" && !sourceIds.includes(block.id))).toBe(true);
+    expect(new Set(copied.map((block) => block.id)).size).toBe(copied.length);
     expect(pattern).toEqual(original);
     await act(() => {
-      view.dispatch(view.state.tr.insertText("继续", view.state.doc.firstChild!.nodeSize + 1));
+      const start = view.state.doc.child(0).nodeSize + view.state.doc.child(1).nodeSize;
+      view.dispatch(view.state.tr.insertText("继续", start + 1));
     });
-    expect(canvas.getTree().blocks[1]!.attrs!.text).toBe("继续后文");
+    expect(canvas.getTree().blocks[2]!.attrs!.text).toBe("继续后文");
     await act(() => {
       expect(undo(view.state, view.dispatch)).toBe(true);
     });
@@ -109,7 +125,7 @@ it("查询样板导入保留原内容与扩展区块，随后编辑和选择分�
     await act(() => {
       expect(undo(view.state, view.dispatch)).toBe(true);
     });
-    expect(canvas.getTree().blocks[0]!.attrs).toEqual({ search: "原查询", futureQuery: true });
+    expect(canvas.getTree().blocks[0]!.attrs).toMatchObject({ search: "原查询", futureQuery: true, postType: "page", namespace: "audit/page" });
     expect(button(root, "开始空白")).toBeTruthy();
     await act(() => {
       expect(redo(view.state, view.dispatch)).toBe(true);
@@ -118,7 +134,7 @@ it("查询样板导入保留原内容与扩展区块，随后编辑和选择分�
     await act(() => {
       expect(redo(view.state, view.dispatch)).toBe(true);
     });
-    expect(canvas.getTree().blocks[1]!.attrs!.text).toBe("继续后文");
+    expect(canvas.getTree().blocks[2]!.attrs!.text).toBe("继续后文");
   } finally {
     canvas.destroy();
     root.remove();
@@ -141,7 +157,8 @@ it("首次插入选择四种空白样式或查询样板，保留原属性并更�
   const root = document.createElement("div");
   document.body.append(root);
   mounts.push(root);
-  const onChoose = vi.fn<(children: readonly Block[], attrs?: Block["attrs"]) => void>();
+  const onChoose = vi.fn<(children: readonly Block[]) => void>();
+  const onPattern = vi.fn<(pattern: PatternInfo) => boolean>().mockReturnValue(true);
   const ids = new Set<string>();
   const variations = [
     ["标题和日期", ["core/post-title", "core/post-date"]],
@@ -228,13 +245,19 @@ it("首次插入选择四种空白样式或查询样板，保留原属性并更�
   const source = patternInfo({
     name: "theme/query",
     title: "文章网格",
-    content: { v: 1, blocks: [{ id: "outside", type: "core/paragraph" }, query] },
+    blockTypes: ["core/query"],
+    content: { v: 1, blocks: [query, { id: "outside", type: "core/paragraph" }] },
   });
   const original = structuredClone(source);
+  const photo = patternInfo({ ...source, name: "theme/photo", title: "照片博客", description: "文章网格" });
   const patterns = fakePatternService({
     items: [
       source,
+      photo,
       patternInfo({ ...source, name: "user/1", title: "同步查询", synced: true, id: 1 }),
+      patternInfo({ ...source, name: "theme/after", title: "非首根查询",
+        content: { v: 1, blocks: [...source.content.blocks].reverse() } }),
+      patternInfo({ ...source, name: "theme/unregistered", title: "未登记查询", blockTypes: [] }),
       patternInfo({ name: "theme/empty", title: "非查询样板" }),
       patternInfo({
         name: "theme/nested",
@@ -244,42 +267,30 @@ it("首次插入选择四种空白样式或查询样板，保留原属性并更�
     ],
   });
   await act(async () => {
-    render(<QueryStarter key="pattern" onChoose={onChoose} patterns={patterns} />, root);
+    render(<QueryStarter key="pattern" onChoose={onChoose} onPattern={onPattern} patterns={patterns} />, root);
   });
   await act(() => button(root, "选择").click());
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
   expect(dialog).not.toBeNull();
   expect(dialog.getAttribute("aria-label")).toBe("选择一个样板");
+  expect(dialog.querySelectorAll('[role="option"]')).toHaveLength(2);
+  const search = dialog.querySelector<HTMLInputElement>('input[type="search"]')!;
+  await act(() => {
+    search.value = "文章网格";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   expect(dialog.querySelectorAll('[role="option"]')).toHaveLength(1);
+  expect(dialog.querySelector('[role="option"]')?.getAttribute("aria-label")).toBe("文章网格");
   await act(() => button(dialog, "文章网格").click());
   expect(document.querySelector('[role="dialog"]')).toBeNull();
-  expect(onChoose).toHaveBeenCalledOnce();
-  const chosen = onChoose.mock.calls[0]![0];
-  expect(onChoose.mock.calls[0]![1]).toEqual({ perPage: 6 });
-  const before = allBlocks(query.children!);
-  const after = allBlocks(chosen);
-  expect(after).toHaveLength(before.length);
-  for (const [index, block] of after.entries()) {
-    expect(block).toEqual({
-      ...before[index],
-      id: expect.any(String),
-      ...(block.children ? { children: block.children } : {}),
-    });
-    expect(block.id).toMatch(/^[a-z0-9]{8}$/);
-    expect(before.some((item) => item.id === block.id)).toBe(false);
-    expect(ids.has(block.id)).toBe(false);
-    ids.add(block.id);
-  }
+  expect(onPattern).toHaveBeenCalledExactlyOnceWith(source);
+  expect(onChoose).not.toHaveBeenCalled();
   expect(source).toEqual(original);
-  expect(chosen[0]!.attrs).not.toBe(query.children![0]!.attrs);
-  expect(after.find((block) => block.type === "core/post-title")!.bindings).not.toBe(
-    before.find((block) => block.type === "core/post-title")!.bindings,
-  );
   expect(patterns.calls).toEqual(["list"]);
 
-  const empty = fakePatternService({ items: patterns.loaded()!.items.slice(1) });
+  const empty = fakePatternService({ items: patterns.loaded()!.items.slice(2) });
   await act(async () => {
-    render(<QueryStarter key="empty" onChoose={onChoose} patterns={empty} />, root);
+    render(<QueryStarter key="empty" onChoose={onChoose} onPattern={onPattern} patterns={empty} />, root);
   });
   expect(empty.calls).toEqual(["list"]);
   expect(root.querySelectorAll("button")).toHaveLength(1);

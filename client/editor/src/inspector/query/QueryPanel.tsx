@@ -393,7 +393,7 @@ export function QueryPanel({
   };
   const displayMenu: MenuGroup[] = [
     {
-      label: __("QueryPanel.Show"),
+      label: __("QueryPanel.Display"),
       items: displayFields.map((field) => ({
         id: field.name,
         closeOnSelect: false,
@@ -576,7 +576,7 @@ export function QueryPanel({
             {!inherit && (
               <>
                 <QuerySection
-                  title={__("QueryPanel.Show")}
+                  title={__("QueryPanel.Display")}
                   menu={displayMenu}
                   empty={!displayFields.some((field) => displayShown(field.name))}
                 >

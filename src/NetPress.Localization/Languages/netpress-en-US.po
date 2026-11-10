@@ -14895,7 +14895,36 @@ msgstr "Separate multiple classes with spaces"
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:158
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:378
 msgid "QueryPanel.Show"
+msgstr "Show"
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:396
+#: client/editor/src/inspector/query/QueryPanel.tsx:579
+msgid "QueryPanel.Display"
 msgstr "Display"
+
+#: client/editor/src/toolbar/QueryDesignTools.tsx:30
+msgid "QueryDesign.Change"
+msgstr "Change design"
+
+#: client/editor/src/toolbar/QueryDesignTools.tsx:30
+msgid "QueryDesign.ChoosePattern"
+msgstr "Choose pattern"
+
+msgid "QueryDesign.Standard"
+msgstr "Standard"
+
+msgid "QueryDesign.ImageAtLeft"
+msgstr "Image at left"
+
+msgid "QueryDesign.SmallImageAndTitle"
+msgstr "Small image and title"
+
+msgid "QueryDesign.Grid"
+msgstr "Grid"
+
+#: client/editor/src/canvas/views/QueryStarter.tsx:144
+msgid "QueryStarter.Choose"
+msgstr "Choose"
 
 #. 置顶文章
 #: client/editor/src/inspector/query/QueryPanel.tsx:500

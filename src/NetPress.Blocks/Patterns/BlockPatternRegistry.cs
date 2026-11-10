@@ -165,8 +165,7 @@ internal sealed class BlockPatternRegistryContributor : IShellRegistryContributo
     ];
 
     /// <summary>
-    /// 核心样板：查询循环要先有文章模板、模板里再放文章区块才看得见东西，编辑器（以后照 WordPress 重做之前）没有专门的「选一种版式」界面，
-    /// 所以给几个排好的查询循环，从插入器的「样板」页签插。
+    /// 核心样板包含旧查询样板、查询块起始设计和导航覆盖层设计。
     /// </summary>
     internal static IReadOnlyList<BlockPattern> CorePatterns { get; } =
     [
@@ -203,6 +202,7 @@ internal sealed class BlockPatternRegistryContributor : IShellRegistryContributo
                 ] } ] }
                 """),
         },
+        .. QueryDesignPatterns.All,
         .. NavigationOverlayPatterns.All,
     ];
 

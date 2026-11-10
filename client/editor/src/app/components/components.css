@@ -421,6 +421,11 @@
   animation: npe-modal-disappear 200ms cubic-bezier(0.25, 0, 0, 1) forwards;
 }
 
+.npe-c-modal.is-instant,
+.npe-c-modal.is-instant .npe-c-modal__frame {
+  animation: none;
+}
+
 .npe-c-modal__frame.has-size-small {
   width: 100%;
   max-width: 400px;

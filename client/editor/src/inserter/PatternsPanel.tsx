@@ -86,15 +86,15 @@ function normalizeSearch(text: string): string {
 }
 
 /** 与原版一致优先精确标题和标题前缀，其余结果匹配分散的词。 */
-export function searchPatterns(items: readonly PatternInfo[], query: string): readonly PatternInfo[] {
+export function searchPatterns(items: readonly PatternInfo[], query: string, titleOnly = false): readonly PatternInfo[] {
   const normalized = normalizeSearch(query);
-  const words = normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
-  if (words.length === 0) return items;
+  const words = titleOnly ? normalized.split(" ") : normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (!normalized || words.length === 0) return items;
   return items.map((pattern) => {
     const title = normalizeSearch(pattern.title);
     if (title === normalized) return { pattern, rank: 3 };
     if (title.startsWith(normalized)) return { pattern, rank: 2 };
-    const text = normalizeSearch([pattern.name, pattern.title, pattern.description, ...pattern.keywords].join(" "));
+    const text = titleOnly ? title : normalizeSearch([pattern.name, pattern.title, pattern.description, ...pattern.keywords].join(" "));
     return { pattern, rank: words.every((word) => text.includes(word)) ? 1 : 0 };
   }).filter(({ rank }) => rank > 0).sort((a, b) => b.rank - a.rank).map(({ pattern }) => pattern);
 }
@@ -222,6 +222,7 @@ export interface PatternItemProps {
   readonly width: number;
   /** 预览下面显示名字（搜索结果）；不显示时只有同步样板带名字。 */
   readonly showTitle?: boolean | undefined;
+  readonly titleAsTooltip?: boolean | undefined;
   readonly tabbable?: boolean | undefined;
   readonly onFocus?: (() => void) | undefined;
 }
@@ -240,6 +241,7 @@ export function PatternItem({
   drag,
   width,
   showTitle,
+  titleAsTooltip,
   tabbable,
   onFocus,
 }: PatternItemProps) {
@@ -285,6 +287,7 @@ export function PatternItem({
         role="option"
         aria-selected={false}
         aria-label={pattern.title}
+        title={titleAsTooltip ? pattern.title : undefined}
         aria-describedby={pattern.description ? describedBy : undefined}
         class={`npe-ins-pattern ${pattern.synced ? "is-synced" : ""}`}
         data-ins-item=""

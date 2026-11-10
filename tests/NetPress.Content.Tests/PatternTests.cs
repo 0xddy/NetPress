@@ -31,8 +31,9 @@ public sealed class PatternTests
 
         // —— 步骤：注册表 ——
         var registry = site.Shell.Services.GetRequiredService<IBlockPatternRegistry>();
+        string[] queryDesignNames = ["core/query-standard-posts", "core/query-medium-posts", "core/query-small-posts", "core/query-grid-posts"];
         string[] overlayNames = ["core/navigation-overlay", "core/navigation-overlay-black-bg", "core/navigation-overlay-accent-bg", "core/navigation-overlay-centered", "core/navigation-overlay-centered-with-extras"];
-        Assert.Equal(["core/query-posts", "core/query-grid", .. overlayNames, "samples/pricing"], registry.All.Select(static p => p.Name));
+        Assert.Equal(["core/query-posts", "core/query-grid", .. queryDesignNames, .. overlayNames, "samples/pricing"], registry.All.Select(static p => p.Name));
         var pricing = registry.Find("samples/pricing")!;
         Assert.Equal(("samples/pricing", "netpress.tests.pattern-sample-plugin", BlockPatternSource.Plugin), (pricing.Name, pricing.Owner, pricing.Source));
         Assert.Equal(["重复", "冒充"], PatternSamplePlugin.Refused);
@@ -65,7 +66,33 @@ public sealed class PatternTests
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, "/api/v1/patterns", cancellationToken: Ct)).StatusCode);
         var listed = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/patterns?type=post", users.Author, cancellationToken: Ct));
         var items = listed.GetProperty("items").EnumerateArray().ToDictionary(static i => i.GetProperty("name").GetString()!);
-        Assert.Equal(["core/query-posts", "core/query-grid", .. overlayNames, "samples/pricing", "aurora/hero", $"user/{tip}", $"user/{footer}"], items.Keys);   // 核心与插件 → 主题 → 用户（按标题）
+        Assert.Equal(["core/query-posts", "core/query-grid", .. queryDesignNames, .. overlayNames, "samples/pricing", "aurora/hero", $"user/{tip}", $"user/{footer}"], items.Keys);   // 核心与插件 → 主题 → 用户（按标题）
+        Assert.Empty(items["core/query-posts"].GetProperty("blockTypes").EnumerateArray());
+        Assert.Empty(items["core/query-grid"].GetProperty("blockTypes").EnumerateArray());
+        foreach (var name in queryDesignNames)
+        {
+            var design = items[name];
+            Assert.Equal("core/query", Assert.Single(design.GetProperty("blockTypes").EnumerateArray()).GetString());
+            Assert.Equal("posts", Assert.Single(design.GetProperty("categories").EnumerateArray()).GetString());
+            var query = Assert.Single(BlockTree.Parse(design.GetProperty("content").GetRawText()).Blocks);
+            Assert.Equal("core/query", query.Type);
+            var native = query.Attrs!.Value.GetProperty("query");
+            Assert.Equal("post", native.GetProperty("postType").GetString());
+            Assert.False(native.GetProperty("inherit").GetBoolean());
+            Assert.Equal(native.GetProperty("perPage").GetInt32(), query.GetInt32("perPage"));
+        }
+        var grid = Assert.Single(BlockTree.Parse(items["core/query-grid-posts"].GetProperty("content").GetRawText()).Blocks);
+        Assert.Equal(6, grid.GetInt32("perPage"));
+        Assert.Equal("exclude", grid.GetString("sticky"));
+        var template = Assert.Single(grid.Children);
+        Assert.Equal("core/post-template", template.Type);
+        var layout = template.Attrs!.Value.GetProperty("layout");
+        Assert.Equal("grid", layout.GetProperty("type").GetString());
+        Assert.Equal(3, layout.GetProperty("columnCount").GetInt32());
+        var group = Assert.Single(template.Children);
+        Assert.Equal("core/group", group.Type);
+        Assert.Equal("30px", group.GetString("customPaddingTop"));
+        Assert.Equal(["core/post-title", "core/post-excerpt", "core/post-date"], group.Children.Select(static block => block.Type));
         Assert.Equal(("theme", "欢迎横幅", "banner,featured"), (items["aurora/hero"].GetProperty("source").GetString(), items["aurora/hero"].GetProperty("title").GetString(), string.Join(',', items["aurora/hero"].GetProperty("categories").EnumerateArray().Select(static c => c.GetString()))));
         Assert.Equal(("user", true, footer, "contact"), (items[$"user/{footer}"].GetProperty("source").GetString(), items[$"user/{footer}"].GetProperty("synced").GetBoolean(), items[$"user/{footer}"].GetProperty("id").GetInt64(), items[$"user/{footer}"].GetProperty("categories")[0].GetString()));
         Assert.False(items[$"user/{tip}"].GetProperty("synced").GetBoolean());

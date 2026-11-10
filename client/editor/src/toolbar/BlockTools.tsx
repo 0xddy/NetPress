@@ -66,6 +66,8 @@ import { ButtonGroupLayout, canvasWidthHint, canvasWidthOptions } from "./Button
 import { TermTools } from "./TermTools";
 import { RssTools } from "./RssTools";
 import { LatestPostsTools } from "./LatestPostsTools";
+import { QueryDesignTools } from "./QueryDesignTools";
+import { canReplaceQueryDesign } from "../patterns/commands";
 import "./wp-block-tools.css";
 import "./block-html.css";
 
@@ -1074,6 +1076,9 @@ function SingleBlockTools(props: SingleProps) {
         <>
           <ToolbarGroup class="npe-wbt__group--controls">
             {defaultEditing && <ButtonGroupLayout store={store} target={target} run={run} />}
+            {defaultEditing && view.editable && canReplaceQueryDesign(props.state, target.pos) && (
+              <QueryDesignTools key={String(target.node.attrs.id)} store={store} node={target.node} />
+            )}
             {defaultEditing && definition?.name === "core/query-total" && (
               <ToolbarMenu
                 label={__("QueryTotal.Display")}

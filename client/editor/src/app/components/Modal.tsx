@@ -16,6 +16,8 @@ export interface ModalProps {
   readonly class?: string | undefined;
   readonly children?: ComponentChildren;
   readonly showHeader?: boolean | undefined;
+  /** 用作窄屏展开的下拉框时可立即打开和关闭。 */
+  readonly animate?: boolean | undefined;
   /** 需要明确确认或取消的编辑流程可关闭隐式退出。 */
   readonly dismissOnEscape?: boolean | undefined;
   readonly dismissOnBackdrop?: boolean | undefined;
@@ -35,6 +37,7 @@ export function Modal({
   class: className,
   children,
   showHeader = true,
+  animate = true,
   dismissOnEscape = true,
   dismissOnBackdrop = true,
   busy = false,
@@ -56,7 +59,7 @@ export function Modal({
   const close = () => {
     if (leaving || busy) return;
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) {
+    if (!animate || reduce) {
       onClose();
       return;
     }
@@ -95,7 +98,7 @@ export function Modal({
   });
   return createPortal(
     <div
-      class={`npe-c-modal ${leaving ? "is-animating-out" : ""}`}
+      class={`npe-c-modal ${!animate ? "is-instant" : leaving ? "is-animating-out" : ""}`}
       onMouseDown={(event) => {
         if (dismissOnBackdrop && event.target === event.currentTarget) close();
       }}

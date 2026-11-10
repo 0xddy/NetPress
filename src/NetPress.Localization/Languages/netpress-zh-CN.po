@@ -14897,6 +14897,35 @@ msgstr "多个类请用空格分开"
 msgid "QueryPanel.Show"
 msgstr "显示"
 
+#: client/editor/src/inspector/query/QueryPanel.tsx:396
+#: client/editor/src/inspector/query/QueryPanel.tsx:579
+msgid "QueryPanel.Display"
+msgstr "显示"
+
+#: client/editor/src/toolbar/QueryDesignTools.tsx:30
+msgid "QueryDesign.Change"
+msgstr "更改设计"
+
+#: client/editor/src/toolbar/QueryDesignTools.tsx:30
+msgid "QueryDesign.ChoosePattern"
+msgstr "选择样板"
+
+msgid "QueryDesign.Standard"
+msgstr "标准"
+
+msgid "QueryDesign.ImageAtLeft"
+msgstr "左侧图片"
+
+msgid "QueryDesign.SmallImageAndTitle"
+msgstr "小图片和标题"
+
+msgid "QueryDesign.Grid"
+msgstr "网格"
+
+#: client/editor/src/canvas/views/QueryStarter.tsx:144
+msgid "QueryStarter.Choose"
+msgstr "选择"
+
 #. 置顶文章
 #: client/editor/src/inspector/query/QueryPanel.tsx:500
 msgid "QueryPanel.StickyPosts"

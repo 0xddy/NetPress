@@ -1,12 +1,11 @@
 import { __, newBlockId, WpIcon, type Block } from "@netpress/editor-sdk";
 import type { ComponentChildren } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { Button } from "../../app/components/Button";
 import { Modal } from "../../app/components/Modal";
-import { PatternItem, searchPatterns, usePatternList } from "../../inserter/PatternsPanel";
-import { SearchControl } from "../../inserter/SearchControl";
-import { gridKeyDown } from "../../inserter/BlockTypesList";
-import { nullPatternService, type PatternService } from "../../patterns/service";
+import { useViewportMatch } from "../../app/components/useViewportMatch";
+import { nullPatternService, type PatternInfo, type PatternService } from "../../patterns/service";
+import { QueryDesignChoices, useQueryDesigns } from "./QueryDesignChoices";
 import "./query-starter.css";
 
 // 图标沿用 WordPress core/query/variations（GPL-2.0-or-later），与 wp-icons 同源。
@@ -41,40 +40,21 @@ const VARIATIONS = [
   },
 ];
 
-/** 复制样板的完整属性与扩展字段，只给每个区块重新分配 ID。 */
-function copyChildren(blocks: readonly Block[]): Block[] {
-  return blocks.map(({ children, ...block }) => ({
-    ...structuredClone(block),
-    id: newBlockId(),
-    ...(children ? { children: copyChildren(children) } : {}),
-  }));
-}
-
 /** 循环查询首次插入的叶子界面，交由调用方把子区块写入画布。 */
 export function QueryStarter({
-  onChoose,
-  patterns,
+  onChoose, onPattern, patterns, postType = "post", namespace,
 }: {
-  readonly onChoose: (children: readonly Block[], attrs?: Block["attrs"]) => void;
+  readonly onChoose: (children: readonly Block[]) => void;
+  readonly onPattern?: ((pattern: PatternInfo) => boolean) | undefined;
   readonly patterns?: PatternService | undefined;
+  readonly postType?: string | undefined;
+  readonly namespace?: string | undefined;
 }): ComponentChildren {
   const [blank, setBlank] = useState(false);
   const [choosing, setChoosing] = useState(false);
-  const [search, setSearch] = useState("");
-  const searchInput = useRef<HTMLInputElement>(null);
-  const results = useRef<HTMLDivElement>(null);
   const service = patterns ?? nullPatternService;
-  const { list } = usePatternList(service);
-  const queryPatterns = service.available
-    ? (list?.items.flatMap((pattern) => {
-        const query = pattern.content.blocks.find((block) => block.type === "core/query");
-        return !pattern.synced && query ? [{ pattern, query }] : [];
-      }) ?? [])
-    : [];
-  const matchingPatterns = searchPatterns(
-    queryPatterns.map(({ pattern }) => pattern),
-    search,
-  );
+  const large = useViewportMatch("(min-width: 1280px)");
+  const queryPatterns = useQueryDesigns(onPattern ? service : nullPatternService, namespace);
 
   return (
     <div class="npe-query-starter">
@@ -161,7 +141,7 @@ export function QueryStarter({
           <div class="npe-query-starter__actions">
             {queryPatterns.length > 0 && (
               <Button variant="primary" onClick={() => setChoosing(true)}>
-                {__("MediaControl.Select")}
+                {__("QueryStarter.Choose")}
               </Button>
             )}
             <Button variant="secondary" onClick={() => setBlank(true)}>
@@ -176,43 +156,12 @@ export function QueryStarter({
           onClose={() => setChoosing(false)}
           size="fill"
           class="npe-query-patterns"
+          initialFocus='input[type="search"]'
         >
-          <div onKeyDown={(event) => gridKeyDown(event, results.current, searchInput.current)}>
-            <SearchControl
-              label={__("Common.Search")}
-              value={search}
-              onChange={setSearch}
-              inputRef={searchInput}
-            />
-            <div
-              class="npe-query-starter__patterns"
-              ref={results}
-              role="listbox"
-              aria-label={__("QueryStarter.Patterns")}
-              data-ins-list=""
-              data-columns="3"
-            >
-              {matchingPatterns.map((pattern, index) => (
-                <PatternItem
-                  key={pattern.name}
-                  pattern={pattern}
-                  service={service}
-                  fallback={pattern.title}
-                  width={400}
-                  showTitle
-                  tabbable={index === 0}
-                  onInsert={() => {
-                    const query = queryPatterns.find(
-                      (entry) => entry.pattern.name === pattern.name,
-                    )!.query;
-                    setChoosing(false);
-                    onChoose(copyChildren(query.children ?? []), structuredClone(query.attrs));
-                  }}
-                />
-              ))}
-            </div>
-            {matchingPatterns.length === 0 && <p>{__("CommandPalette.NoResultsFound")}</p>}
-          </div>
+          <QueryDesignChoices
+            service={service} patterns={queryPatterns} postType={postType} search columns={large ? 3 : 2} width={400}
+            onChoose={(pattern) => { if (onPattern?.(pattern)) setChoosing(false); }}
+          />
         </Modal>
       )}
     </div>
