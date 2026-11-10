@@ -1353,4 +1353,15 @@
 <p>本站 5340 通过专用插入、尺寸开关双向切换、保存重开和三种访客播放器。两宽每种都取到两个未暂停的媒体时间样本，时间各前进约 2.3 秒。原版在两宽完成同一编辑流程并在访客页测得持续播放。本站两个公开 WXR 条目由真实原版解析，六块均有效且输出不含运行时 iframe 或脚本。夹具已清理。G 盘证据为 <code>w99-freeze.json</code>、<code>w99-wp-oembed.json</code>、<code>w99-site-{wp,np}-candidate.json</code> 和 <code>w99-author-{wp,np}.json</code>。</p>
 <p>E-041 继续保留余项。两站的桌面 YouTube 已确认持续播放。Vimeo、Spotify、SoundCloud 和 TED 的本轮探针尚未确认持续进度。原版 Dailymotion 的无 Player ID 播放器仍返回 403。Mixcloud 与 Anghami 的 oEmbed 可返回框架，但本机原版访客浏览器分别遇到连接关闭和 406。Animoto 与 ReverbNation 仍需有效样本。证据见 <code>w99-site-{wp,np}-existing.json</code> 与 <code>w99-direct-playback.json</code>。</p>
 <p>编辑器最终 1021 项通过，Debug／Release 构建零警告。类型、样式、资产、格式、CLI 和宿主冒烟通过。全量首轮两配置各 799 项通过、59 项条件跳过，各有一条既有主题安装测试失败。最终相关组在 Release 63 项通过，Debug 62 项通过，另一个主题安装场景失败。两个 Debug 主题安装场景在隔离目录复验均通过。</p>
+<h2 id="remote-embed-source-options">TT5-W100 远端播放器来源参数、权限与 WXR</h2>
+<p>基准 <code>8963eae4</code>。核读 Docker WordPress 7.1.3／二〇二五 1.5 的 <code>class-wp-oembed.php</code> 和 <code>block-library.js</code>，对照实际 oEmbed 响应及编辑器保存的区块标记。本站沿 <code>EmbedResolver</code>、<code>EmbedPlaybackReader</code>、粘贴识别、画布与 WXR 转换核查。原版 8096、修前本站 5340、验收本站 5341。<a href="https://developer.wordpress.org/reference/classes/wp_oembed/">WordPress oEmbed 源码</a>，<a href="https://help.vimeo.com/hc/en-us/articles/12427906892689-Use-oEmbed-with-private-videos">Vimeo 分享地址规则</a>，<a href="https://developer.spotify.com/documentation/embeds/reference/oembed">Spotify oEmbed</a>。</p>
+<table><thead><tr><th>范围</th><th>批量修复和验收</th></tr></thead><tbody>
+<tr><td>W100-A TED</td><td>保留有效的非英语语言参数，将带语言的播放器链接转为公开演讲地址。画布、重开和访客页均使用对应语言播放器。本站两宽的西班牙语样本均测得播放时间持续前进。</td></tr>
+<tr><td>W100-B Vimeo</td><td>公开分享路径与播放器 <code>h</code> 参数统一为完整分享地址，保存、元数据、背景播放器和 WXR 均保留调用者提供的哈希。有效 iframe 权限和 referrer policy 按原版响应设置。浏览器使用官方公开示例验证参数及权限，非公开视频实播待有效授权样本。</td></tr>
+<tr><td>W100-C Spotify</td><td>iframe 补 <code>autoplay</code> 和 <code>clipboard-write</code>。浏览器在两宽验证这两项权限实际生效。</td></tr>
+<tr><td>W100-D Spotify 导出</td><td>公开 WXR 的响应式富媒体带原版保存的 21:9 比例类和标记，关闭尺寸适配时移除比例类。</td></tr>
+</tbody></table>
+<p>两站在 1440px／390px 均通过专用插入、尺寸适配双向切换、保存重开。本站两篇公开 WXR 由实际原版编辑器解析，六个嵌入区块均有效。首轮本站插入探针按原版名称查找 Vimeo，改用本站实际名称后复验通过。两站夹具已清理。G 盘证据为 <code>w100-freeze.json</code>、<code>w100-wp-oembed.json</code>、<code>w100-author-{wp,np}.json</code>、<code>w100-site-np-verified.json</code> 和 <code>w100-spotify-wxr-{baseline,verified}.json</code>。</p>
+<p>SoundCloud 用官方 Widget API 在两站两宽读取到播放位置持续前进，样本约 1.8 至 2.5 秒。E-041 继续保留 Vimeo、Spotify 和带 Player ID 的 Dailymotion 持续播放，以及 Mixcloud、Anghami、Animoto 和 ReverbNation 的有效访客样本。两站 Vimeo 公开样本均报告播放器错误，Spotify 未取得连续时间样本。原版 Dailymotion 无 Player ID 返回 403。G 盘证据为 <code>w100-site-{wp,np}-{baseline,mobile,soundcloud,alternate}.json</code>。<a href="https://developers.soundcloud.com/docs/api/html5-widget">SoundCloud Widget API</a>。</p>
+<p>Debug／Release 构建零警告。Release 813 项通过、59 项条件跳过。Debug 首轮 812 项通过、59 项条件跳过，插件包启用用例返回 422，隔离复验该组 3 项通过。编辑器首轮文章术语输入法用例失败，单项和全量复验通过，最终 1025 项通过。类型、资产、样式、改动文件静态检查、格式、CLI 安装和宿主冒烟通过。</p>
 </article></main></body></html>

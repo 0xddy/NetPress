@@ -42,6 +42,8 @@ public sealed record EmbedProvider
 /// </summary>
 public sealed partial class EmbedResolver : IEmbedResolver
 {
+    private const string TedLanguagePattern = @"[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}";
+
     /// <summary>核心内置的提供者，按匹配顺序。</summary>
     public static IReadOnlyList<EmbedProvider> DefaultProviders { get; } =
     [
@@ -66,9 +68,9 @@ public sealed partial class EmbedResolver : IEmbedResolver
         {
             Name = "vimeo",
             Title = I18n.Mark("EmbedResolver.VimeoVideo"),
-            Match = static url => Capture(Vimeo(), url),
-            Player = static id => $"https://player.vimeo.com/video/{id}",
-            BackgroundPlayer = static id => $"https://player.vimeo.com/video/{id}?autoplay=1&muted=1&loop=1&background=1&controls=0",
+            Match = VimeoAddress,
+            Player = VimeoPlayer,
+            BackgroundPlayer = static id => VimeoPlayer(id) + "&autoplay=1&muted=1&loop=1&background=1&controls=0",
             Canonical = static id => $"https://vimeo.com/{id}",
         },
         new EmbedProvider
@@ -92,9 +94,9 @@ public sealed partial class EmbedResolver : IEmbedResolver
         {
             Name = "ted",
             Title = I18n.Mark("Embed.TedTitle"),
-            Match = static url => Capture(Ted(), url),
-            Player = static id => $"https://embed.ted.com/talks/{id}",
-            Canonical = static id => $"https://www.ted.com/talks/{id}",
+            Match = TedAddress,
+            Player = static id => "https://embed.ted.com/talks/" + (id.Contains('/') ? "lang/" + id : id),
+            Canonical = TedShareAddress,
         },
         new EmbedProvider
         {
@@ -171,7 +173,8 @@ public sealed partial class EmbedResolver : IEmbedResolver
             };
             var playerOptions = provider.Name switch
             {
-                "spotify" => " allow=\"encrypted-media; fullscreen; picture-in-picture\"",
+                "vimeo" => " allow=\"autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\"",
+                "spotify" => " allow=\"autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture\"",
                 "soundcloud" => " allow=\"autoplay; encrypted-media\"",
                 "ted" => " allow=\"autoplay; fullscreen; encrypted-media; picture-in-picture\" referrerpolicy=\"strict-origin-when-cross-origin\"",
                 "dailymotion" => " allow=\"fullscreen; picture-in-picture\" referrerpolicy=\"strict-origin-when-cross-origin\"",
@@ -190,6 +193,51 @@ public sealed partial class EmbedResolver : IEmbedResolver
     {
         var match = pattern.Match(url);
         return match.Success ? match.Groups[1].Value : null;
+    }
+
+    private static string? VimeoAddress(string url)
+    {
+        if (Vimeo().Match(url) is not { Success: true } match)
+            return null;
+
+        var hash = match.Groups["hash"].Value;
+        var query = QueryHelpers.ParseQuery(match.Groups["query"].Value);
+        if (query.TryGetValue("h", out var value))
+        {
+            var supplied = value.ToString();
+            if (!VimeoHash().IsMatch(supplied) || (hash.Length != 0 && !string.Equals(hash, supplied, StringComparison.Ordinal)))
+                return null;
+            hash = supplied;
+        }
+
+        var id = match.Groups["id"].Value;
+        return hash.Length == 0 ? id : id + "/" + hash;
+    }
+
+    private static string VimeoPlayer(string address)
+    {
+        var separator = address.IndexOf('/');
+        return separator < 0 ? $"https://player.vimeo.com/video/{address}?dnt=1"
+            : $"https://player.vimeo.com/video/{address[..separator]}?h={address[(separator + 1)..]}&dnt=1";
+    }
+
+    private static string? TedAddress(string url)
+    {
+        if (Ted().Match(url) is not { Success: true } match)
+            return null;
+
+        var language = match.Groups["language"].Success ? match.Groups["language"].Value
+            : QueryHelpers.ParseQuery(match.Groups["query"].Value).GetValueOrDefault("language").ToString();
+        var slug = match.Groups["slug"].Value;
+        return TedLanguage().IsMatch(language) && !string.Equals(language, "en", StringComparison.OrdinalIgnoreCase)
+            ? language.ToLowerInvariant() + "/" + slug : slug;
+    }
+
+    private static string TedShareAddress(string address)
+    {
+        const string prefix = "https://www.ted.com/talks/";
+        var separator = address.IndexOf('/');
+        return separator < 0 ? prefix + address : $"{prefix}{address[(separator + 1)..]}?language={address[..separator]}";
     }
 
     internal static string VideoPressPlayer(string address, bool highDefinition)
@@ -222,9 +270,12 @@ public sealed partial class EmbedResolver : IEmbedResolver
     [GeneratedRegex(@"^https?://(?:(?:www\.|m\.)?youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})(?:[/?&#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex YouTube();
 
-    // 纯数字 ID；player.vimeo.com/video/{id} 也收
-    [GeneratedRegex(@"^https?://(?:www\.|player\.)?vimeo\.com/(?:video/)?([0-9]{6,12})(?:[/?#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // 分享页尾部和播放器 h 参数都可能携带非公开视频所需的哈希。
+    [GeneratedRegex(@"\Ahttps?://(?:www\.|player\.)?vimeo\.com/(?:video/)?(?<id>[0-9]{6,12})(?:/(?<hash>[a-z0-9]{6,32}))?/?(?<query>\?[^#]*)?(?:#.*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Vimeo();
+
+    [GeneratedRegex(@"\A[a-z0-9]{6,32}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex VimeoHash();
 
     [GeneratedRegex(@"^https?://(?:open|play)\.spotify\.com/(?:intl-[a-z]{2}/)?(?:embed/)?((?:track|episode|show|album|artist|playlist)/[A-Za-z0-9]{22})(?:[/?#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Spotify();
@@ -232,8 +283,11 @@ public sealed partial class EmbedResolver : IEmbedResolver
     [GeneratedRegex(@"^https?://(?:www\.|m\.)?soundcloud\.com/([a-z0-9_-]{1,100}(?:/(?:sets/)?[a-z0-9_-]{1,100})?)/?(?:[?#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SoundCloud();
 
-    [GeneratedRegex(@"^https?://(?:www\.|embed\.)?ted\.com/talks/([a-z0-9_\-]{1,160})/?(?:[?#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\Ahttps?://(?:www\.|embed\.)?ted\.com/talks/(?:lang/(?<language>" + TedLanguagePattern + @")/)?(?<slug>[a-z0-9_-]{1,160})/?(?<query>\?[^#]*)?(?:#.*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Ted();
+
+    [GeneratedRegex(@"\A" + TedLanguagePattern + @"\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TedLanguage();
 
     // 旧的无 Player ID 地址会被提供者拒绝，只使用作者提供的有效播放器入口。
     [GeneratedRegex(@"^https://geo\.dailymotion\.com/player/([A-Za-z0-9]{1,20})\.html\?video=([A-Za-z0-9]{1,32})(?:[&#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

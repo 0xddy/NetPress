@@ -1286,7 +1286,7 @@ public sealed class CoreBlockRendererHtmlTests
     }
 }
 
-/// <summary>嵌入解析：三个提供者的地址规则、ID 校验、白名单之外一律不嵌入。</summary>
+/// <summary>嵌入解析：提供者的地址规则、参数校验、播放权限和元数据回退。</summary>
 public sealed class EmbedResolverTests
 {
     private static readonly EmbedResolver Resolver = new();
@@ -1298,8 +1298,6 @@ public sealed class EmbedResolverTests
     [InlineData("https://www.youtube.com/watch?list=PL1&v=dQw4w9WgXcQ&t=10", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
     [InlineData("https://youtu.be/dQw4w9WgXcQ", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
     [InlineData("https://www.youtube.com/shorts/dQw4w9WgXcQ", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
-    [InlineData("https://vimeo.com/123456789", "vimeo", "https://player.vimeo.com/video/123456789", "https://vimeo.com/123456789")]
-    [InlineData("https://player.vimeo.com/video/123456789", "vimeo", "https://player.vimeo.com/video/123456789", "https://vimeo.com/123456789")]
     public void 认识的地址生成iframe(string url, string provider, string player, string canonical)
     {
         var result = Resolver.Resolve(url);
@@ -1322,11 +1320,67 @@ public sealed class EmbedResolverTests
     [InlineData("https://www.youtube.com/watch?v=short")]
     [InlineData("https://www.youtube.com/watch?v=waytoolongid123")]
     [InlineData("https://vimeo.com/abc")]
+    [InlineData("https://vimeo.com/123456789/abc123?h=def456")]
+    [InlineData("https://player.vimeo.com/video/123456789?h=abc123&h=abc123")]
+    [InlineData("https://player.vimeo.com/video/123456789?h=abc%2F123")]
+    [InlineData("https://vimeo.com/123456789/abc-123")]
     [InlineData("javascript:alert(1)")]
     [InlineData("https://notyoutube.com/watch?v=dQw4w9WgXcQ")]
     public void 不认识的地址与坏ID都不嵌入(string url)
     {
         Assert.Null(Resolver.Resolve(url));
+    }
+
+    [Theory]
+    [InlineData("https://vimeo.com/123456789", "https://vimeo.com/123456789", "dnt=1")]
+    [InlineData("https://player.vimeo.com/video/123456789", "https://vimeo.com/123456789", "dnt=1")]
+    [InlineData("https://vimeo.com/123456789/abc123?share=copy#fragment", "https://vimeo.com/123456789/abc123", "h=abc123&dnt=1")]
+    [InlineData("https://player.vimeo.com/video/123456789?h=abc123&dnt=0", "https://vimeo.com/123456789/abc123", "h=abc123&dnt=1")]
+    public async Task Vimeo在来源和播放器中保留有效哈希并委派播放权限(string url, string canonical, string playerQuery)
+    {
+        var embed = Assert.IsType<EmbedResult>(Resolver.Resolve(url));
+        Assert.Equal("vimeo", embed.Provider);
+        Assert.Equal(canonical, embed.Url);
+        Assert.False(string.IsNullOrEmpty(embed.Title));
+
+        var player = "https://player.vimeo.com/video/123456789?" + playerQuery;
+        using var document = new HtmlParser().ParseDocument(embed.Html.Value);
+        var frame = Assert.Single(document.QuerySelectorAll("iframe"));
+        Assert.Equal(player, frame.GetAttribute("src"));
+        Assert.Equal("500", frame.GetAttribute("width"));
+        Assert.Equal("281", frame.GetAttribute("height"));
+        Assert.Equal("lazy", frame.GetAttribute("loading"));
+        Assert.Equal(embed.Title, frame.GetAttribute("title"));
+        Assert.True(frame.HasAttribute("allowfullscreen"));
+        Assert.Equal(player + "&autoplay=1&muted=1&loop=1&background=1&controls=0", embed.BackgroundPlayerUrl);
+        var permissions = frame.GetAttribute("allow")?.Split(';', StringSplitOptions.TrimEntries);
+        Assert.NotNull(permissions);
+        Assert.Contains("autoplay", permissions);
+        Assert.Contains("clipboard-write", permissions);
+
+        // 非公开视频的尺寸查询同样需要包含哈希的规范地址。
+        var handler = new PlaybackHandler();
+        using var reader = new EmbedPlaybackReader(new MemoryObjectCache(TimeProvider.System), new HttpClient(handler));
+        Assert.Equal(new EmbedPlayback(canonical, 422, 750, "video"), await reader.ReadAsync(embed, TestContext.Current.CancellationToken));
+        Assert.Equal($"https://vimeo.com/api/oembed.json?maxwidth=500&maxheight=750&url={Uri.EscapeDataString(canonical)}&dnt=1&format=json",
+            Assert.Single(handler.Requests));
+    }
+
+    [Theory]
+    [InlineData("https://www.ted.com/talks/sample_talk?language=es&ref=share", "es")]
+    [InlineData("https://www.ted.com/talks/sample_talk?language=zh-cn", "zh-cn")]
+    [InlineData("https://embed.ted.com/talks/lang/ZH-CN/sample_talk", "zh-cn")]
+    [InlineData("https://www.ted.com/talks/sample_talk?language=en", null)]
+    [InlineData("https://www.ted.com/talks/sample_talk?language=es%2Fother", null)]
+    [InlineData("https://www.ted.com/talks/sample_talk?language=es&language=zh-cn", null)]
+    public void TED保留有效字幕语言并在无效时回退默认(string url, string? language)
+    {
+        var embed = Assert.IsType<EmbedResult>(Resolver.Resolve(url));
+        Assert.Equal("ted", embed.Provider);
+        var canonical = "https://www.ted.com/talks/sample_talk";
+        Assert.Equal(language is null ? canonical : $"{canonical}?language={language}", embed.Url);
+        var playerPath = language is null ? "sample_talk" : $"lang/{language}/sample_talk";
+        Assert.Contains($"src=\"https://embed.ted.com/talks/{playerPath}\"", embed.Html.Value, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1349,7 +1403,13 @@ public sealed class EmbedResolverTests
         Assert.Single(handler.Requests);
         var spotify = Assert.IsType<EmbedResult>(Resolver.Resolve("https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl?si=abc"));
         Assert.Contains("https://open.spotify.com/embed/track/11dFghVXANMlKmJXsNCbNl", spotify.Html.Value, StringComparison.Ordinal);
-        Assert.Contains("encrypted-media", spotify.Html.Value, StringComparison.Ordinal);
+        using var spotifyDocument = new HtmlParser().ParseDocument(spotify.Html.Value);
+        var spotifyFrame = Assert.Single(spotifyDocument.QuerySelectorAll("iframe"));
+        var spotifyPermissions = spotifyFrame.GetAttribute("allow")?.Split(';', StringSplitOptions.TrimEntries);
+        Assert.NotNull(spotifyPermissions);
+        Assert.Contains("autoplay", spotifyPermissions);
+        Assert.Contains("clipboard-write", spotifyPermissions);
+        Assert.Contains("encrypted-media", spotifyPermissions);
         Assert.Null(await reader.ReadAsync(spotify, ct)); // 处理器返回 Vimeo 元数据，不能借给 Spotify。
         var missing = Assert.IsType<EmbedResult>(Resolver.Resolve("https://vimeo.com/999999999999"));
         handler.Status = HttpStatusCode.NotFound;

@@ -22,16 +22,16 @@ const PATTERNS: readonly RegExp[] = [
   /^https?:\/\/(?:www\.|m\.)?youtube\.com\/watch\?(?:[^#]*&)?v=[\w-]{6,}(?:[&#].*)?$/i,
   // youtu.be 短链
   /^https?:\/\/youtu\.be\/[\w-]{6,}(?:[?#].*)?$/i,
-  // Vimeo：/76979871、/video/76979871
-  /^https?:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?\d+(?:[/?#].*)?$/i,
+  // Vimeo：数字 ID 后可跟分享哈希，查询参数中的 h 由服务端校验。
+  /^https?:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?[0-9]{6,12}(?:\/[a-z0-9]{6,32})?\/?(?:[?#].*)?$/i,
   // Spotify：曲目、单集、节目、专辑、艺人和播放列表。
   /^https?:\/\/(?:open|play)\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:embed\/)?(?:track|episode|show|album|artist|playlist)\/[a-z0-9]{22}(?:[/?#].*)?$/i,
   // Dailymotion：必须显式提供 Player ID 和视频 ID。
   /^https:\/\/geo\.dailymotion\.com\/player\/[a-z0-9]{1,20}\.html\?video=[a-z0-9]{1,32}(?:[&#].*)?$/i,
   // SoundCloud：曲目和歌单。单段用户主页由专用变体手动插入。
   /^https?:\/\/(?:www\.|m\.)?soundcloud\.com\/[a-z0-9_-]{1,100}\/(?:sets\/)?[a-z0-9_-]{1,100}\/?(?:[?#].*)?$/i,
-  // TED：演讲页与专用播放器地址。
-  /^https?:\/\/(?:www\.|embed\.)?ted\.com\/talks\/[a-z0-9_-]{1,160}\/?(?:[?#].*)?$/i,
+  // TED：演讲页与可带语言路径的播放器地址，查询参数中的 language 由服务端解析。
+  /^https?:\/\/(?:www\.|embed\.)?ted\.com\/talks\/(?:lang\/[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}\/)?[a-z0-9_-]{1,160}\/?(?:[?#].*)?$/i,
   ...PLAYBACK_ON_PASTE,
 ];
 

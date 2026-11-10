@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W100 基准 `8963eae4`，Docker WordPress 7.1.3／二〇二五 1.5 8096，本站最终 5341。核读原版 oEmbed 提供者表、嵌入变体和实际保存标记，本站对照粘贴、服务端解析、画布、访客和 WXR。批量修复 TED 语言、Vimeo 分享哈希、Vimeo 和 Spotify 播放器权限及 Spotify 富媒体导出 21:9。两站 1440／390px 实际插入、双向切换尺寸、保存重开；两篇本站 WXR 经原版区块解析，六块有效。TED 西班牙语与 SoundCloud 双站双宽测得持续进度。夹具已清理。两配置构建零警告，编辑器全量复验 1025 项。Release 813 过、59 跳过。Debug 首轮 812 过、59 跳过、1 个插件启用 422，隔离复验该组 3 过。G 盘证据 `w100-freeze.json`、`w100-wp-oembed.json`、`w100-author-{wp,np}.json`、`w100-site-np-verified.json`、`w100-site-{wp,np}-soundcloud.json`、`w100-spotify-wxr-verified.json`，台账 `#remote-embed-source-options`。E-041 继续集中核对 Vimeo、Spotify 和带 Player ID 的 Dailymotion 持续播放，以及 Mixcloud、Anghami、Animoto 和 ReverbNation 有效访客样本。第三方修改旧私有正文的 WXR 合并仍是独立余项。
+
 - W99 验证记录补充。两配置零警告，编辑器 1021 项。全量首轮两配置各 799 项通过、59 跳过、1 个既有主题安装用例失败。最终相关组 Release 63 过，Debug 62 过，另一个主题安装用例失败。两个 Debug 用例单独复验均通过。证据为 `w99-{Debug,Release}-{build,test,recheck}.log`、`w99-Debug-theme-isolated.log`。
 
 - TT5-W99 基准 `0e2b63c9`，Docker WordPress 7.1.3／二〇二五 1.5 8096，本站最终 5340。两宽发现并修复 VideoPress、WordPress.tv 和 Pocket Casts 在编辑器 422、访客链接回退。服务端目录和前端均注册，WordPress.tv 固定 oEmbed 端点读取经验证的编号和尺寸，公开 WXR 保留原版 `wordpress-tv-embed`。两站双宽实际插入、尺寸切换、保存重开，三种播放器访客时间均持续前进。本站两篇公开导出由原版解析六块有效，夹具已清理。G 盘证据 `w99-freeze.json`、`w99-wp-oembed.json`、`w99-site-{wp,np}-{candidate,existing}.json`、`w99-author-{wp,np}.json`，台账 `#remote-videopress-and-podcasts`。YouTube 桌面双站持续播放已补证。继续按 E-041 处理其余播放状态与可用提供者，Mixcloud 原版播放器连接关闭、Anghami 返回 406，Vimeo、Spotify、SoundCloud 和 TED 当前仍未确认持续进度。第三方修改旧私有正文的 WXR 合并仍是独立余项。

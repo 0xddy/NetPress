@@ -1522,10 +1522,13 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     internal static string NormalizeTedEmbedUrl(string url)
     {
         var match = TedUrlPattern().Match(url);
+        if (match.Groups["language"] is { Success: true } language)
+            return $"https://www.ted.com/talks/{match.Groups["slug"].Value}?language={language.Value.ToLowerInvariant()}";
+
         return match.Groups["player"].Success ? "https://www.ted.com" + match.Groups["path"].Value : url;
     }
 
-    [GeneratedRegex(@"\Ahttps?://(?:(?<player>embed\.)|www\.)?ted\.com(?<path>/talks/[a-z0-9_-]{1,160}/?(?:[?#].*)?)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\Ahttps?://(?:(?<player>embed\.)|www\.)?ted\.com(?<path>/talks/(?:lang/(?<language>(?-i:[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}))/)?(?<slug>[a-z0-9_-]{1,160})/?(?:[?#].*)?)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TedUrlPattern();
 
     [GeneratedRegex(@"\Ahttps?://(?:videopress\.com/v|(?:videopress\.com|video\.wordpress\.com)/embed)/[a-z0-9]{8}/?(?:\?[^#]*)?(?:#.*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

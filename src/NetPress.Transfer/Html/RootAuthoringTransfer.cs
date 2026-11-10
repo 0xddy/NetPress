@@ -120,6 +120,8 @@ internal static class RootAuthoringTransfer
         var allowResponsive = block.GetBoolean("allowResponsive", fallback: true);
         if (nativeEmbedType is "video" or "wp-embed")
             SetEmbedAspectClasses(appearance, allowResponsive, playback, defaultRatio: "wp-embed-aspect-16-9");
+        else if (providerName == "spotify" && nativeEmbedType == "rich")
+            SetEmbedAspectClasses(appearance, allowResponsive, playback: null, defaultRatio: "wp-embed-aspect-21-9");
         else if (providerName == "soundcloud")
             SetEmbedAspectClasses(appearance, allowResponsive, playback is null ? null : playback with { Kind = "video" }, defaultRatio: null);
         else if (providerName == "pocket-casts")

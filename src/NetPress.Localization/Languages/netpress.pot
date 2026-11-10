@@ -8582,7 +8582,7 @@ msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1026
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:416
-#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:102
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:104
 msgid "Embed.DailymotionTitle"
 msgstr ""
 
@@ -8641,7 +8641,7 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:49
 #: client/editor/src/schema/definitions.ts:1061
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:421
-#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:119
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:121
 msgid "Embed.PocketCastsTitle"
 msgstr ""
 
@@ -8668,7 +8668,7 @@ msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1033
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:417
-#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:85
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:87
 msgid "Embed.SoundCloudTitle"
 msgstr ""
 
@@ -8679,7 +8679,7 @@ msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1012
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:414
-#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:77
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:79
 msgid "Embed.SpotifyTitle"
 msgstr ""
 
@@ -8690,7 +8690,7 @@ msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1040
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:418
-#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:94
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:96
 msgid "Embed.TedTitle"
 msgstr ""
 
@@ -8702,7 +8702,7 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:47
 #: client/editor/src/schema/definitions.ts:1047
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:419
-#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:111
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:113
 msgid "Embed.VideoPressTitle"
 msgstr ""
 
@@ -8738,15 +8738,15 @@ msgstr ""
 msgid "Embed.YouTubeTitle"
 msgstr ""
 
-#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:51
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:53
 msgid "EmbedResolver.BilibiliVideo"
 msgstr ""
 
-#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:68
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:70
 msgid "EmbedResolver.VimeoVideo"
 msgstr ""
 
-#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:59
+#: src/NetPress.Blocks/Embeds/EmbedResolver.cs:61
 msgid "EmbedResolver.YouTubeVideo"
 msgstr ""
 

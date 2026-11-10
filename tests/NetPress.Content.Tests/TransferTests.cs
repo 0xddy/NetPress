@@ -1561,6 +1561,129 @@ public sealed class TransferTests
         }
     }
 
+    [Fact]
+    public async Task Ted语言和Vimeo分享哈希经公开Wxr往返保留()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var author = (await TestUsers.CreateAsync(site, Ct)).Admin.GetUserId();
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        const string slug = "w100-public-embeds";
+        const string caption = "<strong>播放说明</strong>";
+        const string localizedPlayer = "https://embed.ted.com/talks/lang/ZH-hAnS-cn/example_talk?language=fr&autoplay=1#player";
+        const string localizedTalk = "https://www.ted.com/talks/example_talk?language=zh-hans-cn";
+        const string authoredTalk = "https://ted.com/talks/example_talk/?language=pt-BR&source=author#talk";
+        const string vimeoShare = "https://vimeo.com/76979871/a1b2c3d4e5";
+        const string vimeoPlayer = "https://player.vimeo.com/video/76979871?h=a1b2c3d4e5&dnt=1";
+        const string spotifyShare = "https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl";
+        const string spotifyPlayer = "https://open.spotify.com/embed/track/11dFghVXANMlKmJXsNCbNl";
+        var embeds = new (string Provider, string? AuthorUrl, string FrameUrl, string ExpectedUrl, bool Responsive)[]
+        {
+            ("ted", null, localizedPlayer, localizedTalk, true),
+            ("ted", authoredTalk, localizedPlayer, authoredTalk, false),
+            ("vimeo", vimeoShare, vimeoPlayer, vimeoShare, true),
+            ("vimeo", null, vimeoPlayer, vimeoPlayer, false),
+            ("spotify", spotifyShare, spotifyPlayer, spotifyShare, true),
+            ("spotify", spotifyShare, spotifyPlayer, spotifyShare, false),
+        };
+        var native = string.Concat(embeds.Select(embed =>
+        {
+            var attrs = JsonNode.Parse("""{"className":"author-video","style":{"spacing":{"margin":{"top":"9px"}}}}""")!.AsObject();
+            if (embed.AuthorUrl is not null)
+                attrs["url"] = embed.AuthorUrl;
+            if (embed.Provider == "spotify")
+                attrs["providerNameSlug"] = embed.Provider;
+            if (!embed.Responsive)
+                attrs["allowResponsive"] = false;
+            return $"<!-- wp:embed {attrs.ToJsonString()} -->"
+                + "<figure class=\"wp-block-embed\"><div class=\"wp-block-embed__wrapper\">"
+                + $"<iframe src=\"{WebUtility.HtmlEncode(embed.FrameUrl)}\"></iframe></div><figcaption>{caption}</figcaption></figure><!-- /wp:embed -->";
+        }));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var source = new XDocument(new XElement("rss", new XAttribute(XNamespace.Xmlns + "wp", wp), new XAttribute(XNamespace.Xmlns + "content", content),
+            new XElement("channel", new XElement(wp + "base_site_url", "https://w100-source.example"),
+                new XElement("item", new XElement("title", "公开嵌入迁移"), new XElement(wp + "post_id", 1000001),
+                    new XElement(wp + "post_name", slug), new XElement(wp + "post_type", "post"), new XElement(wp + "status", "publish"),
+                    new XElement(content + "encoded", new XCData(native))))));
+        using var input = new MemoryStream(Encoding.UTF8.GetBytes(source.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(input, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+        Assert.Empty(report.Problems);
+        Assert.Equal(1, report.Contents);
+        var imported = await services.GetRequiredService<IContentStore>().FindAsync("post", slug, Ct);
+        Assert.NotNull(imported);
+        AssertEditable(imported.Body);
+
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        var item = Assert.Single(exported.Descendants("item"), entry => entry.Element(wp + "post_name")?.Value == slug);
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.DoesNotContain("<iframe", markup, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("/talks/lang/", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("playback", markup, StringComparison.Ordinal);
+        var converter = new HtmlBlockConverter();
+        AssertEditable(converter.Convert(markup));
+        using var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup);
+        var figures = document.QuerySelectorAll("figure.wp-block-embed");
+        Assert.Equal(embeds.Length, figures.Length);
+        foreach (var (embed, figure) in embeds.Zip(figures))
+        {
+            Assert.Contains("wp-block-embed-" + embed.Provider, figure.ClassList);
+            Assert.Contains("author-video", figure.ClassList);
+            Assert.Equal(embed.Responsive, figure.ClassList.Contains("wp-has-aspect-ratio"));
+            if (embed.Provider == "spotify")
+            {
+                Assert.Contains("is-type-rich", figure.ClassList);
+                if (embed.Responsive)
+                    Assert.Equal("wp-embed-aspect-21-9", Assert.Single(figure.ClassList, token => token.StartsWith("wp-embed-aspect-", StringComparison.Ordinal)));
+                else
+                    Assert.DoesNotContain(figure.ClassList, token => token.StartsWith("wp-embed-aspect-", StringComparison.Ordinal));
+            }
+            Assert.Equal(embed.ExpectedUrl, figure.QuerySelector(".wp-block-embed__wrapper")!.TextContent.Trim());
+            Assert.Equal(caption, figure.QuerySelector("figcaption.wp-element-caption")!.InnerHtml);
+        }
+
+        // 已有区块的播放器地址可能直接写在属性中，导出时也要转换。
+        foreach (var host in new[] { "embed.ted.com", "ted.com", "www.ted.com" })
+        {
+            var url = $"https://{host}/talks/lang/zh-hans-cn/example_talk/";
+            var existing = new Block { Type = "core/embed", Attrs = JsonSerializer.SerializeToElement(new { url }) };
+            var saved = RootAuthoringTransfer.Export(existing, "");
+            Assert.Equal(localizedTalk, JsonNode.Parse(saved.Attributes!)!["url"]!.GetValue<string>());
+        }
+        var ordinary = Assert.Single(converter.Convert("https://embed.ted.com/talks/example_talk/?source=author#talk").Blocks);
+        Assert.Equal("https://www.ted.com/talks/example_talk/?source=author#talk", ordinary.GetString("url"));
+        foreach (var invalid in new[]
+        {
+            "https://embed.ted.com/talks/lang/z/example_talk",
+            "https://embed.ted.com/talks/lang/abcd/example_talk",
+            "https://embed.ted.com/talks/lang/zh-a/example_talk",
+            "https://embed.ted.com/talks/lang/zh-abcdefghi/example_talk",
+            "https://embed.ted.com/talks/lang/zh-hans-cn-abc/example_talk",
+            "https://embed.ted.com.example/talks/lang/zh/example_talk",
+        })
+        {
+            Assert.Equal("core/paragraph", Assert.Single(converter.Convert(invalid).Blocks).Type);
+        }
+
+        void AssertEditable(BlockTree tree)
+        {
+            Assert.Equal(embeds.Length, tree.Blocks.Count);
+            foreach (var (embed, block) in embeds.Zip(tree.Blocks))
+            {
+                Assert.Equal("core/embed", block.Type);
+                Assert.Equal(embed.ExpectedUrl, block.GetString("url"));
+                Assert.Equal(embed.Provider, block.GetString("provider"));
+                Assert.Equal(embed.Responsive, block.GetBoolean("allowResponsive", fallback: true));
+                Assert.Equal(caption, block.GetString("caption"));
+                Assert.Contains("author-video", block.GetString("className")!.Split(' '));
+                Assert.Equal("9px", block.GetString("customMarginTop"));
+            }
+        }
+    }
+
     /// <summary>同站聚合验证文章模板布局与局部翻页配置的公私有 WXR，查询结果永不进入保存串。</summary>
     private static async Task VerifyQueryLayoutNavigationTransferAsync(IServiceProvider services, long authorId, long fallbackAuthorId)
     {
