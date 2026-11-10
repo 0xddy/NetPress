@@ -91,7 +91,7 @@
         if (HttpContext is { } currentRequest)
         {
             backToDesign = siteEditor && currentRequest.Request.Query["from"] == "design";
-            foreach (var key in new[] { "view", "source", "sort", "dir", "density", "q" })
+            foreach (var key in TemplateWorkspaceService.DirectoryQueryKeys)
             {
                 if (currentRequest.Request.Query[key].ToString() is { Length: > 0 and <= 240 } value)
                     directory = directory.Add(key, value);

@@ -2,6 +2,7 @@
 @page "/admin/themes/{Id}/design/templates"
 @page "/admin/site-editor/templates"
 @inherits AdminPage
+@using System.Globalization
 @using NetPress.Themes
 @inject TemplateWorkspaceService Workspace
 @inject IThemeCatalog Catalog
@@ -92,7 +93,7 @@
     {
       <p class="pg-template-workspace__empty pg-template-workspace__missing">@T["TemplateWorkspace.MissingTemplate"].Value</p>
     }
-    <div class="pg-template-workspace__controls">
+    <div class="pg-template-workspace__controls @(InSiteEditor ? "pg-site-editor__directory-tools" : null)">
       <form method="get" action="@PagePath" role="search" class="pg-template-workspace__search">
         <input type="hidden" name="view" value="@_view" />
         <input type="hidden" name="source" value="@_source" />
@@ -100,15 +101,24 @@
         <input type="hidden" name="dir" value="@_direction" />
         @if (InSiteEditor)
         {
-          <input type="hidden" name="density" value="@_density" />
+          @ViewInputs()
         }
         <label class="np-sr" for="np-template-search">@T["TemplateWorkspace.SearchTemplates"].Value</label>
         <input class="np-input" id="np-template-search" type="search" name="q" value="@_query" placeholder="@T["TemplateWorkspace.SearchTemplates"].Value"
                data-np-live-search data-np-live-min="0"
-               data-np-live-target=".pg-template-workspace__missing|.pg-template-workspace__reset|#np-template-filter-query|.pg-template-workspace__views|.pg-template-workspace__results|[data-np-template-add]|[data-template-source-links]|[data-template-directory-options]"
+               data-np-live-target=".pg-template-workspace__missing|.pg-template-workspace__reset|#np-template-filter-query|.pg-template-workspace__views|.pg-template-workspace__results|[data-np-template-add]|[data-template-source-links]|[data-directory-source-menu]|[data-directory-layout]|[data-directory-reset]"
                data-np-live-found="@T["TemplateWorkspace.TemplatesFoundD"].Value" data-np-live-none="@T["TemplateWorkspace.NoMatches"].Value" />
-        <NpButton Type="submit" Size="NpSize.Sm">@T["Common.Search"].Value</NpButton>
-        <span class="pg-template-workspace__reset" hidden="@(_query.Length == 0)"><a href="@WorkspaceUrl(clearSearch: true)">@T["SearchControl.ResetSearch"].Value</a></span>
+        @if (InSiteEditor)
+        {
+          <button type="submit" class="np-sr">@T["Common.Search"].Value</button>
+          <a class="pg-template-workspace__reset pg-site-editor__search-clear" href="@WorkspaceUrl(clearSearch: true)" hidden="@(_query.Length == 0)"
+             aria-label="@T["SearchControl.ResetSearch"].Value"><NpIcon Name="close" Size="16" /></a>
+        }
+        else
+        {
+          <NpButton Type="submit" Size="NpSize.Sm">@T["Common.Search"].Value</NpButton>
+          <span class="pg-template-workspace__reset" hidden="@(_query.Length == 0)"><a href="@WorkspaceUrl(clearSearch: true)">@T["SearchControl.ResetSearch"].Value</a></span>
+        }
       </form>
       @if (InSiteEditor)
       {
@@ -149,12 +159,13 @@
       </form>
       }
     </div>
-    <div class="pg-template-workspace__results" data-np-template-results="@_view" data-density="@_density" data-np-live-count="@_matches.Count">
+    <div class="pg-template-workspace__results" data-np-template-results="@_view" data-density="@_density" data-np-live-count="@_total"
+         style="@(InSiteEditor ? FormattableString.Invariant($"--np-template-preview-width:{_previewWidth}px") : null)">
       @if (_entries.Count == 0)
       {
         <p class="pg-template-workspace__empty">@T["TemplateWorkspace.NoTemplates"].Value</p>
       }
-      else if (_matches.Count == 0)
+      else if (_pageItems.Count == 0)
       {
         <p class="pg-template-workspace__empty">@T["TemplateWorkspace.NoMatches"].Value</p>
       }
@@ -164,20 +175,26 @@
           <thead>
             <tr>
               <th scope="col" aria-sort="@SortState("title")">@T["TemplateWorkspace.TemplateName"].Value</th>
-              <th scope="col" aria-sort="@SortState("source")">@T["Common.Source"].Value</th>
+              @if (_showAuthor)
+              {
+                <th scope="col" aria-sort="@SortState("source")">@T[InSiteEditor ? "SiteEditor.Author" : "Common.Source"].Value</th>
+              }
               <th scope="col">@T["PostSummary.Actions"].Value</th>
             </tr>
           </thead>
           <tbody>
-            @for (var index = 0; index < _matches.Count; index++)
+            @for (var index = 0; index < _pageItems.Count; index++)
             {
-              var entry = _matches[index];
+              var entry = _pageItems[index];
               <tr>
                 <th scope="row">
                   <a href="@PrimaryUrl(entry.File.Path)" data-enhance-nav="@(_editable.Contains(entry.File.Path) ? "false" : null)" data-np-template-item="@entry.File.Path">@entry.Title</a>
                   <code class="pg-template-workspace__path">@entry.File.Path</code>
                 </th>
-                <td>@SourceBadges(entry.File)</td>
+                @if (_showAuthor)
+                {
+                  <td>@SourceBadges(entry.File)</td>
+                }
                 <td>@(InSiteEditor ? EntryActions(entry, index) : SourceLink(entry))</td>
               </tr>
             }
@@ -187,11 +204,11 @@
       else
       {
         <ul class="pg-template-workspace__list" role="list">
-          @for (var index = 0; index < _matches.Count; index++)
+          @for (var index = 0; index < _pageItems.Count; index++)
           {
-            var entry = _matches[index];
+            var entry = _pageItems[index];
             <li class="pg-template-workspace__item">
-              @if (_view == "grid")
+              @if (_view == "grid" && _showPreview)
               {
                 <div class="pg-template-workspace__thumbnail">
                   @if (_thumbnails.Contains(entry.File.Path))
@@ -209,11 +226,18 @@
                 </div>
               }
               <h2><a href="@PrimaryUrl(entry.File.Path)" data-enhance-nav="@(_editable.Contains(entry.File.Path) ? "false" : null)" data-np-template-item="@entry.File.Path">@entry.Title</a></h2>
-              @FileDetails(entry.File)
+              @if (_showAuthor || !InSiteEditor)
+              {
+                @FileDetails(entry.File)
+              }
               @(InSiteEditor ? EntryActions(entry, index) : SourceLink(entry))
             </li>
           }
         </ul>
+      }
+      @if (InSiteEditor)
+      {
+        <SiteEditorDirectoryPager Page="@_page" PageCount="@_pageCount" UrlFor="@PageUrl" />
       }
     </div>
   }
@@ -223,7 +247,17 @@
 
 @code {
     private IReadOnlyList<WorkspaceTemplate>? _entries;
-    private IReadOnlyList<WorkspaceTemplate> _matches = [];
+    private IReadOnlyList<WorkspaceTemplate> _pageItems = [];
+    private static readonly int[] PageSizes = [10, 20, 50, 100];
+    private static readonly int[] PreviewWidths = [120, 170, 200, 290, 350, 430];
+    private const int DefaultPreviewWidth = 200;
+    private int _total;
+    private int _page;
+    private int _pageCount;
+    private int _pageSize;
+    private int _previewWidth;
+    private bool _showPreview;
+    private bool _showAuthor;
     private readonly HashSet<string> _thumbnails = new(StringComparer.Ordinal);
     private readonly HashSet<string> _editable = new(StringComparer.Ordinal);
     private WorkspaceTemplate? _selected;
@@ -266,6 +300,12 @@
     [SupplyParameterFromQuery(Name = "density")]
     public string? Density { get; set; }
 
+    [SupplyParameterFromQuery(Name = "page")] private string? PageNumber { get; set; }
+    [SupplyParameterFromQuery(Name = "pageSize")] private string? PageSize { get; set; }
+    [SupplyParameterFromQuery(Name = "previewWidth")] private string? PreviewWidth { get; set; }
+    [SupplyParameterFromQuery(Name = "hidePreview")] private string? HidePreview { get; set; }
+    [SupplyParameterFromQuery(Name = "hideAuthor")] private string? HideAuthor { get; set; }
+
     /// <summary>详情中的模板文件相对路径。</summary>
     [SupplyParameterFromQuery(Name = "path")]
     public string? SelectedPath { get; set; }
@@ -277,7 +317,9 @@
     protected override async Task OnParametersSetAsync()
     {
         _entries = null;
-        _matches = [];
+        _pageItems = [];
+        _total = 0;
+        _pageCount = 1;
         _thumbnails.Clear();
         _editable.Clear();
         _selected = null;
@@ -309,7 +351,12 @@
         _source = Source is "theme" or "parent" or "core" or "custom" ? Source : "";
         _sort = Sort == "source" ? "source" : "title";
         _direction = Direction == "desc" ? "desc" : "asc";
-        _density = InSiteEditor && Density == "compact" ? "compact" : "comfortable";
+        _density = InSiteEditor && Density is "compact" or "balanced" ? Density : "comfortable";
+        _pageSize = InSiteEditor && int.TryParse(PageSize, out var size) && PageSizes.Contains(size) ? size : 20;
+        _page = InSiteEditor && int.TryParse(PageNumber, out var number) ? Math.Max(1, number) : 1;
+        _previewWidth = InSiteEditor && int.TryParse(PreviewWidth, out var width) && PreviewWidths.Contains(width) ? width : DefaultPreviewWidth;
+        _showPreview = !InSiteEditor || HidePreview != "1";
+        _showAuthor = !InSiteEditor || HideAuthor != "1";
         _selected = entries.FirstOrDefault(entry => string.Equals(entry.File.Path, SelectedPath, StringComparison.Ordinal));
         if (_selected is null)
         {
@@ -321,19 +368,30 @@
                 ? entry => InSiteEditor ? AuthorLabel(SourceKey(entry.File)) : DirectorySourceLabel(entry.File)
                 : static entry => entry.Title;
             var ordered = _direction == "desc" ? matching.OrderByDescending(sortKey, titles) : matching.OrderBy(sortKey, titles);
-            _matches = [.. ordered.ThenBy(static entry => entry.Title, titles).ThenBy(static entry => entry.File.Path, StringComparer.Ordinal)];
+            var sorted = ordered.ThenBy(static entry => entry.Title, titles).ThenBy(static entry => entry.File.Path, StringComparer.Ordinal).ToArray();
+            _total = sorted.Length;
+            if (InSiteEditor)
+            {
+                _pageCount = Math.Max(1, (int)Math.Ceiling((double)_total / _pageSize));
+                _page = Math.Min(_page, _pageCount);
+                _pageItems = [.. sorted.Skip((_page - 1) * _pageSize).Take(_pageSize)];
+            }
+            else
+            {
+                _pageItems = sorted;
+            }
             if (InSiteEditor && visuals is not null)
             {
-                foreach (var entry in _matches)
+                foreach (var entry in _pageItems)
                 {
                     if (await visuals.OpenAsync(entry.File.Path, ct) is not null)
                         _editable.Add(entry.File.Path);
                 }
             }
-            if (_active && _view == "grid")
+            if (_active && _view == "grid" && _showPreview)
             {
                 // 只有存在前台样例的模板才加载预览，避免在网格中嵌入错误页。
-                foreach (var entry in _matches)
+                foreach (var entry in _pageItems)
                 {
                     if (entry.SampleKind is not null && await Workspace.SampleAsync(entry, ct) is not null)
                         _thumbnails.Add(entry.File.Path);
@@ -352,7 +410,7 @@
         entry.Title.Contains(_query, StringComparison.CurrentCultureIgnoreCase) ||
         entry.File.Path.Contains(_query, StringComparison.OrdinalIgnoreCase);
 
-    private string WorkspaceUrl(string? path = null, string? view = null, bool clearSearch = false, string? source = null, bool resetView = false)
+    private string WorkspaceUrl(string? path = null, string? view = null, bool clearSearch = false, string? source = null, bool resetView = false, int? page = null)
     {
         var query = path is null ? QueryString.Empty : QueryString.Create("path", path);
         if (!resetView)
@@ -360,6 +418,17 @@
             query = query.Add("view", view ?? _view).Add("sort", _sort).Add("dir", _direction);
             if (_density != "comfortable")
                 query = query.Add("density", _density);
+            if (_pageSize != 20)
+                query = query.Add("pageSize", _pageSize.ToString(CultureInfo.InvariantCulture));
+            if (_previewWidth != DefaultPreviewWidth)
+                query = query.Add("previewWidth", _previewWidth.ToString(CultureInfo.InvariantCulture));
+            if (!_showPreview)
+                query = query.Add("hidePreview", "1");
+            if (!_showAuthor)
+                query = query.Add("hideAuthor", "1");
+            var currentPage = page ?? (clearSearch || source is not null ? 1 : _page);
+            if (currentPage > 1)
+                query = query.Add("page", currentPage.ToString(CultureInfo.InvariantCulture));
         }
         if ((source ?? _source) is { Length: > 0 } filter)
             query = query.Add("source", filter);
@@ -367,6 +436,22 @@
             query = query.Add("q", _query);
         return PagePath + query;
     }
+
+    private string PageUrl(int page) => WorkspaceUrl(page: page);
+
+    private RenderFragment ViewInputs() => @<text>
+      <input type="hidden" name="density" value="@_density" />
+      <input type="hidden" name="pageSize" value="@_pageSize" />
+      <input type="hidden" name="previewWidth" value="@_previewWidth" />
+      @if (!_showPreview)
+      {
+        <input type="hidden" name="hidePreview" value="1" />
+      }
+      @if (!_showAuthor)
+      {
+        <input type="hidden" name="hideAuthor" value="1" />
+      }
+    </text>;
 
     private string CreateUrl => PagePath + "/new" + WorkspaceUrl()[PagePath.Length..];
 
@@ -420,10 +505,10 @@
     private static readonly (string View, string Label)[] DirectoryViews =
         [("grid", "LatestPosts.Grid"), ("table", "Common.Table"), ("list", "LatestPosts.List")];
 
-    private RenderFragment DirectoryOptions() => @<div class="pg-site-editor__options" data-template-directory-options>
-      <details data-site-menu>
-        <summary>@T["SiteEditor.AddFilter"].Value</summary>
-        <div class="pg-site-editor__menu">
+    private RenderFragment DirectoryOptions() => @<text>
+      <details data-site-menu class="pg-site-editor__directory-filter">
+        <summary aria-label="@T["SiteEditor.AddFilter"].Value" title="@T["SiteEditor.AddFilter"].Value"><NpIcon Name="filter" /></summary>
+        <div class="pg-site-editor__menu" data-directory-source-menu>
           <strong>@T["SiteEditor.Author"].Value</strong>
           @foreach (var source in AvailableSources.Prepend(""))
           {
@@ -431,46 +516,75 @@
           }
         </div>
       </details>
+      <div class="pg-site-editor__directory-options">
       <details data-site-menu>
-        <summary>@T["LayoutPanel.Layout"].Value</summary>
-        <div class="pg-site-editor__menu" role="menu" aria-label="@T["LayoutPanel.Layout"].Value">
+        <summary aria-label="@T["LayoutPanel.Layout"].Value" title="@T["LayoutPanel.Layout"].Value"><NpIcon Name="@_view" /></summary>
+        <div class="pg-site-editor__menu" role="menu" aria-label="@T["LayoutPanel.Layout"].Value" data-directory-layout>
           @foreach (var (view, label) in DirectoryViews)
           {
             <a href="@WorkspaceUrl(view: view)" role="menuitemradio" aria-checked="@(_view == view ? "true" : "false")">@T[label].Value</a>
           }
         </div>
       </details>
-      <details data-site-menu>
-        <summary>@T["SiteEditor.ViewOptions"].Value</summary>
-        <form method="get" action="@PagePath" class="pg-site-editor__menu">
-          <input type="hidden" name="q" value="@_query" />
+      <SiteEditorDirectoryAppearance ResetUrl="@WorkspaceUrl(resetView: true)">
+        <form method="get" action="@PagePath" data-directory-view>
           <input type="hidden" name="view" value="@_view" />
           <input type="hidden" name="source" value="@_source" />
+          <input type="hidden" name="previewWidth" value="@_previewWidth" />
           <label>@T["TemplateWorkspace.SortBy"].Value
             <select class="np-select" name="sort">
               <option value="title" selected="@(_sort == "title")">@T["TemplateWorkspace.TemplateName"].Value</option>
               <option value="source" selected="@(_sort == "source")">@T["SiteEditor.Author"].Value</option>
             </select>
           </label>
-          <label>@T["Rows.Order"].Value
-            <select class="np-select" name="dir">
-              <option value="asc" selected="@(_direction == "asc")">@T["Playlist.Ascending"].Value</option>
-              <option value="desc" selected="@(_direction == "desc")">@T["Playlist.Descending"].Value</option>
-            </select>
-          </label>
-          <label>@T["SiteEditor.Density"].Value
-            <select class="np-select" name="density">
-              <option value="comfortable" selected="@(_density == "comfortable")">@T["SiteEditor.Comfortable"].Value</option>
-              <option value="compact" selected="@(_density == "compact")">@T["SiteEditor.Compact"].Value</option>
-            </select>
-          </label>
-          <div class="pg-site-editor__menu-footer">
-            <a href="@WorkspaceUrl(resetView: true)">@T["SiteEditor.ResetView"].Value</a>
-            <button class="np-btn" type="submit">@T["Linktoolbar.Apply"].Value</button>
-          </div>
+          <fieldset>
+            <legend>@T["Rows.Order"].Value</legend>
+            <div class="pg-site-editor__view-choices">
+              <label><input type="radio" name="dir" value="asc" checked="@(_direction == "asc")" /><span>@T["SiteEditor.SortAscending"].Value</span></label>
+              <label><input type="radio" name="dir" value="desc" checked="@(_direction == "desc")" /><span>@T["SiteEditor.SortDescending"].Value</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>@T["SiteEditor.Density"].Value</legend>
+            <div class="pg-site-editor__view-choices">
+              <label><input type="radio" name="density" value="comfortable" checked="@(_density == "comfortable")" /><span>@T["SiteEditor.Comfortable"].Value</span></label>
+              <label><input type="radio" name="density" value="balanced" checked="@(_density == "balanced")" /><span>@T["SiteEditor.Balanced"].Value</span></label>
+              <label><input type="radio" name="density" value="compact" checked="@(_density == "compact")" /><span>@T["SiteEditor.Compact"].Value</span></label>
+            </div>
+          </fieldset>
+          @if (_view == "grid")
+          {
+            <label>@T["PatternWorkspace.PreviewSize"].Value
+              <input type="range" min="0" max="@(PreviewWidths.Length - 1)" value="@Array.IndexOf(PreviewWidths, _previewWidth)"
+                     data-directory-preview-widths="@string.Join(',', PreviewWidths)" />
+            </label>
+          }
+          <fieldset>
+            <legend>@T["SiteEditor.ItemsPerPage"].Value</legend>
+            <div class="pg-site-editor__view-choices">
+              @foreach (var size in PageSizes)
+              {
+                <label><input type="radio" name="pageSize" value="@size" checked="@(_pageSize == size)" /><span>@size</span></label>
+              }
+            </div>
+          </fieldset>
+          <fieldset class="pg-site-editor__template-properties">
+            <legend>@T["SiteEditor.Properties"].Value</legend>
+            <span>@T["TemplateWorkbench.Template"].Value</span>
+            @if (_view == "grid")
+            {
+              <label><input type="checkbox" checked="@_showPreview" data-directory-visible-field="hidePreview" /> @T["ContentEdit.Preview"].Value</label>
+            }
+            else if (!_showPreview)
+            {
+              <input type="hidden" name="hidePreview" value="1" />
+            }
+            <label><input type="checkbox" checked="@_showAuthor" data-directory-visible-field="hideAuthor" /> @T["SiteEditor.Author"].Value</label>
+          </fieldset>
         </form>
-      </details>
-    </div>;
+      </SiteEditorDirectoryAppearance>
+      </div>
+    </text>;
 
     private RenderFragment EntryActions(WorkspaceTemplate entry, int index) => @<div class="pg-template-workspace__entry-actions">
       @{

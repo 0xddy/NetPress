@@ -154,7 +154,7 @@
 }
 .is-directory .pg-template-workspace > .np-page-head .np-h1 { font-size: 16px; font-weight: 600; }
 .is-directory [data-np-template-results="grid"] > .pg-template-workspace__list {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--np-template-preview-width, 200px)), 1fr));
   gap: 24px;
 }
 .is-directory [data-np-template-results="grid"] .pg-template-workspace__item {
@@ -169,14 +169,20 @@
 .is-directory [data-np-template-results="grid"] .pg-template-workspace__item > h2 a { color: inherit; text-decoration: none; }
 .is-directory [data-np-template-results="grid"] .pg-template-workspace__item > h2 a:hover { text-decoration: underline; }
 .is-directory [data-np-template-results="grid"] .pg-template-workspace__item :is(.pg-template-workspace__path, .pg-template-workspace__badges > span:not(:first-child)) { display: none; }
-.is-directory [data-np-template-results="grid"] .pg-template-workspace__entry-actions {
+.is-directory [data-np-template-results="grid"] .pg-template-workspace__item:has(.pg-template-workspace__thumbnail) .pg-template-workspace__entry-actions {
   position: absolute;
   inset-block-start: 6px;
   inset-inline-end: 6px;
   border-radius: 3px;
   background: var(--npa-surface);
 }
+.is-directory [data-np-template-results="grid"][data-density="balanced"] .pg-template-workspace__list { gap: 18px; }
 .is-directory [data-np-template-results="grid"][data-density="compact"] .pg-template-workspace__list { gap: 12px; }
+.is-directory [data-np-template-results="list"][data-density="balanced"] .pg-template-workspace__item,
+.is-directory [data-np-template-results="table"][data-density="balanced"] :is(th, td) { padding: 8px 10px; }
+@media (max-width: 782px) {
+  .is-directory .pg-template-workspace:has(.pg-template-workspace__results) > .np-page-head { margin: 0 -16px; padding: 12px 16px; }
+}
 
 .pg-template-workspace__table {
   inline-size: 100%;
@@ -315,7 +321,6 @@
 }
 
 @media (max-width: 760px) {
-  .is-directory .pg-template-workspace:has(.pg-template-workspace__results) > .np-page-head { margin: 0 -12px; padding: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

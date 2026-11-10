@@ -24,19 +24,19 @@
       <a href="@EditLink(null)" class="np-btn np-btn--primary" data-page-open="new" aria-haspopup="dialog">@T["SiteEditor.AddPage"].Value</a>
     }
   </header>
-  <div class="pg-site-editor__toolbar">
+  <div class="pg-site-editor__toolbar pg-site-editor__directory-tools">
     <form role="search" method="get" action="@AdminPaths.SiteEditorPages">
       @QueryInputs("q")
       <label class="np-sr" for="site-pages-search">@T["Common.Search"].Value</label>
       <input type="search" id="site-pages-search" class="np-input" name="q" value="@Model.Query.Search" placeholder="@T["Common.Search"].Value"
-             data-np-live-search data-np-live-min="0" data-np-live-target="[data-site-results]|[data-site-search-reset]|[data-site-add-state]|[data-site-sidebar]|[data-site-options]"
+             data-np-live-search data-np-live-min="0" data-np-live-target="[data-site-results]|[data-site-search-reset]|[data-site-add-state]|[data-site-sidebar]|[data-site-page-filters]|[data-directory-layout]|[data-directory-reset]"
              data-np-live-found="@T["SiteEditor.ItemsFound"].Value" data-np-live-none="@T["SiteEditor.NoPages"].Value" />
       <button type="submit" class="np-sr">@T["Common.Search"].Value</button>
+      <a href="@Model.Query.With("q", null)" data-site-search-reset hidden="@(Model.Query.Search is null)"
+         class="pg-site-editor__search-clear" aria-label="@T["SearchControl.ResetSearch"].Value"><NpIcon Name="close" Size="16" /></a>
     </form>
-    <a href="@Model.Query.With("q", null)" data-site-search-reset hidden="@(Model.Query.Search is null)">@T["SearchControl.ResetSearch"].Value</a>
-    <div data-site-options class="pg-site-editor__options">
-    <details data-site-menu>
-      <summary aria-label="@T["SiteEditor.AddFilter"].Value">@T["SiteEditor.AddFilter"].Value</summary>
+    <details data-site-menu class="pg-site-editor__directory-filter">
+      <summary aria-label="@T["SiteEditor.AddFilter"].Value" title="@T["SiteEditor.AddFilter"].Value"><NpIcon Name="filter" /></summary>
       <form class="pg-site-editor__menu pg-site-editor__filter-menu" action="@AdminPaths.SiteEditorPages" method="get" data-site-page-filters>
         @QueryInputs("author", "authorOperator", "dateFrom", "dateTo", "status", "pageStatus")
         @if (Model.InTrash)
@@ -88,20 +88,19 @@
         </div>
       </form>
     </details>
+    <div class="pg-site-editor__directory-options">
     <details data-site-menu>
-      <summary aria-label="@T["LayoutPanel.Layout"].Value">@T["LayoutPanel.Layout"].Value</summary>
-      <div class="pg-site-editor__menu pg-site-editor__layout-menu" role="menu" aria-label="@T["LayoutPanel.Layout"].Value">
+      <summary aria-label="@T["LayoutPanel.Layout"].Value" title="@T["LayoutPanel.Layout"].Value"><NpIcon Name="@View" /></summary>
+      <div class="pg-site-editor__menu" role="menu" aria-label="@T["LayoutPanel.Layout"].Value" data-directory-layout>
         @foreach (var (view, key) in Views)
         {
           <a href="@Model.Query.With("view", view, resetPage: false)" role="menuitemradio" aria-checked="@(View == view ? "true" : "false")">@T[key].Value</a>
         }
       </div>
     </details>
-    <details data-site-menu>
-      <summary aria-label="@T["SiteEditor.ViewOptions"].Value">@T["SiteEditor.ViewOptions"].Value</summary>
-      <form class="pg-site-editor__menu pg-site-editor__view-menu" method="get" action="@AdminPaths.SiteEditorPages">
-        @QueryInputs("order", "sortBy", "direction", "density", "pageSize", "property")
-        <h3>@T["Preferences.Appearance"].Value</h3>
+    <SiteEditorDirectoryAppearance ResetUrl="@Model.Query.Without(["order", "sortBy", "direction", "view", "density", "pageSize", "property"])">
+      <form method="get" action="@AdminPaths.SiteEditorPages" data-directory-view>
+        @QueryInputs("q", "order", "sortBy", "direction", "density", "pageSize", "property")
         <label>@T["TemplateWorkspace.SortBy"].Value
           <select class="np-select" name="sortBy">
             @foreach (var (order, label) in Orders)
@@ -113,8 +112,8 @@
         <fieldset>
           <legend>@T["Rows.Order"].Value</legend>
           <div class="pg-site-editor__view-choices">
-            <label class="pg-site-editor__check"><input type="radio" name="direction" value="asc" checked="@(!SortDescending)" /> @T[I18n.Mark("SiteEditor.SortAscending")].Value</label>
-            <label class="pg-site-editor__check"><input type="radio" name="direction" value="desc" checked="@SortDescending" /> @T[I18n.Mark("SiteEditor.SortDescending")].Value</label>
+            <label><input type="radio" name="direction" value="asc" checked="@(!SortDescending)" /><span>@T[I18n.Mark("SiteEditor.SortAscending")].Value</span></label>
+            <label><input type="radio" name="direction" value="desc" checked="@SortDescending" /><span>@T[I18n.Mark("SiteEditor.SortDescending")].Value</span></label>
           </div>
         </fieldset>
         <fieldset>
@@ -122,7 +121,7 @@
           <div class="pg-site-editor__view-choices">
             @foreach (var (density, key) in Densities)
             {
-              <label class="pg-site-editor__check"><input type="radio" name="density" value="@density" checked="@(Density == density)" /> @T[key].Value</label>
+              <label><input type="radio" name="density" value="@density" checked="@(Density == density)" /><span>@T[key].Value</span></label>
             }
           </div>
         </fieldset>
@@ -131,7 +130,7 @@
           <div class="pg-site-editor__view-choices">
             @foreach (var size in PageSizes.Append(Model.Page.PageSize).Distinct().Order())
             {
-              <label class="pg-site-editor__check"><input type="radio" name="pageSize" value="@size" checked="@(Model.Page.PageSize == size)" /> @size</label>
+              <label><input type="radio" name="pageSize" value="@size" checked="@(Model.Page.PageSize == size)" /><span>@size</span></label>
             }
           </div>
         </fieldset>
@@ -156,12 +155,9 @@
             }
           </ul>
         </fieldset>
-        <div class="pg-site-editor__menu-footer">
-          <a href="@Model.Query.Without(["order", "sortBy", "direction", "view", "density", "pageSize", "property"])">@T["SiteEditor.ResetView"].Value</a>
-          <button class="np-btn" type="submit">@T["Linktoolbar.Apply"].Value</button>
-        </div>
+        <button class="np-btn" type="submit">@T["Linktoolbar.Apply"].Value</button>
       </form>
-    </details>
+    </SiteEditorDirectoryAppearance>
     </div>
   </div>
   <div data-site-add-state data-return="@Model.Query.ToString()"></div>
@@ -297,14 +293,7 @@
     }
     <footer class="pg-site-editor__pagination" aria-label="@T["SiteEditor.ItemsFound"].Value">
       <span>@T["SiteEditor.ItemsCount", Model.Page.Total].Value</span>
-      @if (Model.Page.Page > 1)
-      {
-        <a href="@Model.Query.With("page", (Model.Page.Page - 1).ToString(CultureInfo.InvariantCulture), resetPage: false)">@T["SiteEditor.PreviousPage"].Value</a>
-      }
-      @if (Model.Page.HasNext)
-      {
-        <a href="@Model.Query.With("page", (Model.Page.Page + 1).ToString(CultureInfo.InvariantCulture), resetPage: false)">@T["SiteEditor.NextPage"].Value</a>
-      }
+      <SiteEditorDirectoryPager Page="@Model.Page.Page" PageCount="@PageCount" UrlFor="@PageUrl" />
     </footer>
     <SiteEditorPageDialogs Options="@Model.QuickEdit" CanCreate="@Model.CanCreate" CanChooseMedia="@CanChooseMedia" />
   </div>
@@ -324,6 +313,8 @@
     ];
     private static readonly (string Value, string Key)[] Densities = [("comfortable", I18n.Mark("SiteEditor.Comfortable")), ("balanced", I18n.Mark("SiteEditor.Balanced")), ("compact", I18n.Mark("SiteEditor.Compact"))];
     private static readonly int[] PageSizes = [10, 20, 50, 100];
+    private int PageCount => (int)Math.Ceiling((double)Model.Page.Total / Model.Page.PageSize);
+    private string PageUrl(int page) => Model.Query.With("page", page.ToString(CultureInfo.InvariantCulture), resetPage: false);
     private static readonly (string Name, string Key)[] Properties =
     [
         ("image", "PostSummary.FeaturedImage"), ("author", "SiteEditor.Author"), ("status", "SiteEditor.Status"),

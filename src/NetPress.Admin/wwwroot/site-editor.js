@@ -2,6 +2,7 @@ import { initSitePageDirectory } from './site-page-directory.js';
 
 const bulkFields = ['status', 'publishedAt', 'authorId', 'commentsOpen'];
 let patternAppearanceReturn;
+let directoryAppearanceReturn;
 
 function visit(url, replaceHistoryEntry = false) {
   if (window.Blazor?.navigateTo) window.Blazor.navigateTo(url, { forceLoad: false, replaceHistoryEntry });
@@ -66,14 +67,15 @@ function mountPatternThumbnails(root, signal) {
   }, { once: true });
 }
 
-function mountPatternAppearance(root, signal) {
-  const appearance = root.querySelector('[data-pattern-appearance]');
+function mountDirectoryAppearance(root, signal) {
+  const appearance = root.querySelector('[data-directory-appearance]');
   if (!appearance) return;
   const trigger = appearance.querySelector('summary');
   const dialog = appearance.querySelector('dialog');
   const narrow = matchMedia('(max-width: 782px)');
   const show = () => narrow.matches ? dialog.showModal() : dialog.show();
   const close = () => {
+    if (!appearance.matches('[data-pattern-appearance]')) directoryAppearanceReturn = undefined;
     dialog.close();
     appearance.open = false;
     trigger.focus();
@@ -87,7 +89,7 @@ function mountPatternAppearance(root, signal) {
     dialog.close();
     show();
   }, { signal });
-  dialog.querySelector('[data-pattern-close-appearance]').addEventListener('click', close, { signal });
+  dialog.querySelector('[data-directory-close-appearance]').addEventListener('click', close, { signal });
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
     close();
@@ -98,6 +100,76 @@ function mountPatternAppearance(root, signal) {
     event.stopPropagation();
     close();
   }, { signal });
+  signal.addEventListener('abort', () => dialog.close(), { once: true });
+  return { appearance, dialog };
+}
+
+function mountDirectoryView(root, signal) {
+  const mounted = mountDirectoryAppearance(root, signal);
+  if (!mounted) return;
+  const { appearance, dialog } = mounted;
+  if (appearance.matches('[data-pattern-appearance]')) {
+    mountPatternAppearance(root, appearance, dialog, signal);
+    return;
+  }
+  const form = dialog.querySelector('[data-directory-view]');
+  const returned = directoryAppearanceReturn;
+  directoryAppearanceReturn = undefined;
+  if (returned?.url === location.pathname + location.search) {
+    appearance.open = true;
+    appearance.addEventListener('toggle', () => {
+      if (appearance.open && returned.focus) {
+        const control = [...dialog.querySelectorAll('input, select, button, [data-directory-reset]')]
+          .find(input => directoryFocusKey(input) === returned.focus);
+        control?.focus({ preventScroll: true });
+      }
+    }, { once: true, signal });
+  }
+  const search = root.querySelector('[role=search] input[name=q]');
+  function updateView(url, control) {
+    const term = search?.value.trim();
+    if (term) url.searchParams.set('q', term);
+    else url.searchParams.delete('q');
+    if (url.href === location.href) return;
+    directoryAppearanceReturn = { url: url.pathname + url.search, focus: directoryFocusKey(control) };
+    visit(url.href, true);
+  }
+  let changedControl;
+  form.addEventListener('change', event => {
+    changedControl = event.target;
+    form.requestSubmit();
+    changedControl = undefined;
+  }, { signal });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const fields = new FormData(form);
+    const slider = form.querySelector('[data-directory-preview-widths]');
+    if (slider) fields.set('previewWidth', slider.dataset.directoryPreviewWidths.split(',')[Number(slider.value)]);
+    for (const field of form.querySelectorAll('[data-directory-visible-field]')) {
+      if (!field.checked) fields.set(field.dataset.directoryVisibleField, '1');
+    }
+    const url = new URL(form.action);
+    url.search = new URLSearchParams(fields).toString();
+    updateView(url, changedControl ?? event.submitter ?? document.activeElement);
+  }, { signal });
+  dialog.addEventListener('click', event => {
+    const reset = event.target.closest('[data-directory-reset]');
+    if (!reset || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    updateView(new URL(reset.href), reset);
+  }, { signal });
+}
+
+function directoryFocusKey(input) {
+  if (input.matches('[data-directory-reset]')) return 'reset';
+  if (input.matches('button[type=submit]')) return 'apply';
+  if (input.matches('[data-directory-preview-widths]')) return 'previewWidth';
+  if (input.matches('[data-directory-visible-field]')) return input.dataset.directoryVisibleField;
+  if (input.matches('input:is([type=radio], [type=checkbox])')) return input.name + ':' + input.value;
+  return input.name || undefined;
+}
+
+function mountPatternAppearance(root, appearance, dialog, signal) {
   if (patternAppearanceReturn === location.pathname + location.search) appearance.open = true;
   patternAppearanceReturn = undefined;
   const slider = dialog.querySelector('[data-pattern-preview-size]');
@@ -133,9 +205,14 @@ function mountPatternAppearance(root, signal) {
 export default function mount(root) {
   const controller = new AbortController();
   const { signal } = controller;
+  mountDirectoryView(root, signal);
+  root.addEventListener('change', event => {
+    if (!event.target.matches('[data-directory-page]')) return;
+    const url = event.target.selectedOptions[0]?.dataset.url;
+    if (url) visit(url);
+  }, { signal });
   if (root.matches('[data-site-directory]')) {
     mountPatternThumbnails(root, signal);
-    mountPatternAppearance(root, signal);
     root.addEventListener('change', event => {
       const input = event.target;
       if (input.matches('[data-pattern-page]')) {

@@ -25,6 +25,8 @@ internal sealed class TemplateWorkspaceService(
     IUserDirectory? users = null)
 {
     private const string Prefix = "templates/";
+    internal static readonly IReadOnlyList<string> DirectoryQueryKeys =
+        ["view", "source", "sort", "dir", "density", "q", "page", "pageSize", "previewWidth", "hidePreview", "hideAuthor"];
 
     internal static string PreviewUrl(string path) => Endpoints.TemplateWorkspacePreviewPipeline.Path + QueryString.Create("path", path);
 

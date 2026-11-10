@@ -175,7 +175,7 @@
         }
 
         var query = http.Request.Query;
-        _directory = [.. new[] { "view", "source", "sort", "dir", "density", "q" }
+        _directory = [.. TemplateWorkspaceService.DirectoryQueryKeys
             .Select(key => new KeyValuePair<string, string?>(key, query[key].ToString()))
             .Where(pair => pair.Value is { Length: > 0 and <= 240 })];
         _wizard = query["wizard"] == "1";

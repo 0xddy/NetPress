@@ -27609,10 +27609,6 @@ msgstr "每页条数"
 msgid "SiteEditor.LastModified"
 msgstr "最近修改"
 
-#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:234
-msgid "SiteEditor.NextPage"
-msgstr "下一页"
-
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:24 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:115
 msgid "SiteEditor.NoPages"
 msgstr "未找到页面。"
@@ -27644,10 +27640,6 @@ msgstr "待审核"
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:166
 msgid "SiteEditor.PostsPage"
 msgstr "文章页"
-
-#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:230
-msgid "SiteEditor.PreviousPage"
-msgstr "上一页"
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:94
 msgid "SiteEditor.Properties"

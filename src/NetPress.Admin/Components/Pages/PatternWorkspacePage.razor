@@ -780,13 +780,13 @@
             }
           </div>
         </details>
-        <details data-site-menu data-pattern-appearance>
+        <details data-site-menu data-pattern-appearance data-directory-appearance>
           <summary aria-label="@T["SiteEditor.ViewOptions"].Value" title="@T["SiteEditor.ViewOptions"].Value" aria-haspopup="dialog"><NpIcon Name="settings" /></summary>
-          <dialog class="pg-pattern-workspace__appearance" aria-labelledby="np-pattern-appearance-title">
+          <dialog class="pg-pattern-workspace__appearance pg-site-editor__appearance" aria-labelledby="np-pattern-appearance-title">
             <header>
               <h2 id="np-pattern-appearance-title">@T["TypographyPanel.Appearance"].Value</h2>
               <a href="@WorkspaceUrl(1, resetView: true)" aria-disabled="@(!CanResetView ? "true" : null)" data-pattern-reset-view>@T["SiteEditor.ResetView"].Value</a>
-              <NpIconButton Icon="close" Label="@T["Common.Close"].Value" Size="NpSize.Sm" data-pattern-close-appearance />
+              <NpIconButton Icon="close" Label="@T["Common.Close"].Value" Size="NpSize.Sm" data-pattern-close-appearance data-directory-close-appearance />
             </header>
             <fieldset class="pg-pattern-workspace__segments">
               <legend>@T["Rows.Order"].Value</legend>

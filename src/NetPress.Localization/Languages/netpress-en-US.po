@@ -27609,10 +27609,6 @@ msgstr "Items per page"
 msgid "SiteEditor.LastModified"
 msgstr "Last modified"
 
-#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:234
-msgid "SiteEditor.NextPage"
-msgstr "Next page"
-
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:24 src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:115
 msgid "SiteEditor.NoPages"
 msgstr "No pages found."
@@ -27644,10 +27640,6 @@ msgstr "Pending"
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:166
 msgid "SiteEditor.PostsPage"
 msgstr "Posts page"
-
-#: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:230
-msgid "SiteEditor.PreviousPage"
-msgstr "Previous page"
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:94
 msgid "SiteEditor.Properties"

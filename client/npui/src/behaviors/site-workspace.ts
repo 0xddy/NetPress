@@ -46,7 +46,7 @@ export function init(): void {
     const returning = current.pathname === "/admin/site-editor" && MOTION.test(previousPath);
     if (
       (entering || returning) &&
-      matchMedia("(min-width: 761px) and (prefers-reduced-motion: no-preference)").matches
+      matchMedia("(min-width: 783px) and (prefers-reduced-motion: no-preference)").matches
     ) {
       const sidebar = surface.querySelector<HTMLElement>("aside");
       sidebar?.animate?.(
@@ -99,7 +99,7 @@ function focusSurface(surface: HTMLElement, preferred?: HTMLElement): void {
       getComputedStyle(active).visibility === "visible"
     )
       return;
-    const selector = matchMedia("(max-width: 760px)").matches
+    const selector = matchMedia("(max-width: 782px)").matches
       ? "input[type=search], h1, h2"
       : "h1, h2";
     const target = [preferred, ...surface.querySelectorAll<HTMLElement>(selector)].find(
