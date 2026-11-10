@@ -62,7 +62,7 @@ public sealed record ContentEditInput
 
     /// <summary>
     /// 允许评论（表单字段 <c>commentsOpen=open</c>，同 WordPress「讨论」框的 <c>comment_status</c>）；
-    /// <see langword="null"/> 表示这张表单没有这个控件（<c>commentsPresent</c> 不在）——新内容按「讨论」设置的缺省、已有内容不动。
+    /// <see langword="null"/> 表示这张表单没有这个控件（<c>commentsPresent</c> 不在），保存时由内容存储应用新建默认值或保留原值。
     /// </summary>
     public bool? CommentsOpen { get; init; }
 
@@ -358,7 +358,7 @@ public sealed class ContentEditService(
         var input = existing is null
             ? NewInput(user) with
             {
-                CommentsOpen = type.Has(ContentFeature.Comments) ? await DefaultCommentsOpenAsync(cancellationToken) : null,
+                CommentsOpen = type.Has(ContentFeature.Comments) ? await DefaultCommentsOpenAsync(type.Name, cancellationToken) : null,
                 Format = postFormats?.Supported(type.Name).Count > 0 ? await postFormats.DefaultAsync(cancellationToken) : null,
             }
             : await FromContentAsync(existing, cancellationToken);
@@ -567,7 +567,7 @@ public sealed class ContentEditService(
             // 可见性：表单没有这组控件（自动保存、没有发布能力）就保留现在的密码与置顶
             Password = input.Visibility is not null && type.IsPublic ? input.Password : existing?.Password,
             Sticky = input.Visibility is not null && type.Has(ContentFeature.Sticky) ? input.Sticky : existing?.Sticky ?? false,
-            // 允许评论：类型支持且表单里有这个控件才写，否则交给内容库（新内容按「讨论」设置的缺省、已有内容不动）
+            // 允许评论：类型支持且表单里有这个控件才写，否则交给内容库决定新内容的默认值或保留已有值。
             CommentsOpen = type.Has(ContentFeature.Comments) ? input.CommentsOpen : null,
             Excerpt = input.Excerpt,
             Body = body,
@@ -1114,9 +1114,9 @@ public sealed class ContentEditService(
 
     private static ContentEditInput NewInput(ClaimsPrincipal user) => new() { AuthorId = user.GetUserId(), Status = ContentStatus.Draft };
 
-    /// <summary>新内容「允许评论」的缺省：「讨论」设置里的那一项（同 WordPress 的 <c>default_comment_status</c>）。</summary>
-    private async Task<bool> DefaultCommentsOpenAsync(CancellationToken cancellationToken) =>
-        services.GetService<ISiteOptions>() is not { } options || (await options.DiscussionAsync(cancellationToken)).AllowComments;
+    /// <summary>同 WordPress，新页面默认关闭评论，其他支持评论的新内容沿用「讨论」设置中的 <c>default_comment_status</c>。</summary>
+    private async Task<bool> DefaultCommentsOpenAsync(string contentType, CancellationToken cancellationToken) =>
+        contentType != "page" && (services.GetService<ISiteOptions>() is not { } options || (await options.DiscussionAsync(cancellationToken)).AllowComments);
 
     private async Task<ContentEditInput> FromContentAsync(Content content, CancellationToken cancellationToken)
     {

@@ -1793,7 +1793,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:144
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:433
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:834
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:227
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:228
 msgid "AuditWriter.Field"
 msgstr ""
 
@@ -2199,7 +2199,7 @@ msgid "BlockEditorPage.Post"
 msgstr ""
 
 #: src/NetPress.Admin/Services/BlockEditorPage.cs:172
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:262
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:263
 msgctxt "内容单项"
 msgid "BlockEditorPage.Region"
 msgstr ""

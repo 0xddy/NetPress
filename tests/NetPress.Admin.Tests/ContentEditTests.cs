@@ -12,12 +12,13 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Modules.ClassicEditor;
 using NetPress.Modules.Posts;
 using NetPress.Samples.Events;
+using NetPress.Settings;
 using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
 /// <summary>内容编辑页（35 P05 / P06 / P06b），静态表单由 Blazor 表单处理接 POST。五条场景：新建页 / 编辑页 → 投稿者只能提交审核 → 保存草稿 / 发布 / 定时 → 能力 → 回收站；
-/// 可见性（置顶 / 密码 / 私密）→ 讨论框 → 不支持评论与置顶的类型；版本冲突 → 自动保存与恢复修订；插件声明的字段；主题声明的模板下拉。</summary>
+/// 可见性（置顶 / 密码 / 私密）→ 讨论框与页面默认关闭评论 → 置顶受类型限制；版本冲突 → 自动保存与恢复修订；插件声明的字段；主题声明的模板下拉。</summary>
 public sealed partial class ContentEditTests
 {
     private const string NewPath = "/admin/content/post/new";
@@ -311,25 +312,34 @@ public sealed partial class ContentEditTests
         Assert.True((await GetAsync(site, commentable)).CommentsOpen);
         var blockDiscussion = EditorData((await site.GetAsync(commentablePath + "?editor=block", site.Admin, Ct)).Body);
         Assert.Contains(blockDiscussion.GetProperty("type").GetProperty("supports").EnumerateArray(), static s => s.GetString() == "comments");
+        Assert.Equal(JsonValueKind.Null, blockDiscussion.GetProperty("type").GetProperty("defaultCommentsOpen").ValueKind);
+        var blockPostNew = EditorData((await site.GetAsync(NewPath + "?editor=block", site.Admin, Ct)).Body);
+        Assert.True(blockPostNew.GetProperty("type").GetProperty("defaultCommentsOpen").GetBoolean());
 
         // 表单里没有这一组（比如自动保存）：不动它
         var (silent, c3) = await FormAsync(site, commentablePath, site.Admin, ("action", "publish"), ("title", "可以评论的稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"));
         Redirected(await site.FormAsync(commentablePath, silent, site.Admin, c3, Ct));
         Assert.True((await GetAsync(site, commentable)).CommentsOpen);
 
-        // —— 步骤：不支持评论的类型没有讨论框 ——
+        // —— 步骤：页面有讨论框，默认关闭，勾选后可以开启 ——
         const string pagePath = "/admin/content/page/new";
         var pageNew = await site.GetAsync(pagePath, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, pageNew.StatusCode);
-        Assert.DoesNotContain("commentstatusdiv", pageNew.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("允许评论", pageNew.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"commentstatusdiv\"", pageNew.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"commentsOpen\" value=\"open\"", pageNew.Body, StringComparison.Ordinal);
+        Assert.DoesNotMatch("name=\"commentsOpen\" value=\"open\"[^>]*checked", pageNew.Body);
+        var blockPage = EditorData((await site.GetAsync(pagePath + "?editor=block", site.Admin, Ct)).Body);
+        Assert.Contains(blockPage.GetProperty("type").GetProperty("supports").EnumerateArray(), static s => s.GetString() == "comments");
+        Assert.False(blockPage.GetProperty("type").GetProperty("defaultCommentsOpen").GetBoolean());
 
-        // 硬塞 commentsOpen 也不写（类型没声明 ContentFeature.Comments）
-        var (contact, contactHeaders) = await FormAsync(site, pagePath, site.Admin, ("action", "publish"), ("title", "联系我们"), ("mode", "text"), ("text", "正文"), ("commentsPresent", "1"));
+        var (contact, contactHeaders) = await FormAsync(site, pagePath, site.Admin, ("action", "publish"), ("title", "联系我们"), ("mode", "text"), ("text", "正文"), ("commentsPresent", "1"), ("commentsOpen", "open"));
         var contactCreated = await site.FormAsync(pagePath, contact, site.Admin, contactHeaders, Ct);
         Redirected(contactCreated);
-        var contactPage = await GetAsync(site, long.Parse(PathOf(contactCreated.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
+        var contactPath = PathOf(contactCreated.Headers.Location);
+        var contactPage = await GetAsync(site, long.Parse(contactPath.Split('/')[^1], CultureInfo.InvariantCulture));
         Assert.True(contactPage.CommentsOpen);
+        var reopenedContact = await site.GetAsync(contactPath + "?editor=classic", site.Admin, Ct);
+        Assert.Matches("name=\"commentsOpen\" value=\"open\"[^>]*checked", reopenedContact.Body);
 
         // —— 步骤：置顶只对声明了置顶的类型生效 ——
         // 页面没有置顶（类型没声明 ContentFeature.Sticky），但有密码保护
@@ -341,12 +351,25 @@ public sealed partial class ContentEditTests
         Redirected(aboutCreated);
         var aboutPage = await GetAsync(site, long.Parse(PathOf(aboutCreated.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
         Assert.False(aboutPage.Sticky);
+        Assert.False(aboutPage.CommentsOpen);
+
+        // 站点关闭评论后，新文章的默认值随设置切换。
+        await using (var scope = site.Site.CreateScope())
+        {
+            var options = scope.ServiceProvider.GetRequiredService<ISiteOptions>();
+            var discussionSettings = await options.DiscussionAsync(Ct);
+            await options.SaveDiscussionAsync(discussionSettings with { AllowComments = false }, Ct);
+        }
+
+        var blockPostClosed = EditorData((await site.GetAsync(NewPath + "?editor=block", site.Admin, Ct)).Body);
+        Assert.False(blockPostClosed.GetProperty("type").GetProperty("defaultCommentsOpen").GetBoolean());
 
         // —— 步骤：只用区块编辑器的类型（样板）：?editor=classic 也是区块编辑器、没有切换；选项字段按显示名出；列表多一列同步状态 ——
         var patternNew = await site.GetAsync("/admin/content/pattern/new?editor=classic", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, patternNew.StatusCode);
         Assert.Contains("data-np-module=\"@netpress/editor\"", patternNew.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("切换到经典编辑器", patternNew.Body, StringComparison.Ordinal);
+        Assert.Equal(JsonValueKind.Null, EditorData(patternNew.Body).GetProperty("type").GetProperty("defaultCommentsOpen").ValueKind);
         Assert.Contains("<option value=\"unsynced\">不同步</option>", patternNew.Body, StringComparison.Ordinal);
         var patterns = await site.GetAsync("/admin/content/pattern", site.Admin, Ct);
         Assert.Contains("同步状态", patterns.Body, StringComparison.Ordinal);

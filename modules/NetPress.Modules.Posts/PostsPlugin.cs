@@ -63,7 +63,7 @@ public sealed class PostsPlugin : Plugin
         shell.ContentTypes.Add(PageType, t => t
             .Label(I18n.Mark("Linkoptions.Pages"))
             .ItemLabel(I18n.Mark("PostsPlugin.PageSingular"))
-            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Hierarchy | ContentFeature.Ordering | ContentFeature.Author | ContentFeature.CustomFields | ContentFeature.EditorNotes)
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Comments | ContentFeature.Hierarchy | ContentFeature.Ordering | ContentFeature.Author | ContentFeature.CustomFields | ContentFeature.EditorNotes)
             .Capabilities(authors: [], contributors: [])
             .Admin(icon: "pages", order: 20)
             .Public("/{slug}"));

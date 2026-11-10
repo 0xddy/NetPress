@@ -485,7 +485,7 @@ export function mountApp(
           data.region
             ? loadRegion(context, data.region)
             : data.contentId === null
-              ? Promise.resolve(emptyPost(data.type.name))
+              ? Promise.resolve({ ...emptyPost(data.type.name), commentsOpen: data.type.defaultCommentsOpen ?? true })
               : loadPost(context, data.type.name, data.contentId, data),
         ]);
         if (disposed || !element.isConnected) return;

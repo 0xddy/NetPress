@@ -177,10 +177,10 @@ public sealed partial class ContentListTests
             await Save(contents, new ContentDraft("post") { AuthorId = admin, Body = new BlockTree { Blocks = [BlockTree.Paragraph("一二三四五六七八九十一二三四五<strong>六</strong>正文")] } });
         }
 
-        // 页面不支持评论与置顶：快速 / 批量编辑里不出这些控件
+        // 页面支持讨论与评论计数，快速 / 批量编辑仍隐藏置顶控件。
         var pages = (await site.GetAsync("/admin/content/page", site.Admin, Ct)).Body;
-        Assert.DoesNotContain("允许评论", pages, StringComparison.Ordinal);
-        Assert.DoesNotContain("data-np-col=\"comments\"", pages, StringComparison.Ordinal);
+        Assert.Contains("允许评论", pages, StringComparison.Ordinal);
+        Assert.Contains("data-np-col=\"comments\"", pages, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-inline-sticky", pages, StringComparison.Ordinal);
 
         var html = (await site.GetAsync("/admin/content/post", site.Admin, Ct)).Body;

@@ -275,8 +275,9 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         row.PublishedAt = publishedAt?.UtcDateTime;
         row.Password = string.IsNullOrWhiteSpace(draft.Password) ? null : draft.Password.Trim();
         row.Sticky = draft.Sticky && type.Has(ContentFeature.Sticky);
-        // 允许评论：新内容按「讨论」设置的缺省，已有内容没给就不动（同 WordPress 的 default_comment_status）
-        row.CommentsOpen = draft.CommentsOpen ?? (before is null ? (_siteOptions is null || (await _siteOptions.DiscussionAsync(cancellationToken)).AllowComments) : row.CommentsOpen);
+        // 页面默认关闭讨论。其他新内容沿用站点讨论设置，已有内容只接受显式更新。
+        row.CommentsOpen = draft.CommentsOpen ?? before?.CommentsOpen ??
+            (type.Name != "page" && (_siteOptions is null || (await _siteOptions.DiscussionAsync(cancellationToken)).AllowComments));
 
         var indexRows = _fields.IndexValues(type, draft.Fields).ToList();
         var affectedTerms = new HashSet<long>(draft.Terms.Values.SelectMany(static ids => ids));

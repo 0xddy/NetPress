@@ -66,7 +66,7 @@ public sealed class CommentStoreTests
             draft = (await contents.SaveAsync(new ContentDraft("post") { Title = "草" }, Ct)).Content!;
         }
 
-        // 匿名访客（设一个没有身份的 HTTP 上下文）：待审核；访客要有名字与邮箱；页面不开放评论；草稿不能评论
+        // 匿名访客（设一个没有身份的 HTTP 上下文）：待审核；访客要有名字与邮箱；页面默认关闭评论；草稿不能评论
         var accessor = site.HostServices.GetRequiredService<IHttpContextAccessor>();
         accessor.HttpContext = new DefaultHttpContext();
         long guestId;
@@ -77,7 +77,7 @@ public sealed class CommentStoreTests
             var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
             var invalid = await comments.SaveAsync(new CommentDraft(post.Id) { Body = " " }, Ct);
             Assert.Equal(["访客评论必须填名字", "访客评论必须填邮箱", "评论不能为空"], invalid.Messages);
-            Assert.Equal(["内容类型 page 不开放评论"], (await comments.SaveAsync(new CommentDraft(page.Id) { AuthorName = "甲", AuthorEmail = "a@example.com", Body = "x" }, Ct)).Messages);
+            Assert.Equal(["这条内容已关闭评论"], (await comments.SaveAsync(new CommentDraft(page.Id) { AuthorName = "甲", AuthorEmail = "a@example.com", Body = "x" }, Ct)).Messages);
             Assert.Equal(["内容未发布，不能评论"], (await comments.SaveAsync(new CommentDraft(draft.Id) { AuthorName = "甲", AuthorEmail = "a@example.com", Body = "x" }, Ct)).Messages);
             Assert.Equal(["邮箱不合法"], (await comments.SaveAsync(new CommentDraft(post.Id) { AuthorName = "甲", AuthorEmail = "nope", Body = "x" }, Ct)).Messages);
             await Assert.ThrowsAsync<ContentNotFoundException>(() => comments.SaveAsync(new CommentDraft(9999) { AuthorName = "甲", AuthorEmail = "a@example.com", Body = "x" }, Ct));

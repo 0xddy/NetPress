@@ -51,6 +51,49 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task WXR页面缺省关闭评论并往返保留显式状态()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var author = (await TestUsers.CreateAsync(site, Ct)).Admin.GetUserId();
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var cases = new (string Slug, string Type, string? SourceStatus, string ExportedStatus)[]
+        {
+            ("page-default", "page", null, "closed"),
+            ("page-open", "page", " OPEN ", "open"),
+            ("page-closed", "page", " ClOsEd ", "closed"),
+            ("post-default", "post", null, "open"),
+        };
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        var items = cases.Select((entry, index) => new XElement("item",
+            new XElement("title", entry.Slug),
+            new XElement(wp + "post_id", index + 1),
+            new XElement(wp + "post_name", entry.Slug),
+            new XElement(wp + "post_type", entry.Type),
+            entry.SourceStatus is { } status ? new XElement(wp + "comment_status", status) : null));
+        var source = new XDocument(new XElement("rss", new XAttribute(XNamespace.Xmlns + "wp", wp), new XElement("channel",
+            new XElement(wp + "base_site_url", "https://old.example.com"), items)));
+        using var input = new MemoryStream(Encoding.UTF8.GetBytes(source.ToString()));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(input, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+        Assert.Empty(report.Problems);
+        Assert.Equal(cases.Length, report.Contents);
+
+        var store = services.GetRequiredService<IContentStore>();
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions(), Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        foreach (var entry in cases)
+        {
+            var content = await store.FindAsync(entry.Type, entry.Slug, Ct);
+            Assert.NotNull(content);
+            Assert.Equal(entry.ExportedStatus == "open", content.CommentsOpen);
+            var item = Assert.Single(exported.Descendants("item"), item => item.Element(wp + "post_name")?.Value == entry.Slug);
+            Assert.Equal(entry.ExportedStatus, item.Element(wp + "comment_status")?.Value);
+        }
+    }
+
+    [Fact]
     public async Task 查询分页经公开WXR保留原版共享编号并隔离本站查询()
     {
         await using var factory = new SiteFactory();

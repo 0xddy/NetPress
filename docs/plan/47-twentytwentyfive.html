@@ -1334,4 +1334,13 @@
 </tbody></table>
 <p>本站 5336 在 1440px 与 390px 核对发现链接、RSS 与 Atom、稳定 ID、两处真实留言锚点、旧查询地址、无响应体的 HEAD，以及审核通过和撤回后的 4／3 条变动。两宽验证密码输入、匿名复访和私密权限。本站临时内容已回收，原版选项已还原。G 盘证据为 <code>w97-freeze.json</code>、<code>w97-wp-{baseline,reference}.json</code>、<code>w97-np-{baseline,verified}.json</code>。</p>
 <p>编辑器 1014 项通过。Debug 和 Release 各 796 项通过、59 项条件跳过，两种构建零警告。格式、CLI 安装、宿主健康、匿名首页和两个全站评论订阅入口通过。</p>
+<h2 id="page-discussion">TT5-W98 普通页面讨论</h2>
+<p>基准 <code>65b0bd32</code>。使用 Docker WordPress 7.1.3／二〇二五 1.5，核读 <code>comment.php</code> 的新建默认值、<code>editor.js</code> 的讨论面板及 <code>class-wp-posts-list-table.php</code> 的行内控制，以及主题 <code>templates/page.html</code>、<code>patterns/comments.php</code> 和核心评论区块的渲染条件。本站相应链路包括内容类型注册、编辑器初始数据、存储校验、留言模板和订阅发现。<a href="https://developer.wordpress.org/reference/functions/get_default_comment_status/">原版默认值实现</a>。</p>
+<table><thead><tr><th>范围</th><th>处理和结果</th></tr></thead><tbody>
+<tr><td>W98-A 新建与编辑</td><td>页面默认关闭，文章沿用站点讨论设置。块编辑器和经典编辑器读取服务端默认值。页面文档侧栏可打开、关闭、保存和重开。桌面页面列表在两站通过快速开启和批量关闭。</td></tr>
+<tr><td>W98-B 访客和订阅</td><td>默认页面模板保持原版布局。启用讨论并插入评论区块后，两站访客均能留言和回复。关闭讨论后仍可浏览获批留言、打开回复锚点和读取订阅，表单隐藏。本站新建草稿在两宽都从块插入器添加并保存了评论表单块。</td></tr>
+<tr><td>W98-C 旧库与 WXR</td><td>SQLite 和 PostgreSQL 升级关闭旧页面的开启标志并递增版本，保留已有留言及其他内容状态。旧标志无法区分默认与显式值，确需开放的旧页面可在编辑器重开。WXR 页面省略评论状态按关闭处理，显式开启和关闭可往返。</td></tr>
+</tbody></table>
+<p>原版 8096 和本站 5337 在 1440px／390px 实测，夹具均已清理。本站关闭后再提交返回 422。G 盘证据为 <code>w98-freeze.json</code>、<code>w98-{wp,np}-{discovery,verified,page-list}.json</code> 和 <code>w98-postgres-test.log</code>。</p>
+<p>两配置构建零警告，编辑器 1014 项，类型、资产构建、格式、CLI 和新宿主冒烟通过。全量首轮每种配置有两条后台测试失败，原因分别为旧页面无讨论控件断言和经典编辑重开未指定模式。修正后两配置后台各 105 项通过、1 项条件跳过。Release 首轮另有既有主题包安装返回 422，该组独立复验 3 项通过。其余全量结果保持通过，两配置各有 59 项条件跳过。</p>
 </article></main></body></html>

@@ -59,6 +59,8 @@ export interface EditorPageData {
     readonly label: string;
     readonly icon: string;
     readonly supports: readonly string[];
+    /** 新内容是否默认允许评论，已有内容或不支持评论时为 null，旧宿主可省略。 */
+    readonly defaultCommentsOpen?: boolean | null;
     /** 当前主题为文章提供的非标准形式。 */
     readonly postFormats?: readonly string[];
     /** 新文章的默认形式；旧站点与不支持形式的编辑页可省略。 */

@@ -174,6 +174,7 @@ public static class BlockEditorPage
                 },
                 ["icon"] = type.Icon,
                 ["supports"] = supports,
+                ["defaultCommentsOpen"] = m.Existing is null ? m.Input.CommentsOpen : null,
                 ["defaultPostFormat"] = m.Existing is null ? m.Input.Format : null,
                 ["postFormats"] = type.Name == "post" ? FormatArray(input.PostFormats) : new JsonArray(),
             },

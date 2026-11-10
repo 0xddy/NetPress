@@ -1,11 +1,17 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Comments;
+using NetPress.Data;
+using NetPress.Data.PostgreSql;
 using NetPress.Media;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Settings;
+using Testcontainers.PostgreSql;
 
 namespace NetPress.Contents.Tests;
 
@@ -203,6 +209,82 @@ public sealed class SiteOptionsTests
         var guest = await comments.SaveAsync(new CommentDraft(post.Id) { AuthorName = "访客", AuthorEmail = "g@example.com", Body = "没登录" }, Ct);
         Assert.True(guest.Vetoed);
         Assert.Contains("必须登录", guest.Messages[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>从旧库升级时只关闭曾带有开启标志的页面，保留已批准评论，并拒绝用旧版本覆盖。</summary>
+    [Fact]
+    public async Task 页面讨论升级关闭旧页并保留评论且新页默认关闭()
+    {
+        var postgres = Environment.GetEnvironmentVariable("NETPRESS_PAGE_DISCUSSION_POSTGRES") == "1";
+        await using var container = postgres ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
+        if (container is not null)
+            await container.StartAsync(Ct);
+
+        await using var factory = new SiteFactory(postgres ? new PostgreSqlDatabaseProvider() : null, container?.GetConnectionString());
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
+
+        Content legacyOpen;
+        Content legacyClosed;
+        Content legacyPost;
+        Comment approved;
+        await using (var scope = site.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            var db = services.GetRequiredService<NetPressDbContext>();
+            var migrations = db.Database.GetMigrations().ToArray();
+            var discussionMigration = Array.FindIndex(migrations, static migration => migration.EndsWith("_CloseLegacyPageDiscussion", StringComparison.Ordinal));
+            Assert.InRange(discussionMigration, 1, migrations.Length - 1);
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync(migrations[discussionMigration - 1], Ct);
+            var applied = await db.Database.GetAppliedMigrationsAsync(Ct);
+            Assert.Contains(migrations[discussionMigration - 1], applied);
+            Assert.DoesNotContain(migrations[discussionMigration], applied);
+
+            var contents = services.GetRequiredService<IContentStore>();
+            var comments = services.GetRequiredService<ICommentStore>();
+            await services.GetRequiredService<ISiteOptions>().SaveDiscussionAsync(new DiscussionSettings { AllowComments = true }, Ct);
+            legacyOpen = await SaveAsync(contents, new ContentDraft("page") { Title = "旧版开启的页面", Status = ContentStatus.Published, CommentsOpen = true });
+            legacyClosed = await SaveAsync(contents, new ContentDraft("page") { Title = "旧版关闭的页面", Status = ContentStatus.Published, CommentsOpen = false });
+            legacyPost = await SaveAsync(contents, new ContentDraft("post") { Title = "旧版文章", Status = ContentStatus.Published });
+            Assert.True(legacyOpen.CommentsOpen);
+            Assert.False(legacyClosed.CommentsOpen);
+            Assert.True(legacyPost.CommentsOpen);
+
+            var saved = await comments.SaveAsync(new CommentDraft(legacyOpen.Id)
+            {
+                Imported = true,
+                AuthorName = "访客",
+                AuthorEmail = "g@example.com",
+                Body = "升级前已批准的评论",
+                Status = CommentStatus.Approved,
+            }, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            approved = Assert.IsType<Comment>(saved.Comment);
+            Assert.Equal(CommentStatus.Approved, approved.Status);
+
+            await migrator.MigrateAsync(migrations[^1], Ct);
+            Assert.Contains(migrations[discussionMigration], await db.Database.GetAppliedMigrationsAsync(Ct));
+        }
+
+        await using var upgraded = site.CreateScope();
+        var store = upgraded.ServiceProvider.GetRequiredService<IContentStore>();
+        var upgradedOpen = Assert.IsType<Content>(await store.GetAsync(legacyOpen.Id, Ct));
+        var upgradedClosed = Assert.IsType<Content>(await store.GetAsync(legacyClosed.Id, Ct));
+        var upgradedPost = Assert.IsType<Content>(await store.GetAsync(legacyPost.Id, Ct));
+        Assert.False(upgradedOpen.CommentsOpen);
+        Assert.Equal(legacyOpen.Version + 1, upgradedOpen.Version);
+        Assert.Equal(legacyOpen.Title, upgradedOpen.Title);
+        Assert.False(upgradedClosed.CommentsOpen);
+        Assert.Equal(legacyClosed.Version, upgradedClosed.Version);
+        Assert.True(upgradedPost.CommentsOpen);
+        Assert.Equal(legacyPost.Version, upgradedPost.Version);
+        Assert.Equal(approved, await upgraded.ServiceProvider.GetRequiredService<ICommentStore>().GetAsync(approved.Id, Ct));
+        await Assert.ThrowsAsync<ContentConflictException>(() => store.SaveAsync(legacyOpen.ToDraft() with { Title = "升级前读到的草稿" }, Ct));
+
+        var page = await SaveAsync(store, new ContentDraft("page") { Title = "新建页面", Status = ContentStatus.Published });
+        Assert.False(page.CommentsOpen);
+        var openedPage = await SaveAsync(store, new ContentDraft("page") { Title = "显式开启讨论的页面", Status = ContentStatus.Published, CommentsOpen = true });
+        Assert.True(openedPage.CommentsOpen);
     }
 
     private static async Task<Content> SaveAsync(IContentStore store, ContentDraft draft)
