@@ -28384,3 +28384,39 @@ msgstr "创建页面：%s"
 #: client/editor/src/toolbar/WpLinkPopover.tsx
 msgid "InlineLink.CreatingPage"
 msgstr "正在创建页面…"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.ProtectedComments"
+msgstr "此评论受密码保护，请先解锁文章。"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.CommentOnBy"
+msgstr "{1} 对《{0}》的评论"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.CommentBy"
+msgstr "作者：{0}"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.SiteCommentsTitle"
+msgstr "{0} 的评论"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.PostCommentsTitle"
+msgstr "《{0}》的评论"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.SiteCommentsDiscovery"
+msgstr "{0} » 评论订阅"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.PostCommentsDiscovery"
+msgstr "{0} » {1}的评论订阅"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.ProtectedTitle"
+msgstr "受保护：{0}"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.PrivateTitle"
+msgstr "私密：{0}"

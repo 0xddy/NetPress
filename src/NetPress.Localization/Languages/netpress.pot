@@ -8894,6 +8894,42 @@ msgstr ""
 msgid "ExportPage.WhenYouClickTheButtonBelowNetPressWillCreateAn"
 msgstr ""
 
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs:94
+msgid "Feed.CommentBy"
+msgstr ""
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs:93
+msgid "Feed.CommentOnBy"
+msgstr ""
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs:137
+msgid "Feed.PostCommentsDiscovery"
+msgstr ""
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs:109
+msgid "Feed.PostCommentsTitle"
+msgstr ""
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs:182
+msgid "Feed.PrivateTitle"
+msgstr ""
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs:84
+msgid "Feed.ProtectedComments"
+msgstr ""
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs:183
+msgid "Feed.ProtectedTitle"
+msgstr ""
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs:124
+msgid "Feed.SiteCommentsDiscovery"
+msgstr ""
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs:108
+msgid "Feed.SiteCommentsTitle"
+msgstr ""
+
 #: src/NetPress.Admin/Components/Shared/FieldPanel.razor:16
 msgid "FieldPanel.TheFieldHasTheTypeWhichHasNoEditorSo"
 msgstr ""

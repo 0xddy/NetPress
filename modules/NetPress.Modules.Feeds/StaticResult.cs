@@ -29,6 +29,7 @@ internal sealed class StaticResult(string body, string contentType, string cache
                 headers.AppendCommaSeparatedValues(HeaderNames.Vary, HeaderNames.Authorization);
         }
 
-        await httpContext.Response.WriteAsync(body, Encoding.UTF8, httpContext.RequestAborted);
+        if (!HttpMethods.IsHead(httpContext.Request.Method))
+            await httpContext.Response.WriteAsync(body, Encoding.UTF8, httpContext.RequestAborted);
     }
 }

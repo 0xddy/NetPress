@@ -28384,3 +28384,39 @@ msgstr "Create page: %s"
 #: client/editor/src/toolbar/WpLinkPopover.tsx
 msgid "InlineLink.CreatingPage"
 msgstr "Creating page…"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.ProtectedComments"
+msgstr "Protected Comments: Please enter your password to view comments."
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.CommentOnBy"
+msgstr "Comment on {0} by {1}"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.CommentBy"
+msgstr "By: {0}"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.SiteCommentsTitle"
+msgstr "Comments for {0}"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.PostCommentsTitle"
+msgstr "Comments on: {0}"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.SiteCommentsDiscovery"
+msgstr "{0} » Comments Feed"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.PostCommentsDiscovery"
+msgstr "{0} » {1} Comments Feed"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.ProtectedTitle"
+msgstr "Protected: {0}"
+
+#: modules/NetPress.Modules.Feeds/CommentFeeds.cs
+msgid "Feed.PrivateTitle"
+msgstr "Private: {0}"

@@ -1324,4 +1324,14 @@
 <p>原版 8096 与本站 5335 各在 1440px、390px 通过。WordPress Developer Resources 和 IANA 返回标题及 32px、48px 原始图标。本站作者在首屏加载时 0 次预览请求，打开才发起请求。延迟第一条链接的真实响应后打开第二条，预览保持第二条。复制、保存重开和匿名页核对原地址及正文，两站的只读绑定也在重开后保持。本站实际跟随 IANA 公开重定向，回环和缺失地址返回 404。API 测试同时验证匿名 401、订阅者 403、非法协议／凭据／端口 400，及投稿者的 IPv6 映射回环拒绝。</p>
 <p>隔离夹具提供首跳响应，生产连接回调拒绝指向回环的重定向和图标请求。前者返回无预览，后者保留标题并回退图标。G 盘证据为 <code>w96-freeze.json</code>、<code>w96-native-details.json</code>、<code>w96-wp-reference-final.json</code>、<code>w96-np-baseline.json</code>、<code>w96-np-verified.json</code> 和 <code>w96-private-hops.log</code>。两站测试文章及本站临时作者已清理。</p>
 <p>编辑器 1014 项通过，两配置构建零警告。Debug 全量 796 项通过、59 项条件跳过。Release 全量 795 项通过、59 项条件跳过，主题包替换用例首轮返回 422，所属组在独立临时目录复验 3 项通过。类型、ESLint、Stylelint、格式、CLI、宿主健康及匿名首页通过。</p>
+<h2 id="visitor-comment-feeds">TT5-W97 访客评论订阅与留言锚点</h2>
+<p>基准 <code>77eda912</code>。使用 Docker 实际 WordPress 7.1.3／二〇二五 1.5，核读 <code>general-template.php:3483–3618</code> 的发现链接、<code>class-wp-query.php:2827–2902,3545–3579</code> 的审批及条数，以及 <code>feed-rss2-comments.php</code> 和 <code>feed-atom-comments.php</code> 的评论正文、密码分支及回复关系。原版 8096 与本站 5335 的修前实测都保留在 G 盘。<a href="https://developer.wordpress.org/reference/functions/feed_links_extra/">原版发现链接</a>，<a href="https://developer.wordpress.org/reference/functions/get_post_comments_feed_link/">单篇订阅地址</a>。</p>
+<table><thead><tr><th>范围</th><th>处理和结果</th></tr></thead><tbody>
+<tr><td>W97-A 发现与地址</td><td>补全站和单篇 RSS／Atom，支持固定链接与朴素查询入口。正在讨论的文章和关闭后已有获批留言的文章提供发现链接。关闭且无留言时仍可直接访问空订阅。文章与归档订阅沿用原入口和数据。</td></tr>
+<tr><td>W97-B 正文与回复定位</td><td>获批留言按最新在前，稳定 ID 独立于分页参数。RSS 的链接和 Atom 的回复引用使用同一套评论定位，真实点击回复和第二页留言均到达实际锚点。</td></tr>
+<tr><td>W97-C 密码和私密</td><td>锁定条目显示解锁提示和文章入口，原版嵌入密码表单。解锁后显示正文，含保护内容的响应禁止存储并按凭据区分。全站订阅排除私密留言，授权用户可读私密文章的单篇订阅。未授权单篇在本站返回 404，原版返回空订阅。</td></tr>
+<tr><td>W97-D 普通页面讨论</td><td>原版页面类型可开启评论，默认关闭，默认页面模板没有评论区。本站新建页面记录的讨论标志实际为 true，提交评论当前返回 422，显式页面订阅可返回空 XML。启用前需区分旧页面默认标志和显式设置，证据见 <code>w97-page-discussion-defaults.json</code>。</td></tr>
+</tbody></table>
+<p>本站 5336 在 1440px 与 390px 核对发现链接、RSS 与 Atom、稳定 ID、两处真实留言锚点、旧查询地址、无响应体的 HEAD，以及审核通过和撤回后的 4／3 条变动。两宽验证密码输入、匿名复访和私密权限。本站临时内容已回收，原版选项已还原。G 盘证据为 <code>w97-freeze.json</code>、<code>w97-wp-{baseline,reference}.json</code>、<code>w97-np-{baseline,verified}.json</code>。</p>
+<p>编辑器 1014 项通过。Debug 和 Release 各 796 项通过、59 项条件跳过，两种构建零警告。格式、CLI 安装、宿主健康、匿名首页和两个全站评论订阅入口通过。</p>
 </article></main></body></html>

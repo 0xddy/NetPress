@@ -17,7 +17,7 @@ namespace NetPress.Modules.Feeds;
 
 /// <summary>
 /// RSS / Atom：<c>/feed</c>（首页列表）、<c>/feed/atom</c>，以及任何列表页加 <c>/feed</c>（<c>/category/tech/feed</c>、<c>/author/alice/feed/atom</c>）。
-/// 在 <c>Request.Intercept</c> 里接管；<c>{% head %}</c> 里出 <c>&lt;link rel="alternate"&gt;</c>。设置存 <c>netpress.feeds</c>。
+/// 单篇与 <c>/comments/feed</c> 提供评论订阅。在 <c>Request.Intercept</c> 里接管，<c>{% head %}</c> 里出发现链接。
 /// </summary>
 public sealed class FeedsPlugin : Plugin
 {
@@ -26,15 +26,16 @@ public sealed class FeedsPlugin : Plugin
     {
         ArgumentNullException.ThrowIfNull(shell);
         shell.Hooks.Takeover(RequestHooks.Intercept, static (e, context) => FeedHandler.TryHandleAsync(e.Request, context), id: "feed");
-        shell.Hooks.FilterAsync(RenderHooks.Head, static (html, request, context) => new ValueTask<Html>(new Html(html.Value + FeedHandler.HeadLinks(request, context))), id: "links");
+        shell.Hooks.FilterAsync(RenderHooks.Head, static async (html, request, context) => new Html(html.Value + await FeedHandler.HeadLinksAsync(request, context)), id: "links");
     }
 }
 
 /// <summary>feed 路径的解析与生成。</summary>
 internal static class FeedHandler
 {
-    private const string RssSuffix = "/feed";
-    private const string AtomSuffix = "/feed/atom";
+    internal const string RssSuffix = "/feed";
+    internal const string AtomSuffix = "/feed/atom";
+    private const string Rss2Suffix = "/feed/rss2";
 
     /// <summary>路径是 feed 就生成并接管；不是或对应的列表不存在就不管（照常 404）。</summary>
     /// <param name="request">当前请求。</param>
@@ -43,6 +44,15 @@ internal static class FeedHandler
     public static async ValueTask<Takeover<IResult>> TryHandleAsync(IRequestContext request, HookContext context)
     {
         var path = request.Route.Path.TrimEnd('/');
+        var services = context.Services;
+        var http = services.GetService<IHttpContextAccessor>()?.HttpContext;
+        if (http is not null && !(HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method)))
+            return Takeover.Unhandled<IResult>();
+
+        var requestQuery = http?.Request.Query;
+        var queryFeed = requestQuery?["feed"].ToString();
+        var queryOnly = false;
+        var queryComments = queryFeed is "comments-rss2" or "comments-atom";
         bool atom;
         string prefix;
         if (path.EndsWith(AtomSuffix, StringComparison.Ordinal))
@@ -55,16 +65,37 @@ internal static class FeedHandler
             atom = false;
             prefix = path[..^RssSuffix.Length];
         }
+        else if (path.EndsWith(Rss2Suffix, StringComparison.Ordinal))
+        {
+            atom = false;
+            prefix = path[..^Rss2Suffix.Length];
+        }
+        else if (queryFeed is "rss2" or "rss" or "feed" or "atom" or "comments-rss2" or "comments-atom")
+        {
+            atom = queryFeed is "atom" or "comments-atom";
+            prefix = path;
+            queryOnly = true;
+        }
         else
         {
             return Takeover.Unhandled<IResult>();
         }
 
-        var services = context.Services;
         var cancellationToken = context.CancellationToken;
         var router = services.GetRequiredService<IPermalinkRouter>();
-        var requestQuery = services.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Query;
         var target = router.Match(prefix.Length == 0 ? "/" : prefix, requestQuery);
+        if (prefix.Length == 0 && requestQuery is not null && CommentFeeds.QueryTarget(requestQuery) is { } singular)
+            target = singular;
+        if ((!queryOnly && prefix == CommentFeeds.SitePrefix) ||
+            (queryOnly && queryComments && prefix.Length == 0 && requestQuery?.Count == 1 && target.Kind == RouteKind.FrontPage))
+        {
+            return await CommentFeeds.HandleAsync(null, atom, context);
+        }
+        if (target.Kind == RouteKind.Singular)
+            return await CommentFeeds.HandleAsync(target, atom, context);
+        if (queryOnly)
+            return Takeover.Unhandled<IResult>();
+
         if (target.Kind is not (RouteKind.FrontPage or RouteKind.Archive or RouteKind.TermArchive or RouteKind.AuthorArchive or RouteKind.Search or RouteKind.DateArchive))
         {
             return Takeover.Unhandled<IResult>();
@@ -134,12 +165,13 @@ internal static class FeedHandler
     /// <param name="request">当前请求。</param>
     /// <param name="context">钩子上下文。</param>
     /// <returns>HTML。</returns>
-    public static string HeadLinks(IRequestContext request, HookContext context)
+    public static async ValueTask<string> HeadLinksAsync(IRequestContext request, HookContext context)
     {
         var site = context.Services.GetRequiredService<ISiteInfo>().Current;
         var router = context.Services.GetRequiredService<IPermalinkRouter>();
         var html = new StringBuilder();
         Link(html, $"{site.Name} » Feed", RssSuffix);
+        await CommentFeeds.AppendHeadLinksAsync(html, request, site, router, context);
         string? archive = null;
         string? name = null;
         if (request.IsTermArchive && request.Term is { } term)
@@ -215,7 +247,7 @@ internal static class FeedHandler
         return week is { } number ? string.Create(CultureInfo.InvariantCulture, $"{title} Week {number}") : title;
     }
 
-    private static string FeedUrl(string page, string suffix)
+    internal static string FeedUrl(string page, string suffix)
     {
         var queryStart = page.IndexOf('?');
         return queryStart < 0
@@ -257,7 +289,7 @@ internal static class FeedHandler
         return items;
     }
 
-    private static string? Plain(string? text)
+    internal static string? Plain(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -286,6 +318,6 @@ internal static class FeedHandler
         return result.Length == 0 ? null : result;
     }
 
-    private static void Link(StringBuilder html, string title, string href)
+    internal static void Link(StringBuilder html, string title, string href)
         => html.Append("<link rel=\"alternate\" type=\"application/rss+xml\" title=\"").Append(WebUtility.HtmlEncode(title)).Append("\" href=\"").Append(WebUtility.HtmlEncode(href)).Append("\">\n");
 }
