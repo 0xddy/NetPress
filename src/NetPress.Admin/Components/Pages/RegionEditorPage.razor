@@ -13,6 +13,7 @@
 @inject AdminModuleContextFactory ModuleContext
 @inject ICapabilityChecker Capabilities
 @inject NetPress.Settings.ISiteOptions SiteOptions
+@inject WritingSettingsService Writing
 <PageTitle>@(_title ?? T["RegionEditorPage.Area"].Value) · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
@@ -71,7 +72,10 @@
         _title = part?.Title ?? T[model.Label].Value;
         _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
         _editorContext = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, _title, NetPress.Kernel.Shells.RegistrySet.CorePluginId, cancellationToken);
-        _editorData = BlockEditorPage.WriteRegion(model, Admin.Site, Clock.Formats, Clock.Zone.Id, await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.HtmlUnfiltered, cancellationToken), T, (await SiteOptions.MediaAsync(cancellationToken)).ImageDefaultSize);
+        _editorData = BlockEditorPage.WriteRegion(model, Admin.Site, Clock.Formats, Clock.Zone.Id,
+            await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.HtmlUnfiltered, cancellationToken), T,
+            (await SiteOptions.MediaAsync(cancellationToken)).ImageDefaultSize,
+            Writing.Supported("post"), (await SiteOptions.ReadingAsync(cancellationToken)).PostsPerPage);
         if (Id is null && JsonNode.Parse(_editorData) is JsonObject data)
         {
             data["siteEditor"] = true;

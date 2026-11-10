@@ -87,6 +87,9 @@ export interface EditorPageData {
   readonly site: {
     /** 直接输入图片网址时的默认尺寸；旧宿主省略时沿用编辑器默认值。 */
     readonly imageDefaultSize?: string;
+    /** 查询循环使用主题支持的文章形式和阅读设置。 */
+    readonly postFormats?: readonly string[];
+    readonly postsPerPage?: number;
     readonly name: string;
     readonly url: string;
     /** .NET 日期格式（「常规」设置）。 */

@@ -210,9 +210,9 @@
             await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.HtmlUnfiltered, cancellationToken),
             NewerAutosave(model)?.Revision.Id,
             Types.Find(NetPress.Blocks.PatternContent.Type) is { } patterns && await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.Content(patterns.CapabilityType ?? patterns.Name, NetPress.Users.Capabilities.Edit), cancellationToken),
-            ThemePostFormats,
+            Formats.Supported("post"),
             (await SiteOptions.MediaAsync(cancellationToken)).ImageDefaultSize,
-            _canSwitch, _siteEditorReturn), T, Admin);
+            _canSwitch, _siteEditorReturn, (await SiteOptions.ReadingAsync(cancellationToken)).PostsPerPage), T, Admin);
 
     private async Task SubmitAsync()
     {

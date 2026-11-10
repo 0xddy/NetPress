@@ -35,7 +35,7 @@ export const QUERY_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
       order: text(() => __("CoreBlocks.Order"), { type: "enum", values: ["desc", "asc"], default: "desc" }),
       sticky: text(() => __("Rows.Sticky"), { type: "enum", values: ["", "ignore", "exclude", "only"] }),
       inherit: { type: "boolean", default: false, get title() { return __("CoreBlocks.InheritQueryFromTemplate"); } },
-      excludeCurrent: { type: "boolean", default: false, get title() { return __("CoreBlocks.ExcludeCurrentContent"); } },
+      excludeCurrent: { type: "boolean", get title() { return __("CoreBlocks.ExcludeCurrentContent"); } },
       enhancedPagination: { type: "boolean", default: false },
       layout: { type: "object" },
       tagName: text(() => __("QueryPanel.Tag"), { type: "enum", values: ["div", "section", "main", "aside"], default: "div" }),

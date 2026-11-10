@@ -14772,6 +14772,28 @@ msgstr "Ignore"
 msgid "QueryPanel.Include"
 msgstr "Include"
 
+#: client/editor/src/inspector/query/QueryPanel.tsx:307
+#: client/editor/src/inspector/query/QueryPanel.tsx:710
+msgid "QueryPanel.Formats"
+msgstr "Formats"
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:522
+msgid "QueryPanel.InheritSingularWarning"
+msgstr "Cannot inherit the current template query when placed inside the singular content (e.g., post, page, 404, blank)."
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:274
+msgid "QueryPanel.MenuOrderAscending"
+msgstr "Ascending by order"
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:275
+msgid "QueryPanel.MenuOrderDescending"
+msgstr "Descending by order"
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:306
+#: client/editor/src/inspector/query/QueryPanel.tsx:700
+msgid "QueryPanel.Parents"
+msgstr "Parents"
+
 #. 每页项目
 #: client/editor/src/inspector/query/QueryPanel.tsx:334
 #: client/editor/src/inspector/query/QueryPanel.tsx:528
@@ -14873,7 +14895,7 @@ msgstr "Separate multiple classes with spaces"
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:158
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:378
 msgid "QueryPanel.Show"
-msgstr "Show"
+msgstr "Display"
 
 #. 置顶文章
 #: client/editor/src/inspector/query/QueryPanel.tsx:500

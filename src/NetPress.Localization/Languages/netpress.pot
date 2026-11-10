@@ -1794,7 +1794,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:144
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:433
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:834
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:223
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:227
 msgid "AuditWriter.Field"
 msgstr ""
 
@@ -2105,8 +2105,8 @@ msgstr ""
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:123
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:176
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:377
-#: client/editor/src/inspector/query/QueryPanel.tsx:322
-#: client/editor/src/inspector/query/QueryPanel.tsx:379
+#: client/editor/src/inspector/query/QueryPanel.tsx:343
+#: client/editor/src/inspector/query/QueryPanel.tsx:402
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:659
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:536
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:868
@@ -2135,9 +2135,9 @@ msgstr ""
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:196
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:398
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:122
-#: client/editor/src/inspector/query/QueryPanel.tsx:341
-#: client/editor/src/inspector/query/QueryPanel.tsx:394
-#: client/editor/src/inspector/query/QueryPanel.tsx:475
+#: client/editor/src/inspector/query/QueryPanel.tsx:362
+#: client/editor/src/inspector/query/QueryPanel.tsx:417
+#: client/editor/src/inspector/query/QueryPanel.tsx:497
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:697
 #: client/editor/src/inspector/supports.tsx:289
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:558
@@ -2151,8 +2151,8 @@ msgstr ""
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:123
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:176
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:377
-#: client/editor/src/inspector/query/QueryPanel.tsx:323
-#: client/editor/src/inspector/query/QueryPanel.tsx:380
+#: client/editor/src/inspector/query/QueryPanel.tsx:344
+#: client/editor/src/inspector/query/QueryPanel.tsx:403
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:659
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:536
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:868
@@ -2180,7 +2180,7 @@ msgstr ""
 msgid "BlockBindingRegistry.PostMeta"
 msgstr ""
 
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:168
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:170
 msgctxt "内容单项"
 msgid "BlockEditorPage.Page"
 msgstr ""
@@ -2189,18 +2189,18 @@ msgstr ""
 msgid "BlockEditorPage.Pattern"
 msgstr ""
 
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:169
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:171
 msgctxt "内容单项"
 msgid "BlockEditorPage.Pattern"
 msgstr ""
 
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:167
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:169
 msgctxt "内容单项"
 msgid "BlockEditorPage.Post"
 msgstr ""
 
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:170
-#: src/NetPress.Admin/Services/BlockEditorPage.cs:255
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:172
+#: src/NetPress.Admin/Services/BlockEditorPage.cs:262
 msgctxt "内容单项"
 msgid "BlockEditorPage.Region"
 msgstr ""
@@ -3588,7 +3588,7 @@ msgstr ""
 
 #: client/editor/src/inspector/TermsQueryPanel.tsx:103
 #: client/editor/src/inspector/colors/ColorRow.tsx:50
-#: client/editor/src/inspector/query/QueryPanel.tsx:492
+#: client/editor/src/inspector/query/QueryPanel.tsx:514
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:119
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:300
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:34
@@ -3820,8 +3820,8 @@ msgstr ""
 #: client/editor/src/inspector/CommentsPanel.tsx:270
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:53
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:98
-#: client/editor/src/inspector/query/QueryPanel.tsx:409
-#: client/editor/src/inspector/query/QueryPanel.tsx:458
+#: client/editor/src/inspector/query/QueryPanel.tsx:431
+#: client/editor/src/inspector/query/QueryPanel.tsx:480
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:341
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:23
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:314
@@ -4930,7 +4930,7 @@ msgstr ""
 #: client/editor/src/inspector/ResponsiveStylePanels.tsx:100
 #: client/editor/src/inspector/SocialLinksPanel.tsx:124
 #: client/editor/src/inspector/TermsQueryPanel.tsx:102
-#: client/editor/src/inspector/query/QueryPanel.tsx:491
+#: client/editor/src/inspector/query/QueryPanel.tsx:513
 #: client/editor/src/inspector/supports.tsx:136
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:90
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:352
@@ -5505,8 +5505,8 @@ msgstr ""
 #: client/editor/src/app/NavigationPageCreator.tsx:65
 #: client/editor/src/app/header/PublishButton.tsx:111
 #: client/editor/src/app/sidebar/PublishPanel.tsx:157
-#: client/editor/src/app/sidebar/post/rows.tsx:227
-#: client/editor/src/app/sidebar/post/rows.tsx:230
+#: client/editor/src/app/sidebar/post/rows.tsx:228
+#: client/editor/src/app/sidebar/post/rows.tsx:231
 #: client/npui/src/behaviors/classic.ts:418
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:130
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:462
@@ -5874,8 +5874,8 @@ msgid "ContentEdit.TheBlockDataForTheContentIsInvalidNothingWas"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:776
-#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:30
-#: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:34
+#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:31
+#: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:35
 msgid "ContentEdit.TheBlockEditorRequiresJavaScript"
 msgstr ""
 
@@ -6626,7 +6626,7 @@ msgstr ""
 #: client/editor/src/inspector/ReadMorePanel.tsx:62
 #: client/editor/src/inspector/SocialLinksPanel.tsx:78
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:54
-#: client/editor/src/inspector/query/QueryPanel.tsx:410
+#: client/editor/src/inspector/query/QueryPanel.tsx:432
 msgid "Cover.Styles"
 msgstr ""
 
@@ -7978,7 +7978,7 @@ msgstr ""
 #: client/editor/src/inspector/SpacerSettings.tsx:31
 #: client/editor/src/inspector/VideoSettingsPanel.tsx:190
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:109
-#: client/editor/src/inspector/query/QueryPanel.tsx:465
+#: client/editor/src/inspector/query/QueryPanel.tsx:487
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:656
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:681
 #: client/editor/src/inspector/supports.tsx:278
@@ -9406,14 +9406,14 @@ msgid "Format.October"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:31
-#: client/editor/src/app/sidebar/post/rows.tsx:654
+#: client/editor/src/app/sidebar/post/rows.tsx:639
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:75
 msgid "Format.OnlyVisibleToSiteAdminsAndEditors"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:64
-#: client/editor/src/app/sidebar/post/rows.tsx:177
-#: client/editor/src/app/sidebar/post/rows.tsx:658
+#: client/editor/src/app/sidebar/post/rows.tsx:178
+#: client/editor/src/app/sidebar/post/rows.tsx:643
 #: client/npui/src/behaviors/classic.ts:335
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:524
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:907
@@ -9434,7 +9434,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:29
 #: client/editor/src/app/sidebar/post/format.ts:63
-#: client/editor/src/app/sidebar/post/rows.tsx:653
+#: client/editor/src/app/sidebar/post/rows.tsx:638
 #: client/npui/src/behaviors/classic.ts:335
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:580
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:529
@@ -9448,7 +9448,7 @@ msgid "Format.Private"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:65
-#: client/editor/src/app/sidebar/post/rows.tsx:648
+#: client/editor/src/app/sidebar/post/rows.tsx:633
 #: client/npui/src/behaviors/classic.ts:337
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:515
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:908
@@ -9500,7 +9500,7 @@ msgid "Format.Tue"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:45
-#: client/editor/src/app/sidebar/post/rows.tsx:649
+#: client/editor/src/app/sidebar/post/rows.tsx:634
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:76
 msgid "Format.VisibleToEveryone"
 msgstr ""
@@ -12344,7 +12344,7 @@ msgstr ""
 
 #: client/editor/src/classic/link-options.ts:169
 #: client/editor/src/inspector/PosterImageControl.tsx:172
-#: client/editor/src/inspector/query/QueryTermPicker.tsx:318
+#: client/editor/src/inspector/query/QueryTermPicker.tsx:352
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:89
 #: src/NetPress.UI/NpText.cs:16
 msgid "Linkoptions.Loading"
@@ -12369,7 +12369,7 @@ msgstr ""
 
 #: client/editor/src/classic/link-options.ts:155
 #: client/editor/src/classic/link-toolbar.ts:203
-#: client/editor/src/inspector/query/QueryPanel.tsx:240
+#: client/editor/src/inspector/query/QueryPanel.tsx:255
 #: client/editor/src/toolbar/PostLinkAutocomplete.tsx:149
 #: client/editor/src/toolbar/WpLinkPopover.tsx:24
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:64
@@ -12382,7 +12382,7 @@ msgstr ""
 
 #: client/editor/src/classic/link-options.ts:153
 #: client/editor/src/classic/link-toolbar.ts:201
-#: client/editor/src/inspector/query/QueryPanel.tsx:239
+#: client/editor/src/inspector/query/QueryPanel.tsx:254
 #: client/editor/src/toolbar/PostLinkAutocomplete.tsx:149
 #: client/editor/src/toolbar/WpLinkPopover.tsx:21
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:56
@@ -15177,7 +15177,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:222
 #: client/editor/src/canvas/views/index.ts:242
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:136
-#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:80
+#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:84
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:574
 msgid "Navigation.TemplatePart"
 msgstr ""
@@ -18157,51 +18157,51 @@ msgstr ""
 msgid "PostFeaturedImage.MakeImageALink"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:452
+#: client/editor/src/app/post-formats.ts:9
 #: src/NetPress.Sdk/Content/PostFormats.cs:28
 msgid "PostFormat.Aside"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:458
+#: client/editor/src/app/post-formats.ts:15
 #: src/NetPress.Sdk/Content/PostFormats.cs:29
 msgid "PostFormat.Audio"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:455
+#: client/editor/src/app/post-formats.ts:12
 #: src/NetPress.Sdk/Content/PostFormats.cs:30
 msgid "PostFormat.Chat"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:449
+#: client/editor/src/app/post-formats.ts:6
 msgid "PostFormat.Gallery"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:450
+#: client/editor/src/app/post-formats.ts:7
 #: src/NetPress.Sdk/Content/PostFormats.cs:32
 msgid "PostFormat.Image"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:457
+#: client/editor/src/app/post-formats.ts:14
 #: src/NetPress.Sdk/Content/PostFormats.cs:33
 msgid "PostFormat.Link"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:451
+#: client/editor/src/app/post-formats.ts:8
 #: src/NetPress.Sdk/Content/PostFormats.cs:34
 msgid "PostFormat.Quote"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:453
+#: client/editor/src/app/post-formats.ts:10
 #: src/NetPress.Sdk/Content/PostFormats.cs:37
 msgid "PostFormat.Standard"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:454
+#: client/editor/src/app/post-formats.ts:11
 #: src/NetPress.Sdk/Content/PostFormats.cs:35
 msgid "PostFormat.Status"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:456
+#: client/editor/src/app/post-formats.ts:13
 #: src/NetPress.Sdk/Content/PostFormats.cs:36
 msgid "PostFormat.Video"
 msgstr ""
@@ -19255,15 +19255,15 @@ msgstr ""
 msgid "Punctuation.Semicolon"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:497
+#: client/editor/src/inspector/query/QueryPanel.tsx:519
 msgid "Query.CustomDescription"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:623
+#: client/editor/src/inspector/query/QueryPanel.tsx:654
 msgid "Query.ExcludedFilter"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:497
+#: client/editor/src/inspector/query/QueryPanel.tsx:519
 msgid "Query.InheritedDescription"
 msgstr ""
 
@@ -19325,16 +19325,16 @@ msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:263
 #: client/editor/src/inspector/LatestPostsPanel.tsx:267
-#: client/editor/src/inspector/query/QueryPanel.tsx:256
+#: client/editor/src/inspector/query/QueryPanel.tsx:271
 msgid "QueryPanel.AZ"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:709
+#: client/editor/src/inspector/query/QueryPanel.tsx:760
 #: client/editor/src/inspector/supports.tsx:603
 msgid "QueryPanel.AdditionalCSSClassEs"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:677
+#: client/editor/src/inspector/query/QueryPanel.tsx:728
 #: client/editor/src/inspector/supports.tsx:573
 #: client/editor/src/toolbar/WpLinkPopover.tsx:302
 msgid "QueryPanel.Advanced"
@@ -19343,99 +19343,116 @@ msgstr ""
 #: client/editor/src/inspector/BorderPanel.tsx:375
 #: client/editor/src/inspector/ElementsPanel.tsx:288
 #: client/editor/src/inspector/bindings/BindingsPanel.tsx:408
-#: client/editor/src/inspector/query/QueryPanel.tsx:555
-#: client/editor/src/inspector/query/QueryPanel.tsx:596
+#: client/editor/src/inspector/query/QueryPanel.tsx:585
+#: client/editor/src/inspector/query/QueryPanel.tsx:627
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:726
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:1002
 msgid "QueryPanel.AllOptionsAreCurrentlyHidden"
 msgstr ""
 
 #: client/editor/src/inspector/LatestPostsPanel.tsx:496
-#: client/editor/src/inspector/query/QueryPanel.tsx:604
+#: client/editor/src/inspector/query/QueryPanel.tsx:635
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:75
 msgid "QueryPanel.Categories"
 msgstr ""
 
 #: client/editor/src/canvas/create.ts:642
-#: client/editor/src/inspector/query/QueryPanel.tsx:686
+#: client/editor/src/inspector/query/QueryPanel.tsx:737
 msgid "QueryPanel.ClientNavigationUnsupported"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:517
+#: client/editor/src/inspector/query/QueryPanel.tsx:551
 msgid "QueryPanel.CouldNotLoadPostTypes"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:267
-#: client/editor/src/inspector/query/QueryPanel.tsx:289
+#: client/editor/src/inspector/query/QueryPanel.tsx:286
+#: client/editor/src/inspector/query/QueryPanel.tsx:310
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:51
 msgid "QueryPanel.Exclude"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:667
+#: client/editor/src/inspector/query/QueryPanel.tsx:718
 msgid "QueryPanel.ExcludeCurrent"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:669
+#: client/editor/src/inspector/query/QueryPanel.tsx:720
 msgid "QueryPanel.ExcludeTheCurrentFromTheQuery"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:317
-#: client/editor/src/inspector/query/QueryPanel.tsx:590
+#: client/editor/src/inspector/query/QueryPanel.tsx:338
+#: client/editor/src/inspector/query/QueryPanel.tsx:621
 msgid "QueryPanel.Filters"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:700
+#: client/editor/src/inspector/query/QueryPanel.tsx:307
+#: client/editor/src/inspector/query/QueryPanel.tsx:710
+msgid "QueryPanel.Formats"
+msgstr ""
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:751
 #: client/editor/src/inspector/supports.tsx:591
 msgid "QueryPanel.HTMLAnchor"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:115
-#: client/editor/src/inspector/query/QueryPanel.tsx:693
+#: client/editor/src/inspector/query/QueryPanel.tsx:744
 msgid "QueryPanel.HTMLElement"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:266
+#: client/editor/src/inspector/query/QueryPanel.tsx:285
 msgid "QueryPanel.Ignore"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:265
+#: client/editor/src/inspector/query/QueryPanel.tsx:284
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:50
 msgid "QueryPanel.Include"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:360
-#: client/editor/src/inspector/query/QueryPanel.tsx:561
+#: client/editor/src/inspector/query/QueryPanel.tsx:522
+msgid "QueryPanel.InheritSingularWarning"
+msgstr ""
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:383
+#: client/editor/src/inspector/query/QueryPanel.tsx:591
 msgid "QueryPanel.ItemsPerPage"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:286
-#: client/editor/src/inspector/query/QueryPanel.tsx:660
+#: client/editor/src/inspector/query/QueryPanel.tsx:305
+#: client/editor/src/inspector/query/QueryPanel.tsx:691
 msgid "QueryPanel.Keyword"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:584
+#: client/editor/src/inspector/query/QueryPanel.tsx:615
 msgid "QueryPanel.LimitTheNumberOfPagesToShowEvenIfThe"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:518
+#: client/editor/src/inspector/query/QueryPanel.tsx:552
 msgid "QueryPanel.LoadingPostTypes"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:362
-#: client/editor/src/inspector/query/QueryPanel.tsx:581
+#: client/editor/src/inspector/query/QueryPanel.tsx:385
+#: client/editor/src/inspector/query/QueryPanel.tsx:612
 #: client/editor/src/schema/query-definitions.ts:24
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:589
 msgid "QueryPanel.MaxPagesToShow"
 msgstr ""
 
+#: client/editor/src/inspector/query/QueryPanel.tsx:274
+msgid "QueryPanel.MenuOrderAscending"
+msgstr ""
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:275
+msgid "QueryPanel.MenuOrderDescending"
+msgstr ""
+
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:263
 #: client/editor/src/inspector/LatestPostsPanel.tsx:265
-#: client/editor/src/inspector/query/QueryPanel.tsx:254
+#: client/editor/src/inspector/query/QueryPanel.tsx:269
 msgid "QueryPanel.NewestToOldest"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:361
-#: client/editor/src/inspector/query/QueryPanel.tsx:572
+#: client/editor/src/inspector/query/QueryPanel.tsx:384
+#: client/editor/src/inspector/query/QueryPanel.tsx:602
 #: client/editor/src/schema/query-definitions.ts:23
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:588
 msgid "QueryPanel.Offset"
@@ -19443,11 +19460,11 @@ msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:263
 #: client/editor/src/inspector/LatestPostsPanel.tsx:266
-#: client/editor/src/inspector/query/QueryPanel.tsx:255
+#: client/editor/src/inspector/query/QueryPanel.tsx:270
 msgid "QueryPanel.OldestToNewest"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:268
+#: client/editor/src/inspector/query/QueryPanel.tsx:287
 msgid "QueryPanel.Only"
 msgstr ""
 
@@ -19456,7 +19473,7 @@ msgstr ""
 #: client/editor/src/inspector/FileSettingsPanel.tsx:24
 #: client/editor/src/inspector/LatestPostsPanel.tsx:100
 #: client/editor/src/inspector/OverlayColorPanel.tsx:96
-#: client/editor/src/inspector/query/QueryPanel.tsx:71
+#: client/editor/src/inspector/query/QueryPanel.tsx:74
 msgid "QueryPanel.Options"
 msgstr ""
 
@@ -19466,49 +19483,55 @@ msgid "QueryPanel.Order"
 msgstr ""
 
 #: client/editor/src/inspector/LatestPostsPanel.tsx:476
-#: client/editor/src/inspector/query/QueryPanel.tsx:200
+#: client/editor/src/inspector/query/QueryPanel.tsx:214
+#: client/editor/src/inspector/query/QueryPanel.tsx:557
 msgid "QueryPanel.OrderBy"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:199
-#: client/editor/src/inspector/query/QueryPanel.tsx:504
+#: client/editor/src/inspector/query/QueryPanel.tsx:306
+#: client/editor/src/inspector/query/QueryPanel.tsx:700
+msgid "QueryPanel.Parents"
+msgstr ""
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:213
+#: client/editor/src/inspector/query/QueryPanel.tsx:529
 msgid "QueryPanel.PostType"
 msgstr ""
 
 #: client/editor/src/inspector/TermsQueryPanel.tsx:92
 #: client/editor/src/inspector/TermsQueryPanel.tsx:97
-#: client/editor/src/inspector/query/QueryPanel.tsx:197
-#: client/editor/src/inspector/query/QueryPanel.tsx:486
+#: client/editor/src/inspector/query/QueryPanel.tsx:211
+#: client/editor/src/inspector/query/QueryPanel.tsx:508
 msgid "QueryPanel.QueryType"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:683
+#: client/editor/src/inspector/query/QueryPanel.tsx:734
 msgid "QueryPanel.ReloadFullPage"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:686
+#: client/editor/src/inspector/query/QueryPanel.tsx:737
 msgid "QueryPanel.ReloadFullPageHelp"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:262
+#: client/editor/src/inspector/query/QueryPanel.tsx:281
 msgid "QueryPanel.SavedOrder"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:271
+#: client/editor/src/inspector/query/QueryPanel.tsx:290
 msgid "QueryPanel.SavedValue"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:512
+#: client/editor/src/inspector/query/QueryPanel.tsx:546
 msgid "QueryPanel.SelectTheTypeOfContentToDisplayPostsPagesOr"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:711
+#: client/editor/src/inspector/query/QueryPanel.tsx:762
 #: client/editor/src/inspector/supports.tsx:604
 msgid "QueryPanel.SeparateMultipleClassesWithSpaces"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:373
-#: client/editor/src/inspector/query/QueryPanel.tsx:549
+#: client/editor/src/inspector/query/QueryPanel.tsx:396
+#: client/editor/src/inspector/query/QueryPanel.tsx:579
 #: client/editor/src/list-view/ListView.tsx:929
 #: client/editor/src/toolbar/BlockTools.tsx:474
 #: client/npui/src/behaviors/password-field.ts:294
@@ -19519,16 +19542,16 @@ msgstr ""
 msgid "QueryPanel.Show"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:203
-#: client/editor/src/inspector/query/QueryPanel.tsx:533
+#: client/editor/src/inspector/query/QueryPanel.tsx:217
+#: client/editor/src/inspector/query/QueryPanel.tsx:567
 msgid "QueryPanel.StickyPosts"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:538
+#: client/editor/src/inspector/query/QueryPanel.tsx:570
 msgid "QueryPanel.StickyPostsAlwaysAppearFirstRegardlessOfTheirPublishDate"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:606
+#: client/editor/src/inspector/query/QueryPanel.tsx:637
 #: client/editor/src/schema/definitions.ts:1378
 #: client/editor/src/schema/query-definitions.ts:41
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:81
@@ -19539,7 +19562,7 @@ msgstr ""
 msgid "QueryPanel.Tag"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:277
+#: client/editor/src/inspector/query/QueryPanel.tsx:296
 #: client/editor/src/schema/query-definitions.ts:27
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:221
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:231
@@ -19550,7 +19573,7 @@ msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:263
 #: client/editor/src/inspector/LatestPostsPanel.tsx:268
-#: client/editor/src/inspector/query/QueryPanel.tsx:257
+#: client/editor/src/inspector/query/QueryPanel.tsx:272
 msgid "QueryPanel.ZA"
 msgstr ""
 
@@ -19588,7 +19611,7 @@ msgid "QueryStarter.Patterns"
 msgstr ""
 
 #: client/editor/src/canvas/views/QueryStarter.tsx:83
-#: client/editor/src/inspector/query/QueryPanel.tsx:422
+#: client/editor/src/inspector/query/QueryPanel.tsx:444
 #: client/editor/src/schema/query-definitions.ts:16
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:583
 msgid "QueryStarter.QueryLoop"
@@ -19610,23 +19633,23 @@ msgstr ""
 msgid "QueryStarter.TitleExcerpt"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryTermPicker.tsx:159
+#: client/editor/src/inspector/query/QueryTermPicker.tsx:190
 msgid "QueryTermPicker.Label"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryTermPicker.tsx:321
+#: client/editor/src/inspector/query/QueryTermPicker.tsx:355
 msgid "QueryTermPicker.NoItemsFound"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryTermPicker.tsx:248
+#: client/editor/src/inspector/query/QueryTermPicker.tsx:282
 msgid "QueryTermPicker.Of"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryTermPicker.tsx:255
+#: client/editor/src/inspector/query/QueryTermPicker.tsx:289
 msgid "QueryTermPicker.RemoveItem"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryTermPicker.tsx:320
+#: client/editor/src/inspector/query/QueryTermPicker.tsx:354
 msgid "QueryTermPicker.UnableToLoadItems"
 msgstr ""
 
@@ -20106,8 +20129,8 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:888
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:1000
-#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:16
-#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:19
+#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:17
+#: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:20
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:12
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:15
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:23
@@ -20581,13 +20604,13 @@ msgstr ""
 msgid "Row.ThisBlockIsLocked"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:358
-#: client/editor/src/app/sidebar/post/rows.tsx:365
-#: client/editor/src/app/sidebar/post/rows.tsx:368
-#: client/editor/src/app/sidebar/post/rows.tsx:372
+#: client/editor/src/app/sidebar/post/rows.tsx:359
+#: client/editor/src/app/sidebar/post/rows.tsx:366
+#: client/editor/src/app/sidebar/post/rows.tsx:369
+#: client/editor/src/app/sidebar/post/rows.tsx:373
 #: client/editor/src/inspector/LatestPostsPanel.tsx:520
-#: client/editor/src/inspector/query/QueryPanel.tsx:285
-#: client/editor/src/inspector/query/QueryPanel.tsx:649
+#: client/editor/src/inspector/query/QueryPanel.tsx:304
+#: client/editor/src/inspector/query/QueryPanel.tsx:680
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:556
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:64
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:239
@@ -20606,37 +20629,37 @@ msgstr ""
 msgid "Rows.Author"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:367
+#: client/editor/src/app/sidebar/post/rows.tsx:368
 msgid "Rows.ChangeAuthor"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:229
+#: client/editor/src/app/sidebar/post/rows.tsx:230
 msgid "Rows.ChangeDate"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:424
+#: client/editor/src/app/sidebar/post/rows.tsx:425
 msgid "Rows.ChangeDiscussionSettings"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:302
+#: client/editor/src/app/sidebar/post/rows.tsx:303
 msgid "Rows.ChangeLink"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:484
+#: client/editor/src/app/sidebar/post/rows.tsx:469
 msgid "Rows.ChangePostFormat"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:161
+#: client/editor/src/app/sidebar/post/rows.tsx:162
 msgid "Rows.ChangeStatus"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:422
-#: client/editor/src/app/sidebar/post/rows.tsx:425
-#: client/editor/src/app/sidebar/post/rows.tsx:437
+#: client/editor/src/app/sidebar/post/rows.tsx:423
+#: client/editor/src/app/sidebar/post/rows.tsx:426
+#: client/editor/src/app/sidebar/post/rows.tsx:438
 msgid "Rows.Closed"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:431
+#: client/editor/src/app/sidebar/post/rows.tsx:432
 #: client/editor/src/canvas/views/post-comments-form.ts:189
 #: modules/NetPress.Modules.Comments/CommentsPlugin.cs:68
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:87
@@ -20655,34 +20678,34 @@ msgstr ""
 msgid "Rows.Comment"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:308
+#: client/editor/src/app/sidebar/post/rows.tsx:309
 msgid "Rows.CustomizeTheLastPartOfThePermalink"
 msgstr ""
 
 #: client/editor/src/app/mount.ts:428
-#: client/editor/src/app/sidebar/post/rows.tsx:421
-#: client/editor/src/app/sidebar/post/rows.tsx:427
+#: client/editor/src/app/sidebar/post/rows.tsx:422
+#: client/editor/src/app/sidebar/post/rows.tsx:428
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:441
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:839
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:200
 msgid "Rows.Discussion"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:555
+#: client/editor/src/app/sidebar/post/rows.tsx:540
 msgid "Rows.LowerNumbersAppearFirst"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:514
-#: client/editor/src/app/sidebar/post/rows.tsx:523
+#: client/editor/src/app/sidebar/post/rows.tsx:499
+#: client/editor/src/app/sidebar/post/rows.tsx:508
 #: src/NetPress.Admin/Services/ContentEditService.cs:1310
 msgid "Rows.NoParent"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:354
+#: client/editor/src/app/sidebar/post/rows.tsx:355
 msgid "Rows.NotSpecified"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:238
+#: client/editor/src/app/sidebar/post/rows.tsx:239
 #: client/editor/src/toolbar/PostDateControls.tsx:169
 #: client/npui/src/behaviors/datepicker.ts:587
 #: src/NetPress.Admin/Services/AuditListService.cs:177
@@ -20690,26 +20713,25 @@ msgstr ""
 msgid "Rows.Now"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:178
-#: client/editor/src/app/sidebar/post/rows.tsx:659
+#: client/editor/src/app/sidebar/post/rows.tsx:179
+#: client/editor/src/app/sidebar/post/rows.tsx:644
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:84
 msgid "Rows.OnlyVisibleToThoseWhoKnowThePassword"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:422
-#: client/editor/src/app/sidebar/post/rows.tsx:425
-#: client/editor/src/app/sidebar/post/rows.tsx:436
+#: client/editor/src/app/sidebar/post/rows.tsx:423
+#: client/editor/src/app/sidebar/post/rows.tsx:426
+#: client/editor/src/app/sidebar/post/rows.tsx:437
 msgid "Rows.Open"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:585
+#: client/editor/src/app/sidebar/post/rows.tsx:570
 msgid "Rows.OpenRevisionsScreenCountRevisions"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:543
-#: client/editor/src/app/sidebar/post/rows.tsx:545
-#: client/editor/src/app/sidebar/post/rows.tsx:550
-#: client/editor/src/inspector/query/QueryPanel.tsx:523
+#: client/editor/src/app/sidebar/post/rows.tsx:528
+#: client/editor/src/app/sidebar/post/rows.tsx:530
+#: client/editor/src/app/sidebar/post/rows.tsx:535
 #: client/editor/src/schema/query-definitions.ts:34
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:559
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:711
@@ -20726,9 +20748,9 @@ msgstr ""
 msgid "Rows.Order"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:513
-#: client/editor/src/app/sidebar/post/rows.tsx:515
-#: client/editor/src/app/sidebar/post/rows.tsx:519
+#: client/editor/src/app/sidebar/post/rows.tsx:498
+#: client/editor/src/app/sidebar/post/rows.tsx:500
+#: client/editor/src/app/sidebar/post/rows.tsx:504
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:557
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:690
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:440
@@ -20737,8 +20759,8 @@ msgstr ""
 msgid "Rows.Parent"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:194
-#: client/editor/src/app/sidebar/post/rows.tsx:668
+#: client/editor/src/app/sidebar/post/rows.tsx:195
+#: client/editor/src/app/sidebar/post/rows.tsx:653
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:403
 #: src/NetPress.Admin/Components/Pages/Login.razor:39
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:36
@@ -20748,25 +20770,25 @@ msgstr ""
 msgid "Rows.Password"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:313
+#: client/editor/src/app/sidebar/post/rows.tsx:314
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:58
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:344
 msgid "Rows.Permalink"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:482
-#: client/editor/src/app/sidebar/post/rows.tsx:485
-#: client/editor/src/app/sidebar/post/rows.tsx:492
+#: client/editor/src/app/sidebar/post/rows.tsx:467
+#: client/editor/src/app/sidebar/post/rows.tsx:470
+#: client/editor/src/app/sidebar/post/rows.tsx:477
 msgid "Rows.PostFormat"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:578
+#: client/editor/src/app/sidebar/post/rows.tsx:563
 msgid "Rows.Revisions"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:300
-#: client/editor/src/app/sidebar/post/rows.tsx:303
-#: client/editor/src/app/sidebar/post/rows.tsx:332
+#: client/editor/src/app/sidebar/post/rows.tsx:301
+#: client/editor/src/app/sidebar/post/rows.tsx:304
+#: client/editor/src/app/sidebar/post/rows.tsx:333
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:67
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:370
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:341
@@ -20779,8 +20801,8 @@ msgstr ""
 msgid "Rows.Slug"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:159
-#: client/editor/src/app/sidebar/post/rows.tsx:168
+#: client/editor/src/app/sidebar/post/rows.tsx:160
+#: client/editor/src/app/sidebar/post/rows.tsx:169
 #: client/npui/src/behaviors/media-library.ts:1002
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:553
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:486
@@ -20793,15 +20815,15 @@ msgstr ""
 msgid "Rows.Status"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:163
+#: client/editor/src/app/sidebar/post/rows.tsx:164
 msgid "Rows.StatusVisibility"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:206
+#: client/editor/src/app/sidebar/post/rows.tsx:207
 msgid "Rows.StickThisPostToTheTopOfTheBlog"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:205
+#: client/editor/src/app/sidebar/post/rows.tsx:206
 #: client/editor/src/schema/query-definitions.ts:36
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:636
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:639
@@ -20810,20 +20832,20 @@ msgstr ""
 msgid "Rows.Sticky"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:395
+#: client/editor/src/app/sidebar/post/rows.tsx:396
 msgid "Rows.TemplateOptions"
 msgstr ""
 
 #: client/editor/src/app/sidebar/RegionTab.tsx:117
-#: client/editor/src/app/sidebar/post/rows.tsx:393
-#: client/editor/src/app/sidebar/post/rows.tsx:396
-#: client/editor/src/app/sidebar/post/rows.tsx:400
+#: client/editor/src/app/sidebar/post/rows.tsx:394
+#: client/editor/src/app/sidebar/post/rows.tsx:397
+#: client/editor/src/app/sidebar/post/rows.tsx:401
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:554
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:701
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:457
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:596
-#: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:19
-#: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:22
+#: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:20
+#: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:23
 #: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:9
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:35
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:13
@@ -20840,12 +20862,12 @@ msgstr ""
 msgid "Rows.Templates"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:196
-#: client/editor/src/app/sidebar/post/rows.tsx:670
+#: client/editor/src/app/sidebar/post/rows.tsx:197
+#: client/editor/src/app/sidebar/post/rows.tsx:655
 msgid "Rows.UseASecurePassword"
 msgstr ""
 
-#: client/editor/src/app/sidebar/post/rows.tsx:644
+#: client/editor/src/app/sidebar/post/rows.tsx:629
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:511
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:514
 msgid "Rows.Visibility"
@@ -23830,7 +23852,7 @@ msgstr ""
 msgid "TemplateWorkbench.DateArchives"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:126
+#: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:129
 #: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:127
 msgid "TemplateWorkbench.FallbackContent"
 msgstr ""
@@ -23899,7 +23921,7 @@ msgid "TemplateWorkbench.TargetDescription"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:106
-#: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:88
+#: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:91
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:643
 msgid "TemplateWorkbench.Template"
 msgstr ""

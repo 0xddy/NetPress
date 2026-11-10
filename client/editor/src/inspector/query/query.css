@@ -102,6 +102,14 @@
   border-bottom-color: var(--npa-wp-separator);
 }
 
+.npe-query__warning {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-inline-start: 4px solid var(--npa-wp-notice-warning-border);
+  background: var(--npa-wp-notice-warning-bg);
+  color: var(--npa-wp-notice-warning-text);
+}
+
 .npe-query .npe-sb-toggle-group {
   flex-wrap: wrap;
   padding: 0;

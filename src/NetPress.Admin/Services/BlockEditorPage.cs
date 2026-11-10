@@ -36,6 +36,7 @@ public static class BlockEditorPage
     /// <param name="ImageDefaultSize">站点媒体设置中的默认图片尺寸。</param>
     /// <param name="CanSwitchEditor">当前用户能切换到经典编辑器。</param>
     /// <param name="SiteEditorReturn">从站点设计工作区进入时使用的已验证返回地址。</param>
+    /// <param name="PostsPerPage">阅读设置中的每页篇数。</param>
     public sealed record Input(
         ContentEditModel Model,
         SiteInfo Site,
@@ -47,7 +48,8 @@ public static class BlockEditorPage
         IReadOnlyList<string>? PostFormats = null,
         string ImageDefaultSize = "large",
         bool CanSwitchEditor = false,
-        string? SiteEditorReturn = null);
+        string? SiteEditorReturn = null,
+        int PostsPerPage = 10);
 
     /// <summary>内容类型支持的功能（前端用的名字）。</summary>
     /// <param name="type">内容类型。</param>
@@ -173,7 +175,7 @@ public static class BlockEditorPage
                 ["icon"] = type.Icon,
                 ["supports"] = supports,
                 ["defaultPostFormat"] = m.Existing is null ? m.Input.Format : null,
-                ["postFormats"] = new JsonArray([.. (input.PostFormats ?? []).Select(static format => (JsonNode?)format)]),
+                ["postFormats"] = type.Name == "post" ? FormatArray(input.PostFormats) : new JsonArray(),
             },
             ["contentId"] = id,
             ["can"] = new JsonObject
@@ -198,6 +200,8 @@ public static class BlockEditorPage
                 ["timeFormat"] = input.Formats.TimeFormat,
                 ["timeZone"] = IanaZone(input.TimeZone),
                 ["weekStart"] = (int)input.Formats.WeekStart,
+                ["postFormats"] = FormatArray(input.PostFormats),
+                ["postsPerPage"] = input.PostsPerPage,
                 ["imageDefaultSize"] = input.ImageDefaultSize,
             },
             ["urls"] = new JsonObject
@@ -242,8 +246,11 @@ public static class BlockEditorPage
     /// <param name="canUnfilteredHtml">能写不过滤的 HTML。</param>
     /// <param name="translator">当前请求的翻译器。</param>
     /// <param name="imageDefaultSize">站点媒体设置中的默认图片尺寸。</param>
+    /// <param name="postFormats">当前主题为文章提供的非标准形式。</param>
+    /// <param name="postsPerPage">阅读设置中的每页篇数。</param>
     /// <returns>JSON 文本。</returns>
-    public static string WriteRegion(RegionEditModel model, SiteInfo site, GeneralSettings formats, string timeZone, bool canUnfilteredHtml, IStringLocalizer translator, string imageDefaultSize = "large")
+    public static string WriteRegion(RegionEditModel model, SiteInfo site, GeneralSettings formats, string timeZone, bool canUnfilteredHtml, IStringLocalizer translator, string imageDefaultSize = "large",
+        IReadOnlyList<string>? postFormats = null, int postsPerPage = 10)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(translator);
@@ -266,6 +273,8 @@ public static class BlockEditorPage
                 ["timeFormat"] = formats.TimeFormat,
                 ["timeZone"] = timeZone,
                 ["weekStart"] = (int)formats.WeekStart,
+                ["postFormats"] = FormatArray(postFormats),
+                ["postsPerPage"] = postsPerPage,
                 ["imageDefaultSize"] = imageDefaultSize,
             },
             ["urls"] = new JsonObject
@@ -292,6 +301,9 @@ public static class BlockEditorPage
         };
         return data.ToJsonString();
     }
+
+    private static JsonArray FormatArray(IReadOnlyList<string>? formats) =>
+        new([.. (formats ?? []).Select(static format => (JsonNode?)format)]);
 
     /// <summary>浏览器认的时区名：Windows 时区名换成 IANA（<c>China Standard Time</c> → <c>Asia/Shanghai</c>），本来就是 IANA 的原样。</summary>
     /// <param name="id">时区。</param>

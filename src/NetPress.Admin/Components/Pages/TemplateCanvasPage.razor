@@ -15,6 +15,7 @@
 @inject AdminModuleContextFactory ModuleContext
 @inject ICapabilityChecker Capabilities
 @inject NetPress.Settings.ISiteOptions SiteOptions
+@inject WritingSettingsService Writing
 
 <PageTitle>@(_title ?? T["Rows.Templates"].Value) · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
@@ -82,9 +83,11 @@
         var pathQuery = QueryString.Create("path", path);
         _editorContext = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, _title, NetPress.Kernel.Shells.RegistrySet.CorePluginId, ct);
         var media = await SiteOptions.MediaAsync(ct);
+        var reading = await SiteOptions.ReadingAsync(ct);
         var unfiltered = await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.HtmlUnfiltered, ct);
         var shell = new RegionEditModel(theme, "", "template", _title, null, snapshot.Document.Body);
-        var data = JsonNode.Parse(BlockEditorPage.WriteRegion(shell, Admin.Site, Clock.Formats, Clock.Zone.Id, unfiltered, T, media.ImageDefaultSize))!.AsObject();
+        var data = JsonNode.Parse(BlockEditorPage.WriteRegion(shell, Admin.Site, Clock.Formats, Clock.Zone.Id,
+            unfiltered, T, media.ImageDefaultSize, Writing.Supported("post"), reading.PostsPerPage))!.AsObject();
         data["type"]!["label"] = T["TemplateWorkbench.Template"].Value;
         var directory = QueryString.Empty;
         var backToDesign = false;

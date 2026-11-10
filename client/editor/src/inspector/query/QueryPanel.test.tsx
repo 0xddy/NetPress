@@ -30,7 +30,9 @@ const query: BlockDefinition = {
     search: { type: "string" },
     author: { type: "integer", min: 1 },
     authors: { type: "array", items: "integer", default: [] },
-    excludeCurrent: { type: "boolean", default: false },
+    excludeCurrent: { type: "boolean" },
+    parents: { type: "array", items: "integer", default: [] },
+    formats: { type: "array", items: "string", default: [] },
     taxonomy: { type: "string" },
     terms: { type: "string" },
     termFilters: { type: "array", items: "object", default: [] },
@@ -105,6 +107,8 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
         ? (/\/users\/7$/u.test(String(input)) ? { id: 7, displayName: "作者七" }
           : /\/users\/8$/u.test(String(input)) ? { id: 8, displayName: "作者八" }
           : { items: [{ id: 7, name: "作者七" }, { id: 8, name: "作者八" }] })
+        : String(input).includes("/content/page")
+        ? (String(input).endsWith("/31") ? { id: 31, title: "页面父级" } : { items: [{ id: 31, title: "页面父级" }] })
         : String(input).includes("/terms/")
         ? {
             items: [
@@ -191,20 +195,31 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   click(button(ui, "自定义"));
   expect(attrs().inherit).toBe(false);
   expect(ui.textContent).toContain("根据特定标准显示文章或自定义文章类型的列表。");
-  const sort = byLabel<HTMLSelectElement>(ui, "排序");
+  const sort = byLabel<HTMLSelectElement>(ui, "排序依据");
   expect(sort.value).toBe("menu_order/asc");
   expect(sort.selectedOptions[0]!.textContent).toContain("已保存的排序");
   expect(ui.textContent).toContain("当前全部选项已隐藏");
   expect(ui.textContent).not.toContain("内部资料");
   click(button(ui, "页面"));
   expect(attrs().postType).toBe("page");
+  expect(sort.selectedOptions[0]!.textContent).toBe("按顺序值升序排列");
+  click(byLabel(ui, "筛选条件 选项"));
+  click(button(document.body, "父级"));
+  const parent = byLabel<HTMLInputElement>(ui, "父级");
+  act(() => parent.focus());
+  edit(parent, "页面父级");
+  await vi.waitFor(() => expect(ui.querySelector('[role="option"]')?.textContent).toBe("页面父级"));
+  click(ui.querySelector<HTMLElement>('[role="option"]')!);
+  expect(attrs().parents).toEqual([31]);
   click(button(ui, "图书"));
   expect(attrs()).toMatchObject({ postType: "book", orderBy: "menu_order", order: "asc" });
+  expect(attrs().parents).toEqual([]);
   for (const value of ["date/desc", "date/asc", "title/asc", "title/desc"]) {
     edit(sort, value);
     const [orderBy, order] = value.split("/");
     expect(attrs()).toMatchObject({ orderBy, order });
   }
+  click(button(ui, "文章"));
   const sticky = byLabel<HTMLSelectElement>(ui, "置顶文章");
   for (const value of ["ignore", "exclude", "only", ""]) {
     edit(sticky, value);
@@ -213,8 +228,12 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   edit(sticky, "ignore");
   click(byLabel(ui, "设置 选项"));
   click(byLabel(document.body, "重置 置顶文章"));
-  expect(attrs()).toMatchObject({ inherit: false, postType: "book", orderBy: "title", order: "desc", sticky: "" });
+  expect(attrs()).toMatchObject({ inherit: false, postType: "post", orderBy: "title", order: "desc", sticky: "" });
   expect(ui.textContent).toContain("置顶文章始终优先显示，无论其发布日期如何。");
+  edit(sticky, "only");
+  click(button(ui, "图书"));
+  expect(attrs().sticky).toBe("");
+  expect(sticky.isConnected).toBe(false);
 
   const perPage = ui.querySelector<HTMLInputElement>("#npe-query-perPage")!;
   expect(perPage.value).toBe("10");
@@ -233,7 +252,7 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
     expect(item.getAttribute("role")).toBe("menuitemcheckbox");
     expect(item.getAttribute("aria-checked")).toBe(checked);
   }
-  expect(button(document.body, "重置全部").disabled).toBe(true);
+  expect(button(document.body, "重置全部").disabled).toBe(false);
   act(() => {
     byLabel(document.body, "隐藏并重置 每页项目").dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
@@ -271,17 +290,18 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
     "限制要显示的页面数目，即使有更多查询结果。要显示所有页面，请使用 0（零）。",
   );
   for (const [name, label, value] of [
-    ["offset", "偏移", "130"],
+    ["offset", "偏移", "80"],
     ["pages", "要显示的最大页面数", "2"],
   ]) {
     const input = byLabel<HTMLInputElement>(ui, label!);
     expect(input.type).toBe("number");
     expect(input.min).toBe("0");
-    expect(input.hasAttribute("max")).toBe(false);
+    const limit = name === "offset" ? 100 : 2147483647;
+    expect(input.getAttribute("max")).toBe(name === "offset" ? "100" : null);
     expect(input.closest(".npe-query__range")).toBeNull();
-    edit(input, "2147483647");
-    expect(attrs()[name!]).toBe(2147483647);
-    for (const invalid of ["", "-1", "1.5", "2147483648"]) {
+    edit(input, String(limit));
+    expect(attrs()[name!]).toBe(limit);
+    for (const invalid of ["", "-1", "1.5", String(limit + 1)]) {
       const beforeEdit = editor.view.state.doc;
       edit(input, invalid);
       expect(editor.view.state.doc).toBe(beforeEdit);
@@ -292,7 +312,7 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
       input.focus();
       input.blur();
     });
-    expect(input.value).toBe("2147483647");
+    expect(input.value).toBe(String(limit));
     edit(input, "0");
     expect(attrs()[name!]).toBe(0);
     expect(input.isConnected).toBe(true);
@@ -300,15 +320,15 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   }
   expect(editor.getTree().blocks[0]!.attrs).toMatchObject({
     perPage: 100,
-    offset: 130,
+    offset: 80,
     pages: 2,
     customQuery: { enabled: true },
   });
   click(button(ui, "默认"));
-  expect(attrs()).toMatchObject({ inherit: true, perPage: 100, offset: 130, pages: 2 });
+  expect(attrs()).toMatchObject({ inherit: true, perPage: 100, offset: 80, pages: 2 });
   expect(ui.querySelector("#npe-query-offset")).toBeNull();
   click(button(ui, "自定义"));
-  expect(byLabel<HTMLInputElement>(ui, "偏移").value).toBe("130");
+  expect(byLabel<HTMLInputElement>(ui, "偏移").value).toBe("80");
   expect(byLabel<HTMLInputElement>(ui, "要显示的最大页面数").value).toBe("2");
 
   // 重挂侧栏时直接从持久化值显示字段，渲染本身不创建文档事务。
@@ -320,8 +340,8 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   });
   expect(editor.view.state.doc).toBe(savedDisplay);
   click(byLabel(ui, "显示 选项"));
-  for (const label of ["每页项目", "偏移", "要显示的最大页面数"])
-    expect(byLabel(document.body, `隐藏并重置 ${label}`).getAttribute("aria-checked")).toBe("true");
+  for (const label of ["隐藏并重置 每页项目", "隐藏并重置 偏移", "隐藏并重置 要显示的最大页面数"])
+    expect(byLabel(document.body, label).getAttribute("aria-checked")).toBe("true");
   act(() => {
     editor.view.dispatch(closeHistory(editor.view.state.tr));
   });
@@ -331,29 +351,31 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   act(() => {
     undo(editor.view.state, editor.view.dispatch);
   });
-  expect(attrs().offset).toBe(130);
-  expect(byLabel<HTMLInputElement>(ui, "偏移").value).toBe("130");
+  expect(attrs().offset).toBe(80);
+  expect(byLabel<HTMLInputElement>(ui, "偏移").value).toBe("80");
   act(() => {
     redo(editor.view.state, editor.view.dispatch);
   });
   expect(ui.querySelector("#npe-query-offset")).toBeNull();
   displayMenu("要显示的最大页面数");
   displayMenu("每页项目");
-  expect(attrs()).toMatchObject({ perPage: 10, offset: 0, pages: 0 });
+  expect(attrs()).toMatchObject({ perPage: 100, offset: 0, pages: 0 });
   expect(ui.querySelector("#npe-query-perPage")).toBeNull();
   expect(ui.querySelector("#npe-query-pages")).toBeNull();
-  displayMenu("重置全部");
-  expect(ui.querySelector<HTMLInputElement>("#npe-query-perPage")!.value).toBe("10");
+  displayMenu("每页项目");
+  expect(ui.querySelector<HTMLInputElement>("#npe-query-perPage")!.value).toBe("100");
   expect(ui.querySelector("#npe-query-offset")).toBeNull();
   expect(ui.querySelector("#npe-query-pages")).toBeNull();
   patch({ perPage: 25, offset: 130, pages: 2 });
   expect(byLabel<HTMLInputElement>(ui, "偏移").value).toBe("130");
   expect(byLabel<HTMLInputElement>(ui, "要显示的最大页面数").value).toBe("2");
   displayMenu("重置全部");
-  expect(attrs()).toMatchObject({ perPage: 10, offset: 0, pages: 0 });
+  expect(attrs()).toMatchObject({ perPage: 25, offset: 0, pages: 0 });
+  expect(ui.querySelector("#npe-query-perPage")).toBeNull();
   expect(ui.querySelector("#npe-query-offset")).toBeNull();
   expect(ui.querySelector("#npe-query-pages")).toBeNull();
   expect(editor.getTree().blocks[0]!.attrs!.customQuery).toEqual({ enabled: true });
+  displayMenu("每页项目");
   edit(ui.querySelector<HTMLInputElement>("#npe-query-perPage")!, "100");
 
   const filterMenu = (name: string) => {
@@ -394,7 +416,7 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   click(ui.querySelector("#npe-query-author")!.parentElement!.querySelector<HTMLButtonElement>("button")!);
   expect(attrs().author).toBeNull();
   expect(ui.querySelector("#npe-query-author")).not.toBeNull();
-  expect(byLabel<HTMLSelectElement>(ui, "排序").value).toBe("modified/desc");
+  expect(byLabel<HTMLSelectElement>(ui, "排序依据").value).toBe("modified/desc");
   await vi.waitFor(() => expect(ui.textContent).toContain("小说"));
   expect(attrs()).toMatchObject({ taxonomy: "genre", terms: "fiction", termFilters: [] });
   click(byLabel(ui, "移除项目"));
@@ -447,7 +469,7 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   expect(attrs()).toMatchObject({
     author: null,
     search: "",
-    excludeCurrent: false,
+    excludeCurrent: null,
     taxonomy: "",
     terms: "",
     termFilters: [],

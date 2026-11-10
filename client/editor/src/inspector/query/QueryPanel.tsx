@@ -8,6 +8,7 @@ import { AppContext } from "../../app/services";
 import { DropdownMenu, type MenuGroup } from "../../app/components/DropdownMenu";
 import { PanelBody } from "../../app/components/PanelBody";
 import { TabPanel } from "../../app/components/Tabs";
+import { postFormats } from "../../app/post-formats";
 import {
   ToggleControl,
   SelectControl,
@@ -20,7 +21,7 @@ import type { EditorStore } from "../../ui/store";
 import { SupportsPanels } from "../supports";
 import { bindingsOf } from "../../bindings/service";
 import { querySupportsClientNavigation } from "../../canvas/query-navigation";
-import { QueryAuthorPicker, QueryTermPicker, type QueryTermSelection } from "./QueryTermPicker";
+import { QueryAuthorPicker, QueryFormatPicker, QueryParentPicker, QueryTermPicker, type QueryTermSelection } from "./QueryTermPicker";
 import "./query.css";
 
 export interface QueryPanelProps {
@@ -35,7 +36,9 @@ export interface QueryPanelProps {
 interface ContentType {
   readonly name: string;
   readonly label: string;
+  readonly itemLabel?: string;
   readonly isPublic: boolean;
+  readonly supports?: readonly string[];
   readonly taxonomies: readonly QueryTaxonomy[];
 }
 
@@ -52,7 +55,7 @@ interface QueryTermFilter {
   readonly includeChildren?: boolean;
 }
 
-type Filter = "termFilters" | "author" | "search" | "excludeCurrent";
+type Filter = "termFilters" | "author" | "search" | "parents" | "formats" | "excludeCurrent";
 type DisplayField = "perPage" | "offset" | "pages";
 
 /** 使用侧栏原有菜单与标题样式，设置组本身常开。 */
@@ -185,22 +188,33 @@ export function QueryPanel({
 
   const text = (name: string, fallback = "") => String(node.attrs[name] ?? fallback);
   const inherit = node.attrs.inherit === true;
-  const region = useContext(AppContext)?.data.region;
-  const defaultInherit = region?.versioned && !region.partHistory || definition.attributes.inherit?.default === true;
+  const app = useContext(AppContext);
+  const region = app?.data.region;
+  const templateType = region?.templateSlug?.split("-")[0];
+  const singular = !region || (templateType != null && ["404", "blank", "single", "page", "custom", "wp"].includes(templateType));
+  const currentType = region ? (templateType === "single" ? "post" : templateType) : app?.data.type.name;
+  const canExclude = (type: string) => !app || (singular && type === currentType);
   const postType = text("postType", "post");
+  const typeDefinition = types.find((type) => type.name === postType);
+  const hierarchical = typeDefinition?.supports?.includes("hierarchy") ?? postType === "page";
+  const orderable = typeDefinition?.supports?.includes("ordering") ?? postType === "page";
+  const siteFormats = app?.data.site.postFormats ?? app?.data.type.postFormats ?? [];
+  const hasFormats = postType === "post" && siteFormats.length > 0;
+  const parents = (node.attrs.parents ?? []) as readonly number[];
+  const formats = (node.attrs.formats ?? []) as readonly string[];
   const orderBy = text("orderBy", "date");
   const order = text("order", "desc");
   const sort = `${orderBy}/${order}`;
   const sticky = text("sticky");
   const settingBindings = bindingsOf(node);
   const settingsFields = [
-    { id: "query-type", label: __("QueryPanel.QueryType"), defaults: { inherit: defaultInherit } },
+    { id: "query-type", label: __("QueryPanel.QueryType"), defaults: { inherit: true } },
     ...(!inherit ? [
       { id: "post-type", label: __("QueryPanel.PostType"), defaults: { postType: definition.attributes.postType?.default ?? "post" } },
       { id: "order-by", label: __("QueryPanel.OrderBy"), defaults: {
         orderBy: definition.attributes.orderBy?.default ?? "date", order: definition.attributes.order?.default ?? "desc",
       } },
-      { id: "sticky", label: __("QueryPanel.StickyPosts"), defaults: { sticky: definition.attributes.sticky?.default ?? "" } },
+      ...(postType === "post" ? [{ id: "sticky", label: __("QueryPanel.StickyPosts"), defaults: { sticky: "" } }] : []),
     ] : []),
   ].map((field) => {
     const attributes = Object.entries(field.defaults);
@@ -211,7 +225,7 @@ export function QueryPanel({
   const resetSettings = Object.fromEntries(settingsFields
     .filter((field) => field.modified && field.writable)
     .flatMap((field) => Object.entries(field.defaults)));
-  const perPage = Number(node.attrs.perPage ?? 10);
+  const perPage = Number(node.attrs.perPage ?? app?.data.site.postsPerPage ?? 10);
   const offset = Number(node.attrs.offset ?? 0);
   const pages = Number(node.attrs.pages ?? 0);
   const author = typeof node.attrs.author === "number" && node.attrs.author !== 0 ? node.attrs.author : null;
@@ -224,7 +238,8 @@ export function QueryPanel({
     .filter(Boolean);
   if (legacyTaxonomy && legacySlugs.length > 0)
     termFilters.push({ taxonomy: legacyTaxonomy, slugs: legacySlugs });
-  const taxonomies = [...(types.find((type) => type.name === postType)?.taxonomies ?? [])];
+  const taxonomies = (typeDefinition?.taxonomies ?? []).filter((taxonomy) => taxonomy.name !== "post-format" ||
+    termFilters.some((filter) => filter.taxonomy === taxonomy.name));
   const registeredTaxonomies = new Set(
     types.flatMap((type) => type.taxonomies.map((taxonomy) => taxonomy.name)),
   );
@@ -255,6 +270,10 @@ export function QueryPanel({
     { value: "date/asc", label: __("QueryPanel.OldestToNewest") },
     { value: "title/asc", label: __("QueryPanel.AZ") },
     { value: "title/desc", label: __("QueryPanel.ZA") },
+    ...(orderable ? [
+      { value: "menu_order/asc", label: __("QueryPanel.MenuOrderAscending") },
+      { value: "menu_order/desc", label: __("QueryPanel.MenuOrderDescending") },
+    ] : []),
   ];
   if (!sortOptions.some((option) => option.value === sort))
     sortOptions.push({
@@ -284,12 +303,14 @@ export function QueryPanel({
       : []),
     { name: "author", label: __("Rows.Author"), active: authors.length > 0, reset: null },
     { name: "search", label: __("QueryPanel.Keyword"), active: text("search") !== "", reset: "" },
-    {
+    ...(hierarchical ? [{ name: "parents" as const, label: __("QueryPanel.Parents"), active: parents.length > 0, reset: [] }] : []),
+    ...(hasFormats ? [{ name: "formats" as const, label: __("QueryPanel.Formats"), active: formats.length > 0, reset: [] }] : []),
+    ...(canExclude(postType) ? [{
       name: "excludeCurrent",
       label: __("QueryPanel.Exclude"),
-      active: node.attrs.excludeCurrent === true,
-      reset: false,
-    },
+      active: typeof node.attrs.excludeCurrent === "boolean",
+      reset: null,
+    } as const] : []),
   ];
   const shown = (name: Filter) =>
     visible.includes(name) || filters.some((filter) => filter.name === name && filter.active);
@@ -345,8 +366,10 @@ export function QueryPanel({
             onChange({
               author: null,
               authors: [],
+              parents: [],
+              formats: [],
               search: "",
-              excludeCurrent: false,
+              excludeCurrent: null,
               termFilters: [],
               taxonomy: "",
               terms: "",
@@ -363,7 +386,7 @@ export function QueryPanel({
   ];
   const displayShown = (name: DisplayField) =>
     displayVisible.includes(name) ||
-    displayFields.some((field) => field.name === name && field.value !== field.reset);
+    (name !== "perPage" && displayFields.some((field) => field.name === name && field.value !== field.reset));
   const changeDisplay = (name: DisplayField, value: number) => {
     setDisplayVisible((current) => (current.includes(name) ? current : [...current, name]));
     onChange({ [name]: value });
@@ -382,7 +405,7 @@ export function QueryPanel({
         onSelect: () => {
           if (displayShown(field.name)) {
             setDisplayVisible(displayVisible.filter((name) => name !== field.name));
-            onChange({ [field.name]: field.reset });
+            if (field.name !== "perPage") onChange({ [field.name]: field.reset });
           } else setDisplayVisible([...displayVisible, field.name]);
         },
       })),
@@ -394,12 +417,11 @@ export function QueryPanel({
           label: __("BindingsPanel.ResetAll"),
           disabled: displayFields.every(
             (field) =>
-              field.value === field.reset &&
-              displayShown(field.name) === (field.name === "perPage"),
+              (field.name === "perPage" || field.value === field.reset) && !displayShown(field.name),
           ),
           onSelect: () => {
-            setDisplayVisible(["perPage"]);
-            onChange({ perPage: 10, offset: 0, pages: 0 });
+            setDisplayVisible([]);
+            onChange({ offset: 0, pages: 0 });
           },
         },
       ],
@@ -491,11 +513,14 @@ export function QueryPanel({
                     { value: "default", label: __("Common.Default") },
                     { value: "custom", label: __("ColorRow.Custom") },
                   ]}
-                  onChange={(value) => onChange({ inherit: value === "default" })}
+                  onChange={(value) => onChange({ inherit: value === "default", ...(value === "default" ? { excludeCurrent: null } : {}) })}
                 />
                 <p class="npe-sb-help">
                   {inherit ? __("Query.InheritedDescription") : __("Query.CustomDescription")}
                 </p>
+                {inherit && app && singular && (
+                  <p class="npe-query__warning" role="status">{__("QueryPanel.InheritSingularWarning")}</p>
+                )}
               </div>
               {!inherit && (
                 <>
@@ -506,7 +531,16 @@ export function QueryPanel({
                       isBlock
                       value={postType}
                       options={typeOptions}
-                      onChange={(value) => onChange({ postType: value })}
+                      onChange={(value) => {
+                        if (value === postType) return;
+                        setVisible((current) => current.filter((name) =>
+                          name !== "parents" && name !== "formats" && (name !== "excludeCurrent" || canExclude(value))));
+                        onChange({
+                          postType: value, parents: [],
+                          ...(value !== "post" ? { sticky: "", formats: [] } : {}),
+                          ...(!canExclude(value) ? { excludeCurrent: null } : {}),
+                        });
+                      }}
                     />
                     <p class="npe-sb-help">
                       {__("QueryPanel.SelectTheTypeOfContentToDisplayPostsPagesOr")}
@@ -520,7 +554,7 @@ export function QueryPanel({
                     )}
                   </div>
                   <SelectControl
-                    label={__("Rows.Order")}
+                    label={__("QueryPanel.OrderBy")}
                     value={sort}
                     options={sortOptions}
                     onChange={(value) => {
@@ -529,17 +563,13 @@ export function QueryPanel({
                       onChange({ orderBy: nextOrderBy, order: nextOrder });
                     }}
                   />
-                  <SelectControl
+                  {postType === "post" && <SelectControl
                     label={__("QueryPanel.StickyPosts")}
                     value={sticky}
                     options={stickyOptions}
-                    help={
-                      sticky === ""
-                        ? __("QueryPanel.StickyPostsAlwaysAppearFirstRegardlessOfTheirPublishDate")
-                        : undefined
-                    }
+                    help={__("QueryPanel.StickyPostsAlwaysAppearFirstRegardlessOfTheirPublishDate")}
                     onChange={(value) => onChange({ sticky: value })}
-                  />
+                  />}
                 </>
               )}
             </QuerySection>
@@ -572,6 +602,7 @@ export function QueryPanel({
                       label={__("QueryPanel.Offset")}
                       value={offset}
                       min={0}
+                      max={100}
                       onChange={(value) => changeDisplay("offset", value)}
                     />
                   )}
@@ -662,11 +693,31 @@ export function QueryPanel({
                       onChange={(value) => changeFilter("search", value)}
                     />
                   )}
-                  {shown("excludeCurrent") && (
+                  {hierarchical && shown("parents") && (
+                    <QueryParentPicker
+                      key={postType}
+                      id={`${prefix}-parents`}
+                      label={__("QueryPanel.Parents")}
+                      context={store.context ?? undefined}
+                      postType={postType}
+                      value={parents}
+                      onChange={(value) => changeFilter("parents", value)}
+                    />
+                  )}
+                  {hasFormats && shown("formats") && (
+                    <QueryFormatPicker
+                      id={`${prefix}-formats`}
+                      label={__("QueryPanel.Formats")}
+                      options={postFormats().filter(({ value }) => value === "standard" || siteFormats.includes(value))}
+                      value={formats}
+                      onChange={(value) => changeFilter("formats", value)}
+                    />
+                  )}
+                  {canExclude(postType) && shown("excludeCurrent") && (
                     <ToggleControl
                       label={__("QueryPanel.ExcludeCurrent")}
                       checked={node.attrs.excludeCurrent === true}
-                      help={sprintf(__("QueryPanel.ExcludeTheCurrentFromTheQuery"), typeLabel)}
+                      help={sprintf(__("QueryPanel.ExcludeTheCurrentFromTheQuery"), typeDefinition?.itemLabel ?? typeLabel)}
                       onChange={(value) => changeFilter("excludeCurrent", value)}
                     />
                   )}

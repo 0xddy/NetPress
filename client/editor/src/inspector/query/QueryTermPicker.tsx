@@ -47,11 +47,35 @@ export function QueryAuthorPicker(props: QueryPickerProps & {
     value={{ ids: props.value, slugs: [] }} onChange={(value) => props.onChange(value.ids)} />;
 }
 
+/** 父级候选来自当前查询的内容类型，和作者使用相同的可移除令牌。 */
+export function QueryParentPicker(props: QueryPickerProps & {
+  readonly postType: string;
+  readonly value: readonly number[];
+  readonly onChange: (value: readonly number[]) => void;
+}) {
+  return <QueryReferencePicker {...props} resource="content" taxonomy={props.postType}
+    value={{ ids: props.value, slugs: [] }} onChange={(value) => props.onChange(value.ids)} />;
+}
+
+/** 可选文章形式来自主题；令牌保存 slug，名称只用于查找和显示。 */
+export function QueryFormatPicker(props: Omit<QueryPickerProps, "context"> & {
+  readonly options: readonly { readonly value: string; readonly label: string }[];
+  readonly value: readonly string[];
+  readonly onChange: (value: readonly string[]) => void;
+}) {
+  const choices = props.options.map(({ value, label }, index) => ({
+    id: index + 1, name: label, slug: value, parentId: null,
+  }));
+  return <QueryReferencePicker {...props} context={undefined} resource="formats" taxonomy="" choices={choices}
+    value={{ ids: [], slugs: props.value }} onChange={(value) => props.onChange(value.slugs)} />;
+}
+
 function QueryReferencePicker({
-  context, taxonomy, id, label, value, unavailable, onChange, resource,
+  context, taxonomy, id, label, value, unavailable, onChange, resource, choices,
 }: QueryPickerProps & {
-  readonly resource: "terms" | "users";
+  readonly resource: "terms" | "users" | "content" | "formats";
   readonly taxonomy: string;
+  readonly choices?: readonly Term[];
   readonly value: QueryTermSelection;
   readonly unavailable?: QueryTermSelection;
   readonly onChange: (value: QueryTermSelection) => void;
@@ -61,9 +85,13 @@ function QueryReferencePicker({
   const slugsKey = JSON.stringify(value.slugs);
   const ids = useMemo(() => [...new Set(value.ids)], [idsKey]);
   const slugs = useMemo(() => [...new Set(value.slugs)], [slugsKey]);
-  const base = `${context?.apiBase.replace(/\/$/u, "")}/${resource}${resource === "terms" ? `/${encodeURIComponent(taxonomy)}` : ""}`;
-  const read = (row: Term & { displayName?: string; userName?: string }): Term =>
-    resource === "terms" ? row : { ...row, name: row.displayName || row.userName || row.name || `#${row.id}`, slug: "", parentId: null };
+  const typed = resource === "terms" || resource === "content";
+  const base = `${context?.apiBase.replace(/\/$/u, "")}/${resource}${typed ? `/${encodeURIComponent(taxonomy)}` : ""}`;
+  const read = (row: Term & { displayName?: string; userName?: string; title?: string }): Term =>
+    resource === "terms" ? row : {
+      id: row.id, name: row.title || row.displayName || row.userName || row.name || `#${row.id}`,
+      slug: "", parentId: null,
+    };
   const [names, setNames] = useState<{ base: string; terms: readonly Term[] }>({ base, terms: [] });
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -145,9 +173,12 @@ function QueryReferencePicker({
     };
   }, [context, base, open, query, searchKey]);
 
-  const currentResult = result?.key === searchKey ? result : undefined;
+  const currentResult = choices ? {
+    terms: choices.filter((item) => item.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())),
+    failed: false,
+  } : result?.key === searchKey ? result : undefined;
   const known = new Map(
-    [...(names.base === base ? names.terms : []), ...(currentResult?.terms ?? [])].map((term) => [
+    [...(choices ?? (names.base === base ? names.terms : [])), ...(currentResult?.terms ?? [])].map((term) => [
       term.id,
       term,
     ]),
@@ -156,14 +187,14 @@ function QueryReferencePicker({
   const tokens: Token[] = ids.map((termId) => ({
     key: `id-${termId}`,
     id: termId,
-    name: known.get(termId)?.name ?? (resource === "users" ? `#${termId}` : sprintf(__("QueryTermPicker.Label"), termId)),
+    name: known.get(termId)?.name ?? (resource === "terms" ? sprintf(__("QueryTermPicker.Label"), termId) : `#${termId}`),
   }));
   for (const slug of slugs) {
     const term = bySlug.get(slug);
-    if (term) {
+    if (term && resource !== "formats") {
       if (!tokens.some((token) => token.id === term.id))
         tokens.push({ key: `id-${term.id}`, id: term.id, name: term.name });
-    } else tokens.push({ key: `slug-${slug}`, slug, name: slug });
+    } else tokens.push({ key: `slug-${slug}`, slug, name: term?.name ?? slug });
   }
   const candidates = [
     ...new Map((currentResult?.terms ?? []).map((term) => [term.id, term])).values(),
@@ -174,7 +205,7 @@ function QueryReferencePicker({
       !unavailable?.slugs.includes(term.slug),
   );
   const active = candidates.find((term) => term.id === activeId);
-  const expanded = open && context !== undefined;
+  const expanded = open && (context !== undefined || choices !== undefined);
 
   const close = () => {
     searchRequest.current?.abort();
@@ -189,7 +220,10 @@ function QueryReferencePicker({
   };
   const add = (term: Term) => {
     setNames({ base, terms: [...known.values()] });
-    change([...tokens, { key: `id-${term.id}`, id: term.id, name: term.name }]);
+    const token = resource === "formats"
+      ? { key: `slug-${term.slug}`, slug: term.slug, name: term.name }
+      : { key: `id-${term.id}`, id: term.id, name: term.name };
+    change([...tokens, token]);
     setQuery("");
     setActiveId(null);
     input.current?.focus();

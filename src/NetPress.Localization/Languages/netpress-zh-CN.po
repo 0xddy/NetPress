@@ -14772,6 +14772,28 @@ msgstr "忽略"
 msgid "QueryPanel.Include"
 msgstr "包括"
 
+#: client/editor/src/inspector/query/QueryPanel.tsx:307
+#: client/editor/src/inspector/query/QueryPanel.tsx:710
+msgid "QueryPanel.Formats"
+msgstr "文章形式"
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:522
+msgid "QueryPanel.InheritSingularWarning"
+msgstr "查询循环放在单篇内容（如文章、页面、404 或空白模板）内时，无法继承当前模板的查询。"
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:274
+msgid "QueryPanel.MenuOrderAscending"
+msgstr "按顺序值升序排列"
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:275
+msgid "QueryPanel.MenuOrderDescending"
+msgstr "按顺序值降序排列"
+
+#: client/editor/src/inspector/query/QueryPanel.tsx:306
+#: client/editor/src/inspector/query/QueryPanel.tsx:700
+msgid "QueryPanel.Parents"
+msgstr "父级"
+
 #. 每页项目
 #: client/editor/src/inspector/query/QueryPanel.tsx:334
 #: client/editor/src/inspector/query/QueryPanel.tsx:528

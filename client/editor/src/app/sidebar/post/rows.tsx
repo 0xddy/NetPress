@@ -10,6 +10,7 @@ import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../../components/Button";
 import { Popover } from "../../components/Popover";
 import { useApp, usePost, type AppServices } from "../../services";
+import { postFormats } from "../../post-formats";
 import {
   CheckboxControl,
   PopoverHeader,
@@ -441,22 +442,6 @@ export function DiscussionRow() {
       )}
     </PostRow>
   );
-}
-
-/** WordPress 编辑器按本地化标签排序；这里保持中文参考站的固定顺序。 */
-function postFormats() {
-  return [
-    { value: "gallery", label: __("PostFormat.Gallery") },
-    { value: "image", label: __("PostFormat.Image") },
-    { value: "quote", label: __("PostFormat.Quote") },
-    { value: "aside", label: __("PostFormat.Aside") },
-    { value: "standard", label: __("PostFormat.Standard") },
-    { value: "status", label: __("PostFormat.Status") },
-    { value: "chat", label: __("PostFormat.Chat") },
-    { value: "video", label: __("PostFormat.Video") },
-    { value: "link", label: __("PostFormat.Link") },
-    { value: "audio", label: __("PostFormat.Audio") },
-  ];
 }
 
 /** 文章形式：改动留在本地，选择之后仍保持弹层打开。 */
