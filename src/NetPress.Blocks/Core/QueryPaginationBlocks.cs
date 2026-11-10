@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,9 +11,11 @@ using NetPress.Routing;
 namespace NetPress.Blocks;
 
 /// <summary>本循环的分页结果和地址；每个循环覆盖上下文，嵌套时不借用父循环的状态。</summary>
-internal sealed record QueryPaginationState(ContentPage Result, Func<int, string> Url)
+internal sealed record QueryPaginationState(ContentPage Result, Func<int, string> Url, int Maximum = 0, bool WordPress = false)
 {
     internal const string ContextKey = "netpress.queryPagination";
+
+    internal int TotalPages => Maximum > 0 ? Math.Min(Maximum, Result.TotalPages) : Result.TotalPages;
 
     internal static QueryPaginationState? From(BlockRenderContext context)
         => context.Context.GetValueOrDefault(ContextKey) as QueryPaginationState;
@@ -20,7 +23,7 @@ internal sealed record QueryPaginationState(ContentPage Result, Func<int, string
     internal static bool IsPatternThumbnail(BlockRenderContext context)
         => context.Options.Preview && context.Context.GetValueOrDefault(BlockContextKeys.PatternThumbnail) is true;
 
-    internal static string Parameter(BlockRenderContext context)
+    internal static string InstanceKey(BlockRenderContext context)
     {
         var path = context.Context.GetValueOrDefault(CoreBlockRenderer.RenderPathKey) as string ?? "0";
         var id = string.IsNullOrEmpty(context.Block.Id) ? path : context.Block.Id + "-" + path;
@@ -28,21 +31,42 @@ internal sealed record QueryPaginationState(ContentPage Result, Func<int, string
         return "query-" + content + "-" + id + "-page";
     }
 
-    internal static int RequestedPage(BlockRenderContext context, string parameter)
+    internal static string? WordPressKey(Block block)
+    {
+        // 原生模板保留完整 query；本站自己的 WXR 投影不改变已保存查询的分页范围。
+        if (block.Attrs is not { ValueKind: JsonValueKind.Object } attrs ||
+            !attrs.TryGetProperty("query", out var query) || query.ValueKind != JsonValueKind.Object ||
+            !query.TryGetProperty("inherit", out var inherit) ||
+            inherit.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+            attrs.TryGetProperty("metadata", out var metadata) && metadata.ValueKind == JsonValueKind.Object &&
+                metadata.TryGetProperty("netpressQuery", out var projection) && projection.ValueKind == JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var id = block.GetInt32("queryId", -1);
+        return id < 0 ? "query-page" : "query-" + id.ToString(CultureInfo.InvariantCulture) + "-page";
+    }
+
+    internal static int RequestedPage(BlockRenderContext context, string parameter, string instance)
     {
         if (context.Options.Preview)
             return context.Context.GetValueOrDefault(BlockContextKeys.QueryPreviewPage) is int previewPage and > 0 ? previewPage : 1;
-        return int.TryParse(Http(context)?.Query[parameter], NumberStyles.None, CultureInfo.InvariantCulture, out var page) && page > 0 ? page : 1;
+        var query = Http(context)?.Query;
+        var value = query?.TryGetValue(parameter, out var canonical) == true ? canonical : query?[instance];
+        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var page) && page > 0 ? page : 1;
     }
 
-    internal static QueryPaginationState Independent(BlockRenderContext context, ContentPage result, string parameter)
+    internal static QueryPaginationState Independent(BlockRenderContext context, ContentPage result, string parameter, string instance, int maximum)
     {
         var http = Http(context);
         var path = http is null ? "/" : (http.PathBase + http.Path).ToString();
-        var query = http?.Query.Where(pair => !string.Equals(pair.Key, parameter, StringComparison.OrdinalIgnoreCase)).ToArray() ?? [];
-        return new(result, page => context.Options.Preview ? "#" : path + QueryString.Create(page > 1
+        var wordpress = parameter != instance;
+        var query = http?.Query.Where(pair => !string.Equals(pair.Key, parameter, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(pair.Key, instance, StringComparison.OrdinalIgnoreCase)).ToArray() ?? [];
+        return new(result, page => context.Options.Preview ? "#" : path + QueryString.Create(page > 1 || wordpress
             ? [.. query, new KeyValuePair<string, StringValues>(parameter, page.ToString(CultureInfo.InvariantCulture))]
-            : query));
+            : query), maximum, wordpress);
     }
 
     internal static QueryPaginationState Inherited(BlockRenderContext context, IRequestContext request)
@@ -87,7 +111,7 @@ public sealed class QueryPaginationBlock : BlockRenderer
     {
         ArgumentNullException.ThrowIfNull(context);
         if (!context.Options.UseTemplateExamples && !QueryPaginationState.IsPatternThumbnail(context) &&
-            QueryPaginationState.From(context) is not { Result.TotalPages: > 1 })
+            QueryPaginationState.From(context) is not { TotalPages: > 1 })
         {
             return Html.Empty;
         }
@@ -125,13 +149,13 @@ public sealed class QueryPaginationLinkBlock : BlockRenderer
         }
         else
         {
-            if (QueryPaginationState.From(context) is not { } state || state.Result.TotalPages < 2
-                || (previous ? !state.Result.HasPrevious : !state.Result.HasNext))
+            if (QueryPaginationState.From(context) is not { } state || state.TotalPages < 2 ||
+                (previous ? !state.Result.HasPrevious || state.WordPress && state.Result.Page > state.TotalPages : state.Result.Page >= state.TotalPages))
             {
                 return new(Html.Empty);
             }
 
-            var number = previous ? Math.Min(state.Result.Page - 1, state.Result.TotalPages) : state.Result.Page + 1;
+            var number = previous ? Math.Min(state.Result.Page - 1, state.TotalPages) : state.Result.Page + 1;
             destination = $" href=\"{Html.Escape(state.Url(number))}\" rel=\"{(previous ? "prev" : "next")}\"";
         }
 
@@ -170,15 +194,15 @@ public sealed class QueryPaginationNumbersBlock : BlockRenderer
         var midSize = Math.Clamp(context.Block.GetInt32("midSize", 2), 0, 5);
         if (context.Options.UseTemplateExamples)
             return new(Example(context, midSize));
-        if (QueryPaginationState.From(context) is not { Result.TotalPages: > 1 } state)
+        if (QueryPaginationState.From(context) is not { TotalPages: > 1 } state)
         {
             return new(Html.Empty);
         }
 
         var result = state.Result;
-        var current = Math.Clamp(result.Page, 1, result.TotalPages);
-        var pages = new SortedSet<int> { 1, result.TotalPages };
-        for (var page = Math.Max(1L, (long)current - midSize); page <= Math.Min(result.TotalPages, (long)current + midSize); page++)
+        var current = Math.Clamp(result.Page, 1, state.TotalPages);
+        var pages = new SortedSet<int> { 1, state.TotalPages };
+        for (var page = Math.Max(1L, (long)current - midSize); page <= Math.Min(state.TotalPages, (long)current + midSize); page++)
         {
             pages.Add((int)page);
         }

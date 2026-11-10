@@ -1543,6 +1543,43 @@ public sealed class QueryLoopBindingTests
         Assert.Empty(Elements(offsetBeyond, "np-query-pagination"));
         Assert.Single(Elements(offsetBeyond, "np-query-no-results"));
 
+        // 原版共享 ID 只联动同组循环，偏移量不会缩短非空页上的原版页码。
+        var native = new { inherit = false };
+        var shared = PaginationQuery(new { search, perPage = 6, offset = 7, queryId = 7, query = native, enhancedPagination = true }, "native-short");
+        var peer = PaginationQuery(new { search, perPage = 1, queryId = 7, query = native, enhancedPagination = true, orderBy = "title", order = "asc" }, "native-peer");
+        var other = PaginationQuery(new { search, perPage = 1, queryId = 8, query = native, orderBy = "title", order = "asc" }, "native-other");
+        var projected = PaginationQuery(new
+        {
+            search,
+            perPage = 1,
+            queryId = 7,
+            query = native,
+            orderBy = "title",
+            order = "asc",
+            metadata = new { netpressQuery = new { version = 1 } },
+        }, "local-projection");
+        await SetTemplateAsync("index", shared, peer, other, projected);
+        loops = Elements(await ReadAsync(initialUrl), "np-query");
+        Assert.Equal("query-7-page", (string?)loops[0].Attribute("data-np-query-shared"));
+        Assert.Equal("query-7-page", (string?)loops[1].Attribute("data-np-query-shared"));
+        Assert.Equal("query-8-page", (string?)loops[2].Attribute("data-np-query-shared"));
+        Assert.Null(loops[3].Attribute("data-np-query-shared"));
+        Assert.Equal(["1", "2", "3"], Elements(loops[0], "page-numbers").Select(static element => element.Value));
+        var nativeNext = Href(loops[0], "np-query-pagination-next");
+        Assert.Equal("query-7-page", PageParameter(nativeNext));
+        var oldKey = Assert.IsType<XAttribute>(loops[1].Attribute("data-np-query-key")).Value;
+        Assert.NotEqual("query-7-page", oldKey);
+        var legacyWindow = Elements(await ReadAsync(QueryHelpers.AddQueryString(initialUrl, oldKey, "2")), "np-query");
+        Assert.Equal(Titles(loops[0]), Titles(legacyWindow[0]));
+        Assert.Equal([posts[0].Title], Titles(legacyWindow[1]));
+        var sharedPage = Elements(await ReadAsync(QueryHelpers.AddQueryString(nativeNext, oldKey, "3")), "np-query");
+        Assert.Empty(Titles(sharedPage[0]));
+        Assert.Empty(Elements(sharedPage[0], "np-query-pagination"));
+        Assert.Single(Elements(sharedPage[0], "np-query-no-results"));
+        Assert.Equal([posts[0].Title], Titles(sharedPage[1]));
+        Assert.Equal(Titles(loops[2]), Titles(sharedPage[2]));
+        Assert.Equal(Titles(loops[3]), Titles(sharedPage[3]));
+
         // 嵌套查询覆盖父结果，空子查询也只控制自己的 no-results；返回外层后仍保留外层文章。
         var outer = PaginationQuery(new { search = posts[0].Title, perPage = 1 });
         outer.Children[0].Children =

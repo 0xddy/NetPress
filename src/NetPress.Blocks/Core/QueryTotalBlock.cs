@@ -9,9 +9,10 @@ internal sealed class QueryTotalBlock : BlockRenderer
     public override ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (QueryPaginationState.From(context)?.Result is not { } result)
+        if (QueryPaginationState.From(context) is not { } state)
             return ValueTask.FromResult(Html.Empty);
 
+        var result = state.Result;
         var translator = PostData.Translator(context.Services);
         var culture = CultureInfo.CurrentCulture;
         var total = result.Total.ToString(culture);
@@ -19,7 +20,8 @@ internal sealed class QueryTotalBlock : BlockRenderer
         if (context.Block.GetString("displayType") == "range-display")
         {
             var first = result.Items.Count == 0 ? 0 : (long)(result.Page - 1) * result.PageSize + 1;
-            var last = result.Items.Count == 0 ? 0 : Math.Min(first + result.Items.Count - 1, result.Total);
+            var displayed = state.WordPress ? result.PageSize : result.Items.Count;
+            var last = result.Items.Count == 0 ? 0 : Math.Min(first + displayed - 1, result.Total);
             label = first == last
                 ? translator["QueryTotal.ResultAt", first.ToString(culture), total].Value
                 : translator["QueryTotal.ResultRange", first.ToString(culture), last.ToString(culture), total].Value;

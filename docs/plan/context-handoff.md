@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W85 基准 `ba8cddd5`，Docker WordPress 7.1.3／二〇二五 1.5，本站最终 5320。核读三个原版新闻首页样板、查询参数、偏移、分页与 found_posts。12／14 篇，1440／390px，三个首页、归档、搜索共 20 组双站验收，结果顺序、页码、空页、返回和旧链接通过。数字共享组及无 ID 独立局部导航两宽通过，独立查询焦点和参数保留，夹具已清理。Debug／Release 最终各 795 过、58 条件跳过，零警告。G 盘 `w85-freeze.json`、`w85-discovery-*.json`、`w85-accepted-final-*.json`，台账 `#news-query-pagination`。本批使用原版页码语义于原版查询树，本站旧 WXR 投影仍保持独立。接续可核查询循环经真实编辑器复制或 WXR 导出、重导入时的分组和导航契约，并对照 E-036 及 E-039。
+
 - TT5-W84 基准 `f5b6a4a8`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5317。核读 `Caption`、原版分组行列命令与区块声明。补齐表格图注富文本、移除撤销、多行表头、画布真实 th、分组提示和按选区启用的工具栏。两端 1440／390px 真实输入、插行插列、列对齐、保存重开、访客分组均通过。桌面顶部工具栏偏好已恢复，夹具已清理。多行表头兼容旧记录，HTML／WXR 及组内 rowspan 复验。Debug 795 过、58 条件跳过，Release 首跑仅参考文档生成检查，刷新后定向通过。编辑器 1013 项。G 盘 `w84-freeze.json`、`w84-discovery-*.json`、`w84-reference-*-wp.json`、`w84-accepted-*-np.json`，台账 `#table-caption-and-sections`。画布以单一格网承载编辑，公开输出采用实际 HTML 分组。下一批从 E-039 余项和主题匿名页台账交叉筛选同一页面流程，先核对源码和真实操作再冻结。
 
 - TT5-W83 基准 `89c71ac9`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5316。核读分栏、单栏和表格区块声明、原版命令、工具栏及 CSS。实测增加栏数保持比例和自动栏宽、父子垂直对齐、桌面拖动撤销、窄屏堆叠和表格分组重置。两端 1440／390px 保存、重开、访客验证通过，夹具已清理。保留减少栏数合并正文及表格工具栏提升首行行为。Debug／Release 构建零警告，各 795 项通过、58 项按条件跳过，编辑器 1011 项通过。G 盘 `w83-native-layout-{metadata,source}.json`、`w83-freeze.json`、`w83-discovery-{wp,np}.json`、`w83-reference-*-wp.json` 和 `w83-accepted-*-np.json`，台账 `#columns-and-table-authoring`。继续按 E-039 核表格工具栏图注与画布分组及相关区块。另将 C 盘 3 个已停用的 TT5 临时目录中的 78 个文件（260715 字节）移到 G 盘，校验哈希。清单 `c-temp-recovery-w83/move-report.json`。

@@ -24,11 +24,13 @@
   const address = (root, href) => {
     const url = new URL(href, location.href);
     const current = new URL(location.href);
-    const own = root.dataset.npQueryParameter;
+    const own = root.dataset.npQueryParameter || root.dataset.npQueryShared;
+    const legacy = root.dataset.npQueryShared ? root.dataset.npQueryKey : null;
     const names = new Set([...current.searchParams.keys(), ...url.searchParams.keys()]);
     for (const name of names) {
       if (!name.startsWith("query-") || name === own) continue;
       url.searchParams.delete(name);
+      if (name === legacy) continue;
       for (const value of current.searchParams.getAll(name)) url.searchParams.append(name, value);
     }
     return url;
@@ -103,7 +105,7 @@
       if (!restore) history.pushState(state(), "", url.href);
       // 已登记的脚本可据此接新根，并释放已卸载的观察器与媒体监听。
       document.dispatchEvent(new CustomEvent("netpress:content-updated", { detail: { added: replacements, removed: roots } }));
-      for (const root of document.querySelectorAll(selector)) {
+      for (const root of document.querySelectorAll(selector + ",[data-np-query-shared]")) {
         for (const link of root.querySelectorAll(".np-query-pagination a[href]")) {
           if (link.closest(".np-query") === root) link.href = address(root, link.href).href;
         }
@@ -134,6 +136,9 @@
     const link = event.target instanceof Element ? event.target.closest(".np-query-pagination a[href]") : null;
     const root = link?.closest(".np-query");
     if (!root?.matches(selector) || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+    const shared = root.dataset.npQueryShared;
+    if (shared && Array.from(document.querySelectorAll("[data-np-query-shared]"))
+      .some(peer => peer !== root && peer.dataset.npQueryShared === shared)) return;
     const url = address(root, link.href);
     if (url.origin !== location.origin || !["http:", "https:"].includes(url.protocol)) return;
     event.preventDefault();

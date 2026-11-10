@@ -96,6 +96,9 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         var extra = new Dictionary<string, object?>(StringComparer.Ordinal);
         QueryPaginationState pagination;
         var inheritedQuery = false;
+        var instance = QueryPaginationState.InstanceKey(context.Inner);
+        var wordpress = QueryPaginationState.WordPressKey(context.Block);
+        var parameter = wordpress ?? instance;
         if (attrs.Inherit == true && context.Services.GetService<IRequestContext>() is { } request && request.IsResolved)
         {
             inheritedQuery = true;
@@ -127,12 +130,16 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
                 query = query with { ExcludeIds = [.. query.ExcludeIds, current] };
             }
 
-            var parameter = QueryPaginationState.Parameter(context);
-            query = query with { Page = QueryPaginationState.RequestedPage(context, parameter), Offset = Math.Max(attrs.Offset ?? 0, 0) };
+            query = query with { Page = QueryPaginationState.RequestedPage(context, parameter, instance), Offset = Math.Max(attrs.Offset ?? 0, 0) };
             var result = context.Services.GetService<IContentStore>() is { } store
                 ? await store.QueryAsync(query, context.CancellationToken).ConfigureAwait(false)
                 : ContentPage.Empty;
-            if (attrs.Pages is > 0)
+            if (wordpress is not null)
+            {
+                // WP_Query 只在有结果时计算 found_posts，且其计数不扣固定偏移量。
+                result = result with { Total = result.Items.Count == 0 ? 0 : (int)Math.Min(int.MaxValue, (long)result.Total + query.Offset) };
+            }
+            else if (attrs.Pages is > 0)
             {
                 result = result with
                 {
@@ -143,21 +150,21 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
 
             extra[BlockContextKeys.Query] = query;
             extra[InheritedKey] = result;
-            pagination = QueryPaginationState.Independent(context, result, parameter);
+            pagination = QueryPaginationState.Independent(context, result, parameter, instance, wordpress is null ? 0 : attrs.Pages ?? 0);
         }
 
         extra[QueryPaginationState.ContextKey] = pagination;
         var tag = attrs.TagName is { } name && Tags.Contains(name, StringComparer.Ordinal) ? name : "div";
         var inner = await context.RenderChildrenAsync(extra).ConfigureAwait(false);
-        var navigation = "";
+        var shared = !inheritedQuery && wordpress is not null && !context.Options.Preview;
+        var navigation = shared ? " data-np-query-shared=\"" + Html.Escape(parameter) + "\"" : "";
         if (!context.Options.Preview && context.Block.GetBoolean("enhancedPagination") &&
             context.Services.GetService<IBlockRegistry>() is { } registry && QueryNavigationAssets.Compatible(context.Block, registry))
         {
             context.Services.GetService<QueryNavigationAssets>()?.Enqueue();
-            var key = QueryPaginationState.Parameter(context.Inner);
             var translator = PostData.Translator(context.Services);
-            navigation = " data-np-query-enhanced=\"true\" data-np-query-key=\"" + Html.Escape(key) +
-                "\" data-np-query-parameter=\"" + Html.Escape(inheritedQuery ? "page" : key) +
+            navigation += " data-np-query-enhanced=\"true\" data-np-query-key=\"" + Html.Escape(instance) +
+                "\" data-np-query-parameter=\"" + Html.Escape(inheritedQuery ? "page" : parameter) +
                 "\" data-np-query-loading=\"" + Html.Escape(translator["QueryNavigation.Loading"].Value) +
                 "\" data-np-query-loaded=\"" + Html.Escape(translator["QueryNavigation.Loaded"].Value) + "\"";
         }
