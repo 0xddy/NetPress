@@ -681,17 +681,26 @@ input.npe-file {
 
 /* 图集 / 视频 / 嵌入的外壳在各自的节点视图文件里说明；共用的格子样式 */
 
-/* 前台的 .np-gallery 本身是网格（格子是它的直接孩子）；画布里格子在 .npe-gallery__grid 里，figure 自己不能是网格，
-   否则空态盒、说明都被挤成一列。选择器比画布样式表里的 .npe-canvas .np-gallery 更具体才压得住 */
+/* 画布的行容器在图集外壳内，避免将媒体按钮和占位盒排进图片行。 */
 .npe-canvas .npe-doc .npe-gallery {
   display: block;
 }
 
-.npe-gallery__grid {
-  display: grid;
-  grid-template-columns: repeat(var(--npe-columns, 3), minmax(0, 1fr));
+.npe-gallery__grid,
+.npe-gallery__dynamic {
+  --npe-gallery-live-columns: var(--npe-columns, 3);
+
+  display: flex;
+  flex-wrap: wrap;
   row-gap: inherit;
   column-gap: inherit;
+}
+
+@container npe-canvas-width (width < 600px) {
+  .npe-gallery__grid,
+  .npe-gallery__dynamic {
+    --npe-gallery-live-columns: min(2, var(--npe-columns, 3));
+  }
 }
 
 .npe-gallery[data-columns="1"] {
@@ -724,11 +733,15 @@ input.npe-file {
 
 /* 真正子区块的说明仍可编辑，整体说明跨过所有图片列。 */
 .npe-gallery__grid > .npe-gallery__caption {
-  grid-column: 1 / -1;
+  flex: 0 0 100%;
 }
 
-.npe-gallery__grid > .npe-image.npe-gallery__item {
+.npe-gallery__grid > .npe-image.npe-gallery__item,
+.npe-gallery__dynamic > .np-image {
+  --npe-gallery-gap: var(--np-gallery-column-gap, var(--np-gallery-gap-default, var(--np-style-block-gap, .5em)));
+
   display: flex;
+  flex: 1 1 max(0px, calc((100% - (var(--npe-gallery-live-columns) - 1) * var(--npe-gallery-gap)) / var(--npe-gallery-live-columns)));
   flex-direction: column;
   min-width: 0;
   aspect-ratio: auto;
@@ -960,13 +973,14 @@ input.npe-file {
   height: var(--np-embed-height);
 }
 
-/* 本站文章按沙箱消息调整高度，说明开态沿用媒体说明插件。 */
-.npe-embed[data-provider="wordpress"] .npe-embed__frame {
-  aspect-ratio: auto;
+/* 站内卡片固定模式采用沙箱回报高度，响应式模式沿用预览比例。 */
+.npe-embed[data-provider="wordpress"].np-embed--fixed .npe-embed__frame {
+  width: min(600px, 100%);
 }
 
-.npe-embed[data-provider="wordpress"] .npe-embed__body .npe-embed__frame iframe {
-  height: 200px;
+.npe-embed[data-provider="wordpress"].np-embed--fixed .npe-embed__frame iframe {
+  width: 100%;
+  height: var(--npe-embed-frame-height, 200px);
 }
 
 .npe-embed:not([data-state="ready"]) > .npe-caption,

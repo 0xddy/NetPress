@@ -284,12 +284,18 @@ internal static partial class BlockLayout
         return Pair(row, column);
     }
 
-    internal static string? GapAxes(JsonElement attrs)
+    internal static string? GapAxes(JsonElement attrs, bool gallery = false)
     {
-        if (attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty("blockGap", out var gap) && gap.ValueKind == JsonValueKind.Object)
-            return Pair(Spacing(Text(gap, "top")), Spacing(Text(gap, "left")));
         var scalar = Gap(attrs);
-        return Pair(scalar, scalar);
+        var row = scalar;
+        var column = scalar;
+        if (attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty("blockGap", out var gap) && gap.ValueKind == JsonValueKind.Object)
+        {
+            row = Spacing(Text(gap, "top"));
+            column = Spacing(Text(gap, "left"));
+        }
+        var declarations = Pair(row, column);
+        return gallery && column is not null ? declarations + ";--np-gallery-column-gap:" + column : declarations;
     }
 
     private static string? Pair(string? row, string? column) => (row, column) switch

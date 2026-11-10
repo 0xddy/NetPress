@@ -111,11 +111,12 @@ internal static class RootAuthoringTransfer
         var nativeEmbedType = providerName switch
         {
             "youtube" or "vimeo" or "dailymotion" => "video",
+            "wordpress" => "wp-embed",
             "spotify" => playback?.Kind ?? "rich",
             _ => null,
         };
         var allowResponsive = block.GetBoolean("allowResponsive", fallback: true);
-        if (nativeEmbedType == "video")
+        if (nativeEmbedType is "video" or "wp-embed")
             SetEmbedAspectClasses(appearance, allowResponsive, playback);
         // 只复用共享样式的校验和标准编码；不让 group 的布局/位置改变这四类外壳。
         var group = new Block { Type = "core/group", Attrs = JsonSerializer.SerializeToElement(appearance) };

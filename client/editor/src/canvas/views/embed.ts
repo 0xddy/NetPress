@@ -337,8 +337,7 @@ export class EmbedView implements NodeView {
     frame.innerHTML = info.html;
     if (info.provider === "wordpress") this.connectFrame(frame);
     const iframe = frame.querySelector("iframe");
-    const resizable = !!iframe && info.provider !== "wordpress" &&
-      (info.provider === "spotify" || hasIntrinsicSize(iframe));
+    const resizable = !!iframe && (info.provider === "wordpress" || info.provider === "spotify" || hasIntrinsicSize(iframe));
     this.chrome.appendChild(frame);
     this.setState("ready", resizable);
   }
@@ -357,7 +356,7 @@ export class EmbedView implements NodeView {
       if (data.secret !== secret || data.message !== "height" ||
           typeof data.value !== "number" || !Number.isFinite(data.value)) return;
       const height = Math.max(200, Math.min(1000, data.value));
-      iframe.style.height = `${height}px`;
+      iframe.style.setProperty("--npe-embed-frame-height", `${height}px`);
     };
     iframe.addEventListener("load", ready);
     host.addEventListener("message", receive);

@@ -147,8 +147,12 @@ public sealed class GalleryBlock : BlockRenderer<GalleryAttrs>
     {
         var mode = context.TypedAttrs?.NavigationButtonType;
         var text = PostData.Translator(context.Services);
-        return new StringBuilder("<figure").Append(context.Wrapper(context.Block.GetBoolean("imageCrop", true) ? "np-gallery is-cropped" : "np-gallery")).Append(identity).Append(" data-columns=\"")
-            .Append(Math.Clamp(context.TypedAttrs?.Columns ?? Math.Min(3, count), 1, 8).ToString(CultureInfo.InvariantCulture))
+        var columns = Math.Clamp(context.TypedAttrs?.Columns ?? Math.Min(3, count), 1, 8).ToString(CultureInfo.InvariantCulture);
+        var wrapper = context.WrapperAttributes;
+        var style = "--np-gallery-columns:" + columns + ";" + wrapper.Style;
+        var classes = context.Block.GetBoolean("imageCrop", true) ? "np-gallery is-cropped" : "np-gallery";
+        return new StringBuilder("<figure").Append((wrapper with { Style = style }).ToAttributes(classes)).Append(identity).Append(" data-columns=\"")
+            .Append(columns)
             .Append("\" data-np-gallery-nav=\"").Append(mode is "text" or "both" ? mode : "icon")
             .Append("\" data-previous-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.PreviousImage")].Value))
             .Append("\" data-next-label=\"").Append(Html.Escape(text[I18n.Mark("Gallery.NextImage")].Value))
@@ -357,6 +361,10 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
             if (embed.Provider == "wordpress")
             {
                 context.Services.GetService<EmbedAssets>()?.Enqueue();
+                if (context.TypedAttrs.AllowResponsive != false)
+                {
+                    sizing = " np-embed--responsive";
+                }
             }
             else
             {

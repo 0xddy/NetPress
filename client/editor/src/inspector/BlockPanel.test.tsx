@@ -192,7 +192,7 @@ const THREE: BlockTree = {
   ],
 };
 
-it("嵌入侧栏仅为就绪视频提供媒体设置，切换和重置独立撤销", async () => {
+it("就绪的视频和站内嵌入提供媒体设置，切换和重置独立撤销", async () => {
   const vimeo = "https://vimeo.com/76979871";
   const youtube = "https://www.youtube.com/watch?v=M7lc1UVf-VE";
   const local = "https://site.test/post";
@@ -273,7 +273,8 @@ it("嵌入侧栏仅为就绪视频提供媒体设置，切换和重置独立撤�
 
     expect(setSource(local)).toBe(true);
     await flush();
-    expect(field()).toBeNull();
+    expect(field()?.checked).toBe(false);
+    expect(field()?.disabled).toBe(true);
     expect(setSource(offline)).toBe(true);
     await flush();
     expect(field()).toBeNull();
@@ -4125,10 +4126,14 @@ describe("检查器 · 区块标签", () => {
       ui.querySelector<HTMLInputElement>(`.npe-video-settings input[id$='-${name}']`)!;
     expect(control("playsInline").checked).toBe(true);
     expect(control("controls").checked).toBe(true);
-    for (const name of ["autoplay", "loop", "muted", "controls", "playsInline"]) {
+    for (const name of ["autoplay", "loop", "controls"]) {
       control(name).click();
       await flush();
     }
+    expect(control("muted").checked).toBe(true);
+    expect(control("muted").disabled).toBe(true);
+    expect(control("playsInline").checked).toBe(true);
+    expect(control("playsInline").disabled).toBe(true);
     const preload = ui.querySelector<HTMLSelectElement>("select[id$='-preload']")!;
     preload.value = "none";
     preload.dispatchEvent(new Event("change", { bubbles: true }));
@@ -4144,7 +4149,6 @@ describe("检查器 · 区块标签", () => {
       loop: true,
       muted: true,
       controls: false,
-      playsInline: false,
       preload: "none",
       poster: "/poster.jpg",
       pluginHint: { keep: true },

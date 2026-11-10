@@ -10,12 +10,15 @@ import { pageBranches, pageListNavigation, type PageItem, type PageBranch } from
 import { blockRange, blockTarget, definitionOf, type DocState } from "../canvas/blocks";
 import { isPluginBlock } from "../inserter/catalog";
 import { hasQuoteLead, nodeName, UNKNOWN } from "../schema/schema";
+import { GALLERY_CAPTION } from "../schema/canvas";
 import type { Codec } from "../serialize/json";
 import { findById } from "../serialize/ids";
 import { rowAnchor, rowImage, rowLabel } from "./labels";
 import { isSharedNavigation } from "../canvas/navigation-menu";
 
-export const SCOPED_LIST_ROOTS = ["core/list", "core/navigation", "core/accordion"];
+export const SCOPED_LIST_ROOTS = ["core/list", "core/navigation", "core/accordion", "core/gallery"];
+
+const listBlock = (node: Node): boolean => node.isBlock && node.type.name !== GALLERY_CAPTION;
 
 /** 树里的一行。 */
 export interface TreeRow {
@@ -104,7 +107,7 @@ export function buildTree(
   const hasVisibleChildren = (parent: Node, start: number, from: number): boolean => {
     let visible = false;
     parent.forEach((child, offset, index) => {
-      if (visible || index < from || !child.isBlock) return;
+      if (visible || index < from || !listBlock(child)) return;
       const at = start + offset;
       if (includes(child, at)) visible = true;
       else {
@@ -124,11 +127,11 @@ export function buildTree(
   ): void => {
     let setSize = 0;
     parent.forEach((node, _offset, index) => {
-      if (index >= from && node.isBlock) setSize++;
+      if (index >= from && listBlock(node)) setSize++;
     });
     let posInSet = 0;
     parent.forEach((node, offset, index) => {
-      if (index < from || !node.isBlock) return;
+      if (index < from || !listBlock(node)) return;
       posInSet++;
       const pos = start + offset;
       const key = rowKey(node, pos);
@@ -141,7 +144,7 @@ export function buildTree(
       const branches = pageList ? pageBranches(pages, Number(node.attrs.parentPageID ?? 0)) : [];
       const expandable = pageList
         ? branches.length > 0
-        : childFrom !== null && (context ? hasVisibleChildren(node, pos + 1, childFrom) : node.childCount > childFrom);
+        : childFrom !== null && hasVisibleChildren(node, pos + 1, childFrom);
       const open = expandable && expanded.has(key);
       const definition = node.type.name === UNKNOWN ? undefined : definitionOf(codec, node.type);
       const self = rows.length;

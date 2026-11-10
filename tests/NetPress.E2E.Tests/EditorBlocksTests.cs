@@ -633,7 +633,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         main = front.Locator("main");
         await Assertions.Expect(main.Locator("figure.np-embed iframe")).ToHaveAttributeAsync("src", new Regex("player\\.bilibili\\.com"));
         await Assertions.Expect(main.Locator("figure.np-gallery img")).ToHaveCountAsync(2);
-        Assert.Equal("grid", await main.Locator("figure.np-gallery").EvaluateAsync<string>("el => getComputedStyle(el).display"));
+        Assert.Equal("flex", await main.Locator("figure.np-gallery").EvaluateAsync<string>("el => getComputedStyle(el).display"));
     }
 
     [Fact]

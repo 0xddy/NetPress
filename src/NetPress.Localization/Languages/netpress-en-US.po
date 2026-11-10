@@ -19919,6 +19919,14 @@ msgstr "When enabled, the video plays directly in mobile browsers instead of ope
 msgid "VideoSettings.Controls"
 msgstr "Playback controls"
 
+#: client/editor/src/inspector/VideoSettingsPanel.tsx
+msgid "VideoSettings.MutedAutoplayHelp"
+msgstr "Muted because of Autoplay."
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx
+msgid "VideoSettings.PlaysInlineAutoplayHelp"
+msgstr "Play inline enabled because of Autoplay."
+
 #: client/editor/src/inspector/VideoSettingsPanel.tsx:118
 msgid "VideoSettings.SetPoster"
 msgstr "Set poster image"
@@ -21247,6 +21255,7 @@ msgstr "Describe the purpose of the image"
 msgid "ImageBinding.ResetAll"
 msgstr "Reset all"
 
+#: client/editor/src/inspector/GalleryImagesPanel.tsx client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.AddImage"
 msgstr "Add image"
 
@@ -21826,6 +21835,7 @@ msgstr "Text"
 msgid "GalleryLink.Both"
 msgstr "Both"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.Settings"
 msgstr "Settings"
 
@@ -21846,6 +21856,7 @@ msgstr "Settings"
 msgid "GallerySettings.Options"
 msgstr "Settings options"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.Columns"
 msgstr "Columns"
 
@@ -21860,12 +21871,15 @@ msgstr "Columns"
 msgid "GallerySettings.Resolution"
 msgstr "Resolution"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.ResolutionHelp"
 msgstr "Select the size of the source images."
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.CropImages"
 msgstr "Crop images to fit"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.RandomOrder"
 msgstr "Randomize order"
 
@@ -21873,6 +21887,7 @@ msgstr "Randomize order"
 msgid "GallerySettings.AspectRatio"
 msgstr "Aspect ratio"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.AspectRatioHelp"
 msgstr "Set a consistent aspect ratio for all images in the gallery."
 
@@ -21963,6 +21978,7 @@ msgstr "Reset all"
 msgid "Common.Reset"
 msgstr "Reset"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.OpenInNewTab"
 msgstr "Open images in new tab"
 
@@ -25584,6 +25600,18 @@ msgstr "Disable"
 #: client/editor/src/canvas/views/gallery.ts
 msgid "Gallery.UseAttachedImages"
 msgstr "Use attached images"
+
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
+msgid "Gallery.UsePostImages"
+msgstr "Use images attached to the post"
+
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
+msgid "Gallery.UsePostImagesTitle"
+msgstr "Use images attached to the post?"
+
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
+msgid "Gallery.UsePostImagesWarning"
+msgstr "The images in this gallery will be replaced, but will remain in the media library."
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "Gallery.ConvertToStatic"

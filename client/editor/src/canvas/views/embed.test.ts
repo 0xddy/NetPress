@@ -574,8 +574,8 @@ async function ownEmbedProtocol(): Promise<void> {
   const { view, dom } = open({ url, provider: "wordpress", allowResponsive: false }, fake);
   await flush();
   expect(dom.dataset.state).toBe("ready");
-  expect(dom.dataset.embedResizable).toBeUndefined();
-  expect(dom.classList.contains("np-embed--fixed")).toBe(false);
+  expect(dom.dataset.embedResizable).toBe("true");
+  expect(dom.classList.contains("np-embed--fixed")).toBe(true);
   const frame = dom.querySelector<HTMLIFrameElement>("iframe")!;
   const ready = vi.spyOn(frame.contentWindow!, "postMessage");
   frame.dispatchEvent(new Event("load"));
@@ -583,21 +583,26 @@ async function ownEmbedProtocol(): Promise<void> {
   expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
   const message = (value: unknown, secret = "abc123", source: Window | null = frame.contentWindow, kind = "height") =>
     window.dispatchEvent(new MessageEvent("message", { source, data: { secret, message: kind, value } }));
+  const height = (iframe: HTMLIFrameElement) => iframe.style.getPropertyValue("--npe-embed-frame-height");
   message(600, "wrong"); message(600, "abc123", window); message(Infinity); message("600");
-  expect(frame.style.height).toBe("");
-  message(5); expect(frame.style.height).toBe("200px");
-  message(2000); expect(frame.style.height).toBe("1000px");
-  message(450); expect(frame.style.height).toBe("450px");
+  expect(height(frame)).toBe("");
+  message(5); expect(height(frame)).toBe("200px");
+  message(2000); expect(height(frame)).toBe("1000px");
+  message(450); expect(height(frame)).toBe("450px");
+  view.dispatch(view.state.tr.setNodeMarkup(0, undefined, { ...view.state.doc.firstChild!.attrs, allowResponsive: true }));
+  expect(dom.classList.contains("np-embed--fixed")).toBe(false);
+  expect(dom.querySelector("iframe")).toBe(frame);
+  expect(height(frame)).toBe("450px");
   message("https://example.test/leave", "abc123", frame.contentWindow, "link");
   expect(view.state.doc.firstChild!.attrs.url).toBe(url);
   fake.events.dispatchEvent(new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: 0 } }));
-  message(700); expect(frame.style.height).toBe("450px");
+  message(700); expect(height(frame)).toBe("450px");
   ready.mockClear(); frame.dispatchEvent(new Event("load")); expect(ready).not.toHaveBeenCalled();
   press(input(dom), "Escape");
   const fresh = dom.querySelector<HTMLIFrameElement>("iframe")!;
   view.destroy(); views.splice(views.indexOf(view), 1);
   window.dispatchEvent(new MessageEvent("message", { source: fresh.contentWindow, data: { secret: "abc123", message: "height", value: 700 } }));
-  expect(fresh.style.height).toBe("");
+  expect(height(fresh)).toBe("");
 
   const host = document.body.appendChild(document.createElement("div"));
   host.innerHTML = '<iframe class="wp-embedded-content" data-secret="visitor1" src="https://example.test/api/v1/embeds/1"></iframe>';

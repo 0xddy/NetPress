@@ -102,7 +102,7 @@ public static partial class BlockWrapper
             inlineStyle = inlineStyle is null ? dimensions : inlineStyle + ";" + dimensions;
         }
 
-        if (supports.BlockGap && supports.BlockGapAxes && BlockLayout.GapAxes(attrs) is { } gaps)
+        if (supports.BlockGap && supports.BlockGapAxes && BlockLayout.GapAxes(attrs, definition.Name == "core/gallery") is { } gaps)
             inlineStyle = inlineStyle is null ? gaps : inlineStyle + ";" + gaps;
         if (supports.BlockGap && !supports.BlockGapAxes && !supports.Layout && BlockLayout.Gap(attrs) is { } gap)
         {

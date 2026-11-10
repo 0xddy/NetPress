@@ -269,7 +269,10 @@ public static class BlockBaseCss
         .np-gallery[data-columns="8"]{grid-template-columns:repeat(8,minmax(0,1fr))}
         .np-gallery__item{margin:0}
         .np-gallery__item img{display:block;width:100%;height:100%;aspect-ratio:1/1;object-fit:cover}
-        .np-gallery[data-np-gallery-nav]>.np-image{display:flex;flex-direction:column;position:relative;min-width:0}
+        .np-gallery[data-np-gallery-nav]{display:flex;flex-wrap:wrap;--np-gallery-live-columns:var(--np-gallery-columns,3);--np-gallery-column-gap:var(--np-gallery-gap-default,var(--np-style-block-gap,.5em))}
+        .np-gallery[data-np-gallery-nav]>.np-image{display:flex;flex:1 1 max(0px,calc((100% - (var(--np-gallery-live-columns) - 1)*var(--np-gallery-column-gap))/var(--np-gallery-live-columns)));flex-direction:column;position:relative;min-width:0}
+        .np-gallery[data-np-gallery-nav]>figcaption{flex:0 0 100%}
+        @media (width < 600px){.np-gallery[data-np-gallery-nav]{--np-gallery-live-columns:min(2,var(--np-gallery-columns,3))}}
         .np-gallery[data-np-gallery-nav]>.np-image img{height:auto;aspect-ratio:auto;object-fit:fill}
         .np-gallery[data-np-gallery-nav].is-cropped>.np-image>img,.np-gallery[data-np-gallery-nav].is-cropped>.np-image>a,.np-gallery[data-np-gallery-nav].is-cropped>.np-image>a>img{width:100%;height:100%;flex:1 0 0%;object-fit:cover}
         .np-image-lightbox>.np-image-lightbox__nav{position:absolute;bottom:16px;z-index:2;display:flex;align-items:center;justify-content:center;gap:4px;min-width:40px;min-height:40px;padding:0 8px;color:inherit;font:inherit;line-height:1;background:none;border:0;cursor:pointer}

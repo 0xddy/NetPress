@@ -81,6 +81,15 @@ describe("建树", () => {
     expect(buildTree(codec, doc, none, "missing")).toEqual([]);
   });
 
+  it("图库的局部和全局列表只列真实图片区块", () => {
+    const doc = docOf(`{"v":1,"blocks":[{"id":"gallery","type":"core/gallery","attrs":{"caption":"总说明"},"children":[
+      {"id":"one","type":"core/image","attrs":{"src":"/one.webp"}},
+      {"id":"two","type":"core/image","attrs":{"src":"/two.webp"}}]}]}`);
+    const rows = buildTree(codec, doc, none, "gallery");
+    expect(rows.map(({ id, setSize }) => [id, setSize])).toEqual([["one", 2], ["two", 2]]);
+    expect(buildTree(codec, doc, new Set(["gallery"])).map(({ id }) => id)).toEqual(["gallery", "one", "two"]);
+  });
+
   const rows = rowsOf(SAMPLE);
   const byId = (id: string) => rows.find((row) => row.id === id)!;
 

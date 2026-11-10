@@ -1246,6 +1246,7 @@ public sealed class TransferTests
         var variants = new[]
         {
             (Url: sourceTarget, Provider: "wordpress", Responsive: false),
+            (Url: sourceTarget, Provider: "wordpress", Responsive: true),
             (Url: "https://youtu.be/dQw4w9WgXcQ", Provider: "youtube", Responsive: true),
             (Url: "https://vimeo.com/76979871", Provider: "vimeo", Responsive: false),
             (Url: "https://unknown.example/article?x=1&y=2", Provider: "unknown", Responsive: false),
@@ -1296,6 +1297,10 @@ public sealed class TransferTests
             var fixedVideo = document.QuerySelector("figure.wp-block-embed-vimeo.is-type-video");
             Assert.NotNull(fixedVideo);
             Assert.DoesNotContain("wp-has-aspect-ratio", fixedVideo.ClassList);
+            var local = document.QuerySelectorAll("figure.wp-block-embed-wordpress.is-type-wp-embed");
+            Assert.Equal(2, local.Length);
+            Assert.DoesNotContain("wp-has-aspect-ratio", local[0].ClassList);
+            Assert.Contains("wp-embed-aspect-16-9", local[1].ClassList);
         }
         AssertCaptions(converter.Convert(markup));
         item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();

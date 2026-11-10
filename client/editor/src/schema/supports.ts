@@ -158,7 +158,7 @@ export function wrapperAttrs(
         dimensionStyle(definition, attrs),
         flexItemStyle(attrs.flexItem),
         childGap !== null ? `--np-child-block-gap:${childGap}` : null,
-        supports?.blockGap && supports.blockGapAxes ? blockGapAxesStyle(attrs) : null,
+        supports?.blockGap && supports.blockGapAxes ? blockGapAxesStyle(attrs, definition.name === "core/gallery") : null,
         definition.name === "core/buttons" ? buttonGapStyle(attrs.buttonGap) : null,
         Object.entries(imageTarget || table ? {} : border)
           .map(([property, value]) => `${property}:${value}`)

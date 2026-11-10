@@ -110,9 +110,9 @@ export function buttonGapRecord(value: unknown): Record<string, string> | null {
   return entries.length ? Object.fromEntries(entries) : null;
 }
 
-export function buttonGapStyle(value: unknown): string {
+export function buttonGapStyle(value: unknown, gallery = false): string {
   const gap = buttonGapRecord(value);
-  return (
+  const css = (
     [
       ["top", "row-gap"],
       ["left", "column-gap"],
@@ -122,6 +122,7 @@ export function buttonGapStyle(value: unknown): string {
       gap?.[axis] != null ? [`${property}:${buttonGapValue(gap[axis])}`] : [],
     )
     .join(";");
+  return gallery && gap?.left != null ? `${css};--np-gallery-column-gap:${buttonGapValue(gap.left)}` : css;
 }
 
 /** 区块间距独立于布局，合法预设优先于安全的非负长度。 */
@@ -142,8 +143,8 @@ export function blockGapAxisValues(
   return value ? { top: value, left: value } : null;
 }
 
-export function blockGapAxesStyle(attrs: Readonly<Record<string, unknown>>): string | null {
-  return buttonGapStyle(blockGapAxisValues(attrs)) || null;
+export function blockGapAxesStyle(attrs: Readonly<Record<string, unknown>>, gallery = false): string | null {
+  return buttonGapStyle(blockGapAxisValues(attrs), gallery) || null;
 }
 
 /** 只修改用户明确选择的布局字段，保留插件扩展字段。null 表示清空。 */

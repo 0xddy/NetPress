@@ -19919,6 +19919,14 @@ msgstr "启用时，视频将直接在移动浏览器的网页中播放，而不
 msgid "VideoSettings.Controls"
 msgstr "回放控制"
 
+#: client/editor/src/inspector/VideoSettingsPanel.tsx
+msgid "VideoSettings.MutedAutoplayHelp"
+msgstr "由于启用了自动播放，视频已静音。"
+
+#: client/editor/src/inspector/VideoSettingsPanel.tsx
+msgid "VideoSettings.PlaysInlineAutoplayHelp"
+msgstr "由于启用了自动播放，视频已启用内联播放。"
+
 #: client/editor/src/inspector/VideoSettingsPanel.tsx:118
 msgid "VideoSettings.SetPoster"
 msgstr "设置海报图片"
@@ -21247,6 +21255,7 @@ msgstr "说明此图片的用途"
 msgid "ImageBinding.ResetAll"
 msgstr "重置全部"
 
+#: client/editor/src/inspector/GalleryImagesPanel.tsx client/editor/src/toolbar/ImageReplaceMenu.tsx
 msgid "ImageReplace.AddImage"
 msgstr "添加图片"
 
@@ -21826,6 +21835,7 @@ msgstr "文本"
 msgid "GalleryLink.Both"
 msgstr "两者"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.Settings"
 msgstr "设置"
 
@@ -21846,8 +21856,9 @@ msgstr "设置"
 msgid "GallerySettings.Options"
 msgstr "设置 选项"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.Columns"
-msgstr "栏目"
+msgstr "列数"
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:125
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:258
@@ -21860,12 +21871,15 @@ msgstr "栏目"
 msgid "GallerySettings.Resolution"
 msgstr "分辨率"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.ResolutionHelp"
 msgstr "选择来源图片尺寸。"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.CropImages"
 msgstr "裁剪图片"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.RandomOrder"
 msgstr "随机排序"
 
@@ -21873,6 +21887,7 @@ msgstr "随机排序"
 msgid "GallerySettings.AspectRatio"
 msgstr "纵横比"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.AspectRatioHelp"
 msgstr "为画廊中的所有图片设置一致的纵横比。"
 
@@ -21963,6 +21978,7 @@ msgstr "重置全部"
 msgid "Common.Reset"
 msgstr "重置"
 
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "GallerySettings.OpenInNewTab"
 msgstr "在新标签页中打开图像"
 
@@ -25584,6 +25600,18 @@ msgstr "停用"
 #: client/editor/src/canvas/views/gallery.ts
 msgid "Gallery.UseAttachedImages"
 msgstr "使用附加图片"
+
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
+msgid "Gallery.UsePostImages"
+msgstr "使用附加到文章的图片"
+
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
+msgid "Gallery.UsePostImagesTitle"
+msgstr "使用附加到文章的图片？"
+
+#: client/editor/src/inspector/GallerySettingsPanel.tsx
+msgid "Gallery.UsePostImagesWarning"
+msgstr "此图库中的图片将被替换，但仍会保留在媒体库中。"
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx
 msgid "Gallery.ConvertToStatic"

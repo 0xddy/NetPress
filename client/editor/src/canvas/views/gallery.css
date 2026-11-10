@@ -1,8 +1,3 @@
-.npe-gallery__dynamic {
-  display: grid;
-  gap: var(--np-style-block-gap, 1em);
-}
-
 .npe-gallery__dynamic[hidden] {
   display: none;
 }

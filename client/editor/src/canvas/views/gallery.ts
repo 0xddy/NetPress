@@ -260,7 +260,7 @@ export class GalleryView implements NodeView {
         for (const attr of Array.from(element.attributes)) if (attr.name.startsWith("on") || ["srcdoc", "srcset", "contenteditable", "target", "ping"].includes(attr.name) || (["href", "src"].includes(attr.name) && !safeAddress(attr.value, attr.name === "href"))) element.removeAttribute(attr.name);
       }
       gallery.querySelector(":scope > figcaption")?.remove();
-      this.preview.style.gridTemplateColumns = `repeat(${clampColumns(this.node.attrs.columns, gallery.querySelectorAll("img").length)}, minmax(0, 1fr))`;
+      this.preview.style.setProperty("--npe-columns", String(clampColumns(this.node.attrs.columns, gallery.querySelectorAll("img").length)));
       const styles = document.createElement("style"); styles.textContent = result.styles?.join("\n") ?? "";
       this.preview.replaceChildren(styles, ...Array.from(gallery.childNodes));
     }, () => { if (valid()) this.preview.textContent = __("Gallery.AttachedImagesFailed"); });

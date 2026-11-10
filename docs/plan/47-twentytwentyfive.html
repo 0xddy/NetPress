@@ -1168,4 +1168,14 @@
 <tr><td>W81-C 编辑器进入和返回</td><td>浏览器在同一文档中以两端画布的尺寸和位置生成 400ms 过渡，侧栏与列表 300ms 淡入淡出。实测 1440px 首页点击、页面和模板画布键盘打开、编辑器返回与浏览器后退，以及 1920px 模板画布拖宽松手。URL 参数、已选项和返回焦点均核对。减少动效和窄屏沿用直接切换。原版移动实时画布，本站使用浏览器快照完成几何过渡。</td></tr>
 </tbody></table>
 <p>G 盘证据含 <code>w81-native-source.json</code>、<code>w81-stock-native-inventory.json</code>、<code>w81-freeze.json</code>、<code>w81-discovery-wp.json</code>、<code>w81-discovery-np.json</code>、<code>w81-motion-wp.json</code>、<code>w81-accepted-np.json</code> 和两份目录回归记录。两站临时夹具已清理。本站模板和页面目录各五组回归通过。Debug／Release 零警告，各 795 项通过、58 项条件跳过。翻译生成文件同步后，两配置的本地化测试均复验通过。NP/UI 类型、构建和 250 项测试通过，CLI、宿主首页、健康和格式检查通过。</p>
+<h2 id="gallery-video-and-embed-authoring">TT5-W82 图库、视频和嵌入块</h2>
+<p>基准 <code>a34ff421</code>。先核读实际安装版 WordPress 7.1.3／二〇二五 1.5 的 Gallery、Video、Embed 区块声明、检查器源码、图库样式和主题预设。两站使用同一组主题照片、可播放的视频和站内文章，在 1440px 和 390px 核对实际检查器及画布。已核实本站的媒体块样式由共享声明补齐，差异集中在面板入口、图库行布局和播放联动。</p>
+<table><thead><tr><th>范围</th><th>批量修复与验收</th></tr></thead><tbody>
+<tr><td>W82-A 图库检查器</td><td>区分局部列表、设置和样式。局部列表显示真实图片子区块，从媒体库追加图片并保留图库总说明。两宽键盘重排和桌面鼠标拖动均实测撤销。来源确认框验收取消、改用文章附图及恢复原图库。普通外链图片只提供有实际作用的设置，英语标签按界面语言显示。</td></tr>
+<tr><td>W82-B 图库行布局</td><td>嵌套图片区块按行铺满，最后一行的剩余图片分享可用宽度。沿用原生的窄屏列数约束与双轴间距，旧媒体 ID 图库保留既有渲染。三图两列无覆盖时，桌面两端实测 313／313／645px。两宽实际修改横纵间距、内边距、渐变和边框圆角，保存重开及访客尺寸通过。</td></tr>
+<tr><td>W82-C 视频检查器</td><td>已填入视频的设置与样式分开，播放设置支持逐项和全部重置。一次切换自动播放会同步静音和行内播放，启用时两项受联动控制。两宽实际重置、保存和重开，匿名页验证三项播放状态。</td></tr>
+<tr><td>W82-D 站内嵌入尺寸</td><td>复用嵌入设置的响应式开关。开启时匿名 iframe 在两宽为 645×363px 和 330×186px，与原版一致。关闭后限制在原始宽度及沙箱报告高度，本站实测 500×200px 和 330×204px，原版手机样本为 330×203px。保存重开保留偏好和外边距。公开 WXR 保留站内嵌入类型及适用的比例类，沙箱消息校验和编辑器 iframe 实例继续使用原管线。</td></tr>
+</tbody></table>
+<p>证据在 G 盘 <code>artifacts/twentytwentyfive/wp-parity/</code>，含 <code>w82-native-media-metadata.json</code>、<code>w82-native-media-source.json</code>、<code>w82-freeze.json</code>、<code>w82-reference-wp.json</code>、<code>w82-embed-public-wp.json</code>、<code>w82-accepted-np.json</code>、<code>w82-drag-np.json</code> 及两宽图库截图。两站临时文章、视频和图片已清理。后续继续核对 E-039 中的分栏与表格检查器组合。</p>
+<p>Debug／Release 构建零警告，各 795 项通过、58 项按条件跳过。编辑器全量 1008 项通过，类型、所改脚本和样式的静态检查及构建通过。格式检查通过，加载工作区时报告警告。CLI 当前主题、宿主健康和匿名首页均通过。</p>
 </article></main></body></html>

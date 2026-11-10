@@ -270,13 +270,16 @@ internal static partial class BlockViewportStyles
             else
             {
                 var axes = JsonSerializer.SerializeToElement(new { blockGap = new { top, left } }, BlockRenderer.JsonOptions);
-                if (BlockLayout.GapAxes(axes) is { } values)
+                if (BlockLayout.GapAxes(axes, definition.Name == "core/gallery") is { } values)
                     rules.Add(new Rule(container, values));
             }
         }
         else if (supports.BlockGap && !supports.Layout && BlockLayout.Spacing(NormalizePreset(Scalar(gap), "spacing")) is { } length)
         {
-            rules.Add(new Rule(Root, supports.BlockGapAxes ? "gap:" + length : "--np-child-block-gap:" + length));
+            var css = supports.BlockGapAxes ? "gap:" + length : "--np-child-block-gap:" + length;
+            if (definition.Name == "core/gallery")
+                css += ";--np-gallery-column-gap:" + length;
+            rules.Add(new Rule(Root, css));
         }
         if (Has(layout, "selfStretch") || Has(layout, "flexSize"))
         {

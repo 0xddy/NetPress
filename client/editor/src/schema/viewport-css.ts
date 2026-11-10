@@ -212,13 +212,15 @@ function containerLayout(rules: CssRule[], definition: BlockDefinition, attrs: A
       const row = buttonGapValue(top);
       if (row !== null) rules.push({ selector: `${container}>*`, css: `--np-parent-block-gap:${row}` });
     } else {
-      const css = buttonGapStyle({ top, left });
+      const css = buttonGapStyle({ top, left }, definition.name === "core/gallery");
       if (css) rules.push({ selector: container, css });
     }
   } else if (!supports.layout) {
     const value = blockGapValue(projected);
-    if (value !== null)
-      rules.push({ selector: root, css: `${supports.blockGapAxes ? "gap" : "--np-child-block-gap"}:${value}` });
+    if (value !== null) {
+      const gapCss = `${supports.blockGapAxes ? "gap" : "--np-child-block-gap"}:${value}`;
+      rules.push({ selector: root, css: definition.name === "core/gallery" ? `${gapCss};--np-gallery-column-gap:${value}` : gapCss });
+    }
   }
 }
 

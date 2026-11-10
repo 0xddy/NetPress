@@ -1,18 +1,33 @@
 /** 按真实 WordPress 图库设置提供列数、分辨率、裁剪、随机与比例。 */
 import { __ } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
+import { NodeSelection } from "prosemirror-state";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { closeHistory } from "prosemirror-history";
+import { Button } from "../app/components/Button";
 import { DropdownMenu } from "../app/components/DropdownMenu";
+import { Modal } from "../app/components/Modal";
+import { PanelBody } from "../app/components/PanelBody";
 import { SelectControl, ToggleControl } from "../app/sidebar/controls/controls";
+import { blockTarget } from "../canvas/blocks";
 import { imageLightboxEnabled } from "../canvas/views/image-duotone";
 import type { MediaInfo } from "../media/service";
 import type { EditorStore } from "../ui/store";
 import { GalleryNavigationControl } from "./GalleryNavigationControl";
 import { attachedGallery, attachedGalleryMedia, gallerySourceCommand, galleryImages, gallerySettingsCommand } from "./gallery-settings";
 import { findById } from "../serialize/ids";
-import { Button } from "../app/components/Button";
 import "./GallerySettingsPanel.css";
+
+const attachedSource = { source: "core/attached-media" };
+
+function sourceOwner(store: EditorStore): number | null {
+  const plugins = store.canvas.plugins;
+  const host = plugins?.preview.getContext?.() ?? plugins?.host;
+  const id = host?.contentId;
+  return host?.contentType && typeof id === "number" && Number.isSafeInteger(id) && id > 0
+    ? id
+    : null;
+}
 
 export function GallerySettingsPanel({
   store,
@@ -26,6 +41,7 @@ export function GallerySettingsPanel({
   readonly onChange: (patch: Readonly<Record<string, unknown>>, separateHistory?: boolean) => void;
 }) {
   const [pending, setPending] = useState(false);
+  const [sourceRequest, setSourceRequest] = useState<{ node: Node; owner: number } | null>(null);
   const ticket = useRef(0);
   const alive = useRef(true);
   useLayoutEffect(() => {
@@ -37,8 +53,35 @@ export function GallerySettingsPanel({
   }, []);
   const id = String(node.attrs.id);
   const dynamic = attachedGallery(node);
-  const count = dynamic ? 100 : galleryImages(node).length;
+  const images = galleryImages(node);
+  const count = dynamic ? 100 : images.length;
+  const hasResolution = dynamic || images.some(({ node }) => {
+    const media = node.attrs.media;
+    return typeof media === "number" && Number.isSafeInteger(media) && media > 0;
+  });
   const { view } = store.canvas;
+  const owner = sourceOwner(store);
+  const canEnableSource =
+    owner !== null &&
+    !node.attrs.dynamicContent &&
+    view.editable &&
+    gallerySourceCommand(id, attachedSource, [], node)(view.state, undefined, view);
+  const enableSource = () => {
+    if (!sourceRequest) return;
+    setSourceRequest(null);
+    if (view.isDestroyed || pending || sourceOwner(store) !== sourceRequest.owner) return;
+    const target = blockTarget(view.state);
+    if (target?.node !== sourceRequest.node) return;
+    const command = gallerySourceCommand(id, attachedSource, [], sourceRequest.node);
+    if (
+      command(
+        view.state,
+        (tr) => view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, target.pos))),
+        view,
+      )
+    )
+      view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
+  };
   const can = (patch: Readonly<Record<string, unknown>>) =>
     !pending && view.editable && gallerySettingsCommand(id, patch)(view.state);
   const apply = async (patch: Readonly<Record<string, unknown>>) => {
@@ -97,7 +140,7 @@ export function GallerySettingsPanel({
   if (count === 0) return null;
   const attrs = node.attrs;
   const defaults = {
-    ...(dynamic ? { dynamicContent: { source: "core/attached-media" } } : {}),
+    ...(dynamic ? { dynamicContent: attachedSource } : {}),
     columns: null,
     sizeSlug: "large",
     imageCrop: true,
@@ -108,7 +151,7 @@ export function GallerySettingsPanel({
   };
   const resetAll: Record<string, unknown> = { ...defaults };
   if ((attrs.sizeSlug || "large") === "large") delete resetAll.sizeSlug;
-  const hasLightbox = galleryImages(node).some(({ node }) => imageLightboxEnabled(node.attrs, store.palette));
+  const hasLightbox = images.some(({ node }) => imageLightboxEnabled(node.attrs, store.palette));
   const fields = [
     ...(dynamic ? [{ key: "dynamicContent", label: __("QueryPanel.Order"), modified: !!attrs.dynamicContent?.args }] : []),
     ...(count > 1
@@ -120,11 +163,13 @@ export function GallerySettingsPanel({
           },
         ]
       : []),
-    {
-      key: "sizeSlug",
-      label: __("GallerySettings.Resolution"),
-      modified: (attrs.sizeSlug || "large") !== "large",
-    },
+    ...(hasResolution
+      ? [{
+          key: "sizeSlug",
+          label: __("GallerySettings.Resolution"),
+          modified: (attrs.sizeSlug || "large") !== "large",
+        }]
+      : []),
     {
       key: "imageCrop",
       label: __("GallerySettings.CropImages"),
@@ -169,7 +214,7 @@ export function GallerySettingsPanel({
     if (raw && Number.isInteger(value) && value >= 1 && value <= max)
       void apply({ columns: value });
   };
-  return (
+  const settings = (
     <section
       class="npe-gallery-settings"
       aria-label={__("GallerySettings.Settings")}
@@ -201,7 +246,9 @@ export function GallerySettingsPanel({
                 {
                   id: "reset-all",
                   label: __("GallerySettings.ResetAll"),
-                  disabled: !fields.some((field) => field.modified) || !can(resetAll),
+                  disabled:
+                    (!("sizeSlug" in resetAll) && !fields.some((field) => field.modified)) ||
+                    !can(resetAll),
                   onSelect: () => void apply(resetAll),
                 },
               ],
@@ -253,20 +300,22 @@ export function GallerySettingsPanel({
             </div>
           </div>
         )}
-        <fieldset class="npe-gallery-settings__select" disabled={!can({ sizeSlug: "large" })}>
-          <SelectControl
-            label={__("GallerySettings.Resolution")}
-            help={__("GallerySettings.ResolutionHelp")}
-            value={attrs.sizeSlug || "large"}
-            options={[
-              { value: "thumbnail", label: __("GallerySettings.Thumbnail") },
-              { value: "medium", label: __("GallerySettings.Medium") },
-              { value: "large", label: __("GallerySettings.Large") },
-              { value: "full", label: __("GallerySettings.Full") },
-            ]}
-            onChange={(value) => void apply({ sizeSlug: value })}
-          />
-        </fieldset>
+        {hasResolution && (
+          <fieldset class="npe-gallery-settings__select" disabled={!can({ sizeSlug: "large" })}>
+            <SelectControl
+              label={__("GallerySettings.Resolution")}
+              help={__("GallerySettings.ResolutionHelp")}
+              value={attrs.sizeSlug || "large"}
+              options={[
+                { value: "thumbnail", label: __("GallerySettings.Thumbnail") },
+                { value: "medium", label: __("GallerySettings.Medium") },
+                { value: "large", label: __("GallerySettings.Large") },
+                { value: "full", label: __("GallerySettings.Full") },
+              ]}
+              onChange={(value) => void apply({ sizeSlug: value })}
+            />
+          </fieldset>
+        )}
         <ToggleControl
           label={__("GallerySettings.CropImages")}
           checked={attrs.imageCrop !== false}
@@ -305,5 +354,48 @@ export function GallerySettingsPanel({
         )}
       </div>
     </section>
+  );
+  return (
+    <>
+      {canEnableSource && (
+        <PanelBody title={__("Common.Source")}>
+          <Button
+            variant="secondary"
+            class="npe-gallery-settings__source-button"
+            disabled={pending}
+            onClick={() => setSourceRequest({ node, owner })}
+          >
+            {__("Gallery.UsePostImages")}
+          </Button>
+        </PanelBody>
+      )}
+      {settings}
+      {sourceRequest && (
+        <Modal
+          title={__("Gallery.UsePostImagesTitle")}
+          onClose={() => setSourceRequest(null)}
+          size="medium"
+          initialFocus=".npe-gallery-settings__cancel-source"
+        >
+          <p>{__("Gallery.UsePostImagesWarning")}</p>
+          <div class="npe-gallery-settings__source-actions">
+            <Button
+              class="npe-gallery-settings__cancel-source"
+              variant="secondary"
+              onClick={() => setSourceRequest(null)}
+            >
+              {__("Common.Cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!canEnableSource || pending || node !== sourceRequest.node || owner !== sourceRequest.owner}
+              onClick={enableSource}
+            >
+              {__("Gallery.UseAttachedImages")}
+            </Button>
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }

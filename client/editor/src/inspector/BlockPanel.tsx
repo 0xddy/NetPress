@@ -24,6 +24,7 @@ import { AvatarPanel } from "./AvatarPanel";
 import { NavigationQueryTitlePanel } from "./NavigationQueryTitlePanel";
 import { LoginOutPanel } from "./LoginOutPanel";
 import { ImageResolutionPanel } from "./ImageResolutionPanel";
+import { GalleryImagesPanel } from "./GalleryImagesPanel";
 /**
  * 区块的设置（E5 的检查器「区块」标签，43 起也是新外壳设置栏的「区块」标签）：
  * 头部（图标、名称、说明 / 第几个区块、「变换」）+ 属性一组 + supports 几组 + 外壳追加的面板（「插件」）。
@@ -277,13 +278,15 @@ export function BlockPanel({
   const siteTitleSidebar =
     sidebar && region && defaultEditing && definition.name === "core/site-title";
   const accordionSidebar = sidebar && defaultEditing && definition.name === "core/accordion";
+  const gallerySidebar = sidebar && defaultEditing && definition.name === "core/gallery";
   const detailsSidebar = sidebar && defaultEditing && definition.name === "core/details";
   const populatedAudio = definition.name === "core/audio" && (Boolean(node.attrs.src) || Number(node.attrs.media) > 0);
   const populatedFile = definition.name === "core/file" && Boolean(node.attrs.href);
+  const populatedVideo = definition.name === "core/video" && (Boolean(node.attrs.src) || Number(node.attrs.media) > 0);
   const embed = definition.name === "core/embed";
-  const dataSidebar = sidebar && defaultEditing && (populatedAudio || populatedFile || (rss && !rssEditing) || DATA_SETTINGS_STYLES.has(definition.name));
-  const tabs = imageSidebar ? IMAGE_TABS : accordionSidebar ? ACCORDION_TABS : siteTitleSidebar || detailsSidebar || dataSidebar ? SETTINGS_TABS : null;
-  const defaultTab = tabs?.[0] ?? "content";
+  const dataSidebar = sidebar && defaultEditing && (populatedAudio || populatedFile || populatedVideo || (rss && !rssEditing) || DATA_SETTINGS_STYLES.has(definition.name));
+  const tabs = imageSidebar ? IMAGE_TABS : accordionSidebar || gallerySidebar ? ACCORDION_TABS : siteTitleSidebar || detailsSidebar || dataSidebar ? SETTINGS_TABS : null;
+  const defaultTab = gallerySidebar ? "settings" : tabs?.[0] ?? "content";
   const tab =
     mode === "default" && tabState && tabState.id === node.attrs.id && tabs?.includes(tabState.tab)
       ? tabState.tab
@@ -744,6 +747,7 @@ export function BlockPanel({
       )}
       <InspectorTabPanel tabs={tabs} prefix={tabsPrefix} selected={tab}>
         {accordionSidebar && tab === "list" && <ListView store={store} rootId={String(node.attrs.id)} announce={announce} />}
+        {gallerySidebar && tab === "list" && <GalleryImagesPanel key={prefix} store={store} id={String(node.attrs.id)} announce={announce} />}
         {definition.name === "core/site-logo" && autoInspector && (
           <SiteLogoSettingsPanel
             store={store}
@@ -938,7 +942,7 @@ export function BlockPanel({
             onChange={setAttrs}
           />
         )}
-        {definition.name === "core/video" && autoInspector && (
+        {populatedVideo && dataSection !== "styles" && autoInspector && (
           <VideoSettingsPanel
             key={prefix}
             store={store}
@@ -948,7 +952,7 @@ export function BlockPanel({
             onChange={setAttrs}
           />
         )}
-        {definition.name === "core/gallery" && autoInspector && (
+        {definition.name === "core/gallery" && (!gallerySidebar || tab === "settings") && autoInspector && (
           <GallerySettingsPanel
             key={prefix}
             store={store}
@@ -977,7 +981,7 @@ export function BlockPanel({
           <ImageResolutionPanel key={prefix} store={store} node={node} prefix={prefix} />
         )}
         {imageSettings && tab !== "list" && !((accordionSidebar || detailsSidebar) && tab === "styles") &&
-          !(embed && dataSection === "styles") &&
+          !((embed || populatedVideo) && dataSection === "styles") &&
           !listPanel &&
           !queryPanel &&
           !paginationPanel &&

@@ -23,6 +23,19 @@
   margin-top: 16px;
 }
 
+.npe-gallery-settings__source-button,
+.npe-gallery-settings__source-actions .npe-c-button {
+  min-height: 40px;
+}
+
+.npe-gallery-settings__source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
 .npe-gallery-settings__select {
   min-width: 0;
   padding: 0;
