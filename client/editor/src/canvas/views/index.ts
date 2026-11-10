@@ -1,4 +1,6 @@
 import { StructureView } from "./structure-setup";
+import { tableCellView } from "./table-cell";
+import { TABLE_CELL } from "../../schema/canvas";
 import { shortcodeView } from "./shortcode";
 import { FileView } from "./file";
 import { FiniteView } from "./finite";
@@ -255,5 +257,6 @@ export function createNodeViews(
     const name = nodeName(definition.name);
     views[name] = bindingView(views[name], context, codec, definition);
   }
+  if (codec.schema.nodes[TABLE_CELL]) views[TABLE_CELL] = tableCellView;
   return views;
 }

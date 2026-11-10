@@ -524,7 +524,7 @@ input.npe-file {
   border-collapse: collapse;
 }
 
-.npe-table td {
+.npe-table :is(td, th) {
   position: relative;
   min-width: 3em;
   padding: var(--npa-sp-1) var(--npa-sp-2);
@@ -533,7 +533,7 @@ input.npe-file {
 }
 
 /* 单元格选区沿用表格库的标记；半透明覆盖保留文字、光标和既有表头底色。 */
-.npe-doc .npe-table td.selectedCell::after {
+.npe-doc .npe-table :is(td, th).selectedCell::after {
   position: absolute;
   z-index: var(--npa-z-raise);
   inset: 0;
@@ -543,9 +543,25 @@ input.npe-file {
   pointer-events: none;
 }
 
-.npe-doc .npe-table[data-header] tr:first-of-type td {
+.npe-doc .npe-table th[data-table-section="head"] {
   background: var(--npa-surface-subtle);
   font-weight: var(--npa-fw-semibold);
+}
+
+.npe-table [data-table-label]:has(> .ProseMirror-trailingBreak:only-child)::before,
+[data-table-caption] [data-placeholder]:has(> .ProseMirror-trailingBreak:only-child)::before {
+  position: absolute;
+  color: var(--npa-text-2);
+  content: attr(data-placeholder);
+  pointer-events: none;
+}
+
+.npe-table [data-table-label]:has(> .ProseMirror-trailingBreak:only-child)::before {
+  content: attr(data-table-label);
+}
+
+[data-table-caption] > [contenteditable="true"] {
+  min-block-size: 1lh;
 }
 
 /* 页脚保持扁平画布行，分组边界与公开 tfoot 一致。 */
@@ -558,7 +574,7 @@ input.npe-file {
 }
 
 /* 后台 npui 也有 .np-table（列表页的表）：画布里的表不要它的悬停底色 */
-.npe-doc .npe-table tbody tr:hover > td {
+.npe-doc .npe-table tbody tr:hover > :is(td, th) {
   background: inherit;
 }
 
@@ -1205,15 +1221,15 @@ input.npe-file {
 
 /* 表头与数据格均显式保留列方向。 */
 .npe-doc .np-post-date.has-text-align-left,
-.npe-doc .npe-table td.has-text-align-left {
+.npe-doc .npe-table :is(td, th).has-text-align-left {
   text-align: left;
 }
 .npe-doc .np-post-date.has-text-align-center,
-.npe-doc .npe-table td.has-text-align-center {
+.npe-doc .npe-table :is(td, th).has-text-align-center {
   text-align: center;
 }
 .npe-doc .np-post-date.has-text-align-right,
-.npe-doc .npe-table td.has-text-align-right {
+.npe-doc .npe-table :is(td, th).has-text-align-right {
   text-align: right;
 }
 

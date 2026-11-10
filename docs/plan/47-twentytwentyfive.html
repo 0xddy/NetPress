@@ -1188,4 +1188,13 @@
 </tbody></table>
 <p>两站临时文章已清理。G 盘证据含 <code>w83-native-layout-source.json</code>、<code>w83-native-layout-metadata.json</code>、<code>w83-freeze.json</code>、两端 <code>w83-discovery-*.json</code>、原版 <code>w83-reference-*-wp.json</code> 与本站 <code>w83-accepted-*-np.json</code>。原版表格的工具栏图注入口和编辑画布的独立分组标记仍有差异，另行核对。</p>
 <p>Debug／Release 构建零警告，各 795 项通过、58 项按条件跳过。编辑器 1011 项、类型检查和构建通过。格式检查通过，加载工作区时报告警告。CLI 当前主题、宿主健康和匿名首页均通过。</p>
+<h2 id="table-caption-and-sections">TT5-W84 表格图注与多行分组</h2>
+<p>基准 <code>f5b6a4a8</code>。在 Docker 原版 WordPress 7.1.3／二〇二五 1.5 核读 <code>block-library.js</code> 的 Caption、表格分组和行列命令，以及 <code>core/table</code> 的分组属性声明。用同一表格内容在两端采集工具栏、空图注和表头插行结果后冻结范围。</p>
+<table><thead><tr><th>范围</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W84-A 画布图注</td><td>编辑表格的工具栏可添加、聚焦和移除富文本图注。离开表格会关闭空图注，已输入图注继续保留。两宽实测输入加粗文字、移除并撤销、保存重开和匿名页。图注写回同一个属性，复用文档撤销和只读限制。</td></tr>
+<tr><td>W84-B 多行表头</td><td>表头和表尾内插行保持分组，跨分组插列和列对齐更新完整列。旧的单行表头继续兼容。HTML 源码、粘贴、公开 WXR 导入导出和访客渲染支持多行表头及组内跨度。两宽实测匿名页为两行表头、两行正文和一行表尾。</td></tr>
+<tr><td>W84-C 画布分组与操作菜单</td><td>画布使用真实 <code>th</code>，为表头表尾的空单元格提供提示，并保留单一可编辑格网。访客页和公开导出分别生成 <code>thead</code>、<code>tbody</code> 和 <code>tfoot</code>。编辑表格菜单在选中单元格后启用行列命令。保留既有合并拆分与键盘格网行为。</td></tr>
+</tbody></table>
+<p>1440px 验收使用两端的顶部工具栏并恢复原偏好，390px 使用默认工具栏。两站临时文章均已清理。G 盘证据为 <code>w84-freeze.json</code>、两端的 <code>w84-discovery-*.json</code>、<code>w84-reference-*-wp.json</code>、<code>w84-accepted-*-np.json</code>。</p>
+<p>Debug／Release 构建零警告。Debug 795 项通过、58 项条件跳过。Release 首轮 794 项通过、58 项跳过，参考文档生成检查在同步区块参考后定向复验通过。编辑器 1013 项通过，另复验表格 39 项。类型、所改脚本及样式的静态检查、格式、CLI 当前主题、宿主健康和匿名首页通过。</p>
 </article></main></body></html>

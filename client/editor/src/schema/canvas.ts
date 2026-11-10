@@ -108,13 +108,15 @@ export function cellSpanFromDOM(element: HTMLElement): TableCellSpan | null {
     ? Array.from(section.children).filter((child) => child.tagName === "TR")
     : [];
   const firstRow = element.closest("table")?.rows[0];
-  // 编辑器只有一行表头，跨度不能跨入下方的正文组。
   const header =
-    row === firstRow && Array.from(row?.cells ?? []).some((cell) => cell.tagName === "TH");
+    section?.tagName !== "THEAD" && row === firstRow &&
+    Array.from(row?.cells ?? []).some((cell) => cell.tagName === "TH");
   const table = element.closest("table");
   const flatRows = Array.from(table?.rows ?? []);
   const remaining = table?.hasAttribute("data-footer-rows") && row
-    ? Math.max(1, tableSectionRemaining(flatRows.indexOf(row), flatRows.length, table.hasAttribute("data-header"), Number(table.getAttribute("data-footer-rows"))))
+    ? Math.max(1, tableSectionRemaining(flatRows.indexOf(row), flatRows.length,
+      tableHeaderCount(Number(table.getAttribute("data-header-rows")), flatRows.length, table.hasAttribute("data-header")),
+      Number(table.getAttribute("data-footer-rows"))))
     : row && !header ? Math.max(1, rows.length - rows.indexOf(row)) : 1;
   const rowspan = element.getAttribute("rowspan")?.trim();
   const colspan = element.getAttribute("colspan")?.trim();
@@ -143,27 +145,37 @@ export function tableCellAlignmentFromDOM(element: HTMLElement): TableCellAlignm
   return tableCellAlignment(element.getAttribute("align")?.toLowerCase());
 }
 
-/** 页脚计数只覆盖末尾行，不能吞掉单行表头。 */
-export function tableFooterCount(value: unknown, rows: number, hasHeader = false): number {
+/** 多行表头显式记录行数，旧表格仍用 hasHeader 表示一行。 */
+export function tableHeaderCount(value: unknown, rows: number, hasHeader: boolean): number {
+  const count = typeof value === "number" && Number.isSafeInteger(value) ? value : 0;
+  return Math.min(rows, 1000, Math.max(count, hasHeader ? 1 : 0));
+}
+
+export function tableHeaderRows(table: { readonly attrs: Record<string, unknown>; readonly childCount: number }): number {
+  return tableHeaderCount(table.attrs.headerRowCount, table.childCount, table.attrs.hasHeader === true);
+}
+
+/** 页脚计数只覆盖表头以后的末尾行。 */
+export function tableFooterCount(value: unknown, rows: number, headers = 0): number {
   return typeof value === "number" && Number.isSafeInteger(value)
-    ? Math.max(0, Math.min(1000, rows - (hasHeader ? 1 : 0), value))
+    ? Math.max(0, Math.min(1000, rows - headers, value))
     : 0;
 }
 
 /** 当前行到所属 HTML 分组末尾的距离。 */
-export function tableSectionRemaining(row: number, rows: number, hasHeader: boolean, footer: unknown): number {
-  if (hasHeader && row === 0) return 1;
-  const start = rows - tableFooterCount(footer, rows, hasHeader);
+export function tableSectionRemaining(row: number, rows: number, headers: number, footer: unknown): number {
+  if (row < headers) return headers - row;
+  const start = rows - tableFooterCount(footer, rows, headers);
   return (row < start ? start : rows) - row;
 }
 
 /** 在旧 rows 的补齐规则上读取与格数一致的方向数组。 */
-export function readTableRowData(value: unknown, hasHeader = false, footerRowCount: unknown = 0): TableRowData[] {
+export function readTableRowData(value: unknown, headers = 0, footerRowCount: unknown = 0): TableRowData[] {
   const source = Array.isArray(value) ? value : [];
   const spans: (TableCellSpan | null)[][] = source.map((row, index) =>
     Array.isArray(row?.cells) && Array.isArray(row.spans)
       ? row.cells.map((_: unknown, col: number) =>
-          cellSpan(row.spans[col], tableSectionRemaining(index, source.length, hasHeader, footerRowCount)),
+          cellSpan(row.spans[col], tableSectionRemaining(index, source.length, headers, footerRowCount)),
         )
       : [],
   );

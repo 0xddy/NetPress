@@ -62,6 +62,7 @@ import { blockHtmlPlugin } from "./inline-html";
 import { imageCaptionPlugin, leaveHiddenImageCaption } from "./image-caption";
 import { imageDimensionHistoryPlugin, prepareImageDimensionHistory } from "./image-dimensions";
 import { quoteCitationPlugin } from "./quote-citation";
+import { tableCaptionPlugin } from "./table-caption";
 import { preformattedPlugin } from "./preformatted";
 import { readMorePlugin } from "./read-more";
 import { footnotesPlugin, syncFootnotes } from "./footnotes";
@@ -587,6 +588,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     fitTextPlugin(codec),
     blockHtmlPlugin(codec),
     quoteCitationPlugin(),
+    tableCaptionPlugin(),
     footnotesPlugin(),
     visibilityPlugin(codec),
     layoutPlugin(codec),

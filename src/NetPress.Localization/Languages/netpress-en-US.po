@@ -16202,7 +16202,7 @@ msgstr "Insert row before"
 #. 在下方插入行
 #: client/editor/src/toolbar/segments.tsx:283
 msgid "Segments.InsertRowBelow"
-msgstr "Insert row below"
+msgstr "Insert row after"
 
 #. 语言：{0}
 #: client/editor/src/toolbar/segments.tsx:509
@@ -25532,6 +25532,22 @@ msgstr "Footer section"
 #: client/editor/src/inspector/TableSettingsPanel.tsx
 msgid "Table.FixedWidth"
 msgstr "Fixed width table cells"
+
+#: client/editor/src/canvas/table-caption.ts
+msgid "Table.CaptionText"
+msgstr "Table caption text"
+
+#: client/editor/src/canvas/decorations.ts
+msgid "Table.HeaderLabel"
+msgstr "Header label"
+
+#: client/editor/src/canvas/decorations.ts
+msgid "Table.FooterLabel"
+msgstr "Footer label"
+
+#: client/editor/src/toolbar/segments.tsx
+msgid "Table.EditTable"
+msgstr "Edit table"
 
 #: client/editor/src/inspector/ColumnsSettingsPanel.tsx
 msgid "Columns.Count"

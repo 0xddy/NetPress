@@ -7,7 +7,7 @@ import { closeHistory } from "prosemirror-history";
 import { bindingsOf } from "../bindings/service";
 import { blockTarget, setBlockAttrs } from "../canvas/blocks";
 import { toggleHeaderSection, toggleFooter, toggleFixedLayout, resetTableSettings } from "../canvas/table";
-import { tableFooterCount } from "../schema/canvas";
+import { tableFooterCount, tableHeaderRows } from "../schema/canvas";
 import type { BlockDefinition } from "../schema/definitions";
 import { findById } from "../serialize/ids";
 import type { EditorStore } from "../ui/store";
@@ -45,10 +45,11 @@ export function TableSettingsPanel({ store, node, definition, prefix, announce }
     setBlockAttrs(patch)(view.state, tr => view.dispatch(closeHistory(tr)));
     view.dispatch(closeHistory(view.state.tr).setMeta("addToHistory", false));
   };
+  const headers = tableHeaderRows(node);
   const fields = [
     { key: "hasFixedLayout", label: __("Table.FixedWidth"), value: node.attrs.hasFixedLayout === true, defaultValue: true, command: toggleFixedLayout },
-    { key: "hasHeader", label: __("Table.HeaderSection"), value: node.attrs.hasHeader === true, defaultValue: false, command: toggleHeaderSection },
-    { key: "footerRowCount", label: __("Table.FooterSection"), value: tableFooterCount(node.attrs.footerRowCount, node.childCount, node.attrs.hasHeader === true) > 0, defaultValue: false, command: toggleFooter },
+    { key: "hasHeader", label: __("Table.HeaderSection"), value: headers > 0, defaultValue: false, command: toggleHeaderSection },
+    { key: "footerRowCount", label: __("Table.FooterSection"), value: tableFooterCount(node.attrs.footerRowCount, node.childCount, headers) > 0, defaultValue: false, command: toggleFooter },
   ];
   return <>
     <div class="npe-navigation-query-tabs" role="tablist" aria-label={definition.title}>

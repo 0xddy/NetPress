@@ -3080,22 +3080,29 @@ describe("工具栏共用区块控件", () => {
     expect(mediaIds).toEqual([1, 2, 3]);
 
     await select("t");
-    expect(labels(ui)).toContain("表格");
-    ui.querySelector<HTMLElement>('button[aria-label="表格"]')!.click();
+    expect(labels(ui)).toContain(__("Table.EditTable"));
+    ui.querySelector<HTMLElement>(`button[aria-label="${__("Table.EditTable")}"]`)!.click();
     await flush();
     const menu = document.body.querySelector(".npe-c-menu")!;
     expect(menu.querySelectorAll(".npe-c-menu__group")).toHaveLength(4);
+    expect(Array.from(menu.querySelectorAll<HTMLButtonElement>("button"))
+      .find(button => button.textContent?.trim() === __("Segments.InsertRowBelow"))?.disabled).toBe(true);
     expect(menu.querySelector('[role="menuitemcheckbox"]')!.getAttribute("aria-checked")).toBe(
       "false",
     );
     clickText(menu, "第一行是表头");
     await flush();
     expect(canvas.view.state.doc.child(6).attrs.hasHeader).toBe(true);
-    ui.querySelector<HTMLElement>('button[aria-label="表格"]')!.click();
+    canvas.view.dispatch(canvas.view.state.tr.setSelection(
+      TextSelection.create(canvas.view.state.doc, posOf(canvas, "t") + 3),
+    ));
+    await flush();
+    ui.querySelector<HTMLElement>(`button[aria-label="${__("Table.EditTable")}"]`)!.click();
     await flush();
     clickText(document.body.querySelector(".npe-c-menu")!, "在下方插入行");
     await flush();
     expect(canvas.view.state.doc.child(6).childCount).toBe(2);
+    expect(canvas.view.state.doc.child(6).attrs.headerRowCount).toBe(2);
   });
 
   it("表格列对齐：无格选中时禁用，在格内可以选取方向并再次清除", async () => {
@@ -3142,7 +3149,7 @@ describe("工具栏共用区块控件", () => {
     store.notify();
     await select("t");
     const openMenu = async () => {
-      ui.querySelector<HTMLElement>('button[aria-label="表格"]')!.click();
+      ui.querySelector<HTMLElement>(`button[aria-label="${__("Table.EditTable")}"]`)!.click();
       await flush();
       return document.body.querySelector('[role="menu"]')!;
     };

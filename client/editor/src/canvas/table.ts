@@ -28,6 +28,7 @@ import {
   TABLE_SETUP,
   tableCellAlignment,
   tableFooterCount,
+  tableHeaderRows,
   tableSectionRemaining,
   type TableCellAlignment,
 } from "../schema/canvas";
@@ -118,7 +119,7 @@ function validTable(tr: Transaction, tablePos: number): boolean {
   const table = tr.doc.nodeAt(tablePos);
   if (!table || TableMap.get(table).problems?.length) return false;
   for (let row = 0; row < table.childCount; row++) {
-    const remaining = tableSectionRemaining(row, table.childCount, table.attrs.hasHeader === true, table.attrs.footerRowCount);
+    const remaining = tableSectionRemaining(row, table.childCount, tableHeaderRows(table), table.attrs.footerRowCount);
     for (let col = 0; col < table.child(row).childCount; col++)
       if (table.child(row).child(col).attrs.rowspan > remaining) return false;
   }
@@ -126,15 +127,17 @@ function validTable(tr: Transaction, tablePos: number): boolean {
 }
 
 function footerCount(table: Node): number {
-  return tableFooterCount(table.attrs.footerRowCount, table.childCount, table.attrs.hasHeader === true);
+  return tableFooterCount(table.attrs.footerRowCount, table.childCount, tableHeaderRows(table));
 }
 
 /** 修改结构和分组计数始终在同一事务中。 */
-function setFooterCount(tr: Transaction, loc: TableLocation, count: number): void {
+function setSectionCounts(tr: Transaction, loc: TableLocation, header: number, footer: number): void {
   const table = tr.doc.nodeAt(loc.tablePos)!;
   tr.setNodeMarkup(loc.tablePos, undefined, {
     ...table.attrs,
-    footerRowCount: tableFooterCount(count, table.childCount, table.attrs.hasHeader === true),
+    hasHeader: header > 0 ? true : table.attrs.hasHeader === true ? false : table.attrs.hasHeader,
+    headerRowCount: header > 1 ? header : 0,
+    footerRowCount: tableFooterCount(footer, table.childCount, header),
   });
 }
 
@@ -146,18 +149,24 @@ function preserveSelection(state: EditorState, tr: Transaction, loc: TableLocati
 }
 
 /** 在当前矩形前后加行；整表选择时在末尾加行。 */
-export function addRow(dir: -1 | 1): Command {
+export function addRow(dir: -1 | 1, focusInserted = false): Command {
   return (state, dispatch) => {
     const loc = tableAt(state);
     if (!loc) return false;
     const rect = rectangle(state, loc);
-    const count = footerCount(loc.table);
-    const start = rect.map.height - count;
-    const at = loc.row === null ? start : dir < 0 ? rect.top : rect.bottom;
+    const headers = tableHeaderRows(loc.table);
+    const footers = footerCount(loc.table);
+    const start = rect.map.height - footers;
+    const inHeader = loc.row !== null && loc.row < headers;
+    const inFooter = loc.row !== null && loc.row >= start;
+    const at = loc.row === null ? start : Math.max(inHeader ? 0 : inFooter ? start : headers,
+      Math.min(inHeader ? headers : inFooter ? rect.map.height : start, dir < 0 ? rect.top : rect.bottom));
+    if ((inHeader && headers >= 1000) || (inFooter && footers >= 1000)) return false;
     const tr = insertRow(state.tr, rect, at);
-    setFooterCount(tr, loc, count + (at > start || (at === start && loc.row !== null && loc.row >= start) ? 1 : 0));
+    setSectionCounts(tr, loc, headers + Number(inHeader), footers + Number(inFooter));
     if (!validTable(tr, loc.tablePos)) return false;
-    preserveSelection(state, tr, loc);
+    if (focusInserted && loc.row !== null) selectCell(tr, loc.tablePos, at, 0);
+    else preserveSelection(state, tr, loc);
     dispatch?.(tr.scrollIntoView());
     return true;
   };
@@ -171,8 +180,9 @@ export const removeRow: Command = (state, dispatch) => {
   if (rect.map.height <= 1) return false;
   const tr = state.tr;
   deleteRow(tr, rect, rect.top);
-  const count = footerCount(loc.table);
-  setFooterCount(tr, loc, count - (rect.top >= rect.map.height - count ? 1 : 0));
+  const headers = tableHeaderRows(loc.table);
+  const footers = footerCount(loc.table);
+  setSectionCounts(tr, loc, headers - Number(rect.top < headers), footers - Number(rect.top >= rect.map.height - footers));
   if (!validTable(tr, loc.tablePos)) return false;
   selectCell(tr, loc.tablePos, rect.top, rect.left);
   dispatch?.(tr.scrollIntoView());
@@ -238,11 +248,15 @@ export function setColumnAlignment(align: Exclude<TableCellAlignment, null>): Co
 /** 切换表头；启用时不得把跨行格分隔进两个 HTML 分组。 */
 export const toggleHeader: Command = (state, dispatch) => {
   const loc = tableAt(state);
-  if (!loc || !("hasHeader" in loc.table.attrs) || bindingsOf(loc.table).hasHeader || bindingsOf(loc.table).rows) return false;
+  if (!loc || !("hasHeader" in loc.table.attrs)) return false;
+  const bindings = bindingsOf(loc.table);
+  if (bindings.hasHeader || bindings.headerRowCount || bindings.rows) return false;
+  const hasHeader = tableHeaderRows(loc.table) > 0;
   const tr = state.tr.setNodeMarkup(loc.tablePos, undefined, {
     ...loc.table.attrs,
-    hasHeader: loc.table.attrs.hasHeader !== true,
-    footerRowCount: tableFooterCount(loc.table.attrs.footerRowCount, loc.table.childCount, loc.table.attrs.hasHeader !== true),
+    hasHeader: !hasHeader,
+    headerRowCount: 0,
+    footerRowCount: tableFooterCount(loc.table.attrs.footerRowCount, loc.table.childCount, hasHeader ? 0 : 1),
   });
   if (!validTable(tr, loc.tablePos)) return false;
   preserveSelection(state, tr, loc);
@@ -259,15 +273,17 @@ function changeTableSettings(keys: readonly TableSetting[], reset: boolean): Com
     const loc = tableAt(state);
     if (!loc || view?.editable === false || finiteBlocked(state, loc.tablePos)) return false;
     const { table, tablePos, row } = loc;
+    const header = tableHeaderRows(table);
     const current = {
-      hasHeader: table.attrs.hasHeader === true,
+      hasHeader: header > 0,
       footerRowCount: footerCount(table) > 0,
       hasFixedLayout: table.attrs.hasFixedLayout === true,
     };
     const changed = keys.filter(key => !reset || current[key] !== defaults[key]);
     const bindings = bindingsOf(table);
     if (!changed.length || changed.some(key =>
-      !(key in table.attrs) || bindings[key] || (key !== "hasFixedLayout" && bindings.rows))) return false;
+      !(key in table.attrs) || bindings[key] || (key === "hasHeader" && bindings.headerRowCount) ||
+      (key !== "hasFixedLayout" && bindings.rows))) return false;
     const next = { ...current };
     for (const key of changed) next[key] = reset ? defaults[key] : !current[key];
 
@@ -277,13 +293,13 @@ function changeTableSettings(keys: readonly TableSetting[], reset: boolean): Com
     const removeFoot = current.footerRowCount && !next.footerRowCount;
     const attrs = {
       ...table.attrs,
-      ...(changed.includes("hasHeader") ? { hasHeader: next.hasHeader } : {}),
+      ...(changed.includes("hasHeader") ? { hasHeader: next.hasHeader, headerRowCount: 0 } : {}),
       ...(changed.includes("footerRowCount") ? { footerRowCount: next.footerRowCount ? Math.max(1, footer) : 0 } : {}),
       ...(changed.includes("hasFixedLayout") ? { hasFixedLayout: next.hasFixedLayout } : {}),
     };
     const tr = state.tr;
     const start = tablePos + 1;
-    if ((removeHead ? 1 : 0) + (removeFoot ? footer : 0) === table.childCount) {
+    if ((removeHead ? header : 0) + (removeFoot ? footer : 0) === table.childCount) {
       const cells = Array.from({ length: TableMap.get(table).width }, () => state.schema.nodes[TABLE_CELL]!.create());
       const emptyRow = state.schema.nodes[TABLE_ROW]!.create(null, cells);
       tr.replaceWith(tablePos, tablePos + table.nodeSize, table.type.create(attrs, emptyRow, table.marks));
@@ -293,14 +309,18 @@ function changeTableSettings(keys: readonly TableSetting[], reset: boolean): Com
         for (let index = 0; index < end; index++) from += table.child(index).nodeSize;
         tr.delete(from, tablePos + table.nodeSize - 1);
       }
-      if (removeHead) tr.delete(start, start + table.child(0).nodeSize);
+      if (removeHead) {
+        let to = start;
+        for (let index = 0; index < header; index++) to += table.child(index).nodeSize;
+        tr.delete(start, to);
+      }
       if (!current.hasHeader && next.hasHeader) insertRow(tr, rectangle(state, loc), 0);
       if (!current.footerRowCount && next.footerRowCount) insertRow(tr, rectangle(state, loc), table.childCount);
       tr.setNodeMarkup(tablePos, undefined, attrs);
     }
     if (changed.some(key => key !== "hasFixedLayout") && !validTable(tr, tablePos)) return false;
-    if (row !== null && ((removeHead && row === 0) || (removeFoot && row >= end))) {
-      selectCell(tr, tablePos, removeHead && row === 0 ? 0 : tr.doc.nodeAt(tablePos)!.childCount - 1,
+    if (row !== null && ((removeHead && row < header) || (removeFoot && row >= end))) {
+      selectCell(tr, tablePos, removeHead && row < header ? 0 : tr.doc.nodeAt(tablePos)!.childCount - 1,
         rectangle(state, loc).left);
     } else preserveSelection(state, tr, loc);
     dispatch?.(tr.scrollIntoView());
@@ -320,7 +340,8 @@ export const mergeTableCells: Command = (state, dispatch) => {
   const loc = tableAt(state);
   if (!loc || !(state.selection instanceof CellSelection)) return false;
   const rect = rectangle(state, loc);
-  if (loc.table.attrs.hasHeader === true && rect.top === 0 && rect.bottom > 1) return false;
+  const headers = tableHeaderRows(loc.table);
+  if (rect.top < headers && rect.bottom > headers) return false;
   const footerStart = loc.table.childCount - footerCount(loc.table);
   if (rect.top < footerStart && rect.bottom > footerStart) return false;
   if (!mergeCells(state)) return false;
@@ -376,7 +397,7 @@ export function goToCell(dir: -1 | 1): Command {
       );
     } else {
       insertRow(tr, rect, rect.map.height);
-      setFooterCount(tr, loc, footerCount(loc.table) ? footerCount(loc.table) + 1 : 0);
+      setSectionCounts(tr, loc, tableHeaderRows(loc.table), footerCount(loc.table) ? footerCount(loc.table) + 1 : 0);
       selectCell(tr, loc.tablePos, rect.map.height, 0);
     }
     dispatch?.(tr.scrollIntoView());
@@ -393,7 +414,7 @@ export const goToNextRow: Command = (state, dispatch) => {
   const tr = state.tr;
   if (rect.bottom === rect.map.height) {
     insertRow(tr, rect, rect.map.height);
-    setFooterCount(tr, loc, footerCount(loc.table) ? footerCount(loc.table) + 1 : 0);
+    setSectionCounts(tr, loc, tableHeaderRows(loc.table), footerCount(loc.table) ? footerCount(loc.table) + 1 : 0);
   }
   selectCell(tr, loc.tablePos, rect.bottom, rect.left);
   dispatch?.(tr.scrollIntoView());

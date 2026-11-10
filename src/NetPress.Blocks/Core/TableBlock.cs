@@ -16,10 +16,13 @@ public sealed record TableRow(IReadOnlyList<string>? Cells)
 
 /// <summary>表格的属性。</summary>
 /// <param name="Rows">行。</param>
-/// <param name="HasHeader">第一行是表头。</param>
+/// <param name="HasHeader">旧格式用这个值表示一行表头。</param>
 /// <param name="Caption">说明（行内富文本）。</param>
 public sealed record TableAttrs(IReadOnlyList<TableRow>? Rows, bool? HasHeader, string? Caption)
 {
+    /// <summary>表头行数。旧文档未声明时按 HasHeader 读一行。</summary>
+    public int HeaderRowCount { get; set; }
+
     /// <summary>末尾属于页脚的行数；旧文档为零，允许多个页脚行。</summary>
     public int FooterRowCount { get; set; }
 
@@ -29,7 +32,7 @@ public sealed record TableAttrs(IReadOnlyList<TableRow>? Rows, bool? HasHeader, 
 
 /// <summary>
 /// <c>core/table</c> 的渲染器：figure 外壳、内层 table 与可选 figcaption，
-/// <c>hasHeader</c> 为真时第一行进 <c>&lt;thead&gt;</c>（<c>&lt;th&gt;</c>），其余进 <c>&lt;tbody&gt;</c>。
+/// 表头行进 <c>&lt;thead&gt;</c>，正文行进 <c>&lt;tbody&gt;</c>，页脚行进 <c>&lt;tfoot&gt;</c>。
 /// </summary>
 /// <remarks>
 /// <c>rows</c> 在定义里是「<see cref="BlockAttributeType.Record"/> 元素的数组」，每个元素的形状固定为
@@ -49,8 +52,8 @@ public sealed class TableBlock : BlockRenderer<TableAttrs>
             return ValueTask.FromResult(Html.Empty);
         }
 
-        var hasHeader = context.TypedAttrs.HasHeader == true;
-        var footerRows = Math.Clamp(context.TypedAttrs.FooterRowCount, 0, rows.Count - (hasHeader ? 1 : 0));
+        var headerRows = Math.Min(Math.Min(rows.Count, 1000), Math.Max(context.TypedAttrs.HeaderRowCount, context.TypedAttrs.HasHeader == true ? 1 : 0));
+        var footerRows = Math.Clamp(context.TypedAttrs.FooterRowCount, 0, Math.Min(1000, rows.Count - headerRows));
         var bodyEnd = rows.Count - footerRows;
         var appearance = TableAppearance.Build(context.Definition, context.Attrs);
         if (context.TypedAttrs.HasFixedLayout)
@@ -60,15 +63,16 @@ public sealed class TableBlock : BlockRenderer<TableAttrs>
             .Append(appearance.ToAttributes(context.TypedAttrs.HasFixedLayout ? "np-table has-fixed-layout" : "np-table")).Append('>');
 
         html.Append('\n');
-        if (hasHeader)
+        if (headerRows > 0)
         {
             html.Append("<thead>\n");
-            AppendRow(html, rows[0], "th", 1);
+            for (var i = 0; i < headerRows; i++)
+                AppendRow(html, rows[i], "th", headerRows - i);
             html.Append("</thead>\n");
         }
 
         html.Append("<tbody>\n");
-        for (var i = hasHeader ? 1 : 0; i < bodyEnd; i++)
+        for (var i = headerRows; i < bodyEnd; i++)
         {
             AppendRow(html, rows[i], "td", bodyEnd - i);
         }

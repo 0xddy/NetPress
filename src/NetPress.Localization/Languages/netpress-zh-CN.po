@@ -25533,6 +25533,22 @@ msgstr "页脚部分"
 msgid "Table.FixedWidth"
 msgstr "固定宽度的表格单元格"
 
+#: client/editor/src/canvas/table-caption.ts
+msgid "Table.CaptionText"
+msgstr "表格图注文字"
+
+#: client/editor/src/canvas/decorations.ts
+msgid "Table.HeaderLabel"
+msgstr "表头标签"
+
+#: client/editor/src/canvas/decorations.ts
+msgid "Table.FooterLabel"
+msgstr "表尾标签"
+
+#: client/editor/src/toolbar/segments.tsx
+msgid "Table.EditTable"
+msgstr "编辑表格"
+
 #: client/editor/src/inspector/ColumnsSettingsPanel.tsx
 msgid "Columns.Count"
 msgstr "栏数"

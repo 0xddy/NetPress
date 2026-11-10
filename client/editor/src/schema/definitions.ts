@@ -1307,6 +1307,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
       { name: "stripes", get label() { return __("Table.Stripes"); } },
     ],
     attributes: {
+      headerRowCount: { type: "integer", default: 0, min: 0, max: 1000 },
       footerRowCount: { type: "integer", default: 0, min: 0, max: 1000 },
       hasFixedLayout: { type: "boolean", default: false },
       customCss: { type: "string", maxLength: 8192 },

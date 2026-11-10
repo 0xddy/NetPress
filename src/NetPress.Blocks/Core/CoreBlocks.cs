@@ -535,6 +535,7 @@ internal static partial class CoreBlocks
             .Description(I18n.Mark("Common.CreateStructuredContentInRowsAndColumnsToDisplayInformation"))
             .Attribute(BlockAttributeDefinition.List("rows", BlockAttributeType.Record, I18n.Mark("Common.Rows")))
             .Attribute(BlockAttributeDefinition.Boolean("hasHeader", I18n.Mark("Common.HeaderRow")))
+            .Attribute(BlockAttributeDefinition.WholeNumber("headerRowCount", defaultValue: 0, min: 0, max: 1000))
             .Attribute(BlockAttributeDefinition.WholeNumber("footerRowCount", defaultValue: 0, min: 0, max: 1000))
             .Attribute(BlockAttributeDefinition.Boolean("hasFixedLayout", defaultValue: false))
             .Attribute(BlockAttributeDefinition.RichText("caption", I18n.Mark("Common.Description")))

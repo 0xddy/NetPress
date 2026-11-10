@@ -10,6 +10,7 @@ import type { Codec } from "../../serialize/json";
 import { createTableNode, requiresStructureSetup } from "../blocks";
 import { applyColumnsPreset, INITIAL_COLUMNS_PRESETS } from "../columns";
 import { canInsertChildren } from "../locks";
+import { TableCaptionEditor } from "../table-caption";
 import "./structure-setup.css";
 
 const MAX_TABLE_CELLS = 10000;
@@ -18,8 +19,9 @@ export class StructureView implements NodeView {
   readonly dom: HTMLElement;
   readonly contentDOM?: HTMLElement;
   private readonly setup?: HTMLElement;
+  private readonly caption?: TableCaptionEditor;
 
-  constructor(private readonly node: Node, private readonly view: EditorView,
+  constructor(private node: Node, private readonly view: EditorView,
     private readonly getPos: () => number | undefined, codec: Codec, definition: BlockDefinition) {
     const doc = view.dom.ownerDocument;
     const native = DOMSerializer.renderSpec(doc, node.type.spec.toDOM!(node));
@@ -27,7 +29,15 @@ export class StructureView implements NodeView {
     const table = node.attrs[TABLE_SETUP] === true;
     const pending = requiresStructureSetup(node);
     if (native.contentDOM && (!pending || table)) this.contentDOM = native.contentDOM;
-    if (!pending) return;
+    if (!pending) {
+      if (definition.name === "core/table") {
+        this.dom.querySelector(":scope > figcaption")?.remove();
+        this.caption = new TableCaptionEditor(view, getPos);
+        this.dom.append(this.caption.dom);
+        this.caption.update(node);
+      }
+      return;
+    }
     this.dom.classList.add("npe-structure-host");
     const box = this.setup = doc.createElement("div");
     box.className = `npe-structure-setup is-${table ? "table" : "columns"}`;
@@ -140,14 +150,23 @@ export class StructureView implements NodeView {
 
   update(node: Node): boolean {
     // 同一壳的选区与装饰变化保留控件焦点；历史恢复空壳时重建画布入口。
-    return node.sameMarkup(this.node) && requiresStructureSetup(node) === requiresStructureSetup(this.node);
+    const previous = this.caption ? { ...this.node.attrs, caption: node.attrs.caption } : this.node.attrs;
+    if (!node.hasMarkup(this.node.type, previous, this.node.marks) ||
+      requiresStructureSetup(node) !== requiresStructureSetup(this.node)) return false;
+    this.node = node;
+    this.caption?.update(node);
+    return true;
   }
 
   stopEvent(event: Event): boolean {
-    return event.target instanceof globalThis.Node && this.setup?.contains(event.target) === true;
+    return event.target instanceof globalThis.Node &&
+      (this.setup?.contains(event.target) === true || this.caption?.dom.contains(event.target) === true);
   }
 
   ignoreMutation(record: ViewMutationRecord): boolean {
-    return this.setup?.contains(record.target) === true;
+    return this.setup?.contains(record.target) === true || this.caption?.dom.contains(record.target) === true ||
+      (record.type === "selection" && !!this.caption?.dom.contains(this.dom.ownerDocument.activeElement));
   }
+
+  destroy(): void { this.caption?.destroy(); }
 }

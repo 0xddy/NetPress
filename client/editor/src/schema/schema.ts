@@ -31,6 +31,8 @@ import {
   hasPlainInlineContent,
   tableCellAlignment,
   tableFooterCount,
+  tableHeaderCount,
+  tableHeaderRows,
   tableCellAlignmentFromDOM,
 } from "./canvas";
 import { allowedChildren, contentAttribute, type BlockDefinition } from "./definitions";
@@ -543,6 +545,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
       return (node) => {
         const appearance = tableAppearanceAttrs(definition, node.attrs);
         const caption = tableCaptionDOM(node);
+        const header = tableHeaderRows(node);
         return [
           "figure",
           { class: "np-block-table" },
@@ -550,8 +553,9 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
             class: `npe-table np-table${appearance.class ? ` ${appearance.class}` : ""}`,
             style: appearance.style,
             "data-table-setup": node.attrs[TABLE_SETUP] ? "" : null,
-            "data-header": node.attrs.hasHeader === true ? "" : null,
-            "data-footer-rows": String(tableFooterCount(node.attrs.footerRowCount, node.childCount, node.attrs.hasHeader === true)),
+            "data-header": header ? "" : null,
+            "data-header-rows": header > 1 ? String(header) : null,
+            "data-footer-rows": String(tableFooterCount(node.attrs.footerRowCount, node.childCount, header)),
             "data-fixed-layout": node.attrs.hasFixedLayout === true ? "true" : "false",
           }, ["tbody", 0]],
           ...(caption ? [caption] : []),
@@ -871,14 +875,18 @@ function parseDOM(definition: BlockDefinition): NodeSpec["parseDOM"] {
         const table = dom.localName === "table" ? dom : dom.querySelector("table");
         if (!table) return false;
         const caption = dom.querySelector(":scope > figcaption") ?? table.querySelector(":scope > caption");
-        const hasHeader = table.hasAttribute("data-header") || table.querySelector("thead th, tr:first-child th") !== null;
+        const rows = table.querySelectorAll(":scope > :is(thead,tbody,tfoot) > tr, :scope > tr").length;
+        const head = table.hasAttribute("data-header-rows") ? Number(table.getAttribute("data-header-rows")) :
+          table.querySelectorAll(":scope > thead > tr").length;
+        const header = tableHeaderCount(head, rows, table.hasAttribute("data-header") || table.querySelector("tr:first-child th") !== null);
         return {
-          hasHeader,
+          hasHeader: header > 0,
+          headerRowCount: header > 1 ? header : 0,
           [TABLE_SETUP]: table.hasAttribute("data-table-setup"),
           footerRowCount: tableFooterCount(
             table.hasAttribute("data-footer-rows") ? Number(table.getAttribute("data-footer-rows")) : table.querySelectorAll(":scope > tfoot > tr").length,
-            table.querySelectorAll(":scope > :is(thead,tbody,tfoot) > tr, :scope > tr").length,
-            hasHeader,
+            rows,
+            header,
           ),
           hasFixedLayout: table.hasAttribute("data-fixed-layout")
             ? table.getAttribute("data-fixed-layout") === "true"

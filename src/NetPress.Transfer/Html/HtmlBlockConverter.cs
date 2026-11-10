@@ -1204,8 +1204,12 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     private static Block Table(IElement table, string? caption, JsonObject? source = null)
     {
         var rows = new JsonArray();
-        var hasHeader = false;
-        foreach (var section in table.QuerySelectorAll("tr").Where(tr => tr.Closest("table") == table).GroupBy(static tr => tr.ParentElement))
+        var headerCount = 0;
+        var footerCount = 0;
+        var sections = table.QuerySelectorAll("tr").Where(tr => tr.Closest("table") == table)
+            .GroupBy(static tr => tr.ParentElement)
+            .OrderBy(static section => section.Key?.LocalName switch { "thead" => 0, "tfoot" => 2, _ => 1 });
+        foreach (var section in sections)
         {
             var sectionRows = section.ToArray();
             var coveredThrough = -1;
@@ -1218,10 +1222,13 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                     continue;
                 }
 
-                if (rows.Count == 0)
-                {
-                    hasHeader = section.Key?.LocalName == "thead" || elements.All(static cell => cell.LocalName == "th");
-                }
+                var nativeHeader = section.Key?.LocalName == "thead";
+                var footer = section.Key?.LocalName == "tfoot";
+                var inferredHeader = !nativeHeader && !footer && rows.Count == 0 && elements.All(static cell => cell.LocalName == "th");
+                if (nativeHeader || inferredHeader)
+                    headerCount++;
+                if (footer)
+                    footerCount++;
 
                 var cells = new JsonArray();
                 var alignments = new JsonArray();
@@ -1232,7 +1239,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                     alignments.Add(TextAlign(null, cell, tableCell: true));
                     var span = new JsonObject();
                     var width = ReadSpan(cell, "colspan", 1000);
-                    var height = ReadSpan(cell, "rowspan", rows.Count == 0 && hasHeader ? 1 : Math.Min(65534, sectionRows.Length - index));
+                    var height = ReadSpan(cell, "rowspan", inferredHeader ? 1 : Math.Min(65534, sectionRows.Length - index));
                     if (width > 1)
                     {
                         span["colspan"] = width;
@@ -1263,8 +1270,11 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
         var attrs = TableTransfer.Import(source, table);
         attrs["rows"] = rows;
-        if (hasHeader)
+        if (headerCount > 0)
             attrs["hasHeader"] = true;
+        if (headerCount > 1)
+            attrs["headerRowCount"] = headerCount;
+        attrs["footerRowCount"] = footerCount;
         caption ??= table.QuerySelector("caption")?.InnerHtml;
         if (!string.IsNullOrWhiteSpace(caption))
             attrs["caption"] = caption;

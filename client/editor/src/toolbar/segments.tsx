@@ -71,6 +71,7 @@ import { CaptionButton } from "./CaptionButton";
 import { editingImageCaption, toggleImageCaption, toggleEmbedCaption } from "../canvas/image-caption";
 import { findById } from "../serialize/ids";
 import { quoteCitationOpen, toggleQuoteCitation } from "../canvas/quote-citation";
+import { tableCaptionOpen, toggleTableCaption } from "../canvas/table-caption";
 import { imageToCover } from "../canvas/cover";
 import { CoverSegment } from "./CoverControls";
 import { SiteLogoSegment } from "./SiteLogoControls";
@@ -427,7 +428,10 @@ function TableSegment(props: SegmentProps) {
   if (props.contentOnly) return null;
   const { run, can } = props;
   const location = tableAt(props.store.state);
+  if (!location) return null;
   const inCell = location?.row !== null && location?.row !== undefined;
+  const caption = toggleTableCaption(String(props.target.node.attrs.id));
+  const captionShown = tableCaptionOpen(props.store.state, props.target.node);
   const hasHeader = props.target.node.attrs.hasHeader === true;
   const cellAlign =
     location && location.row !== null && location.col !== null
@@ -458,14 +462,14 @@ function TableSegment(props: SegmentProps) {
         {
           id: "row-above",
           label: __("Segments.InsertRowBefore"),
-          disabled: !can(addRow(-1)),
-          onSelect: () => run(addRow(-1), __("Segments.RowAdded")),
+          disabled: !inCell || !can(addRow(-1, true)),
+          onSelect: () => run(addRow(-1, true), __("Segments.RowAdded")),
         },
         {
           id: "row-below",
           label: __("Segments.InsertRowBelow"),
-          disabled: !can(addRow(1)),
-          onSelect: () => run(addRow(1), __("Segments.RowAdded")),
+          disabled: !inCell || !can(addRow(1, true)),
+          onSelect: () => run(addRow(1, true), __("Segments.RowAdded")),
         },
         {
           id: "row-remove",
@@ -480,13 +484,13 @@ function TableSegment(props: SegmentProps) {
         {
           id: "col-left",
           label: __("Segments.InsertColumnBefore"),
-          disabled: !can(addColumn(-1)),
+          disabled: !inCell || !can(addColumn(-1)),
           onSelect: () => run(addColumn(-1), __("Segments.ColumnAdded")),
         },
         {
           id: "col-right",
           label: __("Segments.InsertColumnAfter"),
-          disabled: !can(addColumn(1)),
+          disabled: !inCell || !can(addColumn(1)),
           onSelect: () => run(addColumn(1), __("Segments.ColumnAdded")),
         },
         {
@@ -535,8 +539,13 @@ function TableSegment(props: SegmentProps) {
         ]}
         onClose={() => props.store.canvas.view.focus()}
       />
+      <ToolbarButton
+        label={__(captionShown ? "VideoControls.RemoveCaption" : "VideoControls.AddCaption")}
+        icon="caption" pressed={captionShown} disabled={!can(caption)}
+        onClick={() => run(caption)}
+      />
       <ToolbarMenu
-        label={__("Common.Table")}
+        label={__("Table.EditTable")}
         icon="table"
         groups={groups}
         onClose={() => props.store.canvas.view.focus()}

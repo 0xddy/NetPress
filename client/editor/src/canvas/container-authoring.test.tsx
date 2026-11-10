@@ -788,7 +788,7 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
         expect.soft(appearance().style.marginTop).toBe("");
         expect.soft(appearance().style.paddingTop).toBe("");
         expect.soft(appearance().id).toBe("");
-        expect.soft(root().querySelector("figcaption")?.innerHTML).toBe("Table <strong>caption</strong>");
+        expect.soft(root().querySelector("figcaption [role=textbox]")?.innerHTML).toBe("Table <strong>caption</strong>");
         await act(() => patch({ caption: '<img src="x" onerror="alert(1)"><script>alert(1)</script>Safe' }, true));
         expect.soft(root().querySelector("figcaption img, figcaption script")).toBeNull();
         await history();
@@ -896,7 +896,7 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
         } else {
           expect.soft(root().style.opacity).toBe("");
           expect.soft(root().className).toContain("alignwide");
-          expect.soft(root().querySelector("figcaption")?.innerHTML).toBe("Table <strong>caption</strong>");
+          expect.soft(root().querySelector("figcaption [role=textbox]")?.innerHTML).toBe("Table <strong>caption</strong>");
         }
       }
       if (!["video", "embed", "gallery"].includes(id)) {

@@ -11,7 +11,6 @@ internal static class TableTransfer
     internal static JsonObject Import(JsonObject? source, IElement table)
     {
         var attrs = RootAuthoringTransfer.Import("core/table", source, table);
-        attrs["footerRowCount"] = table.Children.FirstOrDefault(static child => child.LocalName == "tfoot")?.Children.Count(static child => child.LocalName == "tr") ?? 0;
         var fixedLayout = true;
         if (source?["hasFixedLayout"] is JsonValue fixedValue && fixedValue.TryGetValue<bool>(out var givenLayout))
             fixedLayout = givenLayout;

@@ -18,6 +18,8 @@ import {
   hasPlainInlineContent,
   readTableRowData,
   tableFooterCount,
+  tableHeaderCount,
+  tableHeaderRows,
   tableSectionRemaining,
   cellSpan,
   tableCellAlignment,
@@ -194,12 +196,16 @@ function blockToNode(codec: Codec, block: Block): Node | null {
   if (model.kind === "table") {
     const sourceRows = block.attrs?.[model.attribute];
     attrs[TABLE_SETUP] = Array.isArray(sourceRows) && sourceRows.length === 0;
-    attrs.footerRowCount = tableFooterCount(attrs.footerRowCount, Array.isArray(sourceRows) ? Math.max(1, sourceRows.length) : 1, attrs.hasHeader === true);
+    const count = Array.isArray(sourceRows) ? Math.max(1, sourceRows.length) : 1;
+    const header = tableHeaderCount(attrs.headerRowCount, count, attrs.hasHeader === true);
+    if (header) attrs.hasHeader = true;
+    attrs.headerRowCount = header > 1 ? header : 0;
+    attrs.footerRowCount = tableFooterCount(attrs.footerRowCount, count, header);
     return type.create(
       attrs,
       tableRows(
         codec,
-        readTableRowData(sourceRows, attrs.hasHeader === true, attrs.footerRowCount),
+        readTableRowData(sourceRows, header, attrs.footerRowCount),
       ),
     );
   }
@@ -363,9 +369,13 @@ function nodeToBlock(codec: Codec, node: Node): Block {
       if (html !== "" || schema.default !== "") attrs[name] = html;
       continue;
     }
-    const value = model.kind === "table" && name === "footerRowCount"
-      ? tableFooterCount(node.attrs[name], node.childCount, node.attrs.hasHeader === true)
-      : node.attrs[name];
+    let value = node.attrs[name];
+    if (model.kind === "table" && name === "footerRowCount")
+      value = tableFooterCount(value, node.childCount, tableHeaderRows(node));
+    if (model.kind === "table" && name === "headerRowCount") {
+      const header = tableHeaderRows(node);
+      value = header > 1 ? header : 0;
+    }
     if (
       definition.name === "core/button" &&
       node.attrs.tagName === "button" &&
@@ -531,7 +541,7 @@ export function rowsOf(codec: Codec, table: Node): TableRowData[] {
       cells.push(serializeInline(codec.schema, cell.content));
       alignments.push(tableCellAlignment(cell.attrs.align));
       spans.push(
-        cellSpan(cell.attrs, tableSectionRemaining(index, table.childCount, table.attrs.hasHeader === true, table.attrs.footerRowCount)),
+        cellSpan(cell.attrs, tableSectionRemaining(index, table.childCount, tableHeaderRows(table), table.attrs.footerRowCount)),
       );
     });
     rows.push({

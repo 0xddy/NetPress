@@ -1450,7 +1450,9 @@ public sealed class TransferTests
     {
         var converter = new HtmlBlockConverter();
         const string tableHtml = "<figure class=\"wp-block-table\"><table><thead><tr><th>表头</th><th>H</th></tr></thead><tbody><tr><td>正文</td><td>B</td></tr></tbody><tfoot><tr><td rowspan=\"2\">页脚合并</td><td>F1</td></tr><tr><td>F2</td></tr></tfoot></table></figure>";
-        var native = Assert.Single(converter.Convert("<!-- wp:table -->" + tableHtml + "<!-- /wp:table -->").Blocks);
+        var multiHeader = tableHtml.Replace("<tr><th>表头</th><th>H</th></tr>",
+            "<tr><th rowspan=\"2\">表头</th><th>H</th></tr><tr><th>子标题</th></tr>", StringComparison.Ordinal);
+        var native = Assert.Single(converter.Convert("<!-- wp:table -->" + multiHeader + "<!-- /wp:table -->").Blocks);
         var explicitAuto = Assert.Single(converter.Convert("<!-- wp:table {\"hasFixedLayout\":false} -->" + tableHtml + "<!-- /wp:table -->").Blocks);
         Assert.True(native.GetBoolean("hasFixedLayout"));
         Assert.False(explicitAuto.GetBoolean("hasFixedLayout", true));
@@ -1491,13 +1493,14 @@ public sealed class TransferTests
         {
             var tables = document.QuerySelectorAll("table");
             Assert.Equal(3, tables.Length);
-            foreach (var table in tables)
+            for (var index = 0; index < tables.Length; index++)
             {
-                Assert.Single(table.QuerySelectorAll("thead > tr"));
+                var table = tables[index];
+                Assert.Equal(index == 1 ? 2 : 1, table.QuerySelectorAll("thead > tr").Length);
                 Assert.Single(table.QuerySelectorAll("tbody > tr"));
                 Assert.Equal(2, table.QuerySelectorAll("tfoot > tr").Length);
                 Assert.Equal("2", table.QuerySelector("tfoot td")!.GetAttribute("rowspan"));
-                Assert.Null(table.QuerySelector("thead th")!.GetAttribute("rowspan"));
+                Assert.Equal(index == 1 ? "2" : null, table.QuerySelector("thead th")!.GetAttribute("rowspan"));
                 Assert.Null(table.QuerySelector("tbody td")!.GetAttribute("rowspan"));
             }
             Assert.False(tables[0].ClassList.Contains("has-fixed-layout"));
@@ -1557,8 +1560,10 @@ public sealed class TransferTests
                 Assert.Equal(2, table.GetInt32("footerRowCount"));
                 Assert.Equal(index == 1, table.GetBoolean("hasFixedLayout", false));
                 var rows = table.Attrs!.Value.GetProperty("rows");
-                Assert.Equal(4, rows.GetArrayLength());
-                Assert.Equal(2, rows[2].GetProperty("spans")[0].GetProperty("rowspan").GetInt32());
+                var headers = index == 1 ? 2 : 1;
+                Assert.Equal(index == 1 ? 2 : 0, table.GetInt32("headerRowCount", 0));
+                Assert.Equal(headers + 3, rows.GetArrayLength());
+                Assert.Equal(2, rows[headers + 1].GetProperty("spans")[0].GetProperty("rowspan").GetInt32());
             }
             var restoredColumns = tree.Blocks[3];
             Assert.False(restoredColumns.GetBoolean("isStackedOnMobile", true));

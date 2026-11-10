@@ -16,6 +16,8 @@ import { buildSchema } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
 import { tableHtmlSource, parseTableHtml } from "./table-html";
 import { insertBlock } from "./blocks";
+import { createCanvas } from "./create";
+import { tableCaptionOpen, toggleTableCaption } from "./table-caption";
 import {
   TABLE_NODE,
   addColumn,
@@ -110,6 +112,48 @@ function viewAt(view: EditorView): [number | null, number | null] {
 }
 
 describe("表格往返", () => {
+  it("在表头加行后保持多行分组、发布源码、正文与撤销", () => {
+    const original = stateOf(TABLE, inCell(0, 0));
+    const inserted = run(addRow(1, true), original)!;
+    expect(at(inserted)).toEqual([1, 0]);
+    expect(inserted.doc.firstChild!.attrs.headerRowCount).toBe(2);
+    expect(cells(inserted)).toEqual([["甲", "<strong>乙</strong>"], ["", ""], ["1", "2"]]);
+    const exported = tableHtmlSource(codec, inserted.doc.firstChild!);
+    const shell = document.createElement("template");
+    shell.innerHTML = exported;
+    expect(shell.content.querySelectorAll("thead tr")).toHaveLength(2);
+    expect(parseTableHtml(codec, inserted.doc.firstChild!, shell.content.firstElementChild!))
+      .toEqual(inserted.doc.firstChild);
+    const pasted = DOMParser.fromSchema(schema).parse(shell.content);
+    expect(pasted.firstChild!.attrs.headerRowCount).toBe(2);
+    expect(treeToDoc(codec, docToTree(codec, inserted.doc)).eq(inserted.doc)).toBe(true);
+    expect(run(removeRow, inserted)!.doc.eq(original.doc)).toBe(true);
+    expect(run(undo, inserted)!.doc.eq(original.doc)).toBe(true);
+  });
+
+  it("图注空态只属于当前编辑会话，撤销恢复已有图注，画布使用 th", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const canvas = createCanvas(host, { definitions: CORE_BLOCKS, tree: JSON.parse(TABLE) });
+    const { view } = canvas;
+    const toggle = toggleTableCaption("t");
+    try {
+      expect(host.querySelectorAll("table th")).toHaveLength(2);
+      expect(toggle(view.state, view.dispatch, view)).toBe(true);
+      await Promise.resolve();
+      expect(host.querySelector("figcaption [role=textbox]")).not.toBeNull();
+      expect(tableCaptionOpen(view.state, view.state.doc.firstChild!)).toBe(true);
+      expect(docToTree(codec, view.state.doc)).toEqual(JSON.parse(TABLE));
+      view.dispatch(view.state.tr.setNodeAttribute(0, "caption", "<strong>Caption</strong>"));
+      expect(host.querySelector("figcaption strong")?.textContent).toBe("Caption");
+      expect(toggle(view.state, view.dispatch, view)).toBe(true);
+      expect(host.querySelector<HTMLElement>("figcaption")?.hidden).toBe(true);
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(host.querySelector("figcaption strong")?.textContent).toBe("Caption");
+      view.setProps({ editable: () => false });
+      expect(toggle(view.state, view.dispatch, view)).toBe(false);
+    } finally { view.destroy(); host.remove(); }
+  });
+
   it("添加独立的空表头并一次重置设置，保留正文、光标与撤销", () => {
     const body = stateOf(ONE, inCell(0, 0, 1));
     const header = run(toggleHeaderSection, body)!;

@@ -7,7 +7,7 @@ import { __ } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
-import { TABLE_CELL, tableFooterCount } from "../schema/canvas";
+import { TABLE_CELL, TABLE_SETUP, tableFooterCount, tableHeaderRows } from "../schema/canvas";
 import { editingImageCaption } from "./image-caption";
 import { EXTRA_ATTRS, canvasKind, nodeName } from "../schema/schema";
 import {
@@ -115,10 +115,23 @@ function build(state: EditorState): DecorationSet {
 
   const decorations: Decoration[] = [];
   doc.descendants((node, pos) => {
-    if (canvasKind(node.type) !== "table") return;
-    const start = node.childCount - tableFooterCount(node.attrs.footerRowCount, node.childCount, node.attrs.hasHeader === true);
+    if (canvasKind(node.type) !== "table" || node.attrs[TABLE_SETUP]) return;
+    const headers = tableHeaderRows(node);
+    const start = node.childCount - tableFooterCount(node.attrs.footerRowCount, node.childCount, headers);
     node.forEach((row, offset, index) => {
-      if (index >= start) decorations.push(Decoration.node(pos + 1 + offset, pos + 1 + offset + row.nodeSize, { class: `npe-table__footer${index === start ? " npe-table__footer-start" : ""}` }));
+      const section = index < headers ? "head" : index >= start ? "foot" : null;
+      if (!section) return;
+      const rowPos = pos + 1 + offset;
+      if (section === "foot") decorations.push(Decoration.node(rowPos, rowPos + row.nodeSize,
+        { class: `npe-table__footer${index === start ? " npe-table__footer-start" : ""}` }));
+      row.forEach((cell, cellOffset) => {
+        const cellPos = rowPos + 1 + cellOffset;
+        const hint = section === "head" ? __("Table.HeaderLabel") : __("Table.FooterLabel");
+        decorations.push(Decoration.node(cellPos, cellPos + cell.nodeSize, {
+          "data-table-section": section,
+          ...(!cell.content.size ? { "data-table-label": hint, "aria-label": hint } : {}),
+        }, { tableSection: section }));
+      });
     });
     return false;
   });
