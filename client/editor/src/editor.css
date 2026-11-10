@@ -959,33 +959,37 @@ input.npe-file {
 .npe-embed.wp-embed-aspect-1-1 { --np-embed-ratio: 1 / 1; }
 .npe-embed.wp-embed-aspect-9-16 { --np-embed-ratio: 9 / 16; }
 .npe-embed.wp-embed-aspect-1-2 { --np-embed-ratio: 1 / 2; }
+.npe-embed.np-embed--spotify-responsive { --np-embed-ratio: 21 / 9; }
 
 /* 固定态沿用 iframe 的尺寸属性，窄画布只限制宽度。 */
-.npe-embed--fixed .npe-embed__frame {
+.npe-embed.np-embed--fixed:not([data-provider="wordpress"]) .npe-embed__frame {
   align-self: flex-start;
   max-width: 100%;
   aspect-ratio: auto;
 }
 
-.npe-embed--fixed .npe-embed__frame iframe {
+.npe-embed.np-embed--fixed .npe-embed__frame iframe {
   max-width: 100%;
 }
 
-.npe-embed--fixed.np-embed--has-size .npe-embed__frame iframe {
+.npe-embed.np-embed--fixed.np-embed--has-size .npe-embed__frame iframe {
   width: var(--np-embed-width);
   height: var(--np-embed-height);
 }
 
-.npe-embed--rich .npe-embed__frame {
+.npe-embed.np-embed--rich .npe-embed__frame {
   aspect-ratio: auto;
+}
+
+.npe-embed:is(.np-embed--rich, .np-embed--spotify-responsive) .npe-embed__frame {
   border-radius: var(--npa-r-xl);
 }
 
-.npe-embed--rich .npe-embed__frame iframe {
+.npe-embed.np-embed--rich .npe-embed__frame iframe {
   width: 100%;
 }
 
-.npe-embed--rich.np-embed--has-size .npe-embed__frame iframe {
+.npe-embed.np-embed--rich.np-embed--has-size .npe-embed__frame iframe {
   height: var(--np-embed-height);
 }
 
@@ -997,6 +1001,11 @@ input.npe-file {
 .npe-embed[data-provider="wordpress"].np-embed--fixed .npe-embed__frame iframe {
   width: 100%;
   height: var(--npe-embed-frame-height, 200px);
+}
+
+/* 先选中区块，再将鼠标操作交给已加载的远端播放器。 */
+.npe-embed[data-state="ready"]:not([data-provider="wordpress"]).ProseMirror-selectednode .npe-embed__frame iframe {
+  pointer-events: auto;
 }
 
 .npe-embed:not([data-state="ready"]) > .npe-caption,

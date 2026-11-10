@@ -244,7 +244,7 @@ describe("嵌入节点视图", () => {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
     view.dispatch(view.state.tr.insertText("新", 1));
     expect(dom.querySelector("figcaption")).toBe(caption);
-    expect(resolver.mock.calls).toEqual([[VIMEO]]);
+    expect(resolver.mock.calls).toEqual([[VIMEO, true]]);
     expect(attrs(view).caption).toContain("新");
     expect(attrs(view).allowResponsive).toBe(false);
     expect(docToTree(codec, view.state.doc).blocks[0]?.children).toBeUndefined();
@@ -346,6 +346,11 @@ describe("嵌入节点视图", () => {
     expect(reopened.dom.classList.contains("np-embed--rich")).toBe(true);
     expect(reopened.dom.style.getPropertyValue("--np-embed-height")).toBe("352px");
     expect(reopened.dom.style.getPropertyValue("--np-embed-ratio")).toBe("");
+    reopened.view.dispatch(reopened.view.state.tr.setNodeMarkup(0, undefined, {
+      ...reopened.view.state.doc.firstChild!.attrs, allowResponsive: true,
+    }));
+    expect(reopened.dom.classList.contains("np-embed--spotify-responsive")).toBe(true);
+    expect(reopened.dom.classList.contains("np-embed--rich")).toBe(false);
   });
 
   it("地址不再支持：保留原地址表单、重试与转换为链接", async () => {

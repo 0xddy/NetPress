@@ -53,7 +53,11 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
         {
             return null;
         }
-        catch (Exception error) when (error is HttpRequestException or IOException or JsonException or InvalidDataException)
+        catch (HttpRequestException error) when (error.StatusCode is not (HttpStatusCode.NotFound or HttpStatusCode.Gone))
+        {
+            return null;
+        }
+        catch (Exception error) when (error is IOException or JsonException or InvalidDataException)
         {
             return null;
         }

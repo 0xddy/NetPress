@@ -131,8 +131,10 @@ public sealed class CoreBlockRendererHtmlTests
         var changedSource = await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "https://vimeo.com/76979871", "playback": { "url": "https://vimeo.com/1114019396", "width": 422, "height": 750, "kind": "video" } } }""");
         Assert.DoesNotContain("--np-embed-height", changedSource.Html.Value, StringComparison.Ordinal);
         var album = await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy" } }""");
-        Assert.Contains("np-embed--rich", album.Html.Value, StringComparison.Ordinal);
+        Assert.Contains("np-embed--spotify-responsive", album.Html.Value, StringComparison.Ordinal);
         Assert.Contains("width=\"100%\" height=\"352\"", album.Html.Value, StringComparison.Ordinal);
+        var fixedAlbum = await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy", "allowResponsive": false } }""");
+        Assert.Contains("np-embed--rich", fixedAlbum.Html.Value, StringComparison.Ordinal);
 
         // —— 步骤：图片按媒体补地址与尺寸，并可包链接 ——
         var image = await RenderAsync("""{ "type": "core/image", "attrs": { "media": 1, "link": "/go", "caption": "说明", "align": "wide", "anchor": "pic" } }""");
@@ -1349,6 +1351,12 @@ public sealed class EmbedResolverTests
         Assert.Contains("https://open.spotify.com/embed/track/11dFghVXANMlKmJXsNCbNl", spotify.Html.Value, StringComparison.Ordinal);
         Assert.Contains("encrypted-media", spotify.Html.Value, StringComparison.Ordinal);
         Assert.Null(await reader.ReadAsync(spotify, ct)); // 处理器返回 Vimeo 元数据，不能借给 Spotify。
+        var missing = Assert.IsType<EmbedResult>(Resolver.Resolve("https://vimeo.com/999999999999"));
+        handler.Status = HttpStatusCode.NotFound;
+        var unavailable = await Assert.ThrowsAsync<HttpRequestException>(() => reader.ReadAsync(missing, ct).AsTask());
+        Assert.Equal(HttpStatusCode.NotFound, unavailable.StatusCode);
+        handler.Status = HttpStatusCode.ServiceUnavailable;
+        Assert.Null(await reader.ReadAsync(missing, ct));
         Assert.Equal(explicitPlayer, Resolver.Resolve(explicitPlayer)?.Url);
         Assert.Null(Resolver.Resolve("https://www.dailymotion.com/video/x84sh87"));
         Assert.Null(Resolver.Resolve("https://geo.dailymotion.com/player.html?video=x84sh87"));
@@ -1357,11 +1365,12 @@ public sealed class EmbedResolverTests
     private sealed class PlaybackHandler : HttpMessageHandler
     {
         internal List<string> Requests { get; } = [];
+        internal HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request.RequestUri!.AbsoluteUri);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            return Task.FromResult(new HttpResponseMessage(Status)
             {
                 Content = new StringContent("""{"provider_name":"Vimeo","type":"video","width":422,"height":750,"html":"<iframe src='https://attacker.example'></iframe>"}"""),
             });

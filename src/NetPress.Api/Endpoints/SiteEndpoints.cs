@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Mail;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
@@ -630,8 +631,16 @@ public static class SiteEndpoints
             return Problems.Problem(StatusCodes.Status422UnprocessableEntity, "Site.ThisAddressIsNotSupported", "Embed.CannotEmbed");
         }
 
-        var playback = body.IncludePlayback && http.RequestServices.GetService<IEmbedPlaybackReader>() is { } reader
-            ? await reader.ReadAsync(embed, cancellationToken).ConfigureAwait(false) : null;
+        EmbedPlayback? playback;
+        try
+        {
+            playback = body.IncludePlayback && http.RequestServices.GetService<IEmbedPlaybackReader>() is { } reader
+                ? await reader.ReadAsync(embed, cancellationToken).ConfigureAwait(false) : null;
+        }
+        catch (HttpRequestException error) when (error.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
+        {
+            return Problems.Problem(StatusCodes.Status422UnprocessableEntity, "Site.ThisAddressIsNotSupported", "Embed.CannotEmbed");
+        }
         return Results.Ok(new EmbedResponse(embed.Provider, embed.Html.ToString(), embed.Title, embed.Url)
         {
             BackgroundPlayerUrl = embed.BackgroundPlayerUrl,

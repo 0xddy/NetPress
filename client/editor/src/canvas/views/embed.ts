@@ -4,7 +4,7 @@
  * - 没地址（或工具栏点了「更换地址」）→ 地址、说明与帮助链接；
  *   回车嵌入、Esc 取消；地址不支持时保留作者输入，允许重试或转换为链接。
  * - 有地址 → 解析中显示加载指示，成功后把服务端按白名单生成的 iframe 放进预览框，
- *   iframe 不接鼠标（点一下选中这一块）。地址后来不支持了就恢复带错误的地址表单。
+ *   先选中区块再操作远端播放器。地址后来不支持了就恢复带错误的地址表单。
  * 解析走 media.resolveEmbed。作者提交时，把同一规范地址的尺寸和来源一起写进属性。
  */
 import { __, sprintf } from "@netpress/editor-sdk";
@@ -190,7 +190,9 @@ export class EmbedView implements NodeView {
     const size = playback && playback.width > 0 ? playback : null;
     const aspect = size ? playbackAspect(size) : null;
     const rich = ready && (playback?.kind ?? (provider === "spotify" ? "rich" : "video")) === "rich";
-    this.dom.classList.toggle("np-embed--rich", rich);
+    const spotifyResponsive = rich && provider === "spotify" && this.node.attrs.allowResponsive !== false;
+    this.dom.classList.toggle("np-embed--spotify-responsive", spotifyResponsive);
+    this.dom.classList.toggle("np-embed--rich", rich && !spotifyResponsive);
     this.dom.classList.toggle("np-embed--has-size", !!size);
     this.dom.classList.toggle(
       "np-embed--fixed",
@@ -199,8 +201,13 @@ export class EmbedView implements NodeView {
     );
     const style = this.dom.style;
     if (size) {
-      style.setProperty("--np-embed-width", `${size.width}px`);
-      style.setProperty("--np-embed-height", `${size.height}px`);
+      // 原版编辑器代理上限为 600px，前台 oEmbed 为 500px。仅扩展命中宽度上限的常见视频比例。
+      const previewAspect = size.width === 500 && (provider === "youtube" || provider === "vimeo")
+        ? aspect?.split("-").map(Number) : undefined;
+      const width = previewAspect ? 600 : size.width;
+      const height = previewAspect ? Math.round(width * previewAspect[1]! / previewAspect[0]!) : size.height;
+      style.setProperty("--np-embed-width", `${width}px`);
+      style.setProperty("--np-embed-height", `${height}px`);
     } else {
       style.removeProperty("--np-embed-width");
       style.removeProperty("--np-embed-height");
@@ -378,8 +385,10 @@ export class EmbedView implements NodeView {
       this.render();
       return;
     }
-    void this.context.media
-      .resolveEmbed(url)
+    const provider = providerOf(this.node);
+    const verify = supportsEmbedPlayback(provider) && !validPlayback(this.node.attrs.playback, url, provider);
+    const media = this.context.media;
+    void (verify ? media.resolveEmbed(url, true) : media.resolveEmbed(url))
       .then((info) => {
         if (!this.current(generation, url)) return;
         this.pending = null;

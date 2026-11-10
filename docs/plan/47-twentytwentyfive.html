@@ -1292,4 +1292,15 @@
 <p>原版在本机回环地址尝试 URL 详情请求后显示作者文字和地址。本站从本站内容接口读取已关联的实体，站外元数据及绑定字段的双站宿主实测继续单列。</p>
 <p>两站各 4 组浏览器场景通过。管理员创建后草稿匿名返回 404，撤销移除正文链接且草稿仍在，重做和保存重开保留关联，发布后原链接返回 200。作者仍可搜索和复制链接，本站的越权创建请求返回 403。本站桌面模拟 503，显示反馈后实际重试成功。窄屏管理员首轮固定等待后重开未读到链接，改为等待真实保存响应后复验通过。两站测试内容和账号已清理。G 盘证据为 <code>w93-freeze.json</code>、<code>w93-wp-verified.json</code>、<code>w93-np-verified.json</code> 和 <code>w93-np-mobile-admin.json</code>。</p>
 <p>编辑器全量 1014 项通过，两配置构建零警告。Release 796 项通过、59 项条件跳过。Debug 全量 795 项通过、59 项条件跳过，首轮失败为共享主题包同步用例，同组 5 项在独立临时目录复验通过。类型、ESLint、Stylelint、格式、CLI、宿主健康和匿名首页通过。</p>
+<h2 id="remote-embed-authoring">TT5-W94 站外嵌入的播放器和尺寸</h2>
+<p>基准 <code>d5815f01</code>。核读 Docker WordPress 7.1.3／二〇二五 1.5 的 <code>block-library.js</code>、<code>components.js</code>、嵌入区块样式和 <code>class-wp-oembed-controller.php</code>。两站在 1440px 与 390px 使用三个公开示例。Windows 直连超时，验收经仅向这些提供者转发 HTTPS 的临时 Docker 服务使用实际端点响应。<a href="https://developers.google.com/youtube/player_parameters">YouTube 示例</a>，<a href="https://help.vimeo.com/hc/en-us/articles/30021987305873-How-do-I-embed-parameters-to-a-Vimeo-com-URL">Vimeo 示例</a>，<a href="https://developer.spotify.com/documentation/embeds/reference/oembed">Spotify 示例</a></p>
+<table><thead><tr><th>范围</th><th>批量修复</th></tr></thead><tbody>
+<tr><td>W94-A 提供者失败</td><td>已知提供者明确返回 404 或 410 时，编辑器提供重试及转链接。未确认的传输失败、暂时性服务错误和无尺寸元数据继续使用后备尺寸。匿名页按受信任地址生成播放器。</td></tr>
+<tr><td>W94-B 视频尺寸</td><td>修正固定画布样式的类名和窄屏裁切。两种视频命中 500px 的访客尺寸上限时，作者画布用原版代理的 600px 宽度和对应高度。窄屏限制宽度并保留高度。访客固定模式继续采用 500×281px。</td></tr>
+<tr><td>W94-C Spotify</td><td>响应式按原版的 21:9，固定模式采用提供者高度。编辑器与匿名页采用同一比例规则，保留播放器圆角。</td></tr>
+<tr><td>W94-D 播放器交互</td><td>远端播放器未选中时可点选区块，选中后可操作 iframe，离开后恢复选块入口。本站卡片继续使用其沙箱和高度消息。</td></tr>
+</tbody></table>
+<p>NetPress 5333 的桌面和窄屏均验证有效视频、换源、取消、重试、转链接、保存重开和匿名读回。Vimeo 不存在的视频在原版返回 404，本站返回 422 并保留重试。两站的固定视频匿名页分别为 500×281px 和 330×281px。原版画布固定视频的内层播放器为 600×338px，本站窄屏缩到 330px 并保留 338px 高度。两站 Spotify 响应式预览约为 645×276px 和 330×141px，固定播放器高 152px。本站从区块进入播放器并把焦点切回正文的流程通过。真实播放器文档有 200 响应，部分第三方请求报告网络错误，本批只核对了加载和可操作性。</p>
+<p>桌面初验在关闭设置后直接点固定 Spotify 预览时，侧栏有时回到段落。保持侧栏打开复验，开关两个方向均通过。关闭后重新选块的路径留在 E-041 核对。浏览器报告位于 G 盘，原版 <code>w94-wp-verified.json</code>、本站桌面 <code>w94-np-desktop-verified.json</code>、本站窄屏 <code>w94-np-final.json</code>，重选差异 <code>w94-np-accepted.json</code>，冻结清单 <code>w94-freeze.json</code>。测试文章已清理。</p>
+<p>编辑器全量 1014 项通过，Debug／Release 构建零警告，两配置各 796 项通过、59 项条件跳过。类型、ESLint、Stylelint、格式、CLI、宿主健康及匿名首页通过。</p>
 </article></main></body></html>

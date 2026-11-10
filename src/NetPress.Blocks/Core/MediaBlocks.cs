@@ -371,8 +371,9 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
                 var playback = embed.Provider is "youtube" or "vimeo" or "spotify"
                     ? EmbedPlayback.Read(context.TypedAttrs.Playback, context.TypedAttrs.Url) : null;
                 var rich = (playback?.Kind ?? (embed.Provider == "spotify" ? "rich" : "video")) == "rich";
+                var spotifyResponsive = rich && embed.Provider == "spotify" && context.TypedAttrs.AllowResponsive != false;
                 if (rich)
-                    sizing = " np-embed--rich";
+                    sizing = spotifyResponsive ? " np-embed--spotify-responsive" : " np-embed--rich";
                 else if (context.TypedAttrs.AllowResponsive == false || playback is { Width: > 0, Aspect: null })
                     sizing = " np-embed--fixed";
                 if (playback is { Width: > 0 } size)

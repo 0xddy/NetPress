@@ -319,7 +319,8 @@ public static class BlockBaseCss
         .np-embed:not(.np-embed--wordpress,.np-embed--fixed,.np-embed--rich) iframe{width:100%;height:auto;aspect-ratio:var(--np-embed-ratio,16/9)}
         .np-embed--fixed iframe{max-width:100%}
         .np-embed--fixed.np-embed--has-size iframe{width:var(--np-embed-width);height:var(--np-embed-height)}
-        .np-embed--rich iframe{width:100%;border-radius:12px}
+        .np-embed--rich iframe{width:100%}
+        :is(.np-embed--rich,.np-embed--spotify-responsive) iframe{border-radius:12px}
         .np-embed--rich.np-embed--has-size iframe{height:var(--np-embed-height)}
         .np-embed.wp-embed-aspect-21-9{--np-embed-ratio:21/9}
         .np-embed.wp-embed-aspect-18-9{--np-embed-ratio:18/9}
@@ -328,6 +329,7 @@ public static class BlockBaseCss
         .np-embed.wp-embed-aspect-1-1{--np-embed-ratio:1/1}
         .np-embed.wp-embed-aspect-9-16{--np-embed-ratio:9/16}
         .np-embed.wp-embed-aspect-1-2{--np-embed-ratio:1/2}
+        .np-embed.np-embed--spotify-responsive{--np-embed-ratio:21/9}
         .np-separator{border:0;border-bottom:1px solid currentColor;height:0}
         :is(hr,.np-separator).is-style-wide{width:100%}
         :is(hr,.np-separator).is-style-dots{width:auto;border:0;background:none!important;height:auto;text-align:center}

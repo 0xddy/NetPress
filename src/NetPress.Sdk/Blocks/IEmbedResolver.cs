@@ -56,7 +56,8 @@ public sealed record EmbedPlayback(string Url, int Width, int Height, string Kin
 /// <summary>仅在作者请求时读取已解析的固定提供者的播放器尺寸。</summary>
 public interface IEmbedPlaybackReader
 {
-    /// <summary>读取数值元数据；失败时由调用者使用后备尺寸。</summary>
+    /// <summary>读取数值元数据；传输失败时由调用者使用后备尺寸。</summary>
+    /// <exception cref="HttpRequestException">提供者明确返回 404 或 410，内容已不可用。</exception>
     ValueTask<EmbedPlayback?> ReadAsync(EmbedResult embed, CancellationToken cancellationToken = default);
 }
 
