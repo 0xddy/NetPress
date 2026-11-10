@@ -15,7 +15,8 @@ public sealed class PostCommentsFormBlock : BlockRenderer
     {
         ArgumentNullException.ThrowIfNull(context);
         var content = await PostData.CurrentAsync(context).ConfigureAwait(false);
-        if (context.Options.Preview)
+        var example = context.Options.UseTemplateExamples && content is null;
+        if (context.Options.Preview || example)
         {
             var translator = PostData.Translator(context.Services);
             var id = "comment-" + (context.Block.Id ?? "preview");
@@ -30,8 +31,8 @@ public sealed class PostCommentsFormBlock : BlockRenderer
             return new Html("<div" + context.Wrapper(Classes(context)) + identity + "><div class=\"comment-respond\"><h3 class=\"comment-reply-title\">" +
                 Html.Escape(translator["PostCommentsForm.LeaveReply"].Value) + "</h3><form class=\"comment-form\" novalidate><p><label for=\"" + Html.Escape(id) + "\">" +
                 Html.Escape(translator["Rows.Comment"].Value) + "</label><textarea id=\"" + Html.Escape(id) + "\" name=\"comment\" cols=\"45\" rows=\"8\" readonly></textarea></p>" +
-                "<p class=\"form-submit wp-block-button\"><input type=\"submit\" class=\"wp-block-button__link\" aria-disabled=\"true\" value=\"" +
-                Html.Escape(translator["Comments.PostComment"].Value) + "\"></p></form></div><span class=\"screen-reader-text\">" +
+                "<p class=\"form-submit wp-block-button\"><input type=\"submit\" class=\"wp-block-button__link\" aria-disabled=\"true\"" + (example ? " disabled" : "") + " value=\"" +
+                Html.Escape(translator["Comments.PostComment"].Value) + "\"></p></form></div><span" + (example ? "" : " class=\"screen-reader-text\"") + ">" +
                 Html.Escape(translator["PostCommentsForm.DisabledInEditor"].Value) + "</span></div>\n");
         }
         if (content is null || context.Services.GetService<ICommentFormRenderer>() is not { } forms)

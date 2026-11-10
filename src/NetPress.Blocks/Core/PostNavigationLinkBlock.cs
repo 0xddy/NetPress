@@ -37,9 +37,14 @@ public sealed class PostNavigationLinkBlock : BlockRenderer
         if (align is "left" or "center" or "right")
             classes += " has-text-align-" + align;
         var wrapper = context.Wrapper(classes);
-        if (context.Options.Preview)
+        if (context.Options.Preview || context.Options.UseTemplateExamples && PostData.ContentId(context.Context) is null)
         {
-            var previewLabel = label is null ? Html.Escape(showTitle ? translator[previous ? NetPress.Localization.I18n.Mark("PostNavigation.PreviousPrefix") : NetPress.Localization.I18n.Mark("PostNavigation.NextPrefix")].Value : defaultLabel) : QuoteBlock.SanitizeCitation(label, sanitizer);
+            var previewLabel = label is null ? Html.Escape(defaultLabel) : QuoteBlock.SanitizeCitation(label, sanitizer);
+            if (label is null && showTitle)
+            {
+                previewLabel = context.Options.UseTemplateExamples ? string.Empty : Html.Escape(translator[previous
+                    ? NetPress.Localization.I18n.Mark("PostNavigation.PreviousPrefix") : NetPress.Localization.I18n.Mark("PostNavigation.NextPrefix")].Value);
+            }
             var preview = "<a>" + previewLabel + "</a>" + (showTitle ? " <a href=\"#post-navigation-pseudo-link\">" + Html.Escape(translator["PostNavigation.ExampleTitle"].Value) + "</a>" : string.Empty);
             return new Html("<div" + wrapper + ">" + WithArrow(preview, arrow, previous, context.Block.GetString("arrow")) + "</div>\n");
         }

@@ -27,6 +27,7 @@ public sealed class CommentPartBlock : BlockRenderer
         if (comment is null)
             return Html.Empty;
         var translator = PostData.Translator(context.Services);
+        var preview = context.Options.Preview || data.Example;
         string inner;
         switch (context.Block.Type)
         {
@@ -44,7 +45,7 @@ public sealed class CommentPartBlock : BlockRenderer
                 break;
             case "core/comment-date":
                 var format = context.Block.GetString("format");
-                var date = await PostData.FormatDateAsync(context.Services, comment.CreatedAt, format == "human-diff" ? null : format,
+                var date = data.Example ? translator["CommentsBlock.Date"].Value : await PostData.FormatDateAsync(context.Services, comment.CreatedAt, format == "human-diff" ? null : format,
                     context.CancellationToken, format == "human-diff" ? format : context.Block.GetString("wpDateFormat")).ConfigureAwait(false);
                 inner = context.Block.GetBoolean("isLink", true) ? Link(await data.LinkAsync(context, comment).ConfigureAwait(false), Html.Escape(date), context) : Html.Escape(date);
                 inner = "<time datetime=\"" + Html.Escape(PostData.MachineDate(context.Services, comment.CreatedAt)) + "\">" + inner + "</time>";
@@ -58,30 +59,30 @@ public sealed class CommentPartBlock : BlockRenderer
                 break;
             case "core/comment-edit-link":
                 var principal = context.Services.GetService<ICurrentUser>()?.Principal;
-                if (!context.Options.Preview && (principal is null || context.Services.GetService<ICapabilityChecker>() is not { } capabilities ||
+                if (!preview && (principal is null || context.Services.GetService<ICapabilityChecker>() is not { } capabilities ||
                     !await capabilities.HasAsync(principal, Capabilities.CommentsModerate, context.CancellationToken).ConfigureAwait(false)))
                 {
                     return Html.Empty;
                 }
 
-                inner = Link(context.Options.Preview ? "#comment-edit-preview" : "/admin/comments/" + comment.Id.ToString(CultureInfo.InvariantCulture), Html.Escape(translator["Common.Edit"].Value), context);
+                inner = Link(preview ? "#comment-edit-preview" : "/admin/comments/" + comment.Id.ToString(CultureInfo.InvariantCulture), Html.Escape(translator["Common.Edit"].Value), context);
                 break;
             case "core/comment-reply-link":
                 var depth = context.Context.GetValueOrDefault(CommentBlockData.DepthKey) as int? ?? 1;
-                if (!context.Options.Preview && (data.Content is null || depth >= data.Depth ||
+                if (!preview && (data.Content is null || depth >= data.Depth ||
                     !await PostCommentsData.Scope(context).IsOpenAsync(context, data.Content).ConfigureAwait(false)))
                 {
                     return Html.Empty;
                 }
 
                 var page = (await data.PageAsync(context).ConfigureAwait(false)).Page;
-                var href = context.Options.Preview ? "#comment-reply-preview" : data.ReplyLink(comment, page);
-                var needsLogin = !context.Options.Preview && data.Settings.RequireLogin &&
+                var href = preview ? "#comment-reply-preview" : data.ReplyLink(comment, page);
+                var needsLogin = !preview && data.Settings.RequireLogin &&
                     context.Services.GetService<ICurrentUser>()?.Principal.Identities.Any(identity => identity.IsAuthenticated) != true;
                 if (needsLogin)
                     href = QueryHelpers.AddQueryString("/account/login", "returnUrl", href);
                 var label = Html.Escape(translator["CommentsBlock.ReplyTo", comment.AuthorName].Value);
-                var replyAttributes = !context.Options.Preview && !needsLogin && data.Content is { } owner
+                var replyAttributes = !preview && !needsLogin && data.Content is { } owner
                     ? string.Create(CultureInfo.InvariantCulture, $" data-np-reply-link=\"{comment.Id}\" data-np-reply-content=\"{owner.Id}\" data-np-reply-title=\"{label}\"")
                     : "";
                 inner = "<a class=\"comment-reply-link\" href=\"" + Html.Escape(href) + "\" aria-label=\"" + label + "\"" + replyAttributes + ">" + Html.Escape(translator["Comments.Reply"].Value) + "</a>";
@@ -98,12 +99,12 @@ public sealed class CommentPartBlock : BlockRenderer
     private static async Task<Html> TitleAsync(BlockRenderContext context, CommentBlockData data)
     {
         var count = await data.CountAsync(context).ConfigureAwait(false);
-        if (count == 0 && !context.Options.Preview)
+        if (count == 0 && !context.Options.Preview && !data.Example)
             return Html.Empty;
         if (data.Content is null)
             count = CommentBlockData.Flatten(CommentBlockData.Samples(context, data.Settings)).Count();
         var translator = PostData.Translator(context.Services);
-        var rawTitle = data.Content?.Title ?? translator["CommentsBlock.SamplePost"].Value;
+        var rawTitle = data.Content?.Title ?? (data.Example ? translator["CommentsBlock.ExamplePost"].Value : translator["CommentsBlock.SamplePost"].Value);
         if (data.Content is { } content)
             rawTitle = context.Services.GetService<IHooks>()?.Apply(ContentHooks.Title.For(content.Type), rawTitle, content.Ref) ?? rawTitle;
         var title = CommentBlockData.Inline(context, rawTitle);

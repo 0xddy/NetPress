@@ -68,7 +68,7 @@ internal sealed class TemplateWorkspacePreviewPipeline : IShellPipelineContribut
         }
 
         http.Features.Get<IPageCacheFeature>()?.Exclude();
-        var sample = template.RequiresAssignment && http.Request.Query["examples"] == "1" ? null : await workspace.SampleAsync(template, ct);
+        var sample = template.DirectoryUsesExamples && http.Request.Query["examples"] == "1" ? null : await workspace.SampleAsync(template, ct);
         http.Features.Set<ITemplatePreviewFeature>(new TemplatePreview(template.File.Path, UseExamples: sample is null));
         var originalPath = http.Request.Path;
         var originalQuery = http.Request.QueryString;

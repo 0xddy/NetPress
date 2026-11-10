@@ -86,7 +86,7 @@ public sealed class QueryPaginationBlock : BlockRenderer
     public override async ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (!QueryPaginationState.IsPatternThumbnail(context) &&
+        if (!context.Options.UseTemplateExamples && !QueryPaginationState.IsPatternThumbnail(context) &&
             QueryPaginationState.From(context) is not { Result.TotalPages: > 1 })
         {
             return Html.Empty;
@@ -117,7 +117,7 @@ public sealed class QueryPaginationLinkBlock : BlockRenderer
     {
         ArgumentNullException.ThrowIfNull(context);
         var previous = context.Block.Type == "core/query-pagination-previous";
-        var thumbnail = QueryPaginationState.IsPatternThumbnail(context);
+        var thumbnail = context.Options.UseTemplateExamples || QueryPaginationState.IsPatternThumbnail(context);
         string destination;
         if (thumbnail)
         {
@@ -167,6 +167,9 @@ public sealed class QueryPaginationNumbersBlock : BlockRenderer
     public override ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        var midSize = Math.Clamp(context.Block.GetInt32("midSize", 2), 0, 5);
+        if (context.Options.UseTemplateExamples)
+            return new(Example(context, midSize));
         if (QueryPaginationState.From(context) is not { Result.TotalPages: > 1 } state)
         {
             return new(Html.Empty);
@@ -174,7 +177,6 @@ public sealed class QueryPaginationNumbersBlock : BlockRenderer
 
         var result = state.Result;
         var current = Math.Clamp(result.Page, 1, result.TotalPages);
-        var midSize = Math.Clamp(context.Block.GetInt32("midSize", 2), 0, 5);
         var pages = new SortedSet<int> { 1, result.TotalPages };
         for (var page = Math.Max(1L, (long)current - midSize); page <= Math.Min(result.TotalPages, (long)current + midSize); page++)
         {
@@ -205,6 +207,18 @@ public sealed class QueryPaginationNumbersBlock : BlockRenderer
 
         return new(new Html(html.Append("</div>\n").ToString()));
     }
+
+    private static Html Example(BlockRenderContext context, int midSize)
+    {
+        var html = new StringBuilder("<div").Append(context.Wrapper("np-query-pagination-numbers")).Append('>');
+        for (var page = 1; page <= midSize * 2 + 1; page++)
+        {
+            var opening = page == midSize + 1 ? "<span class=\"page-numbers current\" aria-current=\"page\">" : "<span class=\"page-numbers\">";
+            html.Append(opening).Append(page.ToString(CultureInfo.InvariantCulture)).Append("</span>\n");
+        }
+        return new Html(html.Append("<span class=\"page-numbers dots\">...</span>\n<span class=\"page-numbers\">")
+            .Append((midSize * 2 + 3).ToString(CultureInfo.InvariantCulture)).Append("</span></div>\n").ToString());
+    }
 }
 
 /// <summary>仅在本循环没有结果时渲染子区块。</summary>
@@ -214,7 +228,7 @@ public sealed class QueryNoResultsBlock : BlockRenderer
     public override async ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (QueryPaginationState.From(context) is not { Result.Items.Count: 0 })
+        if (!context.Options.UseTemplateExamples && QueryPaginationState.From(context) is not { Result.Items.Count: 0 })
         {
             return Html.Empty;
         }

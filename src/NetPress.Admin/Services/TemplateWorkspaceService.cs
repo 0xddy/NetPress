@@ -15,6 +15,8 @@ internal sealed record WorkspaceTemplate(ThemeFile File, string Name, string Tit
     internal ThemeFile? Origin { get; init; }
     internal long? AuthorId { get; init; }
     internal string? AuthorName { get; init; }
+    internal bool StockDirectoryExamples { get; init; }
+    internal bool DirectoryUsesExamples => RequiresAssignment || StockDirectoryExamples;
     internal bool RequiresAssignment => SampleKind is not (null or "index" or "home" or "archive" or "404" or "category" or "tag" or "date" or "author" or "search") &&
         Name is not ("single" or "single-post" or "single-page" or "page");
 }
@@ -38,7 +40,7 @@ internal sealed class TemplateWorkspaceService(
     internal static string PreviewUrl(string path) => Endpoints.TemplateWorkspacePreviewPipeline.Path + QueryString.Create("path", path);
 
     internal static string DirectoryPreviewUrl(WorkspaceTemplate template) =>
-        PreviewUrl(template.File.Path) + (template.RequiresAssignment ? "&examples=1" : "");
+        PreviewUrl(template.File.Path) + (template.DirectoryUsesExamples ? "&examples=1" : "");
 
     public async Task<IReadOnlyList<WorkspaceTemplate>?> ListAsync(string theme, CancellationToken ct)
     {
@@ -214,6 +216,10 @@ internal sealed class TemplateWorkspaceService(
             _ when kind == "tag" => I18n.Mark("TemplateWorkspace.DescribeTag"),
             _ => null,
         };
-        return new WorkspaceTemplate(file, name, title, kind, description is null ? null : translator[description].Value);
+        return new WorkspaceTemplate(file, name, title, kind, description is null ? null : translator[description].Value)
+        {
+            StockDirectoryExamples = manifest.Id == "twentytwentyfive" &&
+                name is "archive" or "search" or "page" or "single" or "home" or "404" or "index" or "page-no-title",
+        };
     }
 }

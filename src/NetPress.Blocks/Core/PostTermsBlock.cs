@@ -28,7 +28,8 @@ public sealed class PostTermsBlock : BlockRenderer
             if (!context.Options.UseTemplateExamples)
                 return Html.Empty;
             var translator = context.Services.GetService<IStringLocalizerFactory>()?.Create(taxonomy.PluginId, string.Empty) ?? PostData.Translator(context.Services);
-            return new Html("<div" + context.Wrapper(classes) + ">" + Html.Escape(translator[taxonomy.Label].Value) + "</div>\n");
+            var label = name == "tag" ? PostData.Translator(context.Services)["PostTerms.Tags"].Value : translator[taxonomy.Label].Value;
+            return new Html("<div" + context.Wrapper(classes) + ">" + Html.Escape(label) + "</div>\n");
         }
         if (context.Services.GetService<IPermalinkRouter>() is not { } router)
             return Html.Empty;

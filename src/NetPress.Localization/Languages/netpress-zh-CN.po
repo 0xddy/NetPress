@@ -24319,6 +24319,14 @@ msgstr "您好，这是一则评论。"
 msgid "CommentsBlock.SamplePost"
 msgstr "文章"
 
+#: src/NetPress.Blocks/Core/CommentBlockData.cs
+msgid "CommentsBlock.ExampleAuthor"
+msgstr "评论作者"
+
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs
+msgid "CommentsBlock.ExamplePost"
+msgstr "文章标题"
+
 #: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
 msgid "CommentsBlock.Anonymous"
 msgstr "匿名"

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
 using NetPress.Modules.Posts;
 using NetPress.Themes;
 
@@ -353,6 +354,49 @@ public sealed partial class TemplateEditorTests
         Assert.Contains(homeMarker, publicAfter.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(indexMarker, publicAfter.Body, StringComparison.Ordinal);
         Assert.Equal(publicBefore.Headers.CacheControl.ToString(), publicAfter.Headers.CacheControl.ToString());
+    }
+
+    /// <summary>二〇二五的目录查询只读取公开记录，单页目录占位与独立页面样例分离。</summary>
+    [Fact]
+    public async Task 二〇二五模板目录隔离主内容与私密查询结果()
+    {
+        var themes = System.IO.Path.GetFullPath(System.IO.Path.Combine(ThemesPath, "..", "..", "..", "themes"));
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, "twentytwentyfive", Ct);
+        const string publicPost = "公开文章用于目录查询";
+        const string privatePost = "私密文章不可进入模板目录";
+        const string pageBody = "独立预览中的实际页面正文";
+        await using (var scope = site.Site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            foreach (var draft in new[]
+            {
+                new ContentDraft("post") { Title = publicPost, Status = ContentStatus.Published },
+                new ContentDraft("post") { Title = privatePost, Status = ContentStatus.Private },
+                new ContentDraft("page") { Title = "实际页面", Status = ContentStatus.Published, Body = NetPress.Blocks.BlockTree.FromText(pageBody) },
+            })
+            {
+                var result = await store.SaveAsync(draft, Ct);
+                Assert.NotNull(result.Content);
+            }
+        }
+
+        const string preview = "/_np/theme-template-preview?path=templates%2F";
+        const string examples = "&examples=1";
+        var directory = await site.GetAsync("/admin/site-editor/templates?view=list&selected=templates%2Farchive.liquid", site.Admin, Ct);
+        Assert.Contains("archive.liquid&amp;examples=1", directory.Body, StringComparison.Ordinal);
+        var archive = await site.GetAsync(preview + "archive.liquid" + examples, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, archive.StatusCode);
+        Assert.Equal("no-store", archive.Headers.CacheControl.ToString());
+        Assert.Contains(publicPost, archive.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(privatePost, archive.Body, StringComparison.Ordinal);
+        Assert.Contains("np-query-no-results", archive.Body, StringComparison.Ordinal);
+        Assert.Contains("np-query-pagination-numbers", archive.Body, StringComparison.Ordinal);
+
+        var page = await site.GetAsync(preview + "page.liquid" + examples, site.Admin, Ct);
+        Assert.Contains("这是内容区块", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(pageBody, page.Body, StringComparison.Ordinal);
+        var sample = await site.GetAsync(preview + "page.liquid", site.Admin, Ct);
+        Assert.Contains(pageBody, sample.Body, StringComparison.Ordinal);
     }
 
     private static Task<AdminSite> CreateAsync() =>

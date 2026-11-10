@@ -1,0 +1,23 @@
+/* 编辑页和目录的增强导航两端都需要这些快照规则。 */
+@media (min-width: 783px) and (prefers-reduced-motion: no-preference) {
+  html:active-view-transition-type(np-site-canvas) { view-transition-name: none; }
+  html:active-view-transition-type(np-site-canvas) [data-np-canvas-motion-frame] { view-transition-name: np-site-canvas; }
+  html:active-view-transition-type(np-site-canvas) [data-np-canvas-motion-sidebar] { view-transition-name: np-site-canvas-sidebar; }
+  html:active-view-transition-type(np-site-canvas) [data-np-canvas-motion-directory] { view-transition-name: np-site-canvas-directory; }
+  html:active-view-transition-type(np-site-canvas)::view-transition {
+    background: #1e1e1e;
+    clip-path: inset(var(--npa-adminbar-h, 32px) 0 0);
+    pointer-events: none;
+  }
+  ::view-transition-group(np-site-canvas) {
+    animation-duration: 400ms;
+    animation-timing-function: linear(0, .00016, .00512, .03888, .16384, .5, .83616, .96112, .99488, .99984, 1);
+    z-index: 1;
+  }
+  ::view-transition-image-pair(np-site-canvas) { overflow: clip; }
+  ::view-transition-old(np-site-canvas), ::view-transition-new(np-site-canvas) { mix-blend-mode: normal; }
+  ::view-transition-group(np-site-canvas-sidebar), ::view-transition-group(np-site-canvas-directory) {
+    animation-duration: 300ms;
+    animation-timing-function: ease-out;
+  }
+}

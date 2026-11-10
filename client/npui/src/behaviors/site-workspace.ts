@@ -6,6 +6,7 @@ import {
   siteWorkspace,
 } from "../../../site-workspace";
 import { closestFrom, make } from "./util";
+import { animateSiteCanvas, siteCanvasMotionActive } from "./site-canvas-motion";
 
 const SURFACES: Readonly<Record<string, string>> = {
   "/admin/site-editor": "[data-site-editor].is-design",
@@ -32,6 +33,11 @@ export function init(): void {
     installed = true;
     document.addEventListener("click", navigate);
     document.addEventListener("submit", submit);
+    window.addEventListener("popstate", () => {
+      const from = new URL(previousPath + previousSearch, location.origin);
+      const to = new URL(location.href);
+      if (isWorkspaceUrl(from) && isWorkspaceUrl(to) && !pendingWorkspaceChanges().length) animateSiteCanvas(from, to);
+    }, true);
     siteWorkspace().events.addEventListener("change", updateControls);
     siteWorkspace().events.addEventListener("review", showReview);
     window.addEventListener("beforeunload", (event) => {
@@ -59,6 +65,7 @@ export function init(): void {
     const returning = current.pathname === "/admin/site-editor" && MOTION.test(previousPath);
     if (
       (entering || returning) &&
+      !siteCanvasMotionActive() &&
       matchMedia("(min-width: 783px) and (prefers-reduced-motion: no-preference)").matches
     ) {
       const sidebar = surface.querySelector<HTMLElement>("aside");
@@ -177,7 +184,9 @@ function navigate(event: MouseEvent): void {
   if (!within && !pendingWorkspaceChanges().length) return;
   pageReturnRequested = next.pathname === PAGES_PATH && editorReturnsToPages(current.search);
   event.preventDefault();
-  blazor.navigateTo(next.href, { forceLoad: !within });
+  const go = () => blazor.navigateTo?.(next.href, { forceLoad: !within });
+  if (!within || pendingWorkspaceChanges().length ||
+    !animateSiteCanvas(current, next, go, link.hasAttribute("data-site-page-canvas-edit"))) go();
 }
 
 function submit(event: SubmitEvent): void {

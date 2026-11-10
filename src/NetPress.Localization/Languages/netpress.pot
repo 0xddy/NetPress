@@ -680,8 +680,8 @@ msgstr ""
 #: client/editor/src/navigation-menus.ts:160
 #: client/editor/src/related-discussions.ts:136
 #: client/editor/src/related-discussions.ts:142
-#: client/npui/src/behaviors/site-workspace.ts:303
-#: client/npui/src/behaviors/site-workspace.ts:307
+#: client/npui/src/behaviors/site-workspace.ts:312
+#: client/npui/src/behaviors/site-workspace.ts:316
 msgid "Actions.SavingFailed"
 msgstr ""
 
@@ -1904,7 +1904,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/avatar.ts:16
 #: src/NetPress.Blocks/Core/AvatarBlock.cs:33
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:792
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:794
 msgid "Avatar.Default"
 msgstr ""
 
@@ -4412,7 +4412,7 @@ msgid "Comments.PendingComments"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-comments-form.ts:202
-#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:34
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:35
 #: src/NetPress.Theming/core/parts/comments.liquid:28
 #: src/NetPress.Theming/core/parts/post-comments-form.liquid:16
 msgid "Comments.PostComment"
@@ -4424,7 +4424,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:204
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:274
 #: src/NetPress.Admin/Components/Shared/CommentRow.razor:56
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:87
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:88
 #: src/NetPress.Theming/core/parts/comment.liquid:5
 msgid "Comments.Reply"
 msgstr ""
@@ -4455,13 +4455,13 @@ msgstr ""
 msgid "Comments.YouMustBeLoggedInToPostAComment"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:57
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:58
 #: src/NetPress.Theming/core/parts/comment.liquid:3
 #: src/NetPress.Theming/core/parts/post-comments-form.liquid:7
 msgid "Comments.YourCommentIsAwaitingModeration"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:34
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:35
 #: src/NetPress.Blocks/Core/LatestCommentsBlock.cs:104
 msgid "CommentsBlock.Anonymous"
 msgstr ""
@@ -4477,6 +4477,7 @@ msgid "CommentsBlock.AuthorDescription"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:241
+#: src/NetPress.Blocks/Core/CommentBlockData.cs:108
 #: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs:40
 msgid "CommentsBlock.Content"
 msgstr ""
@@ -4486,15 +4487,16 @@ msgstr ""
 msgid "CommentsBlock.ContentDescription"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:112
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:113
 msgid "CommentsBlock.Count"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:112
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:113
 msgid "CommentsBlock.CountTo"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:241
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:48
 #: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs:39
 msgid "CommentsBlock.Date"
 msgstr ""
@@ -4519,6 +4521,14 @@ msgstr ""
 msgid "CommentsBlock.EditDescription"
 msgstr ""
 
+#: src/NetPress.Blocks/Core/CommentBlockData.cs:107
+msgid "CommentsBlock.ExampleAuthor"
+msgstr ""
+
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:107
+msgid "CommentsBlock.ExamplePost"
+msgstr ""
+
 #: client/editor/src/schema/definitions.ts:237
 #: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs:26
 msgid "CommentsBlock.Heading"
@@ -4530,7 +4540,7 @@ msgid "CommentsBlock.HeadingDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/index.ts:142
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:157
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:158
 msgid "CommentsBlock.NewerComments"
 msgstr ""
 
@@ -4545,15 +4555,15 @@ msgid "CommentsBlock.Numbers"
 msgstr ""
 
 #: client/editor/src/canvas/views/index.ts:142
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:157
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:158
 msgid "CommentsBlock.OlderComments"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:112
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:113
 msgid "CommentsBlock.One"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:112
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:113
 msgid "CommentsBlock.OneTo"
 msgstr ""
 
@@ -4582,36 +4592,36 @@ msgstr ""
 msgid "CommentsBlock.ReplyDescription"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:83
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:84
 #: src/NetPress.Theming/core/parts/comment.liquid:5
 msgid "CommentsBlock.ReplyTo"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:113
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:114
 msgid "CommentsBlock.Response"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:113
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:114
 msgid "CommentsBlock.ResponseTo"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:113
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:114
 msgid "CommentsBlock.Responses"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:113
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:114
 msgid "CommentsBlock.ResponsesTo"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentBlockData.cs:111
+#: src/NetPress.Blocks/Core/CommentBlockData.cs:107
 msgid "CommentsBlock.SampleAuthor"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentBlockData.cs:112
+#: src/NetPress.Blocks/Core/CommentBlockData.cs:108
 msgid "CommentsBlock.SampleBody"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:106
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:107
 msgid "CommentsBlock.SamplePost"
 msgstr ""
 
@@ -4787,7 +4797,7 @@ msgstr ""
 #: client/editor/src/toolbar/MediaTextControls.tsx:235
 #: client/editor/src/toolbar/WpLinkPopover.tsx:326
 #: client/npui/src/behaviors/media-library.ts:411
-#: client/npui/src/behaviors/site-workspace.ts:242
+#: client/npui/src/behaviors/site-workspace.ts:251
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:142
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:180
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:152
@@ -5068,7 +5078,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:77
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:40
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryCanvas.razor:14
-#: src/NetPress.Blocks/Core/CommentPartBlock.cs:67
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs:68
 msgid "Common.Edit"
 msgstr ""
 
@@ -5290,8 +5300,8 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:121
 #: client/editor/src/canvas/views/classic-block.tsx:223
 #: client/editor/src/toolbar/BlockRenameDialog.tsx:117
-#: client/npui/src/behaviors/site-workspace.ts:244
-#: client/npui/src/behaviors/site-workspace.ts:273
+#: client/npui/src/behaviors/site-workspace.ts:253
+#: client/npui/src/behaviors/site-workspace.ts:282
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:96
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:189
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:225
@@ -5590,7 +5600,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/NetPress.Admin/Services/ContentDates.cs:51
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:936
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:938
 msgid "ContentDates.Week"
 msgid_plural "ContentDates.Week"
 msgstr[0] ""
@@ -6117,7 +6127,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:99
 #: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:143
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:946
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:948
 msgid "ContentRevisions.Ago"
 msgstr ""
 
@@ -7237,7 +7247,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:555
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:379
 #: src/NetPress.Admin/Services/ContentDates.cs:52
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:937
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:939
 msgid "Datepicker.Month"
 msgid_plural "Datepicker.Month"
 msgstr[0] ""
@@ -12338,7 +12348,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:52
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:20
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:196
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:189
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:191
 msgid "Linkoptions.Pages"
 msgstr ""
 
@@ -17855,7 +17865,7 @@ msgstr ""
 msgid "Post.SavingFailed"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:781
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:783
 msgid "PostAuthor.TemplatePlaceholder"
 msgstr ""
 
@@ -17880,11 +17890,11 @@ msgstr ""
 
 #: client/editor/src/schema/post-definitions.ts:23
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:825
-#: src/NetPress.Blocks/Core/PostAuthorNameBlock.cs:43
+#: src/NetPress.Blocks/Core/PostAuthorNameBlock.cs:44
 msgid "PostAuthorName.Title"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/PostAuthorNameBlock.cs:25
+#: src/NetPress.Blocks/Core/PostAuthorNameBlock.cs:26
 msgid "PostAuthorName.UnsupportedType"
 msgstr ""
 
@@ -17936,7 +17946,7 @@ msgid "PostCommentsForm.Description"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-comments-form.ts:212
-#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:35
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:36
 msgid "PostCommentsForm.DisabledInEditor"
 msgstr ""
 
@@ -17953,7 +17963,7 @@ msgid "PostCommentsForm.EnableComments"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-comments-form.ts:185
-#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:31
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:32
 #: src/NetPress.Theming/CommentFormIdentity.cs:44
 msgid "PostCommentsForm.LeaveReply"
 msgstr ""
@@ -18068,11 +18078,11 @@ msgstr ""
 msgid "PostDateSettings.FormatHelp"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:946
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:948
 msgid "PostDateSettings.FromNow"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:942
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:944
 msgid "PostDateSettings.Minutes"
 msgid_plural "PostDateSettings.Minutes"
 msgstr[0] ""
@@ -18266,7 +18276,7 @@ msgid "PostNavigation.Description"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-navigation-link.ts:27
-#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:43
+#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:48
 msgid "PostNavigation.ExampleTitle"
 msgstr ""
 
@@ -18293,13 +18303,13 @@ msgstr ""
 #: client/editor/src/canvas/views/post-navigation-link.ts:74
 #: client/editor/src/schema/definitions.ts:1835
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1070
-#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:66
+#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:71
 msgid "PostNavigation.NextPost"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-navigation-link.ts:72
-#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:42
-#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:75
+#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:46
+#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:80
 msgid "PostNavigation.NextPrefix"
 msgstr ""
 
@@ -18320,13 +18330,13 @@ msgstr ""
 #: client/editor/src/canvas/views/post-navigation-link.ts:74
 #: client/editor/src/schema/definitions.ts:1834
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1069
-#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:66
+#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:71
 msgid "PostNavigation.PreviousPost"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-navigation-link.ts:72
-#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:42
-#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:75
+#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:46
+#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:80
 msgid "PostNavigation.PreviousPrefix"
 msgstr ""
 
@@ -18584,11 +18594,11 @@ msgid_plural "PostTimeToRead.Words"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:821
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:823
 msgid "PostTitle.Private"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:819
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:821
 msgid "PostTitle.Protected"
 msgstr ""
 
@@ -19013,7 +19023,7 @@ msgstr ""
 #: client/editor/src/app/header/SavedState.tsx:30
 #: client/editor/src/app/sidebar/PublishPanel.tsx:195
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:121
-#: client/npui/src/behaviors/site-workspace.ts:273
+#: client/npui/src/behaviors/site-workspace.ts:282
 #: src/NetPress.UI/NpText.cs:17
 msgid "PublishButton.Saving"
 msgstr ""
@@ -19229,7 +19239,7 @@ msgid "Query.InheritedDescription"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:50
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:976
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:978
 msgid "QueryBlocks.ThereIsNoExcerptBecauseThisIsAProtectedPost"
 msgstr ""
 
@@ -20611,7 +20621,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/AuditListService.cs:284
 #: src/NetPress.Admin/Services/AuditListService.cs:306
 #: src/NetPress.Admin/Services/ContentListService.cs:788
-#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:32
+#: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:33
 #: src/NetPress.Theming/core/parts/comment-form-body.liquid:1
 msgid "Rows.Comment"
 msgstr ""
@@ -20939,7 +20949,7 @@ msgstr ""
 #: client/editor/src/app/header/SavedState.tsx:44
 #: client/editor/src/app/site-identity-workspace.ts:38
 #: client/npui/src/behaviors/save-state.ts:36
-#: client/npui/src/behaviors/site-workspace.ts:215
+#: client/npui/src/behaviors/site-workspace.ts:224
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:63
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:70
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:74
@@ -21937,12 +21947,12 @@ msgid "SiteChanges.ModifiedContent"
 msgstr ""
 
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:131
-#: client/npui/src/behaviors/site-workspace.ts:240
+#: client/npui/src/behaviors/site-workspace.ts:249
 msgid "SiteChanges.PendingCount"
 msgstr ""
 
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:130
-#: client/npui/src/behaviors/site-workspace.ts:235
+#: client/npui/src/behaviors/site-workspace.ts:244
 msgid "SiteChanges.ReadyToSave"
 msgstr ""
 
@@ -22237,12 +22247,12 @@ msgid "SiteEditor.Retry"
 msgstr ""
 
 #: client/editor/src/app/site-identity-workspace.ts:39
-#: client/npui/src/behaviors/site-workspace.ts:218
+#: client/npui/src/behaviors/site-workspace.ts:227
 msgid "SiteEditor.ReviewCount"
 msgstr ""
 
 #: client/editor/src/app/site-identity-workspace.ts:39
-#: client/npui/src/behaviors/site-workspace.ts:217
+#: client/npui/src/behaviors/site-workspace.ts:226
 msgid "SiteEditor.ReviewOne"
 msgstr ""
 
@@ -23740,12 +23750,12 @@ msgid "TemplateWorkbench.ApplyTo"
 msgstr ""
 
 #: src/NetPress.Admin/Services/TemplateDraftService.cs:37
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:192
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:194
 msgid "TemplateWorkbench.AuthorArchives"
 msgstr ""
 
 #: src/NetPress.Admin/Services/TemplateDraftService.cs:38
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:193
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:195
 msgid "TemplateWorkbench.CategoryArchives"
 msgstr ""
 
@@ -23767,7 +23777,7 @@ msgid "TemplateWorkbench.CustomTemplate"
 msgstr ""
 
 #: src/NetPress.Admin/Services/TemplateDraftService.cs:39
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:191
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:193
 msgid "TemplateWorkbench.DateArchives"
 msgstr ""
 
@@ -23831,7 +23841,7 @@ msgid "TemplateWorkbench.StartingContent"
 msgstr ""
 
 #: src/NetPress.Admin/Services/TemplateDraftService.cs:40
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:194
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:196
 msgid "TemplateWorkbench.TagArchives"
 msgstr ""
 
@@ -23862,11 +23872,11 @@ msgstr ""
 msgid "TemplateWorkspace.AllTemplates"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:185
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:187
 msgid "TemplateWorkspace.Archives"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:182
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:184
 msgid "TemplateWorkspace.BlogHome"
 msgstr ""
 
@@ -23877,51 +23887,51 @@ msgstr ""
 msgid "TemplateWorkspace.CustomSource"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:206
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:208
 msgid "TemplateWorkspace.DescribeArchives"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:212
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:214
 msgid "TemplateWorkspace.DescribeAuthor"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:205
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:207
 msgid "TemplateWorkspace.DescribeBlogHome"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:213
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:215
 msgid "TemplateWorkspace.DescribeCategory"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:211
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:213
 msgid "TemplateWorkspace.DescribeDate"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:204
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:206
 msgid "TemplateWorkspace.DescribeFrontPage"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:203
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:205
 msgid "TemplateWorkspace.DescribeIndex"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:208
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:210
 msgid "TemplateWorkspace.DescribeNotFound"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:210
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:212
 msgid "TemplateWorkspace.DescribePage"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:207
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:209
 msgid "TemplateWorkspace.DescribeSearch"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:209
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:211
 msgid "TemplateWorkspace.DescribeSinglePost"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:214
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:216
 msgid "TemplateWorkspace.DescribeTag"
 msgstr ""
 
@@ -23947,7 +23957,7 @@ msgstr ""
 msgid "TemplateWorkspace.EditSource"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:184
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:186
 msgid "TemplateWorkspace.Index"
 msgstr ""
 
@@ -23974,7 +23984,7 @@ msgstr ""
 msgid "TemplateWorkspace.NoTemplates"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:187
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:189
 msgid "TemplateWorkspace.NotFound"
 msgstr ""
 
@@ -23986,7 +23996,7 @@ msgstr ""
 msgid "TemplateWorkspace.Override"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:190
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:192
 msgid "TemplateWorkspace.PageFallback"
 msgstr ""
 
@@ -23995,7 +24005,7 @@ msgstr ""
 msgid "TemplateWorkspace.PreviewInactive"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:186
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:188
 msgid "TemplateWorkspace.SearchResults"
 msgstr ""
 
@@ -24004,7 +24014,7 @@ msgstr ""
 msgid "TemplateWorkspace.SearchTemplates"
 msgstr ""
 
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:188
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:190
 msgid "TemplateWorkspace.SinglePosts"
 msgstr ""
 
@@ -24705,7 +24715,7 @@ msgstr ""
 #: client/editor/src/canvas/views/navigation-menu.ts:110
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:112
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:142
-#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:183
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:185
 msgid "ThemeDesign.Home"
 msgstr ""
 
@@ -26141,7 +26151,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:274
 #: src/NetPress.Admin/Services/ContentDates.cs:50
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:935
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:937
 msgid "Time.DayCount"
 msgid_plural "Time.DayCount"
 msgstr[0] ""
@@ -26150,7 +26160,7 @@ msgstr[1] ""
 #: client/editor/src/app/sidebar/post/format.ts:271
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:506
 #: src/NetPress.Admin/Services/ContentDates.cs:49
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:934
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:936
 msgid "Time.HourCount"
 msgid_plural "Time.HourCount"
 msgstr[0] ""
@@ -26193,7 +26203,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/format.ts:283
 #: client/npui/src/behaviors/datepicker.ts:496
 #: src/NetPress.Admin/Services/ContentDates.cs:53
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:938
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:940
 msgid "Time.YearCount"
 msgid_plural "Time.YearCount"
 msgstr[0] ""

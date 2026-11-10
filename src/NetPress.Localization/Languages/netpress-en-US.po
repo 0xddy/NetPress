@@ -24319,6 +24319,14 @@ msgstr "Hi, this is a comment."
 msgid "CommentsBlock.SamplePost"
 msgstr "Post"
 
+#: src/NetPress.Blocks/Core/CommentBlockData.cs
+msgid "CommentsBlock.ExampleAuthor"
+msgstr "Comment Author"
+
+#: src/NetPress.Blocks/Core/CommentPartBlock.cs
+msgid "CommentsBlock.ExamplePost"
+msgstr "Post Title"
+
 #: src/NetPress.Blocks/Core/CoreBlocks.Comments.cs client/editor/src/schema/definitions.ts
 msgid "CommentsBlock.Anonymous"
 msgstr "Anonymous"

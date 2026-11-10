@@ -15,12 +15,13 @@ public sealed class PostAuthorNameBlock : BlockRenderer
         ArgumentNullException.ThrowIfNull(context);
         var translator = PostData.Translator(context.Services);
         var content = await PostData.CurrentAsync(context).ConfigureAwait(false);
+        var preview = context.Options.Preview || context.Options.UseTemplateExamples && content is null;
         var typeName = context.Context.GetValueOrDefault(BlockContextKeys.ContentType) as string ?? content?.Type;
         var unsupported = typeName is not null && context.Services.GetService<IContentTypeRegistry>()?.Find(typeName) is { } type
             && !type.Supports.HasFlag(ContentFeature.Author);
         if (unsupported)
         {
-            if (!context.Options.Preview)
+            if (!preview)
                 return Html.Empty;
             return new Html("<div" + context.Wrapper("np-post-author-name") + ">" + Html.Escape(translator["PostAuthorName.UnsupportedType", typeName!].Value) + "</div>\n");
         }
@@ -35,15 +36,15 @@ public sealed class PostAuthorNameBlock : BlockRenderer
         {
             author = request.Author;
         }
-        if (author is null && !context.Options.Preview)
+        if (author is null && !preview)
             return Html.Empty;
         if (author is not null)
             context.AddCacheTag("user:" + author.Id.ToString(CultureInfo.InvariantCulture));
         var name = Html.Escape(author?.DisplayName is { Length: > 0 } display ? display
-            : context.Options.Preview ? translator["PostAuthorName.Title"].Value : "");
+            : preview ? translator["PostAuthorName.Title"].Value : "");
         if (context.Block.GetBoolean("isLink"))
         {
-            var url = context.Options.Preview ? "#author-pseudo-link" : author is not null ? context.Services.GetService<IPermalinkRouter>()?.AuthorArchiveFor(author.Slug) : null;
+            var url = preview ? "#author-pseudo-link" : author is not null ? context.Services.GetService<IPermalinkRouter>()?.AuthorArchiveFor(author.Slug) : null;
             if (url is not null)
                 name = "<a class=\"np-post-author-name__link\" href=\"" + Html.Escape(url) + "\" target=\"" + Html.Escape(context.Block.GetString("linkTarget") ?? "_self") + "\">" + name + "</a>";
         }

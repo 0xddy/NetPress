@@ -198,7 +198,11 @@ public sealed class TermDescriptionBlock : BlockRenderer
     {
         ArgumentNullException.ThrowIfNull(context);
         if (await TermData.CurrentAsync(context).ConfigureAwait(false) is not { Description: { Length: > 0 } description } || description == "0")
-            return Html.Empty;
+        {
+            return context.Options.UseTemplateExamples
+                ? new Html($"<div{context.Wrapper("np-term-description")}><p>{Html.Escape(PostData.Translator(context.Services)["TermsQuery.DescriptionPlaceholder"].Value)}</p></div>\n")
+                : Html.Empty;
+        }
         var html = context.Context.ContainsKey(BlockContextKeys.TermId) && context.Context.ContainsKey(BlockContextKeys.Taxonomy) ? description : FreeformBlock.Autop(description);
         html = (context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer()).SanitizeBlock(html);
         var css = TermData.Classes(context, "np-term-description");

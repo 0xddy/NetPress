@@ -888,6 +888,8 @@ internal static class SourceMessages
         ["CommentsBlock.Description"] = ["\u663E\u793A\u6587\u7AE0\u7684\u8BC4\u8BBA\u3002"],
         ["CommentsBlock.Edit"] = ["\u8BC4\u8BBA\u7F16\u8F91\u94FE\u63A5"],
         ["CommentsBlock.EditDescription"] = ["\u663E\u793A\u7528\u4E8E\u7F16\u8F91\u8BC4\u8BBA\u7684\u94FE\u63A5\u3002"],
+        ["CommentsBlock.ExampleAuthor"] = ["\u8BC4\u8BBA\u4F5C\u8005"],
+        ["CommentsBlock.ExamplePost"] = ["\u6587\u7AE0\u6807\u9898"],
         ["CommentsBlock.Heading"] = ["\u8BC4\u8BBA\u6807\u9898"],
         ["CommentsBlock.HeadingDescription"] = ["\u663E\u793A\u8BC4\u8BBA\u533A\u7684\u6807\u9898\u3002"],
         ["CommentsBlock.NewerComments"] = ["\u8F83\u65B0\u8BC4\u8BBA"],

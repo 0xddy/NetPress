@@ -12,7 +12,7 @@ public sealed class CommentsBlock : BlockRenderer
     {
         ArgumentNullException.ThrowIfNull(context);
         var data = await CommentBlockData.ReadAsync(context).ConfigureAwait(false);
-        if (data.Content is null && !context.Options.Preview)
+        if (data.Content is null && !context.Options.Preview && !data.Example)
             return Html.Empty;
         var legacy = context.Block.GetBoolean("legacy");
         if (data is { Visible: false, Content: { } content })
@@ -35,7 +35,7 @@ public sealed class CommentsBlock : BlockRenderer
 
         if (legacy || HasTemplate(context.Block))
             await data.PageAsync(context).ConfigureAwait(false);
-        if (!context.Options.Preview && data.Content?.CommentsOpen != true && await data.CountAsync(context).ConfigureAwait(false) == 0)
+        if (!context.Options.Preview && !data.Example && data.Content?.CommentsOpen != true && await data.CountAsync(context).ConfigureAwait(false) == 0)
             return Html.Empty;
         var shared = new Dictionary<string, object?> { [CommentBlockData.Key] = data };
         var inner = legacy
@@ -64,7 +64,7 @@ public sealed class CommentTemplateBlock : BlockRenderer
         if (!data.Visible)
             return Html.Empty;
         var page = await data.PageAsync(context).ConfigureAwait(false);
-        var items = context.Options.Preview && data.Content is null ? CommentBlockData.Samples(context, data.Settings) : page.Items;
+        var items = (context.Options.Preview || data.Example) && data.Content is null ? CommentBlockData.Samples(context, data.Settings) : page.Items;
         if (items.Count == 0)
             return Html.Empty;
         var all = CommentBlockData.Flatten(items).ToArray();

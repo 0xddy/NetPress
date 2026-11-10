@@ -11,7 +11,7 @@ using NetPress.Users;
 namespace NetPress.Blocks;
 
 /// <summary>评论容器的共享读取与上下文，一页正文、作者和头像只读取一次。</summary>
-internal sealed class CommentBlockData(Content? content, DiscussionSettings settings, string path, bool visible, int requestedPage, long ownUserId = 0, long pendingCommentId = 0)
+internal sealed class CommentBlockData(Content? content, DiscussionSettings settings, string path, bool visible, int requestedPage, long ownUserId = 0, long pendingCommentId = 0, bool example = false)
 {
     internal const string Key = "netpress.commentBlockData";
     internal const string DepthKey = "netpress.commentDepth";
@@ -21,6 +21,7 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
     internal DiscussionSettings Settings { get; } = settings;
     internal string Path { get; } = path;
     internal bool Visible { get; } = visible;
+    internal bool Example { get; } = example;
     internal int Depth => CommentRules.ThreadDepth(Settings);
 
     internal static async Task<CommentBlockData> ReadAsync(BlockRenderContext context)
@@ -33,7 +34,8 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
         context.AddCacheTag(CacheTags.Settings(DiscussionSettings.Key));
         if (content is not null)
             context.AddCacheTag(CacheTags.Content(content.Id));
-        var visible = context.Options.Preview || content is not null && !(context.Services.GetService<IContentPasswordGate>()?.IsLocked(content) ?? content.IsProtected);
+        var example = context.Options.UseTemplateExamples && content is null;
+        var visible = example || context.Options.Preview || content is not null && !(context.Services.GetService<IContentPasswordGate>()?.IsLocked(content) ?? content.IsProtected);
         var path = content is null ? "/" : PostData.Permalink(context, content) ?? "/";
         var http = context.Services.GetService<IHttpContextAccessor>()?.HttpContext;
         var principal = context.Services.GetService<ICurrentUser>()?.Principal;
@@ -44,7 +46,7 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
             path = access.Preserve(path, content!.Id);
         var page = !context.Options.Preview && int.TryParse(http?.Request.Query["cpage"], NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
             ? number : settings.DefaultLastPage ? int.MaxValue : 1;
-        return new CommentBlockData(content, settings, path, visible, page, ownUserId, grant?.ContentId == content?.Id ? grant?.Id ?? 0 : 0);
+        return new CommentBlockData(content, settings, path, visible, page, ownUserId, grant?.ContentId == content?.Id ? grant?.Id ?? 0 : 0, example);
     }
 
     internal Task<CommentThreadPage> PageAsync(BlockRenderContext context) => _page ??= ReadPageAsync(context);
@@ -100,16 +102,19 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
     internal static IReadOnlyList<CommentNode> Samples(BlockRenderContext context, DiscussionSettings settings)
     {
         var depth = Math.Min(CommentRules.ThreadDepth(settings), 3);
+        var example = context.Options.UseTemplateExamples && PostData.ContentId(context.Context) is null;
+        var translator = PostData.Translator(context.Services);
+        var author = example ? translator["CommentsBlock.ExampleAuthor"].Value : translator["CommentsBlock.SampleAuthor"].Value;
+        var body = example ? translator["CommentsBlock.Content"].Value : translator["CommentsBlock.SampleBody"].Value;
         CommentNode Make(long id, IReadOnlyList<CommentNode> children)
         {
             var now = (context.Services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
-            var translator = PostData.Translator(context.Services);
             return new CommentNode(new Comment
             {
                 Id = id,
                 ContentId = PostData.ContentId(context.Context) ?? 0,
-                AuthorName = translator["CommentsBlock.SampleAuthor"].Value,
-                Body = translator["CommentsBlock.SampleBody"].Value,
+                AuthorName = author,
+                Body = body,
                 Status = CommentStatus.Approved,
                 CreatedAt = now,
                 UpdatedAt = now,
@@ -136,7 +141,7 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
             var comment = await store.GetAsync(id, context.CancellationToken).ConfigureAwait(false);
             return comment?.ContentId == data.Content.Id && data.CanRead(comment) ? comment : null;
         }
-        return context.Options.Preview ? Samples(context, data.Settings)[0].Comment : null;
+        return context.Options.Preview || data.Example ? Samples(context, data.Settings)[0].Comment : null;
     }
 
     private bool CanRead(Comment comment) => comment.IsApproved || comment.Status == CommentStatus.Pending &&
@@ -157,7 +162,7 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
             { Threaded = Depth > 1, ChronologicalPages = true, IncludeOwnPending = !context.Options.Preview }, context.CancellationToken).ConfigureAwait(false);
             page = values.GetValueOrDefault(comment.Id)?.Page ?? 1;
         }
-        return context.Options.Preview ? "#comment-preview-link" : CommentLink(comment, page);
+        return context.Options.Preview || Example ? "#comment-preview-link" : CommentLink(comment, page);
     }
 
     internal static string SafeLink(string? value) => value is { Length: > 0 } && (value.StartsWith('/') && !value.StartsWith("//", StringComparison.Ordinal) && !value.Contains('\\')

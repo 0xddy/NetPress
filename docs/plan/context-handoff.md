@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W81 基准 `1e6e54b7`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5314。先核原版 `PreviewField2`、模板编辑的主实体、评论和查询分页源码，以及 `useMovingAnimation`。八个内置模板两视图均呈现结构示例，公开循环、实际页面样例和私密隔离通过。首页、页面和模板的点击、键盘、拖宽松手与两种返回通过同文档验证，实际帧记录为 400ms 画布变换、300ms 侧栏淡入淡出，减少动效为零。本站使用浏览器快照，原版移动实时画布。两目录各五组回归通过，夹具已清理。Debug／Release 最终零警告，各 795 过／58 条件跳过，翻译生成后两配置定向复验。NP/UI 250 项。G 盘 `w81-native-source.json`、`w81-freeze.json`、`w81-discovery-{wp,np}.json`、`w81-motion-wp.json`、`w81-accepted-np.json`，台账 `#stock-template-previews-and-canvas-transition`。下一批优先从 E-039 的 Gallery、Video、Embed 的真实设置与样式侧栏开始，核当前主题能露出的控件与旧验收证据，按媒体编辑流程一次冻结。
+
 - TT5-W80 基准 `43187db6`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5313。核原版模板目录 `PreviewField2`、八类动态区块和 `ResizableFrame`。自建模板目录与列表画布在有无分配时均呈现占位，独立预览只选实际分配的无密码公开内容。首页、页面和模板列表补齐 150% 拖宽、200px 阈值、松手回弹或进入编辑，方向键保持常规范围。两站实测 1440／1920px 和返回，本站另验 390px 缩略图、权限及公开样例。证据 `w80-native-source.json`、`w80-freeze.json`、`w80-discovery-wp.json`、`w80-discovery-np.json` 和 `w80-accepted-np.json`，台账 `#site-editor-template-examples-and-canvas-snap`。继续对照原装模板在列表与网格的具体动态区块，以及原版 `canvas-mode-edit-transition` 与本站路由过渡差异。临时文件留在 G 盘。
 
 - TT5-W79 基准 `82b551ea`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5312。核 `core/views`、四目录 useView 和原版账号元数据。按账号分别保存页面、模板、样板、模板部件的布局、排序、密度、条数、适用字段和筛选。旧深链接显式参数优先，搜索、选择、页码及路由分组继续由地址承载。两站均实测两账号，本站 1440 修改、390 重新登录验证恢复、重置、权限及筛选。Debug／Release 零警告，完整门禁唯一失败为本地化行号，刷新复验后各 794 项通过、58 跳过。G 盘证据 `w79-native-source.json`、`w79-freeze.json`、`w79-discovery-wp.json`、`w79-discovery-np.json`、`w79-final-browser.json` 和 `w79-canvas-regression-np.json`，台账 `#site-editor-directory-account-views`。接续从原版无样例时动态区块的预览数据，以及极限拖宽到全编辑的交互开始集中核对。临时文件留在 G 盘。
