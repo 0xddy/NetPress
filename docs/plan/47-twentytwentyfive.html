@@ -1238,5 +1238,15 @@
 <p>双站 1440px 和 390px 均实测下拉或对话框的取消与回焦、选择照片博客和单列文章样板、单步撤销重做、保存重开，以及访客实际点击下一页和后退。本站预览请求中确认内容类型为页面。首轮验收发现描述文字导致查询样板搜索多匹配一项，改为标题匹配后两宽通过。夹具已清理，证据在 G 盘 <code>w88-freeze.json</code>、<code>w88-discovery-{wp,np}.json</code> 和 <code>w88-accepted-{wp,np}.json</code>。</p>
 <p>原版 <code>components.js</code> 的 Popover 在桌面用脚本驱动入场，减少动效或手机展开时跳过动画。本站桌面使用 0.2 秒入场并支持减少动效，手机使用即时全屏展开和关闭。桌面正常及减少动效、手机全屏与取消回焦均实测。见 <code>w88-picker-motion-{wp,np}.json</code> 和 <code>w88-accepted-np-mobile.json</code>。</p>
 <p>Debug／Release 构建零警告，各 796 项通过、58 项条件跳过。编辑器全量 1014 项通过，类型、ESLint、Stylelint、格式检查、CLI 和宿主健康检查通过。</p>
-<p>首页模板中的命名样板区段另有只读观测，见 <code>w88-template-scope.json</code>。模板区段内的设计替换范围、分页子块样式和 WXR 的第三方编辑合并继续审查。</p>
+<p>首页模板中命名样板的首次观测见 <code>w88-template-scope.json</code>。W89 使用真实画布或列表选中复核工具栏，见下节。</p>
+<h2 id="template-query-and-pagination-authoring">TT5-W89 模板查询区段与分页编辑</h2>
+<p>基准 <code>f758eda4</code>。在 Docker WordPress 7.1.3／二〇二五 1.5 核读四个模板、查询样板、<code>block-editor.js</code> 的锁定判断、<code>block-library.js</code> 的工具栏与分页设置，以及分页 PHP 的标签和页码输出。用实际选中的块校正 W88 未充分聚焦时的工具栏观察。两站使用 1440px 和 390px 的同组模板及分页夹具。</p>
+<table><thead><tr><th>范围</th><th>批量修复与验收</th></tr></thead><tbody>
+<tr><td>W89-A 命名查询</td><td>首页、归档、搜索和索引模板的命名查询在区段外同时提供「编辑样板」与「更改设计」。进入区段后可编辑内部设计，工具栏显示退出入口。搜索恢复原装查询样板名称和来源。首页更换照片博客设计时保留继承查询和同级区块，支持取消和单步撤销。</td></tr>
+<tr><td>W89-B 分页条件</td><td>含上一页或下一页的父块显示箭头和按条件出现的标签开关。纯页码的分页父块直接显示样式和高级。单项重置箭头时同时恢复未绑定的标签。页码示例与 0–5 滑杆一致，原版和本站均核对两个链接的画布输入及隐藏。</td></tr>
+<tr><td>W89-C 样式与标签</td><td>核对父块布局对齐及四块字号编辑。上下页标签在画布内输入，隐藏时退出画布的焦点顺序，访客链接以 <code>aria-label</code> 保留名称。旧富文本标签显示时保留格式，隐藏时从其文本生成可访问名称。</td></tr>
+<tr><td>W89-D 局部翻页</td><td>REST 区块目录传回现有交互能力声明。兼容查询在编辑、保存和重开后保留增强分页，访客的下一页和浏览器后退可在同一文档更新。原有共享页码、非兼容区块和请求失败的整页回退继续适用。</td></tr>
+</tbody></table>
+<p>双站两宽验收四个模板的工具栏和分页设置。本站桌面首页模板保存并重开后，通过隔离站点的重置接口恢复。手机首页用画布快捷键撤销。两站临时文章和查询结果夹具已清理。本站每档宽度的匿名访问只加载一次文档，点击下一页与后退各发一次局部请求。证据位于 G 盘 <code>w89-freeze.json</code>、<code>w89-scope-wp.json</code>、<code>w89-catalog-np.json</code>、<code>w89-accepted-wp.json</code>、<code>w89-accepted-np.json</code> 和 <code>w89-accepted-np-mobile-template.json</code>。最后一份替代本站首轮手机模板的工具栏撤销采集。</p>
+<p>Debug／Release 构建零警告，各 796 项通过、58 项条件跳过。编辑器 1014 项、类型、ESLint、Stylelint、资产构建、格式、CLI、宿主健康和匿名首页检查通过。局部翻页在聚焦、预取、快速连续操作以及多区域返回时的行为继续核对。WXR 的第三方编辑合并仍单独审查。</p>
 </article></main></body></html>

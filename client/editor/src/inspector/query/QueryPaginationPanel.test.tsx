@@ -7,6 +7,7 @@ import { expect, it } from "vitest";
 import { canInsertAt, setBlockAttrs } from "../../canvas/blocks";
 import { createCanvas } from "../../canvas/create";
 import { CORE_BLOCKS } from "../../schema/definitions";
+import { BINDINGS_ATTR } from "../../schema/schema";
 import { createStore } from "../../ui/store";
 import { BlockPanel } from "../BlockPanel";
 
@@ -137,7 +138,9 @@ it("从分页侧栏切换箭头和标签、独立撤销并编辑页码，样式�
     expect(undo(view.state)).toBe(false);
     click(settingsOptions());
     click(field(ui, "箭"));
-    expect(field(ui, "显示标签文本").checked).toBe(true);
+    const labelSwitch = field(ui, "显示标签文本");
+    expect(labelSwitch.getAttribute("role")).toBe("switch");
+    expect(labelSwitch.checked).toBe(true);
     click(settingsOptions());
     expect(menuItem("显示文字")!.getAttribute("aria-disabled")).toBe("true");
     click(settingsOptions());
@@ -148,11 +151,12 @@ it("从分页侧栏切换箭头和标签、独立撤销并编辑页码，样式�
       undo(view.state, view.dispatch);
     });
     reset(sprintf(__("DimensionsPanel.Reset"), paginationArrowLabel));
-    expect(attrs("paginate")).toMatchObject({ paginationArrow: "none", showLabel: false });
+    expect(attrs("paginate")).toMatchObject({ paginationArrow: "none", showLabel: true });
     expect(ui.querySelector('input[type="checkbox"]')).toBeNull();
     act(() => {
       undo(view.state, view.dispatch);
     });
+    expect(attrs("paginate")).toMatchObject({ paginationArrow: "arrow", showLabel: false });
     reset();
     expect(attrs("paginate")).toMatchObject({ paginationArrow: "none", showLabel: true });
     act(() => {
@@ -195,6 +199,23 @@ it("从分页侧栏切换箭头和标签、独立撤销并编辑页码，样式�
     expect(attrs("paginate").showLabel).toBe(true);
     click(field(ui, "箭"));
     expect(field(ui, "显示标签文本").checked).toBe(true);
+    click(field(ui, "显示标签文本"));
+    act(() => {
+      view.dispatch(
+        view.state.tr.setNodeAttribute(pos("paginate"), BINDINGS_ATTR, {
+          showLabel: { source: "test" },
+        }),
+      );
+    });
+    expect(field(ui, "显示标签文本").disabled).toBe(true);
+    click(field(ui, "无"));
+    expect(attrs("paginate")).toMatchObject({ paginationArrow: "none", showLabel: false });
+    click(field(ui, "箭"));
+    reset(sprintf(__("DimensionsPanel.Reset"), paginationArrowLabel));
+    expect(attrs("paginate")).toMatchObject({ paginationArrow: "none", showLabel: false });
+    act(() => {
+      view.dispatch(view.state.tr.setNodeAttribute(pos("paginate"), BINDINGS_ATTR, null));
+    });
     click(tab("样式"));
     expect(tab("样式").getAttribute("aria-selected")).toBe("true");
     expect(ui.textContent).toContain("颜色");
@@ -207,6 +228,34 @@ it("从分页侧栏切换箭头和标签、独立撤销并编辑页码，样式�
       settingsTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     });
     expect(document.activeElement).toBe(tab("样式"));
+
+    const children = view.state.doc.nodeAt(pos("paginate"))!.content;
+    const removeChild = (id: string) => {
+      const from = pos(id);
+      const to = from + view.state.doc.nodeAt(from)!.nodeSize;
+      act(() => view.dispatch(view.state.tr.delete(from, to)));
+    };
+    removeChild("previous");
+    expect(tab("样式").getAttribute("aria-selected")).toBe("true");
+    removeChild("nextpage");
+    expect(ui.querySelector('[role="tablist"], section[aria-label="设置"]')).toBeNull();
+    expect(ui.querySelector('input[value="chevron"]')).toBeNull();
+    for (const label of [
+      __("BlockPanel.Typography"),
+      __("Supports.Background"),
+      __("LayoutPanel.Layout"),
+      __("Elements.Title"),
+      __("QueryPanel.Advanced"),
+    ]) {
+      expect(ui.textContent).toContain(label);
+    }
+    act(() => {
+      const from = pos("numbers1");
+      const to = from + view.state.doc.nodeAt(from)!.nodeSize;
+      view.dispatch(view.state.tr.replaceWith(from, to, children));
+    });
+    expect(tab("设置").getAttribute("aria-selected")).toBe("true");
+    expect(field(ui, "无").checked).toBe(true);
 
     select("numbers1");
     expect(ui.textContent).toContain("显示分页的页码列表");

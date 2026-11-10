@@ -1405,16 +1405,16 @@ public sealed class QueryLoopBindingTests
         Assert.Equal(note, preserved["note"].ToString());
         Assert.Empty(first.Descendants("script"));
         Assert.Contains("&amp;", first.ToString(SaveOptions.DisableFormatting), StringComparison.Ordinal);
-        Assert.Equal("继续", Assert.Single(Assert.Single(Elements(loops[0], "np-query-pagination-next")).Descendants("em")).Value);
+        Assert.Equal("继续", Assert.Single(Elements(loops[0], "np-query-pagination-next")).Attribute("aria-label")?.Value);
         Assert.Equal("→", Assert.Single(Elements(loops[0], "np-query-pagination__arrow")).Value);
         Assert.Equal("true", (string?)Assert.Single(Elements(loops[0], "np-query-pagination__arrow")).Attribute("aria-hidden"));
-        Assert.Single(Elements(loops[0], "screen-reader-text"));
+        Assert.Empty(Elements(loops[0], "screen-reader-text"));
 
         var second = await ReadAsync(leftNext);
         loops = Elements(second, "np-query");
         Assert.Equal(posts.Skip(3).Take(2).Select(static post => post.Title), Titles(loops[0]));
         Assert.Equal([posts[0].Title], Titles(loops[1]));
-        Assert.Equal("返回", Assert.Single(Assert.Single(Elements(loops[0], "np-query-pagination-previous")).Descendants("strong")).Value);
+        Assert.Equal("返回", Assert.Single(Elements(loops[0], "np-query-pagination-previous")).Attribute("aria-label")?.Value);
         var bothUrl = Href(loops[1], "np-query-pagination-next");
         loops = Elements(await ReadAsync(bothUrl), "np-query");
         Assert.Equal(posts.Skip(3).Take(2).Select(static post => post.Title), Titles(loops[0]));
@@ -1504,6 +1504,14 @@ public sealed class QueryLoopBindingTests
             if (arrow == "chevron")
             {
                 Assert.Equal("»", Assert.Single(Elements(page, "np-query-pagination__arrow")).Value);
+                var next = Assert.Single(Elements(page, "np-query-pagination-next"));
+                Assert.Equal("继续", next.Attribute("aria-label")?.Value);
+                Assert.Equal("»", next.Value);
+            }
+            else
+            {
+                var next = Assert.Single(Elements(page, "np-query-pagination-next"));
+                Assert.Equal("继续", Assert.Single(next.Descendants("em")).Value);
             }
         }
 

@@ -3,15 +3,43 @@ import { __, sprintf } from "@netpress/editor-sdk";
 import { useState } from "preact/hooks";
 import { Button } from "../../app/components/Button";
 import { TabPanel } from "../../app/components/Tabs";
-import { CheckboxControl, RadioControl } from "../../app/sidebar/controls/controls";
+import { RadioControl, ToggleControl } from "../../app/sidebar/controls/controls";
 import { bindingsOf } from "../../bindings/service";
+import { nodeName } from "../../schema/schema";
 import { SupportsPanels } from "../supports";
 import { QuerySection, type QueryPanelProps } from "./QueryPanel";
 import "./query.css";
 
 const defaults = { paginationArrow: "none", showLabel: true, midSize: 2 };
+const linkTypes = [
+  nodeName("core/query-pagination-previous"),
+  nodeName("core/query-pagination-next"),
+];
 
-export function QueryPaginationPanel({
+export function QueryPaginationPanel(props: QueryPanelProps) {
+  const { store, node, definition, prefix, onChange, announce } = props;
+  if (
+    definition.name !== "core/query-pagination" ||
+    node.content.content.some((child) => linkTypes.includes(child.type.name))
+  ) {
+    return <PaginationTabs {...props} />;
+  }
+  return (
+    <SupportsPanels
+      store={store}
+      announce={announce}
+      sidebar
+      definition={definition}
+      node={node}
+      palette={store.palette}
+      prefix={prefix}
+      onChange={(name, value) => onChange({ [name]: value })}
+      onChangeMany={onChange}
+    />
+  );
+}
+
+function PaginationTabs({
   store,
   node,
   definition,
@@ -46,6 +74,12 @@ export function QueryPaginationPanel({
       ];
   const bindings = bindingsOf(node);
   const editable = store.canvas.view.editable;
+  const changeSettings = (patch: Readonly<Record<string, unknown>>) =>
+    onChange(
+      patch.paginationArrow === defaults.paginationArrow && !bindings.showLabel
+        ? { ...patch, showLabel: defaults.showLabel }
+        : patch,
+    );
   const canReset = ({ name, modified }: (typeof fields)[number]) =>
     editable && modified && !bindings[name];
   const resettable = fields.filter(canReset);
@@ -112,7 +146,7 @@ export function QueryPaginationPanel({
                       shortcut: field.modified ? __("Common.Reset") : undefined,
                       disabled: !canReset(field),
                       accessibleWhenDisabled: true,
-                      onSelect: () => onChange({ [field.name]: defaults[field.name] }),
+                      onSelect: () => changeSettings({ [field.name]: defaults[field.name] }),
                     })),
                 },
                 {
@@ -123,7 +157,7 @@ export function QueryPaginationPanel({
                       disabled: resettable.length === 0,
                       accessibleWhenDisabled: true,
                       onSelect: () =>
-                        onChange(
+                        changeSettings(
                           Object.fromEntries(resettable.map(({ name }) => [name, defaults[name]])),
                         ),
                     },
@@ -141,23 +175,22 @@ export function QueryPaginationPanel({
                         { value: "none", label: __("ColorControl.None") },
                         { value: "arrow", label: __("QueryPaginationPanel.Arrow") },
                         { value: "chevron", label: __("QueryPaginationPanel.Chevron") },
-                      ]}
+                      ].map((option) => ({
+                        ...option,
+                        disabled: !editable || !!bindings.paginationArrow,
+                      }))}
                       selected={arrow}
-                      onChange={(value) =>
-                        onChange({
-                          paginationArrow: value,
-                          ...(value === "none" ? { showLabel: true } : {}),
-                        })
-                      }
+                      onChange={(value) => changeSettings({ paginationArrow: value })}
                     />
                     <p class="npe-sb-help">
                       {__("QueryPaginationPanel.ADecorativeArrowAppendedToTheNextAndPreviousPage")}
                     </p>
                   </div>
                   {arrow !== defaults.paginationArrow && (
-                    <CheckboxControl
+                    <ToggleControl
                       label={__("QueryPaginationPanel.ShowLabelText")}
                       checked={showLabel}
+                      disabled={!editable || !!bindings.showLabel}
                       help={__("QueryPaginationPanel.MakeTheLabelTextVisibleEGNextPage")}
                       onChange={(value) => onChange({ showLabel: value })}
                     />
@@ -176,6 +209,7 @@ export function QueryPaginationPanel({
                     max={5}
                     step={1}
                     value={midSize}
+                    disabled={!editable || !!bindings.midSize}
                     style={{ "--query-range-progress": `${midSize * 20}%` }}
                     aria-describedby={`${prefix}-mid-size-help`}
                     onInput={(event) => onChange({ midSize: event.currentTarget.valueAsNumber })}

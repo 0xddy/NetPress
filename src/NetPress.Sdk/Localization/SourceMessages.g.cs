@@ -2363,6 +2363,7 @@ internal static class SourceMessages
         ["LayoutPanel.CustomizeTheWidthForAllElementsThatAreAssignedTo"] = ["\u81EA\u5B9A\u4E49\u6240\u6709\u88AB\u5206\u914D\u5230\u4E2D\u95F4\u6216\u5BBD\u5217\u7684\u5143\u7D20\u7684\u5BBD\u5EA6\u3002"],
         ["LayoutPanel.InnerBlocksUseContentWidth"] = ["\u5185\u90E8\u533A\u5757\u4F7F\u7528\u5185\u5BB9\u5BBD\u5EA6"],
         ["LayoutPanel.IsNowVisible"] = ["{0} \u73B0\u5DF2\u53EF\u89C1"],
+        ["LayoutPanel.Justification"] = ["\u5BF9\u9F50\u65B9\u5F0F"],
         ["LayoutPanel.JustifyItemsCenter"] = ["\u5C45\u4E2D\u5BF9\u9F50\u9879"],
         ["LayoutPanel.JustifyItemsLeft"] = ["\u5DE6\u5BF9\u9F50\u9879"],
         ["LayoutPanel.JustifyItemsRight"] = ["\u53F3\u5BF9\u9F50\u9879"],

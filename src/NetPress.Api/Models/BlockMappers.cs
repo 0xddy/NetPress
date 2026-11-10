@@ -56,6 +56,7 @@ internal static class BlockMappers
                 Shadow = definition.Supports.Shadow,
                 BorderControls = definition.Supports.BorderControls,
                 DefaultControls = definition.Supports.DefaultControls,
+                Interactivity = definition.Supports.Interactivity,
                 Gradients = definition.Supports.Gradients,
                 FontSize = definition.Supports.FontSize,
                 FontFamily = definition.Supports.FontFamily,

@@ -299,9 +299,11 @@ function FlexSession({
   };
   const disabled = readOnly || layoutBindingBlocked("layout", bindingsOf(node));
   const justification = definition.supports?.layoutJustification !== false;
+  const justificationLabel = definition.name === "core/query-pagination"
+    ? __("LayoutPanel.Justification") : __("Announce.Alignment");
   const [visibility, setVisibility] = useState<Partial<Record<string, boolean>>>({});
   const fields = [
-    { name: "justifyContent", label: __("Announce.Alignment"), initial: true },
+    { name: "justifyContent", label: justificationLabel, initial: true },
     { name: "orientation", label: __("GroupLayout.Orientation"), initial: true },
     {
       name: "verticalAlignment",
@@ -422,7 +424,7 @@ function FlexSession({
       </div>
       <div class="npe-layout__axes">
         {visible("justifyContent") &&
-          radios(__("Announce.Alignment"), "justifyContent", horizontalOptions(vertical), "left")}
+          radios(justificationLabel, "justifyContent", horizontalOptions(vertical), "left")}
         {visible("orientation") && (
           <div class="npe-layout__field">
             <span id={`${prefix}-orientation-label`}>{__("GroupLayout.Orientation")}</span>

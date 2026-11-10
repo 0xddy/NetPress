@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
@@ -153,25 +154,31 @@ public sealed class QueryPaginationLinkBlock : BlockRenderer
             destination = $" href=\"{Html.Escape(state.Url(number))}\" rel=\"{(previous ? "prev" : "next")}\"";
         }
 
+        var labelKey = previous ? "Querypagination.PreviousPage" : "Querypagination.NextPage";
         var text = context.Block.GetString("label");
         if (!thumbnail && string.IsNullOrEmpty(text))
         {
-            var translator = PostData.Translator(context.Services);
-            text = Html.Escape(previous ? translator["Querypagination.PreviousPage"].Value : translator["Querypagination.NextPage"].Value);
+            text = Html.Escape(PostData.Translator(context.Services)[labelKey].Value);
         }
 
         var arrowType = context.Context.GetValueOrDefault(QueryPaginationBlock.ArrowKey) as string;
         var arrow = arrowType switch { "arrow" => previous ? "←" : "→", "chevron" => previous ? "«" : "»", _ => "" };
-        var showLabel = context.Context.GetValueOrDefault(QueryPaginationBlock.ShowLabelKey) is not false ||
-            !thumbnail && arrow.Length == 0;
+        var showLabel = context.Context.GetValueOrDefault(QueryPaginationBlock.ShowLabelKey) is not false || arrow.Length == 0;
         var arrowHtml = arrow.Length == 0 ? "" : $"<span class=\"np-query-pagination__arrow\" aria-hidden=\"true\">{arrow}</span>";
-        var labelHtml = $"<span class=\"{(showLabel ? "np-query-pagination__label" : "screen-reader-text")}\">{text}</span>";
-        if (thumbnail)
+        var labelHtml = showLabel ? $"<span class=\"np-query-pagination__label\">{text}</span>" : "";
+        if (thumbnail && showLabel && string.IsNullOrEmpty(text))
         {
             // 编辑态空标签占一个行盒，缩略图中不显示提示文案。
-            labelHtml = !showLabel ? "" : string.IsNullOrEmpty(text)
-                ? """<span class="np-query-pagination__label" style="min-height:1lh"></span>"""
-                : labelHtml;
+            labelHtml = """<span class="np-query-pagination__label" style="min-height:1lh"></span>""";
+        }
+        if (!thumbnail && !showLabel)
+        {
+            // 旧标签可含行内格式，链接的可访问名称只取文本。
+            using var label = new HtmlParser().ParseDocument(text ?? "");
+            var name = label.Body?.TextContent;
+            if (string.IsNullOrWhiteSpace(name))
+                name = PostData.Translator(context.Services)[labelKey].Value;
+            destination += $" aria-label=\"{Html.Escape(name)}\"";
         }
         var kind = previous ? "previous" : "next";
         return new(new Html($"<a{context.Wrapper("np-query-pagination-" + kind)}{destination}>{(previous ? arrowHtml + labelHtml : labelHtml + arrowHtml)}</a>\n"));

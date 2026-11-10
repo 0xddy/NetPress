@@ -1076,7 +1076,7 @@ function SingleBlockTools(props: SingleProps) {
         <>
           <ToolbarGroup class="npe-wbt__group--controls">
             {defaultEditing && <ButtonGroupLayout store={store} target={target} run={run} />}
-            {defaultEditing && view.editable && canReplaceQueryDesign(props.state, target.pos) && (
+            {view.editable && canReplaceQueryDesign(props.state, target.pos) && (
               <QueryDesignTools key={String(target.node.attrs.id)} store={store} node={target.node} />
             )}
             {defaultEditing && definition?.name === "core/query-total" && (
@@ -1225,6 +1225,8 @@ function SingleBlockTools(props: SingleProps) {
           {(target.node.inlineContent ||
             ["np_details_summary", "np_tab_label"].includes(props.state.selection.$from.parent.type.name) ||
             (navigationItem && props.state.selection.$from.parent.inlineContent)) &&
+            definition?.name !== "core/query-pagination-previous" &&
+            definition?.name !== "core/query-pagination-next" &&
             !(
               definition?.name === "core/image" &&
               (target.node.attrs.isDecorative === true ||

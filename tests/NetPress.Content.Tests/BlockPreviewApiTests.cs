@@ -32,6 +32,12 @@ public sealed class BlockPreviewApiTests
 
         // —— 步骤：近期活动区块的定义带编辑模块与样式表的站内地址 ——
         var items = ApiClient.Json(await ApiClient.GetAsync(site, "/api/v1/blocks", users.Subscriber, cancellationToken: Ct)).GetProperty("items");
+        foreach (var name in new[] { "core/post-template", "core/post-title", "core/query-pagination", "core/query-pagination-previous", "core/query-pagination-numbers", "core/query-pagination-next" })
+        {
+            var supports = items.EnumerateArray().Single(item => item.GetProperty("name").GetString() == name).GetProperty("supports");
+            Assert.True(supports.GetProperty("interactivity").GetProperty("clientNavigation").GetBoolean());
+        }
+
         var upcoming = items.EnumerateArray().Single(static i => i.GetProperty("name").GetString() == EventsSample.Upcoming);
 
         Assert.Equal("近期活动", upcoming.GetProperty("title").GetString());

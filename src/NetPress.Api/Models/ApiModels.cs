@@ -1153,6 +1153,10 @@ public sealed class BlockSupportsResponse
     /// <summary>各类作者控件的默认显示项。</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>>? DefaultControls { get; set; }
 
+    /// <summary>交互能力声明，允许布尔值或带有客户端导航标记的对象。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Interactivity { get; set; }
+
     /// <summary>背景渐变。</summary>
     public bool Gradients { get; set; }
 

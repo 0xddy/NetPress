@@ -150,8 +150,7 @@ it("分页从占位到富文本编辑，父箭头即时更新并可撤销，页�
     expect(nav.classList.contains("has-accent-color")).toBe(true);
     expect(nav.classList.contains("has-base-background-color")).toBe(true);
     expect(getComputedStyle(arrows[0]!).display).toBe("inline");
-    expect(getComputedStyle(next).position).toBe("absolute");
-    expect(next.hasAttribute("aria-hidden")).toBe(false);
+    expect(getComputedStyle(next).display).toBe("none");
     expect(host.querySelector('[aria-label="下一页链接"]')).toBe(next);
     patch("paginate", { paginationArrow: "chevron" });
     expect(getComputedStyle(arrows[1]!.querySelector(".npe-query-chevron")!).display).toBe(
@@ -159,7 +158,7 @@ it("分页从占位到富文本编辑，父箭头即时更新并可撤销，页�
     );
     expect(arrows[1]!.querySelector(".npe-query-chevron")!.textContent).toBe("»");
     patch("paginate", { paginationArrow: "none" });
-    expect(getComputedStyle(next).position).not.toBe("absolute");
+    expect(getComputedStyle(next).display).not.toBe("none");
     expect(undo(view.state, view.dispatch)).toBe(true);
     expect(nav.dataset.paginationArrow).toBe("chevron");
     expect(redo(view.state, view.dispatch)).toBe(true);

@@ -5560,7 +5560,7 @@ msgstr "Display the title of a post, page, or any other content type."
 #. 显示分页的页码列表
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:326
 msgid "CoreBlocks.DisplaysAListOfPageNumbersForPagination"
-msgstr "Displays a list of page numbers for pagination"
+msgstr "Displays a list of page numbers for pagination."
 
 #. 如果适用，显示下一组 / 上一组文章的分页导航。
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:304
@@ -5623,7 +5623,7 @@ msgstr "Order"
 #. 页码
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:325
 msgid "CoreBlocks.PageNumbers"
-msgstr "Page numbers"
+msgstr "Page Numbers"
 
 #. 文章特色图片
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:394
@@ -9044,6 +9044,11 @@ msgstr "Inner blocks use content width"
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:671
 msgid "LayoutPanel.IsNowVisible"
 msgstr "{0} is now visible"
+
+#. 对齐方式
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:303
+msgid "LayoutPanel.Justification"
+msgstr "Justification"
 
 #. 居中对齐项
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:37
@@ -14652,7 +14657,7 @@ msgstr "There is no excerpt because this is a protected post."
 #. 附加到下一页和上一页链接的装饰箭头。
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:107
 msgid "QueryPaginationPanel.ADecorativeArrowAppendedToTheNextAndPreviousPage"
-msgstr "A decorative arrow appended to the next and previous page links."
+msgstr "A decorative arrow appended to the next and previous page link."
 
 #. 箭
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:91
@@ -14674,7 +14679,7 @@ msgstr "Chevron"
 #. 使标签文字描述可见，例如「下一页」。
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:114
 msgid "QueryPaginationPanel.MakeTheLabelTextVisibleEGNextPage"
-msgstr "Make the label text visible, e.g. 'Next Page'."
+msgstr "Make label text visible, e.g. \"Next Page\"."
 
 #. 链接数
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:122
@@ -14692,7 +14697,7 @@ msgstr "Show label text"
 #. 指定当前页码之前和之后可以显示的链接数。指向第一页、当前页和最后一页的链接始终可见。
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:137
 msgid "QueryPaginationPanel.SpecifyTheNumberOfLinksThatCanAppearBeforeAnd"
-msgstr "Specify the number of links that can appear before and after the current page number. Links to the first, current, and last pages are always visible."
+msgstr "Specify how many links can appear before and after the current page number. Links to the first, current and last page are always visible."
 
 #. 标题升序排列
 #: client/editor/src/inspector/query/QueryPanel.tsx:232

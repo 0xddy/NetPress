@@ -1173,8 +1173,7 @@ msgstr ""
 #: client/editor/src/inspector/announce.ts:14
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:116
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:241
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:304
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:425
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:303
 #: client/editor/src/inspector/supports.tsx:326
 #: client/editor/src/revisions/diff.ts:80
 #: client/editor/src/schema/definitions.ts:304
@@ -2104,7 +2103,7 @@ msgstr ""
 #: client/editor/src/inspector/bindings/BindingsPanel.tsx:356
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:123
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:176
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:377
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:379
 #: client/editor/src/inspector/query/QueryPanel.tsx:343
 #: client/editor/src/inspector/query/QueryPanel.tsx:402
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:659
@@ -2133,8 +2132,8 @@ msgstr ""
 #: client/editor/src/inspector/bindings/BindingsPanel.tsx:374
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:150
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:196
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:398
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:122
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:400
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:156
 #: client/editor/src/inspector/query/QueryPanel.tsx:362
 #: client/editor/src/inspector/query/QueryPanel.tsx:417
 #: client/editor/src/inspector/query/QueryPanel.tsx:497
@@ -2150,7 +2149,7 @@ msgstr ""
 #: client/editor/src/inspector/bindings/BindingsPanel.tsx:359
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:123
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:176
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:377
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:379
 #: client/editor/src/inspector/query/QueryPanel.tsx:344
 #: client/editor/src/inspector/query/QueryPanel.tsx:403
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:659
@@ -2637,7 +2636,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockToolbar.tsx:211
 #: client/editor/src/toolbar/BlockTools.tsx:692
 #: client/editor/src/toolbar/BlockTools.tsx:739
-#: client/editor/src/toolbar/BlockTools.tsx:1327
+#: client/editor/src/toolbar/BlockTools.tsx:1329
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:191
 msgid "BlockToolbar.Blocks"
 msgstr ""
@@ -2760,8 +2759,8 @@ msgstr ""
 msgid "BlockTools.CutToClipboard"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:1297
-#: client/editor/src/toolbar/BlockTools.tsx:1298
+#: client/editor/src/toolbar/BlockTools.tsx:1299
+#: client/editor/src/toolbar/BlockTools.tsx:1300
 msgid "BlockTools.Drag"
 msgstr ""
 
@@ -2800,7 +2799,7 @@ msgstr ""
 msgid "BlockTools.Selected"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:1333
+#: client/editor/src/toolbar/BlockTools.tsx:1335
 msgid "BlockTools.StartDragging"
 msgstr ""
 
@@ -3528,7 +3527,7 @@ msgstr ""
 #: client/editor/src/inspector/CommentsPanel.tsx:215
 #: client/editor/src/inspector/announce.ts:63
 #: client/editor/src/inspector/labels.ts:9
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:141
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:175
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:147
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:152
 #: client/editor/src/inspector/supports.tsx:112
@@ -3818,8 +3817,8 @@ msgstr ""
 #: client/editor/src/app/sidebar/Sidebar.tsx:110
 #: client/editor/src/inspector/CommentsPanel.tsx:268
 #: client/editor/src/inspector/CommentsPanel.tsx:270
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:53
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:98
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:87
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:132
 #: client/editor/src/inspector/query/QueryPanel.tsx:431
 #: client/editor/src/inspector/query/QueryPanel.tsx:480
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:341
@@ -5275,7 +5274,7 @@ msgstr ""
 #: client/editor/src/inspector/SocialLinksPanel.tsx:97
 #: client/editor/src/inspector/TableSettingsPanel.tsx:71
 #: client/editor/src/inspector/VideoSettingsPanel.tsx:192
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:112
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:146
 #: client/editor/src/toolbar/FileControls.tsx:31
 #: client/editor/src/toolbar/segments.tsx:886
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:845
@@ -6625,7 +6624,7 @@ msgstr ""
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:113
 #: client/editor/src/inspector/ReadMorePanel.tsx:62
 #: client/editor/src/inspector/SocialLinksPanel.tsx:78
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:54
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:88
 #: client/editor/src/inspector/query/QueryPanel.tsx:432
 msgid "Cover.Styles"
 msgstr ""
@@ -7977,7 +7976,7 @@ msgstr ""
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:81
 #: client/editor/src/inspector/SpacerSettings.tsx:31
 #: client/editor/src/inspector/VideoSettingsPanel.tsx:190
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:109
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:143
 #: client/editor/src/inspector/query/QueryPanel.tsx:487
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:656
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:681
@@ -10033,13 +10032,13 @@ msgstr ""
 
 #: client/editor/src/inspector/ColumnsSettingsPanel.tsx:109
 #: client/editor/src/inspector/CommentsPanel.tsx:225
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:308
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:470
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:310
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:472
 msgid "GroupLayout.Alignment"
 msgstr ""
 
 #: client/editor/src/inspector/CommentsPanel.tsx:232
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:477
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:479
 msgid "GroupLayout.AllowWrap"
 msgstr ""
 
@@ -10065,14 +10064,14 @@ msgid "GroupLayout.Group"
 msgstr ""
 
 #: client/editor/src/inspector/CommentsPanel.tsx:220
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:438
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:440
 msgid "GroupLayout.Horizontal"
 msgstr ""
 
 #: client/editor/src/inspector/CommentsPanel.tsx:219
 #: client/editor/src/inspector/SocialLinksPanel.tsx:210
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:305
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:428
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:307
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:430
 msgid "GroupLayout.Orientation"
 msgstr ""
 
@@ -10121,12 +10120,12 @@ msgid "GroupLayout.TransformVariation"
 msgstr ""
 
 #: client/editor/src/inspector/CommentsPanel.tsx:221
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:438
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:440
 msgid "GroupLayout.Vertical"
 msgstr ""
 
 #: client/editor/src/inspector/SocialLinksPanel.tsx:223
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:311
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:313
 msgid "GroupLayout.Wrap"
 msgstr ""
 
@@ -11589,7 +11588,7 @@ msgstr ""
 #: client/editor/src/list-view/ListView.tsx:1104
 #: client/editor/src/toolbar/BlockToolbar.tsx:318
 #: client/editor/src/toolbar/BlockTools.tsx:824
-#: client/editor/src/toolbar/BlockTools.tsx:1328
+#: client/editor/src/toolbar/BlockTools.tsx:1330
 #: client/editor/src/toolbar/styles.ts:68
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:325
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:190
@@ -12155,7 +12154,7 @@ msgstr ""
 
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:172
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:202
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:415
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:417
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:716
 msgid "LayoutPanel.AllOptionsReset"
 msgstr ""
@@ -12175,11 +12174,15 @@ msgstr ""
 #: client/editor/src/inspector/ElementsPanel.tsx:260
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:136
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:186
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:387
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:389
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:670
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:542
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:885
 msgid "LayoutPanel.IsNowVisible"
+msgstr ""
+
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:303
+msgid "LayoutPanel.Justification"
 msgstr ""
 
 #: client/editor/src/inspector/CommentsPanel.tsx:229
@@ -12212,8 +12215,8 @@ msgstr ""
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:103
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:150
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:158
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:364
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:372
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:366
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:374
 #: client/editor/src/schema/definitions.ts:1223
 #: client/editor/src/schema/definitions.ts:1430
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:285
@@ -12230,7 +12233,7 @@ msgstr ""
 
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:99
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:154
-#: client/editor/src/inspector/layout/LayoutPanel.tsx:368
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:370
 msgid "LayoutPanel.LayoutOptions"
 msgstr ""
 
@@ -14760,7 +14763,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:657
 #: client/editor/src/toolbar/BlockTools.tsx:680
 #: client/editor/src/toolbar/BlockTools.tsx:736
-#: client/editor/src/toolbar/BlockTools.tsx:1254
+#: client/editor/src/toolbar/BlockTools.tsx:1256
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:102
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:934
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:936
@@ -18514,7 +18517,7 @@ msgstr ""
 msgid "PostTerms.Categories"
 msgstr ""
 
-#: src/NetPress.Api/Models/BlockMappers.cs:106
+#: src/NetPress.Api/Models/BlockMappers.cs:107
 msgid "PostTerms.DisplayTaxonomy"
 msgstr ""
 
@@ -19303,46 +19306,46 @@ msgstr ""
 msgid "QueryNavigation.Loading"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:154
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:186
 msgid "QueryPaginationPanel.ADecorativeArrowAppendedToTheNextAndPreviousPage"
 msgstr ""
 
 #: client/editor/src/inspector/CommentsPanel.tsx:214
 #: client/editor/src/inspector/CommentsPanel.tsx:216
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:138
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:142
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:172
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:176
 #: client/editor/src/schema/query-definitions.ts:51
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:617
 msgid "QueryPaginationPanel.Arrow"
 msgstr ""
 
 #: client/editor/src/inspector/CommentsPanel.tsx:217
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:143
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:177
 msgid "QueryPaginationPanel.Chevron"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:161
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:194
 msgid "QueryPaginationPanel.MakeTheLabelTextVisibleEGNextPage"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:43
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:169
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:71
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:202
 #: client/editor/src/schema/query-definitions.ts:68
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:642
 msgid "QueryPaginationPanel.NumberOfLinks"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:31
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:59
 msgid "QueryPaginationPanel.PaginationArrow"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:159
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:191
 #: client/editor/src/schema/query-definitions.ts:52
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:618
 msgid "QueryPaginationPanel.ShowLabelText"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:184
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:218
 msgid "QueryPaginationPanel.SpecifyTheNumberOfLinksThatCanAppearBeforeAnd"
 msgstr ""
 
@@ -19919,7 +19922,6 @@ msgstr ""
 #: client/editor/src/inserter/PatternExplorer.tsx:127
 #: client/editor/src/schema/query-definitions.ts:71
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:651
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:160
 #: src/NetPress.Theming/core/parts/comments.liquid:10
 #: src/NetPress.UI/NpText.cs:26
 msgid "Querypagination.NextPage"
@@ -19938,7 +19940,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:25
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryPager.razor:5
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:615
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:126
+#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:127
 msgid "Querypagination.Pagination"
 msgstr ""
 
@@ -19947,7 +19949,6 @@ msgstr ""
 #: client/editor/src/inserter/PatternExplorer.tsx:124
 #: client/editor/src/schema/query-definitions.ts:57
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:629
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:160
 #: src/NetPress.Theming/core/parts/comments.liquid:9
 #: src/NetPress.UI/NpText.cs:25
 msgid "Querypagination.PreviousPage"
@@ -23077,7 +23078,7 @@ msgid "SocialLinks.PillShape"
 msgstr ""
 
 #: client/editor/src/inspector/SocialLinksPanel.tsx:61
-#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:36
+#: client/editor/src/inspector/query/QueryPaginationPanel.tsx:64
 msgid "SocialLinks.ShowText"
 msgstr ""
 

@@ -9045,6 +9045,11 @@ msgstr "内部区块使用内容宽度"
 msgid "LayoutPanel.IsNowVisible"
 msgstr "{0} 现已可见"
 
+#. 对齐方式
+#: client/editor/src/inspector/layout/LayoutPanel.tsx:303
+msgid "LayoutPanel.Justification"
+msgstr "对齐方式"
+
 #. 居中对齐项
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:37
 #: client/editor/src/toolbar/LayoutToolbar.tsx:28
