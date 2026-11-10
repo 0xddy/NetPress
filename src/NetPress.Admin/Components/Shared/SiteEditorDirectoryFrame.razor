@@ -4,7 +4,7 @@
 @if (Embedded)
 {
   <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-editor.css" />
-  <div class="pg-site-editor is-directory @(MobileNavigation ? "is-mobile-navigation" : "")" data-site-directory data-np-mount="module" data-np-module="/_content/NetPress.Admin/site-editor.js"
+  <div class="pg-site-editor is-directory @(MobileNavigation ? "is-mobile-navigation" : "") @(Canvas is not null ? "is-template-list" : "")" data-site-directory data-np-mount="module" data-np-module="/_content/NetPress.Admin/site-editor.js"
        data-np-style="/_content/NetPress.Admin/pages/site-editor.css">
     <script type="application/json" data-np-ctx nonce="@Nonce.Value">{}</script>
     <aside class="pg-site-editor__sidebar" aria-label="@T["CommandPalette.Navigation"].Value">
@@ -28,6 +28,7 @@
       }
       @ChildContent
     </div>
+    @Canvas
   </div>
 }
 else
@@ -42,5 +43,6 @@ else
     [Parameter] public RenderFragment? Filters { get; set; }
     [Parameter] public bool MobileNavigation { get; set; }
     [Parameter] public string? MobileCategories { get; set; }
+    [Parameter] public RenderFragment? Canvas { get; set; }
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
 }

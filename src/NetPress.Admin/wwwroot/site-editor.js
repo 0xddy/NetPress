@@ -1,4 +1,4 @@
-import { initSitePageDirectory, mountPagePreview, retainPageSearch } from './site-page-directory.js';
+import { initSitePageDirectory, mountDirectoryCanvas, retainDirectorySearch } from './site-page-directory.js';
 
 const bulkFields = ['status', 'publishedAt', 'authorId', 'commentsOpen'];
 let patternAppearanceReturn;
@@ -146,7 +146,8 @@ function mountDirectoryView(root, signal) {
     const slider = form.querySelector('[data-directory-preview-widths]');
     if (slider) fields.set('previewWidth', slider.dataset.directoryPreviewWidths.split(',')[Number(slider.value)]);
     for (const field of form.querySelectorAll('[data-directory-visible-field]')) {
-      if (!field.checked) fields.set(field.dataset.directoryVisibleField, '1');
+      if (field.checked === field.hasAttribute('data-directory-visible-when-checked'))
+        fields.set(field.dataset.directoryVisibleField, '1');
     }
     const url = new URL(form.action);
     url.search = new URLSearchParams(fields).toString();
@@ -205,6 +206,7 @@ function mountPatternAppearance(root, appearance, dialog, signal) {
 export default function mount(root) {
   const controller = new AbortController();
   const { signal } = controller;
+  mountDirectoryCanvas(root, signal);
   mountDirectoryView(root, signal);
   root.addEventListener('change', event => {
     if (!event.target.matches('[data-directory-page]')) return;
@@ -250,6 +252,8 @@ export default function mount(root) {
       if (root.contains(trigger)) trigger.focus({ preventScroll: true });
     }
     root.addEventListener('click', event => {
+      if (root.querySelector('[data-np-template-workspace]'))
+        retainDirectorySearch(root, event.target, '[data-np-template-item], [data-site-template-edit], [data-site-page-canvas-edit]');
       const reset = event.target.closest('[data-pattern-reset-view]');
       if (reset?.getAttribute('aria-disabled') === 'true') {
         event.preventDefault();
@@ -311,7 +315,6 @@ export default function mount(root) {
   const page = root.querySelector('[data-site-pages]');
   if (!page) return () => controller.abort();
   initSitePageDirectory(page, signal);
-  mountPagePreview(root, signal);
   const sidebar = () => root.querySelector('[data-site-sidebar]');
   const toggle = root.querySelector('[data-site-sidebar-toggle]');
   const csrf = document.querySelector('meta[name="np-csrf"]');
@@ -821,7 +824,7 @@ export default function mount(root) {
 
   root.addEventListener('click', event => {
     const el = event.target;
-    retainPageSearch(page, el);
+    retainDirectorySearch(page, el, '[data-site-page-pick], [data-site-page-canvas-edit], [data-page-id] a[data-enhance-nav=false]');
     const fieldButton = el.closest('[data-page-field-toggle]');
     if (fieldButton && !busy) {
       openField(fieldButton);

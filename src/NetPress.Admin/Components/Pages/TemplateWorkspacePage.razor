@@ -22,7 +22,8 @@
 }
 
 <SiteEditorDirectoryFrame Embedded="InSiteEditor" Title="@T["Rows.Templates"].Value"
-                          Description="@T["TemplateWorkspace.ManageTemplates"].Value" Filters="@SourceNavigation">
+                          Description="@T["TemplateWorkspace.ManageTemplates"].Value" Filters="@SourceNavigation"
+                          Canvas="@(HasListCanvas ? ListCanvas : null)">
 <ChildContent>
 <div class="pg-template-workspace" data-np-template-workspace>
   @if (_selected is { } selected)
@@ -106,7 +107,7 @@
         <label class="np-sr" for="np-template-search">@T["TemplateWorkspace.SearchTemplates"].Value</label>
         <input class="np-input" id="np-template-search" type="search" name="q" value="@_query" placeholder="@T["TemplateWorkspace.SearchTemplates"].Value"
                data-np-live-search data-np-live-min="0"
-               data-np-live-target=".pg-template-workspace__missing|.pg-template-workspace__reset|#np-template-filter-query|.pg-template-workspace__views|.pg-template-workspace__results|[data-np-template-add]|[data-template-source-links]|[data-directory-source-menu]|[data-directory-layout]|[data-directory-reset]"
+               data-np-live-target=".pg-template-workspace__missing|.pg-template-workspace__reset|#np-template-filter-query|.pg-template-workspace__views|.pg-template-workspace__results|[data-np-template-add]|[data-template-source-links]|[data-directory-source-menu]|[data-directory-layout]|[data-directory-reset]|[data-site-page-canvas-edit]"
                data-np-live-found="@T["TemplateWorkspace.TemplatesFoundD"].Value" data-np-live-none="@T["TemplateWorkspace.NoMatches"].Value" />
         @if (InSiteEditor)
         {
@@ -175,11 +176,19 @@
           <thead>
             <tr>
               <th scope="col" aria-sort="@SortState("title")">@T["TemplateWorkspace.TemplateName"].Value</th>
+              @if (InSiteEditor && _showPreview)
+              {
+                <th scope="col" class="pg-template-workspace__preview-column">@T["ContentEdit.Preview"].Value</th>
+              }
+              @if (_showDescription)
+              {
+                <th scope="col">@T["Common.Description"].Value</th>
+              }
               @if (_showAuthor)
               {
                 <th scope="col" aria-sort="@SortState("source")">@T[InSiteEditor ? "SiteEditor.Author" : "Common.Source"].Value</th>
               }
-              <th scope="col">@T["PostSummary.Actions"].Value</th>
+              <th scope="col" class="pg-template-workspace__actions-column">@T["PostSummary.Actions"].Value</th>
             </tr>
           </thead>
           <tbody>
@@ -188,9 +197,17 @@
               var entry = _pageItems[index];
               <tr>
                 <th scope="row">
-                  <a href="@PrimaryUrl(entry.File.Path)" data-enhance-nav="@(_editable.Contains(entry.File.Path) ? "false" : null)" data-np-template-item="@entry.File.Path">@entry.Title</a>
+                  @TemplateTitle(entry)
                   <code class="pg-template-workspace__path">@entry.File.Path</code>
                 </th>
+                @if (InSiteEditor && _showPreview)
+                {
+                  <td>@Thumbnail(entry)</td>
+                }
+                @if (_showDescription)
+                {
+                  <td>@DescriptionText(entry)</td>
+                }
                 @if (_showAuthor)
                 {
                   <td>@SourceBadges(entry.File)</td>
@@ -207,25 +224,13 @@
           @for (var index = 0; index < _pageItems.Count; index++)
           {
             var entry = _pageItems[index];
-            <li class="pg-template-workspace__item">
-              @if (_view == "grid" && _showPreview)
+            <li class="pg-template-workspace__item" data-template-selected="@(_listSelection == entry ? "" : null)">
+              @if (_showPreview && (InSiteEditor || _view == "grid"))
               {
-                <div class="pg-template-workspace__thumbnail">
-                  @if (_thumbnails.Contains(entry.File.Path))
-                  {
-                    <iframe title="@entry.Title" src="@TemplateWorkspaceService.PreviewUrl(entry.File.Path)" loading="lazy" tabindex="-1" sandbox="allow-same-origin" inert aria-hidden="true" data-np-template-thumbnail="@entry.File.Path"></iframe>
-                  }
-                  else
-                  {
-                    <span>@(_active ? T["TemplateWorkspace.NoSample"].Value : T["TemplateWorkspace.PreviewInactive"].Value)</span>
-                  }
-                  @if (_editable.Contains(entry.File.Path))
-                  {
-                    <a class="pg-template-workspace__thumbnail-open" href="@CanvasUrl(entry.File.Path)" aria-label="@entry.Title" tabindex="-1" data-enhance-nav="false"></a>
-                  }
-                </div>
+                @Thumbnail(entry)
               }
-              <h2><a href="@PrimaryUrl(entry.File.Path)" data-enhance-nav="@(_editable.Contains(entry.File.Path) ? "false" : null)" data-np-template-item="@entry.File.Path">@entry.Title</a></h2>
+              <h2>@TemplateTitle(entry)</h2>
+              @DescriptionText(entry)
               @if (_showAuthor || !InSiteEditor)
               {
                 @FileDetails(entry.File)
@@ -258,9 +263,13 @@
     private int _previewWidth;
     private bool _showPreview;
     private bool _showAuthor;
+    private bool _showDescription;
     private readonly HashSet<string> _thumbnails = new(StringComparer.Ordinal);
     private readonly HashSet<string> _editable = new(StringComparer.Ordinal);
     private WorkspaceTemplate? _selected;
+    private WorkspaceTemplate? _listSelection;
+    private string? _listPreviewUrl;
+    private string? _listEditUrl;
     private (PathString Path, QueryString Query, Content? Content)? _sample;
     private string _themeName = "";
     private string _query = "";
@@ -304,7 +313,10 @@
     [SupplyParameterFromQuery(Name = "pageSize")] private string? PageSize { get; set; }
     [SupplyParameterFromQuery(Name = "previewWidth")] private string? PreviewWidth { get; set; }
     [SupplyParameterFromQuery(Name = "hidePreview")] private string? HidePreview { get; set; }
+    [SupplyParameterFromQuery(Name = "showPreview")] private string? ShowPreview { get; set; }
     [SupplyParameterFromQuery(Name = "hideAuthor")] private string? HideAuthor { get; set; }
+    [SupplyParameterFromQuery(Name = "hideDescription")] private string? HideDescription { get; set; }
+    [SupplyParameterFromQuery(Name = "selected")] private string? ListSelection { get; set; }
 
     /// <summary>详情中的模板文件相对路径。</summary>
     [SupplyParameterFromQuery(Name = "path")]
@@ -313,6 +325,9 @@
     private bool InSiteEditor => Id is null;
     private string ThemeId => Id ?? "current";
     private string PagePath => Id is { } id ? AdminPaths.ThemeTemplateWorkspace(id) : AdminPaths.SiteEditorTemplates;
+    private bool HasListCanvas => InSiteEditor && _view == "list" && _selected is null;
+    private string? SelectedListPath => ListSelection is { Length: > 0 and <= 512 } ? ListSelection : null;
+    private RenderFragment ListCanvas => @<SiteEditorDirectoryCanvas PreviewUrl="@_listPreviewUrl" EditUrl="@_listEditUrl" />;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -323,6 +338,9 @@
         _thumbnails.Clear();
         _editable.Clear();
         _selected = null;
+        _listSelection = null;
+        _listPreviewUrl = null;
+        _listEditUrl = null;
         _sample = null;
         _canCreateTemplate = false;
         _canEditCanvas = false;
@@ -351,12 +369,13 @@
         _source = Source is "theme" or "parent" or "core" or "custom" ? Source : "";
         _sort = Sort == "source" ? "source" : "title";
         _direction = Direction == "desc" ? "desc" : "asc";
-        _density = InSiteEditor && Density is "compact" or "balanced" ? Density : "comfortable";
+        _density = InSiteEditor ? Density is "compact" or "comfortable" ? Density : "balanced" : "comfortable";
         _pageSize = InSiteEditor && int.TryParse(PageSize, out var size) && PageSizes.Contains(size) ? size : 20;
         _page = InSiteEditor && int.TryParse(PageNumber, out var number) ? Math.Max(1, number) : 1;
         _previewWidth = InSiteEditor && int.TryParse(PreviewWidth, out var width) && PreviewWidths.Contains(width) ? width : DefaultPreviewWidth;
-        _showPreview = !InSiteEditor || HidePreview != "1";
+        _showPreview = !InSiteEditor || HidePreview != "1" && (_view == "grid" || ShowPreview == "1");
         _showAuthor = !InSiteEditor || HideAuthor != "1";
+        _showDescription = InSiteEditor && HideDescription != "1";
         _selected = entries.FirstOrDefault(entry => string.Equals(entry.File.Path, SelectedPath, StringComparison.Ordinal));
         if (_selected is null)
         {
@@ -388,13 +407,31 @@
                         _editable.Add(entry.File.Path);
                 }
             }
-            if (_active && _view == "grid" && _showPreview)
+            if (_active && _showPreview && (InSiteEditor || _view == "grid"))
             {
                 // 只有存在前台样例的模板才加载预览，避免在网格中嵌入错误页。
                 foreach (var entry in _pageItems)
                 {
                     if (entry.SampleKind is not null && await Workspace.SampleAsync(entry, ct) is not null)
                         _thumbnails.Add(entry.File.Path);
+                }
+            }
+            if (HasListCanvas)
+            {
+                _listSelection = entries.FirstOrDefault(entry => entry.File.Path == SelectedListPath);
+                if (_listSelection is { } selection)
+                {
+                    var path = selection.File.Path;
+                    if (_thumbnails.Contains(path) || _active && await Workspace.SampleAsync(selection, ct) is not null)
+                        _listPreviewUrl = TemplateWorkspaceService.PreviewUrl(path);
+                    if (_editable.Contains(path) || visuals is not null && await visuals.OpenAsync(path, ct) is not null)
+                        _listEditUrl = CanvasUrl(path);
+                }
+                else
+                {
+                    _listPreviewUrl = "/";
+                    if (visuals is not null && await visuals.OpenFrontPageAsync(ct) is { } home)
+                        _listEditUrl = CanvasUrl(home.Path, keepSelection: true);
                 }
             }
         }
@@ -410,22 +447,26 @@
         entry.Title.Contains(_query, StringComparison.CurrentCultureIgnoreCase) ||
         entry.File.Path.Contains(_query, StringComparison.OrdinalIgnoreCase);
 
-    private string WorkspaceUrl(string? path = null, string? view = null, bool clearSearch = false, string? source = null, bool resetView = false, int? page = null)
+    private string WorkspaceUrl(string? path = null, string? view = null, bool clearSearch = false, string? source = null, bool resetView = false, int? page = null, string? selection = null)
     {
         var query = path is null ? QueryString.Empty : QueryString.Create("path", path);
         if (!resetView)
         {
             query = query.Add("view", view ?? _view).Add("sort", _sort).Add("dir", _direction);
-            if (_density != "comfortable")
+            if (InSiteEditor && _density != "balanced")
                 query = query.Add("density", _density);
             if (_pageSize != 20)
                 query = query.Add("pageSize", _pageSize.ToString(CultureInfo.InvariantCulture));
             if (_previewWidth != DefaultPreviewWidth)
                 query = query.Add("previewWidth", _previewWidth.ToString(CultureInfo.InvariantCulture));
-            if (!_showPreview)
-                query = query.Add("hidePreview", "1");
+            if (InSiteEditor && (view is null || view == _view) && _showPreview != (_view == "grid"))
+                query = query.Add(_view == "grid" ? "hidePreview" : "showPreview", "1");
             if (!_showAuthor)
                 query = query.Add("hideAuthor", "1");
+            if (InSiteEditor && !_showDescription)
+                query = query.Add("hideDescription", "1");
+            if (InSiteEditor && (selection ?? SelectedListPath) is { Length: > 0 } selected)
+                query = query.Add("selected", selected);
             var currentPage = page ?? (clearSearch || source is not null ? 1 : _page);
             if (currentPage > 1)
                 query = query.Add("page", currentPage.ToString(CultureInfo.InvariantCulture));
@@ -443,21 +484,60 @@
       <input type="hidden" name="density" value="@_density" />
       <input type="hidden" name="pageSize" value="@_pageSize" />
       <input type="hidden" name="previewWidth" value="@_previewWidth" />
-      @if (!_showPreview)
+      @if (_showPreview != (_view == "grid"))
       {
-        <input type="hidden" name="hidePreview" value="1" />
+        <input type="hidden" name="@(_view == "grid" ? "hidePreview" : "showPreview")" value="1" />
       }
       @if (!_showAuthor)
       {
         <input type="hidden" name="hideAuthor" value="1" />
       }
+      @if (!_showDescription)
+      {
+        <input type="hidden" name="hideDescription" value="1" />
+      }
+      @if (SelectedListPath is { } selected)
+      {
+        <input type="hidden" name="selected" value="@selected" />
+      }
     </text>;
 
     private string CreateUrl => PagePath + "/new" + WorkspaceUrl()[PagePath.Length..];
 
-    private string CanvasUrl(string path) => PagePath + "/edit" + WorkspaceUrl(path)[PagePath.Length..];
+    private string CanvasUrl(string path, bool keepSelection = false) =>
+        PagePath + "/edit" + WorkspaceUrl(path, selection: HasListCanvas && !keepSelection ? path : null)[PagePath.Length..];
 
-    private string PrimaryUrl(string path) => _editable.Contains(path) ? CanvasUrl(path) : WorkspaceUrl(path);
+    private string PrimaryUrl(string path) => HasListCanvas
+        ? WorkspaceUrl(selection: _listSelection?.File.Path == path ? "" : path)
+        : _editable.Contains(path) ? CanvasUrl(path) : WorkspaceUrl(path);
+
+    private RenderFragment TemplateTitle(WorkspaceTemplate entry) => @<a href="@PrimaryUrl(entry.File.Path)"
+        data-enhance-nav="@(!HasListCanvas && _editable.Contains(entry.File.Path) ? "false" : null)"
+        aria-current="@(_listSelection == entry ? "true" : null)" data-np-template-item="@entry.File.Path">@entry.Title</a>;
+
+    private RenderFragment DescriptionText(WorkspaceTemplate entry) => @<text>
+      @if (_showDescription && entry.Description is { } description)
+      {
+        <p class="pg-template-workspace__item-description">@description</p>
+      }
+    </text>;
+
+    private RenderFragment Thumbnail(WorkspaceTemplate entry) => @<div class="pg-template-workspace__thumbnail">
+      @if (_thumbnails.Contains(entry.File.Path))
+      {
+        <iframe title="@entry.Title" src="@TemplateWorkspaceService.PreviewUrl(entry.File.Path)" loading="lazy" tabindex="-1"
+                sandbox="allow-same-origin" inert aria-hidden="true" data-np-template-thumbnail="@entry.File.Path"></iframe>
+      }
+      else
+      {
+        <span>@(_active ? T["TemplateWorkspace.NoSample"].Value : T["TemplateWorkspace.PreviewInactive"].Value)</span>
+      }
+      @if (_view == "grid" && _editable.Contains(entry.File.Path))
+      {
+        <a class="pg-template-workspace__thumbnail-open" href="@CanvasUrl(entry.File.Path)" aria-label="@entry.Title"
+           tabindex="-1" data-enhance-nav="false" data-site-template-edit></a>
+      }
+    </div>;
 
     private string SourceUrl(string path) => AdminPaths.ThemeTemplates(ThemeId) + "?path=" + Uri.EscapeDataString(path);
 
@@ -531,6 +611,10 @@
           <input type="hidden" name="view" value="@_view" />
           <input type="hidden" name="source" value="@_source" />
           <input type="hidden" name="previewWidth" value="@_previewWidth" />
+          @if (SelectedListPath is { } selected)
+          {
+            <input type="hidden" name="selected" value="@selected" />
+          }
           <label>@T["TemplateWorkspace.SortBy"].Value
             <select class="np-select" name="sort">
               <option value="title" selected="@(_sort == "title")">@T["TemplateWorkspace.TemplateName"].Value</option>
@@ -571,14 +655,9 @@
           <fieldset class="pg-site-editor__template-properties">
             <legend>@T["SiteEditor.Properties"].Value</legend>
             <span>@T["TemplateWorkbench.Template"].Value</span>
-            @if (_view == "grid")
-            {
-              <label><input type="checkbox" checked="@_showPreview" data-directory-visible-field="hidePreview" /> @T["ContentEdit.Preview"].Value</label>
-            }
-            else if (!_showPreview)
-            {
-              <input type="hidden" name="hidePreview" value="1" />
-            }
+            <label><input type="checkbox" checked="@_showPreview" data-directory-visible-field="@(_view == "grid" ? "hidePreview" : "showPreview")"
+                          data-directory-visible-when-checked="@(_view == "grid" ? null : "")" /> @T["ContentEdit.Preview"].Value</label>
+            <label><input type="checkbox" checked="@_showDescription" data-directory-visible-field="hideDescription" /> @T["Common.Description"].Value</label>
             <label><input type="checkbox" checked="@_showAuthor" data-directory-visible-field="hideAuthor" /> @T["SiteEditor.Author"].Value</label>
           </fieldset>
         </form>
@@ -596,7 +675,7 @@
       <NpDropdown Id="@menu" Anchor="@trigger" Label="@T["PostSummary.Actions"].Value" Align="end">
         @if (_editable.Contains(path))
         {
-          <NpDropdownItem Href="@CanvasUrl(path)" data-enhance-nav="false">@T["Common.Edit"].Value</NpDropdownItem>
+          <NpDropdownItem Href="@CanvasUrl(path)" data-enhance-nav="false" data-site-template-edit>@T["Common.Edit"].Value</NpDropdownItem>
         }
         <NpDropdownItem Href="@WorkspaceUrl(path)">@T["ContentEdit.Preview"].Value</NpDropdownItem>
         <NpDropdownItem Href="@SourceUrl(path)">@T["TemplateWorkspace.EditSource"].Value</NpDropdownItem>

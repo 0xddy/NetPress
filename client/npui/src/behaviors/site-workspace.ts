@@ -15,9 +15,10 @@ const SURFACES: Readonly<Record<string, string>> = {
   "/admin/site-editor/templates": "[data-site-directory]:has(.pg-template-workspace)",
   "/admin/site-editor/navigation": "[data-np-navigation-manager]",
 };
-const MOTION = /^\/admin\/site-editor\/(?:pages|patterns|navigation)\/?$/;
+const MOTION = /^\/admin\/site-editor\/(?:pages|patterns|templates|navigation)\/?$/;
 const PAGES_PATH = "/admin/site-editor/pages";
 const PATTERNS_PATH = "/admin/site-editor/patterns";
+const TEMPLATES_PATH = "/admin/site-editor/templates";
 const PATTERN_LOCATION_FIELDS = ["kind", "category", "name", "page"];
 let installed = false;
 let previousPath = location.pathname;
@@ -45,10 +46,12 @@ export function init(): void {
   const surface = surfaceSelector ? document.querySelector<HTMLElement>(surfaceSelector) : null;
   const returningToPages = surface && current.pathname === PAGES_PATH
     && (pageReturnRequested || previousPath !== PAGES_PATH && editorReturnsToPages(previousSearch));
-  if (returningToPages) {
+  const returningToTemplates = surface && current.pathname === TEMPLATES_PATH
+    && previousPath === TEMPLATES_PATH + "/edit" && current.searchParams.get("view") === "list";
+  if (returningToPages || returningToTemplates) {
     pageReturnRequested = false;
     const backTarget = surface.querySelector<HTMLElement>(matchMedia("(max-width: 782px)").matches
-      ? "[data-site-sidebar-toggle]" : "aside header a");
+      ? "[data-site-sidebar-toggle], a.pg-site-editor__mobile" : "aside header a");
     focusSurface(surface, backTarget ?? undefined, true);
   }
   if (previousPath !== current.pathname && surface) {
@@ -67,7 +70,7 @@ export function init(): void {
         { duration: 140, easing: "ease-out", id: "np-site-section-slide" },
       );
     }
-    if (!returningToPages) focusSurface(surface);
+    if (!returningToPages && !returningToTemplates) focusSurface(surface);
   } else if (surface && current.pathname === PATTERNS_PATH && previousSearch !== current.search) {
     const from = new URLSearchParams(previousSearch);
     if (PATTERN_LOCATION_FIELDS.some((key) => from.get(key) !== current.searchParams.get(key))) {
@@ -80,6 +83,13 @@ export function init(): void {
       const rows = surface.querySelectorAll<HTMLElement>("[data-page-id]");
       const row = [...rows].find((item) => item.dataset.pageId === (page ?? previousPage));
       focusSurface(surface, row?.querySelector<HTMLElement>("[data-site-page-pick]") ?? undefined);
+    }
+  } else if (surface && current.pathname === TEMPLATES_PATH && current.searchParams.get("view") === "list") {
+    const previousSelection = new URLSearchParams(previousSearch).get("selected");
+    const selection = current.searchParams.get("selected");
+    if (previousSelection !== selection) {
+      const links = surface.querySelectorAll<HTMLElement>("[data-np-template-item]");
+      focusSurface(surface, [...links].find((link) => link.dataset.npTemplateItem === (selection ?? previousSelection)));
     }
   }
   if (surface || !surfaceSelector) {

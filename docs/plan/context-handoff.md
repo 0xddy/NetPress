@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W77 基准 `8f539b68`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5310。核读 `PageTemplates2`、模板路由和默认类型说明。完成三视图可见字段、标准说明、1440px 四列 251px 网格、380px 列表加真实主题画布、窄屏操作菜单、拖动／键盘／减少动效和返回。两站十组目录、本站五组页面目录及延迟搜索历史通过。双配置各 793 过／58 跳过，最终构建零警告，NP/UI 250 项。G 盘 `w77-freeze.json`、`w77-native-template-source.json`、`w77-final-browser.json` 和 `w77-grid-geometry.json`，台账 `#site-template-directory-description-and-preview`。接续核真实模板作者、自定义说明和没有公开样例的块画布；原版 `core/views` 的持久化继续按共享存储契约核对。临时文件留在 G 盘。
+
 - TT5-W76 基准 `73b2a2dd`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5309。核读 `edit-site.js` 的列表路由、区域、画布实体与调宽源码。合批实现桌面 380px 列表及选中预览、独立 Edit、触屏目录、调宽与减少动效、编辑返回焦点，以及受授权的草稿／私密／密码页预览。两站 390／782／783／1440px 共十组通过，无脚本异常且夹具已清理。Debug／Release 各 793 通过、58 跳过，NP/UI 250 项。证据 `w76-freeze.json`、`w76-native-shell-source.json`、`w76-native-resize-source.json` 和 `w76-final-browser.json`，台账 `#site-page-list-preview-canvas`。本站画布调宽受右栏限制，原版极限拖宽切编辑仍有差异。接续集中核对模板目录的说明字段、属性、列表右侧画布与来源视图，原版 `core/views` 用户偏好另有共享存储契约。临时文件留在 G 盘。
 
 - TT5-W75 基准 `c0279ff5`，Docker WordPress 7.1.3／二〇二五 1.5，本站 5308。先核安装版 DataViews、`PageTemplates2`、`PostList` 和实际路由，再合批修正两目录的窄屏工具栏、外观、编号分页及进入真实编辑器后的返回。两站各六组通过，另五组动效与四组样板目录回归。原版页面与模板夹具已清理。两配置各 792 项通过、58 项条件跳过，NP/UI 250 项。G 盘证据 `w75-native-dataviews-source.json`、`w75-freeze.json`、`w75-directory-accepted-{wp,np}.json` 和 `w75-directory-motion.json`，台账 `#site-pages-and-templates-directory-controls`。接续从原版 `edit-site.js:60560–60568` 与选中页面路由集中核对桌面 380px 列表和右侧画布、编辑入口及焦点，另核模板说明、标题字段与 `core/views` 用户视图。临时文件继续在 G 盘。

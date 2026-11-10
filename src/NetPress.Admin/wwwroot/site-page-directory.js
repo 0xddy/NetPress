@@ -2,7 +2,7 @@ const property = '[data-site-page-property]';
 const minimumPreviewWidth = 320;
 let previewWidth;
 
-export function mountPagePreview(root, signal) {
+export function mountDirectoryCanvas(root, signal) {
   const preview = root.querySelector('[data-site-page-preview]');
   if (!preview) {
     previewWidth = undefined;
@@ -38,7 +38,8 @@ export function mountPagePreview(root, signal) {
     const current = canvas.querySelector('iframe');
     if (desktop.matches) {
       const src = template.dataset.sitePagePreviewTemplate;
-      if (current?.getAttribute('src') !== src) {
+      if (!src) current?.remove();
+      else if (current?.getAttribute('src') !== src) {
         // 每个预览创建新的浏览上下文，选页时不在浏览器历史里插入 iframe 导航。
         const frame = template.content.firstElementChild.cloneNode(true);
         frame.src = src;
@@ -80,8 +81,8 @@ export function mountPagePreview(root, signal) {
   updateViewport();
 }
 
-export function retainPageSearch(page, target) {
-  const link = target.closest('[data-site-page-pick], [data-site-page-canvas-edit], [data-page-id] a[data-enhance-nav=false]');
+export function retainDirectorySearch(page, target, selectors) {
+  const link = target.closest(selectors);
   if (!link) return;
   const url = new URL(link.href);
   const back = url.searchParams.get('siteEditorBack');

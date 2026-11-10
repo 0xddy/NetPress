@@ -75,19 +75,7 @@
     <SiteEditorPages Model="directory" Clock="@Clock" CanSettings="_canSettings" CanChooseMedia="_canChooseMedia" Reading="_reading" SelectedPage="@_selectedPage" />
     @if (_pageCanvas is { } canvas)
     {
-      <section class="pg-site-editor__page-preview" data-site-page-preview aria-label="@T["ThemeDesign.SitePreview"].Value">
-        <div class="pg-site-editor__page-canvas" data-site-page-canvas>
-          <template data-site-page-preview-template="@canvas">
-            <iframe title="@T["ThemeDesign.SitePreview"].Value" sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
-          </template>
-          @if (_editHome is { } edit)
-          {
-            <a class="pg-site-editor__edit-preview" href="@edit" aria-label="@T["Common.Edit"].Value" data-site-page-canvas-edit data-enhance-nav="false"></a>
-          }
-          <button type="button" class="pg-site-editor__page-resize" data-site-page-resize role="separator"
-                  aria-label="@T["Canvas.DragToResize"].Value" aria-orientation="vertical"></button>
-        </div>
-      </section>
+      <SiteEditorDirectoryCanvas PreviewUrl="@canvas" EditUrl="@_editHome" />
     }
   }
   else if (!_pages)

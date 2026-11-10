@@ -27302,6 +27302,42 @@ msgstr "All sources"
 msgid "TemplateWorkspace.CustomSource"
 msgstr "Custom"
 
+msgid "TemplateWorkspace.DescribeArchives"
+msgstr "Fallback for category, tag, author, date and other archives without a more specific template."
+
+msgid "TemplateWorkspace.DescribeAuthor"
+msgstr "Displays the archive of posts by an author."
+
+msgid "TemplateWorkspace.DescribeBlogHome"
+msgstr "Displays the latest posts on the blog home or on the designated posts page."
+
+msgid "TemplateWorkspace.DescribeCategory"
+msgstr "Displays posts in a category."
+
+msgid "TemplateWorkspace.DescribeDate"
+msgstr "Displays posts grouped by a publication date."
+
+msgid "TemplateWorkspace.DescribeFrontPage"
+msgstr "Displays the site’s front page."
+
+msgid "TemplateWorkspace.DescribeIndex"
+msgstr "Fallback for requests that have no more specific template."
+
+msgid "TemplateWorkspace.DescribeNotFound"
+msgstr "Displays when the requested page cannot be found."
+
+msgid "TemplateWorkspace.DescribePage"
+msgstr "Displays a static page without a dedicated or assigned template."
+
+msgid "TemplateWorkspace.DescribeSearch"
+msgstr "Displays the results of a site search."
+
+msgid "TemplateWorkspace.DescribeSinglePost"
+msgstr "Displays an individual post unless it uses a more specific template."
+
+msgid "TemplateWorkspace.DescribeTag"
+msgstr "Displays posts assigned to a tag."
+
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:96
 msgid "TemplateWorkspace.DirectoryView"
 msgstr "Template view"

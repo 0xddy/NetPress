@@ -27302,6 +27302,42 @@ msgstr "所有来源"
 msgid "TemplateWorkspace.CustomSource"
 msgstr "自定义"
 
+msgid "TemplateWorkspace.DescribeArchives"
+msgstr "适用于没有专用模板的分类、标签、作者、日期及其他归档。"
+
+msgid "TemplateWorkspace.DescribeAuthor"
+msgstr "显示指定作者的文章归档。"
+
+msgid "TemplateWorkspace.DescribeBlogHome"
+msgstr "在博客首页或指定的文章页显示最新文章。"
+
+msgid "TemplateWorkspace.DescribeCategory"
+msgstr "显示指定分类下的文章。"
+
+msgid "TemplateWorkspace.DescribeDate"
+msgstr "显示按发布日期筛选的文章。"
+
+msgid "TemplateWorkspace.DescribeFrontPage"
+msgstr "显示站点首页。"
+
+msgid "TemplateWorkspace.DescribeIndex"
+msgstr "在没有更具体模板时显示请求的页面。"
+
+msgid "TemplateWorkspace.DescribeNotFound"
+msgstr "在找不到请求页面时显示。"
+
+msgid "TemplateWorkspace.DescribePage"
+msgstr "显示没有专用模板或未指定自定义模板的静态页面。"
+
+msgid "TemplateWorkspace.DescribeSearch"
+msgstr "显示站内搜索的结果。"
+
+msgid "TemplateWorkspace.DescribeSinglePost"
+msgstr "显示没有更具体模板的单篇文章。"
+
+msgid "TemplateWorkspace.DescribeTag"
+msgstr "显示带有指定标签的文章。"
+
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:96
 msgid "TemplateWorkspace.DirectoryView"
 msgstr "模板视图"

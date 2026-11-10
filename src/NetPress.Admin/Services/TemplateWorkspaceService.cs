@@ -10,7 +10,7 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Services;
 
-internal sealed record WorkspaceTemplate(ThemeFile File, string Name, string Title, string? SampleKind);
+internal sealed record WorkspaceTemplate(ThemeFile File, string Name, string Title, string? SampleKind, string? Description);
 
 internal sealed class TemplateWorkspaceService(
     IThemeCatalog themes,
@@ -26,7 +26,7 @@ internal sealed class TemplateWorkspaceService(
 {
     private const string Prefix = "templates/";
     internal static readonly IReadOnlyList<string> DirectoryQueryKeys =
-        ["view", "source", "sort", "dir", "density", "q", "page", "pageSize", "previewWidth", "hidePreview", "hideAuthor"];
+        ["view", "source", "sort", "dir", "density", "q", "page", "pageSize", "previewWidth", "hidePreview", "showPreview", "hideAuthor", "hideDescription", "selected"];
 
     internal static string PreviewUrl(string path) => Endpoints.TemplateWorkspacePreviewPipeline.Path + QueryString.Create("path", path);
 
@@ -146,6 +146,22 @@ internal sealed class TemplateWorkspaceService(
             _ => (null, declared is null ? null : declared.For.FirstOrDefault(static type => type == "page") ?? (declared.For.Count > 0 ? declared.For[0] : "page")),
         };
         var title = declared?.Title is { Length: > 0 } custom ? translator[custom].Value : label is null ? name : translator[label].Value;
-        return new WorkspaceTemplate(file, name, title, kind);
+        var description = name switch
+        {
+            "index" => I18n.Mark("TemplateWorkspace.DescribeIndex"),
+            "front-page" => I18n.Mark("TemplateWorkspace.DescribeFrontPage"),
+            "home" => I18n.Mark("TemplateWorkspace.DescribeBlogHome"),
+            "archive" or "archive-post" => I18n.Mark("TemplateWorkspace.DescribeArchives"),
+            "search" => I18n.Mark("TemplateWorkspace.DescribeSearch"),
+            "404" => I18n.Mark("TemplateWorkspace.DescribeNotFound"),
+            "single" or "single-post" => I18n.Mark("TemplateWorkspace.DescribeSinglePost"),
+            "single-page" or "page" => I18n.Mark("TemplateWorkspace.DescribePage"),
+            "date" => I18n.Mark("TemplateWorkspace.DescribeDate"),
+            _ when kind == "author" => I18n.Mark("TemplateWorkspace.DescribeAuthor"),
+            _ when kind == "category" => I18n.Mark("TemplateWorkspace.DescribeCategory"),
+            _ when kind == "tag" => I18n.Mark("TemplateWorkspace.DescribeTag"),
+            _ => null,
+        };
+        return new WorkspaceTemplate(file, name, title, kind, description is null ? null : translator[description].Value);
     }
 }
