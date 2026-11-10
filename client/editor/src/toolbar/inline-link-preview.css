@@ -7,6 +7,12 @@
   flex-shrink: 0;
 }
 
+.npe-inline-link-preview__favicon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
 .npe-inline-link-preview__details {
   display: grid;
   flex: 1 1 0;

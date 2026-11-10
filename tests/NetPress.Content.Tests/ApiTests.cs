@@ -740,6 +740,25 @@ public sealed class ResourceApiTests
         Assert.Contains("<p>", rendered, StringComparison.Ordinal);
         Assert.DoesNotContain("<script>", rendered, StringComparison.Ordinal);
 
+        // 链接预览要求内容编辑能力，拒绝无效地址及回环连接。
+        const string loopback = "http://127.0.0.1/";
+        Task<TestResponse> PreviewAsync(string url, ClaimsPrincipal? user = null) =>
+            ApiClient.SendAsync(site, "POST", "/api/v1/link-preview", new { url }, user, cancellationToken: Ct);
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await PreviewAsync(loopback)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await PreviewAsync(loopback, users.Subscriber)).StatusCode);
+        foreach (var url in new[] { "ftp://127.0.0.1/", "http://user:password@127.0.0.1/", "http://127.0.0.1:8080/" })
+        {
+            Assert.Equal(StatusCodes.Status400BadRequest, (await PreviewAsync(url, users.Author)).StatusCode);
+        }
+
+        foreach (var (url, user) in new[] { (loopback, users.Author), ("http://[::ffff:127.0.0.1]/", users.Contributor) })
+        {
+            var preview = await PreviewAsync(url, user);
+            Assert.Equal(StatusCodes.Status404NotFound, preview.StatusCode);
+            Assert.Equal("private, no-store", preview.Headers.CacheControl.ToString());
+        }
+
         // —— 步骤：搜索 ——
         // q 必填；只搜已发布的公开类型
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.GetAsync(site, "/api/v1/search", cancellationToken: Ct)).StatusCode);

@@ -3878,7 +3878,7 @@ msgid "Comment.ContentIdIsMissing"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/CommentEndpoints.cs:128
-#: src/NetPress.Api/ServiceCollectionExtensions.cs:195
+#: src/NetPress.Api/ServiceCollectionExtensions.cs:197
 msgid "Comment.MissingOrInvalidAntiForgeryToken"
 msgstr ""
 
@@ -8610,6 +8610,7 @@ msgid "Embed.EnterURLToEmbed"
 msgstr ""
 
 #: client/editor/src/canvas/views/embed.ts:459
+#: src/NetPress.Api/Endpoints/LinkPreviewEndpoints.cs:30
 msgid "Embed.InvalidURL"
 msgstr ""
 
@@ -9355,7 +9356,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:15
 #: client/editor/src/inspector/SharedNavigationControl.tsx:100
-#: client/editor/src/toolbar/InlineLinkPreview.tsx:89
+#: client/editor/src/toolbar/InlineLinkPreview.tsx:120
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:576
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:494
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:630
@@ -11240,17 +11241,17 @@ msgid "ImageReplace.Cancel"
 msgstr ""
 
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:263
-#: client/editor/src/toolbar/InlineLinkPreview.tsx:69
+#: client/editor/src/toolbar/InlineLinkPreview.tsx:99
 msgid "ImageReplace.Copied"
 msgstr ""
 
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:266
-#: client/editor/src/toolbar/InlineLinkPreview.tsx:71
+#: client/editor/src/toolbar/InlineLinkPreview.tsx:101
 msgid "ImageReplace.CopyFailed"
 msgstr ""
 
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:515
-#: client/editor/src/toolbar/InlineLinkPreview.tsx:93
+#: client/editor/src/toolbar/InlineLinkPreview.tsx:124
 msgid "ImageReplace.CopyURL"
 msgstr ""
 

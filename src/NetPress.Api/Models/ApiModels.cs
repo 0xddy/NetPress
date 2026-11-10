@@ -1573,6 +1573,18 @@ public sealed record EmbedResponse(string Provider, string Html, string? Title, 
     public EmbedPlayback? Playback { get; set; }
 }
 
+/// <summary>编辑器当前预览的站外链接。</summary>
+public sealed class LinkPreviewRequest
+{
+    /// <summary>公开 HTTP 或 HTTPS 地址。</summary>
+    public string? Url { get; set; }
+}
+
+/// <summary>正文链接预览使用的网页标题及可安全显示的内联图标。</summary>
+/// <param name="Title">网页标题。</param>
+/// <param name="Icon">内联位图数据地址。</param>
+public sealed record LinkPreviewResponse(string? Title, string? Icon);
+
 /// <summary>搜索命中。</summary>
 public sealed record SearchHit(long Id, string Type, string Title, string Slug, string? Excerpt, string? Url, DateTimeOffset? PublishedAt);
 
@@ -2449,6 +2461,8 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(PatternsResponse))]
 [JsonSerializable(typeof(EmbedRequest))]
 [JsonSerializable(typeof(EmbedResponse))]
+[JsonSerializable(typeof(LinkPreviewRequest))]
+[JsonSerializable(typeof(LinkPreviewResponse))]
 [JsonSerializable(typeof(PageResponse<SearchHit>))]
 [JsonSerializable(typeof(PageResponse<NetPress.Routing.PageListEntry>))]
 [JsonSerializable(typeof(PluginsResponse))]

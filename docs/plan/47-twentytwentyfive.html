@@ -1289,7 +1289,7 @@
 <tr><td>W93-B 实体存储</td><td>保存所选站内内容或新草稿的类型和有效编号，手改地址时清除旧关联。富文本清洗只接受带有效地址的链接上的成对属性，保留批注编号的原有规则。</td></tr>
 <tr><td>W93-C 预览和复制</td><td>预览同时显示标题和地址，支持复制和反馈。根相对地址复制为可在站外使用的绝对地址。关联实体通过当前站点的内容接口和原有权限规则读取标题、草稿状态，核对编号、类型和地址。手输地址或读取失败时使用作者填写的内容。</td></tr>
 </tbody></table>
-<p>原版在本机回环地址尝试 URL 详情请求后显示作者文字和地址。本站从本站内容接口读取已关联的实体，站外元数据及绑定字段的双站宿主实测继续单列。</p>
+<p>原版在本机回环地址尝试 URL 详情请求后显示作者文字和地址。本站从本站内容接口读取已关联的实体。站外元数据及绑定字段的双站宿主实测见 <a href="#external-link-preview-and-bindings">W96</a>。</p>
 <p>两站各 4 组浏览器场景通过。管理员创建后草稿匿名返回 404，撤销移除正文链接且草稿仍在，重做和保存重开保留关联，发布后原链接返回 200。作者仍可搜索和复制链接，本站的越权创建请求返回 403。本站桌面模拟 503，显示反馈后实际重试成功。窄屏管理员首轮固定等待后重开未读到链接，改为等待真实保存响应后复验通过。两站测试内容和账号已清理。G 盘证据为 <code>w93-freeze.json</code>、<code>w93-wp-verified.json</code>、<code>w93-np-verified.json</code> 和 <code>w93-np-mobile-admin.json</code>。</p>
 <p>编辑器全量 1014 项通过，两配置构建零警告。Release 796 项通过、59 项条件跳过。Debug 全量 795 项通过、59 项条件跳过，首轮失败为共享主题包同步用例，同组 5 项在独立临时目录复验通过。类型、ESLint、Stylelint、格式、CLI、宿主健康和匿名首页通过。</p>
 <h2 id="remote-embed-authoring">TT5-W94 站外嵌入的播放器和尺寸</h2>
@@ -1314,4 +1314,14 @@
 <p>NetPress 5334 在 1440px、390px 通过画布、尺寸开关、重试、保存重开与响应式和固定匿名输出。两宽从专用入口实际插入后导出，原版编辑器解析四块均有效。另用原版导出文件和最终 CLI 导入，确认 SoundCloud 4:3、TED 固定尺寸及普通讲者链接。SoundCloud 和 TED 播放器已加载，TED 媒体资源返回 200，持续播放进度未通过本轮浏览器探测。已有 SoundCloud 裸播放器只含数字 ID 时沿用迁移回退。</p>
 <p>G 盘证据为 <code>w95-freeze.json</code>、<code>w95-providers-{wp-baseline,np-final}.json</code>、<code>w94-np-w95-fixed-player-verified.json</code>、<code>w95-inserter-np-{final,mobile-verified}.json</code>、<code>w95-wxr-import.json</code> 和 <code>w95-ted-player.log</code>。两站测试内容、临时作者及提供者转发已清理。</p>
 <p>编辑器首轮两项异步用例失败，定向复验和最终全量 1014 项均通过。Debug／Release 各 796 项通过、59 项条件跳过，最终重建零警告，导入路径收口后两配置各 32 项 Transfer 复验通过。类型、ESLint、Stylelint、格式、CLI、宿主健康及匿名首页通过。</p>
+<h2 id="external-link-preview-and-bindings">TT5-W96 正文站外链接预览与绑定字段</h2>
+<p>基准 <code>c219684b</code>。核读实际安装的 WordPress 7.1.3／二〇二五 1.5。<code>block-editor.js:70130–70334</code> 在打开已有链接时请求 URL 详情，用实体标题、远端标题或原链接文字依次展示。浮层显示网页标题和图标。<code>class-wp-rest-url-details-controller.php:134–275</code> 校验地址和作者权限，最多取 150 KiB。<code>block-editor.js:73511–73570</code> 按数据源的编辑权限决定绑定字段是否只读。<a href="https://developer.wordpress.org/reference/classes/wp_rest_url_details_controller/">WordPress URL 详情源码</a>。</p>
+<table><thead><tr><th>范围</th><th>对照与处理</th></tr></thead><tbody>
+<tr><td>W96-A 站外预览</td><td>已有站外链接打开后读取标题和图标。预览按当前地址与编辑器会话保留结果，切换或关闭时取消请求。地址、作者文字、剪贴板和保存内容使用原始链接。站内实体仍走内容接口。</td></tr>
+<tr><td>W96-B 权限与失败</td><td>只有有内容编辑权限的用户可发起请求。服务端只读取默认端口的 HTTP／HTTPS，连接及每次重定向均使用通过公开地址检查的实际 IP。网页最多读取 150 KiB，图标最多 24 KiB，浏览器接收受限位图。缺失、失败和私网回退到作者文字。邮件和站内相对地址跳过外部读取。</td></tr>
+<tr><td>W96-C 绑定段落</td><td>原版用不可写的未登记文章字段展示占位，本站用绑定到文章标题的只读正文。两种来源下 Ctrl+K 与输入均被阻止，旁边可写段落可以保存。沿用现有绑定及格式命令。</td></tr>
+</tbody></table>
+<p>原版 8096 与本站 5335 各在 1440px、390px 通过。WordPress Developer Resources 和 IANA 返回标题及 32px、48px 原始图标。本站作者在首屏加载时 0 次预览请求，打开才发起请求。延迟第一条链接的真实响应后打开第二条，预览保持第二条。复制、保存重开和匿名页核对原地址及正文，两站的只读绑定也在重开后保持。本站实际跟随 IANA 公开重定向，回环和缺失地址返回 404。API 测试同时验证匿名 401、订阅者 403、非法协议／凭据／端口 400，及投稿者的 IPv6 映射回环拒绝。</p>
+<p>隔离夹具提供首跳响应，生产连接回调拒绝指向回环的重定向和图标请求。前者返回无预览，后者保留标题并回退图标。G 盘证据为 <code>w96-freeze.json</code>、<code>w96-native-details.json</code>、<code>w96-wp-reference-final.json</code>、<code>w96-np-baseline.json</code>、<code>w96-np-verified.json</code> 和 <code>w96-private-hops.log</code>。两站测试文章及本站临时作者已清理。</p>
+<p>编辑器 1014 项通过，两配置构建零警告。Debug 全量 796 项通过、59 项条件跳过。Release 全量 795 项通过、59 项条件跳过，主题包替换用例首轮返回 422，所属组在独立临时目录复验 3 项通过。类型、ESLint、Stylelint、格式、CLI、宿主健康及匿名首页通过。</p>
 </article></main></body></html>

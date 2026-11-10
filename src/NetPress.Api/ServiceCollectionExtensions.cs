@@ -71,6 +71,7 @@ public static class ServiceCollectionExtensions
             shell.AddProblemDetails();
             // 找回密码与注册的限速（每个 Shell 一份，只在内存里）
             shell.AddSingleton<AccountThrottle>();
+            shell.AddSingleton<LinkPreviewReader>();
             shell.ConfigureHttpJsonOptions(static json => json.SerializerOptions.TypeInfoResolverChain.Insert(0, ApiJsonContext.Default));
             shell.AddScoped<ContentJson>();
             shell.AddSingleton(static sp => (AbilityRegistry)sp.GetRequiredService<IAbilityRegistry>());
@@ -126,6 +127,7 @@ public static class ServiceCollectionExtensions
                 MenuEndpoints.Map(api);
                 SharedNavigationEndpoints.Map(api);
                 SiteEndpoints.Map(api);
+                LinkPreviewEndpoints.Map(api);
                 PatternEndpoints.Map(api);
                 IconEndpoints.Map(api);
                 SetupEndpoints.Map(api);

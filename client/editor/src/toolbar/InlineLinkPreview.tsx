@@ -15,15 +15,23 @@ interface ContentDetails {
   readonly status: string;
 }
 
-function localAddress(value: string): URL | null {
-  if (!["http:", "https:"].includes(window.location.protocol) || !safeAddress(value)) return null;
-  const address = new URL(value, window.location.href);
-  return address.origin === window.location.origin && !address.username && !address.password
-    ? address
-    : null;
+interface RemoteDetails {
+  readonly title?: string;
+  readonly icon?: string;
 }
 
-/** 正文链接预览按原地址跳转，站内内容信息只用于展示。 */
+function httpAddress(value: string): URL | null {
+  if (!["http:", "https:"].includes(window.location.protocol) || !safeAddress(value)) return null;
+  const address = new URL(value, window.location.href);
+  return !address.username && !address.password ? address : null;
+}
+
+function localAddress(value: string): URL | null {
+  const address = httpAddress(value);
+  return address?.origin === window.location.origin ? address : null;
+}
+
+/** 正文链接按原地址跳转，站内实体与站外网页信息只用于预览。 */
 export function InlineLinkPreview({ href, text, entity, context, previewRef, announce, children }: {
   readonly href: string;
   readonly text: string;
@@ -36,9 +44,15 @@ export function InlineLinkPreview({ href, text, entity, context, previewRef, ann
   const id = entity?.id;
   const type = entity?.type;
   const [details, setDetails] = useState<{ href: string; context: MountContext; content: ContentDetails }>();
+  const [remote, setRemote] = useState<{ href: string; context: MountContext; details: RemoteDetails }>();
+  const [brokenIcon, setBrokenIcon] = useState<string>();
   const [copyNotice, setCopyNotice] = useState<{ href: string; text: string }>();
   const content = details && details.href === href && details.context === context &&
     details.content.id === id && details.content.type === type ? details.content : undefined;
+  const external = remote?.href === href && remote.context === context ? remote.details : undefined;
+  const icon = external?.icon;
+  const showIcon = icon && icon !== brokenIcon && icon.length < 33_000 &&
+    /^data:image\/(?:x-icon|png|jpeg|gif|webp);base64,[a-z0-9+/]+=*$/i.test(icon);
   const navigable = safeAddress(href, true);
 
   useEffect(() => {
@@ -59,6 +73,22 @@ export function InlineLinkPreview({ href, text, entity, context, previewRef, ann
     return () => controller.abort();
   }, [context, href, id, type]);
 
+  useEffect(() => {
+    if (!context || !localAddress(context.apiBase)) return;
+    const address = httpAddress(href);
+    if (!address || address.origin === window.location.origin) return;
+    address.hash = "";
+    const controller = new AbortController();
+    void apiFetch<RemoteDetails>(context, `${context.apiBase}/link-preview`, {
+      body: { url: address.href },
+      signal: controller.signal,
+      fetcher: (url, init) => fetch(url, { ...init, mode: "same-origin" }),
+    }).then((record) => {
+      if (!controller.signal.aborted && record) setRemote({ href, context, details: record });
+    }).catch(() => { /* 远端信息不可用时沿用作者的链接文字。 */ });
+    return () => controller.abort();
+  }, [context, href]);
+
   const copy = async () => {
     let message: string;
     try {
@@ -77,12 +107,13 @@ export function InlineLinkPreview({ href, text, entity, context, previewRef, ann
   return (
     <div class="npe-wlink__preview npe-inline-link-preview">
       <span class="npe-wlink__icon" aria-hidden="true">
-        <WpIcon name={content ? "page" : "globe"} size={24} />
+        {showIcon ? <img class="npe-inline-link-preview__favicon" src={icon} alt="" onError={() => setBrokenIcon(icon)} />
+          : <WpIcon name={content ? "page" : "globe"} size={24} />}
       </span>
       <div class="npe-inline-link-preview__details">
         <a ref={previewRef} class="npe-wlink__url" title={href}
           {...(navigable ? { href, target: "_blank", rel: "noopener noreferrer" } : { tabIndex: 0 })}>
-          {content?.title || text || href}
+          {content?.title || external?.title || text || href}
         </a>
         <span class="npe-inline-link-preview__address" title={href}>{href}</span>
         {content?.status === "draft" && (
