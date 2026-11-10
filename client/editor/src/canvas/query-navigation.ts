@@ -1,13 +1,44 @@
 /** 查询局部翻页只允许由明确声明兼容能力的实际区块组成。 */
 import type { Block } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
-import { Plugin, PluginKey, type EditorState } from "prosemirror-state";
+import { Plugin, PluginKey, type EditorState, type Transaction } from "prosemirror-state";
 import { effectiveLayout } from "../schema/layout";
 import { bindingsOf } from "../bindings/service";
-import { nodeName } from "../schema/schema";
+import { EXTRA_ATTRS, nodeName } from "../schema/schema";
 import { blockOf, type Codec } from "../serialize/json";
 
 export const queryCompatibilityKey = new PluginKey<{ readonly reset: readonly string[] }>("npe-query-compatibility");
+
+/** 原版画布为无编号的查询补号，复制保留编号，原始正文等到实际保存才更新。 */
+export function identifyWordPressQueries(tr: Transaction): void {
+  type QueryExtras = {
+    query?: { inherit?: unknown };
+    queryId?: unknown;
+    metadata?: { netpressQuery?: { wordpressPagination?: unknown } };
+  };
+  const used = new Set<number>();
+  const missing: { node: Node; pos: number; extra: QueryExtras; preferred: number }[] = [];
+  let index = 0;
+  tr.doc.descendants((node, pos) => {
+    if (node.type.name !== nodeName("core/query")) return;
+    const extra = node.attrs[EXTRA_ATTRS] as QueryExtras | null;
+    const projection = extra?.metadata?.netpressQuery;
+    if (typeof extra?.query?.inherit !== "boolean" ||
+        (projection && typeof projection === "object" && !Array.isArray(projection) &&
+          projection.wordpressPagination !== true)) return;
+
+    const id = extra.queryId;
+    if (typeof id === "number" && Number.isInteger(id) && id >= 0 && id <= 2147483647) used.add(id);
+    else missing.push({ node, pos, extra, preferred: index });
+    index++;
+  });
+  for (const { node, pos, extra, preferred } of missing) {
+    let queryId = preferred;
+    while (used.has(queryId)) queryId++;
+    used.add(queryId);
+    tr.setNodeMarkup(pos, undefined, { ...node.attrs, [EXTRA_ATTRS]: { ...extra, queryId } });
+  }
+}
 
 /** 文章模板的宽幅跟随最近的查询约束布局，不借用更外层查询的条件。 */
 export function postTemplateAllowsWidth(state: EditorState, pos: number, codec: Codec): boolean {

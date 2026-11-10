@@ -6671,18 +6671,18 @@ msgstr ""
 msgid "Cover.VideoURLPlaceholder"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:329
+#: client/editor/src/canvas/create.ts:331
 msgid "Create.BlockDeleted"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:254
+#: client/editor/src/canvas/create.ts:256
 #: client/editor/src/inspector/BlockPanel.tsx:231
 #: client/editor/src/toolbar/BlockToolbar.tsx:200
 #: client/editor/src/toolbar/BlockTools.tsx:570
 msgid "Create.BlocksSelected"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:621
+#: client/editor/src/canvas/create.ts:623
 #: client/editor/src/classic/main.ts:239
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:552
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:380
@@ -6690,24 +6690,24 @@ msgstr ""
 msgid "Create.Content"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:243
+#: client/editor/src/canvas/create.ts:245
 #: client/editor/src/list-view/ListView.tsx:603
 #: client/editor/src/list-view/ListView.tsx:748
 msgid "Create.Dropped"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:326
+#: client/editor/src/canvas/create.ts:328
 #: client/editor/src/toolbar/BlockTools.tsx:399
 msgid "Create.Duplicated"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:243
+#: client/editor/src/canvas/create.ts:245
 #: client/editor/src/canvas/toolbar-drop.ts:142
 msgid "Create.Moved"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:323
 #: client/editor/src/canvas/create.ts:325
+#: client/editor/src/canvas/create.ts:327
 #: client/editor/src/list-view/ListView.tsx:586
 #: client/editor/src/list-view/ListView.tsx:595
 #: client/editor/src/list-view/ListView.tsx:854
@@ -6717,8 +6717,8 @@ msgstr ""
 msgid "Create.MovedDown"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:322
 #: client/editor/src/canvas/create.ts:324
+#: client/editor/src/canvas/create.ts:326
 #: client/editor/src/list-view/ListView.tsx:586
 #: client/editor/src/list-view/ListView.tsx:595
 #: client/editor/src/list-view/ListView.tsx:848
@@ -6728,8 +6728,8 @@ msgstr ""
 msgid "Create.MovedUp"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:327
-#: client/editor/src/canvas/create.ts:328
+#: client/editor/src/canvas/create.ts:329
+#: client/editor/src/canvas/create.ts:330
 #: client/editor/src/list-view/ListView.tsx:436
 msgid "Create.ParagraphInserted"
 msgstr ""
@@ -10161,8 +10161,8 @@ msgid "Header.Redo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:130
-#: client/editor/src/canvas/create.ts:278
-#: client/editor/src/canvas/create.ts:279
+#: client/editor/src/canvas/create.ts:280
+#: client/editor/src/canvas/create.ts:281
 #: client/editor/src/list-view/ListView.tsx:630
 #: client/editor/src/ui/Bar.tsx:69
 msgid "Header.Redone"
@@ -10183,7 +10183,7 @@ msgid "Header.Undo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:119
-#: client/editor/src/canvas/create.ts:277
+#: client/editor/src/canvas/create.ts:279
 #: client/editor/src/list-view/ListView.tsx:630
 #: client/editor/src/ui/Bar.tsx:58
 msgid "Header.Undone"
@@ -19356,7 +19356,7 @@ msgstr ""
 msgid "QueryPanel.Categories"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:640
+#: client/editor/src/canvas/create.ts:642
 #: client/editor/src/inspector/query/QueryPanel.tsx:686
 msgid "QueryPanel.ClientNavigationUnsupported"
 msgstr ""
@@ -19866,7 +19866,7 @@ msgstr ""
 #: client/editor/src/inserter/PatternExplorer.tsx:127
 #: client/editor/src/schema/query-definitions.ts:71
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:651
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:166
+#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:160
 #: src/NetPress.Theming/core/parts/comments.liquid:10
 #: src/NetPress.UI/NpText.cs:26
 msgid "Querypagination.NextPage"
@@ -19885,7 +19885,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:25
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryPager.razor:5
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:615
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:132
+#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:126
 msgid "Querypagination.Pagination"
 msgstr ""
 
@@ -19894,7 +19894,7 @@ msgstr ""
 #: client/editor/src/inserter/PatternExplorer.tsx:124
 #: client/editor/src/schema/query-definitions.ts:57
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:629
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:166
+#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:160
 #: src/NetPress.Theming/core/parts/comments.liquid:9
 #: src/NetPress.UI/NpText.cs:25
 msgid "Querypagination.PreviousPage"

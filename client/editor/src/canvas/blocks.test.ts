@@ -8,7 +8,7 @@ import {
   type Selection,
   type Transaction,
 } from "prosemirror-state";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { EditorView } from "prosemirror-view";
 import { splitBlock } from "prosemirror-commands";
 import { insertPattern } from "../patterns/commands";
@@ -90,6 +90,45 @@ function texts(state: EditorState): unknown[] {
 const inHeading = (doc: Node) => TextSelection.create(doc, 4);
 /** 从「一」里到「三」里：三块全选。 */
 const acrossAll = (doc: Node) => TextSelection.create(doc, 1, 8);
+
+it("为打开和插入的原版查询补号，复制及撤销保留分页组和各自的区块 ID", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const native = { query: { inherit: false } };
+  const incoming = { type: "core/query", id: "inserted", attrs: native };
+  const tree = {
+    v: 1 as const,
+    blocks: [
+      { type: "core/query", id: "first", attrs: native },
+      { type: "core/query", id: "numbered", attrs: { ...native, queryId: 0 } },
+      { type: "core/query", id: "local", attrs: { ...native, metadata: { netpressQuery: { version: 1 } } } },
+      { type: "core/query", id: "public", attrs: { ...native, metadata: { netpressQuery: { version: 1, wordpressPagination: true } } } },
+    ],
+  };
+  const onChange = vi.fn();
+  const canvas = createCanvas(host, { definitions: CORE_BLOCKS, tree, onChange });
+  const { view } = canvas;
+  const ids = () => canvas.getTree().blocks.map(block => block.attrs?.queryId);
+  try {
+    expect(ids()).toEqual([1, 0, undefined, 2]);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(tree.blocks[0]?.attrs).toEqual(native);
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+    expect(duplicateBlocks(view.state, view.dispatch, view)).toBe(true);
+    expect(ids()).toEqual([1, 1, 0, undefined, 2]);
+    expect(canvas.getTree().blocks[0]?.id).not.toBe(canvas.getTree().blocks[1]?.id);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(ids()).toEqual([1, 0, undefined, 2]);
+    expect(redo(view.state, view.dispatch)).toBe(true);
+    expect(ids()).toEqual([1, 1, 0, undefined, 2]);
+    const inserted = treeToDoc(canvas.codec, { v: 1, blocks: [incoming] }).firstChild!;
+    view.dispatch(view.state.tr.insert(view.state.doc.content.size, inserted));
+    expect(ids()).toEqual([1, 1, 0, undefined, 2, 4]);
+  } finally {
+    canvas.destroy();
+    host.remove();
+  }
+});
 
 describe("区块 HTML 编辑", () => {
   it("图片装饰标记投影role=none并清空链接图注，源码与保存重开安全且可一次撤销", () => {

@@ -1039,19 +1039,25 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
         _ => type,
     };
 
-    /// <summary>每篇正文独立分配查询 ID；递归容器共用，保留已有唯一 ID 并避开冲突。</summary>
+    /// <summary>保留原版查询分页组；为本站的独立查询分配避开原版编号的 ID。</summary>
     private sealed class QuerySaveIds
     {
-        private readonly Dictionary<Block, int> _ids = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<Block, int?> _ids = new(ReferenceEqualityComparer.Instance);
 
         internal QuerySaveIds(BlockTree tree)
         {
             var queries = tree.Flatten().Where(static block => block.Type == "core/query").ToArray();
             var used = new HashSet<int>();
+            foreach (var block in queries.Where(WordPressQueryPagination.UsesWordPressPagination))
+            {
+                var original = WordPressQueryPagination.SavedId(block);
+                _ids.TryAdd(block, original);
+                if (original is { } id)
+                    used.Add(id);
+            }
             foreach (var block in queries)
             {
-                var original = block.GetInt32("queryId", -1);
-                if (original >= 0 && used.Add(original))
+                if (!_ids.ContainsKey(block) && WordPressQueryPagination.SavedId(block) is { } original && used.Add(original))
                     _ids.TryAdd(block, original);
             }
             var next = 0;
@@ -1066,7 +1072,7 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
             }
         }
 
-        internal int this[Block block] => _ids[block];
+        internal int? this[Block block] => _ids[block];
     }
 
     private static string DomainFor(string taxonomy) => TaxonomyNames.Export(taxonomy);

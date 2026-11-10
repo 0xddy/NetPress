@@ -69,7 +69,7 @@ import { footnotesPlugin, syncFootnotes } from "./footnotes";
 import { visibilityPlugin } from "./visibility";
 import { layoutPlugin, setCanvasResponsivePalette, syncGridLayout } from "./layout";
 import { queryPreviewPlugin } from "./query";
-import { createQueryCompatibilityPlugin, queryCompatibilityKey } from "./query-navigation";
+import { createQueryCompatibilityPlugin, identifyWordPressQueries, queryCompatibilityKey } from "./query-navigation";
 import { filesPlugin } from "./files";
 import { dragCopies } from "./inserter-drag";
 import { toolbarDropPlugin } from "./toolbar-drop";
@@ -207,7 +207,9 @@ function identifyBlocks(state: EditorState): Transaction | null {
     tr.setNodeMarkup(pos, undefined, { ...node.attrs, id: fresh });
     return true;
   });
-  return tr;
+  tr ??= state.tr;
+  identifyWordPressQueries(tr);
+  return tr.docChanged ? tr : null;
 }
 
 export function idsPlugin(): Plugin {

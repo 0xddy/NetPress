@@ -265,7 +265,8 @@ internal static class QueryTransfer
             return (attrs.ToJsonString(), Container(block.Type) ? children : "");
         }
 
-        attrs["queryId"] = queryId;
+        if (queryId is { } id)
+            attrs["queryId"] = id;
         var query = source["query"] is JsonObject native ? (JsonObject)native.DeepClone() : new JsonObject();
         foreach (var (field, fallback) in QueryFields)
         {
@@ -302,7 +303,10 @@ internal static class QueryTransfer
                 original[field] = value?.DeepClone();
         }
         var savedMetadata = attrs["metadata"] as JsonObject ?? new JsonObject();
-        savedMetadata["netpressQuery"] = new JsonObject { ["version"] = 1, ["attributes"] = original, ["nativeQuery"] = query.DeepClone() };
+        var projection = new JsonObject { ["version"] = 1, ["attributes"] = original, ["nativeQuery"] = query.DeepClone() };
+        if (WordPressQueryPagination.UsesWordPressPagination(block))
+            projection["wordpressPagination"] = true;
+        savedMetadata["netpressQuery"] = projection;
         attrs["metadata"] = savedMetadata;
 
         using var document = new HtmlParser().ParseDocument(common.Html);

@@ -51,6 +51,47 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task 查询分页经公开WXR保留原版共享编号并隔离本站查询()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var author = (await TestUsers.CreateAsync(site, Ct)).Admin.GetUserId()!.Value;
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var store = services.GetRequiredService<IContentStore>();
+        var body = BlockTree.Parse("""
+            {"v":1,"blocks":[
+              {"type":"core/query","attrs":{"queryId":7,"perPage":2}},
+              {"type":"core/group","children":[
+                {"type":"core/query","attrs":{"query":{"inherit":false},"queryId":7}},
+                {"type":"core/query","attrs":{"query":{"inherit":false},"queryId":7}},
+                {"type":"core/query","attrs":{"query":{"inherit":false}}}
+              ]},
+              {"type":"core/query","attrs":{"query":{"inherit":false}}},
+              {"type":"core/query","attrs":{"query":{"inherit":false},"metadata":{"netpressQuery":{"version":1}}}}
+            ]}
+            """);
+        await store.SaveAsync(new ContentDraft("post") { Title = "共享查询", Slug = "shared-queries", AuthorId = author, Status = ContentStatus.Published, Body = body }, Ct);
+        using var output = new MemoryStream();
+        Assert.Equal(1, await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct));
+
+        var document = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        var item = Assert.Single(document.Descendants("item"));
+        SetVariant(item, wp, "public-shared-queries", first: true);
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value == "_netpress_blocks").Remove();
+        using var input = new MemoryStream(Encoding.UTF8.GetBytes(document.ToString(SaveOptions.DisableFormatting)));
+        var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(input, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+        Assert.Empty(report.Problems);
+        var imported = (await store.FindAsync("post", "public-shared-queries", Ct))!.Body;
+        Assert.Equal([0, 7, 7, -1, -1, 1], imported.Flatten().Where(static block => block.Type == "core/query").Select(static block => block.GetInt32("queryId", -1)));
+        var rendered = await services.GetRequiredService<IBlockRenderer>().RenderAsync(imported, cancellationToken: Ct);
+        using var html = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(rendered.Value);
+        Assert.Equal([null, "query-7-page", "query-7-page", "query-page", "query-page", null],
+            html.QuerySelectorAll(".np-query").Select(static node => node.GetAttribute("data-np-query-shared")));
+    }
+
+    [Fact]
     public async Task 最新文章保留动态筛选全文样式和公开WXR的原站身份映射()
     {
         await using var factory = new SiteFactory();

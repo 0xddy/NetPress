@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,19 +32,14 @@ internal sealed record QueryPaginationState(ContentPage Result, Func<int, string
 
     internal static string? WordPressKey(Block block)
     {
-        // 原生模板保留完整 query；本站自己的 WXR 投影不改变已保存查询的分页范围。
-        if (block.Attrs is not { ValueKind: JsonValueKind.Object } attrs ||
-            !attrs.TryGetProperty("query", out var query) || query.ValueKind != JsonValueKind.Object ||
-            !query.TryGetProperty("inherit", out var inherit) ||
-            inherit.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
-            attrs.TryGetProperty("metadata", out var metadata) && metadata.ValueKind == JsonValueKind.Object &&
-                metadata.TryGetProperty("netpressQuery", out var projection) && projection.ValueKind == JsonValueKind.Object)
+        if (!WordPressQueryPagination.UsesWordPressPagination(block))
         {
             return null;
         }
 
-        var id = block.GetInt32("queryId", -1);
-        return id < 0 ? "query-page" : "query-" + id.ToString(CultureInfo.InvariantCulture) + "-page";
+        return WordPressQueryPagination.SavedId(block) is { } id
+            ? "query-" + id.ToString(CultureInfo.InvariantCulture) + "-page"
+            : "query-page";
     }
 
     internal static int RequestedPage(BlockRenderContext context, string parameter, string instance)
