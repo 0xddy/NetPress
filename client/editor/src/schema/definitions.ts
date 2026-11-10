@@ -1077,6 +1077,27 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
         attributes: { provider: "pocket-casts" },
         icon: "audio",
       },
+      {
+        name: "speaker-deck",
+        get title() { return __("Embed.SpeakerDeckTitle"); },
+        get description() { return __("Embed.SpeakerDeckDescription"); },
+        attributes: { provider: "speaker-deck" },
+        icon: "embed",
+      },
+      {
+        name: "flickr",
+        get title() { return __("Embed.FlickrTitle"); },
+        get description() { return __("Embed.FlickrDescription"); },
+        attributes: { provider: "flickr" },
+        icon: "image",
+      },
+      {
+        name: "cloudup",
+        get title() { return __("Embed.CloudupTitle"); },
+        get description() { return __("Embed.CloudupDescription"); },
+        attributes: { provider: "cloudup" },
+        icon: "image",
+      },
     ],
     attributes: {
       caption: richtext(() => __("Common.Description")),

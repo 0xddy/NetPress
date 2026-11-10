@@ -59,7 +59,7 @@ export function supportsEmbedPlayback(provider: string): boolean {
   return provider === "youtube" || provider === "vimeo" || provider === "spotify" ||
     provider === "soundcloud" || provider === "mixcloud" || provider === "reverbnation" ||
     provider === "ted" || provider === "videopress" ||
-    provider === "wordpress-tv" || provider === "pocket-casts";
+    provider === "wordpress-tv" || provider === "pocket-casts" || provider === "speaker-deck";
 }
 
 /** 解析好的嵌入（`POST /embeds` 的回应）。 */

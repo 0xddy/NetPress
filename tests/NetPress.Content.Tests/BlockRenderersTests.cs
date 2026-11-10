@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using AngleSharp.Html.Parser;
@@ -1446,7 +1447,8 @@ public sealed class EmbedResolverTests
         var handler = new PlaybackHandler();
         using var reverbNation = new ReverbNationEmbedResolver(cache, new HttpClient(handler));
         using var wordPressTv = new WordPressTvEmbedResolver(cache);
-        using var reader = new EmbedPlaybackReader(cache, wordPressTv, reverbNation);
+        using var visual = new VisualEmbedResolver(cache, new HttpClient(handler, disposeHandler: false));
+        using var reader = new EmbedPlaybackReader(cache, wordPressTv, reverbNation, visual);
         using var services = new ServiceCollection()
             .AddSingleton<IEmbedResolver>(provider => new LocalEmbedResolver(Resolver, wordPressTv, provider, reverbNation))
             .BuildServiceProvider();
@@ -1638,6 +1640,132 @@ public sealed class EmbedResolverTests
         Assert.Equal("<p>data:text/html,example</p>\n", await RenderEmbedAsync("data:text/html,example"));
         Assert.Null(await wordPressTv.ResolveAsync("not-a-url", ct));
         Assert.Equal(3, wordPressHandler.Requests.Count);
+
+        async Task<string> RenderEmbedAsync(string url)
+        {
+            var tree = BlockTree.Parse($$"""
+                {"v":1,"blocks":[{"type":"core/embed","attrs":{"url":{{JsonSerializer.Serialize(url)}} } }]}
+                """);
+            return (await renderer.RenderBlockAsync(tree.Blocks[0], cancellationToken: ct)).Html.Value;
+        }
+    }
+
+    [Fact]
+    public async Task 视觉嵌入使用固定端点重建演示图片与相册()
+    {
+        const string deckUrl = "https://speakerdeck.com/jnunemaker/atom?slide=3";
+        const string deckPlayer = "https://speakerdeck.com/player/31f86a9069ae0132dede22511952b5a3";
+        const string flickrPhoto = "https://www.flickr.com/photos/nasacommons/9458245263/";
+        const string flickrShort = "https://flic.kr/p/fpMYNc";
+        const string flickrAsset = "https://live.staticflickr.com/3751/9458245263_f7956bf55a.jpg";
+        const string flickrAlbum = "https://www.flickr.com/photos/nasacommons/albums/72157634969316957/";
+        const string cloudupGif = "https://cloudup.com/cI2ukH00HZ8";
+        const string deckEndpoint = "https://speakerdeck.com/oembed.json";
+        const string flickrEndpoint = "https://www.flickr.com/services/oembed/";
+        const string cloudupEndpoint = "https://cloudup.com/oembed";
+        var ct = TestContext.Current.CancellationToken;
+        var cache = new MemoryObjectCache(TimeProvider.System);
+        using var handler = new PlaybackHandler();
+        using var visual = new VisualEmbedResolver(cache, new HttpClient(handler, disposeHandler: false));
+        using var wordPressTv = new WordPressTvEmbedResolver(cache, new HttpClient(handler, disposeHandler: false));
+        using var reverbNation = new ReverbNationEmbedResolver(cache, new HttpClient(handler, disposeHandler: false));
+        using var reader = new EmbedPlaybackReader(cache, wordPressTv, reverbNation, visual);
+        using var services = new ServiceCollection()
+            .AddSingleton(visual)
+            .AddSingleton<IEmbedResolver>(provider => new LocalEmbedResolver(Resolver, wordPressTv, provider, reverbNation, visual))
+            .BuildServiceProvider();
+        var resolver = services.GetRequiredService<IEmbedResolver>();
+        var registry = new BlockRegistry();
+        CoreBlocks.Register(registry);
+        registry.Freeze();
+        var renderer = new CoreBlockRenderer(registry, services);
+
+        const string deckSource = "http://www.speakerdeck.com/jnunemaker/atom?slide=03&share=1";
+        var deckResponse = $$"""
+            {"provider_name":"Speaker Deck","type":"rich","width":600,"height":337,"title":"Atom",
+             "html":"<iframe src='{{deckPlayer}}' srcdoc='<script>remote()</script>' onload='remote()'></iframe><script>remote()</script>"}
+            """;
+        handler.Body = deckResponse;
+        var deck = Assert.IsType<EmbedResult>(await resolver.ResolveAsync(deckSource, ct));
+        Assert.Equal("speaker-deck", deck.Provider);
+        Assert.Equal(deckUrl, deck.Url);
+        Assert.Equal(new EmbedPlayback(deckUrl, 600, 337, "rich"), await reader.ReadAsync(deck, ct));
+        using (var document = new HtmlParser().ParseDocument(await RenderEmbedAsync(deckSource)))
+        {
+            var frame = Assert.Single(document.QuerySelectorAll("figure.np-embed--speaker-deck > iframe"));
+            Assert.Equal(deckPlayer, frame.GetAttribute("src"));
+            Assert.Equal("500", frame.GetAttribute("width"));
+            Assert.Equal("281", frame.GetAttribute("height"));
+            Assert.False(frame.HasAttribute("srcdoc"));
+            Assert.False(frame.HasAttribute("onload"));
+            Assert.Empty(document.QuerySelectorAll("script"));
+        }
+
+        foreach (var (source, canonical, name, asset, title, width, height) in new[]
+        {
+            (flickrPhoto + "in/photostream?share=1", flickrPhoto, "Flickr", flickrAsset, "Launch & <Landing>", 500, 341),
+            (flickrShort, flickrShort, "Flickr", flickrAsset, "Launch STS-29", 500, 341),
+            (cloudupGif + "?share=1", cloudupGif, "Cloudup", "https://i.cloudup.com/iikcNfbwc06.gif", "310kQMpNGb3va", 250, 198),
+        })
+        {
+            handler.Body = JsonSerializer.Serialize(new { provider_name = name, type = "photo", url = asset + "?ref=sample", title, width, height });
+            using var document = new HtmlParser().ParseDocument(await RenderEmbedAsync(source));
+            var image = Assert.Single(document.QuerySelectorAll("figure.np-embed--photo > a > img"));
+            Assert.Equal(canonical, image.ParentElement?.GetAttribute("href"));
+            Assert.Equal(asset, image.GetAttribute("src"));
+            Assert.Equal(title, image.GetAttribute("alt"));
+            Assert.Equal(width.ToString(CultureInfo.InvariantCulture), image.GetAttribute("width"));
+            Assert.Equal(height.ToString(CultureInfo.InvariantCulture), image.GetAttribute("height"));
+        }
+
+        handler.Body = """
+            {"provider_name":"Flickr","type":"rich","width":800,"height":600,"title":"NASA",
+             "html":"<iframe src='https://attacker.example/player'></iframe><script src='https://embedr.flickr.com/assets/client-code.js'></script>"}
+            """;
+        using (var document = new HtmlParser().ParseDocument(await RenderEmbedAsync(flickrAlbum)))
+        {
+            var frame = Assert.Single(document.QuerySelectorAll("figure.np-embed--flickr-album > iframe"));
+            Assert.Equal("https://www.flickr.com/photos/nasacommons/sets/72157634969316957/player", frame.GetAttribute("src"));
+            Assert.Equal("800", frame.GetAttribute("width"));
+            Assert.Equal("600", frame.GetAttribute("height"));
+            Assert.Empty(document.QuerySelectorAll("script"));
+        }
+
+        const string badDeck = "https://speakerdeck.com/jnunemaker/bad-player";
+        const string badPhoto = "https://cloudup.com/cI2ukH00HZ9";
+        const string missingType = "https://cloudup.com/cI2ukH00HZ0";
+        const string missingPhoto = "https://cloudup.com/cJCjWBYGhWb";
+        foreach (var (source, status, body) in new[]
+        {
+            (badDeck, HttpStatusCode.OK, deckResponse.Replace(deckPlayer, "https://speakerdeck.com/player/" + new string('g', 32), StringComparison.Ordinal)),
+            (badPhoto, HttpStatusCode.OK, """{"provider_name":"Cloudup","type":"photo","width":250,"height":198,"url":"https://i.cloudup.com.attacker.example/iikcNfbwc06.gif"}"""),
+            (missingType, HttpStatusCode.OK, """{"provider_name":"Cloudup","width":250,"height":198,"url":"https://i.cloudup.com/iikcNfbwc06.gif"}"""),
+            (missingPhoto, HttpStatusCode.NotFound, """{"provider_name":"Cloudup","type":"photo","width":250,"height":198,"url":"https://i.cloudup.com/iikcNfbwc06.gif"}"""),
+        })
+        {
+            handler.Status = status;
+            handler.Body = body;
+            Assert.Equal($"<p><a href=\"{source}\" rel=\"noopener noreferrer\" target=\"_blank\">{source}</a></p>\n", await RenderEmbedAsync(source));
+        }
+        Assert.Null(await resolver.ResolveAsync("https://cloudup.com.attacker.example/cI2ukH00HZ8", ct));
+        Assert.Null(await resolver.ResolveAsync("https://guest@cloudup.com/cI2ukH00HZ8", ct));
+        Assert.Null(await resolver.ResolveAsync("not-a-url", ct));
+
+        Assert.Equal(new[]
+        {
+            Request(deckEndpoint, deckUrl),
+            Request(flickrEndpoint, flickrPhoto),
+            Request(flickrEndpoint, flickrShort),
+            Request(cloudupEndpoint, cloudupGif),
+            Request(flickrEndpoint, flickrAlbum),
+            Request(deckEndpoint, badDeck),
+            Request(cloudupEndpoint, badPhoto),
+            Request(cloudupEndpoint, missingType),
+            Request(cloudupEndpoint, missingPhoto),
+        }, handler.Requests);
+
+        static string Request(string endpoint, string url) =>
+            endpoint + "?format=json&maxwidth=600&maxheight=750&url=" + Uri.EscapeDataString(url);
 
         async Task<string> RenderEmbedAsync(string url)
         {

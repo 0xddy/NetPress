@@ -12,6 +12,27 @@ export function isMixcloudShow(url: string): boolean {
   return MIXCLOUD_SHOW.test(url);
 }
 
+/** 与 VisualEmbedResolver 使用相同的公开分享路径。 */
+export function visualEmbedProviderOf(url: string): "speaker-deck" | "flickr" | "cloudup" | null {
+  if (!/^https?:\/\//i.test(url) || url.includes("\\")) return null;
+  let address: URL;
+  try {
+    address = new URL(url);
+  } catch {
+    return null;
+  }
+  if (address.username || address.password || address.port) return null;
+  const path = address.pathname.replace(/\/+$/, "");
+  const host = address.hostname;
+  if ((host === "speakerdeck.com" || host === "www.speakerdeck.com") &&
+      /^\/(?!player\/)[a-z0-9_-]{1,80}\/[a-z0-9_-]{1,160}$/i.test(path)) return "speaker-deck";
+  if ((host === "flickr.com" || host === "www.flickr.com") &&
+      /^\/photos\/[a-z0-9_@-]{1,100}\/(?:(?:albums|sets)\/[0-9]{1,24}|[0-9]{1,24}(?:\/in\/(?:album-[0-9]{1,24}|photostream))?)$/i.test(path)) return "flickr";
+  if (host === "flic.kr" && /^\/p\/[a-z0-9]{1,22}$/i.test(path)) return "flickr";
+  if (host === "cloudup.com" && /^\/[ci][a-zA-Z0-9_-]{10}$/.test(path)) return "cloudup";
+  return null;
+}
+
 /** 这些地址粘贴后即使没有来源属性，也应请求播放器尺寸。 */
 const PLAYBACK_ON_PASTE: readonly RegExp[] = [
   MIXCLOUD_SHOW,
@@ -48,7 +69,7 @@ const PATTERNS: readonly RegExp[] = [
 
 /** 来源尚未写入时，按粘贴白名单决定是否一并读取播放器资料。 */
 export function supportsPastedEmbedPlayback(url: string): boolean {
-  return PLAYBACK_ON_PASTE.some((pattern) => pattern.test(url));
+  return PLAYBACK_ON_PASTE.some((pattern) => pattern.test(url)) || visualEmbedProviderOf(url) === "speaker-deck";
 }
 
 /** 返回去掉首尾空白的可嵌入媒体地址，其他内容返回 null。 */
@@ -56,5 +77,5 @@ export function embedUrlOf(text: string): string | null {
   const url = text.trim();
   // 单行、整段就是一个地址：中间有空白的（一句话里带链接）不算
   if (url === "" || /\s/.test(url)) return null;
-  return PATTERNS.some((pattern) => pattern.test(url)) ? url : null;
+  return PATTERNS.some((pattern) => pattern.test(url)) || visualEmbedProviderOf(url) ? url : null;
 }

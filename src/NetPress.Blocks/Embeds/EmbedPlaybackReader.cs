@@ -11,18 +11,21 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
     private readonly HttpClient _client;
     private readonly WordPressTvEmbedResolver? _wordPressTv;
     private readonly ReverbNationEmbedResolver? _reverbNation;
+    private readonly VisualEmbedResolver? _visual;
 
-    public EmbedPlaybackReader(IObjectCache cache, WordPressTvEmbedResolver wordPressTv, ReverbNationEmbedResolver reverbNation) : this(cache, new HttpClient(new SocketsHttpHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-        AutomaticDecompression = DecompressionMethods.All,
-        MaxResponseHeadersLength = 16,
-        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-    }))
+    public EmbedPlaybackReader(IObjectCache cache, WordPressTvEmbedResolver wordPressTv, ReverbNationEmbedResolver reverbNation,
+        VisualEmbedResolver visual) : this(cache, new HttpClient(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            AutomaticDecompression = DecompressionMethods.All,
+            MaxResponseHeadersLength = 16,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+        }))
     {
         _wordPressTv = wordPressTv;
         _reverbNation = reverbNation;
+        _visual = visual;
     }
 
     internal EmbedPlaybackReader(IObjectCache cache, HttpClient client)
@@ -42,6 +45,8 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
             return _wordPressTv is null ? null : await _wordPressTv.PlaybackAsync(embed.Url, cancellationToken).ConfigureAwait(false);
         if (embed.Provider == "reverbnation")
             return _reverbNation is null ? null : await _reverbNation.PlaybackAsync(embed.Url, cancellationToken).ConfigureAwait(false);
+        if (embed.Provider == "speaker-deck")
+            return _visual is null ? null : await _visual.PlaybackAsync(embed.Url, cancellationToken).ConfigureAwait(false);
 
         var endpoint = (embed.Provider, address.Host) switch
         {

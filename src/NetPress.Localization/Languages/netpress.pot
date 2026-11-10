@@ -450,7 +450,7 @@ msgid "AccountPage.PersonalAccessTokensLetProgramsScriptsRESTAPIClientsCall"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:224
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:816
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:819
 msgid "AccountPage.Prefix"
 msgstr ""
 
@@ -1239,8 +1239,8 @@ msgstr ""
 #: client/editor/src/inspector/supports.tsx:228
 #: client/editor/src/inspector/supports.tsx:311
 #: client/editor/src/revisions/diff.ts:104
-#: client/editor/src/schema/definitions.ts:1322
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:475
+#: client/editor/src/schema/definitions.ts:1343
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:478
 msgid "Announce.Style"
 msgstr ""
 
@@ -1378,8 +1378,8 @@ msgstr ""
 msgid "ArchivesBlock.Day"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1999
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1137
+#: client/editor/src/schema/definitions.ts:2020
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1140
 msgid "ArchivesBlock.Description"
 msgstr ""
 
@@ -1427,8 +1427,8 @@ msgstr ""
 msgid "ArchivesBlock.ShowLabel"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1998
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1137
+#: client/editor/src/schema/definitions.ts:2019
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1140
 #: src/NetPress.Blocks/Core/DateWidgets.cs:71
 msgid "ArchivesBlock.Title"
 msgstr ""
@@ -1908,8 +1908,8 @@ msgstr ""
 msgid "Avatar.Default"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1845
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1107
+#: client/editor/src/schema/definitions.ts:1866
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1110
 msgid "Avatar.Description"
 msgstr ""
 
@@ -1936,8 +1936,8 @@ msgstr ""
 msgid "Avatar.Size"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1844
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1107
+#: client/editor/src/schema/definitions.ts:1865
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1110
 msgid "Avatar.Title"
 msgstr ""
 
@@ -2163,7 +2163,7 @@ msgid "BindingsPanel.SourceNotRegistered"
 msgstr ""
 
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:164
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:738
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:741
 msgid "BlockBindingRegistry.ModifiedDate"
 msgstr ""
 
@@ -2710,11 +2710,11 @@ msgstr ""
 msgid "BlockTools.AlignCenter"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1315
+#: client/editor/src/schema/definitions.ts:1336
 #: client/editor/src/toolbar/BlockTools.tsx:1138
 #: client/editor/src/toolbar/BlockTools.tsx:1150
 #: client/editor/src/toolbar/PostDateControls.tsx:52
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:476
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:479
 msgid "BlockTools.AlignText"
 msgstr ""
 
@@ -2867,11 +2867,11 @@ msgstr ""
 msgid "BlockVisibilityDialog.TheSelectedBlocksHaveDifferentVisibilitySettingsCheckboxesShowAn"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1207
-#: client/editor/src/schema/definitions.ts:1231
+#: client/editor/src/schema/definitions.ts:1228
+#: client/editor/src/schema/definitions.ts:1252
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:14
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:485
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:494
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:488
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:497
 msgid "Blocks.Columns"
 msgstr ""
 
@@ -2985,8 +2985,8 @@ msgstr ""
 msgid "BreadcrumbsBlock.Current"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1982
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1159
+#: client/editor/src/schema/definitions.ts:2003
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1162
 msgid "BreadcrumbsBlock.Description"
 msgstr ""
 
@@ -3048,9 +3048,9 @@ msgstr ""
 msgid "BreadcrumbsBlock.ShowOnHomeHelp"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1981
+#: client/editor/src/schema/definitions.ts:2002
 #: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs:221
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1159
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1162
 msgid "BreadcrumbsBlock.Title"
 msgstr ""
 
@@ -3067,14 +3067,14 @@ msgid "Button.ElementHelpButton"
 msgstr ""
 
 #: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:112
-#: client/editor/src/schema/definitions.ts:1333
+#: client/editor/src/schema/definitions.ts:1354
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:85
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:128
 msgid "Button.Fill"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1339
-#: client/editor/src/schema/definitions.ts:1784
+#: client/editor/src/schema/definitions.ts:1360
+#: client/editor/src/schema/definitions.ts:1805
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:85
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:129
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:135
@@ -3148,8 +3148,8 @@ msgstr ""
 msgid "ButtonGroupLayout.Top"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:2017
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1150
+#: client/editor/src/schema/definitions.ts:2038
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1153
 msgid "CalendarBlock.ArchiveKeyword"
 msgstr ""
 
@@ -3157,8 +3157,8 @@ msgstr ""
 msgid "CalendarBlock.Caption"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:2015
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1148
+#: client/editor/src/schema/definitions.ts:2036
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1151
 msgid "CalendarBlock.Description"
 msgstr ""
 
@@ -3174,8 +3174,8 @@ msgstr ""
 msgid "CalendarBlock.NoPosts"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:2017
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1150
+#: client/editor/src/schema/definitions.ts:2038
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1153
 msgid "CalendarBlock.PostsKeyword"
 msgstr ""
 
@@ -3183,8 +3183,8 @@ msgstr ""
 msgid "CalendarBlock.PublishedOn"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:2014
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1148
+#: client/editor/src/schema/definitions.ts:2035
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1151
 msgid "CalendarBlock.Title"
 msgstr ""
 
@@ -3282,9 +3282,9 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:412
 #: client/editor/src/schema/definitions.ts:465
 #: client/editor/src/schema/definitions.ts:497
-#: client/editor/src/schema/definitions.ts:1295
-#: client/editor/src/schema/definitions.ts:1659
-#: client/editor/src/schema/definitions.ts:1686
+#: client/editor/src/schema/definitions.ts:1316
+#: client/editor/src/schema/definitions.ts:1680
+#: client/editor/src/schema/definitions.ts:1707
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:288
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:110
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:121
@@ -3292,9 +3292,9 @@ msgstr ""
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:153
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:172
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:194
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:471
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:864
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1204
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:474
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:867
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1207
 msgid "Catalog.Text"
 msgstr ""
 
@@ -3423,8 +3423,8 @@ msgstr ""
 msgid "ClassicBlock.Convert"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1184
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:563
+#: client/editor/src/schema/definitions.ts:1205
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:566
 msgid "ClassicBlock.Description"
 msgstr ""
 
@@ -3772,7 +3772,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:213
 #: client/editor/src/canvas/views/navigation-menu.ts:186
 #: client/editor/src/canvas/views/navigation-menu.ts:289
-#: client/editor/src/schema/definitions.ts:1473
+#: client/editor/src/schema/definitions.ts:1494
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:87
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:22
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:9
@@ -3783,7 +3783,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:32
 #: src/NetPress.Admin/Endpoints/NavigationManagerEndpoints.cs:64
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:180
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:843
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:846
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:164
 msgid "CommandPalette.Navigation"
 msgstr ""
@@ -4699,8 +4699,8 @@ msgstr ""
 msgid "CommentsUI.Tag"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1234
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:495
+#: client/editor/src/schema/definitions.ts:1255
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:498
 msgid "Common.ASingleColumnWithinAColumnsBlock"
 msgstr ""
 
@@ -4719,8 +4719,8 @@ msgstr ""
 msgid "Common.AddABlockThatDisplaysContentEmbeddedFromSitesLike"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1197
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:555
+#: client/editor/src/schema/definitions.ts:1218
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:558
 msgid "Common.AddCustomHTMLCodeAndPreviewItAsYouEdit"
 msgstr ""
 
@@ -4761,13 +4761,13 @@ msgstr ""
 msgid "Common.BackToHome"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1282
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:466
+#: client/editor/src/schema/definitions.ts:1303
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:469
 msgid "Common.Button"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1255
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:457
+#: client/editor/src/schema/definitions.ts:1276
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:460
 msgid "Common.Buttons"
 msgstr ""
 
@@ -4906,18 +4906,18 @@ msgstr ""
 msgid "Common.Cover"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1131
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:446
+#: client/editor/src/schema/definitions.ts:1152
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:449
 msgid "Common.CreateABreakBetweenIdeasOrSectionsWithAHorizontal"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1351
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:542
+#: client/editor/src/schema/definitions.ts:1372
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:545
 msgid "Common.CreateStructuredContentInRowsAndColumnsToDisplayInformation"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1194
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:554
+#: client/editor/src/schema/definitions.ts:1215
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:557
 msgid "Common.CustomHTML"
 msgstr ""
 
@@ -4936,9 +4936,9 @@ msgstr ""
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:609
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:639
 #: client/editor/src/schema/definitions.ts:442
-#: client/editor/src/schema/definitions.ts:1559
-#: client/editor/src/schema/definitions.ts:1742
-#: client/editor/src/schema/definitions.ts:1784
+#: client/editor/src/schema/definitions.ts:1580
+#: client/editor/src/schema/definitions.ts:1763
+#: client/editor/src/schema/definitions.ts:1805
 #: client/editor/src/toolbar/BlockTools.tsx:616
 #: client/editor/src/toolbar/ImageDuotoneControl.tsx:257
 #: client/editor/src/toolbar/ImageLinkControl.tsx:377
@@ -5009,8 +5009,8 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:859
 #: client/editor/src/schema/definitions.ts:880
 #: client/editor/src/schema/definitions.ts:927
-#: client/editor/src/schema/definitions.ts:1082
-#: client/editor/src/schema/definitions.ts:1378
+#: client/editor/src/schema/definitions.ts:1103
+#: client/editor/src/schema/definitions.ts:1399
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:561
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:186
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:646
@@ -5021,7 +5021,7 @@ msgstr ""
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:366
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:390
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:410
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:548
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:551
 msgid "Common.Description"
 msgstr ""
 
@@ -5030,8 +5030,8 @@ msgstr ""
 msgid "Common.DisplayCodeSnippetsThatRespectYourSpacingAndTabs"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1210
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:486
+#: client/editor/src/schema/definitions.ts:1231
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:489
 msgid "Common.DisplayContentInMultipleColumnsWithBlocksAddedToEach"
 msgstr ""
 
@@ -5096,8 +5096,8 @@ msgstr ""
 
 #: client/editor/src/canvas/group-appender.ts:84
 #: client/editor/src/inspector/layout/group-layout.ts:18
-#: client/editor/src/schema/definitions.ts:1388
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:505
+#: client/editor/src/schema/definitions.ts:1409
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:508
 msgid "Common.GatherBlocksInALayoutContainer"
 msgstr ""
 
@@ -5106,13 +5106,13 @@ msgstr ""
 msgid "Common.GiveQuotedTextVisualEmphasisInQuotingOthersWeCite"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1385
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:504
+#: client/editor/src/schema/definitions.ts:1406
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:507
 msgid "Common.Group"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1374
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:544
+#: client/editor/src/schema/definitions.ts:1395
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:547
 msgid "Common.HeaderRow"
 msgstr ""
 
@@ -5148,8 +5148,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:521
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:497
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:123
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:718
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:965
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:721
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:968
 msgid "Common.Level"
 msgstr ""
 
@@ -5172,8 +5172,8 @@ msgstr ""
 msgid "Common.Link"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1309
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:473
+#: client/editor/src/schema/definitions.ts:1330
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:476
 msgid "Common.LinkTarget"
 msgstr ""
 
@@ -5188,7 +5188,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:955
 #: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:17
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:393
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:592
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:595
 msgid "Common.Loop"
 msgstr ""
 
@@ -5225,13 +5225,13 @@ msgstr ""
 msgid "Common.PastedBlocks"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1285
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:467
+#: client/editor/src/schema/definitions.ts:1306
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:470
 msgid "Common.PromptVisitorsToTakeActionWithAButtonStyleLink"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1258
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:458
+#: client/editor/src/schema/definitions.ts:1279
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:461
 msgid "Common.PromptVisitorsToTakeActionWithAGroupOfButton"
 msgstr ""
 
@@ -5288,8 +5288,8 @@ msgstr ""
 
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:215
 #: client/editor/src/inspector/layout/GridLayoutPanel.tsx:220
-#: client/editor/src/schema/definitions.ts:1366
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:543
+#: client/editor/src/schema/definitions.ts:1387
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:546
 msgid "Common.Rows"
 msgstr ""
 
@@ -5354,8 +5354,8 @@ msgstr ""
 msgid "Common.Search"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1128
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:445
+#: client/editor/src/schema/definitions.ts:1149
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:448
 msgid "Common.Separator"
 msgstr ""
 
@@ -5366,7 +5366,7 @@ msgstr ""
 
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:361
 #: client/editor/src/schema/definitions.ts:568
-#: client/editor/src/schema/definitions.ts:1095
+#: client/editor/src/schema/definitions.ts:1116
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:513
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:139
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:151
@@ -5385,17 +5385,17 @@ msgstr ""
 msgid "Common.StartWithTheBasicBuildingBlockOfAllNarrative"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1348
+#: client/editor/src/schema/definitions.ts:1369
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:133
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:541
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:544
 msgid "Common.Table"
 msgstr ""
 
 #: client/editor/src/inspector/FileSettingsPanel.tsx:42
 #: client/editor/src/schema/definitions.ts:617
 #: client/editor/src/schema/definitions.ts:920
-#: client/editor/src/schema/definitions.ts:1088
-#: client/editor/src/schema/definitions.ts:1300
+#: client/editor/src/schema/definitions.ts:1109
+#: client/editor/src/schema/definitions.ts:1321
 #: client/editor/src/toolbar/LinkPopover.tsx:103
 #: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:14
 #: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:44
@@ -5403,7 +5403,7 @@ msgstr ""
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:338
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:388
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:408
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:472
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:475
 msgid "Common.URL"
 msgstr ""
 
@@ -5413,9 +5413,9 @@ msgid "Common.Untitled"
 msgstr ""
 
 #: client/editor/src/inspector/ColumnsSettingsPanel.tsx:113
-#: client/editor/src/schema/definitions.ts:1219
+#: client/editor/src/schema/definitions.ts:1240
 #: client/editor/src/toolbar/MediaTextControls.tsx:112
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:487
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:490
 msgid "Common.VerticalAlignment"
 msgstr ""
 
@@ -5435,15 +5435,15 @@ msgstr ""
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:770
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:839
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:841
-#: client/editor/src/schema/definitions.ts:1243
+#: client/editor/src/schema/definitions.ts:1264
 #: client/editor/src/toolbar/BlockToolbar.tsx:486
 #: client/editor/src/toolbar/BlockToolbar.tsx:491
 #: client/editor/src/toolbar/InlineImage.tsx:170
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:88
 #: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:39
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:183
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:496
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:882
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:499
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:885
 msgid "Common.Width"
 msgstr ""
 
@@ -5539,8 +5539,8 @@ msgid "ContentBoundary.ExcerptVisible"
 msgstr ""
 
 #: client/editor/src/inspector/ContentBoundaryPanel.tsx:29
-#: client/editor/src/schema/definitions.ts:1110
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:432
+#: client/editor/src/schema/definitions.ts:1131
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:435
 msgid "ContentBoundary.HideExcerpt"
 msgstr ""
 
@@ -5548,24 +5548,24 @@ msgstr ""
 msgid "ContentBoundary.HideExcerptFull"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1104
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:428
+#: client/editor/src/schema/definitions.ts:1125
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:431
 msgid "ContentBoundary.More"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1105
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:429
+#: client/editor/src/schema/definitions.ts:1126
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:432
 msgid "ContentBoundary.MoreDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/content-boundary.ts:55
-#: client/editor/src/schema/definitions.ts:1117
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:438
+#: client/editor/src/schema/definitions.ts:1138
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:441
 msgid "ContentBoundary.PageBreak"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1118
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:439
+#: client/editor/src/schema/definitions.ts:1139
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:442
 msgid "ContentBoundary.PageBreakDescription"
 msgstr ""
 
@@ -6263,164 +6263,164 @@ msgid "CoreAbilities.YouDoNotHavePermissionToEditThisPost"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:17
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:591
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:594
 msgid "CoreBlocks.AnAdvancedBlockThatAllowsDisplayingPostTypesBasedOn"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:28
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:600
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:603
 msgid "CoreBlocks.AuthorID"
 msgstr ""
 
 #: client/editor/src/canvas/views/classic-block.tsx:40
-#: client/editor/src/schema/definitions.ts:1181
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:562
+#: client/editor/src/schema/definitions.ts:1202
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:565
 msgid "CoreBlocks.Classic"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:85
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:689
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:692
 msgid "CoreBlocks.ContainsTheBlockElementsUsedToRenderAPostLike"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:79
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:670
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:673
 msgid "CoreBlocks.ContainsTheBlockElementsUsedToRenderContentWhenNo"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:21
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:593
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:596
 msgid "CoreBlocks.ContentType"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:735
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:738
 msgid "CoreBlocks.DateFormatEmptyUsesTheSiteSetting"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:733
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:736
 msgid "CoreBlocks.DisplayACustomDate"
 msgstr ""
 
 #: client/editor/src/schema/post-definitions.ts:8
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:779
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:782
 msgid "CoreBlocks.DisplayAPostSFeaturedImage"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:755
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:758
 msgid "CoreBlocks.DisplayThePostExcerpt"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:717
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:720
 msgid "CoreBlocks.DisplayTheTitleOfAPostPageOrAnyOther"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:65
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:648
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:651
 msgid "CoreBlocks.DisplaysAListOfPageNumbersForPagination"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:47
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:623
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:626
 msgid "CoreBlocks.DisplaysAPaginatedNavigationToNextPreviousSetOfPosts"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:72
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:659
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:662
 msgid "CoreBlocks.DisplaysTheNextPostsPageLink"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:58
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:637
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:640
 msgid "CoreBlocks.DisplaysThePreviousPostsPageLink"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:756
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:759
 msgid "CoreBlocks.ExcerptLength"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:38
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:610
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:613
 msgid "CoreBlocks.ExcludeCurrentContent"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:25
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:597
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:600
 msgid "CoreBlocks.FilterByTaxonomy"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:37
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:609
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:612
 msgid "CoreBlocks.InheritQueryFromTemplate"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:817
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:835
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:820
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:838
 msgid "CoreBlocks.LinkToAuthorArchive"
 msgstr ""
 
 #: client/editor/src/inspector/PostDateSettingsPanel.tsx:219
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:33
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:719
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:740
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:781
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:722
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:743
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:784
 msgid "CoreBlocks.LinkToPost"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:78
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:669
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:672
 msgid "CoreBlocks.NoResults"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:35
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:607
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:610
 msgid "CoreBlocks.Order"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:64
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:647
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:650
 msgid "CoreBlocks.PageNumbers"
 msgstr ""
 
 #: client/editor/src/schema/post-definitions.ts:8
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:778
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:781
 msgid "CoreBlocks.PostFeaturedImage"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:592
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:595
 msgid "CoreBlocks.PostList"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:84
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:688
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:691
 msgid "CoreBlocks.PostTemplate"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:22
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:594
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:597
 msgid "CoreBlocks.PostsPerPage"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:592
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:595
 msgid "CoreBlocks.Query"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1109
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:431
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:757
+#: client/editor/src/schema/definitions.ts:1130
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:434
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:760
 msgid "CoreBlocks.ReadMoreText"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:572
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:575
 msgid "CoreBlocks.ReferencesASyncedPatternWhenThePatternChangesEveryPlace"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:33
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:605
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:608
 msgid "CoreBlocks.SearchTerm"
 msgstr ""
 
 #: client/editor/src/schema/query-definitions.ts:26
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:598
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:601
 msgid "CoreBlocks.TermsSlugsCommaSeparated"
 msgstr ""
 
@@ -7142,8 +7142,8 @@ msgstr ""
 #: src/NetPress.Admin/Services/ContentListService.cs:793
 #: src/NetPress.Admin/Services/MediaListService.cs:304
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:163
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:732
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:734
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:735
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:737
 msgid "DateTimePicker.Date"
 msgstr ""
 
@@ -7347,8 +7347,8 @@ msgstr ""
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:160
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:174
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:119
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:716
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1210
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:719
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1213
 msgid "Decorations.Title"
 msgstr ""
 
@@ -7921,7 +7921,7 @@ msgstr ""
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:927
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:983
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:985
-#: client/editor/src/schema/definitions.ts:1266
+#: client/editor/src/schema/definitions.ts:1287
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:185
 msgid "DimensionsPanel.BlockSpacing"
 msgstr ""
@@ -7998,7 +7998,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:681
 #: client/npui/src/behaviors/media-picker.ts:626
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:272
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:780
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:783
 msgid "DimensionsPanel.Size"
 msgstr ""
 
@@ -8526,10 +8526,10 @@ msgstr ""
 #: client/editor/src/inspector/ElementsPanel.tsx:197
 #: client/editor/src/inspector/NavigationOverlayClosePanel.tsx:30
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:110
-#: client/editor/src/schema/definitions.ts:1646
+#: client/editor/src/schema/definitions.ts:1667
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:166
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:175
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:875
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:878
 msgid "Elements.Text"
 msgstr ""
 
@@ -8555,15 +8555,15 @@ msgstr ""
 msgid "Embed.Bilibili"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:277
-#: client/editor/src/canvas/views/embed.ts:495
-#: client/editor/src/canvas/views/embed.ts:534
+#: client/editor/src/canvas/views/embed.ts:282
+#: client/editor/src/canvas/views/embed.ts:512
+#: client/editor/src/canvas/views/embed.ts:551
 #: src/NetPress.Api/Endpoints/SiteEndpoints.cs:631
 #: src/NetPress.Api/Endpoints/SiteEndpoints.cs:642
 msgid "Embed.CannotEmbed"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:126
+#: client/editor/src/canvas/views/embed.ts:129
 msgid "Embed.CaptionText"
 msgstr ""
 
@@ -8571,7 +8571,18 @@ msgstr ""
 msgid "Embed.ChangeURL"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:562
+#: client/editor/src/schema/definitions.ts:1097
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:422
+msgid "Embed.CloudupDescription"
+msgstr ""
+
+#: client/editor/src/canvas/views/embed.ts:54
+#: client/editor/src/schema/definitions.ts:1096
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:422
+msgid "Embed.CloudupTitle"
+msgstr ""
+
+#: client/editor/src/canvas/views/embed.ts:579
 msgid "Embed.ConvertToLink"
 msgstr ""
 
@@ -8586,8 +8597,8 @@ msgstr ""
 msgid "Embed.DailymotionTitle"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:328
-#: client/editor/src/canvas/views/embed.ts:689
+#: client/editor/src/canvas/views/embed.ts:333
+#: client/editor/src/canvas/views/embed.ts:706
 #: client/editor/src/inserter/catalog.ts:78
 #: client/editor/src/schema/definitions.ts:994
 #: client/editor/src/schema/schema.ts:543
@@ -8596,30 +8607,41 @@ msgstr ""
 msgid "Embed.Embed"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:292
-#: client/editor/src/canvas/views/embed.ts:307
+#: client/editor/src/canvas/views/embed.ts:297
+#: client/editor/src/canvas/views/embed.ts:312
 msgid "Embed.EmbedURL"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:529
+#: client/editor/src/canvas/views/embed.ts:546
 msgid "Embed.Embedded"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:306
+#: client/editor/src/canvas/views/embed.ts:311
 msgid "Embed.EnterURLToEmbed"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:476
+#: client/editor/src/schema/definitions.ts:1090
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:421
+msgid "Embed.FlickrDescription"
+msgstr ""
+
+#: client/editor/src/canvas/views/embed.ts:53
+#: client/editor/src/schema/definitions.ts:1089
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:421
+msgid "Embed.FlickrTitle"
+msgstr ""
+
+#: client/editor/src/canvas/views/embed.ts:490
 #: src/NetPress.Api/Endpoints/LinkPreviewEndpoints.cs:30
 msgid "Embed.InvalidURL"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:333
+#: client/editor/src/canvas/views/embed.ts:338
 msgid "Embed.LearnMoreAboutEmbeds"
 msgstr ""
 
 #: client/editor/src/canvas/views/comment-template.ts:106
-#: client/editor/src/canvas/views/embed.ts:351
+#: client/editor/src/canvas/views/embed.ts:356
 #: client/editor/src/canvas/views/post-comments-form.ts:146
 #: client/editor/src/canvas/views/query-total.ts:85
 msgid "Embed.LoadingPreview"
@@ -8641,18 +8663,18 @@ msgstr ""
 msgid "Embed.MixcloudTitle"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:293
+#: client/editor/src/canvas/views/embed.ts:298
 msgid "Embed.PasteContentLink"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1076
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:423
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:426
 msgid "Embed.PocketCastsDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/embed.ts:51
 #: client/editor/src/schema/definitions.ts:1075
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:423
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:426
 #: src/NetPress.Blocks/Embeds/EmbedResolver.cs:128
 msgid "Embed.PocketCastsTitle"
 msgstr ""
@@ -8669,7 +8691,7 @@ msgstr ""
 msgid "Embed.ResizeResponsiveHelp"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:560
+#: client/editor/src/canvas/views/embed.ts:577
 msgid "Embed.Retry"
 msgstr ""
 
@@ -8696,6 +8718,17 @@ msgstr ""
 msgid "Embed.SoundCloudTitle"
 msgstr ""
 
+#: client/editor/src/schema/definitions.ts:1083
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:420
+msgid "Embed.SpeakerDeckDescription"
+msgstr ""
+
+#: client/editor/src/canvas/views/embed.ts:52
+#: client/editor/src/schema/definitions.ts:1082
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:420
+msgid "Embed.SpeakerDeckTitle"
+msgstr ""
+
 #: client/editor/src/schema/definitions.ts:1013
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:414
 msgid "Embed.SpotifyDescription"
@@ -8708,24 +8741,24 @@ msgid "Embed.SpotifyTitle"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1055
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:420
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:423
 msgid "Embed.TedDescription"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1054
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:420
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:423
 #: src/NetPress.Blocks/Embeds/EmbedResolver.cs:104
 msgid "Embed.TedTitle"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1062
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:421
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:424
 msgid "Embed.VideoPressDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/embed.ts:49
 #: client/editor/src/schema/definitions.ts:1061
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:421
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:424
 #: src/NetPress.Blocks/Embeds/EmbedResolver.cs:120
 msgid "Embed.VideoPressTitle"
 msgstr ""
@@ -8741,13 +8774,13 @@ msgid "Embed.VimeoTitle"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1069
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:422
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:425
 msgid "Embed.WordPressTvDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/embed.ts:50
 #: client/editor/src/schema/definitions.ts:1068
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:422
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:425
 #: src/NetPress.Blocks/Embeds/WordPressTvEmbedResolver.cs:42
 msgid "Embed.WordPressTvTitle"
 msgstr ""
@@ -9397,7 +9430,7 @@ msgstr ""
 msgid "Footnotes.Backlink"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1698
+#: client/editor/src/schema/definitions.ts:1719
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:249
 msgid "Footnotes.Description"
 msgstr ""
@@ -9411,7 +9444,7 @@ msgid "Footnotes.Insert"
 msgstr ""
 
 #: client/editor/src/canvas/footnotes.ts:368
-#: client/editor/src/schema/definitions.ts:1695
+#: client/editor/src/schema/definitions.ts:1716
 #: client/editor/src/toolbar/QuoteFormatToolbar.tsx:89
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:248
 msgid "Footnotes.Title"
@@ -10127,10 +10160,10 @@ msgid "Group.MultipleMainWarning"
 msgstr ""
 
 #: client/editor/src/inspector/GroupPositionPanel.tsx:48
-#: client/editor/src/schema/definitions.ts:1437
+#: client/editor/src/schema/definitions.ts:1458
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:80
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:201
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:518
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:521
 msgid "Group.Position"
 msgstr ""
 
@@ -10168,15 +10201,15 @@ msgid "GroupLayout.ChooseLayout"
 msgstr ""
 
 #: client/editor/src/inspector/layout/group-layout.ts:26
-#: client/editor/src/schema/definitions.ts:1408
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:515
+#: client/editor/src/schema/definitions.ts:1429
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:518
 msgid "GroupLayout.Grid"
 msgstr ""
 
 #: client/editor/src/canvas/group-appender.ts:87
 #: client/editor/src/inspector/layout/group-layout.ts:26
-#: client/editor/src/schema/definitions.ts:1409
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:515
+#: client/editor/src/schema/definitions.ts:1430
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:518
 msgid "GroupLayout.GridDescription"
 msgstr ""
 
@@ -10197,28 +10230,28 @@ msgid "GroupLayout.Orientation"
 msgstr ""
 
 #: client/editor/src/inspector/layout/group-layout.ts:21
-#: client/editor/src/schema/definitions.ts:1394
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:513
+#: client/editor/src/schema/definitions.ts:1415
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:516
 msgid "GroupLayout.Row"
 msgstr ""
 
 #: client/editor/src/canvas/group-appender.ts:85
 #: client/editor/src/inspector/layout/group-layout.ts:23
-#: client/editor/src/schema/definitions.ts:1395
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:513
+#: client/editor/src/schema/definitions.ts:1416
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:516
 msgid "GroupLayout.RowDescription"
 msgstr ""
 
 #: client/editor/src/inspector/layout/group-layout.ts:25
-#: client/editor/src/schema/definitions.ts:1401
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:514
+#: client/editor/src/schema/definitions.ts:1422
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:517
 msgid "GroupLayout.Stack"
 msgstr ""
 
 #: client/editor/src/canvas/group-appender.ts:86
 #: client/editor/src/inspector/layout/group-layout.ts:25
-#: client/editor/src/schema/definitions.ts:1402
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:514
+#: client/editor/src/schema/definitions.ts:1423
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:517
 msgid "GroupLayout.StackDescription"
 msgstr ""
 
@@ -10325,13 +10358,13 @@ msgstr ""
 msgid "Helpers.RequestFailedHTTP"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1682
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:862
+#: client/editor/src/schema/definitions.ts:1703
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:865
 msgid "HomeLink.Description"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1681
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:862
+#: client/editor/src/schema/definitions.ts:1702
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:865
 msgid "HomeLink.Title"
 msgstr ""
 
@@ -11263,12 +11296,12 @@ msgstr ""
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:44
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:71
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:25
-#: client/editor/src/schema/definitions.ts:1688
+#: client/editor/src/schema/definitions.ts:1709
 #: client/editor/src/toolbar/ImageLinkControl.tsx:384
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:306
 #: client/editor/src/toolbar/WpLinkPopover.tsx:422
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:866
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1212
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:869
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1215
 msgid "ImageLink.OpenInNewWindow"
 msgstr ""
 
@@ -12154,7 +12187,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:651
 #: client/editor/src/toolbar/BlockToolbar.tsx:62
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:268
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:889
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:892
 msgid "Labels.Width"
 msgstr ""
 
@@ -12198,8 +12231,8 @@ msgstr ""
 msgid "LatestPosts.Count"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1598
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:924
+#: client/editor/src/schema/definitions.ts:1619
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:927
 msgid "LatestPosts.Description"
 msgstr ""
 
@@ -12286,8 +12319,8 @@ msgstr ""
 msgid "LatestPosts.Sorting"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1597
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:924
+#: client/editor/src/schema/definitions.ts:1618
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:927
 msgid "LatestPosts.Title"
 msgstr ""
 
@@ -12365,8 +12398,8 @@ msgstr ""
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:158
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:366
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:374
-#: client/editor/src/schema/definitions.ts:1272
-#: client/editor/src/schema/definitions.ts:1479
+#: client/editor/src/schema/definitions.ts:1293
+#: client/editor/src/schema/definitions.ts:1500
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:285
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:773
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:774
@@ -12374,8 +12407,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:93
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:587
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:588
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:460
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:844
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:463
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:847
 msgid "LayoutPanel.Layout"
 msgstr ""
 
@@ -12557,7 +12590,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/CommentModerate.razor:50
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:265
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:50
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1205
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1208
 msgid "Linkoptions.URL"
 msgstr ""
 
@@ -12911,7 +12944,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ResetPassword.razor:55
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:41
 #: src/NetPress.Admin/Services/AuditListService.cs:139
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1098
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1101
 #: src/NetPress.Theming/core/parts/loginout.liquid:12
 #: src/NetPress.Theming/core/parts/loginout.liquid:15
 #: src/NetPress.Theming/core/templates/account-login.liquid:3
@@ -12959,8 +12992,8 @@ msgstr ""
 msgid "Login.UsernameOrEmailAddress"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1860
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1097
+#: client/editor/src/schema/definitions.ts:1881
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1100
 msgid "Loginout.Description"
 msgstr ""
 
@@ -12968,8 +13001,8 @@ msgstr ""
 msgid "Loginout.DisplayAsForm"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1862
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1098
+#: client/editor/src/schema/definitions.ts:1883
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1101
 msgid "Loginout.FormKeyword"
 msgstr ""
 
@@ -12977,8 +13010,8 @@ msgstr ""
 msgid "Loginout.RedirectCurrent"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1859
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1097
+#: client/editor/src/schema/definitions.ts:1880
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1100
 msgid "Loginout.Title"
 msgstr ""
 
@@ -13615,7 +13648,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/MediaImageEdit.razor:91
 #: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:40
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:881
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:884
 msgid "MediaImageEdit.Height"
 msgstr ""
 
@@ -14480,11 +14513,11 @@ msgstr ""
 msgid "MenuEditor.CurrentlySetTo"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1654
+#: client/editor/src/schema/definitions.ts:1675
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:260
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:158
 #: src/NetPress.Admin/Services/MenuEditorService.cs:812
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1202
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1205
 msgid "MenuEditor.CustomLinks"
 msgstr ""
 
@@ -14494,8 +14527,8 @@ msgstr ""
 
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:272
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:278
-#: client/editor/src/schema/definitions.ts:1664
-#: client/editor/src/schema/definitions.ts:1687
+#: client/editor/src/schema/definitions.ts:1685
+#: client/editor/src/schema/definitions.ts:1708
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:396
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:266
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:269
@@ -14504,8 +14537,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:160
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:82
 #: src/NetPress.Admin/Services/TermListService.cs:159
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:865
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1209
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:868
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1212
 msgid "MenuEditor.Description"
 msgstr ""
 
@@ -14688,8 +14721,8 @@ msgstr ""
 #: client/editor/src/inspector/BlockAdvanced.tsx:155
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:101
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:55
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:517
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:845
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:520
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:848
 msgid "MenuItemRows.NavigationLabel"
 msgstr ""
 
@@ -15183,19 +15216,19 @@ msgstr ""
 msgid "Navigation.OverlayAlways"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1629
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:871
+#: client/editor/src/schema/definitions.ts:1650
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:874
 msgid "Navigation.OverlayCloseBlock"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1632
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:873
+#: client/editor/src/schema/definitions.ts:1653
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:876
 msgid "Navigation.OverlayCloseDescription"
 msgstr ""
 
 #: client/editor/src/inspector/NavigationOverlayClosePanel.tsx:24
-#: client/editor/src/schema/definitions.ts:1643
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:874
+#: client/editor/src/schema/definitions.ts:1664
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:877
 msgid "Navigation.OverlayCloseDisplay"
 msgstr ""
 
@@ -15227,7 +15260,7 @@ msgid "Navigation.OverlayNever"
 msgstr ""
 
 #: client/editor/src/inspector/NavigationOverlayControl.tsx:67
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:849
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:852
 msgid "Navigation.OverlayTemplate"
 msgstr ""
 
@@ -15243,7 +15276,7 @@ msgid "Navigation.OverlayTemplateTitle"
 msgstr ""
 
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:316
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:850
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:853
 msgid "Navigation.OverlayVisibility"
 msgstr ""
 
@@ -15311,8 +15344,8 @@ msgid "Navigation.ShowSubmenuIcon"
 msgstr ""
 
 #: client/editor/src/canvas/views/region-submenu.ts:6
-#: client/editor/src/schema/definitions.ts:1654
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1202
+#: client/editor/src/schema/definitions.ts:1675
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1205
 msgid "Navigation.Submenu"
 msgstr ""
 
@@ -15330,7 +15363,7 @@ msgstr ""
 #: client/editor/src/canvas/views/index.ts:242
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:136
 #: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:84
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:581
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:584
 msgid "Navigation.TemplatePart"
 msgstr ""
 
@@ -15925,8 +15958,8 @@ msgstr ""
 msgid "PageList.ConvertDescription"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1509
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:900
+#: client/editor/src/schema/definitions.ts:1530
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:903
 msgid "PageList.Description"
 msgstr ""
 
@@ -15968,9 +16001,9 @@ msgstr ""
 msgid "PageList.ParentHelp"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1508
+#: client/editor/src/schema/definitions.ts:1529
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:158
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:899
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:902
 msgid "PageList.Title"
 msgstr ""
 
@@ -16433,7 +16466,7 @@ msgid "PatternsPanel.Synced"
 msgstr ""
 
 #: client/editor/src/inserter/PatternsPanel.tsx:128
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:571
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:574
 msgid "PatternsPanel.SyncedPattern"
 msgstr ""
 
@@ -18050,8 +18083,8 @@ msgstr ""
 msgid "PostAuthor.TemplatePlaceholder"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1790
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1008
+#: client/editor/src/schema/definitions.ts:1811
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1011
 msgid "PostAuthorBiography.Description"
 msgstr ""
 
@@ -18059,18 +18092,18 @@ msgstr ""
 msgid "PostAuthorBiography.Placeholder"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1789
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1008
+#: client/editor/src/schema/definitions.ts:1810
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1011
 msgid "PostAuthorBiography.Title"
 msgstr ""
 
 #: client/editor/src/schema/post-definitions.ts:23
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:833
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:836
 msgid "PostAuthorName.Description"
 msgstr ""
 
 #: client/editor/src/schema/post-definitions.ts:23
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:833
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:836
 #: src/NetPress.Blocks/Core/PostAuthorNameBlock.cs:44
 msgid "PostAuthorName.Title"
 msgstr ""
@@ -18092,23 +18125,23 @@ msgid_plural "PostComments.CommentsWithTitle"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/editor/src/schema/definitions.ts:1802
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1041
+#: client/editor/src/schema/definitions.ts:1823
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1044
 msgid "PostComments.CountDescription"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1801
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1041
+#: client/editor/src/schema/definitions.ts:1822
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1044
 msgid "PostComments.CountTitle"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1811
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1048
+#: client/editor/src/schema/definitions.ts:1832
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1051
 msgid "PostComments.LinkDescription"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1810
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1048
+#: client/editor/src/schema/definitions.ts:1831
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1051
 msgid "PostComments.LinkTitle"
 msgstr ""
 
@@ -18121,8 +18154,8 @@ msgstr ""
 msgid "PostComments.NoCommentsWithTitle"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1820
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1057
+#: client/editor/src/schema/definitions.ts:1841
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1060
 msgid "PostCommentsForm.Description"
 msgstr ""
 
@@ -18150,7 +18183,7 @@ msgid "PostCommentsForm.LeaveReply"
 msgstr ""
 
 #: client/editor/src/canvas/views/loginout.ts:18
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1098
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1101
 #: src/NetPress.Theming/core/parts/comment-form-notes.liquid:4
 #: src/NetPress.Theming/core/parts/loginout.liquid:4
 msgid "PostCommentsForm.LogOut"
@@ -18180,8 +18213,8 @@ msgstr ""
 msgid "PostCommentsForm.RequiredFields"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1819
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1057
+#: client/editor/src/schema/definitions.ts:1840
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1060
 msgid "PostCommentsForm.Title"
 msgstr ""
 
@@ -18190,7 +18223,7 @@ msgid "PostCommentsForm.Website"
 msgstr ""
 
 #: client/editor/src/schema/post-definitions.ts:20
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:702
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:705
 msgid "PostContent.Description"
 msgstr ""
 
@@ -18219,7 +18252,7 @@ msgid "PostContent.Recursive"
 msgstr ""
 
 #: client/editor/src/schema/post-definitions.ts:20
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:702
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:705
 msgid "PostContent.Title"
 msgstr ""
 
@@ -18276,19 +18309,19 @@ msgid "PostDateSettings.ModifiedDate"
 msgstr ""
 
 #: client/editor/src/inspector/BlockPanel.tsx:311
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:738
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:741
 msgid "PostDateSettings.ModifiedDateDescription"
 msgstr ""
 
 #: client/editor/src/inspector/BlockPanel.tsx:307
 #: client/editor/src/inspector/BlockPanel.tsx:339
 #: client/editor/src/inspector/PostDateSettingsPanel.tsx:139
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:737
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:740
 msgid "PostDateSettings.PostDate"
 msgstr ""
 
 #: client/editor/src/inspector/BlockPanel.tsx:313
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:737
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:740
 msgid "PostDateSettings.PostDateDescription"
 msgstr ""
 
@@ -18359,12 +18392,12 @@ msgid "PostFormat.Video"
 msgstr ""
 
 #: client/editor/src/schema/post-definitions.ts:29
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:814
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:817
 msgid "PostLeafSettings.AuthorDeprecated"
 msgstr ""
 
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:33
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:815
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:818
 msgid "PostLeafSettings.AuthorDeprecatedDescription"
 msgstr ""
 
@@ -18451,8 +18484,8 @@ msgstr ""
 msgid "PostNavigation.Chevron"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1873
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1065
+#: client/editor/src/schema/definitions.ts:1894
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1068
 msgid "PostNavigation.Description"
 msgstr ""
 
@@ -18462,8 +18495,8 @@ msgid "PostNavigation.ExampleTitle"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-navigation-link.ts:37
-#: client/editor/src/schema/definitions.ts:1876
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1068
+#: client/editor/src/schema/definitions.ts:1897
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1071
 msgid "PostNavigation.Label"
 msgstr ""
 
@@ -18476,14 +18509,14 @@ msgstr ""
 msgid "PostNavigation.Next"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1885
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1078
+#: client/editor/src/schema/definitions.ts:1906
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1081
 msgid "PostNavigation.NextDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-navigation-link.ts:74
-#: client/editor/src/schema/definitions.ts:1885
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1078
+#: client/editor/src/schema/definitions.ts:1906
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1081
 #: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:71
 msgid "PostNavigation.NextPost"
 msgstr ""
@@ -18503,14 +18536,14 @@ msgstr ""
 msgid "PostNavigation.Previous"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1884
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1077
+#: client/editor/src/schema/definitions.ts:1905
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1080
 msgid "PostNavigation.PreviousDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-navigation-link.ts:74
-#: client/editor/src/schema/definitions.ts:1884
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1077
+#: client/editor/src/schema/definitions.ts:1905
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1080
 #: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:71
 msgid "PostNavigation.PreviousPost"
 msgstr ""
@@ -18533,8 +18566,8 @@ msgstr ""
 msgid "PostNavigation.Taxonomy"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1872
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1065
+#: client/editor/src/schema/definitions.ts:1893
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1068
 msgid "PostNavigation.Title"
 msgstr ""
 
@@ -18602,7 +18635,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:84
 #: src/NetPress.Admin/Services/AuditListService.cs:359
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:161
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:754
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:757
 msgid "PostSummary.Excerpt"
 msgstr ""
 
@@ -18659,11 +18692,11 @@ msgstr ""
 msgid "PostTemplate.ListView"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1937
+#: client/editor/src/schema/definitions.ts:1958
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:257
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:693
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:27
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1023
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1026
 msgid "PostTerms.Categories"
 msgstr ""
 
@@ -18686,7 +18719,7 @@ msgstr ""
 #: client/editor/src/canvas/views/post-terms.tsx:56
 #: client/editor/src/canvas/views/post-terms.tsx:59
 #: client/editor/src/canvas/views/post-terms.tsx:70
-#: client/editor/src/schema/definitions.ts:1931
+#: client/editor/src/schema/definitions.ts:1952
 msgid "PostTerms.Prefix"
 msgstr ""
 
@@ -18701,17 +18734,17 @@ msgstr ""
 #: client/editor/src/canvas/views/post-terms.tsx:56
 #: client/editor/src/canvas/views/post-terms.tsx:59
 #: client/editor/src/canvas/views/post-terms.tsx:70
-#: client/editor/src/schema/definitions.ts:1931
+#: client/editor/src/schema/definitions.ts:1952
 msgid "PostTerms.Suffix"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1938
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1024
+#: client/editor/src/schema/definitions.ts:1959
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1027
 msgid "PostTerms.Tags"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1927
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1016
+#: client/editor/src/schema/definitions.ts:1948
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1019
 msgid "PostTerms.Title"
 msgstr ""
 
@@ -18725,8 +18758,8 @@ msgid_plural "PostTimeToRead.Characters"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/editor/src/schema/definitions.ts:1909
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1029
+#: client/editor/src/schema/definitions.ts:1930
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1032
 msgid "PostTimeToRead.Description"
 msgstr ""
 
@@ -18744,28 +18777,28 @@ msgstr[1] ""
 msgid "PostTimeToRead.Range"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1920
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1036
+#: client/editor/src/schema/definitions.ts:1941
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1039
 msgid "PostTimeToRead.TimeDescription"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1920
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1036
+#: client/editor/src/schema/definitions.ts:1941
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1039
 msgid "PostTimeToRead.TimeTitle"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1908
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1029
+#: client/editor/src/schema/definitions.ts:1929
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1032
 msgid "PostTimeToRead.Title"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1921
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1037
+#: client/editor/src/schema/definitions.ts:1942
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1040
 msgid "PostTimeToRead.WordCountDescription"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1921
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1037
+#: client/editor/src/schema/definitions.ts:1942
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1040
 msgid "PostTimeToRead.WordCountTitle"
 msgstr ""
 
@@ -18806,8 +18839,8 @@ msgid "PostsPlugin.PageSingular"
 msgstr ""
 
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:145
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:573
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:574
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:576
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:577
 msgid "PostsPlugin.Pattern"
 msgstr ""
 
@@ -18836,7 +18869,7 @@ msgstr ""
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:160
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:176
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:178
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:573
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:576
 msgid "PostsPlugin.Synced"
 msgstr ""
 
@@ -19465,7 +19498,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:172
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:176
 #: client/editor/src/schema/query-definitions.ts:51
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:624
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:627
 msgid "QueryPaginationPanel.Arrow"
 msgstr ""
 
@@ -19481,7 +19514,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:71
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:202
 #: client/editor/src/schema/query-definitions.ts:68
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:649
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:652
 msgid "QueryPaginationPanel.NumberOfLinks"
 msgstr ""
 
@@ -19491,7 +19524,7 @@ msgstr ""
 
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:191
 #: client/editor/src/schema/query-definitions.ts:52
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:625
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:628
 msgid "QueryPaginationPanel.ShowLabelText"
 msgstr ""
 
@@ -19614,7 +19647,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:385
 #: client/editor/src/inspector/query/QueryPanel.tsx:612
 #: client/editor/src/schema/query-definitions.ts:24
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:596
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:599
 msgid "QueryPanel.MaxPagesToShow"
 msgstr ""
 
@@ -19635,7 +19668,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:384
 #: client/editor/src/inspector/query/QueryPanel.tsx:602
 #: client/editor/src/schema/query-definitions.ts:23
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:595
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:598
 msgid "QueryPanel.Offset"
 msgstr ""
 
@@ -19717,7 +19750,7 @@ msgstr ""
 #: client/npui/src/behaviors/password.ts:251
 #: client/npui/src/behaviors/reveal.ts:32
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:158
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:739
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:742
 msgid "QueryPanel.Show"
 msgstr ""
 
@@ -19731,13 +19764,13 @@ msgid "QueryPanel.StickyPostsAlwaysAppearFirstRegardlessOfTheirPublishDate"
 msgstr ""
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:637
-#: client/editor/src/schema/definitions.ts:1427
+#: client/editor/src/schema/definitions.ts:1448
 #: client/editor/src/schema/query-definitions.ts:41
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:81
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:468
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:516
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:613
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:950
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:471
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:519
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:616
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:953
 msgid "QueryPanel.Tag"
 msgstr ""
 
@@ -19746,7 +19779,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:221
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:231
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:245
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:599
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:602
 msgid "QueryPanel.Taxonomy"
 msgstr ""
 
@@ -19796,7 +19829,7 @@ msgstr ""
 #: client/editor/src/canvas/views/QueryStarter.tsx:63
 #: client/editor/src/inspector/query/QueryPanel.tsx:444
 #: client/editor/src/schema/query-definitions.ts:16
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:590
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:593
 msgid "QueryStarter.QueryLoop"
 msgstr ""
 
@@ -19836,8 +19869,8 @@ msgstr ""
 msgid "QueryTermPicker.UnableToLoadItems"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1901
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1091
+#: client/editor/src/schema/definitions.ts:1922
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1094
 msgid "QueryTitle.ArchiveDescription"
 msgstr ""
 
@@ -19859,8 +19892,8 @@ msgstr ""
 msgid "QueryTitle.ArchivePreviewWithType"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1901
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1091
+#: client/editor/src/schema/definitions.ts:1922
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1094
 msgid "QueryTitle.ArchiveTitle"
 msgstr ""
 
@@ -19905,8 +19938,8 @@ msgstr ""
 msgid "QueryTitle.DayPrefix"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1891
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1082
+#: client/editor/src/schema/definitions.ts:1912
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1085
 msgid "QueryTitle.Description"
 msgstr ""
 
@@ -19936,8 +19969,8 @@ msgstr ""
 msgid "QueryTitle.Name"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1903
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1093
+#: client/editor/src/schema/definitions.ts:1924
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1096
 msgid "QueryTitle.PostTypeDescription"
 msgstr ""
 
@@ -19954,8 +19987,8 @@ msgstr ""
 msgid "QueryTitle.PostTypePreviewLabel"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1903
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1093
+#: client/editor/src/schema/definitions.ts:1924
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1096
 msgid "QueryTitle.PostTypeTitle"
 msgstr ""
 
@@ -19963,8 +19996,8 @@ msgstr ""
 msgid "QueryTitle.Quotes"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1902
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1092
+#: client/editor/src/schema/definitions.ts:1923
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1095
 msgid "QueryTitle.SearchDescription"
 msgstr ""
 
@@ -19977,8 +20010,8 @@ msgstr ""
 msgid "QueryTitle.SearchResultsFor"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1902
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1092
+#: client/editor/src/schema/definitions.ts:1923
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1095
 msgid "QueryTitle.SearchResultsTitle"
 msgstr ""
 
@@ -20008,8 +20041,8 @@ msgstr ""
 msgid "QueryTitle.TagPrefix"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1890
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1082
+#: client/editor/src/schema/definitions.ts:1911
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1085
 msgid "QueryTitle.Title"
 msgstr ""
 
@@ -20027,14 +20060,14 @@ msgstr ""
 msgid "QueryTitle.YearPrefix"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1461
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:680
+#: client/editor/src/schema/definitions.ts:1482
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:683
 msgid "QueryTotal.Description"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1466
+#: client/editor/src/schema/definitions.ts:1487
 #: client/editor/src/toolbar/BlockTools.tsx:1084
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:682
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:685
 msgid "QueryTotal.Display"
 msgstr ""
 
@@ -20058,8 +20091,8 @@ msgstr ""
 
 #: client/editor/src/canvas/views/query-total.ts:67
 #: client/editor/src/canvas/views/query-total.ts:96
-#: client/editor/src/schema/definitions.ts:1460
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:680
+#: client/editor/src/schema/definitions.ts:1481
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:683
 msgid "QueryTotal.Title"
 msgstr ""
 
@@ -20071,7 +20104,7 @@ msgstr ""
 #: client/editor/src/inserter/MediaPanel.tsx:488
 #: client/editor/src/inserter/PatternExplorer.tsx:127
 #: client/editor/src/schema/query-definitions.ts:71
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:658
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:661
 #: src/NetPress.Theming/core/parts/comments.liquid:10
 #: src/NetPress.UI/NpText.cs:26
 msgid "Querypagination.NextPage"
@@ -20079,7 +20112,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/query-pagination.ts:84
 #: client/editor/src/schema/query-definitions.ts:75
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:660
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:663
 msgid "Querypagination.NextPageLink"
 msgstr ""
 
@@ -20089,7 +20122,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:852
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:25
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryPager.razor:5
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:622
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:625
 #: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:127
 msgid "Querypagination.Pagination"
 msgstr ""
@@ -20098,7 +20131,7 @@ msgstr ""
 #: client/editor/src/inserter/MediaPanel.tsx:479
 #: client/editor/src/inserter/PatternExplorer.tsx:124
 #: client/editor/src/schema/query-definitions.ts:57
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:636
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:639
 #: src/NetPress.Theming/core/parts/comments.liquid:9
 #: src/NetPress.UI/NpText.cs:25
 msgid "Querypagination.PreviousPage"
@@ -20106,7 +20139,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/query-pagination.ts:84
 #: client/editor/src/schema/query-definitions.ts:61
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:638
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:641
 msgid "Querypagination.PreviousPageLink"
 msgstr ""
 
@@ -20173,14 +20206,14 @@ msgstr ""
 msgid "Quote.RemoveCitation"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1495
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:767
+#: client/editor/src/schema/definitions.ts:1516
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:770
 msgid "ReadMore.Description"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1500
+#: client/editor/src/schema/definitions.ts:1521
 #: client/editor/src/schema/schema.ts:404
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:769
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:772
 msgid "ReadMore.LinkText"
 msgstr ""
 
@@ -20193,8 +20226,8 @@ msgstr ""
 msgid "ReadMore.ScreenReaderSuffix"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1494
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:767
+#: client/editor/src/schema/definitions.ts:1515
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:770
 msgid "ReadMore.Title"
 msgstr ""
 
@@ -20925,7 +20958,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:154
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:611
 #: src/NetPress.Admin/Services/AuditListService.cs:367
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:606
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:609
 msgid "Rows.Order"
 msgstr ""
 
@@ -21009,7 +21042,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:636
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:639
 #: src/NetPress.Admin/Services/ContentListService.cs:900
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:608
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:611
 msgid "Rows.Sticky"
 msgstr ""
 
@@ -21122,13 +21155,13 @@ msgstr ""
 msgid "Rss.URL"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1575
+#: client/editor/src/schema/definitions.ts:1596
 #: src/NetPress.Blocks/Core/CoreBlocks.Rss.cs:10
 msgid "RssBlock.AtomKeyword"
 msgstr ""
 
 #: client/editor/src/canvas/views/rss.tsx:138
-#: client/editor/src/schema/definitions.ts:1574
+#: client/editor/src/schema/definitions.ts:1595
 #: src/NetPress.Blocks/Core/CoreBlocks.Rss.cs:8
 msgid "RssBlock.Description"
 msgstr ""
@@ -21139,7 +21172,7 @@ msgstr ""
 msgid "RssBlock.EmptyError"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1575
+#: client/editor/src/schema/definitions.ts:1596
 #: src/NetPress.Blocks/Core/CoreBlocks.Rss.cs:10
 msgid "RssBlock.FeedKeyword"
 msgstr ""
@@ -21158,7 +21191,7 @@ msgstr ""
 msgid "RssBlock.HttpError"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1573
+#: client/editor/src/schema/definitions.ts:1594
 #: src/NetPress.Blocks/Core/CoreBlocks.Rss.cs:8
 msgid "RssBlock.Title"
 msgstr ""
@@ -21274,8 +21307,8 @@ msgstr ""
 msgid "SearchBlock.ButtonText"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1829
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1120
+#: client/editor/src/schema/definitions.ts:1850
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1123
 msgid "SearchBlock.Description"
 msgstr ""
 
@@ -21284,8 +21317,8 @@ msgstr ""
 msgid "SearchBlock.Expand"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1830
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1121
+#: client/editor/src/schema/definitions.ts:1851
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1124
 msgid "SearchBlock.Find"
 msgstr ""
 
@@ -21329,8 +21362,8 @@ msgstr ""
 
 #: client/editor/src/app/NavigationWorkspacePanel.tsx:78
 #: client/editor/src/canvas/views/search.ts:146
-#: client/editor/src/schema/definitions.ts:1828
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1120
+#: client/editor/src/schema/definitions.ts:1849
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1123
 #: src/NetPress.Blocks/Core/SearchBlock.cs:20
 msgid "SearchBlock.Title"
 msgstr ""
@@ -21587,14 +21620,14 @@ msgstr ""
 msgid "Separator.DefaultHR"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1151
+#: client/editor/src/schema/definitions.ts:1172
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:123
 msgid "Separator.Dots"
 msgstr ""
 
 #: client/editor/src/inspector/supports.tsx:648
-#: client/editor/src/schema/definitions.ts:1162
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:448
+#: client/editor/src/schema/definitions.ts:1183
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:451
 msgid "Separator.Element"
 msgstr ""
 
@@ -21639,8 +21672,8 @@ msgstr ""
 msgid "Separator.New"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1170
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:452
+#: client/editor/src/schema/definitions.ts:1191
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:455
 msgid "Separator.Opacity"
 msgstr ""
 
@@ -21668,7 +21701,7 @@ msgstr ""
 msgid "Separator.Variation"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1145
+#: client/editor/src/schema/definitions.ts:1166
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:122
 msgid "Separator.Wide"
 msgstr ""
@@ -21886,11 +21919,11 @@ msgid "SetupPage.SiteInfo"
 msgstr ""
 
 #: client/editor/src/app/mount.ts:442
-#: client/editor/src/schema/definitions.ts:1708
+#: client/editor/src/schema/definitions.ts:1729
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:110
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:8
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:45
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1184
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1187
 msgid "SetupPage.SiteTitle"
 msgstr ""
 
@@ -22027,7 +22060,7 @@ msgid "ShellChangeFlash.StepPluginReasonTheSiteWasNotChanged"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:547
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1175
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1178
 msgid "Shortcode.Description"
 msgstr ""
 
@@ -22041,7 +22074,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/shortcode.ts:13
 #: client/editor/src/schema/definitions.ts:546
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1175
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1178
 msgid "Shortcode.Title"
 msgstr ""
 
@@ -22824,8 +22857,8 @@ msgstr ""
 
 #: client/editor/src/inspector/BlockPanel.tsx:766
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:23
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:890
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1195
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:893
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1198
 msgid "SiteIdentity.LinkToHome"
 msgstr ""
 
@@ -22834,15 +22867,15 @@ msgstr ""
 msgid "SiteIdentity.Logo"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1708
+#: client/editor/src/schema/definitions.ts:1729
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:12
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1184
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1187
 msgid "SiteIdentity.Tagline"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1709
+#: client/editor/src/schema/definitions.ts:1730
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:15
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1186
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1189
 msgid "SiteIdentity.TaglineDescription"
 msgstr ""
 
@@ -22850,9 +22883,9 @@ msgstr ""
 msgid "SiteIdentity.TaglinePlaceholder"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1709
+#: client/editor/src/schema/definitions.ts:1730
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:11
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:1186
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:1189
 msgid "SiteIdentity.TitleDescription"
 msgstr ""
 
@@ -22865,8 +22898,8 @@ msgstr ""
 msgid "SiteLogo.Choose"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1729
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:888
+#: client/editor/src/schema/definitions.ts:1750
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:891
 msgid "SiteLogo.Description"
 msgstr ""
 
@@ -22882,7 +22915,7 @@ msgstr ""
 msgid "SiteLogo.Media"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1743
+#: client/editor/src/schema/definitions.ts:1764
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:131
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:133
 msgid "SiteLogo.Rounded"
@@ -22892,10 +22925,10 @@ msgstr ""
 msgid "SiteLogo.Settings"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1728
+#: client/editor/src/schema/definitions.ts:1749
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:65
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:70
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:887
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:890
 msgid "SiteLogo.Title"
 msgstr ""
 
@@ -23080,7 +23113,7 @@ msgid "SiteSettingsPage.Custom"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:114
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:736
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:739
 msgid "SiteSettingsPage.DateFormat"
 msgstr ""
 
@@ -23159,7 +23192,7 @@ msgstr ""
 msgid "SocialLinks.ChangeService"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1546
+#: client/editor/src/schema/definitions.ts:1567
 #: src/NetPress.Blocks/Core/CoreBlocks.Social.cs:13
 msgid "SocialLinks.Description"
 msgstr ""
@@ -23190,13 +23223,13 @@ msgstr ""
 msgid "SocialLinks.IconColor"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1564
+#: client/editor/src/schema/definitions.ts:1585
 #: src/NetPress.Blocks/Core/CoreBlocks.Social.cs:30
 msgid "SocialLinks.IconDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/social-links.tsx:176
-#: client/editor/src/schema/definitions.ts:1563
+#: client/editor/src/schema/definitions.ts:1584
 #: src/NetPress.Blocks/Core/CoreBlocks.Social.cs:30
 msgid "SocialLinks.IconTitle"
 msgstr ""
@@ -23205,12 +23238,12 @@ msgstr ""
 msgid "SocialLinks.Large"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1547
+#: client/editor/src/schema/definitions.ts:1568
 #: src/NetPress.Blocks/Core/CoreBlocks.Social.cs:14
 msgid "SocialLinks.LinksKeyword"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1559
+#: client/editor/src/schema/definitions.ts:1580
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:137
 msgid "SocialLinks.LogosOnly"
 msgstr ""
@@ -23223,7 +23256,7 @@ msgstr ""
 msgid "SocialLinks.Normal"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1559
+#: client/editor/src/schema/definitions.ts:1580
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:138
 msgid "SocialLinks.PillShape"
 msgstr ""
@@ -23251,7 +23284,7 @@ msgstr ""
 msgid "SocialLinks.TextHelp"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1545
+#: client/editor/src/schema/definitions.ts:1566
 #: src/NetPress.Blocks/Core/CoreBlocks.Social.cs:13
 msgid "SocialLinks.Title"
 msgstr ""
@@ -23456,8 +23489,8 @@ msgstr ""
 msgid "SocialService.youtube"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1750
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:880
+#: client/editor/src/schema/definitions.ts:1771
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:883
 msgid "Spacer.Description"
 msgstr ""
 
@@ -23486,8 +23519,8 @@ msgstr ""
 msgid "Spacer.SettingsOptions"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1749
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:880
+#: client/editor/src/schema/definitions.ts:1770
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:883
 msgid "Spacer.Title"
 msgstr ""
 
@@ -23663,13 +23696,13 @@ msgstr ""
 msgid "Table.SplitCell"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1356
+#: client/editor/src/schema/definitions.ts:1377
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:125
 msgid "Table.Stripes"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1771
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:987
+#: client/editor/src/schema/definitions.ts:1792
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:990
 msgid "TagCloud.Description"
 msgstr ""
 
@@ -23729,8 +23762,8 @@ msgstr ""
 msgid "TagCloud.Taxonomy"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1770
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:987
+#: client/editor/src/schema/definitions.ts:1791
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:990
 msgid "TagCloud.Title"
 msgstr ""
 
@@ -24404,18 +24437,18 @@ msgstr ""
 msgid "Terms.ViewTheArchive"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1525
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:910
+#: client/editor/src/schema/definitions.ts:1546
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:913
 msgid "TermsList.Categories"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1525
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:910
+#: client/editor/src/schema/definitions.ts:1546
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:913
 msgid "TermsList.CategoriesDescription"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1520
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:908
+#: client/editor/src/schema/definitions.ts:1541
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:911
 msgid "TermsList.Description"
 msgstr ""
 
@@ -24430,8 +24463,8 @@ msgstr ""
 #: client/editor/src/canvas/views/categories.ts:35
 #: client/editor/src/canvas/views/categories.ts:59
 #: client/editor/src/canvas/views/categories.ts:201
-#: client/editor/src/schema/definitions.ts:1536
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:917
+#: client/editor/src/schema/definitions.ts:1557
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:920
 msgid "TermsList.LabelText"
 msgstr ""
 
@@ -24478,10 +24511,10 @@ msgstr ""
 msgid "TermsList.Taxonomy"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1519
-#: client/editor/src/schema/definitions.ts:1524
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:907
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:909
+#: client/editor/src/schema/definitions.ts:1540
+#: client/editor/src/schema/definitions.ts:1545
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:910
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:912
 msgid "TermsList.Title"
 msgstr ""
 
@@ -24505,8 +24538,8 @@ msgstr ""
 msgid "TermsQuery.ChooseVariation"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1965
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:974
+#: client/editor/src/schema/definitions.ts:1986
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:977
 msgid "TermsQuery.Count"
 msgstr ""
 
@@ -24526,8 +24559,8 @@ msgstr ""
 msgid "TermsQuery.CustomDescription"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1973
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:980
+#: client/editor/src/schema/definitions.ts:1994
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:983
 msgid "TermsQuery.Description"
 msgstr ""
 
@@ -24562,8 +24595,8 @@ msgstr ""
 msgid "TermsQuery.MaxTerms"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1953
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:964
+#: client/editor/src/schema/definitions.ts:1974
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:967
 msgid "TermsQuery.Name"
 msgstr ""
 
@@ -24653,14 +24686,14 @@ msgstr ""
 msgid "TermsQuery.Taxonomy"
 msgstr ""
 
-#: client/editor/src/schema/definitions.ts:1944
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:955
+#: client/editor/src/schema/definitions.ts:1965
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:958
 msgid "TermsQuery.Template"
 msgstr ""
 
 #: client/editor/src/canvas/views/terms-query.tsx:131
-#: client/editor/src/schema/definitions.ts:1759
-#: src/NetPress.Blocks/Core/CoreBlocks.cs:948
+#: client/editor/src/schema/definitions.ts:1780
+#: src/NetPress.Blocks/Core/CoreBlocks.cs:951
 msgid "TermsQuery.Title"
 msgstr ""
 
@@ -27119,7 +27152,7 @@ msgstr ""
 #: client/editor/src/canvas/table-caption.ts:82
 #: client/editor/src/canvas/views/audio.ts:75
 #: client/editor/src/canvas/views/bindings.ts:116
-#: client/editor/src/canvas/views/embed.ts:127
+#: client/editor/src/canvas/views/embed.ts:130
 #: client/editor/src/canvas/views/image.ts:74
 #: client/editor/src/canvas/views/video.ts:66
 #: client/editor/src/toolbar/CaptionButton.tsx:18

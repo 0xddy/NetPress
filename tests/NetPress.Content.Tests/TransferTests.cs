@@ -1792,6 +1792,154 @@ public sealed class TransferTests
         }
     }
 
+    [Fact]
+    public async Task SpeakerDeck及Flickr与Cloudup经公开Wxr往返保留原生嵌入()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var author = (await TestUsers.CreateAsync(site, Ct)).Admin.GetUserId();
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var importer = services.GetRequiredService<IWxrImporter>();
+        var store = services.GetRequiredService<IContentStore>();
+        const string slug = "w102-public-embeds";
+        const string caption = "<strong>媒体说明</strong>";
+        const string deck = "https://speakerdeck.com/jnunemaker/atom";
+        const string widescreen = "wp-embed-aspect-16-9";
+        var embeds = new (string Provider, string Url, string Type, bool Resize, string? Aspect, int Width, int Height)[]
+        {
+            ("speaker-deck", deck, "rich", true, widescreen, 0, 0),
+            ("speaker-deck", deck + "?slide=3", "rich", true, widescreen, 600, 337),
+            ("speaker-deck", deck, "rich", true, "wp-embed-aspect-4-3", 600, 450),
+            ("speaker-deck", deck, "rich", true, null, 600, 400),
+            ("speaker-deck", deck, "rich", false, null, 600, 337),
+            ("flickr", "https://www.flickr.com/photos/nasacommons/9458245263/", "photo", true, null, 0, 0),
+            ("flickr", "https://flic.kr/p/fpMYNc", "photo", false, null, 0, 0),
+            ("flickr", "https://www.flickr.com/photos/nasacommons/albums/72157634969316957/", "rich", true, null, 0, 0),
+            ("flickr", "https://www.flickr.com/photos/nasacommons/sets/72157634969316957/", "rich", false, null, 0, 0),
+            ("cloudup", "https://cloudup.com/cI2ukH00HZ8", "photo", false, null, 0, 0),
+        };
+        var native = string.Concat(embeds.Select((embed, index) =>
+        {
+            var attrs = new JsonObject { ["className"] = "author-media", ["responsive"] = true };
+            if (index != 1)
+            {
+                attrs["url"] = embed.Url;
+                attrs["type"] = embed.Type;
+                attrs["providerNameSlug"] = embed.Provider;
+            }
+            if (embed.Provider == "speaker-deck")
+                attrs["className"] = $"author-media {widescreen} wp-has-aspect-ratio";
+            if (!embed.Resize)
+                attrs["allowResponsive"] = false;
+            return $"<!-- wp:embed {attrs.ToJsonString()} -->"
+                + $"<figure class=\"wp-block-embed is-type-{embed.Type} is-provider-{embed.Provider} wp-block-embed-{embed.Provider}\">"
+                + $"<div class=\"wp-block-embed__wrapper\">{WebUtility.HtmlEncode(embed.Url)}"
+                + "<iframe src=\"https://speakerdeck.com/player/31f86a9069ae0132dede22511952b5a3\"></iframe>"
+                + "<img src=\"https://live.staticflickr.com/3751/9458245263_f7956bf55a.jpg\"><script src=\"https://embedr.flickr.com/assets/client-code.js\"></script>"
+                + $"</div><figcaption>{caption}</figcaption></figure><!-- /wp:embed -->";
+        }));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var source = new XDocument(new XElement("rss", new XAttribute(XNamespace.Xmlns + "wp", wp), new XAttribute(XNamespace.Xmlns + "content", content),
+            new XElement("channel", new XElement(wp + "base_site_url", "https://w102-source.example"),
+                new XElement("item", new XElement("title", "公开媒体迁移"), new XElement(wp + "post_id", 1020001),
+                    new XElement(wp + "post_name", slug), new XElement(wp + "post_type", "post"), new XElement(wp + "status", "publish"),
+                    new XElement(content + "encoded", new XCData(native))))));
+        var imported = await ImportAsync(source, slug);
+        AssertEditable(imported.Body);
+        Assert.DoesNotContain("staticflickr.com", imported.Body.ToJson(), StringComparison.Ordinal);
+        // 模拟解析器提供绑定到原地址的演示尺寸，公开导出只写生成的比例类。
+        var blocks = imported.Body.Blocks.Zip(embeds).Select(pair =>
+        {
+            var (block, embed) = pair;
+            if (embed.Width == 0)
+            {
+                return block;
+            }
+            var attrs = JsonNode.Parse(block.Attrs!.Value.GetRawText())!.AsObject();
+            attrs["playback"] = JsonSerializer.SerializeToNode(new { url = embed.Url, width = embed.Width, height = embed.Height, kind = "rich" });
+            return new Block { Type = block.Type, Attrs = JsonSerializer.SerializeToElement(attrs) };
+        }).ToArray();
+        var saved = await store.SaveAsync(imported.ToDraft() with
+        {
+            Body = new BlockTree { Blocks = blocks },
+        }, Ct);
+        Assert.NotNull(saved.Content);
+
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        var item = Assert.Single(exported.Descendants("item"), entry => entry.Element(wp + "post_name")?.Value == slug);
+        var markup = item.Element(content + "encoded")!.Value;
+        foreach (var runtime in new[] { "<iframe", "<script", "<img", "playback" })
+        {
+            Assert.DoesNotContain(runtime, markup, StringComparison.OrdinalIgnoreCase);
+        }
+        using var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup);
+        var figures = document.QuerySelectorAll("figure.wp-block-embed");
+        Assert.Equal(embeds.Length, figures.Length);
+        foreach (var (embed, figure) in embeds.Zip(figures))
+        {
+            Assert.Contains("is-type-" + embed.Type, figure.ClassList);
+            Assert.Contains("is-provider-" + embed.Provider, figure.ClassList);
+            Assert.Contains("wp-block-embed-" + embed.Provider, figure.ClassList);
+            Assert.Contains("author-media", figure.ClassList);
+            Assert.Equal(embed.Aspect is not null, figure.ClassList.Contains("wp-has-aspect-ratio"));
+            Assert.Equal(embed.Aspect, figure.ClassList.SingleOrDefault(token => token.StartsWith("wp-embed-aspect-", StringComparison.Ordinal)));
+            Assert.Equal(embed.Url, figure.QuerySelector(".wp-block-embed__wrapper")!.TextContent.Trim());
+            Assert.Equal(caption, figure.QuerySelector("figcaption.wp-element-caption")!.InnerHtml);
+        }
+        Assert.Equal(embeds.Length, markup.Split("\"responsive\":true", StringSplitOptions.None).Length - 1);
+        const string roundtripSlug = slug + "-roundtrip";
+        item.Element(wp + "post_name")!.Value = roundtripSlug;
+        item.Element(wp + "post_id")!.Value = "1020002";
+        AssertEditable((await ImportAsync(exported, roundtripSlug)).Body);
+
+        var converter = new HtmlBlockConverter();
+        foreach (var embed in embeds)
+        {
+            var inferred = Assert.Single(converter.Convert(embed.Url).Blocks);
+            Assert.Equal("core/embed", inferred.Type);
+            Assert.Equal(embed.Provider, inferred.GetString("provider"));
+        }
+        foreach (var url in new[]
+        {
+            "https://speakerdeck.com/player/31f86a9069ae0132dede22511952b5a3", "https://speakerdeck.com:8443/jnunemaker/atom",
+            "https://www.flickr.com/photos/nasacommons/sets/72157634969316957/player", "https://flic.kr/s/fpMYNc",
+            "https://live.staticflickr.com/3751/9458245263_f7956bf55a.jpg", "https://i.cloudup.com/iikcNfbwc06.gif",
+            "https://cloudup.com.example/cI2ukH00HZ8", "https://username@cloudup.com/cI2ukH00HZ8",
+        })
+        {
+            Assert.Equal("core/paragraph", Assert.Single(converter.Convert(url).Blocks).Type);
+        }
+
+        async Task<Content> ImportAsync(XDocument wxr, string postSlug)
+        {
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(wxr.ToString()));
+            var report = await importer.ImportAsync(input, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+            Assert.Empty(report.Problems);
+            Assert.Equal(1, report.Contents);
+            return (await store.FindAsync("post", postSlug, Ct))!;
+        }
+
+        void AssertEditable(BlockTree tree)
+        {
+            Assert.Equal(embeds.Length, tree.Blocks.Count);
+            foreach (var (embed, block) in embeds.Zip(tree.Blocks))
+            {
+                Assert.Equal("core/embed", block.Type);
+                Assert.Equal(embed.Provider, block.GetString("provider"));
+                Assert.Equal(embed.Url, block.GetString("url"));
+                Assert.Equal(embed.Resize, block.GetBoolean("allowResponsive", fallback: true));
+                Assert.Equal(caption, block.GetString("caption"));
+                var classes = block.GetString("className")!.Split(' ');
+                Assert.Contains("author-media", classes);
+                Assert.DoesNotContain(classes, token => token.StartsWith("is-provider-", StringComparison.Ordinal) || token.StartsWith("is-type-", StringComparison.Ordinal));
+            }
+        }
+    }
+
     /// <summary>同站聚合验证文章模板布局与局部翻页配置的公私有 WXR，查询结果永不进入保存串。</summary>
     private static async Task VerifyQueryLayoutNavigationTransferAsync(IServiceProvider services, long authorId, long fallbackAuthorId)
     {

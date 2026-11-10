@@ -27,6 +27,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<EmbedResolver>();
             shell.AddSingleton<WordPressTvEmbedResolver>();
             shell.AddSingleton<ReverbNationEmbedResolver>();
+            shell.AddSingleton<VisualEmbedResolver>();
             shell.AddSingleton<IEmbedPlaybackReader, EmbedPlaybackReader>();
             shell.AddScoped<IEmbedResolver, LocalEmbedResolver>();
             shell.AddScoped<EmbedAssets>();

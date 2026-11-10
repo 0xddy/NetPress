@@ -1,4 +1,4 @@
-import { __, type BlockTree } from "@netpress/editor-sdk";
+import { __, iconPath, type BlockTree } from "@netpress/editor-sdk";
 import { act } from "preact/test-utils";
 import { insertBlockWith } from "../canvas/blocks";
 import { canvasPreferences, setCanvasPreferences } from "../canvas/preferences";
@@ -318,6 +318,9 @@ describe("区块库", () => {
       "core/embed#videopress",
       "core/embed#wordpress-tv",
       "core/embed#pocket-casts",
+      "core/embed#speaker-deck",
+      "core/embed#flickr",
+      "core/embed#cloudup",
     ]);
   });
 
@@ -328,6 +331,9 @@ describe("区块库", () => {
     ["videopress", "VideoPress", "VideoPress", "video"],
     ["wordpress-tv", "WordPress.tv", "WordPressTv", "video"],
     ["pocket-casts", "Pocket Casts", "PocketCasts", "audio"],
+    ["speaker-deck", "Speaker Deck", "SpeakerDeck", "embed"],
+    ["flickr", "Flickr", "Flickr", "image"],
+    ["cloudup", "Cloudup", "Cloudup", "image"],
   ])("嵌入来源 %s 可搜索，插入后在列表和工具栏沿用来源名称与图标", async (provider, query, key, icon) => {
     const { ui, canvas, store } = setup();
     const title = __(`Embed.${key}Title`);
@@ -351,7 +357,7 @@ describe("区块库", () => {
     render(<BlockTools store={store} container={null} fixed announce={vi.fn()} />, toolbar);
     const switcher = toolbar.querySelector<HTMLButtonElement>(".npe-wbt__switcher button")!;
     expect(switcher.getAttribute("aria-label")).toContain(title);
-    expect(switcher.querySelector("svg.npe-wp-icon path")?.getAttribute("d")).toBe(path.getAttribute("d"));
+    expect(switcher.querySelector("svg path")?.getAttribute("d")).toBe(icon === "embed" ? iconPath(icon) : path.getAttribute("d"));
     switcher.click();
     await flush();
     const menu = document.querySelector('[role="menu"]')!;

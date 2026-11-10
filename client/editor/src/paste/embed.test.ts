@@ -177,6 +177,38 @@ describe("粘贴视频地址", () => {
     expect(supportsPastedEmbedPlayback(profile)).toBe(false);
   });
 
+  it("演示、照片与相册分享地址可直接粘贴，只有演示读取播放器资料", () => {
+    const view = open();
+    const addresses = [
+      "https://www.speakerdeck.com:443/jnunemaker/atom/?slide=2",
+      "https://www.flickr.com/photos/nasacommons/9458245263/in/album-72157634969316957/",
+      "https://www.flickr.com/photos/nasacommons/albums/72157634969316957/",
+      "http://flickr.com/photos/nasacommons/sets/72157634969316957?share=1",
+      "https://flic.kr/p/fpExrB",
+      "https://cloudup.com/cI2ukH00HZ8",
+      "https://cloudup.com/iI2ukH00HZ8",
+    ];
+    for (const url of [
+      "https://speakerdeck.com/jnunemaker/",
+      "https://speakerdeck.com/player/ab12cd34",
+      "https://www.flickr.com/photos/nasacommons/",
+      "https://www.flickr.com/photos/nasacommons/9458245263/sizes/l/",
+      "https://flic.kr/s/fpExrB",
+      "https://user@flic.kr/p/fpExrB",
+      "https://cloudup.com:8443/cI2ukH00HZ8",
+      "https://www.cloudup.com/cI2ukH00HZ8",
+      "https://cloudup.com/cI2ukH00HZ8/archive",
+    ]) expect(paste(view, url)).toBe(false);
+    for (const url of addresses) {
+      expect(paste(view, url)).toBe(true);
+      expect(view.state.selection).toBeInstanceOf(NodeSelection);
+      expect(supportsPastedEmbedPlayback(url)).toBe(url === addresses[0]);
+    }
+    expect(blocks(view).map((block) => [block.type, block.attrs?.url])).toEqual(
+      addresses.map((url) => ["core/embed", url]),
+    );
+  });
+
   it("普通文字还按原来的路走", () => {
     const view = open();
     expect(paste(view, "一句普通的话。")).toBe(false);

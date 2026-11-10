@@ -295,6 +295,81 @@ describe("嵌入节点视图", () => {
     await ownEmbedProtocol();
   });
 
+  it("演示、照片与相册按服务端尺寸预览，缩放可切换，照片只选中区块", async () => {
+    const deck = "https://speakerdeck.com/jnunemaker/atom";
+    const flickr = "https://www.flickr.com/photos/nasacommons/9458245263/";
+    const album = "https://www.flickr.com/photos/nasacommons/albums/72157634969316957/";
+    const cloudup = "https://cloudup.com/cI2ukH00HZ8";
+    const albumPlayer = "https://www.flickr.com/photos/nasacommons/sets/72157634969316957/player";
+    const fixtures: readonly EmbedInfo[] = [
+      {
+        url: deck, provider: "speaker-deck", title: "Atom",
+        html: '<iframe src="https://speakerdeck.com/player/abcdef0123456789abcdef0123456789" width="500" height="281"></iframe>',
+        playback: { url: deck, width: 600, height: 337, kind: "rich" },
+      },
+      {
+        url: flickr, provider: "flickr", title: "NASA",
+        html: `<a href="${flickr}"><img src="https://live.staticflickr.com/123/nasa.jpg" alt="NASA" width="600" height="402"></a>`,
+      },
+      {
+        url: cloudup, provider: "cloudup", title: "Demo GIF",
+        html: `<a href="${cloudup}"><img src="https://i.cloudup.com/example.gif" alt="Demo GIF" width="580" height="326"></a>`,
+      },
+      {
+        url: album, provider: "flickr", title: "Album",
+        html: `<iframe class="np-flickr-album" src="${albumPlayer}" width="600" height="400" style="aspect-ratio:600/400"></iframe>`,
+      },
+    ];
+    const fake = fakeMedia();
+    const resolve = vi.spyOn(fake.media, "resolveEmbed");
+    for (const fixture of fixtures) {
+      resolve.mockResolvedValueOnce(fixture);
+      const { view, dom } = open({ provider: fixture.provider }, fake);
+      press(type(dom, fixture.url), "Enter");
+      await flush();
+      expect(resolve.mock.lastCall).toEqual(fixture.playback ? [fixture.url, true] : [fixture.url]);
+      expect(attrs(view)).toMatchObject({ url: fixture.url, provider: fixture.provider });
+      expect(dom.dataset.embedResizable).toBe("true");
+      expect(dom.classList.contains("np-embed--rich")).toBe(false);
+      const frame = dom.querySelector(".npe-embed__frame")!;
+      const media = frame.querySelector("img, iframe")!;
+      expect(frame.classList.contains("npe-embed__frame--intrinsic")).toBe(!fixture.playback);
+      for (const allowResponsive of [false, true]) {
+        view.dispatch(view.state.tr.setNodeMarkup(0, undefined, { ...view.state.doc.firstChild!.attrs, allowResponsive }));
+        expect(attrs(view).allowResponsive ?? true).toBe(allowResponsive);
+        expect(dom.classList.contains("np-embed--fixed")).toBe(!!fixture.playback && !allowResponsive);
+        expect(frame.querySelector("img, iframe")).toBe(media);
+      }
+      if (fixture.playback) {
+        expect(attrs(view).playback).toEqual(fixture.playback);
+        expect(dom.style.getPropertyValue("--np-embed-ratio")).toBe("16 / 9");
+        expect(dom.style.getPropertyValue("--np-embed-width")).toBe("600px");
+        expect(dom.style.getPropertyValue("--np-embed-height")).toBe("337px");
+      } else {
+        expect(dom.style.getPropertyValue("--np-embed-ratio")).toBe("");
+      }
+      if (media instanceof HTMLImageElement) {
+        const link = media.closest("a")!;
+        expect(link.href).toBe(fixture.url);
+        expect(link.tabIndex).toBe(-1);
+        expect(media.alt).toBe(fixture.title);
+        expect([media.width, media.height]).toEqual(fixture.url === flickr ? [600, 402] : [580, 326]);
+        view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
+        expect(link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))).toBe(false);
+        expect(view.state.selection).toBeInstanceOf(NodeSelection);
+        expect(link.dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true }))).toBe(false);
+      } else if (fixture.url === album && media instanceof HTMLIFrameElement) {
+        expect(media.src).toBe(albumPlayer);
+        expect([media.width, media.height, media.style.aspectRatio]).toEqual(["600", "400", "600/400"]);
+      }
+      resolve.mockResolvedValueOnce(fixture);
+      const reopened = open(attrs(view), fake);
+      await flush();
+      expect(resolve.mock.lastCall).toEqual([fixture.url]);
+      expect(reopened.dom.dataset.state).toBe("ready");
+    }
+  });
+
   it("作者提交原子保存同源尺寸，重开、换址和媒体设置使用当前播放器数据", async () => {
     const fake = fakeMedia();
     const spotify = "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy";

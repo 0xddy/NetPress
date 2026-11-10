@@ -3,7 +3,7 @@
  * 两组界面：
  * - 没地址（或工具栏点了「更换地址」）→ 地址、说明与帮助链接；
  *   回车嵌入、Esc 取消；地址不支持时保留作者输入，允许重试或转换为链接。
- * - 有地址 → 解析中显示加载指示，成功后把服务端按白名单生成的 iframe 放进预览框，
+ * - 有地址 → 解析中显示加载指示，成功后把服务端按白名单生成的媒体放进预览框，
  *   先选中区块再操作远端播放器。地址后来不支持了就恢复带错误的地址表单。
  * 解析走 media.resolveEmbed。作者提交时，把同一规范地址的尺寸和来源一起写进属性。
  */
@@ -16,7 +16,7 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { bindingsOf, hasBindings } from "../../bindings/service";
 import { supportsEmbedPlayback, type EmbedAspect, type EmbedInfo, type EmbedPlayback } from "../../media/service";
-import { isMixcloudShow, supportsPastedEmbedPlayback } from "../../paste/embed";
+import { isMixcloudShow, supportsPastedEmbedPlayback, visualEmbedProviderOf } from "../../paste/embed";
 import {
   BINDINGS_ATTR,
   EXTRA_ATTRS,
@@ -49,6 +49,9 @@ const PROVIDERS: Readonly<Record<string, string>> = {
   get videopress() { return __("Embed.VideoPressTitle"); },
   get "wordpress-tv"() { return __("Embed.WordPressTvTitle"); },
   get "pocket-casts"() { return __("Embed.PocketCastsTitle"); },
+  get "speaker-deck"() { return __("Embed.SpeakerDeckTitle"); },
+  get flickr() { return __("Embed.FlickrTitle"); },
+  get cloudup() { return __("Embed.CloudupTitle"); },
 };
 
 /** 与前台一致，以宽高比乘 100 后的整数匹配原生比例。 */
@@ -205,10 +208,12 @@ export class EmbedView implements NodeView {
     // Mixcloud 节目的固定高度由播放器提供，响应式时使用节目专用比例。
     const size = playback && playback.width > 0 && !mixcloudShow ? playback : null;
     const soundCloud = provider === "soundcloud";
+    const visualMedia = provider === "flickr" || provider === "cloudup";
+    const richPlayer = soundCloud || provider === "speaker-deck";
     const pocketCasts = provider === "pocket-casts";
-    const aspect = size && !pocketCasts && !fixedPlayer ? playbackAspect(size, soundCloud) : null;
+    const aspect = size && !pocketCasts && !fixedPlayer ? playbackAspect(size, richPlayer) : null;
     const lacksRatio = size ? aspect === null : soundCloud && !this.dom.classList.contains("wp-has-aspect-ratio");
-    const rich = ready && !soundCloud && !fixedPlayer &&
+    const rich = ready && !richPlayer && !fixedPlayer &&
       (mixcloudShow || pocketCasts || (playback?.kind ?? (provider === "spotify" ? "rich" : "video")) === "rich");
     const spotifyResponsive = rich && provider === "spotify" && this.node.attrs.allowResponsive !== false;
     const mixcloudResponsive = ready && mixcloudShow && this.node.attrs.allowResponsive !== false;
@@ -218,7 +223,7 @@ export class EmbedView implements NodeView {
     this.dom.classList.toggle("np-embed--has-size", !!size);
     this.dom.classList.toggle(
       "np-embed--fixed",
-      ready && !rich && (fixedPlayer || lacksRatio ||
+      ready && !visualMedia && !rich && (fixedPlayer || lacksRatio ||
         (embedResizable === "true" && this.node.attrs.allowResponsive === false)),
     );
     const style = this.dom.style;
@@ -359,11 +364,20 @@ export class EmbedView implements NodeView {
     this.loadingIndicator = null;
   }
 
-  /** 预览框使用服务端生成的 iframe。 */
+  /** 预览框使用服务端生成的媒体标记。 */
   private showFrame(info: EmbedInfo): void {
     const frame = el("div", "npe-embed__frame");
-    // 服务端按白名单生成的 iframe：原样放进来
     frame.innerHTML = info.html;
+    const iframe = frame.querySelector("iframe");
+    const photo = info.provider === "flickr" || info.provider === "cloudup"
+      ? frame.querySelector("a > img")?.closest("a") : null;
+    const album = info.provider === "flickr" && iframe?.classList.contains("np-flickr-album");
+    if (photo || album) frame.classList.add("npe-embed__frame--intrinsic");
+    if (photo) {
+      // 图片链接仍保留在预览标记中，画布中的点击只用于选块。
+      photo.tabIndex = -1;
+      frame.addEventListener("auxclick", (event) => event.preventDefault());
+    }
     if (info.provider === "wordpress") this.connectFrame(frame);
     else {
       // 让选块的整个点击留在画布，避免按下后鼠标抬起落入刚启用的 iframe。
@@ -373,6 +387,7 @@ export class EmbedView implements NodeView {
         event.stopPropagation();
       });
       frame.addEventListener("click", (event) => {
+        if (photo) event.preventDefault();
         if (event.button !== 0) return;
         const pos = this.getPos();
         if (pos === undefined) return;
@@ -381,8 +396,7 @@ export class EmbedView implements NodeView {
         this.view.focus();
       });
     }
-    const iframe = frame.querySelector("iframe");
-    const resizable = !!iframe && (info.provider === "wordpress" || info.provider === "spotify" ||
+    const resizable = !!photo || !!iframe && (info.provider === "wordpress" || info.provider === "spotify" ||
       info.provider === "pocket-casts" || info.provider === "mixcloud" || info.provider === "reverbnation" ||
       hasIntrinsicSize(iframe));
     this.chrome.appendChild(frame);
@@ -425,7 +439,7 @@ export class EmbedView implements NodeView {
       this.render();
       return;
     }
-    const provider = providerOf(this.node);
+    const provider = visualEmbedProviderOf(url) ?? providerOf(this.node);
     const verify = provider
       ? supportsEmbedPlayback(provider) && !validPlayback(this.node.attrs.playback, url, provider)
       : supportsPastedEmbedPlayback(url);
@@ -487,7 +501,10 @@ export class EmbedView implements NodeView {
     this.setState("loading");
     this.showLoading();
     try {
-      const info = await this.context.media.resolveEmbed(url, true);
+      const provider = visualEmbedProviderOf(url);
+      const media = this.context.media;
+      const info = await (provider === "flickr" || provider === "cloudup"
+        ? media.resolveEmbed(url) : media.resolveEmbed(url, true));
       if (!this.current(generation, original)) return;
       this.pending = null;
       if (!info || !safeAddress(info.url)) {

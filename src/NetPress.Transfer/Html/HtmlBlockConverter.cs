@@ -505,8 +505,13 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/embed":
             case var embed when embed.StartsWith("core-embed/", StringComparison.Ordinal):
             {
-                var url = attrs?["url"]?.GetValue<string>() ?? body.QuerySelector("iframe")?.GetAttribute("src") ?? body.TextContent.Trim();
-                return string.IsNullOrWhiteSpace(url) ? [] : [Embed(url, attrs?["providerNameSlug"]?.GetValue<string>(), attrs, body.QuerySelector("figure,p"))];
+                var provider = QuoteTransfer.Text(attrs, "providerNameSlug");
+                var wrapperUrl = body.QuerySelector(".wp-block-embed__wrapper")?.TextContent.Trim();
+                var wrapperProvider = InferEmbedProvider(wrapperUrl);
+                var url = attrs?["url"]?.GetValue<string>() ??
+                    (wrapperProvider is "speaker-deck" or "flickr" or "cloudup" && (provider is null || provider == wrapperProvider) ? wrapperUrl : null) ??
+                    body.QuerySelector("iframe")?.GetAttribute("src") ?? body.TextContent.Trim();
+                return string.IsNullOrWhiteSpace(url) ? [] : [Embed(url, provider, attrs, body.QuerySelector("figure,p"))];
             }
 
             case "core/separator":
@@ -1177,10 +1182,11 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         };
         url = NormalizeEmbedUrl(url, provider);
         var appearance = RootAuthoringTransfer.Import("core/embed", source, shell);
+        var responsive = source?["allowResponsive"] is JsonValue flag && flag.TryGetValue<bool>(out var value) ? (bool?)value : null;
         var slug = QuoteTransfer.Text(source, "providerNameSlug") ?? (provider switch
         {
             "wordpress-tv" or "reverbnation" => RootAuthoringTransfer.NativeEmbedProviderSlug(provider),
-            "soundcloud" or "ted" or "videopress" or "pocket-casts" or "mixcloud" => provider,
+            "soundcloud" or "ted" or "videopress" or "pocket-casts" or "mixcloud" or "speaker-deck" or "flickr" or "cloudup" => provider,
             _ => null,
         });
         if (slug is not null && QuoteTransfer.Text(appearance, "className") is { } classes)
@@ -1191,7 +1197,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             {
                 "soundcloud" or "pocket-casts" or "mixcloud" or "reverbnation" or "reverbnation-embed" => "rich",
                 "ted" or "videopress" or "wordpress-tv" or "wordpress-tv-embed" => "video",
-                _ => null,
+                _ => NativeVisualEmbedType(url, slug),
             });
             var typeClass = nativeType is null ? null : "is-type-" + nativeType;
             var declared = QuoteTransfer.Text(source, "className")?.Split(' ') ?? [];
@@ -1199,7 +1205,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             var defaultRatio = typeClass == "is-type-video" && slug is "youtube" or "vimeo" &&
                 source?["responsive"] is JsonValue support && support.TryGetValue<bool>(out var enabled) && enabled &&
                 declared.Contains("wp-embed-aspect-16-9", StringComparer.Ordinal) && declared.Contains("wp-has-aspect-ratio", StringComparer.Ordinal);
-            var providerRatio = provider is "mixcloud" or "reverbnation";
+            var providerRatio = provider is "mixcloud" or "reverbnation" or "flickr" or "cloudup" || provider == "speaker-deck" && responsive == false;
             var custom = string.Join(' ', classes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(token =>
                 (!defaultRatio || token is not ("wp-embed-aspect-16-9" or "wp-has-aspect-ratio")) &&
                 (!providerRatio || token != "wp-has-aspect-ratio" && !token.StartsWith("wp-embed-aspect-", StringComparison.Ordinal)) &&
@@ -1218,7 +1224,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         }
         if (shell?.Children.FirstOrDefault(static child => child.LocalName == "figcaption")?.InnerHtml.Trim() is { } caption)
             appearance["caption"] = caption;
-        if (source?["allowResponsive"] is JsonValue responsive && responsive.TryGetValue<bool>(out var allowResponsive))
+        if (responsive is { } allowResponsive)
             appearance["allowResponsive"] = allowResponsive;
         return Make("core/embed", appearance);
     }
@@ -1522,8 +1528,32 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         "pca.st" when PocketCastsUrlPattern().IsMatch(url.OriginalString) => "pocket-casts",
         "mixcloud.com" or "www.mixcloud.com" when MixcloudUrlPattern().IsMatch(url.OriginalString) => "mixcloud",
         "reverbnation.com" or "www.reverbnation.com" or "legacy.reverbnation.com" when ReverbNationSharePath(url) => "reverbnation",
-        _ => null,
+        _ => IdentifyVisualEmbed(url)?.Provider,
     } : null;
+
+    /// <summary>按公开分享地址区分演示、相册和照片。</summary>
+    internal static string? NativeVisualEmbedType(string? url, string provider) => Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+        IdentifyVisualEmbed(uri) is { } media && media.Provider == provider ? media.Type : null;
+
+    private static (string Provider, string Type)? IdentifyVisualEmbed(Uri url)
+    {
+        if (!url.IsDefaultPort || url.UserInfo.Length != 0 || url.Scheme is not ("http" or "https"))
+        {
+            return null;
+        }
+
+        // 这里只识别可编辑的公开分享地址，路径与核心解析器的入口保持一致。
+        var path = url.AbsolutePath.TrimEnd('/');
+        return url.Host switch
+        {
+            "speakerdeck.com" or "www.speakerdeck.com" when SpeakerDeckSharePath().IsMatch(path) && !path.StartsWith("/player/", StringComparison.OrdinalIgnoreCase) => ("speaker-deck", "rich"),
+            "flickr.com" or "www.flickr.com" when FlickrAlbumSharePath().IsMatch(path) => ("flickr", "rich"),
+            "flickr.com" or "www.flickr.com" when FlickrPhotoSharePath().IsMatch(path) => ("flickr", "photo"),
+            "flic.kr" when FlickrShortPhotoSharePath().IsMatch(path) => ("flickr", "photo"),
+            "cloudup.com" when CloudupPhotoSharePath().IsMatch(path) => ("cloudup", "photo"),
+            _ => null,
+        };
+    }
 
     /// <summary>生成原生区块保存时使用的公共分享地址。</summary>
     internal static string NormalizeEmbedUrl(string url, string? provider)
@@ -1568,6 +1598,21 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
     [GeneratedRegex(@"\A/[a-z0-9_-]{1,100}(?:/song/[0-9]{1,12}(?:-[a-z0-9_-]{1,160})?)?/?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ReverbNationSharePathPattern();
+
+    [GeneratedRegex(@"\A/[a-z0-9_-]{1,80}/[a-z0-9_-]{1,160}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SpeakerDeckSharePath();
+
+    [GeneratedRegex(@"\A/photos/[a-z0-9_@-]{1,100}/(?:albums|sets)/[0-9]{1,24}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FlickrAlbumSharePath();
+
+    [GeneratedRegex(@"\A/photos/[a-z0-9_@-]{1,100}/[0-9]{1,24}(?:/in/(?:album-[0-9]{1,24}|photostream))?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FlickrPhotoSharePath();
+
+    [GeneratedRegex(@"\A/p/[a-z0-9]{1,22}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FlickrShortPhotoSharePath();
+
+    [GeneratedRegex(@"\A/[ci][a-zA-Z0-9_-]{10}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex CloudupPhotoSharePath();
 
     private static string? ProviderOf(string host)
     {

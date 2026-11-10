@@ -945,7 +945,7 @@ input.npe-file {
   pointer-events: none;
 }
 
-.npe-embed:not(.np-embed--fixed, .np-embed--rich) .npe-embed__body .npe-embed__frame iframe {
+.npe-embed:not(.np-embed--fixed, .np-embed--rich) .npe-embed__frame:not(.npe-embed__frame--intrinsic) iframe {
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
@@ -1012,6 +1012,23 @@ input.npe-file {
 .npe-embed[data-provider="wordpress"].np-embed--fixed .npe-embed__frame iframe {
   width: 100%;
   height: var(--npe-embed-frame-height, 200px);
+}
+
+/* 照片和相册按服务端给出的固有尺寸展示，窄画布等比缩小。 */
+.npe-embed__frame--intrinsic {
+  display: block;
+  aspect-ratio: auto;
+  background: transparent;
+}
+
+.npe-embed__frame--intrinsic :is(img, iframe) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.npe-embed__frame--intrinsic a {
+  pointer-events: none;
 }
 
 /* 先选中区块，再将鼠标操作交给已加载的远端播放器。 */

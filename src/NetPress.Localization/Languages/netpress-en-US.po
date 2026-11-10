@@ -28450,3 +28450,21 @@ msgstr "ReverbNation"
 
 msgid "Embed.ReverbNationDescription"
 msgstr "Embed ReverbNation content."
+
+msgid "Embed.SpeakerDeckTitle"
+msgstr "Speaker Deck"
+
+msgid "Embed.SpeakerDeckDescription"
+msgstr "Embed Speaker Deck content."
+
+msgid "Embed.FlickrTitle"
+msgstr "Flickr"
+
+msgid "Embed.FlickrDescription"
+msgstr "Embed Flickr content."
+
+msgid "Embed.CloudupTitle"
+msgstr "Cloudup"
+
+msgid "Embed.CloudupDescription"
+msgstr "Embed Cloudup content."

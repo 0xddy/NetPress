@@ -123,6 +123,7 @@ internal static class RootAuthoringTransfer
             "wordpress" => "wp-embed",
             "spotify" => playback?.Kind ?? "rich",
             "soundcloud" or "pocket-casts" or "mixcloud" or "reverbnation" or "reverbnation-embed" => "rich",
+            "speaker-deck" or "flickr" or "cloudup" => HtmlBlockConverter.NativeVisualEmbedType(url, providerName),
             _ => null,
         };
         var allowResponsive = block.GetBoolean("allowResponsive", fallback: true);
@@ -134,8 +135,9 @@ internal static class RootAuthoringTransfer
         {
             SetEmbedAspectClasses(appearance, allowResponsive, playback: null, defaultRatio: "wp-embed-aspect-21-9");
         }
-        else if (providerName == "soundcloud")
+        else if (providerName is "soundcloud" or "speaker-deck")
         {
+            // 演示的原生类型为 rich，尺寸沿用视频的比例分类。
             SetEmbedAspectClasses(appearance, allowResponsive, playback is null ? null : playback with { Kind = "video" }, defaultRatio: null);
         }
         else if (providerName == "mixcloud")
@@ -143,7 +145,7 @@ internal static class RootAuthoringTransfer
             SetEmbedAspectClasses(appearance, allowResponsive && HtmlBlockConverter.IsMixcloudShow(url), playback: null,
                 defaultRatio: "wp-embed-aspect-21-9", preserveDeclaredRatio: false);
         }
-        else if (providerName is "pocket-casts" or "reverbnation" or "reverbnation-embed")
+        else if (providerName is "pocket-casts" or "reverbnation" or "reverbnation-embed" or "flickr" or "cloudup")
         {
             SetEmbedAspectClasses(appearance, allowResponsive: false, playback: null, defaultRatio: null);
         }

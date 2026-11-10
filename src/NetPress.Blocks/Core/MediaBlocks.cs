@@ -374,16 +374,24 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
             {
                 sizing = " np-embed--fixed";
             }
+            else if (embed.Provider is "flickr" or "cloudup")
+            {
+                sizing = embed.Provider == "flickr" && VisualEmbedResolver.IsFlickrAlbum(embed.Url)
+                    ? " np-embed--fixed np-embed--flickr-album" : " np-embed--photo";
+            }
             else
             {
-                var playback = embed.Provider is "youtube" or "vimeo" or "spotify" or "soundcloud" or "ted" or "videopress" or "wordpress-tv" or "pocket-casts"
+                var speakerDeck = embed.Provider == "speaker-deck";
+                var playback = speakerDeck || embed.Provider is "youtube" or "vimeo" or "spotify" or "soundcloud" or "ted" or "videopress" or "wordpress-tv" or "pocket-casts"
                     ? EmbedPlayback.Read(context.TypedAttrs.Playback, context.TypedAttrs.Url) : null;
                 if (playback is null && embed.Provider == "wordpress-tv" && context.Services.GetService<WordPressTvEmbedResolver>() is { } wordPressTv)
                     playback = await wordPressTv.PlaybackAsync(embed.Url, context.CancellationToken).ConfigureAwait(false);
+                if (playback is null && speakerDeck && context.Services.GetService<VisualEmbedResolver>() is { } visual)
+                    playback = await visual.PlaybackAsync(embed.Url, context.CancellationToken).ConfigureAwait(false);
                 var soundCloud = embed.Provider == "soundcloud";
-                var sizingPlayback = soundCloud && playback is not null ? playback with { Kind = "video" } : playback;
+                var sizingPlayback = (soundCloud || speakerDeck) && playback is not null ? playback with { Kind = "video" } : playback;
                 var aspect = sizingPlayback?.Aspect;
-                var rich = !soundCloud && (playback?.Kind ?? (embed.Provider is "spotify" or "pocket-casts" ? "rich" : "video")) == "rich";
+                var rich = !soundCloud && !speakerDeck && (playback?.Kind ?? (embed.Provider is "spotify" or "pocket-casts" ? "rich" : "video")) == "rich";
                 var spotifyResponsive = rich && embed.Provider == "spotify" && context.TypedAttrs.AllowResponsive != false;
                 if (rich)
                 {
@@ -396,7 +404,7 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
                 }
                 if (playback is { Width: > 0 } size)
                 {
-                    var capVideoWidth = embed.Provider is "ted" or "videopress" or "wordpress-tv";
+                    var capVideoWidth = speakerDeck || embed.Provider is "ted" or "videopress" or "wordpress-tv";
                     var width = capVideoWidth || soundCloud ? Math.Min(500, size.Width) : size.Width;
                     var height = capVideoWidth ? (int)Math.Round((double)width * size.Height / size.Width) : size.Height;
                     var css = FormattableString.Invariant($";--np-embed-width:{width}px;--np-embed-height:{height}px");
