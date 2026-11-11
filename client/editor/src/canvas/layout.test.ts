@@ -4,6 +4,7 @@ import { NodeSelection, type Command } from "prosemirror-state";
 import { afterEach, expect, it, vi } from "vitest";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { LAYOUT_ATTRIBUTES, layoutPatch, layoutStyle } from "../schema/layout";
+import { viewportStyleCss } from "../schema/viewport-css";
 import { nodeName } from "../schema/schema";
 import { supportAttributes } from "../schema/supports";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
@@ -22,6 +23,30 @@ afterEach(() => {
   canvas?.destroy();
   vi.restoreAllMocks();
   document.body.replaceChildren();
+});
+
+it("查询分页在设备切换时独立计算行边缘的自动外边距", () => {
+  const group = CORE_BLOCKS.find((definition) => definition.name === "core/group")!;
+  const pagination = { ...group, name: "core/query-pagination" };
+  const edges = { type: "flex", justifyContent: "space-between" };
+  const center = { type: "flex", justifyContent: "center" };
+  const property = "--np-query-pagination-edge-margin";
+
+  const spread = layoutStyle(pagination, { layout: edges })!;
+  const ordinaryGroup = layoutStyle(group, { layout: edges })!;
+  expect(spread.css).toContain(`${property}:auto`);
+  expect(ordinaryGroup.css).not.toContain(property);
+  expect(ordinaryGroup.className).not.toBe(spread.className);
+  expect(layoutStyle(pagination, { layout: center })?.css).toContain(`${property}:0px`);
+  expect(layoutStyle(pagination, { layout: { ...edges, orientation: "vertical" } })?.css)
+    .toContain(`${property}:0px`);
+
+  const override = (base: typeof edges, mobile: typeof edges) => viewportStyleCss(pagination, {
+    layout: base,
+    viewportStyles: { "@mobile": { layout: { justifyContent: mobile.justifyContent } } },
+  })?.stylesheet;
+  expect(override(edges, center)).toContain(`${property}:0px`);
+  expect(override(center, edges)).toContain(`${property}:auto`);
 });
 
 it("旧手动网格在编辑载入、嵌套、插入移动、重置撤销和保存重开中同步位置，稀疏超大网格不逐格扫描", () => {

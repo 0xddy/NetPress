@@ -299,9 +299,12 @@ export function layoutStyle(
     const inheritedGap = authoredGap === null;
     const gap = authoredGap ?? defaultGap ?? "var(--np-style-block-gap,.5em)";
     // 默认间距让位于主题逐轴设置；作者指定的间距继续使用正常权重，与前台一致。
-    const rules = `display:flex;flex-direction:${column ? "column" : "row"};flex-wrap:${wrap};align-items:${column ? across : down};justify-content:${column ? down : across}${inheritedGap ? "" : `;gap:${gap}`}`;
+    const pagination = definition.name === "core/query-pagination";
+    const edgeMargin = pagination ? `;--np-query-pagination-edge-margin:${!column && across === "space-between" ? "auto" : "0px"}` : "";
+    const rules = `display:flex;flex-direction:${column ? "column" : "row"};flex-wrap:${wrap};align-items:${column ? across : down};justify-content:${column ? down : across}${inheritedGap ? "" : `;gap:${gap}`}${edgeMargin}`;
     const className = layoutClassName(
-      ["flex", column ? "column" : "row", wrap, across, down, gap, ...(inheritedGap ? ["inherited"] : [])].join("|"),
+      ["flex", column ? "column" : "row", wrap, across, down, gap, ...(inheritedGap ? ["inherited"] : []),
+        ...(pagination ? ["query-pagination"] : [])].join("|"),
     );
     return { className, mode, css: `.${className}{${rules}}${inheritedGap ? `:where(.${className}){gap:${gap}}` : ""}` };
   }

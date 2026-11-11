@@ -149,7 +149,7 @@ it("分页从占位到富文本编辑，父箭头即时更新并可撤销，页�
     expect(nav.id).toBe("pages");
     expect(nav.classList.contains("has-accent-color")).toBe(true);
     expect(nav.classList.contains("has-base-background-color")).toBe(true);
-    expect(getComputedStyle(arrows[0]!).display).toBe("inline");
+    expect(getComputedStyle(arrows[0]!).display).toBe("inline-block");
     expect(getComputedStyle(next).display).toBe("none");
     expect(host.querySelector('[aria-label="下一页链接"]')).toBe(next);
     patch("paginate", { paginationArrow: "chevron" });

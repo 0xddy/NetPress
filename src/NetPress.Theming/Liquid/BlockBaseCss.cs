@@ -383,7 +383,12 @@ public static class BlockBaseCss
         .np-post-template__item{margin:0}
         .np-query-pagination{display:flex;flex-wrap:wrap;align-items:center;gap:var(--np-style-block-gap,1.2rem)}
         .np-query-pagination>*{margin:0}
-        .np-query-pagination-previous,.np-query-pagination-next{display:inline-flex;align-items:center;gap:.625em;text-decoration:underline}
+        .np-query-pagination-previous,.np-query-pagination-next{text-decoration:underline}
+        .np-query-pagination>.np-query-pagination-previous:first-child{margin-inline-end:var(--np-query-pagination-edge-margin,0px)}
+        .np-query-pagination>.np-query-pagination-next:last-of-type{margin-inline-start:var(--np-query-pagination-edge-margin,0px)}
+        :where(.np-query-pagination:not(.np-comments-pagination)>.np-query-pagination-previous>.np-query-pagination__arrow,.np-query-pagination:not(.np-comments-pagination)>.np-query-pagination-next>.np-query-pagination__arrow){display:inline-block}
+        :where(.np-query-pagination:not(.np-comments-pagination)>.np-query-pagination-previous)>.np-query-pagination__arrow{margin-inline-end:1ch}
+        :where(.np-query-pagination:not(.np-comments-pagination)>.np-query-pagination-next)>.np-query-pagination__arrow{margin-inline-start:1ch}
         .np-query-pagination .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
         .np-post-featured-image{margin:0 0 .75em}
         .np-post-featured-image img{display:block;max-width:100%;height:auto}

@@ -147,16 +147,15 @@ internal static partial class BlockLayout
     internal static Style? Build(BlockDefinition definition, JsonElement attrs) =>
         Build(definition, attrs, EffectiveLayout(definition, attrs));
 
-    internal static Style? Build(BlockDefinition definition, JsonElement attrs, JsonElement layout) =>
-        Build(definition.Supports, attrs, definition.Name switch
+    internal static Style? Build(BlockDefinition definition, JsonElement attrs, JsonElement layout)
+    {
+        var supports = definition.Supports;
+        var defaultGap = definition.Name switch
         {
             "core/post-template" => "var(--np-post-template-gap,1.25em)",
             "core/term-template" => "1.25em",
             _ => null,
-        }, layout, definition.Name == "core/post-template");
-
-    private static Style? Build(BlockSupports supports, JsonElement attrs, string? defaultGap, JsonElement layout, bool postTemplate)
-    {
+        };
         if (!supports.Layout)
             return null;
         if (layout.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null or JsonValueKind.Object))
@@ -167,10 +166,11 @@ internal static partial class BlockLayout
         if (mode == "flex")
         {
             var authoredGap = supports.BlockGap ? Gap(attrs) : null;
-            return Flex(layout, authoredGap ?? defaultGap, inheritedGap: authoredGap is null);
+            return Flex(layout, authoredGap ?? defaultGap, inheritedGap: authoredGap is null,
+                pagination: definition.Name == "core/query-pagination");
         }
         if (mode == "grid")
-            return Grid(layout, (supports.BlockGap ? Gap(attrs) : null) ?? defaultGap, postTemplate);
+            return Grid(layout, (supports.BlockGap ? Gap(attrs) : null) ?? defaultGap, definition.Name == "core/post-template");
         if (mode is not ("default" or "constrained"))
             return null;
         return Flow(supports, attrs, layout, mode, defaultGap);
@@ -202,7 +202,7 @@ internal static partial class BlockLayout
         return new Style(key, "grid", css.ToString());
     }
 
-    private static Style Flex(JsonElement layout, string? spacing, bool inheritedGap)
+    private static Style Flex(JsonElement layout, string? spacing, bool inheritedGap, bool pagination)
     {
         var column = Text(layout, "orientation") == "vertical";
         var across = Text(layout, "justifyContent") switch
@@ -228,8 +228,11 @@ internal static partial class BlockLayout
         var rules = $"display:flex;flex-direction:{(column ? "column" : "row")};flex-wrap:{wrap};align-items:{(column ? across : down)};justify-content:{(column ? down : across)}";
         if (!inheritedGap)
             rules += ";gap:" + flexGap;
+        // 两端分布的分页链接各占行边缘，设备布局覆盖也通过同一声明更新。
+        if (pagination)
+            rules += ";--np-query-pagination-edge-margin:" + (!column && across == "space-between" ? "auto" : "0px");
         // 原生默认间距使用零权重；主题的逐轴间距可以覆盖它，局部作者间距仍保留正常权重。
-        var flexKey = ClassName($"flex|{(column ? "column" : "row")}|{wrap}|{across}|{down}|{flexGap}{(inheritedGap ? "|inherited" : "")}");
+        var flexKey = ClassName($"flex|{(column ? "column" : "row")}|{wrap}|{across}|{down}|{flexGap}{(inheritedGap ? "|inherited" : "")}{(pagination ? "|query-pagination" : "")}");
         var css = $".{flexKey}{{{rules}}}" + (inheritedGap ? $":where(.{flexKey}){{gap:{flexGap}}}" : "");
         return new Style(flexKey, "flex", css);
     }
