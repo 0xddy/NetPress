@@ -587,7 +587,7 @@ export function transformOptions(codec: Codec, target: BlockTarget): BlockDefini
     return definition && type && allowsBlockTypes(target.parent, [type]) &&
       target.parent.canReplaceWith(target.index, target.index + 1, type) ? [definition] : [];
   });
-  if (isMediaLayout(target.node)) return mediaOptions;
+  if (isMediaLayout(target.node) || from?.name === "core/group") return mediaOptions;
   if (from?.name === "core/shortcode") {
     const gallery = codec.definitions.get("core/gallery");
     return gallery ? [gallery] : [];
@@ -708,6 +708,8 @@ export function transformBlock(
       if (!replacement) return false;
       if (dispatch) {
         const tr = closeHistory(state.tr).replaceWith(span.from, span.to, replacement);
+        if (toName === "core/group" || fileTarget.node.type.name === "core_group")
+          tr.setMeta("npe.block-wrap", { from: span.from, to: span.to });
         dispatch(tr.setSelection(NodeSelection.create(tr.doc, span.from)).scrollIntoView());
       }
       return true;

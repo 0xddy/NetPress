@@ -22,8 +22,8 @@ export function coverPosition(attrs: Attrs): string {
 }
 
 export function coverOverlay(attrs: Attrs, palette?: ThemePalette): string {
-  const opacity =
-    Math.min(100, Math.max(0, typeof attrs.dimRatio === "number" ? attrs.dimRatio : 100)) / 100;
+  const ratio = Math.min(100, Math.max(0, typeof attrs.dimRatio === "number" ? attrs.dimRatio : 100));
+  const opacity = Math.round(ratio / 10) / 10;
   const color = attrs.overlayColor
     ? palette?.colors.find((p) => p.slug === attrs.overlayColor)?.value
     : attrs.customOverlayColor;
@@ -31,9 +31,10 @@ export function coverOverlay(attrs: Attrs, palette?: ThemePalette): string {
     ? attrs.customOverlayGradient
     : palette?.gradients?.find((p) => p.slug === attrs.overlayGradient)?.value;
   const gradientValue = typeof gradient === "string" && parseGradient(gradient) ? gradient : null;
+  const hasPresetGradient = typeof attrs.overlayGradient === "string" && attrs.overlayGradient.trim() !== "";
   const background = typeof color === "string" && colord(color).isValid()
     ? colord(color).toHex()
-    : gradientValue ? "transparent" : null;
+    : gradientValue || hasPresetGradient ? "transparent" : null;
   return (
     "opacity:" +
     opacity +

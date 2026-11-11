@@ -35,6 +35,8 @@ export interface MenuEntry {
   readonly href?: string | undefined;
   readonly target?: string | undefined;
   readonly onSelect?: (() => void) | undefined;
+  /** 悬停和键盘聚焦共用的预览，随菜单项一起卸载。 */
+  readonly preview?: ((anchor: HTMLElement, dismiss: () => void) => ComponentChildren) | undefined;
   /** 多项设置可连续切换；缺省选择后关闭。 */
   readonly closeOnSelect?: boolean | undefined;
 }
@@ -97,6 +99,8 @@ function MenuItemView({
   readonly item: MenuEntry;
   readonly onClose: () => void;
 }) {
+  const [previewAnchor, setPreviewAnchor] = useState<HTMLElement | null>(null);
+  const dismissPreview = () => setPreviewAnchor(null);
   const role =
     item.checked === undefined ? "menuitem" : item.radio ? "menuitemradio" : "menuitemcheckbox";
   const leading = item.icon !== undefined && item.iconPosition === "leading";
@@ -145,23 +149,30 @@ function MenuItemView({
     );
   }
   return (
-    <button
-      type="button"
-      class={className}
-      role={role}
-      aria-label={item.ariaLabel}
-      aria-checked={item.checked === undefined ? undefined : item.checked}
-      aria-disabled={item.disabled || undefined}
-      disabled={item.disabled && !item.accessibleWhenDisabled}
-      tabIndex={-1}
-      onClick={() => {
-        if (item.disabled) return;
-        if (item.closeOnSelect !== false) onClose();
-        item.onSelect?.();
-      }}
-    >
-      {body}
-    </button>
+    <Fragment>
+      <button
+        type="button"
+        class={className}
+        role={role}
+        aria-label={item.ariaLabel}
+        aria-checked={item.checked === undefined ? undefined : item.checked}
+        aria-disabled={item.disabled || undefined}
+        disabled={item.disabled && !item.accessibleWhenDisabled}
+        tabIndex={-1}
+        onMouseEnter={item.preview ? (event) => setPreviewAnchor(event.currentTarget) : undefined}
+        onMouseLeave={item.preview ? dismissPreview : undefined}
+        onFocus={item.preview ? (event) => setPreviewAnchor(event.currentTarget) : undefined}
+        onBlur={item.preview ? dismissPreview : undefined}
+        onClick={() => {
+          if (item.disabled) return;
+          if (item.closeOnSelect !== false) onClose();
+          item.onSelect?.();
+        }}
+      >
+        {body}
+      </button>
+      {!item.disabled && previewAnchor && item.preview?.(previewAnchor, dismissPreview)}
+    </Fragment>
   );
 }
 

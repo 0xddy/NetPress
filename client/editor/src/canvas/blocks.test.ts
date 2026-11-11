@@ -3155,6 +3155,7 @@ describe("变换", () => {
         children: beforeStory.children,
       });
       expect(options()).toEqual([mediaText, image]);
+      refuse("core/group");
       const back = convert(story.id, mediaText);
       expect(back).toMatchObject({
         attrs: {
@@ -3200,10 +3201,10 @@ describe("变换", () => {
       expect(execute(undo)).toBe(true);
       expect(convert("empty-media", cover).attrs).toMatchObject({ customOverlayColor: "#334455" });
       expect(view.state.doc.nodeAt(view.state.selection.from)!.attrs.dimRatio).toBe(100);
-      expect(options()).toEqual([mediaText]);
+      expect(options()).toEqual(["core/group", mediaText]);
       refuse(video);
       select("empty-cover");
-      expect(options()).toEqual([mediaText, image, video]);
+      expect(options()).toEqual(["core/group", mediaText, image, video]);
       expect(convert("empty-cover", video).attrs).toMatchObject({ keepEmptyFrame: true });
       select("embed");
       expect(options()).toEqual([]);
@@ -3229,6 +3230,83 @@ describe("变换", () => {
       const { doc } = view.state;
       view.dispatch(view.state.tr.setSelection(SiblingSelection.betweenBlocks(doc, 0, findById(doc, "next")!.pos)));
       refuse(cover);
+    } finally {
+      canvas.destroy();
+      host.remove();
+    }
+  });
+
+  it("分组与无媒体封面直接往返保留布局、原子树和唯一锚点，内层背景优先", () => {
+    const group = "core/group";
+    const cover = "core/cover";
+    const layout = { type: "grid", columnCount: 2 };
+    const customBackgroundColor = "#334455";
+    const customGradient = "linear-gradient(135deg,#32465b 0%,#a07182 100%)";
+    const host = document.createElement("div");
+    document.body.append(host);
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: { v: 1, blocks: [{
+        id: "harbor", type: group,
+        attrs: { anchor: "harbor-guide", align: "wide", layout, customBackgroundColor, customGradient },
+        children: [
+          { id: "heading", type: "core/heading", attrs: { text: "港口导览" } },
+          { id: "body", type: "core/quote", children: [{
+            id: "route", type: "core/paragraph", attrs: { text: '<a href="/route"><strong>步行路线</strong></a>' },
+          }] },
+        ],
+      }] },
+    });
+    const { view } = canvas;
+    const select = (pos: number) =>
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+    const execute = (command: Command) => command(view.state, view.dispatch, view);
+    const options = () => transformOptions(canvas.codec, blockTarget(view.state)!).map(({ name }) => name);
+    const saved = () => canvas.getTree().blocks[0]!;
+    const toCover = transformBlock(canvas.codec, cover);
+    const toGroup = transformBlock(canvas.codec, group);
+
+    try {
+      select(0);
+      const original = saved();
+      expect(options()).toContain(cover);
+      expect(execute(toCover)).toBe(true);
+      expect(view.state.selection.eq(NodeSelection.create(view.state.doc, 0))).toBe(true);
+      const converted = saved();
+      expect(converted).toMatchObject({
+        id: original.id, type: cover,
+        attrs: {
+          anchor: "harbor-guide", align: "wide", customOverlayColor: customBackgroundColor,
+          customOverlayGradient: customGradient,
+        },
+      });
+      expect(blockTarget(view.state)!.node.attrs.dimRatio).toBe(100);
+      expect(converted.children).toEqual([{
+        id: expect.any(String), type: group, attrs: { align: "wide", layout }, children: original.children,
+      }]);
+      const innerId = converted.children![0]!.id;
+      expect(innerId).not.toBe(original.id);
+      expect(host.querySelectorAll("#harbor-guide")).toHaveLength(1);
+
+      expect(options()).toContain(group);
+      expect(execute(toGroup)).toBe(true);
+      expect(saved()).toEqual(original);
+      expect(execute(undo)).toBe(true);
+      expect(saved()).toEqual(converted);
+      expect(view.state.selection.eq(NodeSelection.create(view.state.doc, 0))).toBe(true);
+
+      select(findById(view.state.doc, innerId)!.pos);
+      expect(execute(setBlockAttr("customBackgroundColor", "#dce8e3"))).toBe(true);
+      select(0);
+      expect(execute(toGroup)).toBe(true);
+      expect(saved()).toEqual({ ...original, attrs: {
+        anchor: "harbor-guide", align: "wide", layout, customBackgroundColor: "#dce8e3",
+      } });
+
+      expect(execute(setBlockAttr("lock", { remove: true }))).toBe(true);
+      const locked = view.state;
+      expect(execute(toCover)).toBe(false);
+      expect(view.state).toBe(locked);
     } finally {
       canvas.destroy();
       host.remove();

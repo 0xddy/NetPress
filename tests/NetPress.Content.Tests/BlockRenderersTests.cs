@@ -438,7 +438,7 @@ public sealed class CoreBlockRendererHtmlTests
         // —— 步骤：真实封面分离背景、遮罩与子区块；不把图片说明拼成子 HTML ——
         var parser = new HtmlParser();
         var cover = await RenderAsync("""
-            {"type":"core/cover","attrs":{"media":1,"size":"thumbnail","alt":"山 & 湖","dimRatio":50,
+            {"type":"core/cover","attrs":{"media":1,"size":"thumbnail","alt":"山 & 湖","dimRatio":55,
               "customOverlayColor":"#123456","customOverlayGradient":"linear-gradient(120deg,#113355 0%,#eeaabb 100%)",
               "contentPosition":"bottom right","focalPoint":{"x":0.2,"y":0.8},
               "tagName":"section","align":"wide","anchor":"cover","minHeight":"100vh"},"children":[
@@ -455,12 +455,16 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Contains("object-position:20% 80%", background.GetAttribute("style"), StringComparison.Ordinal);
         var overlay = container.QuerySelector(":scope > .np-cover__overlay")!;
         Assert.Equal("true", overlay.GetAttribute("aria-hidden"));
-        Assert.Contains("opacity:0.5", overlay.GetAttribute("style"), StringComparison.Ordinal);
+        Assert.Contains("opacity:0.6", overlay.GetAttribute("style"), StringComparison.Ordinal);
         Assert.Contains("background-color:#123456ff", overlay.GetAttribute("style"), StringComparison.Ordinal);
         Assert.Contains("background-image:linear-gradient(120deg,#113355 0%,#eeaabb 100%)", overlay.GetAttribute("style"), StringComparison.Ordinal);
         Assert.Equal("独立正文", container.QuerySelector(":scope > .np-cover__inner .np-group p")!.TextContent);
         Assert.NotNull(container.QuerySelector(".np-cover__inner strong"));
         Assert.Equal(["media:1"], cover.CacheTags);
+
+        var legacyGradient = await RenderAsync("""{"type":"core/cover","attrs":{"overlayGradient":"former-theme-gradient"}}""");
+        var legacyOverlay = parser.ParseDocument(legacyGradient.Html.Value).QuerySelector(".np-cover__overlay")!;
+        Assert.Equal("opacity:1;background-color:transparent", legacyOverlay.GetAttribute("style"));
 
         // 作者明确选择的源地址不被媒体库原件覆盖；媒体不存在仍保留缓存依赖。
         var explicitSource = await RenderAsync("""{"type":"core/cover","attrs":{"media":1,"src":"/chosen.png?x=1&y=2"}}""");

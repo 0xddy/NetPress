@@ -1,4 +1,4 @@
-/** WordPress 的图片、视频、封面及媒体与文字的直接变换。 */
+/** WordPress 的图片、视频、封面、分组及媒体与文字的直接变换。 */
 import { Fragment, type Node, type NodeType } from "prosemirror-model";
 import { EXTRA_ATTRS, NAME_ATTR, VISIBILITY_ATTR, nodeName } from "../schema/schema";
 import { newId } from "../serialize/ids";
@@ -8,6 +8,7 @@ const COVER = "core/cover";
 const MEDIA_TEXT = "core/media-text";
 const IMAGE = "core/image";
 const VIDEO = "core/video";
+const GROUP = "core/group";
 
 export function isMediaLayout(source: Node): boolean {
   return source.type.name === "core_cover" || source.type.name === "core_media_text";
@@ -16,6 +17,8 @@ export function isMediaLayout(source: Node): boolean {
 export function directMediaTransformNames(source: Node): readonly string[] {
   const a = source.attrs;
   switch (source.type.name) {
+    case "core_group":
+      return [COVER];
     case "core_image":
     case "core_video":
       return [COVER, MEDIA_TEXT];
@@ -30,10 +33,45 @@ export function directMediaTransformNames(source: Node): readonly string[] {
       if (a.src || a.media)
         return [MEDIA_TEXT, a.backgroundType === "video" ? VIDEO : IMAGE];
       return a.overlayColor || a.customOverlayColor || a.overlayGradient || a.customOverlayGradient
-        ? [MEDIA_TEXT] : [MEDIA_TEXT, IMAGE, VIDEO];
+        ? [GROUP, MEDIA_TEXT] : [GROUP, MEDIA_TEXT, IMAGE, VIDEO];
     default:
       return [];
   }
+}
+
+function groupCoverReplacement(source: Node, target: NodeType, id: string | null, allocate: boolean): Node {
+  const a = source.attrs;
+  const only = source.childCount === 1 ? source.firstChild : null;
+  if (source.type.name === "core_group") {
+    if (only?.type === target) {
+      return target.createChecked({ ...only.attrs, id, anchor: only.attrs.anchor || a.anchor }, only.content);
+    }
+    const group = source.type.createChecked({
+      ...a, id: allocate ? newId() : null, anchor: null, lock: null,
+      backgroundColor: null, customBackgroundColor: null, gradient: null, customGradient: null,
+    }, source.content);
+    return target.createChecked({
+      id, align: a.align, anchor: a.anchor, lock: a.lock,
+      [NAME_ATTR]: a[NAME_ATTR], [VISIBILITY_ATTR]: a[VISIBILITY_ATTR],
+      overlayColor: a.backgroundColor, customOverlayColor: a.customBackgroundColor,
+      overlayGradient: a.gradient, customOverlayGradient: a.customGradient,
+      dimRatio: a.backgroundColor || a.customBackgroundColor || a.gradient || a.customGradient ? 100 : 50,
+    }, group);
+  }
+
+  const colors = {
+    backgroundColor: a.overlayColor, customBackgroundColor: a.customOverlayColor,
+    gradient: a.overlayGradient, customGradient: a.customOverlayGradient,
+  };
+  if (only?.type !== target) return target.createChecked({ ...a, ...colors, id }, source.content);
+
+  const group = only.attrs;
+  const hasBackground = group.backgroundColor || group.customBackgroundColor || group.gradient || group.customGradient;
+  return target.createChecked({
+    ...group,
+    ...(!hasBackground && { ...colors, customTextColor: group.customTextColor || a.customTextColor }),
+    id, anchor: group.anchor || a.anchor,
+  }, only.content);
 }
 
 export function directMediaReplacement(source: Node, target: NodeType, allocate: boolean): Node | null {
@@ -46,6 +84,8 @@ export function directMediaReplacement(source: Node, target: NodeType, allocate:
   const src = (fromMediaText ? a.mediaUrl : a.src) || "";
   const alt = (fromMediaText ? a.mediaAlt : a.alt) || "";
   const id = a.id ?? (allocate ? newId() : null);
+  if (source.type.name === "core_group" || target.name === "core_group")
+    return groupCoverReplacement(source, target, id, allocate);
   const retained = { id, anchor: a.anchor, lock: a.lock, [NAME_ATTR]: a[NAME_ATTR], [VISIBILITY_ATTR]: a[VISIBILITY_ATTR] };
 
   if (target.name === "core_image" || target.name === "core_video") {

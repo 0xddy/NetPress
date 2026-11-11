@@ -1,5 +1,5 @@
 /** 按双方区块能力复制样式；不改变正文、身份、锁定或动态绑定。 */
-import type { Block } from "@netpress/editor-sdk";
+import { __, type Block } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
 import type { Command, EditorState } from "prosemirror-state";
@@ -33,6 +33,28 @@ export interface StyleTarget {
   readonly node: Node;
   readonly pos: number;
   readonly id: string;
+}
+
+/** 原版的默认项与主题注册的顺序共用于侧栏和工具栏。 */
+export function blockStyleOptions(definition: BlockDefinition) {
+  const styles = definition.styles ?? [];
+  if (styles.some(style => style.name === "default")) {
+    return styles.map(style => style.name === "default" ? { ...style, name: "" } : style);
+  }
+  return styles.length ? [{ name: "", label: __("Common.Default") }, ...styles] : [];
+}
+
+export function registeredStyleSelection(definition: BlockDefinition, node: Node, implicitDefault: boolean) {
+  const classes = typeof node.attrs.className === "string" ? node.attrs.className.split(/\s+/).filter(Boolean) : [];
+  const registered = new Set((definition.styles ?? []).map(style => `is-style-${style.name}`));
+  if (implicitDefault) registered.add("is-style-default");
+  const styleClass = classes.find(token => registered.has(token));
+  const stored = (typeof node.attrs.style === "string" && node.attrs.style) || styleClass?.slice(9) || "";
+  return {
+    value: implicitDefault && stored === "default" ? "" : stored,
+    hasStyleClass: styleClass !== undefined,
+    customClasses: classes.filter(token => !registered.has(token)).join(" ") || null,
+  };
 }
 
 const STYLE_ATTRIBUTES = new Set([

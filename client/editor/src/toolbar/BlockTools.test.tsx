@@ -419,6 +419,90 @@ describe("区块工具栏（WordPress 式）", () => {
     }
   });
 
+  it("布局区块的切换菜单选中旧样式类，应用注册样式或默认样式时保留自定义类", async () => {
+    const layouts = [
+      { id: "group", type: "core/group", title: __("GroupLayout.Group"), label: "组高亮" },
+      { id: "columns", type: "core/columns", title: __("Blocks.Columns"), label: "多栏高亮" },
+      { id: "column", type: "core/column", title: __("Blocks.Columns"), label: "单栏高亮" },
+    ];
+    const definitions = CORE_BLOCKS.map((definition) => {
+      const layout = layouts.find(({ type }) => type === definition.name);
+      return layout ? { ...definition, styles: [
+        { name: "boxed", label: "带框" },
+        { name: "accent", label: layout.label },
+      ] } : definition;
+    });
+    const className = "feature is-style-local";
+    const attrs = { className: "feature is-style-boxed is-style-local is-style-default" };
+    const { canvas, ui } = await setup((c) => c.setTree({
+      v: 1,
+      blocks: [{ id: "group", type: "core/group", attrs, children: [
+        { id: "columns", type: "core/columns", attrs, children: [
+          { id: "column", type: "core/column", attrs, children: [
+            { id: "text", type: "core/paragraph", attrs: { text: "布局内容" } },
+          ] },
+        ] },
+      ] }],
+    }), true, definitions);
+    const defaultLabel = __("Common.Default");
+    const openStyles = async (title: string) => {
+      const menu = await openTransformMenu(ui, title);
+      const styles = menu.querySelector<HTMLElement>(`[role="group"][aria-label="${__("BlockStyles.Styles")}"]`);
+      expect(styles).not.toBeNull();
+      return styles!;
+    };
+    try {
+      const { view } = canvas;
+      for (const { id, title, label } of layouts) {
+        const current = () => findById(view.state.doc, id)!;
+        await act(() => view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, current().pos))));
+
+        const styles = await openStyles(title);
+        expect(menuLabels(styles)).toEqual([defaultLabel, "带框", label]);
+        expect(button(styles, "带框").getAttribute("aria-checked")).toBe("true");
+        await act(() => click(styles, label));
+        expect(current().node.attrs).toMatchObject({ style: "accent", className });
+
+        const applied = await openStyles(title);
+        expect(button(applied, label).getAttribute("aria-checked")).toBe("true");
+        await act(() => click(applied, defaultLabel));
+        expect(current().node.attrs).toMatchObject({ style: null, className });
+      }
+    } finally {
+      canvas.destroy();
+    }
+  });
+
+  it("内容锁定的组按注册顺序轮换样式并经过默认项，保留锁和内容", async () => {
+    const definitions = CORE_BLOCKS.map((definition) => definition.name === "core/group"
+      ? { ...definition, styles: [
+          { name: "accent", label: "高亮" },
+          { name: "default", label: __("Common.Default") },
+          { name: "quiet", label: "淡雅" },
+        ] }
+      : definition);
+    const section = {
+      id: "section", type: "core/group",
+      attrs: { templateLock: "contentOnly", className: "feature is-style-quiet" },
+      children: [{ id: "text", type: "core/paragraph", attrs: { text: "可编辑内容" } }],
+    };
+    const { canvas, ui } = await setup((c) => {
+      c.setTree({ v: 1, blocks: [section] });
+      c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0)));
+    }, true, definitions);
+    try {
+      for (const style of ["accent", null, "quiet"]) {
+        await act(() => click(ui, __("Zoom.ShuffleStyles")));
+        expect(canvas.getTree().blocks).toEqual([{
+          ...section,
+          attrs: { templateLock: "contentOnly", className: "feature", ...(style ? { style } : {}) },
+        }]);
+      }
+    } finally {
+      canvas.destroy();
+    }
+  });
+
   it("视频与 GIF 变体按当前类型提供切换，切回视频时只恢复播放控件", async () => {
     const video = {
       id: "route-video", type: "core/video",

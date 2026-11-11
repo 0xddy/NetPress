@@ -26,6 +26,7 @@ import { DimensionsPanel } from "./spacing/DimensionsPanel";
 import { useGridContext } from "./spacing/grid-context";
 import { GroupLayoutVariations, LayoutPanel } from "./layout/LayoutPanel";
 import { BlockStylePicker } from "./BlockStylePicker";
+import { registeredStyleSelection } from "../canvas/styles";
 import { DropdownMenu } from "../app/components/DropdownMenu";
 import type { EditorStore } from "../ui/store";
 import {
@@ -231,24 +232,18 @@ export function SupportsPanels({
     sidebar &&
     hasStyles &&
     (styleCards || ["core/separator", "core/quote", "core/button"].includes(definition.name));
-  const classNames = text(node, "className").split(/\s+/).filter(Boolean);
-  const registered = definition.styles ?? [];
-  const isStyleClass = (token: string) =>
-    (styleCards && token === "is-style-default") || registered.some((style) => token === `is-style-${style.name}`);
-  const storedStyle = text(node, "style") || classNames.find(isStyleClass)?.slice(9) || "";
-  const selectedStyle = styleCards && storedStyle === "default" ? "" : storedStyle;
-  const customClasses = classNames.filter(token => !isStyleClass(token)).join(" ") || null;
+  const { value: selectedStyle, customClasses, hasStyleClass } = registeredStyleSelection(definition, node, styleCards);
   const quote = definition.name === "core/quote";
   const managedStyle =
     styleCards || quote || definition.name === "core/button" || definition.name === "core/site-logo";
   const variationBlocked =
     (styleCards && readOnly) || (managedStyle &&
-    (!!bindingsOf(node).style || (classNames.some(isStyleClass) && !!bindingsOf(node).className)));
+    (!!bindingsOf(node).style || (hasStyleClass && !!bindingsOf(node).className)));
   const canResetStyle = !variationBlocked && !!selectedStyle;
   const setRegisteredStyle = (style: string) => {
     if (variationBlocked || (styleCards && style === selectedStyle)) return;
     const patch: Record<string, unknown> = { style: style || null };
-    if (classNames.some(isStyleClass))
+    if (hasStyleClass)
       patch.className = customClasses;
     onChangeMany(patch, true);
   };

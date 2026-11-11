@@ -1484,4 +1484,13 @@
 </tbody></table>
 <p>两站真实文章和页面在 1440px／390px 共 16 对结果，八组转换、撤销重做、保存重开和匿名播放，另有桌面文章的实际拖放上传。公开 WXR 在原版解析 16 块有效，测试内容及媒体均已回收。G 盘证据 <code>w112-freeze.json</code>、<code>w112-verification.json</code> 和 <code>w112-np-without-encoder-post-1440.json</code>。编辑器 1073 项测试通过，类型、正式资源、变更文件 ESLint、空白格式、CLI 和宿主冒烟通过。Group 与 Cover 的直接变换和布局块主题样式菜单可接续集中核对。</p>
 <p>Debug 和 Release 最终构建均零警告。两配置全量测试各通过 842 项，59 项按运行条件跳过。</p>
+<h2 id="group-cover-and-section-styles">TT5-W113 分组、封面与区段样式</h2>
+<p>基准 <code>0f683327</code>。真实 Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站修前 5359、最终 5361。核读 <code>block-library.js:19428,16159–16230,24029–24252,32486–32608</code>、<code>block-editor.js:59129–59313,59421–59445,59675–59777,60486</code> 和主题 <code>styles/sections/section-1.json</code> 至 <code>section-5.json</code>。</p>
+<table><thead><tr><th>范围</th><th>处理与验证</th></tr></thead><tbody>
+<tr><td>W113-A Group 与 Cover 直接转换</td><td>Group、Row、Stack、Grid 的背景转为封面遮罩，原布局、子区块和文字外观留在内层。单内层 Cover 可提升。无媒体 Cover 转 Group 时按原版合并背景，内层原有背景优先。带图片、视频、特色图和嵌入播放器的 Cover 保留通用分组。受移除锁约束，外层导航锚点在 HTML 中仅出现一次。</td></tr>
+<tr><td>W113-B 布局区块的主题样式菜单</td><td>Group、Columns、Column 显示 Default 和 Style 1–5，桌面鼠标与键盘预览样式，窄屏直接选择。切换与恢复默认保留自定义类名。内容锁定区段可按注册顺序循环，缩略总览也使用同一顺序。Cover 沿用原版主题的样式注册范围。</td></tr>
+<tr><td>W113-C 访客遮罩与 WXR</td><td>封面显示按原版十个百分点分档，作者设置和导出值保留。旧主题渐变缺失时遮罩底色透明。固定 Grid 的分栏数、宽度和内容分配复用既有实现。原版自动从特色图取遮罩颜色，本站这项仍有差异。</td></tr>
+</tbody></table>
+<p>真实文章 1440px 与页面 390px 两端共 52 对结果，46 组覆盖撤销重做、保存重开与访客，另验证两个内容锁定区段的七步样式轮换。桌面样式菜单已对照截图。公开 WXR 经原版编辑器解析 68 块有效，测试夹具已回收。G 盘证据 <code>w113-freeze.json</code>、<code>w113-verification.json</code>、<code>w113-public-wxr.json</code> 和 <code>w113-{wp,np}-section-preview-1440.png</code>。</p>
+<p>编辑器全量 1076 项通过，遮罩与预览的最终定向复验分别通过 48、67 项。Debug 和 Release 构建零警告，两配置全量各通过 842 项，59 项按条件跳过。类型检查、正式资源、变更文件 ESLint、空白格式、CLI 和宿主冒烟通过。</p>
 </article></main></body></html>

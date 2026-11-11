@@ -74,6 +74,7 @@ import { RssTools } from "./RssTools";
 import { LatestPostsTools } from "./LatestPostsTools";
 import { QueryDesignTools } from "./QueryDesignTools";
 import { canReplaceQueryDesign } from "../patterns/commands";
+import { LAYOUT_STYLE_BLOCKS, toolbarBlockStyles } from "./section-styles";
 import "./wp-block-tools.css";
 import "./block-html.css";
 
@@ -584,6 +585,7 @@ export function BlockTools(props: BlockToolsProps) {
 
   // 嵌套区块：左边挂一个父级选择器（点它选中父区块）
   const overview = app?.ui.get().zoomedOut;
+  const overviewStyles = overview && target && definition ? toolbarBlockStyles(store, definition, target.node, run) : null;
   const parent =
     !overview && !docked && target && target.depth > 1 ? parentOf(store, target) : null;
   const label = range
@@ -624,23 +626,11 @@ export function BlockTools(props: BlockToolsProps) {
           {overview && defaultEditing && target && definition ? (
             <>
               <ToolbarGroup class="npe-wbt__group--block">
-                {definition.styles?.length ? (
+                {overviewStyles?.items.length ? (
                   <ToolbarMenu
                     label={definition.title}
                     icon={definition.icon}
-                    groups={() => [
-                      {
-                        items: [
-                          { name: "", label: __("Common.Default") },
-                          ...definition.styles!,
-                        ].map(({ name, label }) => ({
-                          id: name || "default-style",
-                          label,
-                          checked: (target.node.attrs.style ?? "") === name,
-                          onSelect: () => run(setBlockAttr("style", name || null)),
-                        })),
-                      },
-                    ]}
+                    groups={[{ label: __("BlockStyles.Styles"), items: overviewStyles.items }]}
                     onClose={focus}
                   />
                 ) : (
@@ -653,18 +643,12 @@ export function BlockTools(props: BlockToolsProps) {
                 )}
                 {movers}
               </ToolbarGroup>
-              {!!definition.styles?.length && (
+              {overviewStyles?.shuffle && (
                 <ToolbarGroup>
                   <ToolbarButton
                     label={__("Zoom.ShuffleStyles")}
                     icon="color"
-                    onClick={() => {
-                      const styles = definition.styles!;
-                      const index = styles.findIndex(
-                        (style) => style.name === target.node.attrs.style,
-                      );
-                      run(setBlockAttr("style", styles[(index + 1) % styles.length]!.name));
-                    }}
+                    onClick={() => run(overviewStyles.shuffle!)}
                   />
                 </ToolbarGroup>
               )}
@@ -903,22 +887,26 @@ function SingleBlockTools(props: SingleProps) {
     const item = codec.definitions.get(name);
     return item && name !== definition?.name ? [item] : [];
   }) : [];
+  const layoutStyles = definition && LAYOUT_STYLE_BLOCKS.has(definition.name);
+  const directTransforms = comments ? commentTransforms : transformOptions(codec, target);
   const transforms = definition
-    ? [...(comments ? commentTransforms : transformOptions(codec, target)), ...containerTransformOptions(codec, target)].filter(
+    ? [...(layoutStyles ? directTransforms.filter(option => option.name === "core/cover") : directTransforms), ...containerTransformOptions(codec, target)].filter(
         (option) =>
           (option.name === definition.name || removable) && ((!comments && definition.name !== "core/shortcode") || view.editable) && can(transform(option.name)),
       )
     : [];
   const group = codec.definitions.get("core/group");
   const wrapInGroup = wrapBlocks(codec, "core/group");
-  const canWrapInGroup = group && can(wrapInGroup);
+  const canWrapInGroup = group && definition?.name !== group.name &&
+    !transforms.some(option => option.name === group.name) && can(wrapInGroup);
   const toGrid = transformColumnsToGrid(codec);
   const gridVariation = columnsGridVariation(codec, target);
   const grid = gridVariation && can(toGrid) ? gridVariation : undefined;
   const heading = definition?.name === "core/heading";
   const headingLevels = heading && removable ? (definition.variations ?? []).filter((item) =>
     /^h[1-6]$/.test(item.name) && item.attributes.level !== target.node.attrs.level) : [];
-  const headingStyles = heading ? (definition.styles ?? []) : [];
+  const styles = definition && (heading || layoutStyles) ? toolbarBlockStyles(store, definition, target.node, run) : null;
+  const sectionShuffle = section?.pos === target.pos && !editedSectionId(props.state) ? styles?.shuffle : null;
   const variationAttribute = definition?.name === "core/social-link" ? "service" : definition?.name === "core/post-navigation-link" ? "type" : "displayMode";
   const switcherGroups: readonly MenuGroup[] = [
     {
@@ -941,7 +929,7 @@ function SingleBlockTools(props: SingleProps) {
           };
         }),
         ...(definition?.name === "core/group"
-          ? groupChoices().map((item) => ({
+          ? groupChoices().filter(item => item.value === "group" || item.value !== groupMode(target.node.attrs.layout)).map((item) => ({
               id: `layout:${item.value}`,
               label: item.label,
               radio: true,
@@ -1005,17 +993,13 @@ function SingleBlockTools(props: SingleProps) {
           run(wrapInGroup, sprintf(__("BlockTools.WrappedIn"), group.title)),
       }] : [],
     },
-    ...(headingStyles.length > 0 ? [{
+    ...(styles?.items.length ? [{
       label: __("BlockStyles.Styles"),
-      items: [{ name: "", label: __("Common.Default") }, ...headingStyles].map(({ name, label }) => ({
-        id: `style:${name}`, label, radio: true, checked: (target.node.attrs.style ?? "") === name,
-        disabled: !view.editable || !can(setBlockAttr("style", name || null)),
-        onSelect: () => run(setBlockAttr("style", name || null)),
-      })),
+      items: styles.items,
     }] : []),
   ];
   const switchable =
-    headingLevels.length > 0 || headingStyles.length > 0 || !!grid || !!videoChange || !!toGifVideo ||
+    headingLevels.length > 0 || !!styles?.items.length || !!grid || !!videoChange || !!toGifVideo ||
     ["core/post-time-to-read", "core/post-navigation-link", "core/social-link"].includes(definition?.name ?? "") || transforms.some((option) => option.name !== definition?.name) || canWrapInGroup;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
@@ -1156,6 +1140,9 @@ function SingleBlockTools(props: SingleProps) {
       </ToolbarGroup>
       {!props.hidden && (
         <>
+          {sectionShuffle && <ToolbarGroup>
+            <ToolbarButton label={__("Zoom.ShuffleStyles")} icon="color" onClick={() => run(sectionShuffle)} />
+          </ToolbarGroup>}
           <ToolbarGroup class="npe-wbt__group--controls">
             {defaultEditing && <ButtonGroupLayout store={store} target={target} run={run} />}
             {view.editable && canReplaceQueryDesign(props.state, target.pos) && (
