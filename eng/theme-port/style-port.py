@@ -497,6 +497,9 @@ body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var
 #main>.alignfull{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-post-date{opacity:1}
 .np-image figcaption,.np-gallery figcaption{font-size:var(--np-font-size-small);opacity:1}
+.np-block-table{box-sizing:content-box}
+.np-block-table>table{box-sizing:border-box}
+.np-block-table>figcaption{margin-block-start:0;opacity:1}
 :is(.is-layout-grid,.is-layout-flex)>.np-image:where(:not([class*="has-margin-bottom-"])){margin-block-end:0}
 .np-image.is-resized:is(.alignleft,.alignright){max-width:100%}
 @media(min-width:782px){.np-columns>.np-column.np-has-inline-padding[style*="flex-basis:"]{box-sizing:content-box}}
@@ -692,6 +695,12 @@ main:where(.np-twentytwentyfive>#main>.is-tt5-news-search-header+main:not([class
 :is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>*{--np-parent-inline-size:calc(100vw - var(--np-spacing-50) * 2)}
 :is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>:where(:not(.alignfull,.alignwide,.alignleft,.alignright)){max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),var(--np-parent-inline-size))}
 :is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),var(--np-parent-inline-size))}
+/* 表格的内容宽度不含 figure 内边距；横向可用宽度包含内边距。 */
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>.np-block-table:where(:not(.alignfull,.alignleft,.alignright)){
+	--np-table-available:calc(var(--np-parent-inline-size) - var(--np-table-padding-left,0px) - var(--np-table-padding-right,0px));
+	max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),var(--np-table-available));
+}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>.np-block-table.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),var(--np-table-available))}
 .post-password-form>:is(p,.post-password-form-invalid-password)+p{margin-block-start:var(--np-style-block-gap,1.2rem)}
 .post-password-form .wp-element-button{border:0;line-height:1.4}
 /* 对齐宽度的标题在弹性组中由布局控制，展开的页眉约束组补上全局留白。 */
@@ -778,26 +787,13 @@ def main():
         "body{--npe-region-root-inset:clamp(30px,5cqw,50px);--npe-root-padding:var(--npe-region-root-inset);"
         "--npa-wp-canvas-title-size:var(--np-font-size-xx-large,48px)}\n"
         ".npe-doc{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}\n"
+        ".npe-doc .np-block-table>figcaption{color:inherit}\n"
     )
     inline_code = (
         ".npe-doc code:where(:not(.np-block-code code))"
         "{margin:0;padding:0;background:none;font-family:monospace;font-size:inherit}\n"
     )
-    table_canvas = """/* 内容表格继承块的排版，画布首尾行对应访客表格分组。 */
-.npe-doc .np-block-table>.npe-table{font-size:inherit;line-height:inherit;box-shadow:none}
-.npe-doc .np-block-table>.npe-table:not(.has-text-color){color:inherit}
-.npe-doc .np-block-table>.npe-table:not(.has-background){background:transparent}
-.npe-doc .np-block-table>.npe-table:not([style*="border"]){border:0}
-.npe-doc .np-block-table>.npe-table td{background:transparent;vertical-align:middle}
-.npe-doc .np-block-table>.npe-table td:not(:where(.has-text-align-left,.has-text-align-center,.has-text-align-right)){text-align:start}
-.npe-doc .np-block-table>.npe-table[data-header] tr:first-child{border-bottom:3px solid}
-.npe-doc .np-block-table>.npe-table[data-header] tr:first-child>td{background:transparent;font-weight:bold}
-.npe-doc .np-block-table>.npe-table[data-header] tr:first-child>td:not(:where(.has-text-align-left,.has-text-align-center,.has-text-align-right)){text-align:center}
-.npe-doc .np-block-table.is-style-stripes>.npe-table[data-header] tbody>tr:nth-child(odd){background-color:transparent}
-.npe-doc .np-block-table.is-style-stripes>.npe-table[data-header] tbody>tr:nth-child(even):not(.npe-table__footer){background-color:#f0f0f0}
-.npe-doc .np-block-table>figcaption{color:inherit;opacity:1}
-"""
-    write(output / "assets/editor.css", "/* EditorStylesPipeline scopes every rule to .npe-canvas. */\n" + shared + editor_upstream + editor_tokens + inline_code + table_canvas + SEARCH_CSS)
+    write(output / "assets/editor.css", "/* EditorStylesPipeline scopes every rule to .npe-canvas. */\n" + shared + editor_upstream + editor_tokens + inline_code + SEARCH_CSS)
     print("Converted 32 sources: 23 selectable variations, 5 section styles, 4 block styles.")
     print(f"Embedded {fonts.count('@font-face')} unique font faces; every source font path exists.")
 

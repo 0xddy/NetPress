@@ -537,7 +537,7 @@ input.npe-file {
   vertical-align: top;
 }
 
-/* 单元格选区沿用表格库的标记；半透明覆盖保留文字、光标和既有表头底色。 */
+/* 单元格选区沿用表格库的标记，半透明覆盖保留文字与光标。 */
 .npe-doc .npe-table :is(td, th).selectedCell::after {
   position: absolute;
   z-index: var(--npa-z-raise);
@@ -546,11 +546,6 @@ input.npe-file {
   background: color-mix(in srgb, var(--npa-accent) 18%, transparent);
   content: "";
   pointer-events: none;
-}
-
-.npe-doc .npe-table th[data-table-section="head"] {
-  background: var(--npa-surface-subtle);
-  font-weight: var(--npa-fw-semibold);
 }
 
 .npe-table [data-table-label]:has(> .ProseMirror-trailingBreak:only-child)::before,
@@ -569,18 +564,13 @@ input.npe-file {
   min-block-size: 1lh;
 }
 
-/* 页脚保持扁平画布行，分组边界与公开 tfoot 一致。 */
-.npe-doc .npe-table tr.npe-table__footer-start > td {
+/* 扁平编辑格网把表头和表尾的分隔线画在组边缘的行上。 */
+:where(.npe-doc .npe-table .npe-table__header-end) {
+  border-bottom: 3px solid;
+}
+
+:where(.npe-doc .npe-table .npe-table__footer-start) {
   border-top: 3px solid;
-}
-
-.npe-doc .np-block-table.is-style-stripes .npe-table tbody tr.npe-table__footer {
-  background-color: transparent;
-}
-
-/* 后台 npui 也有 .np-table（列表页的表）：画布里的表不要它的悬停底色 */
-.npe-doc .npe-table tbody tr:hover > :is(td, th) {
-  background: inherit;
 }
 
 /* 按钮组：一行里横排；按钮在画布里是 span，样子跟前台（主题样式表）走，这里只给兜底 */

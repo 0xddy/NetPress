@@ -9,7 +9,7 @@ internal static partial class BlockSpacing
     internal const string InlinePaddingClass = "np-has-inline-padding";
     private static readonly string[] Sides = ["top", "bottom", "left", "right"];
 
-    internal static string? Build(BlockSupports supports, JsonElement attrs, List<string> classes, bool inlinePresets = false)
+    internal static string? Build(BlockSupports supports, JsonElement attrs, List<string> classes, bool inlinePresets = false, bool table = false)
     {
         var declarations = new List<string>();
         var hasInlinePadding = false;
@@ -17,6 +17,11 @@ internal static partial class BlockSpacing
         {
             classes.Add("has-padding-" + padding);
             hasInlinePadding = true;
+            if (table)
+            {
+                declarations.Add($"--np-table-padding-left:var(--np-spacing-{padding},0px)");
+                declarations.Add($"--np-table-padding-right:var(--np-spacing-{padding},0px)");
+            }
         }
 
         foreach (var side in Sides)
@@ -46,16 +51,21 @@ internal static partial class BlockSpacing
             var suffix = char.ToUpperInvariant(side[0]) + side[1..];
             var name = kind + suffix;
             var customName = "custom" + char.ToUpperInvariant(kind[0]) + kind[1..] + suffix;
+            var tableInlinePadding = table && kind == "padding" && side is ("left" or "right");
             if (Text(attrs, name) is { } preset && Slug().IsMatch(preset))
             {
                 classes.Add($"has-{kind}-{side}-{preset}");
                 if (inlinePresets)
                     declarations.Add($"{kind}-{side}:var(--np-spacing-{preset})");
+                if (tableInlinePadding)
+                    declarations.Add($"--np-table-padding-{side}:var(--np-spacing-{preset},0px)");
                 return true;
             }
             if (Text(attrs, customName) is { } custom && accepts(custom))
             {
                 declarations.Add(kind + "-" + side + ":" + custom);
+                if (tableInlinePadding)
+                    declarations.Add($"--np-table-padding-{side}:{custom}");
                 return true;
             }
             return false;

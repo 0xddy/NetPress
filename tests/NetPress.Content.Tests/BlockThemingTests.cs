@@ -317,8 +317,8 @@ public sealed class BlockThemingTests
         Assert.Contains(".np-button{display:inline-block", css, StringComparison.Ordinal);
         Assert.Contains("background:var(--np-color-primary,#111)", css, StringComparison.Ordinal);
         Assert.Contains(".np-button:where(.is-style-outline){", css, StringComparison.Ordinal);
-        Assert.Contains(".np-table{width:100%;border-collapse:collapse}", css, StringComparison.Ordinal);
-        Assert.Contains(".np-table th,.np-table td{padding:", css, StringComparison.Ordinal);
+        Assert.Contains(".np-table,.npe-table{width:100%;border-collapse:collapse}", css, StringComparison.Ordinal);
+        Assert.Contains(".np-table th,.np-table td,.npe-table th,.npe-table td{padding:", css, StringComparison.Ordinal);
         Assert.Contains(".np-embed:not(.np-embed--wordpress,.np-embed--fixed,.np-embed--rich) iframe{width:100%;height:auto;aspect-ratio:var(--np-embed-ratio,16/9)}", css, StringComparison.Ordinal);
         Assert.Contains(".np-embed--fixed iframe{max-width:100%}", css, StringComparison.Ordinal);
         Assert.Contains(".np-video video{display:block", css, StringComparison.Ordinal);
@@ -334,6 +334,7 @@ public sealed class BlockThemingTests
         Assert.Contains(".npe-canvas .np-columns{display:flex", canvas, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-column[style*=\"flex-basis\"]{flex-grow:0}", canvas, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-gallery__item img{", canvas, StringComparison.Ordinal);
+        Assert.Contains(".npe-canvas .npe-table{width:100%;border-collapse:collapse}", canvas, StringComparison.Ordinal);
         Assert.Contains("@container npe-canvas-width (min-width:782px){\n.npe-canvas .np-columns{flex-wrap:nowrap}", canvas, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas:where(:not([data-np-theme-styles=\"false\"])) .np-block-code{font-family:", canvas, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .has-primary-color{", canvas, StringComparison.Ordinal);

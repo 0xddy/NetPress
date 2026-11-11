@@ -551,7 +551,7 @@ function baseDOM(definition: BlockDefinition): (node: Node) => DOMOutputSpec {
           "figure",
           { class: "np-block-table" },
           ["table", {
-            class: `npe-table np-table${appearance.class ? ` ${appearance.class}` : ""}`,
+            class: `npe-table${appearance.class ? ` ${appearance.class}` : ""}`,
             style: appearance.style,
             "data-table-setup": node.attrs[TABLE_SETUP] ? "" : null,
             "data-header": header ? "" : null,

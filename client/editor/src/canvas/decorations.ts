@@ -122,8 +122,10 @@ function build(state: EditorState): DecorationSet {
       const section = index < headers ? "head" : index >= start ? "foot" : null;
       if (!section) return;
       const rowPos = pos + 1 + offset;
-      if (section === "foot") decorations.push(Decoration.node(rowPos, rowPos + row.nodeSize,
-        { class: `npe-table__footer${index === start ? " npe-table__footer-start" : ""}` }));
+      const group = section === "head"
+        ? `npe-table__header${index === headers - 1 ? " npe-table__header-end" : ""}`
+        : `npe-table__footer${index === start ? " npe-table__footer-start" : ""}`;
+      decorations.push(Decoration.node(rowPos, rowPos + row.nodeSize, { class: group }));
       row.forEach((cell, cellOffset) => {
         const cellPos = rowPos + 1 + cellOffset;
         const hint = section === "head" ? __("Table.HeaderLabel") : __("Table.FooterLabel");

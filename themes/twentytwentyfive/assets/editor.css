@@ -52,12 +52,15 @@ body{margin:0;box-sizing:border-box;overflow-wrap:break-word}
 .np-post-content:where(body:not(.singular) *,:not(.is-layout-flow,.is-layout-constrained))>:where(:not(.alignfull):not(.alignwide)){max-width:var(--np-layout-content);margin-inline:auto}
 .np-post-content:where(body:not(.singular) *,:not(.is-layout-flow,.is-layout-constrained))>.alignwide{max-width:var(--np-layout-wide);margin-inline:auto}
 .np-post-content>.alignfull{max-width:none}
-body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var(--np-spacing-50);--np-pattern-root-padding:var(--np-spacing-50)}
+body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var(--np-spacing-50)}
 :where(.site-header,.site-footer,#main){width:100%;max-width:none}
 #main{margin-block-start:0}
 #main>.alignfull{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-post-date{opacity:1}
 .np-image figcaption,.np-gallery figcaption{font-size:var(--np-font-size-small);opacity:1}
+.np-block-table{box-sizing:content-box}
+.np-block-table>table{box-sizing:border-box}
+.np-block-table>figcaption{margin-block-start:0;opacity:1}
 :is(.is-layout-grid,.is-layout-flex)>.np-image:where(:not([class*="has-margin-bottom-"])){margin-block-end:0}
 .np-image.is-resized:is(.alignleft,.alignright){max-width:100%}
 @media(min-width:782px){.np-columns>.np-column.np-has-inline-padding[style*="flex-basis:"]{box-sizing:content-box}}
@@ -97,20 +100,8 @@ a{text-decoration-thickness: 1px !important;
 	text-underline-offset: .1em;}
 body{--npe-region-root-inset:clamp(30px,5cqw,50px);--npe-root-padding:var(--npe-region-root-inset);--npa-wp-canvas-title-size:var(--np-font-size-xx-large,48px)}
 .npe-doc{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}
+.npe-doc .np-block-table>figcaption{color:inherit}
 .npe-doc code:where(:not(.np-block-code code)){margin:0;padding:0;background:none;font-family:monospace;font-size:inherit}
-/* 内容表格继承块的排版，画布首尾行对应访客表格分组。 */
-.npe-doc .np-block-table>.npe-table{font-size:inherit;line-height:inherit;box-shadow:none}
-.npe-doc .np-block-table>.npe-table:not(.has-text-color){color:inherit}
-.npe-doc .np-block-table>.npe-table:not(.has-background){background:transparent}
-.npe-doc .np-block-table>.npe-table:not([style*="border"]){border:0}
-.npe-doc .np-block-table>.npe-table td{background:transparent;vertical-align:middle}
-.npe-doc .np-block-table>.npe-table td:not(:where(.has-text-align-left,.has-text-align-center,.has-text-align-right)){text-align:start}
-.npe-doc .np-block-table>.npe-table[data-header] tr:first-child{border-bottom:3px solid}
-.npe-doc .np-block-table>.npe-table[data-header] tr:first-child>td{background:transparent;font-weight:bold}
-.npe-doc .np-block-table>.npe-table[data-header] tr:first-child>td:not(:where(.has-text-align-left,.has-text-align-center,.has-text-align-right)){text-align:center}
-.npe-doc .np-block-table.is-style-stripes>.npe-table[data-header] tbody>tr:nth-child(odd){background-color:transparent}
-.npe-doc .np-block-table.is-style-stripes>.npe-table[data-header] tbody>tr:nth-child(even):not(.npe-table__footer){background-color:#f0f0f0}
-.npe-doc .np-block-table>figcaption{color:inherit;opacity:1}
 /* 搜索按钮沿用主题按钮间距，窄容器优先为输入框和按钮内容留出空间。 */
 .np-block-search .wp-block-search__label{font-weight:inherit}
 .np-block-search .wp-block-search__inside-wrapper>.wp-block-search__button{padding:1rem clamp(0px,(100% - 8rem) / 2,2.25rem);border-width:0}

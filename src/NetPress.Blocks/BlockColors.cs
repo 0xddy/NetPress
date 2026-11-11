@@ -18,12 +18,13 @@ internal static partial class BlockColors
         Add(supports.TextColor, "textColor", "customTextColor", "has-text-color", "color");
         if (presetGradient is not null || rawGradient is not null)
         {
+            var property = inlinePresets && definition.Name == "core/table" ? "background" : "background-image";
             if (presetGradient is not null && inlinePresets && !separator)
-                declarations.Add($"background-image:var(--wp--preset--gradient--{presetGradient})");
+                declarations.Add($"{property}:var(--wp--preset--gradient--{presetGradient})");
             else if (presetGradient is not null)
                 classes.Add($"has-{presetGradient}-gradient-background");
             else if (!separator)
-                declarations.Add("background-image:" + rawGradient);
+                declarations.Add(property + ":" + rawGradient);
             if (!classes.Contains("has-background"))
                 classes.Add("has-background");
         }

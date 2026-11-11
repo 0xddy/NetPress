@@ -1629,4 +1629,14 @@
 </tbody></table>
 <p>两端两宽的四个内容编辑场景均保存 200 并重开，首页、归档、搜索、索引模板共 16 个画布均可选中分页。四组匿名比较及本站两组设备覆盖验证了首末页、越界、独立无结果、页码当前标记、键盘 Enter、同文档翻页和后退。390px 验证减少动效，翻页区域无入场动画。本站保留画布当前页标记的 <code>aria-current</code>。</p>
 <p>编辑器 160 个文件、1084 项通过。Debug／Release 构建零警告，全部测试各 845 项通过、59 项按条件跳过。类型、定向 ESLint 与 Stylelint、正式资源、格式、5671 条原文以及 CLI／宿主冒烟通过。临时内容已回收，G 盘证据 <code>w128-freeze.json</code>、<code>w128-native-source-sha256.txt</code>、<code>w128-styles-*.json</code>、<code>w89-w128-template-regression-*.json</code>、<code>w128-browser-accepted.json</code> 和 <code>w128-verification.json</code>。</p>
+<h2 id="scoped-table-appearance-and-columns">TT5-W129 表格与分栏的设备样式</h2>
+<p>基准 <code>2ba0ba15</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站修前 5388，验收 5391。核读安装版 <code>blocks/table/block.json:149–212</code> 的作用对象、<code>blocks/table/style.css:45–197</code> 的表头与条纹、<code>block-supports/states.php:61–133,680–729</code> 的设备输出、<code>blocks/columns/style.css</code> 的 781px 叠列边界，以及主题 <code>theme.json:629–634</code> 的图注排版。复用 W83 和 W84 的结构操作证据，本批集中核对样式组合与保存。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W129-A／E-039 设备样式落在图注外层</td><td>表格的字号、颜色、渐变和边框应用到内层表格。外层图文容器继续负责内外间距，图注保持主题字号和颜色。图注上方额外的 7px 间距已清除。</td></tr>
+<tr><td>W129-B／E-039 设备渐变与边框层叠</td><td>手机渐变覆盖基础底色，手机纯色清除基础渐变。平板只改宽度时保留基础虚线。仅在手机加边框的条纹表格，正文单元格仍保留条纹样式的 1px 透明边框。</td></tr>
+<tr><td>W129-C／E-039 画布表头与条纹受后台样式干扰</td><td>画布内容表格使用独立类名。普通表头透明且字重为 700。双表头的分隔线落在末行之后，条纹从正文第一行开始，表尾保留独立分组。编辑器继续使用同一格网，访客输出保留 <code>thead</code>、<code>tbody</code> 与 <code>tfoot</code>。</td></tr>
+<tr><td>W129-D／E-039 带内边距的表格被压窄</td><td>桌面和 768px 访客页的内层表格由 623px 对齐到 645px。390px 时，外层限于 330px，内层保持原版的 298px。常规块间距对两类表格恢复生效。</td></tr>
+</tbody></table>
+<p>两端 1440／390px 文章编辑器共四次改字号、保存 200 并重开，验证基础／平板／手机值和双表头分组。两端 1440／768／390px 共六次匿名访问，表格字号为 19／21／27px，边框为 2px 虚线、3px 虚线、4px 点线。手机分栏父块和首栏为 20／23px，颜色、留白、12／18px 行列间距及堆叠一致。1440px 初次打开时，本站桌面画布仍测到较小的基础流式字号，最终样本的分栏为 20.7262／22px，表格为 17.4259／18px。设备样式明确设左右外边距为 0 的夹具，在本站访客模板中仍从容器左缘开始，原版 768／390px 起点分别为 38.39／30px。</p>
+<p>浏览器记录通过 614 条断言，临时内容已回收。编辑器 160 个文件、1085 项通过。Debug／Release 构建零警告，全量各 845 项通过、59 项按条件跳过。类型、定向 ESLint 和 Stylelint、资源构建、格式、5671 条原文及 CLI／宿主冒烟通过。G 盘证据 <code>w129-freeze.json</code>、<code>w129-native-source-sha256.txt</code>、<code>w129-final-combined-wp.json</code>、<code>w129-final-accepted-np.json</code>、<code>w129-browser-accepted.json</code> 与 <code>w129-verification.json</code>。</p>
 </article></main></body></html>

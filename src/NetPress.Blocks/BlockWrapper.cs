@@ -54,7 +54,7 @@ public static partial class BlockWrapper
 
         var colors = table ? null : BlockColors.Build(definition, attrs, classes);
 
-        var spacing = BlockSpacing.Build(supports, attrs, classes);
+        var spacing = BlockSpacing.Build(supports, attrs, classes, table: table);
 
         if (Text(attrs, "style") is { } style && Slug().IsMatch(style) && (styles is null || styles.For(definition.Name).Any(s => string.Equals(s.Name, style, StringComparison.Ordinal))))
         {

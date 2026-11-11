@@ -23799,7 +23799,7 @@ msgstr ""
 msgid "Table.FixedWidth"
 msgstr ""
 
-#: client/editor/src/canvas/decorations.ts:129
+#: client/editor/src/canvas/decorations.ts:131
 msgid "Table.FooterLabel"
 msgstr ""
 
@@ -23807,7 +23807,7 @@ msgstr ""
 msgid "Table.FooterSection"
 msgstr ""
 
-#: client/editor/src/canvas/decorations.ts:129
+#: client/editor/src/canvas/decorations.ts:131
 msgid "Table.HeaderLabel"
 msgstr ""
 

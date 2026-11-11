@@ -306,15 +306,15 @@ public static class BlockBaseCss
         .np-button.has-text-align-center{text-align:center}
         .np-button.has-text-align-right{text-align:right}
         .np-button:where(.is-style-outline){background:transparent;border:2px solid currentColor;color:var(--np-color-primary,#111)}
-        .np-block-table{overflow-x:auto;margin:0}
-        .np-table{width:100%;border-collapse:collapse}
+        :where(.np-block-table){overflow-x:auto;margin:0}
+        .np-table,.npe-table{width:100%;border-collapse:collapse}
         .np-post-featured-image,.np-post-featured-image>a{position:relative}
         .np-post-featured-image__overlay{position:absolute;inset:0;background:#000;pointer-events:none;border-radius:inherit}
         .np-table thead{border-bottom:3px solid}
         .np-table tfoot{border-top:3px solid}
-        .np-table th,.np-table td{padding:.5em;border:1px solid}
+        .np-table th,.np-table td,.npe-table th,.npe-table td{padding:.5em;border:1px solid}
         .np-block-table.alignleft,.np-block-table.aligncenter,.np-block-table.alignright{display:table;width:auto}
-        .np-block-table.is-style-stripes tbody tr:nth-child(odd){background-color:#f0f0f0}
+        .np-block-table.is-style-stripes tbody tr:nth-child(odd of :where(:not(.npe-table__header,.npe-table__footer))){background-color:#f0f0f0}
         .np-block-table.is-style-stripes th,.np-block-table.is-style-stripes td{border-color:transparent}
         .np-table caption{caption-side:bottom;margin-top:.5em;font-size:.875em;opacity:.8}
         :where(.np-block-table)>figcaption{margin-top:.5em;font-size:.875em;opacity:.8}

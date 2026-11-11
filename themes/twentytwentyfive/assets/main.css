@@ -58,6 +58,9 @@ body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var
 #main>.alignfull{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-post-date{opacity:1}
 .np-image figcaption,.np-gallery figcaption{font-size:var(--np-font-size-small);opacity:1}
+.np-block-table{box-sizing:content-box}
+.np-block-table>table{box-sizing:border-box}
+.np-block-table>figcaption{margin-block-start:0;opacity:1}
 :is(.is-layout-grid,.is-layout-flex)>.np-image:where(:not([class*="has-margin-bottom-"])){margin-block-end:0}
 .np-image.is-resized:is(.alignleft,.alignright){max-width:100%}
 @media(min-width:782px){.np-columns>.np-column.np-has-inline-padding[style*="flex-basis:"]{box-sizing:content-box}}
@@ -198,6 +201,12 @@ main:where(.np-twentytwentyfive>#main>.is-tt5-news-search-header+main:not([class
 :is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>*{--np-parent-inline-size:calc(100vw - var(--np-spacing-50) * 2)}
 :is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>:where(:not(.alignfull,.alignwide,.alignleft,.alignright)){max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),var(--np-parent-inline-size))}
 :is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),var(--np-parent-inline-size))}
+/* 表格的内容宽度不含 figure 内边距；横向可用宽度包含内边距。 */
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>.np-block-table:where(:not(.alignfull,.alignleft,.alignright)){
+	--np-table-available:calc(var(--np-parent-inline-size) - var(--np-table-padding-left,0px) - var(--np-table-padding-right,0px));
+	max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),var(--np-table-available));
+}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>.np-block-table.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),var(--np-table-available))}
 .post-password-form>:is(p,.post-password-form-invalid-password)+p{margin-block-start:var(--np-style-block-gap,1.2rem)}
 .post-password-form .wp-element-button{border:0;line-height:1.4}
 /* 对齐宽度的标题在弹性组中由布局控制，展开的页眉约束组补上全局留白。 */

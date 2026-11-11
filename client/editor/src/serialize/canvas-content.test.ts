@@ -199,7 +199,7 @@ describe("画布侧展开的内容往返", () => {
     expect(figure.children).toHaveLength(1);
     const table = figure.querySelector(":scope > table")!;
     expect(Object.fromEntries([...table.attributes].map(({ name, value }) => [name, value]))).toEqual({
-      class: "npe-table np-table",
+      class: "npe-table",
       "data-header": "",
       "data-footer-rows": "0",
       "data-fixed-layout": "false",

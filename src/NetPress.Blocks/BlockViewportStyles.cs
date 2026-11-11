@@ -21,7 +21,7 @@ internal static partial class BlockViewportStyles
         [("backgroundImage", "background-image"), ("backgroundSize", "background-size"), ("backgroundPosition", "background-position"),
          ("backgroundRepeat", "background-repeat"), ("backgroundAttachment", "background-attachment")];
 
-    private sealed record Rule(string Selector, string Css);
+    private sealed record Rule(string Selector, string Css, bool IsFallback = false);
 
     internal static (string ClassName, string Css)? Build(BlockDefinition definition, JsonElement attrs, IThemePalette? palette, bool preview)
     {
@@ -49,7 +49,7 @@ internal static partial class BlockViewportStyles
         // WXR 去掉生成的类，只保留块注释中的设备和状态值。
         var hash = 14695981039346656037UL;
         foreach (var character in "viewport|" + string.Join('|', groups.Select(group =>
-            group.Condition + string.Concat(group.Rules.Select(rule => rule.Selector + "{" + rule.Css + "}")))))
+            group.Condition + string.Concat(group.Rules.Select(rule => rule.Selector + "{" + rule.Css + "}" + (rule.IsFallback ? "~" : ""))))))
         {
             hash = unchecked((hash ^ character) * 1099511628211UL);
         }
@@ -78,7 +78,7 @@ internal static partial class BlockViewportStyles
                 {
                     css.Append(prefix).Append(rule.Selector.Replace("," + Root, "," + prefix + Root, StringComparison.Ordinal)
                         .Replace(Root, block, StringComparison.Ordinal))
-                        .Append('{').Append(Important(rule.Css)).Append('}');
+                        .Append('{').Append(rule.IsFallback ? rule.Css : Important(rule.Css)).Append('}');
                 }
                 if (condition is not null)
                     css.Append('}');
@@ -137,6 +137,8 @@ internal static partial class BlockViewportStyles
             return;
         var supports = definition.Supports;
         var selector = Root + pseudo;
+        var table = definition.Name == "core/table";
+        var contentSelector = table ? selector + ">table" : selector;
         var projected = Project(state);
         var attrs = JsonSerializer.SerializeToElement(projected, BlockRenderer.JsonOptions);
         var declarations = new List<string>();
@@ -144,7 +146,11 @@ internal static partial class BlockViewportStyles
         Add(BlockTypography.Build(supports, attrs));
         Add(BlockColors.Build(definition, attrs, [], inlinePresets: true));
         var spacingClasses = new List<string>();
-        Add(BlockSpacing.Build(supports, attrs, spacingClasses, inlinePresets: true));
+        var spacing = BlockSpacing.Build(supports, attrs, spacingClasses, inlinePresets: true, table: table);
+        if (table && spacing is not null)
+            rules.Add(new Rule(selector, spacing));
+        else
+            Add(spacing);
         if (spacingClasses.Contains(BlockSpacing.InlinePaddingClass, StringComparer.Ordinal))
             rules.Add(new Rule(selector + ">*", "--np-parent-inline-size:100%"));
         Add(BlockDimensions.Build(supports, attrs));
@@ -168,11 +174,7 @@ internal static partial class BlockViewportStyles
             }
         }
         if (ImageEffects.SupportsBorder(definition))
-        {
-            var border = Border(attrs);
-            if (border is not null)
-                rules.Add(new Rule(ImageEffects.TargetsImage(definition.Name) ? selector + " img" : selector, border));
-        }
+            AddBorder(rules, ImageEffects.TargetsImage(definition.Name) ? selector + " img" : contentSelector, attrs, table);
         if (supports.Shadow && BlockShadow.Css(Text(state, "shadow")) is { } shadow)
         {
             if (ImageEffects.TargetsImage(definition.Name))
@@ -181,7 +183,7 @@ internal static partial class BlockViewportStyles
                 Add("box-shadow:" + shadow);
         }
         if (declarations.Count > 0)
-            rules.Add(new Rule(selector, string.Join(';', declarations)));
+            rules.Add(new Rule(contentSelector, string.Join(';', declarations)));
         if (definition.Name == "core/button" && BlockButtonWidth.BoxStyle(Width(state), palette?.ButtonWidths) is { } width)
             rules.Add(new Rule(".np-button-box:has(>" + selector + ")", width));
 
@@ -346,24 +348,28 @@ internal static partial class BlockViewportStyles
         return result;
     }
 
-    private static string? Border(JsonElement attrs)
+    private static void AddBorder(List<Rule> rules, string selector, JsonElement attrs, bool table)
     {
         var declarations = BlockBorder.Declarations(attrs);
         if (declarations.Count == 0)
-            return null;
+            return;
         var result = declarations.Select(static item => item.Key + ":" + item.Value).ToList();
+        // 表格的缺省实线应让位于内层已有的边框样式。
+        var fallbacks = table ? [] : result;
         foreach (var prefix in Sides.Select(static side => "border-" + side).Prepend("border"))
         {
             if (!declarations.ContainsKey(prefix + "-style") &&
                 (declarations.ContainsKey(prefix + "-color") || declarations.ContainsKey(prefix + "-width")))
             {
                 if (prefix == "border")
-                    result.Insert(0, "border-style:solid");
+                    fallbacks.Insert(0, "border-style:solid");
                 else
-                    result.Add(prefix + "-style:solid");
+                    fallbacks.Add(prefix + "-style:solid");
             }
         }
-        return string.Join(';', result);
+        if (table && fallbacks.Count > 0)
+            rules.Add(new Rule(selector, string.Join(';', fallbacks), IsFallback: true));
+        rules.Add(new Rule(selector, string.Join(';', result)));
     }
 
     private static Dictionary<string, object?> Project(JsonElement state)

@@ -38,6 +38,7 @@ interface CssRule {
   readonly css?: string;
   readonly buttonWidth?: string;
   readonly scopedElements?: true;
+  readonly fallback?: true;
 }
 interface RuleGroup {
   readonly viewport: StyleViewport | null;
@@ -85,17 +86,22 @@ function serialize(css: ReadonlyMap<string, string>): string {
 function appearance(rules: CssRule[], definition: BlockDefinition, attrs: Attrs, state: BlockStyleState) {
   const button = definition.name === "core/button";
   const selector = state ? `${root}:is(${state},[data-npe-style-state="${state.slice(1)}"])` : root;
+  const table = definition.name === "core/table";
+  const contentSelector = table ? `${selector}>table` : selector;
   const image = definition.name === "core/image" || definition.name === "core/post-featured-image";
-  const effectsSelector = image ? `${selector} img` : selector;
+  const effectsSelector = image ? `${selector} img` : contentSelector;
   if (borderAttributes(definition).length) {
     const border = borderDeclarations(attrs);
     const css = new Map<string, string>();
+    const defaults = new Map<string, string>();
     for (const prefix of ["border", ...SPACING_SIDES.map((side) => `border-${side}`)]) {
       if (!border[`${prefix}-style`] && (border[`${prefix}-color`] || border[`${prefix}-width`])) {
-        if (prefix === "border") css.set("border-style", "solid");
+        if (table) defaults.set(`${prefix}-style`, "solid");
+        else if (prefix === "border") css.set("border-style", "solid");
         else border[`${prefix}-style`] = "solid";
       }
     }
+    if (defaults.size) rules.push({ selector: effectsSelector, css: serialize(defaults), fallback: true });
     for (const [property, value] of Object.entries(border)) css.set(property, value);
     if (css.size) rules.push({ selector: effectsSelector, css: serialize(css) });
   }
@@ -108,15 +114,17 @@ function appearance(rules: CssRule[], definition: BlockDefinition, attrs: Attrs,
     // 合法的 URL 可含分号；CSS 转义保留原路径并避免被优先级处理切开。
     return [`${property}:${value.replaceAll(";", "\\3b ")}`];
   });
+  const spacing = spacingAttrs(definition, attrs, true).style;
+  if (table && spacing) rules.push({ selector, css: spacing });
   const css = [
     typographyStyle(definition, attrs),
     colorAttrs(definition, attrs, true).style,
     ...background,
-    spacingAttrs(definition, attrs, true).style,
+    !table ? spacing : null,
     dimensionStyle(definition, attrs),
     !image && shadow ? `box-shadow:${shadow}` : null,
   ].filter(Boolean).join(";");
-  if (css) rules.push({ selector, css });
+  if (css) rules.push({ selector: contentSelector, css });
   if (definition.attributes.elements || definition.supports?.elementColors?.length) {
     const elements = scopedElements(attrs.elements);
     if (elements) {
@@ -312,11 +320,12 @@ export function viewportStyleCss(definition: BlockDefinition, attrs: Attrs, sett
         ? rule.css : buttonWidthStyle(rule.buttonWidth, settings.buttonWidths, true);
       if (!value) return "";
       // 设备和交互状态中的显式值由原版样式引擎直接输出，预设继续引用主题令牌。
-      const important = canvasViewportCss(value, true).split(";").map(entry => `${entry}!important`).join(";");
+      const declarations = canvasViewportCss(value, true);
+      const body = rule.fallback ? declarations : declarations.split(";").map(entry => `${entry}!important`).join(";");
       const selector = rule.scopedElements
         ? rule.selector.replaceAll(root, `${prefix}.${className}`)
         : prefix + rule.selector.replaceAll(root, `.${className}`);
-      return `${selector}{${important}}`;
+      return `${selector}{${body}}`;
     }).join("");
     if (!viewport || !css) return css;
     const condition = viewport === "@mobile" ? `width <= ${mobile}` :

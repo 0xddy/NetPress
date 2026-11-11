@@ -103,11 +103,12 @@ export function colorAttrs(
   add(definition.supports?.textColor, "textColor", "customTextColor", "has-text-color", "color");
   if (supported) {
     if (presetGradient || customGradient) {
+      const property = inlinePresets && definition.name === "core/table" ? "background" : "background-image";
       if (presetGradient && inlinePresets && definition.name !== "core/separator")
-        declarations.push(`background-image:var(--wp--preset--gradient--${presetGradient})`);
+        declarations.push(`${property}:var(--wp--preset--gradient--${presetGradient})`);
       else if (presetGradient) classes.push(`has-${presetGradient}-gradient-background`);
       else if (definition.name !== "core/separator")
-        declarations.push(`background-image:${customGradient}`);
+        declarations.push(`${property}:${customGradient}`);
       if (!classes.includes("has-background")) classes.push("has-background");
     }
   }

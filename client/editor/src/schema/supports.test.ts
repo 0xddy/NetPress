@@ -467,6 +467,31 @@ describe("画布设备样式", () => {
     expect(item).not.toContain("grid-row");
   });
 
+  it("表格设备样式将外观应用到内层表格，外层只接收间距", () => {
+    const definition = CORE_BLOCKS.find((block) => block.name === "core/table")!;
+    const rule = viewportStyleCss(definition, {
+      gradient: "sky",
+      viewportStyles: {
+        "@mobile": { color: { background: "#fff" } },
+        "@tablet": {
+          typography: { fontSize: "18px" },
+          color: { text: "#123456", gradient: "var:preset|gradient|dusk" },
+          spacing: { padding: { left: "1rem" }, margin: { top: "2rem" } },
+          border: { width: "3px" },
+        },
+      },
+    })!;
+    const figure = `.npe-canvas .${rule.className}`;
+    const table = `${figure}>table`;
+    expect(rule.stylesheet).toBe(
+      `@container npe-canvas-width (width <= 480px){${table}{background-color:#fff!important;background-image:none!important}}` +
+      `@container npe-canvas-width (480px < width <= 782px){` +
+      `${table}{border-style:solid}${table}{border-width:3px!important}` +
+      `${figure}{padding-left:1rem!important;margin-top:2rem!important}` +
+      `${table}{font-size:18px!important;color:#123456!important;background:var(--wp--preset--gradient--dusk)!important}}`,
+    );
+  });
+
   it("同页画布分别更新断点和按钮盒宽，保留按钮状态与文档", () => {
     const host = document.createElement("div");
     const mirrorHost = document.createElement("div");
