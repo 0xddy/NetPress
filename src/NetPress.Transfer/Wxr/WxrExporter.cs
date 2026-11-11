@@ -31,6 +31,7 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
     private readonly IContentTypeRegistry _types;
     private readonly ITaxonomyRegistry _taxonomies;
     private readonly IBlockRenderer _blocks;
+    private readonly HtmlBlockConverter _projectionConverter = new();
     private static readonly BlockRenderOptions SavedRenderOptions = new() { ProcessShortcodes = false };
     private readonly IPermalinkRouter _router;
     private readonly ISiteInfo _site;
@@ -355,7 +356,9 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
         await writer.WriteStringAsync(site.Absolute(string.Create(CultureInfo.InvariantCulture, $"/?p={content.Id}")));
         await writer.WriteEndElementAsync();
         await writer.WriteElementStringAsync(null, "description", null, "");
-        await CData(writer, "content", "encoded", isMedia ? media?.Description ?? "" : await RenderAsync(content.Body, cancellationToken));
+        var offsets = isMedia || content.Body.IsEmpty ? null : new List<int>(content.Body.Blocks.Count);
+        var publicBody = isMedia ? media?.Description ?? "" : await RenderAsync(content.Body, cancellationToken, rootOffsets: offsets);
+        await CData(writer, "content", "encoded", publicBody);
         await CData(writer, "excerpt", "encoded", isMedia ? media?.Caption ?? "" : content.Excerpt ?? "");
         await Wp(writer, "post_id", content.Id.ToString(CultureInfo.InvariantCulture));
         await WpCData(writer, "post_date", Local(published, zone));
@@ -420,9 +423,11 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
         }
         else
         {
-            if (!content.Body.IsEmpty)
+            if (offsets is not null)
             {
-                await MetaAsync(writer, WxrNamespaces.BlocksMeta, content.Body.ToJson());
+                var snapshot = content.Body.ToJson();
+                await MetaAsync(writer, WxrNamespaces.BlocksMeta, snapshot);
+                await MetaAsync(writer, WxrNamespaces.BodyProjectionMeta, WxrBodyProjection.Create(_projectionConverter, content.Body, snapshot, publicBody, offsets));
             }
             var footnotes = content.Body.Flatten().FirstOrDefault(static block => block.Type == "core/footnotes");
             if (footnotes is not null)
@@ -531,7 +536,7 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
     Task<string> IWordPressBlockWriter.WriteAsync(BlockTree tree, CancellationToken cancellationToken) =>
         RenderAsync(tree, cancellationToken);
 
-    private async Task<string> RenderAsync(BlockTree body, CancellationToken cancellationToken, bool insideSubmenu = false, IReadOnlyDictionary<long, MediaItem>? audioMedia = null, QuerySaveIds? queryIds = null)
+    private async Task<string> RenderAsync(BlockTree body, CancellationToken cancellationToken, bool insideSubmenu = false, IReadOnlyDictionary<long, MediaItem>? audioMedia = null, QuerySaveIds? queryIds = null, List<int>? rootOffsets = null)
     {
         if (body.IsEmpty)
         {
@@ -549,6 +554,7 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
         var html = new StringBuilder();
         foreach (var block in body.Blocks)
         {
+            rootOffsets?.Add(html.Length);
             if (WordPressFallback.IsPluginType(block.Type) && _registry?.Find(block.Type) is null)
             {
                 var children = new string[block.Children.Count];

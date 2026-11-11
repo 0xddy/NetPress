@@ -21,6 +21,7 @@ internal static class WxrNamespaces
 
     /// <summary>自定义字段：正文区块树 JSON（NetPress 之间往返时一字不差）。</summary>
     public const string BlocksMeta = "_netpress_blocks";
+    public const string BodyProjectionMeta = "_netpress_body_projection";
     /// <summary>WordPress 的文章级脚注 JSON 数组。</summary>
     public const string FootnotesMeta = "footnotes";
 
@@ -103,6 +104,8 @@ internal sealed record WxrItem
     public string? Guid { get; init; }
 
     public string Content { get; init; } = "";
+
+    public bool HasContent { get; init; }
 
     public string? Excerpt { get; init; }
 
@@ -242,13 +245,15 @@ internal sealed record WxrDocument
                     m.Element(wp + "meta_key")?.Value ?? "", m.Element(wp + "meta_value")?.Value ?? "")).ToList(),
             }).ToList();
 
+            var body = item.Element(content + "encoded");
             items.Add(new WxrItem
             {
                 Title = Text(item.Element("title")?.Value) ?? "",
                 Link = Text(item.Element("link")?.Value),
                 Creator = Text(item.Element(dc + "creator")?.Value),
                 Guid = Text(item.Element("guid")?.Value),
-                Content = item.Element(content + "encoded")?.Value ?? "",
+                Content = body?.Value ?? "",
+                HasContent = body is not null,
                 Excerpt = Text(item.Element(excerpt + "encoded")?.Value),
                 Id = Long(item.Element(wp + "post_id")?.Value),
                 Date = Date(item.Element(wp + "post_date_gmt")?.Value, item.Element(wp + "post_date")?.Value, zone),

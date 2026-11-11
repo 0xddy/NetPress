@@ -791,7 +791,20 @@ public sealed partial class WxrImporter : IWxrImporter
 
     private BlockTree BodyOf(WxrItem item, HtmlConvertOptions convertOptions, ImportState state)
     {
-        if (item.MetaValue(WxrNamespaces.BlocksMeta) is { Length: > 0 } json)
+        var json = item.MetaValue(WxrNamespaces.BlocksMeta);
+        var projection = item.HasContent ? WxrBodyProjection.Read(item.MetaValue(WxrNamespaces.BodyProjectionMeta)) : null;
+        var edited = projection is not null && !projection.MatchesHtml(item.Content);
+        var snapshot = projection is null || json is not null && projection.MatchesSnapshot(json)
+            ? ReadPrivateBody(json, convertOptions, state) : null;
+        if (snapshot is not null && !edited)
+            return snapshot;
+
+        return ReadPublicBody(item, convertOptions, state, projection, snapshot, edited);
+    }
+
+    private static BlockTree? ReadPrivateBody(string? json, HtmlConvertOptions convertOptions, ImportState state)
+    {
+        if (json is { Length: > 0 })
         {
             try
             {
@@ -830,9 +843,17 @@ public sealed partial class WxrImporter : IWxrImporter
             }
         }
 
+        return null;
+    }
+
+    private BlockTree ReadPublicBody(WxrItem item, HtmlConvertOptions convertOptions, ImportState state, WxrBodyProjection? projection, BlockTree? snapshot, bool edited)
+    {
         try
         {
-            var tree = _converter.Convert(state.RewriteUrlsIn(item.Content), convertOptions);
+            var rewritten = state.RewriteUrlsIn(item.Content);
+            var tree = projection is not null && snapshot is not null
+                ? projection.Merge(_converter, snapshot, item.Content, rewritten, convertOptions)
+                : _converter.Convert(rewritten, convertOptions);
             if (item.MetaValue(WxrNamespaces.FootnotesMeta) is { } metadata)
             {
                 try
@@ -842,7 +863,7 @@ public sealed partial class WxrImporter : IWxrImporter
                     {
                         var notes = BlockFootnotes.Notes(document.RootElement, html => _converter.RewriteInline(html, convertOptions));
                         var lists = tree.Flatten().Where(static block => block.Type == "core/footnotes").ToArray();
-                        if (lists.Length == 0)
+                        if (lists.Length == 0 && !edited)
                             tree = new BlockTree { Blocks = [.. tree.Blocks, HtmlBlockConverter.Make("core/footnotes", new JsonObject { ["notes"] = notes })] };
                         foreach (var list in lists)
                         {

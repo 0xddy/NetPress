@@ -94,6 +94,115 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task WXR外部正文编辑合并未改区块并兼容旧快照()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var author = (await TestUsers.CreateAsync(site, Ct)).Admin.GetUserId()!.Value;
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var store = services.GetRequiredService<IContentStore>();
+        var body = BlockTree.Parse("""
+            {"v":1,"blocks":[
+              {"id":"root-keep","type":"core/paragraph","attrs":{"text":"Keep root"}},
+              {"id":"root-edit","type":"core/paragraph","attrs":{"text":"Before edit"}},
+              {"id":"root-delete","type":"core/paragraph","attrs":{"text":"Delete root"}},
+              {"id":"duplicate-first","type":"core/paragraph","attrs":{"text":"Duplicate"}},
+              {"id":"duplicate-second","type":"core/paragraph","attrs":{"text":"Duplicate"}},
+              {"id":"group","type":"core/group","children":[
+                {"id":"child-keep","type":"core/paragraph","attrs":{"text":"Keep child","dropCap":true}},
+                {"id":"child-edit","type":"core/paragraph","attrs":{"text":"Before child<sup data-fn=\"7ca62faa-f99e-4513-9bb8-fb12049f0c70\" class=\"fn\"><a href=\"#7ca62faa-f99e-4513-9bb8-fb12049f0c70\" id=\"7ca62faa-f99e-4513-9bb8-fb12049f0c70-link\">1</a></sup>"}}
+              ]},
+              {"id":"footnotes","type":"core/footnotes","attrs":{"notes":[{"id":"7ca62faa-f99e-4513-9bb8-fb12049f0c70","content":"Exported note"}]}}
+            ]}
+            """);
+        var saved = await store.SaveAsync(new ContentDraft("post") { Title = "源正文", Slug = "body-source", AuthorId = author, Status = ContentStatus.Published, Body = body }, Ct);
+        Assert.NotNull(saved.Content);
+        using var output = new MemoryStream();
+        Assert.Equal(1, await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct));
+
+        var document = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var original = Assert.Single(document.Descendants("item"));
+        var html = original.Element(content + "encoded")!.Value;
+        var snapshot = saved.Content.Body.ToJson();
+        Assert.Equal(snapshot, Meta(original, "_netpress_blocks").Element(wp + "meta_value")!.Value);
+        Assert.NotEmpty(Meta(original, "_netpress_body_projection").Element(wp + "meta_value")!.Value);
+        Assert.Contains("Exported note", Meta(original, "footnotes").Element(wp + "meta_value")!.Value, StringComparison.Ordinal);
+
+        var unchanged = Variant("body-unchanged", 9100001);
+        var edited = Variant("body-edited", 9100002);
+        SetBody(edited, html.Replace(Paragraph("Keep root"), "", StringComparison.Ordinal)
+            .Replace(Paragraph("Before edit"), Paragraph("After edit") + "\n\n" + Paragraph("Inserted"), StringComparison.Ordinal)
+            .Replace(Paragraph("Delete root"), "", StringComparison.Ordinal)
+            .Replace("Before child", "After child", StringComparison.Ordinal) + "\n\n" + Paragraph("Keep root"));
+        var cleared = Variant("body-cleared", 9100003);
+        SetBody(cleared, "");
+        var legacy = Variant("body-legacy", 9100004);
+        Meta(legacy, "_netpress_body_projection").Remove();
+        SetBody(legacy, Paragraph("Legacy public body"));
+        var missing = Variant("body-missing", 9100005);
+        missing.Element(content + "encoded")!.Remove();
+        var tampered = Variant("body-tampered", 9100006);
+        Meta(tampered, "_netpress_blocks").Element(wp + "meta_value")!.Value = """
+            {"v":1,"blocks":[{"id":"tampered","type":"core/paragraph","attrs":{"text":"Tampered private body"}}]}
+            """;
+        original.ReplaceWith(unchanged, edited, cleared, legacy, missing, tampered);
+
+        var report = await ImportAsync();
+        Assert.Empty(report.Problems);
+        Assert.Equal(6, report.Contents);
+        Assert.Equal(snapshot, (await ReadBody("body-unchanged")).ToJson());
+        Assert.Equal(snapshot, (await ReadBody("body-legacy")).ToJson());
+        Assert.Equal(snapshot, (await ReadBody("body-missing")).ToJson());
+        Assert.Empty((await ReadBody("body-cleared")).Blocks);
+        var publicBody = await ReadBody("body-tampered");
+        Assert.Equal("Keep root", publicBody.Blocks[0].GetString("text"));
+        Assert.NotEqual("root-keep", publicBody.Blocks[0].Id);
+
+        var merged = await ReadBody("body-edited");
+        Assert.Equal(["After edit", "Inserted", "Duplicate", "Duplicate", null, null, "Keep root"],
+            merged.Blocks.Select(static block => block.GetString("text")));
+        Assert.DoesNotContain(merged.Flatten(), static block => block.Id is "root-edit" or "root-delete" or "duplicate-first" or "duplicate-second" or "child-edit");
+        Assert.Equal("root-keep", merged.Blocks[^1].Id);
+        var group = merged.Blocks[4];
+        Assert.Equal("group", group.Id);
+        Assert.Equal("child-keep", group.Children[0].Id);
+        Assert.True(group.Children[0].GetBoolean("dropCap"));
+        Assert.StartsWith("After child", group.Children[1].GetString("text"), StringComparison.Ordinal);
+        Assert.Equal("footnotes", merged.Blocks[5].Id);
+
+        document.Descendants("item").Where(item => item != edited).Remove();
+        SetBody(edited, Paragraph("Reimported body"));
+        var repeated = await ImportAsync();
+        Assert.Empty(repeated.Problems);
+        Assert.Equal(0, repeated.Contents);
+        Assert.Equal(1, repeated.Skipped);
+        Assert.Equal(merged.ToJson(), (await ReadBody("body-edited")).ToJson());
+
+        static string Paragraph(string value) => $"<!-- wp:paragraph -->\n<p>{value}</p>\n<!-- /wp:paragraph -->";
+        XElement Meta(XElement item, string key) => Assert.Single(item.Elements(wp + "postmeta"), meta => meta.Element(wp + "meta_key")?.Value == key);
+        void SetBody(XElement item, string value) => item.Element(content + "encoded")!.ReplaceNodes(new XCData(value));
+        XElement Variant(string slug, long id)
+        {
+            var item = new XElement(original);
+            item.Element("title")!.Value = slug;
+            item.Element(wp + "post_id")!.Value = id.ToString(CultureInfo.InvariantCulture);
+            item.Element(wp + "post_name")!.Value = slug;
+            return item;
+        }
+
+        async Task<WxrImportReport> ImportAsync()
+        {
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(document.ToString(SaveOptions.DisableFormatting)));
+            return await services.GetRequiredService<IWxrImporter>().ImportAsync(input, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+        }
+
+        async Task<BlockTree> ReadBody(string slug) => (await store.FindAsync("post", slug, Ct))!.Body;
+    }
+
+    [Fact]
     public async Task 查询分页经公开WXR保留原版共享编号并隔离本站查询()
     {
         await using var factory = new SiteFactory();

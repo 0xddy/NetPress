@@ -218,7 +218,9 @@ public sealed class AvatarBlockTests
         var referenceOnlySave = await users.SaveAsync(new UserDraft { UserName = "avatar-reference-only", Slug = "avatar-reference-only", DisplayName = "仅头像引用用户", Email = "avatar-reference-only@example.com", Roles = [CoreRoles.Subscriber] }, TestUsers.Password, Ct);
         Assert.False(referenceOnlySave.Vetoed, string.Join("；", referenceOnlySave.Messages));
         var referenceOnly = referenceOnlySave.User!;
-        var referencePost = await SaveAsync("Avatar Reference", "avatar-reference", firstId, new BlockTree { Blocks = [Avatar(new { userId = referenceOnly.Id })] });
+        var referenceBlock = Avatar(new { userId = referenceOnly.Id });
+        referenceBlock.Id = "avatar-reference-snapshot";
+        var referencePost = await SaveAsync("Avatar Reference", "avatar-reference", firstId, new BlockTree { Blocks = [referenceBlock] });
         var unmapped = Assert.Single(new HtmlBlockConverter().Convert("<!-- wp:avatar {\"userId\":900123} /-->", new HtmlConvertOptions { MapAuthorId = static _ => null }).Blocks);
         Assert.Equal(-1, unmapped.Attrs!.Value.GetProperty("userId").GetInt64());
 
@@ -230,12 +232,8 @@ public sealed class AvatarBlockTests
         var referenceExport = new XDocument(exported);
         var referenceAuthor = Assert.Single(referenceExport.Descendants(wp + "author"), element => element.Element(wp + "author_login")?.Value == referenceOnly.UserName);
         Assert.Equal(referenceOnly.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), referenceAuthor.Element(wp + "author_id")!.Value);
-        referenceAuthor.Element(wp + "author_id")!.Value = "900123";
         var referenceItem = referenceExport.Descendants("item").Single(element => element.Element(wp + "post_name")?.Value == referencePost.Slug);
         referenceExport.Descendants("item").Where(element => element != referenceItem).Remove();
-        referenceItem.Element(content + "encoded")!.Value = "<!-- wp:avatar {\"userId\":900123} /-->";
-        var privateMeta = referenceItem.Elements(wp + "postmeta").Single(meta => meta.Element(wp + "meta_key")?.Value == "_netpress_blocks");
-        privateMeta.Element(wp + "meta_value")!.Value = new BlockTree { Blocks = [Avatar(new { userId = 900123L, privatePathProbe = true })] }.ToJson();
         foreach (var privateTree in new[] { true, false })
         {
             var remappedExport = new XDocument(referenceExport);
@@ -252,7 +250,7 @@ public sealed class AvatarBlockTests
             var remappedPost = (await contents.FindAsync("post", remappedSlug, Ct))!;
             var remappedAvatar = Assert.Single(remappedPost.Body.Blocks);
             Assert.Equal(secondId, remappedAvatar.Attrs!.Value.GetProperty("userId").GetInt64());
-            Assert.Equal(privateTree, remappedAvatar.GetBoolean("privatePathProbe"));
+            Assert.Equal(privateTree, remappedAvatar.Id == referenceBlock.Id);
         }
         var item = exported.Descendants("item").Single(element => element.Element(wp + "post_name")?.Value == first.Slug);
         var resetItem = exported.Descendants("item").Single(element => element.Element(wp + "post_name")?.Value == resetPost.Slug);

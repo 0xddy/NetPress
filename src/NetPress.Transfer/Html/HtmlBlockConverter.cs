@@ -82,7 +82,9 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     /// <param name="html">WordPress 的 <c>post_content</c>。</param>
     /// <param name="options">回调。</param>
     /// <returns>区块树；空白给空树。</returns>
-    public BlockTree Convert(string html, HtmlConvertOptions? options = null)
+    public BlockTree Convert(string html, HtmlConvertOptions? options = null) => Convert(html, options, null);
+
+    internal BlockTree Convert(string html, HtmlConvertOptions? options, Action<Block, string, string?>? capture)
     {
         if (string.IsNullOrWhiteSpace(html))
         {
@@ -93,7 +95,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         var source = html.Replace("\r\n", "\n", StringComparison.Ordinal);
         try
         {
-            var blocks = source.Contains("<!-- wp:", StringComparison.Ordinal) ? ConvertGutenberg(source, options) : ConvertClassic(source, options);
+            var blocks = source.Contains("<!-- wp:", StringComparison.Ordinal) ? ConvertGutenberg(source, options, capture) : ConvertClassic(source, options);
             var tree = blocks.Count == 0 ? BlockTree.Empty : new BlockTree { Blocks = blocks };
             if (options.MapMediaId is not null || options.RewriteUrl is not null)
                 RemapBackgroundImages(tree, options.MapMediaId, options.RewriteUrl);
@@ -179,6 +181,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     {
         public string Name { get; } = name;
 
+        public string? AttributeMarkup { get; } = attributes;
+
         public JsonObject? Attributes { get; } = ParseAttributes(attributes);
 
         public int Start { get; } = start;
@@ -209,7 +213,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         }
     }
 
-    private List<Block> ConvertGutenberg(string source, HtmlConvertOptions options)
+    private List<Block> ConvertGutenberg(string source, HtmlConvertOptions options, Action<Block, string, string?>? capture)
     {
         var root = new List<Block>();
         var stack = new Stack<Frame>();
@@ -231,14 +235,14 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 }
 
                 var frame = stack.Pop();
-                Emit(frame, source[frame.Start..position], stack, root, options);
+                Emit(frame, source[frame.Start..position], stack, root, options, capture);
                 continue;
             }
 
             var opened = new Frame(name, match.Groups["attrs"].Success ? match.Groups["attrs"].Value : null, match.Index);
             if (isVoid)
             {
-                Emit(opened, match.Value, stack, root, options);
+                Emit(opened, match.Value, stack, root, options, capture);
                 continue;
             }
 
@@ -249,7 +253,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         while (stack.Count > 0)
         {
             var frame = stack.Pop();
-            Emit(frame, source[frame.Start..], stack, root, options);
+            Emit(frame, source[frame.Start..], stack, root, options, capture);
         }
 
         return root;
@@ -268,7 +272,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         }
     }
 
-    private void Emit(Frame frame, string outer, Stack<Frame> stack, List<Block> root, HtmlConvertOptions options)
+    private void Emit(Frame frame, string outer, Stack<Frame> stack, List<Block> root, HtmlConvertOptions options, Action<Block, string, string?>? capture)
     {
         var blocks = MapFrame(frame, outer, options);
         // 统一入口覆盖叶子和嵌套容器；未知块的降级结果不继承外来布局属性。
@@ -300,6 +304,21 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         {
             root.AddRange(blocks);
         }
+        if (capture is not null && blocks.Count == 1)
+            capture(blocks[0], outer, ContainerMarkup(frame));
+    }
+
+    // 仅这些容器的直属子块连续排列，前后包装可独立于子块比对。
+    private static string? ContainerMarkup(Frame frame)
+    {
+        if (frame.Name is not ("core/group" or "core/columns" or "core/column" or "core/buttons") ||
+            frame.Parts.Count < 2 || frame.ChildFrames.Count != frame.Children.Count ||
+            frame.Parts.Skip(1).Take(frame.Parts.Count - 2).Any(static part => !string.IsNullOrWhiteSpace(part.ToString())))
+        {
+            return null;
+        }
+
+        return string.Join('\0', frame.Name, frame.AttributeMarkup?.Trim(), frame.Parts[0].ToString().Trim(), frame.Parts[^1].ToString().Trim());
     }
 
     /// <summary>一个注释块 → 零到多个区块。</summary>
