@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { __ } from "@netpress/editor-sdk";
+import { __, WpIcon } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { NodeSelection, TextSelection } from "prosemirror-state";
@@ -32,14 +32,14 @@ const THREE = {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
 
-async function setup(select: (canvas: Canvas) => void, fixed = false) {
+async function setup(select: (canvas: Canvas) => void, fixed = false, definitions = CORE_BLOCKS) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   host.className = "npe-app__canvas";
   document.body.append(host, ui);
   mounts.push(host, ui);
   const said: string[] = [];
-  const canvas = createCanvas(host, { definitions: CORE_BLOCKS, tree: THREE });
+  const canvas = createCanvas(host, { definitions, tree: THREE });
   const store = createStore(canvas, null);
   canvas.view.setProps({
     dispatchTransaction(tr) {
@@ -300,7 +300,7 @@ describe("区块工具栏（WordPress 式）", () => {
     const toolbar = ui.querySelector('[role="toolbar"]')!;
     expect(toolbar.getAttribute("aria-label")).toBe("区块工具");
     // 切换器（点开「变换为 / 包进」）、把手和上下移动按钮
-    expect(ui.querySelector('[aria-label="标题：更改区块类型或样式"]')).not.toBeNull();
+    expect(ui.querySelector('[aria-label="二级标题：更改区块类型或样式"]')).not.toBeNull();
     expect(button(ui, "拖动").draggable).toBe(true);
     expect(ui.querySelectorAll(".npe-wbt__mover-btn")).toHaveLength(2);
     // 文字格式并进了工具栏，不再是单独浮着的一条
@@ -340,6 +340,64 @@ describe("区块工具栏（WordPress 式）", () => {
       expect(canvas.getTree().blocks[0]!.children).toEqual(navigationBefore.blocks[0]!.children);
     }
     expect(canvas.getTree()).toEqual(navigationBefore);
+  });
+
+  it("标题切换器按当前级别显示，切换保留富文本和锚点，可撤销并应用已注册样式", async () => {
+    const heading = {
+      id: "heading",
+      type: "core/heading",
+      attrs: { text: "<strong>路线</strong>与<a href=\"/map\">地图</a>", level: 3, anchor: "route", levelOptions: [2, 3] },
+    };
+    const definitions = CORE_BLOCKS.map((definition) => definition.name === heading.type
+      ? { ...definition, styles: [{ name: "boxed", label: "带框" }] }
+      : definition);
+    const { canvas, ui } = await setup((c) => {
+      c.setTree({ v: 1, blocks: [heading] });
+      c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 2)));
+    }, false, definitions);
+    const switcherLabel = (title: string) => `${title}：更改区块类型或样式`;
+    const expectIcon = (title: string, level: number) => {
+      const expected = document.createElement("div");
+      render(<WpIcon name={`heading-level-${level}`} />, expected);
+      expect(button(ui, switcherLabel(title)).querySelector("svg")?.innerHTML)
+        .toBe(expected.querySelector("svg")!.innerHTML);
+      render(null, expected);
+    };
+    const menu = () => document.body.querySelector<HTMLElement>('[role="menu"]')!;
+    const open = async (title: string) => {
+      click(ui, switcherLabel(title));
+      await flush();
+    };
+    try {
+      expect(canvas.getTree().blocks).toEqual([heading]);
+      expectIcon("三级标题", 3);
+      await open("三级标题");
+      const levels = [...menu().querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+        .filter((item) => item.textContent?.endsWith("级标题"));
+      expect(levels.map((item) => item.textContent)).toEqual([
+        "一级标题", "二级标题", "四级标题", "五级标题", "六级标题",
+      ]);
+      click(menu(), "四级标题");
+      await flush();
+      expect(canvas.getTree().blocks).toEqual([{ ...heading, attrs: { ...heading.attrs, level: 4 } }]);
+      expect(canvas.view.dom.querySelector("h4#route strong")?.textContent).toBe("路线");
+      expectIcon("四级标题", 4);
+
+      expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+      await flush();
+      expect(canvas.getTree().blocks).toEqual([heading]);
+      expectIcon("三级标题", 3);
+
+      await open("三级标题");
+      click(menu(), "带框");
+      await flush();
+      expect(canvas.getTree().blocks).toEqual([{ ...heading, attrs: { ...heading.attrs, style: "boxed" } }]);
+      expect(canvas.view.dom.querySelector("h3#route.is-style-boxed")).not.toBeNull();
+      await open("三级标题");
+      expect(button(menu(), "带框").getAttribute("aria-checked")).toBe("true");
+    } finally {
+      canvas.destroy();
+    }
   });
 
   it("选项菜单按 WP 的分组列出，带快捷键", async () => {

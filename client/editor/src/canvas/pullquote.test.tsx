@@ -247,7 +247,8 @@ it("引文完整画布场景：双编辑区、富文本换行、稳定DOM、绑�
     const title = (name: string) =>
       CORE_BLOCKS.find((definition) => definition.name === name)!.title;
     const switchType = async (from: string, to: string) => {
-      await press(ui, sprintf(__("BlockTools.ChangeBlockTypeOrStyle"), title(from)));
+      const source = from === "core/heading" ? __("Editor.HeadingLevel2") : title(from);
+      await press(ui, sprintf(__("BlockTools.ChangeBlockTypeOrStyle"), source));
       await press(menu(), title(to));
     };
     const richValue = "<strong>转换正文</strong><br>下一行";

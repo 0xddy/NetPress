@@ -312,13 +312,22 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
   {
     name: "core/heading",
     get title() {
-      return __("Decorations.Title");
+      return __("Elements.Heading");
     },
     get description() {
       return __("Common.IntroduceNewSectionsAndOrganizeContentToHelpVisitorsAnd");
     },
     category: "text",
     icon: "heading",
+    get keywords() { return [__("Decorations.Title"), "subtitle"]; },
+    variations: [
+      { name: "h1", get title() { return __("Editor.HeadingLevel1"); }, icon: "heading-level-1", attributes: { level: 1 } },
+      { name: "h2", get title() { return __("Editor.HeadingLevel2"); }, icon: "heading-level-2", attributes: { level: 2 } },
+      { name: "h3", get title() { return __("Editor.HeadingLevel3"); }, icon: "heading-level-3", attributes: { level: 3 } },
+      { name: "h4", get title() { return __("Editor.HeadingLevel4"); }, icon: "heading-level-4", attributes: { level: 4 } },
+      { name: "h5", get title() { return __("Editor.HeadingLevel5"); }, icon: "heading-level-5", attributes: { level: 5 } },
+      { name: "h6", get title() { return __("Editor.HeadingLevel6"); }, icon: "heading-level-6", attributes: { level: 6 } },
+    ],
     attributes: {
       text: richtext(() => __("Catalog.Text"), true),
       ...TEXT_APPEARANCE,
@@ -332,6 +341,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
         min: 1,
         max: 6,
       },
+      levelOptions: { type: "array", items: "integer" },
       align: {
         type: "enum",
         get title() {

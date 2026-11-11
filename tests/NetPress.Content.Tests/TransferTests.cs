@@ -7028,6 +7028,59 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task 标题经公开WXR往返保留有效级别选项()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var importer = services.GetRequiredService<IWxrImporter>();
+        var contents = services.GetRequiredService<IContentStore>();
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        const string slug = "heading-options";
+        const string richText = "参考<strong>标题</strong>与<em>说明</em>";
+        var source = XDocument.Parse($$"""
+            <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+            <channel><title>标题迁移</title><link>https://source.invalid</link><wp:wxr_version>1.2</wp:wxr_version><item>
+            <title>标题级别选项</title><wp:post_id>1080001</wp:post_id><wp:post_name>{{slug}}</wp:post_name><wp:post_type>post</wp:post_type><wp:status>draft</wp:status>
+            <content:encoded><![CDATA[<!-- wp:heading {"level":3,"levelOptions":[6,0,3,"4",7,false,2.5,null,1]} -->
+            <h3 id="heading-options-anchor" class="wp-block-heading">{{richText}}</h3><!-- /wp:heading -->]]></content:encoded></item></channel></rss>
+            """);
+        await ImportAndVerifyHeadingAsync(source, slug);
+
+        using var output = new MemoryStream();
+        Assert.Equal(1, await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct));
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        var item = Assert.Single(exported.Descendants("item"));
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.Contains("\"levelOptions\":[6,3,1]", markup, StringComparison.Ordinal);
+        using var html = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup);
+        Assert.Equal(richText, html.QuerySelector("h3#heading-options-anchor.wp-block-heading")?.InnerHtml);
+
+        item.Elements(wp + "postmeta").Remove();
+        const string roundtripSlug = slug + "-roundtrip";
+        SetVariant(item, wp, roundtripSlug, first: false);
+        await ImportAndVerifyHeadingAsync(exported, roundtripSlug);
+
+        async Task ImportAndVerifyHeadingAsync(XDocument wxr, string postSlug)
+        {
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(wxr.ToString()));
+            var report = await importer.ImportAsync(input, new WxrImportOptions(), Ct);
+            Assert.Empty(report.Problems);
+            Assert.Equal(1, report.Contents);
+            var imported = await contents.FindAsync("post", postSlug, Ct);
+            Assert.NotNull(imported);
+            var heading = Assert.Single(imported.Body.Blocks);
+            Assert.Equal("core/heading", heading.Type);
+            Assert.Equal(3, heading.GetInt32("level"));
+            Assert.Equal("heading-options-anchor", heading.GetString("anchor"));
+            Assert.Equal(richText, heading.GetString("text"));
+            Assert.Equal(new[] { 6, 3, 1 }, heading.Attrs!.Value.GetProperty("levelOptions").EnumerateArray().Select(static option => option.GetInt32()));
+        }
+    }
+
+    [Fact]
     public async Task 文本区块经WXR保留WordPress保存结构与授权CSS()
     {
         const string rawCss = "  text-decoration: underline;\n opacity: .7; ";

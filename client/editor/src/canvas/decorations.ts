@@ -27,7 +27,7 @@ export const PLACEHOLDER = "输入 / 来选择一个区块"; // i18n: ignore —
  */
 export const PLACEHOLDERS: Readonly<Record<string, string>> = {
   get [nodeName("core/heading")]() {
-    return __("Decorations.Title");
+    return __("Elements.Heading");
   },
   get [nodeName("core/code")]() {
     return __("Decorations.Code");

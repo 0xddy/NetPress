@@ -871,11 +871,25 @@ function SingleBlockTools(props: SingleProps) {
   const wraps = (["core/group", "core/columns"] as const)
     .map((name) => ({ name, wrapper: codec.definitions.get(name) }))
     .filter((item) => item.wrapper !== undefined && can(wrapBlocks(codec, item.name)));
+  const heading = definition?.name === "core/heading";
+  const headingLevels = heading && removable ? (definition.variations ?? []).filter((item) =>
+    /^h[1-6]$/.test(item.name) && item.attributes.level !== target.node.attrs.level) : [];
+  const headingStyles = heading ? (definition.styles ?? []) : [];
   const variationAttribute = definition?.name === "core/social-link" ? "service" : definition?.name === "core/post-navigation-link" ? "type" : "displayMode";
   const switcherGroups: readonly MenuGroup[] = [
     {
-      label: transforms.length > 0 ? __("BlockToolbar.TransformTo") : undefined,
+      label: transforms.length > 0 || headingLevels.length > 0 ? __("BlockToolbar.TransformTo") : undefined,
       items: [
+        ...headingLevels.map((item) => {
+          const change = setBlockAttr("level", item.attributes.level);
+          return {
+            id: `variation:${item.name}`, label: item.title, icon: item.icon ?? definition?.icon,
+            iconPosition: "leading" as const,
+            disabled: !view.editable || !can(change),
+            onSelect: () => run((state, dispatch, editor) => change(state,
+              dispatch ? (tr) => dispatch(closeHistory(tr)) : undefined, editor)),
+          };
+        }),
         ...(definition?.name === "core/group"
           ? groupChoices().map((item) => ({
               id: `layout:${item.value}`,
@@ -904,7 +918,8 @@ function SingleBlockTools(props: SingleProps) {
           },
         })) : []),
         ...transforms
-          .filter((option) => !["core/group", "core/post-time-to-read", "core/post-navigation-link", "core/query-title", "core/social-link"].includes(definition?.name ?? "") || option.name !== definition?.name)
+          .filter((option) => option.name !== definition?.name ||
+            !["core/heading", "core/group", "core/post-time-to-read", "core/post-navigation-link", "core/query-title", "core/social-link"].includes(definition.name))
           .map((option) => ({
             id: option.name,
             label: option.title,
@@ -932,8 +947,17 @@ function SingleBlockTools(props: SingleProps) {
           ),
       })),
     },
+    ...(headingStyles.length > 0 ? [{
+      label: __("BlockStyles.Styles"),
+      items: [{ name: "", label: __("Common.Default") }, ...headingStyles].map(({ name, label }) => ({
+        id: `style:${name}`, label, radio: true, checked: (target.node.attrs.style ?? "") === name,
+        disabled: !view.editable || !can(setBlockAttr("style", name || null)),
+        onSelect: () => run(setBlockAttr("style", name || null)),
+      })),
+    }] : []),
   ];
   const switchable =
+    headingLevels.length > 0 || headingStyles.length > 0 ||
     ["core/post-time-to-read", "core/post-navigation-link", "core/social-link"].includes(definition?.name ?? "") || transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。

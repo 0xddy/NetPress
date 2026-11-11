@@ -70,9 +70,10 @@ export function QuickInserter({
       : globalCatalog;
 
   const trimmed = query.trim();
+  const matching = searchCatalog(catalog, trimmed);
   const candidates: CatalogItem[] = trimmed
-    ? searchCatalog(catalog, trimmed)
-    : [...recentItems(catalog, loadRecent(undefined, preferences.scope)), ...catalog].filter(
+    ? matching
+    : [...recentItems(matching, loadRecent(undefined, preferences.scope)), ...matching].filter(
         (item, index, all) => all.findIndex((i) => i.key === item.key) === index,
       );
   const items = candidates

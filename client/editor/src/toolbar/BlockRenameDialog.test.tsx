@@ -170,7 +170,7 @@ it("同一篇文章完成重命名、取消、清空和独立撤销，并处理�
   expect(blockName(find("b").node)).toBe("");
   expect(announce).toHaveBeenLastCalledWith(`区块名称修改为：「${customName}」。`);
   expect(rowLabel(codec, find("a").node)).toMatchObject({ label: customName, title: "段落" });
-  expect(rowLabel(codec, find("b").node)).toMatchObject({ label: "第二节", title: "标题" });
+  expect(rowLabel(codec, find("b").node)).toMatchObject({ label: "第二节", title: "三级标题" });
   await act(() => select("a"));
   expect(root.querySelector(".npe-block-card__name")!.textContent).toBe(customName);
   expect(root.querySelector(".npe-block-card__badge-text")!.textContent).toBe("段落");

@@ -54,10 +54,32 @@ describe("斜杠菜单", () => {
     type(view, "标");
     expect(slashKey.getState(view.state)?.query).toBe("标");
     expect(slashItems(options, view.state).items.map((i) => i.key)).toEqual([
-      "core/heading", "core/icon#default", "core/social-links",
-      "core/site-title", "core/site-tagline", "core/tag-cloud",
-      "core/query-title#archive-title", "core/query-title#search-title", "core/query-title#post-type-label",
+      "core/heading", "core/heading#h1", "core/heading#h2", "core/heading#h3",
+      "core/heading#h4", "core/heading#h5", "core/heading#h6",
+      "core/icon#default", "core/social-links",
     ]);
+  });
+
+  it("斜杠沿用标题目录，按 H4 插入时保存四级", () => {
+    const view = viewOf();
+    try {
+      type(view, "/");
+      expect(slashItems(options, view.state).items.filter((item) => item.definition.name === "core/heading")
+        .map((item) => item.key)).toEqual(["core/heading"]);
+      type(view, "Heading");
+      expect(slashItems(options, view.state).items.map((item) => item.key)).toEqual(
+        searchCatalog(catalog, "Heading").map((item) => item.key),
+      );
+      view.dispatch(view.state.tr.insertText("H4", 2, view.state.selection.from));
+      expect(slashItems(options, view.state).items.map((item) => item.key)).toEqual(["core/heading#h4"]);
+      expect(key(view, "Enter")).toBe(true);
+      expect(docToTree(codec, view.state.doc).blocks).toMatchObject([
+        { type: "core/heading", attrs: { level: 4 } },
+      ]);
+      expect(view.state.doc.textContent).toBe("");
+    } finally {
+      view.destroy();
+    }
   });
 
   it("↑↓ 选、回车插入并把 / 词删掉", () => {

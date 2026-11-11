@@ -44,6 +44,7 @@ export function setBlockName(codec: Codec, id: string, name: string): Command {
 export function activeBlockVariation(definition: BlockDefinition, node: Node) {
   const key = definition.name === "core/social-link" ? "service"
     : definition.name === "core/embed" ? "provider"
+    : definition.name === "core/heading" ? "level"
     : definition.name === "core/post-time-to-read" ? "displayMode"
     : definition.name === "core/post-terms" ? "term"
     : ["core/post-navigation-link", "core/query-title"].includes(definition.name) ? "type" : null;

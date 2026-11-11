@@ -86,14 +86,31 @@ describe("目录", () => {
   it("按标题、关键词、名字搜", () => {
     expect(searchCatalog(items, "标题").map((i) => i.key)).toEqual([
       "core/comments-title",
-      "core/heading", "core/site-title", "core/site-tagline",
+      "core/heading", "core/heading#h1", "core/heading#h2", "core/heading#h3",
+      "core/heading#h4", "core/heading#h5", "core/heading#h6",
+      "core/site-title", "core/site-tagline",
       "core/query-title#archive-title", "core/query-title#search-title", "core/query-title#post-type-label",
       "core/post-title",
     ]);
     expect(searchCatalog(items, "日程").map((i) => i.definition.name)).toEqual([card.name]);
     expect(searchCatalog(items, "SEPAR").map((i) => i.definition.name)).toEqual(["core/separator"]);
     expect(searchCatalog(items, "轮播")).toEqual([]);
-    expect(searchCatalog(items, "  ")).toHaveLength(items.length);
+  });
+
+  it("默认目录只列基础标题，搜索 Heading 展开六个级别，H4 单独命中", () => {
+    const browse = searchCatalog(items, "  ");
+    expect(browse.filter((item) => item.definition.name === "core/heading")).toMatchObject([
+      { key: "core/heading", title: "标题", icon: "heading" },
+    ]);
+    expect(browse).toHaveLength(items.length - 6);
+    const [base, ...levels] = searchCatalog(items, "Heading");
+    expect(base?.key).toBe("core/heading");
+    expect(levels).toMatchObject([1, 2, 3, 4, 5, 6].map((level) => ({
+      key: `core/heading#h${level}`,
+      icon: `heading-level-${level}`,
+      variation: { attributes: { level } },
+    })));
+    expect(searchCatalog(items, "H4")).toEqual([levels[3]]);
   });
 
   it("分组按固定顺序，插件分类排后面", () => {

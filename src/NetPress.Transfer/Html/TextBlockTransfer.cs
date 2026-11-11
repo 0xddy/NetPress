@@ -17,7 +17,15 @@ internal static partial class TextBlockTransfer
     {
         var result = new JsonObject { ["text"] = text };
         if (heading)
+        {
             result["level"] = Math.Clamp(level, 1, 6);
+            if (attrs?["levelOptions"] is JsonArray options)
+            {
+                result["levelOptions"] = new JsonArray(options.OfType<JsonValue>()
+                    .Where(static value => value.TryGetValue<int>(out var number) && number is >= 1 and <= 6)
+                    .Select(static value => value.DeepClone()).ToArray());
+            }
+        }
         var style = attrs?["style"] as JsonObject;
         if (BlockShadow.Stored(Text(attrs, "shadow") ?? Text(style, "shadow") ?? Css(element, "box-shadow")) is { } shadow)
             result["shadow"] = shadow;
@@ -460,6 +468,8 @@ internal static partial class TextBlockTransfer
             classes.Add("wp-block-heading");
             if (normalized["level"]!.GetValue<int>() != 2)
                 wp["level"] = normalized["level"]!.DeepClone();
+            if (normalized["levelOptions"] is { } options)
+                wp["levelOptions"] = options.DeepClone();
         }
         if (Text(normalized, button ? "textAlign" : "align") is { } align)
         {

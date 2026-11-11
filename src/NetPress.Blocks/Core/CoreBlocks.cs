@@ -116,12 +116,20 @@ internal static partial class CoreBlocks
             .RenderWith<ParagraphBlock>());
 
         registry.AddCore("core/heading", b => b
-            .Title(I18n.Mark("Decorations.Title")).Category(BlockCategories.Text).Icon("heading")
+            .Title(I18n.Mark("Elements.Heading")).Category(BlockCategories.Text).Icon("heading")
             .Description(I18n.Mark("Common.IntroduceNewSectionsAndOrganizeContentToHelpVisitorsAnd"))
+            .Keywords(I18n.Mark("Decorations.Title"), "subtitle")
             .Attribute(BlockAttributeDefinition.RichText("text", I18n.Mark("Catalog.Text")) with { Bindable = true })
             .TextAppearance(WideAligns)
             .Attribute(BlockAttributeDefinition.WholeNumber("level", I18n.Mark("Common.Level"), 2, 1, 6))
+            .Attribute(BlockAttributeDefinition.List("levelOptions", BlockAttributeType.WholeNumber) with { Default = null })
             .Attribute(BlockAttributeDefinition.Enum("align", TextAligns, I18n.Mark("Announce.Alignment")) with { Default = null })
+            .Variation("h1", I18n.Mark("Editor.HeadingLevel1"), new { level = 1 }, "heading-level-1")
+            .Variation("h2", I18n.Mark("Editor.HeadingLevel2"), new { level = 2 }, "heading-level-2")
+            .Variation("h3", I18n.Mark("Editor.HeadingLevel3"), new { level = 3 }, "heading-level-3")
+            .Variation("h4", I18n.Mark("Editor.HeadingLevel4"), new { level = 4 }, "heading-level-4")
+            .Variation("h5", I18n.Mark("Editor.HeadingLevel5"), new { level = 5 }, "heading-level-5")
+            .Variation("h6", I18n.Mark("Editor.HeadingLevel6"), new { level = 6 }, "heading-level-6")
             .Content(BlockContent.Inline("text"))
             .Supports(Typography with { Anchor = true })
             .RenderWith<HeadingBlock>());

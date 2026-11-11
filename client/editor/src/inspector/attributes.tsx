@@ -42,6 +42,7 @@ export interface AttributeControlsProps {
 
 /** 在画布里就地编辑、检查器不重复出控件的属性（图集的图在格子里加删，嵌入的来源由地址算出）。 */
 const CANVAS_EDITED: Readonly<Record<string, readonly string[]>> = {
+  "core/heading": ["level", "levelOptions"],
   "core/gallery": ["items"],
   "core/details": ["showContent", "name", "placeholder", "layout", "allowedBlocks"],
   "core/accordion": ["iconPosition", "showIcon", "autoclose", "headingLevel", "levelOptions", "background", "backgroundImage", "backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment", "ariaLabel", "layout"],

@@ -4443,19 +4443,13 @@ describe("检查器 · 区块标签", () => {
     },
   );
 
-  it("头部跟着当前区块，属性一组按 schema 出控件，改了就进文档", async () => {
-    const { ui, canvas } = setup(THREE, (c) =>
+  it("标题头部显示当前级别，属性组不重复提供正文或级别控件", () => {
+    const { ui } = setup(THREE, (c) =>
       c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 4))),
     );
-    expect(ui.querySelector(".npe-insp__title strong")!.textContent).toBe("标题");
+    expect(ui.querySelector(".npe-insp__title strong")!.textContent).toBe("二级标题");
     expect(ui.querySelector(".npe-insp__title span")!.textContent).toBe("第 2 个区块");
-    const level = ui.querySelector<HTMLInputElement>("input[type=number]")!;
-    expect(level.value).toBe("2");
-    level.value = "3";
-    level.dispatchEvent(new Event("input", { bubbles: true }));
-    await flush();
-    expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[1]!.attrs!.level).toBe(3);
-    // 内容属性（text）不出控件；align 在样式一组（标题没有 supports.align，自己也没有 align 以外的）
+    expect(ui.querySelector("input[type=number]")).toBeNull();
     expect(ui.querySelector("textarea")).toBeNull();
   });
 

@@ -123,12 +123,20 @@ function normalize(text: string): string {
   return text.trim().toLowerCase();
 }
 
-/** 按标题（变体的也算）、变体说明、关键词、名字（命名空间后面那段）包含匹配；空查询给全部。 */
+/** 内置标题级别变体与原版一样只在有搜索词时出现。 */
+function headingLevelVariation(item: CatalogItem): string | undefined {
+  const name = item.variation?.name;
+  return item.definition.name === "core/heading" && name && /^h[1-6]$/.test(name) ? name : undefined;
+}
+
+/** 按标题、变体说明、关键词或区块名搜索；空查询只给目录项。 */
 export function searchCatalog(items: readonly CatalogItem[], query: string): CatalogItem[] {
   const q = normalize(query);
-  if (q === "") return [...items];
+  if (q === "") return items.filter((item) => !headingLevelVariation(item));
   return items.filter((item) => {
     const definition = item.definition;
+    const heading = headingLevelVariation(item);
+    if (heading) return q === heading || q === "heading" || normalize(item.title).includes(q);
     if (normalize(item.title).includes(q)) return true;
     if (normalize(definition.title).includes(q)) return true;
     if (item.variation && normalize(item.variation.description ?? "").includes(q)) return true;

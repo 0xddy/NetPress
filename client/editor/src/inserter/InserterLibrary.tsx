@@ -356,12 +356,13 @@ export function InserterLibrary(props: InserterLibraryProps) {
       },
     ];
   } else {
-    const suggested = preferences.mostUsedBlocks && catalog.length > 3 ? mostUsedItems(catalog, undefined, preferences.scope) : [];
+    const browse = searchCatalog(catalog, "");
+    const suggested = preferences.mostUsedBlocks && browse.length > 3 ? mostUsedItems(browse, undefined, preferences.scope) : [];
     groups = [
       ...(suggested.length > 0
         ? [{ key: "most-used", label: __("InserterLibrary.MostUsed"), items: suggested }]
         : []),
-      ...groupCatalog(catalog),
+      ...groupCatalog(browse),
     ];
   }
   const noBlocks = groups.every((group) => group.items.length === 0);

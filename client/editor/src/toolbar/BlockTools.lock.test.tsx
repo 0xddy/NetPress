@@ -150,7 +150,7 @@ describe("新外壳区块工具栏的锁定入口", () => {
       expect(menuItem("在之后添加").disabled).toBe(false);
       await click(menuItem("解锁"));
       expect(onLockBlock).toHaveBeenCalledTimes(3);
-      expect(button(ui, "标题").getAttribute("aria-disabled")).toBe("true");
+      expect(button(ui, "二级标题").getAttribute("aria-disabled")).toBe("true");
       expect(canvas.view.state.doc.nodeAt(3)!.attrs.lock).toEqual({ move: true, remove: true });
       await click(button(ui, "对齐文本"));
       await click(menuItem("居中文字"));
@@ -178,8 +178,11 @@ describe("新外壳区块工具栏的锁定入口", () => {
       "删除",
     ]);
     await click(button(ui, "选项"));
-    await click(button(ui, "标题：更改区块类型或样式"));
-    expect(menuLabels()).toEqual(["段落", "标题", "列表", "引用", "引文", "代码", "组", "栏目"]);
+    await click(button(ui, "二级标题：更改区块类型或样式"));
+    expect(menuLabels()).toEqual([
+      "一级标题", "三级标题", "四级标题", "五级标题", "六级标题",
+      "段落", "列表", "引用", "引文", "代码", "组", "栏目",
+    ]);
     const target = blockTarget(canvas.view.state)!;
     expect(transformOptions(canvas.codec, target).map(item => item.name)).toContain("core/pullquote");
     expect(menuItem(CORE_BLOCKS.find(item => item.name === "core/pullquote")!.title).disabled).toBe(false);

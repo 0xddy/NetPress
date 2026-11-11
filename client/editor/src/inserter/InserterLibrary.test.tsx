@@ -22,7 +22,7 @@ import { BlockTools } from "../toolbar/BlockTools";
 import { createStore } from "../ui/store";
 import { InserterLibrary } from "./InserterLibrary";
 import { BlockTypesList } from "./BlockTypesList";
-import { catalogItems } from "./catalog";
+import { catalogItems, pushRecent } from "./catalog";
 import { QuickInserter } from "./QuickInserter";
 import type { InserterTab } from "../app/ui";
 
@@ -197,6 +197,33 @@ it.each([false, true])(
 );
 
 describe("区块库", () => {
+  it.each([false, true])("标题级别只在搜索时出现，并按所选级别插入（quick=%s）", async (quick) => {
+    pushRecent("core/heading#h4", localStorage, "test-site/user-1");
+    const { canvas, ui } = setup({ quick, mostUsed: true });
+    try {
+      const scope = quick ? document.querySelector<HTMLElement>(".npe-quick")! : ui;
+      const headingItems = () => items(scope).filter((item) => item.dataset.key?.startsWith("core/heading"));
+      expect(headingItems().map((item) => item.dataset.key)).toEqual(["core/heading"]);
+      expect(headingItems()[0]?.textContent).toBe("标题");
+
+      type(searchBox(scope), "Heading");
+      await flush();
+      const searchKeys = [
+        "core/heading", "core/heading#h1", "core/heading#h2", "core/heading#h3",
+        "core/heading#h4", "core/heading#h5", "core/heading#h6",
+      ];
+      expect(headingItems().map((item) => item.dataset.key)).toEqual(quick ? searchKeys.slice(0, 6) : searchKeys);
+      type(searchBox(scope), "H4");
+      await flush();
+      expect(items(scope).map((item) => item.dataset.key)).toEqual(["core/heading#h4"]);
+      items(scope)[0]!.click();
+      await flush();
+      expect(canvas.getTree().blocks[0]).toMatchObject({ type: "core/heading", attrs: { level: 4 } });
+    } finally {
+      canvas.destroy();
+    }
+  });
+
   it("全局搜索非空 Escape 交给外层关闭，清空按钮与快速搜索的先清空行为保留", async () => {
     const global = setup();
     const quick = setup({ quick: true });
